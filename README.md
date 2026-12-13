@@ -11,7 +11,7 @@ Versión actual: **1.0.0**. Ver [CHANGELOG.md](CHANGELOG.md).
 
 ## Descargar
 
-- **Android**: https://github.com/leonelacedobox-create/Cloud/releases/latest/download/MisHoras.apk
+- **Android**: https://github.com/leonelacedobox-create/Cloud/raw/refs/heads/claude/work-hours-tracker-app-6i9j3w/descargas/MisHoras.apk
   Al abrir el archivo, Android pide permiso para instalar apps de origen desconocido: hay que aceptarlo una vez.
 - **iPhone**: abrir https://leonelacedobox-create.github.io/Cloud/ en **Safari** → Compartir → **Agregar a inicio**.
 
