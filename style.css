@@ -235,3 +235,37 @@ input[type="datetime-local"], input[type="number"] {
 @media (prefers-reduced-motion: reduce) {
   .status.working .dot, .mic.listening { animation: none; }
 }
+
+/* Activación */
+.lock { text-align: center; padding: 28px 0 24px; }
+.lock h1 { margin: 10px 0 4px; font-size: 1.6rem; }
+.lock-icon { border-radius: 22px; }
+.lock-sub { color: var(--muted); margin: 0 0 20px; }
+.lock-step { display: flex; gap: 14px; text-align: left; margin-bottom: 14px; }
+.lock-step > div:last-child { flex: 1; min-width: 0; }
+.lock-step p { margin: 2px 0 10px; }
+.step-n {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-weight: 800;
+  display: grid; place-items: center;
+}
+.dev-code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 1.6rem; font-weight: 700; letter-spacing: .08em;
+  background: var(--bg); border: 1px dashed var(--line); border-radius: 12px;
+  padding: 12px; text-align: center; margin-bottom: 10px;
+  user-select: all;
+}
+.as-btn { display: grid; place-items: center; text-decoration: none; color: var(--text); }
+textarea {
+  display: block; width: 100%; margin-bottom: 10px;
+  background: var(--bg); color: var(--text);
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; font: inherit; font-size: .95rem; resize: vertical;
+  word-break: break-all;
+}
+.lock-foot { color: var(--muted); font-size: .85rem; }
+.ios-tip { margin-top: 12px; border-color: var(--accent); }
+.ios-tip p { color: var(--muted); margin: 6px 0 4px; font-size: .92rem; }
+.share-ico { color: var(--accent); }
+.about { margin: 0; }

@@ -1,5 +1,9 @@
 'use strict';
 
+const APP_VERSION = '1.0.0';
+const NATIVE = !!(window.Licencia && window.Licencia.isNative());
+const plugin = name => window.Capacitor.registerPlugin(name);
+
 /* ---------- Datos ---------- */
 
 const KEY = 'misHoras.v1';
@@ -165,6 +169,44 @@ function interpret(text) {
   return null;
 }
 
+function handleMatches(alts) {
+  voiceUsed = true;
+  alts = alts.filter(Boolean);
+  let action = null;
+  for (const a of alts) { action = interpret(a); if (action) break; }
+  if (action === 'in') clockIn();
+  else if (action === 'out') clockOut();
+  else if (alts.length) feedback('No entendí “' + alts[0].trim() + '”. Decí “entré” o “salí”.', false);
+  else toast('No escuché nada. Probá de nuevo.');
+}
+
+// Voz en la app de Android (reconocimiento de voz del propio celular)
+let nativeBusy = false;
+async function nativeVoice() {
+  const sr = plugin('SpeechRecognition');
+  if (nativeBusy) { try { await sr.stop(); } catch (e) { /* ya terminó */ } return; }
+  try {
+    let perm = await sr.checkPermissions();
+    if (perm.speechRecognition !== 'granted') perm = await sr.requestPermissions();
+    if (perm.speechRecognition !== 'granted') return toast('Permití el uso del micrófono para usar la voz.');
+    const av = await sr.available();
+    if (!av.available) return toast('Este celular no tiene reconocimiento de voz. Usá los botones.');
+    nativeBusy = true;
+    setListening(true);
+    const res = await sr.start({ language: 'es-AR', maxResults: 5, partialResults: false, popup: false });
+    handleMatches((res && res.matches) || []);
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    if (/match|speech|timeout/i.test(m)) toast('No escuché bien. Probá de nuevo.');
+    else if (/network|server/i.test(m)) toast('La voz necesita internet. Usá los botones.');
+    else if (/permission/i.test(m)) toast('Permití el uso del micrófono para usar la voz.');
+    else toast('No pude usar la voz. Usá los botones.');
+  } finally {
+    nativeBusy = false;
+    setListening(false);
+  }
+}
+
 function setListening(on) {
   $('btnMic').classList.toggle('listening', on);
   $('micHint').innerHTML = on
@@ -183,13 +225,7 @@ function toggleVoice() {
 
   rec.onresult = e => {
     handled = true;
-    voiceUsed = true;
-    const alts = Array.from(e.results[0]).map(a => a.transcript);
-    let action = null;
-    for (const a of alts) { action = interpret(a); if (action) break; }
-    if (action === 'in') clockIn();
-    else if (action === 'out') clockOut();
-    else feedback('No entendí “' + alts[0].trim() + '”. Decí “entré” o “salí”.', false);
+    handleMatches(Array.from(e.results[0]).map(a => a.transcript));
   };
   rec.onerror = e => {
     handled = true;
@@ -452,9 +488,21 @@ function saveSettings(e) {
   toast('Precio por hora: ' + money.format(r));
 }
 
-function exportData() {
+async function exportData() {
   const d = new Date();
   const name = 'mis-horas-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
+  if (NATIVE) {
+    // En la app se guarda el archivo y se abre el menú de compartir (WhatsApp, Drive, correo…)
+    try {
+      const r = await plugin('Filesystem').writeFile({
+        path: name, data: JSON.stringify(state, null, 2), directory: 'CACHE', encoding: 'utf8',
+      });
+      await plugin('Share').share({ title: 'Copia de Mis Horas', url: r.uri, dialogTitle: 'Guardar copia en…' });
+    } catch (e) {
+      if (!/cancel/i.test(String((e && e.message) || e))) toast('No se pudo guardar la copia.');
+    }
+    return;
+  }
   const url = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
@@ -488,7 +536,65 @@ function importData(file) {
   reader.readAsText(file);
 }
 
+/* ---------- Activación ---------- */
+
+async function showLock() {
+  $('lock').hidden = false;
+  const code = await Licencia.deviceCode();
+  $('devCode').textContent = code;
+  $('btnWaDev').href = 'https://wa.me/?text=' +
+    encodeURIComponent('Hola, quiero activar Mis Horas. El código de mi celular es: ' + code);
+  $('btnCopyDev').onclick = async () => {
+    try { await navigator.clipboard.writeText(code); toast('Código copiado.'); }
+    catch (e) { toast('Mantené apretado el código para copiarlo.'); }
+  };
+  $('btnPaste').onclick = async () => {
+    try {
+      const t = await navigator.clipboard.readText();
+      if (t) { $('actCode').value = t; tryActivate(); }
+      else toast('No hay nada copiado.');
+    } catch (e) { $('actCode').focus(); toast('Mantené apretado el cuadro y elegí “Pegar”.'); }
+  };
+  $('btnActivate').onclick = tryActivate;
+}
+
+async function tryActivate() {
+  const err = $('actError');
+  const r = await Licencia.activate($('actCode').value);
+  if (r === 'ok') {
+    $('lock').hidden = true;
+    startApp();
+    toast('¡Listo! Mis Horas está activada.');
+    return;
+  }
+  err.textContent = r === 'vacio'
+    ? 'No encontré un código de activación. Tiene que empezar con MH1.'
+    : 'Ese código no corresponde a este celular. Revisá que hayas mandado el código de arriba.';
+  err.hidden = false;
+}
+
+function isIOSBrowser() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  return ios && !standalone;
+}
+
 /* ---------- Inicio ---------- */
+
+function startApp() {
+$('appRoot').hidden = false;
+$('appVersion').textContent = APP_VERSION;
+Licencia.deviceCode().then(c => { $('aboutDev').textContent = 'Celular ' + c; });
+if (isIOSBrowser()) {
+  let seen = false;
+  try { seen = localStorage.getItem('misHoras.iosTip') === '1'; } catch (e) { /* sin guardar */ }
+  if (!seen) $('iosTip').hidden = false;
+  $('iosTipClose').onclick = () => {
+    $('iosTip').hidden = true;
+    try { localStorage.setItem('misHoras.iosTip', '1'); } catch (e) { /* sin guardar */ }
+  };
+}
 
 $('btnIn').onclick = clockIn;
 $('btnOut').onclick = clockOut;
@@ -506,7 +612,9 @@ $('btnExport').onclick = exportData;
 $('btnImport').onclick = () => $('fileImport').click();
 $('fileImport').onchange = e => { importData(e.target.files[0]); e.target.value = ''; };
 
-if (SR) {
+if (NATIVE) {
+  $('btnMic').onclick = nativeVoice;
+} else if (SR) {
   $('btnMic').onclick = toggleVoice;
 } else {
   $('btnMic').hidden = true;
@@ -518,6 +626,10 @@ setInterval(render, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-if ('serviceWorker' in navigator && location.protocol === 'https:') {
+}
+
+if (!NATIVE && 'serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
+
+Licencia.isActive().then(ok => (ok ? startApp() : showLock()));

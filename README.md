@@ -1,29 +1,40 @@
 # Mis Horas
 
-App para el celular que lleva la cuenta de las horas de trabajo.
+App para el celular que lleva la cuenta de las horas de trabajo y calcula cuánto se cobra el lunes.
 
 - Tocás el micrófono y decís **"entré"** o **"salí"** (o usás los botones) y guarda la hora.
-- Suma las horas de la semana, de lunes a domingo, y las multiplica por lo que cobrás por hora.
-- Muestra cuánto tenés que cobrar el lunes siguiente.
+- Suma las horas de lunes a domingo y las multiplica por lo que cobrás por hora.
 - Un turno cuenta para el día en que empezó, aunque termine después de la medianoche.
-- Podés tener más de un turno por día, y corregir o agregar turnos a mano.
+- Más de un turno por día, corrección a mano y copia de seguridad.
 
-Los datos se guardan solo en el celular. En Ajustes hay una opción para guardar y restaurar una copia.
+Versión actual: **1.0.0**. Ver [CHANGELOG.md](CHANGELOG.md).
 
-## Instalarla en Android
+## Descargar
 
-1. Publicá el repositorio con GitHub Pages: **Settings → Pages → Deploy from a branch**, elegí la rama y la carpeta `/ (root)`.
-2. Abrí el enlace que te da GitHub en **Chrome** desde el celular.
-3. Menú de Chrome (⋮) → **Agregar a la pantalla principal / Instalar app**.
+- **Android**: https://github.com/leonelacedobox-create/Cloud/releases/latest/download/MisHoras.apk
+  Al abrir el archivo, Android pide permiso para instalar apps de origen desconocido: hay que aceptarlo una vez.
+- **iPhone**: abrir https://leonelacedobox-create.github.io/Cloud/ en **Safari** → Compartir → **Agregar a inicio**.
 
-La voz necesita internet y permiso de micrófono; los botones funcionan sin conexión.
+## Activación
 
-## Probarla en la computadora
+La app abre bloqueada y muestra el **código del celular**. El comprador se lo manda al vendedor, que genera con su
+generador privado un **código de activación** que solo funciona en ese celular.
+
+- `src/licencia-core.js`: firma Ed25519. La app tiene solo la clave pública; la privada nunca se sube.
+- `privado/` (ignorado por git): clave del vendedor, generador de códigos y firma del APK.
+
+## Compilar
+
+Requiere Node 24, JDK 21 y el SDK de Android (plataforma 37).
 
 ```
-python3 -m http.server 8000
+npm install
+npm run sync                       # arma licencia.js y www/ y los copia al proyecto Android
+cd android && ./gradlew assembleRelease
 ```
 
-y abrí `http://localhost:8000`.
+Para publicar una actualización que se instale encima de la anterior, hay que firmarla con la misma firma
+(`privado/firma-android.properties` y `privado/mis-horas-firma.jks`) y subir `versionCode` en
+`android/app/build.gradle`.
 
 ![Captura de la app](captura.png)

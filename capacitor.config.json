@@ -1,0 +1,14 @@
+{
+  "appId": "ar.mishoras.app",
+  "appName": "Mis Horas",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "backgroundColor": "#101826",
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    }
+  }
+}

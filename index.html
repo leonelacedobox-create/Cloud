@@ -8,10 +8,52 @@
   <meta name="theme-color" content="#101826">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Mis Horas">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <section id="lock" class="lock" hidden>
+    <img src="icon-192.png" alt="" class="lock-icon" width="88" height="88">
+    <h1>Mis Horas</h1>
+    <p class="lock-sub">Para empezar a usarla, activá tu copia.</p>
+
+    <div class="card lock-step">
+      <div class="step-n">1</div>
+      <div>
+        <p>Mandale este código a quien te vendió la app:</p>
+        <div class="dev-code" id="devCode">·····-·····</div>
+        <div class="btn-row">
+          <button id="btnCopyDev" class="secondary">Copiar</button>
+          <a id="btnWaDev" class="secondary as-btn" target="_blank" rel="noopener">WhatsApp</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="card lock-step">
+      <div class="step-n">2</div>
+      <div>
+        <p>Cuando te responda, copiá su mensaje y pegalo acá:</p>
+        <textarea id="actCode" rows="4" placeholder="Pegá acá el código de activación (empieza con MH1)" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea>
+        <p class="error" id="actError" hidden></p>
+        <div class="btn-row">
+          <button id="btnPaste" class="secondary">Pegar código</button>
+          <button id="btnActivate" class="primary">Activar</button>
+        </div>
+      </div>
+    </div>
+    <p class="lock-foot">El código de activación sirve solo para este celular.</p>
+  </section>
+
+  <div id="appRoot" hidden>
+  <section class="card ios-tip" id="iosTip" hidden>
+    <b>Instalala en tu iPhone</b>
+    <p>Tocá <b>Compartir</b> <span class="share-ico" aria-hidden="true">⬆︎</span> abajo en Safari y elegí <b>“Agregar a inicio”</b>. Después abrila desde el ícono.</p>
+    <button id="iosTipClose" class="link">Entendido</button>
+  </section>
   <header class="top">
     <h1>Mis Horas</h1>
     <button id="btnSettings" class="icon-btn" aria-label="Ajustes">
@@ -66,6 +108,8 @@
     </section>
   </main>
 
+  </div>
+
   <div class="toast" id="toast" role="status" hidden>
     <span id="toastMsg"></span>
     <button id="toastUndo" class="link" hidden>Deshacer</button>
@@ -110,10 +154,13 @@
         <button type="button" id="btnExport" class="secondary">Guardar copia</button>
         <button type="button" id="btnImport" class="secondary">Restaurar copia</button>
       </div>
-      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      <input type="file" id="fileImport" accept="application/json,.json,text/plain,*/*" hidden>
+      <hr>
+      <p class="hint about">Mis Horas <span id="appVersion"></span> · Copia activada<br><span id="aboutDev"></span></p>
     </form>
   </dialog>
 
+  <script src="licencia.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

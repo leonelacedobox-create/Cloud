@@ -1,0 +1,25 @@
+{
+  "name": "mis-horas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Registro de horas de trabajo con la voz",
+  "scripts": {
+    "build:web": "node tools/build-web.js",
+    "sync": "npm run build:web && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/device": "^9.0.2",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "@noble/ed25519": "^3.3.0",
+    "@noble/hashes": "^2.5.0",
+    "esbuild": "^0.28.2"
+  },
+  "type": "module"
+}

@@ -1,6 +1,6 @@
 // Guarda la app en el celular para que abra sin internet.
-const CACHE = 'mis-horas-v1';
-const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'mis-horas-1.0.0';
+const ASSETS = ['./', 'index.html', 'style.css', 'app.js', 'licencia.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
