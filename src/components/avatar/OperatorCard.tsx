@@ -13,6 +13,7 @@ import { useDiscipline } from '@/state/ledger';
 import { weightsStore } from '@/state/weights';
 import { useStore } from '@/core/storage/persisted';
 import { photosStore, setAvatar } from '@/state/photos';
+import { mottoOf, phrasesStore } from '@/state/phrases';
 import { runsStore } from '@/state/runs';
 import { Avatar } from './Avatar';
 import { RankInsignia } from './RankInsignia';
@@ -80,6 +81,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
           { x: total, y: targetKg },
         ],
         xMax: total,
+        motto: mottoOf(phrasesStore.get()),
         eta: predictionBadge(predictArrival(weights, targetKg, deadline, today)),
         version: APP_VERSION,
       },

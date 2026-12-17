@@ -3,6 +3,7 @@ import type { BootRecord } from '@/core/storage/bootRecord';
 import { BackupPanel } from './BackupPanel';
 import { FeedbackPanel } from './FeedbackPanel';
 import { InstallPanel } from './InstallPanel';
+import { PhrasesPanel } from './PhrasesPanel';
 import { ProfilePanel } from './ProfilePanel';
 import { ThemePanel } from './ThemePanel';
 import { SystemDiagnostics } from './SystemDiagnostics';
@@ -13,6 +14,7 @@ export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
       <ProfilePanel />
       <InstallPanel />
       <ThemePanel />
+      <PhrasesPanel />
       <FeedbackPanel />
       <BackupPanel />
       <SystemDiagnostics boot={boot} />

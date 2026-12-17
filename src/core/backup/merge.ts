@@ -66,6 +66,15 @@ export const mergeCravings = <L extends { ts: number }, S extends { active: numb
   log: unionBy(cur.log, inc.log, (l) => String(l.ts)).sort((a, b) => a.ts - b.ts),
 });
 
+/** Frases propias: unión por categoría sin duplicar; modo y lema del teléfono. */
+export function mergePhrases<S extends { mine: Record<string, readonly string[]>; mode: string; motto: string }>(cur: S, inc: S): S {
+  const mine: Record<string, string[]> = {};
+  for (const k of new Set([...Object.keys(cur.mine), ...Object.keys(inc.mine)])) {
+    mine[k] = unionBy(cur.mine[k] ?? [], inc.mine[k] ?? [], (s) => s.toLowerCase());
+  }
+  return { ...cur, mine, motto: cur.motto || inc.motto };
+}
+
 interface PhotoLike {
   date: string;
 }

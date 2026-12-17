@@ -22,4 +22,5 @@ export const STORAGE_KEYS = {
   strength: `${STORAGE_PREFIX}strength`,
   cravings: `${STORAGE_PREFIX}cravings`,
   events: `${STORAGE_PREFIX}events`,
+  phrases: `${STORAGE_PREFIX}phrases`,
 } as const;

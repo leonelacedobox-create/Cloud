@@ -49,3 +49,12 @@ describe('combinar respaldo con el teléfono', () => {
     expect(r.current!.date).toBe('2026-12-01');
   });
 });
+
+describe('frases al combinar', async () => {
+  const { mergePhrases } = await import('./merge');
+  it('une por categoría sin duplicar (sin importar mayúsculas); modo del teléfono; lema si no hay', () => {
+    const cur = { mine: { behind: ['Corré.'], craving: [] as string[] }, mode: 'mine', motto: '' };
+    const inc = { mine: { behind: ['corré.', 'Sin pausa.'], craving: ['Agua.'] }, mode: 'mix', motto: 'ACERO' };
+    expect(mergePhrases(cur, inc)).toEqual({ mine: { behind: ['Corré.', 'Sin pausa.'], craving: ['Agua.'] }, mode: 'mine', motto: 'ACERO' });
+  });
+});

@@ -30,6 +30,8 @@ export interface ProgressCardData {
   real: { x: number; y: number }[]; // x = día de misión, y = kg
   ideal: { x: number; y: number }[];
   xMax: number;
+  /** lema propio (reemplaza «SIN EXCUSAS.») */
+  motto?: string;
   /** Fecha estimada al ritmo de 7 días (opcional). */
   eta?: { text: string; tone: 'ok' | 'active' | 'alert' } | null;
   version: string;
@@ -43,6 +45,7 @@ export interface RunCardData {
   kcal: number;
   route: { lat: number; lon: number }[];
   records: string[];
+  motto?: string;
   version: string;
 }
 
@@ -86,7 +89,7 @@ function polyline(ctx: Ctx, pts: readonly XY[], color: string, width: number, da
   ctx.setLineDash([]);
 }
 
-function frame(ctx: Ctx, accent: string, date: string, version: string) {
+function frame(ctx: Ctx, accent: string, date: string, version: string, motto = 'SIN EXCUSAS.') {
   ctx.fillStyle = C.void;
   ctx.fillRect(0, 0, CARD_W, CARD_H);
   // grilla táctica tenue
@@ -111,7 +114,7 @@ function frame(ctx: Ctx, accent: string, date: string, version: string) {
   text(ctx, date, CARD_W - 90, 116, 28, C.dim, { align: 'right', spacing: 4 });
   ctx.fillStyle = C.line;
   ctx.fillRect(90, 150, CARD_W - 180, 2);
-  text(ctx, 'SIN EXCUSAS.', 90, CARD_H - 96, 30, C.ink, { weight: 800, spacing: 10 });
+  text(ctx, motto, 90, CARD_H - 96, 30, C.ink, { weight: 800, spacing: 10 });
   text(ctx, `v${version}`, CARD_W - 90, CARD_H - 96, 24, C.mute, { align: 'right', spacing: 4 });
 }
 
@@ -123,7 +126,7 @@ function stat(ctx: Ctx, label: string, value: string, x: number, y: number, colo
 export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
   const lost = d.startKg - d.currentKg;
   const good = lost > 0;
-  frame(ctx, good ? C.ok : C.alert, d.date, d.version);
+  frame(ctx, good ? C.ok : C.alert, d.date, d.version, d.motto);
 
   text(ctx, good ? 'KG PERDIDOS' : 'KG GANADOS', 90, 236, 28, C.dim, { spacing: 8 });
   text(ctx, `${good ? '−' : '+'}${Math.abs(lost).toFixed(1)}`, 82, 420, 210, good ? C.ok : C.alert, { weight: 800 });
@@ -177,7 +180,7 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
 }
 
 export function drawRunCard(ctx: Ctx, d: RunCardData) {
-  frame(ctx, C.active, d.date, d.version);
+  frame(ctx, C.active, d.date, d.version, d.motto);
   text(ctx, 'DISTANCIA', 90, 236, 28, C.dim, { spacing: 8 });
   text(ctx, d.km.toFixed(2), 82, 420, 210, C.active, { weight: 800 });
   const kmW = ctx.measureText(d.km.toFixed(2)).width;

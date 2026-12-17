@@ -1,8 +1,9 @@
 import { computePlan, type DeficitPlan } from '@/core/mission/deficit';
-import { missionMessage, type SystemMessage } from '@/core/mission/messages';
+import { missionMessage, type MessageBank, type SystemMessage } from '@/core/mission/messages';
 import { deviationKg } from '@/core/mission/trajectory';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey, daysBetween, endOfDay } from '@/core/time/dates';
+import { bankOf, phrasesStore } from './phrases';
 import { profileStore, type Profile } from './profile';
 import { latestEntry, weightsStore, type WeightEntry } from './weights';
 
@@ -23,7 +24,7 @@ export function currentWeight(profile: Profile, weights: readonly WeightEntry[])
   return latestEntry(weights)?.kg ?? profile.startWeight;
 }
 
-export function buildMission(profile: Profile, weights: readonly WeightEntry[], now: Date = new Date()): MissionView {
+export function buildMission(profile: Profile, weights: readonly WeightEntry[], now: Date = new Date(), bank?: MessageBank): MissionView {
   const today = dayKey(now);
   const currentKg = currentWeight(profile, weights);
   const weighedToday = latestEntry(weights)?.date === today;
@@ -40,13 +41,14 @@ export function buildMission(profile: Profile, weights: readonly WeightEntry[], 
     currentKg,
     weighedToday,
     daySeed: daysBetween('2000-01-01', today),
-  });
+  }, bank);
   return { profile, currentKg, plan, deviationKg: dev, accomplished, expired, message, weights, weighedToday };
 }
 
 export function useMission(): MissionView | null {
   const profile = useStore(profileStore);
   const weights = useStore(weightsStore);
+  const phrases = useStore(phrasesStore);
   if (!profile) return null;
-  return buildMission(profile, weights);
+  return buildMission(profile, weights, new Date(), bankOf(phrases));
 }

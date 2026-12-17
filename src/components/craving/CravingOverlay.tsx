@@ -10,6 +10,7 @@ import { addWater } from '@/state/days';
 import { useDiscipline } from '@/state/ledger';
 import { useMission } from '@/state/mission';
 import { photosStore } from '@/state/photos';
+import { phrasesStore, poolFor } from '@/state/phrases';
 import { setTab } from '@/state/ui';
 import { haptic } from '@/state/feedback';
 
@@ -25,6 +26,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
   const m = useMission();
   const d = useDiscipline();
   const { day1 } = useStore(photosStore);
+  const phrases = useStore(phrasesStore);
   const elapsed = Math.max(0, now.getTime() - start);
   const left = Math.max(0, CRAVING_MS - elapsed);
   const done = left === 0;
@@ -66,7 +68,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
           <div className={`h-full ${done ? 'bg-ok' : 'bg-alert'}`} style={{ width: `${Math.min(1, frac) * 100}%` }} />
         </div>
         <p className="mt-4 min-h-12 text-base font-bold uppercase leading-snug tracking-[0.06em] text-ink" aria-live="polite">
-          {done ? 'Sobreviviste. El impulso pasó. Vos seguís.' : warningAt(elapsed, log.length)}
+          {done ? 'Sobreviviste. El impulso pasó. Vos seguís.' : warningAt(elapsed, log.length, poolFor(phrases, 'craving'))}
         </p>
       </div>
 

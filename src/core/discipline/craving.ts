@@ -31,7 +31,7 @@ export const WARNINGS = [
 ] as const;
 
 /** Frase vigente: rota cada 30 s desde el inicio. */
-export const warningAt = (elapsedMs: number, seed = 0) => WARNINGS[(Math.floor(elapsedMs / 30_000) + seed) % WARNINGS.length]!;
+export const warningAt = (elapsedMs: number, seed = 0, pool: readonly string[] = WARNINGS) => pool[(Math.floor(elapsedMs / 30_000) + seed) % pool.length]!;
 
 /** Costo de ceder: km y minutos de carrera para quemar `kcal`. */
 export function cravingCost(kcal: number, kg: number) {

@@ -1,9 +1,10 @@
 import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
 import { autoDay, autoPlan, isAutoKey } from '@/core/backup/auto';
 import { buildBackup, type Backup } from '@/core/backup/backup';
-import { mergeById, mergeCravings, mergeDays, mergePhotos, mergeRecord, mergeWeights } from '@/core/backup/merge';
+import { mergeById, mergeCravings, mergeDays, mergePhotos, mergePhrases, mergeRecord, mergeWeights } from '@/core/backup/merge';
 import type { CravingState } from '@/core/discipline/craving';
 import type { RunRecord } from '@/core/run/record';
+import type { PhrasesState } from '@/core/phrases/phrases';
 import type { StrengthSet } from '@/core/strength/strength';
 import { applyReplace, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type ImportCounts, type ImportPlan, type StoreTarget } from '@/core/backup/restore';
 import { updateAllowed } from '@/core/pwa/update';
@@ -17,6 +18,7 @@ import { eventsStore } from './events';
 import { shortcutsStore, type Shortcut } from './foods';
 import { ledgerStore } from './ledger';
 import { photosStore, type PhotoState } from './photos';
+import { phrasesStore } from './phrases';
 import { profileStore } from './profile';
 import { runStore } from './run';
 import { runsStore } from './runs';
@@ -39,6 +41,7 @@ const STORES: Record<string, PersistedStore<unknown>> = {
   strength: strengthStore,
   cravings: cravingsStore,
   events: eventsStore,
+  phrases: phrasesStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {
@@ -56,6 +59,7 @@ const MERGERS: Record<string, Merger> = {
   cravings: (a, b) => mergeCravings(a as CravingState, b as CravingState),
   ledger: (a, b) => mergeRecord(a as Record<string, unknown>, b as Record<string, unknown>),
   photos: (a, b) => mergePhotos(a as PhotoState, b as PhotoState),
+  phrases: (a, b) => mergePhrases(a as PhrasesState, b as PhrasesState),
 };
 
 /** Combinar solo tiene sentido sobre una misión existente. */

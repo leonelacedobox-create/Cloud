@@ -35,3 +35,14 @@ describe('missionMessage', () => {
     expect(kmToBurn(1, 90)).toBeCloseTo(82.58, 1);
   });
 });
+
+describe('frases propias en el banner', () => {
+  it('usa el banco dado y reemplaza todos los marcadores', () => {
+    const bank = { behind: ['{kg} kg arriba. {km} km. {kg} kg no se van solos.'], ahead: ['Ventaja {kg}.'], on: ['Exacto.'] };
+    const m = missionMessage({ ...base, deviationKg: 1.25, currentKg: 90 }, bank);
+    expect(m.code).toBe('BEHIND');
+    expect(m.text).toBe(`1.3 kg arriba. ${Math.round((1.25 * 7700) / (90 * 1.036))} km. 1.3 kg no se van solos.`);
+    expect(missionMessage({ ...base, deviationKg: -0.5 }, bank).text).toBe('Ventaja 0.5.');
+    expect(missionMessage({ ...base, deviationKg: 0 }, bank).text).toBe('Exacto.');
+  });
+});

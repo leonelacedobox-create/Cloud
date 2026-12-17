@@ -16,6 +16,7 @@ import { fmtGoal } from '@/core/run/goal';
 import { PR_LABEL } from '@/components/records/prText';
 import { heldBy, runRecords } from '@/core/records/records';
 import { useStore } from '@/core/storage/persisted';
+import { mottoOf, phrasesStore } from '@/state/phrases';
 import { deleteRun, runsStore } from '@/state/runs';
 
 /** Carrera pasada: mapa negro con el recorrido, informe y parciales. */
@@ -41,6 +42,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
       kcal: Math.round(run.kcal),
       route: points,
       records: held.map((k) => PR_LABEL[k]),
+      motto: mottoOf(phrasesStore.get()),
       version: APP_VERSION,
     },
   });
