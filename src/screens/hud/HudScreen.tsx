@@ -18,6 +18,7 @@ import { ScenarioCard } from '@/components/mission/ScenarioCard';
 import { WeighCountdownCard } from '@/components/mission/WeighCountdownCard';
 import { WeekCompareCard } from '@/components/mission/WeekCompareCard';
 import { WeekendShieldBanner } from '@/components/discipline/WeekendShieldBanner';
+import { WhtrCard } from '@/components/body/WhtrCard';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -57,6 +58,7 @@ export function HudScreen() {
     debt: () => <DebtCard />,
     trend: () => <TrendIndicator points={m.weights} />,
     weekcmp: () => <WeekCompareCard m={m} />,
+    whtr: () => <WhtrCard />,
     chart: () => <WeightChart plan={m.profile} weights={m.weights} />,
     operator: () => (
       <OperatorCard

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.10 | Relación cintura/altura: índice con la última cintura y tu altura, banda de riesgo (saludable bajo 0,50, alto desde 0,60), cm que sobran para la meta, escala de colores y progreso desde la primera medición; en Peso y como módulo del HUD |
 | 0.0.9 | Registro de medidas clave: cintura, pecho, pierna y cadera en cm (una entrada por día, carga parcial, rango 20–250 validado), tabla en Peso con la última, el cambio contra la anterior y contra la primera; entra en el respaldo y en Combinar |
 | 0.0.8 | Escudo de fin de semana: de viernes a domingo el límite calórico baja 10 % y los castigos en km se duplican (rige desde el día en que se enciende, nunca para atrás); cartel en el HUD, aviso el jueves, presupuesto marcado y opción en Ajustes → Reglas de disciplina |
 | 0.0.7 | Detector de falsa baja: si el peso cae ≥1 kg (o ≥1 %) en 48 h avisa que como mucho 0,3 kg por día son grasa y el resto es agua y glucógeno que vuelve; aviso al registrar el peso (también en la bitácora) y cartel en Tendencia |
