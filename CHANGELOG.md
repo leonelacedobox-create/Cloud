@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.8 | Mensajes dinámicos agresivos según estado (atrasado/adelantado/en línea/vencida/cumplida/irreal) con kg exactos y km equivalentes; curva ideal lineal |
 | 0.0.7 | HUD: barra de progreso brutalista inicial → actual → objetivo con % exacto, retroceso en rojo y meta en verde |
 | 0.0.6 | HUD: tarjeta Estado de Misión con cuenta regresiva días/horas/minutos, día N de la misión y estado EN CURSO/VENCIDA/CUMPLIDA |
 | 0.0.5 | Algoritmo de déficit agresivo: kg/semana, % corporal, kcal/día, clasificación (moderado/agresivo/extremo/irreal) con alerta roja y fecha mínima realista |

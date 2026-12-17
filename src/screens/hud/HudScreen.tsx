@@ -1,5 +1,6 @@
 import { ReservedSlot } from '@/components/hud/ReservedSlot';
 import { Screen } from '@/components/layout/Screen';
+import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MissionStatusCard } from '@/components/mission/MissionStatusCard';
 import { PlanPanel } from '@/components/mission/PlanPanel';
 import { WeightProgressBar } from '@/components/mission/WeightProgressBar';
@@ -12,6 +13,7 @@ export function HudScreen() {
 
   return (
     <Screen title="HUD">
+      <MessageBanner msg={m.message} />
       <MissionStatusCard m={m} />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       <PlanPanel plan={m.plan} currentKg={m.currentKg} targetKg={m.profile.targetWeight} />
