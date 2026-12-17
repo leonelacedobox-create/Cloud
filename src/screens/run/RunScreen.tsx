@@ -3,6 +3,7 @@ import { Screen } from '@/components/layout/Screen';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { Button } from '@/components/ui/Button';
+import { HoldButton } from '@/components/ui/HoldButton';
 import { useReadable } from '@/core/store/store';
 import { acquireGps } from '@/state/gps';
 import { discardSession, finishSession, pauseSession, resumeSession, runStore, startSession } from '@/state/run';
@@ -22,22 +23,22 @@ export function RunScreen() {
       )}
       {s.status === 'running' && (
         <div className="grid grid-cols-2 gap-3">
-          <Button size="lg" tone="active" onClick={() => pauseSession()}>
+          <HoldButton tone="active" holdMs={1000} onConfirm={() => pauseSession()}>
             Pausar
-          </Button>
-          <Button size="lg" tone="alert" onClick={() => finishSession()}>
+          </HoldButton>
+          <HoldButton tone="alert" holdMs={2000} onConfirm={() => finishSession()}>
             Finalizar
-          </Button>
+          </HoldButton>
         </div>
       )}
       {s.status === 'paused' && (
         <div className="grid grid-cols-2 gap-3">
-          <Button size="lg" tone="ok" onClick={() => resumeSession()}>
+          <Button size="lg" tone="ok" className="h-16" onClick={() => resumeSession()}>
             Reanudar
           </Button>
-          <Button size="lg" tone="alert" onClick={() => finishSession()}>
+          <HoldButton tone="alert" holdMs={2000} onConfirm={() => finishSession()}>
             Finalizar
-          </Button>
+          </HoldButton>
         </div>
       )}
       {s.status === 'finished' && (
