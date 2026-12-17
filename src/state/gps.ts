@@ -66,6 +66,17 @@ export function checkStall(now = Date.now()): boolean {
   return true;
 }
 
+/** Reintento a mano (después de habilitar la ubicación en los ajustes): rearma la escucha sin recargar la app. */
+export function retryGps(): void {
+  if (!stop) return;
+  stop();
+  gpsStore.set((s) => ({ ...s, status: s.last ? statusFor(s.last) : 'acquiring', error: null }));
+  startWatch();
+}
+
+/** Sin GPS posible: no se puede medir una carrera (sí intervalos, que van por tiempo). */
+export const gpsBlocked = (st: GpsStatus) => st === 'denied' || st === 'insecure' || st === 'unsupported';
+
 const onVisible = () => {
   if (document.visibilityState === 'visible') checkStall();
 };

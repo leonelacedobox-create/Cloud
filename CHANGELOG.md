@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.97 | Sin GPS: no se puede iniciar una carrera que sumaría 0 km (quedan manual e intervalos), «Reintentar GPS» sin recargar y pasos para iPhone/Android |
 | 0.0.96 | Congelamiento de código. GPS móvil: hora del GPS desfasada ya no rompe ritmo ni enciende «sin señal»; perro guardián rearma el GPS si deja de entregar lecturas |
 | 0.0.95 | Auditoría de la Fase 6: arranque 870 → 707 ms con 1000 carreras, reposo 91 → 6 ms, carrera de 2 h 181 → 114 ms/s; axe 0, Lighthouse 96–97/100/100 |
 | 0.0.94 | Medianoche con la app abierta: cierre del día, aviso y contadores cambian al instante (antes hasta 1 min tarde mostrando el agua de ayer) |

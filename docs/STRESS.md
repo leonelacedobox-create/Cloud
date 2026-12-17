@@ -190,3 +190,14 @@ Desde 0.0.96 sólo entran correcciones. Revisión del camino GPS → carrera bus
 | Hora del GPS desfasada (Android/WebViews con horas o un día de diferencia, microsegundos en Firefox viejo) | Sin ritmo, parciales en 0 y «Señal GPS perdida» fijo con buena señal | Si difiere más de 30 s del reloj del teléfono, se usa la hora de recepción (`fixTime`) | GPS falso con un día de atraso: 60 lecturas, ritmo 5:33, sin cartel |
 | `watchPosition` deja de entregar (Chrome Android tras segundo plano, Safari tras bloquear) | «Sin señal» hasta salir de la pantalla, imposible en carrera | Perro guardián: con la app visible y 25 s sin lecturas, rearma la escucha. No insiste con el permiso denegado ni con la app oculta | 35 s trabado: rearma y vuelve a sumar distancia; el cartel aparece y se va |
 | Wake Lock soltado al ocultar | — | Ya se volvía a pedir al regresar (revisado) | — |
+
+## Sin GPS (0.0.97)
+
+| Caso | 0.0.96 | 0.0.97 |
+|---|---|---|
+| Permiso denegado, sin HTTPS o navegador sin GPS | Dejaba «Iniciar carrera»: sumaba tiempo con 0 km y podía guardarse así | Botón bloqueado con la razón (`aria-describedby`); quedan registro manual e intervalos, que van por tiempo |
+| Habilitar la ubicación después de negarla | Había que recargar la app | «Reintentar GPS» rearma la escucha en el acto |
+| Cómo habilitarla | Texto genérico | Pasos de iPhone o de Android según el teléfono |
+
+Verificado con Pixel 7 y iPhone 13 emulados: denegado → botón bloqueado y pasos de la plataforma → intervalos
+habilitados → se otorga el permiso → «Reintentar GPS» → «Señal fijada» y carrera habilitada, sin recargar.

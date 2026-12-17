@@ -25,7 +25,7 @@ import { useStore } from '@/core/storage/persisted';
 import { useReadable } from '@/core/store/store';
 import { summarize } from '@/core/run/summary';
 import { gpsQuality } from '@/core/run/persist';
-import { acquireGps, gpsStore } from '@/state/gps';
+import { acquireGps, gpsBlocked, gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { discardSession, finishSession, pauseSession, resumeSession, runStore, savedRunStore, startSession } from '@/state/run';
 import { deleteRun, runsStore } from '@/state/runs';
@@ -51,6 +51,7 @@ export function RunScreen() {
 
   const { runMode } = useStore(settingsStore);
   const [manual, setManual] = useState(false);
+  const noGps = runMode === 'run' && gpsBlocked(gps.status);
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
 
   return (
@@ -73,12 +74,24 @@ export function RunScreen() {
             <IntervalPicker />
           )}
           <PreRunOptions />
-          {weak && warm && (
+          {weak && warm && !gpsBlocked(gps.status) && (
             <p className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
               Señal sin fijar. Si salís ahora, perdés metros. Esperá las barras verdes.
             </p>
           )}
-          <Button size="lg" tone={runMode === 'run' ? 'ok' : 'alert'} className="h-16" onClick={() => startSession()}>
+          {noGps && (
+            <p id="no-gps" className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
+              Sin GPS no se mide la carrera: sumaría tiempo y 0 km. Registrala a mano o hacé intervalos (van por tiempo).
+            </p>
+          )}
+          <Button
+            size="lg"
+            tone={runMode === 'run' ? 'ok' : 'alert'}
+            className="h-16"
+            disabled={noGps}
+            aria-describedby={noGps ? 'no-gps' : undefined}
+            onClick={() => startSession()}
+          >
             {runMode === 'run' ? 'Iniciar carrera' : 'Iniciar intervalos'}
           </Button>
           <Button tone="ghost" onClick={() => setManual(true)}>

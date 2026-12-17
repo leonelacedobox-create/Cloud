@@ -59,10 +59,17 @@ describe('perro guardián del GPS', async () => {
     expect(gps.gpsStore.get().status).toBe('denied');
     vi.advanceTimersByTime(120_000);
     expect(watches).toBe(2); // denegado: no se insiste
+    expect(gps.gpsBlocked('denied') && gps.gpsBlocked('insecure') && gps.gpsBlocked('unsupported')).toBe(true);
+    expect(gps.gpsBlocked('unavailable') || gps.gpsBlocked('weak')).toBe(false);
+    gps.retryGps(); // habilitó la ubicación en los ajustes y tocó Reintentar
+    expect(watches).toBe(3);
+    expect(gps.gpsStore.get().status).not.toBe('denied');
+    deliver!(pos(Date.now()));
+    expect(gps.gpsStore.get().status).toBe('locked');
     release();
-    expect(cleared).toBe(2);
+    expect(cleared).toBe(3);
     vi.advanceTimersByTime(60_000);
-    expect(watches).toBe(2); // apagado: el guardián también
+    expect(watches).toBe(3); // apagado: el guardián también
     vi.useRealTimers();
   });
 });
