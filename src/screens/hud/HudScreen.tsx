@@ -1,3 +1,4 @@
+import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { ReservedSlot } from '@/components/hud/ReservedSlot';
 import { Screen } from '@/components/layout/Screen';
 import { MessageBanner } from '@/components/mission/MessageBanner';
@@ -19,10 +20,8 @@ export function HudScreen() {
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       <TrendIndicator points={m.weights} />
       <PlanPanel plan={m.plan} currentKg={m.currentKg} targetKg={m.profile.targetWeight} />
-      <div className="grid grid-cols-[96px_1fr] gap-4">
-        <ReservedSlot label="Avatar" className="aspect-square" />
-        <ReservedSlot label="Progreso" />
-      </div>
+      <OperatorCard currentKg={m.currentKg} remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)} />
+      <ReservedSlot label="Gráfico de progreso" className="h-32" />
     </Screen>
   );
 }
