@@ -186,6 +186,11 @@ html[data-vision='solar'] [class*='text-[0.625rem]'] {
 html[data-vision='solar'] [class*='text-[0.6875rem]'] {
   font-size: 0.75rem;
 }
+/* ── Rojo total (visión nocturna): rojo = luminancia ×1,8, sin verde ni azul. Filtro SVG en index.html.
+   En <html> no rompe los elementos fijos (FAB, hojas, avisos). ── */
+html[data-nightred] {
+  filter: url('#dos-nightred');
+}
 /* la letra crece: los selectores ganan lugar apretando el espaciado (no se desbordan a 320 px) */
 html[data-vision='solar'] [role='radiogroup'] > button {
   letter-spacing: 0.08em;

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.67 | Modo nocturno profundo: brillo mínimo con texto AA y colores que conservan su tono, automático desde 1 h antes de acostarte hasta las 6:30, opción rojo total de visión nocturna; selectores de 4 opciones y botones de pesaje sin desborde a 320 px |
 | 0.0.66 | Modo alto contraste solar: blanco puro, grises claros, bordes marcados y letra chica más grande sobre cualquier tema (contraste AAA verificado); atajo ☀ Sol en Correr y en la carrera en vivo |
 | 0.0.65 | Banner de misión: imagen propia arriba del HUD con nombre de operación, lema, día, kg y días que faltan; encuadre y tinte táctico (gris, rojo, ámbar, verde, color) en Ajustes |
 | 0.0.64 | Parches tácticos: 20 emblemas por hitos (peso, carrera, disciplina, fuerza, registro) con forma por rama, fecha de obtención, avance y aviso al ganarlos |

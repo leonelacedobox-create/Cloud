@@ -2,10 +2,11 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { useStore } from '@/core/storage/persisted';
 import { Segmented } from '@/components/ui/Segmented';
 import { THEMES, UI_SCALES, type ThemeId, type UiScale } from '@/core/theme/themes';
-import { VISION_MODES } from '@/core/theme/vision';
+import { nightWindow, VISION_MODES } from '@/core/theme/vision';
+import { Toggle } from '@/components/ui/Toggle';
 import { useReadable } from '@/core/store/store';
 import { setSetting, settingsStore } from '@/state/settings';
-import { scaleStore } from '@/state/theme';
+import { scaleStore, visionStore } from '@/state/theme';
 
 /** Colores de estado: iguales en todos los temas (se muestran para que se vea que no cambian). */
 const STATE = ['var(--color-alert)', 'var(--color-ok)', 'var(--color-active)'];
@@ -14,7 +15,10 @@ const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: 
 
 /** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
-  const { theme, uiScale, vision } = useStore(settingsStore);
+  const { theme, uiScale, vision, nightAuto, nightRed, bedAt } = useStore(settingsStore);
+  const live = useReadable(visionStore);
+  const win = nightWindow(bedAt);
+  const liveLabel = VISION_MODES.find((m) => m.value === live)?.label ?? live;
   // Escala efectiva: en pantallas angostas el agrandado se limita (sin contar la letra del sistema).
   const effective = Math.round(useReadable(scaleStore) * 100);
   const capped = effective < uiScale - 1;
@@ -62,7 +66,7 @@ export function ThemePanel() {
         })}
       </div>
       <p className="mb-1 mt-4 hud-label">Visión</p>
-      <div role="radiogroup" aria-label="Modo de visión" className="grid grid-cols-2 gap-2" data-vision-picker>
+      <div role="radiogroup" aria-label="Modo de visión" className="grid grid-cols-3 gap-2" data-vision-picker>
         {VISION_MODES.map((m) => {
           const on = m.value === vision;
           return (
@@ -72,10 +76,10 @@ export function ThemePanel() {
               role="radio"
               aria-checked={on}
               onClick={() => setSetting('vision', m.value)}
-              className={`min-h-16 border p-2.5 text-left ${on ? 'border-brand' : 'border-line'} ${m.value === 'solar' ? 'bg-void' : 'bg-panel'}`}
+              className={`min-h-16 min-w-0 border p-2 text-left ${on ? 'border-brand' : 'border-line'} ${m.value === 'normal' ? 'bg-panel' : 'bg-void'}`}
             >
               <span className={`block text-[0.6875rem] font-bold uppercase tracking-[0.15em] ${on ? 'text-brand' : 'text-ink'}`}>
-                {m.value === 'solar' ? '☀ ' : ''}
+                {m.value === 'solar' ? '☀ ' : m.value === 'night' ? '☾ ' : ''}
                 {m.label}
               </span>
               <span className="block text-[0.5625rem] uppercase tracking-[0.12em] text-dim">{m.hint}</span>
@@ -83,7 +87,16 @@ export function ThemePanel() {
           );
         })}
       </div>
-      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-dim">Solar: blanco puro, grises claros, bordes marcados y letra chica más grande. Atajo «☀ Sol» en Correr.</p>
+      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-dim">Solar: blanco puro y letra chica más grande (atajo «☀ Sol» en Correr). Nocturno: todo más oscuro, texto legible.</p>
+      <div className="mt-2">
+        <Toggle label="Nocturno automático" hint={`De ${win.from} a ${win.to} (1 h antes de acostarte, ${bedAt})`} on={nightAuto} onChange={(v) => setSetting('nightAuto', v)} />
+        <Toggle label="Rojo total" hint="Visión nocturna: todo en rojo, sin luz verde ni azul. Leé los textos: los colores pierden significado." on={nightRed} onChange={(v) => setSetting('nightRed', v)} />
+      </div>
+      <p className="mt-1 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-active" data-vision-live={live}>
+        Ahora: {liveLabel}
+        {live === 'night' && vision === 'normal' ? ' (automático)' : ''}
+        {live === 'night' && nightRed ? ' · rojo total' : ''}
+      </p>
       <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         Cambia la marca y los paneles. Rojo = déficit, verde = meta y ámbar = métrica activa no cambian nunca.
       </p>

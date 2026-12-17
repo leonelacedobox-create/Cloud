@@ -60,6 +60,10 @@ export interface Settings {
   bedAt: string;
   /** modo de visión sobre el tema (solar = contraste máximo a pleno sol) */
   vision: VisionMode;
+  /** pasa solo a nocturno desde 1 h antes de acostarse hasta las 6:30 */
+  nightAuto: boolean;
+  /** visión nocturna: todo en rojo (solo cuando el nocturno está activo) */
+  nightRed: boolean;
   /** banner de misión del HUD (la imagen va con las fotos) */
   bannerShow: boolean;
   bannerTitle: string;
@@ -127,6 +131,8 @@ export const DEFAULT_SETTINGS: Settings = {
   weighAt: DEFAULT_WEIGH_AT,
   bedAt: '23:00',
   vision: 'normal',
+  nightAuto: false,
+  nightRed: false,
   bannerShow: true,
   bannerTitle: '',
   bannerMotto: '',

@@ -83,7 +83,7 @@ function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
       />
       <div className="grid grid-cols-4 gap-2">
         {[-0.5, -0.1, 0.1, 0.5].map((d) => (
-          <Button key={d} tone="ghost" onClick={() => bump(d)}>
+          <Button key={d} tone="ghost" onClick={() => bump(d)} className="whitespace-nowrap px-1! tracking-[0.05em]! tabular-nums">
             {d > 0 ? '+' : '−'}
             {Math.abs(d)}
           </Button>
