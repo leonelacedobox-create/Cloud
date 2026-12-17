@@ -84,7 +84,7 @@ export function OnboardingScreen() {
             big
             inputMode="decimal"
             autoFocus
-            placeholder="00.0"
+            placeholder="00,0"
             value={cur}
             onChange={(e) => setCur(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && next()}
@@ -98,7 +98,7 @@ export function OnboardingScreen() {
             big
             inputMode="decimal"
             autoFocus
-            placeholder="00.0"
+            placeholder="00,0"
             value={tgt}
             onChange={(e) => setTgt(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && next()}

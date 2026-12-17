@@ -96,6 +96,13 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Flujo completo en el celular** (C2 v0.0.94): prueba de punta a punta de un día real en Android (Pixel 5),
+  iPhone 13 e iPhone SE emulados, con GPS falso y reloj simulado: alta con coma decimal → pesaje → comida por atajo →
+  agua → carrera de 6 min con pausa → informe «Guardada» y en disco al instante → historial y calendario → serie de
+  fuerza → exportar respaldo → recargar → restaurar en otro teléfono; axe y desbordes en cada pantalla clave. Arreglado
+  en el camino: Esc no cerraba una hoja si el foco había quedado afuera (un botón que se deshabilita lo suelta); ahora
+  cierra siempre la de más arriba. Lo que solo se ve en un teléfono real está en
+  [`docs/CHECKLIST-CELULAR.md`](docs/CHECKLIST-CELULAR.md), para recorrer antes de cada versión.
 - **Estados vacíos** (C2 v0.0.93): revisado con un alta nueva sin ningún dato, pantalla por pantalla y hoja por hoja
   (390 y 320 px): sin «NaN», «undefined» ni ceros engañosos, sin desbordes y axe limpio. El historial vacío ofrece *Salir
   a correr*; volumen semanal y km del año dicen que no hay km en vez de dibujar ejes vacíos; la deuda de sueño muestra

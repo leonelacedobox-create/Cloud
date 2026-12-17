@@ -52,7 +52,7 @@ function Form({ onDone }: { onDone: () => void }) {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Distancia" inputMode="decimal" placeholder="5.0" suffix="KM" value={km} onChange={(e) => (setKm(e.target.value), setErr(null))} />
+        <Field label="Distancia" inputMode="decimal" placeholder="5,0" suffix="KM" value={km} onChange={(e) => (setKm(e.target.value), setErr(null))} />
         <Field label="Tiempo" inputMode="numeric" placeholder="30:00" value={dur} onChange={(e) => (setDur(e.target.value), setErr(null))} />
       </div>
       <Field label="Fecha" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
