@@ -15,4 +15,5 @@ export const STORAGE_KEYS = {
   photos: `${STORAGE_PREFIX}photos`,
   days: `${STORAGE_PREFIX}days`,
   settings: `${STORAGE_PREFIX}settings`,
+  runs: `${STORAGE_PREFIX}runs`,
 } as const;

@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { addFix, finishRun, initialRun, pauseRun, resumeRun, startRun } from './engine';
+import { bestEffortMs, buildRecord, decodeRoute, parseRecord } from './record';
+import { straightRun } from './sim';
+
+const BA = { lat: -34.6, lon: -58.4 };
+
+function sampleRun() {
+  let s = startRun(initialRun(), 0);
+  for (const f of straightRun(BA, 0, 3, 600)) s = addFix(s, f); // 1.8 km
+  s = pauseRun(s, 600_000);
+  s = resumeRun(s, 700_000);
+  const last = s.points[s.points.length - 1]!;
+  for (const f of straightRun({ lat: last.lat, lon: last.lon + 0.001 }, 700_000, 4, 300)) s = addFix(s, f); // 1.2 km más rápido
+  return finishRun(s, 1_000_000);
+}
+
+describe('registro de carrera', () => {
+  it('mejor esfuerzo por ventana', () => {
+    const s = sampleRun();
+    const b1 = bestEffortMs(s.points, 1000)!;
+    expect(b1 / 1000).toBeCloseTo(250, -1); // 1 km a 4 m/s
+    expect(bestEffortMs(s.points, 5000)).toBeNull();
+  });
+
+  it('comprime la ruta y la reconstruye fiel', () => {
+    const s = sampleRun();
+    const r = buildRecord(s, 80, 'x');
+    expect(r.route).toHaveLength(2); // dos tramos
+    const pts = decodeRoute(r.route);
+    expect(pts.length).toBeLessThan(10); // rectas → casi todo se simplifica
+    expect(pts[pts.length - 1]!.d).toBeCloseTo(s.distanceM, -1);
+    expect(JSON.stringify(r).length).toBeLessThan(1000);
+    expect(r.splitsMs).toHaveLength(3);
+  });
+
+  it('valida al parsear', () => {
+    const r = buildRecord(sampleRun(), 80, 'x');
+    expect(parseRecord(JSON.parse(JSON.stringify(r)))).toEqual(r);
+    expect(parseRecord({ id: 'x' })).toBeNull();
+  });
+});

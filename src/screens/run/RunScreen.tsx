@@ -22,7 +22,9 @@ import { useReadable } from '@/core/store/store';
 import { summarize } from '@/core/run/summary';
 import { acquireGps, gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
-import { discardSession, finishSession, pauseSession, resumeSession, runStore, startSession } from '@/state/run';
+import { discardSession, finishSession, pauseSession, resumeSession, runStore, savedRunStore, startSession } from '@/state/run';
+import { deleteRun } from '@/state/runs';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { setSetting, settingsStore } from '@/state/settings';
 
 export function RunScreen() {
@@ -174,15 +176,30 @@ function SurvivalButton({ on, state }: { on: boolean; state: WakeState }) {
 
 function Finished() {
   const s = useReadable(runStore);
+  const saved = useReadable(savedRunStore);
   const kg = useMission()?.currentKg ?? 80;
   return (
     <>
       <RunSummaryCard sum={summarize(s, kg)} />
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
+      <p className={`text-center text-[11px] font-bold uppercase tracking-[0.2em] ${saved ? 'text-ok' : 'text-alert'}`}>
+        {saved ? '✔ Guardada en el historial' : 'Muy corta: no se guardó'}
+      </p>
       <Button size="lg" tone="ghost" onClick={discardSession}>
         Cerrar informe
       </Button>
+      {saved && (
+        <ConfirmButton
+          onConfirm={() => {
+            deleteRun(saved);
+            discardSession();
+          }}
+          armedLabel="Se borra del historial. Confirmá"
+        >
+          Eliminar esta carrera
+        </ConfirmButton>
+      )}
     </>
   );
 }

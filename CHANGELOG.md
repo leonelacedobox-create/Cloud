@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.31 | Cada carrera se guarda sola al finalizar con su ruta GPS (Douglas-Peucker 3 m + polyline delta lat/lon/tiempo, ~80% menos espacio), parciales, mejor 1K/5K; lista en Historial y opción de eliminar |
 | 0.0.30 | Modo Supervivencia: Wake Lock API mantiene la pantalla encendida durante la carrera, se re-adquiere al volver a la app, indicador ON/OFF/no soportado |
 | 0.0.29 | Entrenamiento de intervalos/sprints: presets (1′/1′, 30″/30″, 2′/1′, Tabata), trabajo/descanso/rondas ajustables, timer gigante rojo/verde, cuenta regresiva de 3 pitidos y aviso de voz/vibración en cada fase |
 | 0.0.28 | Parciales km a km al terminar: ritmo por km, barra relativa, mejor en verde/peor en rojo, diferencia vs promedio, tramo parcial final y racha de km acelerando |

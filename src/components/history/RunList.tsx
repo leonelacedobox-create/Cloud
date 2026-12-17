@@ -1,0 +1,33 @@
+import { HudFrame } from '@/components/hud/HudFrame';
+import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
+import type { RunRecord } from '@/core/run/record';
+import { fmtDay } from '@/core/time/dates';
+
+/** Lista de carreras guardadas, más reciente arriba. */
+export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?: (id: string) => void }) {
+  const list = [...runs].reverse();
+  const totalKm = runs.reduce((a, r) => a + r.distanceM, 0) / 1000;
+  return (
+    <HudFrame label={`Carreras · ${runs.length} · ${totalKm.toFixed(1)} km`} accent="line">
+      {list.length === 0 && <p className="text-xs uppercase tracking-[0.2em] text-dim">Sin carreras. El historial no se llena solo.</p>}
+      <ul>
+        {list.map((r) => (
+          <li key={r.id} className="border-b border-line last:border-b-0">
+            <button type="button" onClick={() => onOpen?.(r.id)} className="flex w-full items-center gap-3 py-3 text-left active:bg-void">
+              <span className="w-20 shrink-0">
+                <span className="block text-[11px] tracking-[0.05em] text-dim">{fmtDay(r.date).slice(0, 5)}</span>
+                <span className="block text-[9px] uppercase tracking-[0.2em] text-mute">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
+              </span>
+              <span className="flex-1 text-xl font-bold tabular-nums">
+                {fmtKm(r.distanceM)}
+                <span className="ml-1 text-[10px] text-dim">KM</span>
+              </span>
+              <span className="w-16 text-right text-xs tabular-nums text-active">{fmtPace(r.avgPaceS)}</span>
+              <span className="w-16 text-right text-xs tabular-nums text-dim">{fmtDuration(r.durationMs)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </HudFrame>
+  );
+}
