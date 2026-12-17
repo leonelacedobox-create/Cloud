@@ -1,13 +1,16 @@
-import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { ReportBody } from '@/components/mission/ReportBody';
 import { Sheet } from '@/components/ui/Sheet';
+import { DateJump } from './DateJump';
 import type { CellState } from '@/core/discipline/heatmap';
 import { monthLabel, monthOf, monthView, shiftMonth, WEEKDAY_NAMES, WEEKDAYS, type MonthCell, type MonthKey } from '@/core/history/month';
+import { stepDay } from '@/core/history/jump';
 import { fmtDuration, fmtSpeed, speedUnitLabel } from '@/core/run/format';
 import { useStore } from '@/core/storage/persisted';
+import { useReadable } from '@/core/store/store';
 import { onDate } from '@/core/time/byDate';
 import { dayKey, fmtDay, parseDayKey, type DayKey } from '@/core/time/dates';
+import { calendarStore, closeDay, openDay, showMonth } from '@/state/calendar';
 import { missionStartDay, useDiscipline } from '@/state/ledger';
 import { reportFor } from '@/state/report';
 import { runsStore } from '@/state/runs';
@@ -55,16 +58,36 @@ function cellLabel(c: MonthCell): string {
 }
 
 /** Detalle de un día: su reporte de campo y sus carreras. */
-function DaySheet({ day, onClose, onOpen }: { day: DayKey; onClose: () => void; onOpen: (id: string) => void }) {
+function DaySheet({ day, min, onClose, onOpen }: { day: DayKey; min: DayKey; onClose: () => void; onOpen: (id: string) => void }) {
   const d = useDiscipline();
   const runs = useStore(runsStore);
   const { speedUnit } = useStore(settingsStore);
   const today = dayKey();
   const r = d ? reportFor(d, day, today) : null;
   const list = onDate(runs, day);
+  const prev = stepDay(day, -1, min, today);
+  const next = stepDay(day, 1, min, today);
+  const step = 'flex min-h-11 flex-1 items-center justify-center border border-line px-2 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-ink active:bg-void disabled:opacity-30';
   return (
     <Sheet open title={`${weekday(day)} ${fmtDay(day)}`} onClose={onClose} tone={r?.report.status === 'ok' ? 'ok' : r?.report.status === 'fail' || r?.report.status === 'risk' ? 'alert' : 'brand'}>
-      <div data-day-sheet={day}>
+      {/* ← → recorren los días sin cerrar la hoja */}
+      <div
+        data-day-sheet={day}
+        onKeyDown={(e) => {
+          const to = e.key === 'ArrowLeft' ? prev : e.key === 'ArrowRight' ? next : null;
+          if (!to || (e.target as HTMLElement).closest('input, textarea')) return;
+          e.preventDefault();
+          openDay(to);
+        }}
+      >
+        <div className="mb-3 flex gap-2">
+          <button type="button" disabled={!prev} onClick={() => prev && openDay(prev)} aria-label="Día anterior" className={step}>
+            ‹ Anterior
+          </button>
+          <button type="button" disabled={!next} onClick={() => next && openDay(next)} aria-label="Día siguiente" className={step}>
+            Siguiente ›
+          </button>
+        </div>
         {r ? <ReportBody rep={r.report} date={fmtDay(day)} live={day === today} /> : <p className="text-xs uppercase tracking-[0.12em] text-dim">Antes de la misión: sin veredicto.</p>}
         {list.length > 0 && (
           <div className="mt-4">
@@ -95,123 +118,124 @@ function DaySheet({ day, onClose, onOpen }: { day: DayKey; onClose: () => void; 
   );
 }
 
-/** mes a la vista mientras dure la sesión: volver de una carrera no te tira al mes actual */
-let remembered: MonthKey | null = null;
-
 /** Calendario mensual: cada día con su veredicto, los km y el pesaje; tocar abre el detalle. */
 export function MonthCalendar({ onOpen }: { onOpen: (runId: string) => void }) {
   const d = useDiscipline();
   const runs = useStore(runsStore);
   const weights = useStore(weightsStore);
   const today = dayKey();
-  const [picked, setPicked] = useState<MonthKey>(() => remembered ?? monthOf(today));
-  const [sel, setSel] = useState<DayKey | null>(null);
+  // en memoria y fuera del componente: volver de una carrera no te tira al mes actual, y se puede saltar desde otra pantalla
+  const nav = useReadable(calendarStore);
   if (!d) return null;
   const start = missionStartDay(d.src.profile);
-  const firsts = [start, runs[0]?.date, weights[0]?.date].filter((x): x is string => !!x).sort();
-  const minMonth = monthOf(firsts[0] ?? today);
+  const minDay = [start, runs[0]?.date, weights[0]?.date].filter((x): x is string => !!x).sort()[0] ?? today;
+  const minMonth = monthOf(minDay);
   const maxMonth = monthOf(today);
   const clamp = (m: MonthKey) => (m < minMonth ? minMonth : m > maxMonth ? maxMonth : m);
-  const month = clamp(picked);
+  const month = clamp(nav.month ?? maxMonth);
+  const sel = nav.day && nav.day >= minDay && nav.day <= today ? nav.day : null;
   const v = monthView(month, { ledger: d.ledger, today, start, runs, weights });
   const s = v.stats;
   const accent = s.rate === null ? 'line' : s.rate >= 0.8 ? 'ok' : s.rate >= 0.5 ? 'active' : 'alert';
-  const go = (n: number) => setPicked((remembered = clamp(shiftMonth(month, n))));
+  const go = (n: number) => showMonth(clamp(shiftMonth(month, n)));
 
   return (
-    <HudFrame label="Calendario" accent={accent}>
-      <div className="flex items-center justify-between gap-2">
-        <button type="button" onClick={() => go(-1)} disabled={month <= minMonth} aria-label="Mes anterior" className="flex size-11 items-center justify-center border border-line text-lg text-ink disabled:opacity-30">
-          ‹
-        </button>
-        <p className="text-center text-sm font-black uppercase tracking-[0.15em] text-ink" aria-live="polite" data-month={month}>
-          {monthLabel(month)}
-        </p>
-        <button type="button" onClick={() => go(1)} disabled={month >= maxMonth} aria-label="Mes siguiente" className="flex size-11 items-center justify-center border border-line text-lg text-ink disabled:opacity-30">
-          ›
-        </button>
-      </div>
+    <>
+      <DateJump start={start} min={minDay} />
+      <HudFrame label="Calendario" accent={accent}>
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => go(-1)} disabled={month <= minMonth} aria-label="Mes anterior" className="flex size-11 items-center justify-center border border-line text-lg text-ink disabled:opacity-30">
+            ‹
+          </button>
+          <p className="text-center text-sm font-black uppercase tracking-[0.15em] text-ink" aria-live="polite" data-month={month}>
+            {monthLabel(month)}
+          </p>
+          <button type="button" onClick={() => go(1)} disabled={month >= maxMonth} aria-label="Mes siguiente" className="flex size-11 items-center justify-center border border-line text-lg text-ink disabled:opacity-30">
+            ›
+          </button>
+        </div>
 
-      <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center" data-month-stats>
-        <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
-          <dt className="text-[0.5625rem] uppercase text-dim">Cumplidos</dt>
-          <dd className="text-sm font-bold tabular-nums text-ok">{s.ok}</dd>
-        </div>
-        <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
-          <dt className="text-[0.5625rem] uppercase text-dim">Fallidos</dt>
-          <dd className={`text-sm font-bold tabular-nums ${s.fail ? 'text-alert' : 'text-dim'}`}>{s.fail}</dd>
-        </div>
-        <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
-          <dt className="text-[0.5625rem] uppercase text-dim">Km</dt>
-          <dd className="text-sm font-bold tabular-nums text-active">{kmShort(s.km)}</dd>
-        </div>
-        <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
-          <dt className="text-[0.5625rem] uppercase text-dim">Peso</dt>
-          <dd className={`text-sm font-bold tabular-nums ${s.kgDelta === null ? 'text-dim' : s.kgDelta < 0 ? 'text-ok' : s.kgDelta > 0 ? 'text-alert' : 'text-ink'}`}>
-            {s.kgDelta === null ? '—' : `${s.kgDelta > 0 ? '+' : s.kgDelta < 0 ? '−' : ''}${n1(Math.abs(s.kgDelta))}`}
-          </dd>
-        </div>
-      </dl>
-
-      <div className="mt-3 grid grid-cols-7 gap-1" role="group" aria-label={`Días de ${monthLabel(month)}`}>
-        {WEEKDAYS.map((w, i) => (
-          <span key={i} aria-hidden className="pb-0.5 text-center text-[0.5625rem] font-bold uppercase text-dim">
-            {w}
-          </span>
-        ))}
-        {v.weeks.map((row) => (
-          <div key={row[0]!.day} className="contents">
-            {row.map((c) =>
-              !c.inMonth ? (
-                <span key={c.day} aria-hidden className="h-12" />
-              ) : (
-                <span key={c.day} className="min-w-0">
-                  <button
-                    type="button"
-                    disabled={c.state === 'future'}
-                    onClick={() => setSel(c.day)}
-                    aria-label={cellLabel(c)}
-                    data-cell={c.day}
-                    data-state={c.state}
-                    className={`flex h-12 w-full min-w-0 flex-col items-start justify-between border px-0.5 py-0.5 ${CELL[c.state]}`}
-                  >
-                    <span className="flex w-full items-start justify-between leading-none">
-                      <span className="text-xs font-bold tabular-nums">{Number(c.day.slice(8))}</span>
-                      <span aria-hidden className="text-[0.5625rem] font-bold">
-                        {GLYPH[c.state]}
-                      </span>
-                    </span>
-                    <span className="flex w-full min-w-0 items-end justify-between gap-0.5 text-[0.5625rem] font-bold leading-none tabular-nums">
-                      <span aria-hidden className={c.kg !== null ? 'mb-px size-1.5 shrink-0 bg-current' : ''} />
-                      {c.km > 0 && <span className="truncate">{kmShort(c.km)}</span>}
-                    </span>
-                  </button>
-                </span>
-              ),
-            )}
+        <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center" data-month-stats>
+          <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
+            <dt className="text-[0.5625rem] uppercase text-dim">Cumplidos</dt>
+            <dd className="text-sm font-bold tabular-nums text-ok">{s.ok}</dd>
           </div>
-        ))}
-      </div>
+          <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
+            <dt className="text-[0.5625rem] uppercase text-dim">Fallidos</dt>
+            <dd className={`text-sm font-bold tabular-nums ${s.fail ? 'text-alert' : 'text-dim'}`}>{s.fail}</dd>
+          </div>
+          <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
+            <dt className="text-[0.5625rem] uppercase text-dim">Km</dt>
+            <dd className="text-sm font-bold tabular-nums text-active">{kmShort(s.km)}</dd>
+          </div>
+          <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
+            <dt className="text-[0.5625rem] uppercase text-dim">Peso</dt>
+            <dd className={`text-sm font-bold tabular-nums ${s.kgDelta === null ? 'text-dim' : s.kgDelta < 0 ? 'text-ok' : s.kgDelta > 0 ? 'text-alert' : 'text-ink'}`}>
+              {s.kgDelta === null ? '—' : `${s.kgDelta > 0 ? '+' : s.kgDelta < 0 ? '−' : ''}${n1(Math.abs(s.kgDelta))}`}
+            </dd>
+          </div>
+        </dl>
 
-      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[0.5625rem] uppercase tracking-[0.1em] text-dim" aria-label="Referencias">
-        {LEGEND.map((l) => (
-          <li key={l.s} className="flex items-center gap-1.5">
-            <span aria-hidden className={`flex size-3.5 items-center justify-center border text-[0.5rem] font-bold leading-none ${CELL[l.s]}`}>
-              {GLYPH[l.s]}
+        <div className="mt-3 grid grid-cols-7 gap-1" role="group" aria-label={`Días de ${monthLabel(month)}`}>
+          {WEEKDAYS.map((w, i) => (
+            <span key={i} aria-hidden className="pb-0.5 text-center text-[0.5625rem] font-bold uppercase text-dim">
+              {w}
             </span>
-            {l.label}
+          ))}
+          {v.weeks.map((row) => (
+            <div key={row[0]!.day} className="contents">
+              {row.map((c) =>
+                !c.inMonth ? (
+                  <span key={c.day} aria-hidden className="h-12" />
+                ) : (
+                  <span key={c.day} className="min-w-0">
+                    <button
+                      type="button"
+                      disabled={c.state === 'future'}
+                      onClick={() => openDay(c.day)}
+                      aria-label={cellLabel(c)}
+                      data-cell={c.day}
+                      data-state={c.state}
+                      className={`flex h-12 w-full min-w-0 flex-col items-start justify-between border px-0.5 py-0.5 ${CELL[c.state]}`}
+                    >
+                      <span className="flex w-full items-start justify-between leading-none">
+                        <span className="text-xs font-bold tabular-nums">{Number(c.day.slice(8))}</span>
+                        <span aria-hidden className="text-[0.5625rem] font-bold">
+                          {GLYPH[c.state]}
+                        </span>
+                      </span>
+                      <span className="flex w-full min-w-0 items-end justify-between gap-0.5 text-[0.5625rem] font-bold leading-none tabular-nums">
+                        <span aria-hidden className={c.kg !== null ? 'mb-px size-1.5 shrink-0 bg-current' : ''} />
+                        {c.km > 0 && <span className="truncate">{kmShort(c.km)}</span>}
+                      </span>
+                    </button>
+                  </span>
+                ),
+              )}
+            </div>
+          ))}
+        </div>
+
+        <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[0.5625rem] uppercase tracking-[0.1em] text-dim" aria-label="Referencias">
+          {LEGEND.map((l) => (
+            <li key={l.s} className="flex items-center gap-1.5">
+              <span aria-hidden className={`flex size-3.5 items-center justify-center border text-[0.5rem] font-bold leading-none ${CELL[l.s]}`}>
+                {GLYPH[l.s]}
+              </span>
+              {l.label}
+            </li>
+          ))}
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden className="size-1.5 bg-ink" /> Pesaje
           </li>
-        ))}
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden className="size-1.5 bg-ink" /> Pesaje
-        </li>
-        <li>N = km corridos</li>
-      </ul>
-      <p className="mt-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">
-        {s.runs} {s.runs === 1 ? 'salida' : 'salidas'} · {s.weighs} {s.weighs === 1 ? 'pesaje' : 'pesajes'}
-        {s.rate !== null && ` · ${Math.round(s.rate * 100)} % cumplido`}
-      </p>
-      {sel && <DaySheet day={sel} onClose={() => setSel(null)} onOpen={onOpen} />}
-    </HudFrame>
+          <li>N = km corridos</li>
+        </ul>
+        <p className="mt-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">
+          {s.runs} {s.runs === 1 ? 'salida' : 'salidas'} · {s.weighs} {s.weighs === 1 ? 'pesaje' : 'pesajes'}
+          {s.rate !== null && ` · ${Math.round(s.rate * 100)} % cumplido`}
+        </p>
+        {sel && <DaySheet day={sel} min={minDay} onClose={closeDay} onOpen={onOpen} />}
+      </HudFrame>
+    </>
   );
 }

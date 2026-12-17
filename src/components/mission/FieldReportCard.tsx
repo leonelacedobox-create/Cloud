@@ -8,6 +8,7 @@ import { reportText, type ReportStatus } from '@/core/report/fieldReport';
 import type { CardSpec } from '@/core/share/cards';
 import { useStore } from '@/core/storage/persisted';
 import { addDays, dayKey, fmtDay } from '@/core/time/dates';
+import { jumpToDay } from '@/state/calendar';
 import { useDiscipline } from '@/state/ledger';
 import { notify } from '@/state/notify';
 import { mottoOf, phrasesStore } from '@/state/phrases';
@@ -79,6 +80,9 @@ export function FieldReportCard() {
             }}
           >
             Copiar
+          </Button>
+          <Button tone="ghost" className="col-span-2 px-2 tracking-[0.12em]" onClick={() => jumpToDay(r.day)}>
+            Ver en el calendario ›
           </Button>
         </div>
       </div>
