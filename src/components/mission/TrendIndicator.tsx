@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { IconArrowDown, IconArrowUp, IconFlat } from '@/components/icons/Icons';
 import { trend, type Point } from '@/core/mission/trend';
+import { falseDrop, falseDropText } from '@/core/mission/falseDrop';
 
 const fmt = (d: number | null) => (d === null ? '—' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d).toFixed(1)} KG`);
 const tone = (d: number | null) => (d === null ? 'text-dim' : d > 0.05 ? 'text-alert' : d < -0.05 ? 'text-ok' : 'text-active');
@@ -33,6 +34,16 @@ export function TrendIndicator({ points }: { points: readonly Point[] }) {
           </div>
         </dl>
       </div>
+      {(() => {
+        const f = falseDrop(points);
+        if (!f) return null;
+        const t = falseDropText(f);
+        return (
+          <p className="mt-3 border border-active bg-active/10 p-2 text-xs font-semibold uppercase leading-relaxed tracking-[0.06em] text-active">
+            <b className="tracking-[0.15em]">⚠ {t.title}.</b> <span className="text-ink">{t.body}</span>
+          </p>
+        );
+      })()}
       {dir === 'up' && (
         <p className="mt-3 border border-alert bg-alert/10 p-2 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
           ⚠ Subiste. Hoy: déficit total y carrera obligatoria.

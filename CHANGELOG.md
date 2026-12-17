@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.7 | Detector de falsa baja: si el peso cae ≥1 kg (o ≥1 %) en 48 h avisa que como mucho 0,3 kg por día son grasa y el resto es agua y glucógeno que vuelve; aviso al registrar el peso (también en la bitácora) y cartel en Tendencia |
 | 0.0.6 | Comparador brutal de semana: promedio de pesajes de esta semana (lunes a hoy) contra la semana pasada, con veredicto Avance real / Estancado / Retroceso (umbral 200 g) y contraste con el ritmo exigido por el plan; nuevo módulo del HUD |
 | 0.0.5 | Cuenta regresiva de pesaje: hora fija configurable en Ajustes (por defecto 07:30), módulo del HUD con lo que falta (ámbar), vencido (rojo, con botón para registrar) o hecho (verde, próximo mañana); alerta diaria una sola vez por día cuando se pasa la hora sin pesaje, también en la bitácora |
 | 0.0.4 | Calculadora de deuda calórica: el exceso del día se traduce en km de trote y minutos a tu ritmo habitual (promedio de tus últimas carreras, o 7:00/km si no hay); calculadora «antes de comerlo» en el presupuesto calórico con atajos de 150 a 800 kcal |

@@ -6,7 +6,8 @@ import { parseDecimal } from '@/core/format/number';
 import { validateWeight } from '@/core/mission/validate';
 import { dayKey } from '@/core/time/dates';
 import { notify } from '@/state/notify';
-import { logWeight } from '@/state/weights';
+import { falseDrop, falseDropText } from '@/core/mission/falseDrop';
+import { logWeight, weightsStore } from '@/state/weights';
 
 interface Props {
   open: boolean;
@@ -41,6 +42,8 @@ function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
       title: `Peso registrado · ${kg.toFixed(1)} kg`,
       body: d === 0 ? 'Sin cambios. Apretá el déficit.' : d > 0 ? `+${d.toFixed(1)} kg. Hoy: déficit total y carrera.` : `−${Math.abs(d).toFixed(1)} kg. Seguí así.`,
     });
+    const f = falseDrop(weightsStore.get());
+    if (f && f.to === dayKey()) notify({ key: 'falsedrop', tone: 'active', log: true, quiet: true, ms: 12_000, ...falseDropText(f) });
     onDone();
   };
 
