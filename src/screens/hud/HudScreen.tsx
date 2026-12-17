@@ -43,6 +43,7 @@ import { StrengthCard } from '@/components/strength/StrengthCard';
 import { TrainingCard } from '@/components/training/TrainingCard';
 import { Reto100Card } from '@/components/strength/Reto100Card';
 import { LoadCard } from '@/components/training/LoadCard';
+import { PlanCard } from '@/components/training/PlanCard';
 import { StepsCard } from '@/components/body/StepsCard';
 import { MonthKmCard } from '@/components/run/MonthKmCard';
 
@@ -59,6 +60,7 @@ export function HudScreen() {
   const modules: Record<HudModuleId, () => ReactNode> = {
     deviation: () => <DeviationCard m={m} />,
     weighin: () => <WeighCountdownCard />,
+    plan: () => <PlanCard />,
     predictor: () => !m.accomplished && <PredictorCard m={m} />,
     projection: () => !m.accomplished && <ProjectionCard m={m} />,
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,

@@ -6,6 +6,7 @@
 export const HUD_MODULES = [
   { id: 'deviation', label: 'Desvío de misión', locked: true },
   { id: 'weighin', label: 'Cuenta regresiva de pesaje' },
+  { id: 'plan', label: 'Plan semanal' },
   { id: 'predictor', label: 'Predicción' },
   { id: 'projection', label: 'Proyección 30/60/90' },
   { id: 'scenario', label: 'Simulador' },

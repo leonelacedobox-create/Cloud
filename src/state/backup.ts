@@ -29,6 +29,7 @@ import { runsStore } from './runs';
 import { settingsStore } from './settings';
 import { strengthStore } from './strength';
 import { workoutsStore } from './workouts';
+import { planStore } from './plan';
 import type { Workout } from '@/core/training/workout';
 import { uiStore } from './ui';
 import { weightsStore, type WeightEntry } from './weights';
@@ -51,6 +52,7 @@ const STORES: Record<string, PersistedStore<unknown>> = {
   campaign: campaignStore,
   measures: measuresStore,
   workouts: workoutsStore,
+  plan: planStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {

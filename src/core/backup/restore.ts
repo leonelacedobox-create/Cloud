@@ -23,6 +23,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   campaign: 'Campaña',
   measures: 'Medidas',
   workouts: 'Sesiones de entrenamiento',
+  plan: 'Plan semanal',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 

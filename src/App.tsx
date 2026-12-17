@@ -20,6 +20,7 @@ import { daysStore } from '@/state/days';
 import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { workoutsStore } from '@/state/workouts';
+import { ensureWeekPlan } from '@/state/plan';
 import { syncLedger } from '@/state/ledger';
 import { bootAudit } from '@/state/audit';
 import { armShield, settingsStore } from '@/state/settings';
@@ -50,6 +51,11 @@ export function App({ boot }: { boot: BootRecord | null }) {
   useEffect(() => {
     if (profile) armShield(today);
   }, [profile, today, settings.weekendShield, settings.autoAdjust]);
+  // plan de la semana: se arma solo al empezar cada semana (lunes) o en la primera apertura
+  const hasProfile = !!profile;
+  useEffect(() => {
+    if (hasProfile) ensureWeekPlan(today);
+  }, [hasProfile, today]);
   useEffect(() => {
     const t = setTimeout(() => bootAudit(), 2500);
     return () => clearTimeout(t);
