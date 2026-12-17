@@ -1,5 +1,7 @@
 import { useReadable } from '@/core/store/store';
+import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, currentPace, elapsedMs } from '@/core/run/engine';
+import { useMission } from '@/state/mission';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
 import { useNow } from '@/core/time/useNow';
 import { gpsStore } from '@/state/gps';
@@ -25,6 +27,8 @@ export function LiveRunHud() {
   const now = useNow(500).getTime();
   const el = s.status === 'finished' ? s.activeMs : elapsedMs(s, now);
   const paused = s.status === 'paused';
+  const kg = useMission()?.currentKg ?? 80;
+  const kcal = kcalFromTrack(s.points, kg);
 
   return (
     <section className={`border bg-panel p-4 ${paused ? 'border-active' : 'border-line'}`}>
@@ -41,14 +45,10 @@ export function LiveRunHud() {
         <Big label="Tiempo" value={fmtDuration(el)} size="text-5xl" />
         <Big label="Ritmo actual" value={fmtPace(s.status === 'running' ? currentPace(s.points) : null)} unit="/KM" size="text-5xl" tone="text-active" />
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-3">
-        <Big label="Ritmo prom." value={fmtPace(avgPace(s.distanceM, el))} unit="/KM" size="text-2xl" />
-        <Big
-          label="GPS ok / desc."
-          value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`}
-          size="text-2xl"
-          tone="text-dim"
-        />
+      <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-3">
+        <Big label="Ritmo prom." value={fmtPace(avgPace(s.distanceM, el))} size="text-2xl" />
+        <Big label="Kcal" value={String(Math.round(kcal))} size="text-2xl" tone="text-ok" />
+        <Big label="GPS ok/desc" value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`} size="text-2xl" tone="text-dim" />
       </div>
     </section>
   );
