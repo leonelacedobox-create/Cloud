@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useReadable } from '@/core/store/store';
 import { getLocalStorage, type StorageLike } from './localStore';
 
 /**
@@ -107,7 +107,7 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
 
 /** Suscripción React al store completo. */
 export function useStore<T>(store: PersistedStore<T>): T {
-  return useSyncExternalStore(store.subscribe, store.get, store.get);
+  return useReadable(store);
 }
 
 /** Borra todos los stores registrados (reset total del dispositivo). */

@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.16 | Pantalla Correr: integración watchPosition con permisos, estados (buscando/débil/fijada/denegado/HTTPS), barras de señal, precisión y edad de lectura |
 | 0.0.15 | Refactor: utilidades tipográficas hud-label/hud-caption, HUD limpio ordenado por urgencia (plan y metabolismo pasan a Peso), scroll vuelve arriba al cambiar de pestaña, imports ordenados |
 | 0.0.14 | Barra de Presupuesto Calórico de Hoy (límite + entreno − comido), excedente en rojo con km para pagarlo, registro rápido de kcal; log diario persistente |
 | 0.0.13 | Metabolismo: IMC con categoría, TMB Mifflin-St Jeor, mantenimiento, límite diario estricto con piso y km diarios obligatorios si el piso no alcanza; biometría en onboarding y editable |
