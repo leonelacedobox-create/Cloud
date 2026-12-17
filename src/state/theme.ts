@@ -60,6 +60,7 @@ export function startTheme() {
   const sync = () => {
     const s = settingsStore.get();
     const v = effectiveVision(s.vision, s.nightAuto, new Date(), s.bedAt);
+    document.documentElement.dataset.text = s.textSize;
     const key = `${s.theme}|${v}|${s.nightRed}|${s.accent}`;
     if (key === applied) return;
     applied = key;

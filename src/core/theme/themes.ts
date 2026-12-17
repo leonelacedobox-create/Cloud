@@ -30,6 +30,18 @@ export const UI_SCALES = [100, 115, 130] as const;
 export type UiScale = (typeof UI_SCALES)[number];
 export const isUiScale = (v: unknown): v is UiScale => UI_SCALES.includes(v as UiScale);
 
+/**
+ * Letra: piso de tamaño para el texto chico (rótulos de 9–11 px), aparte de la escala general.
+ * Grande: nada por debajo de 11 px; extra grande: nada por debajo de 12 px y el texto chico a 14 px.
+ */
+export const TEXT_SIZES = [
+  { value: 'normal', label: 'Normal', min: 9 },
+  { value: 'grande', label: 'Grande', min: 11 },
+  { value: 'extra', label: 'Extra grande', min: 12 },
+] as const;
+export type TextSize = (typeof TEXT_SIZES)[number]['value'];
+export const isTextSize = (v: unknown): v is TextSize => TEXT_SIZES.some((t) => t.value === v);
+
 /** Variables CSS que fija cada tema (las mismas que define @theme en index.css). */
 export const themeVars = (t: Theme): Record<string, string> => ({
   '--color-brand': t.brand,

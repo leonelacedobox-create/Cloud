@@ -1,7 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { useStore } from '@/core/storage/persisted';
 import { Segmented } from '@/components/ui/Segmented';
-import { THEMES, UI_SCALES, type ThemeId, type UiScale } from '@/core/theme/themes';
+import { TEXT_SIZES, THEMES, UI_SCALES, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { nightWindow, VISION_MODES } from '@/core/theme/vision';
 import { ACCENTS } from '@/core/theme/accents';
 import { themeOf } from '@/core/theme/themes';
@@ -17,7 +17,7 @@ const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: 
 
 /** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
-  const { theme, uiScale, vision, nightAuto, nightRed, bedAt, accent } = useStore(settingsStore);
+  const { theme, uiScale, vision, nightAuto, nightRed, bedAt, accent, textSize } = useStore(settingsStore);
   const live = useReadable(visionStore);
   const win = nightWindow(bedAt);
   const liveLabel = VISION_MODES.find((m) => m.value === live)?.label ?? live;
@@ -32,6 +32,12 @@ export function ThemePanel() {
         Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.
         {capped && <span className="text-active"> En esta pantalla se aplica {effective}% para que nada se corte.</span>}
       </p>
+      <p className="mb-1 hud-label">Letra</p>
+      <Segmented full label="Tamaño de letra" value={textSize} options={TEXT_SIZES} onChange={(v) => setSetting('textSize', v)} />
+      <div className="mb-3 mt-2 border border-line bg-void p-2" data-text-preview={textSize}>
+        <p className="text-[0.5625rem] uppercase tracking-[0.2em] text-dim">Rótulo chico · mínimo {TEXT_SIZES.find((t) => t.value === textSize)?.min} px</p>
+        <p className="text-xs uppercase tracking-[0.12em] text-ink">Texto de detalle: así se leen las tarjetas.</p>
+      </div>
       <p className="mb-1 hud-label">Tema</p>
       <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
         {THEMES.map((t) => {

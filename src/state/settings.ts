@@ -1,3 +1,4 @@
+import { isTextSize, type TextSize } from '@/core/theme/themes';
 import { isAccentId, type AccentId } from '@/core/theme/accents';
 import { isVisionMode, type VisionMode } from '@/core/theme/vision';
 import { BANNER_MOTTO_MAX, BANNER_TITLE_MAX, cleanBannerText, isBannerTint, type BannerTint } from '@/core/hud/banner';
@@ -63,6 +64,8 @@ export interface Settings {
   vision: VisionMode;
   /** color de marca aparte del tema («theme» = el del tema) */
   accent: AccentId;
+  /** piso de tamaño de la letra chica */
+  textSize: TextSize;
   /** pasa solo a nocturno desde 1 h antes de acostarse hasta las 6:30 */
   nightAuto: boolean;
   /** visión nocturna: todo en rojo (solo cuando el nocturno está activo) */
@@ -135,6 +138,7 @@ export const DEFAULT_SETTINGS: Settings = {
   bedAt: '23:00',
   vision: 'normal',
   accent: 'theme',
+  textSize: 'normal',
   nightAuto: false,
   nightRed: false,
   bannerShow: true,
@@ -185,6 +189,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.bedAt = parseHHMM(r.bedAt) !== null ? (r.bedAt as string) : '23:00';
     out.vision = isVisionMode(r.vision) ? r.vision : 'normal';
     out.accent = isAccentId(r.accent) ? r.accent : 'theme';
+    out.textSize = isTextSize(r.textSize) ? r.textSize : 'normal';
     out.bannerTint = isBannerTint(r.bannerTint) ? r.bannerTint : 'mono';
     out.bannerPosY = Math.min(100, Math.max(0, Math.round(out.bannerPosY))) || 0;
     out.bannerTitle = cleanBannerText(out.bannerTitle, BANNER_TITLE_MAX);

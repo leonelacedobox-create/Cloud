@@ -23,19 +23,22 @@ export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?:
         {list.map((r) => (
           <li key={r.id} className="border-b border-line last:border-b-0">
             <button type="button" onClick={() => onOpen?.(r.id)} className="flex w-full items-center gap-3 py-3 text-left active:bg-void">
-              <span className="w-20 shrink-0">
+              <span className="shrink-0 whitespace-nowrap">
                 <span className="block text-[0.6875rem] tracking-[0.05em] text-dim">{fmtDay(r.date).slice(0, 5)}</span>
                 <span className="block text-[0.5625rem] uppercase tracking-[0.2em] text-dim">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
               </span>
-              <span className="flex-1 text-xl font-bold tabular-nums">
+              <span className="min-w-0 flex-1 whitespace-nowrap text-xl font-bold tabular-nums">
                 {fmtKm(r.distanceM)}
                 <span className="ml-1 text-[0.625rem] text-dim">KM</span>
               </span>
-              <span className="w-16 text-right text-xs tabular-nums text-active">
-                {fmtSpeed(r.avgPaceS, unit)}
-                {unit === 'kmh' && <span className="ml-0.5 text-[0.5625rem] text-dim">KM/H</span>}
+              {/* ritmo arriba, duración abajo: una sola columna angosta que entra con letra grande */}
+              <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-xs tabular-nums">
+                <span className="text-active">
+                  {fmtSpeed(r.avgPaceS, unit)}
+                  {unit === 'kmh' && <span className="ml-0.5 text-[0.5625rem] text-dim">KM/H</span>}
+                </span>
+                <span className="text-dim">{fmtDuration(r.durationMs)}</span>
               </span>
-              <span className="w-16 text-right text-xs tabular-nums text-dim">{fmtDuration(r.durationMs)}</span>
             </button>
           </li>
         ))}

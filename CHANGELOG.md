@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.69 | Letra extra grande: piso de 11 o 12 px para todo rótulo y texto de detalle más grande, aparte de la escala; lista de carreras y tabla del índice físico rearmadas para que nada se salga con letra y escala grandes |
 | 0.0.68 | Paleta de acentos: color de marca aparte del tema (Cian HUD, violeta, magenta, blanco, ámbar o el del tema), verificado contra los cuatro temas y los modos solar y nocturno |
 | 0.0.67 | Modo nocturno profundo: brillo mínimo con texto AA y colores que conservan su tono, automático desde 1 h antes de acostarte hasta las 6:30, opción rojo total de visión nocturna; selectores de 4 opciones y botones de pesaje sin desborde a 320 px |
 | 0.0.66 | Modo alto contraste solar: blanco puro, grises claros, bordes marcados y letra chica más grande sobre cualquier tema (contraste AAA verificado); atajo ☀ Sol en Correr y en la carrera en vivo |

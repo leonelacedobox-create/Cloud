@@ -186,6 +186,39 @@ html[data-vision='solar'] [class*='text-[0.625rem]'] {
 html[data-vision='solar'] [class*='text-[0.6875rem]'] {
   font-size: 0.75rem;
 }
+/* ── Letra grande / extra grande: piso para el texto chico (va después del solar: manda la más grande).
+   El espaciado ancho de los rótulos se aprieta para que el texto más grande entre en la misma fila. ── */
+html[data-text='grande'] .hud-label,
+html[data-text='grande'] [class*='text-[0.5rem]'],
+html[data-text='grande'] [class*='text-[0.5625rem]'],
+html[data-text='grande'] [class*='text-[0.625rem]'] {
+  font-size: 0.6875rem;
+}
+html[data-text='grande'] [class*='text-[0.6875rem]'] {
+  font-size: 0.75rem;
+}
+html[data-text='grande'] .text-xs {
+  font-size: 0.8125rem;
+}
+html[data-text='extra'] .hud-label,
+html[data-text='extra'] [class*='text-[0.5rem]'],
+html[data-text='extra'] [class*='text-[0.5625rem]'],
+html[data-text='extra'] [class*='text-[0.625rem]'],
+html[data-text='extra'] [class*='text-[0.6875rem]'] {
+  font-size: 0.75rem;
+}
+html[data-text='extra'] .text-xs,
+html[data-text='extra'] .hud-caption {
+  font-size: 0.875rem;
+}
+html[data-text='extra'] .text-sm {
+  font-size: 1rem;
+}
+html[data-text='grande'] :is(.hud-label, [class*='tracking-[0.2'], [class*='tracking-[0.3'], [class*='tracking-[0.15em]']),
+html[data-text='extra'] :is(.hud-label, .hud-caption, [class*='tracking-[0.2'], [class*='tracking-[0.3'], [class*='tracking-[0.15em]'], [class*='tracking-[0.12em]']) {
+  letter-spacing: 0.06em;
+}
+
 /* ── Rojo total (visión nocturna): rojo = luminancia ×1,8, sin verde ni azul. Filtro SVG en index.html.
    En <html> no rompe los elementos fijos (FAB, hojas, avisos). ── */
 html[data-nightred] {
