@@ -1,0 +1,30 @@
+const p2 = (n: number) => String(n).padStart(2, '0');
+
+/** ms → "M:SS" o "H:MM:SS". */
+export function fmtDuration(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return h > 0 ? `${h}:${p2(m)}:${p2(sec)}` : `${p2(m)}:${p2(sec)}`;
+}
+
+/** seg/km → "M:SS". Ritmos absurdos (>30 min/km) se muestran como "--:--". */
+export function fmtPace(secPerKm: number | null): string {
+  if (secPerKm === null || !Number.isFinite(secPerKm) || secPerKm <= 0 || secPerKm > 1800) return '--:--';
+  const s = Math.round(secPerKm);
+  return `${Math.floor(s / 60)}:${p2(s % 60)}`;
+}
+
+export const fmtKm = (m: number, d = 2) => (m / 1000).toFixed(d);
+
+/** m/s → km/h */
+export const kmh = (ms: number) => ms * 3.6;
+
+/** "M:SS" o "MM:SS" → seg; null si no parsea. */
+export function parsePace(s: string): number | null {
+  const m = /^(\d{1,2}):([0-5]\d)$/.exec(s.trim());
+  if (!m) return null;
+  const v = Number(m[1]) * 60 + Number(m[2]);
+  return v > 0 ? v : null;
+}

@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.17 | HUD de carrera en vivo: distancia gigante, cronómetro, ritmo actual (ventana 30 s) y promedio; motor de carrera puro con pausas por tramos; carrera global que sobrevive al cambio de pestaña |
 | 0.0.16 | Pantalla Correr: integración watchPosition con permisos, estados (buscando/débil/fijada/denegado/HTTPS), barras de señal, precisión y edad de lectura |
 | 0.0.15 | Refactor: utilidades tipográficas hud-label/hud-caption, HUD limpio ordenado por urgencia (plan y metabolismo pasan a Peso), scroll vuelve arriba al cambiar de pestaña, imports ordenados |
 | 0.0.14 | Barra de Presupuesto Calórico de Hoy (límite + entreno − comido), excedente en rojo con km para pagarlo, registro rápido de kcal; log diario persistente |
