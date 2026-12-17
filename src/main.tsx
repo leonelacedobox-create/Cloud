@@ -9,6 +9,7 @@ import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
+import { trackServiceWorker } from '@/state/pwa';
 import { recoverActiveRun } from '@/state/run';
 import { setTab } from '@/state/ui';
 
@@ -29,4 +30,4 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-registerServiceWorker();
+registerServiceWorker(trackServiceWorker);

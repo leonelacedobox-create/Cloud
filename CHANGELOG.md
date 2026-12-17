@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.58 | Aviso de actualización: franja «Actualización lista · vX» con Aplicar (guarda todo, activa el SW nuevo y recarga una vez; bloqueado durante una carrera), chequeo cada 30 min y al volver a la app; indicador OFFLINE rojo en la barra superior; Diagnóstico muestra red, modo offline con versión y teselas de mapa guardadas |
 | 0.0.57 | Service worker propio sin dependencias (plugin de Vite que lo empaqueta con precache del build completo + public/ y versión = hash del contenido): abre sin red (shell cacheado), assets caché-primero, teselas del mapa cacheadas al navegar (CORS, tope 1200 FIFO), limpieza de versiones viejas; verificado offline: recarga y pestaña Correr funcionan sin conexión |
 | 0.0.56 | PWA: manifest instalable (standalone, vertical, negro absoluto, es-AR) e ícono negro táctico (mira roja + corchetes ámbar) en 192/512, maskable con zona segura y apple-touch-icon 180; generador de íconos en scripts/gen-icons.cjs; test que valida manifest y tamaños reales de los PNG |
 | 0.0.55 | Centro de notificaciones (cierre Fase 3): campana en la barra superior con contador de no leídos (rojo si hay alertas), bitácora agrupada Hoy/Ayer/fecha con hora y tono, marcado como leído al cerrar, vaciado con confirmación; carreras, antojos y almacenamiento lleno también quedan registrados |
