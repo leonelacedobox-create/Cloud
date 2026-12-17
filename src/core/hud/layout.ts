@@ -10,6 +10,7 @@ export const HUD_MODULES = [
   { id: 'plan', label: 'Plan semanal' },
   { id: 'intensity', label: 'Intensidad de hoy' },
   { id: 'predictor', label: 'Predicción' },
+  { id: 'distance', label: 'Distancia al objetivo' },
   { id: 'projection', label: 'Proyección 30/60/90' },
   { id: 'scenario', label: 'Simulador' },
   { id: 'budget', label: 'Presupuesto calórico' },

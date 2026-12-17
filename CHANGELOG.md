@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.74 | Distancia al objetivo: módulo con los kg que faltan, regla de recorrido con hitos y posición de hoy, déficit en kcal, km de carrera y salidas de 5 km, gramos por día hasta el límite, ritmo de la semana y aviso de pesaje viejo; la casilla «Falta» salta acá |
 | 0.0.73 | Reporte de campo del día: parte de hoy (en curso, zona roja desde las 20) o de ayer (cerrado) con ingesta, margen, carrera, fuerza, agua, sueño, peso, objetivos, deuda y órdenes pendientes; tarjeta compartible y texto para copiar |
 | 0.0.72 | Frases del comandante: propias para la voz en carrera (km lento, km rápido, meta), editar en el lugar, callar las del sistema, marcadores validados con atajos, vista previa y escuchar |
 | 0.0.71 | Voz configurable: acento (rioplatense, mexicano, latino, España), voz concreta del equipo (locales antes que en red), velocidad, tono y volumen con prueba; el APK usa la voz, tono y volumen elegidos |

@@ -6,6 +6,7 @@ import { HudShortcuts } from '@/components/hud/HudShortcuts';
 import { WeightChart } from '@/components/charts/WeightChart';
 import { CravingButton } from '@/components/craving/CravingButton';
 import { ChallengesCard } from '@/components/discipline/ChallengesCard';
+import { GoalDistanceCard } from '@/components/mission/GoalDistanceCard';
 import { FieldReportCard } from '@/components/mission/FieldReportCard';
 import { PatchesCard } from '@/components/mission/PatchesCard';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
@@ -73,6 +74,7 @@ export function HudScreen() {
     plan: () => <PlanCard />,
     intensity: () => <IntensityCard />,
     predictor: () => !m.accomplished && <PredictorCard m={m} />,
+    distance: () => <GoalDistanceCard m={m} />,
     projection: () => !m.accomplished && <ProjectionCard m={m} />,
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,
     budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),

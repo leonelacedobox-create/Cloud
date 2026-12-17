@@ -28,7 +28,7 @@ export const TILE_MODULE: Record<TileId, HudModuleId | null> = {
   kcal: 'budget',
   deviation: 'deviation',
   weight: 'weighin',
-  left: 'projection',
+  left: 'distance',
   streak: 'streak',
   kmWeek: 'plan',
   water: 'hydration',
