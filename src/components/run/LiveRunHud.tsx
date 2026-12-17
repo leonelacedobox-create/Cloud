@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { kcalFromTrack } from '@/core/run/calories';
-import { avgPace, currentPace, elapsedMs } from '@/core/run/engine';
+import { avgPace, elapsedMs } from '@/core/run/engine';
+import { SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS, smoothPace } from '@/core/run/smoothPace';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
 import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
@@ -34,6 +35,8 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const kcal = useMemo(() => kcalFromTrack(s.points, kg), [s.points, kg]); // recorre toda la ruta: no en cada tic del reloj
   const recovered = useReadable(recoveredStore);
   const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30);
+  // Sólo cambia con cada lectura aceptada, no con el reloj. Sin señal no se muestra un ritmo congelado.
+  const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
 
   return (
     <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
@@ -61,7 +64,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         <Big label="Tiempo" value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
         <Big
           label="Ritmo actual"
-          value={fmtPace(s.status === 'running' ? currentPace(s.points, compact ? 10_000 : 30_000) : null)}
+          value={fmtPace(s.status === 'running' && !lostSignal ? pace : null)}
           unit="/KM"
           size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'}
           tone="text-active"
