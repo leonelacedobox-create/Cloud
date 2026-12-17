@@ -9,6 +9,7 @@ import { parseDecimal } from '@/core/format/number';
 import { minDeadline, validateDeadline, validateTarget, validateWeight } from '@/core/mission/validate';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { saveProfile } from '@/state/profile';
+import { logWeight } from '@/state/weights';
 
 type Step = 0 | 1 | 2 | 3;
 
@@ -48,6 +49,7 @@ export function OnboardingScreen() {
 
   const commit = () => {
     const now = new Date().toISOString();
+    logWeight(curN!, today);
     saveProfile({ startWeight: curN!, targetWeight: tgtN!, startDate: now, deadline, createdAt: now });
   };
 

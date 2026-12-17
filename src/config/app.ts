@@ -11,4 +11,5 @@ export const STORAGE_KEYS = {
   boot: `${STORAGE_PREFIX}boot`,
   ui: `${STORAGE_PREFIX}ui`,
   profile: `${STORAGE_PREFIX}profile`,
+  weights: `${STORAGE_PREFIX}weights`,
 } as const;

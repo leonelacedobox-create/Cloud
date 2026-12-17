@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Field } from '@/components/ui/Field';
+import { Sheet } from '@/components/ui/Sheet';
+import { parseDecimal } from '@/core/format/number';
+import { validateWeight } from '@/core/mission/validate';
+import { dayKey } from '@/core/time/dates';
+import { logWeight } from '@/state/weights';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  lastKg: number;
+}
+
+/** Registro rápido: valor precargado con el último peso, ajuste con ±0.1. */
+export function WeightEntrySheet({ open, onClose, lastKg }: Props) {
+  return (
+    <Sheet open={open} onClose={onClose} title="Pesaje de hoy">
+      {open && <Form onDone={onClose} lastKg={lastKg} />}
+    </Sheet>
+  );
+}
+
+function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
+  const [val, setVal] = useState(lastKg.toFixed(1));
+  const [err, setErr] = useState<string | null>(null);
+  const n = parseDecimal(val);
+
+  const bump = (d: number) => setVal(((n ?? lastKg) + d).toFixed(1));
+  const save = () => {
+    const e = validateWeight(n);
+    if (e) return setErr(e);
+    logWeight(Math.round(n! * 10) / 10, dayKey());
+    onDone();
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Field
+        label="Peso en ayunas"
+        big
+        inputMode="decimal"
+        value={val}
+        onChange={(e) => {
+          setVal(e.target.value);
+          setErr(null);
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && save()}
+        onFocus={(e) => e.currentTarget.select()}
+        suffix="KG"
+        error={err}
+      />
+      <div className="grid grid-cols-4 gap-2">
+        {[-0.5, -0.1, 0.1, 0.5].map((d) => (
+          <Button key={d} tone="ghost" onClick={() => bump(d)}>
+            {d > 0 ? '+' : '−'}
+            {Math.abs(d)}
+          </Button>
+        ))}
+      </div>
+      {n !== null && !err && (
+        <p className={`text-center text-xs uppercase tracking-[0.2em] ${n > lastKg ? 'text-alert' : n < lastKg ? 'text-ok' : 'text-dim'}`}>
+          vs último: {n > lastKg ? '+' : n < lastKg ? '−' : '±'}
+          {Math.abs(n - lastKg).toFixed(1)} kg
+        </p>
+      )}
+      <Button size="lg" onClick={save}>
+        Registrar
+      </Button>
+    </div>
+  );
+}

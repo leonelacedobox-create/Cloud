@@ -15,6 +15,10 @@
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --animate-blink: blink 1.2s steps(2, start) infinite;
+  --animate-sheet: sheet-in 160ms ease-out;
+  @keyframes sheet-in {
+    from { transform: translateY(24px); opacity: 0; }
+  }
   @keyframes blink {
     to { visibility: hidden; }
   }

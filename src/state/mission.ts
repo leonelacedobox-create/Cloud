@@ -4,6 +4,7 @@ import { deviationKg } from '@/core/mission/trajectory';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey, daysBetween, endOfDay } from '@/core/time/dates';
 import { profileStore, type Profile } from './profile';
+import { latestEntry, weightsStore, type WeightEntry } from './weights';
 
 export interface MissionView {
   profile: Profile;
@@ -13,16 +14,19 @@ export interface MissionView {
   accomplished: boolean;
   expired: boolean;
   message: SystemMessage;
+  weights: readonly WeightEntry[];
+  weighedToday: boolean;
 }
 
-/** Peso actual: último registro (cuando exista el log) o el inicial. */
-export function currentWeight(profile: Profile): number {
-  return profile.startWeight;
+/** Peso actual: último registro o el inicial. */
+export function currentWeight(profile: Profile, weights: readonly WeightEntry[]): number {
+  return latestEntry(weights)?.kg ?? profile.startWeight;
 }
 
-export function buildMission(profile: Profile, now: Date = new Date()): MissionView {
+export function buildMission(profile: Profile, weights: readonly WeightEntry[], now: Date = new Date()): MissionView {
   const today = dayKey(now);
-  const currentKg = currentWeight(profile);
+  const currentKg = currentWeight(profile, weights);
+  const weighedToday = latestEntry(weights)?.date === today;
   const plan = computePlan(currentKg, profile.targetWeight, profile.deadline, today);
   const dev = deviationKg(profile, currentKg, now);
   const accomplished = currentKg <= profile.targetWeight;
@@ -34,14 +38,15 @@ export function buildMission(profile: Profile, now: Date = new Date()): MissionV
     deviationKg: dev,
     remainingKg: Math.max(0, currentKg - profile.targetWeight),
     currentKg,
-    weighedToday: null,
+    weighedToday,
     daySeed: daysBetween('2000-01-01', today),
   });
-  return { profile, currentKg, plan, deviationKg: dev, accomplished, expired, message };
+  return { profile, currentKg, plan, deviationKg: dev, accomplished, expired, message, weights, weighedToday };
 }
 
 export function useMission(): MissionView | null {
   const profile = useStore(profileStore);
+  const weights = useStore(weightsStore);
   if (!profile) return null;
-  return buildMission(profile);
+  return buildMission(profile, weights);
 }
