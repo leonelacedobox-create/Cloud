@@ -145,6 +145,23 @@
   }
 }
 
+/* ── Zona Roja: peso sobre la curva ideal. La marca pasa a rojo (navegación, botones, foco) y un marco
+   rojo rodea la pantalla. !important: el tema se fija inline en :root y esto tiene que ganarle. ── */
+html[data-zone] {
+  --color-brand: var(--color-alert) !important;
+}
+html[data-zone] #root::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 60;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-alert) 55%, transparent);
+}
+html[data-zone="critical"] #root::after {
+  box-shadow: inset 0 0 0 3px var(--color-alert), inset 0 0 28px color-mix(in srgb, var(--color-alert) 35%, transparent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

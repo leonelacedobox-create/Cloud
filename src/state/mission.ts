@@ -1,3 +1,4 @@
+import { redZone, type RedZone } from '@/core/mission/redZone';
 import { computePlan, type DeficitPlan } from '@/core/mission/deficit';
 import { missionMessage, type MessageBank, type SystemMessage } from '@/core/mission/messages';
 import { deviationKg } from '@/core/mission/trajectory';
@@ -51,4 +52,9 @@ export function useMission(): MissionView | null {
   const phrases = useStore(phrasesStore);
   if (!profile) return null;
   return buildMission(profile, weights, new Date(), bankOf(phrases));
+}
+
+/** Zona Roja del momento (peso real sobre la curva ideal). */
+export function zoneOf(m: Pick<MissionView, 'deviationKg' | 'currentKg' | 'accomplished' | 'expired'>): RedZone {
+  return redZone(m);
 }

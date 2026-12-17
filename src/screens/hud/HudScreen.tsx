@@ -15,6 +15,7 @@ import { Screen } from '@/components/layout/Screen';
 import { DeviationCard } from '@/components/mission/DeviationCard';
 import { PredictorCard } from '@/components/mission/PredictorCard';
 import { ScenarioCard } from '@/components/mission/ScenarioCard';
+import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { MissionStatusCard } from '@/components/mission/MissionStatusCard';
@@ -67,6 +68,7 @@ export function HudScreen() {
   return (
     <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
+      <RedZoneBanner m={m} />
       <HudShortcuts />
       <MissionStatusCard m={m} />
       <InstallCard />

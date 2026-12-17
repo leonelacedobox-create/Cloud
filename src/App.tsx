@@ -24,6 +24,7 @@ import { useEventWatcher } from '@/state/events';
 import { useTapSound } from '@/components/feedback/useTapSound';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
 import { Toaster } from '@/components/notify/Toaster';
+import { RedZoneStrip } from '@/components/mission/RedZoneStrip';
 import { useNow } from '@/core/time/useNow';
 import { useToday } from '@/core/time/useToday';
 
@@ -62,7 +63,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
   }
 
   return (
-    <AppShell top={<StatusBar bell />} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
+    <AppShell top={<><StatusBar bell /><RedZoneStrip /></>} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
       {tab === 'hud' && <HudScreen />}
       {tab === 'run' && <RunScreen />}
       <Suspense fallback={<ScreenFallback />}>
