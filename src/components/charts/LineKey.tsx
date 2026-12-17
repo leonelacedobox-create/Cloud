@@ -1,13 +1,20 @@
-export type KeyStyle = 'real' | 'ideal' | 'target';
+export type KeyStyle = 'real' | 'ideal' | 'target' | 'trend' | 'dot';
 
-const STROKE: Record<KeyStyle, { color: string; dash?: string; w: number }> = {
+const STROKE: Record<Exclude<KeyStyle, 'dot'>, { color: string; dash?: string; w: number }> = {
   real: { color: 'var(--color-active)', w: 2 },
   ideal: { color: 'var(--color-dim)', dash: '4 3', w: 2 },
   target: { color: 'var(--color-ok)', w: 1 },
+  trend: { color: 'var(--color-ink)', w: 2 },
 };
 
-/** Clave de línea (no caja): replica el trazo de la serie. */
+/** Clave de línea (no caja): replica el trazo de la serie. `dot` = marcador de punto. */
 export function LineKey({ kind, width = 16 }: { kind: KeyStyle; width?: number }) {
+  if (kind === 'dot')
+    return (
+      <svg width={10} height={10} aria-hidden="true" className="shrink-0">
+        <circle cx={5} cy={5} r={4} fill="var(--color-active)" />
+      </svg>
+    );
   const s = STROKE[kind];
   return (
     <svg width={width} height={6} aria-hidden="true" className="shrink-0">

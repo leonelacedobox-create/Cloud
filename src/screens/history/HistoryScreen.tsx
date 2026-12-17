@@ -3,6 +3,7 @@ import { RunDetail } from '@/components/history/RunDetail';
 import { RunList } from '@/components/history/RunList';
 import { Screen } from '@/components/layout/Screen';
 import { RecordsCard } from '@/components/records/RecordsCard';
+import { PaceChart } from '@/components/charts/PaceChart';
 import { useBackClose } from '@/core/device/useBackClose';
 import { useStore } from '@/core/storage/persisted';
 import { runsStore } from '@/state/runs';
@@ -18,6 +19,7 @@ export function HistoryScreen() {
   return (
     <Screen title="Historial">
       <RecordsCard onOpen={setOpenId} />
+      <PaceChart runs={runs} onOpen={setOpenId} />
       <RunList runs={runs} onOpen={setOpenId} />
     </Screen>
   );
