@@ -9,6 +9,9 @@ import { useNow } from '@/core/time/useNow';
 import { notify } from '@/state/notify';
 import { deleteSet, logSet, strengthStore } from '@/state/strength';
 import { haptic } from '@/state/feedback';
+import { settingsStore, setSetting } from '@/state/settings';
+import { adjustTarget, bestSet, isNewBest, setProgress, type SetProgress } from '@/core/strength/sets';
+import { fmtDay } from '@/core/time/dates';
 
 interface Props {
   open: boolean;
@@ -25,8 +28,6 @@ export function StrengthSheet({ open, onClose, kg }: Props) {
   );
 }
 
-const PLANK_TARGETS = [30, 60, 90, 120] as const;
-
 function Console({ kg }: { kg: number }) {
   const [ex, setEx] = useState<Exercise>('pushups');
   const [restUntil, setRestUntil] = useState<number | null>(null);
@@ -34,12 +35,20 @@ function Console({ kg }: { kg: number }) {
   const today = dayKey();
   const day = strengthDay(sets, today);
   const def = EXERCISES[ex];
+  const plan = useStore(settingsStore).setPlan;
 
+  const prog = setProgress(sets, today, ex, plan);
   const done = (amount: number) => {
+    const record = isNewBest(sets, ex, amount, Date.now());
     if (logSet(ex, amount, kg)) {
       haptic(60);
       setRestUntil(Date.now() + REST_S * 1000);
       const after = day.eq + repEquivalent(ex, amount);
+      const t = plan[ex];
+      const unit = def.mode === 'time' ? ' s' : '';
+      if (record) notify({ tone: 'ok', log: true, title: `Récord: ${def.label}`, body: `${amount}${unit} en una serie. Nadie te lo regaló.` });
+      if (!prog.complete && prog.hit + (amount >= t.reps ? 1 : 0) >= t.sets)
+        notify({ tone: 'ok', title: `Plan cumplido: ${def.label}`, body: `${t.sets} × ${t.reps}${unit}. Siguiente ejercicio.` });
       if (day.eq < STRENGTH_MIN_EQ && after >= STRENGTH_MIN_EQ)
         notify({ tone: 'ok', title: 'Fuerza: día entrenado', body: `${Math.round(after)} reps equivalentes. Cuenta para la racha.` });
     }
@@ -62,9 +71,11 @@ function Console({ kg }: { kg: number }) {
         ))}
       </div>
 
+      <PlanBar ex={ex} prog={prog} best={bestSet(sets, ex)} />
+
       {restUntil && <Rest until={restUntil} onEnd={() => setRestUntil(null)} />}
 
-      {def.mode === 'reps' ? <RepCounter key={ex} ex={ex} onDone={done} /> : <PlankTimer onDone={done} />}
+      {def.mode === 'reps' ? <RepCounter key={ex} ex={ex} goal={plan[ex].reps} onDone={done} /> : <PlankTimer target={plan.plank.reps} onDone={done} />}
 
       <section className="border-t border-line pt-3">
         <div className="mb-2 flex items-baseline justify-between">
@@ -79,7 +90,7 @@ function Console({ kg }: { kg: number }) {
   );
 }
 
-function RepCounter({ ex, onDone }: { ex: Exercise; onDone: (n: number) => void }) {
+function RepCounter({ ex, goal, onDone }: { ex: Exercise; goal: number; onDone: (n: number) => void }) {
   const [n, setN] = useState(0);
   const add = (d: number) => {
     unlockAudio();
@@ -97,11 +108,12 @@ function RepCounter({ ex, onDone }: { ex: Exercise; onDone: (n: number) => void 
         <span className="text-8xl font-black leading-none tabular-nums text-active">{n}</span>
         <span className="mt-2 hud-label">Tocá para sumar · {EXERCISES[ex].label}</span>
       </button>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-5 gap-2">
         <Small onClick={() => add(-1)} label="−1" />
         <Small onClick={() => add(5)} label="+5" />
         <Small onClick={() => add(10)} label="+10" />
         <Small onClick={() => setN(0)} label="0" />
+        <Small onClick={() => setN(goal)} label={`=${goal}`} aria={`Cargar el objetivo: ${goal}`} />
       </div>
       <button
         type="button"
@@ -115,8 +127,7 @@ function RepCounter({ ex, onDone }: { ex: Exercise; onDone: (n: number) => void 
   );
 }
 
-function PlankTimer({ onDone }: { onDone: (secs: number) => void }) {
-  const [target, setTarget] = useState<number>(60);
+function PlankTimer({ target, onDone }: { target: number; onDone: (secs: number) => void }) {
   const [start, setStart] = useState<number | null>(null);
   const now = useNow(start ? 200 : 60_000);
   const hit = useRef(false);
@@ -148,21 +159,6 @@ function PlankTimer({ onDone }: { onDone: (secs: number) => void }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Objetivo de plancha">
-        {PLANK_TARGETS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="radio"
-            aria-checked={t === target}
-            disabled={!!start}
-            onClick={() => setTarget(t)}
-            className={`min-h-10 border text-[0.6875rem] font-bold tabular-nums ${t === target ? 'border-ink text-ink' : 'border-line text-dim'}`}
-          >
-            {t}s
-          </button>
-        ))}
-      </div>
       <button
         type="button"
         onClick={toggle}
@@ -197,9 +193,9 @@ function Rest({ until, onEnd }: { until: number; onEnd: () => void }) {
   );
 }
 
-function Small({ onClick, label }: { onClick: () => void; label: string }) {
+function Small({ onClick, label, aria }: { onClick: () => void; label: string; aria?: string }) {
   return (
-    <button type="button" onClick={onClick} className="min-h-12 border border-line text-sm font-bold tabular-nums text-ink active:bg-void">
+    <button type="button" onClick={onClick} aria-label={aria} className="min-h-12 border border-line text-sm font-bold tabular-nums text-ink active:bg-void">
       {label}
     </button>
   );
@@ -226,5 +222,69 @@ function TodaySets({ sets }: { sets: readonly StrengthSet[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Plan series × reps del ejercicio elegido, con cada serie de hoy como casilla. */
+function PlanBar({ ex, prog, best }: { ex: Exercise; prog: SetProgress; best: { amount: number; date: string } | null }) {
+  const plan = useStore(settingsStore).setPlan;
+  const t = prog.target;
+  const time = EXERCISES[ex].mode === 'time';
+  const unit = time ? 's' : '';
+  const n = Math.max(t.sets, prog.done.length);
+  const adj = (f: 'sets' | 'reps', d: 1 | -1) => setSetting('setPlan', adjustTarget(plan, ex, f, d));
+  return (
+    <section className="border border-line p-3" data-setplan={prog.complete ? 'done' : 'open'}>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="hud-caption">Plan</h3>
+        <div className="flex items-center gap-1 text-sm font-bold tabular-nums">
+          <PlanStep label="Menos series" onClick={() => adj('sets', -1)}>−</PlanStep>
+          <span aria-label={`${t.sets} series`}>{t.sets}</span>
+          <PlanStep label="Más series" onClick={() => adj('sets', 1)}>+</PlanStep>
+          <span className="px-1 text-dim">×</span>
+          <PlanStep label={time ? 'Menos segundos' : 'Menos reps'} onClick={() => adj('reps', -1)}>−</PlanStep>
+          <span aria-label={`${t.reps} ${time ? 'segundos' : 'repeticiones'}`}>
+            {t.reps}
+            {unit}
+          </span>
+          <PlanStep label={time ? 'Más segundos' : 'Más reps'} onClick={() => adj('reps', 1)}>+</PlanStep>
+        </div>
+      </div>
+      <ol className="mt-2 flex flex-wrap gap-1.5" aria-label="Series de hoy">
+        {Array.from({ length: n }, (_, i) => {
+          const a = prog.done[i];
+          const hit = a !== undefined && a >= t.reps;
+          return (
+            <li
+              key={i}
+              className={`flex h-10 min-w-10 items-center justify-center border px-1.5 text-xs font-bold tabular-nums ${a === undefined ? 'border-line text-dim' : hit ? 'border-ok text-ok' : 'border-active text-active'}`}
+              aria-label={a === undefined ? `Serie ${i + 1} pendiente` : `Serie ${i + 1}: ${a}${time ? ' segundos' : ' reps'}${hit ? '' : ', bajo el objetivo'}`}
+            >
+              {a === undefined ? i + 1 : `${a}${unit}`}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-2 flex justify-between text-[0.625rem] uppercase tracking-[0.15em]">
+        <span className={prog.complete ? 'font-bold text-ok' : 'text-ink'}>
+          {prog.complete
+            ? `✔ Plan cumplido · ${prog.hit}/${t.sets}`
+            : prog.nextN > t.sets
+              ? `Serie extra · faltan ${t.sets - prog.hit} de ${t.reps}${unit}`
+              : `Serie ${prog.nextN}/${t.sets} · objetivo ${t.reps}${unit}`}
+        </span>
+        <span className="text-dim" data-best>
+          {best ? `Récord ${best.amount}${unit} · ${fmtDay(best.date)}` : 'Sin récord'}
+        </span>
+      </p>
+    </section>
+  );
+}
+
+function PlanStep({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className="h-9 w-9 border border-line text-ink active:bg-void">
+      {children}
+    </button>
   );
 }

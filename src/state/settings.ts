@@ -4,6 +4,7 @@ import { isGoal, type Goal } from '@/core/run/goal';
 import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/intervals';
 import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_HIIT, isHiitCfg, type HiitCfg } from '@/core/training/hiit';
+import { DEFAULT_SET_PLAN, parseSetPlan, type SetPlan } from '@/core/strength/sets';
 import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
@@ -71,6 +72,8 @@ export interface Settings {
   eco: boolean;
   /** último HIIT configurado */
   hiit: HiitCfg;
+  /** plan de series × reps por ejercicio de fuerza */
+  setPlan: SetPlan;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -106,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vsLast: true,
   eco: false,
   hiit: DEFAULT_HIIT,
+  setPlan: DEFAULT_SET_PLAN,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -135,6 +139,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.speedUnit = r.speedUnit === 'kmh' ? 'kmh' : 'pace';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.hiit = isHiitCfg(r.hiit) ? r.hiit : DEFAULT_HIIT;
+    out.setPlan = parseSetPlan(r.setPlan);
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;
   },
