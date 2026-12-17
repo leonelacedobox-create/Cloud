@@ -146,13 +146,19 @@ function PreRunOptions() {
         on={st.autoPause}
         onChange={(v) => setSetting('autoPause', v)}
       />
- <Toggle
+      <Toggle
         label="Modo supervivencia"
         hint="Pantalla siempre encendida en carrera (más batería, cero bloqueos)"
         on={st.survival}
         onChange={(v) => setSetting('survival', v)}
       />
       <Toggle label="Mapa en carrera" hint="Apagado ahorra batería" on={st.mapInRun} onChange={(v) => setSetting('mapInRun', v)} />
+      <Toggle
+        label="Velocidad en km/h"
+        hint="En vez de ritmo min/km (carrera e historial)"
+        on={st.speedUnit === 'kmh'}
+        onChange={(v) => setSetting('speedUnit', v ? 'kmh' : 'pace')}
+      />
       <Toggle label="Voz por km" hint="Kilómetro y ritmo en voz alta" on={st.voice} onChange={(v) => setSetting('voice', v)} />
       <Toggle label="Pitido por km" on={st.beep} onChange={(v) => setSetting('beep', v)} />
       <Toggle label="Vibración por km" on={st.vibrate} onChange={(v) => setSetting('vibrate', v)} />

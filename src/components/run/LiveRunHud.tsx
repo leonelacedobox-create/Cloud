@@ -9,7 +9,7 @@ import { useStore } from '@/core/storage/persisted';
 import { settingsStore } from '@/state/settings';
 import { elevation } from '@/core/run/elevation';
 import { SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS, smoothPace } from '@/core/run/smoothPace';
-import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
+import { fmtDuration, fmtKm, fmtPace, fmtSpeed, speedUnitLabel } from '@/core/run/format';
 import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
 import { gpsStore } from '@/state/gps';
@@ -54,7 +54,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const lastKm = useMemo(() => rollingPace(s.points), [s.points]);
   const avg = avgPace(s.distanceM, el);
   const lkTrend = lastKmTrend(lastKm, avg);
-  const { countdown: cdOn } = useStore(settingsStore);
+  const { countdown: cdOn, speedUnit: unit } = useStore(settingsStore);
   // Llegada: con el ritmo suavizado si hay; si no, con el promedio.
   const cd = cdOn && s.goal?.type === 'distance' ? countdown(s.goal.value, s.distanceM, shown ?? avgPace(s.distanceM, el)) : null;
 
@@ -102,9 +102,9 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
         <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
         <Big
-          label={s.targetPaceS !== null ? `Ritmo · obj ${fmtPace(s.targetPaceS)}` : 'Ritmo actual'}
-          value={fmtPace(shown)}
-          unit="/KM"
+          label={`${unit === 'kmh' ? 'Velocidad' : 'Ritmo'}${s.targetPaceS !== null ? ` · obj ${fmtSpeed(s.targetPaceS, unit)}` : unit === 'kmh' ? '' : ' actual'}`}
+          value={fmtSpeed(shown, unit)}
+          unit={speedUnitLabel(unit)}
           size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'}
           tone={pv ? VERDICT_TONE[pv] : 'text-active'}
           attrs={{ 'data-pace': pv ?? 'none' }}
@@ -119,10 +119,10 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
       </div>
       {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
       <div className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-2">
-        <Big label="Prom." value={fmtPace(avg)} size="text-xl" />
+        <Big label="Prom." value={fmtSpeed(avg, unit)} size="text-xl" />
         <Big
           label="Últ. km"
-          value={fmtPace(lastKm)}
+          value={fmtSpeed(lastKm, unit)}
           size="text-xl"
           tone={lkTrend === 'slower' ? 'text-alert' : lkTrend === 'faster' ? 'text-ok' : 'text-ink'}
           attrs={{ 'data-lastkm': lkTrend ?? 'none', title: 'Ritmo de los últimos 1000 m' }}

@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/config/app';
+import type { SpeedUnit } from '@/core/run/format';
 import { isGoal, type Goal } from '@/core/run/goal';
 import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/intervals';
 import { createPersistedStore } from '@/core/storage/persisted';
@@ -59,6 +60,8 @@ export interface Settings {
   adjustFrom: string | null;
   /** con meta de distancia, el número grande muestra lo que falta */
   countdown: boolean;
+  /** ritmo en min/km o velocidad en km/h (en carrera y en el historial) */
+  speedUnit: SpeedUnit;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -89,6 +92,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoAdjust: true,
   adjustFrom: null,
   countdown: true,
+  speedUnit: 'pace',
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -115,6 +119,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.adjustFrom = isDayKey(r.adjustFrom) ? r.adjustFrom : null;
     out.milestoneStep = isMilestoneStep(r.milestoneStep) ? r.milestoneStep : 2;
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
+    out.speedUnit = r.speedUnit === 'kmh' ? 'kmh' : 'pace';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;

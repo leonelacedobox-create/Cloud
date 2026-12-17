@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, fmtKm, fmtPace, parsePace } from './format';
+import { avgKmh, fmtDuration, fmtKm, fmtKmh, fmtPace, fmtSpeed, paceToKmh, parsePace } from './format';
 
 describe('formatos de carrera', () => {
   it('duración', () => {
@@ -34,5 +34,15 @@ describe('parseDuration', () => {
     expect(parseDuration('0')).toBeNull();
     expect(parseDuration('5:75')).toBeNull();
     expect(parseDuration('abc')).toBeNull();
+  });
+  it('velocidad en km/h', () => {
+    expect(avgKmh(10_000, 3_600_000)).toBeCloseTo(10, 5);
+    expect(avgKmh(40, 60_000)).toBeNull();
+    expect(paceToKmh(300)).toBe(12);
+    expect(paceToKmh(null)).toBeNull();
+    expect(fmtKmh(12.345)).toBe('12.3');
+    expect(fmtKmh(null)).toBe('--.-');
+    expect(fmtSpeed(300, 'kmh')).toBe('12.0');
+    expect(fmtSpeed(300, 'pace')).toBe('5:00');
   });
 });

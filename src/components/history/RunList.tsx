@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
-import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
+import { fmtDuration, fmtKm, fmtSpeed } from '@/core/run/format';
+import { useStore } from '@/core/storage/persisted';
+import { settingsStore } from '@/state/settings';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
 
@@ -9,6 +11,7 @@ export const PAGE = 25;
 
 /** Lista de carreras guardadas, más reciente arriba, paginada. */
 export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?: (id: string) => void }) {
+  const unit = useStore(settingsStore).speedUnit;
   const [shown, setShown] = useState(PAGE);
   const list = runs.slice(Math.max(0, runs.length - shown)).reverse();
   const rest = Math.max(0, runs.length - shown);
@@ -28,7 +31,10 @@ export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?:
                 {fmtKm(r.distanceM)}
                 <span className="ml-1 text-[0.625rem] text-dim">KM</span>
               </span>
-              <span className="w-16 text-right text-xs tabular-nums text-active">{fmtPace(r.avgPaceS)}</span>
+              <span className="w-16 text-right text-xs tabular-nums text-active">
+                {fmtSpeed(r.avgPaceS, unit)}
+                {unit === 'kmh' && <span className="ml-0.5 text-[0.5625rem] text-dim">KM/H</span>}
+              </span>
               <span className="w-16 text-right text-xs tabular-nums text-dim">{fmtDuration(r.durationMs)}</span>
             </button>
           </li>

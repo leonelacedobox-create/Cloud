@@ -21,6 +21,17 @@ export const fmtKm = (m: number, d = 2) => (m / 1000).toFixed(d);
 /** m/s → km/h */
 export const kmh = (ms: number) => ms * 3.6;
 
+/** Velocidad media (km/h) de una distancia en un tiempo; null con menos de 50 m (igual que el ritmo). */
+export const avgKmh = (distanceM: number, ms: number): number | null => (distanceM >= 50 && ms > 0 ? (distanceM / (ms / 1000)) * 3.6 : null);
+/** Ritmo (s/km) → km/h. */
+export const paceToKmh = (paceS: number | null): number | null => (paceS !== null && paceS > 0 && Number.isFinite(paceS) ? 3600 / paceS : null);
+export const fmtKmh = (v: number | null) => (v === null || !Number.isFinite(v) || v <= 0 || v > 60 ? '--.-' : v.toFixed(1));
+
+export type SpeedUnit = 'pace' | 'kmh';
+/** Ritmo en la unidad elegida: «5:40» o «10.6». */
+export const fmtSpeed = (paceS: number | null, unit: SpeedUnit) => (unit === 'kmh' ? fmtKmh(paceToKmh(paceS)) : fmtPace(paceS));
+export const speedUnitLabel = (unit: SpeedUnit) => (unit === 'kmh' ? 'KM/H' : '/KM');
+
 /** "M:SS" o "MM:SS" → seg; null si no parsea. */
 export function parsePace(s: string): number | null {
   const m = /^(\d{1,2}):([0-5]\d)$/.exec(s.trim());

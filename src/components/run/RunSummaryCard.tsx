@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
-import { fmtDuration, fmtKm, fmtPace, kmh } from '@/core/run/format';
+import { avgKmh, fmtDuration, fmtKm, fmtKmh, fmtPace, kmh } from '@/core/run/format';
 import { timeBreakdown } from '@/core/run/moving';
 import { verdict, type RunSummary } from '@/core/run/summary';
 
@@ -32,7 +32,16 @@ export function RunSummaryCard({ sum, children }: { sum: RunSummary; children?: 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Stat label="Tiempo activo" value={fmtDuration(sum.durationMs)} />
         <Stat label="Ritmo promedio" value={fmtPace(sum.avgPaceS)} unit="/KM" tone="text-active" />
-        <Stat label="Vel. máxima" value={kmh(sum.maxSpeedMs).toFixed(1)} unit="KM/H" />
+        <Stat
+          label="Vel. media"
+          value={
+            <span data-avgkmh>
+              {fmtKmh(avgKmh(sum.distanceM, sum.durationMs))}
+              <span className="ml-1 text-xs text-dim">KM/H</span>
+              <span className="mt-1 block text-xs font-semibold text-dim">máx {fmtKmh(sum.maxSpeedMs > 0 ? kmh(sum.maxSpeedMs) : null)}</span>
+            </span>
+          }
+        />
         <Stat label="Kcal borradas" value={Math.round(sum.kcal)} tone="text-ok" />
       </div>
       {sum.movingMs !== null && <TimeSplit sum={sum} movingMs={sum.movingMs} />}
