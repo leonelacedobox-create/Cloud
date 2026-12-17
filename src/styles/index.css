@@ -24,6 +24,21 @@
   }
 }
 
+/* ── Tipografía HUD reutilizable ── */
+@utility hud-label {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.25em;
+  color: var(--color-dim);
+}
+@utility hud-caption {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+  color: var(--color-dim);
+}
+
 /* ── Safe-areas (notch / isla dinámica / barra de gestos) ── */
 @utility pt-safe { padding-top: env(safe-area-inset-top, 0px); }
 @utility pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }

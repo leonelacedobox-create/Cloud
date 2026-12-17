@@ -8,7 +8,7 @@ function Unit({ value, label, tone }: { value: string; label: string; tone: stri
   return (
     <div className="flex flex-col items-center">
       <span className={`text-5xl font-bold leading-none tabular-nums ${tone}`}>{value}</span>
-      <span className="mt-2 text-[9px] uppercase tracking-[0.3em] text-dim">{label}</span>
+      <span className="mt-2 hud-label">{label}</span>
     </div>
   );
 }

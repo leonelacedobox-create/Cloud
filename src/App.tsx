@@ -1,22 +1,22 @@
+import { useState } from 'react';
 import { StatusBar } from '@/components/hud/StatusBar';
+import { IconPlus } from '@/components/icons/Icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { BottomNav } from '@/components/nav/BottomNav';
-import type { BootRecord } from '@/core/storage/bootRecord';
-import { useStore } from '@/core/storage/persisted';
-import { IconPlus } from '@/components/icons/Icons';
 import { Fab } from '@/components/ui/Fab';
 import { WeightEntrySheet } from '@/components/weight/WeightEntrySheet';
-import { useState } from 'react';
-import { currentWeight } from '@/state/mission';
-import { weightsStore } from '@/state/weights';
+import type { BootRecord } from '@/core/storage/bootRecord';
+import { useStore } from '@/core/storage/persisted';
 import { HistoryScreen } from '@/screens/history/HistoryScreen';
 import { HudScreen } from '@/screens/hud/HudScreen';
+import { OnboardingScreen } from '@/screens/onboarding/OnboardingScreen';
 import { RunScreen } from '@/screens/run/RunScreen';
 import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { WeightScreen } from '@/screens/weight/WeightScreen';
-import { OnboardingScreen } from '@/screens/onboarding/OnboardingScreen';
+import { currentWeight } from '@/state/mission';
 import { profileStore } from '@/state/profile';
 import { setTab, uiStore } from '@/state/ui';
+import { weightsStore } from '@/state/weights';
 
 export function App({ boot }: { boot: BootRecord | null }) {
   const { tab } = useStore(uiStore);
@@ -33,7 +33,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
   }
 
   return (
-    <AppShell top={<StatusBar />} bottom={<BottomNav active={tab} onChange={setTab} />}>
+    <AppShell top={<StatusBar />} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
       {tab === 'hud' && <HudScreen />}
       {tab === 'run' && <RunScreen />}
       {tab === 'weight' && <WeightScreen />}

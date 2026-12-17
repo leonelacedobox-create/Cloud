@@ -28,7 +28,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
     <HudFrame label="Presupuesto calórico · hoy" accent={b.over ? 'alert' : 'active'}>
       <div className="flex items-end justify-between">
         <div>
-          <p className="text-[9px] uppercase tracking-[0.25em] text-dim">{b.over ? 'Excedido' : 'Disponible'}</p>
+          <p className="hud-label">{b.over ? 'Excedido' : 'Disponible'}</p>
           <p className={`text-5xl font-bold leading-none tabular-nums ${b.over ? 'text-alert' : 'text-active'}`}>
             {Math.abs(Math.round(b.remaining))}
             <span className="ml-1 text-sm text-dim">KCAL</span>

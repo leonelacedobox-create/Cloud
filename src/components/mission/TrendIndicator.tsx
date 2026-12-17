@@ -24,11 +24,11 @@ export function TrendIndicator({ points }: { points: readonly Point[] }) {
         </div>
         <dl className="grid flex-1 grid-cols-2 gap-2">
           <div>
-            <dt className="text-[9px] uppercase tracking-[0.25em] text-dim">Último</dt>
+            <dt className="hud-label">Último</dt>
             <dd className={`text-lg font-bold tabular-nums ${tone(t.lastDelta)}`}>{fmt(t.lastDelta)}</dd>
           </div>
           <div>
-            <dt className="text-[9px] uppercase tracking-[0.25em] text-dim">7 días</dt>
+            <dt className="hud-label">7 días</dt>
             <dd className={`text-lg font-bold tabular-nums ${tone(t.weekDelta)}`}>{fmt(t.weekDelta)}</dd>
           </div>
         </dl>

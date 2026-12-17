@@ -25,11 +25,11 @@ export function OperatorCard({ currentKg, remainingKg }: Props) {
         </button>
         <dl className="flex-1 space-y-2">
           <div>
-            <dt className="text-[9px] uppercase tracking-[0.25em] text-dim">Peso actual</dt>
+            <dt className="hud-label">Peso actual</dt>
             <dd className="text-2xl font-bold tabular-nums">{currentKg.toFixed(1)}<span className="ml-1 text-xs text-dim">KG</span></dd>
           </div>
           <div>
-            <dt className="text-[9px] uppercase tracking-[0.25em] text-dim">Faltan</dt>
+            <dt className="hud-label">Faltan</dt>
             <dd className={`text-lg font-bold tabular-nums ${remainingKg > 0 ? 'text-alert' : 'text-ok'}`}>
               {remainingKg.toFixed(1)} KG
             </dd>

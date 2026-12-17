@@ -50,7 +50,7 @@ export function BioFields({ value, onChange, error }: { value: BioDraft; onChang
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.3em] text-dim">Sexo biológico</span>
+        <span className="mb-2 block hud-caption">Sexo biológico</span>
         <Choice<Sex> value={value.sex} options={[['m', 'Masculino'], ['f', 'Femenino']]} onChange={(sex) => onChange({ ...value, sex })} />
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -71,7 +71,7 @@ export function BioFields({ value, onChange, error }: { value: BioDraft; onChang
         />
       </div>
       <div>
-        <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.3em] text-dim">Actividad sin entrenar</span>
+        <span className="mb-2 block hud-caption">Actividad sin entrenar</span>
         <div className="flex flex-col gap-2">
           {(Object.keys(ACTIVITY_LABEL) as Activity[]).map((a) => (
             <button

@@ -11,7 +11,7 @@ interface Props extends InputHTMLAttributes<HTMLInputElement> {
 export function Field({ label, suffix, error, big = false, className = '', ...rest }: Props) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.3em] text-dim">{label}</span>
+      <span className="mb-2 block hud-caption">{label}</span>
       <span
         className={`flex items-center border bg-void px-3 focus-within:border-active ${error ? 'border-alert' : 'border-line'}`}
       >

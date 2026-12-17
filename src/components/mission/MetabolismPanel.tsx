@@ -39,14 +39,14 @@ function Data({ m }: { m: MissionView }) {
     <>
       <div className="mb-3 flex items-end justify-between border-b border-line pb-3">
         <div>
-          <p className="text-[9px] uppercase tracking-[0.25em] text-dim">Límite diario estricto</p>
+          <p className="hud-label">Límite diario estricto</p>
           <p className="text-4xl font-bold tabular-nums text-active">
             {Math.round(b.dailyLimit)}
             <span className="ml-1 text-sm text-dim">KCAL</span>
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[9px] uppercase tracking-[0.25em] text-dim">IMC</p>
+          <p className="hud-label">IMC</p>
           <p className={`text-2xl font-bold tabular-nums ${TONE[cat.tone]}`}>{b.bmi.toFixed(1)}</p>
           <p className={`text-[9px] uppercase tracking-[0.15em] ${TONE[cat.tone]}`}>{cat.label}</p>
         </div>
