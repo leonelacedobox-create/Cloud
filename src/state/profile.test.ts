@@ -20,3 +20,11 @@ describe('parseProfile', () => {
     expect(parseProfile({ ...ok, deadline: '' })).toBeNull();
   });
 });
+
+describe('parseProfile v2 (biometría)', () => {
+  it('conserva biometría válida y descarta inválida', () => {
+    const bio = { sex: 'm', birthYear: 1990, heightCm: 178, activity: 'sedentario' };
+    expect(parseProfile({ ...ok, bio })?.bio).toEqual(bio);
+    expect(parseProfile({ ...ok, bio: { sex: 'm' } })?.bio).toBeUndefined();
+  });
+});

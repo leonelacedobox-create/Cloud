@@ -3,6 +3,7 @@ import { APP_NAME } from '@/config/app';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
+import { BioFields, emptyBioDraft, parseBio } from '@/components/mission/BioFields';
 import { PlanPanel } from '@/components/mission/PlanPanel';
 import { computePlan } from '@/core/mission/deficit';
 import { parseDecimal } from '@/core/format/number';
@@ -11,9 +12,10 @@ import { dayKey, fmtDay } from '@/core/time/dates';
 import { saveProfile } from '@/state/profile';
 import { logWeight } from '@/state/weights';
 
-type Step = 0 | 1 | 2 | 3;
+type Step = 0 | 1 | 2 | 3 | 4;
 
-const STEPS = ['Peso actual', 'Peso objetivo', 'Fecha límite', 'Confirmación'] as const;
+const STEPS = ['Peso actual', 'Peso objetivo', 'Fecha límite', 'Biometría', 'Confirmación'] as const;
+const LAST = 4;
 
 /** Configuración inicial en 4 pasos. Sin vueltas. */
 export function OnboardingScreen() {
@@ -23,6 +25,8 @@ export function OnboardingScreen() {
   const [tgt, setTgt] = useState('');
   const [deadline, setDeadline] = useState('');
   const [touched, setTouched] = useState(false);
+  const [bioDraft, setBioDraft] = useState(emptyBioDraft());
+  const bioParsed = parseBio(bioDraft);
 
   const curN = parseDecimal(cur);
   const tgtN = parseDecimal(tgt);
@@ -30,6 +34,7 @@ export function OnboardingScreen() {
     validateWeight(curN),
     curN === null ? 'Falta el peso actual.' : validateTarget(curN, tgtN),
     validateDeadline(deadline, today),
+    bioParsed.error,
     null,
   ] as const;
   const err = touched ? errors[step] : null;
@@ -44,13 +49,13 @@ export function OnboardingScreen() {
       return;
     }
     setTouched(false);
-    if (step < 3) setStep((step + 1) as Step);
+    if (step < LAST) setStep((step + 1) as Step);
   };
 
   const commit = () => {
     const now = new Date().toISOString();
     logWeight(curN!, today);
-    saveProfile({ startWeight: curN!, targetWeight: tgtN!, startDate: now, deadline, createdAt: now });
+    saveProfile({ startWeight: curN!, targetWeight: tgtN!, startDate: now, deadline, createdAt: now, bio: bioParsed.bio! });
   };
 
   return (
@@ -62,14 +67,14 @@ export function OnboardingScreen() {
           <br />
           <span className="text-dim">Sin mentirte.</span>
         </h1>
-        <ol className="mt-5 grid grid-cols-4 gap-1" aria-label="Progreso">
+        <ol className="mt-5 grid grid-cols-5 gap-1" aria-label="Progreso">
           {STEPS.map((s, i) => (
             <li key={s} className={`h-1 ${i <= step ? 'bg-active' : 'bg-line'}`} title={s} />
           ))}
         </ol>
       </header>
 
-      <HudFrame label={`Paso ${step + 1}/4 · ${STEPS[step]}`} accent={err ? 'alert' : 'active'}>
+      <HudFrame label={`Paso ${step + 1}/${STEPS.length} · ${STEPS[step]}`} accent={err ? 'alert' : 'active'}>
         {step === 0 && (
           <Field
             label="¿Cuánto pesás HOY?"
@@ -113,7 +118,8 @@ export function OnboardingScreen() {
             <PlanPanel plan={plan} currentKg={curN!} targetKg={tgtN!} compact />
           </div>
         )}
-        {step === 3 && curN !== null && tgtN !== null && (
+        {step === 3 && <BioFields value={bioDraft} onChange={setBioDraft} error={err} />}
+        {step === 4 && curN !== null && tgtN !== null && (
           <div className="space-y-2 text-sm uppercase tracking-[0.15em]">
             <p>
               Hoy: <b className="text-ink">{curN.toFixed(1)} kg</b>
@@ -129,7 +135,7 @@ export function OnboardingScreen() {
             </p>
           </div>
         )}
-        {step === 3 && plan && (
+        {step === 4 && plan && (
           <div className="mt-4 border-t border-line pt-3">
             <PlanPanel plan={plan} currentKg={curN!} targetKg={tgtN!} compact />
           </div>
@@ -142,7 +148,7 @@ export function OnboardingScreen() {
             Atrás
           </Button>
         )}
-        {step < 3 ? (
+        {step < LAST ? (
           <Button size="lg" className="flex-1" onClick={next}>
             Siguiente
           </Button>
