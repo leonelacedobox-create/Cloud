@@ -5,7 +5,7 @@ import { dayKey, fmtDay } from '@/core/time/dates';
 import { photosStore, setControlPhoto, type Photo } from '@/state/photos';
 import { weightAt, type WeightEntry } from '@/state/weights';
 
-const OPTS = { max: 720, quality: 0.7 } as const;
+const OPTS = { max: 720, quality: 0.7, maxBytes: 120 * 1024 } as const;
 
 function Slot({
   title,

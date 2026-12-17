@@ -139,7 +139,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
         <div className="flex flex-col items-center gap-4">
           <Avatar src={avatar} size={160} />
           <PhotoPicker
-            options={{ max: 256, quality: 0.8, square: true }}
+            options={{ max: 256, quality: 0.8, square: true, maxBytes: 24 * 1024 }}
             onPicked={(u) => {
               setAvatar(u);
               setOpen(false);

@@ -45,3 +45,18 @@ IndexedDB). Volver al HUD es casi todo layout del navegador (17 ms).
   La variación de la primera fila visible se calcula contra el pesaje anterior aunque esté oculto.
 - **Sin fugas:** tras recolectar basura, los nodos DOM quedan fijos (1124) en tres vueltas por las cinco pestañas.
 - El análisis se precarga en reposo al entrar al historial: ya no espera red al tocar «Análisis».
+
+## Fotos (0.0.88)
+
+Se guardan en WebP cuando el navegador sabe codificarlo (Chrome/Android) y en JPEG si no (Safari devuelve PNG
+ante `image/webp`, así que se detecta por el tipo que vuelve). Cada una tiene un tope de bytes: si se pasa, baja la
+calidad de a 0,1 hasta 0,45 y después achica ×0,8 (`fitToBudget`, probado con un codificador falso).
+
+| Foto (Poly Haven) | 0.0.87 (JPEG) | 0.0.88 (WebP) | Tope |
+|---|---|---|---|
+| Escena 8192×4096 → control 720 px | 40 KB | 17 KB | 120 KB |
+| Textura de roca 2048² (peor caso de detalle) → control | 72 KB | 45 KB | 120 KB |
+| La misma → avatar 256² | 15 KB | 9 KB | 24 KB |
+
+La escena de 8192×4096 se procesa en 369 ms. Un respaldo hecho en Android trae WebP: iOS lo muestra desde la
+versión 14.
