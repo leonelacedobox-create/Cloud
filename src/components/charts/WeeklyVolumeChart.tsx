@@ -22,6 +22,8 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
   const cur = v.weeks.at(-1);
   const left = cur ? Math.max(0, cur.target - cur.km) : 0;
   const daysLeft = cur ? 7 - daysBetween(cur.ws, today) : 0;
+  // sin un solo km en la ventana: un gráfico de ceros no dice nada
+  const empty = v.weeks.every((w) => w.km === 0);
 
   return (
     <HudFrame label="Volumen semanal" accent={cur?.met ? 'ok' : 'active'}>
@@ -34,15 +36,23 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
             </span>
           </p>
         )}
-        <button
-          type="button"
-          aria-pressed={table}
-          onClick={() => setTable(!table)}
-          className={`min-h-11 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
-        >
-          {table ? 'Gráfico' : 'Tabla'}
-        </button>
+        {!empty && (
+          <button
+            type="button"
+            aria-pressed={table}
+            onClick={() => setTable(!table)}
+            className={`min-h-11 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          >
+            {table ? 'Gráfico' : 'Tabla'}
+          </button>
+        )}
       </div>
+      {empty ? (
+        <p className="border-t border-line pt-3 text-xs uppercase tracking-[0.12em] text-dim" data-empty="weekly">
+          {v.weeks.length > 1 ? `Sin km en las últimas ${v.weeks.length} semanas.` : 'Sin km esta semana.'} El gráfico arranca con la primera carrera.
+        </p>
+      ) : (
+      <>
       <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 bg-active" aria-hidden /> Km corridos
@@ -58,6 +68,8 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
         <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot v={v} width={width} />}
         </div>
+      )}
+      </>
       )}
     </HudFrame>
   );

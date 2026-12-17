@@ -26,7 +26,7 @@ export function StreakCard() {
       <div className="flex items-end justify-between">
         <div>
           <p className={`text-7xl font-black leading-none tabular-nums ${color}`}>
-            <Tick value={streak.current} format={(v) => String(Math.round(v))} />
+            <Tick value={streak.current} format={int} />
           </p>
           <p className="mt-1 hud-label">Días seguidos</p>
         </div>

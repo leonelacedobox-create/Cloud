@@ -99,7 +99,7 @@ export function SleepCard() {
             {w.avgQ !== null && <> · calidad <b className="text-ink tabular-nums">{dec(w.avgQ)}</b></>}
           </span>
           <span className="shrink-0 whitespace-nowrap pl-2">
-            Deuda <b className={`tabular-nums ${w.debtH >= 5 ? 'text-alert' : 'text-ink'}`}>{fmtH(w.debtH)} h</b>
+            Deuda <b className={`tabular-nums ${w.debtH >= 5 ? 'text-alert' : 'text-ink'}`}>{w.avgH === null ? '—' : `${fmtH(w.debtH)} h`}</b>
           </span>
         </div>
         <div

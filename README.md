@@ -96,6 +96,11 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Estados vacíos** (C2 v0.0.93): revisado con un alta nueva sin ningún dato, pantalla por pantalla y hoja por hoja
+  (390 y 320 px): sin «NaN», «undefined» ni ceros engañosos, sin desbordes y axe limpio. El historial vacío ofrece *Salir
+  a correr*; volumen semanal y km del año dicen que no hay km en vez de dibujar ejes vacíos; la deuda de sueño muestra
+  «—» sin noches cargadas; los contadores animados llevan punto de miles (1.755 kcal) y el promedio semanal de peso, un
+  decimal como todos los pesos.
 - **Unidades consistentes** (C2 v0.0.92): todo número que se ve sale de `src/core/format/number.ts` y usa la norma
   argentina igual en todos los navegadores: coma decimal y punto de miles (`dec` 6,01 km · `int` 2.600 kcal · `num` 21,5
   sin ceros de relleno · `pct` 58 % con espacio fijo · `hm` 7:30 h), con el signo menos tipográfico «−». Antes convivían

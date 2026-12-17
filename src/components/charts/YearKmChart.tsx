@@ -21,6 +21,7 @@ export function YearKmChart({ runs }: { runs: readonly RunRecord[] }) {
   const [table, setTable] = useState(false);
   const diff = y.total - y.prevToDate;
   const curMonth = Number(today.slice(5, 7)) - 1;
+  const empty = y.total === 0 && y.prevMonths.every((m) => m === 0);
   return (
     <HudFrame label={`Km del año · ${y.year}`} accent={diff >= 0 ? 'ok' : 'alert'}>
       <div className="mb-2 flex items-start justify-between gap-2">
@@ -32,15 +33,23 @@ export function YearKmChart({ runs }: { runs: readonly RunRecord[] }) {
           </span>
           <span className="block">Cierre proyectado: {dec(y.projected, 0)} km</span>
         </p>
-        <button
-          type="button"
-          aria-pressed={table}
-          onClick={() => setTable(!table)}
-          className={`min-h-11 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
-        >
-          {table ? 'Gráfico' : 'Tabla'}
-        </button>
+        {!empty && (
+          <button
+            type="button"
+            aria-pressed={table}
+            onClick={() => setTable(!table)}
+            className={`min-h-11 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          >
+            {table ? 'Gráfico' : 'Tabla'}
+          </button>
+        )}
       </div>
+      {empty ? (
+        <p className="border-t border-line pt-3 text-xs uppercase tracking-[0.12em] text-dim" data-empty="yearkm">
+          Sin km en {y.year} ni en {y.year - 1}. Cada salida suma una barra.
+        </p>
+      ) : (
+      <>
       <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 bg-active" aria-hidden /> {y.year}
@@ -78,6 +87,8 @@ export function YearKmChart({ runs }: { runs: readonly RunRecord[] }) {
         <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot months={y.months} prev={y.prevMonths} cur={curMonth} best={y.bestMonth} width={width} year={y.year} />}
         </div>
+      )}
+      </>
       )}
     </HudFrame>
   );

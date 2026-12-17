@@ -44,7 +44,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         <div>
           <p className="hud-label">{b.over ? 'Excedido' : 'Disponible'}</p>
           <p className={`text-5xl font-bold leading-none tabular-nums ${b.over ? 'text-alert' : 'text-active'}`}>
-            <Tick value={Math.abs(Math.round(b.remaining))} format={(v) => String(Math.round(v))} />
+            <Tick value={Math.abs(Math.round(b.remaining))} format={int} />
             <span className="ml-1 text-sm text-dim">KCAL</span>
           </p>
         </div>

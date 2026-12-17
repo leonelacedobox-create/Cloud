@@ -12,7 +12,7 @@ function Col({ label, w }: { label: string; w: WeekAvg }) {
   return (
     <div>
       <dt className="hud-label">{label}</dt>
-      <dd className="text-2xl font-bold tabular-nums">{w.avg === null ? '—' : kg(w.avg)}</dd>
+      <dd className="text-2xl font-bold tabular-nums">{w.avg === null ? '—' : dec(w.avg)}</dd>
       <dd className="text-[0.625rem] uppercase tracking-[0.1em] text-dim">
         {fmtDay(w.from).slice(0, 5)}–{fmtDay(w.to).slice(0, 5)} · {w.n} pesaje{w.n === 1 ? '' : 's'}
       </dd>

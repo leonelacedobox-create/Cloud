@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { totals } from '@/core/history/filter';
 import { fmtDuration, fmtKm, fmtSpeed, speedUnitLabel } from '@/core/run/format';
@@ -7,6 +8,7 @@ import { settingsStore } from '@/state/settings';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
 import { dec } from '@/core/format/number';
+import { setTab } from '@/state/ui';
 
 /** Filas por página: con cientos de carreras, renderizar todo frena el cambio de pestaña. */
 export const PAGE = 25;
@@ -37,7 +39,12 @@ export function RunList({ runs, onOpen, total = runs.length, onClear }: Props) {
       )}
       {list.length === 0 &&
         (total === 0 ? (
-          <p className="text-xs uppercase tracking-[0.2em] text-dim">Sin carreras. El historial no se llena solo.</p>
+          <div data-empty="runs">
+            <p className="text-xs uppercase tracking-[0.2em] text-dim">Sin carreras. El historial no se llena solo.</p>
+            <Button className="mt-3" onClick={() => setTab('run')}>
+              Salir a correr ›
+            </Button>
+          </div>
         ) : (
           <div className="flex flex-col items-start gap-2">
             <p className="text-xs uppercase tracking-[0.2em] text-dim">Ninguna carrera pasa el filtro.</p>

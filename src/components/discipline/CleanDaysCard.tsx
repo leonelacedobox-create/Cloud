@@ -5,6 +5,7 @@ import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
 import { daysStore, getDay, junkOn } from '@/state/days';
 import { missionStartDay, useDiscipline } from '@/state/ledger';
+import { int } from '@/core/format/number';
 
 /** Días limpios: sin chatarra y sin pasarse del límite. Distinto de la racha: acá no cuenta correr, cuenta comer. */
 export function CleanDaysCard() {
@@ -21,7 +22,7 @@ export function CleanDaysCard() {
       <div className="flex items-end justify-between">
         <div>
           <p className={`text-6xl font-black leading-none tabular-nums ${color}`}>
-            <Tick value={c.current} format={(v) => String(Math.round(v))} />
+            <Tick value={c.current} format={int} />
           </p>
           <p className="mt-1 hud-label">Seguidos sin chatarra ni exceso</p>
         </div>

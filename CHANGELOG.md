@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.93 | Estados vacíos: alta nueva sin datos revisada, historial con salida a correr, gráficos sin ejes vacíos |
 | 0.0.92 | Consistencia de unidades: coma decimal y punto de miles en toda la app, sin ritmos 5:60 |
 | 0.0.91 | Accesibilidad táctil: objetivos de 44 px, calendario de disciplina con teclado y toque cercano |
 | 0.0.90 | Auditoría de rendimiento: una sola pasada de estilo/layout al arrancar (fuente precargada, zona roja antes del primer layout), sleepPerf lineal, fechas memorizadas; TBT -42 % con 1000 carreras; arranque y trabas visibles en Diagnóstico |
