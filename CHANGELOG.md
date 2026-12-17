@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.57 | Correlación sueño vs rendimiento: ritmo de cada carrera contra tu media de 28 días agrupado por horas dormidas, días entrenados por grupo y r de Pearson |
 | 0.0.56 | Registro de sueño: horas (pasos de media hora o por horario) y calidad 1-5, puntaje, semana con deuda contra 7 h; dormir poco sugiere intensidad suave |
 | 0.0.55 | Selector de intensidad del día: Suave, Estándar o Asalto escalan los km del plan y las series; sugerencia por carga y sueño con aviso si vas contra los datos |
 | 0.0.54 | Índice de mejora física: ritmo, mejor km, volumen, fuerza y VO2 del último mes contra el primer mes, base 100 |
