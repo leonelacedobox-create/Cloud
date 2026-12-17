@@ -12,6 +12,7 @@ import { useActivity } from '@/state/exercise';
 import type { MissionView } from '@/state/mission';
 import { FoodSheet } from './FoodSheet';
 import { MacroBars } from './MacroBars';
+import { Tick } from '@/components/ui/Tick';
 
 /** Presupuesto calórico de hoy: baja al comer, sube al entrenar. */
 export function CalorieBudgetBar({ m }: { m: MissionView }) {
@@ -35,7 +36,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         <div>
           <p className="hud-label">{b.over ? 'Excedido' : 'Disponible'}</p>
           <p className={`text-5xl font-bold leading-none tabular-nums ${b.over ? 'text-alert' : 'text-active'}`}>
-            {Math.abs(Math.round(b.remaining))}
+            <Tick value={Math.abs(Math.round(b.remaining))} format={(v) => String(Math.round(v))} />
             <span className="ml-1 text-sm text-dim">KCAL</span>
           </p>
         </div>
@@ -46,7 +47,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
 
       <div className="relative mt-4 h-5 border border-line bg-void" aria-hidden>
         <div className="absolute inset-y-0 left-0 border-r border-dashed border-ok/60 bg-ok/10" style={{ left: pct(b.limit), width: pct(b.burned) }} />
-        <div className={`absolute inset-y-0 left-0 ${b.over ? 'bg-alert' : 'bg-active'}`} style={{ width: pct(Math.min(b.eaten, scale)) }} />
+        <div className={`bar-fill absolute inset-y-0 left-0 ${b.over ? 'bg-alert' : 'bg-active'}`} style={{ width: pct(Math.min(b.eaten, scale)) }} />
         <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pct(b.limit) }} />
       </div>
 

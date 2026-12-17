@@ -1,5 +1,6 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { clampPct, progressPct } from '@/core/mission/progress';
+import { Tick } from '@/components/ui/Tick';
 
 interface Props {
   start: number;
@@ -20,7 +21,7 @@ export function WeightProgressBar({ start, current, target }: Props) {
     <HudFrame label="Progreso de peso" accent={regress ? 'alert' : done ? 'ok' : 'active'}>
       <div className="flex items-end justify-between">
         <span className={`text-5xl font-bold leading-none tabular-nums ${tone}`}>
-          {pct.toFixed(1)}
+          <Tick value={pct} format={(v) => v.toFixed(1)} unit={0.1} />
           <span className="text-2xl">%</span>
         </span>
         <span className="text-right text-[10px] uppercase tracking-[0.2em] text-dim">
@@ -33,7 +34,7 @@ export function WeightProgressBar({ start, current, target }: Props) {
       </div>
 
       <div className="relative mt-5 h-6 border border-line bg-void" role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full ${fill} transition-[width] duration-700`} style={{ width: `${w}%` }} />
+        <div className={`bar-fill h-full ${fill}`} style={{ width: `${w}%` }} />
         {[25, 50, 75].map((t) => (
           <span key={t} className="absolute inset-y-0 w-px bg-mute" style={{ left: `${t}%` }} aria-hidden />
         ))}

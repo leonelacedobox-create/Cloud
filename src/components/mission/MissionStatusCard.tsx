@@ -49,7 +49,7 @@ export function MissionStatusCard({ m }: { m: MissionView }) {
         <span className="text-ink">{fmtDay(m.profile.deadline)} · 23:59</span>
       </div>
       <div className="mt-3 h-1 bg-line" aria-hidden>
-        <div className={`h-full ${c.expired ? 'bg-alert' : 'bg-active'}`} style={{ width: `${(dayN / totalDays) * 100}%` }} />
+        <div className={`bar-fill h-full ${c.expired ? 'bg-alert' : 'bg-active'}`} style={{ width: `${(dayN / totalDays) * 100}%` }} />
       </div>
     </HudFrame>
   );

@@ -7,6 +7,7 @@ import { EXERCISE_IDS, EXERCISES, strengthDay, STRENGTH_MIN_EQ } from '@/core/st
 import { dayKey } from '@/core/time/dates';
 import { strengthStore } from '@/state/strength';
 import { StrengthSheet } from './StrengthSheet';
+import { Tick } from '@/components/ui/Tick';
 
 /** Resumen de fuerza del día y acceso a la consola. Con ≥100 equivalentes cuenta como entrenamiento. */
 export function StrengthCard({ kg }: { kg: number }) {
@@ -31,11 +32,11 @@ export function StrengthCard({ kg }: { kg: number }) {
       <div className="mt-3 flex justify-between text-[10px] uppercase tracking-[0.15em]">
         <span className={d.valid ? 'font-bold text-ok' : 'text-dim'}>{d.valid ? '✔ Cuenta como entrenamiento' : `${STRENGTH_MIN_EQ} reps eq. = día entrenado`}</span>
         <span className="tabular-nums text-ink">
-          {Math.round(d.eq)}/{STRENGTH_MIN_EQ}
+          <Tick value={Math.round(d.eq)} format={(v) => String(Math.round(v))} />/{STRENGTH_MIN_EQ}
         </span>
       </div>
       <div className="mt-1 h-1.5 bg-line">
-        <div className={`h-full ${d.valid ? 'bg-ok' : 'bg-active'}`} style={{ width: `${pct * 100}%` }} />
+        <div className={`bar-fill h-full ${d.valid ? 'bg-ok' : 'bg-active'}`} style={{ width: `${pct * 100}%` }} />
       </div>
       <Button className="mt-3" tone="ghost" onClick={() => setOpen(true)}>
         {d.sets ? 'Continuar sesión' : 'Iniciar sesión de fuerza'}

@@ -33,7 +33,7 @@ export function ChallengesCard() {
               </span>
             </div>
             <div className="mt-1 h-1.5 bg-line">
-              <div className={`h-full ${c.done ? 'bg-ok' : 'bg-active'}`} style={{ width: `${c.frac * 100}%` }} />
+              <div className={`bar-fill h-full ${c.done ? 'bg-ok' : 'bg-active'}`} style={{ width: `${c.frac * 100}%` }} />
             </div>
           </li>
         ))}

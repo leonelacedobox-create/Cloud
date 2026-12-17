@@ -30,6 +30,18 @@
   --animate-sheet: sheet-in 160ms ease-out;
   --animate-toast: toast-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
   --animate-drain: drain linear forwards;
+  --animate-pop: pop 280ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  --animate-card: card-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  @keyframes pop {
+    0% { transform: scale(0.4); }
+    60% { transform: scale(1.18); }
+  }
+  @keyframes card-in {
+    from { opacity: 0; transform: translateY(10px); }
+  }
+  @keyframes bar-grow {
+    from { transform: scaleX(0); }
+  }
   @keyframes toast-in {
     from { transform: translateY(-16px); opacity: 0; }
   }
@@ -58,6 +70,24 @@
   text-transform: uppercase;
   letter-spacing: 0.3em;
   color: var(--color-dim);
+}
+
+/* ── Micro-animaciones ──
+   Todas con fill «backwards»: al terminar no dejan transform aplicado
+   (un transform residual rompería las hojas fixed que viven dentro de las tarjetas). */
+@utility bar-fill {
+  transform-origin: left center;
+  transition: width 500ms cubic-bezier(0.2, 0.8, 0.2, 1), background-color 300ms;
+  animation: bar-grow 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+@utility screen-stack {
+  & > * { animation: card-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+  & > :nth-child(2) { animation-delay: 35ms; }
+  & > :nth-child(3) { animation-delay: 70ms; }
+  & > :nth-child(4) { animation-delay: 105ms; }
+  & > :nth-child(5) { animation-delay: 140ms; }
+  & > :nth-child(6) { animation-delay: 175ms; }
+  & > :nth-child(n + 7) { animation-delay: 210ms; }
 }
 
 /* ── Safe-areas (notch / isla dinámica / barra de gestos) ── */

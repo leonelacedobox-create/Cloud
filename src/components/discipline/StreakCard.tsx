@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { useDiscipline } from '@/state/ledger';
+import { Tick } from '@/components/ui/Tick';
 
 function Mark({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -23,7 +24,9 @@ export function StreakCard() {
     <HudFrame label="Racha" accent={tone}>
       <div className="flex items-end justify-between">
         <div>
-          <p className={`text-7xl font-black leading-none tabular-nums ${color}`}>{streak.current}</p>
+          <p className={`text-7xl font-black leading-none tabular-nums ${color}`}>
+            <Tick value={streak.current} format={(v) => String(Math.round(v))} />
+          </p>
           <p className="mt-1 hud-label">Días seguidos</p>
         </div>
         <div className="text-right">

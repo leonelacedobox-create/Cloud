@@ -7,6 +7,7 @@ import { useNow } from '@/core/time/useNow';
 import { addWater, daysStore, getDay } from '@/state/days';
 import { notify } from '@/state/notify';
 import { weightAt, weightsStore } from '@/state/weights';
+import { Tick } from '@/components/ui/Tick';
 
 const L = (ml: number) => (ml / 1000).toFixed(2);
 
@@ -32,7 +33,7 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
     <HudFrame label="Hidratación" accent={accent}>
       <div className="flex items-end justify-between">
         <p className="text-4xl font-bold leading-none tabular-nums text-water">
-          {L(ml)}
+          <Tick value={ml} format={L} unit={250} />
           <span className="ml-1 text-sm text-dim">/ {L(goal)} L</span>
         </p>
         <p className="text-right text-[10px] uppercase tracking-[0.15em] text-dim">

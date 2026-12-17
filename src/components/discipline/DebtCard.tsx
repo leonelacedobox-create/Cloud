@@ -3,6 +3,7 @@ import { DEBT_INTEREST } from '@/core/discipline/debt';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { debtOf } from '@/state/debt';
 import { useDiscipline } from '@/state/ledger';
+import { Tick } from '@/components/ui/Tick';
 
 const KIND = { penalty: ['+', 'text-alert', 'Castigo'], payment: ['−', 'text-ok', 'Pagado'], interest: ['+', 'text-alert', 'Interés'] } as const;
 
@@ -20,7 +21,7 @@ export function DebtCard() {
     <HudFrame label="KM de deuda" accent={owed ? 'alert' : 'ok'}>
       <div className="flex items-end justify-between">
         <p className={`text-6xl font-black leading-none tabular-nums ${owed ? 'text-alert' : 'text-ok'}`}>
-          {debt.debtKm.toFixed(1)}
+          <Tick value={debt.debtKm} format={(v) => v.toFixed(1)} unit={0.1} />
           <span className="ml-1 text-sm text-dim">KM</span>
         </p>
         <p className="text-right text-[10px] uppercase tracking-[0.15em] text-dim">

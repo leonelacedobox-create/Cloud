@@ -32,7 +32,10 @@ export function ChecklistCard() {
       <ul>
         {items.map((it) => (
           <li key={it.id} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-b-0">
-            <span className={`flex size-7 shrink-0 items-center justify-center border text-xs font-bold ${it.done ? 'border-ok bg-ok text-void' : 'border-alert text-alert'}`}>
+            <span
+              key={it.done ? 'y' : 'n'}
+              className={`flex size-7 shrink-0 items-center justify-center border text-xs font-bold ${it.done ? 'animate-pop border-ok bg-ok text-void' : 'border-alert text-alert'}`}
+            >
               {it.done ? '✔' : '✘'}
             </span>
             <span className="min-w-0 flex-1">

@@ -39,7 +39,7 @@ function Bar({ label, value, goal, unit, frac, slow }: { label: string; value: n
         </span>
       </div>
       <div className="mt-1 h-1.5 bg-line">
-        <div className={`h-full ${slow ? 'bg-alert' : frac >= 1 ? 'bg-ok' : 'bg-active'}`} style={{ width: `${frac * 100}%` }} />
+        <div className={`bar-fill h-full ${slow ? 'bg-alert' : frac >= 1 ? 'bg-ok' : 'bg-active'}`} style={{ width: `${frac * 100}%` }} />
       </div>
     </div>
   );
