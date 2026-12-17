@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.26 | Barra de progreso de la meta en vivo dentro de la carrera: lo que falta en km/tiempo/kcal y aviso único de voz, pitido y vibración al liquidarla |
 | 0.0.25 | Meta por sesión antes de salir: libre, por km, por tiempo o por calorías, con valores rápidos y valor propio; se recuerda la última meta |
 | 0.0.24 | Alertas por km: voz sintética en español (kilómetro + ritmo + aviso si aflojás), pitido táctico WebAudio y vibración, configurables; parciales interpolados por km |
 | 0.0.23 | Auto-pausa opcional: detecta frenado >5 s (<3.2 km/h) y reanuda tras 2 s en movimiento, con corte retroactivo del tiempo; pausa manual prevalece; opciones de sesión pre-carrera |

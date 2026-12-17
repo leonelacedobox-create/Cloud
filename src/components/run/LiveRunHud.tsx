@@ -6,6 +6,7 @@ import { useNow } from '@/core/time/useNow';
 import { gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { runStore } from '@/state/run';
+import { GoalProgressBar } from './GoalProgressBar';
 import { SignalBars } from './GpsSignal';
 
 function Big({ label, value, unit, tone = 'text-ink', size }: { label: string; value: string; unit?: string; tone?: string; size: string }) {
@@ -40,6 +41,7 @@ export function LiveRunHud() {
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
         </span>
       </div>
+      {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} />}
       <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size="text-[clamp(3.5rem,13dvh,7rem)]" tone={paused ? 'text-active' : 'text-ink'} />
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
         <Big label="Tiempo" value={fmtDuration(el)} size="text-[clamp(2rem,6.5dvh,3rem)]" />
