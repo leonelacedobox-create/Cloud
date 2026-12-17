@@ -1,3 +1,4 @@
+import { SunButton } from '@/components/ui/SunButton';
 import { useEffect, useState } from 'react';
 import { ManualRunSheet } from '@/components/run/ManualRunSheet';
 import { Screen } from '@/components/layout/Screen';
@@ -81,7 +82,7 @@ export function RunScreen() {
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
 
   return (
-    <Screen title="Correr">
+    <Screen title="Correr" aside={<SunButton />}>
       {s.status === 'idle' && (
         <>
           <ModeSwitch mode={runMode} />
@@ -301,6 +302,7 @@ function LiveLayout() {
             Mapa {mapInRun ? 'off' : 'on'}
           </button>
           <SurvivalButton on={survival} state={wake} />
+          <SunButton />
         </div>
       </div>
       <div className="flex shrink-0 gap-2">

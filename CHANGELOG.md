@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.66 | Modo alto contraste solar: blanco puro, grises claros, bordes marcados y letra chica más grande sobre cualquier tema (contraste AAA verificado); atajo ☀ Sol en Correr y en la carrera en vivo |
 | 0.0.65 | Banner de misión: imagen propia arriba del HUD con nombre de operación, lema, día, kg y días que faltan; encuadre y tinte táctico (gris, rojo, ámbar, verde, color) en Ajustes |
 | 0.0.64 | Parches tácticos: 20 emblemas por hitos (peso, carrera, disciplina, fuerza, registro) con forma por rama, fecha de obtención, avance y aviso al ganarlos |
 | 0.0.63 | Comparador antes / después: dos fotos de la línea de tiempo con corte arrastrable o fundido, días, kg y ritmo por semana en orden cronológico |

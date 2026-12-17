@@ -48,14 +48,14 @@ export function MissionStatusCard({ m }: { m: MissionView }) {
         <span className="pt-1 text-4xl text-mute" aria-hidden>:</span>
         <Unit value={pad2(c.minutes)} label="Min" tone={tone} />
       </div>
-      <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-[0.625rem] uppercase tracking-[0.2em]">
-        <span className="text-dim">Límite</span>
-        <span className="text-ink">{fmtDay(m.profile.deadline)} · 23:59</span>
+      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-t border-line pt-3 text-[0.625rem] uppercase tracking-[0.2em]">
+        <span className="whitespace-nowrap text-dim">Límite</span>
+        <span className="ml-auto whitespace-nowrap text-ink">{fmtDay(m.profile.deadline)} · 23:59</span>
       </div>
       {camp && (
-        <div className="mt-2 flex items-center justify-between text-[0.625rem] uppercase tracking-[0.2em]">
-          <span className="text-dim">Campaña {camp.n}</span>
-          <span className="text-ink">
+        <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-[0.625rem] uppercase tracking-[0.2em]">
+          <span className="whitespace-nowrap text-dim">Campaña {camp.n}</span>
+          <span className="ml-auto whitespace-nowrap text-ink">
             Inicio {fmtDay(dayKey(new Date(camp.startedAt)))} · Día {campaignDay(camp, now)}
           </span>
         </div>

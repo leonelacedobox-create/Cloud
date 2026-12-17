@@ -1,5 +1,6 @@
 import { createStore } from '@/core/store/store';
 import { themeOf, themeVars, type ThemeId, type UiScale } from '@/core/theme/themes';
+import { VISION_KEYS, visionVars, type VisionMode } from '@/core/theme/vision';
 import { settingsStore } from './settings';
 
 /**
@@ -8,10 +9,17 @@ import { settingsStore } from './settings';
  */
 export const scaleStore = createStore(1);
 
-/** Fija las variables del tema en :root (inline: ganan sobre @theme sin depender del orden del CSS). */
-export function applyTheme(id: ThemeId, root: HTMLElement = document.documentElement) {
-  for (const [k, v] of Object.entries(themeVars(themeOf(id)))) root.style.setProperty(k, v);
+/**
+ * Fija las variables del tema y del modo de visión en :root (inline: ganan sobre @theme sin depender del orden
+ * del CSS). Al salir de un modo, lo que el tema no define vuelve a los valores del CSS.
+ */
+export function applyTheme(id: ThemeId, vision: VisionMode = 'normal', root: HTMLElement = document.documentElement) {
+  const t = themeOf(id);
+  const base = themeVars(t);
+  for (const k of VISION_KEYS) if (!(k in base)) root.style.removeProperty(k);
+  for (const [k, v] of Object.entries({ ...base, ...visionVars(vision, t) })) root.style.setProperty(k, v);
   root.dataset.theme = id;
+  root.dataset.vision = vision;
 }
 
 let probe: HTMLElement | null = null;
@@ -38,8 +46,8 @@ export function applyScale(scale: UiScale, root: HTMLElement = document.document
 
 /** Aplica tema y escala guardados antes del primer render y sigue los cambios. */
 export function startTheme() {
-  let { theme, uiScale } = settingsStore.get();
-  applyTheme(theme);
+  let { theme, uiScale, vision } = settingsStore.get();
+  applyTheme(theme, vision);
   applyScale(uiScale);
   let raf = 0;
   window.addEventListener('resize', () => {
@@ -48,7 +56,7 @@ export function startTheme() {
   });
   settingsStore.subscribe(() => {
     const s = settingsStore.get();
-    if (s.theme !== theme) applyTheme((theme = s.theme));
+    if (s.theme !== theme || s.vision !== vision) applyTheme((theme = s.theme), (vision = s.vision));
     if (s.uiScale !== uiScale) applyScale((uiScale = s.uiScale));
   });
 }

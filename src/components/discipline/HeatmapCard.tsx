@@ -42,7 +42,7 @@ export function HeatmapCard() {
 
   return (
     <HudFrame label="Calendario de disciplina" accent={accent}>
-      <div className="mb-3 flex items-end justify-between">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
         <dl className="flex gap-5">
           <div>
             <dt className="hud-label">Cumplidos</dt>
@@ -53,7 +53,7 @@ export function HeatmapCard() {
             <dd className="text-xl font-bold tabular-nums text-alert">{h.stats.fail}</dd>
           </div>
         </dl>
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <p className="hud-label">Efectividad · {WEEKS} sem</p>
           <p className="text-xl font-bold tabular-nums text-ink">{h.stats.rate === null ? '—' : `${Math.round(h.stats.rate * 100)}%`}</p>
         </div>
