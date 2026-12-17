@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.33 | Integración: al terminar de correr, las kcal se suman automáticamente al presupuesto calórico del día y el HUD muestra km/sesiones/kcal de hoy |
 | 0.0.32 | Visor de carreras pasadas: mapa negro con el recorrido (verde/rojo según liebre), informe, parciales, parámetros, mejor 1K/5K, eliminar; el botón atrás del celular cierra la vista |
 | 0.0.31 | Cada carrera se guarda sola al finalizar con su ruta GPS (Douglas-Peucker 3 m + polyline delta lat/lon/tiempo, ~80% menos espacio), parciales, mejor 1K/5K; lista en Historial y opción de eliminar |
 | 0.0.30 | Modo Supervivencia: Wake Lock API mantiene la pantalla encendida durante la carrera, se re-adquiere al volver a la app, indicador ON/OFF/no soportado |

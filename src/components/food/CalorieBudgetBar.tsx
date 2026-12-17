@@ -7,7 +7,7 @@ import { kmToBurn } from '@/core/mission/messages';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
 import { daysStore, eatenKcal, getDay } from '@/state/days';
-import { burnedOn } from '@/state/exercise';
+import { useActivity } from '@/state/exercise';
 import type { MissionView } from '@/state/mission';
 import { FoodSheet } from './FoodSheet';
 
@@ -15,12 +15,13 @@ import { FoodSheet } from './FoodSheet';
 export function CalorieBudgetBar({ m }: { m: MissionView }) {
   const days = useStore(daysStore);
   const [open, setOpen] = useState(false);
+  const today = dayKey();
+  const act = useActivity(today);
   const bio = m.profile.bio;
   if (!bio) return null;
 
-  const today = dayKey();
   const limit = dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
-  const b = dayBudget(Math.round(limit), eatenKcal(getDay(days, today)), Math.round(burnedOn(today)));
+  const b = dayBudget(Math.round(limit), eatenKcal(getDay(days, today)), Math.round(act.kcal));
   const scale = Math.max(b.available, b.eaten, 1);
   const pct = (v: number) => `${(v / scale) * 100}%`;
 
@@ -60,6 +61,11 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         </div>
       </dl>
 
+      <p className={`mt-3 text-[10px] uppercase tracking-[0.15em] ${act.runs ? 'text-ok' : 'text-alert'}`}>
+        {act.runs
+          ? `Hoy: ${act.km.toFixed(2)} km · ${act.runs} sesión${act.runs > 1 ? 'es' : ''} · +${Math.round(act.kcal)} kcal`
+          : 'Hoy: 0 km. El presupuesto no se amplía solo.'}
+      </p>
       {b.over && (
         <p className="mt-3 border border-alert p-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-alert">
           Te pasaste {Math.round(-b.remaining)} kcal. Pagalo: {kmToBurn(-b.remaining / 7700, m.currentKg).toFixed(1)} km.

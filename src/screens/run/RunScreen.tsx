@@ -184,7 +184,7 @@ function Finished() {
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
       <p className={`text-center text-[11px] font-bold uppercase tracking-[0.2em] ${saved ? 'text-ok' : 'text-alert'}`}>
-        {saved ? '✔ Guardada en el historial' : 'Muy corta: no se guardó'}
+        {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : 'Muy corta: no se guardó'}
       </p>
       <Button size="lg" tone="ghost" onClick={discardSession}>
         Cerrar informe
