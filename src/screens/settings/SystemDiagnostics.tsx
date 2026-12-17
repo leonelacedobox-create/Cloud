@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
+import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
 import { isStandalone } from '@/core/device/displayMode';
 import { useViewport } from '@/core/device/useViewport';
@@ -9,6 +10,20 @@ import { useOnline } from '@/core/device/useOnline';
 import { useReadable } from '@/core/store/store';
 import { pwaStore } from '@/state/pwa';
 import { TILE_CACHE } from '@/sw/logic';
+import { quotaUse, requestPersist, storageHealth, type StorageHealth } from '@/core/storage/persist';
+
+function useStorageHealth(): [StorageHealth | null, () => void] {
+  const [h, setH] = useState<StorageHealth | null>(null);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    void storageHealth().then((x) => alive && setH(x));
+    return () => {
+      alive = false;
+    };
+  }, [n]);
+  return [h, () => setN((v) => v + 1)];
+}
 
 /** Teselas del mapa guardadas para uso sin red. */
 function useTileCount(): number | null {
@@ -49,6 +64,12 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
   const pwa = useReadable(pwaStore);
   const online = useOnline();
   const tiles = useTileCount();
+  const [health, refresh] = useStorageHealth();
+  const use = health ? quotaUse(health) : null;
+  const protect = async () => {
+    await requestPersist();
+    refresh();
+  };
 
   return (
     <HudFrame label="Diagnóstico de sistema" accent="line">
@@ -61,9 +82,25 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
         <KV k="Mapa sin red" v={tiles === null ? '—' : `${tiles} teselas`} />
         <KV k="Almacenamiento" v={boot ? 'OK' : 'FALLA — DATOS NO SE GUARDAN'} tone={boot ? 'text-ok' : 'text-alert'} />
         <KV k="Uso local" v={fmtBytes(storageBytes(safeLocalStorage()))} />
+        <KV
+          k="Persistencia"
+          v={health?.persisted === true ? 'GARANTIZADA' : health?.persisted === false ? 'PUEDE BORRARSE' : '—'}
+          tone={health?.persisted === true ? 'text-ok' : health?.persisted === false ? 'text-alert' : 'text-dim'}
+        />
+        <KV k="Origen / cuota" v={health?.usage != null && health.quota ? `${fmtBytes(health.usage)} / ${fmtBytes(health.quota)}` : '—'} tone={use !== null && use > 0.8 ? 'text-alert' : 'text-ink'} />
         <KV k="Arranques" v={boot ? String(boot.bootCount) : '—'} />
         <KV k="Primer arranque" v={boot ? fmtDate(boot.firstBoot) : '—'} />
       </dl>
+      {health?.persisted === false && (
+        <>
+          <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-alert">
+            Bajo presión de espacio el navegador puede borrar tus datos. Instalá la app o pedí protección.
+          </p>
+          <Button className="mt-2" tone="ghost" onClick={() => void protect()}>
+            Proteger datos
+          </Button>
+        </>
+      )}
     </HudFrame>
   );
 }

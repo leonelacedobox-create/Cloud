@@ -34,6 +34,9 @@ src/
   con parse/migración por store. La escritura a disco se agrupa (60 ms) y se fuerza al ocultar la app.
 - **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero).
 - **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md).
+- **PWA**: `public/manifest.webmanifest`, íconos generados con `node scripts/gen-icons.cjs`, service worker en
+  `src/sw/` (tipado aparte con `tsconfig.sw.json`, empaquetado por `vite.sw.ts` en el build). Sólo se registra en
+  producción. Ver [docs/AUDIT-0.0.60.md](docs/AUDIT-0.0.60.md).
 - **Avisos**: `notify()` (`src/state/notify.ts`) muestra el toast, dispara sonido/vibración según el tono
   (Ajustes → *Respuesta sensorial*) y con `log: true` lo guarda en la bitácora (campana de la barra superior).
   Los eventos de estado (rango, racha, veredicto de ayer, desafíos, deuda) salen de comparar una foto

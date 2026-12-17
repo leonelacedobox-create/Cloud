@@ -4,7 +4,9 @@ import '@/styles/index.css';
 import { App } from '@/App';
 import { APP_VERSION } from '@/config/app';
 import { lockViewport } from '@/core/device/lockViewport';
+import { isStandalone } from '@/core/device/displayMode';
 import { registerServiceWorker } from '@/core/pwa/register';
+import { requestPersist } from '@/core/storage/persist';
 import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
@@ -26,7 +28,10 @@ const boot = registerBoot(getLocalStorage(), APP_VERSION);
 if (recoverActiveRun()) setTab('run');
 else consumeShortcut();
 
-listenInstall(() => notify({ log: true, tone: 'ok', title: 'App instalada', body: 'Abrila desde la pantalla de inicio: pantalla completa y sin red.' }));
+listenInstall(() => {
+  void requestPersist();
+  notify({ log: true, tone: 'ok', title: 'App instalada', body: 'Abrila desde la pantalla de inicio: pantalla completa y sin red.' });
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -35,3 +40,6 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker(trackServiceWorker);
+
+// Instalada: pedir que el navegador nunca borre los datos (Chrome lo concede sin preguntar).
+if (isStandalone()) void requestPersist();
