@@ -92,14 +92,14 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
     <HudFrame label="Operador" accent={top ? 'ok' : 'active'}>
       <div className="flex items-center gap-4">
         <button type="button" onClick={() => setOpen(true)} aria-label={avatar ? 'Cambiar avatar' : 'Sin foto: cambiar avatar'}>
-          <Avatar src={avatar} tone={top ? 'ok' : 'active'} />
+          <Avatar src={avatar} size="clamp(4rem, 22vw, 6rem)" tone={top ? 'ok' : 'active'} />
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-3">
             <RankInsignia index={st.index} max={top} />
             <div className="min-w-0">
               <p className="hud-label">Rango {st.index + 1}/8</p>
-              <p className={`truncate text-xl font-black uppercase tracking-[0.12em] ${top ? 'text-ok' : 'text-active'}`}>{st.rank.name}</p>
+              <p className={`text-base font-black uppercase tracking-[0.08em] min-[320px]:text-xl min-[320px]:tracking-[0.12em] ${top ? 'text-ok' : 'text-active'}`}>{st.rank.name}</p>
             </div>
           </div>
           <p className="mt-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">{st.rank.motto}</p>

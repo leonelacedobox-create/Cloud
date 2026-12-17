@@ -18,7 +18,13 @@ export function VoicePanel() {
   const list = spanishVoices(all, st.voiceLang);
   const missing = st.voiceName !== '' && !list.some((v) => v.name === st.voiceName);
   const changed = st.voiceLang !== 'auto' || st.voiceName !== '' || st.voiceRate !== RATE.def || st.voicePitch !== PITCH.def || st.voiceVolume !== VOLUME.def;
-  const live = active ? voiceLabel(active) : `Voz del sistema · ${requestLang({ lang: st.voiceLang }, null)}`;
+  const live = active ? (
+    voiceLabel(active)
+  ) : (
+    <>
+      Voz del sistema · <span className="whitespace-nowrap">{requestLang({ lang: st.voiceLang }, null)}</span>
+    </>
+  );
   const reset = () =>
     settingsStore.set((s) => ({ ...s, voiceLang: 'auto', voiceName: '', voiceRate: RATE.def, voicePitch: PITCH.def, voiceVolume: VOLUME.def }));
 
@@ -27,7 +33,7 @@ export function VoicePanel() {
       <Toggle label="Voz en carrera y rutinas" hint="Kilómetros, vueltas, metas, intervalos y pasos de la rutina" on={st.voice} onChange={(v) => setSetting('voice', v)} />
 
       <p className="mb-1 mt-3 hud-label">Acento</p>
-      <div role="radiogroup" aria-label="Acento de la voz" className="grid grid-cols-3 gap-1.5" data-voice-lang={st.voiceLang}>
+      <div role="radiogroup" aria-label="Acento de la voz" className="grid grid-fit-26 gap-1.5" data-voice-lang={st.voiceLang}>
         {VOICE_LANGS.map((l) => {
           const on = l.id === st.voiceLang;
           return (

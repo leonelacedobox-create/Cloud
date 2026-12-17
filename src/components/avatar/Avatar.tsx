@@ -1,5 +1,6 @@
 /** Avatar táctico: foto propia en escala de grises o silueta placeholder. */
-export function Avatar({ src, size = 96, tone = 'active' }: { src: string | null; size?: number; tone?: 'active' | 'ok' | 'alert' }) {
+/** `size`: px o un largo CSS (p. ej. clamp) para achicarlo en pantallas angostas. */
+export function Avatar({ src, size = 96, tone = 'active' }: { src: string | null; size?: number | string; tone?: 'active' | 'ok' | 'alert' }) {
   const border = { active: 'border-active', ok: 'border-ok', alert: 'border-alert' }[tone];
   return (
     <div className={`relative shrink-0 overflow-hidden border bg-void ${border}`} style={{ width: size, height: size }}>

@@ -43,6 +43,8 @@ export function measureScale(root: HTMLElement = document.documentElement) {
   const base = parseFloat(getComputedStyle(probe).fontSize) || 16;
   const px = parseFloat(getComputedStyle(root).fontSize) || base;
   const k = Math.round((px / base) * 1000) / 1000;
+  // escala grande de verdad (no la pedida: la que se aplicó): el CSS pasa filas de 4 datos a 2×2
+  root.toggleAttribute('data-big', k >= 1.15);
   if (k !== scaleStore.get()) scaleStore.set(k);
 }
 

@@ -68,7 +68,7 @@ export function PatchesCard() {
               <p className="mb-1.5 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
                 {CAT_LABEL[cat]} · {row.filter((p) => p.earned).length}/{row.length}
               </p>
-              <div className="grid grid-cols-3 gap-2 min-[360px]:grid-cols-4">
+              <div className="grid grid-fit-18 gap-2">
                 {row.map((p) => (
                   <button
                     key={p.def.id}

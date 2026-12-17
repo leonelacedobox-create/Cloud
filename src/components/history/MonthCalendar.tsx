@@ -155,7 +155,7 @@ export function MonthCalendar({ onOpen }: { onOpen: (runId: string) => void }) {
           </button>
         </div>
 
-        <dl className="mt-3 grid grid-cols-4 gap-1.5 text-center" data-month-stats>
+        <dl className="mt-3 grid grid-cols-2 gap-1.5 text-center min-[300px]:grid-cols-4" data-month-stats data-stats4>
           <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
             <dt className="text-[0.5625rem] uppercase text-dim">Cumplidos</dt>
             <dd className="text-sm font-bold tabular-nums text-ok">{s.ok}</dd>

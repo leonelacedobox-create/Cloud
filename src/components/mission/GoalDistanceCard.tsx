@@ -43,7 +43,7 @@ function Cell({ k, v, unit, tone = 'text-ink', id }: { k: string; v: string; uni
       <dt className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">{k}</dt>
       <dd className={`mt-0.5 text-base font-bold leading-tight tabular-nums ${tone}`}>
         {v}
-        {unit && <span className="ml-1 text-[0.625rem] font-semibold text-dim">{unit}</span>}
+        {unit && <span className="ml-1 whitespace-nowrap text-[0.625rem] font-semibold text-dim">{unit}</span>}
       </dd>
     </div>
   );

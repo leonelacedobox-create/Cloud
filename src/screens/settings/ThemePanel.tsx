@@ -102,7 +102,7 @@ export function ThemePanel() {
       </div>
       <p className="mt-1 text-xs uppercase tracking-[0.12em] text-dim">El acento pisa la marca del tema: navegación, botones, selectores y foco.</p>
       <p className="mb-1 mt-4 hud-label">Visión</p>
-      <div role="radiogroup" aria-label="Modo de visión" className="grid grid-cols-3 gap-2" data-vision-picker>
+      <div role="radiogroup" aria-label="Modo de visión" className="grid grid-fit-24 gap-2" data-vision-picker>
         {VISION_MODES.map((m) => {
           const on = m.value === vision;
           return (

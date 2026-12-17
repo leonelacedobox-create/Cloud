@@ -12,7 +12,7 @@ const ROWS = [
  */
 export function MacroBars({ totals, targets }: { totals: Macros; targets: Macros }) {
   return (
-    <dl className="grid grid-cols-3 gap-3">
+    <dl className="grid grid-fit-18 gap-3">
       {ROWS.map(({ k, label, floor }) => {
         const v = totals[k];
         const t = targets[k];

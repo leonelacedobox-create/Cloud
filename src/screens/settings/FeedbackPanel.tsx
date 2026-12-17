@@ -50,7 +50,7 @@ export function FeedbackPanel() {
         <KV k="Vibración en este equipo" v={canVibrate() ? 'SOPORTADA' : 'NO SOPORTADA'} tone={canVibrate() ? 'text-ok' : 'text-dim'} />
       </dl>
       <p className="mt-3 text-[0.625rem] uppercase tracking-[0.15em] text-dim">Probar</p>
-      <div className="mt-1.5 grid grid-cols-5 gap-1.5">
+      <div className="mt-1.5 grid grid-fit-11 gap-1.5">
         {SFX_KINDS.map((k) => (
           <button
             key={k}

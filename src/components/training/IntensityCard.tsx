@@ -43,7 +43,7 @@ export function IntensityCard() {
     );
   return (
     <HudFrame label="Intensidad de hoy" accent={warn ? 'alert' : ACCENT[cur]}>
-      <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Intensidad del día" data-intensity={cur}>
+      <div className="grid grid-fit-20 gap-1" role="radiogroup" aria-label="Intensidad del día" data-intensity={cur}>
         {INTENSITIES.map((i) => (
           <button
             key={i}

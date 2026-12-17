@@ -34,7 +34,7 @@ export function HudShortcutsPanel() {
           {on ? pos + 1 : ''}
         </span>
         <span className="min-w-0">
-          <span className="block truncate">{o.label}</span>
+          <span className="block">{o.label}</span>
           {o.sub && <span className="block text-[0.5625rem] tracking-[0.1em] text-dim">{o.sub}</span>}
         </span>
       </button>
@@ -47,9 +47,9 @@ export function HudShortcutsPanel() {
         Aparecen bajo el mensaje del sistema, en el orden en que los elegís. Las comidas piden doble toque.
       </p>
       <p className="mt-3 hud-label">Acciones</p>
-      <div className="mt-1 grid grid-cols-2 gap-2">{opts.slice(0, STATIC_ACTIONS.length).map(chip)}</div>
+      <div className="mt-1 grid grid-fit-32 gap-2">{opts.slice(0, STATIC_ACTIONS.length).map(chip)}</div>
       <p className="mt-3 hud-label">Comidas</p>
-      <div className="mt-1 grid grid-cols-2 gap-2">{opts.slice(STATIC_ACTIONS.length).map(chip)}</div>
+      <div className="mt-1 grid grid-fit-32 gap-2">{opts.slice(STATIC_ACTIONS.length).map(chip)}</div>
       {hud.length > 0 && (
         <button type="button" onClick={() => setSetting('hud', [])} className="mt-3 min-h-11 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim">
           Quitar todos

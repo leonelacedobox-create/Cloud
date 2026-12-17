@@ -48,8 +48,9 @@ export function HapticsPanel() {
               const cur = st.hapticMap[e.id] ?? e.def;
               const ms = resolvePattern(e.id, st.hapticMap, st.hapticGain);
               return (
-                <li key={e.id} className="flex items-center gap-2 border-b border-line py-2 last:border-b-0" data-haptic={e.id}>
-                  <div className="min-w-0 flex-1">
+                <li key={e.id} className="flex flex-wrap items-center gap-2 border-b border-line py-2 last:border-b-0" data-haptic={e.id}>
+                  {/* angosto: el nombre arriba entero y el selector abajo */}
+                  <div className="min-w-[8.5rem] flex-1">
                     <p className="text-[0.6875rem] font-semibold uppercase leading-tight tracking-[0.08em] text-ink">{e.label}</p>
                     <div className="mt-1.5">{ms.length ? <PatternBars ms={ms} /> : <p className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Sin vibración</p>}</div>
                   </div>
@@ -57,7 +58,7 @@ export function HapticsPanel() {
                     aria-label={`Patrón: ${e.label}`}
                     value={cur}
                     onChange={(ev) => set(e.id, ev.target.value as PatternId)}
-                    className={`h-11 w-28 shrink-0 border bg-void px-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] ${cur === e.def ? 'border-line text-ink' : 'border-active text-active'}`}
+                    className={`ml-auto h-11 w-28 shrink-0 border bg-void px-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] ${cur === e.def ? 'border-line text-ink' : 'border-active text-active'}`}
                   >
                     {PATTERN_IDS.map((p) => (
                       <option key={p} value={p}>

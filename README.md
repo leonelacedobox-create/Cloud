@@ -3,8 +3,8 @@
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
 **Estado: campaña 2 en curso (C2 · v0.0.1 → 1.0.0), hoja de ruta en [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md).**
-Bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS, 0.0.21–0.0.40) y C (entrenamiento
-complementario y recuperación, 0.0.41–0.0.60) cerrados. La campaña 1 cerró en 0.0.99 como candidata a
+Bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS, 0.0.21–0.0.40), C (entrenamiento
+complementario y recuperación, 0.0.41–0.0.60) y D (HUD visual, imágenes y personalización, 0.0.61–0.0.80) cerrados. La campaña 1 cerró en 0.0.99 como candidata a
 0.1.0, verificada en el laboratorio; la prueba en teléfonos reales sigue pendiente
 ([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
@@ -97,8 +97,10 @@ src/
   (Ajustes → *Respuesta sensorial*) y con `log: true` lo guarda en la bitácora (campana de la barra superior).
   Los eventos de estado (rango, racha, veredicto de ayer, desafíos, deuda) salen de comparar una foto
   persistida (`src/core/notify/events.ts`); la primera carga es silenciosa.
-- **Movimiento**: conteos (`<Tick>`), barras (`bar-fill`), entrada de tarjetas (`screen-stack`) y presión táctil;
-  todo se apaga con *reducir movimiento* del sistema. Nunca queda un `transform` residual en las tarjetas
+- **Movimiento**: conteos (`<Tick>`), barras (`bar-fill`), entrada de tarjetas (`screen-stack`) y presión táctil.
+  Cambios de estado (`<Changed>` en `components/ui/Changed.tsx`): el valor nuevo cae y se enciende, la línea destella,
+  el sello salta (anillo verde al cumplir); nunca al montar. Alerta nueva (`<FreshAlert>`): interferencia una sola vez
+  por sesión. Todo se apaga con *reducir movimiento* del sistema o con Ajustes → Apariencia (`html[data-motion=off]`). Nunca queda un `transform` residual en las tarjetas
   (las hojas `fixed` viven dentro de ellas).
 - **Predictor**: `src/core/mission/predict.ts` (ritmo de 7 días → fecha, banda, deriva, histéresis de «Vas tarde»)
   y `scenario.ts` (simulador). Gráficos en `src/core/chart/` (cálculo) + `src/components/charts/` (SVG con mira,
@@ -128,6 +130,15 @@ src/
   (`sleep.ts`, `sleepPerf.ts`), cafeína con vida media y hora de corte (`caffeine.ts`, `dos:caffeine`), día de
   recuperación justificado por datos (`recovery.ts`) y molestias/dolores por zona (`pain.ts`, `dos:pains`): el dolor
   fuerte en piernas frena la carrera, sugiere intensidad suave y habilita la recuperación.
+- **HUD visual y personalización** (campaña 2, bloque D): tablero de 4 casillas, galería y comparador de fotos,
+  parches, banner de misión, modos solar y nocturno, acentos, letra extra grande, vibración por evento, voz
+  configurable, frases del comandante, reporte de campo, distancia al objetivo, modo enfoque total
+  (`core/focus/`), y en el Historial calendario mensual (`core/history/month.ts`), filtros y orden
+  (`core/history/filter.ts`, en `dos:ui`) y salto por fecha (`core/history/jump.ts`, `state/calendar.ts`).
+- **Pantallas chicas**: sin palabras partidas ni desbordes desde 280 px (Galaxy Fold plegado), con letra extra grande
+  y escala 130 %. Selectores que bajan enteros de renglón, grillas `grid-fit-N` (tantas columnas como entren de
+  N×0,25 rem, más anchas con letra grande), filas de 4 datos que pasan a 2×2 (`data-stats4`) y barra inferior en
+  un renglón con el teléfono acostado (variante `low:`, alto ≤ 30 rem).
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 - **Frases propias** (`src/core/phrases/`, Ajustes → Frases propias): atraso/ventaja/clavado (con `{kg}` y `{km}`
   reemplazados por números reales) y antojo; se mezclan con las del sistema o van solas. El lema reemplaza
@@ -135,7 +146,7 @@ src/
 - **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
   mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
 - **Módulos del HUD** (`src/core/hud/layout.ts`, Ajustes → Módulos del HUD): mensaje, accesos, estado y progreso
-  quedan fijos arriba; los módulos restantes (32 en C2 v0.0.60) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
+  quedan fijos arriba; los módulos restantes (35 en C2 v0.0.80) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
   KM de deuda se pueden mover pero no esconder. Los módulos nuevos de versiones futuras aparecen junto a su vecino.
 - **Temas** (`src/core/theme/themes.ts`, Ajustes → Apariencia): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de

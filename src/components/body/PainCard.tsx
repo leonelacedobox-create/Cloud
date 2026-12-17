@@ -46,7 +46,7 @@ export function PainCard() {
         </ul>
       )}
       <p className="mt-3 hud-label">Registrar</p>
-      <div className="mt-1 grid grid-cols-3 gap-1" role="radiogroup" aria-label="Zona">
+      <div className="mt-1 grid grid-fit-20 gap-1" role="radiogroup" aria-label="Zona">
         {PAIN_ZONES.map((zn) => (
           <button
             key={zn}

@@ -17,7 +17,8 @@ export function Segmented<T extends string>({ value, options, onChange, label, f
   // 4 opciones o más (o etiquetas largas) en una fila de 320 px: menos aire para que ninguna palabra se parta
   const dense = full && (options.length >= 4 || options.reduce((a, o) => a + o.label.length, 0) > 20);
   return (
-    <div role="radiogroup" aria-label={label} className={`flex border border-line ${full ? 'w-full' : ''}`}>
+    // si las opciones no entran en un renglón (pantalla chica, letra grande) bajan enteras al siguiente: ninguna palabra se parte
+    <div role="radiogroup" aria-label={label} className={`flex flex-wrap border border-line ${full ? 'w-full' : ''}`}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -27,7 +28,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, f
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`${full ? 'min-h-11 min-w-0 flex-1' : 'min-h-9'} ${dense ? 'px-1.5 tracking-[0.1em]' : 'px-3 tracking-[0.2em]'} text-[0.625rem] font-bold uppercase ${on ? 'bg-brand text-void' : 'text-dim active:bg-void'}`}
+            className={`${full ? 'min-h-11 min-w-max flex-1' : 'min-h-9'} whitespace-nowrap ${dense ? 'px-1.5 tracking-[0.1em]' : 'px-3 tracking-[0.2em]'} text-[0.625rem] font-bold uppercase ${on ? 'bg-brand text-void' : 'text-dim active:bg-void'}`}
           >
             {o.label}
           </button>

@@ -165,7 +165,7 @@ export function PhrasesPanel() {
                   onClick={() => toggleSystemPhrase(p)}
                   className="flex min-h-11 w-full items-start gap-2 border-b border-line py-1.5 text-left last:border-b-0"
                 >
-                  <span className={`mt-0.5 w-12 shrink-0 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${off ? 'text-mute' : 'text-ok'}`}>{off ? 'Callada' : 'Activa'}</span>
+                  <span className={`mt-0.5 w-14 shrink-0 whitespace-nowrap text-[0.5625rem] font-bold uppercase tracking-[0.06em] ${off ? 'text-mute' : 'text-ok'}`}>{off ? 'Callada' : 'Activa'}</span>
                   <span className={`min-w-0 flex-1 text-[0.6875rem] leading-relaxed ${off ? 'text-mute line-through' : 'text-dim'}`}>{p}</span>
                 </button>
               </li>

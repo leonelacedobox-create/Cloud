@@ -187,7 +187,7 @@ function WeakGpsWarning() {
 
 function ModeSwitch({ mode }: { mode: 'run' | 'intervals' | 'test' }) {
   return (
-    <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Tipo de sesión">
+    <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Tipo de sesión">
       {(
         [
           ['run', 'Carrera'],
@@ -201,7 +201,7 @@ function ModeSwitch({ mode }: { mode: 'run' | 'intervals' | 'test' }) {
           role="radio"
           aria-checked={mode === m}
           onClick={() => setSetting('runMode', m)}
-          className={`h-12 border text-xs font-bold uppercase tracking-[0.08em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+          className={`h-12 min-w-max flex-1 border px-2 text-xs font-bold uppercase tracking-[0.08em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
         >
           {label}
         </button>

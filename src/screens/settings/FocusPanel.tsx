@@ -47,7 +47,7 @@ export function FocusPanel() {
         ◎ Empezar bloque de {st.focusMin} min
       </Button>
 
-      <dl className="mt-3 grid grid-cols-3 gap-2 text-center" data-focus-stats>
+      <dl className="mt-3 grid grid-fit-20 gap-2 text-center" data-focus-stats>
         <div className="border border-line bg-void p-2">
           <dt className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Hoy</dt>
           <dd className="text-sm font-bold tabular-nums text-ink">{s.todayBlocks} · {s.todayMin}′</dd>

@@ -18,7 +18,7 @@ export function StrengthCard({ kg }: { kg: number }) {
 
   return (
     <HudFrame label="Fuerza · hoy" accent={d.valid ? 'ok' : d.sets ? 'active' : 'line'}>
-      <dl className="grid grid-cols-4 gap-2">
+      <dl className="grid grid-cols-2 gap-2 min-[300px]:grid-cols-4" data-stats4>
         {EXERCISE_IDS.map((id) => {
           const v = d.byEx[id];
           return (

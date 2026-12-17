@@ -35,7 +35,7 @@ export function AutoCopies() {
                 {c.kind === 'sos' && <span className="mr-1 font-bold uppercase tracking-[0.12em] text-active">Emergencia</span>}
                 {fmtDay(c.day)} <span className="text-dim">· {c.kind === 'sos' ? hhmm(c.at) : ago(c.day)}</span>
               </p>
-              <p className="truncate text-[0.625rem] uppercase tracking-[0.12em] text-dim">
+              <p className="text-[0.625rem] uppercase tracking-[0.12em] text-dim">
                 {c.counts.weights} pesajes · {c.counts.runs} carreras · {c.counts.days} días
               </p>
             </div>

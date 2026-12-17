@@ -23,12 +23,12 @@ export function MonthKmCard() {
   const pct = (v: number) => `${Math.min(100, (v / Math.max(k.target, k.projected, k.km, 1)) * 100)}%`;
   return (
     <HudFrame label={`Km del mes · ${MONTHS[mi]}`} accent={met ? 'ok' : onTrack ? 'active' : 'alert'}>
-      <div className="flex items-end justify-between gap-2" data-monthkm>
+      <div className="flex flex-wrap items-end justify-between gap-2" data-monthkm>
         <p className="whitespace-nowrap text-[2rem] font-bold leading-none tabular-nums">
           {k.km.toFixed(1)}
           <span className="ml-1 text-xs text-dim">/ {k.target} KM</span>
         </p>
-        <p className={`text-right text-xs font-bold uppercase tracking-[0.1em] ${diff >= 0 ? 'text-ok' : 'text-alert'}`}>
+        <p className={`ml-auto text-right text-xs font-bold uppercase tracking-[0.1em] ${diff >= 0 ? 'text-ok' : 'text-alert'}`}>
           {diff >= 0 ? '▲ +' : '▼ −'}
           {Math.abs(diff).toFixed(1)} km
           <span className="block text-[0.625rem] font-normal text-dim">vs {prevName} al día {k.day}</span>

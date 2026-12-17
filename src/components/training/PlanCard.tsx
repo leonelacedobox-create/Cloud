@@ -60,11 +60,12 @@ export function PlanCard() {
           const s = STATUS[status];
           const isToday = p.day === today;
           return (
-            <li key={p.day} className={`flex min-h-11 items-center gap-2 border-b border-line py-1 last:border-b-0 ${isToday ? 'bg-void' : ''}`} data-plan-day={status}>
+            <li key={p.day} className={`flex min-h-11 flex-wrap items-center gap-2 border-b border-line py-1 last:border-b-0 ${isToday ? 'bg-void' : ''}`} data-plan-day={status}>
               <span className={`w-14 shrink-0 text-[0.625rem] font-bold uppercase tracking-[0.1em] ${isToday ? 'text-brand' : 'text-dim'}`}>
                 {WD[i]} {p.day.slice(8)}
               </span>
-              <span className="min-w-0 flex-1">
+              {/* angosto: el botón baja al renglón siguiente antes de partir la palabra */}
+              <span className="min-w-[6.5rem] flex-1">
                 <span className="block text-xs font-bold uppercase tracking-[0.1em]">{PLAN_LABEL[p.kind]}</span>
                 <span className="block text-[0.625rem] text-dim">
                   {target(p, km)}
@@ -78,7 +79,7 @@ export function PlanCard() {
                 <button
                   type="button"
                   onClick={() => move(p.day)}
-                  className="min-h-11 shrink-0 border border-alert px-2 text-[0.5625rem] font-bold uppercase tracking-[0.1em] text-alert active:bg-alert active:text-void"
+                  className="ml-auto min-h-11 shrink-0 border border-alert px-2 text-[0.5625rem] font-bold uppercase tracking-[0.1em] text-alert active:bg-alert active:text-void"
                   aria-label={`Reprogramar ${PLAN_LABEL[p.kind]} del ${WD[i]} ${p.day.slice(8)} (fallado)`}
                 >
                   ✘ Reprogramar
