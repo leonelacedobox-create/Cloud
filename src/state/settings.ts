@@ -1,3 +1,4 @@
+import { DEFAULT_TILES, parseTiles, type TileId } from '@/core/hud/tiles';
 import { isTestKind, type TestKind } from '@/core/training/fitnessTest';
 import { STORAGE_KEYS } from '@/config/app';
 import type { SpeedUnit } from '@/core/run/format';
@@ -47,6 +48,8 @@ export interface Settings {
   cardFormat: CardFormat;
   /** orden y visibilidad de los módulos del HUD */
   hudLayout: HudLayout;
+  /** las 4 casillas del tablero principal */
+  hudTiles: TileId[];
   /** logros (ascensos, rachas, desafíos) directo a la bitácora, sin saltar en pantalla; los fallos siempre saltan */
   quietWins: boolean;
   /** hora del pesaje diario (HH:MM) */
@@ -108,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 100,
   cardFormat: 'post',
   hudLayout: DEFAULT_LAYOUT,
+  hudTiles: [...DEFAULT_TILES],
   quietWins: false,
   weighAt: DEFAULT_WEIGH_AT,
   bedAt: '23:00',
@@ -149,6 +153,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.uiScale = isUiScale(r.uiScale) ? r.uiScale : 100;
     out.cardFormat = isCardFormat(r.cardFormat) ? r.cardFormat : 'post';
     out.hudLayout = parseHudLayout(r.hudLayout);
+    out.hudTiles = parseTiles(r.hudTiles);
     out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
     out.bedAt = parseHHMM(r.bedAt) !== null ? (r.bedAt as string) : '23:00';
     out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;

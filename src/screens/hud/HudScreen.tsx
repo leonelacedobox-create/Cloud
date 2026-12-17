@@ -1,4 +1,5 @@
-import { Fragment, type ReactNode } from 'react';
+import { PrimaryTiles } from '@/components/hud/PrimaryTiles';
+import type { ReactNode } from 'react';
 import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { HudShortcuts } from '@/components/hud/HudShortcuts';
 import { WeightChart } from '@/components/charts/WeightChart';
@@ -120,6 +121,7 @@ export function HudScreen() {
   return (
     <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
+      <PrimaryTiles m={m} />
       <InactiveBanner i={idle} />
       <ExcusePrompt />
       <RedZoneBanner m={m} />
@@ -127,11 +129,16 @@ export function HudScreen() {
       <HudShortcuts />
       <MissionLights fallbackKg={m.currentKg} />
       <StatusCard m={m} />
-      <MissionStatusCard m={m} />
+      <div id="hud-mission" className="scroll-mt-16">
+        <MissionStatusCard m={m} />
+      </div>
       <InstallCard />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       {visibleModules(hudLayout).map((id) => (
-        <Fragment key={id}>{modules[id]()}</Fragment>
+        // ancla para el tablero; vacío (módulo sin datos) no ocupa lugar ni suma separación
+        <div key={id} id={`hud-mod-${id}`} className="scroll-mt-16 empty:hidden">
+          {modules[id]()}
+        </div>
       ))}
     </Screen>
   );

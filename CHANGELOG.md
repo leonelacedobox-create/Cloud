@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.61 | HUD modular: tablero principal con 4 casillas a elección arriba de todo; cada una salta a su módulo y se eligen en Ajustes |
 | 0.0.60 | Registro de molestias y dolores: zona, lado e intensidad 0-10 con tendencia y persistencia; dolor fuerte en piernas frena la carrera, sugiere suave y habilita recuperación |
 | 0.0.59 | Modo día de recuperación: sólo con sobrecarga, carga alta, 7 días sin bajar o deuda de sueño; uno por semana; con agua y movimiento suave salva la racha |
 | 0.0.58 | Control de cafeína y estimulantes: tomas rápidas, tope de 400 mg, cafeína activa con vida media de 5 h, lo que llega a la cama y hora de corte, días sin estimulantes |
