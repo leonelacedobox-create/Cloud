@@ -39,6 +39,14 @@ describe('manifest PWA', () => {
       if (i.type === 'image/png') expect(pngSize(f).join('x')).toBe(i.sizes);
     }
   });
+  it('accesos directos válidos y relativos', async () => {
+    const { parseShortcut } = await import('./shortcuts');
+    expect(m.shortcuts?.length).toBeGreaterThanOrEqual(3);
+    for (const sc of m.shortcuts ?? []) {
+      expect(sc.url.startsWith('./?')).toBe(true);
+      expect(parseShortcut(sc.url.slice(2))).not.toBeNull();
+    }
+  });
   it('apple-touch-icon 180', () => expect(pngSize(join(PUB, 'icons/apple-touch-icon.png'))).toEqual([180, 180]));
   it('index.html enlaza manifest e ícono iOS', () => {
     const html = readFileSync(join(process.cwd(), 'index.html'), 'utf8');

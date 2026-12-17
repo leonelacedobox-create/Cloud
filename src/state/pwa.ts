@@ -1,3 +1,4 @@
+import type { BeforeInstallPromptEvent } from '@/core/pwa/install';
 import { swLabel, UPDATE_CHECK_MS } from '@/core/pwa/update';
 import { flushAllStores } from '@/core/storage/persisted';
 import { createStore } from '@/core/store/store';
@@ -10,9 +11,37 @@ export interface PwaState {
   /** versión nueva instalada esperando */
   waiting: ServiceWorker | null;
   waitingVersion: string | null;
+  /** aviso nativo de instalación (Chromium) guardado para usarlo desde un botón */
+  installEvent: BeforeInstallPromptEvent | null;
+  /** se instaló en esta sesión */
+  installed: boolean;
 }
 
-export const pwaStore = createStore<PwaState>({ offlineReady: false, version: null, waiting: null, waitingVersion: null });
+export const pwaStore = createStore<PwaState>({ offlineReady: false, version: null, waiting: null, waitingVersion: null, installEvent: null, installed: false });
+
+/** Captura el aviso de instalación (llega una vez, temprano) y la confirmación de instalada. */
+export function listenInstall(onInstalled?: () => void) {
+  if (typeof window === 'undefined') return;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    pwaStore.set((s) => ({ ...s, installEvent: e as BeforeInstallPromptEvent }));
+  });
+  window.addEventListener('appinstalled', () => {
+    pwaStore.set((s) => ({ ...s, installEvent: null, installed: true }));
+    onInstalled?.();
+  });
+}
+
+/** Abre el diálogo nativo. Devuelve true si el usuario aceptó. */
+export async function promptInstall(): Promise<boolean> {
+  const e = pwaStore.get().installEvent;
+  if (!e) return false;
+  await e.prompt();
+  const { outcome } = await e.userChoice;
+  // el evento es de un solo uso
+  pwaStore.set((s) => ({ ...s, installEvent: null, installed: s.installed || outcome === 'accepted' }));
+  return outcome === 'accepted';
+}
 
 function askVersion(w: ServiceWorker | null | undefined): Promise<string | null> {
   if (!w) return Promise.resolve(null);

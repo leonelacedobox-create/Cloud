@@ -4,7 +4,10 @@ export function registerServiceWorker(onReady?: (reg: ServiceWorkerRegistration)
   const go = () =>
     navigator.serviceWorker
       .register('./sw.js', { scope: './' })
-      .then((reg) => onReady?.(reg))
+      .then((reg) => {
+        // algunos entornos (SW bloqueado por política) resuelven sin registro
+        if (reg) onReady?.(reg);
+      })
       .catch(() => {
         /* sin SW: la app funciona igual, sólo que sin modo offline */
       });

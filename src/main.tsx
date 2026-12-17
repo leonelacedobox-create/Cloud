@@ -9,7 +9,8 @@ import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
-import { trackServiceWorker } from '@/state/pwa';
+import { listenInstall, trackServiceWorker } from '@/state/pwa';
+import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
 import { setTab } from '@/state/ui';
 
@@ -21,8 +22,11 @@ setWriteErrorHandler(() =>
 // Fuera de React: un solo registro por carga (StrictMode duplica efectos en dev).
 const boot = registerBoot(getLocalStorage(), APP_VERSION);
 
-// Si el sistema mató la app en plena carrera, se recupera en pausa.
+// Si el sistema mató la app en plena carrera, se recupera en pausa (manda sobre cualquier atajo).
 if (recoverActiveRun()) setTab('run');
+else consumeShortcut();
+
+listenInstall(() => notify({ log: true, tone: 'ok', title: 'App instalada', body: 'Abrila desde la pantalla de inicio: pantalla completa y sin red.' }));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

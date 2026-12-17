@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.59 | Instalación: botón nativo en Android/Chrome (beforeinstallprompt), pasos para iOS/Safari y otros navegadores, tarjeta única en el HUD («Ahora no» la cierra para siempre) y panel Instalación en Ajustes; accesos directos del ícono (Correr, Peso, +250 ml de agua, Antojo) vía ?go= con limpieza de URL y prioridad a una carrera recuperada; registro del SW tolerante a entornos que lo bloquean |
 | 0.0.58 | Aviso de actualización: franja «Actualización lista · vX» con Aplicar (guarda todo, activa el SW nuevo y recarga una vez; bloqueado durante una carrera), chequeo cada 30 min y al volver a la app; indicador OFFLINE rojo en la barra superior; Diagnóstico muestra red, modo offline con versión y teselas de mapa guardadas |
 | 0.0.57 | Service worker propio sin dependencias (plugin de Vite que lo empaqueta con precache del build completo + public/ y versión = hash del contenido): abre sin red (shell cacheado), assets caché-primero, teselas del mapa cacheadas al navegar (CORS, tope 1200 FIFO), limpieza de versiones viejas; verificado offline: recarga y pestaña Correr funcionan sin conexión |
 | 0.0.56 | PWA: manifest instalable (standalone, vertical, negro absoluto, es-AR) e ícono negro táctico (mira roja + corchetes ámbar) en 192/512, maskable con zona segura y apple-touch-icon 180; generador de íconos en scripts/gen-icons.cjs; test que valida manifest y tamaños reales de los PNG |

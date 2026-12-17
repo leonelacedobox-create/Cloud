@@ -13,6 +13,7 @@ import { DeviationCard } from '@/components/mission/DeviationCard';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { MissionStatusCard } from '@/components/mission/MissionStatusCard';
+import { InstallCard } from '@/components/pwa/InstallCard';
 import { TrendIndicator } from '@/components/mission/TrendIndicator';
 import { WeightProgressBar } from '@/components/mission/WeightProgressBar';
 import { missionStartDay } from '@/state/ledger';
@@ -31,6 +32,7 @@ export function HudScreen() {
     <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
       <MissionStatusCard m={m} />
+      <InstallCard />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       <DeviationCard m={m} />
       {m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />}
