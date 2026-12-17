@@ -28,7 +28,8 @@ Lo que hizo el Bloque E (0.0.81–0.0.99), además de las funciones de respaldo:
 
 ### Android: APK
 
-`descargas/DEFICIT-OS.apk`, versión «0.0.99 · C2» (`versionCode` 199). Se compila con `npm run android` y se firma
+`descargas/DEFICIT-OS.apk`, versión «0.0.99 · C2» (`versionCode` 199; desde C2 0.0.100 ese archivo trae la 0.0.100, y la 0.0.99 queda en
+el commit 209e998). Se compila con `npm run android` y se firma
 con la clave de `privado/`, que no está en git. Se instala encima de cualquier APK anterior firmado con la misma
 clave y conserva los datos.
 
