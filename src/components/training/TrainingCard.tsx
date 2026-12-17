@@ -13,8 +13,7 @@ import { showRoutine } from '@/state/sheets';
 import { deleteWorkout, workoutsStore } from '@/state/workouts';
 import { settingsStore } from '@/state/settings';
 import { hiitLabel, hiitSummary } from '@/core/training/hiit';
-import { HiitSheet } from './HiitSheet';
-import { ActiveRestSheet } from './ActiveRestSheet';
+import { ActiveRestSheet, HiitSheet } from '@/screens/lazy';
 import { activeRestCredit, restQuota } from '@/core/training/activeRest';
 
 /** Rutinas guiadas sin equipo y temporizador HIIT. 10 min cuentan como día entrenado. */

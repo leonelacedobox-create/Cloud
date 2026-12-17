@@ -102,7 +102,6 @@ function RepCounter({ ex, goal, onDone }: { ex: Exercise; goal: number; onDone: 
       <button
         type="button"
         onClick={() => add(1)}
-        aria-label={`Sumar 1 ${EXERCISES[ex].label}. Total ${n}`}
         className="flex h-48 flex-col items-center justify-center border-2 border-active bg-void active:bg-active/15"
       >
         <span className="text-8xl font-black leading-none tabular-nums text-active">{n}</span>

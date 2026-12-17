@@ -11,9 +11,14 @@ export const AUDIT = {
   paceMinS: 120,
   /** tolerancia de reloj para «futuro» */
   skewMs: 10 * 60_000,
+  /** una serie de fuerza: 500 reps o 30 min de plancha como mucho */
+  setMax: 1800,
+  /** una sesión guiada (rutina, HIIT, descanso activo) de más de 4 h es un error */
+  sessionMaxS: 4 * 3600,
+  sessionKcalMax: 3000,
 } as const;
 
-export type AuditStore = 'profile' | 'weights' | 'runs' | 'days' | 'measures' | 'strength' | 'ledger';
+export type AuditStore = 'profile' | 'weights' | 'runs' | 'days' | 'measures' | 'strength' | 'workouts' | 'ledger';
 
 export interface AuditIssue {
   store: AuditStore;
@@ -30,9 +35,10 @@ export interface AuditInput {
   profile: { startWeight: number; targetWeight: number; startDate: string; deadline: DayKey } | null;
   weights: readonly { date: DayKey; kg: number; ts: number }[];
   runs: readonly { id: string; date: DayKey; startedAt: number; endedAt: number; durationMs: number; distanceM: number }[];
-  days: Readonly<Record<DayKey, { food: readonly { id: string; ts: number; kcal: number; label?: string }[]; waterMl: number; sleepH: number | null }>>;
+  days: Readonly<Record<DayKey, { food: readonly { id: string; ts: number; kcal: number; label?: string }[]; waterMl: number; sleepH: number | null; steps?: number }>>;
   measures: readonly { date: DayKey }[];
   strength: readonly { id: string; date: DayKey; ts: number; amount: number }[];
+  workouts?: readonly { id: string; date: DayKey; ts: number; totalS: number; kcal: number; label: string }[];
   ledger: Readonly<Record<DayKey, unknown>>;
 }
 
@@ -61,7 +67,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number): AuditIssue
   }
   for (const [day, d] of Object.entries(i.days)) {
     if (future(day)) {
-      if (d.food.length || d.waterMl || d.sleepH) out.push({ store: 'days', ref: day, problem: `Registros en un día futuro (${day})`, fix: 'remove' });
+      if (d.food.length || d.waterMl || d.sleepH || d.steps) out.push({ store: 'days', ref: day, problem: `Registros en un día futuro (${day})`, fix: 'remove' });
       continue;
     }
     for (const f of d.food)
@@ -73,6 +79,12 @@ export function auditData(i: AuditInput, today: DayKey, now: number): AuditIssue
   for (const s of i.strength) {
     if (future(s.date) || futureTs(s.ts)) out.push({ store: 'strength', ref: s.id, problem: `Serie de fuerza con fecha futura (${s.date})`, fix: 'remove' });
     else if (!(s.amount > 0)) out.push({ store: 'strength', ref: s.id, problem: `Serie de fuerza del ${s.date} sin repeticiones`, fix: 'remove' });
+    else if (s.amount > AUDIT.setMax) out.push({ store: 'strength', ref: s.id, problem: `Serie de fuerza imposible el ${s.date}: ${s.amount}`, fix: 'remove' });
+  }
+  for (const w of i.workouts ?? []) {
+    if (future(w.date) || futureTs(w.ts)) out.push({ store: 'workouts', ref: w.id, problem: `Sesión con fecha futura (${w.date})`, fix: 'remove' });
+    else if (w.totalS > AUDIT.sessionMaxS) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${n1(w.totalS / 3600)} h, imposible`, fix: 'remove' });
+    else if (!(w.kcal >= 0 && w.kcal <= AUDIT.sessionKcalMax)) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${Math.round(w.kcal)} kcal, imposible`, fix: 'remove' });
   }
   for (const day of Object.keys(i.ledger)) if (day >= today) out.push({ store: 'ledger', ref: day, problem: `Día juzgado antes de terminar (${day})`, fix: 'remove' });
   return out;
@@ -92,6 +104,8 @@ export function repair<I extends AuditInput>(i: I, issues: readonly AuditIssue[]
   if (m.length) out.measures = i.measures.filter((x) => !m.some((k) => k.ref === x.date)) as I['measures'];
   const st = by('strength');
   if (st.length) out.strength = i.strength.filter((x) => !st.some((k) => k.ref === x.id)) as I['strength'];
+  const wk = by('workouts');
+  if (wk.length && i.workouts) out.workouts = i.workouts.filter((x) => !wk.some((k) => k.ref === x.id)) as I['workouts'];
   const l = by('ledger');
   if (l.length) out.ledger = Object.fromEntries(Object.entries(i.ledger).filter(([k]) => !l.some((x) => x.ref === k))) as I['ledger'];
   const d = by('days');

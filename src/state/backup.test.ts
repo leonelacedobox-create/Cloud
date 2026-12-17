@@ -12,7 +12,7 @@ describe('destinos de importación', () => {
   });
   it('sin almacenamiento no recarga ni promete nada', async () => {
     let reloaded = false;
-    const plan = { entries: [], ok: true, blockers: [], warnings: [], counts: { weights: 0, runs: 0, days: 0, strength: 0, photos: 0 } };
+    const plan = { entries: [], ok: true, blockers: [], warnings: [], counts: { weights: 0, runs: 0, days: 0, strength: 0, workouts: 0, photos: 0 } };
     const r = await applyBackup({ format: 'deficit-os-backup', schema: 1, app: '', version: '', exportedAt: '', keys: {} }, plan, { reload: () => (reloaded = true) });
     expect(r).toEqual({ ok: false, error: 'Almacenamiento no disponible.' });
     expect(reloaded).toBe(false);
@@ -50,6 +50,23 @@ describe('combinar sobre la misión del teléfono', async () => {
     expect(m.plan.entries.find((e) => e.name === 'profile')!.value).toEqual(mine);
     // todo lo combinado sale con la versión de esquema actual de cada store
     expect((m.backup.keys.profile as { v: number }).v).toBe(profileStore.version);
+  });
+  it('sesiones de entrenamiento: unión por id, ordenadas, y cuentan en la vista previa (C2 0.0.50)', async () => {
+    const { workoutsStore } = await import('./workouts');
+    const w = (id: string, ts: number) => ({ id, date: '2026-12-10', ts, kind: 'hiit', label: 'Tabata', totalS: 280, workS: 160, kcal: 40 });
+    workoutsStore.set([w('a', 2) as never, w('b', 5) as never]);
+    const r = parseBackup(
+      JSON.stringify({
+        format: 'deficit-os-backup', schema: 1, app: '', version: '0.0.49', campaign: 2, exportedAt: '',
+        keys: { profile: { v: 2, data: profileStore.get() }, workouts: { v: 1, data: [w('c', 1), w('a', 2), { id: 'roto' }] } },
+      }),
+    );
+    if (!r.ok) throw new Error(r.error);
+    const m = mergedBackup(r.backup, planImport(r.backup, importTargets()));
+    expect(m.plan.ok).toBe(true);
+    const ws = m.plan.entries.find((e) => e.name === 'workouts')!.value as { id: string }[];
+    expect(ws.map((x) => x.id)).toEqual(['c', 'a', 'b']);
+    expect(m.plan.counts.workouts).toBe(3);
   });
 });
 

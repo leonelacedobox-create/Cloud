@@ -19,7 +19,7 @@ describe('pasos', () => {
   it('se guardan en el día y se combinan con el mayor', () => {
     const d = parseDays({ '2026-12-18': { food: [], waterMl: 0, sleepH: null, checks: {}, steps: 12345.6 } })!;
     expect(d['2026-12-18']?.steps).toBe(12346);
-    const base = { food: [], waterMl: 0, sleepH: null, checks: {} };
+    const base: { food: never[]; waterMl: number; sleepH: null; checks: Record<string, boolean>; steps?: number } = { food: [], waterMl: 0, sleepH: null, checks: {} };
     expect(mergeDay({ ...base, steps: 8000 }, { ...base, steps: 11000 }).steps).toBe(11000);
     expect(mergeDay(base, base).steps).toBeUndefined();
   });

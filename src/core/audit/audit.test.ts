@@ -44,3 +44,29 @@ describe('auditoría de datos', () => {
     expect(fixable(auditData({ ...bad, ...fixed }, T, NOW))).toEqual([]);
   });
 });
+
+describe('auditoría: entrenamiento (C2 0.0.50)', () => {
+  const T = '2026-12-18';
+  const now = Date.parse('2026-12-18T12:00:00');
+  const base = { profile: null, weights: [], runs: [], days: {}, measures: [], ledger: {} };
+  it('sesiones futuras, eternas o con kcal absurdas; series imposibles; pasos en días futuros', () => {
+    const xs = auditData(
+      {
+        ...base,
+        strength: [{ id: 's1', date: T, ts: now, amount: 5000 }],
+        workouts: [
+          { id: 'w1', date: '2026-12-25', ts: now, totalS: 600, kcal: 90, label: 'Quema 10' },
+          { id: 'w2', date: T, ts: now, totalS: 9 * 3600, kcal: 90, label: 'HIIT' },
+          { id: 'w3', date: T, ts: now, totalS: 600, kcal: 9000, label: 'HIIT' },
+          { id: 'ok', date: T, ts: now, totalS: 600, kcal: 90, label: 'Quema 10' },
+        ],
+        days: { '2026-12-20': { food: [], waterMl: 0, sleepH: null, steps: 5000 } },
+      },
+      T,
+      now,
+    );
+    expect(xs.map((x) => `${x.store}:${x.ref}`).sort()).toEqual(['days:2026-12-20', 'strength:s1', 'workouts:w1', 'workouts:w2', 'workouts:w3']);
+    const r = repair({ ...base, strength: [], workouts: [{ id: 'w1', date: '2026-12-25', ts: now, totalS: 600, kcal: 90, label: 'x' }, { id: 'ok', date: T, ts: now, totalS: 600, kcal: 90, label: 'x' }] }, xs);
+    expect(r.workouts?.map((w) => w.id)).toEqual(['ok']);
+  });
+});

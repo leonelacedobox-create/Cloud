@@ -1,4 +1,4 @@
-import { createElement, lazy, useState, type ComponentType } from 'react';
+import { createElement, lazy, Suspense, useState, type ComponentType } from 'react';
 
 /**
  * Pantalla diferida que no parpadea: si el módulo ya llegó (precarga), se dibuja directo; si no, suspende con
@@ -29,9 +29,29 @@ export const HistoryScreen = history.Screen;
 export const SettingsScreen = settings.Screen;
 export const OnboardingScreen = onboarding.Screen;
 
+/**
+ * Hojas de entrenamiento (HIIT, descanso activo, consola de fuerza): sólo se dibujan al abrirlas, así que viajan
+ * aparte del paquete principal. Cerradas no montan nada (ni siquiera piden el módulo).
+ */
+const hiit = screen(() => import('@/components/training/HiitSheet'), (m) => m.HiitSheet);
+const rest = screen(() => import('@/components/training/ActiveRestSheet'), (m) => m.ActiveRestSheet);
+const strength = screen(() => import('@/components/strength/StrengthSheet'), (m) => m.StrengthSheet);
+type SheetProps = { open: boolean; onClose: () => void; kg: number };
+const sheet = (S: ComponentType<SheetProps>) =>
+  function DeferredSheet(p: SheetProps) {
+    return p.open ? (
+      <Suspense fallback={null}>
+        <S {...p} />
+      </Suspense>
+    ) : null;
+  };
+export const HiitSheet = sheet(hiit.Screen);
+export const ActiveRestSheet = sheet(rest.Screen);
+export const StrengthSheet = sheet(strength.Screen);
+
 /** Precarga en reposo para que cambiar de pestaña no muestre el «Cargando…». */
 export function preloadScreens() {
-  const go = () => [weight, history, settings].forEach((s) => void s.preload().catch(() => undefined));
+  const go = () => [weight, history, settings, hiit, rest, strength].forEach((s) => void s.preload().catch(() => undefined));
   if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 3000 });
   else setTimeout(go, 1500);
 }

@@ -14,6 +14,7 @@ const ROWS: { k: keyof ImportCounts; label: string }[] = [
   { k: 'runs', label: 'Carreras' },
   { k: 'days', label: 'Días' },
   { k: 'strength', label: 'Fuerza' },
+  { k: 'workouts', label: 'Sesiones' },
   { k: 'photos', label: 'Fotos' },
 ];
 

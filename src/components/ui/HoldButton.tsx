@@ -76,7 +76,6 @@ export function HoldButton({ onConfirm, holdMs = 1200, tone = 'alert', children,
         }
       }}
       onKeyUp={(e) => (e.key === ' ' || e.key === 'Enter') && cancel()}
-      aria-label={`${typeof children === 'string' ? children : ''} (mantener presionado)`}
     >
       <span className={`absolute inset-y-0 left-0 ${FILL[tone]}`} style={{ width: `${p * 100}%` }} aria-hidden />
       <span className={`relative flex flex-col items-center leading-tight ${p > 0.5 ? 'text-void' : ''}`}>

@@ -6,7 +6,7 @@ import { useStore } from '@/core/storage/persisted';
 import { EXERCISE_IDS, EXERCISES, strengthDay, STRENGTH_MIN_EQ } from '@/core/strength/strength';
 import { dayKey } from '@/core/time/dates';
 import { strengthStore } from '@/state/strength';
-import { StrengthSheet } from './StrengthSheet';
+import { StrengthSheet } from '@/screens/lazy';
 import { Tick } from '@/components/ui/Tick';
 
 /** Resumen de fuerza del día y acceso a la consola. Con ≥100 equivalentes cuenta como entrenamiento. */

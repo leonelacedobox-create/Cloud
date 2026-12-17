@@ -22,6 +22,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   phrases: 'Frases',
   campaign: 'Campaña',
   measures: 'Medidas',
+  workouts: 'Sesiones de entrenamiento',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 
@@ -92,6 +93,8 @@ export interface ImportCounts {
   runs: number;
   days: number;
   strength: number;
+  /** sesiones (rutinas, HIIT, calentar…) */
+  workouts: number;
   photos: number;
 }
 
@@ -145,6 +148,7 @@ export function countsOf(val: (name: string) => unknown): ImportCounts {
     runs: len(val('runs')),
     days: len(val('days')),
     strength: len(val('strength')),
+    workouts: len(val('workouts')),
     photos: isObj(photos) ? Object.values(photos).filter((p) => p !== null && p !== undefined).length : 0,
   };
 }
