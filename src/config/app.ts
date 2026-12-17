@@ -1,0 +1,12 @@
+/** Configuración global. Cambiar el nombre clave acá y en index.html <title>. */
+export const APP_NAME = 'DEFICIT//OS';
+
+/** Versión actual: se toma de package.json en tiempo de build. */
+export const APP_VERSION: string = __APP_VERSION__;
+
+/** Prefijo de todas las claves de localStorage (evita choques con otras apps del mismo origen). */
+export const STORAGE_PREFIX = 'dos:';
+
+export const STORAGE_KEYS = {
+  boot: `${STORAGE_PREFIX}boot`,
+} as const;

@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+/* ── Tokens del sistema (única fuente de colores/tipografía) ── */
+@theme {
+  --color-void: #000000;   /* fondo absoluto */
+  --color-panel: #111111;  /* paneles */
+  --color-line: #222222;   /* bordes finos */
+  --color-alert: #ff2a2a;  /* déficit / advertencia */
+  --color-ok: #00ff66;     /* meta cumplida */
+  --color-active: #ffb800; /* métrica activa */
+  --color-ink: #e8e8e8;    /* texto principal */
+  --color-dim: #8a8a8a;    /* texto secundario (contraste ≥ 4.5:1 sobre negro) */
+  --color-mute: #4a4a4a;   /* decorativo / etiquetas discretas */
+
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --animate-blink: blink 1.2s steps(2, start) infinite;
+  @keyframes blink {
+    to { visibility: hidden; }
+  }
+}
+
+/* ── Safe-areas (notch / isla dinámica / barra de gestos) ── */
+@utility pt-safe { padding-top: env(safe-area-inset-top, 0px); }
+@utility pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
+@utility pl-safe { padding-left: env(safe-area-inset-left, 0px); }
+@utility pr-safe { padding-right: env(safe-area-inset-right, 0px); }
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-void);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;           /* la app scrollea dentro de <main>, no el documento */
+    overscroll-behavior: none;  /* sin rebote / pull-to-refresh */
+  }
+  body {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-ink);
+    background: var(--color-void);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    touch-action: manipulation; /* sin zoom por doble-tap */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  input,
+  textarea {
+    user-select: text;
+    -webkit-user-select: text;
+    font-size: 16px; /* <16px provoca auto-zoom en iOS al enfocar */
+  }
+  #root {
+    height: 100%;
+  }
+  ::selection {
+    background: var(--color-active);
+    color: #000;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
