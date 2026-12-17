@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { HudShortcuts } from '@/components/hud/HudShortcuts';
 import { WeightChart } from '@/components/charts/WeightChart';
@@ -21,36 +22,35 @@ import { TrendIndicator } from '@/components/mission/TrendIndicator';
 import { WeightProgressBar } from '@/components/mission/WeightProgressBar';
 import { missionStartDay } from '@/state/ledger';
 import { useMission } from '@/state/mission';
+import { settingsStore } from '@/state/settings';
+import { useStore } from '@/core/storage/persisted';
+import { visibleModules, type HudModuleId } from '@/core/hud/layout';
 import { StrengthCard } from '@/components/strength/StrengthCard';
 
 /**
- * HUD principal. Orden por urgencia: mensaje → tiempo → progreso → hoy.
- * El detalle (plan, metabolismo) vive en la pestaña Peso.
+ * HUD principal. Núcleo fijo por urgencia: mensaje → accesos → tiempo → progreso.
+ * Debajo, los módulos en el orden que eligió el operador (Ajustes → Módulos del HUD).
  */
 export function HudScreen() {
   const m = useMission();
+  const { hudLayout } = useStore(settingsStore);
   if (!m) return null;
 
-  return (
-    <Screen title="HUD" aside={<CravingButton />}>
-      <MessageBanner msg={m.message} />
-      <HudShortcuts />
-      <MissionStatusCard m={m} />
-      <InstallCard />
-      <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
-      <DeviationCard m={m} />
-      {!m.accomplished && <PredictorCard m={m} />}
-      {!m.accomplished && <ScenarioCard m={m} />}
-      {m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />}
-      <HydrationCard fallbackKg={m.currentKg} />
-      <StrengthCard kg={m.currentKg} />
-      <ChecklistCard />
-      <StreakCard />
-      <ChallengesCard />
-      <HeatmapCard />
-      <DebtCard />
-      <TrendIndicator points={m.weights} />
-      <WeightChart plan={m.profile} weights={m.weights} />
+  const modules: Record<HudModuleId, () => ReactNode> = {
+    deviation: () => <DeviationCard m={m} />,
+    predictor: () => !m.accomplished && <PredictorCard m={m} />,
+    scenario: () => !m.accomplished && <ScenarioCard m={m} />,
+    budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),
+    hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
+    strength: () => <StrengthCard kg={m.currentKg} />,
+    checklist: () => <ChecklistCard />,
+    streak: () => <StreakCard />,
+    challenges: () => <ChallengesCard />,
+    heatmap: () => <HeatmapCard />,
+    debt: () => <DebtCard />,
+    trend: () => <TrendIndicator points={m.weights} />,
+    chart: () => <WeightChart plan={m.profile} weights={m.weights} />,
+    operator: () => (
       <OperatorCard
         currentKg={m.currentKg}
         remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)}
@@ -59,6 +59,19 @@ export function HudScreen() {
         since={missionStartDay(m.profile)}
         deadline={m.profile.deadline}
       />
+    ),
+  };
+
+  return (
+    <Screen title="HUD" aside={<CravingButton />}>
+      <MessageBanner msg={m.message} />
+      <HudShortcuts />
+      <MissionStatusCard m={m} />
+      <InstallCard />
+      <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
+      {visibleModules(hudLayout).map((id) => (
+        <Fragment key={id}>{modules[id]()}</Fragment>
+      ))}
     </Screen>
   );
 }

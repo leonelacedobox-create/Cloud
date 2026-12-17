@@ -60,6 +60,9 @@ src/
   «SIN EXCUSAS.» en las tarjetas compartibles. Entran en el respaldo y se combinan sin duplicar.
 - **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
   mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
+- **Módulos del HUD** (`src/core/hud/layout.ts`, Ajustes → Módulos del HUD): mensaje, accesos, estado y progreso
+  quedan fijos arriba; los 14 módulos restantes se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
+  KM de deuda se pueden mover pero no esconder. Los módulos nuevos de versiones futuras aparecen junto a su vecino.
 - **Temas** (`src/core/theme/themes.ts`, Ajustes → Apariencia): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de
   estado no cambian nunca. Un test verifica contraste ≥ 4,5:1 y distancia de color contra verde/rojo/ámbar.

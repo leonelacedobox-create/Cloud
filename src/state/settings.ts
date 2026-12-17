@@ -4,6 +4,7 @@ import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/in
 import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
+import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
 import { isCardFormat, type CardFormat } from '@/core/share/cards';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
@@ -33,6 +34,8 @@ export interface Settings {
   hud: HudActionId[];
   /** formato de las tarjetas compartibles (se recuerda el último usado) */
   cardFormat: CardFormat;
+  /** orden y visibilidad de los módulos del HUD */
+  hudLayout: HudLayout;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -52,6 +55,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hud: [...DEFAULT_HUD],
   uiScale: 100,
   cardFormat: 'post',
+  hudLayout: DEFAULT_LAYOUT,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -72,6 +76,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.hud = parseHudActions(r.hud);
     out.uiScale = isUiScale(r.uiScale) ? r.uiScale : 100;
     out.cardFormat = isCardFormat(r.cardFormat) ? r.cardFormat : 'post';
+    out.hudLayout = parseHudLayout(r.hudLayout);
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
