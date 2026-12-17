@@ -1,6 +1,9 @@
 # DEFICIT//OS · congelamiento de funciones hacia 1.0.0
 
-**Vigente desde C2 v0.0.96.** Desde acá hasta la 1.0.0 no entra ninguna función nueva. Solo se aceptan:
+**Vigente desde C2 v0.0.96.** **C2 v0.0.99 es la candidata a 1.0.0:** qué trae, cómo se instala y qué falta probar en
+el teléfono está en [RELEASE-1.0.0.md](RELEASE-1.0.0.md).
+
+Desde acá hasta la 1.0.0 no entra ninguna función nueva. Solo se aceptan:
 
 1. **Errores**: algo que no hace lo que dice, pierde datos o se cuelga.
 2. **Rendimiento**: arranque, trabas, batería.

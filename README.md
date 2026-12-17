@@ -2,11 +2,12 @@
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
-**Estado: campaña 2 en curso (C2 · v0.0.1 → 1.0.0), hoja de ruta en [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md).**
-Bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS, 0.0.21–0.0.40), C (entrenamiento
-complementario y recuperación, 0.0.41–0.0.60) y D (HUD visual, imágenes y personalización, 0.0.61–0.0.80) cerrados. La campaña 1 cerró en 0.0.99 como candidata a
-0.1.0, verificada en el laboratorio; la prueba en teléfonos reales sigue pendiente
-([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
+**Estado: C2 · v0.0.99, candidata a 1.0.0** ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)). Hoja de ruta en
+[docs/ROADMAP-C2.md](docs/ROADMAP-C2.md): bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS,
+0.0.21–0.0.40), C (entrenamiento complementario y recuperación, 0.0.41–0.0.60), D (HUD visual, imágenes y
+personalización, 0.0.61–0.0.80) y E (respaldo, estabilidad y pruebas, 0.0.81–0.0.99) cerrados. Verificada en el
+laboratorio; falta la prueba en teléfonos reales ([docs/CHECKLIST-CELULAR.md](docs/CHECKLIST-CELULAR.md)). La campaña 1
+cerró en 0.0.99 como candidata a 0.1.0. Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
 
 ## Comandos
@@ -96,6 +97,11 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Candidata a 1.0.0** (C2 v0.0.99): barrido completo de regresión sobre el build de producción (flujo de un día en
+  3 teléfonos, estados vacíos, cortes de palabra, desbordes, objetivos táctiles, hojas, carrera en vivo, unidades,
+  GPS falso, almacenamiento lleno, respaldo hostil, ida y vuelta, borrado y 5 años con fotos). Qué trae, cómo se
+  instala, qué falta confirmar en un teléfono real y el criterio para pasar a 1.0.0:
+  [`docs/RELEASE-1.0.0.md`](docs/RELEASE-1.0.0.md).
 - **Seguridad y consistencia** (C2 v0.0.98): respaldo hostil (valores imposibles, `__proto__`, HTML en los textos)
   cargado en cada almacén y recorrido pantalla por pantalla. Arreglado: un perfil de 1e9 kg tiraba la pestaña y un
   pesaje de 1e308 kg o una carrera de 10¹² m colgaban los gráficos (ejes con millones de marcas). Ahora los ejes
