@@ -43,10 +43,17 @@ export default function RunMap({ points, position = null, live = false, classNam
     };
   }, []);
 
+  // Ahorro de batería: en vivo se redibuja la ruta como mucho cada 3 s y nunca con la app oculta.
+  const lastDraw = useRef(0);
   useEffect(() => {
     const m = map.current;
     const g = routes.current;
     if (!m || !g) return;
+    if (live) {
+      const now = performance.now();
+      if (document.visibilityState === 'hidden' || (now - lastDraw.current < 3000 && points.length > 2)) return;
+      lastDraw.current = now;
+    }
     g.clearLayers();
     const segs = segmentsOf(points);
     for (const s of segs) L.polyline(s, { color: '#000', weight: 9, opacity: 0.9 }).addTo(g);

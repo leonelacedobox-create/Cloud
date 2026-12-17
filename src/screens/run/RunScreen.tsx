@@ -21,6 +21,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { useStore } from '@/core/storage/persisted';
 import { useReadable } from '@/core/store/store';
 import { summarize } from '@/core/run/summary';
+import { gpsQuality } from '@/core/run/persist';
 import { acquireGps, gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { discardSession, finishSession, pauseSession, resumeSession, runStore, savedRunStore, startSession } from '@/state/run';
@@ -30,8 +31,20 @@ import { setSetting, settingsStore } from '@/state/settings';
 
 export function RunScreen() {
   const s = useReadable(runStore);
-  // Mientras la pantalla está abierta, el GPS se mantiene caliente para fijar señal antes de salir.
-  useEffect(() => acquireGps(), []);
+  // GPS "caliente" mientras la pantalla está abierta, para fijar señal antes de salir.
+  // Se apaga solo a los 3 min sin iniciar: no se drena batería en la mochila.
+  const [warm, setWarm] = useState(true);
+  useEffect(() => {
+    if (!warm) return;
+    const release = acquireGps();
+    const t = setTimeout(() => setWarm(false), 180_000);
+    return () => {
+      clearTimeout(t);
+      release();
+    };
+  }, [warm]);
+  const gps = useReadable(gpsStore);
+  const weak = !gps.last || gps.last.acc > 25;
 
   const { runMode } = useStore(settingsStore);
   const [manual, setManual] = useState(false);
@@ -43,6 +56,11 @@ export function RunScreen() {
         <>
           <ModeSwitch mode={runMode} />
           <GpsSignal />
+          {!warm && (
+            <Button tone="ghost" onClick={() => setWarm(true)}>
+              GPS en reposo (ahorro) · Reactivar
+            </Button>
+          )}
           {runMode === 'run' ? (
             <>
               <GoalPicker />
@@ -52,6 +70,11 @@ export function RunScreen() {
             <IntervalPicker />
           )}
           <PreRunOptions />
+          {weak && warm && (
+            <p className="border-l-4 border-alert bg-panel p-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-alert">
+              Señal sin fijar. Si salís ahora, perdés metros. Esperá las barras verdes.
+            </p>
+          )}
           <Button size="lg" tone={runMode === 'run' ? 'ok' : 'alert'} className="h-16" onClick={() => startSession()}>
             {runMode === 'run' ? 'Iniciar carrera' : 'Iniciar intervalos'}
           </Button>
@@ -163,6 +186,16 @@ function LiveLayout() {
   );
 }
 
+function GpsQualityLine({ q }: { q: number | null }) {
+  if (q === null) return null;
+  const tone = q >= 90 ? 'text-ok' : q >= 70 ? 'text-active' : 'text-alert';
+  return (
+    <p className={`text-center text-[10px] uppercase tracking-[0.2em] ${tone}`}>
+      Calidad GPS: {q.toFixed(0)}% lecturas válidas{q < 70 ? ' · distancia poco confiable' : ''}
+    </p>
+  );
+}
+
 const WAKE_TEXT: Record<WakeState, string> = { on: 'Superv. ON', off: 'Superv. OFF', unsupported: 'Sin wake lock', error: 'Superv. falló' };
 
 /** Modo supervivencia: Wake Lock API para que el celular no se bloquee. */
@@ -189,6 +222,7 @@ function Finished() {
       <RunSummaryCard sum={summarize(s, kg)} />
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
+      <GpsQualityLine q={gpsQuality(s)} />
       <p className={`text-center text-[11px] font-bold uppercase tracking-[0.2em] ${saved ? 'text-ok' : 'text-alert'}`}>
         {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : 'Muy corta: no se guardó'}
       </p>

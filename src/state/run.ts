@@ -8,6 +8,9 @@ import type { GeoFix } from '@/core/gps/types';
 import { createStore } from '@/core/store/store';
 import { uid } from '@/core/id';
 import { buildRecord } from '@/core/run/record';
+import { restoreActive, serializeActive } from '@/core/run/persist';
+import { STORAGE_KEYS } from '@/config/app';
+import { getLocalStorage } from '@/core/storage/localStore';
 import { profileStore } from './profile';
 import { currentWeight } from './mission';
 import { MIN_SAVE_M, MIN_SAVE_MS, saveRun } from './runs';
@@ -19,6 +22,53 @@ import { settingsStore } from './settings';
 export const runStore = createStore<RunState>(initialRun());
 /** id del registro guardado de la última carrera finalizada (null = no se guardó). */
 export const savedRunStore = createStore<string | null>(null);
+
+/** true si la carrera actual fue recuperada tras un cierre inesperado. */
+export const recoveredStore = createStore(false);
+
+// ── Persistencia de la carrera en curso (anti-cierre) ──
+const PERSIST_EVERY_MS = 15_000;
+let lastPersist = 0;
+
+function persistActive(force = false) {
+  const s = runStore.get();
+  const ls = getLocalStorage();
+  if (!ls) return;
+  const now = Date.now();
+  try {
+    if (s.status === 'running' || s.status === 'paused') {
+      if (!force && now - lastPersist < PERSIST_EVERY_MS) return;
+      ls.setItem(STORAGE_KEYS.activeRun, serializeActive(s, now));
+      lastPersist = now;
+    } else ls.removeItem(STORAGE_KEYS.activeRun);
+  } catch {
+    /* cuota llena: la carrera sigue en memoria */
+  }
+}
+
+/** Llamar al arrancar la app: si había una carrera viva, vuelve en pausa. */
+export function recoverActiveRun(): boolean {
+  const ls = getLocalStorage();
+  const r = restoreActive(ls?.getItem(STORAGE_KEYS.activeRun) ?? null, Date.now());
+  if (!r) {
+    try {
+      ls?.removeItem(STORAGE_KEYS.activeRun);
+    } catch {
+      /* ignorar */
+    }
+    return false;
+  }
+  runStore.set(r);
+  recoveredStore.set(true);
+  attach();
+  return true;
+}
+
+if (typeof document !== 'undefined') {
+  // Al ocultar la app (bloqueo de pantalla / cambio de app) se guarda sí o sí.
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && persistActive(true));
+  window.addEventListener('pagehide', () => persistActive(true));
+}
 
 export function bodyKg(): number {
   const p = profileStore.get();
@@ -40,7 +90,10 @@ function handleFix(f: GeoFix) {
   const before = runStore.get().distanceM;
   runStore.set((x) => addFix(x, f));
   const after = runStore.get();
-  if (Math.floor(after.distanceM / 1000) > Math.floor(before / 1000)) announceKm(after);
+  if (Math.floor(after.distanceM / 1000) > Math.floor(before / 1000)) {
+    announceKm(after);
+    persistActive(true);
+  } else persistActive();
 }
 
 /** Aviso por km: pitido + vibración + voz (según preferencias). */
@@ -75,18 +128,26 @@ export function startSession(now = Date.now()) {
   detector = newDetector();
   const st = settingsStore.get();
   runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, st.runMode === 'intervals' ? { intervals: st.intervals } : { goal: st.goal, targetPaceS: st.targetPaceS }));
+  persistActive(true);
 }
 
-export const pauseSession = (now = Date.now()) => runStore.set((s) => pauseRun(s, now));
+export function pauseSession(now = Date.now()) {
+  runStore.set((s) => pauseRun(s, now));
+  persistActive(true);
+}
 export function resumeSession(now = Date.now()) {
   detector = newDetector();
+  recoveredStore.set(false);
   runStore.set((s) => resumeRun(s, now));
+  persistActive(true);
 }
 
 /** Finaliza y GUARDA automáticamente: nunca se pierde una carrera. */
 export function finishSession(now = Date.now()) {
   runStore.set((s) => finishRun(s, now));
   detach();
+  recoveredStore.set(false);
+  persistActive(true);
   const s = runStore.get();
   if (s.distanceM >= MIN_SAVE_M || s.activeMs >= MIN_SAVE_MS) {
     const rec = buildRecord(s, bodyKg(), uid());
@@ -97,6 +158,8 @@ export function finishSession(now = Date.now()) {
 
 export function discardSession() {
   detach();
+  recoveredStore.set(false);
   savedRunStore.set(null);
   runStore.set(initialRun());
+  persistActive(true);
 }

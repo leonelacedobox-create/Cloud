@@ -16,4 +16,5 @@ export const STORAGE_KEYS = {
   days: `${STORAGE_PREFIX}days`,
   settings: `${STORAGE_PREFIX}settings`,
   runs: `${STORAGE_PREFIX}runs`,
+  activeRun: `${STORAGE_PREFIX}activeRun`,
 } as const;

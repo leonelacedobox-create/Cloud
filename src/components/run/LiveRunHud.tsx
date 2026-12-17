@@ -5,7 +5,7 @@ import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
 import { gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
-import { runStore } from '@/state/run';
+import { recoveredStore, runStore } from '@/state/run';
 import { fmtDelta, ghostDeltaS } from '@/core/run/ghost';
 import { GoalProgressBar } from './GoalProgressBar';
 import { SignalBars } from './GpsSignal';
@@ -31,6 +31,8 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const paused = s.status === 'paused';
   const kg = useMission()?.currentKg ?? 80;
   const kcal = kcalFromTrack(s.points, kg);
+  const recovered = useReadable(recoveredStore);
+  const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30);
 
   return (
     <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
@@ -42,6 +44,16 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
         </span>
       </div>
+      {recovered && paused && (
+        <p className="mb-2 border border-active p-2 text-[10px] font-bold uppercase tracking-[0.15em] text-active">
+          Carrera recuperada tras un cierre. Tiempo cortado en el último guardado. Reanudá.
+        </p>
+      )}
+      {lostSignal && (
+        <p className="mb-2 animate-blink bg-alert p-2 text-center text-[11px] font-black uppercase tracking-[0.2em] text-void" role="alert">
+          ⚠ Señal GPS perdida · la distancia no suma
+        </p>
+      )}
       {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} />}
       <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
