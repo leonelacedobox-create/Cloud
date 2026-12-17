@@ -1,6 +1,7 @@
 import { levelRank, type StorageLevel } from '@/core/storage/budget';
 import type { DayKey } from '@/core/time/dates';
 import type { NoticeTone } from './queue';
+import type { LoadLevel } from '@/core/training/load';
 
 /** Foto del estado que importa para avisar cambios entre una apertura y otra. */
 export interface EventSnapshot {
@@ -23,6 +24,9 @@ export interface EventSnapshot {
   backupNever?: boolean;
   /** ocupación de localStorage (opcional: fotos viejas no lo tienen) */
   storageLevel?: StorageLevel;
+  /** carga de entrenamiento (opcional: fotos viejas no lo tienen) */
+  loadLevel?: LoadLevel;
+  noRest?: boolean;
 }
 
 export interface EventNotice {
@@ -94,6 +98,12 @@ export function diffEvents(prev: EventSnapshot | null, next: EventSnapshot): Eve
           : 'Todavía hay lugar, pero se achica. Ajustes → Almacenamiento: compactá rutas viejas.',
       key: 'storage',
     });
+
+  // Carga: sólo al entrar en sobrecarga o al cumplir 7 días seguidos (no cada apertura).
+  if (next.loadLevel === 'overload' && prev.loadLevel !== undefined && prev.loadLevel !== 'overload')
+    out.push({ tone: 'alert', title: 'Sobrecarga de entrenamiento', body: 'La carga de 7 días pasó 1,5× tu promedio. Riesgo de lesión: hoy suave o descanso activo.', key: 'load' });
+  if (next.noRest && prev.noRest === false)
+    out.push({ tone: 'alert', title: '7 días sin descanso', body: 'Mañana descanso activo. Sin descanso no hay progreso: hay lesión.', key: 'norest' });
 
   return out;
 }

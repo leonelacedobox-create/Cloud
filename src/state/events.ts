@@ -17,6 +17,7 @@ import { notify, setInboxSink } from './notify';
 import { settingsStore } from './settings';
 import { storageUsage } from './storage';
 import { uiStore } from './ui';
+import { useLoadStatus } from './load';
 
 export type InboxItem = InboxEntry;
 
@@ -72,6 +73,7 @@ export function useEventWatcher() {
   const ch = useChallenges();
   const { lastBackup } = useStore(uiStore);
   const today = dayKey();
+  const load = useLoadStatus(today);
 
   let snap: EventSnapshot | null = null;
   if (m && d && ch) {
@@ -97,6 +99,8 @@ export function useEventWatcher() {
       })(),
       backupWeeks: backupDebtWeeks(lastBackup ? dayKey(new Date(lastBackup)) : null, since, today),
       backupNever: !lastBackup,
+      loadLevel: load.level,
+      noRest: load.noRest,
     };
   }
   const key = snap ? JSON.stringify(snap) : '';
