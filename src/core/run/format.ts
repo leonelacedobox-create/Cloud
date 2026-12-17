@@ -28,3 +28,14 @@ export function parsePace(s: string): number | null {
   const v = Number(m[1]) * 60 + Number(m[2]);
   return v > 0 ? v : null;
 }
+
+/** "45" (min) · "45:30" (min:seg) · "1:05:00" (h:min:seg) → ms. */
+export function parseDuration(s: string): number | null {
+  const t = s.trim();
+  if (/^\d{1,3}$/.test(t)) return Number(t) * 60_000 || null;
+  const m2 = /^(\d{1,3}):([0-5]\d)$/.exec(t);
+  if (m2) return (Number(m2[1]) * 60 + Number(m2[2])) * 1000 || null;
+  const m3 = /^(\d{1,2}):([0-5]\d):([0-5]\d)$/.exec(t);
+  if (m3) return (Number(m3[1]) * 3600 + Number(m3[2]) * 60 + Number(m3[3])) * 1000 || null;
+  return null;
+}

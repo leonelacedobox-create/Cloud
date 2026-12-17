@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { ManualRunSheet } from '@/components/run/ManualRunSheet';
 import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { GhostPicker } from '@/components/run/GhostPicker';
@@ -33,6 +34,7 @@ export function RunScreen() {
   useEffect(() => acquireGps(), []);
 
   const { runMode } = useStore(settingsStore);
+  const [manual, setManual] = useState(false);
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
 
   return (
@@ -53,6 +55,10 @@ export function RunScreen() {
           <Button size="lg" tone={runMode === 'run' ? 'ok' : 'alert'} className="h-16" onClick={() => startSession()}>
             {runMode === 'run' ? 'Iniciar carrera' : 'Iniciar intervalos'}
           </Button>
+          <Button tone="ghost" onClick={() => setManual(true)}>
+            Registro manual (cinta / sin GPS)
+          </Button>
+          <ManualRunSheet open={manual} onClose={() => setManual(false)} />
         </>
       )}
       {s.status === 'finished' && <Finished />}

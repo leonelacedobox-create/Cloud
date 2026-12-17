@@ -20,3 +20,19 @@ describe('formatos de carrera', () => {
     expect(parsePace('abc')).toBeNull();
   });
 });
+
+import { parseDuration } from './format';
+
+describe('parseDuration', () => {
+  it('formatos aceptados', () => {
+    expect(parseDuration('45')).toBe(2_700_000);
+    expect(parseDuration('45:30')).toBe(2_730_000);
+    expect(parseDuration('1:05:00')).toBe(3_900_000);
+  });
+  it('rechaza basura', () => {
+    expect(parseDuration('')).toBeNull();
+    expect(parseDuration('0')).toBeNull();
+    expect(parseDuration('5:75')).toBeNull();
+    expect(parseDuration('abc')).toBeNull();
+  });
+});
