@@ -88,9 +88,10 @@ export function mergePhrases<S extends { mine: Record<string, readonly string[]>
 interface PhotoLike {
   date: string;
 }
-/** Fotos: el día 1 más viejo, la actual más nueva, el avatar del teléfono si tiene. */
-export function mergePhotos<P extends PhotoLike, S extends { avatar: string | null; day1: P | null; current: P | null }>(cur: S, inc: S): S {
+/** Fotos: el día 1 más viejo, la actual más nueva, el avatar y el banner del teléfono si tiene. */
+export function mergePhotos<P extends PhotoLike, S extends { avatar: string | null; day1: P | null; current: P | null; banner?: string | null }>(cur: S, inc: S): S {
   const older = (a: P | null, b: P | null) => (!a ? b : !b ? a : b.date < a.date ? b : a);
   const newer = (a: P | null, b: P | null) => (!a ? b : !b ? a : b.date > a.date ? b : a);
-  return { ...cur, avatar: cur.avatar ?? inc.avatar, day1: older(cur.day1, inc.day1), current: newer(cur.current, inc.current) };
+  const banner = cur.banner ?? inc.banner;
+  return { ...cur, avatar: cur.avatar ?? inc.avatar, day1: older(cur.day1, inc.day1), current: newer(cur.current, inc.current), ...(banner !== undefined ? { banner } : {}) };
 }

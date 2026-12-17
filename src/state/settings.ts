@@ -1,3 +1,4 @@
+import { BANNER_MOTTO_MAX, BANNER_TITLE_MAX, cleanBannerText, isBannerTint, type BannerTint } from '@/core/hud/banner';
 import { DEFAULT_TILES, parseTiles, type TileId } from '@/core/hud/tiles';
 import { isTestKind, type TestKind } from '@/core/training/fitnessTest';
 import { STORAGE_KEYS } from '@/config/app';
@@ -56,6 +57,13 @@ export interface Settings {
   weighAt: string;
   /** hora de acostarse (para la cafeína que llega a la cama) */
   bedAt: string;
+  /** banner de misión del HUD (la imagen va con las fotos) */
+  bannerShow: boolean;
+  bannerTitle: string;
+  bannerMotto: string;
+  /** encuadre vertical de la imagen (0 = arriba, 100 = abajo) */
+  bannerPosY: number;
+  bannerTint: BannerTint;
   /** alerta diaria cuando se vence el pesaje */
   weighAlert: boolean;
   /** escudo de fin de semana (viernes a domingo: límite −10 %, castigo doble) */
@@ -115,6 +123,11 @@ export const DEFAULT_SETTINGS: Settings = {
   quietWins: false,
   weighAt: DEFAULT_WEIGH_AT,
   bedAt: '23:00',
+  bannerShow: true,
+  bannerTitle: '',
+  bannerMotto: '',
+  bannerPosY: 50,
+  bannerTint: 'mono',
   weighAlert: true,
   weekendShield: true,
   shieldFrom: null,
@@ -156,6 +169,10 @@ export const settingsStore = createPersistedStore<Settings>({
     out.hudTiles = parseTiles(r.hudTiles);
     out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
     out.bedAt = parseHHMM(r.bedAt) !== null ? (r.bedAt as string) : '23:00';
+    out.bannerTint = isBannerTint(r.bannerTint) ? r.bannerTint : 'mono';
+    out.bannerPosY = Math.min(100, Math.max(0, Math.round(out.bannerPosY))) || 0;
+    out.bannerTitle = cleanBannerText(out.bannerTitle, BANNER_TITLE_MAX);
+    out.bannerMotto = cleanBannerText(out.bannerMotto, BANNER_MOTTO_MAX);
     out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;
     out.adjustFrom = isDayKey(r.adjustFrom) ? r.adjustFrom : null;
     out.milestoneStep = isMilestoneStep(r.milestoneStep) ? r.milestoneStep : 2;

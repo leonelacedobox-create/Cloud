@@ -11,9 +11,11 @@ export interface PhotoState {
   avatar: string | null;
   day1: Photo | null;
   current: Photo | null;
+  /** imagen propia del banner de misión */
+  banner: string | null;
 }
 
-const EMPTY: PhotoState = { avatar: null, day1: null, current: null };
+const EMPTY: PhotoState = { avatar: null, day1: null, current: null, banner: null };
 
 const isImg = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
 const parsePhoto = (v: unknown): Photo | null => {
@@ -29,10 +31,11 @@ export const photosStore = createPersistedStore<PhotoState>({
   parse: (d) => {
     if (typeof d !== 'object' || d === null) return null;
     const r = d as Record<string, unknown>;
-    return { avatar: isImg(r.avatar) ? r.avatar : null, day1: parsePhoto(r.day1), current: parsePhoto(r.current) };
+    return { avatar: isImg(r.avatar) ? r.avatar : null, day1: parsePhoto(r.day1), current: parsePhoto(r.current), banner: isImg(r.banner) ? r.banner : null };
   },
 });
 
+export const setBannerImage = (dataUrl: string | null) => photosStore.set((s) => ({ ...s, banner: dataUrl }));
 export const setAvatar = (dataUrl: string | null) => photosStore.set((s) => ({ ...s, avatar: dataUrl }));
 export const setControlPhoto = (slot: 'day1' | 'current', photo: Photo | null) =>
   photosStore.set((s) => ({ ...s, [slot]: photo }));

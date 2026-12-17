@@ -1,4 +1,5 @@
 import { PrimaryTiles } from '@/components/hud/PrimaryTiles';
+import { MissionBanner } from '@/components/hud/MissionBanner';
 import type { ReactNode } from 'react';
 import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { HudShortcuts } from '@/components/hud/HudShortcuts';
@@ -122,6 +123,7 @@ export function HudScreen() {
 
   return (
     <Screen title="HUD" aside={<CravingButton />}>
+      <MissionBanner m={m} />
       <MessageBanner msg={m.message} />
       <PrimaryTiles m={m} />
       <InactiveBanner i={idle} />
