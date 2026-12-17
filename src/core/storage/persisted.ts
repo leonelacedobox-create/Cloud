@@ -5,15 +5,21 @@ import { getLocalStorage, type StorageLike } from './localStore';
  * Store persistente genérico sobre localStorage.
  * - Formato en disco: { v: <versión de esquema>, data: <T> }
  * - `parse` valida y migra lo leído; si devuelve null se usa `initial`.
- * - Escritura síncrona en cada `set` (datos chicos). Los datos pesados
- *   (rutas GPS, fotos) van en claves propias para no reserializar todo.
+ * - El estado en memoria cambia al instante; la escritura a disco se agrupa
+ *   (WRITE_DELAY_MS) para no serializar todo el store dentro del toque del
+ *   usuario. Se fuerza al ocultar/cerrar la app (flushAllStores).
+ * - Los datos pesados (rutas GPS, fotos) van en claves propias.
  */
+export const WRITE_DELAY_MS = 60;
+
 export interface PersistedStoreOptions<T> {
   key: string;
   version: number;
   initial: T;
   parse: (data: unknown, fromVersion: number) => T | null;
   storage?: StorageLike | null;
+  /** Escritura diferida. Por defecto: sí con localStorage real, no con un storage inyectado (tests). */
+  defer?: boolean;
 }
 
 export interface PersistedStore<T> {
@@ -26,12 +32,16 @@ export interface PersistedStore<T> {
   subscribe(fn: () => void): () => void;
   /** Error del último guardado (cuota llena, modo privado). */
   lastError(): Error | null;
+  /** Escribe ya si hay cambios pendientes. */
+  flush(): void;
 }
 
 const registry: PersistedStore<unknown>[] = [];
 
 export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): PersistedStore<T> {
   const { key, version, initial, parse } = opts;
+  const defer = opts.defer ?? opts.storage === undefined;
+  let timer: ReturnType<typeof setTimeout> | null = null;
   let storage: StorageLike | null | undefined = opts.storage;
   const getStorage = () => (storage === undefined ? (storage = getLocalStorage()) : storage);
 
@@ -55,21 +65,30 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
 
   let state: T = read();
 
+  const emit = () => listeners.forEach((l) => l());
+
   const write = () => {
+    timer = null;
+    const before = error;
     const s = getStorage();
     if (!s) {
       error = new Error('Almacenamiento no disponible');
-      return;
+    } else {
+      try {
+        s.setItem(key, JSON.stringify({ v: version, data: state }));
+        error = null;
+      } catch (e) {
+        error = e instanceof Error ? e : new Error(String(e));
+      }
     }
-    try {
-      s.setItem(key, JSON.stringify({ v: version, data: state }));
-      error = null;
-    } catch (e) {
-      error = e instanceof Error ? e : new Error(String(e));
-    }
+    // Si cambió el estado de error después de notificar, avisar de nuevo.
+    if (defer && (before === null) !== (error === null)) emit();
   };
 
-  const emit = () => listeners.forEach((l) => l());
+  const cancel = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
 
   const store: PersistedStore<T> = {
     key,
@@ -78,10 +97,18 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       const value = typeof next === 'function' ? (next as (p: T) => T)(state) : next;
       if (Object.is(value, state)) return;
       state = value;
-      write();
+      if (!defer) write();
+      else if (timer === null) timer = setTimeout(write, WRITE_DELAY_MS);
       emit();
     },
+    flush() {
+      if (timer !== null) {
+        cancel();
+        write();
+      }
+    },
     reset() {
+      cancel();
       state = initial;
       try {
         getStorage()?.removeItem(key);
@@ -91,6 +118,7 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       emit();
     },
     reload() {
+      cancel();
       state = read();
       emit();
     },
@@ -117,6 +145,16 @@ export function resetAllStores(): void {
 
 export function allStores(): readonly PersistedStore<unknown>[] {
   return registry;
+}
+
+/** Fuerza la escritura de todo lo pendiente (antes de exportar, al ocultar o cerrar). */
+export function flushAllStores(): void {
+  registry.forEach((s) => s.flush());
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', flushAllStores);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && flushAllStores());
 }
 
 // Sincronización entre pestañas abiertas del mismo origen.

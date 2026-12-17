@@ -66,8 +66,13 @@ export function challengesFor(today: DayKey, src: Sources, ledger: Readonly<Reco
   return { weekStart: ws, current, previous };
 }
 
+let memo: { d: unknown; today: DayKey; v: WeekChallenges } | null = null;
+
 export function useChallenges(today: DayKey = dayKey()): WeekChallenges | null {
   const d = useDiscipline(today);
   if (!d) return null;
-  return challengesFor(today, d.src, d.ledger, dayKey(new Date(d.src.profile.startDate)));
+  if (memo && memo.d === d && memo.today === today) return memo.v;
+  const v = challengesFor(today, d.src, d.ledger, dayKey(new Date(d.src.profile.startDate)));
+  memo = { d, today, v };
+  return v;
 }

@@ -57,3 +57,29 @@ describe('createPersistedStore', () => {
     expect(s.lastError()?.message).toBe('QuotaExceededError');
   });
 });
+
+describe('escritura diferida', () => {
+  it('agrupa escrituras y flush las fuerza', async () => {
+    const storage = memoryStorage();
+    let writes = 0;
+    const orig = storage.setItem;
+    storage.setItem = (k, v) => {
+      writes++;
+      orig(k, v);
+    };
+    const s = createPersistedStore({ key: 'dos:defer', version: 1, initial: 0, parse: (d) => (typeof d === 'number' ? d : null), storage, defer: true });
+    s.set(1);
+    s.set(2);
+    s.set(3);
+    expect(s.get()).toBe(3);
+    expect(writes).toBe(0);
+    s.flush();
+    expect(writes).toBe(1);
+    expect(JSON.parse(storage.getItem('dos:defer')!)).toEqual({ v: 1, data: 3 });
+    s.set(4);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(writes).toBe(2);
+    s.flush(); // nada pendiente
+    expect(writes).toBe(2);
+  });
+});

@@ -1,3 +1,4 @@
+import { onDate } from '@/core/time/byDate';
 import type { DayKey } from '@/core/time/dates';
 
 export type Exercise = 'pushups' | 'situps' | 'squats' | 'plank';
@@ -62,8 +63,7 @@ export function strengthDay(sets: readonly StrengthSet[], day: DayKey): Strength
   let eq = 0;
   let kcal = 0;
   let secs = 0;
-  for (const s of sets) {
-    if (s.date !== day) continue;
+  for (const s of onDate(sets, day)) {
     n++;
     byEx[s.ex] += s.amount;
     eq += repEquivalent(s.ex, s.amount);

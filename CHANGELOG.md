@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.50 | CHECKPOINT: auditoría de rendimiento con 1 año de datos y CPU 4× (toque 45–74→22–48 ms, historial 190→83 ms): fechas en UTC, índices por fecha, búsqueda binaria, escritura a disco diferida y agrupada (flush al ocultar), memo de disciplina, historial paginado, fuente sólo latina; limpieza de código muerto; exportación de respaldo .json con alerta de antigüedad (docs/AUDIT-0.0.50.md) |
 | 0.0.49 | Tarjetas compartibles PNG 1080×1350 (canvas): progreso (kg perdidos, actual/meta/faltan, % y mini curva real vs ideal, racha, km, rango) desde Operador, y carrera (distancia, ruta, tiempo, ritmo, kcal, récords) desde el historial; hoja nativa de compartir con archivo o descarga |
 | 0.0.48 | Botón de emergencia ⚠ ANTOJO: protocolo de 5 min a pantalla completa (sobrevive a recargas) con frases agresivas rotativas, costo del antojo en km/min, kcal disponibles, racha, kg faltantes y foto del día 1; acciones agua/correr; cierre Resistí/Cedí con historial y racha de resistencias |
 | 0.0.47 | Desafíos semanales automáticos (lunes→domingo): 3 por semana, siempre km (escala con el promedio de 4 semanas) + 2 rotativos (días de déficit, agua, flexiones, pesajes, carrera larga, días de fuerza, días limpios); progreso en vivo, días restantes y resultado de la semana pasada |

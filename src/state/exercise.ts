@@ -1,6 +1,7 @@
 import type { RunRecord } from '@/core/run/record';
 import { useStore } from '@/core/storage/persisted';
 import { strengthDay, type StrengthDay, type StrengthSet } from '@/core/strength/strength';
+import { onDate } from '@/core/time/byDate';
 import { dayKey, type DayKey } from '@/core/time/dates';
 import { runsStore } from './runs';
 import { strengthStore } from './strength';
@@ -24,8 +25,7 @@ export function activityOn(day: DayKey, runs: readonly RunRecord[], strength: re
   let m = 0;
   let n = 0;
   let ms = 0;
-  for (const r of runs) {
-    if (r.date !== day) continue;
+  for (const r of onDate(runs, day)) {
     kcal += r.kcal;
     m += r.distanceM;
     ms += r.durationMs;

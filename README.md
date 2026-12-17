@@ -21,14 +21,19 @@ npm test           # tests unitarios (vitest)
 ```
 src/
   config/       constantes globales: nombre, versión, claves de storage
-  core/         lógica pura sin UI (storage, device; luego cálculos, GPS)
-  components/   UI reutilizable (hud/, layout/)
-  screens/      pantallas
+  core/         lógica pura y testeada, sin React (misión, GPS, carrera, disciplina,
+                fuerza, comida, récords, desafíos, gráficos, tarjetas, respaldo)
+  state/        stores persistidos + hooks que cruzan datos (misión, libro de días)
+  components/   UI reutilizable por dominio (hud, mission, run, map, discipline…)
+  screens/      pantallas (HUD, Correr, Peso, Historial, Ajustes, Onboarding)
   styles/       tokens de diseño (@theme) + CSS base
 ```
 
 - **Versión**: única fuente en `package.json` → inyectada como `__APP_VERSION__`.
-- **Storage**: todas las claves con prefijo `dos:` (`src/config/app.ts`).
+- **Storage**: todas las claves con prefijo `dos:` (`src/config/app.ts`), sobre `{ v, data }`
+  con parse/migración por store. La escritura a disco se agrupa (60 ms) y se fuerza al ocultar la app.
+- **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero).
+- **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md).
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 
 ## Versiones

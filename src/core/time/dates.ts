@@ -28,15 +28,24 @@ export function endOfDay(k: DayKey): Date {
   return d;
 }
 
-export function addDays(k: DayKey, n: number): DayKey {
-  const d = parseDayKey(k);
-  d.setDate(d.getDate() + n);
-  return dayKey(d);
+/**
+ * Aritmética de calendario en UTC: sumar días o contar días entre fechas no depende
+ * de la zona horaria, y en UTC no hay cambios de horario. Evita crear Date locales
+ * en los bucles calientes (libro de días, racha, deuda, calendario).
+ */
+const dayNum = (k: DayKey) => Date.UTC(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)) / MS_DAY;
+function fromDayNum(n: number): DayKey {
+  const d = new Date(n * MS_DAY);
+  return `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())}`;
 }
 
-/** Días calendario de a → b (b - a). Seguro frente a cambios de horario. */
+export function addDays(k: DayKey, n: number): DayKey {
+  return fromDayNum(dayNum(k) + n);
+}
+
+/** Días calendario de a → b (b - a). */
 export function daysBetween(a: DayKey, b: DayKey): number {
-  return Math.round((parseDayKey(b).getTime() - parseDayKey(a).getTime()) / MS_DAY);
+  return dayNum(b) - dayNum(a);
 }
 
 export function fmtDay(k: DayKey): string {
@@ -46,7 +55,7 @@ export function fmtDay(k: DayKey): string {
 
 /** Lunes (día de inicio) de la semana del día dado. */
 export function weekStart(k: DayKey): DayKey {
-  const d = parseDayKey(k);
-  const dow = (d.getDay() + 6) % 7; // lunes = 0
-  return addDays(k, -dow);
+  const n = dayNum(k);
+  const dow = (new Date(n * MS_DAY).getUTCDay() + 6) % 7; // lunes = 0
+  return fromDayNum(n - dow);
 }

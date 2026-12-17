@@ -39,6 +39,5 @@ export const profileStore = createPersistedStore<Profile | null>({
 });
 
 export const saveProfile = (p: Profile) => profileStore.set(p);
-export const loadProfile = () => profileStore.get();
 export const resetProfile = () => profileStore.reset();
 export const updateProfile = (patch: Partial<Profile>) => profileStore.set((p) => (p ? { ...p, ...patch } : p));

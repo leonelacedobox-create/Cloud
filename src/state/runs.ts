@@ -12,7 +12,6 @@ export const runsStore = createPersistedStore<RunRecord[]>({
 
 export const saveRun = (r: RunRecord) => runsStore.set((l) => [...l.filter((x) => x.id !== r.id), r].sort((a, b) => a.startedAt - b.startedAt));
 export const deleteRun = (id: string) => runsStore.set((l) => l.filter((x) => x.id !== id));
-export const findRun = (id: string) => runsStore.get().find((r) => r.id === id) ?? null;
 
 /** Mínimo para que una sesión valga la pena guardar. */
 export const MIN_SAVE_M = 50;

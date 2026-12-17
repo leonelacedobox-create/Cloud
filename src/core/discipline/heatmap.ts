@@ -1,4 +1,4 @@
-import { addDays, daysBetween, weekStart, type DayKey } from '@/core/time/dates';
+import { addDays, weekStart, type DayKey } from '@/core/time/dates';
 import type { DayVerdict } from './verdict';
 
 /** Estado visual de una celda. */
@@ -60,5 +60,3 @@ export function heatmap(ledger: Readonly<Record<DayKey, DayVerdict>>, today: Day
   return { weeks: cols, months, stats: { ok, fail, rate: ok + fail ? ok / (ok + fail) : null } };
 }
 
-/** Días de misión transcurridos (para contexto). */
-export const missionDays = (start: DayKey, today: DayKey) => Math.max(0, daysBetween(start, today));

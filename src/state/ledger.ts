@@ -92,8 +92,30 @@ export function syncLedger(today: DayKey = dayKey()) {
   if (JSON.stringify(next) !== JSON.stringify(cur)) ledgerStore.set(next);
 }
 
+export interface Discipline {
+  ledger: Record<DayKey, DayVerdict>;
+  todayVerdict: DayVerdict;
+  streak: ReturnType<typeof computeStreak>;
+  yesterday: DayVerdict | null;
+  src: Sources;
+}
+
+// Memo compartido: varias tarjetas del HUD usan la misma disciplina por render.
+let memo: { k: readonly unknown[]; v: Discipline } | null = null;
+
+export function disciplineOf(today: DayKey, src: Sources, ledger: Record<DayKey, DayVerdict>): Discipline {
+  const k = [today, src.profile, src.weights, src.days, src.runs, src.strength, ledger];
+  if (memo && memo.k.length === k.length && k.every((x, i) => x === memo!.k[i])) return memo.v;
+  const todayVerdict = evaluateDay(factsFor(today, src));
+  const streak = computeStreak(ledger, today, todayVerdict, missionStartDay(src.profile));
+  const yesterday = ledger[addDays(today, -1)] ?? null;
+  const v = { ledger, todayVerdict, streak, yesterday, src };
+  memo = { k, v };
+  return v;
+}
+
 /** Disciplina en vivo: veredicto provisorio de hoy + racha. */
-export function useDiscipline(today: DayKey = dayKey()) {
+export function useDiscipline(today: DayKey = dayKey()): Discipline | null {
   const profile = useStore(profileStore);
   const weights = useStore(weightsStore);
   const days = useStore(daysStore);
@@ -101,9 +123,5 @@ export function useDiscipline(today: DayKey = dayKey()) {
   const strength = useStore(strengthStore);
   const ledger = useStore(ledgerStore);
   if (!profile) return null;
-  const src = { profile, weights, days, runs, strength };
-  const todayVerdict = evaluateDay(factsFor(today, src));
-  const streak = computeStreak(ledger, today, todayVerdict, missionStartDay(profile));
-  const yesterday = ledger[addDays(today, -1)] ?? null;
-  return { ledger, todayVerdict, streak, yesterday, src };
+  return disciplineOf(today, { profile, weights, days, runs, strength }, ledger);
 }

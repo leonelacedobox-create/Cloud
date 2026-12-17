@@ -1,11 +1,17 @@
+import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
 
-/** Lista de carreras guardadas, más reciente arriba. */
+/** Filas por página: con cientos de carreras, renderizar todo frena el cambio de pestaña. */
+export const PAGE = 25;
+
+/** Lista de carreras guardadas, más reciente arriba, paginada. */
 export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?: (id: string) => void }) {
-  const list = [...runs].reverse();
+  const [shown, setShown] = useState(PAGE);
+  const list = runs.slice(Math.max(0, runs.length - shown)).reverse();
+  const rest = Math.max(0, runs.length - shown);
   const totalKm = runs.reduce((a, r) => a + r.distanceM, 0) / 1000;
   return (
     <HudFrame label={`Carreras · ${runs.length} · ${totalKm.toFixed(1)} km`} accent="line">
@@ -28,6 +34,11 @@ export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?:
           </li>
         ))}
       </ul>
+      {rest > 0 && (
+        <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mt-2 min-h-12 w-full border border-line text-[10px] font-bold uppercase tracking-[0.2em] text-dim active:bg-void">
+          Ver {Math.min(PAGE, rest)} más · quedan {rest}
+        </button>
+      )}
     </HudFrame>
   );
 }

@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/config/app';
+import { lastOnOrBefore } from '@/core/time/byDate';
 import { createPersistedStore } from '@/core/storage/persisted';
 import { dayKey, isDayKey, type DayKey } from '@/core/time/dates';
 
@@ -42,7 +43,5 @@ export const latestEntry = (l: readonly WeightEntry[]): WeightEntry | null => l[
 
 /** Peso registrado en (o antes de) esa fecha; `fallback` si no hay ninguno previo. */
 export function weightAt(entries: readonly WeightEntry[], date: DayKey, fallback: number): number {
-  let kg = fallback;
-  for (const e of entries) if (e.date <= date) kg = e.kg;
-  return kg;
+  return lastOnOrBefore(entries, date)?.kg ?? fallback;
 }
