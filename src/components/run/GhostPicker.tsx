@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Field } from '@/components/ui/Field';
 import { Toggle } from '@/components/ui/Toggle';
@@ -14,6 +14,10 @@ export function GhostPicker() {
   const { targetPaceS } = useStore(settingsStore);
   const [txt, setTxt] = useState(targetPaceS ? fmtPace(targetPaceS) : '6:00');
   const [err, setErr] = useState<string | null>(null);
+  // Si otro lado fija el ritmo (calculadora de kcal), el campo lo refleja.
+  useEffect(() => {
+    if (targetPaceS !== null) setTxt((t) => (parsePace(t) === targetPaceS ? t : fmtPace(targetPaceS)));
+  }, [targetPaceS]);
   const runs = useStore(runsStore);
   const presets = pacePresets(usualPace(runs));
   const pick = (p: number) => {

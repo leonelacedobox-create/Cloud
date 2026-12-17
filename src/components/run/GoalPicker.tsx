@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Field } from '@/components/ui/Field';
 import { Toggle } from '@/components/ui/Toggle';
+import { KcalPaceCalc } from './KcalPaceCalc';
 import { parseDecimal } from '@/core/format/number';
 import { GOAL_LABEL, GOAL_PRESETS, GOAL_UNIT, fmtGoal, goalFromUser, goalToUser, type GoalType } from '@/core/run/goal';
 import { useStore } from '@/core/storage/persisted';
@@ -70,6 +71,7 @@ export function GoalPicker() {
               if (n !== null && n > 0 && n < 10_000) setSetting('goal', goalFromUser(goal.type, n));
             }}
           />
+          {goal.type === 'kcal' && <KcalPaceCalc kcal={goal.value} />}
           {goal.type === 'distance' && (
             <div className="mt-3">
               <Toggle
