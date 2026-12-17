@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.56 | PWA: manifest instalable (standalone, vertical, negro absoluto, es-AR) e ícono negro táctico (mira roja + corchetes ámbar) en 192/512, maskable con zona segura y apple-touch-icon 180; generador de íconos en scripts/gen-icons.cjs; test que valida manifest y tamaños reales de los PNG |
 | 0.0.55 | Centro de notificaciones (cierre Fase 3): campana en la barra superior con contador de no leídos (rojo si hay alertas), bitácora agrupada Hoy/Ayer/fecha con hora y tono, marcado como leído al cerrar, vaciado con confirmación; carreras, antojos y almacenamiento lleno también quedan registrados |
 | 0.0.54 | Micro-animaciones: conteo de números clave (kcal disponibles, agua, % de peso, km de deuda, racha, reps eq.), barras que crecen y transicionan, entrada escalonada de tarjetas, presión táctil en botones y pop del check; sin transform residual (hojas intactas) y todo desactivado con «reducir movimiento» |
 | 0.0.53 | Sonidos tácticos de UI opcionales (apagados por defecto, sintetizados con WebAudio: click por control, confirmación, logro, alerta, error) y vibración háptica configurable; cada aviso suena/vibra según su tono con anti-ráfaga; panel Respuesta sensorial con prueba de cada sonido |
