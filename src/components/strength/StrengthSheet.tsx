@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { beep, unlockAudio } from '@/core/audio/beep';
-import { vibrate } from '@/core/audio/speech';
 import { fmtDuration } from '@/core/run/format';
 import { useStore } from '@/core/storage/persisted';
 import { EXERCISE_IDS, EXERCISES, repEquivalent, REST_S, strengthDay, STRENGTH_MIN_EQ, type Exercise, type StrengthSet } from '@/core/strength/strength';
@@ -9,6 +8,7 @@ import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
 import { notify } from '@/state/notify';
 import { deleteSet, logSet, strengthStore } from '@/state/strength';
+import { haptic } from '@/state/feedback';
 
 interface Props {
   open: boolean;
@@ -37,7 +37,7 @@ function Console({ kg }: { kg: number }) {
 
   const done = (amount: number) => {
     if (logSet(ex, amount, kg)) {
-      vibrate(60);
+      haptic(60);
       setRestUntil(Date.now() + REST_S * 1000);
       const after = day.eq + repEquivalent(ex, amount);
       if (day.eq < STRENGTH_MIN_EQ && after >= STRENGTH_MIN_EQ)
@@ -84,7 +84,7 @@ function RepCounter({ ex, onDone }: { ex: Exercise; onDone: (n: number) => void 
   const add = (d: number) => {
     unlockAudio();
     setN((v) => Math.max(0, Math.min(500, v + d)));
-    if (d > 0) vibrate(15);
+    if (d > 0) haptic(15);
   };
   return (
     <div className="flex flex-col gap-2">
@@ -127,7 +127,7 @@ function PlankTimer({ onDone }: { onDone: (secs: number) => void }) {
     if (start && !hit.current && secs >= target) {
       hit.current = true;
       beep(1320, 180, 3, 100);
-      vibrate([200, 100, 200]);
+      haptic([200, 100, 200]);
     }
   }, [secs, target, start]);
 
@@ -183,7 +183,7 @@ function Rest({ until, onEnd }: { until: number; onEnd: () => void }) {
   useEffect(() => {
     if (!ended) return;
     beep(988, 150, 2, 90);
-    vibrate([150, 80, 150]);
+    haptic([150, 80, 150]);
     onEnd();
   }, [ended, onEnd]);
   return (

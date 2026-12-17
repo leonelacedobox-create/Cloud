@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { haptic } from '@/state/feedback';
 
 type Tone = 'active' | 'ok' | 'alert';
 
@@ -36,7 +37,7 @@ export function HoldButton({ onConfirm, holdMs = 1200, tone = 'alert', children,
     if (v >= 1) {
       done.current = true;
       t0.current = null;
-      navigator.vibrate?.(40);
+      haptic(40);
       onConfirm();
       setTimeout(() => {
         done.current = false;
@@ -50,7 +51,7 @@ export function HoldButton({ onConfirm, holdMs = 1200, tone = 'alert', children,
   const begin = () => {
     if (t0.current !== null || done.current) return;
     t0.current = performance.now();
-    navigator.vibrate?.(10);
+    haptic(10);
     raf.current = requestAnimationFrame(loop);
   };
 

@@ -1,6 +1,7 @@
 import { uid } from '@/core/id';
 import { DEFAULT_MS, dropNotice, pushNotice, type Notice, type NoticeTone } from '@/core/notify/queue';
 import { createStore } from '@/core/store/store';
+import { feedback, toneSfx } from './feedback';
 
 /** Avisos visibles (en memoria). */
 export const noticesStore = createStore<Notice[]>([]);
@@ -20,6 +21,8 @@ export interface NotifyInput {
   body?: string;
   key?: string;
   ms?: number;
+  /** sin sonido/vibración (el llamador ya da su propia señal) */
+  quiet?: boolean;
 }
 
 /** Muestra un aviso visual. Devuelve su id. */
@@ -32,5 +35,6 @@ export function notify(i: NotifyInput): string {
   const alive = new Set(noticesStore.get().map((x) => x.id));
   for (const [id, t] of timers) if (!alive.has(id)) (clearTimeout(t), timers.delete(id));
   if (n.ms > 0) timers.set(n.id, setTimeout(() => dismiss(n.id), n.ms));
+  if (!i.quiet) feedback(toneSfx[i.tone]);
   return n.id;
 }

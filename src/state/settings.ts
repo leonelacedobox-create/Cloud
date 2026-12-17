@@ -18,6 +18,10 @@ export interface Settings {
   /** Wake Lock: pantalla siempre encendida en carrera */
   survival: boolean;
   intervals: IntervalCfg;
+  /** sonidos tácticos de interfaz (clicks, confirmaciones, alertas) */
+  uiSound: boolean;
+  /** vibración en avisos, series y temporizadores */
+  haptics: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -31,6 +35,8 @@ export const DEFAULT_SETTINGS: Settings = {
   runMode: 'run',
   survival: true,
   intervals: INTERVAL_PRESETS[0]!.cfg,
+  uiSound: false,
+  haptics: true,
 };
 
 export const settingsStore = createPersistedStore<Settings>({

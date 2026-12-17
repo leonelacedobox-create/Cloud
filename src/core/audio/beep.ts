@@ -1,9 +1,14 @@
 let ctx: AudioContext | null = null;
 
+function audioCtor(): typeof AudioContext | undefined {
+  if (typeof window === 'undefined') return undefined;
+  return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+}
+
 /** Debe llamarse en un gesto del usuario (tap) para que iOS/Android permitan audio después. */
 export function unlockAudio(): void {
   try {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AC = audioCtor();
     if (!AC) return;
     ctx ??= new AC();
     if (ctx.state === 'suspended') void ctx.resume();
@@ -17,20 +22,44 @@ export function unlockAudio(): void {
   }
 }
 
-/** Pitido táctico (onda cuadrada). */
-export function beep(freq = 880, ms = 120, times = 1, gap = 90, volume = 0.15): void {
-  if (!ctx) return;
-  const t0 = ctx.currentTime;
-  for (let i = 0; i < times; i++) {
-    const start = t0 + (i * (ms + gap)) / 1000;
+/** Contexto de audio ya desbloqueado (o null si todavía no hubo gesto). */
+export const audioCtx = (): AudioContext | null => ctx;
+
+export interface Tone {
+  /** frecuencia inicial (Hz) */
+  f: number;
+  /** frecuencia final (glissando), opcional */
+  to?: number;
+  /** duración (ms) */
+  ms: number;
+  /** retardo desde el inicio de la secuencia (ms) */
+  at: number;
+  wave?: OscillatorType;
+  vol?: number;
+}
+
+/** Reproduce una secuencia de tonos con envolvente corta (sin clicks). */
+export function playTones(tones: readonly Tone[]): void {
+  if (!ctx || ctx.state !== 'running') return;
+  const t0 = ctx.currentTime + 0.005;
+  for (const t of tones) {
+    const start = t0 + t.at / 1000;
+    const end = start + t.ms / 1000;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.value = freq;
-    g.gain.setValueAtTime(volume, start);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + ms / 1000);
+    osc.type = t.wave ?? 'square';
+    osc.frequency.setValueAtTime(t.f, start);
+    if (t.to) osc.frequency.exponentialRampToValueAtTime(t.to, end);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(t.vol ?? 0.12, start + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
     osc.connect(g).connect(ctx.destination);
     osc.start(start);
-    osc.stop(start + ms / 1000 + 0.02);
+    osc.stop(end + 0.02);
   }
+}
+
+/** Pitido táctico (onda cuadrada). */
+export function beep(freq = 880, ms = 120, times = 1, gap = 90, volume = 0.15): void {
+  playTones(Array.from({ length: times }, (_, i) => ({ f: freq, ms, at: i * (ms + gap), vol: volume })));
 }
