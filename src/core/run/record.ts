@@ -1,5 +1,6 @@
 import { haversine } from '@/core/gps/geo';
 import { isLaps, type Lap } from './laps';
+import { parseTags, type RunTag } from './tags';
 import { decode, encode, simplify } from '@/core/gps/polyline';
 import { dayKey, isDayKey, type DayKey } from '@/core/time/dates';
 import type { RunState, TrackPoint } from './engine';
@@ -38,6 +39,8 @@ export interface RunRecord {
   elevLossM?: number;
   /** vueltas marcadas a mano (tiempo activo y distancia acumulados) */
   laps?: Lap[];
+  /** terreno y clima */
+  tags?: RunTag[];
 }
 
 const FACTORS = [1e5, 1e5, 1] as const;
@@ -149,6 +152,8 @@ export function parseRecord(v: unknown): RunRecord | null {
   if (num(r.routeTolM)) out.routeTolM = r.routeTolM;
   if (num(r.movingMs) && r.movingMs >= 0) out.movingMs = r.movingMs;
   if (isLaps(r.laps) && r.laps.length) out.laps = r.laps;
+  const tags = parseTags(r.tags);
+  if (tags.length) out.tags = tags;
   if (num(r.elevGainM) && r.elevGainM >= 0) out.elevGainM = r.elevGainM;
   if (num(r.elevLossM) && r.elevLossM >= 0) out.elevLossM = r.elevLossM;
   return out;

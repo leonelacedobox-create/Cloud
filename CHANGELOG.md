@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.35 | Etiquetas de terreno y clima: al terminar y en el detalle de cada carrera se marca el terreno (asfalto, tierra, pista, cerro, cinta; uno solo) y el clima (calor, frío, lluvia, viento, noche); el historial filtra por etiqueta y Análisis muestra el ritmo medio con cada etiqueta contra el resto, para ver cuánto te frena de verdad cada condición |
 | 0.0.34 | Gráfico de ritmo por km: escalones por kilómetro (mejor en verde, peor en rojo, tramo final punteado) sobre el perfil fino cada 100 m, con promedio y ritmo objetivo, eje invertido (arriba = más rápido) y detalle al tocar; en el informe y en el historial, con la tabla de parciales debajo |
 | 0.0.33 | Resumen visual post-carrera: al terminar (y en el historial) un informe contra tu carrera anterior con flechas verdes y rojas en distancia, ritmo y kcal, tu puesto por distancia en el mes con barras de todas las carreras del mes, el porcentaje de tus carreras al que le ganás en ritmo y los gramos de grasa quemados |
 | 0.0.32 | Comparación en vivo contra la carrera anterior: en carrera, segundos adelante (verde) o atrás (rojo) de tu última carrera GPS a la misma distancia (interpolada sobre su ruta guardada), y al pasar su distancia total, cuántos km de más llevás; se apaga en las opciones de sesión |
