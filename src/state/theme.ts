@@ -1,6 +1,7 @@
 import { createStore } from '@/core/store/store';
 import { themeOf, themeVars, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { effectiveVision, VISION_KEYS, visionVars, type VisionMode } from '@/core/theme/vision';
+import { withAccent, type AccentId } from '@/core/theme/accents';
 import { settingsStore } from './settings';
 
 /**
@@ -16,13 +17,14 @@ export const visionStore = createStore<VisionMode>('normal');
  * Fija las variables del tema y del modo de visión en :root (inline: ganan sobre @theme sin depender del orden
  * del CSS). Al salir de un modo, lo que el tema no define vuelve a los valores del CSS.
  */
-export function applyTheme(id: ThemeId, vision: VisionMode = 'normal', root: HTMLElement = document.documentElement, nightRed = false) {
-  const t = themeOf(id);
+export function applyTheme(id: ThemeId, vision: VisionMode = 'normal', root: HTMLElement = document.documentElement, nightRed = false, accent: AccentId = 'theme') {
+  const t = withAccent(themeOf(id), accent);
   const base = themeVars(t);
   for (const k of VISION_KEYS) if (!(k in base)) root.style.removeProperty(k);
   for (const [k, v] of Object.entries({ ...base, ...visionVars(vision, t) })) root.style.setProperty(k, v);
   root.dataset.theme = id;
   root.dataset.vision = vision;
+  root.dataset.accent = accent;
   if (nightRed && vision === 'night') root.dataset.nightred = '';
   else delete root.dataset.nightred;
   if (visionStore.get() !== vision) visionStore.set(vision);
@@ -58,10 +60,10 @@ export function startTheme() {
   const sync = () => {
     const s = settingsStore.get();
     const v = effectiveVision(s.vision, s.nightAuto, new Date(), s.bedAt);
-    const key = `${s.theme}|${v}|${s.nightRed}`;
+    const key = `${s.theme}|${v}|${s.nightRed}|${s.accent}`;
     if (key === applied) return;
     applied = key;
-    applyTheme(s.theme, v, document.documentElement, s.nightRed);
+    applyTheme(s.theme, v, document.documentElement, s.nightRed, s.accent);
   };
   sync();
   setInterval(sync, 60_000);

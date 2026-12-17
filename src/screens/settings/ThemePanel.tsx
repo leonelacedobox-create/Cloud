@@ -3,6 +3,8 @@ import { useStore } from '@/core/storage/persisted';
 import { Segmented } from '@/components/ui/Segmented';
 import { THEMES, UI_SCALES, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { nightWindow, VISION_MODES } from '@/core/theme/vision';
+import { ACCENTS } from '@/core/theme/accents';
+import { themeOf } from '@/core/theme/themes';
 import { Toggle } from '@/components/ui/Toggle';
 import { useReadable } from '@/core/store/store';
 import { setSetting, settingsStore } from '@/state/settings';
@@ -15,7 +17,7 @@ const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: 
 
 /** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
-  const { theme, uiScale, vision, nightAuto, nightRed, bedAt } = useStore(settingsStore);
+  const { theme, uiScale, vision, nightAuto, nightRed, bedAt, accent } = useStore(settingsStore);
   const live = useReadable(visionStore);
   const win = nightWindow(bedAt);
   const liveLabel = VISION_MODES.find((m) => m.value === live)?.label ?? live;
@@ -65,6 +67,27 @@ export function ThemePanel() {
           );
         })}
       </div>
+      <p className="mb-1 mt-4 hud-label">Acento</p>
+      <div role="radiogroup" aria-label="Color de acento" className="grid grid-cols-3 gap-2" data-accent-picker={accent}>
+        {ACCENTS.map((a) => {
+          const on = a.id === accent;
+          const hex = a.hex ?? themeOf(theme).brand;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setSetting('accent', a.id)}
+              className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-1.5 border bg-void px-1 ${on ? 'border-brand' : 'border-line'}`}
+            >
+              <span className="size-4 shrink-0" style={{ background: hex, outline: a.hex ? undefined : '1px dashed var(--color-dim)', outlineOffset: 2 }} aria-hidden />
+              <span className={`whitespace-nowrap text-[0.625rem] font-bold uppercase leading-tight tracking-[0.06em] ${on ? 'text-ink' : 'text-dim'}`}>{a.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-1 text-xs uppercase tracking-[0.12em] text-dim">El acento pisa la marca del tema: navegación, botones, selectores y foco.</p>
       <p className="mb-1 mt-4 hud-label">Visión</p>
       <div role="radiogroup" aria-label="Modo de visión" className="grid grid-cols-3 gap-2" data-vision-picker>
         {VISION_MODES.map((m) => {
