@@ -143,3 +143,22 @@ Prueba: 500 carreras, localStorage relleno hasta que no entra ni un carácter m�
 - **Copia de emergencia:** una por sesión de la app (`sos:<inicio>`); se guardan las últimas 3, aparte de las
   diarias. Ajustes → Respaldo las lista como «Emergencia» con la hora y se restauran o combinan como cualquier
   respaldo.
+
+## Pantallas chicas (0.0.93)
+
+Barrido de todas las vistas con datos: HUD, Correr, Peso, Historial (lista, calendario y análisis), detalle, Ajustes
+y hoja de peso. Se probó en 320×568, 360×640 y 390×844, a escala 100 % y 130 %. Ningún tamaño desborda la
+página. Textos que se salían de su caja en 0.0.92:
+
+| | Caso | Arreglo |
+|---|---|---|
+| Módulos del HUD | El nombre («Hidratación») pasaba por debajo del botón del ojo | Botones de 44 px fijos; si el nombre no entra, bajan a otra línea |
+| Barra inferior | «Historial» excedía su columna con letra grande | Columnas según el rótulo (mínimo 48 px) |
+| Predicción | «28/01/2027» excedía el panel en 320 px | Tamaño `min(2.25rem, 10vw)` |
+| Fuerza, macros, sonidos, metas | Palabras sueltas excedían celdas angostas | Tope de escala por ancho y `overflow-wrap: break-word` global |
+| Calendario de disciplina | Meses a 8 px | 9 px |
+
+**Tope de escala por ancho:** `font-size: min(var(--ui-scale), max(100%, 5.6vw))`. El 130 % se aplica entero desde
+~372 px; 360 px queda en 126 % y 320 px en 112 %. Nunca baja de la letra del sistema: no pisa la preferencia de
+accesibilidad del teléfono. Apariencia avisa cuando aplica menos de lo elegido. Los gráficos escalan con la escala
+medida (letra raíz ÷ letra del sistema), así que el cursor sigue cayendo donde se toca (±2 px).

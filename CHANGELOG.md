@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.93 | Pantallas chicas: tope de escala por ancho (sin pisar la letra del sistema), módulos del HUD y barra inferior sin textos encimados, fecha de predicción y meses legibles en 320 px |
 | 0.0.92 | Almacenamiento lleno: la app ya no arranca vacía (la sonda escribía), el respaldo incluye lo que no entró en disco y se guarda una copia de emergencia por sesión en IndexedDB |
 | 0.0.91 | Batería: el punto de «en línea» ya no parpadea para siempre (300 → 0 recálculos de estilo cada 5 s en reposo); alertas parpadean por opacidad en el compositor |
 | 0.0.90 | Carrera larga: guardado anti-cierre 9× más chico (1,2 MB → 137 KB a las 2 h), mapa que sigue sin perseguir y marcador en SVG (−37 % de hilo principal en la hora 2) |

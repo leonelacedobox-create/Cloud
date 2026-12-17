@@ -101,6 +101,10 @@
 
 @layer base {
   html {
+    /* Escala de la app sobre la letra del sistema. El agrandado extra se limita a 5,6vw para que en pantallas
+       angostas nada se corte (130 % entero desde ~372 px; 320 px queda en ~112 %). Nunca baja de la letra del
+       sistema. La escala efectiva la mide state/theme.ts para los gráficos. */
+    font-size: min(var(--ui-scale, 100%), max(100%, 5.6vw));
     color-scheme: dark;
     background: var(--color-void);
     -webkit-text-size-adjust: 100%;
@@ -114,6 +118,7 @@
     overscroll-behavior: none;  /* sin rebote / pull-to-refresh */
   }
   body {
+    overflow-wrap: break-word; /* una palabra que no entra se corta en vez de pisar al vecino */
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     color: var(--color-ink);

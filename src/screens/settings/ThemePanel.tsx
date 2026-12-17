@@ -2,7 +2,9 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { useStore } from '@/core/storage/persisted';
 import { Segmented } from '@/components/ui/Segmented';
 import { THEMES, UI_SCALES, type ThemeId, type UiScale } from '@/core/theme/themes';
+import { useReadable } from '@/core/store/store';
 import { setSetting, settingsStore } from '@/state/settings';
+import { scaleStore } from '@/state/theme';
 
 /** Colores de estado: iguales en todos los temas (se muestran para que se vea que no cambian). */
 const STATE = ['var(--color-alert)', 'var(--color-ok)', 'var(--color-active)'];
@@ -12,11 +14,17 @@ const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: 
 /** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
   const { theme, uiScale } = useStore(settingsStore);
+  // Escala efectiva: en pantallas angostas el agrandado se limita (sin contar la letra del sistema).
+  const effective = Math.round(useReadable(scaleStore) * 100);
+  const capped = effective < uiScale - 1;
   return (
     <HudFrame label="Apariencia" accent="line">
       <p className="mb-1 hud-label">Escala de interfaz</p>
       <Segmented full label="Escala de interfaz" value={String(uiScale) as `${UiScale}`} options={SCALES} onChange={(v) => setSetting('uiScale', Number(v) as UiScale)} />
-      <p className="mb-3 mt-1 text-xs uppercase tracking-[0.12em] text-dim">Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.</p>
+      <p className="mb-3 mt-1 text-xs uppercase tracking-[0.12em] text-dim">
+        Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.
+        {capped && <span className="text-active"> En esta pantalla se aplica {effective}% para que nada se corte.</span>}
+      </p>
       <p className="mb-1 hud-label">Tema</p>
       <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
         {THEMES.map((t) => {

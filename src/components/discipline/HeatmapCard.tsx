@@ -62,7 +62,7 @@ export function HeatmapCard() {
       <div className="grid gap-[3px]" style={{ gridTemplateColumns: `0.875rem repeat(${WEEKS}, minmax(0, 1fr))` }}>
         <span />
         {h.weeks.map((_, w) => (
-          <span key={w} className="h-3 overflow-visible whitespace-nowrap text-[0.5rem] leading-3 tracking-[0.1em] text-dim">
+          <span key={w} className="h-3 overflow-visible whitespace-nowrap text-[0.5625rem] leading-3 tracking-[0.05em] text-dim">
             {h.months.find((m) => m.col === w)?.label ?? ''}
           </span>
         ))}

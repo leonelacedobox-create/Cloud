@@ -43,7 +43,7 @@ export function PredictorCard({ m }: { m: MissionView }) {
       {p.kind === 'eta' && (
         <>
           <p className="hud-label">Llegás a {m.profile.targetWeight} kg el</p>
-          <p className={`text-4xl font-bold leading-tight tabular-nums ${TXT[tone]}`}>{p.beyond ? '+3 años' : fmtDay(p.date)}</p>
+          <p className={`text-[min(2.25rem,10vw)] font-bold leading-tight tabular-nums ${TXT[tone]}`}>{p.beyond ? '+3 años' : fmtDay(p.date)}</p>
           <p className={`text-xs font-bold uppercase tracking-[0.12em] ${TXT[tone]}`}>
             {p.beyond
               ? '▲ A este ritmo no tiene sentido. Cambiá algo hoy.'

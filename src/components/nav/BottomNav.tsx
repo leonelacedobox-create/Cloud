@@ -9,16 +9,17 @@ interface Props {
 export function BottomNav({ active, onChange }: Props) {
   return (
     <nav className="shrink-0 border-t border-line bg-void" aria-label="Navegación principal">
-      <ul className="grid grid-cols-5">
+      {/* columnas según el rótulo (mínimo 48 px): «Historial» no se corta en pantallas chicas con letra grande */}
+      <ul className="flex">
         {TABS.map(({ id, label, Icon }) => {
           const on = id === active;
           return (
-            <li key={id}>
+            <li key={id} className="min-w-12 flex-auto">
               <button
                 type="button"
                 onClick={() => onChange(id)}
                 aria-current={on ? 'page' : undefined}
-                className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[0.5625rem] font-semibold uppercase tracking-[0.15em] transition-colors active:bg-panel ${
+                className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 whitespace-nowrap px-1 text-[0.5625rem] font-semibold uppercase tracking-[0.08em] transition-colors active:bg-panel ${
                   on ? 'text-brand' : 'text-dim'
                 }`}
               >

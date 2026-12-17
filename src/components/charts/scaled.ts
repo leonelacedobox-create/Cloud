@@ -1,14 +1,14 @@
 import type { RefObject } from 'react';
 import { useWidth } from '@/core/device/useWidth';
-import { useStore } from '@/core/storage/persisted';
-import { settingsStore } from '@/state/settings';
+import { useReadable } from '@/core/store/store';
+import { scaleStore } from '@/state/theme';
 
 /**
  * Escala de interfaz para gráficos: dibujan en px lógicos (tamaño a 100 %) y el SVG entero se agranda
  * con viewBox, así texto, márgenes, trazos y alto crecen juntos y nada se encima a 130 %.
  */
 export function useUiScale(): number {
-  return useStore(settingsStore).uiScale / 100;
+  return useReadable(scaleStore);
 }
 
 /** Ancho lógico del contenedor (px medidos ÷ escala) y el factor de escala. */

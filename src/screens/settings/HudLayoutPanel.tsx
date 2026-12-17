@@ -6,7 +6,8 @@ import { DEFAULT_LAYOUT, isDefaultLayout, isLocked, moduleLabel, moveModule, tog
 import { useStore } from '@/core/storage/persisted';
 import { setSetting, settingsStore } from '@/state/settings';
 
-const BTN = 'flex size-11 shrink-0 items-center justify-center border text-xs font-black disabled:opacity-25';
+// 44 px fijos (no crecen con la escala): con letra grande el nombre del módulo necesita el lugar.
+const BTN = 'flex size-[44px] shrink-0 items-center justify-center border text-xs font-black disabled:opacity-25';
 
 /** Orden y visibilidad de los módulos del HUD. Desvío y deuda se mueven pero no se ocultan. */
 export function HudLayoutPanel() {
@@ -44,46 +45,49 @@ export function HudLayoutPanel() {
           const locked = isLocked(id);
           const name = moduleLabel(id);
           return (
-            <li key={id} className={`flex items-center gap-1.5 border px-2 py-1 ${hidden ? 'border-line' : 'border-line bg-void/40'}`}>
+            // Si el nombre no entra junto a los botones (pantalla chica, letra grande), los botones bajan a otra línea.
+            <li key={id} className={`flex flex-wrap items-center gap-1.5 border px-2 py-1 ${hidden ? 'border-line' : 'border-line bg-void/40'}`}>
               <span className="w-5 shrink-0 text-center text-[0.625rem] font-black tabular-nums text-dim" aria-hidden>
                 {i + 1}
               </span>
-              <span className="min-w-0 flex-1 text-[0.625rem] font-semibold uppercase leading-tight tracking-[0.12em]">
+              <span className="min-w-[6rem] flex-1 basis-0 text-[0.625rem] font-semibold uppercase leading-tight tracking-[0.08em]">
                 <span className={`block ${hidden ? 'text-dim line-through' : 'text-ink'}`}>{name}</span>
                 {locked && <span className="mt-0.5 block text-[0.5625rem] font-bold tracking-[0.15em] text-alert">Fijo · sin excusas</span>}
                 {hidden && <span className="mt-0.5 block text-[0.5625rem] tracking-[0.15em] text-dim">Oculto</span>}
               </span>
-              {!locked && (
+              <div className="ml-auto flex gap-1.5">
+                {!locked && (
+                  <button
+                    type="button"
+                    aria-pressed={!hidden}
+                    aria-label={`Mostrar ${name}`}
+                    onClick={() => toggle(id)}
+                    className={`${BTN} ${hidden ? 'border-line text-dim' : 'border-brand text-brand'}`}
+                  >
+                    {hidden ? <IconEyeOff width={18} height={18} /> : <IconEye width={18} height={18} />}
+                  </button>
+                )}
                 <button
                   type="button"
-                  aria-pressed={!hidden}
-                  aria-label={`Mostrar ${name}`}
-                  onClick={() => toggle(id)}
-                  className={`${BTN} ${hidden ? 'border-line text-dim' : 'border-brand text-brand'}`}
+                  ref={(el) => void refs.current.set(`${id}:-1`, el)}
+                  aria-label={`Subir ${name}`}
+                  disabled={i === 0}
+                  onClick={() => move(id, -1)}
+                  className={`${BTN} border-line text-ink`}
                 >
-                  {hidden ? <IconEyeOff width={18} height={18} /> : <IconEye width={18} height={18} />}
+                  ▲
                 </button>
-              )}
-              <button
-                type="button"
-                ref={(el) => void refs.current.set(`${id}:-1`, el)}
-                aria-label={`Subir ${name}`}
-                disabled={i === 0}
-                onClick={() => move(id, -1)}
-                className={`${BTN} border-line text-ink`}
-              >
-                ▲
-              </button>
-              <button
-                type="button"
-                ref={(el) => void refs.current.set(`${id}:1`, el)}
-                aria-label={`Bajar ${name}`}
-                disabled={i === total - 1}
-                onClick={() => move(id, 1)}
-                className={`${BTN} border-line text-ink`}
-              >
-                ▼
-              </button>
+                <button
+                  type="button"
+                  ref={(el) => void refs.current.set(`${id}:1`, el)}
+                  aria-label={`Bajar ${name}`}
+                  disabled={i === total - 1}
+                  onClick={() => move(id, 1)}
+                  className={`${BTN} border-line text-ink`}
+                >
+                  ▼
+                </button>
+              </div>
             </li>
           );
         })}
