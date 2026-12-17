@@ -1,6 +1,7 @@
+import { buzz } from './feedback';
 import { kmMark, markPhrase } from '@/core/run/countdown';
 import { beep, unlockAudio } from '@/core/audio/beep';
-import { say, vibrate } from '@/core/audio/speech';
+import { say } from '@/core/audio/speech';
 import { kmAnnouncement, lapAnnouncement } from '@/core/run/announce';
 import { lapRows } from '@/core/run/laps';
 import { detect, newDetector, type Detector } from '@/core/run/autopause';
@@ -112,7 +113,7 @@ function announceKm(s: RunState) {
   if (!last) return;
   const st = settingsStore.get();
   if (st.beep) beep(1046, 110, 2);
-  if (st.vibrate) vibrate([200, 100, 200]);
+  buzz('km');
   // Promedio de los km anteriores (para decir si aflojaste).
   const prev = splits[splits.length - 2];
   const prevAvg = prev ? prev.atMs / 1000 / prev.km : null;
@@ -214,7 +215,7 @@ export function lapSession(now = Date.now()): boolean {
   const row = lapRows(after.laps).at(-1)!;
   const st = settingsStore.get();
   if (st.beep) beep(1175, 90, 1);
-  if (st.vibrate) vibrate(120);
+  buzz('lap');
   if (st.voice) say(lapAnnouncement(row.n, row.ms, row.paceS));
   return true;
 }

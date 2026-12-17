@@ -1,6 +1,7 @@
+import { buzz } from '@/state/feedback';
 import { useEffect, useRef } from 'react';
 import { beep } from '@/core/audio/beep';
-import { say, vibrate } from '@/core/audio/speech';
+import { say } from '@/core/audio/speech';
 import { fmtDuration } from '@/core/run/format';
 import { intervalPhase, type IntervalCfg } from '@/core/run/intervals';
 import { settingsStore } from '@/state/settings';
@@ -18,15 +19,15 @@ export function IntervalHud({ cfg, elapsedMs }: { cfg: IntervalCfg; elapsedMs: n
     const st = settingsStore.get();
     if (ph.phase === 'work') {
       if (st.beep) beep(1318, 180, 2);
-      if (st.vibrate) vibrate([400, 100, 400]);
+      buzz('work');
       if (st.voice) say(`Ronda ${ph.round}. ¡Corré al máximo!`);
     } else if (ph.phase === 'rest') {
       if (st.beep) beep(660, 300, 1);
-      if (st.vibrate) vibrate(300);
+      buzz('rest');
       if (st.voice) say('Caminá. Recuperá.');
     } else {
       if (st.beep) beep(1568, 150, 4);
-      if (st.vibrate) vibrate([300, 100, 300, 100, 600]);
+      buzz('intervalsDone');
       if (st.voice) say('Intervalos completos. Finalizá la sesión.');
     }
   }, [key, ph.phase, ph.round]);

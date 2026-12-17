@@ -15,7 +15,7 @@ import { MOVES } from '@/core/training/moves';
 import { buildTimeline, positionAt, workSteps, type Position } from '@/core/training/timeline';
 import type { Workout, WorkoutKind } from '@/core/training/workout';
 import { useNow } from '@/core/time/useNow';
-import { haptic } from '@/state/feedback';
+import { buzz } from '@/state/feedback';
 import { notify } from '@/state/notify';
 import { cancelRoutine, elapsedOf, finishRoutine, routineStore, skipStep, togglePause, type RoutineSession } from '@/state/routine';
 import { settingsStore } from '@/state/settings';
@@ -168,8 +168,8 @@ function usePlayerCues(pos: Position, paused: boolean, startedAt: number) {
     const c = cueFor(p, pos);
     const st = settingsStore.get();
     if (c.beep && st.beep) BEEPS[c.beep]();
-    if (c.beep === 'go') haptic([120, 60, 120]);
-    if (c.beep === 'rest') haptic(200);
+    if (c.beep === 'go') buzz('routineGo');
+    if (c.beep === 'rest') buzz('routineRest');
     if (c.speak && st.voice) say(c.speak);
   }, [pos, paused]);
 }

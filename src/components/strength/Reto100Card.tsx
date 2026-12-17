@@ -6,7 +6,7 @@ import { EXERCISES } from '@/core/strength/strength';
 import { RETO_TARGET, retoExercises, retoExpected, retoReps, retoStreak, retoWeek, type RetoMode } from '@/core/strength/reto100';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
-import { haptic } from '@/state/feedback';
+import { buzz } from '@/state/feedback';
 import { notify } from '@/state/notify';
 import { setSetting, settingsStore } from '@/state/settings';
 import { logSet, strengthStore } from '@/state/strength';
@@ -40,7 +40,7 @@ export function Reto100Card({ kg }: { kg: number }) {
   const add = (ex: 'pushups' | 'squats', n: number) => {
     const before = reps[ex];
     if (!logSet(ex, n, kg)) return;
-    haptic(40);
+    buzz('setDone');
     if (before < RETO_TARGET && before + n >= RETO_TARGET) notify({ tone: 'ok', title: `Reto 100: ${EXERCISES[ex].label}`, body: `${before + n} hoy. Cumplido.` });
   };
 

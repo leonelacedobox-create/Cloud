@@ -1,6 +1,7 @@
+import { buzz } from '@/state/feedback';
 import { useEffect, useRef } from 'react';
 import { beep } from '@/core/audio/beep';
-import { say, vibrate } from '@/core/audio/speech';
+import { say } from '@/core/audio/speech';
 import { fmtDuration, fmtKm } from '@/core/run/format';
 import { crossedMark, markPhrase, onKm } from '@/core/run/countdown';
 import { fmtGoal, goalProgress, type Goal } from '@/core/run/goal';
@@ -26,7 +27,7 @@ export function GoalProgressBar({ goal, distanceM, elapsedMs, kcal, pctOnly = fa
     if (m === null || onKm(goal.value, m)) return; // ésa la dice el aviso por km
     const st = settingsStore.get();
     if (st.beep) beep(988, 120, m <= 200 ? 2 : 1);
-    if (st.vibrate) vibrate(m <= 200 ? [200, 80, 200] : 200);
+    buzz(m <= 200 ? 'goalFinal' : 'goalMark');
     if (st.voice) say(markPhrase(m));
   }, [goal, p.remaining]);
 
@@ -35,7 +36,7 @@ export function GoalProgressBar({ goal, distanceM, elapsedMs, kcal, pctOnly = fa
     announced.current = true;
     const st = settingsStore.get();
     if (st.beep) beep(1318, 160, 3);
-    if (st.vibrate) vibrate([300, 100, 300, 100, 300]);
+    buzz('goalDone');
     if (st.voice) say('Meta liquidada. Si te queda aire, seguí.');
   }, [p.done]);
 

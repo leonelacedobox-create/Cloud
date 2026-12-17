@@ -6,7 +6,7 @@ import { useStore } from '@/core/storage/persisted';
 import { addDays, dayKey } from '@/core/time/dates';
 import { addSteps, daysStore, getDay, setSteps } from '@/state/days';
 import { useActivity } from '@/state/exercise';
-import { haptic } from '@/state/feedback';
+import { buzz } from '@/state/feedback';
 import { notify } from '@/state/notify';
 import { profileStore } from '@/state/profile';
 import { setSetting, settingsStore } from '@/state/settings';
@@ -34,7 +34,7 @@ export function StepsCard({ kg }: { kg: number }) {
   };
   const add = (n: number) => {
     addSteps(n);
-    haptic(30);
+    buzz('confirm');
     crossed(steps, clampSteps(steps + n));
   };
   const submit = (e: FormEvent) => {

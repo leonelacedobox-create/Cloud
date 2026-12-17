@@ -8,7 +8,7 @@ import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
 import { notify } from '@/state/notify';
 import { deleteSet, logSet, strengthStore } from '@/state/strength';
-import { haptic } from '@/state/feedback';
+import { buzz } from '@/state/feedback';
 import { settingsStore, setSetting } from '@/state/settings';
 import { adjustTarget, bestSet, isNewBest, setProgress, type SetProgress } from '@/core/strength/sets';
 import { fmtDay } from '@/core/time/dates';
@@ -45,7 +45,7 @@ function Console({ kg }: { kg: number }) {
   const done = (amount: number) => {
     const record = isNewBest(sets, ex, amount, Date.now());
     if (logSet(ex, amount, kg)) {
-      haptic(60);
+      buzz('setDone');
       setRestUntil(Date.now() + REST_S * 1000);
       const after = day.eq + repEquivalent(ex, amount);
       const t = plan[ex];
@@ -99,7 +99,7 @@ function RepCounter({ ex, goal, onDone }: { ex: Exercise; goal: number; onDone: 
   const add = (d: number) => {
     unlockAudio();
     setN((v) => Math.max(0, Math.min(500, v + d)));
-    if (d > 0) haptic(15);
+    if (d > 0) buzz('tap');
   };
   return (
     <div className="flex flex-col gap-2">
@@ -141,7 +141,7 @@ function PlankTimer({ target, onDone }: { target: number; onDone: (secs: number)
     if (start && !hit.current && secs >= target) {
       hit.current = true;
       beep(1320, 180, 3, 100);
-      haptic([200, 100, 200]);
+      buzz('setGoal');
     }
   }, [secs, target, start]);
 
@@ -182,7 +182,7 @@ function Rest({ until, onEnd }: { until: number; onEnd: () => void }) {
   useEffect(() => {
     if (!ended) return;
     beep(988, 150, 2, 90);
-    haptic([150, 80, 150]);
+    buzz('routineGo');
     onEnd();
   }, [ended, onEnd]);
   return (

@@ -30,14 +30,6 @@ export const SFX: Record<Sfx, readonly Tone[]> = {
   error: [{ f: 220, to: 110, ms: 260, at: 0, wave: 'sawtooth', vol: 0.08 }],
 };
 
-/** Patrones de vibración (ms) por tipo. */
-export const HAPTIC: Record<Sfx, number | number[]> = {
-  tap: 8,
-  confirm: 20,
-  success: [40, 60, 40, 60, 90],
-  alert: [140, 90, 140],
-  error: [260],
-};
 
 /** Duración total de un sonido (ms). */
 export const sfxMs = (k: Sfx): number => Math.max(...SFX[k].map((t) => t.at + t.ms));

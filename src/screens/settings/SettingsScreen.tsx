@@ -2,6 +2,7 @@ import { Screen } from '@/components/layout/Screen';
 import type { BootRecord } from '@/core/storage/bootRecord';
 import { BackupPanel } from './BackupPanel';
 import { FeedbackPanel } from './FeedbackPanel';
+import { HapticsPanel } from './HapticsPanel';
 import { HudTilesPanel } from './HudTilesPanel';
 import { BannerPanel } from './BannerPanel';
 import { HudLayoutPanel } from './HudLayoutPanel';
@@ -30,6 +31,7 @@ export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
       <HudLayoutPanel />
       <PhrasesPanel />
       <FeedbackPanel />
+      <HapticsPanel />
       <BackupPanel />
       <AuditPanel />
       <StoragePanel />

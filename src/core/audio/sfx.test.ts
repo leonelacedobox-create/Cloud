@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HAPTIC, SFX, SFX_KINDS, sfxMs } from './sfx';
+import { SFX, SFX_KINDS, sfxMs } from './sfx';
 
 describe('sfx', () => {
   it('cada tipo tiene sonido y vibración', () => {
     for (const k of SFX_KINDS) {
       expect(SFX[k].length).toBeGreaterThan(0);
-      expect(HAPTIC[k]).toBeDefined();
     }
   });
   it('sonidos cortos: click < 30 ms, todo < 500 ms', () => {

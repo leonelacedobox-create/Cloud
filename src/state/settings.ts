@@ -1,3 +1,4 @@
+import { isHapticGain, parseHapticMap, type HapticGain, type HapticMap } from '@/core/audio/haptics';
 import { isTextSize, type TextSize } from '@/core/theme/themes';
 import { isAccentId, type AccentId } from '@/core/theme/accents';
 import { isVisionMode, type VisionMode } from '@/core/theme/vision';
@@ -28,6 +29,9 @@ export interface Settings {
   voice: boolean;
   beep: boolean;
   vibrate: boolean;
+  /** patrón de vibración elegido por evento (solo los que se cambiaron) */
+  hapticMap: HapticMap;
+  hapticGain: HapticGain;
   /** última meta usada (null = libre) */
   goal: Goal | null;
   /** ritmo objetivo de la liebre (seg/km), null = sin liebre */
@@ -119,6 +123,8 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   beep: true,
   vibrate: true,
+  hapticMap: {},
+  hapticGain: 'normal',
   goal: null,
   targetPaceS: null,
   runMode: 'run',
@@ -189,6 +195,8 @@ export const settingsStore = createPersistedStore<Settings>({
     out.bedAt = parseHHMM(r.bedAt) !== null ? (r.bedAt as string) : '23:00';
     out.vision = isVisionMode(r.vision) ? r.vision : 'normal';
     out.accent = isAccentId(r.accent) ? r.accent : 'theme';
+    out.hapticMap = parseHapticMap(r.hapticMap);
+    out.hapticGain = isHapticGain(r.hapticGain) ? r.hapticGain : 'normal';
     out.textSize = isTextSize(r.textSize) ? r.textSize : 'normal';
     out.bannerTint = isBannerTint(r.bannerTint) ? r.bannerTint : 'mono';
     out.bannerPosY = Math.min(100, Math.max(0, Math.round(out.bannerPosY))) || 0;

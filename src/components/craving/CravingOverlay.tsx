@@ -14,7 +14,7 @@ import { useMission } from '@/state/mission';
 import { photosStore } from '@/state/photos';
 import { phrasesStore, poolFor } from '@/state/phrases';
 import { setTab } from '@/state/ui';
-import { haptic } from '@/state/feedback';
+import { buzz } from '@/state/feedback';
 
 /** Protocolo anti-antojo: 5 minutos de cuenta regresiva a pantalla completa con datos que duelen. */
 export function CravingOverlay() {
@@ -40,7 +40,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
     if (done && !fired.current) {
       fired.current = true;
       beep(1320, 200, 3, 120);
-      haptic([300, 120, 300]);
+      buzz('craving');
     }
   }, [done]);
 
@@ -104,7 +104,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-2 pb-4">
-          <button type="button" onClick={() => (addWater(500), haptic(40))} className="min-h-14 border border-water-lite text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-water-lite active:bg-water-lite active:text-void">
+          <button type="button" onClick={() => (addWater(500), buzz('water'))} className="min-h-14 border border-water-lite text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-water-lite active:bg-water-lite active:text-void">
             Tomar 500 ml ya
           </button>
           <button type="button" onClick={() => (endCraving('resisted'), setTab('run'))} className="min-h-14 border border-active text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-active">
