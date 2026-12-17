@@ -12,13 +12,15 @@ export interface Backup {
   schema: number;
   app: string;
   version: string;
+  /** campaña de la app que lo exportó (sin el campo: campaña 1, cuando el contador no se reiniciaba) */
+  campaign?: number;
   exportedAt: string;
   /** clave sin prefijo → sobre persistido { v, data } tal cual está en localStorage */
   keys: Record<string, unknown>;
 }
 
 /** Arma el respaldo leyendo las claves conocidas del almacenamiento. */
-export function buildBackup(storage: StorageLike, keys: Readonly<Record<string, string>>, meta: { app: string; version: string; now: Date }): Backup {
+export function buildBackup(storage: StorageLike, keys: Readonly<Record<string, string>>, meta: { app: string; version: string; campaign?: number; now: Date }): Backup {
   const out: Record<string, unknown> = {};
   for (const [name, key] of Object.entries(keys)) {
     if ((BACKUP_EXCLUDE as readonly string[]).includes(name)) continue;
@@ -30,7 +32,15 @@ export function buildBackup(storage: StorageLike, keys: Readonly<Record<string, 
       // clave corrupta: se omite (no rompe el respaldo entero)
     }
   }
-  return { format: BACKUP_FORMAT, schema: BACKUP_SCHEMA, app: meta.app, version: meta.version, exportedAt: meta.now.toISOString(), keys: out };
+  return {
+    format: BACKUP_FORMAT,
+    schema: BACKUP_SCHEMA,
+    app: meta.app,
+    version: meta.version,
+    ...(meta.campaign ? { campaign: meta.campaign } : {}),
+    exportedAt: meta.now.toISOString(),
+    keys: out,
+  };
 }
 
 export const backupFilename = (day: string) => `deficit-os-respaldo-${day}.json`;

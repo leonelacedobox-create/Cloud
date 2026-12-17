@@ -1,5 +1,15 @@
 # CHANGELOG
 
+Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con su campaña («C2 · v0.0.1»).
+
+## Campaña 2 (0.0.1 → 1.0.0)
+
+| Versión | Cambios |
+|---|---|
+| 0.0.1 | Nueva campaña: contador de versiones reiniciado («C2 · v0.0.1» en el HUD), registro de la campaña con fecha de inicio (aviso una vez, bitácora, tarjeta de misión, Ajustes y respaldo); APK con versionCode 101 que se instala encima del 0.0.99; avisos accesibles (botón con nombre) |
+
+## Campaña 1 (0.0.1 → 0.0.99, candidata a 0.1.0)
+
 | Versión | Cambios |
 |---|---|
 | 0.0.99 · Android | APK instalable (`descargas/DEFICIT-OS.apk`, Capacitor): voz con el TextToSpeech de Android, pantalla encendida en carrera, compartir y guardar en Descargas, atrás cierra hojas sin cerrar la app; dentro del APK no hay service worker. Pages queda sólo manual: en este repo lo usa Mis Horas |

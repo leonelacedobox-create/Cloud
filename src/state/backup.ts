@@ -1,4 +1,5 @@
-import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
+import { APP_CAMPAIGN, APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
+import { mergeCampaigns, type CampaignLog } from '@/core/campaign/campaign';
 import { autoDay, autoPlan, isAutoKey, isSosKey, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
 import { buildBackup, type Backup } from '@/core/backup/backup';
 import { mergeById, mergeCravings, mergeDays, mergePhotos, mergePhrases, mergeRecord, mergeWeights } from '@/core/backup/merge';
@@ -12,6 +13,7 @@ import { getLocalStorage, type StorageLike } from '@/core/storage/localStore';
 import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
 import { vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
 import { dayKey, fmtDay } from '@/core/time/dates';
+import { campaignStore } from './campaign';
 import { cravingsStore } from './cravings';
 import { daysStore, type DaysState } from './days';
 import { eventsStore } from './events';
@@ -42,6 +44,7 @@ const STORES: Record<string, PersistedStore<unknown>> = {
   cravings: cravingsStore,
   events: eventsStore,
   phrases: phrasesStore,
+  campaign: campaignStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {
@@ -60,6 +63,7 @@ const MERGERS: Record<string, Merger> = {
   ledger: (a, b) => mergeRecord(a as Record<string, unknown>, b as Record<string, unknown>),
   photos: (a, b) => mergePhotos(a as PhotoState, b as PhotoState),
   phrases: (a, b) => mergePhrases(a as PhrasesState, b as PhrasesState),
+  campaign: (a, b) => mergeCampaigns(a as CampaignLog, b as CampaignLog),
 };
 
 /** Combinar solo tiene sentido sobre una misión existente. */
@@ -146,13 +150,13 @@ export function currentBackup(now = new Date()): Backup | null {
   const storage = getLocalStorage();
   if (!storage) return null;
   flushAllStores();
-  return buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now });
+  return buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now });
 }
 
 function snapshotNow(storage: StorageLike): Snapshot {
   flushAllStores();
   const now = new Date();
-  return { at: now.toISOString(), backup: buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now }) };
+  return { at: now.toISOString(), backup: buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now }) };
 }
 const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' } as const;
 

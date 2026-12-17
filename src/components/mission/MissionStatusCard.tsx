@@ -1,7 +1,10 @@
 import { HudFrame } from '@/components/hud/HudFrame';
+import { campaignDay } from '@/core/campaign/campaign';
+import { useReadable } from '@/core/store/store';
 import { countdown, pad2 } from '@/core/time/countdown';
 import { daysBetween, dayKey, endOfDay, fmtDay } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
+import { campaignStore, currentCampaign } from '@/state/campaign';
 import type { MissionView } from '@/state/mission';
 
 function Unit({ value, label, tone }: { value: string; label: string; tone: string }) {
@@ -16,6 +19,7 @@ function Unit({ value, label, tone }: { value: string; label: string; tone: stri
 /** Tarjeta central: cuenta regresiva a la fecha límite y estado global. */
 export function MissionStatusCard({ m }: { m: MissionView }) {
   const now = useNow(1000);
+  const camp = currentCampaign(useReadable(campaignStore));
   const c = countdown(endOfDay(m.profile.deadline), now);
   const accomplished = m.currentKg <= m.profile.targetWeight;
   const startDay = dayKey(new Date(m.profile.startDate));
@@ -48,6 +52,14 @@ export function MissionStatusCard({ m }: { m: MissionView }) {
         <span className="text-dim">Límite</span>
         <span className="text-ink">{fmtDay(m.profile.deadline)} · 23:59</span>
       </div>
+      {camp && (
+        <div className="mt-2 flex items-center justify-between text-[0.625rem] uppercase tracking-[0.2em]">
+          <span className="text-dim">Campaña {camp.n}</span>
+          <span className="text-ink">
+            Inicio {fmtDay(dayKey(new Date(camp.startedAt)))} · Día {campaignDay(camp, now)}
+          </span>
+        </div>
+      )}
       <div className="mt-3 h-1 bg-line" aria-hidden>
         <div className={`bar-fill h-full ${c.expired ? 'bg-alert' : 'bg-active'}`} style={{ width: `${(dayN / totalDays) * 100}%` }} />
       </div>

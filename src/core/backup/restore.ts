@@ -20,6 +20,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   cravings: 'Antojos',
   events: 'Avisos',
   phrases: 'Frases',
+  campaign: 'Campaña',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 
@@ -51,6 +52,7 @@ export function parseBackup(text: string): ParsedBackup {
       schema,
       app: typeof raw.app === 'string' ? raw.app : '',
       version: typeof raw.version === 'string' ? raw.version : '',
+      ...(Number.isInteger(raw.campaign) && (raw.campaign as number) >= 1 ? { campaign: raw.campaign as number } : {}),
       exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
       keys: raw.keys,
     }),

@@ -8,6 +8,8 @@ import type { BootRecord } from '@/core/storage/bootRecord';
 import { fmtBytes, storageBytes } from '@/core/storage/usage';
 import { useOnline } from '@/core/device/useOnline';
 import { useReadable } from '@/core/store/store';
+import { APP_CAMPAIGN } from '@/config/app';
+import { campaignStore } from '@/state/campaign';
 import { pwaStore } from '@/state/pwa';
 import { TILE_CACHE } from '@/sw/logic';
 import { quotaUse, requestPersist, storageHealth, type StorageHealth } from '@/core/storage/persist';
@@ -62,6 +64,7 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
   const { width, height, insets } = useViewport();
   const r = (n: number) => Math.round(n);
   const pwa = useReadable(pwaStore);
+  const campaigns = useReadable(campaignStore);
   const online = useOnline();
   const tiles = useTileCount();
   const [health, refresh] = useStorageHealth();
@@ -94,6 +97,9 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
         <KV k="Origen / cuota" v={health?.usage != null && health.quota ? `${fmtBytes(health.usage)} / ${fmtBytes(health.quota)}` : '—'} tone={use !== null && use > 0.8 ? 'text-alert' : 'text-ink'} />
         <KV k="Arranques" v={boot ? String(boot.bootCount) : '—'} />
         <KV k="Primer arranque" v={boot ? fmtDate(boot.firstBoot) : '—'} />
+        {campaigns.map((c) => (
+          <KV key={c.n} k={`Campaña ${c.n}`} v={`Desde ${fmtDate(c.startedAt)}${c.n === APP_CAMPAIGN ? ' · EN CURSO' : ''}`} tone={c.n === APP_CAMPAIGN ? 'text-active' : 'text-dim'} />
+        ))}
       </dl>
       {health?.persisted === false && (
         <>

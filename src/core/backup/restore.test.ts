@@ -45,6 +45,20 @@ describe('leer el archivo', () => {
     const r = parseBackup(JSON.stringify(b));
     expect(r.ok && r.backup).toEqual(b);
   });
+
+  it('guarda la campaña que lo exportó; los viejos no la traen (campaña 1) y un valor roto se ignora', () => {
+    const s = memoryStorage({ 'dos:profile': '{"v":2,"data":{"kg":90}}' });
+    const b = buildBackup(s, KEYS, { app: 'DEFICIT//OS', version: '0.0.1', campaign: 2, now: new Date('2026-12-17T10:00:00Z') });
+    expect(b.campaign).toBe(2);
+    const r = parseBackup(JSON.stringify(b));
+    expect(r.ok && r.backup.campaign).toBe(2);
+    const old = parseBackup(backup({ profile: { v: 2, data: { kg: 90 } } }));
+    expect(old.ok && 'campaign' in old.backup).toBe(false);
+    for (const bad of [0, 1.5, '2', null]) {
+      const x = parseBackup(backup({ profile: { v: 2, data: { kg: 90 } } }, { campaign: bad as unknown as number }));
+      expect(x.ok && 'campaign' in x.backup).toBe(false);
+    }
+  });
 });
 
 describe('plan de importación', () => {

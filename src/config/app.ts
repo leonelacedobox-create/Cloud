@@ -4,6 +4,9 @@ export const APP_NAME = 'DEFICIT//OS';
 /** Versión actual: se toma de package.json en tiempo de build. */
 export const APP_VERSION: string = __APP_VERSION__;
 
+/** Campaña de desarrollo (package.json → campaign). Cada campaña reinicia el contador en 0.0.1. */
+export const APP_CAMPAIGN: number = __APP_CAMPAIGN__;
+
 /** Prefijo de todas las claves de localStorage (evita choques con otras apps del mismo origen). */
 export const STORAGE_PREFIX = 'dos:';
 
@@ -23,4 +26,5 @@ export const STORAGE_KEYS = {
   cravings: `${STORAGE_PREFIX}cravings`,
   events: `${STORAGE_PREFIX}events`,
   phrases: `${STORAGE_PREFIX}phrases`,
+  campaign: `${STORAGE_PREFIX}campaign`,
 } as const;

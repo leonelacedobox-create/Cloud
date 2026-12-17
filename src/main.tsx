@@ -11,6 +11,8 @@ import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
 import { autoSnapshot, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
+import { registerCampaign } from '@/state/campaign';
+import { profileStore } from '@/state/profile';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
@@ -47,6 +49,9 @@ if (done) {
     body: `${n(weights, 'pesaje', 'pesajes')} · ${n(runs, 'carrera', 'carreras')} · ${n(days, 'día', 'días')}`,
   });
 }
+
+// Primera apertura de una campaña nueva (contador de versiones reiniciado): fecha de inicio + aviso, una vez.
+registerCampaign({ storageOk: boot !== null, hasMission: profileStore.get() !== null });
 
 listenInstall(() => {
   void requestPersist();

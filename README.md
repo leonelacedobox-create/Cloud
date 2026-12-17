@@ -2,7 +2,8 @@
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
-**Estado: 0.0.99, candidata a 0.1.0.** Verificada en el laboratorio; falta la prueba en teléfonos reales
+**Estado: campaña 2, contador reiniciado (C2 · v0.0.1 → 1.0.0).** La campaña 1 cerró en 0.0.99 como candidata a
+0.1.0, verificada en el laboratorio; la prueba en teléfonos reales sigue pendiente
 ([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
 
@@ -45,7 +46,9 @@ npm run android          # build web + cap sync + gradlew assembleRelease
 node scripts/gen-android-icons.cjs   # íconos desde public/icon-maskable.svg
 ```
 
-La versión sale de `package.json` (0.0.99 → versionCode 99). La firma vive en `privado/` (fuera de git): sin
+La versión sale de `package.json` (versión y campaña). Como cada campaña reinicia el contador, el versionCode de
+Android es (campaña − 1) × 100 + x en las 0.0.x (C1 0.0.99 → 99, C2 0.0.1 → 101): siempre sube y el APK nuevo se
+instala encima. La firma vive en `privado/` (fuera de git): sin
 `privado/firma-android.properties` el release sale sin firmar. Una actualización firmada con otra clave no se
 instala encima: hay que desinstalar, y eso borra los datos. Antes de desinstalar, exportar un respaldo.
 
@@ -69,7 +72,9 @@ src/
   styles/       tokens de diseño (@theme) + CSS base
 ```
 
-- **Versión**: única fuente en `package.json` → inyectada como `__APP_VERSION__`.
+- **Versión**: única fuente en `package.json` → inyectada como `__APP_VERSION__` y `__APP_CAMPAIGN__`. Cada campaña
+  de desarrollo reinicia el contador en 0.0.1; la app muestra «C2 · v0.0.1» y registra en el teléfono la fecha de
+  inicio de cada campaña (`src/core/campaign/`, `dos:campaign`, entra en el respaldo).
 - **Storage**: todas las claves con prefijo `dos:` (`src/config/app.ts`), sobre `{ v, data }`
   con parse/migración por store. La escritura a disco se agrupa (60 ms) y se fuerza al ocultar la app.
 - **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero). *Importar* valida el

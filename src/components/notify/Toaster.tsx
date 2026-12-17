@@ -14,11 +14,10 @@ export function Toaster() {
     <div className="pointer-events-none fixed inset-x-0 top-0 z-[55] flex flex-col items-stretch gap-2 px-3 pt-safe" aria-live="polite">
       <div className="h-11 shrink-0" aria-hidden />
       {list.map((n) => (
-        <button
+        // La región anunciada (status/alert) es el aviso; el botón para cerrarlo la cubre entera y tiene nombre propio.
+        <div
           key={n.id}
-          type="button"
           role={n.tone === 'alert' ? 'alert' : 'status'}
-          onClick={() => dismiss(n.id)}
           className={`pointer-events-auto relative w-full overflow-hidden border border-line border-l-4 bg-panel/95 px-3 py-2.5 text-left shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur animate-toast ${EDGE[n.tone]}`}
         >
           <span className={`block text-[0.6875rem] font-black uppercase tracking-[0.15em] ${TITLE[n.tone]}`}>
@@ -28,7 +27,8 @@ export function Toaster() {
           {n.ms > 0 && (
             <span className={`absolute bottom-0 left-0 h-0.5 animate-drain ${BAR[n.tone]}`} style={{ animationDuration: `${n.ms}ms` }} aria-hidden />
           )}
-        </button>
+          <button type="button" onClick={() => dismiss(n.id)} aria-label={`Cerrar aviso: ${n.title}`} className="absolute inset-0 cursor-pointer" />
+        </div>
       ))}
     </div>
   );

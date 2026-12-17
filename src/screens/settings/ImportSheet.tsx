@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { versionTag } from '@/core/campaign/campaign';
 import { HoldButton } from '@/components/ui/HoldButton';
 import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
@@ -75,7 +76,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
       <p className="truncate text-[0.625rem] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
       <dl className="mt-2">
         <KV k="Exportado" v={exported(backup.exportedAt)} />
-        <KV k="Versión de la app" v={backup.version ? `v${backup.version}` : '—'} tone="text-dim" />
+        <KV k="Versión de la app" v={backup.version ? versionTag(backup.version, backup.campaign ?? 1) : '—'} tone="text-dim" />
       </dl>
 
       {merged && (
