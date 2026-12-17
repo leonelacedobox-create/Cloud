@@ -61,9 +61,15 @@ export function parseBackup(text: string): ParsedBackup {
       ...(Number.isInteger(raw.campaign) && (raw.campaign as number) >= 1 ? { campaign: raw.campaign as number } : {}),
       exportedAt: typeof raw.exportedAt === 'string' ? raw.exportedAt : '',
       keys: raw.keys,
+      ...(isObj(raw.items) ? { items: cleanItems(raw.items) } : {}),
+      ...(typeof raw.sum === 'string' ? { sum: raw.sum } : {}),
     }),
   };
 }
+
+/** Conteos anotados al exportar: solo enteros ≥ 0 (lo demás se descarta). */
+const cleanItems = (o: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(o).filter((e): e is [string, number] => Number.isInteger(e[1]) && (e[1] as number) >= 0));
 
 /**
  * Lleva un respaldo de cualquier esquema conocido al actual. Hoy existe solo el esquema 1;

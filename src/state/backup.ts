@@ -1,7 +1,8 @@
 import { APP_CAMPAIGN, APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
 import { mergeCampaigns, type CampaignLog } from '@/core/campaign/campaign';
 import { autoDay, autoPlan, isAutoKey, isSosKey, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
-import { buildBackup, type Backup } from '@/core/backup/backup';
+import { buildBackup, checkSum, type Backup } from '@/core/backup/backup';
+import { itemsMismatch } from '@/core/backup/contents';
 import { mergeById, mergeCravings, mergeDays, mergePhotos, mergePhrases, mergeRecord, mergeWeights } from '@/core/backup/merge';
 import type { CravingState } from '@/core/discipline/craving';
 import type { RunRecord } from '@/core/run/record';
@@ -103,7 +104,9 @@ export function mergedBackup(b: Backup, plan: ImportPlan): { backup: Backup; pla
     const m = MERGERS[name];
     keys[name] = { v: s.version, data: m && inc !== undefined ? m(cur, inc) : cur };
   }
-  const merged: Backup = { ...b, keys };
+  // la huella y los conteos eran del archivo, no de la mezcla
+  const { sum: _sum, items: _items, ...head } = b;
+  const merged: Backup = { ...head, keys };
   return { backup: merged, plan: planImport(merged, importTargets(), { requireProfile: false }) };
 }
 
@@ -170,18 +173,38 @@ export function backupSource(base: StorageLike, stores: readonly Pick<PersistedS
   return { getItem: (k) => failed.get(k)?.serialize() ?? base.getItem(k), setItem: (k, v) => base.setItem(k, v), removeItem: (k) => base.removeItem(k) };
 }
 
+/** Una clave ilegible en disco sale de lo que el store tiene en memoria. */
+const fromMemory = (name: string) => STORES[name]?.serialize() ?? null;
+const meta = (now: Date) => ({ app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now, fallback: fromMemory });
+
 /** Respaldo completo de lo que hay ahora (incluido lo que no entró en disco). */
 export function currentBackup(now = new Date()): Backup | null {
   const storage = getLocalStorage();
   if (!storage) return null;
   flushAllStores();
-  return buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now });
+  return buildBackup(backupSource(storage), STORAGE_KEYS, meta(now));
 }
 
 function snapshotNow(storage: StorageLike): Snapshot {
   flushAllStores();
   const now = new Date();
-  return { at: now.toISOString(), backup: buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now }) };
+  return { at: now.toISOString(), backup: buildBackup(backupSource(storage), STORAGE_KEYS, meta(now)) };
+}
+
+export type ExportCheck = { ok: true } | { ok: false; problems: string[] };
+
+/**
+ * Relee el .json recién armado como lo haría «Importar»: si no se podría restaurar, se avisa al exportar
+ * (no el día que se necesita).
+ */
+export function verifyExport(json: string): ExportCheck {
+  const r = parseBackup(json);
+  if (!r.ok) return { ok: false, problems: [r.error] };
+  const problems = [...planImport(r.backup, importTargets()).blockers];
+  if (checkSum(r.backup) !== 'ok') problems.push('La huella no coincide con el contenido.');
+  const short = itemsMismatch(r.backup);
+  if (short.length) problems.push(`Conteo distinto en: ${short.join(', ')}.`);
+  return problems.length ? { ok: false, problems } : { ok: true };
 }
 const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' } as const;
 

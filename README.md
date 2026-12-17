@@ -79,7 +79,10 @@ src/
   inicio de cada campaña (`src/core/campaign/`, `dos:campaign`, entra en el respaldo).
 - **Storage**: todas las claves con prefijo `dos:` (`src/config/app.ts`), sobre `{ v, data }`
   con parse/migración por store. La escritura a disco se agrupa (60 ms) y se fuerza al ocultar la app.
-- **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero). *Importar* valida el
+- **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero). Desde C2 v0.0.81 lleva
+  `items` (conteo por sección) y `sum` (huella `c64:` sobre el JSON canónico de `keys`); al exportar se relee como lo
+  haría *Importar* y se avisa si no se podría restaurar. La huella corta (`A1B2-C3D4`) se muestra al usuario; una clave
+  ilegible en disco sale de memoria. *Qué incluye el respaldo* lista cada sección con su conteo. *Importar* valida el
   archivo clave por clave con el mismo parse/migración de cada store (`store.validate`), muestra ahora vs respaldo y
   reemplaza todo de una (si se llena la cuota a mitad, vuelve atrás). También desde el alta: *Tengo un respaldo*.
   Antes de reemplazar guarda lo actual en una bóveda IndexedDB (`src/core/storage/vault.ts`, fuera de la cuota de

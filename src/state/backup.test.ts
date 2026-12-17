@@ -98,3 +98,33 @@ describe('respaldo con el almacenamiento lleno', async () => {
     expect(bk.keys).toEqual({ a: { v: 1, data: [1, 2, 3] }, b: { v: 1, data: 'viejo' } });
   });
 });
+
+describe('autoverificación al exportar (C2 0.0.81)', async () => {
+  const { verifyExport } = await import('./backup');
+  const { buildBackup } = await import('@/core/backup/backup');
+  const { memoryStorage } = await import('@/test/memoryStorage');
+  const profile = { startWeight: 95, targetWeight: 85, startDate: '2026-11-01T00:00:00.000Z', deadline: '2027-03-01', createdAt: '2026-11-01T00:00:00.000Z' };
+  const fresh = () =>
+    buildBackup(
+      memoryStorage({
+        'dos:profile': JSON.stringify({ v: 2, data: profile }),
+        'dos:weights': JSON.stringify({ v: 1, data: [{ date: '2026-12-01', kg: 94, ts: 1 }] }),
+      }),
+      STORAGE_KEYS,
+      { app: 'DEFICIT//OS', version: '0.0.81', campaign: 2, now: new Date('2026-12-17T12:00:00Z') },
+    );
+  it('un respaldo recién armado se podría importar tal cual', () => {
+    expect(verifyExport(JSON.stringify(fresh()))).toEqual({ ok: true });
+  });
+  it('avisa si el archivo no se podría restaurar o no cierra la huella', () => {
+    const b = fresh();
+    const noProfile = { ...b, keys: { weights: b.keys.weights } };
+    const r = verifyExport(JSON.stringify(noProfile));
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.problems[0]).toMatch(/perfil válido/);
+      expect(r.problems).toContain('La huella no coincide con el contenido.');
+    }
+    expect(verifyExport('{"format":"otra"}')).toEqual({ ok: false, problems: ['No es un respaldo de DEFICIT//OS.'] });
+  });
+});
