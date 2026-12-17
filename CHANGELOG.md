@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.80 | Tarjetas compartibles en formato historia 9:16 además de post 4:5, con logo y paneles del tema activo; se recuerda el formato |
 | 0.0.79 | Escala de interfaz 100/115/130 % (todo en rem, respeta la letra del sistema), gráficos escalados en proporción, zoom con pellizco permitido salvo en carrera |
 | 0.0.78 | Accesos rápidos del HUD: hasta 4 botones configurables bajo el mensaje del sistema (+250/+500 ml, pesaje, correr, antojo o cualquier comida rápida); comidas con doble toque que se desarma a los 3 s; la hoja de pesaje pasa a un store para abrirla desde cualquier lado |
 | 0.0.77 | Frases propias: atraso/ventaja/clavado con {kg} y {km} reales, y antojo; mezcla con las del sistema o «solo las mías»; lema propio en las tarjetas compartibles; entran al respaldo y se combinan sin duplicar |

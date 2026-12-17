@@ -1,8 +1,18 @@
 import { fitRoute, fitSeries, type Box, type XY } from './project';
 
-/** Tamaño de las tarjetas (formato 4:5, ideal para historias y feeds). */
+/** Tamaño del bloque de la tarjeta (4:5, post). La historia 9:16 lo centra en un lienzo más alto. */
 export const CARD_W = 1080;
 export const CARD_H = 1350;
+
+export type CardFormat = 'post' | 'story';
+export const CARD_FORMATS: readonly { value: CardFormat; label: string }[] = [
+  { value: 'post', label: 'Post 4:5' },
+  { value: 'story', label: 'Historia 9:16' },
+];
+export const isCardFormat = (v: unknown): v is CardFormat => v === 'post' || v === 'story';
+/** Margen superior de la historia: múltiplo de la grilla (60) y fuera de la zona que tapa la app (~250 px). */
+export const STORY_TOP = 300;
+export const cardSize = (f: CardFormat) => ({ w: CARD_W, h: f === 'story' ? 1920 : CARD_H });
 
 const C = {
   void: '#000000',
@@ -15,6 +25,14 @@ const C = {
   dim: '#8a8a8a',
   mute: '#4a4a4a',
 };
+/** Lo que el tema cambia en la tarjeta: marca (logo) y tinte de paneles/bordes. Rojo/verde/ámbar no. */
+export interface CardLook {
+  brand: string;
+  panel: string;
+  line: string;
+}
+export const DEFAULT_LOOK: CardLook = { brand: C.active, panel: C.panel, line: C.line };
+
 const FONT = '"JetBrains Mono Variable", ui-monospace, monospace';
 
 export interface ProgressCardData {
@@ -89,30 +107,34 @@ function polyline(ctx: Ctx, pts: readonly XY[], color: string, width: number, da
   ctx.setLineDash([]);
 }
 
-function frame(ctx: Ctx, accent: string, date: string, version: string, motto = 'SIN EXCUSAS.') {
+/** Fondo negro con grilla táctica tenue en todo el lienzo (la historia la continúa arriba y abajo). */
+function background(ctx: Ctx, w: number, h: number) {
   ctx.fillStyle = C.void;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
-  // grilla táctica tenue
+  ctx.fillRect(0, 0, w, h);
   ctx.strokeStyle = '#0c0c0c';
   ctx.lineWidth = 1;
-  for (let x = 0; x <= CARD_W; x += 60) {
+  for (let x = 0; x <= w; x += 60) {
     ctx.beginPath();
     ctx.moveTo(x + 0.5, 0);
-    ctx.lineTo(x + 0.5, CARD_H);
+    ctx.lineTo(x + 0.5, h);
     ctx.stroke();
   }
-  for (let y = 0; y <= CARD_H; y += 60) {
+  for (let y = 0; y <= h; y += 60) {
     ctx.beginPath();
     ctx.moveTo(0, y + 0.5);
-    ctx.lineTo(CARD_W, y + 0.5);
+    ctx.lineTo(w, y + 0.5);
     ctx.stroke();
   }
+}
+
+/** Marco: esquinas en el color del resultado, logo en la marca del tema, lema y versión. */
+function frame(ctx: Ctx, accent: string, look: CardLook, date: string, version: string, motto = 'SIN EXCUSAS.') {
   brackets(ctx, { x: 40, y: 40, w: CARD_W - 80, h: CARD_H - 80 }, accent);
-  ctx.fillStyle = accent;
+  ctx.fillStyle = look.brand;
   ctx.fillRect(90, 100, 16, 16);
   text(ctx, 'DEFICIT//OS', 124, 116, 30, C.ink, { weight: 700, spacing: 8 });
   text(ctx, date, CARD_W - 90, 116, 28, C.dim, { align: 'right', spacing: 4 });
-  ctx.fillStyle = C.line;
+  ctx.fillStyle = look.line;
   ctx.fillRect(90, 150, CARD_W - 180, 2);
   text(ctx, motto, 90, CARD_H - 96, 30, C.ink, { weight: 800, spacing: 10 });
   text(ctx, `v${version}`, CARD_W - 90, CARD_H - 96, 24, C.mute, { align: 'right', spacing: 4 });
@@ -123,10 +145,10 @@ function stat(ctx: Ctx, label: string, value: string, x: number, y: number, colo
   text(ctx, value, x, y + 66, 60, color, { weight: 700, align });
 }
 
-export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
+export function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook = DEFAULT_LOOK) {
   const lost = d.startKg - d.currentKg;
   const good = lost > 0;
-  frame(ctx, good ? C.ok : C.alert, d.date, d.version, d.motto);
+  frame(ctx, good ? C.ok : C.alert, look, d.date, d.version, d.motto);
 
   text(ctx, good ? 'KG PERDIDOS' : 'KG GANADOS', 90, 236, 28, C.dim, { spacing: 8 });
   text(ctx, `${good ? '−' : '+'}${Math.abs(lost).toFixed(1)}`, 82, 420, 210, good ? C.ok : C.alert, { weight: 800 });
@@ -139,7 +161,7 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
 
   // barra de progreso
   const by = 690;
-  ctx.fillStyle = C.line;
+  ctx.fillStyle = look.line;
   ctx.fillRect(90, by, CARD_W - 180, 22);
   ctx.fillStyle = d.pct >= 1 ? C.ok : C.active;
   ctx.fillRect(90, by, (CARD_W - 180) * Math.min(1, Math.max(0, d.pct)), 22);
@@ -147,7 +169,7 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
 
   // mini gráfico: proyección ideal punteada vs real sólido
   const box: Box = { x: 90, y: 800, w: CARD_W - 180, h: 180 };
-  ctx.fillStyle = C.panel;
+  ctx.fillStyle = look.panel;
   ctx.fillRect(box.x - 20, box.y - 20, box.w + 40, box.h + 40);
   const all = [...d.real.map((p) => p.y), ...d.ideal.map((p) => p.y), d.targetKg];
   const lo = Math.min(...all) - 0.5;
@@ -179,15 +201,15 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
   stat(ctx, 'RANGO', d.rank.toUpperCase(), CARD_W - 90, y1, C.active, 'right');
 }
 
-export function drawRunCard(ctx: Ctx, d: RunCardData) {
-  frame(ctx, C.active, d.date, d.version, d.motto);
+export function drawRunCard(ctx: Ctx, d: RunCardData, look: CardLook = DEFAULT_LOOK) {
+  frame(ctx, C.active, look, d.date, d.version, d.motto);
   text(ctx, 'DISTANCIA', 90, 236, 28, C.dim, { spacing: 8 });
   text(ctx, d.km.toFixed(2), 82, 420, 210, C.active, { weight: 800 });
   const kmW = ctx.measureText(d.km.toFixed(2)).width;
   text(ctx, 'KM', 82 + kmW + 16, 420, 60, C.dim, { weight: 700 });
 
   const box: Box = { x: 90, y: 480, w: CARD_W - 180, h: 520 };
-  ctx.fillStyle = C.panel;
+  ctx.fillStyle = look.panel;
   ctx.fillRect(box.x, box.y, box.w, box.h);
   const pts = fitRoute(d.route, box, 40);
   if (pts.length > 1) {
@@ -214,16 +236,32 @@ export function drawRunCard(ctx: Ctx, d: RunCardData) {
 
 export type CardSpec = { kind: 'progress'; data: ProgressCardData } | { kind: 'run'; data: RunCardData };
 
+export interface CardOpts {
+  format?: CardFormat;
+  look?: CardLook;
+}
+
+/** Dibuja la tarjeta completa en un contexto del tamaño de `cardSize(format)`. */
+export function drawCard(ctx: Ctx, spec: CardSpec, { format = 'post', look = DEFAULT_LOOK }: CardOpts = {}) {
+  const { w, h } = cardSize(format);
+  background(ctx, w, h);
+  ctx.save();
+  if (format === 'story') ctx.translate(0, STORY_TOP);
+  if (spec.kind === 'progress') drawProgressCard(ctx, spec.data, look);
+  else drawRunCard(ctx, spec.data, look);
+  ctx.restore();
+}
+
 /** Renderiza la tarjeta a PNG. Espera las fuentes para no caer en la tipografía por defecto. */
-export async function renderCard(spec: CardSpec): Promise<Blob> {
+export async function renderCard(spec: CardSpec, opts: CardOpts = {}): Promise<Blob> {
   if (document.fonts) await Promise.all([400, 700, 800].map((w) => document.fonts.load(`${w} 40px ${FONT}`).catch(() => []))).catch(() => undefined);
+  const { w, h } = cardSize(opts.format ?? 'post');
   const canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas no disponible');
-  if (spec.kind === 'progress') drawProgressCard(ctx, spec.data);
-  else drawRunCard(ctx, spec.data);
+  drawCard(ctx, spec, opts);
   return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('No se pudo generar la imagen'))), 'image/png'));
 }
 

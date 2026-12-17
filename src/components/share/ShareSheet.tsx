@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { Segmented } from '@/components/ui/Segmented';
 import { Sheet } from '@/components/ui/Sheet';
-import { downloadBlob, renderCard, shareOrDownload, type CardSpec } from '@/core/share/cards';
+import { CARD_FORMATS, downloadBlob, renderCard, shareOrDownload, type CardFormat, type CardSpec } from '@/core/share/cards';
+import { useStore } from '@/core/storage/persisted';
+import { themeOf } from '@/core/theme/themes';
+import { setSetting, settingsStore } from '@/state/settings';
 
 interface Props {
   open: boolean;
@@ -11,7 +15,10 @@ interface Props {
   title: string;
 }
 
-/** Genera la tarjeta PNG, la muestra y permite compartirla o descargarla. */
+/** Nombre de archivo por formato: la historia lleva sufijo para no pisar al post. */
+export const cardFileName = (base: string, f: CardFormat) => (f === 'story' ? base.replace(/\.png$/, '-historia.png') : base);
+
+/** Genera la tarjeta PNG (post 4:5 o historia 9:16, con el tema activo), la muestra y permite compartirla o descargarla. */
 export function ShareSheet({ open, onClose, spec, filename, title }: Props) {
   return (
     <Sheet open={open} onClose={onClose} title={title}>
@@ -20,7 +27,9 @@ export function ShareSheet({ open, onClose, spec, filename, title }: Props) {
   );
 }
 
-function Preview({ spec, filename, title }: { spec: () => CardSpec; filename: string; title: string }) {
+function Preview({ spec, filename: base, title }: { spec: () => CardSpec; filename: string; title: string }) {
+  const { cardFormat: format, theme } = useStore(settingsStore);
+  const filename = cardFileName(base, format);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -29,7 +38,11 @@ function Preview({ spec, filename, title }: { spec: () => CardSpec; filename: st
   useEffect(() => {
     let alive = true;
     let u: string | null = null;
-    renderCard(spec())
+    setBlob(null);
+    setUrl(null);
+    setErr(null);
+    setMsg(null);
+    renderCard(spec(), { format, look: themeOf(theme) })
       .then((b) => {
         if (!alive) return;
         u = URL.createObjectURL(b);
@@ -41,8 +54,8 @@ function Preview({ spec, filename, title }: { spec: () => CardSpec; filename: st
       alive = false;
       if (u) URL.revokeObjectURL(u);
     };
-    // La tarjeta se genera una vez por apertura.
-  }, []);
+    // Se regenera al cambiar formato o tema, no en cada render del padre.
+  }, [format, theme]);
 
   const share = async () => {
     if (!blob) return;
@@ -52,7 +65,8 @@ function Preview({ spec, filename, title }: { spec: () => CardSpec; filename: st
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="mx-auto aspect-[4/5] w-full max-w-72 border border-line bg-void">
+      <Segmented full label="Formato de la tarjeta" value={format} options={CARD_FORMATS} onChange={(v) => setSetting('cardFormat', v)} />
+      <div className={`mx-auto w-full border border-line bg-void ${format === 'story' ? 'aspect-[9/16] max-w-52' : 'aspect-[4/5] max-w-72'}`}>
         {url ? <img src={url} alt="Vista previa de la tarjeta" className="size-full" /> : <p className="flex size-full items-center justify-center text-[0.625rem] uppercase tracking-[0.25em] text-dim">{err ?? 'Generando…'}</p>}
       </div>
       <Button size="lg" onClick={share} className={blob ? '' : 'opacity-50'}>

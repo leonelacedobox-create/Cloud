@@ -67,6 +67,9 @@ src/
   sistema. Todo el texto va en `rem`; los gráficos dibujan en px lógicos y el SVG entero se agranda con `viewBox`
   (`src/components/charts/scaled.ts`), así nada se encima. El zoom con pellizco está permitido salvo durante una
   carrera (`src/state/zoomLock.ts`), donde un toque accidental no puede mover la pantalla.
+- **Tarjetas compartibles** (`src/core/share/cards.ts`): post 4:5 (1080×1350) o historia 9:16 (1080×1920, el
+  bloque centrado con 300 px arriba y 270 abajo para la interfaz de la red). Logo y paneles toman el tema; el color
+  del resultado (verde/rojo/ámbar) no cambia. Se recuerda el último formato.
 
 ## Versiones
 
