@@ -5,7 +5,7 @@ import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
-import { isCardFormat, type CardFormat } from '@/core/share/cards';
+import { isCardFormat, type CardFormat } from '@/core/share/format';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
 export interface Settings {

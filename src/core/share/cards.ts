@@ -4,12 +4,8 @@ import { fitRoute, fitSeries, type Box, type XY } from './project';
 export const CARD_W = 1080;
 export const CARD_H = 1350;
 
-export type CardFormat = 'post' | 'story';
-export const CARD_FORMATS: readonly { value: CardFormat; label: string }[] = [
-  { value: 'post', label: 'Post 4:5' },
-  { value: 'story', label: 'Historia 9:16' },
-];
-export const isCardFormat = (v: unknown): v is CardFormat => v === 'post' || v === 'story';
+import type { CardFormat } from './format';
+export { CARD_FORMATS, isCardFormat, type CardFormat } from './format';
 /** Margen superior de la historia: múltiplo de la grilla (60) y fuera de la zona que tapa la app (~250 px). */
 export const STORY_TOP = 300;
 export const cardSize = (f: CardFormat) => ({ w: CARD_W, h: f === 'story' ? 1920 : CARD_H });

@@ -3,7 +3,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { Sheet } from '@/components/ui/Sheet';
-import { ShareSheet } from '@/components/share/ShareSheet';
+import { LazyShareSheet as ShareSheet } from '@/components/share/LazyShareSheet';
 import { APP_VERSION } from '@/config/app';
 import { rankFor } from '@/core/discipline/ranks';
 import { predictArrival, predictionBadge } from '@/core/mission/predict';

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { StatusBar } from '@/components/hud/StatusBar';
 import { IconPlus } from '@/components/icons/Icons';
 import { AppShell } from '@/components/layout/AppShell';
@@ -7,12 +7,9 @@ import { Fab } from '@/components/ui/Fab';
 import { WeightEntrySheet } from '@/components/weight/WeightEntrySheet';
 import type { BootRecord } from '@/core/storage/bootRecord';
 import { useStore } from '@/core/storage/persisted';
-import { HistoryScreen } from '@/screens/history/HistoryScreen';
 import { HudScreen } from '@/screens/hud/HudScreen';
-import { OnboardingScreen } from '@/screens/onboarding/OnboardingScreen';
+import { HistoryScreen, OnboardingScreen, preloadScreens, ScreenFallback, SettingsScreen, WeightScreen } from '@/screens/lazy';
 import { RunScreen } from '@/screens/run/RunScreen';
-import { SettingsScreen } from '@/screens/settings/SettingsScreen';
-import { WeightScreen } from '@/screens/weight/WeightScreen';
 import { currentWeight } from '@/state/mission';
 import { profileStore } from '@/state/profile';
 import { closeWeigh, openWeigh, weighSheetStore } from '@/state/sheets';
@@ -47,11 +44,17 @@ export function App({ boot }: { boot: BootRecord | null }) {
 
   useEventWatcher();
   useTapSound();
+  const onboarded = !!profile;
+  useEffect(() => {
+    if (onboarded) preloadScreens();
+  }, [onboarded]);
 
   if (!profile) {
     return (
       <AppShell top={<StatusBar />}>
-        <OnboardingScreen />
+        <Suspense fallback={<ScreenFallback />}>
+          <OnboardingScreen />
+        </Suspense>
         <Toaster />
       </AppShell>
     );
@@ -61,9 +64,11 @@ export function App({ boot }: { boot: BootRecord | null }) {
     <AppShell top={<StatusBar bell />} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
       {tab === 'hud' && <HudScreen />}
       {tab === 'run' && <RunScreen />}
-      {tab === 'weight' && <WeightScreen />}
-      {tab === 'history' && <HistoryScreen />}
-      {tab === 'settings' && <SettingsScreen boot={boot} />}
+      <Suspense fallback={<ScreenFallback />}>
+        {tab === 'weight' && <WeightScreen />}
+        {tab === 'history' && <HistoryScreen />}
+        {tab === 'settings' && <SettingsScreen boot={boot} />}
+      </Suspense>
       {(tab === 'hud' || tab === 'weight') && (
         <Fab label="Registrar peso" onClick={openWeigh}>
           <IconPlus width={28} height={28} />

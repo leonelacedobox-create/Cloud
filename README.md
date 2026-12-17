@@ -40,7 +40,9 @@ src/
   el modo por defecto es *Combinar* (`src/core/backup/merge.ts`): suma historial (pesajes por día, el más nuevo
   manda; carreras, fuerza y comidas por id) y deja perfil, ajustes y avisos del teléfono. Además, la primera apertura
   de cada día guarda una copia automática en la bóveda (quedan 3, `src/core/backup/auto.ts`), restaurable desde Ajustes.
-- **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md).
+- **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md). HUD y Correr van en el paquete principal;
+  Peso, Historial, Ajustes, el alta, la hoja de compartir, el mapa y el análisis se cargan aparte
+  (`src/screens/lazy.tsx`), se precargan en reposo y están en el precache del service worker.
 - **PWA**: `public/manifest.webmanifest`, íconos generados con `node scripts/gen-icons.cjs`, service worker en
   `src/sw/` (tipado aparte con `tsconfig.sw.json`, empaquetado por `vite.sw.ts` en el build). Sólo se registra en
   producción. Ver [docs/AUDIT-0.0.60.md](docs/AUDIT-0.0.60.md).

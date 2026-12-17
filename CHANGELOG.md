@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.86 | Carga diferida de Peso, Historial, Ajustes, alta y hoja de compartir (paquete principal 468 → 425 kB), precarga en reposo sin parpadeo, offline verificado |
 | 0.0.85 | Auditoría de la Fase 5 (personalización): decisiones, verificación de punta a punta, axe 0 violaciones, Lighthouse 98/100/100 |
 | 0.0.84 | Logros en silencio: ascensos, rachas y desafíos pueden ir directo a la bitácora; fallos y misión cumplida saltan siempre |
 | 0.0.83 | Legibilidad: frases, títulos de tarjeta y rótulos de campo a 12 px mínimo (65 textos); texto legible en el alta de 42 % a 85 % |

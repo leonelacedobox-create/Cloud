@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ShareSheet } from '@/components/share/ShareSheet';
+import { LazyShareSheet as ShareSheet } from '@/components/share/LazyShareSheet';
 import { APP_VERSION } from '@/config/app';
 import type { CardSpec } from '@/core/share/cards';
 import { fmtDay } from '@/core/time/dates';
