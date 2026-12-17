@@ -16,6 +16,7 @@ import { runsStore } from './runs';
 import { strengthStore } from './strength';
 import { workoutsStore } from './workouts';
 import type { Workout } from '@/core/training/workout';
+import { activeRestCredit } from '@/core/training/activeRest';
 import type { StrengthSet } from '@/core/strength/strength';
 import { weightAt, weightsStore, type WeightEntry } from './weights';
 
@@ -74,6 +75,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
     minutesTrained: act.minutes,
     strengthSessions: act.strength.valid ? 1 : 0,
     workoutMin: act.workouts.trainMin,
+    ...(activeRestCredit(src.workouts ?? [], day) ? { activeRest: true } : {}),
     stepsChecked: !!log.checks.steps,
     bodyKg,
     ...(shield ? { shield } : {}),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { activeRestCredit, MOBILITY_STEPS, restKcal, restQuota } from './activeRest';
 import { bump, HIIT_PRESETS, hiitLabel, hiitSteps, hiitSummary, isHiitCfg, type HiitCfg } from './hiit';
 import { evaluateDay, type DayFacts } from '@/core/discipline/verdict';
 import { cueFor } from './cues';
@@ -109,5 +110,30 @@ describe('HIIT', () => {
     expect(isHiitCfg({ ...c, move: 'yoga' })).toBe(false);
     expect(hiitLabel(c)).toBe('HIIT 10/10 ×8');
     expect(hiitLabel(HIIT_PRESETS[2]!.cfg)).toBe('30/30');
+  });
+});
+
+describe('descanso activo', () => {
+  const rest = (date: string, min: number, ts = 1): Workout => ({ id: `${date}${min}${ts}`, date, ts, kind: 'activeRest', label: 'Caminata', totalS: min * 60, workS: min * 60, kcal: 50 });
+  it('salva un solo día por semana (lunes a domingo), el primero con ≥ 20 min', () => {
+    // 2026-12-14 es lunes
+    const l = [rest('2026-12-15', 15), rest('2026-12-16', 30), rest('2026-12-18', 40)];
+    expect(activeRestCredit(l, '2026-12-15')).toBe(false); // 15 min no alcanza
+    expect(activeRestCredit(l, '2026-12-16')).toBe(true);
+    expect(activeRestCredit(l, '2026-12-18')).toBe(false); // cupo usado
+    expect(restQuota(l, '2026-12-20')).toEqual({ used: 1, left: 0, creditedDay: '2026-12-16' });
+    // la semana siguiente vuelve el cupo
+    expect(activeRestCredit([...l, rest('2026-12-21', 20)], '2026-12-21')).toBe(true);
+  });
+  it('no cuenta como minutos de rutina (no se puede apilar)', () => {
+    expect(workoutDay([rest('2026-12-16', 60)], '2026-12-16').trainMin).toBe(0);
+  });
+  it('el veredicto lo toma como entrenado', () => {
+    const f: DayFacts = { day: '2026-12-16', eaten: 1500, foodEntries: 3, limit: 1800, burned: 90, kmRun: 0, minutesTrained: 0, strengthSessions: 0, stepsChecked: false, bodyKg: 90 };
+    expect(evaluateDay({ ...f, activeRest: true }).trained).toBe(true);
+  });
+  it('la movilidad guiada dura 20 min y cuenta', () => {
+    expect(buildTimeline(MOBILITY_STEPS).totalMs).toBe(1_210_000);
+    expect(restKcal('walk', 30, 90)).toBeCloseTo(157.5, 1);
   });
 });

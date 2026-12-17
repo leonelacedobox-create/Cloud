@@ -14,6 +14,8 @@ import { deleteWorkout, workoutsStore } from '@/state/workouts';
 import { settingsStore } from '@/state/settings';
 import { hiitLabel, hiitSummary } from '@/core/training/hiit';
 import { HiitSheet } from './HiitSheet';
+import { ActiveRestSheet } from './ActiveRestSheet';
+import { activeRestCredit, restQuota } from '@/core/training/activeRest';
 
 /** Rutinas guiadas sin equipo y temporizador HIIT. 10 min cuentan como día entrenado. */
 export function TrainingCard({ kg }: { kg: number }) {
@@ -24,6 +26,9 @@ export function TrainingCard({ kg }: { kg: number }) {
   const valid = d.trainMin >= WORKOUT_MIN_MIN;
   const todays = list.filter((w) => w.date === today);
   const [hiit, setHiit] = useState(false);
+  const [rest, setRest] = useState(false);
+  const restLeft = restQuota(list, today).left > 0;
+  const restToday = activeRestCredit(list, today);
   const hiitCfg = useStore(settingsStore).hiit;
 
   const start = (id: (typeof ROUTINE_IDS)[number]) => {
@@ -51,6 +56,10 @@ export function TrainingCard({ kg }: { kg: number }) {
               </button>
             );
           })}
+          <button type="button" onClick={() => setRest(true)} className="col-span-2 flex min-h-12 items-center justify-between border border-line px-3 text-left active:bg-void" data-rest-open>
+            <span className="text-xs font-black uppercase tracking-[0.1em] text-ink">Descanso activo</span>
+            <span className={`text-[0.625rem] uppercase tracking-[0.15em] ${restLeft ? 'text-ok' : 'text-dim'}`}>{restLeft ? 'Cupo semanal libre ›' : 'Cupo usado ›'}</span>
+          </button>
           <button type="button" onClick={() => setHiit(true)} className="col-span-2 flex min-h-14 items-center justify-between border border-line px-3 text-left active:bg-void" data-hiit-open>
             <span className="text-sm font-black uppercase tracking-[0.1em] text-ink">Temporizador HIIT</span>
             <span className="text-[0.625rem] uppercase tracking-[0.15em] text-dim">
@@ -60,8 +69,11 @@ export function TrainingCard({ kg }: { kg: number }) {
         </div>
       )}
       <HiitSheet open={hiit} onClose={() => setHiit(false)} kg={kg} />
+      <ActiveRestSheet open={rest} onClose={() => setRest(false)} kg={kg} />
       <div className="mt-3 flex justify-between text-[0.625rem] uppercase tracking-[0.15em]">
-        <span className={valid ? 'font-bold text-ok' : 'text-dim'}>{valid ? '✔ Cuenta como entrenamiento' : `${WORKOUT_MIN_MIN} min de rutina = día entrenado`}</span>
+        <span className={valid || restToday ? 'font-bold text-ok' : 'text-dim'} data-training-state>
+          {valid ? '✔ Cuenta como entrenamiento' : restToday ? '✔ Descanso activo: día salvado' : `${WORKOUT_MIN_MIN} min de rutina = día entrenado`}
+        </span>
         <span className="tabular-nums text-ink">
           {Math.floor(d.trainMin)}/{WORKOUT_MIN_MIN} min · +{Math.round(d.kcal)} kcal
         </span>

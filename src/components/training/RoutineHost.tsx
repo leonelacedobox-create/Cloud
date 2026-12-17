@@ -12,13 +12,16 @@ import { useReadable } from '@/core/store/store';
 import { cueFor, stepTitle, type Beep } from '@/core/training/cues';
 import { MOVES } from '@/core/training/moves';
 import { buildTimeline, positionAt, workSteps, type Position } from '@/core/training/timeline';
-import type { Workout } from '@/core/training/workout';
+import type { Workout, WorkoutKind } from '@/core/training/workout';
 import { useNow } from '@/core/time/useNow';
 import { haptic } from '@/state/feedback';
 import { notify } from '@/state/notify';
 import { cancelRoutine, elapsedOf, finishRoutine, routineStore, skipStep, togglePause, type RoutineSession } from '@/state/routine';
 import { settingsStore } from '@/state/settings';
 import { hideRoutine, routineSheetStore, showRoutine } from '@/state/sheets';
+
+/** Cómo se llama el trabajo según la sesión: no es lo mismo un HIIT que estirar. */
+const WORK_WORD: Record<WorkoutKind, string> = { express: 'A fondo', hiit: 'A fondo', test: 'A fondo', warmup: 'Activá', cooldown: 'Soltá', activeRest: 'Suave' };
 
 const BEEPS: Record<Beep, () => void> = {
   go: () => beep(1320, 160, 1),
@@ -81,7 +84,7 @@ function Player({ s, onDone }: { s: RoutineSession; onDone: (r: Workout | 'short
 
       <div className="flex min-h-64 flex-col items-center justify-center border-2 border-line bg-void px-3 py-4 text-center short:min-h-48" role="timer" aria-live="off">
         <span className={`text-[0.6875rem] font-bold uppercase tracking-[0.3em] ${tone}`}>
-          {paused ? 'En pausa' : step?.kind === 'work' ? 'A fondo' : step?.kind === 'rest' ? 'Pausa' : 'Preparate'}
+          {paused ? 'En pausa' : step?.kind === 'work' ? WORK_WORD[s.kind] : step?.kind === 'rest' ? 'Pausa' : 'Preparate'}
         </span>
         <h3 className={`mt-1 text-3xl font-black uppercase leading-tight ${tone}`} data-move>
           {step?.kind === 'work' ? stepTitle(step) : step?.kind === 'rest' ? 'Respirá' : 'En posición'}
