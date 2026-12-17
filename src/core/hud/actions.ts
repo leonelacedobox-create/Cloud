@@ -1,10 +1,10 @@
 /** Accesos rápidos del HUD: ids, validación y selección (lógica pura). */
-export const STATIC_ACTIONS = ['water250', 'water500', 'weight', 'run', 'craving'] as const;
+export const STATIC_ACTIONS = ['water250', 'water500', 'weight', 'run', 'craving', 'focus'] as const;
 export type StaticAction = (typeof STATIC_ACTIONS)[number];
 export type HudActionId = StaticAction | `food:${string}`;
 
 export const HUD_MAX = 4;
-export const DEFAULT_HUD: readonly HudActionId[] = ['water250', 'weight', 'run'];
+export const DEFAULT_HUD: readonly HudActionId[] = ['water250', 'weight', 'run', 'focus'];
 
 const FOOD_RE = /^food:[\w-]{1,40}$/;
 export const isHudActionId = (v: unknown): v is HudActionId =>

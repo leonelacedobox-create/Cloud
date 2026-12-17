@@ -1,6 +1,7 @@
 import { STORAGE_KEYS } from '@/config/app';
 import { isTabId, type TabId } from '@/components/nav/tabs';
 import { createPersistedStore } from '@/core/storage/persisted';
+import { parseLog, parseSession, type FocusEntry, type FocusSession } from '@/core/focus/focus';
 
 export interface UiState {
   tab: TabId;
@@ -16,6 +17,10 @@ export interface UiState {
   auditNotified: string | null;
   /** parches ya anunciados (null = nunca se revisó: el primer chequeo no hace catarata de avisos) */
   patchesSeen: string[] | null;
+  /** bloque de enfoque en curso */
+  focus: FocusSession | null;
+  /** bloques de enfoque terminados o abandonados */
+  focusLog: FocusEntry[];
 }
 
 export type HistoryView = 'runs' | 'analysis';
@@ -23,9 +28,9 @@ export type HistoryView = 'runs' | 'analysis';
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
   version: 1,
-  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null },
+  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null, focus: null, focusLog: [] },
   parse: (d) => {
-    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown } | null;
+    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown; focus?: unknown; focusLog?: unknown } | null;
     if (!isTabId(r?.tab)) return null;
     return {
       tab: r.tab,
@@ -35,6 +40,8 @@ export const uiStore = createPersistedStore<UiState>({
       weighAlerted: typeof r.weighAlerted === 'string' ? r.weighAlerted : null,
       auditNotified: typeof r.auditNotified === 'string' ? r.auditNotified : null,
       patchesSeen: Array.isArray(r.patchesSeen) ? r.patchesSeen.filter((x): x is string => typeof x === 'string') : null,
+      focus: parseSession(r.focus),
+      focusLog: parseLog(r.focusLog),
     };
   },
 });

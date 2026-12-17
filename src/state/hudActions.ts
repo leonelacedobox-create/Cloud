@@ -1,6 +1,7 @@
 import { FOOD_PRESETS, type FoodPreset } from '@/core/food/presets';
 import { foodIdOf, type HudActionId } from '@/core/hud/actions';
 import { startCraving } from './cravings';
+import { startFocus } from './focus';
 import { addFood, addWater } from './days';
 import { notify } from './notify';
 import { openWeigh } from './sheets';
@@ -31,6 +32,7 @@ const STATIC: Record<string, Omit<HudAction, 'id'>> = {
   weight: { big: 'KG', label: 'Pesaje', tone: 'brand', confirm: false, run: openWeigh },
   run: { big: '▶', label: 'Correr', tone: 'brand', confirm: false, run: () => setTab('run') },
   craving: { big: '⚠', label: 'Antojo', tone: 'alert', confirm: false, run: startCraving },
+  focus: { big: '◎', label: 'Enfoque', tone: 'brand', confirm: false, run: () => startFocus() },
 };
 
 /** Catálogo de comidas elegibles: atajos propios primero, después los de fábrica. */
@@ -69,4 +71,5 @@ export const STATIC_LABEL: Record<string, string> = {
   weight: 'Registrar peso',
   run: 'Ir a correr',
   craving: 'Protocolo antojo',
+  focus: 'Modo enfoque total',
 };

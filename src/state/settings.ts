@@ -1,4 +1,5 @@
 import { clampTo, isVoiceLang, PITCH, RATE, VOLUME, type VoiceLang } from '@/core/audio/voice';
+import { DEFAULT_FOCUS, isFocusMinutes, type FocusMinutes } from '@/core/focus/focus';
 import { isHapticGain, parseHapticMap, type HapticGain, type HapticMap } from '@/core/audio/haptics';
 import { isTextSize, type TextSize } from '@/core/theme/themes';
 import { isAccentId, type AccentId } from '@/core/theme/accents';
@@ -123,6 +124,10 @@ export interface Settings {
   retoFrom: string | null;
   /** meta diaria de pasos (nunca menos de 10.000) */
   stepGoal: StepGoal;
+  /** largo del bloque de enfoque (min) */
+  focusMin: FocusMinutes;
+  /** en enfoque, los avisos menores no saltan (quedan en la campana) */
+  focusSilence: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -182,6 +187,8 @@ export const DEFAULT_SETTINGS: Settings = {
   reto: 'both',
   retoFrom: null,
   stepGoal: 10_000,
+  focusMin: DEFAULT_FOCUS,
+  focusSilence: true,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -232,6 +239,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.reto = isRetoMode(r.reto) ? r.reto : 'both';
     out.retoFrom = isDayKey(r.retoFrom) ? r.retoFrom : null;
     out.stepGoal = isStepGoal(r.stepGoal) ? r.stepGoal : 10_000;
+    out.focusMin = isFocusMinutes(r.focusMin) ? r.focusMin : DEFAULT_FOCUS;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;
   },

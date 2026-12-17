@@ -18,6 +18,7 @@ import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
 import { startTheme } from '@/state/theme';
 import { startVoice } from '@/state/voice';
+import { startFocusWatch } from '@/state/focus';
 import { startZoomLock } from '@/state/zoomLock';
 import { setTab } from '@/state/ui';
 
@@ -37,6 +38,7 @@ const boot = registerBoot(getLocalStorage(), APP_VERSION);
 if (recoverActiveRun()) setTab('run');
 else consumeShortcut();
 startZoomLock();
+startFocusWatch();
 
 // Recarga posterior a importar un respaldo (o a deshacerlo): confirmar qué quedó.
 const done = consumeImported();

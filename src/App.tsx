@@ -30,6 +30,7 @@ import { useInactiveMark, useInactivity } from '@/state/inactivity';
 import { usePatchWatcher } from '@/state/patches';
 import { useTapSound } from '@/components/feedback/useTapSound';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
+import { FocusHost } from '@/components/focus/FocusHost';
 import { Toaster } from '@/components/notify/Toaster';
 import { RoutineHost } from '@/components/training/RoutineHost';
 import { RedZoneStrip } from '@/components/mission/RedZoneStrip';
@@ -103,6 +104,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
       )}
       <WeightEntrySheet open={weighOpen} onClose={closeWeigh} lastKg={currentWeight(profile, weights)} />
       <RoutineHost />
+      <FocusHost />
       <CravingOverlay />
       <Toaster />
     </AppShell>
