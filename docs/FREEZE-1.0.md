@@ -3,6 +3,10 @@
 **Vigente desde C2 v0.0.96.** **C2 v0.0.99 es la candidata a 1.0.0:** qué trae, cómo se instala y qué falta probar en
 el teléfono está en [RELEASE-1.0.0.md](RELEASE-1.0.0.md).
 
+**Excepción por orden explícita del operador (C2 v0.0.100):** el add-on «Protocolo de Evacuación» entra como módulo
+aparte (`src/modules/evacuation/`), en micro-parches, sin tocar el formato de ningún almacén existente. Suma un
+almacén propio, `evac` (`v1`). Plan y estado en [EVACUACION.md](EVACUACION.md).
+
 Desde acá hasta la 1.0.0 no entra ninguna función nueva. Solo se aceptan:
 
 1. **Errores**: algo que no hace lo que dice, pierde datos o se cuelga.
@@ -20,7 +24,7 @@ Los teléfonos ya tienen datos guardados y respaldos .json. Estas cosas **no cam
 | Qué | Valor congelado |
 |---|---|
 | Prefijo de localStorage | `dos:` |
-| Almacenes y versión de formato | 21 almacenes, todos `v1` salvo `profile` en `v2` |
+| Almacenes y versión de formato | 22 almacenes, todos `v1` salvo `profile` en `v2` (`evac` desde C2 0.0.100) |
 | Claves sueltas de localStorage | `boot`, `activeRun`, `sim` |
 | Bóveda (IndexedDB `dos-vault`) | `run:active`, `run:unsaved:<id>`, `pre-import`, `sim:real`, `auto:<día>`, `sos:<fecha>` |
 | Formato del respaldo | `deficit-os-backup` |

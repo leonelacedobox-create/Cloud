@@ -53,6 +53,7 @@ import { setSetting, settingsStore } from '@/state/settings';
 import { usePainZones } from '@/state/pains';
 import { runBlockedBy } from '@/core/body/pain';
 import { int, pct } from '@/core/format/number';
+import { EvacuationAccess } from '@/modules/evacuation/EvacuationSetupModal';
 
 export function RunScreen() {
   const s = useReadable(runStore);
@@ -134,6 +135,7 @@ export function RunScreen() {
             Registro manual (cinta / sin GPS)
           </Button>
           <ManualRunSheet open={manual} onClose={() => setManual(false)} />
+          <EvacuationAccess />
         </>
       )}
       {s.status === 'finished' && <Finished />}

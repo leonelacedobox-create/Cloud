@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { caughtStandingS, DEFAULT_EVAC, extractAtHordeS, hordePaceS, normalizeEvac, parseEvac } from './config';
+import { evacStore, resetEvacConfig, setEvacConfig } from './storageAdapter';
+
+describe('evacuación: configuración guardada', () => {
+  it('sin nada guardado arranca con los valores por defecto', () => {
+    expect(evacStore.get()).toEqual({ config: DEFAULT_EVAC });
+    expect(DEFAULT_EVAC).toEqual({
+      extractionDistanceKm: 3,
+      hordeSpeedKmh: 7.5,
+      initialLeadMeters: 300,
+      surgeEnabled: false,
+      noRadarMode: false,
+      debtOnCaught: false,
+    });
+  });
+
+  it('lo que falta toma el valor por defecto y lo desconocido se descarta (formato viejo o futuro parcial)', () => {
+    expect(normalizeEvac({ hordeSpeedKmh: 10, extra: 1 })).toEqual({ ...DEFAULT_EVAC, hordeSpeedKmh: 10 });
+    expect(normalizeEvac(undefined)).toEqual(DEFAULT_EVAC);
+    expect(parseEvac({})).toEqual({ config: DEFAULT_EVAC });
+    expect(parseEvac({ config: { noRadarMode: true }, stats: [] })).toEqual({ config: { ...DEFAULT_EVAC, noRadarMode: true } });
+  });
+
+  it('números rotos vuelven al defecto; fuera de rango se recortan; se redondea al paso', () => {
+    expect(normalizeEvac({ hordeSpeedKmh: NaN, extractionDistanceKm: Infinity, initialLeadMeters: '500' })).toEqual(DEFAULT_EVAC);
+    expect(normalizeEvac({ hordeSpeedKmh: 1e308, extractionDistanceKm: -5, initialLeadMeters: 0 })).toMatchObject({
+      hordeSpeedKmh: 16,
+      extractionDistanceKm: 1,
+      initialLeadMeters: 100,
+    });
+    expect(normalizeEvac({ hordeSpeedKmh: 8.26, extractionDistanceKm: 4.74, initialLeadMeters: 333 })).toMatchObject({
+      hordeSpeedKmh: 8.5,
+      extractionDistanceKm: 4.5,
+      initialLeadMeters: 350,
+    });
+    expect(normalizeEvac({ surgeEnabled: 'sí', debtOnCaught: 1 })).toEqual(DEFAULT_EVAC);
+  });
+
+  it('dato que no es objeto: dañado (el respaldo lo marca, no lo pisa callado)', () => {
+    for (const d of [null, 3, 'x', [], true]) expect(parseEvac(d)).toBeNull();
+    expect(evacStore.validate({ v: 1, data: [] }).status).toBe('invalid');
+    expect(evacStore.validate({ v: 2, data: {} }).status).toBe('future');
+    const ok = evacStore.validate({ v: 1, data: { config: { hordeSpeedKmh: 12 } } });
+    expect(ok.status === 'ok' && ok.value.config.hordeSpeedKmh).toBe(12);
+  });
+
+  it('cambiar un campo pasa por los mismos topes y el resto queda', () => {
+    setEvacConfig({ hordeSpeedKmh: 99, surgeEnabled: true });
+    expect(evacStore.get().config).toEqual({ ...DEFAULT_EVAC, hordeSpeedKmh: 16, surgeEnabled: true });
+    setEvacConfig({ initialLeadMeters: 500 });
+    expect(evacStore.get().config).toMatchObject({ hordeSpeedKmh: 16, surgeEnabled: true, initialLeadMeters: 500 });
+    resetEvacConfig();
+    expect(evacStore.get().config).toEqual(DEFAULT_EVAC);
+  });
+
+  it('cuentas del briefing: ritmo de la horda, tiempo a la extracción y tiempo quieto', () => {
+    expect(hordePaceS(DEFAULT_EVAC)).toBe(480); // 7,5 km/h = 8:00/km
+    expect(extractAtHordeS(DEFAULT_EVAC)).toBe(1440); // 3 km a 8:00/km = 24 min
+    expect(caughtStandingS(DEFAULT_EVAC)).toBeCloseTo(144); // 300 m a 2,083 m/s
+  });
+});

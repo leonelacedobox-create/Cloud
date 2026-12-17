@@ -8,13 +8,14 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 // Versión única: la de package.json. Cada campaña reinicia el contador 0.0.x, pero Android sólo instala encima
-// un versionCode mayor: en 0.0.x es (campaña − 1) × 100 + x (C1 0.0.99 → 99, C2 0.0.1 → 101, C2 0.0.99 → 199);
-// desde 0.1.0, mayor × 10000 + menor × 100 + parche (1.0.0 → 10000).
+// un versionCode mayor: en 0.0.x es (campaña − 1) × 1000 + x (C1 0.0.99 → 99, C2 0.0.100 → 1100, C3 0.0.1 → 2001);
+// desde 0.1.0, mayor × 10000 + menor × 100 + parche (1.0.0 → 10000). Hasta C2 0.0.99 el salto era de 100 por campaña
+// (C2 0.0.99 → 199): con el add-on de evacuación la C2 pasa de 0.0.99 y C2 0.0.101 habría chocado con C3 0.0.1.
 def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
 def pkgVersion = pkg.version
 def pkgCampaign = (pkg.campaign ?: 1) as int
 def (vMaj, vMin, vPat) = pkgVersion.tokenize('.').collect { it as int }
-def vCode = (vMaj == 0 && vMin == 0) ? (pkgCampaign - 1) * 100 + vPat : vMaj * 10000 + vMin * 100 + vPat
+def vCode = (vMaj == 0 && vMin == 0) ? (pkgCampaign - 1) * 1000 + vPat : vMaj * 10000 + vMin * 100 + vPat
 
 // Firma: privado/firma-android.properties (fuera de git). Sin ese archivo el release sale sin firmar.
 def firmaFile = file('../../privado/firma-android.properties')

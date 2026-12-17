@@ -20,7 +20,7 @@ describe('modo simulación (C2 0.0.85)', () => {
     expect(plan.counts.runs).toBeGreaterThan(12);
     // entra por el HUD; ajustes, frases, atajos y campaña siguen siendo los del operador
     expect((b.keys.ui as { data: { tab: string } }).data.tab).toBe('hud');
-    expect(Object.keys(b.keys)).toEqual(expect.arrayContaining(['settings', 'phrases', 'foods', 'campaign']));
+    expect(Object.keys(b.keys)).toEqual(expect.arrayContaining(['settings', 'phrases', 'foods', 'campaign', 'evac']));
   });
   it('sin almacenamiento (ni bóveda) no entra ni sale', async () => {
     let reloaded = false;

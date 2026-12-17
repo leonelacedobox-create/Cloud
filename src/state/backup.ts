@@ -35,6 +35,7 @@ import { workoutsStore } from './workouts';
 import { caffeineStore } from './caffeine';
 import { painsStore } from './pains';
 import { galleryStore } from './gallery';
+import { evacStore } from '@/modules/evacuation/storageAdapter';
 import { thinGallery, type GalleryPhoto } from '@/core/body/gallery';
 import type { PainEntry } from '@/core/body/pain';
 import type { Dose } from '@/core/body/caffeine';
@@ -65,6 +66,7 @@ export const STORES: Record<string, PersistedStore<unknown>> = {
   caffeine: caffeineStore,
   pains: painsStore,
   gallery: galleryStore,
+  evac: evacStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.100 | Add-on Protocolo de Evacuación · Parche A: módulo aparte (src/modules/evacuation), almacén propio dos:evac v1 con valores por defecto y topes (entra en respaldos y simulación; un respaldo viejo sin la clave se importa igual), acceso y configuración desde Correr (horda, extracción, ventaja, oleadas, sin radar, deuda); versionCode de Android pasa a (campaña − 1) × 1000 + x |
 | 0.0.99 | Pre-release final hacia 1.0.0: barrido completo de regresión sin hallazgos, notas de la candidata (docs/RELEASE-1.0.0.md) y criterio para pasar a 1.0.0 |
 | 0.0.98 | Revisión final de seguridad y consistencia: respaldo hostil sin cuelgues (ejes y hitos con tope, perfil con valores físicos), borrar todo incluye las copias, enlaces del mapa fuera de la app |
 | 0.0.97 | Estrés de historial largo: 5 años en todos los almacenes con fotos; lo que no entraba se reescribe al liberar lugar; sin bucle de avisos con la memoria llena |

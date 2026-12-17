@@ -34,6 +34,8 @@ export const STORAGE_KEYS = {
   caffeine: `${STORAGE_PREFIX}caffeine`,
   pains: `${STORAGE_PREFIX}pains`,
   gallery: `${STORAGE_PREFIX}gallery`,
+  /** add-on Protocolo de Evacuación: su configuración (C2 0.0.100) */
+  evac: `${STORAGE_PREFIX}evac`,
   /** modo simulación activo (los datos reales esperan en la bóveda) */
   sim: `${STORAGE_PREFIX}sim`,
 } as const;

@@ -20,4 +20,5 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   caffeine: 'Cafeína',
   pains: 'Dolores',
   gallery: 'Galería',
+  evac: 'Evacuación',
 };

@@ -2,7 +2,8 @@
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
-**Estado: C2 · v0.0.99, candidata a 1.0.0** ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)). Hoja de ruta en
+**Estado: C2 · v0.0.100.** La candidata a 1.0.0 sigue siendo la 0.0.99 ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)); en
+curso, por orden explícita, el add-on «Protocolo de Evacuación» ([docs/EVACUACION.md](docs/EVACUACION.md)). Hoja de ruta en
 [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md): bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS,
 0.0.21–0.0.40), C (entrenamiento complementario y recuperación, 0.0.41–0.0.60), D (HUD visual, imágenes y
 personalización, 0.0.61–0.0.80) y E (respaldo, estabilidad y pruebas, 0.0.81–0.0.99) cerrados. Verificada en el
@@ -50,8 +51,8 @@ node scripts/gen-android-icons.cjs   # íconos desde public/icon-maskable.svg
 ```
 
 La versión sale de `package.json` (versión y campaña). Como cada campaña reinicia el contador, el versionCode de
-Android es (campaña − 1) × 100 + x en las 0.0.x (C1 0.0.99 → 99, C2 0.0.1 → 101): siempre sube y el APK nuevo se
-instala encima. La firma vive en `privado/` (fuera de git): sin
+Android es (campaña − 1) × 1000 + x en las 0.0.x (C2 0.0.100 → 1100, C3 0.0.1 → 2001; hasta C2 0.0.99 era × 100,
+199 la última): siempre sube y el APK nuevo se instala encima. La firma vive en `privado/` (fuera de git): sin
 `privado/firma-android.properties` el release sale sin firmar. Una actualización firmada con otra clave no se
 instala encima: hay que desinstalar, y eso borra los datos. Antes de desinstalar, exportar un respaldo.
 

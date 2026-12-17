@@ -1,7 +1,7 @@
 {
   "name": "deficit-os",
   "private": true,
-  "version": "0.0.99",
+  "version": "0.0.100",
   "campaign": 2,
   "type": "module",
   "scripts": {

@@ -19,6 +19,7 @@ const FROZEN_STORES: Record<string, number> = {
   campaign: 1,
   cravings: 1,
   days: 1,
+  evac: 1,
   events: 1,
   foods: 1,
   gallery: 1,
@@ -39,7 +40,7 @@ const FROZEN_STORES: Record<string, number> = {
 
 /** Claves de localStorage (todas con el prefijo «dos:»). */
 const FROZEN_KEYS = [
-  'activeRoutine', 'activeRun', 'boot', 'caffeine', 'campaign', 'cravings', 'days', 'events', 'foods', 'gallery', 'ledger',
+  'activeRoutine', 'activeRun', 'boot', 'caffeine', 'campaign', 'cravings', 'days', 'evac', 'events', 'foods', 'gallery', 'ledger',
   'measures', 'pains', 'photos', 'phrases', 'plan', 'profile', 'runs', 'settings', 'sim', 'strength', 'ui', 'weights', 'workouts',
 ];
 

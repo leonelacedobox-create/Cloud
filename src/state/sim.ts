@@ -16,8 +16,8 @@ import { readSimFlag, simActive } from './simFlag';
 /** Copia de los datos reales mientras dura la simulación. */
 const SIM_REAL = 'sim:real';
 
-/** Siguen siendo del operador durante la simulación: cómo se ve y suena la app, sus frases y atajos. */
-const KEEP = ['settings', 'ui', 'phrases', 'campaign', 'foods'] as const;
+/** Siguen siendo del operador durante la simulación: cómo se ve y suena la app, sus frases, atajos y la evacuación. */
+const KEEP = ['settings', 'ui', 'phrases', 'campaign', 'foods', 'evac'] as const;
 
 const env = (name: string, data: unknown) => ({ v: STORES[name]!.version, data });
 

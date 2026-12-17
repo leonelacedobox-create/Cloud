@@ -155,3 +155,27 @@ describe('borrar todos los datos', async () => {
     delete (globalThis as { localStorage?: unknown }).localStorage;
   });
 });
+
+describe('add-on evacuación en el respaldo (C2 0.0.100)', async () => {
+  const { planImport } = await import('@/core/backup/restore');
+  const { mergedBackup } = await import('./backup');
+  const { evacStore } = await import('@/modules/evacuation/storageAdapter');
+  const { DEFAULT_EVAC } = await import('@/modules/evacuation/config');
+  const profile = { v: 2, data: { startWeight: 95, targetWeight: 85, startDate: '2026-11-01T00:00:00.000Z', deadline: '2027-03-01', createdAt: '2026-11-01T00:00:00.000Z' } };
+  const base = { format: 'deficit-os-backup' as const, schema: 1, app: '', version: '0.0.99', exportedAt: '' };
+  it('un respaldo de antes del add-on (sin «evac») se importa igual: la clave queda en sus valores por defecto', () => {
+    const plan = planImport({ ...base, keys: { profile } }, importTargets());
+    expect(plan.ok).toBe(true);
+    expect(plan.entries.find((e) => e.name === 'evac')?.status).toBe('missing');
+    expect(plan.warnings.join(' ')).not.toMatch(/desconocidas/);
+  });
+  it('un respaldo con «evac» la trae reparada; combinar deja la del teléfono (es una preferencia)', () => {
+    const plan = planImport({ ...base, keys: { profile, evac: { v: 1, data: { config: { hordeSpeedKmh: 11, noRadarMode: true } } } } }, importTargets());
+    const e = plan.entries.find((x) => x.name === 'evac');
+    expect(e?.status).toBe('ok');
+    expect(e?.value).toEqual({ config: { ...DEFAULT_EVAC, hordeSpeedKmh: 11, noRadarMode: true } });
+    evacStore.set({ config: DEFAULT_EVAC });
+    const m = mergedBackup({ ...base, keys: { profile, evac: { v: 1, data: { config: { hordeSpeedKmh: 11 } } } } }, plan);
+    expect(m.backup.keys.evac).toEqual({ v: 1, data: { config: DEFAULT_EVAC } });
+  });
+});
