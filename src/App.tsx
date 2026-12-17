@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StatusBar } from '@/components/hud/StatusBar';
 import { IconPlus } from '@/components/icons/Icons';
 import { AppShell } from '@/components/layout/AppShell';
@@ -17,12 +17,25 @@ import { currentWeight } from '@/state/mission';
 import { profileStore } from '@/state/profile';
 import { setTab, uiStore } from '@/state/ui';
 import { weightsStore } from '@/state/weights';
+import { daysStore } from '@/state/days';
+import { runsStore } from '@/state/runs';
+import { syncLedger } from '@/state/ledger';
+import { dayKey } from '@/core/time/dates';
+import { useNow } from '@/core/time/useNow';
 
 export function App({ boot }: { boot: BootRecord | null }) {
   const { tab } = useStore(uiStore);
   const profile = useStore(profileStore);
   const weights = useStore(weightsStore);
   const [weighOpen, setWeighOpen] = useState(false);
+  const days = useStore(daysStore);
+  const runs = useStore(runsStore);
+  const today = dayKey(useNow(60_000));
+  // Cierre de días: al abrir, al cambiar de día y cuando cambian los registros.
+  useEffect(() => {
+    const t = setTimeout(() => syncLedger(today), 300);
+    return () => clearTimeout(t);
+  }, [today, profile, weights, days, runs]);
 
   if (!profile) {
     return (

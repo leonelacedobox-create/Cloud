@@ -1,16 +1,9 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { useStore } from '@/core/storage/persisted';
-import { dayKey, fmtDay, type DayKey } from '@/core/time/dates';
+import { dayKey, fmtDay } from '@/core/time/dates';
 import { photosStore, setControlPhoto, type Photo } from '@/state/photos';
-import type { WeightEntry } from '@/state/weights';
-
-/** Peso registrado en (o antes de) esa fecha. */
-export function weightAt(entries: readonly WeightEntry[], date: DayKey, fallback: number): number {
-  let kg = fallback;
-  for (const e of entries) if (e.date <= date) kg = e.kg;
-  return kg;
-}
+import { weightAt, type WeightEntry } from '@/state/weights';
 
 const OPTS = { max: 720, quality: 0.7 } as const;
 

@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.36 | Sistema de racha: libro diario que cierra cada día (déficit + entrenamiento), racha actual y récord, vuelve a 0 en rojo con el motivo del fallo; estado de hoy en vivo |
 | 0.0.35 | Validación GPS y batería: carrera en curso persistida (cada 15 s, por km, al ocultar la app) y recuperada en pausa tras un cierre; alerta de señal perdida; aviso pre-salida sin señal fijada; GPS de calentamiento se duerme a los 3 min; redibujo del mapa limitado; calidad GPS en el informe |
 | 0.0.34 | Registro manual de carrera (cinta o exterior sin GPS): distancia, tiempo flexible, fecha; valida ritmos plausibles, calcula kcal y parciales, impacta presupuesto e historial |
 | 0.0.33 | Integración: al terminar de correr, las kcal se suman automáticamente al presupuesto calórico del día y el HUD muestra km/sesiones/kcal de hoy |

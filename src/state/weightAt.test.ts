@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { weightAt } from './ControlPhotos';
+import { weightAt } from './weights';
 
 describe('weightAt', () => {
   const e = [

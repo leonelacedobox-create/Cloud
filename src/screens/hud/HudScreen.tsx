@@ -1,4 +1,5 @@
 import { OperatorCard } from '@/components/avatar/OperatorCard';
+import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
 import { ReservedSlot } from '@/components/hud/ReservedSlot';
 import { Screen } from '@/components/layout/Screen';
@@ -23,6 +24,7 @@ export function HudScreen() {
       <MissionStatusCard m={m} />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       {m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />}
+      <StreakCard />
       <TrendIndicator points={m.weights} />
       <OperatorCard currentKg={m.currentKg} remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)} />
       <ReservedSlot label="Gráfico de progreso" className="h-32" />

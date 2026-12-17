@@ -39,3 +39,10 @@ export const logWeight = (kg: number, date: DayKey = dayKey(), ts = Date.now()) 
 export const deleteWeight = (date: DayKey) => weightsStore.set((l) => l.filter((e) => e.date !== date));
 
 export const latestEntry = (l: readonly WeightEntry[]): WeightEntry | null => l[l.length - 1] ?? null;
+
+/** Peso registrado en (o antes de) esa fecha; `fallback` si no hay ninguno previo. */
+export function weightAt(entries: readonly WeightEntry[], date: DayKey, fallback: number): number {
+  let kg = fallback;
+  for (const e of entries) if (e.date <= date) kg = e.kg;
+  return kg;
+}

@@ -1,0 +1,105 @@
+import { STORAGE_KEYS } from '@/config/app';
+import { computePlan } from '@/core/mission/deficit';
+import { dailyBudget } from '@/core/mission/metabolism';
+import { computeStreak } from '@/core/discipline/streak';
+import { evaluateDay, type DayFacts, type DayVerdict } from '@/core/discipline/verdict';
+import type { RunRecord } from '@/core/run/record';
+import { createPersistedStore, useStore } from '@/core/storage/persisted';
+import { addDays, dayKey, isDayKey, type DayKey } from '@/core/time/dates';
+import { daysStore, eatenKcal, getDay, type DaysState } from './days';
+import { activityOn } from './exercise';
+import { profileStore, type Profile } from './profile';
+import { runsStore } from './runs';
+import { weightAt, weightsStore, type WeightEntry } from './weights';
+
+export interface Sources {
+  profile: Profile;
+  weights: readonly WeightEntry[];
+  days: DaysState;
+  runs: readonly RunRecord[];
+}
+
+/** Hechos de un día a partir de todos los registros. */
+export function factsFor(day: DayKey, src: Sources): DayFacts {
+  const { profile } = src;
+  const bodyKg = weightAt(src.weights, day, profile.startWeight);
+  const log = getDay(src.days, day);
+  const act = activityOn(day, src.runs);
+  const limit = profile.bio
+    ? Math.round(dailyBudget(bodyKg, profile.bio, computePlan(bodyKg, profile.targetWeight, profile.deadline, day).dailyDeficitKcal, new Date(`${day}T12:00:00`)).dailyLimit)
+    : null;
+  return {
+    day,
+    eaten: eatenKcal(log),
+    foodEntries: log.food.length,
+    limit,
+    burned: Math.round(act.kcal),
+    kmRun: act.km,
+    minutesTrained: act.minutes,
+    strengthSessions: 0,
+    stepsChecked: !!log.checks.steps,
+    bodyKg,
+  };
+}
+
+const parseVerdict = (v: unknown): DayVerdict | null => {
+  const r = v as Partial<DayVerdict> | null;
+  return r && isDayKey(r.day) && (r.status === 'ok' || r.status === 'fail' || r.status === 'void') && Array.isArray(r.reasons) ? (r as DayVerdict) : null;
+};
+
+/** Días cerrados. Los últimos 7 se re-evalúan (cargas tardías); los más viejos quedan congelados. */
+export const ledgerStore = createPersistedStore<Record<DayKey, DayVerdict>>({
+  key: STORAGE_KEYS.ledger,
+  version: 1,
+  initial: {},
+  parse: (d) => {
+    if (typeof d !== 'object' || d === null) return null;
+    const out: Record<DayKey, DayVerdict> = {};
+    for (const [k, v] of Object.entries(d)) {
+      const pv = parseVerdict(v);
+      if (pv && pv.day === k) out[k] = pv;
+    }
+    return out;
+  },
+});
+
+export const REOPEN_DAYS = 7;
+
+export const missionStartDay = (p: Profile) => dayKey(new Date(p.startDate));
+
+/** Cierra (o re-evalúa) los días pasados de la misión. */
+export function closeLedger(src: Sources, ledger: Record<DayKey, DayVerdict>, today: DayKey): Record<DayKey, DayVerdict> {
+  const start = missionStartDay(src.profile);
+  const reopenFrom = addDays(today, -REOPEN_DAYS);
+  const next = { ...ledger };
+  for (const k of Object.keys(next)) if (k < start || k >= today) delete next[k];
+  for (let d = start; d < today; d = addDays(d, 1)) {
+    if (next[d] && d < reopenFrom) continue;
+    next[d] = evaluateDay(factsFor(d, src));
+  }
+  return next;
+}
+
+export function syncLedger(today: DayKey = dayKey()) {
+  const profile = profileStore.get();
+  if (!profile) return;
+  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get() };
+  const cur = ledgerStore.get();
+  const next = closeLedger(src, cur, today);
+  if (JSON.stringify(next) !== JSON.stringify(cur)) ledgerStore.set(next);
+}
+
+/** Disciplina en vivo: veredicto provisorio de hoy + racha. */
+export function useDiscipline(today: DayKey = dayKey()) {
+  const profile = useStore(profileStore);
+  const weights = useStore(weightsStore);
+  const days = useStore(daysStore);
+  const runs = useStore(runsStore);
+  const ledger = useStore(ledgerStore);
+  if (!profile) return null;
+  const src = { profile, weights, days, runs };
+  const todayVerdict = evaluateDay(factsFor(today, src));
+  const streak = computeStreak(ledger, today, todayVerdict, missionStartDay(profile));
+  const yesterday = ledger[addDays(today, -1)] ?? null;
+  return { ledger, todayVerdict, streak, yesterday, src };
+}
