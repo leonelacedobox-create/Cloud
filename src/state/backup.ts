@@ -2,6 +2,7 @@ import { APP_CAMPAIGN, APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app'
 import { mergeCampaigns, type CampaignLog } from '@/core/campaign/campaign';
 import { autoDay, autoKey, autoPlan, isAutoKey, isSosKey, isWeekly, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
 import { createStore } from '@/core/store/store';
+import { simActive } from './simFlag';
 import { buildBackup, checkSum, type Backup } from '@/core/backup/backup';
 import { itemsMismatch } from '@/core/backup/contents';
 import { mergeById, mergeCravings, mergeDays, mergePhotos, mergePhrases, mergeRecord, mergeWeights } from '@/core/backup/merge';
@@ -43,7 +44,7 @@ import { uiStore } from './ui';
 import { weightsStore, type WeightEntry } from './weights';
 
 /** Todos los stores que entran en un respaldo, explícitos (no depende de qué módulos ya se cargaron). */
-const STORES: Record<string, PersistedStore<unknown>> = {
+export const STORES: Record<string, PersistedStore<unknown>> = {
   profile: profileStore,
   weights: weightsStore,
   runs: runsStore,
@@ -145,14 +146,20 @@ export interface Snapshot {
 }
 
 export type ApplyOutcome = { ok: true } | { ok: false; error: string };
-export type Done = { kind: 'import' | 'merge' | 'undo'; counts: ImportCounts };
+export type Done = { kind: 'import' | 'merge' | 'undo' | 'sim-on' | 'sim-off'; counts: ImportCounts };
+const DONE_KINDS: readonly Done['kind'][] = ['import', 'merge', 'undo', 'sim-on', 'sim-off'];
 
-function replaceAndReload(b: Backup, plan: ImportPlan, done: Done, reload: () => void): ApplyOutcome {
+/**
+ * Reemplaza todo por `b` y recarga. `between` corre después de escribir y antes de recargar (marcas que tienen que
+ * quedar en la misma operación, como la de simulación).
+ */
+export function replaceAndReload(b: Backup, plan: ImportPlan, done: Done, reload: () => void, between?: (s: StorageLike) => void): ApplyOutcome {
   const storage = getLocalStorage();
   if (!storage) return { ok: false, error: 'Almacenamiento no disponible.' };
   flushAllStores();
   const res = applyReplace(storage, b, plan);
   if (!res.ok) return res;
+  between?.(storage);
   // Releer de disco cancela escrituras pendientes: nada pisa lo importado antes de recargar.
   Object.values(STORES).forEach((s) => s.reload());
   try {
@@ -164,7 +171,7 @@ function replaceAndReload(b: Backup, plan: ImportPlan, done: Done, reload: () =>
   return { ok: true };
 }
 
-const reloadPage = () => location.reload();
+export const reloadPage = () => location.reload();
 
 /**
  * De dónde sale un respaldo: localStorage, salvo los stores cuya última escritura falló (cuota llena), que salen de
@@ -179,7 +186,7 @@ export function backupSource(base: StorageLike, stores: readonly Pick<PersistedS
 
 /** Una clave ilegible en disco sale de lo que el store tiene en memoria. */
 const fromMemory = (name: string) => STORES[name]?.serialize() ?? null;
-const meta = (now: Date) => ({ app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now, fallback: fromMemory });
+const meta = (now: Date) => ({ app: APP_NAME, version: APP_VERSION, campaign: APP_CAMPAIGN, now, fallback: fromMemory, sim: simActive() });
 
 /** Respaldo completo de lo que hay ahora (incluido lo que no entró en disco). */
 export function currentBackup(now = new Date()): Backup | null {
@@ -189,7 +196,7 @@ export function currentBackup(now = new Date()): Backup | null {
   return buildBackup(backupSource(storage), STORAGE_KEYS, meta(now));
 }
 
-function snapshotNow(storage: StorageLike): Snapshot {
+export function snapshotNow(storage: StorageLike): Snapshot {
   flushAllStores();
   const now = new Date();
   return { at: now.toISOString(), backup: buildBackup(backupSource(storage), STORAGE_KEYS, meta(now)) };
@@ -211,6 +218,7 @@ export function verifyExport(json: string): ExportCheck {
   return problems.length ? { ok: false, problems } : { ok: true };
 }
 const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' } as const;
+const SIM_BLOCK = { ok: false, error: 'Estás en modo simulación: salí antes de importar (lo importado se perdería al salir).' } as const;
 
 /**
  * Reemplaza todo por el respaldo y recarga la app. Nunca durante una carrera.
@@ -219,6 +227,7 @@ const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' }
  */
 export async function applyBackup(b: Backup, plan: ImportPlan, o: { kind?: 'import' | 'merge'; reload?: () => void } = {}): Promise<ApplyOutcome> {
   if (!updateAllowed(runStore.get().status)) return RUN_BLOCK;
+  if (simActive()) return SIM_BLOCK;
   const storage = getLocalStorage();
   if (!storage) return { ok: false, error: 'Almacenamiento no disponible.' };
   const saved = await vaultPut(PRE_IMPORT, snapshotNow(storage));
@@ -245,6 +254,7 @@ export async function preImportInfo(): Promise<{ at: string; counts: ImportCount
 /** Vuelve exactamente a lo que había antes de la última importación. */
 export async function undoImport(reload: () => void = reloadPage): Promise<ApplyOutcome> {
   if (!updateAllowed(runStore.get().status)) return RUN_BLOCK;
+  if (simActive()) return SIM_BLOCK;
   const s = await vaultGet<Snapshot>(PRE_IMPORT);
   if (!s?.backup) return { ok: false, error: 'No hay copia para deshacer.' };
   const plan = planImport(s.backup, importTargets(), { requireProfile: false });
@@ -262,7 +272,7 @@ export function consumeImported(): Done | null {
     if (!raw) return null;
     sessionStorage.removeItem(DONE_KEY);
     const d = JSON.parse(raw) as Partial<Done>;
-    return d && (d.kind === 'import' || d.kind === 'merge' || d.kind === 'undo') && d.counts ? (d as Done) : null;
+    return d && d.kind && DONE_KINDS.includes(d.kind) && d.counts ? (d as Done) : null;
   } catch {
     return null;
   }
@@ -278,7 +288,8 @@ const bump = () => vaultTick.set((n) => n + 1);
  * Protege contra errores propios o datos rotos, no contra perder el teléfono.
  */
 export async function autoSnapshot(today: string = dayKey(), o: { force?: boolean } = {}): Promise<string | null> {
-  if (profileStore.get() === null || !updateAllowed(runStore.get().status)) return null;
+  // en simulación las copias serían de datos de prueba y rotarían afuera a las reales
+  if (profileStore.get() === null || !updateAllowed(runStore.get().status) || simActive()) return null;
   const storage = getLocalStorage();
   if (!storage) return null;
   const keys = await vaultKeys();
@@ -330,7 +341,7 @@ export function scheduleEmergencyCopy(onSaved: (first: boolean) => void): void {
 
 export async function emergencyCopy(session = SESSION): Promise<boolean> {
   const storage = getLocalStorage();
-  if (!storage || profileStore.get() === null) return false;
+  if (!storage || profileStore.get() === null || simActive()) return false;
   if (!(await vaultPut(sosKey(session), snapshotNow(storage)))) return false;
   await Promise.all(sosRemove(await vaultKeys()).map((k) => vaultDel(k)));
   bump();

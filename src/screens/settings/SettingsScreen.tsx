@@ -19,6 +19,7 @@ import { AuditPanel } from './AuditPanel';
 import { StoragePanel } from './StoragePanel';
 import { SystemDiagnostics } from './SystemDiagnostics';
 import { ChangesPanel } from './ChangesPanel';
+import { SimPanel } from './SimPanel';
 
 export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
   return (
@@ -40,6 +41,7 @@ export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
       <BackupPanel />
       <AuditPanel />
       <StoragePanel />
+      <SimPanel />
       <ChangesPanel />
       <SystemDiagnostics boot={boot} />
     </Screen>

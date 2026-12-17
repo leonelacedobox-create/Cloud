@@ -3,6 +3,8 @@ import { APP_NAME } from '@/config/app';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { ImportAction } from '@/screens/settings/ImportAction';
+import { enterSim } from '@/state/sim';
+import { SIM_DAYS } from '@/core/sim/generate';
 import { Field } from '@/components/ui/Field';
 import { BioFields, emptyBioDraft, parseBio } from '@/components/mission/BioFields';
 import { PlanPanel } from '@/components/mission/PlanPanel';
@@ -144,6 +146,7 @@ export function OnboardingScreen() {
       </HudFrame>
 
       {step === 0 && <ImportAction className="mt-3">Tengo un respaldo · restaurar</ImportAction>}
+      {step === 0 && <SimStart />}
 
       <div className="mt-auto flex gap-3 pb-4">
         {step > 0 && (
@@ -162,5 +165,23 @@ export function OnboardingScreen() {
         )}
       </div>
     </div>
+  );
+}
+
+/** Ver la app andando antes de comprometerse: campaña de prueba; al salir vuelve a esta pantalla. */
+function SimStart() {
+  const [err, setErr] = useState<string | null>(null);
+  const go = async () => {
+    setErr(null);
+    const r = await enterSim();
+    if (!r.ok) setErr(r.error);
+  };
+  return (
+    <>
+      <Button className="mt-3" tone="ghost" onClick={go}>
+        Probar con datos de prueba · {SIM_DAYS} días
+      </Button>
+      <div role="status">{err && <p className="mt-2 text-xs font-bold uppercase tracking-[0.1em] text-alert">✕ {err}</p>}</div>
+    </>
   );
 }

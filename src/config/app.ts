@@ -34,4 +34,6 @@ export const STORAGE_KEYS = {
   caffeine: `${STORAGE_PREFIX}caffeine`,
   pains: `${STORAGE_PREFIX}pains`,
   gallery: `${STORAGE_PREFIX}gallery`,
+  /** modo simulación activo (los datos reales esperan en la bóveda) */
+  sim: `${STORAGE_PREFIX}sim`,
 } as const;

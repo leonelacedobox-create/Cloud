@@ -43,6 +43,7 @@ export function parseBackup(text: string): ParsedBackup {
       keys: raw.keys,
       ...(isObj(raw.items) ? { items: cleanItems(raw.items) } : {}),
       ...(typeof raw.sum === 'string' ? { sum: raw.sum } : {}),
+      ...(raw.sim === true ? { sim: true as const } : {}),
     }),
   };
 }
@@ -154,6 +155,7 @@ export function planImport(b: Backup, targets: readonly StoreTarget[], o: { requ
   const warnings: string[] = [];
   const unknown = Object.keys(b.keys).filter((k) => !known.has(k) && !(BACKUP_EXCLUDE as readonly string[]).includes(k));
   if (unknown.length) warnings.push(`Se ignoran claves desconocidas: ${unknown.join(', ')}.`);
+  if (b.sim) warnings.push('Es un respaldo del modo simulación: son datos de prueba, no tu campaña.');
   const from = { version: b.version, campaign: b.campaign ?? 1 };
   if (o.app && b.version && compareApp(from, o.app) > 0) {
     warnings.push(`Viene de una versión más nueva de la app (C${from.campaign} · v${from.version}): lo que esta no conoce se ignora.`);

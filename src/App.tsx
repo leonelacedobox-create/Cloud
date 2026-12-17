@@ -34,6 +34,7 @@ import { FocusHost } from '@/components/focus/FocusHost';
 import { Toaster } from '@/components/notify/Toaster';
 import { RoutineHost } from '@/components/training/RoutineHost';
 import { RedZoneStrip } from '@/components/mission/RedZoneStrip';
+import { SimStrip } from '@/components/sim/SimStrip';
 import { useNow } from '@/core/time/useNow';
 import { useToday } from '@/core/time/useToday';
 
@@ -79,7 +80,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
 
   if (!profile) {
     return (
-      <AppShell top={<StatusBar />}>
+      <AppShell top={<><StatusBar /><SimStrip onboarding /></>}>
         <Suspense fallback={<ScreenFallback />}>
           <OnboardingScreen />
         </Suspense>
@@ -89,7 +90,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
   }
 
   return (
-    <AppShell top={<><StatusBar bell /><RedZoneStrip /></>} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
+    <AppShell top={<><StatusBar bell /><SimStrip /><RedZoneStrip /></>} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
       {tab === 'hud' && <HudScreen />}
       {tab === 'run' && <RunScreen />}
       <Suspense fallback={<ScreenFallback />}>

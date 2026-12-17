@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.85 | Modo simulación: campaña de prueba de 42 días generada con semilla, datos reales a salvo en la bóveda y de vuelta exactos al salir, franja fija, copias pausadas, exportación marcada e importación bloqueada; también desde el alta |
 | 0.0.84 | Historial de cambios dentro de la app: registro por campaña con búsqueda, lo nuevo de la última actualización marcado y aviso único al actualizar con cuántos cambios trae |
 | 0.0.83 | Auto-snapshot local: retención de 3 días + 1 por semana durante 4 semanas, copia al cambiar el día con la app abierta, guardar copia ahora, copias dañadas marcadas y aviso sin bóveda |
 | 0.0.82 | Importar con validación: huella íntegra o no, conteos por sección, confirmación si el archivo se tocó, avisos de app más nueva y fecha futura, filas de C2 en la tabla |

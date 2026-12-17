@@ -13,6 +13,7 @@ import { notify } from '@/state/notify';
 import { autoSnapshotIfNewDay, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
 import { registerCampaign } from '@/state/campaign';
 import { checkWhatsNew } from '@/state/changes';
+import { tidySim } from '@/state/sim';
 import { profileStore } from '@/state/profile';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
@@ -45,7 +46,15 @@ startFocusWatch();
 
 // Recarga posterior a importar un respaldo (o a deshacerlo): confirmar qué quedó.
 const done = consumeImported();
-if (done) {
+if (done?.kind === 'sim-on' || done?.kind === 'sim-off') {
+  setTab('hud');
+  const { weights, runs, days } = done.counts;
+  notify(
+    done.kind === 'sim-on'
+      ? { tone: 'active', title: 'Modo simulación', body: `Campaña de prueba cargada: ${weights} pesajes · ${runs} carreras · ${days} días. Tus datos reales esperan en el teléfono: salí desde la franja de arriba.` }
+      : { log: true, tone: 'ok', title: 'Simulación terminada', body: `Volvieron tus datos reales: ${weights} pesajes · ${runs} carreras · ${days} días.` },
+  );
+} else if (done) {
   setTab('hud');
   const { weights, runs, days } = done.counts;
   const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
@@ -72,6 +81,9 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker(trackServiceWorker);
+
+// Fuera de simulación, la copia de los datos reales que la sostenía ya no hace falta.
+setTimeout(() => void tidySim(), 6000);
 
 // Novedades de la versión: una vez por actualización, después de los avisos del arranque.
 setTimeout(() => void checkWhatsNew(prevBootVersion), 2500);

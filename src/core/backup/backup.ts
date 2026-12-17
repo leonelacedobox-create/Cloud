@@ -5,7 +5,7 @@ export const BACKUP_FORMAT = 'deficit-os-backup';
 export const BACKUP_SCHEMA = 1;
 
 /** Claves que no se respaldan: estado efímero del dispositivo. */
-export const BACKUP_EXCLUDE = ['boot', 'activeRun', 'activeRoutine'] as const;
+export const BACKUP_EXCLUDE = ['boot', 'activeRun', 'activeRoutine', 'sim'] as const;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
@@ -21,6 +21,8 @@ export interface Backup {
   items?: Record<string, number>;
   /** huella de `keys` (desde v0.0.81): si no coincide, el archivo se tocó o llegó cortado */
   sum?: string;
+  /** exportado en modo simulación: datos de prueba (desde v0.0.85) */
+  sim?: true;
 }
 
 /**
@@ -104,6 +106,8 @@ export interface BuildMeta {
   now: Date;
   /** Texto de reemplazo para una clave ilegible en disco (lo que el store tiene en memoria). */
   fallback?: (name: string) => string | null;
+  /** la app está en modo simulación */
+  sim?: boolean;
 }
 
 /** Arma el respaldo leyendo las claves conocidas del almacenamiento. */
@@ -140,11 +144,13 @@ export function buildBackup(storage: StorageLike, keys: Readonly<Record<string, 
     keys: out,
     items,
     sum: backupSum(out),
+    ...(meta.sim ? { sim: true as const } : {}),
   };
 }
 
 /** Nombre del archivo: día y, si se da, hora (dos exportaciones el mismo día no se pisan). */
-export const backupFilename = (day: string, hhmm?: string) => `deficit-os-respaldo-${day}${hhmm ? `-${hhmm.replace(':', '')}` : ''}.json`;
+export const backupFilename = (day: string, hhmm?: string, sim = false) =>
+  `deficit-os-${sim ? 'simulacion' : 'respaldo'}-${day}${hhmm ? `-${hhmm.replace(':', '')}` : ''}.json`;
 
 /** Días sin exportar a partir de los cuales el respaldo está vencido. */
 export const BACKUP_STALE_DAYS = 7;

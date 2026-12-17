@@ -34,7 +34,7 @@ export function BackupPanel() {
     const json = JSON.stringify(b);
     const check = verifyExport(json);
     const blob = new Blob([json], { type: 'application/json' });
-    const name = backupFilename(dayKey(now), hhmm(now));
+    const name = backupFilename(dayKey(now), hhmm(now), b.sim === true);
     const file = new File([blob], name, { type: 'application/json' });
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     let how = 'Descargado';

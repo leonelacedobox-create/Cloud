@@ -96,6 +96,13 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Modo simulación** (C2 v0.0.85): Ajustes → *Modo simulación* (o *Probar con datos de prueba* en el alta) guarda los
+  datos reales en la bóveda (`sim:real`, verificada por huella), carga una campaña de prueba de 42 días generada con
+  semilla (`src/core/sim/generate.ts`: pesajes, comidas con días fallados, carreras GPS con ruta y splits, manuales,
+  intervalos, fuerza, sesiones, medidas, cafeína, dolores, antojos; ids con prefijo `sim-`) y marca `dos:sim` antes de
+  escribir. Ajustes, frases, atajos y campaña siguen siendo los del operador. Franja fija «Simulación · datos de
+  prueba»; copias automáticas pausadas; exportar marca el archivo (`sim: true`, `deficit-os-simulacion-…`); importar
+  queda bloqueado. Al salir vuelven exactos los datos reales y lo cargado se descarta.
 - **Registro de cambios** (C2 v0.0.84): `CHANGELOG.md` entra como texto en un pedazo aparte (precacheado) y se lee con
   `parseChangelog` (`src/core/changes/`). Ajustes → *Registro de cambios*: versión instalada, búsqueda sin tildes, por
   campaña, de a 8 y con *Nuevo* en lo que trajo la última actualización. Al arrancar una versión nueva avisa una vez
