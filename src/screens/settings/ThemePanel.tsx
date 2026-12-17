@@ -17,7 +17,8 @@ const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: 
 
 /** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
-  const { theme, uiScale, vision, nightAuto, nightRed, bedAt, accent, textSize } = useStore(settingsStore);
+  const { theme, uiScale, vision, nightAuto, nightRed, bedAt, accent, textSize, motion } = useStore(settingsStore);
+  const sysReduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const live = useReadable(visionStore);
   const win = nightWindow(bedAt);
   const liveLabel = VISION_MODES.find((m) => m.value === live)?.label ?? live;
@@ -38,6 +39,12 @@ export function ThemePanel() {
         <p className="text-[0.5625rem] uppercase tracking-[0.2em] text-dim">Rótulo chico · mínimo {TEXT_SIZES.find((t) => t.value === textSize)?.min} px</p>
         <p className="text-xs uppercase tracking-[0.12em] text-ink">Texto de detalle: así se leen las tarjetas.</p>
       </div>
+      <Toggle
+        label="Animaciones de estado"
+        hint={sysReduce ? 'Tu sistema pide reducir movimiento: quedan apagadas igual.' : 'Un número que cambia, una alerta nueva, una meta cumplida. Cortas y una sola vez.'}
+        on={motion && !sysReduce}
+        onChange={(v) => setSetting('motion', v)}
+      />
       <p className="mb-1 hud-label">Tema</p>
       <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
         {THEMES.map((t) => {

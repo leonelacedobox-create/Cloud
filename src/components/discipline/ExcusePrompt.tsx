@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
+import { FreshAlert } from '@/components/ui/Changed';
 import { excuseLog, pendingExcuse } from '@/core/discipline/excuses';
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { useStore } from '@/core/storage/persisted';
@@ -24,7 +25,7 @@ export function ExcusePrompt() {
     notify({ key: 'excuse', tone: 'active', title: 'Excusa registrada', body: 'Queda en el historial. Que no se repita.', quiet: true });
   };
   return (
-    <section data-keep-color aria-label={`Excusa del ${fmtDay(p.day)}`} className="border border-alert bg-panel p-3">
+    <FreshAlert fresh={`excuse:${p.day}`} data-keep-color aria-label={`Excusa del ${fmtDay(p.day)}`} className="border border-alert bg-panel p-3">
       <p className="text-xs font-black uppercase tracking-[0.2em] text-alert">✘ Día fallado · {fmtDay(p.day)}</p>
       <p className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-ink">
         {p.reasons.map((r) => REASON_TEXT[r]).join(' · ')} · +{p.penaltyKm.toFixed(1).replace('.', ',')} km{p.shield ? ' (escudo ×2)' : ''}
@@ -48,6 +49,6 @@ export function ExcusePrompt() {
           Registrar
         </Button>
       </div>
-    </section>
+    </FreshAlert>
   );
 }

@@ -36,6 +36,11 @@
   --animate-drain: drain linear forwards;
   --animate-pop: pop 280ms cubic-bezier(0.3, 1.6, 0.5, 1);
   --animate-card: card-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  /* cambios de estado: cortos y una sola vez */
+  --animate-tick: tick 320ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  --animate-flash: flash 700ms ease-out backwards;
+  --animate-ring: ring 900ms ease-out backwards;
+  --animate-alert-in: alert-in 380ms linear backwards;
   @keyframes pop {
     0% { transform: scale(0.4); }
     60% { transform: scale(1.18); }
@@ -59,6 +64,26 @@
   /* opacidad y no visibility: Chrome la anima en el compositor; visibility recalculaba estilos 60 veces por segundo */
   @keyframes blink {
     to { opacity: 0; }
+  }
+  /* valor nuevo: cae 3 px desde arriba y se enciende */
+  @keyframes tick {
+    from { opacity: 0.35; transform: translateY(-3px); }
+  }
+  /* fondo teñido del color del texto que se apaga */
+  @keyframes flash {
+    from { background-color: color-mix(in srgb, currentColor 24%, transparent); }
+  }
+  /* meta cumplida: anillo verde que se disuelve */
+  @keyframes ring {
+    from { box-shadow: 0 0 0 3px var(--color-ok); }
+    to { box-shadow: 0 0 0 0 transparent; }
+  }
+  /* alerta nueva: interferencia breve, dos sacudidas de pocos px */
+  @keyframes alert-in {
+    0% { opacity: 0; transform: translateX(-5px); }
+    25% { opacity: 1; transform: translateX(3px); }
+    50% { transform: translateX(-2px); }
+    75% { transform: translateX(1px); }
   }
 }
 
@@ -241,6 +266,18 @@ html[data-vision='solar'][data-inactive] main [data-hud-module] {
     animation: none !important;
     transition: none !important;
   }
+}
+/* alerta nueva (primera vez en la sesión): fuera de capas para ganarle a la entrada escalonada de la pantalla */
+[data-fresh-alert] {
+  animation: var(--animate-alert-in);
+}
+
+/* Ajustes → Apariencia → Animaciones apagadas: lo mismo, a pedido */
+html[data-motion='off'] *,
+html[data-motion='off'] *::before,
+html[data-motion='off'] *::after {
+  animation: none !important;
+  transition: none !important;
 }
 
 /* ── Leaflet en modo oscuro ── */

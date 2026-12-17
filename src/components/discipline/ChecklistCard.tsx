@@ -1,4 +1,5 @@
 import { HudFrame } from '@/components/hud/HudFrame';
+import { Changed } from '@/components/ui/Changed';
 import { checklist, waterGoalMl } from '@/core/discipline/checklist';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
@@ -32,12 +33,9 @@ export function ChecklistCard() {
       <ul>
         {items.map((it) => (
           <li key={it.id} className="flex min-h-14 items-center gap-3 border-b border-line py-2 last:border-b-0">
-            <span
-              key={it.done ? 'y' : 'n'}
-              className={`flex size-7 shrink-0 items-center justify-center border text-xs font-bold ${it.done ? 'animate-pop border-ok bg-ok text-void' : 'border-alert text-alert'}`}
-            >
+            <Changed value={it.done} anim="pop" className={`flex size-7 shrink-0 items-center justify-center border text-xs font-bold transition-colors ${it.done ? 'border-ok bg-ok text-void' : 'border-alert text-alert'}`}>
               {it.done ? '✔' : '✘'}
-            </span>
+            </Changed>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold uppercase tracking-[0.15em]">{it.label}</span>
               <span className={`block text-[0.625rem] uppercase tracking-[0.12em] ${it.done ? 'text-ok' : 'text-dim'}`}>{it.detail}</span>

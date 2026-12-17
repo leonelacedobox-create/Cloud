@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.79 | Animaciones sutiles de estado: el número que cambia cae y se enciende, la línea del reporte destella, el sello del día salta (anillo verde al cumplir), los acentos se funden y la alerta nueva entra con interferencia una sola vez; nada se anima al cambiar de pestaña, y se apagan en Ajustes o con «reducir movimiento» del sistema |
 | 0.0.78 | Salto rápido por fecha: atajos (hoy, ayer, −7 d, −30 d, inicio), fecha escrita a mano («ayer», «3/11», «hace 10», «lunes») o el almanaque del teléfono; el detalle del día se recorre con anterior/siguiente (o ← →) y el reporte de campo del HUD lleva directo al calendario |
 | 0.0.77 | Filtros en el historial: orden (nuevas, viejas, largas, rápidas) y filtros por período, distancia, tipo, terreno, clima y notas, con totales del recorte y recordados entre visitas; el selector de vista del historial ya no parte «Calendario» a 320 px |
 | 0.0.76 | Calendario mensual: vista en el Historial con cada día marcado por su veredicto (✓/✕, se lee también en gris), km corridos y pesaje, resumen del mes y detalle del día con su reporte de campo y sus carreras |

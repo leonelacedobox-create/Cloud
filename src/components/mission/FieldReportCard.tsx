@@ -63,7 +63,7 @@ export function FieldReportCard() {
           />
         )}
         <div className={yesterdayOk ? 'mt-3' : ''}>
-          <ReportBody rep={rep} date={date} streak={r.streak} live={view === 'today'} />
+          <ReportBody key={r.day} rep={rep} date={date} streak={r.streak} live={view === 'today'} />
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2">

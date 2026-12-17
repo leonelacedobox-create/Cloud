@@ -81,6 +81,8 @@ export interface Settings {
   textSize: TextSize;
   /** pasa solo a nocturno desde 1 h antes de acostarse hasta las 6:30 */
   nightAuto: boolean;
+  /** animaciones de cambio de estado (se apagan igual si el sistema pide reducir movimiento) */
+  motion: boolean;
   /** visión nocturna: todo en rojo (solo cuando el nocturno está activo) */
   nightRed: boolean;
   /** banner de misión del HUD (la imagen va con las fotos) */
@@ -164,6 +166,7 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: 'theme',
   textSize: 'normal',
   nightAuto: false,
+  motion: true,
   nightRed: false,
   bannerShow: true,
   bannerTitle: '',

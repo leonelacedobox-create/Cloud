@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { Changed } from '@/components/ui/Changed';
 import { activeZones } from '@/core/body/pain';
 import { dayMg, DAILY_MAX_MG } from '@/core/body/caffeine';
 import { fmtSleepH, SLEEP_GOAL_H, SLEEP_Q_LABEL } from '@/core/body/sleep';
@@ -131,13 +132,13 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
             type="button"
             onClick={() => jumpTo(id)}
             data-tile={id}
-            className={`flex min-h-[4.5rem] min-w-0 flex-col items-start justify-between border border-l-4 border-line bg-panel px-2.5 py-2 text-left active:bg-void ${EDGE[t.tone]}`}
+            className={`flex min-h-[4.5rem] min-w-0 flex-col items-start justify-between border border-l-4 border-line bg-panel px-2.5 py-2 text-left transition-colors duration-500 active:bg-void ${EDGE[t.tone]}`}
           >
             <span className="hud-label truncate">{TILE_LABEL[id]}</span>
-            <span className={`whitespace-nowrap text-2xl font-black leading-none tabular-nums ${TONE[t.tone]}`}>
+            <Changed value={t.value} className={`whitespace-nowrap text-2xl font-black leading-none tabular-nums transition-colors duration-500 ${TONE[t.tone]}`}>
               {t.value}
               {t.unit && <span className="ml-1 text-[0.625rem] font-bold uppercase tracking-[0.1em] text-dim">{t.unit}</span>}
-            </span>
+            </Changed>
             <span className="max-w-full truncate text-[0.625rem] uppercase tracking-[0.08em] text-dim">{t.sub}</span>
           </button>
         );

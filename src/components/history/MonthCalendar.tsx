@@ -88,7 +88,7 @@ function DaySheet({ day, min, onClose, onOpen }: { day: DayKey; min: DayKey; onC
             Siguiente ›
           </button>
         </div>
-        {r ? <ReportBody rep={r.report} date={fmtDay(day)} live={day === today} /> : <p className="text-xs uppercase tracking-[0.12em] text-dim">Antes de la misión: sin veredicto.</p>}
+        {r ? <ReportBody key={day} rep={r.report} date={fmtDay(day)} live={day === today} /> : <p className="text-xs uppercase tracking-[0.12em] text-dim">Antes de la misión: sin veredicto.</p>}
         {list.length > 0 && (
           <div className="mt-4">
             <p className="hud-label">Carreras del día</p>

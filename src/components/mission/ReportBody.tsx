@@ -1,3 +1,4 @@
+import { Changed } from '@/components/ui/Changed';
 import type { FieldReport, ReportStatus, ReportTone } from '@/core/report/fieldReport';
 
 export const REPORT_BADGE: Record<ReportStatus, string> = { ok: 'Cumplido', fail: 'Perdido', risk: 'Zona roja', open: 'En curso', void: 'Sin datos' };
@@ -19,7 +20,9 @@ export function ReportBody({ rep, date, streak, live }: { rep: FieldReport; date
         <span className="text-[0.625rem] font-bold uppercase tracking-[0.15em] text-dim">
           {rep.title} · {date}
         </span>
-        <span className={`border px-1.5 py-0.5 text-[0.625rem] font-black uppercase tracking-[0.15em] ${BADGE_TONE[rep.status]}`}>{REPORT_BADGE[rep.status]}</span>
+        <Changed value={rep.status} anim={rep.status === 'ok' ? 'ring' : 'pop'} className={`border px-1.5 py-0.5 text-[0.625rem] font-black uppercase tracking-[0.15em] ${BADGE_TONE[rep.status]}`}>
+          {REPORT_BADGE[rep.status]}
+        </Changed>
       </div>
       <p className={`mt-2 text-sm font-bold leading-snug ${rep.status === 'ok' ? 'text-ok' : rep.status === 'fail' || rep.status === 'risk' ? 'text-alert' : 'text-ink'}`}>{rep.headline}</p>
 
@@ -27,15 +30,19 @@ export function ReportBody({ rep, date, streak, live }: { rep: FieldReport; date
         {rep.lines.map((l) => (
           <div key={l.id} className="flex min-h-9 items-baseline justify-between gap-3 border-b border-line py-1.5" data-report-line={l.id}>
             <dt className="shrink-0 text-[0.625rem] uppercase tracking-[0.15em] text-dim">{l.label}</dt>
-            <dd className={`min-w-0 text-right text-xs font-bold tabular-nums ${TONE[l.tone]}`}>{l.value}</dd>
+            <dd className={`min-w-0 text-right text-xs font-bold tabular-nums ${TONE[l.tone]}`}>
+              <Changed value={l.value} anim="flash">
+                {l.value}
+              </Changed>
+            </dd>
           </div>
         ))}
       </dl>
 
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 text-[0.625rem] font-bold uppercase tracking-[0.15em]">
-        <span className={rep.score.done === rep.score.total ? 'text-ok' : rep.score.done >= 3 ? 'text-active' : 'text-alert'}>
+        <Changed value={rep.score.done} className={rep.score.done === rep.score.total ? 'text-ok' : rep.score.done >= 3 ? 'text-active' : 'text-alert'}>
           Objetivos {rep.score.done}/{rep.score.total}
-        </span>
+        </Changed>
         {streak !== undefined && <span className={streak > 0 ? 'text-ok' : 'text-dim'}>Racha {streak} d</span>}
         {rep.penaltyKm > 0 && (
           <span className="text-alert" data-report-debt>
