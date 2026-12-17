@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.5 | Cuenta regresiva de pesaje: hora fija configurable en Ajustes (por defecto 07:30), módulo del HUD con lo que falta (ámbar), vencido (rojo, con botón para registrar) o hecho (verde, próximo mañana); alerta diaria una sola vez por día cuando se pasa la hora sin pesaje, también en la bitácora |
 | 0.0.4 | Calculadora de deuda calórica: el exceso del día se traduce en km de trote y minutos a tu ritmo habitual (promedio de tus últimas carreras, o 7:00/km si no hay); calculadora «antes de comerlo» en el presupuesto calórico con atajos de 150 a 800 kcal |
 | 0.0.3 | Modo Zona Roja: con el peso por encima de la curva ideal, franja fija en todas las pantallas, cartel permanente en el HUD (no se oculta) y acentos críticos en toda la interfaz (navegación, botones y marco rojo); desde +2 kg pasa a crítica |
 | 0.0.2 | Índice de Disciplina (ID): % en vivo de días cumplidos sobre días fallados (toda la misión, últimos 30 días y campaña), con variación contra ayer y tono verde/ámbar/rojo; nuevo módulo del HUD; hoja de ruta de la campaña 2 en docs/ROADMAP-C2.md |

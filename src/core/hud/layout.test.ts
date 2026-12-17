@@ -12,10 +12,11 @@ describe('disposición del HUD', () => {
     const l = parseHudLayout({ order: ['chart', 'chart', 'nope', 'deviation', 'operator'], hidden: [] });
     expect(l.order).toHaveLength(DEFAULT_ORDER.length);
     expect(new Set(l.order).size).toBe(DEFAULT_ORDER.length);
-    // chart primero (elegido); predictor y los demás faltantes van tras su vecino anterior del orden por defecto
+    // chart primero (elegido); pesaje y los demás faltantes van tras su vecino anterior del orden por defecto
     expect(l.order[0]).toBe('chart');
     expect(l.order[1]).toBe('deviation');
-    expect(l.order.indexOf('predictor')).toBe(l.order.indexOf('deviation') + 1);
+    expect(l.order.indexOf('weighin')).toBe(l.order.indexOf('deviation') + 1);
+    expect(l.order.indexOf('predictor')).toBe(l.order.indexOf('weighin') + 1);
     expect(l.order.at(-1)).toBe('operator');
   });
 
@@ -35,10 +36,10 @@ describe('disposición del HUD', () => {
   });
 
   it('mover sube/baja una posición y respeta los bordes', () => {
-    const up = moveModule(DEFAULT_LAYOUT, 'predictor', -1);
-    expect(up.order.slice(0, 2)).toEqual(['predictor', 'deviation']);
-    expect(moveModule(up, 'predictor', -1)).toBe(up);
+    const up = moveModule(DEFAULT_LAYOUT, 'weighin', -1);
+    expect(up.order.slice(0, 2)).toEqual(['weighin', 'deviation']);
+    expect(moveModule(up, 'weighin', -1)).toBe(up);
     expect(moveModule(DEFAULT_LAYOUT, 'operator', 1)).toBe(DEFAULT_LAYOUT);
-    expect(isDefaultLayout(moveModule(up, 'predictor', 1))).toBe(true);
+    expect(isDefaultLayout(moveModule(up, 'weighin', 1))).toBe(true);
   });
 });

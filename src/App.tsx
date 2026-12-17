@@ -21,6 +21,7 @@ import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { syncLedger } from '@/state/ledger';
 import { useEventWatcher } from '@/state/events';
+import { useWeighAlert } from '@/state/weighIn';
 import { useTapSound } from '@/components/feedback/useTapSound';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
 import { Toaster } from '@/components/notify/Toaster';
@@ -45,6 +46,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
   }, [today, profile, weights, days, runs, strength]);
 
   useEventWatcher();
+  useWeighAlert();
   useTapSound();
   const onboarded = !!profile;
   useEffect(() => {

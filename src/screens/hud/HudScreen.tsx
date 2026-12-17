@@ -15,6 +15,7 @@ import { Screen } from '@/components/layout/Screen';
 import { DeviationCard } from '@/components/mission/DeviationCard';
 import { PredictorCard } from '@/components/mission/PredictorCard';
 import { ScenarioCard } from '@/components/mission/ScenarioCard';
+import { WeighCountdownCard } from '@/components/mission/WeighCountdownCard';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -40,6 +41,7 @@ export function HudScreen() {
 
   const modules: Record<HudModuleId, () => ReactNode> = {
     deviation: () => <DeviationCard m={m} />,
+    weighin: () => <WeighCountdownCard />,
     predictor: () => !m.accomplished && <PredictorCard m={m} />,
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,
     budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),

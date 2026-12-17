@@ -5,6 +5,7 @@ import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
+import { DEFAULT_WEIGH_AT, parseHHMM } from '@/core/mission/weighIn';
 import { isCardFormat, type CardFormat } from '@/core/share/format';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
@@ -38,6 +39,10 @@ export interface Settings {
   hudLayout: HudLayout;
   /** logros (ascensos, rachas, desafíos) directo a la bitácora, sin saltar en pantalla; los fallos siempre saltan */
   quietWins: boolean;
+  /** hora del pesaje diario (HH:MM) */
+  weighAt: string;
+  /** alerta diaria cuando se vence el pesaje */
+  weighAlert: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -59,6 +64,8 @@ export const DEFAULT_SETTINGS: Settings = {
   cardFormat: 'post',
   hudLayout: DEFAULT_LAYOUT,
   quietWins: false,
+  weighAt: DEFAULT_WEIGH_AT,
+  weighAlert: true,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -80,6 +87,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.uiScale = isUiScale(r.uiScale) ? r.uiScale : 100;
     out.cardFormat = isCardFormat(r.cardFormat) ? r.cardFormat : 'post';
     out.hudLayout = parseHudLayout(r.hudLayout);
+    out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
