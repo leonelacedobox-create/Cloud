@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.13 | Proyección a 30, 60 y 90 días: peso estimado con la recta de tus pesajes de las últimas 2 semanas contra el que exige el plan, con la brecha en kg y ritmo real vs. exigido en kg/semana; nuevo módulo del HUD |
 | 0.0.12 | Historial de excusas: el HUD pide escribir la excusa de cada día fallado de la última semana (máx. 140 caracteres, no se cierra sin escribirla); Historial → Análisis muestra cada fallo con motivo, castigo y excusa, y el motivo que más se repite; la excusa viaja en el respaldo y se combina |
 | 0.0.11 | Alerta de inactividad: más de 48 h sin carrera ni sesión de fuerza pone la app en estado OPERADOR INACTIVO (HUD en gris salvo las alertas, marca en la barra superior y cartel con «Correr ahora»); aviso previo desde las 36 h |
 | 0.0.10 | Relación cintura/altura: índice con la última cintura y tu altura, banda de riesgo (saludable bajo 0,50, alto desde 0,60), cm que sobran para la meta, escala de colores y progreso desde la primera medición; en Peso y como módulo del HUD |

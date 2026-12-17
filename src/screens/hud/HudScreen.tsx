@@ -22,6 +22,7 @@ import { WhtrCard } from '@/components/body/WhtrCard';
 import { ExcusePrompt } from '@/components/discipline/ExcusePrompt';
 import { InactiveBanner } from '@/components/discipline/InactiveBanner';
 import { useInactivity } from '@/state/inactivity';
+import { ProjectionCard } from '@/components/mission/ProjectionCard';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -50,6 +51,7 @@ export function HudScreen() {
     deviation: () => <DeviationCard m={m} />,
     weighin: () => <WeighCountdownCard />,
     predictor: () => !m.accomplished && <PredictorCard m={m} />,
+    projection: () => !m.accomplished && <ProjectionCard m={m} />,
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,
     budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),
     hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
