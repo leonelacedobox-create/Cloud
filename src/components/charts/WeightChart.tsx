@@ -1,0 +1,322 @@
+import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { HudFrame } from '@/components/hud/HudFrame';
+import { Segmented } from '@/components/ui/Segmented';
+import { linear, nearestIndex, pathOf, ticks } from '@/core/chart/scale';
+import { deviationOn, idealOn, weightSeries, type ChartRange, type SeriesPoint } from '@/core/chart/weightSeries';
+import { useWidth } from '@/core/device/useWidth';
+import type { TrajectoryInput } from '@/core/mission/trajectory';
+import { dayKey, fmtDay } from '@/core/time/dates';
+import { LineKey } from './LineKey';
+
+const H = 184;
+const M = { l: 34, r: 10, t: 16, b: 22 };
+const MAX_MARKERS = 45;
+const RANGES = [
+  { value: 'mission', label: 'Misión' },
+  { value: 'recent', label: '30 días' },
+] as const;
+
+const kgTxt = (v: number) => v.toFixed(1);
+const devTxt = (d: number) => {
+  const r = Math.round(d * 10) / 10;
+  return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r).toFixed(1)} kg`;
+};
+const shortDay = (k: string) => fmtDay(k).slice(0, 5);
+
+interface Props {
+  plan: TrajectoryInput;
+  weights: readonly { date: string; kg: number }[];
+}
+
+/** Curva de peso: real (sólida, ámbar) vs. proyección ideal (punteada) y meta. */
+export function WeightChart({ plan, weights }: Props) {
+  const [range, setRange] = useState<ChartRange>('mission');
+  const [table, setTable] = useState(false);
+  const [sel, setSel] = useState<number | null>(null);
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const today = dayKey();
+  const s = useMemo(() => weightSeries(plan, weights, range, today), [plan, weights, range, today]);
+
+  const pick = (r: ChartRange) => {
+    setRange(r);
+    setSel(null);
+  };
+
+  return (
+    <HudFrame label="Curva de peso" accent="active">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <Segmented label="Ventana del gráfico" value={range} options={RANGES} onChange={pick} />
+        <button
+          type="button"
+          aria-pressed={table}
+          onClick={() => setTable((t) => !t)}
+          className={`min-h-9 border px-3 text-[10px] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+        >
+          {table ? 'Gráfico' : 'Tabla'}
+        </button>
+      </div>
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-[0.15em] text-dim">
+        <li className="flex items-center gap-1.5">
+          <LineKey kind="real" /> Peso real
+        </li>
+        <li className="flex items-center gap-1.5">
+          <LineKey kind="ideal" /> Proyección ideal
+        </li>
+        {s.showTarget && (
+          <li className="flex items-center gap-1.5">
+            <LineKey kind="target" /> Meta
+          </li>
+        )}
+      </ul>
+      {table ? (
+        <SeriesTable plan={plan} points={s.real} />
+      ) : (
+        <div ref={ref} className="relative" style={{ height: H }}>
+          {width > 0 && <Plot plan={plan} s={s} width={width} sel={sel} setSel={setSel} />}
+        </div>
+      )}
+      {s.real.length === 0 && <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-dim">Sin pesajes en esta ventana.</p>}
+    </HudFrame>
+  );
+}
+
+interface PlotProps {
+  plan: TrajectoryInput;
+  s: ReturnType<typeof weightSeries>;
+  width: number;
+  sel: number | null;
+  setSel: (i: number | null) => void;
+}
+
+/** Separa dos etiquetas verticales al menos `gap` px manteniendo su orden. */
+function spread(a: number, b: number, gap: number): [number, number] {
+  if (Math.abs(a - b) >= gap) return [a, b];
+  const mid = (a + b) / 2;
+  const up = a <= b;
+  return [mid + (up ? -gap / 2 : gap / 2), mid + (up ? gap / 2 : -gap / 2)];
+}
+
+function Plot({ plan, s, width, sel, setSel }: PlotProps) {
+  // Si la serie termina en el borde derecho, las etiquetas van en un margen propio.
+  const edge = s.todayI === null;
+  const right = edge ? 72 : M.r;
+  const x = linear(0, s.span, M.l, width - right);
+  const y = linear(s.yMin, s.yMax, H - M.b, M.t);
+  const yt = ticks(s.yMin, s.yMax, 4);
+  const real = s.real.map((p) => ({ x: x(p.i), y: y(p.kg) }));
+  const ideal = s.ideal.map((p) => ({ x: x(p.i), y: y(p.kg) }));
+  const xs = real.map((p) => p.x);
+  const last = s.real[s.real.length - 1];
+  const lastXY = real[real.length - 1];
+
+  // Etiquetas directas: real en su último punto, ideal en el mismo día.
+  let labels: { x: number; y: number; text: string; anchor: 'start' | 'end'; real: boolean }[] = [];
+  if (last && lastXY) {
+    const idealKg = idealOn(plan, last.day);
+    const iy = y(idealKg);
+    let ry: number;
+    let ly: number;
+    let lx: number;
+    let anchor: 'start' | 'end' = 'start';
+    if (edge) {
+      lx = width - right + 8;
+      [ry, ly] = spread(lastXY.y + 3, iy + 3, 12);
+    } else {
+      const above = lastXY.y <= iy; // real más arriba en pantalla = más liviano
+      anchor = lastXY.x > width - 90 ? 'end' : 'start';
+      lx = lastXY.x + (anchor === 'end' ? -8 : 8);
+      [ry, ly] = spread(lastXY.y + (above ? -8 : 14), iy + (above ? 14 : -8), 12);
+    }
+    labels = [
+      { x: lx, y: ry, text: `REAL ${kgTxt(last.kg)}`, anchor, real: true },
+      { x: lx, y: ly, text: `IDEAL ${kgTxt(idealKg)}`, anchor, real: false },
+    ].map((l) => ({ ...l, y: Math.min(H - M.b - 2, Math.max(M.t + 8, l.y)) }));
+  }
+
+  const choose = (px: number) => {
+    const i = nearestIndex(xs, px);
+    setSel(i < 0 ? null : i);
+  };
+  const onMove = (e: PointerEvent<SVGRectElement>) => {
+    const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
+    if (r) choose(e.clientX - r.left);
+  };
+  const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (!xs.length) return;
+    const cur = sel ?? xs.length - 1;
+    const next =
+      e.key === 'ArrowLeft' ? cur - 1 : e.key === 'ArrowRight' ? cur + 1 : e.key === 'Home' ? 0 : e.key === 'End' ? xs.length - 1 : null;
+    if (e.key === 'Escape') setSel(null);
+    if (next === null) return;
+    e.preventDefault();
+    setSel(Math.min(xs.length - 1, Math.max(0, next)));
+  };
+
+  const hp = sel !== null ? s.real[sel] : undefined;
+  const hxy = sel !== null ? real[sel] : undefined;
+  const tY = s.showTarget ? y(s.target) : null;
+
+  return (
+    <>
+      <svg
+        width={width}
+        height={H}
+        tabIndex={0}
+        role="group"
+        aria-label={`Curva de peso del ${fmtDay(s.from)} al ${fmtDay(s.to)}. Flechas para recorrer pesajes.`}
+        onKeyDown={onKey}
+        onFocus={() => sel === null && xs.length && setSel(xs.length - 1)}
+        onBlur={() => setSel(null)}
+        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
+        style={{ fontFamily: 'inherit' }}
+      >
+        {/* grilla y eje Y */}
+        {yt.map((v) => (
+          <g key={v}>
+            <line x1={M.l} x2={width - right} y1={y(v)} y2={y(v)} stroke="var(--color-line)" strokeWidth={1} />
+            <text x={M.l - 6} y={y(v) + 3} textAnchor="end" fontSize={9} fill="var(--color-dim)">
+              {v % 1 ? v.toFixed(1) : v}
+            </text>
+          </g>
+        ))}
+        {/* eje X: extremos */}
+        <text x={M.l} y={H - 6} fontSize={9} fill="var(--color-dim)">
+          {shortDay(s.from)}
+        </text>
+        <text x={width - right} y={H - 6} fontSize={9} textAnchor="end" fill="var(--color-dim)">
+          {shortDay(s.to)}
+        </text>
+        {/* hoy */}
+        {s.todayI !== null && (
+          <g>
+            <line x1={x(s.todayI)} x2={x(s.todayI)} y1={M.t - 4} y2={H - M.b} stroke="var(--color-mute)" strokeDasharray="2 3" />
+            <text x={x(s.todayI)} y={M.t - 6} fontSize={8} textAnchor="middle" fill="var(--color-dim)" letterSpacing="0.15em">
+              HOY
+            </text>
+          </g>
+        )}
+        {/* meta */}
+        {tY !== null && (
+          <g>
+            <line x1={M.l} x2={width - right} y1={tY} y2={tY} stroke="var(--color-ok)" strokeWidth={1} opacity={0.75} />
+            <text x={M.l + 4} y={tY - 4} fontSize={9} fill="var(--color-dim)" letterSpacing="0.1em">
+              META {kgTxt(s.target)}
+            </text>
+          </g>
+        )}
+        {/* proyección ideal */}
+        <path d={pathOf(ideal)} fill="none" stroke="var(--color-dim)" strokeWidth={2} strokeDasharray="6 4" />
+        {/* peso real */}
+        {real.length > 1 && (
+          <path d={pathOf(real)} fill="none" stroke="var(--color-active)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        )}
+        {(real.length <= MAX_MARKERS ? real : real.slice(-1)).map((p, i) => (
+          <circle key={i} cx={p.x} cy={p.y} r={4} fill="var(--color-active)" stroke="var(--color-panel)" strokeWidth={2} />
+        ))}
+        {/* etiquetas directas */}
+        {sel === null &&
+          labels.map((l) => (
+            <text
+              key={l.text}
+              x={l.x}
+              y={l.y}
+              fontSize={9}
+              fontWeight={l.real ? 700 : 400}
+              textAnchor={l.anchor}
+              fill={l.real ? 'var(--color-ink)' : 'var(--color-dim)'}
+              letterSpacing="0.05em"
+              paintOrder="stroke"
+              stroke="var(--color-panel)"
+              strokeWidth={3}
+            >
+              {l.text}
+            </text>
+          ))}
+        {/* crosshair */}
+        {hp && hxy && (
+          <g pointerEvents="none">
+            <line x1={hxy.x} x2={hxy.x} y1={M.t} y2={H - M.b} stroke="var(--color-ink)" strokeOpacity={0.45} />
+            <circle cx={hxy.x} cy={y(idealOn(plan, hp.day))} r={3} fill="var(--color-dim)" stroke="var(--color-panel)" strokeWidth={2} />
+            <circle cx={hxy.x} cy={hxy.y} r={5} fill="var(--color-active)" stroke="var(--color-ink)" strokeWidth={2} />
+          </g>
+        )}
+        {/* capa de captura: el puntero solo busca la X */}
+        <rect
+          x={M.l}
+          y={0}
+          width={Math.max(0, width - M.l - right)}
+          height={H - M.b}
+          fill="transparent"
+          onPointerDown={onMove}
+          onPointerMove={onMove}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}
+        />
+      </svg>
+      {hp && hxy && <Tooltip plan={plan} p={hp} x={hxy.x} width={width} />}
+    </>
+  );
+}
+
+function Tooltip({ plan, p, x, width }: { plan: TrajectoryInput; p: SeriesPoint; x: number; width: number }) {
+  const dev = deviationOn(plan, p);
+  const left = x > width / 2;
+  const behind = dev > 0.05;
+  const ahead = dev < -0.05;
+  return (
+    <div
+      role="status"
+      className="pointer-events-none absolute top-0 min-w-32 border border-line bg-void/95 px-2.5 py-2"
+      style={left ? { right: width - x + 10 } : { left: x + 10 }}
+    >
+      <p className="hud-label mb-1">{fmtDay(p.day)}</p>
+      <p className="flex items-center gap-2">
+        <LineKey kind="real" width={12} />
+        <span className="text-sm font-bold tabular-nums text-ink">{kgTxt(p.kg)}</span>
+        <span className="text-[9px] uppercase tracking-[0.15em] text-dim">Real</span>
+      </p>
+      <p className="flex items-center gap-2">
+        <LineKey kind="ideal" width={12} />
+        <span className="text-sm font-bold tabular-nums text-ink">{kgTxt(idealOn(plan, p.day))}</span>
+        <span className="text-[9px] uppercase tracking-[0.15em] text-dim">Ideal</span>
+      </p>
+      <p className={`mt-1 text-[10px] font-bold uppercase tracking-[0.1em] ${behind ? 'text-alert' : ahead ? 'text-ok' : 'text-active'}`}>
+        {behind ? '▲' : ahead ? '▼' : '■'} {devTxt(dev)} {behind ? 'atrasado' : ahead ? 'adelantado' : 'en curva'}
+      </p>
+    </div>
+  );
+}
+
+function SeriesTable({ plan, points }: { plan: TrajectoryInput; points: readonly SeriesPoint[] }) {
+  const rows = [...points].reverse();
+  return (
+    <div className="max-h-64 overflow-y-auto">
+      <table className="w-full text-left text-xs tabular-nums">
+        <caption className="sr-only">Pesajes de la ventana: real, ideal y desvío</caption>
+        <thead className="hud-label">
+          <tr>
+            <th className="py-1 font-normal">Fecha</th>
+            <th className="py-1 text-right font-normal">Real</th>
+            <th className="py-1 text-right font-normal">Ideal</th>
+            <th className="py-1 text-right font-normal">Desvío</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((p) => {
+            const d = deviationOn(plan, p);
+            return (
+              <tr key={p.day} className="border-t border-line">
+                <td className="py-1.5 text-dim">{fmtDay(p.day)}</td>
+                <td className="py-1.5 text-right font-bold text-ink">{kgTxt(p.kg)}</td>
+                <td className="py-1.5 text-right text-dim">{kgTxt(idealOn(plan, p.day))}</td>
+                <td className={`py-1.5 text-right font-bold ${d > 0.05 ? 'text-alert' : d < -0.05 ? 'text-ok' : 'text-active'}`}>
+                  {d > 0.05 ? '▲ ' : d < -0.05 ? '▼ ' : ''}
+                  {devTxt(d)}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

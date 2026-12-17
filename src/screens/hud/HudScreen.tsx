@@ -1,9 +1,9 @@
 import { OperatorCard } from '@/components/avatar/OperatorCard';
+import { WeightChart } from '@/components/charts/WeightChart';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
 import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
-import { ReservedSlot } from '@/components/hud/ReservedSlot';
 import { Screen } from '@/components/layout/Screen';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -30,8 +30,8 @@ export function HudScreen() {
       <StreakCard />
       <DebtCard />
       <TrendIndicator points={m.weights} />
+      <WeightChart plan={m.profile} weights={m.weights} />
       <OperatorCard currentKg={m.currentKg} remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)} />
-      <ReservedSlot label="Gráfico de progreso" className="h-32" />
     </Screen>
   );
 }
