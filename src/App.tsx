@@ -24,8 +24,8 @@ import { useEventWatcher } from '@/state/events';
 import { useTapSound } from '@/components/feedback/useTapSound';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
 import { Toaster } from '@/components/notify/Toaster';
-import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
+import { useToday } from '@/core/time/useToday';
 
 export function App({ boot }: { boot: BootRecord | null }) {
   const { tab } = useStore(uiStore);
@@ -35,7 +35,8 @@ export function App({ boot }: { boot: BootRecord | null }) {
   const days = useStore(daysStore);
   const runs = useStore(runsStore);
   const strength = useStore(strengthStore);
-  const today = dayKey(useNow(60_000));
+  useNow(60_000); // repinta cada minuto lo que depende de la hora
+  const today = useToday(); // cambia justo a la medianoche
   // Cierre de días: al abrir, al cambiar de día y cuando cambian los registros.
   useEffect(() => {
     const t = setTimeout(() => syncLedger(today), 300);

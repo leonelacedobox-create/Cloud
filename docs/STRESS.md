@@ -162,3 +162,21 @@ página. Textos que se salían de su caja en 0.0.92:
 ~372 px; 360 px queda en 126 % y 320 px en 112 %. Nunca baja de la letra del sistema: no pisa la preferencia de
 accesibilidad del teléfono. Apariencia avisa cuando aplica menos de lo elegido. Los gráficos escalan con la escala
 medida (letra raíz ÷ letra del sistema), así que el cursor sigue cayendo donde se toca (±2 px).
+
+## Medianoche con la app abierta (0.0.94)
+
+Prueba con el reloj de Playwright en hora argentina: app abierta desde las 23:58:40, +250 ml de agua, y el reloj
+avanza sin recargar.
+
+| A las 00:00:16 | 0.0.93 | 0.0.94 |
+|---|---|---|
+| Libro de días (cierra el 17) | hasta 1 min tarde | al instante |
+| Aviso «Ayer fallaste» | hasta 1 min tarde | al instante |
+| Hidratación (0 L del día nuevo) | hasta 1 min mostrando el agua de ayer | al instante |
+| Mensaje del sistema («Sin pesaje hoy») | tarde | al instante |
+| +250 ml después de las 00:00 | se guarda en el 18 | igual |
+
+El día salía de relojes que avanzan de a 60 s desde que se montó cada componente. Ahora `useToday()` (App) se
+programa a la medianoche local. `useNow` también se despierta a esa hora, así que todo lo que deriva la fecha de
+su reloj cambia junto. Ambos se revisan al volver a la app, porque en segundo plano el teléfono congela los
+timers.
