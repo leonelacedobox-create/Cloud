@@ -1,5 +1,6 @@
 import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { WeightChart } from '@/components/charts/WeightChart';
+import { CravingButton } from '@/components/craving/CravingButton';
 import { ChallengesCard } from '@/components/discipline/ChallengesCard';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
@@ -27,7 +28,7 @@ export function HudScreen() {
   if (!m) return null;
 
   return (
-    <Screen title="HUD">
+    <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
       <MissionStatusCard m={m} />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />

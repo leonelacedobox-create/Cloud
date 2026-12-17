@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.48 | Botón de emergencia ⚠ ANTOJO: protocolo de 5 min a pantalla completa (sobrevive a recargas) con frases agresivas rotativas, costo del antojo en km/min, kcal disponibles, racha, kg faltantes y foto del día 1; acciones agua/correr; cierre Resistí/Cedí con historial y racha de resistencias |
 | 0.0.47 | Desafíos semanales automáticos (lunes→domingo): 3 por semana, siempre km (escala con el promedio de 4 semanas) + 2 rotativos (días de déficit, agua, flexiones, pesajes, carrera larga, días de fuerza, días limpios); progreso en vivo, días restantes y resultado de la semana pasada |
 | 0.0.46 | Módulo de fuerza: flexiones, abdominales, sentadillas (contador gigante a pulgar, +5/+10) y plancha (cronómetro con objetivo 30–120 s y pitido); descanso de 60 s entre series; kcal por MET al presupuesto; ≥100 reps equivalentes cuenta como día entrenado en racha y checklist |
 | 0.0.45 | Récords personales: mejor 1K, mejor 5K, distancia máxima, ritmo medio (≥3 km) y mejor semana de pérdida; tocar abre la carrera, badge de récord vigente en el detalle y banner ★ NUEVO RÉCORD con la mejora al terminar una carrera |

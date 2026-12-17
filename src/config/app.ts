@@ -20,4 +20,5 @@ export const STORAGE_KEYS = {
   ledger: `${STORAGE_PREFIX}ledger`,
   foods: `${STORAGE_PREFIX}foods`,
   strength: `${STORAGE_PREFIX}strength`,
+  cravings: `${STORAGE_PREFIX}cravings`,
 } as const;

@@ -21,6 +21,7 @@ import { daysStore } from '@/state/days';
 import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { syncLedger } from '@/state/ledger';
+import { CravingOverlay } from '@/components/craving/CravingOverlay';
 import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
 
@@ -60,6 +61,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
         </Fab>
       )}
       <WeightEntrySheet open={weighOpen} onClose={() => setWeighOpen(false)} lastKg={currentWeight(profile, weights)} />
+      <CravingOverlay />
     </AppShell>
   );
 }
