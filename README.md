@@ -76,6 +76,7 @@ src/
   (WCAG 2.2 AA) en todas las pestañas con los 4 temas y escalas 100/115/130: 0 violaciones en 0.0.82.
 - **Legibilidad**: rótulos cortos (1–3 palabras, ejes, unidades) pueden ir a 9–10 px; frases, títulos de tarjeta
   (`HudFrame`) y rótulos de campo (`hud-caption`) van a 12 px como mínimo. Lighthouse: accesibilidad 100.
+  Cierre de la personalización: [docs/AUDIT-0.0.85.md](docs/AUDIT-0.0.85.md).
 - **Tarjetas compartibles** (`src/core/share/cards.ts`): post 4:5 (1080×1350) o historia 9:16 (1080×1920, el
   bloque centrado con 300 px arriba y 270 abajo para la interfaz de la red). Logo y paneles toman el tema; el color
   del resultado (verde/rojo/ámbar) no cambia. Se recuerda el último formato.
