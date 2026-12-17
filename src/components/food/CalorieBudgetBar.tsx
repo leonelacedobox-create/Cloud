@@ -11,19 +11,24 @@ import { useActivity } from '@/state/exercise';
 import type { MissionView } from '@/state/mission';
 import { FoodSheet } from './FoodSheet';
 import { MacroBars } from './MacroBars';
+import { shieldLimit, shieldOn } from '@/core/discipline/weekendShield';
+import { settingsStore, shieldFromOf } from '@/state/settings';
 import { CalorieDebtCalc, CalorieDebtLine } from './CalorieDebtCalc';
 import { Tick } from '@/components/ui/Tick';
 
 /** Presupuesto calórico de hoy: baja al comer, sube al entrenar. */
 export function CalorieBudgetBar({ m }: { m: MissionView }) {
   const days = useStore(daysStore);
+  const settings = useStore(settingsStore);
   const [open, setOpen] = useState(false);
   const today = dayKey();
   const act = useActivity(today);
   const bio = m.profile.bio;
   if (!bio) return null;
 
-  const limit = dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
+  const base = dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
+  const shield = shieldOn(today, shieldFromOf(settings));
+  const limit = shield ? shieldLimit(Math.round(base)) : base;
   const log = getDay(days, today);
   const b = dayBudget(Math.round(limit), eatenKcal(log), Math.round(act.kcal));
   const targets = macroTargets(m.profile.targetWeight, Math.round(limit));
@@ -31,7 +36,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
   const pct = (v: number) => `${(v / scale) * 100}%`;
 
   return (
-    <HudFrame label="Presupuesto calórico · hoy" accent={b.over ? 'alert' : 'active'}>
+    <HudFrame label={shield ? 'Presupuesto calórico · hoy · escudo' : 'Presupuesto calórico · hoy'} accent={b.over ? 'alert' : 'active'}>
       <div className="flex items-end justify-between">
         <div>
           <p className="hud-label">{b.over ? 'Excedido' : 'Disponible'}</p>

@@ -17,6 +17,7 @@ import { PredictorCard } from '@/components/mission/PredictorCard';
 import { ScenarioCard } from '@/components/mission/ScenarioCard';
 import { WeighCountdownCard } from '@/components/mission/WeighCountdownCard';
 import { WeekCompareCard } from '@/components/mission/WeekCompareCard';
+import { WeekendShieldBanner } from '@/components/discipline/WeekendShieldBanner';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -73,6 +74,7 @@ export function HudScreen() {
     <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
       <RedZoneBanner m={m} />
+      <WeekendShieldBanner />
       <HudShortcuts />
       <MissionStatusCard m={m} />
       <InstallCard />

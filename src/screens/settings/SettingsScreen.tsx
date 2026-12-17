@@ -9,6 +9,7 @@ import { PhrasesPanel } from './PhrasesPanel';
 import { ProfilePanel } from './ProfilePanel';
 import { ThemePanel } from './ThemePanel';
 import { WeighPanel } from './WeighPanel';
+import { DisciplinePanel } from './DisciplinePanel';
 import { StoragePanel } from './StoragePanel';
 import { SystemDiagnostics } from './SystemDiagnostics';
 
@@ -17,6 +18,7 @@ export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
     <Screen title="Ajustes">
       <ProfilePanel />
       <WeighPanel />
+      <DisciplinePanel />
       <InstallPanel />
       <ThemePanel />
       <HudShortcutsPanel />

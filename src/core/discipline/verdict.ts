@@ -1,4 +1,5 @@
 import type { DayKey } from '@/core/time/dates';
+import { SHIELD_PENALTY_X } from './weekendShield';
 
 export type FailReason = 'over' | 'noTrain' | 'noLog';
 
@@ -15,6 +16,8 @@ export interface DayVerdict {
   kmRun: number;
   penaltyKm: number;
   reasons: FailReason[];
+  /** día con escudo de fin de semana: límite −10 % y castigo doble */
+  shield?: boolean;
 }
 
 export interface DayFacts {
@@ -28,6 +31,8 @@ export interface DayFacts {
   strengthSessions: number;
   stepsChecked: boolean;
   bodyKg: number;
+  /** escudo de fin de semana activo ese día (el límite ya viene recortado) */
+  shield?: boolean;
 }
 
 /** Penalizaciones en km. */
@@ -63,7 +68,8 @@ export function evaluateDay(f: DayFacts): DayVerdict {
     reasons.push('noTrain');
     penaltyKm += PENALTY.noTrainKm;
   }
-  return { ...base, status: reasons.length ? 'fail' : 'ok', deficitOk, limit: f.limit, penaltyKm: Math.round(penaltyKm * 10) / 10, reasons };
+  if (f.shield) penaltyKm *= SHIELD_PENALTY_X;
+  return { ...base, status: reasons.length ? 'fail' : 'ok', deficitOk, limit: f.limit, penaltyKm: Math.round(penaltyKm * 10) / 10, reasons, ...(f.shield ? { shield: true } : {}) };
 }
 
 export const REASON_TEXT: Record<FailReason, string> = {

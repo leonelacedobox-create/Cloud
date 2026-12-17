@@ -6,6 +6,7 @@ import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from 
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
 import { DEFAULT_WEIGH_AT, parseHHMM } from '@/core/mission/weighIn';
+import { isDayKey } from '@/core/time/dates';
 import { isCardFormat, type CardFormat } from '@/core/share/format';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
@@ -43,6 +44,10 @@ export interface Settings {
   weighAt: string;
   /** alerta diaria cuando se vence el pesaje */
   weighAlert: boolean;
+  /** escudo de fin de semana (viernes a domingo: límite −10 %, castigo doble) */
+  weekendShield: boolean;
+  /** día desde el que rige el escudo (no se aplica para atrás) */
+  shieldFrom: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -66,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   quietWins: false,
   weighAt: DEFAULT_WEIGH_AT,
   weighAlert: true,
+  weekendShield: true,
+  shieldFrom: null,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -88,6 +95,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.cardFormat = isCardFormat(r.cardFormat) ? r.cardFormat : 'post';
     out.hudLayout = parseHudLayout(r.hudLayout);
     out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
+    out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
@@ -96,3 +104,16 @@ export const settingsStore = createPersistedStore<Settings>({
 });
 
 export const setSetting = <K extends keyof Settings>(k: K, v: Settings[K]) => settingsStore.set((s) => ({ ...s, [k]: v }));
+
+/** Día desde el que rige el escudo, o null si está apagado. */
+export const shieldFromOf = (s: Pick<Settings, 'weekendShield' | 'shieldFrom'>) => (s.weekendShield ? s.shieldFrom : null);
+
+/** Escudo encendido sin fecha (instalación nueva o recién prendido): rige desde hoy. */
+export function armShield(today: string) {
+  const s = settingsStore.get();
+  if (s.weekendShield && !s.shieldFrom) setSetting('shieldFrom', today);
+}
+
+export function setWeekendShield(on: boolean, today: string) {
+  settingsStore.set((s) => ({ ...s, weekendShield: on, shieldFrom: on ? today : s.shieldFrom }));
+}

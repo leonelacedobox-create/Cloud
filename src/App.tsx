@@ -20,6 +20,7 @@ import { daysStore } from '@/state/days';
 import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { syncLedger } from '@/state/ledger';
+import { armShield, settingsStore } from '@/state/settings';
 import { useEventWatcher } from '@/state/events';
 import { useWeighAlert } from '@/state/weighIn';
 import { useTapSound } from '@/components/feedback/useTapSound';
@@ -40,10 +41,14 @@ export function App({ boot }: { boot: BootRecord | null }) {
   useNow(60_000); // repinta cada minuto lo que depende de la hora
   const today = useToday(); // cambia justo a la medianoche
   // Cierre de días: al abrir, al cambiar de día y cuando cambian los registros.
+  const settings = useStore(settingsStore);
+  useEffect(() => {
+    if (profile) armShield(today);
+  }, [profile, today, settings.weekendShield]);
   useEffect(() => {
     const t = setTimeout(() => syncLedger(today), 300);
     return () => clearTimeout(t);
-  }, [today, profile, weights, days, runs, strength]);
+  }, [today, profile, weights, days, runs, strength, settings.weekendShield, settings.shieldFrom]);
 
   useEventWatcher();
   useWeighAlert();
