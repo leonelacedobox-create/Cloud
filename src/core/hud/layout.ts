@@ -18,6 +18,7 @@ export const HUD_MODULES = [
   { id: 'heatmap', label: 'Calendario de disciplina' },
   { id: 'debt', label: 'KM de deuda', locked: true },
   { id: 'trend', label: 'Tendencia' },
+  { id: 'weekcmp', label: 'Semana vs. semana' },
   { id: 'chart', label: 'Curva de peso' },
   { id: 'operator', label: 'Operador' },
 ] as const satisfies readonly { id: string; label: string; locked?: boolean }[];
