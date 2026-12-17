@@ -60,7 +60,8 @@ export function startSession(now = Date.now()) {
   unlockAudio();
   attach();
   detector = newDetector();
-  runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now));
+  const st = settingsStore.get();
+  runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, { goal: st.goal }));
 }
 
 export const pauseSession = (now = Date.now()) => runStore.set((s) => pauseRun(s, now));

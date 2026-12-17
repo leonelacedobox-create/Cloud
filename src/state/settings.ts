@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from '@/config/app';
+import { isGoal, type Goal } from '@/core/run/goal';
 import { createPersistedStore } from '@/core/storage/persisted';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
@@ -8,6 +9,8 @@ export interface Settings {
   voice: boolean;
   beep: boolean;
   vibrate: boolean;
+  /** última meta usada (null = libre) */
+  goal: Goal | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -16,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   voice: true,
   beep: true,
   vibrate: true,
+  goal: null,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -25,10 +29,12 @@ export const settingsStore = createPersistedStore<Settings>({
   parse: (d) => {
     if (typeof d !== 'object' || d === null) return null;
     const out = { ...DEFAULT_SETTINGS };
+    const r = d as Record<string, unknown>;
     for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
-      const v = (d as Record<string, unknown>)[k];
-      if (typeof v === typeof DEFAULT_SETTINGS[k]) (out as Record<string, unknown>)[k] = v;
+      const v = r[k];
+      if (DEFAULT_SETTINGS[k] !== null && typeof v === typeof DEFAULT_SETTINGS[k]) (out as Record<string, unknown>)[k] = v;
     }
+    out.goal = isGoal(r.goal) ? r.goal : null;
     return out;
   },
 });

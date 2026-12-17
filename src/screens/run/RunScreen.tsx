@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
+import { GoalPicker } from '@/components/run/GoalPicker';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -28,6 +29,7 @@ export function RunScreen() {
       {s.status === 'idle' && (
         <>
           <GpsSignal />
+          <GoalPicker />
           <PreRunOptions />
           <Button size="lg" tone="ok" className="h-16" onClick={() => startSession()}>
             Iniciar carrera
