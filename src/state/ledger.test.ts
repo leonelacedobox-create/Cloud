@@ -44,3 +44,23 @@ describe('libro de días', () => {
     expect(l['2026-12-29']!.status).toBe('fail'); // reciente: evaluado
   });
 });
+
+describe('ajuste automático del límite', () => {
+  const food = (kcal: number) => ({ food: [{ id: 'x', ts: 0, kcal }], waterMl: 0, sleepH: null, checks: {} });
+  it('el exceso de la última semana recorta el límite, sólo desde que rige', async () => {
+    const { limitFor } = await import('./ledger');
+    const plain = limitFor('2026-12-14', src())!;
+    const days = { '2026-12-12': food(plain.base + 700) };
+    expect(limitFor('2026-12-14', src({ days }))!.adjust).toBe(0); // apagado
+    const on = limitFor('2026-12-14', src({ days, adjustFrom: '2026-12-13' }))!;
+    expect(on.adjust).toBe(100);
+    expect(on.limit).toBe(Math.max(on.floor, on.base - 100));
+    expect(limitFor('2026-12-12', src({ days, adjustFrom: '2026-12-13' }))!.adjust).toBe(0); // no para atrás
+  });
+  it('escudo y piso en el mismo desglose', async () => {
+    const { limitFor } = await import('./ledger');
+    const sat = limitFor('2026-12-19', src({ shieldFrom: '2026-12-10' }))!;
+    expect(sat.shield).toBeGreaterThan(0);
+    expect(sat.limit).toBeGreaterThanOrEqual(sat.floor);
+  });
+});

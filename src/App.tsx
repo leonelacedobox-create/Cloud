@@ -45,11 +45,11 @@ export function App({ boot }: { boot: BootRecord | null }) {
   const settings = useStore(settingsStore);
   useEffect(() => {
     if (profile) armShield(today);
-  }, [profile, today, settings.weekendShield]);
+  }, [profile, today, settings.weekendShield, settings.autoAdjust]);
   useEffect(() => {
     const t = setTimeout(() => syncLedger(today), 300);
     return () => clearTimeout(t);
-  }, [today, profile, weights, days, runs, strength, settings.weekendShield, settings.shieldFrom]);
+  }, [today, profile, weights, days, runs, strength, settings.weekendShield, settings.shieldFrom, settings.autoAdjust, settings.adjustFrom]);
 
   useEventWatcher();
   useWeighAlert();

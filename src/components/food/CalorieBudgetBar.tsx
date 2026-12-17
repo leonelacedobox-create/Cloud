@@ -11,7 +11,8 @@ import { useActivity } from '@/state/exercise';
 import type { MissionView } from '@/state/mission';
 import { FoodSheet } from './FoodSheet';
 import { MacroBars } from './MacroBars';
-import { shieldLimit, shieldOn } from '@/core/discipline/weekendShield';
+import { shieldOn } from '@/core/discipline/weekendShield';
+import { limitFor, useDiscipline } from '@/state/ledger';
 import { settingsStore, shieldFromOf } from '@/state/settings';
 import { CalorieDebtCalc, CalorieDebtLine } from './CalorieDebtCalc';
 import { Tick } from '@/components/ui/Tick';
@@ -20,15 +21,16 @@ import { Tick } from '@/components/ui/Tick';
 export function CalorieBudgetBar({ m }: { m: MissionView }) {
   const days = useStore(daysStore);
   const settings = useStore(settingsStore);
+  const disc = useDiscipline();
   const [open, setOpen] = useState(false);
   const today = dayKey();
   const act = useActivity(today);
   const bio = m.profile.bio;
   if (!bio) return null;
 
-  const base = dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
+  const lb = disc ? limitFor(today, disc.src) : null;
   const shield = shieldOn(today, shieldFromOf(settings));
-  const limit = shield ? shieldLimit(Math.round(base)) : base;
+  const limit = lb?.limit ?? dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
   const log = getDay(days, today);
   const b = dayBudget(Math.round(limit), eatenKcal(log), Math.round(act.kcal));
   const targets = macroTargets(m.profile.targetWeight, Math.round(limit));
@@ -71,6 +73,15 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         </div>
       </dl>
 
+      {lb && (lb.adjust > 0 || lb.shield > 0) && (
+        <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">
+          Base {lb.base}
+          {lb.adjust > 0 && <span className="text-alert"> − deuda {lb.adjust}</span>}
+          {lb.shield > 0 && <span className="text-active"> − escudo {lb.shield}</span>}
+          {' '}= {lb.limit}
+          {lb.floored && <span className="text-ok"> (piso {lb.floor})</span>}
+        </p>
+      )}
       <div className="mt-4 border-t border-line pt-3">
         <MacroBars totals={sumMacros(log.food)} targets={targets} />
       </div>

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.19 | Ajuste automático del objetivo calórico: el límite se recalcula con el peso de cada día y el exceso neto de los últimos 7 días se descuenta repartido en una semana (máx. 300 kcal/día, nunca bajo el piso de seguridad); el presupuesto muestra el desglose base − deuda − escudo = límite; se apaga en Ajustes → Reglas de disciplina y no se aplica para atrás |
 | 0.0.18 | Contador de días limpios: días seguidos con comida registrada, sin pasarse del límite y sin chatarra (récord y total); la chatarra se detecta por el nombre (pizza, hamburguesa, gaseosa, alfajor…) y se puede marcar o desmarcar en cada comida; nuevo módulo del HUD |
 | 0.0.17 | Historial de metas intermedias: hitos cada 2 o 3 kg (elegible) desde el peso inicial hasta la meta, con la fecha en que se cruzó cada uno y los días que llevó; aviso al cruzar un hito al registrar el peso; tarjeta en Peso con el próximo hito y lo que falta |
 | 0.0.16 | Tarjeta de estado fija en el HUD: peso actual con el cambio contra el pesaje anterior, kg que faltan con el % hecho y ritmo semanal exigido contra el real (rojo si el plan exige más de 1 kg por semana o si vas por debajo) |

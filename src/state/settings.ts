@@ -53,6 +53,10 @@ export interface Settings {
   noMercy: boolean;
   /** metas intermedias cada 2 o 3 kg */
   milestoneStep: MilestoneStep;
+  /** ajuste automático del límite por deuda calórica de la última semana */
+  autoAdjust: boolean;
+  /** día desde el que rige el ajuste (no se aplica para atrás) */
+  adjustFrom: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -80,6 +84,8 @@ export const DEFAULT_SETTINGS: Settings = {
   shieldFrom: null,
   noMercy: false,
   milestoneStep: 2,
+  autoAdjust: true,
+  adjustFrom: null,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -103,6 +109,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.hudLayout = parseHudLayout(r.hudLayout);
     out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
     out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;
+    out.adjustFrom = isDayKey(r.adjustFrom) ? r.adjustFrom : null;
     out.milestoneStep = isMilestoneStep(r.milestoneStep) ? r.milestoneStep : 2;
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
@@ -120,6 +127,14 @@ export const shieldFromOf = (s: Pick<Settings, 'weekendShield' | 'shieldFrom'>) 
 export function armShield(today: string) {
   const s = settingsStore.get();
   if (s.weekendShield && !s.shieldFrom) setSetting('shieldFrom', today);
+  if (s.autoAdjust && !s.adjustFrom) setSetting('adjustFrom', today);
+}
+
+/** Día desde el que rige el ajuste automático, o null si está apagado. */
+export const adjustFromOf = (s: Pick<Settings, 'autoAdjust' | 'adjustFrom'>) => (s.autoAdjust ? s.adjustFrom : null);
+
+export function setAutoAdjust(on: boolean, today: string) {
+  settingsStore.set((s) => ({ ...s, autoAdjust: on, adjustFrom: on ? today : s.adjustFrom }));
 }
 
 export function setWeekendShield(on: boolean, today: string) {

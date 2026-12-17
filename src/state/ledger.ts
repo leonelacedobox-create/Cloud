@@ -1,9 +1,10 @@
 import { STORAGE_KEYS } from '@/config/app';
 import { computePlan } from '@/core/mission/deficit';
-import { dailyBudget } from '@/core/mission/metabolism';
+import { dailyBudget, KCAL_FLOOR } from '@/core/mission/metabolism';
 import { computeStreak } from '@/core/discipline/streak';
-import { shieldLimit, shieldOn } from '@/core/discipline/weekendShield';
-import { settingsStore, shieldFromOf } from './settings';
+import { SHIELD_CUT, shieldOn } from '@/core/discipline/weekendShield';
+import { ADJUST_WINDOW, composeLimit, debtAdjust, type LimitBreakdown } from '@/core/mission/autoAdjust';
+import { adjustFromOf, settingsStore, shieldFromOf } from './settings';
 import { evaluateDay, type DayFacts, type DayVerdict } from '@/core/discipline/verdict';
 import type { RunRecord } from '@/core/run/record';
 import { createPersistedStore, useStore } from '@/core/storage/persisted';
@@ -24,6 +25,32 @@ export interface Sources {
   strength?: readonly StrengthSet[];
   /** día desde el que rige el escudo de fin de semana (null = apagado) */
   shieldFrom?: DayKey | null;
+  /** día desde el que rige el ajuste automático por deuda (null = apagado) */
+  adjustFrom?: DayKey | null;
+}
+
+/** Límite base del día: Mifflin con el peso de ese día y el déficit que exige el plan desde ahí. */
+function baseLimitOn(day: DayKey, src: Sources, bio: NonNullable<Profile['bio']>): number {
+  const { profile } = src;
+  const bodyKg = weightAt(src.weights, day, profile.startWeight);
+  return Math.round(dailyBudget(bodyKg, bio, computePlan(bodyKg, profile.targetWeight, profile.deadline, day).dailyDeficitKcal, new Date(`${day}T12:00:00`)).dailyLimit);
+}
+
+/** Exceso de un día contra su límite base y lo entrenado (negativo = sobró margen; sin registro = 0). */
+function excessOn(day: DayKey, src: Sources, bio: NonNullable<Profile['bio']>): number {
+  if (day < missionStartDay(src.profile)) return 0;
+  const log = getDay(src.days, day);
+  if (!log.food.length) return 0;
+  return eatenKcal(log) - (baseLimitOn(day, src, bio) + Math.round(activityOn(day, src.runs, src.strength).kcal));
+}
+
+/** Límite del día desglosado: base por peso, recorte por deuda de la última semana, escudo y piso. */
+export function limitFor(day: DayKey, src: Sources): LimitBreakdown | null {
+  const bio = src.profile.bio;
+  if (!bio) return null;
+  const adjust =
+    src.adjustFrom && day >= src.adjustFrom ? debtAdjust(Array.from({ length: ADJUST_WINDOW }, (_, i) => excessOn(addDays(day, -(i + 1)), src, bio))) : 0;
+  return composeLimit(baseLimitOn(day, src, bio), adjust, shieldOn(day, src.shieldFrom) ? SHIELD_CUT : 0, KCAL_FLOOR[bio.sex]);
 }
 
 /** Hechos de un día a partir de todos los registros. */
@@ -33,10 +60,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
   const log = getDay(src.days, day);
   const act = activityOn(day, src.runs, src.strength);
   const shield = shieldOn(day, src.shieldFrom);
-  const base = profile.bio
-    ? Math.round(dailyBudget(bodyKg, profile.bio, computePlan(bodyKg, profile.targetWeight, profile.deadline, day).dailyDeficitKcal, new Date(`${day}T12:00:00`)).dailyLimit)
-    : null;
-  const limit = base !== null && shield ? shieldLimit(base) : base;
+  const limit = limitFor(day, src)?.limit ?? null;
   return {
     day,
     eaten: eatenKcal(log),
@@ -93,7 +117,7 @@ export function closeLedger(src: Sources, ledger: Record<DayKey, DayVerdict>, to
 export function syncLedger(today: DayKey = dayKey()) {
   const profile = profileStore.get();
   if (!profile) return;
-  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get(), strength: strengthStore.get(), shieldFrom: shieldFromOf(settingsStore.get()) };
+  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get(), strength: strengthStore.get(), shieldFrom: shieldFromOf(settingsStore.get()), adjustFrom: adjustFromOf(settingsStore.get()) };
   const cur = ledgerStore.get();
   const next = closeLedger(src, cur, today);
   if (JSON.stringify(next) !== JSON.stringify(cur)) ledgerStore.set(next);
@@ -111,7 +135,7 @@ export interface Discipline {
 let memo: { k: readonly unknown[]; v: Discipline } | null = null;
 
 export function disciplineOf(today: DayKey, src: Sources, ledger: Record<DayKey, DayVerdict>): Discipline {
-  const k = [today, src.profile, src.weights, src.days, src.runs, src.strength, src.shieldFrom ?? null, ledger];
+  const k = [today, src.profile, src.weights, src.days, src.runs, src.strength, src.shieldFrom ?? null, src.adjustFrom ?? null, ledger];
   if (memo && memo.k.length === k.length && k.every((x, i) => x === memo!.k[i])) return memo.v;
   const todayVerdict = evaluateDay(factsFor(today, src));
   const streak = computeStreak(ledger, today, todayVerdict, missionStartDay(src.profile));
@@ -129,7 +153,9 @@ export function useDiscipline(today: DayKey = dayKey()): Discipline | null {
   const runs = useStore(runsStore);
   const strength = useStore(strengthStore);
   const ledger = useStore(ledgerStore);
-  const shieldFrom = shieldFromOf(useStore(settingsStore));
+  const st = useStore(settingsStore);
+  const shieldFrom = shieldFromOf(st);
+  const adjustFrom = adjustFromOf(st);
   if (!profile) return null;
-  return disciplineOf(today, { profile, weights, days, runs, strength, shieldFrom }, ledger);
+  return disciplineOf(today, { profile, weights, days, runs, strength, shieldFrom, adjustFrom }, ledger);
 }
