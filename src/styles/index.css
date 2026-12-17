@@ -8,6 +8,8 @@
   --color-alert: #ff2a2a;  /* déficit / advertencia */
   --color-ok: #00ff66;     /* meta cumplida */
   --color-active: #ffb800; /* métrica activa */
+  --color-water: #1e8bff;  /* hidratación: tomado */
+  --color-water-lite: #7fd8ff; /* hidratación: celeste (meta / pendiente) */
   --color-ink: #e8e8e8;    /* texto principal */
   --color-dim: #8a8a8a;    /* texto secundario (contraste ≥ 4.5:1 sobre negro) */
   --color-mute: #4a4a4a;   /* decorativo / etiquetas discretas */

@@ -2,7 +2,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { checklist, waterGoalMl } from '@/core/discipline/checklist';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
-import { addWater, daysStore, getDay, setCheck, setSleep } from '@/state/days';
+import { daysStore, getDay, setCheck, setSleep } from '@/state/days';
 import { useDiscipline } from '@/state/ledger';
 import { weightAt } from '@/state/weights';
 
@@ -39,16 +39,6 @@ export function ChecklistCard() {
               <span className="block text-xs font-bold uppercase tracking-[0.15em]">{it.label}</span>
               <span className={`block text-[10px] uppercase tracking-[0.12em] ${it.done ? 'text-ok' : 'text-dim'}`}>{it.detail}</span>
             </span>
-            {it.id === 'water' && (
-              <span className="flex gap-1">
-                <Step label="Quitar 250 ml" onClick={() => addWater(-250)}>
-                  −
-                </Step>
-                <Step label="Sumar 250 ml" onClick={() => addWater(250)}>
-                  +
-                </Step>
-              </span>
-            )}
             {it.id === 'sleep' && (
               <span className="flex gap-1">
                 <Step label="Restar media hora" onClick={() => setSleep(Math.max(0, (log.sleepH ?? 7) - 0.5))}>
