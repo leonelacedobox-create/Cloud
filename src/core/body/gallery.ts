@@ -1,3 +1,4 @@
+import { PHOTO_OPTS } from '@/core/media/budget';
 import { daysBetween, isDayKey, type DayKey } from '@/core/time/dates';
 
 /** Una foto de la línea de tiempo de progreso. */
@@ -11,7 +12,7 @@ export interface GalleryPhoto {
 /** Tope de fotos guardadas: localStorage es chico (~5 MB) y lo comparten carreras, días y fuerza. */
 export const GALLERY_CAP = 20;
 /** Miniatura chica: ~22 KB por foto, 20 fotos ≈ 0,6 MB. */
-export const GALLERY_OPTS = { max: 360, quality: 0.6, maxBytes: 22 * 1024 } as const;
+export const GALLERY_OPTS = PHOTO_OPTS.gallery;
 /** Cada cuánto toca foto. */
 export const PHOTO_EVERY_DAYS = 7;
 

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { MAX_INPUT_BYTES, pickError } from '@/core/media/budget';
 import { compressImage, type CompressOptions } from '@/core/media/image';
 import { Button } from './Button';
 
@@ -28,12 +29,13 @@ export function PhotoPicker({ onPicked, options, children, capture, tone = 'acti
           const f = e.target.files?.[0];
           e.target.value = '';
           if (!f) return;
-          setBusy(true);
           setErr(null);
+          if (f.size > MAX_INPUT_BYTES || (f.type && !f.type.startsWith('image/'))) return setErr(pickError(f));
+          setBusy(true);
           try {
             onPicked(await compressImage(f, options));
           } catch {
-            setErr('No se pudo procesar la imagen.');
+            setErr(pickError(f));
           } finally {
             setBusy(false);
           }
@@ -42,7 +44,11 @@ export function PhotoPicker({ onPicked, options, children, capture, tone = 'acti
       <Button tone={tone} disabled={busy} onClick={() => ref.current?.click()}>
         {busy ? 'Procesando…' : children}
       </Button>
-      {err && <p className="mt-2 text-[0.6875rem] uppercase text-alert">{err}</p>}
+      {err && (
+        <p role="alert" className="mt-2 text-[0.6875rem] uppercase leading-relaxed text-alert">
+          {err}
+        </p>
+      )}
     </>
   );
 }

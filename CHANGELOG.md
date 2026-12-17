@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.87 | Compresión de imágenes locales: tope por clase de foto, WebP sin metadatos, achicado automático de fotos pesadas con aviso, Recomprimir fotos con copia para deshacer, errores claros para HEIC/no-imagen/dañada |
 | 0.0.86 | Limpieza de datos de prueba: confirmación al importar un respaldo de simulación, auditoría que detecta registros de prueba mezclados y los limpia con punto para deshacer, rescate desde la copia automática real si se perdió la bóveda y descarte a cero |
 | 0.0.85 | Modo simulación: campaña de prueba de 42 días generada con semilla, datos reales a salvo en la bóveda y de vuelta exactos al salir, franja fija, copias pausadas, exportación marcada e importación bloqueada; también desde el alta |
 | 0.0.84 | Historial de cambios dentro de la app: registro por campaña con búsqueda, lo nuevo de la última actualización marcado y aviso único al actualizar con cuántos cambios trae |

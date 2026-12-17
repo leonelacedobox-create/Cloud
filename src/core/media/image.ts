@@ -91,7 +91,10 @@ export async function compressImage(file: Blob, opts: CompressOptions): Promise<
     drawn = scale;
   };
   try {
-    return fitToBudget((q, scale) => (draw(scale), encode(canvas, q)), opts.quality, opts.maxBytes);
+    const out = fitToBudget((q, scale) => (draw(scale), encode(canvas, q)), opts.quality, opts.maxBytes);
+    // un canvas que no se pudo dibujar devuelve «data:,»: mejor fallar que guardar una foto vacía
+    if (!out.startsWith('data:image/') || dataUrlBytes(out) < 64) throw new Error('Codificación vacía');
+    return out;
   } finally {
     if ('close' in src) src.close();
   }

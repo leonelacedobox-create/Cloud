@@ -1,3 +1,4 @@
+import { PHOTO_OPTS } from '@/core/media/budget';
 import { daysBetween, type DayKey } from '@/core/time/dates';
 
 /** Tinte del banner: la foto propia pasada por el filtro del HUD. */
@@ -14,7 +15,7 @@ export const isBannerTint = (v: unknown): v is BannerTint => BANNER_TINTS.some((
 export const BANNER_TITLE_MAX = 28;
 export const BANNER_MOTTO_MAX = 64;
 /** Imagen del banner: ancha y liviana (~48 KB). */
-export const BANNER_OPTS = { max: 960, quality: 0.65, maxBytes: 48 * 1024 } as const;
+export const BANNER_OPTS = PHOTO_OPTS.banner;
 
 /** Texto limpio: sin saltos ni espacios de más, recortado al tope. */
 export const cleanBannerText = (s: string, max: number) => s.replace(/\s+/g, ' ').trimStart().slice(0, max);

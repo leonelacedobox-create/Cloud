@@ -7,6 +7,7 @@ import { LazyShareSheet as ShareSheet } from '@/components/share/LazyShareSheet'
 import { APP_VERSION } from '@/config/app';
 import { rankFor } from '@/core/discipline/ranks';
 import { predictArrival, predictionBadge } from '@/core/mission/predict';
+import { PHOTO_OPTS } from '@/core/media/budget';
 import type { CardSpec } from '@/core/share/cards';
 import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
 import { useDiscipline } from '@/state/ledger';
@@ -139,7 +140,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
         <div className="flex flex-col items-center gap-4">
           <Avatar src={avatar} size={160} />
           <PhotoPicker
-            options={{ max: 256, quality: 0.8, square: true, maxBytes: 24 * 1024 }}
+            options={PHOTO_OPTS.avatar}
             onPicked={(u) => {
               setAvatar(u);
               setOpen(false);

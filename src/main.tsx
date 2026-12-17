@@ -14,6 +14,7 @@ import { autoSnapshotIfNewDay, consumeImported, scheduleEmergencyCopy } from '@/
 import { registerCampaign } from '@/state/campaign';
 import { checkWhatsNew } from '@/state/changes';
 import { tidySim } from '@/state/sim';
+import { shrinkOversizedPhotos } from '@/state/media';
 import { profileStore } from '@/state/profile';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
@@ -81,6 +82,9 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker(trackServiceWorker);
+
+// Fotos que entraron pasadas de tamaño (respaldo viejo o editado): se achican solas, fuera del arranque.
+setTimeout(() => void shrinkOversizedPhotos(), 9000);
 
 // Fuera de simulación, la copia de los datos reales que la sostenía ya no hace falta.
 setTimeout(() => void tidySim(), 6000);

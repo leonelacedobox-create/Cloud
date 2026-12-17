@@ -96,6 +96,12 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Fotos livianas** (C2 v0.0.87): cada clase de foto tiene su tope (`src/core/media/budget.ts`: avatar 256 px/24 KB,
+  control 720 px/120 KB, banner 960 px/48 KB, galería 360 px/22 KB), WebP donde el navegador lo codifica, sin EXIF ni
+  ubicación. Al arrancar, las que entraron pasadas de tope más de 25 % (respaldo viejo o editado) se achican solas y
+  queda aviso en la bandeja. Ajustes → *Almacenamiento* muestra peso por clase y *Recomprimir fotos* (todas, con copia
+  para deshacer; solo reemplaza si ahorra 10 % o más). El selector rechaza con mensaje claro HEIC, archivos que no son
+  imagen, de más de 40 MB o dañados.
 - **Modo simulación** (C2 v0.0.85): Ajustes → *Modo simulación* (o *Probar con datos de prueba* en el alta) guarda los
   datos reales en la bóveda (`sim:real`, verificada por huella), carga una campaña de prueba de 42 días generada con
   semilla (`src/core/sim/generate.ts`: pesajes, comidas con días fallados, carreras GPS con ruta y splits, manuales,

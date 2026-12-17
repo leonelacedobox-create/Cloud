@@ -7,6 +7,10 @@ import { useStore } from '@/core/storage/persisted';
 import { fmtBytes } from '@/core/storage/usage';
 import { runsStore } from '@/state/runs';
 import { compactCandidates, compactOldRuns, storageUsage } from '@/state/storage';
+import { photoTotals, SLOT_LABEL, type PhotoSlot } from '@/core/media/budget';
+import { galleryStore } from '@/state/gallery';
+import { photosStore } from '@/state/photos';
+import { recompressPhotos, storedPhotos } from '@/state/media';
 
 const TONE: Record<StorageLevel, { bar: string; text: string; accent: 'line' | 'active' | 'alert' }> = {
   ok: { bar: 'bg-ok', text: 'text-ok', accent: 'line' },
@@ -22,7 +26,12 @@ const VERDICT: Record<StorageLevel, string> = {
 /** Cuánto ocupa la misión en el teléfono y cómo liberar lugar sin perder nada que importe. */
 export function StoragePanel() {
   useStore(runsStore); // se recalcula al cambiar las carreras (compactar, guardar)
+  useStore(photosStore);
+  useStore(galleryStore);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pmsg, setPmsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pt = photoTotals(storedPhotos());
   const u = storageUsage();
   const pct = Math.min(1, storageFraction(u.total));
   const tone = TONE[u.level];
@@ -31,6 +40,17 @@ export function StoragePanel() {
   const compact = () => {
     const r = compactOldRuns();
     setMsg(r.ok ? { ok: true, text: r.touched ? `✔ ${r.touched} carreras compactadas · −${fmtBytes(r.savedBytes)}` : 'Nada para compactar.' } : { ok: false, text: r.error });
+  };
+
+  const shrink = async () => {
+    setBusy(true);
+    setPmsg(null);
+    const r = await recompressPhotos({ all: true });
+    setBusy(false);
+    if (!r.ok) return setPmsg({ ok: false, text: r.error });
+    if (!r.touched) return setPmsg({ ok: true, text: r.failed ? `Ninguna achicada · ${r.failed} no se pudieron leer.` : 'Ya están al mínimo: nada que ganar.' });
+    const pc = Math.round((1 - r.after / r.before) * 100);
+    setPmsg({ ok: true, text: `✔ ${r.touched} foto${r.touched === 1 ? '' : 's'} · ${fmtBytes(r.before)} → ${fmtBytes(r.after)} (−${pc} %) · queda copia para deshacer` });
   };
 
   return (
@@ -68,6 +88,33 @@ export function StoragePanel() {
         <p role="status" className={`mt-2 text-xs font-bold uppercase tracking-[0.12em] ${msg.ok ? 'text-ok' : 'text-alert'}`}>
           {msg.text}
         </p>
+      )}
+      {pt.count > 0 && (
+        <div className="mt-4 border-t border-line pt-3" data-photos>
+          <p className="hud-label">Fotos · {pt.count} · {fmtBytes(pt.bytes)}</p>
+          <dl className="mt-1 grid grid-fit-36 gap-x-4">
+            {(Object.keys(pt.bySlot) as PhotoSlot[])
+              .filter((k) => pt.bySlot[k].count > 0)
+              .map((k) => (
+                <div key={k} className="flex justify-between gap-2 border-b border-line py-1">
+                  <dt className="text-[0.625rem] uppercase tracking-[0.15em] text-dim">
+                    {SLOT_LABEL[k]} ×{pt.bySlot[k].count}
+                  </dt>
+                  <dd className="whitespace-nowrap text-[0.6875rem] font-bold tabular-nums text-ink">{fmtBytes(pt.bySlot[k].bytes)}</dd>
+                </div>
+              ))}
+          </dl>
+          <p className={`mt-2 text-xs uppercase leading-relaxed tracking-[0.12em] ${pt.over ? 'text-active' : 'text-dim'}`}>
+            {pt.over ? `${pt.over} pasada${pt.over === 1 ? '' : 's'} de su tope. ` : ''}Recomprimir pasa todo a WebP donde se puede, con el tope de cada
+            clase y sin metadatos (ni ubicación); solo reemplaza si ahorra 10 % o más.
+          </p>
+          <HoldButton tone="active" onConfirm={shrink} className="mt-2 w-full">
+            {busy ? 'Comprimiendo…' : 'Recomprimir fotos'}
+          </HoldButton>
+          <div role="status">
+            {pmsg && <p className={`mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.12em] ${pmsg.ok ? 'text-ok' : 'text-alert'}`}>{pmsg.text}</p>}
+          </div>
+        </div>
       )}
     </HudFrame>
   );
