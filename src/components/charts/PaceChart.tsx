@@ -79,7 +79,7 @@ function Plot({ s, width, onOpen }: { s: ReturnType<typeof paceSeries>; width: n
   const lastRollXY = line[line.length - 1];
 
   return (
-    <>
+    <div className="relative h-full" {...ch.wrapProps}>
       <svg
         width={width}
         height={H}
@@ -141,7 +141,7 @@ function Plot({ s, width, onOpen }: { s: ReturnType<typeof paceSeries>; width: n
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - right)} height={H - M.b} fill="transparent" {...ch.captureProps} />
       </svg>
       {hp && hxy && <Tip p={hp} x={hxy.x} width={width} onOpen={onOpen} />}
-    </>
+    </div>
   );
 }
 

@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { nearestIndex } from '@/core/chart/scale';
 
 /**
@@ -8,6 +8,7 @@ import { nearestIndex } from '@/core/chart/scale';
 export function useCrosshair(xs: readonly number[]) {
   const [sel, setSel] = useState<number | null>(null);
   const valid = sel !== null && sel < xs.length ? sel : null;
+  const keep = useKeepOnBlur(() => setSel(null));
 
   const choose = (px: number) => {
     const i = nearestIndex(xs, px);
@@ -34,12 +35,36 @@ export function useCrosshair(xs: readonly number[]) {
       tabIndex: 0,
       onKeyDown,
       onFocus: () => valid === null && xs.length > 0 && setSel(xs.length - 1),
-      onBlur: () => setSel(null),
+      onBlur: keep.onBlur,
     },
+    /** va en el contenedor de gráfico + tooltip */
+    wrapProps: keep.wrapProps,
     captureProps: {
       onPointerDown: onPointer,
       onPointerMove: onPointer,
       onPointerLeave: (e: PointerEvent<SVGRectElement>) => e.pointerType === 'mouse' && setSel(null),
+    },
+  };
+}
+
+/**
+ * El blur del SVG borra la selección, salvo que el foco/toque vaya al propio tooltip
+ * (botón «Ver carrera»): sin esto, el tooltip se desmonta antes de que llegue el click.
+ * pointerdown (captura) ocurre antes que el blur en todos los navegadores.
+ */
+export function useKeepOnBlur(clear: () => void) {
+  const pressing = useRef(false);
+  return {
+    wrapProps: {
+      onPointerDownCapture: () => {
+        pressing.current = true;
+        setTimeout(() => (pressing.current = false), 0);
+      },
+    },
+    onBlur: (e: FocusEvent<SVGSVGElement>) => {
+      const wrap = e.currentTarget.parentElement;
+      if (pressing.current || (e.relatedTarget instanceof Node && wrap?.contains(e.relatedTarget))) return;
+      clear();
     },
   };
 }

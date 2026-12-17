@@ -8,6 +8,7 @@ import { fmtPace } from '@/core/run/format';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
 import { LineKey } from './LineKey';
+import { useKeepOnBlur } from './useCrosshair';
 
 const H = 200;
 const M = { l: 38, r: 14, t: 14, b: 30 };
@@ -88,6 +89,7 @@ export function PaceWeightChart({ runs, targetKg, onOpen }: { runs: readonly Run
 
 function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeight>; targetKg: number; width: number; onOpen: (id: string) => void }) {
   const [sel, setSel] = useState<number | null>(null);
+  const keep = useKeepOnBlur(() => setSel(null));
   const clip = useId();
   const x = linear(pw.xMin, pw.xMax, M.l, width - M.r);
   const y = linear(pw.yMin, pw.yMax, M.t, H - M.b);
@@ -123,7 +125,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
   const hxy = sel !== null ? pts[sel] : undefined;
 
   return (
-    <>
+    <div className="relative h-full" {...keep.wrapProps}>
       <svg
         width={width}
         height={H}
@@ -132,7 +134,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
         aria-label="Ritmo según el peso de cada carrera. Flechas para recorrer en orden de fecha."
         onKeyDown={onKey}
         onFocus={() => sel === null && pts.length && setSel(last)}
-        onBlur={() => setSel(null)}
+        onBlur={keep.onBlur}
         className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
         style={{ fontFamily: 'inherit' }}
       >
@@ -199,7 +201,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - M.r)} height={H - M.b} fill="transparent" onPointerDown={onPointer} onPointerMove={onPointer} />
       </svg>
       {hp && hxy && <Tip p={hp} x={hxy.x} width={width} onOpen={onOpen} />}
-    </>
+    </div>
   );
 }
 

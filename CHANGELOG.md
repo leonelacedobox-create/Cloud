@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.65 | Historial con dos vistas (Carreras / Análisis, recordada): Análisis en chunk aparte (31 KB) con volumen semanal, balance calórico, ritmo y ritmo vs. peso; corregido bug: el botón «Ver carrera» del tooltip nunca abría (el blur del gráfico desmontaba el tooltip antes del click); 300 carreras a CPU 4×: primera apertura 467 ms, reapertura 140 ms |
 | 0.0.64 | Balance calórico de 30 días: barras divergentes respecto del límite del plan (▼ verde bajo, ▲ rojo excedido, ✕ sin registro, hoy en contorno), kg teóricos según lo anotado vs. kg reales de la balanza con veredicto («estás comiendo más de lo que registrás», agua/glucógeno o registro honesto), días sin registro fuera del cálculo, tooltip con comido/límite/déficit real y tabla |
 | 0.0.63 | Gráfico de volumen semanal en Historial: km por semana (lunes–domingo, desde el inicio de la misión, hasta 12 semanas) contra la meta del desafío de km de cada semana, ✔/✘ por semana cerrada, semana en curso con borde y «faltan X km en N días», promedio de semanas completas, tooltip con carreras y kcal, teclado y tabla |
 | 0.0.62 | Gráfico ritmo vs peso: dispersión por carrera (≥2 km, peso del día) con recta de regresión y veredicto honesto — «cada kg menos ≈ X s/km más rápido» con r y n, proyección del ritmo en el peso meta, alerta roja si más liviano = más lento (déficit excesivo), o qué datos faltan; toque por cercanía 2D, teclado por fecha, tabla |

@@ -8,16 +8,25 @@ export interface UiState {
   lastBackup: string | null;
   /** el operador cerró la tarjeta «Instalá la app» del HUD */
   installDismissed: boolean;
+  /** vista del Historial */
+  historyView: HistoryView;
 }
+
+export type HistoryView = 'runs' | 'analysis';
 
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
   version: 1,
-  initial: { tab: 'hud', lastBackup: null, installDismissed: false },
+  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs' },
   parse: (d) => {
-    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown } | null;
+    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown } | null;
     if (!isTabId(r?.tab)) return null;
-    return { tab: r.tab, lastBackup: typeof r.lastBackup === 'string' ? r.lastBackup : null, installDismissed: r.installDismissed === true };
+    return {
+      tab: r.tab,
+      lastBackup: typeof r.lastBackup === 'string' ? r.lastBackup : null,
+      installDismissed: r.installDismissed === true,
+      historyView: r.historyView === 'analysis' ? 'analysis' : 'runs',
+    };
   },
 });
 
@@ -26,3 +35,4 @@ export const markBackup = (iso: string) => uiStore.set((s) => ({ ...s, lastBacku
 export const setTab = (tab: TabId) => uiStore.set((s) => ({ ...s, tab }));
 
 export const dismissInstall = () => uiStore.set((s) => ({ ...s, installDismissed: true }));
+export const setHistoryView = (v: HistoryView) => uiStore.set((s) => ({ ...s, historyView: v }));

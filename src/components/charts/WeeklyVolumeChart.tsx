@@ -73,7 +73,7 @@ function Plot({ v, width }: { v: ReturnType<typeof weeklyVolume>; width: number 
   const labelEvery = Math.ceil(n / 6);
 
   return (
-    <>
+    <div className="relative h-full" {...ch.wrapProps}>
       <svg
         width={width}
         height={H}
@@ -119,7 +119,7 @@ function Plot({ v, width }: { v: ReturnType<typeof weeklyVolume>; width: number 
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - M.r)} height={H - M.b} fill="transparent" {...ch.captureProps} />
       </svg>
       {hw && ch.sel !== null && <Tip w={hw} x={cx(ch.sel)} width={width} />}
-    </>
+    </div>
   );
 }
 
