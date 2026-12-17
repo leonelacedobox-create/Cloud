@@ -4,12 +4,15 @@ import { RunList } from '@/components/history/RunList';
 import { Screen } from '@/components/layout/Screen';
 import { RecordsCard } from '@/components/records/RecordsCard';
 import { PaceChart } from '@/components/charts/PaceChart';
+import { PaceWeightChart } from '@/components/charts/PaceWeightChart';
+import { profileStore } from '@/state/profile';
 import { useBackClose } from '@/core/device/useBackClose';
 import { useStore } from '@/core/storage/persisted';
 import { runsStore } from '@/state/runs';
 
 export function HistoryScreen() {
   const runs = useStore(runsStore);
+  const profile = useStore(profileStore);
   const [openId, setOpenId] = useState<string | null>(null);
   const close = useCallback(() => setOpenId(null), []);
   const open = openId ? runs.find((r) => r.id === openId) ?? null : null;
@@ -20,6 +23,7 @@ export function HistoryScreen() {
     <Screen title="Historial">
       <RecordsCard onOpen={setOpenId} />
       <PaceChart runs={runs} onOpen={setOpenId} />
+      {profile && <PaceWeightChart runs={runs} targetKg={profile.targetWeight} onOpen={setOpenId} />}
       <RunList runs={runs} onOpen={setOpenId} />
     </Screen>
   );

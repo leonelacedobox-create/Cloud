@@ -95,7 +95,7 @@ export function paceSeries(runs: readonly RunRecord[], range: PaceRange, today: 
 }
 
 /** Marcas de ritmo en pasos de 15/30/60 s según el rango. */
-export function paceTicks(yMin: number, yMax: number, n = 4): number[] {
+export function paceTicks(yMin: number, yMax: number, n = 5): number[] {
   const span = yMax - yMin;
   const step = [15, 30, 60, 120].find((s) => span / s <= n) ?? 120;
   const out: number[] = [];
