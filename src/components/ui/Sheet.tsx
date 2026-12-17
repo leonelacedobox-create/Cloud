@@ -23,7 +23,7 @@ export function Sheet({ open, title, onClose, children, tone = 'active' }: Props
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex flex-col justify-end" role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Cerrar" className="absolute inset-0 bg-void/80" onClick={onClose} />
+      <button type="button" data-nopress aria-label="Cerrar" className="absolute inset-0 bg-void/80" onClick={onClose} />
       <div className="relative max-h-[90dvh] overflow-y-auto border-t border-line bg-panel pb-safe pl-safe pr-safe animate-sheet">
         <div className={`h-0.5 ${BAR[tone]}`} />
         <div className="flex items-center justify-between px-4 pt-3">

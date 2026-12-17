@@ -56,7 +56,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
   }
 
   return (
-    <AppShell top={<StatusBar />} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
+    <AppShell top={<StatusBar bell />} bottom={<BottomNav active={tab} onChange={setTab} />} scrollKey={tab}>
       {tab === 'hud' && <HudScreen />}
       {tab === 'run' && <RunScreen />}
       {tab === 'weight' && <WeightScreen />}

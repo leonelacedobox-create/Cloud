@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EventSnapshot } from '@/core/notify/events';
-import { applySnapshot, eventsStore, markInboxRead } from './events';
+import { applySnapshot, clearInbox, eventsStore, INBOX_MAX, markInboxRead } from './events';
+import { notify } from './notify';
 
 const s: EventSnapshot = {
   rankIndex: 1,
@@ -29,5 +30,20 @@ describe('bandeja de eventos', () => {
     expect(eventsStore.get().inbox.every((i) => i.read)).toBe(true);
     // misma foto: nada nuevo
     expect(applySnapshot(eventsStore.get().snap!, 3)).toEqual([]);
+  });
+  it('notify con log guarda en la bitácora; sin log no', () => {
+    notify({ tone: 'ok', title: 'efímero', quiet: true, ms: 0 });
+    notify({ tone: 'alert', title: 'Cediste', body: 'x', quiet: true, log: true, ms: 0 });
+    const inbox = eventsStore.get().inbox;
+    expect(inbox.map((i) => i.title)).toEqual(['Cediste']);
+    expect(inbox[0]!.read).toBe(false);
+  });
+  it('tope de la bitácora y vaciado', () => {
+    for (let i = 0; i < INBOX_MAX + 5; i++) notify({ tone: 'ok', title: 'c' + i, quiet: true, log: true, ms: 0 });
+    const inbox = eventsStore.get().inbox;
+    expect(inbox).toHaveLength(INBOX_MAX);
+    expect(inbox[0]!.title).toBe('c' + (INBOX_MAX + 4));
+    clearInbox();
+    expect(eventsStore.get().inbox).toEqual([]);
   });
 });

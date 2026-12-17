@@ -16,7 +16,7 @@ export function endCraving(outcome: CravingOutcome) {
   cravingsStore.set((s) => ({ active: null, log: [...s.log, { ts: Date.now(), outcome }].slice(-500) }));
   notify(
     outcome === 'resisted'
-      ? { tone: 'ok', title: 'Antojo derrotado', body: 'Un punto para vos. Cero para la excusa.' }
-      : { tone: 'alert', title: 'Cediste', body: 'Registralo en el presupuesto. Sin mentir.' },
+      ? { log: true, tone: 'ok', title: 'Antojo derrotado', body: 'Un punto para vos. Cero para la excusa.' }
+      : { log: true, tone: 'alert', title: 'Cediste', body: 'Registralo en el presupuesto. Sin mentir.' },
   );
 }

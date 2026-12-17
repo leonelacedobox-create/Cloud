@@ -154,7 +154,7 @@ export function finishSession(now = Date.now()) {
     const rec = buildRecord(s, bodyKg(), uid());
     saveRun(rec);
     savedRunStore.set(rec.id);
-    notify({ tone: 'ok', title: `Carrera guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
+    notify({ log: true, tone: 'ok', title: `Carrera guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
   } else {
     savedRunStore.set(null);
     notify({ tone: 'alert', title: 'Muy corta: no se guardó', body: `Mínimo ${MIN_SAVE_M} m o ${MIN_SAVE_MS / 1000} s` });

@@ -23,7 +23,14 @@ export interface NotifyInput {
   ms?: number;
   /** sin sonido/vibración (el llamador ya da su propia señal) */
   quiet?: boolean;
+  /** además se guarda en la bitácora de eventos */
+  log?: boolean;
 }
+
+type InboxSink = (i: { ts: number; tone: NoticeTone; title: string; body?: string }) => void;
+let sink: InboxSink | null = null;
+/** La bitácora se registra sola (evita dependencia circular con events). */
+export const setInboxSink = (s: InboxSink) => void (sink = s);
 
 /** Muestra un aviso visual. Devuelve su id. */
 export function notify(i: NotifyInput): string {
@@ -36,5 +43,6 @@ export function notify(i: NotifyInput): string {
   for (const [id, t] of timers) if (!alive.has(id)) (clearTimeout(t), timers.delete(id));
   if (n.ms > 0) timers.set(n.id, setTimeout(() => dismiss(n.id), n.ms));
   if (!i.quiet) feedback(toneSfx[i.tone]);
+  if (i.log) sink?.({ ts: n.ts, tone: n.tone, title: n.title, body: n.body });
   return n.id;
 }

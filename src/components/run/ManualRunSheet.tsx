@@ -38,7 +38,7 @@ function Form({ onDone }: { onDone: () => void }) {
     if (date > today) return setErr('No se registran carreras del futuro.');
     const rec = buildManualRecord(input, bodyKg(), uid());
     saveRun(rec);
-    notify({ tone: 'ok', title: `Carrera registrada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto del ${rec.date.slice(8)}/${rec.date.slice(5, 7)}` });
+    notify({ log: true, tone: 'ok', title: `Carrera registrada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto del ${rec.date.slice(8)}/${rec.date.slice(5, 7)}` });
     onDone();
   };
 

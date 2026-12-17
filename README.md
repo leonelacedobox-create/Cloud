@@ -34,6 +34,13 @@ src/
   con parse/migración por store. La escritura a disco se agrupa (60 ms) y se fuerza al ocultar la app.
 - **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero).
 - **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md).
+- **Avisos**: `notify()` (`src/state/notify.ts`) muestra el toast, dispara sonido/vibración según el tono
+  (Ajustes → *Respuesta sensorial*) y con `log: true` lo guarda en la bitácora (campana de la barra superior).
+  Los eventos de estado (rango, racha, veredicto de ayer, desafíos, deuda) salen de comparar una foto
+  persistida (`src/core/notify/events.ts`); la primera carga es silenciosa.
+- **Movimiento**: conteos (`<Tick>`), barras (`bar-fill`), entrada de tarjetas (`screen-stack`) y presión táctil;
+  todo se apaga con *reducir movimiento* del sistema. Nunca queda un `transform` residual en las tarjetas
+  (las hojas `fixed` viven dentro de ellas).
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 
 ## Versiones

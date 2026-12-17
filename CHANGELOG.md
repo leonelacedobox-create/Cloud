@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.55 | Centro de notificaciones (cierre Fase 3): campana en la barra superior con contador de no leídos (rojo si hay alertas), bitácora agrupada Hoy/Ayer/fecha con hora y tono, marcado como leído al cerrar, vaciado con confirmación; carreras, antojos y almacenamiento lleno también quedan registrados |
 | 0.0.54 | Micro-animaciones: conteo de números clave (kcal disponibles, agua, % de peso, km de deuda, racha, reps eq.), barras que crecen y transicionan, entrada escalonada de tarjetas, presión táctil en botones y pop del check; sin transform residual (hojas intactas) y todo desactivado con «reducir movimiento» |
 | 0.0.53 | Sonidos tácticos de UI opcionales (apagados por defecto, sintetizados con WebAudio: click por control, confirmación, logro, alerta, error) y vibración háptica configurable; cada aviso suena/vibra según su tono con anti-ráfaga; panel Respuesta sensorial con prueba de cada sonido |
 | 0.0.52 | Avisos automáticos por cambio de estado (foto persistida, primera carga silenciosa): ascenso/degradación de rango, veredicto de ayer (cumplido o fallado con motivos y km de deuda), hitos de racha (3–365), desafío cumplido, deuda saldada y misión cumplida; bandeja de los últimos 40 eventos |

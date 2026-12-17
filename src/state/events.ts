@@ -3,6 +3,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { rankFor } from '@/core/discipline/ranks';
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { diffEvents, parseSnapshot, type EventNotice, type EventSnapshot } from '@/core/notify/events';
+import type { InboxEntry } from '@/core/notify/inbox';
 import type { NoticeTone } from '@/core/notify/queue';
 import { createPersistedStore } from '@/core/storage/persisted';
 import { addDays, dayKey } from '@/core/time/dates';
@@ -10,15 +11,9 @@ import { useChallenges } from './challenges';
 import { debtOf } from './debt';
 import { missionStartDay, useDiscipline } from './ledger';
 import { useMission } from './mission';
-import { notify } from './notify';
+import { notify, setInboxSink } from './notify';
 
-export interface InboxItem {
-  ts: number;
-  tone: NoticeTone;
-  title: string;
-  body?: string;
-  read: boolean;
-}
+export type InboxItem = InboxEntry;
 
 export interface EventsState {
   snap: EventSnapshot | null;
@@ -52,6 +47,12 @@ export function applySnapshot(next: EventSnapshot, now = Date.now()): EventNotic
   eventsStore.set({ snap: next, inbox: [...items.reverse(), ...inbox].slice(0, INBOX_MAX) });
   return events;
 }
+
+/** Guarda un aviso puntual en la bitácora (sin pasar por la foto de estado). */
+export function logInbox(i: Omit<InboxItem, 'read'>) {
+  eventsStore.set((s) => ({ ...s, inbox: [{ ...i, read: false }, ...s.inbox].slice(0, INBOX_MAX) }));
+}
+setInboxSink(logInbox);
 
 export const markInboxRead = () => eventsStore.set((s) => ({ ...s, inbox: s.inbox.map((i) => (i.read ? i : { ...i, read: true })) }));
 export const clearInbox = () => eventsStore.set((s) => ({ ...s, inbox: [] }));

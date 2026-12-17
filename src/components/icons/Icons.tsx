@@ -85,3 +85,10 @@ export const IconFlat = (p: P) => (
     <path d="M4 12h15M13 6l6 6-6 6" />
   </Base>
 );
+
+export const IconBell = (p: P) => (
+  <Base {...p}>
+    <path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15L6 17z" />
+    <path d="M10 21h4" />
+  </Base>
+);
