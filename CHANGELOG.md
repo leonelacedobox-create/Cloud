@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.2 | Índice de Disciplina (ID): % en vivo de días cumplidos sobre días fallados (toda la misión, últimos 30 días y campaña), con variación contra ayer y tono verde/ámbar/rojo; nuevo módulo del HUD; hoja de ruta de la campaña 2 en docs/ROADMAP-C2.md |
 | 0.0.1 | Nueva campaña: contador de versiones reiniciado («C2 · v0.0.1» en el HUD), registro de la campaña con fecha de inicio (aviso una vez, bitácora, tarjeta de misión, Ajustes y respaldo); APK con versionCode 101 que se instala encima del 0.0.99; avisos accesibles (botón con nombre) |
 
 ## Campaña 1 (0.0.1 → 0.0.99, candidata a 0.1.0)

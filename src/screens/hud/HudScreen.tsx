@@ -5,6 +5,7 @@ import { WeightChart } from '@/components/charts/WeightChart';
 import { CravingButton } from '@/components/craving/CravingButton';
 import { ChallengesCard } from '@/components/discipline/ChallengesCard';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
+import { DisciplineIndexCard } from '@/components/discipline/DisciplineIndexCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
 import { HeatmapCard } from '@/components/discipline/HeatmapCard';
 import { HydrationCard } from '@/components/discipline/HydrationCard';
@@ -45,6 +46,7 @@ export function HudScreen() {
     strength: () => <StrengthCard kg={m.currentKg} />,
     checklist: () => <ChecklistCard />,
     streak: () => <StreakCard />,
+    dindex: () => <DisciplineIndexCard />,
     challenges: () => <ChallengesCard />,
     heatmap: () => <HeatmapCard />,
     debt: () => <DebtCard />,

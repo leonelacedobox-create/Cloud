@@ -12,6 +12,7 @@ export const HUD_MODULES = [
   { id: 'strength', label: 'Fuerza' },
   { id: 'checklist', label: 'Checklist diario' },
   { id: 'streak', label: 'Racha' },
+  { id: 'dindex', label: 'Índice de disciplina' },
   { id: 'challenges', label: 'Desafíos semanales' },
   { id: 'heatmap', label: 'Calendario de disciplina' },
   { id: 'debt', label: 'KM de deuda', locked: true },
