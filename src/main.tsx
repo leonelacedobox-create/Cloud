@@ -4,6 +4,7 @@ import '@/styles/index.css';
 import { App } from '@/App';
 import { APP_VERSION } from '@/config/app';
 import { lockViewport } from '@/core/device/lockViewport';
+import { registerServiceWorker } from '@/core/pwa/register';
 import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
@@ -27,3 +28,5 @@ createRoot(document.getElementById('root')!).render(
     <App boot={boot} />
   </StrictMode>,
 );
+
+registerServiceWorker();

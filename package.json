@@ -1,14 +1,14 @@
 {
   "name": "deficit-os",
   "private": true,
-  "version": "0.0.56",
+  "version": "0.0.57",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "host": "vite --host",
-    "build": "tsc && vite build",
+    "build": "tsc && tsc -p tsconfig.sw.json && vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc",
+    "typecheck": "tsc && tsc -p tsconfig.sw.json",
     "test": "vitest run"
   },
   "dependencies": {

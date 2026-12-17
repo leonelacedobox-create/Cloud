@@ -31,7 +31,7 @@ export default function RunMap({ points, position = null, live = false, classNam
   useEffect(() => {
     if (!el.current) return;
     const m = L.map(el.current, { zoomControl: false, attributionControl: true, preferCanvas: true });
-    L.tileLayer(TILES, { attribution: ATTRIBUTION, subdomains: 'abcd', maxZoom: 20, detectRetina: true }).addTo(m);
+    L.tileLayer(TILES, { attribution: ATTRIBUTION, subdomains: 'abcd', maxZoom: 20, detectRetina: true, crossOrigin: true }).addTo(m);
     m.attributionControl.setPrefix(false);
     routes.current = L.layerGroup().addTo(m);
     m.setView([0, 0], 2);
