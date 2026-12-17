@@ -3,6 +3,7 @@ import { isGoal, type Goal } from '@/core/run/goal';
 import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/intervals';
 import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_THEME, isThemeId, type ThemeId } from '@/core/theme/themes';
+import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
 export interface Settings {
@@ -25,6 +26,8 @@ export interface Settings {
   haptics: boolean;
   /** tema visual (solo marca y tinte de paneles; los colores de estado no cambian) */
   theme: ThemeId;
+  /** accesos rápidos del HUD (máx. 4, en orden) */
+  hud: HudActionId[];
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -41,6 +44,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiSound: false,
   haptics: true,
   theme: DEFAULT_THEME,
+  hud: [...DEFAULT_HUD],
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -58,6 +62,7 @@ export const settingsStore = createPersistedStore<Settings>({
     }
     out.goal = isGoal(r.goal) ? r.goal : null;
     out.theme = isThemeId(r.theme) ? r.theme : DEFAULT_THEME;
+    out.hud = parseHudActions(r.hud);
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;

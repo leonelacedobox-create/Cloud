@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.78 | Accesos rápidos del HUD: hasta 4 botones configurables bajo el mensaje del sistema (+250/+500 ml, pesaje, correr, antojo o cualquier comida rápida); comidas con doble toque que se desarma a los 3 s; la hoja de pesaje pasa a un store para abrirla desde cualquier lado |
 | 0.0.77 | Frases propias: atraso/ventaja/clavado con {kg} y {km} reales, y antojo; mezcla con las del sistema o «solo las mías»; lema propio en las tarjetas compartibles; entran al respaldo y se combinan sin duplicar |
 | 0.0.76 | Temas: Táctico, Rojo sangre, Verde táctico y Blanco minimal. Token nuevo «brand» para navegación, botón primario, selectores, deslizadores y foco, más tinte de paneles/bordes; rojo/verde/ámbar conservan su significado en todos. Contraste y separación validados por test; se aplica antes del primer render |
 | 0.0.75 | Cierre del bloque de respaldo: aviso «Respaldo vencido» una vez por semana vencida (7/14/21… días; sin respaldo cuenta desde el inicio de la misión), umbral compartido con el panel, auditoría docs/AUDIT-0.0.75.md |

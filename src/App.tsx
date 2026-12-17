@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { StatusBar } from '@/components/hud/StatusBar';
 import { IconPlus } from '@/components/icons/Icons';
 import { AppShell } from '@/components/layout/AppShell';
@@ -15,7 +15,9 @@ import { SettingsScreen } from '@/screens/settings/SettingsScreen';
 import { WeightScreen } from '@/screens/weight/WeightScreen';
 import { currentWeight } from '@/state/mission';
 import { profileStore } from '@/state/profile';
+import { closeWeigh, openWeigh, weighSheetStore } from '@/state/sheets';
 import { setTab, uiStore } from '@/state/ui';
+import { useReadable } from '@/core/store/store';
 import { weightsStore } from '@/state/weights';
 import { daysStore } from '@/state/days';
 import { runsStore } from '@/state/runs';
@@ -32,7 +34,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
   const { tab } = useStore(uiStore);
   const profile = useStore(profileStore);
   const weights = useStore(weightsStore);
-  const [weighOpen, setWeighOpen] = useState(false);
+  const weighOpen = useReadable(weighSheetStore);
   const days = useStore(daysStore);
   const runs = useStore(runsStore);
   const strength = useStore(strengthStore);
@@ -63,11 +65,11 @@ export function App({ boot }: { boot: BootRecord | null }) {
       {tab === 'history' && <HistoryScreen />}
       {tab === 'settings' && <SettingsScreen boot={boot} />}
       {(tab === 'hud' || tab === 'weight') && (
-        <Fab label="Registrar peso" onClick={() => setWeighOpen(true)}>
+        <Fab label="Registrar peso" onClick={openWeigh}>
           <IconPlus width={28} height={28} />
         </Fab>
       )}
-      <WeightEntrySheet open={weighOpen} onClose={() => setWeighOpen(false)} lastKg={currentWeight(profile, weights)} />
+      <WeightEntrySheet open={weighOpen} onClose={closeWeigh} lastKg={currentWeight(profile, weights)} />
       <CravingOverlay />
       <Toaster />
     </AppShell>

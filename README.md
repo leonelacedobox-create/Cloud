@@ -58,6 +58,8 @@ src/
 - **Frases propias** (`src/core/phrases/`, Ajustes → Frases propias): atraso/ventaja/clavado (con `{kg}` y `{km}`
   reemplazados por números reales) y antojo; se mezclan con las del sistema o van solas. El lema reemplaza
   «SIN EXCUSAS.» en las tarjetas compartibles. Entran en el respaldo y se combinan sin duplicar.
+- **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
+  mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
 - **Temas** (`src/core/theme/themes.ts`, Ajustes → Tema): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de
   estado no cambian nunca. Un test verifica contraste ≥ 4,5:1 y distancia de color contra verde/rojo/ámbar.
