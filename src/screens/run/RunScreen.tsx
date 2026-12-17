@@ -5,6 +5,7 @@ import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { GhostPicker } from '@/components/run/GhostPicker';
 import { GoalPicker } from '@/components/run/GoalPicker';
 import { WarmupPrompt } from '@/components/training/WarmupPrompt';
+import { CooldownPrompt } from '@/components/training/CooldownPrompt';
 import { finishRoutine, routineStore } from '@/state/routine';
 import { hideRoutine } from '@/state/sheets';
 import { IntervalHud } from '@/components/run/IntervalHud';
@@ -358,6 +359,7 @@ function Finished() {
       <RouteWarning />
       <NewRecords list={broken} />
       <RunSummaryCard sum={summarize(s, kg)} />
+      {s.distanceM >= 1000 && <CooldownPrompt kg={kg} endedAt={savedRec?.endedAt ?? Date.now()} />}
       {savedRec && <RunDebrief run={savedRec} runs={runs} />}
       {savedRec && <RunTagsPicker run={savedRec} />}
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}

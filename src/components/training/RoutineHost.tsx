@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Sheet } from '@/components/ui/Sheet';
 import { HoldButton } from '@/components/ui/HoldButton';
 import { Button } from '@/components/ui/Button';
+import { startCooldown } from './CooldownPrompt';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { beep, unlockAudio } from '@/core/audio/beep';
 import { say } from '@/core/audio/speech';
@@ -38,12 +39,14 @@ export function RoutineHost() {
   const session = useStore(routineStore);
   const open = useReadable(routineSheetStore);
   const [result, setResult] = useState<Workout | 'short' | null>(null);
+  const kg = useRef(80);
+  if (session) kg.current = session.kg;
   if (!session && !result) return null;
   return (
     <>
       {session && <Engine s={session} onDone={setResult} />}
       <Sheet open={open} onClose={hideRoutine} title={session ? session.label : 'Rutina'} tone="active">
-        {session ? <Player s={session} onDone={setResult} /> : result && <Result r={result} onClose={() => (setResult(null), hideRoutine())} />}
+        {session ? <Player s={session} onDone={setResult} /> : result && <Result r={result} kg={kg.current} onClose={() => (setResult(null), hideRoutine())} />}
       </Sheet>
     </>
   );
@@ -171,7 +174,7 @@ function usePlayerCues(pos: Position, paused: boolean, startedAt: number) {
   }, [pos, paused]);
 }
 
-function Result({ r, onClose }: { r: Workout | 'short'; onClose: () => void }) {
+function Result({ r, kg, onClose }: { r: Workout | 'short'; kg: number; onClose: () => void }) {
   if (r === 'short')
     return (
       <div className="flex flex-col gap-3" data-routine-result="short">
@@ -188,6 +191,11 @@ function Result({ r, onClose }: { r: Workout | 'short'; onClose: () => void }) {
         <Stat k="Trabajo" v={fmtDuration(r.workS * 1000)} />
         <Stat k="Kcal" v={String(Math.round(r.kcal))} />
       </dl>
+      {(r.kind === 'express' || r.kind === 'hiit') && (
+        <Button tone="ghost" onClick={() => (onClose(), startCooldown(kg))}>
+          Enfriar 5′ · guiado
+        </Button>
+      )}
       <Button onClick={onClose}>{r.kind === 'warmup' ? 'Listo: a correr' : 'Cerrar'}</Button>
     </div>
   );
