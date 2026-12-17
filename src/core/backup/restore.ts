@@ -25,6 +25,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   workouts: 'Sesiones de entrenamiento',
   plan: 'Plan semanal',
   caffeine: 'Cafeína',
+  pains: 'Molestias y dolores',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 

@@ -12,6 +12,7 @@ import { HydrationCard } from '@/components/discipline/HydrationCard';
 import { SleepCard } from '@/components/body/SleepCard';
 import { SleepPerfCard } from '@/components/body/SleepPerfCard';
 import { CaffeineCard } from '@/components/body/CaffeineCard';
+import { PainCard } from '@/components/body/PainCard';
 import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
 import { Screen } from '@/components/layout/Screen';
@@ -80,6 +81,7 @@ export function HudScreen() {
     training: () => <TrainingCard kg={m.currentKg} />,
     reto100: () => <Reto100Card kg={m.currentKg} />,
     load: () => <LoadCard />,
+    pain: () => <PainCard />,
     fitness: () => <FitnessIndexCard />,
     checklist: () => <ChecklistCard />,
     streak: () => <StreakCard />,

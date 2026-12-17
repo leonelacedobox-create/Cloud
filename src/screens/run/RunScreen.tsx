@@ -49,6 +49,8 @@ import { discardSession, finishSession, pauseSession, resumeSession, routeIssues
 import { deleteRun, runsStore } from '@/state/runs';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { setSetting, settingsStore } from '@/state/settings';
+import { usePainZones } from '@/state/pains';
+import { runBlockedBy } from '@/core/body/pain';
 
 export function RunScreen() {
   const s = useReadable(runStore);
@@ -102,6 +104,7 @@ export function RunScreen() {
           <LowBatteryWarning />
           <PreRunOptions />
           {warm && usesGps && <WeakGpsWarning />}
+          <PainWarning />
           <WarmupPrompt kg={kg} />
           {noGps && (
             <p id="no-gps" className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
@@ -133,6 +136,17 @@ export function RunScreen() {
       )}
       {s.status === 'finished' && <Finished />}
     </Screen>
+  );
+}
+
+/** Dolor fuerte en una zona que la carrera castiga: se avisa antes de largar (no se bloquea: la decisión es tuya). */
+function PainWarning() {
+  const z = runBlockedBy(usePainZones());
+  if (!z) return null;
+  return (
+    <p className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert" role="alert" data-pain-run={z.key}>
+      {z.name} en {z.level}/10. Hoy no se corre: correr con dolor fuerte es pedir una lesión de meses.
+    </p>
   );
 }
 

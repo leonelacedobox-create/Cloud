@@ -27,7 +27,8 @@ export function parseRecoveryMark(v: unknown): RecoveryMark | null {
 }
 
 /** ¿Hay algo que recuperar? Si no, no se habilita. */
-export function recoveryJustified(o: { level: LoadLevel; noRest: boolean; sleepDebtH: number }): { ok: true; why: string } | { ok: false; why: string } {
+export function recoveryJustified(o: { level: LoadLevel; noRest: boolean; sleepDebtH: number; pain?: { level: number; name: string } | null }): { ok: true; why: string } | { ok: false; why: string } {
+  if (o.pain && o.pain.level >= 5) return { ok: true, why: `Dolor en ${o.pain.name.toLowerCase()} (${o.pain.level}/10)` };
   if (o.level === 'overload') return { ok: true, why: 'Sobrecarga de entrenamiento' };
   if (o.noRest) return { ok: true, why: '7 días seguidos sin bajar' };
   if (o.level === 'caution') return { ok: true, why: 'Carga alta' };

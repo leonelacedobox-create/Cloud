@@ -32,4 +32,5 @@ export const STORAGE_KEYS = {
   activeRoutine: `${STORAGE_PREFIX}activeRoutine`,
   plan: `${STORAGE_PREFIX}plan`,
   caffeine: `${STORAGE_PREFIX}caffeine`,
+  pains: `${STORAGE_PREFIX}pains`,
 } as const;

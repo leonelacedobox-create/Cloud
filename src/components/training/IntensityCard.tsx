@@ -9,6 +9,7 @@ import { usePlanView } from '@/state/plan';
 import { settingsStore } from '@/state/settings';
 import { useMission } from '@/state/mission';
 import { useRecoveryView } from '@/state/recovery';
+import { usePainZones } from '@/state/pains';
 import { RecoveryPanel, RecoveryStart } from './RecoveryPanel';
 
 const ON: Record<Intensity, string> = {
@@ -24,7 +25,8 @@ export function IntensityCard() {
   const days = useStore(daysStore);
   const cur = intensityOf(days, today);
   const load = useLoadStatus(today);
-  const ctx = { level: load.level, noRest: load.noRest, sleepH: getDay(days, today).sleepH };
+  const worst = usePainZones(today)[0];
+  const ctx = { level: load.level, noRest: load.noRest, sleepH: getDay(days, today).sleepH, pain: worst ? { level: worst.level, name: worst.name } : null };
   const sug = suggestIntensity(ctx);
   const warn = intensityWarning(cur, ctx);
   const row = usePlanView(today)?.rows.find((r) => r.p.day === today);

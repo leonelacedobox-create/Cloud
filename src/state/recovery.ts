@@ -11,6 +11,7 @@ import { useMission } from './mission';
 import { runsStore } from './runs';
 import { strengthStore } from './strength';
 import { workoutsStore } from './workouts';
+import { usePainZones } from './pains';
 
 export interface RecoveryView {
   active: boolean;
@@ -34,10 +35,13 @@ export function useRecoveryView(today: DayKey = dayKey()): RecoveryView {
   const strength = useStore(strengthStore);
   const load = useLoadStatus(today);
   const kg = useMission()?.currentKg ?? 80;
+  const worst = usePainZones(today)[0];
+  const painLevel = worst?.level ?? 0;
+  const painName = worst?.name ?? '';
   return useMemo(() => {
     const log = getDay(days, today);
     const debt = sleepWeek((d) => ({ h: getDay(days, d).sleepH }), today).debtH;
-    const justified = recoveryJustified({ level: load.level, noRest: load.noRest, sleepDebtH: debt });
+    const justified = recoveryJustified({ level: load.level, noRest: load.noRest, sleepDebtH: debt, pain: painLevel ? { level: painLevel, name: painName } : null });
     const quota = recoveryHasQuota((d) => !!getDay(days, d).recovery, today);
     const km = activityOn(today, runs, strength, workouts).km;
     const waterGoal = waterGoalMl(kg);
@@ -58,7 +62,7 @@ export function useRecoveryView(today: DayKey = dayKey()): RecoveryView {
       lightMin,
       moveMin: RECOVERY_MOVE_MIN,
     };
-  }, [days, workouts, runs, strength, load.level, load.noRest, kg, today]);
+  }, [days, workouts, runs, strength, load.level, load.noRest, kg, today, painLevel, painName]);
 }
 
 /** Declara hoy día de recuperación (sólo si hay algo que recuperar y queda cupo). */
