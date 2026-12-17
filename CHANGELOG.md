@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.21 | Indicador de señal GPS en vivo: precisión en metros en grande antes de largar y veredicto «Listo para largar» que exige 3 lecturas seguidas de ±20 m o mejor y una lectura fresca (menos de 10 s); avisa «no largues» con la precisión que falta y «lectura vieja» si el GPS se calla |
 | 0.0.20 | Auditoría de datos: revisión de integridad de pesajes, carreras, días, medidas, fuerza, disciplina y perfil (fechas futuras, pesos fuera de 30–350 kg, comidas imposibles, ritmos de menos de 2:00/km, agua y sueño fuera de rango); panel en Ajustes con reparación que guarda antes una copia para deshacer; chequeo silencioso al abrir que avisa en la bitácora |
 | 0.0.19 | Ajuste automático del objetivo calórico: el límite se recalcula con el peso de cada día y el exceso neto de los últimos 7 días se descuenta repartido en una semana (máx. 300 kcal/día, nunca bajo el piso de seguridad); el presupuesto muestra el desglose base − deuda − escudo = límite; se apaga en Ajustes → Reglas de disciplina y no se aplica para atrás |
 | 0.0.18 | Contador de días limpios: días seguidos con comida registrada, sin pasarse del límite y sin chatarra (récord y total); la chatarra se detecta por el nombre (pizza, hamburguesa, gaseosa, alfajor…) y se puede marcar o desmarcar en cada comida; nuevo módulo del HUD |

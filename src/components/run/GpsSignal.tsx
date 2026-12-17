@@ -3,7 +3,8 @@ import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
 import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
-import { gpsStore, retryGps, type GpsStatus } from '@/state/gps';
+import { READINESS_TONE, readinessText } from '@/core/gps/readiness';
+import { gpsStore, readinessOf, retryGps, type GpsStatus } from '@/state/gps';
 
 const LABEL: Record<GpsStatus, string> = {
   off: 'GPS apagado',
@@ -55,6 +56,9 @@ export function GpsSignal() {
   const g = useReadable(gpsStore);
   const now = useNow(1000);
   const age = g.last ? Math.max(0, Math.round((now.getTime() - g.last.t) / 1000)) : null;
+  const ready = readinessOf(g, now.getTime());
+  const rTone = READINESS_TONE[ready];
+  const rCls = rTone === 'ok' ? 'text-ok' : rTone === 'alert' ? 'text-alert' : rTone === 'active' ? 'text-active' : 'text-dim';
 
   return (
     <HudFrame label="Señal GPS" accent={TONE[g.status]}>
@@ -64,8 +68,17 @@ export function GpsSignal() {
         </span>
         <SignalBars acc={g.last?.acc ?? null} />
       </div>
+      <div className="mb-3 flex items-end justify-between gap-3 border-b border-line pb-3" role="status" aria-live="polite" aria-atomic="true">
+        <p className={`font-mono text-5xl font-bold leading-none tabular-nums ${rCls}`}>
+          {g.last ? `±${Math.round(g.last.acc)}` : '—'}
+          {g.last && <span className="ml-1 text-base">m</span>}
+        </p>
+        <p data-ready={ready} className={`min-w-0 text-right text-xs font-bold uppercase leading-snug tracking-[0.12em] ${rCls}`}>
+          {ready === 'ready' ? '✔ ' : ''}
+          {readinessText(ready, g.last?.acc ?? null, g.streak)}
+        </p>
+      </div>
       <dl>
-        <KV k="Precisión" v={g.last ? `±${Math.round(g.last.acc)} M` : '—'} tone={g.last && g.last.acc <= 25 ? 'text-ok' : 'text-active'} />
         <KV k="Posición" v={g.last ? `${g.last.lat.toFixed(5)}, ${g.last.lon.toFixed(5)}` : '—'} />
         <KV k="Lecturas" v={g.fixes} />
         <KV k="Última" v={age === null ? '—' : `hace ${age} s`} tone={age !== null && age > 10 ? 'text-alert' : 'text-ink'} />

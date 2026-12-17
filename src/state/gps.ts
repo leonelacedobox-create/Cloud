@@ -1,4 +1,5 @@
 import type { GeoFix } from '@/core/gps/types';
+import { gpsReadiness, nextStreak } from '@/core/gps/readiness';
 import { gpsSupport, watchGps, type GpsErrorKind } from '@/core/gps/watcher';
 import { createStore } from '@/core/store/store';
 
@@ -8,13 +9,15 @@ export interface GpsState {
   status: GpsStatus;
   last: GeoFix | null;
   fixes: number;
+  /** Lecturas buenas seguidas (para el «listo para largar»). */
+  streak: number;
   error: GpsErrorKind | null;
 }
 
 /** Precisión aceptable para correr. */
 export const GOOD_ACCURACY_M = 25;
 
-export const gpsStore = createStore<GpsState>({ status: 'off', last: null, fixes: 0, error: null });
+export const gpsStore = createStore<GpsState>({ status: 'off', last: null, fixes: 0, streak: 0, error: null });
 
 type FixListener = (f: GeoFix) => void;
 const fixListeners = new Set<FixListener>();
@@ -49,7 +52,7 @@ function startWatch() {
     (f) => {
       lastRx = Date.now();
       delivered = true;
-      gpsStore.set((s) => ({ status: statusFor(f), last: f, fixes: s.fixes + 1, error: null }));
+      gpsStore.set((s) => ({ status: statusFor(f), last: f, fixes: s.fixes + 1, streak: nextStreak(s.streak, f.acc), error: null }));
       fixListeners.forEach((l) => l(f));
     },
     (k) =>
@@ -116,7 +119,14 @@ export function acquireGps(): () => void {
       if (watchdog !== null) clearInterval(watchdog);
       watchdog = null;
       document.removeEventListener('visibilitychange', onVisible);
-      gpsStore.set((s) => ({ ...s, status: 'off' }));
+      gpsStore.set((s) => ({ ...s, status: 'off', streak: 0 }));
     }
   };
+}
+
+/** Veredicto «¿largo ya?» en vivo (se recalcula cada segundo por la edad de la lectura). */
+export function readinessOf(s: GpsState, now: number) {
+  const on = s.status !== 'off' && !gpsBlocked(s.status);
+  const ageS = s.last ? Math.max(0, Math.round((now - s.last.t) / 1000)) : null;
+  return gpsReadiness({ on, acc: s.last?.acc ?? null, ageS, streak: s.streak });
 }

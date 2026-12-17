@@ -25,7 +25,7 @@ import { useStore } from '@/core/storage/persisted';
 import { useReadable } from '@/core/store/store';
 import { summarize } from '@/core/run/summary';
 import { gpsQuality } from '@/core/run/persist';
-import { acquireGps, gpsBlocked, gpsStore } from '@/state/gps';
+import { acquireGps, gpsBlocked, gpsStore, readinessOf } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { discardSession, finishSession, pauseSession, resumeSession, runStore, savedRunStore, startSession } from '@/state/run';
 import { deleteRun, runsStore } from '@/state/runs';
@@ -47,7 +47,6 @@ export function RunScreen() {
     };
   }, [warm]);
   const gps = useReadable(gpsStore);
-  const weak = !gps.last || gps.last.acc > 25;
 
   const { runMode } = useStore(settingsStore);
   const [manual, setManual] = useState(false);
@@ -74,11 +73,7 @@ export function RunScreen() {
             <IntervalPicker />
           )}
           <PreRunOptions />
-          {weak && warm && !gpsBlocked(gps.status) && (
-            <p className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
-              Señal sin fijar. Si salís ahora, perdés metros. Esperá las barras verdes.
-            </p>
-          )}
+          {warm && runMode === 'run' && <WeakGpsWarning />}
           {noGps && (
             <p id="no-gps" className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
               Sin GPS no se mide la carrera: sumaría tiempo y 0 km. Registrala a mano o hacé intervalos (van por tiempo).
@@ -102,6 +97,18 @@ export function RunScreen() {
       )}
       {s.status === 'finished' && <Finished />}
     </Screen>
+  );
+}
+
+/** Aviso «no largues»: con su propio reloj de 1 s para no redibujar toda la pantalla. */
+function WeakGpsWarning() {
+  const gps = useReadable(gpsStore);
+  const r = readinessOf(gps, useNow(1000).getTime());
+  if (!(r === 'none' || r === 'stale' || r === 'poor')) return null;
+  return (
+    <p className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
+      Señal sin fijar. Si salís ahora, perdés metros. Esperá «Listo para largar».
+    </p>
   );
 }
 
