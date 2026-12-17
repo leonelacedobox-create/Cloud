@@ -1,4 +1,4 @@
-import { haversine } from '@/core/gps/geo';
+import { DEFAULT_FILTER, evaluateFix, type FilterConfig, type RejectReason } from '@/core/gps/filter';
 import type { GeoFix } from '@/core/gps/types';
 
 /** Punto aceptado de la ruta. */
@@ -24,7 +24,11 @@ export interface RunState {
   distanceM: number;
   /** último punto aceptado del tramo actual (null tras pausa) */
   anchor: TrackPoint | null;
+  rejected: Record<RejectReason, number>;
+  jumpStreak: number;
 }
+
+const noRejects = (): Record<RejectReason, number> => ({ accuracy: 0, stale: 0, speed: 0, jitter: 0 });
 
 export const initialRun = (): RunState => ({
   status: 'idle',
@@ -36,6 +40,8 @@ export const initialRun = (): RunState => ({
   points: [],
   distanceM: 0,
   anchor: null,
+  rejected: noRejects(),
+  jumpStreak: 0,
 });
 
 export function elapsedMs(s: RunState, now: number): number {
@@ -62,14 +68,22 @@ export function finishRun(s: RunState, now: number): RunState {
   return { ...s, status: 'finished', activeMs: elapsedMs(s, now), resumedAt: null, endedAt: now, anchor: null };
 }
 
-/** Agrega una lectura (ya filtrada) mientras se corre. */
-export function addFix(s: RunState, f: GeoFix): RunState {
+/** Procesa una lectura cruda mientras se corre: filtra y, si entra, suma a la ruta. */
+export function addFix(s: RunState, f: GeoFix, cfg: FilterConfig = DEFAULT_FILTER): RunState {
   if (s.status !== 'running' || s.resumedAt === null) return s;
+  const v = evaluateFix(s.anchor, f, cfg);
+  let step = v.stepM;
+  if (!v.accept) {
+    const jumpStreak = v.reason === 'speed' ? s.jumpStreak + 1 : s.jumpStreak;
+    const rejected = { ...s.rejected, [v.reason]: s.rejected[v.reason] + 1 };
+    // Saltos consecutivos: el ancla era el punto malo. Re-anclar sin sumar distancia.
+    if (v.reason !== 'speed' || jumpStreak < cfg.reanchorAfter) return { ...s, rejected, jumpStreak };
+    step = 0;
+  }
   const e = s.activeMs + Math.max(0, f.t - s.resumedAt);
-  const step = s.anchor ? haversine(s.anchor, f) : 0;
   const d = s.distanceM + step;
   const pt: TrackPoint = { lat: f.lat, lon: f.lon, t: f.t, e, d, s: s.segment };
-  return { ...s, points: [...s.points, pt], distanceM: d, anchor: pt };
+  return { ...s, points: [...s.points, pt], distanceM: d, anchor: pt, jumpStreak: 0 };
 }
 
 /** Ritmo promedio (seg/km). */

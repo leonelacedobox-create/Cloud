@@ -49,3 +49,28 @@ describe('motor de carrera', () => {
     expect(avgPace(s.distanceM, 10_000)).toBeNull();
   });
 });
+
+describe('motor + filtro', () => {
+  it('ignora un salto de antena aislado', () => {
+    let s = startRun(initialRun(), 0);
+    const fixes = straightRun(BA, 0, 3, 20);
+    fixes[10] = { ...fixes[10]!, lat: fixes[10]!.lat + 0.002 }; // ~220 m de salto
+    for (const f of fixes) s = addFix(s, f);
+    expect(s.distanceM).toBeCloseTo(60, 0);
+    expect(s.rejected.speed).toBe(1);
+  });
+  it('descarta lecturas imprecisas', () => {
+    let s = startRun(initialRun(), 0);
+    for (const f of straightRun(BA, 0, 3, 10, 1, 60)) s = addFix(s, f);
+    expect(s.points).toHaveLength(0);
+    expect(s.rejected.accuracy).toBe(11);
+  });
+  it('re-ancla tras saltos consecutivos sin sumar el salto', () => {
+    let s = startRun(initialRun(), 0);
+    s = addFix(s, straightRun(BA, 0, 3, 0)[0]!); // ancla
+    const far = straightRun({ lat: BA.lat + 0.01, lon: BA.lon }, 1000, 3, 10); // 1.1 km de golpe
+    for (const f of far) s = addFix(s, f);
+    expect(s.rejected.speed).toBe(4); // el 5º se acepta como nueva ancla
+    expect(s.distanceM).toBeLessThan(25); // solo lo recorrido tras re-anclar
+  });
+});

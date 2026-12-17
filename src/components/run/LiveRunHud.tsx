@@ -43,7 +43,12 @@ export function LiveRunHud() {
       </div>
       <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line pt-3">
         <Big label="Ritmo prom." value={fmtPace(avgPace(s.distanceM, el))} unit="/KM" size="text-2xl" />
-        <Big label="Puntos GPS" value={String(s.points.length)} size="text-2xl" tone="text-dim" />
+        <Big
+          label="GPS ok / desc."
+          value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`}
+          size="text-2xl"
+          tone="text-dim"
+        />
       </div>
     </section>
   );
