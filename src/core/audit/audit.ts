@@ -18,7 +18,7 @@ export const AUDIT = {
   sessionKcalMax: 3000,
 } as const;
 
-export type AuditStore = 'profile' | 'weights' | 'runs' | 'days' | 'measures' | 'strength' | 'workouts' | 'caffeine' | 'pains' | 'ledger';
+export type AuditStore = 'profile' | 'weights' | 'runs' | 'days' | 'measures' | 'strength' | 'workouts' | 'caffeine' | 'pains' | 'gallery' | 'ledger';
 
 export interface AuditIssue {
   store: AuditStore;
@@ -41,6 +41,7 @@ export interface AuditInput {
   workouts?: readonly { id: string; date: DayKey; ts: number; totalS: number; kcal: number; label: string }[];
   caffeine?: readonly { id: string; date: DayKey; ts: number; mg: number }[];
   pains?: readonly { id: string; date: DayKey; ts: number }[];
+  gallery?: readonly { id: string; date: DayKey; ts: number }[];
   ledger: Readonly<Record<DayKey, unknown>>;
 }
 
@@ -90,6 +91,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number): AuditIssue
   }
   for (const c of i.caffeine ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'caffeine', ref: c.id, problem: `Cafeína con fecha futura (${c.date})`, fix: 'remove' });
   for (const c of i.pains ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'pains', ref: c.id, problem: `Dolor con fecha futura (${c.date})`, fix: 'remove' });
+  for (const c of i.gallery ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'gallery', ref: c.id, problem: `Foto con fecha futura (${c.date})`, fix: 'remove' });
   for (const day of Object.keys(i.ledger)) if (day >= today) out.push({ store: 'ledger', ref: day, problem: `Día juzgado antes de terminar (${day})`, fix: 'remove' });
   return out;
 }
@@ -114,6 +116,8 @@ export function repair<I extends AuditInput>(i: I, issues: readonly AuditIssue[]
   if (cf.length && i.caffeine) out.caffeine = i.caffeine.filter((x) => !cf.some((k) => k.ref === x.id)) as I['caffeine'];
   const pn = by('pains');
   if (pn.length && i.pains) out.pains = i.pains.filter((x) => !pn.some((k) => k.ref === x.id)) as I['pains'];
+  const gl = by('gallery');
+  if (gl.length && i.gallery) out.gallery = i.gallery.filter((x) => !gl.some((k) => k.ref === x.id)) as I['gallery'];
   const l = by('ledger');
   if (l.length) out.ledger = Object.fromEntries(Object.entries(i.ledger).filter(([k]) => !l.some((x) => x.ref === k))) as I['ledger'];
   const d = by('days');

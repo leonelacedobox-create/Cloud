@@ -26,6 +26,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   plan: 'Plan semanal',
   caffeine: 'Cafeína',
   pains: 'Dolores',
+  gallery: 'Galería',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 
@@ -152,7 +153,7 @@ export function countsOf(val: (name: string) => unknown): ImportCounts {
     days: len(val('days')),
     strength: len(val('strength')),
     workouts: len(val('workouts')),
-    photos: isObj(photos) ? Object.values(photos).filter((p) => p !== null && p !== undefined).length : 0,
+    photos: (isObj(photos) ? Object.values(photos).filter((p) => p !== null && p !== undefined).length : 0) + len(val('gallery')),
   };
 }
 

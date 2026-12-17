@@ -33,4 +33,5 @@ export const STORAGE_KEYS = {
   plan: `${STORAGE_PREFIX}plan`,
   caffeine: `${STORAGE_PREFIX}caffeine`,
   pains: `${STORAGE_PREFIX}pains`,
+  gallery: `${STORAGE_PREFIX}gallery`,
 } as const;

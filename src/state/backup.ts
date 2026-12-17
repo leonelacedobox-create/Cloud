@@ -31,6 +31,8 @@ import { strengthStore } from './strength';
 import { workoutsStore } from './workouts';
 import { caffeineStore } from './caffeine';
 import { painsStore } from './pains';
+import { galleryStore } from './gallery';
+import { thinGallery, type GalleryPhoto } from '@/core/body/gallery';
 import type { PainEntry } from '@/core/body/pain';
 import type { Dose } from '@/core/body/caffeine';
 import { planStore } from './plan';
@@ -59,6 +61,7 @@ const STORES: Record<string, PersistedStore<unknown>> = {
   plan: planStore,
   caffeine: caffeineStore,
   pains: painsStore,
+  gallery: galleryStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {
@@ -82,7 +85,11 @@ const MERGERS: Record<string, Merger> = {
   workouts: (a, b) => mergeById(a as Workout[], b as Workout[], (x, y) => x.ts - y.ts),
   caffeine: (a, b) => mergeById(a as Dose[], b as Dose[], (x, y) => x.ts - y.ts),
   pains: (a, b) => mergeById(a as PainEntry[], b as PainEntry[], (x, y) => x.ts - y.ts),
+  // una por día (la más nueva) y el mismo tope que en el teléfono
+  gallery: (a, b) => thinGallery(onePerDay(mergeById(a as GalleryPhoto[], b as GalleryPhoto[], (x, y) => x.ts - y.ts))),
 };
+
+const onePerDay = (l: GalleryPhoto[]) => [...new Map(l.map((p) => [p.date, p] as const)).values()];
 
 /** Combinar solo tiene sentido sobre una misión existente. */
 export const canMerge = () => profileStore.get() !== null;
