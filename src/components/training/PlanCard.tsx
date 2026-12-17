@@ -1,8 +1,9 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { PLAN_LABEL, type PlanDay, type PlanStatus } from '@/core/training/weekPlan';
-import { dayKey, fmtDay } from '@/core/time/dates';
-import { rebuildWeekPlan, usePlanView } from '@/state/plan';
+import { dayKey } from '@/core/time/dates';
+import { notify } from '@/state/notify';
+import { rebuildWeekPlan, rescheduleMissed, usePlanView } from '@/state/plan';
 
 const WD = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const STATUS: Record<PlanStatus, { txt: string; cls: string }> = {
@@ -10,10 +11,28 @@ const STATUS: Record<PlanStatus, { txt: string; cls: string }> = {
   partial: { txt: 'A medias', cls: 'border-active text-active' },
   swapped: { txt: 'Cambiado', cls: 'border-active text-active' },
   missed: { txt: '✘ Fallado', cls: 'border-alert text-alert' },
+  moved: { txt: 'Movido', cls: 'border-line text-dim' },
   before: { txt: 'Antes del plan', cls: 'border-line text-dim' },
   today: { txt: 'Hoy', cls: 'border-brand bg-brand text-void' },
   upcoming: { txt: '', cls: 'border-transparent text-dim' },
 };
+
+const wd = (d: string) => WD[(new Date(`${d}T12:00:00`).getDay() + 6) % 7];
+
+function move(day: string) {
+  const r = rescheduleMissed(day);
+  if (!r.ok) {
+    notify({ tone: 'alert', title: 'No se reprograma', body: r.reason });
+    return;
+  }
+  if ('folded' in r) notify({ tone: 'active', title: 'Se suma al fondo', body: `No queda día libre: +${r.km} km el ${wd(r.to)}. Se paga igual.` });
+  else
+    notify({
+      tone: 'active',
+      title: `Movido al ${wd(r.to)}`,
+      body: `Pisa ${PLAN_LABEL[r.replaced].toLowerCase()}${r.km !== undefined ? `: ${r.km} km con interés (+10 %)` : ''}. Sin más excusas.`,
+    });
+}
 
 const target = (p: PlanDay) =>
   p.kind === 'run' || p.kind === 'long' ? `${p.km} km` : p.kind === 'strength' ? 'Series + reto 100' : p.kind === 'hiit' ? '≥ 10 min' : '≥ 20 min suave';
@@ -36,7 +55,7 @@ export function PlanCard() {
         </span>
       </p>
       <ol className="flex flex-col" aria-label="Días del plan">
-        {v.rows.map(({ p, done, status }, i) => {
+        {v.rows.map(({ p, done, status, movable }, i) => {
           const s = STATUS[status];
           const isToday = p.day === today;
           return (
@@ -49,10 +68,21 @@ export function PlanCard() {
                 <span className="block text-[0.625rem] text-dim">
                   {target(p)}
                   {(p.kind === 'run' || p.kind === 'long') && done.km > 0 ? ` · hecho ${done.km.toFixed(1)}` : ''}
-                  {p.movedFrom ? ` · movido del ${fmtDay(p.movedFrom).slice(0, 5)}` : ''}
+                  {p.movedFrom ? ` · movido del ${wd(p.movedFrom)} ${p.movedFrom.slice(8)}` : ''}
+                  {p.movedTo ? ` · pasó al ${wd(p.movedTo)} ${p.movedTo.slice(8)}` : ''}
                 </span>
               </span>
-              {s.txt && <span className={`shrink-0 border px-1.5 py-0.5 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${s.cls}`}>{s.txt}</span>}
+              {movable && (
+                <button
+                  type="button"
+                  onClick={() => move(p.day)}
+                  className="min-h-11 shrink-0 border border-alert px-2 text-[0.5625rem] font-bold uppercase tracking-[0.1em] text-alert active:bg-alert active:text-void"
+                  aria-label={`Reprogramar ${PLAN_LABEL[p.kind]} del ${WD[i]} ${p.day.slice(8)} (fallado)`}
+                >
+                  ✘ Reprogramar
+                </button>
+              )}
+              {s.txt && !movable && <span className={`shrink-0 border px-1.5 py-0.5 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${s.cls}`}>{s.txt}</span>}
             </li>
           );
         })}

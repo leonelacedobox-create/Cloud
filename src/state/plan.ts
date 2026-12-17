@@ -5,7 +5,7 @@ import { createPersistedStore, useStore } from '@/core/storage/persisted';
 import { strengthDay, type StrengthSet } from '@/core/strength/strength';
 import { activeRestCredit } from '@/core/training/activeRest';
 import { loadSeries, loadStatus } from '@/core/training/load';
-import { buildWeekPlan, parseWeekPlan, planStatus, type DayDone, type PlanStatus, type WeekPlan } from '@/core/training/weekPlan';
+import { buildWeekPlan, parseWeekPlan, planStatus, reschedule, type DayDone, type PlanStatus, type Reschedule, type WeekPlan } from '@/core/training/weekPlan';
 import type { Workout } from '@/core/training/workout';
 import { addDays, dayKey, weekStart, type DayKey } from '@/core/time/dates';
 import { runsStore } from './runs';
@@ -67,9 +67,29 @@ export function dayDone(day: DayKey, s: Src): DayDone {
   return { km, strength: strengthDay(s.strength, day).valid, hiitMin: hiitS / 60, activeRest: activeRestCredit(s.workouts, day) };
 }
 
+/** Días de la semana con algo registrado: no se pisan al reprogramar. */
+export function doneDays(plan: WeekPlan, today: DayKey, s: Src = srcNow()): Set<DayKey> {
+  const created = dayKey(new Date(plan.createdAt));
+  const out = new Set<DayKey>();
+  for (const p of plan.days) {
+    const st = planStatus(p, dayDone(p.day, s), today, created);
+    if (st === 'done' || st === 'partial' || st === 'swapped') out.add(p.day);
+  }
+  return out;
+}
+
+/** Mueve un día fallado al lugar que quede y guarda el plan. */
+export function rescheduleMissed(day: DayKey, today: DayKey = dayKey()): Reschedule {
+  const cur = planStore.get().cur;
+  if (!cur || cur.week !== weekStart(today)) return { ok: false, reason: 'No hay plan para esta semana.' };
+  const r = reschedule(cur, day, today, doneDays(cur, today));
+  if (r.ok) planStore.set({ cur: r.plan });
+  return r;
+}
+
 export interface PlanView {
   plan: WeekPlan;
-  rows: { p: WeekPlan['days'][number]; done: DayDone; status: PlanStatus }[];
+  rows: { p: WeekPlan['days'][number]; done: DayDone; status: PlanStatus; movable: boolean }[];
   doneN: number;
   kmDone: number;
   kmPlan: number;
@@ -84,11 +104,15 @@ export function usePlanView(today: DayKey = dayKey()): PlanView | null {
     if (!plan || plan.week !== weekStart(today)) return null;
     const s = { runs, strength, workouts };
     const created = dayKey(new Date(plan.createdAt));
-    const rows = plan.days.map((p) => {
+    const base = plan.days.map((p) => {
       const done = dayDone(p.day, s);
       return { p, done, status: planStatus(p, done, today, created) };
     });
+    const busy = new Set(base.filter((r) => r.status === 'done' || r.status === 'partial' || r.status === 'swapped').map((r) => r.p.day));
+    const rows = base.map((r) => ({ ...r, movable: r.status === 'missed' && reschedule(plan, r.p.day, today, busy).ok }));
     const kmDone = rows.reduce((a, r) => a + r.done.km, 0);
-    return { plan, rows, doneN: rows.filter((r) => r.status === 'done').length, kmDone, kmPlan: plan.days.reduce((a, d) => a + (d.km ?? 0), 0) };
+    // lo movido no cuenta doble: vale donde quedó
+    const kmPlan = plan.days.reduce((a, d) => a + (d.movedTo ? 0 : (d.km ?? 0)), 0);
+    return { plan, rows, doneN: rows.filter((r) => r.status === 'done').length, kmDone, kmPlan };
   }, [plan, runs, strength, workouts, today]);
 }

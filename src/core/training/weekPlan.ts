@@ -21,6 +21,8 @@ export interface PlanDay {
   km?: number;
   /** de dónde vino si se reprogramó */
   movedFrom?: DayKey;
+  /** a dónde se fue (día fallado que se reprogramó) */
+  movedTo?: DayKey;
 }
 
 export interface PlanBasis {
@@ -80,7 +82,7 @@ export interface DayDone {
 }
 
 /** `before`: día anterior a que existiera el plan (no se juzga como fallado lo que nunca se pidió). */
-export type PlanStatus = 'done' | 'partial' | 'swapped' | 'missed' | 'before' | 'today' | 'upcoming';
+export type PlanStatus = 'done' | 'partial' | 'swapped' | 'missed' | 'moved' | 'before' | 'today' | 'upcoming';
 
 /** Un día cumple lo suyo; si hizo otra cosa que también cuenta, es «cambiado» (no se pierde, pero no es el plan). */
 export function planStatus(p: PlanDay, done: DayDone, today: DayKey, createdDay: DayKey = p.day): PlanStatus {
@@ -96,7 +98,7 @@ export function planStatus(p: PlanDay, done: DayDone, today: DayKey, createdDay:
   if ((p.kind === 'run' || p.kind === 'long') && done.km > 0) return 'partial';
   const other = done.km >= 1 || done.strength || done.hiitMin >= 10;
   if (other) return 'swapped';
-  if (p.day < today) return p.day < createdDay ? 'before' : 'missed';
+  if (p.day < today) return p.movedTo ? 'moved' : p.day < createdDay ? 'before' : 'missed';
   return p.day === today ? 'today' : 'upcoming';
 }
 
@@ -106,7 +108,50 @@ export function parseWeekPlan(v: unknown): WeekPlan | null {
   const days: PlanDay[] = [];
   for (const d of p.days) {
     if (!d || !isDayKey(d.day) || !PLAN_KINDS.includes(d.kind)) return null;
-    days.push({ day: d.day, kind: d.kind, ...(typeof d.km === 'number' && d.km > 0 && d.km < 100 ? { km: d.km } : {}), ...(isDayKey(d.movedFrom) ? { movedFrom: d.movedFrom } : {}) });
+    days.push({
+      day: d.day,
+      kind: d.kind,
+      ...(typeof d.km === 'number' && d.km > 0 && d.km < 100 ? { km: d.km } : {}),
+      ...(isDayKey(d.movedFrom) ? { movedFrom: d.movedFrom } : {}),
+      ...(isDayKey(d.movedTo) ? { movedTo: d.movedTo } : {}),
+    });
   }
   return { week: p.week, days, createdAt: p.createdAt, basis: p.basis as PlanBasis };
+}
+
+/** Qué tan importante es cada sesión: al reprogramar, lo fallado pisa lo menos importante que quede. */
+export const PRIORITY: Record<PlanKind, number> = { long: 5, run: 4, strength: 3, hiit: 2, activeRest: 1 };
+/** Lo que se posterga se paga con interés: +10 % de km. */
+export const INTEREST = 1.1;
+
+export type Reschedule =
+  | { ok: true; plan: WeekPlan; to: DayKey; replaced: PlanKind; km?: number }
+  | { ok: true; plan: WeekPlan; to: DayKey; folded: true; km: number }
+  | { ok: false; reason: string };
+
+/**
+ * Mueve una sesión fallada al día que queda (hoy o después, sin hacer) con la sesión menos importante.
+ * Si no hay lugar y era una carrera, la mitad de sus km se suman al fondo. Cada día fallado se mueve una vez.
+ */
+export function reschedule(plan: WeekPlan, missedDay: DayKey, today: DayKey, doneDays: ReadonlySet<DayKey>): Reschedule {
+  const src = plan.days.find((d) => d.day === missedDay);
+  if (!src || src.day >= today) return { ok: false, reason: 'Sólo se reprograma un día ya pasado.' };
+  if (src.movedTo) return { ok: false, reason: 'Ese día ya se reprogramó.' };
+  const km = src.km !== undefined ? half(src.km * INTEREST) : undefined;
+  const cands = plan.days.filter((d) => d.day >= today && !doneDays.has(d.day) && !d.movedFrom && PRIORITY[d.kind] < PRIORITY[src.kind]);
+  cands.sort((a, b) => PRIORITY[a.kind] - PRIORITY[b.kind] || a.day.localeCompare(b.day));
+  const to = cands[0];
+  if (to) {
+    const days = plan.days.map((d) =>
+      d.day === src.day ? { ...d, movedTo: to.day } : d.day === to.day ? { day: to.day, kind: src.kind, ...(km !== undefined ? { km } : {}), movedFrom: src.day } : d,
+    );
+    return { ok: true, plan: { ...plan, days }, to: to.day, replaced: to.kind, ...(km !== undefined ? { km } : {}) };
+  }
+  const long = plan.days.find((d) => d.kind === 'long' && d.day >= today && !doneDays.has(d.day));
+  if (src.km !== undefined && long && long.day !== src.day) {
+    const add = half(src.km * 0.5);
+    const days = plan.days.map((d) => (d.day === src.day ? { ...d, movedTo: long.day } : d.day === long.day ? { ...d, km: half((d.km ?? 0) + add) } : d));
+    return { ok: true, plan: { ...plan, days }, to: long.day, folded: true, km: add };
+  }
+  return { ok: false, reason: 'No queda lugar esta semana: se pierde. La próxima, sin fallar.' };
 }
