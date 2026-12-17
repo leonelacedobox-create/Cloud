@@ -3,6 +3,8 @@ import { APP_NAME } from '@/config/app';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
+import { PlanPanel } from '@/components/mission/PlanPanel';
+import { computePlan } from '@/core/mission/deficit';
 import { parseDecimal } from '@/core/format/number';
 import { minDeadline, validateDeadline, validateTarget, validateWeight } from '@/core/mission/validate';
 import { dayKey, fmtDay } from '@/core/time/dates';
@@ -30,6 +32,10 @@ export function OnboardingScreen() {
     null,
   ] as const;
   const err = touched ? errors[step] : null;
+  const plan =
+    curN !== null && tgtN !== null && !errors[0] && !errors[1] && !errors[2]
+      ? computePlan(curN, tgtN, deadline, today)
+      : null;
 
   const next = () => {
     if (errors[step]) {
@@ -100,6 +106,11 @@ export function OnboardingScreen() {
             error={err}
           />
         )}
+        {step === 2 && plan && (
+          <div className="mt-4 border-t border-line pt-3">
+            <PlanPanel plan={plan} currentKg={curN!} targetKg={tgtN!} compact />
+          </div>
+        )}
         {step === 3 && curN !== null && tgtN !== null && (
           <div className="space-y-2 text-sm uppercase tracking-[0.15em]">
             <p>
@@ -116,6 +127,11 @@ export function OnboardingScreen() {
             </p>
           </div>
         )}
+        {step === 3 && plan && (
+          <div className="mt-4 border-t border-line pt-3">
+            <PlanPanel plan={plan} currentKg={curN!} targetKg={tgtN!} compact />
+          </div>
+        )}
       </HudFrame>
 
       <div className="mt-auto flex gap-3 pb-4">
@@ -130,7 +146,7 @@ export function OnboardingScreen() {
           </Button>
         ) : (
           <Button tone="alert" size="lg" className="flex-1" onClick={commit}>
-            Acepto la misión
+            {plan?.severity === 'irreal' ? 'Acepto igual (irreal)' : 'Acepto la misión'}
           </Button>
         )}
       </div>

@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.5 | Algoritmo de déficit agresivo: kg/semana, % corporal, kcal/día, clasificación (moderado/agresivo/extremo/irreal) con alerta roja y fecha mínima realista |
 | 0.0.4 | Onboarding agresivo en 4 pasos: peso actual, objetivo y fecha límite exacta con validación; utilidades de fechas locales |
 | 0.0.3 | Sistema de almacenamiento: stores persistentes versionados (guardar/cargar/resetear/migrar), perfil, pestaña activa persistida, borrado total con doble confirmación |
 | 0.0.2 | Barra de navegación inferior fija (HUD, Correr, Peso, Historial, Ajustes) con iconos SVG minimalistas |
