@@ -38,7 +38,8 @@ src/
   Antes de reemplazar guarda lo actual en una bóveda IndexedDB (`src/core/storage/vault.ts`, fuera de la cuota de
   localStorage) para *Deshacer importación*; si hay misión y esa copia falla, no importa. Sobre una misión existente
   el modo por defecto es *Combinar* (`src/core/backup/merge.ts`): suma historial (pesajes por día, el más nuevo
-  manda; carreras, fuerza y comidas por id) y deja perfil, ajustes y avisos del teléfono.
+  manda; carreras, fuerza y comidas por id) y deja perfil, ajustes y avisos del teléfono. Además, la primera apertura
+  de cada día guarda una copia automática en la bóveda (quedan 3, `src/core/backup/auto.ts`), restaurable desde Ajustes.
 - **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md).
 - **PWA**: `public/manifest.webmanifest`, íconos generados con `node scripts/gen-icons.cjs`, service worker en
   `src/sw/` (tipado aparte con `tsconfig.sw.json`, empaquetado por `vite.sw.ts` en el build). Sólo se registra en

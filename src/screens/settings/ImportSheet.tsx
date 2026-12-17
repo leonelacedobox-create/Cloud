@@ -38,7 +38,7 @@ function exported(iso: string): string {
 }
 
 /** Vista previa del respaldo elegido y reemplazo total (mantener presionado). */
-export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; onClose: () => void; onPickAnother: () => void }) {
+export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar respaldo' }: { ins: Inspection; onClose: () => void; onPickAnother?: () => void; title?: string }) {
   const [err, setErr] = useState<string | null>(null);
   // Combinar solo sobre una misión existente y con un respaldo sano.
   const merged = useMemo(() => (ins.ok && ins.plan.ok && canMerge() ? mergedBackup(ins.backup, ins.plan) : null), [ins]);
@@ -46,13 +46,13 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
 
   if (!ins.ok) {
     return (
-      <Sheet open title="Importar respaldo" tone="alert" onClose={onClose}>
+      <Sheet open title={title} tone="alert" onClose={onClose}>
         <p className="text-2xl font-black uppercase tracking-[0.05em] text-alert">✕ Archivo rechazado</p>
         <p className="mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">{ins.error}</p>
         <p className="mt-1 truncate text-[10px] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
         <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-dim">No se tocó nada de lo que hay en este teléfono.</p>
-        <Button className="mt-4" tone="ghost" onClick={onPickAnother}>
-          Elegir otro archivo
+        <Button className="mt-4" tone="ghost" onClick={onPickAnother ?? onClose}>
+          {onPickAnother ? 'Elegir otro archivo' : 'Cerrar'}
         </Button>
       </Sheet>
     );
@@ -71,7 +71,7 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
   };
 
   return (
-    <Sheet open title="Importar respaldo" tone={plan.ok ? 'active' : 'alert'} onClose={onClose}>
+    <Sheet open title={title} tone={plan.ok ? 'active' : 'alert'} onClose={onClose}>
       <p className="truncate text-[10px] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
       <dl className="mt-2">
         <KV k="Exportado" v={exported(backup.exportedAt)} />
@@ -157,8 +157,8 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
           {err && <p className="mt-2 text-xs font-bold uppercase tracking-[0.1em] text-alert">✕ {err}</p>}
         </>
       ) : (
-        <Button className="mt-4" tone="ghost" onClick={onPickAnother}>
-          Elegir otro archivo
+        <Button className="mt-4" tone="ghost" onClick={onPickAnother ?? onClose}>
+          {onPickAnother ? 'Elegir otro archivo' : 'Cerrar'}
         </Button>
       )}
     </Sheet>

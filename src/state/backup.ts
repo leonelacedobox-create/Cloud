@@ -1,4 +1,5 @@
 import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
+import { autoDay, autoPlan, isAutoKey } from '@/core/backup/auto';
 import { buildBackup, type Backup } from '@/core/backup/backup';
 import { mergeById, mergeCravings, mergeDays, mergePhotos, mergeRecord, mergeWeights } from '@/core/backup/merge';
 import type { CravingState } from '@/core/discipline/craving';
@@ -8,7 +9,8 @@ import { applyReplace, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type
 import { updateAllowed } from '@/core/pwa/update';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
-import { vaultDel, vaultGet, vaultPut } from '@/core/storage/vault';
+import { vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
+import { dayKey, fmtDay } from '@/core/time/dates';
 import { cravingsStore } from './cravings';
 import { daysStore, type DaysState } from './days';
 import { eventsStore } from './events';
@@ -123,6 +125,12 @@ function replaceAndReload(b: Backup, plan: ImportPlan, done: Done, reload: () =>
 }
 
 const reloadPage = () => location.reload();
+
+function snapshotNow(storage: NonNullable<ReturnType<typeof getLocalStorage>>): Snapshot {
+  flushAllStores();
+  const now = new Date();
+  return { at: now.toISOString(), backup: buildBackup(storage, STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now }) };
+}
 const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' } as const;
 
 /**
@@ -134,10 +142,7 @@ export async function applyBackup(b: Backup, plan: ImportPlan, o: { kind?: 'impo
   if (!updateAllowed(runStore.get().status)) return RUN_BLOCK;
   const storage = getLocalStorage();
   if (!storage) return { ok: false, error: 'Almacenamiento no disponible.' };
-  flushAllStores();
-  const now = new Date();
-  const snap: Snapshot = { at: now.toISOString(), backup: buildBackup(storage, STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now }) };
-  const saved = await vaultPut(PRE_IMPORT, snap);
+  const saved = await vaultPut(PRE_IMPORT, snapshotNow(storage));
   if (!saved && profileStore.get() !== null) {
     return { ok: false, error: 'No se pudo guardar una copia de lo actual para deshacer. Exportá un respaldo primero.' };
   }
@@ -176,4 +181,41 @@ export function consumeImported(): Done | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Copia automática del día en la bóveda (la primera vez que se abre la app cada día) y rotación.
+ * Protege contra errores propios o datos rotos, no contra perder el teléfono.
+ */
+export async function autoSnapshot(today: string = dayKey()): Promise<string | null> {
+  if (profileStore.get() === null || !updateAllowed(runStore.get().status)) return null;
+  const storage = getLocalStorage();
+  if (!storage) return null;
+  const plan = autoPlan(await vaultKeys(), today);
+  if (!plan.write) return null;
+  if (!(await vaultPut(plan.write, snapshotNow(storage)))) return null;
+  await Promise.all(plan.remove.map((k) => vaultDel(k)));
+  return plan.write;
+}
+
+export interface AutoCopy {
+  key: string;
+  day: string;
+  at: string;
+  counts: ImportCounts;
+  inspection: Inspection;
+}
+
+/** Copias automáticas disponibles, de la más nueva a la más vieja, listas para abrir en la hoja de importación. */
+export async function autoCopies(): Promise<AutoCopy[]> {
+  const keys = (await vaultKeys()).filter(isAutoKey).sort().reverse();
+  const out: AutoCopy[] = [];
+  for (const key of keys) {
+    const s = await vaultGet<Snapshot>(key);
+    if (!s?.backup || typeof s.at !== 'string') continue;
+    const plan = planImport(s.backup, importTargets());
+    const day = autoDay(key);
+    out.push({ key, day, at: s.at, counts: plan.counts, inspection: { ok: true, backup: s.backup, plan, fileName: `Copia automática ${fmtDay(day)}` } });
+  }
+  return out;
 }

@@ -11,7 +11,7 @@ import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
-import { consumeImported } from '@/state/backup';
+import { autoSnapshot, consumeImported } from '@/state/backup';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
@@ -55,6 +55,9 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker(trackServiceWorker);
+
+// Copia automática del día en la bóveda local, fuera del arranque.
+setTimeout(() => void autoSnapshot(), 4000);
 
 // Instalada: pedir que el navegador nunca borre los datos (Chrome lo concede sin preguntar).
 if (isStandalone()) void requestPersist();
