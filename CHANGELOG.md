@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.7 | HUD: barra de progreso brutalista inicial → actual → objetivo con % exacto, retroceso en rojo y meta en verde |
 | 0.0.6 | HUD: tarjeta Estado de Misión con cuenta regresiva días/horas/minutos, día N de la misión y estado EN CURSO/VENCIDA/CUMPLIDA |
 | 0.0.5 | Algoritmo de déficit agresivo: kg/semana, % corporal, kcal/día, clasificación (moderado/agresivo/extremo/irreal) con alerta roja y fecha mínima realista |
 | 0.0.4 | Onboarding agresivo en 4 pasos: peso actual, objetivo y fecha límite exacta con validación; utilidades de fechas locales |

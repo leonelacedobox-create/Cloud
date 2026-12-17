@@ -1,0 +1,66 @@
+import { HudFrame } from '@/components/hud/HudFrame';
+import { clampPct, progressPct } from '@/core/mission/progress';
+
+interface Props {
+  start: number;
+  current: number;
+  target: number;
+}
+
+/** Barra brutalista: inicial → actual → objetivo, con % exacto. */
+export function WeightProgressBar({ start, current, target }: Props) {
+  const pct = progressPct(start, current, target);
+  const w = clampPct(pct);
+  const regress = pct < 0;
+  const done = pct >= 100;
+  const tone = regress ? 'text-alert' : done ? 'text-ok' : 'text-active';
+  const fill = regress ? 'bg-alert' : done ? 'bg-ok' : 'bg-active';
+
+  return (
+    <HudFrame label="Progreso de peso" accent={regress ? 'alert' : done ? 'ok' : 'active'}>
+      <div className="flex items-end justify-between">
+        <span className={`text-5xl font-bold leading-none tabular-nums ${tone}`}>
+          {pct.toFixed(1)}
+          <span className="text-2xl">%</span>
+        </span>
+        <span className="text-right text-[10px] uppercase tracking-[0.2em] text-dim">
+          {regress ? 'Retroceso' : done ? 'Objetivo alcanzado' : 'Completado'}
+          <br />
+          <span className="text-ink">
+            {Math.max(0, start - current).toFixed(1)} / {(start - target).toFixed(1)} KG
+          </span>
+        </span>
+      </div>
+
+      <div className="relative mt-5 h-6 border border-line bg-void" role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full ${fill} transition-[width] duration-700`} style={{ width: `${w}%` }} />
+        {[25, 50, 75].map((t) => (
+          <span key={t} className="absolute inset-y-0 w-px bg-mute" style={{ left: `${t}%` }} aria-hidden />
+        ))}
+        <span
+          className="absolute -top-1.5 -bottom-1.5 w-0.5 bg-ink"
+          style={{ left: `calc(${w}% - 1px)` }}
+          aria-hidden
+        />
+      </div>
+
+      <div className="mt-2 grid grid-cols-3 text-[10px] uppercase tracking-[0.15em]">
+        <span className="text-dim">
+          Inicio
+          <br />
+          <b className="text-ink">{start.toFixed(1)}</b>
+        </span>
+        <span className="text-center text-dim">
+          Actual
+          <br />
+          <b className={tone}>{current.toFixed(1)}</b>
+        </span>
+        <span className="text-right text-dim">
+          Objetivo
+          <br />
+          <b className="text-ok">{target.toFixed(1)}</b>
+        </span>
+      </div>
+    </HudFrame>
+  );
+}
