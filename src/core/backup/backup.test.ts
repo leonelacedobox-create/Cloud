@@ -25,3 +25,15 @@ describe('respaldo', () => {
     expect(backupFilename('2026-12-17')).toBe('deficit-os-respaldo-2026-12-17.json');
   });
 });
+
+describe('semanas sin respaldo', async () => {
+  const { backupDebtWeeks } = await import('./backup');
+  it('cuenta desde el último respaldo, o desde el inicio si nunca hubo', () => {
+    expect(backupDebtWeeks('2026-12-15', '2026-11-01', '2026-12-17')).toBe(0);
+    expect(backupDebtWeeks('2026-12-10', '2026-11-01', '2026-12-17')).toBe(1);
+    expect(backupDebtWeeks('2026-12-03', '2026-11-01', '2026-12-17')).toBe(2);
+    expect(backupDebtWeeks(null, '2026-12-14', '2026-12-17')).toBe(0);
+    expect(backupDebtWeeks(null, '2026-12-01', '2026-12-17')).toBe(2);
+    expect(backupDebtWeeks('2026-12-20', '2026-11-01', '2026-12-17')).toBe(0); // reloj atrasado
+  });
+});

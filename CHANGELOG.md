@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.75 | Cierre del bloque de respaldo: aviso «Respaldo vencido» una vez por semana vencida (7/14/21… días; sin respaldo cuenta desde el inicio de la misión), umbral compartido con el panel, auditoría docs/AUDIT-0.0.75.md |
 | 0.0.74 | Copias automáticas: la primera apertura de cada día guarda una copia completa en la bóveda IndexedDB (rota a 3, nunca durante una carrera ni sin misión); lista en Ajustes → Respaldo con «Ver» que abre la misma hoja para combinar o reemplazar |
 | 0.0.73 | Combinar respaldo con la misión del teléfono (modo por defecto si hay perfil): pesajes por día con el más nuevo, carreras/fuerza/comidas/atajos por id, días fusionados (agua mayor, marcas de ambos), fotos y veredictos completados; columna «Queda» para comparar combinar vs reemplazar; también deshacible |
 | 0.0.72 | Deshacer importación: copia exacta de lo previo en una bóveda IndexedDB (fuera de la cuota de localStorage), bloque «Copia previa a importar» con mantener para deshacer o descartar; sin copia no se importa sobre una misión en curso |

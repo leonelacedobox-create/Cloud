@@ -1,18 +1,20 @@
 import { useEffect } from 'react';
 import { STORAGE_KEYS } from '@/config/app';
+import { backupDebtWeeks } from '@/core/backup/backup';
 import { rankFor } from '@/core/discipline/ranks';
 import { lateState, predictArrival } from '@/core/mission/predict';
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { diffEvents, parseSnapshot, type EventNotice, type EventSnapshot } from '@/core/notify/events';
 import type { InboxEntry } from '@/core/notify/inbox';
 import type { NoticeTone } from '@/core/notify/queue';
-import { createPersistedStore } from '@/core/storage/persisted';
+import { createPersistedStore, useStore } from '@/core/storage/persisted';
 import { addDays, dayKey } from '@/core/time/dates';
 import { useChallenges } from './challenges';
 import { debtOf } from './debt';
 import { missionStartDay, useDiscipline } from './ledger';
 import { useMission } from './mission';
 import { notify, setInboxSink } from './notify';
+import { uiStore } from './ui';
 
 export type InboxItem = InboxEntry;
 
@@ -66,6 +68,7 @@ export function useEventWatcher() {
   const m = useMission();
   const d = useDiscipline();
   const ch = useChallenges();
+  const { lastBackup } = useStore(uiStore);
   const today = dayKey();
 
   let snap: EventSnapshot | null = null;
@@ -90,6 +93,8 @@ export function useEventWatcher() {
         const p = predictArrival(m.weights, m.profile.targetWeight, m.profile.deadline, today);
         return { predLate: lateState(p, eventsStore.get().snap?.predLate ?? null), predDate: p.kind === 'eta' && !p.beyond ? p.date : null };
       })(),
+      backupWeeks: backupDebtWeeks(lastBackup ? dayKey(new Date(lastBackup)) : null, since, today),
+      backupNever: !lastBackup,
     };
   }
   const key = snap ? JSON.stringify(snap) : '';

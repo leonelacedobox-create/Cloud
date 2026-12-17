@@ -49,3 +49,13 @@ describe('aviso de predicción', async () => {
     expect(diffEvents(base, { ...base, predLate: true })).toEqual([]);
   });
 });
+
+describe('respaldo vencido', () => {
+  it('avisa una vez por semana vencida, nunca al ponerse al día', () => {
+    expect(diffEvents(base, { ...base, backupWeeks: 0 })).toEqual([]);
+    expect(diffEvents({ ...base, backupWeeks: 0 }, { ...base, backupWeeks: 1, backupNever: true })[0]).toMatchObject({ tone: 'alert', title: 'Respaldo vencido', body: expect.stringContaining('7+ días de misión sin un solo respaldo'), key: 'backup' });
+    expect(diffEvents({ ...base, backupWeeks: 1 }, { ...base, backupWeeks: 1 })).toEqual([]);
+    expect(diffEvents({ ...base, backupWeeks: 1 }, { ...base, backupWeeks: 2, backupNever: false })[0]!.body).toContain('14+ días sin exportar');
+    expect(diffEvents({ ...base, backupWeeks: 3 }, { ...base, backupWeeks: 0 })).toEqual([]);
+  });
+});

@@ -1,4 +1,5 @@
 import type { StorageLike } from '@/core/storage/localStore';
+import { daysBetween, type DayKey } from '@/core/time/dates';
 
 export const BACKUP_FORMAT = 'deficit-os-backup';
 export const BACKUP_SCHEMA = 1;
@@ -45,4 +46,15 @@ export function backupSummary(b: Backup) {
     days: len(data('days')),
     strength: len(data('strength')),
   };
+}
+
+/** Días sin exportar a partir de los cuales el respaldo está vencido. */
+export const BACKUP_STALE_DAYS = 7;
+
+/**
+ * Semanas vencidas sin respaldo: 0 al día, 1 con 7+ días, 2 con 14+…
+ * Si nunca se exportó, cuenta desde el inicio de la misión (el día 1 no se reta a nadie).
+ */
+export function backupDebtWeeks(lastDay: DayKey | null, since: DayKey, today: DayKey): number {
+  return Math.max(0, Math.floor(daysBetween(lastDay ?? since, today) / BACKUP_STALE_DAYS));
 }

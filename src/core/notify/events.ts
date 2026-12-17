@@ -17,6 +17,9 @@ export interface EventSnapshot {
   /** predicción de llegada: true tarde, false en fecha, null sin datos (opcional: fotos viejas no lo tienen) */
   predLate?: boolean | null;
   predDate?: DayKey | null;
+  /** semanas vencidas sin exportar respaldo (opcional: fotos viejas no lo tienen) */
+  backupWeeks?: number;
+  backupNever?: boolean;
 }
 
 export interface EventNotice {
@@ -62,6 +65,20 @@ export function diffEvents(prev: EventSnapshot | null, next: EventSnapshot): Eve
     out.push({ tone: 'ok', title: 'De vuelta en fecha', body: next.predDate ? `Llegada predicha: ${next.predDate.split('-').reverse().join('/')}.` : 'La predicción volvió a entrar en el límite.', key: 'pred' });
 
   if (prev.debtKm > 0 && next.debtKm === 0) out.push({ tone: 'ok', title: 'Deuda saldada', body: 'Cero km pendientes. Que siga así.', key: 'debt' });
+
+  // Una vez por semana vencida: 7, 14, 21… días sin exportar.
+  const bw = next.backupWeeks ?? 0;
+  if (bw >= 1 && bw > (prev.backupWeeks ?? 0)) {
+    const d = bw * 7;
+    out.push({
+      tone: 'alert',
+      title: 'Respaldo vencido',
+      body: next.backupNever
+        ? `${d}+ días de misión sin un solo respaldo. Si perdés el teléfono, perdés todo. Ajustes → Respaldo.`
+        : `${d}+ días sin exportar. Si perdés el teléfono, perdés todo eso. Ajustes → Respaldo.`,
+      key: 'backup',
+    });
+  }
 
   return out;
 }

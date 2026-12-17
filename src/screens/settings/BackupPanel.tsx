@@ -3,7 +3,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
 import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
-import { backupFilename, backupSummary, buildBackup } from '@/core/backup/backup';
+import { BACKUP_STALE_DAYS, backupFilename, backupSummary, buildBackup } from '@/core/backup/backup';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { fmtBytes } from '@/core/storage/usage';
 import { flushAllStores, useStore } from '@/core/storage/persisted';
@@ -14,8 +14,6 @@ import { ImportAction } from './ImportAction';
 import { AutoCopies } from './AutoCopies';
 import { UndoImport } from './UndoImport';
 
-/** Días sin respaldo a partir de los cuales se alerta. */
-const STALE_DAYS = 7;
 
 /** Exporta todos los datos a un .json (perfil, pesos, comidas, carreras, fotos…). */
 export function BackupPanel() {
@@ -24,7 +22,7 @@ export function BackupPanel() {
   const storage = getLocalStorage();
   const today = dayKey();
   const age = lastBackup ? daysBetween(dayKey(new Date(lastBackup)), today) : null;
-  const stale = age === null || age >= STALE_DAYS;
+  const stale = age === null || age >= BACKUP_STALE_DAYS;
 
   const exportNow = async () => {
     if (!storage) return setMsg('Almacenamiento no disponible.');
