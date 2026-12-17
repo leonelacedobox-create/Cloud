@@ -3,6 +3,7 @@ import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { PlanPanel } from '@/components/mission/PlanPanel';
 import { ControlPhotos } from '@/components/weight/ControlPhotos';
 import { ProgressGallery } from '@/components/weight/ProgressGallery';
+import { BeforeAfterCard } from '@/components/weight/BeforeAfterCard';
 import { WeightLog } from '@/components/weight/WeightLog';
 import { MeasuresCard } from '@/components/body/MeasuresCard';
 import { WhtrCard } from '@/components/body/WhtrCard';
@@ -22,6 +23,7 @@ export function WeightScreen() {
       <WeightLog entries={m.weights} />
       <ControlPhotos entries={m.weights} startKg={m.profile.startWeight} />
       <ProgressGallery entries={m.weights} startKg={m.profile.startWeight} />
+      <BeforeAfterCard entries={m.weights} startKg={m.profile.startWeight} />
     </Screen>
   );
 }

@@ -98,3 +98,20 @@ export function timelineItems(
   const rank = (i: TimelineItem) => (i.tag === 'Día 1' ? 0 : i.tag === 'Actual' ? 2 : 1);
   return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : rank(a) - rank(b)));
 }
+
+export interface Comparison {
+  days: number;
+  kg: number;
+  /** kg por semana (null con menos de 7 días: el ritmo de 3 días es ruido de agua) */
+  perWeek: number | null;
+}
+
+/** Cuánto cambió entre dos fotos. */
+export function comparison(a: { date: DayKey; kg: number }, b: { date: DayKey; kg: number }): Comparison {
+  const days = daysBetween(a.date, b.date);
+  const kg = Math.round((b.kg - a.kg) * 10) / 10;
+  return { days, kg, perWeek: days >= 7 ? Math.round(((b.kg - a.kg) / days) * 7 * 100) / 100 : null };
+}
+
+/** Índices por defecto para comparar: la más vieja contra la más nueva. */
+export const defaultPair = (n: number): [number, number] | null => (n >= 2 ? [0, n - 1] : null);

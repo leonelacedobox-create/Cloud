@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.63 | Comparador antes / después: dos fotos de la línea de tiempo con corte arrastrable o fundido, días, kg y ritmo por semana en orden cronológico |
 | 0.0.62 | Galería de progreso: línea de tiempo de fotos (una por día, tope 20 con recorte parejo), peso y cambio de cada foto, aviso semanal de foto; entra en respaldos y fusiones |
 | 0.0.61 | HUD modular: tablero principal con 4 casillas a elección arriba de todo; cada una salta a su módulo y se eligen en Ajustes |
 | 0.0.60 | Registro de molestias y dolores: zona, lado e intensidad 0-10 con tendencia y persistencia; dolor fuerte en piernas frena la carrera, sugiere suave y habilita recuperación |

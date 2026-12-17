@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addDays } from '@/core/time/dates';
-import { addPhoto, daysSinceLast, parseGalleryPhoto, photoDue, thinGallery, timelineItems, type GalleryPhoto } from './gallery';
+import { addPhoto, comparison, daysSinceLast, defaultPair, parseGalleryPhoto, photoDue, thinGallery, timelineItems, type GalleryPhoto } from './gallery';
 
 const img = (n: number | string) => `data:image/webp;base64,${n}`;
 const ph = (date: string, id = date): GalleryPhoto => ({ id, date, ts: Date.parse(`${date}T12:00:00`), dataUrl: img(id) });
@@ -45,5 +45,16 @@ describe('galería de progreso', () => {
       ['2026-01-01', 'Día 1'],
       ['2026-01-08', 'g1'],
     ]);
+  });
+});
+
+describe('comparador antes / después', () => {
+  it('días, kg y ritmo semanal', () => {
+    expect(comparison({ date: '2026-01-01', kg: 100 }, { date: '2026-01-29', kg: 96.4 })).toEqual({ days: 28, kg: -3.6, perWeek: -0.9 });
+    expect(comparison({ date: '2026-01-01', kg: 100 }, { date: '2026-01-04', kg: 99 }).perWeek).toBeNull();
+  });
+  it('por defecto: la más vieja contra la más nueva', () => {
+    expect(defaultPair(1)).toBeNull();
+    expect(defaultPair(5)).toEqual([0, 4]);
   });
 });
