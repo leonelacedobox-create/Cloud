@@ -1,54 +1,54 @@
-import { useReadable } from '@/core/store/store';
 import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, currentPace, elapsedMs } from '@/core/run/engine';
-import { useMission } from '@/state/mission';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
+import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
 import { gpsStore } from '@/state/gps';
+import { useMission } from '@/state/mission';
 import { runStore } from '@/state/run';
 import { SignalBars } from './GpsSignal';
 
-function Big({ label, value, unit, tone = 'text-ink', size = 'text-6xl' }: { label: string; value: string; unit?: string; tone?: string; size?: string }) {
+function Big({ label, value, unit, tone = 'text-ink', size }: { label: string; value: string; unit?: string; tone?: string; size: string }) {
   return (
-    <div className="flex flex-col">
+    <div className="flex min-w-0 flex-col">
       <span className="hud-label">{label}</span>
       <span className={`font-bold leading-none tabular-nums tracking-tight ${size} ${tone}`}>
         {value}
-        {unit && <span className="ml-1 text-base font-semibold text-dim">{unit}</span>}
+        {unit && <span className="ml-1 text-xs font-semibold text-dim">{unit}</span>}
       </span>
     </div>
   );
 }
 
-/** Números gigantes para leer al sol y en movimiento. */
+/** Números gigantes para leer al sol y en movimiento. Escalan con el alto de pantalla. */
 export function LiveRunHud() {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
   const now = useNow(500).getTime();
-  const el = s.status === 'finished' ? s.activeMs : elapsedMs(s, now);
+  const el = elapsedMs(s, now);
   const paused = s.status === 'paused';
   const kg = useMission()?.currentKg ?? 80;
   const kcal = kcalFromTrack(s.points, kg);
 
   return (
-    <section className={`border bg-panel p-4 ${paused ? 'border-active' : 'border-line'}`}>
-      <div className="mb-4 flex items-center justify-between">
-        <span className={`text-xs font-bold uppercase tracking-[0.3em] ${paused ? 'animate-blink text-active' : s.status === 'running' ? 'text-ok' : 'text-dim'}`}>
-          ■ {s.status === 'running' ? 'En carrera' : paused ? 'Pausa' : s.status === 'finished' ? 'Finalizada' : 'Listo'}
+    <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
+      <div className="mb-1 flex items-center justify-between">
+        <span className={`text-xs font-bold uppercase tracking-[0.3em] ${paused ? 'animate-blink text-active' : 'text-ok'}`}>
+          ■ {paused ? 'Pausa' : 'En carrera'}
         </span>
         <span className="flex items-center gap-2 text-[10px] text-dim">
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
         </span>
       </div>
-      <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size="text-[7rem]" tone={paused ? 'text-active' : 'text-ink'} />
-      <div className="mt-5 grid grid-cols-2 gap-4 border-t border-line pt-4">
-        <Big label="Tiempo" value={fmtDuration(el)} size="text-5xl" />
-        <Big label="Ritmo actual" value={fmtPace(s.status === 'running' ? currentPace(s.points) : null)} unit="/KM" size="text-5xl" tone="text-active" />
+      <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size="text-[clamp(3.5rem,13dvh,7rem)]" tone={paused ? 'text-active' : 'text-ink'} />
+      <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+        <Big label="Tiempo" value={fmtDuration(el)} size="text-[clamp(2rem,6.5dvh,3rem)]" />
+        <Big label="Ritmo actual" value={fmtPace(s.status === 'running' ? currentPace(s.points) : null)} unit="/KM" size="text-[clamp(2rem,6.5dvh,3rem)]" tone="text-active" />
       </div>
-      <div className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-3">
-        <Big label="Ritmo prom." value={fmtPace(avgPace(s.distanceM, el))} size="text-2xl" />
-        <Big label="Kcal" value={String(Math.round(kcal))} size="text-2xl" tone="text-ok" />
-        <Big label="GPS ok/desc" value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`} size="text-2xl" tone="text-dim" />
+      <div className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-2">
+        <Big label="Prom." value={fmtPace(avgPace(s.distanceM, el))} size="text-xl" />
+        <Big label="Kcal" value={String(Math.round(kcal))} size="text-xl" tone="text-ok" />
+        <Big label="GPS ok/desc" value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`} size="text-xl" tone="text-dim" />
       </div>
     </section>
   );

@@ -94,3 +94,17 @@
     transition: none !important;
   }
 }
+
+/* ── Leaflet en modo oscuro ── */
+.leaflet-container.leaflet-container {
+  background: #000;
+  font-family: var(--font-mono);
+}
+.leaflet-control-attribution {
+  background: rgba(0, 0, 0, 0.7) !important;
+  color: var(--color-mute) !important;
+  font-size: 8px;
+}
+.leaflet-control-attribution a {
+  color: var(--color-dim) !important;
+}
