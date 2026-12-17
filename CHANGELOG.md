@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.91 | Batería: el punto de «en línea» ya no parpadea para siempre (300 → 0 recálculos de estilo cada 5 s en reposo); alertas parpadean por opacidad en el compositor |
 | 0.0.90 | Carrera larga: guardado anti-cierre 9× más chico (1,2 MB → 137 KB a las 2 h), mapa que sigue sin perseguir y marcador en SVG (−37 % de hilo principal en la hora 2) |
 | 0.0.89 | Almacenamiento: medidor contra el límite más estricto (5 MB), aviso al 60/85 %, compactar rutas de más de 6 meses (−474 KB con 1000 carreras) |
 | 0.0.88 | Fotos en WebP cuando el navegador lo codifica (menos de la mitad que JPEG) con tope de bytes por foto: baja calidad y después tamaño |

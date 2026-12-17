@@ -105,3 +105,19 @@ cierre vuelve en pausa con 2:00:04 y se guarda con 21 parciales. El heap pasa de
 - **La ruta en vivo se redibuja cada 3 s, o cada 2 ms por punto en carreras largas** (unos 11 s en la hora 2).
 - **El reloj de 250 ms sólo corre con intervalos:** antes redibujaba toda la vista en carrera 4 veces por segundo.
   Las calorías se memorizan: recorren la ruta entera.
+
+## Batería en reposo (0.0.91)
+
+El punto verde de «en línea» de la barra superior parpadeaba para siempre en todas las pantallas con
+`visibility`, que Chrome no puede animar en el compositor: recalculaba estilos 60 veces por segundo con la app
+quieta. Medido 5 s en reposo con CPU ×4 (`scripts/stress/idle.cjs`):
+
+| | 0.0.90 | 0.0.91 |
+|---|---|---|
+| Recálculos de estilo | 300 | 0 |
+| Trabajo del hilo principal | 91 ms | 6 ms |
+| Con una alerta parpadeando (deuda morosa, pausa) | 300 / 91 ms | 21 / 15 ms |
+| Arranque + 2,5 s con 1000 carreras | ~910 ms | ~620 ms |
+
+El punto queda fijo: era decoración. Los parpadeos de alerta siguen, ahora con opacidad, que corre en el
+compositor. Con «reducir movimiento» no parpadea nada.

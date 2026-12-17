@@ -11,7 +11,8 @@ export function StatusBar({ bell = false }: { bell?: boolean }) {
     <>
       <header className="flex h-10 shrink-0 items-center justify-between border-b border-line px-4">
         <div className="flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-[0.25em]">
-          <span className={`size-1.5 ${online ? 'animate-blink bg-ok' : 'bg-alert'}`} aria-hidden />
+          {/* fijo: un parpadeo eterno en todas las pantallas mantenía el teléfono dibujando sin parar */}
+          <span className={`size-1.5 ${online ? 'bg-ok' : 'bg-alert'}`} aria-hidden />
           <span>{APP_NAME}</span>
           {!online && (
             <span className="border border-alert px-1 text-[0.5625rem] font-bold tracking-[0.2em] text-alert" role="status">

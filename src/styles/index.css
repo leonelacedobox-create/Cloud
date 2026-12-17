@@ -53,8 +53,9 @@
   @keyframes sheet-in {
     from { transform: translateY(24px); opacity: 0; }
   }
+  /* opacidad y no visibility: Chrome la anima en el compositor; visibility recalculaba estilos 60 veces por segundo */
   @keyframes blink {
-    to { visibility: hidden; }
+    to { opacity: 0; }
   }
 }
 
