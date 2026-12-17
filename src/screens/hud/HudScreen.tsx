@@ -1,5 +1,6 @@
 import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { WeightChart } from '@/components/charts/WeightChart';
+import { ChallengesCard } from '@/components/discipline/ChallengesCard';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
 import { HeatmapCard } from '@/components/discipline/HeatmapCard';
@@ -36,6 +37,7 @@ export function HudScreen() {
       <StrengthCard kg={m.currentKg} />
       <ChecklistCard />
       <StreakCard />
+      <ChallengesCard />
       <HeatmapCard />
       <DebtCard />
       <TrendIndicator points={m.weights} />
