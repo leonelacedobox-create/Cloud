@@ -1,6 +1,7 @@
 import { haversine } from '@/core/gps/geo';
 import { isLaps, type Lap } from './laps';
 import { parseTags, type RunTag } from './tags';
+import { checkRoute, type RouteIssue } from './routeCheck';
 import { decode, encode, simplify } from '@/core/gps/polyline';
 import { dayKey, isDayKey, type DayKey } from '@/core/time/dates';
 import type { RunState, TrackPoint } from './engine';
@@ -41,6 +42,8 @@ export interface RunRecord {
   laps?: Lap[];
   /** terreno y clima */
   tags?: RunTag[];
+  /** revisada a mano: el filtro de rutas sospechosas no la vuelve a marcar */
+  reviewed?: boolean;
 }
 
 const FACTORS = [1e5, 1e5, 1] as const;
@@ -152,6 +155,7 @@ export function parseRecord(v: unknown): RunRecord | null {
   if (num(r.routeTolM)) out.routeTolM = r.routeTolM;
   if (num(r.movingMs) && r.movingMs >= 0) out.movingMs = r.movingMs;
   if (isLaps(r.laps) && r.laps.length) out.laps = r.laps;
+  if (r.reviewed === true) out.reviewed = true;
   const tags = parseTags(r.tags);
   if (tags.length) out.tags = tags;
   if (num(r.elevGainM) && r.elevGainM >= 0) out.elevGainM = r.elevGainM;
@@ -183,4 +187,13 @@ export function recordSplits(r: RunRecord) {
     at += durationMs;
     return { km: i + 1, atMs: at, durationMs };
   });
+}
+
+/**
+ * Problemas de una carrera guardada: sólo corta y vehículo. La ruta guardada está simplificada (en una recta quedan
+ * pocos puntos), así que los huecos no se pueden medir; la calidad de GPS no se guarda.
+ */
+export function recordIssues(r: RunRecord): RouteIssue[] {
+  if (r.reviewed || r.source !== 'gps') return [];
+  return checkRoute({ distanceM: r.distanceM, activeMs: r.durationMs, maxSpeedMs: r.maxSpeedMs, gapMs: 0, quality: null, intervals: !!r.intervals });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addFix, finishRun, initialRun, pauseRun, resumeRun, startRun } from './engine';
-import { bestEffortMs, buildRecord, decodeRoute, parseRecord, recordSplits } from './record';
+import { bestEffortMs, buildRecord, decodeRoute, parseRecord, recordIssues, recordSplits } from './record';
 import { straightRun } from './sim';
 
 const BA = { lat: -34.6, lon: -58.4 };
@@ -60,5 +60,16 @@ describe('desnivel en el registro', () => {
     expect(parseRecord(JSON.parse(JSON.stringify(r)))!.elevGainM).toBe(r.elevGainM);
     expect(buildRecord(sampleRun(), 80, 'y').elevGainM).toBeUndefined();
     expect(parseRecord({ ...r, elevGainM: -4 })!.elevGainM).toBeUndefined();
+  });
+});
+
+describe('rutas sospechosas guardadas', () => {
+  it('marca vehículo y corta; respeta las revisadas y no mide huecos de una ruta simplificada', () => {
+    const r = buildRecord(sampleRun(), 80, 'z');
+    expect(recordIssues(r)).toEqual([]);
+    expect(recordIssues({ ...r, maxSpeedMs: 15 })).toEqual(['vehicle']);
+    expect(recordIssues({ ...r, distanceM: 150 })).toEqual(['short']);
+    expect(recordIssues({ ...r, maxSpeedMs: 15, reviewed: true })).toEqual([]);
+    expect(parseRecord({ ...r, reviewed: true })!.reviewed).toBe(true);
   });
 });

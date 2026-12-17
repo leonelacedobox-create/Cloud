@@ -3,6 +3,7 @@ import { RunDetail } from '@/components/history/RunDetail';
 import { RunList } from '@/components/history/RunList';
 import { Screen } from '@/components/layout/Screen';
 import { RecordsCard } from '@/components/records/RecordsCard';
+import { SuspectRunsCard } from '@/components/history/SuspectRunsCard';
 import { Segmented } from '@/components/ui/Segmented';
 import { useBackClose } from '@/core/device/useBackClose';
 import { useStore } from '@/core/storage/persisted';
@@ -46,6 +47,7 @@ export function HistoryScreen() {
         </Suspense>
       ) : (
         <>
+          <SuspectRunsCard runs={runs} />
           <RecordsCard onOpen={setOpenId} />
           {used.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar carreras por etiqueta">

@@ -18,6 +18,7 @@ import { LapsTable } from '@/components/run/LapsTable';
 import { KcalMinuteChart } from '@/components/charts/KcalMinuteChart';
 import { RunDebrief } from '@/components/run/RunDebrief';
 import { RunTagsPicker } from '@/components/run/RunTagsPicker';
+import { RouteWarning } from '@/components/run/RouteWarning';
 import { KmPaceChart } from '@/components/charts/KmPaceChart';
 import { lockRun } from '@/state/runLock';
 import { NewRecords } from '@/components/records/NewRecords';
@@ -35,7 +36,7 @@ import { summarize } from '@/core/run/summary';
 import { gpsQuality } from '@/core/run/persist';
 import { acquireGps, gpsBlocked, gpsStore, readinessOf } from '@/state/gps';
 import { useMission } from '@/state/mission';
-import { discardSession, finishSession, pauseSession, resumeSession, runStore, savedRunStore, startSession } from '@/state/run';
+import { discardSession, finishSession, pauseSession, resumeSession, routeIssuesStore, runStore, savedRunStore, startSession } from '@/state/run';
 import { deleteRun, runsStore } from '@/state/runs';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { setSetting, settingsStore } from '@/state/settings';
@@ -298,8 +299,10 @@ function Finished() {
   const runs = useStore(runsStore);
   const broken = saved ? brokenBy(runs, saved) : [];
   const savedRec = saved ? runs.find((r) => r.id === saved) : undefined;
+  const issues = useReadable(routeIssuesStore);
   return (
     <>
+      <RouteWarning />
       <NewRecords list={broken} />
       <RunSummaryCard sum={summarize(s, kg)} />
       {savedRec && <RunDebrief run={savedRec} runs={runs} />}
@@ -311,7 +314,7 @@ function Finished() {
       <KcalMinuteChart points={s.points} kg={kg} activeMs={s.activeMs} />
       <GpsQualityLine q={gpsQuality(s)} />
       <p className={`text-center text-xs font-bold uppercase tracking-[0.12em] ${saved ? 'text-ok' : 'text-alert'}`}>
-        {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : 'Muy corta: no se guardó'}
+        {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : issues.includes('vehicle') ? 'Ruta sospechosa: no se guardó' : 'Muy corta: no se guardó'}
       </p>
       <Button size="lg" tone="ghost" onClick={discardSession}>
         Cerrar informe

@@ -10,7 +10,9 @@ import type { GeoFix } from '@/core/gps/types';
 import { createStore } from '@/core/store/store';
 import { uid } from '@/core/id';
 import { buildRecord } from '@/core/run/record';
-import { restoreActive, serializeActive } from '@/core/run/persist';
+import { gpsQuality, restoreActive, serializeActive } from '@/core/run/persist';
+import { BLOCKING, checkRoute, gapMsOf, type RouteIssue } from '@/core/run/routeCheck';
+import { maxSpeed } from '@/core/run/summary';
 import { STORAGE_KEYS } from '@/config/app';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { profileStore } from './profile';
@@ -25,6 +27,8 @@ import { settingsStore } from './settings';
 export const runStore = createStore<RunState>(initialRun());
 /** id del registro guardado de la última carrera finalizada (null = no se guardó). */
 export const savedRunStore = createStore<string | null>(null);
+/** Problemas de la ruta recién terminada (ruta corta, vehículo, huecos, calidad). */
+export const routeIssuesStore = createStore<RouteIssue[]>([]);
 
 /** true si la carrera actual fue recuperada tras un cierre inesperado. */
 export const recoveredStore = createStore(false);
@@ -168,6 +172,14 @@ export function finishSession(now = Date.now()) {
   recoveredStore.set(false);
   persistActive(true);
   const s = runStore.get();
+  const issues = checkRoute({ distanceM: s.distanceM, activeMs: s.activeMs, maxSpeedMs: maxSpeed(s.points), gapMs: gapMsOf(s.points), quality: gpsQuality(s), intervals: !!s.intervals });
+  routeIssuesStore.set(issues);
+  if (issues.some((i) => BLOCKING.includes(i))) {
+    // En vehículo no se suma nada solo: inflaría kcal y récords. Se guarda sólo si lo confirmás.
+    savedRunStore.set(null);
+    notify({ log: true, tone: 'alert', title: 'Ruta sospechosa: no se guardó', body: 'Velocidad de vehículo. Revisala en el informe.' });
+    return;
+  }
   if (s.distanceM >= MIN_SAVE_M || s.activeMs >= MIN_SAVE_MS) {
     const rec = buildRecord(s, bodyKg(), uid());
     saveRun(rec);
@@ -179,7 +191,19 @@ export function finishSession(now = Date.now()) {
   }
 }
 
+/** «Guardar igual» una ruta que el filtro frenó. */
+export function forceSaveSession(): string | null {
+  const s = runStore.get();
+  if (s.status !== 'finished' || savedRunStore.get()) return savedRunStore.get();
+  const rec = buildRecord(s, bodyKg(), uid());
+  saveRun({ ...rec, reviewed: true });
+  savedRunStore.set(rec.id);
+  notify({ log: true, tone: 'active', title: `Guardada a mano · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
+  return rec.id;
+}
+
 export function discardSession() {
+  routeIssuesStore.set([]);
   detach();
   recoveredStore.set(false);
   savedRunStore.set(null);
