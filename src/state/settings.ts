@@ -36,6 +36,8 @@ export interface Settings {
   cardFormat: CardFormat;
   /** orden y visibilidad de los módulos del HUD */
   hudLayout: HudLayout;
+  /** logros (ascensos, rachas, desafíos) directo a la bitácora, sin saltar en pantalla; los fallos siempre saltan */
+  quietWins: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -56,6 +58,7 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 100,
   cardFormat: 'post',
   hudLayout: DEFAULT_LAYOUT,
+  quietWins: false,
 };
 
 export const settingsStore = createPersistedStore<Settings>({

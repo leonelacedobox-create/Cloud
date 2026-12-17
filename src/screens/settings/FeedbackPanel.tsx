@@ -40,6 +40,12 @@ export function FeedbackPanel() {
           if (v) feedback('confirm', { force: true });
         }}
       />
+      <Toggle
+        label="Logros en silencio"
+        hint="Ascensos, rachas y desafíos van directo a la campana. Los fallos saltan siempre."
+        on={st.quietWins}
+        onChange={(v) => setSetting('quietWins', v)}
+      />
       <dl className="mt-1">
         <KV k="Vibración en este equipo" v={canVibrate() ? 'SOPORTADA' : 'NO SOPORTADA'} tone={canVibrate() ? 'text-ok' : 'text-dim'} />
       </dl>

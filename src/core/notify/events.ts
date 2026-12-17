@@ -88,3 +88,9 @@ export function parseSnapshot(v: unknown): EventSnapshot | null {
   if (!s || typeof s.rankIndex !== 'number' || typeof s.streak !== 'number' || typeof s.week !== 'string' || !Array.isArray(s.challengesDone)) return null;
   return s as EventSnapshot;
 }
+
+/**
+ * ¿El aviso salta en pantalla? Los fallos siempre (sin excusas) y la misión cumplida también;
+ * los logros menores pueden ir directo a la bitácora si el operador lo eligió.
+ */
+export const shouldPop = (e: Pick<EventNotice, 'tone' | 'key'>, quietWins: boolean) => e.tone !== 'ok' || e.key === 'mission' || !quietWins;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffEvents, type EventSnapshot } from './events';
+import { diffEvents, shouldPop, type EventSnapshot } from './events';
 
 const base: EventSnapshot = {
   rankIndex: 2,
@@ -57,5 +57,16 @@ describe('respaldo vencido', () => {
     expect(diffEvents({ ...base, backupWeeks: 1 }, { ...base, backupWeeks: 1 })).toEqual([]);
     expect(diffEvents({ ...base, backupWeeks: 1 }, { ...base, backupWeeks: 2, backupNever: false })[0]!.body).toContain('14+ días sin exportar');
     expect(diffEvents({ ...base, backupWeeks: 3 }, { ...base, backupWeeks: 0 })).toEqual([]);
+  });
+});
+
+describe('logros en silencio', () => {
+  it('los fallos y la misión cumplida saltan siempre; los logros menores, según la preferencia', () => {
+    expect(shouldPop({ tone: 'alert', key: 'closed' }, true)).toBe(true);
+    expect(shouldPop({ tone: 'alert', key: 'rank' }, true)).toBe(true);
+    expect(shouldPop({ tone: 'ok', key: 'mission' }, true)).toBe(true);
+    expect(shouldPop({ tone: 'ok', key: 'rank' }, true)).toBe(false);
+    expect(shouldPop({ tone: 'ok' }, true)).toBe(false);
+    expect(shouldPop({ tone: 'ok', key: 'streak' }, false)).toBe(true);
   });
 });

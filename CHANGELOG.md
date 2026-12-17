@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.84 | Logros en silencio: ascensos, rachas y desafíos pueden ir directo a la bitácora; fallos y misión cumplida saltan siempre |
 | 0.0.83 | Legibilidad: frases, títulos de tarjeta y rótulos de campo a 12 px mínimo (65 textos); texto legible en el alta de 42 % a 85 % |
 | 0.0.82 | Accesibilidad: hojas modales reales (portal, inert, foco y Tab encerrados, Esc por capa), contraste de textos secundarios, nombres accesibles y estructura de listas; axe 0 violaciones |
 | 0.0.81 | Módulos del HUD: reordenar y ocultar desde Ajustes (desvío y deuda no se esconden), núcleo fijo arriba |

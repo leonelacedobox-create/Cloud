@@ -4,7 +4,7 @@ import { backupDebtWeeks } from '@/core/backup/backup';
 import { rankFor } from '@/core/discipline/ranks';
 import { lateState, predictArrival } from '@/core/mission/predict';
 import { REASON_TEXT } from '@/core/discipline/verdict';
-import { diffEvents, parseSnapshot, type EventNotice, type EventSnapshot } from '@/core/notify/events';
+import { diffEvents, parseSnapshot, shouldPop, type EventNotice, type EventSnapshot } from '@/core/notify/events';
 import type { InboxEntry } from '@/core/notify/inbox';
 import type { NoticeTone } from '@/core/notify/queue';
 import { createPersistedStore, useStore } from '@/core/storage/persisted';
@@ -14,6 +14,7 @@ import { debtOf } from './debt';
 import { missionStartDay, useDiscipline } from './ledger';
 import { useMission } from './mission';
 import { notify, setInboxSink } from './notify';
+import { settingsStore } from './settings';
 import { uiStore } from './ui';
 
 export type InboxItem = InboxEntry;
@@ -102,7 +103,8 @@ export function useEventWatcher() {
   useEffect(() => {
     if (!key) return;
     const t = setTimeout(() => {
-      for (const e of applySnapshot(JSON.parse(key) as EventSnapshot)) notify(e);
+      const quiet = settingsStore.get().quietWins;
+      for (const e of applySnapshot(JSON.parse(key) as EventSnapshot)) if (shouldPop(e, quiet)) notify(e);
     }, SETTLE_MS);
     return () => clearTimeout(t);
   }, [key]);
