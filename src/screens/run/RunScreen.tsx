@@ -7,6 +7,7 @@ import { IntervalHud } from '@/components/run/IntervalHud';
 import { IntervalPicker } from '@/components/run/IntervalPicker';
 import { elapsedMs } from '@/core/run/engine';
 import { useNow } from '@/core/time/useNow';
+import { useWakeLock, type WakeState } from '@/core/device/wakeLock';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -91,6 +92,12 @@ function PreRunOptions() {
         on={st.autoPause}
         onChange={(v) => setSetting('autoPause', v)}
       />
+ <Toggle
+        label="Modo supervivencia"
+        hint="Pantalla siempre encendida en carrera (más batería, cero bloqueos)"
+        on={st.survival}
+        onChange={(v) => setSetting('survival', v)}
+      />
       <Toggle label="Mapa en carrera" hint="Apagado ahorra batería" on={st.mapInRun} onChange={(v) => setSetting('mapInRun', v)} />
       <Toggle label="Voz por km" hint="Kilómetro y ritmo en voz alta" on={st.voice} onChange={(v) => setSetting('voice', v)} />
       <Toggle label="Pitido por km" on={st.beep} onChange={(v) => setSetting('beep', v)} />
@@ -103,8 +110,9 @@ function PreRunOptions() {
 function LiveLayout() {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
-  const { mapInRun } = useStore(settingsStore);
+  const { mapInRun, survival } = useStore(settingsStore);
   const now = useNow(250).getTime();
+  const wake = useWakeLock(survival);
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -118,13 +126,16 @@ function LiveLayout() {
             Mapa apagado · ahorro de batería
           </div>
         )}
-        <button
-          type="button"
-          onClick={() => setSetting('mapInRun', !mapInRun)}
-          className="absolute bottom-2 left-2 z-[500] border border-line bg-void px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-dim"
-        >
-          Mapa {mapInRun ? 'off' : 'on'}
-        </button>
+        <div className="absolute bottom-2 left-2 z-[500] flex gap-2">
+          <button
+            type="button"
+            onClick={() => setSetting('mapInRun', !mapInRun)}
+            className="border border-line bg-void px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-dim"
+          >
+            Mapa {mapInRun ? 'off' : 'on'}
+          </button>
+          <SurvivalButton on={survival} state={wake} />
+        </div>
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-3">
         {s.status === 'running' ? (
@@ -141,6 +152,23 @@ function LiveLayout() {
         </HoldButton>
       </div>
     </div>
+  );
+}
+
+const WAKE_TEXT: Record<WakeState, string> = { on: 'Superv. ON', off: 'Superv. OFF', unsupported: 'Sin wake lock', error: 'Superv. falló' };
+
+/** Modo supervivencia: Wake Lock API para que el celular no se bloquee. */
+function SurvivalButton({ on, state }: { on: boolean; state: WakeState }) {
+  const tone = state === 'on' ? 'border-ok text-ok' : on && state !== 'off' ? 'border-alert text-alert' : 'border-line text-dim';
+  return (
+    <button
+      type="button"
+      onClick={() => setSetting('survival', !on)}
+      className={`border bg-void px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] ${tone}`}
+      aria-pressed={on}
+    >
+      {on ? WAKE_TEXT[state] : 'Superv. OFF'}
+    </button>
   );
 }
 

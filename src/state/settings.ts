@@ -15,6 +15,8 @@ export interface Settings {
   /** ritmo objetivo de la liebre (seg/km), null = sin liebre */
   targetPaceS: number | null;
   runMode: 'run' | 'intervals';
+  /** Wake Lock: pantalla siempre encendida en carrera */
+  survival: boolean;
   intervals: IntervalCfg;
 }
 
@@ -27,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   goal: null,
   targetPaceS: null,
   runMode: 'run',
+  survival: true,
   intervals: INTERVAL_PRESETS[0]!.cfg,
 };
 
