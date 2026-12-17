@@ -14,17 +14,31 @@ export const packPoints = (points: readonly TrackPoint[], t0: number) => encode(
 export const unpackPoints = (str: string, t0: number): TrackPoint[] =>
   decode(str, PT_FACTORS).map(([lat, lon, t, e, d, s]) => ({ lat: lat!, lon: lon!, t: t! + t0, e: e!, d: d!, s: s! }));
 
+/** Altitudes aparte (a 0,1 m; sin dato = NO_ALT): los `pts` de versiones anteriores siguen leyéndose igual. */
+const NO_ALT = -99_999;
+export const packAlts = (points: readonly TrackPoint[]) => encode(points.map((p) => [p.a ?? NO_ALT]), [10]);
+export function applyAlts(points: TrackPoint[], str: unknown): TrackPoint[] {
+  if (typeof str !== 'string') return points;
+  const alts = decode(str, [10]);
+  if (alts.length !== points.length) return points;
+  return points.map((p, i) => {
+    const a = alts[i]![0]!;
+    return a > NO_ALT + 1 ? { ...p, a } : p;
+  });
+}
+
 /**
  * Serialización de la carrera EN CURSO para sobrevivir a que el sistema mate
  * la pestaña (iOS lo hace con la pantalla apagada). Al recuperar queda en PAUSA.
  */
 export function serializeActive(s: RunState, savedAt: number): string {
-  return JSON.stringify({ ...s, points: undefined, pts: packPoints(s.points, s.startedAt ?? 0), anchor: null, savedAt });
+  const alt = s.points.some((p) => p.a !== undefined) ? { alt: packAlts(s.points) } : {};
+  return JSON.stringify({ ...s, points: undefined, pts: packPoints(s.points, s.startedAt ?? 0), ...alt, anchor: null, savedAt });
 }
 
 /** Formato compacto (`pts`) o el viejo (`points` en JSON) de una versión anterior. */
 function restorePoints(r: Record<string, unknown>, t0: number): TrackPoint[] | null {
-  if (typeof r.pts === 'string') return unpackPoints(r.pts, t0);
+  if (typeof r.pts === 'string') return applyAlts(unpackPoints(r.pts, t0), r.alt);
   return Array.isArray(r.points) ? r.points.filter(isPoint) : null;
 }
 

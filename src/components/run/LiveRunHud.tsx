@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, elapsedMs } from '@/core/run/engine';
+import { elevation } from '@/core/run/elevation';
 import { SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS, smoothPace } from '@/core/run/smoothPace';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
 import { useReadable } from '@/core/store/store';
@@ -36,6 +37,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const recovered = useReadable(recoveredStore);
   const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30);
   // Sólo cambia con cada lectura aceptada, no con el reloj. Sin señal no se muestra un ritmo congelado.
+  const elev = useMemo(() => elevation(s.points), [s.points]);
   const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
 
   return (
@@ -45,6 +47,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           ■ {paused ? (s.autoPaused ? 'Auto-pausa' : 'Pausa') : 'En carrera'}
         </span>
         <span className="flex items-center gap-2 text-[0.625rem] text-dim">
+          {elev && <span className="font-bold text-active" aria-label={`Desnivel positivo ${elev.gainM} metros`}>▲+{elev.gainM}m</span>}
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
         </span>
       </div>

@@ -1,4 +1,5 @@
 import { kcalFromTrack } from './calories';
+import { elevation } from './elevation';
 import { avgPace, type RunState, type TrackPoint } from './engine';
 
 /**
@@ -28,9 +29,13 @@ export interface RunSummary {
   maxSpeedMs: number;
   kcal: number;
   pauses: number;
+  /** desnivel (m); null sin altitud confiable */
+  elevGainM: number | null;
+  elevLossM: number | null;
 }
 
 export function summarize(s: RunState, kg: number): RunSummary {
+  const el = elevation(s.points);
   return {
     startedAt: s.startedAt ?? 0,
     endedAt: s.endedAt ?? s.startedAt ?? 0,
@@ -40,6 +45,8 @@ export function summarize(s: RunState, kg: number): RunSummary {
     maxSpeedMs: maxSpeed(s.points),
     kcal: kcalFromTrack(s.points, kg),
     pauses: s.segment,
+    elevGainM: el?.gainM ?? null,
+    elevLossM: el?.lossM ?? null,
   };
 }
 

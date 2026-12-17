@@ -11,6 +11,7 @@ export interface TrackPoint {
   e: number; // tiempo ACTIVO transcurrido al registrarlo (ms)
   d: number; // distancia acumulada (m)
   s: number; // segmento (sube tras cada pausa: no se unen tramos pausados)
+  a?: number; // altitud GPS (m), si el equipo la da
 }
 
 export type RunStatus = 'idle' | 'running' | 'paused' | 'finished';
@@ -114,6 +115,7 @@ export function addFix(s: RunState, f: GeoFix, cfg: FilterConfig = DEFAULT_FILTE
   const e = s.activeMs + Math.max(0, f.t - s.resumedAt);
   const d = s.distanceM + step;
   const pt: TrackPoint = { lat: f.lat, lon: f.lon, t: f.t, e, d, s: s.segment };
+  if (f.alt !== null && Number.isFinite(f.alt)) pt.a = f.alt;
   return { ...s, points: [...s.points, pt], distanceM: d, anchor: pt, jumpStreak: 0 };
 }
 

@@ -34,6 +34,15 @@ export function RunSummaryCard({ sum, children }: { sum: RunSummary; children?: 
         <Stat label="Vel. máxima" value={kmh(sum.maxSpeedMs).toFixed(1)} unit="KM/H" />
         <Stat label="Kcal borradas" value={Math.round(sum.kcal)} tone="text-ok" />
       </div>
+      {sum.elevGainM !== null && (
+        <p className="mt-2 flex justify-between border border-line bg-void px-3 py-2 text-sm font-bold tabular-nums" data-elev>
+          <span className="hud-label">Desnivel</span>
+          <span>
+            <span className="text-active">▲ +{sum.elevGainM} m</span>
+            <span className="ml-3 text-dim">▼ −{sum.elevLossM ?? 0} m</span>
+          </span>
+        </p>
+      )}
       {sum.pauses > 0 && <p className="mt-2 hud-label">Pausas: {sum.pauses}</p>}
       <p className={`mt-4 border-l-4 bg-void p-3 text-xs font-semibold uppercase leading-relaxed tracking-[0.08em] ${TONE[v.tone]}`}>{v.text}</p>
       {children}

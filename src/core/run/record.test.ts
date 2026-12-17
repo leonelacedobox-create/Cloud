@@ -49,3 +49,16 @@ describe('vista de registro', () => {
     expect(sp[2]!.atMs).toBe(r.splitsMs[0]! + r.splitsMs[1]! + r.splitsMs[2]!);
   });
 });
+
+describe('desnivel en el registro', () => {
+  it('se guarda con altitud y se omite sin ella', () => {
+    let s = startRun(initialRun(), 0);
+    straightRun(BA, 0, 3, 300).forEach((f, i) => (s = addFix(s, { ...f, alt: 100 + i / 10 }))); // sube 30 m
+    s = finishRun(s, 300_000);
+    const r = buildRecord(s, 80, 'x');
+    expect(r.elevGainM).toBeGreaterThanOrEqual(28);
+    expect(parseRecord(JSON.parse(JSON.stringify(r)))!.elevGainM).toBe(r.elevGainM);
+    expect(buildRecord(sampleRun(), 80, 'y').elevGainM).toBeUndefined();
+    expect(parseRecord({ ...r, elevGainM: -4 })!.elevGainM).toBeUndefined();
+  });
+});

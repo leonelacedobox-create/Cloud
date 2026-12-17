@@ -30,6 +30,9 @@ export interface RunRecord {
   note?: string;
   /** tolerancia (m) con la que se simplificó la ruta si se compactó; sin valor = la original (3 m) */
   routeTolM?: number;
+  /** desnivel positivo / negativo (m), si el GPS dio altitud */
+  elevGainM?: number;
+  elevLossM?: number;
 }
 
 const FACTORS = [1e5, 1e5, 1] as const;
@@ -104,6 +107,7 @@ export function buildRecord(s: RunState, kg: number, id: string): RunRecord {
     goal: s.goal,
     targetPaceS: s.targetPaceS,
     intervals: s.intervals,
+    ...(sum.elevGainM !== null ? { elevGainM: sum.elevGainM, elevLossM: sum.elevLossM ?? 0 } : {}),
   };
 }
 
@@ -136,6 +140,8 @@ export function parseRecord(v: unknown): RunRecord | null {
   };
   if (typeof r.note === 'string') out.note = r.note;
   if (num(r.routeTolM)) out.routeTolM = r.routeTolM;
+  if (num(r.elevGainM) && r.elevGainM >= 0) out.elevGainM = r.elevGainM;
+  if (num(r.elevLossM) && r.elevLossM >= 0) out.elevLossM = r.elevLossM;
   return out;
 }
 
@@ -150,6 +156,8 @@ export function recordSummary(r: RunRecord) {
     maxSpeedMs: r.maxSpeedMs,
     kcal: r.kcal,
     pauses: Math.max(0, r.route.length - 1),
+    elevGainM: r.elevGainM ?? null,
+    elevLossM: r.elevLossM ?? null,
   };
 }
 

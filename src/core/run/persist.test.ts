@@ -17,6 +17,15 @@ describe('recuperación de carrera', () => {
     expect(r.distanceM).toBeCloseTo(300, 0);
     expect(r.goal).toEqual({ type: 'distance', value: 5000 });
   });
+  it('la altitud sobrevive al cierre (y una carrera sin altitud no guarda nada extra)', () => {
+    let s = startRun(initialRun(), 0);
+    straightRun(BA, 0, 3, 60).forEach((f, i) => (s = addFix(s, { ...f, alt: i % 3 === 0 ? null : 120.3 + i / 10 })));
+    const r = restoreActive(serializeActive(s, 60_000), 61_000)!;
+    expect(r.points.map((p) => p.a)).toEqual(s.points.map((p) => (p.a === undefined ? undefined : Math.round(p.a * 10) / 10)));
+    let flat = startRun(initialRun(), 0);
+    for (const f of straightRun(BA, 0, 3, 20)) flat = addFix(flat, f);
+    expect(serializeActive(flat, 20_000)).not.toContain('"alt"');
+  });
   it('descarta finalizadas, viejas o corruptas', () => {
     const p = pauseRun(startRun(initialRun(), 0), 10_000);
     expect(restoreActive(serializeActive(p, 10_000), 10_000 + 13 * 3600_000)).toBeNull();
