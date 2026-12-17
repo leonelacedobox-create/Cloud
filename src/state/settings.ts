@@ -1,5 +1,6 @@
 import { STORAGE_KEYS } from '@/config/app';
 import { isGoal, type Goal } from '@/core/run/goal';
+import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/intervals';
 import { createPersistedStore } from '@/core/storage/persisted';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
@@ -13,6 +14,8 @@ export interface Settings {
   goal: Goal | null;
   /** ritmo objetivo de la liebre (seg/km), null = sin liebre */
   targetPaceS: number | null;
+  runMode: 'run' | 'intervals';
+  intervals: IntervalCfg;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -23,6 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
   vibrate: true,
   goal: null,
   targetPaceS: null,
+  runMode: 'run',
+  intervals: INTERVAL_PRESETS[0]!.cfg,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -35,9 +40,12 @@ export const settingsStore = createPersistedStore<Settings>({
     const r = d as Record<string, unknown>;
     for (const k of Object.keys(DEFAULT_SETTINGS) as (keyof Settings)[]) {
       const v = r[k];
-      if (DEFAULT_SETTINGS[k] !== null && typeof v === typeof DEFAULT_SETTINGS[k]) (out as Record<string, unknown>)[k] = v;
+      const def = DEFAULT_SETTINGS[k];
+      if (def !== null && typeof def !== 'object' && typeof v === typeof def) (out as Record<string, unknown>)[k] = v;
     }
     out.goal = isGoal(r.goal) ? r.goal : null;
+    out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
+    out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;
   },

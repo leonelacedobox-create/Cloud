@@ -3,6 +3,10 @@ import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { GhostPicker } from '@/components/run/GhostPicker';
 import { GoalPicker } from '@/components/run/GoalPicker';
+import { IntervalHud } from '@/components/run/IntervalHud';
+import { IntervalPicker } from '@/components/run/IntervalPicker';
+import { elapsedMs } from '@/core/run/engine';
+import { useNow } from '@/core/time/useNow';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -25,23 +29,55 @@ export function RunScreen() {
   // Mientras la pantalla está abierta, el GPS se mantiene caliente para fijar señal antes de salir.
   useEffect(() => acquireGps(), []);
 
+  const { runMode } = useStore(settingsStore);
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
 
   return (
     <Screen title="Correr">
       {s.status === 'idle' && (
         <>
+          <ModeSwitch mode={runMode} />
           <GpsSignal />
-          <GoalPicker />
-          <GhostPicker />
+          {runMode === 'run' ? (
+            <>
+              <GoalPicker />
+              <GhostPicker />
+            </>
+          ) : (
+            <IntervalPicker />
+          )}
           <PreRunOptions />
-          <Button size="lg" tone="ok" className="h-16" onClick={() => startSession()}>
-            Iniciar carrera
+          <Button size="lg" tone={runMode === 'run' ? 'ok' : 'alert'} className="h-16" onClick={() => startSession()}>
+            {runMode === 'run' ? 'Iniciar carrera' : 'Iniciar intervalos'}
           </Button>
         </>
       )}
       {s.status === 'finished' && <Finished />}
     </Screen>
+  );
+}
+
+function ModeSwitch({ mode }: { mode: 'run' | 'intervals' }) {
+  return (
+    <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Tipo de sesión">
+      {(
+        [
+          ['run', 'Carrera'],
+          ['intervals', 'Intervalos'],
+        ] as const
+      ).map(([m, label]) => (
+        <button
+          key={m}
+          type="button"
+          role="radio"
+          aria-checked={mode === m}
+          onClick={() => setSetting('runMode', m)}
+          className={`h-12 border text-xs font-bold uppercase tracking-[0.2em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -68,10 +104,12 @@ function LiveLayout() {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
   const { mapInRun } = useStore(settingsStore);
+  const now = useNow(250).getTime();
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
-      <LiveRunHud />
+      {s.intervals && <IntervalHud cfg={s.intervals} elapsedMs={elapsedMs(s, now)} />}
+      <LiveRunHud compact={!!s.intervals} />
       <div className="relative min-h-0 flex-1">
         {mapInRun ? (
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />

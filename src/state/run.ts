@@ -61,7 +61,7 @@ export function startSession(now = Date.now()) {
   attach();
   detector = newDetector();
   const st = settingsStore.get();
-  runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, { goal: st.goal, targetPaceS: st.targetPaceS }));
+  runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, st.runMode === 'intervals' ? { intervals: st.intervals } : { goal: st.goal, targetPaceS: st.targetPaceS }));
 }
 
 export const pauseSession = (now = Date.now()) => runStore.set((s) => pauseRun(s, now));

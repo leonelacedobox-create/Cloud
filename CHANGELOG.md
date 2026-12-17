@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.29 | Entrenamiento de intervalos/sprints: presets (1′/1′, 30″/30″, 2′/1′, Tabata), trabajo/descanso/rondas ajustables, timer gigante rojo/verde, cuenta regresiva de 3 pitidos y aviso de voz/vibración en cada fase |
 | 0.0.28 | Parciales km a km al terminar: ritmo por km, barra relativa, mejor en verde/peor en rojo, diferencia vs promedio, tramo parcial final y racha de km acelerando |
 | 0.0.27 | Liebre virtual: ritmo objetivo M:SS, diferencia en segundos en vivo (−15 S adelante en verde / +20 S atrás en rojo) y ruta del mapa pintada verde/roja según ritmo |
 | 0.0.26 | Barra de progreso de la meta en vivo dentro de la carrera: lo que falta en km/tiempo/kcal y aviso único de voz, pitido y vibración al liquidarla |

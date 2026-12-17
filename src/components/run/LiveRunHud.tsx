@@ -23,7 +23,7 @@ function Big({ label, value, unit, tone = 'text-ink', size }: { label: string; v
 }
 
 /** Números gigantes para leer al sol y en movimiento. Escalan con el alto de pantalla. */
-export function LiveRunHud() {
+export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
   const now = useNow(500).getTime();
@@ -43,10 +43,16 @@ export function LiveRunHud() {
         </span>
       </div>
       {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} />}
-      <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size="text-[clamp(3.5rem,13dvh,7rem)]" tone={paused ? 'text-active' : 'text-ink'} />
+      <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
-        <Big label="Tiempo" value={fmtDuration(el)} size="text-[clamp(2rem,6.5dvh,3rem)]" />
-        <Big label="Ritmo actual" value={fmtPace(s.status === 'running' ? currentPace(s.points) : null)} unit="/KM" size="text-[clamp(2rem,6.5dvh,3rem)]" tone="text-active" />
+        <Big label="Tiempo" value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
+        <Big
+          label="Ritmo actual"
+          value={fmtPace(s.status === 'running' ? currentPace(s.points, compact ? 10_000 : 30_000) : null)}
+          unit="/KM"
+          size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'}
+          tone="text-active"
+        />
       </div>
       {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
       <div className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-2">

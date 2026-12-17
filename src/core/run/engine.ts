@@ -1,6 +1,7 @@
 import { DEFAULT_FILTER, evaluateFix, type FilterConfig, type RejectReason } from '@/core/gps/filter';
 import type { GeoFix } from '@/core/gps/types';
 import type { Goal } from './goal';
+import type { IntervalCfg } from './intervals';
 
 /** Punto aceptado de la ruta. */
 export interface TrackPoint {
@@ -33,11 +34,13 @@ export interface RunState {
   /** configuración elegida antes de salir */
   goal: Goal | null;
   targetPaceS: number | null;
+  intervals: IntervalCfg | null;
 }
 
 export interface RunMeta {
   goal?: Goal | null;
   targetPaceS?: number | null;
+  intervals?: IntervalCfg | null;
 }
 
 const noRejects = (): Record<RejectReason, number> => ({ accuracy: 0, stale: 0, speed: 0, jitter: 0 });
@@ -58,6 +61,7 @@ export const initialRun = (): RunState => ({
   autoPauses: 0,
   goal: null,
   targetPaceS: null,
+  intervals: null,
 });
 
 export function elapsedMs(s: RunState, now: number): number {
@@ -66,7 +70,7 @@ export function elapsedMs(s: RunState, now: number): number {
 
 export function startRun(s: RunState, now: number, meta: RunMeta = {}): RunState {
   if (s.status !== 'idle') return s;
-  return { ...initialRun(), status: 'running', startedAt: now, resumedAt: now, goal: meta.goal ?? null, targetPaceS: meta.targetPaceS ?? null };
+  return { ...initialRun(), status: 'running', startedAt: now, resumedAt: now, goal: meta.goal ?? null, targetPaceS: meta.targetPaceS ?? null, intervals: meta.intervals ?? null };
 }
 
 /** `auto`: pausa del detector. Una pausa manual sobre una auto la vuelve manual. */
