@@ -2,6 +2,9 @@ import { useEffect } from 'react';
 import { Screen } from '@/components/layout/Screen';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
+import { RunSummaryCard } from '@/components/run/RunSummaryCard';
+import { summarize } from '@/core/run/summary';
+import { useMission } from '@/state/mission';
 import { Button } from '@/components/ui/Button';
 import { HoldButton } from '@/components/ui/HoldButton';
 import { useReadable } from '@/core/store/store';
@@ -10,12 +13,15 @@ import { discardSession, finishSession, pauseSession, resumeSession, runStore, s
 
 export function RunScreen() {
   const s = useReadable(runStore);
+  const kg = useMission()?.currentKg ?? 80;
   // Mientras la pantalla está abierta, el GPS se mantiene caliente para fijar señal antes de salir.
   useEffect(() => acquireGps(), []);
 
   return (
     <Screen title="Correr">
-      {s.status === 'idle' ? <GpsSignal /> : <LiveRunHud />}
+      {s.status === 'idle' && <GpsSignal />}
+      {(s.status === 'running' || s.status === 'paused') && <LiveRunHud />}
+      {s.status === 'finished' && <RunSummaryCard sum={summarize(s, kg)} />}
       {s.status === 'idle' && (
         <Button size="lg" tone="ok" onClick={() => startSession()}>
           Iniciar carrera
@@ -43,7 +49,7 @@ export function RunScreen() {
       )}
       {s.status === 'finished' && (
         <Button size="lg" tone="ghost" onClick={discardSession}>
-          Nueva carrera
+          Cerrar informe
         </Button>
       )}
     </Screen>

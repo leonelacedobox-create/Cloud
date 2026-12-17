@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.21 | Resumen post-carrera: distancia, tiempo activo, ritmo promedio, velocidad máxima sostenida (ventana 10 s), kcal borradas, pausas y veredicto del sistema |
 | 0.0.20 | Calorías en tiempo real según peso actual y distancia (kg×km×1.036), tramos de caminata ponderados a 0.6 |
 | 0.0.19 | Controles seguros: mantener presionado 1 s para pausar y 2 s para finalizar, con barra de carga, vibración y cancelación al soltar |
 | 0.0.18 | Filtro GPS: descarta precisión >30 m, saltos de antena (>11 m/s), lecturas viejas y ruido estático adaptativo; re-anclaje tras saltos consecutivos; contador de descartes en vivo |
