@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.29 | Bloqueo anti-toques en carrera: botón Bloquear (y opción de bloqueo automático al largar) que tapa toda la pantalla con los números a la vista; pausar, finalizar, mapa y pestañas quedan sin efecto hasta mantener Desbloquear 1,5 s; se libera solo al terminar la carrera |
 | 0.0.28 | Velocidad media en km/h: el informe muestra velocidad media y máxima en km/h, y una opción de sesión cambia el ritmo min/km por km/h en carrera (actual, promedio y último km) y en el historial |
 | 0.0.27 | Ritmo del último kilómetro: ventana móvil de los últimos 1000 m (interpolada entre lecturas) en la fila inferior de la carrera, en rojo si vas más de 10 s/km más lento que tu promedio y en verde si más rápido; la columna de GPS pasa a calidad en % (los conteos quedan en el detalle) para que entren 4 columnas a 320 px |
 | 0.0.26 | Cuenta regresiva de distancia: con meta en km el número grande pasa a mostrar lo que falta, con tiempo y hora de llegada al ritmo actual; avisos de voz, pitido y vibración a 1 km, 500, 200 y 100 m (si caen en un km entero se suman al aviso por km en vez de pisarlo); se apaga en la meta de la sesión |

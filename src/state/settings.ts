@@ -62,6 +62,8 @@ export interface Settings {
   countdown: boolean;
   /** ritmo en min/km o velocidad en km/h (en carrera y en el historial) */
   speedUnit: SpeedUnit;
+  /** bloqueo anti-toques automático al largar */
+  autoLock: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -93,6 +95,7 @@ export const DEFAULT_SETTINGS: Settings = {
   adjustFrom: null,
   countdown: true,
   speedUnit: 'pace',
+  autoLock: false,
 };
 
 export const settingsStore = createPersistedStore<Settings>({

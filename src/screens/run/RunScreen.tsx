@@ -12,6 +12,8 @@ import { useNow } from '@/core/time/useNow';
 import { useWakeLock, type WakeState } from '@/core/device/wakeLock';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
+import { RunLockOverlay } from '@/components/run/RunLockOverlay';
+import { lockRun } from '@/state/runLock';
 import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
@@ -159,6 +161,12 @@ function PreRunOptions() {
         on={st.speedUnit === 'kmh'}
         onChange={(v) => setSetting('speedUnit', v ? 'kmh' : 'pace')}
       />
+      <Toggle
+        label="Bloqueo automático"
+        hint="Al iniciar, la pantalla ignora toques; se libera manteniendo apretado 1,5 s"
+        on={st.autoLock}
+        onChange={(v) => setSetting('autoLock', v)}
+      />
       <Toggle label="Voz por km" hint="Kilómetro y ritmo en voz alta" on={st.voice} onChange={(v) => setSetting('voice', v)} />
       <Toggle label="Pitido por km" on={st.beep} onChange={(v) => setSetting('beep', v)} />
       <Toggle label="Vibración por km" on={st.vibrate} onChange={(v) => setSetting('vibrate', v)} />
@@ -201,6 +209,14 @@ function LiveLayout() {
             Mapa {mapInRun ? 'off' : 'on'}
           </button>
           <SurvivalButton on={survival} state={wake} />
+          <button
+            type="button"
+            onClick={lockRun}
+            aria-label="Bloquear pantalla contra toques"
+            className="border border-active bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-active"
+          >
+            Bloquear
+          </button>
         </div>
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-3">
@@ -217,6 +233,7 @@ function LiveLayout() {
           Finalizar
         </HoldButton>
       </div>
+      <RunLockOverlay />
     </div>
   );
 }
