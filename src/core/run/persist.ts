@@ -3,6 +3,7 @@ import type { RunState, TrackPoint } from './engine';
 import { isGoal } from './goal';
 import { isIntervalCfg } from './intervals';
 import { isLaps } from './laps';
+import { isTestKind } from '@/core/training/fitnessTest';
 
 /**
  * Puntos en polyline delta: lat/lon a 0,1 m, t y e en ms (t relativo al inicio: el codificador usa enteros de
@@ -81,6 +82,7 @@ export function restoreActive(raw: string | null, now: number): RunState | null 
       targetPaceS: num(r.targetPaceS) ? r.targetPaceS : null,
       intervals: isIntervalCfg(r.intervals) ? r.intervals : null,
       laps: isLaps(r.laps) ? r.laps : [],
+      ...(isTestKind(r.test) ? { test: r.test } : {}),
     };
   } catch {
     return null;

@@ -1,3 +1,4 @@
+import { isTestKind, type TestKind } from '@/core/training/fitnessTest';
 import { STORAGE_KEYS } from '@/config/app';
 import type { SpeedUnit } from '@/core/run/format';
 import { isGoal, type Goal } from '@/core/run/goal';
@@ -26,7 +27,9 @@ export interface Settings {
   goal: Goal | null;
   /** ritmo objetivo de la liebre (seg/km), null = sin liebre */
   targetPaceS: number | null;
-  runMode: 'run' | 'intervals';
+  runMode: 'run' | 'intervals' | 'test';
+  /** prueba de esfuerzo elegida */
+  testKind: TestKind;
   /** Wake Lock: pantalla siempre encendida en carrera */
   survival: boolean;
   intervals: IntervalCfg;
@@ -93,6 +96,7 @@ export const DEFAULT_SETTINGS: Settings = {
   goal: null,
   targetPaceS: null,
   runMode: 'run',
+  testKind: 'km1',
   survival: true,
   intervals: INTERVAL_PRESETS[0]!.cfg,
   uiSound: false,
@@ -146,7 +150,8 @@ export const settingsStore = createPersistedStore<Settings>({
     out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;
     out.adjustFrom = isDayKey(r.adjustFrom) ? r.adjustFrom : null;
     out.milestoneStep = isMilestoneStep(r.milestoneStep) ? r.milestoneStep : 2;
-    out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
+    out.runMode = r.runMode === 'intervals' || r.runMode === 'test' ? r.runMode : 'run';
+    out.testKind = isTestKind(r.testKind) ? r.testKind : 'km1';
     out.speedUnit = r.speedUnit === 'kmh' ? 'kmh' : 'pace';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.hiit = isHiitCfg(r.hiit) ? r.hiit : DEFAULT_HIIT;

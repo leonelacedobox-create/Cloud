@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.53 | Prueba de esfuerzo: test de 1 km o Cooper 12 min como modo de carrera, corta solo, VO2máx estimado y comparación con la anterior |
 | 0.0.52 | Reprogramador de día perdido: la sesión fallada pisa lo menos importante que quede con +10 % de interés; sin lugar, la mitad de la carrera va al fondo |
 | 0.0.51 | Plan semanal automático: al empezar cada semana (o en la primera apertura) arma lunes a domingo con lo que venís haciendo: km = promedio de 4 semanas +15 %, días de carrera según tu costumbre, fondo el domingo (35 %), fuerza, HIIT y un descanso activo fijo. Con sobrecarga baja a descarga (−10 % y un día menos); aflojando suma un día. Cada día se juzga contra lo registrado (hecho, a medias, cambiado, fallado); lo anterior a la creación del plan no cuenta como fallado. Se puede rehacer y entra en el respaldo. |
 | 0.0.50 | Checkpoint del bloque C (docs/AUDIT-C2-0.0.50.md): la auditoría de integridad ahora revisa sesiones (fecha futura, más de 4 h, kcal imposibles), series de fuerza imposibles y pasos en días futuros, con reparación deshacible; la vista previa del respaldo cuenta las sesiones; nombres accesibles iguales al texto visible en el botón de mantener y el contador de reps (axe en 0 sobre todo lo nuevo); hojas de HIIT, descanso activo y fuerza en carga diferida (−13 KB del paquete principal). |

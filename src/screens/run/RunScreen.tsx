@@ -4,6 +4,8 @@ import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { GhostPicker } from '@/components/run/GhostPicker';
 import { GoalPicker } from '@/components/run/GoalPicker';
+import { TestPicker, TestResultCard } from '@/components/run/TestPicker';
+import { TEST_SHORT } from '@/core/training/fitnessTest';
 import { WarmupPrompt } from '@/components/training/WarmupPrompt';
 import { CooldownPrompt } from '@/components/training/CooldownPrompt';
 import { finishRoutine, routineStore } from '@/state/routine';
@@ -72,7 +74,8 @@ export function RunScreen() {
   const { runMode } = useStore(settingsStore);
   const kg = useMission()?.currentKg ?? 80;
   const [manual, setManual] = useState(false);
-  const noGps = runMode === 'run' && gpsBlocked(gps.status);
+  const usesGps = runMode !== 'intervals';
+  const noGps = usesGps && gpsBlocked(gps.status);
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
 
   return (
@@ -91,12 +94,14 @@ export function RunScreen() {
               <GoalPicker />
               <GhostPicker />
             </>
+          ) : runMode === 'test' ? (
+            <TestPicker />
           ) : (
             <IntervalPicker />
           )}
           <LowBatteryWarning />
           <PreRunOptions />
-          {warm && runMode === 'run' && <WeakGpsWarning />}
+          {warm && usesGps && <WeakGpsWarning />}
           <WarmupPrompt kg={kg} />
           {noGps && (
             <p id="no-gps" className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
@@ -118,7 +123,7 @@ export function RunScreen() {
               startSession();
             }}
           >
-            {runMode === 'run' ? 'Iniciar carrera' : 'Iniciar intervalos'}
+            {runMode === 'run' ? 'Iniciar carrera' : runMode === 'test' ? 'Iniciar prueba' : 'Iniciar intervalos'}
           </Button>
           <Button tone="ghost" onClick={() => setManual(true)}>
             Registro manual (cinta / sin GPS)
@@ -165,13 +170,14 @@ function WeakGpsWarning() {
   );
 }
 
-function ModeSwitch({ mode }: { mode: 'run' | 'intervals' }) {
+function ModeSwitch({ mode }: { mode: 'run' | 'intervals' | 'test' }) {
   return (
-    <div className="grid grid-cols-2 gap-1" role="radiogroup" aria-label="Tipo de sesión">
+    <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Tipo de sesión">
       {(
         [
           ['run', 'Carrera'],
           ['intervals', 'Intervalos'],
+          ['test', 'Prueba'],
         ] as const
       ).map(([m, label]) => (
         <button
@@ -180,7 +186,7 @@ function ModeSwitch({ mode }: { mode: 'run' | 'intervals' }) {
           role="radio"
           aria-checked={mode === m}
           onClick={() => setSetting('runMode', m)}
-          className={`h-12 border text-xs font-bold uppercase tracking-[0.2em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+          className={`h-12 border text-xs font-bold uppercase tracking-[0.08em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
         >
           {label}
         </button>
@@ -257,6 +263,11 @@ function LiveLayout() {
   return (
     <div className="flex h-full flex-col gap-3 p-3 short:gap-2 short:p-2">
       {s.intervals && <LiveIntervals cfg={s.intervals} />}
+      {s.test && (
+        <p className="shrink-0 border border-alert py-1 text-center text-[0.625rem] font-bold uppercase tracking-[0.2em] text-alert short:hidden" data-live-test={s.test}>
+          Prueba {TEST_SHORT[s.test]} · a fondo · corta sola
+        </p>
+      )}
       <LiveRunHud compact={!!s.intervals} />
       <div className="relative min-h-0 flex-1 short:hidden">
         {mapInRun ? (
@@ -358,6 +369,7 @@ function Finished() {
     <>
       <RouteWarning />
       <NewRecords list={broken} />
+      {savedRec?.test && <TestResultCard run={savedRec} runs={runs} />}
       <RunSummaryCard sum={summarize(s, kg)} />
       {s.distanceM >= 1000 && <CooldownPrompt kg={kg} endedAt={savedRec?.endedAt ?? Date.now()} />}
       {savedRec && <RunDebrief run={savedRec} runs={runs} />}

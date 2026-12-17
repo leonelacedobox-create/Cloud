@@ -1,3 +1,4 @@
+import type { TestKind } from '@/core/training/fitnessTest';
 import { DEFAULT_FILTER, evaluateFix, type FilterConfig, type RejectReason } from '@/core/gps/filter';
 import type { GeoFix } from '@/core/gps/types';
 import type { Goal } from './goal';
@@ -39,12 +40,15 @@ export interface RunState {
   intervals: IntervalCfg | null;
   /** vueltas marcadas a mano */
   laps: Lap[];
+  /** prueba de esfuerzo en curso (corta sola al llegar) */
+  test?: TestKind;
 }
 
 export interface RunMeta {
   goal?: Goal | null;
   targetPaceS?: number | null;
   intervals?: IntervalCfg | null;
+  test?: TestKind;
 }
 
 const noRejects = (): Record<RejectReason, number> => ({ accuracy: 0, stale: 0, speed: 0, jitter: 0 });
@@ -75,7 +79,7 @@ export function elapsedMs(s: RunState, now: number): number {
 
 export function startRun(s: RunState, now: number, meta: RunMeta = {}): RunState {
   if (s.status !== 'idle') return s;
-  return { ...initialRun(), status: 'running', startedAt: now, resumedAt: now, goal: meta.goal ?? null, targetPaceS: meta.targetPaceS ?? null, intervals: meta.intervals ?? null };
+  return { ...initialRun(), status: 'running', startedAt: now, resumedAt: now, goal: meta.goal ?? null, targetPaceS: meta.targetPaceS ?? null, intervals: meta.intervals ?? null, ...(meta.test ? { test: meta.test } : {}) };
 }
 
 /** `auto`: pausa del detector. Una pausa manual sobre una auto la vuelve manual. */

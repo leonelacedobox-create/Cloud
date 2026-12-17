@@ -1,3 +1,4 @@
+import { isTestKind, type TestKind } from '@/core/training/fitnessTest';
 import { haversine } from '@/core/gps/geo';
 import { isLaps, type Lap } from './laps';
 import { parseTags, type RunTag } from './tags';
@@ -42,6 +43,8 @@ export interface RunRecord {
   laps?: Lap[];
   /** terreno y clima */
   tags?: RunTag[];
+  /** carrera hecha como prueba de esfuerzo */
+  test?: TestKind;
   /** revisada a mano: el filtro de rutas sospechosas no la vuelve a marcar */
   reviewed?: boolean;
 }
@@ -119,6 +122,7 @@ export function buildRecord(s: RunState, kg: number, id: string): RunRecord {
     targetPaceS: s.targetPaceS,
     intervals: s.intervals,
     ...(s.laps.length ? { laps: s.laps } : {}),
+    ...(s.test ? { test: s.test } : {}),
     ...(sum.movingMs !== null ? { movingMs: Math.round(sum.movingMs) } : {}),
     ...(sum.elevGainM !== null ? { elevGainM: sum.elevGainM, elevLossM: sum.elevLossM ?? 0 } : {}),
   };
@@ -156,6 +160,7 @@ export function parseRecord(v: unknown): RunRecord | null {
   if (num(r.movingMs) && r.movingMs >= 0) out.movingMs = r.movingMs;
   if (isLaps(r.laps) && r.laps.length) out.laps = r.laps;
   if (r.reviewed === true) out.reviewed = true;
+  if (isTestKind(r.test)) out.test = r.test;
   const tags = parseTags(r.tags);
   if (tags.length) out.tags = tags;
   if (num(r.elevGainM) && r.elevGainM >= 0) out.elevGainM = r.elevGainM;

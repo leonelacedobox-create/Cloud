@@ -5,7 +5,8 @@ import { kmAnnouncement, lapAnnouncement } from '@/core/run/announce';
 import { lapRows } from '@/core/run/laps';
 import { detect, newDetector, type Detector } from '@/core/run/autopause';
 import { computeSplits } from '@/core/run/splits';
-import { addFix, finishRun, initialRun, markLap, pauseRun, resumeRun, startRun, type RunState } from '@/core/run/engine';
+import { addFix, elapsedMs, finishRun, initialRun, markLap, pauseRun, resumeRun, startRun, type RunState } from '@/core/run/engine';
+import { BAND_LABEL, COOPER_MS, TEST_GOAL, TEST_SHORT, testDelta, testHistory, testMark, testResult, vo2Band } from '@/core/training/fitnessTest';
 import type { GeoFix } from '@/core/gps/types';
 import { createStore } from '@/core/store/store';
 import { uid } from '@/core/id';
@@ -18,7 +19,7 @@ import { getLocalStorage } from '@/core/storage/localStore';
 import { profileStore } from './profile';
 import { currentWeight } from './mission';
 import { notify } from './notify';
-import { MIN_SAVE_M, MIN_SAVE_MS, saveRun } from './runs';
+import { MIN_SAVE_M, MIN_SAVE_MS, runsStore, saveRun } from './runs';
 import { weightsStore } from './weights';
 import { acquireGps, onFix } from './gps';
 import { settingsStore } from './settings';
@@ -97,6 +98,7 @@ function handleFix(f: GeoFix) {
   const before = runStore.get().distanceM;
   runStore.set((x) => addFix(x, f));
   const after = runStore.get();
+  if (checkTest(Date.now())) return;
   if (Math.floor(after.distanceM / 1000) > Math.floor(before / 1000)) {
     announceKm(after);
     persistActive(true);
@@ -118,9 +120,31 @@ function announceKm(s: RunState) {
   if (st.voice) say(kmAnnouncement(last, prevAvg) + (mark !== null ? ` ${markPhrase(mark)}` : ''));
 }
 
+/** Prueba de esfuerzo: corta sola en el km (por GPS) o a las 12:00 justas de tiempo activo. */
+function checkTest(now: number): boolean {
+  const s = runStore.get();
+  if (s.status !== 'running' || !s.test) return false;
+  if (s.test === 'km1' && s.distanceM >= 1000) {
+    finishSession(now);
+    return true;
+  }
+  if (s.test === 'cooper12' && elapsedMs(s, now) >= COOPER_MS) {
+    finishSession(s.resumedAt !== null ? s.resumedAt + (COOPER_MS - s.activeMs) : now);
+    return true;
+  }
+  return false;
+}
+let testTick: ReturnType<typeof setInterval> | null = null;
+
 function attach() {
   releaseGps ??= acquireGps();
   unsubFix ??= onFix(handleFix);
+  armTest();
+}
+
+/** Reloj de la prueba: sólo si hay una en curso (no gasta en carreras comunes). */
+function armTest() {
+  if (runStore.get().test) testTick ??= setInterval(() => checkTest(Date.now()), 250);
 }
 
 function detach() {
@@ -128,6 +152,35 @@ function detach() {
   unsubFix = null;
   releaseGps?.();
   releaseGps = null;
+  if (testTick) clearInterval(testTick);
+  testTick = null;
+}
+
+/** Aviso al cerrar una prueba: marca, VO₂máx estimado y contra la anterior. */
+function announceTest(id: string) {
+  const rec = runsStore.get().find((r) => r.id === id);
+  const t = rec && testResult(rec);
+  if (!t) return;
+  const st = settingsStore.get();
+  if (!t.valid) {
+    notify({ log: true, tone: 'alert', title: `Prueba ${TEST_SHORT[t.kind]} incompleta: no cuenta`, body: `${t.why ?? ''} La carrera sí quedó guardada.` });
+    if (st.voice) say('Prueba incompleta. No cuenta.');
+    return;
+  }
+  const prev = testHistory(runsStore.get(), t.kind).filter((x) => x.runId !== t.runId).at(-1);
+  const d = testDelta(t, prev);
+  const vs = d
+    ? t.kind === 'km1'
+      ? d.gain >= 0
+        ? ` ${d.gain} s mejor que la anterior.`
+        : ` ${-d.gain} s peor que la anterior.`
+      : d.gain >= 0
+        ? ` ${d.gain} m más que la anterior.`
+        : ` ${-d.gain} m menos que la anterior.`
+    : ' Primera prueba: esta es tu base.';
+  notify({ log: true, tone: d && d.gain < 0 ? 'alert' : 'ok', title: `Prueba ${TEST_SHORT[t.kind]}: ${testMark(t)}`, body: `VO₂máx ≈ ${t.vo2.toFixed(0)} · ${BAND_LABEL[vo2Band(t.vo2)]}.${vs}` });
+  if (st.beep) beep(880, 400, 1);
+  if (st.voice) say(`Prueba terminada. ${t.kind === 'km1' ? `Un kilómetro en ${Math.floor(t.timeMs / 60000)} minutos ${Math.round((t.timeMs % 60000) / 1000)} segundos` : `${t.distanceM} metros en doce minutos`}. ${vs.trim()}`);
 }
 
 export function startSession(now = Date.now()) {
@@ -135,8 +188,16 @@ export function startSession(now = Date.now()) {
   attach();
   detector = newDetector();
   const st = settingsStore.get();
-  runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, st.runMode === 'intervals' ? { intervals: st.intervals } : { goal: st.goal, targetPaceS: st.targetPaceS }));
+  const meta =
+    st.runMode === 'intervals'
+      ? { intervals: st.intervals }
+      : st.runMode === 'test'
+        ? { goal: TEST_GOAL[st.testKind], test: st.testKind }
+        : { goal: st.goal, targetPaceS: st.targetPaceS };
+  runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, meta));
+  armTest();
   persistActive(true);
+  if (st.runMode === 'test' && st.voice) say(st.testKind === 'km1' ? 'Prueba de un kilómetro. A fondo. Corta sola al llegar.' : 'Prueba de doce minutos. A fondo hasta el final.');
 }
 
 export function pauseSession(now = Date.now()) {
@@ -185,6 +246,7 @@ export function finishSession(now = Date.now()) {
     saveRun(rec);
     savedRunStore.set(rec.id);
     notify({ log: true, tone: 'ok', title: `Carrera guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
+    if (rec.test) announceTest(rec.id);
   } else {
     savedRunStore.set(null);
     notify({ tone: 'alert', title: 'Muy corta: no se guardó', body: `Mínimo ${MIN_SAVE_M} m o ${MIN_SAVE_MS / 1000} s` });
