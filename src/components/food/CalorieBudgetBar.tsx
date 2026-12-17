@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/Button';
 import { macroTargets, sumMacros } from '@/core/food/macros';
 import { dayBudget } from '@/core/mission/budget';
 import { dailyBudget } from '@/core/mission/metabolism';
-import { kmToBurn } from '@/core/mission/messages';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
 import { daysStore, eatenKcal, getDay } from '@/state/days';
@@ -12,6 +11,7 @@ import { useActivity } from '@/state/exercise';
 import type { MissionView } from '@/state/mission';
 import { FoodSheet } from './FoodSheet';
 import { MacroBars } from './MacroBars';
+import { CalorieDebtCalc, CalorieDebtLine } from './CalorieDebtCalc';
 import { Tick } from '@/components/ui/Tick';
 
 /** Presupuesto calórico de hoy: baja al comer, sube al entrenar. */
@@ -81,11 +81,8 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
               .join(' · ')
           : 'Hoy: 0 km. El presupuesto no se amplía solo.'}
       </p>
-      {b.over && (
-        <p className="mt-3 border border-alert p-2 text-xs font-semibold uppercase tracking-[0.08em] text-alert">
-          Te pasaste {Math.round(-b.remaining)} kcal. Pagalo: {kmToBurn(-b.remaining / 7700, m.currentKg).toFixed(1)} km.
-        </p>
-      )}
+      {b.over && <CalorieDebtLine excess={-b.remaining} kg={m.currentKg} />}
+      <CalorieDebtCalc kg={m.currentKg} />
       <Button className="mt-3" tone="ghost" onClick={() => setOpen(true)}>
         + Registrar comida
       </Button>
