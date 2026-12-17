@@ -96,6 +96,13 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Carrera que no se pierde** (C2 v0.0.89): la carrera en curso se guarda cada 15 s, en cada km, al pausar y al ocultar
+  la app (`dos:activeRun`, puntos compactos). Al abrir, `planRecovery` (`src/core/run/persist.ts`) decide: menos de
+  3 h → vuelve en pausa con aviso (km, tiempo y «último guardado hace…»); de 3 h a 7 días → se cierra sola en el
+  último guardado y queda en el historial con aviso en la bandeja; informe con ruta de vehículo → vuelve el informe
+  esperando *Guardar igual* o descartar. Al finalizar, el registro se escribe en disco antes de borrar la copia en
+  curso. Con localStorage lleno, la copia en curso y el registro final van a IndexedDB (`run:active`,
+  `run:unsaved:<id>`) y pasan al historial solos al haber espacio, sin duplicar.
 - **GPS que no anda** (C2 v0.0.88): `src/core/gps/issue.ts` diagnostica la causa (sin HTTPS, navegador sin GPS,
   permiso rechazado o bloqueado, ubicación del teléfono apagada, ubicación aproximada de ±km, sin satélites tras 45 s,
   señal perdida en carrera) y da los pasos para Android, iPhone o el APK, con *Reintentar* cuando sirve. El permiso se

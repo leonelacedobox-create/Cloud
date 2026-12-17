@@ -1,9 +1,50 @@
 import { describe, expect, it } from 'vitest';
-import { addFix, initialRun, pauseRun, startRun } from './engine';
-import { gpsQuality, packPoints, restoreActive, serializeActive, unpackPoints } from './persist';
+import { addFix, finishRun, initialRun, pauseRun, startRun } from './engine';
+import { gpsQuality, KEEP_MS, packPoints, planRecovery, restoreActive, RESUME_MS, serializeActive, unpackPoints } from './persist';
 import { straightRun } from './sim';
 
 const BA = { lat: -34.6, lon: -58.4 };
+
+describe('plan de recuperación al abrir la app', () => {
+  const run = () => {
+    let s = startRun(initialRun(), 0, { goal: { type: 'distance', value: 5000 } });
+    for (const f of straightRun(BA, 0, 3, 600)) s = addFix(s, f);
+    return s;
+  };
+  it('recién cerrada: vuelve en pausa para seguir', () => {
+    const r = planRecovery(serializeActive(run(), 600_000), 600_000 + 60_000)!;
+    expect(r.kind).toBe('resume');
+    expect(r.state.status).toBe('paused');
+    expect(r.kind === 'resume' && r.savedAt).toBe(600_000);
+  });
+  it('olvidada hace horas: se cierra en el último guardado (no se tira)', () => {
+    const r = planRecovery(serializeActive(run(), 600_000), 600_000 + RESUME_MS + 1)!;
+    expect(r.kind).toBe('close');
+    expect(r.state.status).toBe('finished');
+    expect(r.state.endedAt).toBe(600_000);
+    expect(r.state.activeMs).toBe(600_000);
+    expect(r.state.distanceM).toBeCloseTo(1800, 0);
+    expect(planRecovery(serializeActive(run(), 600_000), 600_000 + KEEP_MS + 1)).toBeNull();
+  });
+  it('informe con ruta frenada: vuelve terminado, esperando decisión', () => {
+    const f = finishRun(run(), 600_000);
+    const r = planRecovery(serializeActive(f, 601_000, { review: true }), 700_000)!;
+    expect(r.kind).toBe('review');
+    expect(r.state.status).toBe('finished');
+    expect(r.state.endedAt).toBe(600_000);
+    expect(r.state.points).toHaveLength(f.points.length);
+    // terminada sin revisión pendiente: nada que recuperar
+    expect(planRecovery(serializeActive(f, 601_000), 700_000)).toBeNull();
+    // y restoreActive no la confunde con una carrera viva
+    expect(restoreActive(serializeActive(f, 601_000, { review: true }), 700_000)).toBeNull();
+  });
+  it('corrupta o vacía: nada', () => {
+    expect(planRecovery('{roto', 0)).toBeNull();
+    expect(planRecovery('null', 0)).toBeNull();
+    expect(planRecovery('{"status":"running"}', 0)).toBeNull();
+    expect(planRecovery(null, 0)).toBeNull();
+  });
+});
 
 describe('recuperación de carrera', () => {
   it('restaura en pausa cortando el tiempo en el último guardado', () => {
@@ -28,7 +69,8 @@ describe('recuperación de carrera', () => {
   });
   it('descarta finalizadas, viejas o corruptas', () => {
     const p = pauseRun(startRun(initialRun(), 0), 10_000);
-    expect(restoreActive(serializeActive(p, 10_000), 10_000 + 13 * 3600_000)).toBeNull();
+    expect(restoreActive(serializeActive(p, 10_000), 10_000 + KEEP_MS + 1)).toBeNull();
+    expect(restoreActive(serializeActive(p, 10_000), 10_000 + 13 * 3600_000)).not.toBeNull();
     expect(restoreActive('{roto', 0)).toBeNull();
     expect(restoreActive(serializeActive(initialRun(), 0), 0)).toBeNull();
     expect(restoreActive(null, 0)).toBeNull();

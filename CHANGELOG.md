@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.89 | Recuperación de carrera en curso: registro en disco antes de borrar la copia, carreras olvidadas se cierran y guardan solas, informe de ruta sospechosa que sobrevive al cierre, respaldo en IndexedDB con memoria llena, aviso de recuperación con datos, parpadeo a pleno |
 | 0.0.88 | Errores de GPS y permisos: diagnóstico por causa con pasos por plataforma, rearmado automático al habilitar el permiso o la ubicación, aviso por voz de señal perdida/recuperada en carrera, números de carrera que no se parten |
 | 0.0.87 | Compresión de imágenes locales: tope por clase de foto, WebP sin metadatos, achicado automático de fotos pesadas con aviso, Recomprimir fotos con copia para deshacer, errores claros para HEIC/no-imagen/dañada |
 | 0.0.86 | Limpieza de datos de prueba: confirmación al importar un respaldo de simulación, auditoría que detecta registros de prueba mezclados y los limpia con punto para deshacer, rescate desde la copia automática real si se perdió la bóveda y descarte a cero |

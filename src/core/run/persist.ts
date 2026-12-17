@@ -33,10 +33,15 @@ export function applyAlts(points: TrackPoint[], str: unknown): TrackPoint[] {
  * Serialización de la carrera EN CURSO para sobrevivir a que el sistema mate
  * la pestaña (iOS lo hace con la pantalla apagada). Al recuperar queda en PAUSA.
  */
-export function serializeActive(s: RunState, savedAt: number): string {
+export function serializeActive(s: RunState, savedAt: number, o: { review?: boolean } = {}): string {
   const alt = s.points.some((p) => p.a !== undefined) ? { alt: packAlts(s.points) } : {};
-  return JSON.stringify({ ...s, points: undefined, pts: packPoints(s.points, s.startedAt ?? 0), ...alt, anchor: null, savedAt });
+  return JSON.stringify({ ...s, points: undefined, pts: packPoints(s.points, s.startedAt ?? 0), ...alt, anchor: null, savedAt, ...(o.review ? { review: true } : {}) });
 }
+
+/** Menos que esto desde el último guardado: vuelve en pausa para seguir corriendo. */
+export const RESUME_MS = 3 * 3600_000;
+/** Hasta esto: se cierra sola en el último guardado y se guarda (nunca se pierde una carrera olvidada). */
+export const KEEP_MS = 7 * 86_400_000;
 
 /** Formato compacto (`pts`) o el viejo (`points` en JSON) de una versión anterior. */
 function restorePoints(r: Record<string, unknown>, t0: number): TrackPoint[] | null {
@@ -52,13 +57,26 @@ function isPoint(p: unknown): p is TrackPoint {
 }
 
 export function restoreActive(raw: string | null, now: number): RunState | null {
+  const r = parseActive(raw);
+  if (!r || (r.status !== 'running' && r.status !== 'paused') || r.review) return null;
+  // Más de una semana sin tocar: no es una carrera, es basura.
+  if (num(r.savedAt) && now - r.savedAt > KEEP_MS) return null;
+  return toPaused(r);
+}
+
+function parseActive(raw: string | null): Record<string, unknown> | null {
   if (!raw) return null;
   try {
-    const r = JSON.parse(raw) as Record<string, unknown>;
-    if (r.status !== 'running' && r.status !== 'paused') return null;
+    const r = JSON.parse(raw) as unknown;
+    return r && typeof r === 'object' ? (r as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function toPaused(r: Record<string, unknown>): RunState | null {
+  try {
     if (!num(r.startedAt) || !num(r.activeMs) || !num(r.distanceM)) return null;
-    // Más de 12 h sin tocar: no es una carrera, es basura.
-    if (num(r.savedAt) && now - r.savedAt > 12 * 3600_000) return null;
     const points = restorePoints(r, r.startedAt);
     if (!points) return null;
     // Si corría, el tiempo activo se corta en el último guardado (no se inventa tiempo).
@@ -87,6 +105,32 @@ export function restoreActive(raw: string | null, now: number): RunState | null 
   } catch {
     return null;
   }
+}
+
+export type Recovery =
+  /** vuelve en pausa */
+  | { kind: 'resume'; state: RunState; savedAt: number | null }
+  /** olvidada hace horas: se cierra en el último guardado */
+  | { kind: 'close'; state: RunState; savedAt: number }
+  /** terminada con la ruta frenada por el filtro: el informe espera tu decisión */
+  | { kind: 'review'; state: RunState };
+
+/** Qué hacer con lo que quedó guardado de una carrera al abrir la app (null: nada recuperable). */
+export function planRecovery(raw: string | null, now: number): Recovery | null {
+  const r = parseActive(raw);
+  if (!r) return null;
+  const savedAt = num(r.savedAt) ? r.savedAt : null;
+  if (savedAt !== null && now - savedAt > KEEP_MS) return null;
+  if (r.status === 'finished' && r.review === true) {
+    const p = toPaused({ ...r, status: 'paused' });
+    const endedAt = num(r.endedAt) ? r.endedAt : savedAt;
+    return p && endedAt !== null ? { kind: 'review', state: { ...p, status: 'finished', endedAt } } : null;
+  }
+  if (r.status !== 'running' && r.status !== 'paused') return null;
+  const p = toPaused(r);
+  if (!p) return null;
+  if (savedAt !== null && now - savedAt > RESUME_MS) return { kind: 'close', state: { ...p, status: 'finished', endedAt: savedAt }, savedAt };
+  return { kind: 'resume', state: p, savedAt };
 }
 
 /** % de lecturas útiles (aceptadas + ruido estático) sobre el total recibido mientras corría. */

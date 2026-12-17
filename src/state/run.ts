@@ -12,7 +12,9 @@ import type { GeoFix } from '@/core/gps/types';
 import { createStore } from '@/core/store/store';
 import { uid } from '@/core/id';
 import { buildRecord } from '@/core/run/record';
-import { gpsQuality, restoreActive, serializeActive } from '@/core/run/persist';
+import { gpsQuality, planRecovery, serializeActive } from '@/core/run/persist';
+import { flushAllStores } from '@/core/storage/persisted';
+import { vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
 import { BLOCKING, checkRoute, gapMsOf, type RouteIssue } from '@/core/run/routeCheck';
 import { maxSpeed } from '@/core/run/summary';
 import { STORAGE_KEYS } from '@/config/app';
@@ -21,6 +23,7 @@ import { profileStore } from './profile';
 import { currentWeight } from './mission';
 import { notify } from './notify';
 import { MIN_SAVE_M, MIN_SAVE_MS, runsStore, saveRun } from './runs';
+import { parseRecord, type RunRecord } from '@/core/run/record';
 import { weightsStore } from './weights';
 import { acquireGps, gpsStore, onFix } from './gps';
 import { NO_LOSS, watchSignal, type SignalWatch } from '@/core/run/signalAlert';
@@ -34,45 +37,130 @@ export const savedRunStore = createStore<string | null>(null);
 /** Problemas de la ruta recién terminada (ruta corta, vehículo, huecos, calidad). */
 export const routeIssuesStore = createStore<RouteIssue[]>([]);
 
-/** true si la carrera actual fue recuperada tras un cierre inesperado. */
-export const recoveredStore = createStore(false);
+/** Carrera recuperada tras un cierre inesperado: cuándo fue el último guardado (null: no hubo recuperación). */
+export interface RecoveredInfo {
+  savedAt: number | null;
+  at: number;
+}
+export const recoveredStore = createStore<RecoveredInfo | null>(null);
 
 // ── Persistencia de la carrera en curso (anti-cierre) ──
 const PERSIST_EVERY_MS = 15_000;
 let lastPersist = 0;
+/** Copia en IndexedDB si localStorage se llena (la carrera no puede depender de la cuota). */
+export const VAULT_ACTIVE = 'run:active';
+let mirrored = false;
+let quotaWarned = false;
+/** Informe con la ruta frenada por el filtro: se guarda hasta que decidas (guardar igual o descartar). */
+let pendingReview = false;
 
-function persistActive(force = false) {
-  const s = runStore.get();
+function writeActive(str: string) {
   const ls = getLocalStorage();
-  if (!ls) return;
-  const now = Date.now();
   try {
-    if (s.status === 'running' || s.status === 'paused') {
-      if (!force && now - lastPersist < PERSIST_EVERY_MS) return;
-      ls.setItem(STORAGE_KEYS.activeRun, serializeActive(s, now));
-      lastPersist = now;
-    } else ls.removeItem(STORAGE_KEYS.activeRun);
+    if (!ls) throw new Error('sin localStorage');
+    ls.setItem(STORAGE_KEYS.activeRun, str);
+    if (mirrored) {
+      mirrored = false;
+      void vaultDel(VAULT_ACTIVE);
+    }
   } catch {
-    /* cuota llena: la carrera sigue en memoria */
-  }
-}
-
-/** Llamar al arrancar la app: si había una carrera viva, vuelve en pausa. */
-export function recoverActiveRun(): boolean {
-  const ls = getLocalStorage();
-  const r = restoreActive(ls?.getItem(STORAGE_KEYS.activeRun) ?? null, Date.now());
-  if (!r) {
+    // cuota llena o almacenamiento bloqueado: la copia va a IndexedDB, y la vieja de localStorage se borra (si no, al
+    // abrir se recuperaría esa, desactualizada, en lugar de la buena)
     try {
       ls?.removeItem(STORAGE_KEYS.activeRun);
     } catch {
       /* ignorar */
     }
+    mirrored = true;
+    void vaultPut(VAULT_ACTIVE, str);
+    if (!quotaWarned) {
+      quotaWarned = true;
+      notify({ log: true, tone: 'alert', title: 'Memoria llena: la carrera se guarda aparte', body: 'Sigue a salvo. Después liberá espacio en Ajustes → Almacenamiento.' });
+    }
+  }
+}
+
+function clearActive() {
+  try {
+    getLocalStorage()?.removeItem(STORAGE_KEYS.activeRun);
+  } catch {
+    /* ignorar */
+  }
+  if (mirrored) {
+    mirrored = false;
+    void vaultDel(VAULT_ACTIVE);
+  }
+}
+
+function persistActive(force = false) {
+  const s = runStore.get();
+  const now = Date.now();
+  if (s.status === 'running' || s.status === 'paused') {
+    if (!force && now - lastPersist < PERSIST_EVERY_MS) return;
+    writeActive(serializeActive(s, now));
+    lastPersist = now;
+  } else if (s.status === 'finished' && pendingReview) writeActive(serializeActive(s, now, { review: true }));
+  else clearActive();
+}
+
+const fmtHm = (ms: number) => new Date(ms).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+
+/**
+ * Pone en pantalla lo recuperado. Devuelve true si hay que mostrar la pestaña de carrera (para seguir, o para el
+ * informe pendiente); una carrera olvidada hace horas se cierra y se guarda sola, con aviso.
+ */
+function applyRecovery(raw: string | null, now: number): boolean {
+  const plan = planRecovery(raw, now);
+  if (!plan) {
+    clearActive();
     return false;
   }
-  runStore.set(r);
-  recoveredStore.set(true);
-  attach();
-  return true;
+  if (plan.kind === 'resume') {
+    runStore.set(plan.state);
+    recoveredStore.set({ savedAt: plan.savedAt, at: now });
+    attach();
+    return true;
+  }
+  runStore.set(plan.state);
+  const issues = routeIssuesOf(plan.state);
+  routeIssuesStore.set(issues);
+  savedRunStore.set(null);
+  if (plan.kind === 'review' || issues.some((i) => BLOCKING.includes(i))) {
+    pendingReview = true;
+    persistActive(true);
+    return true;
+  }
+  // Cerrada sola: queda en el historial y la pestaña no se impone.
+  const rec = saveFinished(plan.state);
+  notify(
+    rec
+      ? { log: true, tone: 'active', title: `Carrera sin cerrar: guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `Quedó abierta desde el ${fmtHm(plan.savedAt)}. Se cerró en el último guardado.` }
+      : { log: true, tone: 'alert', title: 'Carrera sin cerrar: muy corta, no se guardó', body: `Quedó abierta desde el ${fmtHm(plan.savedAt)}.` },
+  );
+  runStore.set(initialRun());
+  routeIssuesStore.set([]);
+  settle(rec);
+  return false;
+}
+
+/** Llamar al arrancar la app: si había una carrera viva, vuelve en pausa. */
+export function recoverActiveRun(now = Date.now()): boolean {
+  let raw: string | null = null;
+  try {
+    raw = getLocalStorage()?.getItem(STORAGE_KEYS.activeRun) ?? null;
+  } catch {
+    raw = null;
+  }
+  return applyRecovery(raw, now);
+}
+
+/** Segunda vuelta, asíncrona: la copia de IndexedDB (cuando localStorage estaba lleno). */
+export async function recoverFromVault(now = Date.now()): Promise<boolean> {
+  if (runStore.get().status !== 'idle') return false;
+  const raw = await vaultGet<string>(VAULT_ACTIVE);
+  if (typeof raw !== 'string') return false;
+  mirrored = true; // si no se recupera, clearActive la borra
+  return applyRecovery(raw, now);
 }
 
 if (typeof document !== 'undefined') {
@@ -214,6 +302,8 @@ function announceTest(id: string) {
 
 export function startSession(now = Date.now()) {
   unlockAudio();
+  pendingReview = false; // una carrera nueva descarta el informe que esperaba decisión
+  recoveredStore.set(null);
   attach();
   detector = newDetector();
   const st = settingsStore.get();
@@ -250,29 +340,86 @@ export function lapSession(now = Date.now()): boolean {
 
 export function resumeSession(now = Date.now()) {
   detector = newDetector();
-  recoveredStore.set(false);
+  recoveredStore.set(null);
   runStore.set((s) => resumeRun(s, now));
   persistActive(true);
 }
 
-/** Finaliza y GUARDA automáticamente: nunca se pierde una carrera. */
+const routeIssuesOf = (s: RunState): RouteIssue[] =>
+  checkRoute({ distanceM: s.distanceM, activeMs: s.activeMs, maxSpeedMs: maxSpeed(s.points), gapMs: gapMsOf(s.points), quality: gpsQuality(s), intervals: !!s.intervals });
+
+/** Guarda una carrera terminada si llega al mínimo, y la deja escrita en disco ya (no en la escritura diferida). */
+function saveFinished(s: RunState): RunRecord | null {
+  if (s.distanceM < MIN_SAVE_M && s.activeMs < MIN_SAVE_MS) return null;
+  const rec = buildRecord(s, bodyKg(), uid());
+  saveRun(rec);
+  flushAllStores();
+  return rec;
+}
+
+/** Registros que no entraron en localStorage (cuota llena): esperan en IndexedDB hasta poder pasar al historial. */
+export const VAULT_UNSAVED = 'run:unsaved:';
+
+/**
+ * Cierra el ciclo de guardado: con el registro ya en disco, recién ahí se borra la copia de la carrera en curso. Si
+ * el historial no se pudo escribir, el registro va primero a IndexedDB y la copia se borra cuando eso termina.
+ */
+function settle(rec: RunRecord | null) {
+  if (rec && runsStore.lastError()) {
+    void vaultPut(VAULT_UNSAVED + rec.id, rec).then((ok) => ok && persistActive(true));
+    notify({ log: true, tone: 'alert', title: 'Memoria llena: la carrera quedó aparte', body: 'Pasa al historial sola cuando haya espacio. Liberá en Ajustes → Almacenamiento.' });
+    return;
+  }
+  persistActive(true);
+}
+
+/** Al arrancar: pasa al historial los registros que esperaban en IndexedDB (sin duplicar si ya están). */
+export async function rescueUnsavedRuns(): Promise<number> {
+  const keys = (await vaultKeys()).filter((k) => k.startsWith(VAULT_UNSAVED));
+  if (!keys.length) return 0;
+  let n = 0;
+  for (const k of keys) {
+    const rec = parseRecord(await vaultGet<unknown>(k));
+    if (!rec) {
+      await vaultDel(k);
+      continue;
+    }
+    // mismo id o mismo arranque (una carrera cerrada dos veces por un corte en el medio): ya está
+    if (!runsStore.get().some((x) => x.id === rec.id || x.startedAt === rec.startedAt)) {
+      saveRun(rec);
+      n++;
+    }
+  }
+  flushAllStores();
+  if (runsStore.lastError()) return 0; // sigue sin espacio: quedan esperando
+  for (const k of keys) await vaultDel(k);
+  if (n) notify({ log: true, tone: 'ok', title: `${n === 1 ? 'Carrera rescatada' : `${n} carreras rescatadas`} al historial`, body: n === 1 ? 'Estaba aparte por falta de espacio.' : 'Estaban aparte por falta de espacio.' });
+  return n;
+}
+
+/**
+ * Finaliza y GUARDA automáticamente: nunca se pierde una carrera. Orden: primero el registro queda escrito en disco,
+ * recién después se borra la copia de la carrera en curso (si la app muere en el medio, se recupera al abrir).
+ */
 export function finishSession(now = Date.now()) {
   runStore.set((s) => finishRun(s, now));
   detach();
-  recoveredStore.set(false);
-  persistActive(true);
+  recoveredStore.set(null);
   const s = runStore.get();
-  const issues = checkRoute({ distanceM: s.distanceM, activeMs: s.activeMs, maxSpeedMs: maxSpeed(s.points), gapMs: gapMsOf(s.points), quality: gpsQuality(s), intervals: !!s.intervals });
+  const issues = routeIssuesOf(s);
   routeIssuesStore.set(issues);
   if (issues.some((i) => BLOCKING.includes(i))) {
-    // En vehículo no se suma nada solo: inflaría kcal y récords. Se guarda sólo si lo confirmás.
+    // En vehículo no se suma nada solo: inflaría kcal y récords. Se guarda sólo si lo confirmás (y el informe espera).
     savedRunStore.set(null);
+    pendingReview = true;
+    persistActive(true);
     notify({ log: true, tone: 'alert', title: 'Ruta sospechosa: no se guardó', body: 'Velocidad de vehículo. Revisala en el informe.' });
     return;
   }
-  if (s.distanceM >= MIN_SAVE_M || s.activeMs >= MIN_SAVE_MS) {
-    const rec = buildRecord(s, bodyKg(), uid());
-    saveRun(rec);
+  const rec = saveFinished(s);
+  pendingReview = false;
+  settle(rec);
+  if (rec) {
     savedRunStore.set(rec.id);
     notify({ log: true, tone: 'ok', title: `Carrera guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
     if (rec.test) announceTest(rec.id);
@@ -288,7 +435,10 @@ export function forceSaveSession(): string | null {
   if (s.status !== 'finished' || savedRunStore.get()) return savedRunStore.get();
   const rec = buildRecord(s, bodyKg(), uid());
   saveRun({ ...rec, reviewed: true });
+  flushAllStores();
   savedRunStore.set(rec.id);
+  pendingReview = false;
+  settle(rec);
   notify({ log: true, tone: 'active', title: `Guardada a mano · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
   return rec.id;
 }
@@ -296,8 +446,9 @@ export function forceSaveSession(): string | null {
 export function discardSession() {
   routeIssuesStore.set([]);
   detach();
-  recoveredStore.set(false);
+  recoveredStore.set(null);
   savedRunStore.set(null);
+  pendingReview = false;
   runStore.set(initialRun());
   persistActive(true);
 }

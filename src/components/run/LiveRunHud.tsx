@@ -48,6 +48,12 @@ const FIT_FULL: Fit = { cq: 100, reserve: 26 };
 const FIT_HALF: Fit = { cq: 50, reserve: 8 };
 const FIT_HALF_UNIT: Fit = { cq: 50, reserve: 36 };
 
+/** «hace 12 s», «hace 4 min», «hace 2 h». */
+const ago = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
+};
+
 const VERDICT_TONE = { ahead: 'text-ok', on: 'text-ok', behind: 'text-alert' } as const;
 
 /** Números gigantes para leer al sol y en movimiento. Escalan con el alto de pantalla. */
@@ -88,9 +94,13 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         </span>
       </div>
       {recovered && paused && (
-        <p className="mb-2 border border-active p-2 text-xs font-bold uppercase tracking-[0.15em] text-active">
-          Carrera recuperada tras un cierre. Tiempo cortado en el último guardado. Reanudá.
-        </p>
+        <div className="mb-2 border border-active p-2 text-xs font-bold uppercase leading-relaxed tracking-[0.12em] text-active" data-recovered>
+          <p>Carrera recuperada tras un cierre · {fmtKm(s.distanceM)} km · {fmtDuration(el)}</p>
+          <p className="mt-1 font-normal text-ink">
+            {recovered.savedAt !== null ? `Último guardado ${ago(recovered.at - recovered.savedAt)}: ` : ''}lo corrido después no se cuenta. Reanudá o finalizá
+            para guardarla.
+          </p>
+        </div>
       )}
       {lostSignal && (
         <p className="mb-2 animate-blink bg-alert p-2 text-center text-xs font-black uppercase tracking-[0.12em] text-void" role="alert">
