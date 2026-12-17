@@ -2,11 +2,14 @@ import { STORAGE_KEYS } from '@/config/app';
 import { checkSum, type Backup } from '@/core/backup/backup';
 import { planImport } from '@/core/backup/restore';
 import { updateAllowed } from '@/core/pwa/update';
-import { generateSim, isSimId } from '@/core/sim/generate';
+import type { AuditIssue } from '@/core/audit/audit';
+import { simIssues } from '@/core/sim/clean';
+import { generateSim, SIM_ID } from '@/core/sim/generate';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { vaultAvailable, vaultDel, vaultGet, vaultPut } from '@/core/storage/vault';
 import { dayKey } from '@/core/time/dates';
-import { importTargets, reloadPage, replaceAndReload, snapshotNow, STORES, type ApplyOutcome, type Snapshot } from './backup';
+import { auditInput, repairData, type RepairOutcome } from './audit';
+import { autoCopies, importTargets, reloadPage, replaceAndReload, snapshotNow, STORES, type ApplyOutcome, type AutoCopy, type Snapshot } from './backup';
 import { runStore } from './run';
 import { readSimFlag, simActive } from './simFlag';
 
@@ -84,11 +87,47 @@ export async function exitSim(o: { reload?: () => void } = {}): Promise<ApplyOut
   return replaceAndReload(s.backup, plan, { kind: 'sim-off', counts: plan.counts }, o.reload ?? reloadPage, (st) => st.removeItem(STORAGE_KEYS.sim));
 }
 
+/** Registros generados por la simulación que hay ahora en los datos (fuera de simulación: mezclados). */
+export const simLeftovers = (): AuditIssue[] => simIssues(auditInput());
 /** ¿Quedan registros generados por la simulación en lo que hay ahora? */
-export function hasSimData(): boolean {
-  const ids = (name: string) => ((STORES[name]?.get() as { id?: unknown }[] | undefined) ?? []).map((x) => x?.id);
-  return ['runs', 'strength', 'workouts', 'caffeine', 'pains'].some((n) => ids(n).some(isSimId));
+export const hasSimData = () => simLeftovers().length > 0;
+
+/** Quita los datos de prueba mezclados con los reales (con punto para deshacer) y la copia que ya no hace falta. */
+export async function cleanSimData(): Promise<RepairOutcome> {
+  if (simActive()) return { ok: false, error: 'Estás en simulación: para volver a tus datos, salí.' };
+  const r = await repairData(simLeftovers());
+  if (r.ok) await tidySim();
+  return r;
 }
+
+/** La última copia automática con datos reales (las de la simulación no existen: se pausan). */
+export async function rescueCopy(): Promise<AutoCopy | null> {
+  const list = await autoCopies();
+  const real = (c: AutoCopy) => c.inspection.ok && c.inspection.plan.ok && !c.inspection.backup.sim && !JSON.stringify(c.inspection.backup.keys).includes(`"${SIM_ID}`);
+  return list.find((c) => c.kind === 'auto' && !c.damaged && real(c)) ?? null;
+}
+
+/** Salida de emergencia si la copia real se perdió: volver a una copia automática real. */
+export async function exitSimFromCopy(copy: AutoCopy, o: { reload?: () => void } = {}): Promise<ApplyOutcome> {
+  if (!simActive()) return fail('No estás en modo simulación.');
+  if (!copy.inspection.ok) return fail('La copia no se puede leer.');
+  const { backup, plan } = copy.inspection;
+  return replaceAndReload(backup, plan, { kind: 'sim-off', counts: plan.counts }, o.reload ?? reloadPage, (st) => st.removeItem(STORAGE_KEYS.sim));
+}
+
+/** Última salida: descartar la simulación y empezar de cero (quedan ajustes, frases, atajos y campaña). */
+export function discardSim(o: { reload?: () => void } = {}): ApplyOutcome {
+  if (!simActive()) return fail('No estás en modo simulación.');
+  const keys: Record<string, unknown> = {};
+  for (const name of KEEP) keys[name] = env(name, STORES[name]!.get());
+  const b: Backup = { format: 'deficit-os-backup', schema: 1, app: 'sim', version: '', exportedAt: new Date().toISOString(), keys };
+  const plan = planImport(b, importTargets(), { requireProfile: false });
+  if (!plan.ok) return fail(plan.blockers[0] ?? 'No se pudo.');
+  return replaceAndReload(b, plan, { kind: 'sim-off', counts: plan.counts }, o.reload ?? reloadPage, (st) => st.removeItem(STORAGE_KEYS.sim));
+}
+
+/** ¿Está la copia de los datos reales? (si no, la salida normal no anda). */
+export const hasRealCopy = async () => (await vaultGet(SIM_REAL)) !== null;
 
 /**
  * Al arrancar fuera de simulación, la copia de la última ya no hace falta (los datos reales volvieron).

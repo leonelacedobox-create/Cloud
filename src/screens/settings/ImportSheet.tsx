@@ -57,6 +57,8 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
   const [mode, setMode] = useState<Mode>(merged ? 'merge' : 'replace');
   // archivo tocado desde que se exportó: hay que decir que sí a sabiendas
   const [accepted, setAccepted] = useState(false);
+  // respaldo exportado en simulación: datos de prueba, hay que querer meterlos
+  const [simOk, setSimOk] = useState(false);
 
   if (!ins.ok) {
     return (
@@ -80,7 +82,8 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
   const rows = [...ROWS, ...EXTRA.filter((r) => now[r.k] + plan.counts[r.k] + result[r.k] > 0)];
   const lose = rows.filter((r) => result[r.k] < now[r.k]);
   const tampered = plan.integrity.sum === 'mismatch' || plan.integrity.short.length > 0;
-  const ready = plan.ok && (!tampered || accepted);
+  const simFile = backup.sim === true;
+  const ready = plan.ok && (!tampered || accepted) && (!simFile || simOk);
   const apply = async () => {
     setErr(null);
     const r = await applyBackup(target.backup, target.plan, { kind: merging ? 'merge' : 'import' });
@@ -105,6 +108,16 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
             <p className="mt-1 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-alert">Conteo distinto en: {plan.integrity.short.join(', ')}.</p>
           )}
           {plan.ok && <Toggle label="Lo revisé: importar igual" hint="Cada sección igual pasa por su validación" on={accepted} onChange={setAccepted} />}
+        </div>
+      )}
+
+      {simFile && (
+        <div className="mt-3 border border-active p-2" data-simfile>
+          <p className="text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
+            ◆ Es un respaldo del modo simulación: datos de prueba, no tu campaña.
+            {merged ? ' Combinarlo mezcla registros que no son tuyos.' : ''}
+          </p>
+          {plan.ok && <Toggle label="Importar datos de prueba igual" hint="Después se limpian desde Ajustes → Modo simulación" on={simOk} onChange={setSimOk} />}
         </div>
       )}
 
@@ -163,7 +176,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
           ✕ {b}
         </p>
       ))}
-      {plan.warnings.map((w) => (
+      {plan.warnings.filter((w) => !(simFile && w.includes('modo simulación'))).map((w) => (
         <p key={w} className="mt-2 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-active">
           ▲ {w}
         </p>

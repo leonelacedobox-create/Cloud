@@ -1,3 +1,4 @@
+import { simIssues } from '@/core/sim/clean';
 import type { DayKey } from '@/core/time/dates';
 
 /** Límites de lo posible. Fuera de esto es un error de carga, de reloj o de GPS. */
@@ -29,6 +30,8 @@ export interface AuditIssue {
   problem: string;
   /** cómo se repara: quitar el registro, recortar el valor, o a mano */
   fix: 'remove' | 'clamp' | 'manual';
+  /** sim = registro generado por el modo simulación que quedó mezclado con datos reales */
+  kind?: 'sim';
 }
 
 export interface AuditInput {
@@ -47,9 +50,12 @@ export interface AuditInput {
 
 const n1 = (v: number) => v.toFixed(1).replace('.', ',');
 
-/** Revisión de integridad: fechas futuras y valores imposibles en todo lo guardado. Pura. */
-export function auditData(i: AuditInput, today: DayKey, now: number): AuditIssue[] {
-  const out: AuditIssue[] = [];
+/**
+ * Revisión de integridad: fechas futuras y valores imposibles en todo lo guardado, y datos de prueba mezclados
+ * (salvo en modo simulación, donde son lo esperable). Pura.
+ */
+export function auditData(i: AuditInput, today: DayKey, now: number, o: { sim?: boolean } = {}): AuditIssue[] {
+  const out: AuditIssue[] = o.sim ? [] : simIssues(i);
   const future = (d: DayKey) => d > today;
   const futureTs = (t: number) => t > now + AUDIT.skewMs;
 

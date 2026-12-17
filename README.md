@@ -103,6 +103,11 @@ src/
   escribir. Ajustes, frases, atajos y campaña siguen siendo los del operador. Franja fija «Simulación · datos de
   prueba»; copias automáticas pausadas; exportar marca el archivo (`sim: true`, `deficit-os-simulacion-…`); importar
   queda bloqueado. Al salir vuelven exactos los datos reales y lo cargado se descarta.
+  Limpieza (v0.0.86): importar un respaldo de simulación pide *Importar datos de prueba igual*; la auditoría marca los
+  registros con id `sim-` mezclados con datos reales (`src/core/sim/clean.ts`, `kind: 'sim'`) y *Modo simulación →
+  Mantener para limpiar* los quita con punto para deshacer (pesajes, medidas y antojos no llevan id: se avisa). Si la
+  bóveda perdió la copia real, la salida ofrece volver a la última copia automática real o descartar y empezar de cero;
+  fuera de simulación, la copia `sim:real` que ya no hace falta se borra al arrancar.
 - **Registro de cambios** (C2 v0.0.84): `CHANGELOG.md` entra como texto en un pedazo aparte (precacheado) y se lee con
   `parseChangelog` (`src/core/changes/`). Ajustes → *Registro de cambios*: versión instalada, búsqueda sin tildes, por
   campaña, de a 8 y con *Nuevo* en lo que trajo la última actualización. Al arrancar una versión nueva avisa una vez

@@ -15,8 +15,10 @@ import { workoutsStore } from './workouts';
 import { caffeineStore } from './caffeine';
 import { painsStore } from './pains';
 import { galleryStore } from './gallery';
+import { simActive } from './simFlag';
 
-const input = (): AuditInput => ({
+/** Lo guardado ahora, en la forma que revisa la auditoría. */
+export const auditInput = (): AuditInput => ({
   profile: profileStore.get(),
   weights: weightsStore.get(),
   runs: runsStore.get(),
@@ -31,7 +33,7 @@ const input = (): AuditInput => ({
 });
 
 /** Corre la auditoría sobre lo guardado ahora. */
-export const runAudit = (now = new Date()): AuditIssue[] => auditData(input(), dayKey(now), now.getTime());
+export const runAudit = (now = new Date()): AuditIssue[] => auditData(auditInput(), dayKey(now), now.getTime(), { sim: simActive() });
 
 export type RepairOutcome = { ok: true; fixed: number } | { ok: false; error: string };
 
@@ -40,7 +42,7 @@ export async function repairData(issues: readonly AuditIssue[]): Promise<RepairO
   const todo = fixable(issues);
   if (!todo.length) return { ok: true, fixed: 0 };
   if (!(await saveUndoPoint())) return { ok: false, error: 'No se pudo guardar una copia para deshacer. Exportá un respaldo primero.' };
-  const r = repair(input(), todo);
+  const r = repair(auditInput(), todo);
   if (r.weights) weightsStore.set([...r.weights]);
   if (r.runs) runsStore.set([...(r.runs as ReturnType<typeof runsStore.get>)]);
   if (r.days) daysStore.set(r.days as ReturnType<typeof daysStore.get>);
@@ -63,5 +65,13 @@ export function bootAudit(now = new Date()) {
   const xs = runAudit(now);
   if (!xs.length) return;
   uiStore.set((s) => ({ ...s, auditNotified: today }));
-  logInbox({ ts: now.getTime(), tone: 'alert', title: `Auditoría: ${xs.length} dato${xs.length === 1 ? '' : 's'} inválido${xs.length === 1 ? '' : 's'}`, body: 'Fechas futuras o valores imposibles. Revisalos en Ajustes → Auditoría de datos.' });
+  const sim = xs.filter((x) => x.kind === 'sim').length;
+  logInbox({
+    ts: now.getTime(),
+    tone: 'alert',
+    title: `Auditoría: ${xs.length} dato${xs.length === 1 ? '' : 's'} inválido${xs.length === 1 ? '' : 's'}`,
+    body: sim
+      ? `${sim} son datos de prueba de la simulación mezclados con los tuyos. Limpialos en Ajustes → Modo simulación o Auditoría de datos.`
+      : 'Fechas futuras o valores imposibles. Revisalos en Ajustes → Auditoría de datos.',
+  });
 }

@@ -29,3 +29,21 @@ describe('modo simulación (C2 0.0.85)', () => {
     expect(reloaded).toBe(false);
   });
 });
+
+describe('salidas de emergencia y limpieza (C2 0.0.86)', async () => {
+  const { discardSim, cleanSimData, simLeftovers } = await import('./sim');
+  const { runsStore } = await import('./runs');
+  it('descartar fuera de simulación no hace nada', () => {
+    let reloaded = false;
+    expect(discardSim({ reload: () => (reloaded = true) })).toEqual({ ok: false, error: 'No estás en modo simulación.' });
+    expect(reloaded).toBe(false);
+  });
+  it('detecta lo de prueba en los stores reales; sin bóveda para deshacer, no limpia', async () => {
+    const run = (id: string) => ({ id, date: '2026-12-10', startedAt: 1, endedAt: 2_000_000, durationMs: 1_800_000, distanceM: 5000, kcal: 300, avgPaceS: 360, maxSpeedMs: 4, splitsMs: [], best1kMs: null, best5kMs: null, route: [], source: 'manual' as const, kg: 90, goal: null, targetPaceS: null, intervals: null });
+    runsStore.set([run('r1'), run('sim-r2')]);
+    expect(simLeftovers().map((x) => x.ref)).toEqual(['sim-r2']);
+    const r = await cleanSimData();
+    expect(r.ok).toBe(false); // sin IndexedDB no hay punto para deshacer: no se toca nada
+    expect(runsStore.get().map((x) => x.id)).toEqual(['r1', 'sim-r2']);
+  });
+});
