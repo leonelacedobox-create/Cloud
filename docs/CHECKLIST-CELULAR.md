@@ -50,6 +50,7 @@ muestra versión, permisos, arranque y trabas.
 - [ ] Bloqueo automático: la pantalla ignora toques hasta mantener 1,5 s.
 - [ ] Al finalizar, el informe dice «✔ Guardada» y la carrera aparece en Historial.
 - [ ] El mapa de la ruta se ve completo y sin teselas grises (con datos o wifi).
+- [ ] Tocar «OSM» o «CARTO» en el mapa abre el navegador aparte; al volver, la carrera sigue en la app.
 
 ## 5. El sistema mata la app en plena carrera
 
@@ -82,8 +83,11 @@ muestra versión, permisos, arranque y trabas.
 
 - [ ] *Exportar respaldo* abre el menú de compartir del teléfono (o descarga el .json).
 - [ ] Guardalo en Drive, iCloud o mandalo por mail.
-- [ ] En otro teléfono, o tras *Borrar todos los datos*: *Importar respaldo .json* → mantener para reemplazar → vuelve todo.
 - [ ] Las copias automáticas diarias aparecen en Ajustes → Respaldo (una por día).
+- [ ] *Borrar todos los datos* (dos toques) deja la app en el alta y **sin copias** en Ajustes → Respaldo: el
+  historial sólo vuelve con el .json exportado. Hacelo después de exportar.
+- [ ] En otro teléfono, o tras borrar: *Importar respaldo .json* → mantener para reemplazar → vuelve todo.
+- [ ] Ajustes → Almacenamiento: anotá el porcentaje usado (con muchas fotos, avisa en ámbar desde el 60 %).
 
 ## 10. Sin conexión
 

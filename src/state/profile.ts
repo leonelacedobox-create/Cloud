@@ -1,6 +1,7 @@
 import { STORAGE_KEYS } from '@/config/app';
 import { isBio, type Bio } from '@/core/mission/metabolism';
 import { createPersistedStore } from '@/core/storage/persisted';
+import { isDayKey } from '@/core/time/dates';
 
 /** Perfil de misión del operador. */
 export interface Profile {
@@ -14,12 +15,18 @@ export interface Profile {
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+/**
+ * Límites físicos. La carga sólo deja 30–350 kg y fechas reales; fuera de esto el perfil está dañado (un respaldo
+ * editado o roto). Un peso inicial de 1e9 kg tiraba la pestaña: mejor volver a definir la misión que no poder abrir.
+ */
+const isKg = (v: unknown): v is number => isNum(v) && v >= 20 && v <= 500;
+const isInstant = (v: unknown): v is string => isStr(v) && Number.isFinite(Date.parse(v));
 
 export function parseProfile(d: unknown): Profile | null {
   if (typeof d !== 'object' || d === null) return null;
   const p = d as Record<string, unknown>;
-  if (!isNum(p.startWeight) || !isNum(p.targetWeight)) return null;
-  if (!isStr(p.startDate) || !isStr(p.deadline) || !isStr(p.createdAt)) return null;
+  if (!isKg(p.startWeight) || !isKg(p.targetWeight)) return null;
+  if (!isInstant(p.startDate) || !isDayKey(p.deadline) || !isStr(p.createdAt)) return null;
   const out: Profile = {
     startWeight: p.startWeight,
     targetWeight: p.targetWeight,

@@ -96,6 +96,14 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Seguridad y consistencia** (C2 v0.0.98): respaldo hostil (valores imposibles, `__proto__`, HTML en los textos)
+  cargado en cada almacén y recorrido pantalla por pantalla. Arreglado: un perfil de 1e9 kg tiraba la pestaña y un
+  pesaje de 1e308 kg o una carrera de 10¹² m colgaban los gráficos (ejes con millones de marcas). Ahora los ejes
+  tienen tope (`stepTicks`), los hitos también, y el perfil exige valores físicos. *Borrar todos los datos* borra
+  también las copias de la bóveda (antes el historial seguía restaurable), y los enlaces del mapa ya no sacan la app
+  de la carrera. Ida y vuelta de un respaldo de 2,3 MB con fotos: los 16 almacenes idénticos. Sin `innerHTML`,
+  scripts en línea ni vulnerabilidades en dependencias. Informe en
+  [`docs/AUDIT-C2-0.0.98.md`](docs/AUDIT-C2-0.0.98.md).
 - **Historial largo** (C2 v0.0.97): 1, 3 y 5 años de uso diario en todos los almacenes (el generador de la simulación
   estirado, `scripts/stress/long.ts`) más galería y fotos al tope, medidos con CPU ×4. Abre en 1 s con 5 años y no
   pierde memoria. Cupo de Safari: 1 año con fotos 57 %, 3 años 94 %, 5 años sin fotos 92 %. Al llenarse aparecieron

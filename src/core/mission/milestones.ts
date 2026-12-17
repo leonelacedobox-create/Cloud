@@ -23,6 +23,8 @@ interface Point {
   kg: number;
 }
 
+const MAX_MILESTONES = 250;
+
 /**
  * Metas intermedias: un hito cada 2 o 3 kg desde el peso inicial hasta la meta (la meta es el último).
  * Se alcanza el primer día que un pesaje queda en o por debajo del hito, y no se pierde aunque vuelvas a subir.
@@ -33,7 +35,8 @@ export function milestones(points: readonly Point[], startKg: number, targetKg: 
   const out: Milestone[] = [];
   const sorted = [...points].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   let prevDay: DayKey = start;
-  for (let n = 1; ; n++) {
+  // tope: con datos reales son ≤ 160 (350 → 30 kg de a 2); un perfil dañado no puede dar millones
+  for (let n = 1; n <= MAX_MILESTONES; n++) {
     const lost = Math.min(total, n * step);
     const kg = Math.round((startKg - lost) * 10) / 10;
     const hit = sorted.find((p) => p.date >= start && p.kg <= kg + 1e-9);

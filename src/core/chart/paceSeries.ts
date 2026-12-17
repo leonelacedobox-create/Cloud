@@ -1,5 +1,6 @@
 import type { RunRecord } from '@/core/run/record';
 import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
+import { stepTicks } from './scale';
 
 export type PaceRange = '90d' | 'all';
 
@@ -98,7 +99,5 @@ export function paceSeries(runs: readonly RunRecord[], range: PaceRange, today: 
 export function paceTicks(yMin: number, yMax: number, n = 5): number[] {
   const span = yMax - yMin;
   const step = [15, 30, 60, 120].find((s) => span / s <= n) ?? 120;
-  const out: number[] = [];
-  for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) out.push(v);
-  return out;
+  return stepTicks(yMin, yMax, step);
 }

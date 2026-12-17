@@ -18,7 +18,9 @@ interface Props {
 }
 
 const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
-const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>';
+// fuera de la app: un toque por error en plena carrera no puede navegar la app entera a otro sitio (ni darle `opener`)
+const EXT = 'target="_blank" rel="noopener noreferrer"';
+const ATTRIBUTION = `© <a href="https://www.openstreetmap.org/copyright" ${EXT}>OSM</a> © <a href="https://carto.com/attributions" ${EXT}>CARTO</a>`;
 
 const liveRedrawMs = (n: number) => Math.max(3000, n * 2);
 

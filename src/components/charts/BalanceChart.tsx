@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import type { Balance, BalanceBar } from '@/core/chart/balance';
-import { linear } from '@/core/chart/scale';
+import { linear, stepTicks } from '@/core/chart/scale';
 import { dec, int } from '@/core/format/number';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { balanceFor } from '@/state/balance';
@@ -110,8 +110,7 @@ function Plot({ b, width }: { b: Balance; width: number }) {
   const y = linear(b.yMin, b.yMax, H - M.b, M.t);
   const zero = y(0);
   const step = b.yMax - b.yMin > 3000 ? 1000 : 500;
-  const yt: number[] = [];
-  for (let v = Math.ceil(b.yMin / step) * step; v <= b.yMax; v += step) yt.push(v);
+  const yt = stepTicks(b.yMin, b.yMax, step);
   const ch = useCrosshair(b.bars.map((_, i) => cx(i)));
   const hb = ch.sel !== null ? b.bars[ch.sel] : undefined;
   const labelEvery = Math.ceil(n / 5);

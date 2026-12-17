@@ -67,7 +67,8 @@ export function goalDistance(i: DistanceInput): GoalDistance {
   const weekKg = i.weekAgoKg === null ? null : r1(i.currentKg - i.weekAgoKg);
   const since = i.lastWeighDay === null ? null : daysBetween(i.lastWeighDay, i.today);
   const ticks: DistanceTick[] = [];
-  for (let k = 1; i.step > 0 && k * i.step < totalKg - 1e-9; k++) {
+  // tope de marcas: con datos reales son ≤ 160; un perfil dañado (1e9 kg) creaba mil millones y tiraba la pestaña
+  for (let k = 1; i.step > 0 && k * i.step < totalKg - 1e-9 && k <= 250; k++) {
     const kg = r1(i.startKg - k * i.step);
     ticks.push({ kg, pos: (k * i.step) / totalKg, passed: i.currentKg <= kg });
   }

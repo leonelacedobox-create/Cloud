@@ -1,4 +1,4 @@
-import { APP_CAMPAIGN, APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
+import { APP_CAMPAIGN, APP_NAME, APP_VERSION, STORAGE_KEYS, STORAGE_PREFIX } from '@/config/app';
 import { mergeCampaigns, type CampaignLog } from '@/core/campaign/campaign';
 import { autoDay, autoKey, autoPlan, isAutoKey, isSosKey, isWeekly, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
 import { createStore } from '@/core/store/store';
@@ -13,7 +13,7 @@ import type { StrengthSet } from '@/core/strength/strength';
 import { applyReplace, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type ImportCounts, type ImportPlan, type StoreTarget } from '@/core/backup/restore';
 import { updateAllowed } from '@/core/pwa/update';
 import { getLocalStorage, type StorageLike } from '@/core/storage/localStore';
-import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
+import { flushAllStores, resetAllStores, type PersistedStore } from '@/core/storage/persisted';
 import { vaultAvailable, vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { campaignStore } from './campaign';
@@ -388,3 +388,23 @@ export async function autoCopies(): Promise<AutoCopy[]> {
 }
 
 export { vaultAvailable };
+
+/**
+ * «Borrar todos los datos»: los almacenes, lo que vive fuera de ellos (carrera en curso, marca de simulación) y las
+ * copias de la bóveda, que guardan el historial entero. Antes quedaban las copias: «se borra TODO» no era cierto y
+ * cualquiera con el teléfono podía restaurarlo desde Ajustes → Respaldo. Nunca durante una carrera.
+ */
+export async function wipeAll(o: { reload?: () => void } = {}): Promise<boolean> {
+  if (!updateAllowed(runStore.get().status)) return false;
+  resetAllStores();
+  try {
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith(STORAGE_PREFIX) && k !== STORAGE_KEYS.boot);
+    keys.forEach((k) => localStorage.removeItem(k));
+  } catch {
+    /* sin almacenamiento: no hay nada que borrar */
+  }
+  await Promise.all((await vaultKeys()).map((k) => vaultDel(k)));
+  bump();
+  (o.reload ?? reloadPage)();
+  return true;
+}

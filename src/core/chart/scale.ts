@@ -29,11 +29,27 @@ export function niceMax(hi: number, n = 4): number {
 }
 
 export function ticks(lo: number, hi: number, n = 4): number[] {
-  const step = niceStep(hi - lo, n);
+  return stepTicks(lo, hi, niceStep(hi - lo, n)).map((v) => +v.toFixed(2));
+}
+
+/** Tope de marcas por eje: más no se leen, y un dato dañado (un peso de 1e308) no puede trabar la pantalla. */
+const MAX_TICKS = 12;
+
+/**
+ * Marcas cada `step` dentro de [lo, hi]. Si saldrían más de `max`, el paso crece ×10 (un dato imposible en un
+ * respaldo daba millones de marcas: la pantalla se colgaba). Rango no finito: ninguna.
+ */
+export function stepTicks(lo: number, hi: number, step: number, max = MAX_TICKS): number[] {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi) || !Number.isFinite(hi - lo) || !(step > 0) || hi < lo) return [];
+  while ((hi - lo) / step > max) step *= 10;
   const out: number[] = [];
   const first = Math.ceil(lo / step - 1e-9) * step;
-  for (let v = first; v <= hi + 1e-9; v += step) out.push(Math.round(v / step) * step);
-  return out.map((v) => +v.toFixed(2));
+  for (let i = 0; i <= max + 1; i++) {
+    const v = first + i * step;
+    if (v > hi + 1e-9) break;
+    out.push(Math.round(v / step) * step);
+  }
+  return out;
 }
 
 /** Índice del elemento con x más cercano (lista ordenada por x). −1 si vacía. */

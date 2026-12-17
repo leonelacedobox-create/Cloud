@@ -63,5 +63,6 @@ describe('serie de ritmo', () => {
   it('marcas de ritmo', () => {
     expect(paceTicks(300, 360)).toEqual([300, 315, 330, 345, 360]);
     expect(paceTicks(240, 480)).toEqual([240, 300, 360, 420, 480]);
+    expect(paceTicks(-1, 1e9).length).toBeLessThanOrEqual(13); // ritmo dañado en un respaldo
   });
 });

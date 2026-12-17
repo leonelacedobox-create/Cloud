@@ -128,3 +128,30 @@ describe('autoverificación al exportar (C2 0.0.81)', async () => {
     expect(verifyExport('{"format":"otra"}')).toEqual({ ok: false, problems: ['No es un respaldo de DEFICIT//OS.'] });
   });
 });
+
+describe('borrar todos los datos', async () => {
+  const { wipeAll } = await import('./backup');
+  const { runStore } = await import('./run');
+  const { initialRun } = await import('@/core/run/engine');
+  it('nunca durante una carrera', async () => {
+    runStore.set({ ...initialRun(), status: 'running' });
+    let reloaded = false;
+    expect(await wipeAll({ reload: () => (reloaded = true) })).toBe(false);
+    expect(reloaded).toBe(false);
+    runStore.set(initialRun());
+  });
+  it('borra toda clave de la app (no sólo los almacenes) menos el registro de arranque, y recarga', async () => {
+    class Fake {
+      removeItem(k: string) {
+        delete (this as unknown as Record<string, string>)[k];
+      }
+    }
+    const ls = Object.assign(new Fake(), { 'dos:boot': '{}', 'dos:activeRun': '{}', 'dos:sim': '{}', 'dos:runs': '{}', 'otra-app': 'x' });
+    (globalThis as { localStorage?: unknown }).localStorage = ls;
+    let reloaded = false;
+    expect(await wipeAll({ reload: () => (reloaded = true) })).toBe(true);
+    expect(Object.keys(ls).sort()).toEqual(['dos:boot', 'otra-app']);
+    expect(reloaded).toBe(true);
+    delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+});

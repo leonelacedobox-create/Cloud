@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { linear, nearestIndex, niceStep, pathOf, ticks } from './scale';
+import { linear, nearestIndex, niceStep, pathOf, stepTicks, ticks } from './scale';
 import { deviationOn, idealOn, weightSeries } from './weightSeries';
 
 const P = { startWeight: 100, targetWeight: 90, startDate: new Date(2026, 0, 1, 8).toISOString(), deadline: '2026-03-01' };
@@ -23,6 +23,16 @@ describe('scale', () => {
     expect(niceStep(10, 2)).toBe(5);
     expect(ticks(89.2, 100.8, 4)).toEqual([90, 95, 100]);
     expect(ticks(95.1, 96.9, 4)).toEqual([95.5, 96, 96.5]);
+    expect(ticks(0, 420, 3)).toEqual([0, 100, 200, 300, 400]); // datos normales: igual que antes
+  });
+  it('un dato imposible no traba el eje: pocas marcas, nunca un bucle sin fin', () => {
+    const t0 = Date.now();
+    expect(ticks(0, 1e9, 4)).toEqual([0, 1e8, 2e8, 3e8, 4e8, 5e8, 6e8, 7e8, 8e8, 9e8, 1e9]);
+    expect(ticks(-5, 1e308, 4).length).toBeLessThanOrEqual(13); // sumar el paso a 1e308 no lo mueve
+    expect(ticks(0, Infinity)).toEqual([]);
+    expect(ticks(Number.NaN, 5)).toEqual([]);
+    expect(stepTicks(0, 3_000_000, 1000)).toHaveLength(4);
+    expect(Date.now() - t0).toBeLessThan(100);
   });
   it('vecino más cercano', () => {
     expect(nearestIndex([], 3)).toBe(-1);
