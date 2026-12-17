@@ -37,7 +37,7 @@ export interface EventNotice {
   key?: string;
 }
 
-export const STREAK_MILESTONES = [3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365] as const;
+const STREAK_MILESTONES = [3, 7, 14, 21, 30, 45, 60, 90, 120, 180, 270, 365] as const;
 
 /** Avisos por diferencia entre la foto anterior y la actual. Sin foto previa: silencio. */
 export function diffEvents(prev: EventSnapshot | null, next: EventSnapshot): EventNotice[] {

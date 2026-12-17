@@ -43,7 +43,7 @@ export interface DayFacts {
 }
 
 /** Penalizaciones en km. */
-export const PENALTY = {
+const PENALTY = {
   noTrainKm: 3,
   noLogKm: 5,
   roundTo: 0.1,

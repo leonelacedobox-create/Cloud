@@ -6,9 +6,9 @@ import { dec } from '@/core/format/number';
 
 /** Para comparar ritmos hace falta un mínimo de distancia parecida. */
 export const PW_MIN_M = 2000;
-export const PW_MIN_N = 6;
-export const PW_MIN_KG_SPAN = 1.5;
-export const PW_MIN_R = 0.3;
+const PW_MIN_N = 6;
+const PW_MIN_KG_SPAN = 1.5;
+const PW_MIN_R = 0.3;
 
 export interface PWPoint {
   kg: number;
@@ -28,7 +28,7 @@ export type PWVerdict =
   /** más liviano = más lento (fatiga, déficit excesivo) */
   | { kind: 'slower'; fit: Fit; sPerKg: number };
 
-export interface PaceWeight {
+interface PaceWeight {
   points: PWPoint[];
   verdict: PWVerdict;
   xMin: number;

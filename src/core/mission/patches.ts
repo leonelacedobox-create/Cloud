@@ -67,7 +67,6 @@ export const PATCHES: readonly PatchDef[] = [
   { id: 'photos8', name: 'Diario visual', cat: 'registro', glyph: '▣', how: 'Juntá 8 fotos de progreso.' },
 ];
 
-const n1 = (v: number) => dec(v);
 const frac = (v: number, goal: number) => (goal <= 0 ? 1 : Math.min(1, Math.max(0, v / goal)));
 const localHour = (ts: number) => {
   const d = new Date(ts);
@@ -130,16 +129,16 @@ export function patches(i: PatchInput): PatchState[] {
     ['kg5', 5],
     ['kg10', 10],
   ] as const)
-    put(id, firstDate(i.weights, (w) => lost(w.kg) >= kg - 1e-9), frac(bestLost, kg), `Faltan ${n1(Math.max(0, kg - bestLost))} kg`);
-  put('half', firstDate(i.weights, (w) => lost(w.kg) >= toLose / 2 - 1e-9), frac(bestLost, toLose / 2), `Faltan ${n1(Math.max(0, toLose / 2 - bestLost))} kg`);
-  put('goal', firstDate(i.weights, (w) => w.kg <= i.targetKg + 1e-9), frac(bestLost, toLose), `Faltan ${n1(Math.max(0, toLose - bestLost))} kg`);
+    put(id, firstDate(i.weights, (w) => lost(w.kg) >= kg - 1e-9), frac(bestLost, kg), `Faltan ${dec(Math.max(0, kg - bestLost))} kg`);
+  put('half', firstDate(i.weights, (w) => lost(w.kg) >= toLose / 2 - 1e-9), frac(bestLost, toLose / 2), `Faltan ${dec(Math.max(0, toLose / 2 - bestLost))} kg`);
+  put('goal', firstDate(i.weights, (w) => w.kg <= i.targetKg + 1e-9), frac(bestLost, toLose), `Faltan ${dec(Math.max(0, toLose - bestLost))} kg`);
 
   for (const [id, m] of [
     ['run5', 5000],
     ['run10', 10000],
     ['run21', 21097],
   ] as const)
-    put(id, firstDate(i.runs, (r) => r.distanceM >= m), frac(longest, m), `Tu máximo: ${n1(longest / 1000)} km`);
+    put(id, firstDate(i.runs, (r) => r.distanceM >= m), frac(longest, m), `Tu máximo: ${dec(longest / 1000)} km`);
   for (const [id, km] of [
     ['km100', 100],
     ['km500', 500],

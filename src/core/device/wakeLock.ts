@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 export type WakeState = 'off' | 'on' | 'unsupported' | 'error';
 
-export const wakeLockSupported = () => typeof navigator !== 'undefined' && 'wakeLock' in navigator;
+const wakeLockSupported = () => typeof navigator !== 'undefined' && 'wakeLock' in navigator;
 
 /**
  * Mantiene la pantalla encendida mientras `enabled`. El navegador suelta el lock

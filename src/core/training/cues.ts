@@ -4,7 +4,7 @@ import { int } from '@/core/format/number';
 
 export type Beep = 'go' | 'rest' | 'tick' | 'done';
 
-export interface Cue {
+interface Cue {
   speak?: string;
   beep?: Beep;
 }

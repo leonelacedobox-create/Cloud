@@ -71,7 +71,7 @@ export const activeCount = (f: RunFilter) => (f.period !== 'all' ? 1 : 0) + (f.d
 /** Minúsculas y sin tildes, para buscar «salida rapida» y encontrar «Salida rápida». */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-export function kindOf(r: RunRecord): Exclude<RunKind, 'all'> {
+function kindOf(r: RunRecord): Exclude<RunKind, 'all'> {
   if (r.test) return 'test';
   if (r.intervals) return 'intervals';
   return r.source === 'manual' ? 'manual' : 'gps';
@@ -88,7 +88,7 @@ function tagsMatch(have: readonly RunTag[] | undefined, want: readonly RunTag[])
   return [...groups.values()].every((ids) => ids.some((id) => have?.includes(id)));
 }
 
-export function matches(r: RunRecord, f: RunFilter, today: DayKey): boolean {
+function matches(r: RunRecord, f: RunFilter, today: DayKey): boolean {
   if (f.period !== 'all' && r.date < addDays(today, -(Number(f.period) - 1))) return false;
   const [lo, hi] = DISTS.find((d) => d.value === f.dist)!.km;
   const km = r.distanceM / 1000;
@@ -113,7 +113,7 @@ export function applyFilter(runs: readonly RunRecord[], f: RunFilter, today: Day
   return runs.filter((r) => matches(r, f, today)).sort(BY[f.sort]);
 }
 
-export interface FilterTotals {
+interface FilterTotals {
   count: number;
   km: number;
   ms: number;

@@ -7,7 +7,7 @@ import { showRoutine } from '@/state/sheets';
 import { workoutsStore } from '@/state/workouts';
 
 /** Ventana para enfriar después de terminar: pasada la hora ya no tiene sentido ofrecerlo. */
-export const COOL_WINDOW_MIN = 60;
+const COOL_WINDOW_MIN = 60;
 
 export function startCooldown(kg: number) {
   unlockAudio();

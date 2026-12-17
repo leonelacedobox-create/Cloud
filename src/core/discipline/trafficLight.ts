@@ -12,9 +12,9 @@ export interface LightInfo {
 }
 
 /** Desde esta hora, no haber entrenado ya es rojo. */
-export const MOVE_LATE_H = 18;
+const MOVE_LATE_H = 18;
 /** Arriba del 90 % del presupuesto el déficit está en ámbar. */
-export const DEFICIT_TIGHT = 0.9;
+const DEFICIT_TIGHT = 0.9;
 
 /** Déficit: rojo si te pasaste, ámbar sin comida registrada o al borde, verde con margen. */
 export function deficitLight(eaten: number, foodEntries: number, available: number | null): LightInfo {

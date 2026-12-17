@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Store en memoria (no persistente) para estado de alta frecuencia: GPS, carrera en vivo. */
-export interface Store<T> {
+interface Store<T> {
   get(): T;
   set(next: T | ((prev: T) => T)): void;
   subscribe(fn: () => void): () => void;
@@ -25,7 +25,7 @@ export function createStore<T>(initial: T): Store<T> {
   };
 }
 
-export interface Readable<T> {
+interface Readable<T> {
   get(): T;
   subscribe(fn: () => void): () => void;
 }

@@ -39,7 +39,7 @@ export const savedRunStore = createStore<string | null>(null);
 export const routeIssuesStore = createStore<RouteIssue[]>([]);
 
 /** Carrera recuperada tras un cierre inesperado: cuándo fue el último guardado (null: no hubo recuperación). */
-export interface RecoveredInfo {
+interface RecoveredInfo {
   savedAt: number | null;
   at: number;
 }
@@ -49,7 +49,7 @@ export const recoveredStore = createStore<RecoveredInfo | null>(null);
 const PERSIST_EVERY_MS = 15_000;
 let lastPersist = 0;
 /** Copia en IndexedDB si localStorage se llena (la carrera no puede depender de la cuota). */
-export const VAULT_ACTIVE = 'run:active';
+const VAULT_ACTIVE = 'run:active';
 let mirrored = false;
 let quotaWarned = false;
 /** Informe con la ruta frenada por el filtro: se guarda hasta que decidas (guardar igual o descartar). */
@@ -234,7 +234,7 @@ let testTick: ReturnType<typeof setInterval> | null = null;
 // ── Aviso de señal perdida en plena carrera (voz + vibración, una vez por corte; y al volver) ──
 let signal: SignalWatch = NO_LOSS;
 let signalTick: ReturnType<typeof setInterval> | null = null;
-export function checkSignal(now = Date.now()): 'lost' | 'back' | null {
+function checkSignal(now = Date.now()): 'lost' | 'back' | null {
   const s = runStore.get();
   if (s.intervals) return null; // por tiempo: el GPS no cuenta
   const g = gpsStore.get();
@@ -359,7 +359,7 @@ function saveFinished(s: RunState): RunRecord | null {
 }
 
 /** Registros que no entraron en localStorage (cuota llena): esperan en IndexedDB hasta poder pasar al historial. */
-export const VAULT_UNSAVED = 'run:unsaved:';
+const VAULT_UNSAVED = 'run:unsaved:';
 
 /**
  * Cierra el ciclo de guardado: con el registro ya en disco, recién ahí se borra la copia de la carrera en curso. Si

@@ -9,7 +9,7 @@ export const FAST = ['Más rápido que tu promedio. Sostenelo.', '{seg} segundos
 export const GOAL_DONE = ['Meta liquidada. Si te queda aire, seguí.', 'Meta cumplida. Esto es disciplina.', 'Objetivo destruido. Lo que sigue es extra.'];
 
 /** Diferencia (s) a partir de la que el km se comenta. */
-export const PACE_DIFF_S = 15;
+const PACE_DIFF_S = 15;
 
 /** "5 minutos 40" — formato que los TTS leen bien. */
 export function spokenPace(secPerKm: number): string {

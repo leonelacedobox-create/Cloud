@@ -9,7 +9,6 @@ import { dec } from '@/core/format/number';
 const MIN = 0.35;
 const MAX = 0.75;
 const pos = (r: number) => `${((Math.min(MAX, Math.max(MIN, r)) - MIN) / (MAX - MIN)) * 100}%`;
-const n3 = (v: number) => dec(v, 3);
 const cm = (v: number) => dec(v);
 const TONE = { low: 'line', healthy: 'ok', risk: 'active', high: 'alert' } as const;
 const COLOR = { line: 'text-dim', ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
@@ -38,7 +37,7 @@ export function WhtrCard() {
     <HudFrame label="Cintura / altura" accent={tone}>
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className={`text-5xl font-black leading-none tabular-nums ${COLOR[tone]}`}>{n3(w.ratio)}</p>
+          <p className={`text-5xl font-black leading-none tabular-nums ${COLOR[tone]}`}>{dec(w.ratio, 3)}</p>
           <p className={`mt-1 text-xs font-bold uppercase tracking-[0.15em] ${COLOR[tone]}`}>{t.label}</p>
         </div>
         <p className="text-right text-[0.625rem] uppercase tracking-[0.12em] text-dim">
@@ -47,7 +46,7 @@ export function WhtrCard() {
           meta: cintura ≤ {cm(w.targetCm)} cm
         </p>
       </div>
-      <div className="relative mt-4 h-3" role="img" aria-label={`Relación ${n3(w.ratio)}. Saludable entre 0,40 y 0,50.`}>
+      <div className="relative mt-4 h-3" role="img" aria-label={`Relación ${dec(w.ratio, 3)}. Saludable entre 0,40 y 0,50.`}>
         <div className="absolute inset-y-0 bg-mute/40" style={{ left: 0, width: pos(WHTR_LOW) }} />
         <div className="absolute inset-y-0 bg-ok/50" style={{ left: pos(WHTR_LOW), right: `calc(100% - ${pos(WHTR_TARGET)})` }} />
         <div className="absolute inset-y-0 bg-active/50" style={{ left: pos(WHTR_TARGET), right: `calc(100% - ${pos(WHTR_HIGH)})` }} />
@@ -68,7 +67,7 @@ export function WhtrCard() {
       {prog !== null && prog !== 0 && (
         <p className={`mt-2 text-[0.625rem] font-bold uppercase tracking-[0.12em] ${prog < 0 ? 'text-ok' : 'text-alert'}`}>
           Desde la primera medición: {prog < 0 ? '−' : '+'}
-          {n3(Math.abs(prog))}
+          {dec(Math.abs(prog), 3)}
         </p>
       )}
     </HudFrame>

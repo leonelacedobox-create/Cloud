@@ -27,7 +27,7 @@ export function rollingPace(points: readonly TrackPoint[], distM = 1000): number
 }
 
 /** Último km contra el promedio: margen de 10 s/km antes de llamarlo aflojada o aceleración. */
-export const LASTKM_TOL_S = 10;
+const LASTKM_TOL_S = 10;
 export function lastKmTrend(last: number | null, avg: number | null): 'faster' | 'even' | 'slower' | null {
   if (last === null || avg === null) return null;
   if (last > avg + LASTKM_TOL_S) return 'slower';

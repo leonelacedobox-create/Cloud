@@ -9,7 +9,7 @@ export interface Delta {
   better: boolean;
 }
 
-export interface Debrief {
+interface Debrief {
   prev: { date: number; distance: Delta; pace: Delta | null; kcal: Delta } | null;
   /** puesto por distancia entre las carreras del mes (1 = la más larga) */
   monthRank: { pos: number; of: number };

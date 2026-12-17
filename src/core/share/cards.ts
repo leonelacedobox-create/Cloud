@@ -1,7 +1,7 @@
 import { fitRoute, fitSeries, type Box, type XY } from './project';
 
 /** Tamaño del bloque de la tarjeta (4:5, post). La historia 9:16 lo centra en un lienzo más alto. */
-export const CARD_W = 1080;
+const CARD_W = 1080;
 export const CARD_H = 1350;
 
 import type { CardFormat } from './format';
@@ -23,12 +23,12 @@ const C = {
   mute: '#4a4a4a',
 };
 /** Lo que el tema cambia en la tarjeta: marca (logo) y tinte de paneles/bordes. Rojo/verde/ámbar no. */
-export interface CardLook {
+interface CardLook {
   brand: string;
   panel: string;
   line: string;
 }
-export const DEFAULT_LOOK: CardLook = { brand: C.active, panel: C.panel, line: C.line };
+const DEFAULT_LOOK: CardLook = { brand: C.active, panel: C.panel, line: C.line };
 
 const FONT = '"JetBrains Mono Variable", ui-monospace, monospace';
 
@@ -155,7 +155,7 @@ function stat(ctx: Ctx, label: string, value: string, x: number, y: number, colo
   text(ctx, value, x, y + 66, 60, color, { weight: 700, align });
 }
 
-export function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook = DEFAULT_LOOK) {
+function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook = DEFAULT_LOOK) {
   const lost = d.startKg - d.currentKg;
   const good = lost > 0;
   frame(ctx, good ? C.ok : C.alert, look, d.date, d.version, d.motto);
@@ -211,7 +211,7 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook =
   stat(ctx, 'RANGO', d.rank.toUpperCase(), CARD_W - 90, y1, C.active, 'right');
 }
 
-export function drawRunCard(ctx: Ctx, d: RunCardData, look: CardLook = DEFAULT_LOOK) {
+function drawRunCard(ctx: Ctx, d: RunCardData, look: CardLook = DEFAULT_LOOK) {
   frame(ctx, C.active, look, d.date, d.version, d.motto);
   text(ctx, 'DISTANCIA', 90, 236, 28, C.dim, { spacing: 8 });
   text(ctx, dec(d.km, 2), 82, 420, 210, C.active, { weight: 800 });
@@ -269,7 +269,7 @@ export function wrapLines(ctx: Ctx, s: string, maxW: number, max: number): strin
   return kept;
 }
 
-export function drawDayCard(ctx: Ctx, d: DayCardData, look: CardLook = DEFAULT_LOOK) {
+function drawDayCard(ctx: Ctx, d: DayCardData, look: CardLook = DEFAULT_LOOK) {
   const color = DAY_COLOR[d.status];
   frame(ctx, color, look, d.date, d.version, d.motto);
   text(ctx, 'REPORTE DE CAMPO', 90, 236, 28, C.dim, { spacing: 8 });
@@ -302,7 +302,7 @@ export function drawDayCard(ctx: Ctx, d: DayCardData, look: CardLook = DEFAULT_L
 
 export type CardSpec = { kind: 'progress'; data: ProgressCardData } | { kind: 'run'; data: RunCardData } | { kind: 'day'; data: DayCardData };
 
-export interface CardOpts {
+interface CardOpts {
   format?: CardFormat;
   look?: CardLook;
 }

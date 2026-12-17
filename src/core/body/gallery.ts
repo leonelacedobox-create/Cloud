@@ -14,7 +14,7 @@ export const GALLERY_CAP = 20;
 /** Miniatura chica: ~22 KB por foto, 20 fotos ≈ 0,6 MB. */
 export const GALLERY_OPTS = PHOTO_OPTS.gallery;
 /** Cada cuánto toca foto. */
-export const PHOTO_EVERY_DAYS = 7;
+const PHOTO_EVERY_DAYS = 7;
 
 const isImg = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
 
@@ -25,7 +25,7 @@ export function parseGalleryPhoto(v: unknown): GalleryPhoto | null {
   return { id: p.id, date: p.date, ts: p.ts, dataUrl: p.dataUrl };
 }
 
-export const sortGallery = (l: readonly GalleryPhoto[]) => [...l].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts));
+const sortGallery = (l: readonly GalleryPhoto[]) => [...l].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.ts - b.ts));
 
 /**
  * Recorta a `cap` fotos sin romper la línea de tiempo: la primera y la última quedan siempre;
@@ -61,7 +61,7 @@ export function daysSinceLast(dates: readonly DayKey[], today: DayKey): number |
   return daysBetween(last, today);
 }
 
-export type PhotoDue = { level: 'none' } | { level: 'due'; days: number } | { level: 'ok'; days: number; next: number };
+type PhotoDue = { level: 'none' } | { level: 'due'; days: number } | { level: 'ok'; days: number; next: number };
 
 /** ¿Toca foto? Sin ninguna, o con la última de hace una semana o más. */
 export function photoDue(dates: readonly DayKey[], today: DayKey, every = PHOTO_EVERY_DAYS): PhotoDue {
@@ -100,7 +100,7 @@ export function timelineItems(
   return items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : rank(a) - rank(b)));
 }
 
-export interface Comparison {
+interface Comparison {
   days: number;
   kg: number;
   /** kg por semana (null con menos de 7 días: el ritmo de 3 días es ruido de agua) */

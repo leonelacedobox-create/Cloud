@@ -13,8 +13,7 @@ import { storageUsage } from '@/state/storage';
 import { weightAt, type WeightEntry } from '@/state/weights';
 import { dec } from '@/core/format/number';
 
-const n1 = (v: number) => dec(v);
-const signed = (v: number) => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${n1(Math.abs(v))}`;
+const signed = (v: number) => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${dec(Math.abs(v))}`;
 const deltaTone = (v: number) => (v < -0.05 ? 'text-ok' : v > 0.05 ? 'text-alert' : 'text-dim');
 
 /** Línea de tiempo de fotos: una por semana, del día 1 a hoy, con el peso de cada fecha. */
@@ -83,7 +82,7 @@ export function ProgressGallery({ entries, startKg }: { entries: readonly Weight
                   key={it.key}
                   type="button"
                   onClick={() => setOpen(idx)}
-                  aria-label={`Foto del ${fmtDay(it.date)}, ${n1(kg)} kg${it.tag ? `, ${it.tag}` : ''}`}
+                  aria-label={`Foto del ${fmtDay(it.date)}, ${dec(kg)} kg${it.tag ? `, ${it.tag}` : ''}`}
                   className="relative w-24 shrink-0 snap-end border border-line bg-void"
                   data-photo={it.date}
                 >
@@ -92,7 +91,7 @@ export function ProgressGallery({ entries, startKg }: { entries: readonly Weight
                   <span className="absolute inset-x-0 bottom-0 flex flex-col bg-void/85 px-1 py-0.5 text-left tabular-nums">
                     <span className="text-[0.5625rem] text-dim">{fmtDay(it.date).slice(0, 5)}</span>
                     <span className="flex justify-between text-[0.625rem] font-bold">
-                      <span className="text-ink">{n1(kg)}</span>
+                      <span className="text-ink">{dec(kg)}</span>
                       {idx > 0 && <span className={deltaTone(d)}>{signed(d)}</span>}
                     </span>
                   </span>
@@ -118,7 +117,7 @@ export function ProgressGallery({ entries, startKg }: { entries: readonly Weight
             <dl className="grid grid-cols-3 gap-2 text-center tabular-nums">
               <div className="border border-line bg-void p-2">
                 <dt className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">Peso</dt>
-                <dd className="text-sm font-bold text-ink">{n1(kgOf(cur))} kg</dd>
+                <dd className="text-sm font-bold text-ink">{dec(kgOf(cur))} kg</dd>
               </div>
               <div className="border border-line bg-void p-2">
                 <dt className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">Total</dt>

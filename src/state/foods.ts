@@ -24,7 +24,7 @@ export const shortcutsStore = createPersistedStore<Shortcut[]>({
   parse: parseShortcuts,
 });
 
-export const MAX_SHORTCUTS = 12;
+const MAX_SHORTCUTS = 12;
 
 export function addShortcut(e: Pick<FoodEntry, 'kcal' | 'label' | 'p' | 'c' | 'f'>) {
   const label = e.label?.trim();

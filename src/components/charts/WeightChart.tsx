@@ -19,7 +19,6 @@ const RANGES = [
   { value: 'recent', label: '30 días' },
 ] as const;
 
-const kgTxt = (v: number) => dec(v);
 const devTxt = (d: number) => {
   const r = Math.round(d * 10) / 10;
   return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${dec(Math.abs(r))} kg`;
@@ -148,8 +147,8 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
       [ry, ly] = spread(lastXY.y + (above ? -8 : 14), iy + (above ? 14 : -8), 12);
     }
     labels = [
-      { x: lx, y: ry, text: `REAL ${kgTxt(last.kg)}`, anchor, real: true },
-      { x: lx, y: ly, text: `IDEAL ${kgTxt(idealKg)}`, anchor, real: false },
+      { x: lx, y: ry, text: `REAL ${dec(last.kg)}`, anchor, real: true },
+      { x: lx, y: ly, text: `IDEAL ${dec(idealKg)}`, anchor, real: false },
     ].map((l) => ({ ...l, y: Math.min(H - M.b - 2, Math.max(M.t + 8, l.y)) }));
   }
 
@@ -219,7 +218,7 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
           <g>
             <line x1={M.l} x2={width - right} y1={tY} y2={tY} stroke="var(--color-ok)" strokeWidth={1} opacity={0.75} />
             <text x={M.l + 4} y={tY - 4} fontSize={9} fill="var(--color-dim)" letterSpacing="0.1em">
-              META {kgTxt(s.target)}
+              META {dec(s.target)}
             </text>
           </g>
         )}
@@ -242,7 +241,7 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
                 stroke="var(--color-panel)"
                 strokeWidth={3}
               >
-                {fc.arrives ? `LLEGADA ${shortDay(fc.points[1].day)}` : `AL LÍMITE ${kgTxt(fc.points[1].kg)}`}
+                {fc.arrives ? `LLEGADA ${shortDay(fc.points[1].day)}` : `AL LÍMITE ${dec(fc.points[1].kg)}`}
               </text>
             )}
           </g>
@@ -312,12 +311,12 @@ function Tooltip({ plan, p, x, width }: { plan: TrajectoryInput; p: SeriesPoint;
       <p className="hud-label mb-1">{fmtDay(p.day)}</p>
       <p className="flex items-center gap-2">
         <LineKey kind="real" width={12} />
-        <span className="text-sm font-bold tabular-nums text-ink">{kgTxt(p.kg)}</span>
+        <span className="text-sm font-bold tabular-nums text-ink">{dec(p.kg)}</span>
         <span className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">Real</span>
       </p>
       <p className="flex items-center gap-2">
         <LineKey kind="ideal" width={12} />
-        <span className="text-sm font-bold tabular-nums text-ink">{kgTxt(idealOn(plan, p.day))}</span>
+        <span className="text-sm font-bold tabular-nums text-ink">{dec(idealOn(plan, p.day))}</span>
         <span className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">Ideal</span>
       </p>
       <p className={`mt-1 text-[0.625rem] font-bold uppercase tracking-[0.1em] ${behind ? 'text-alert' : ahead ? 'text-ok' : 'text-active'}`}>
@@ -347,8 +346,8 @@ function SeriesTable({ plan, points }: { plan: TrajectoryInput; points: readonly
             return (
               <tr key={p.day} className="border-t border-line">
                 <td className="py-1.5 text-dim">{fmtDay(p.day)}</td>
-                <td className="py-1.5 text-right font-bold text-ink">{kgTxt(p.kg)}</td>
-                <td className="py-1.5 text-right text-dim">{kgTxt(idealOn(plan, p.day))}</td>
+                <td className="py-1.5 text-right font-bold text-ink">{dec(p.kg)}</td>
+                <td className="py-1.5 text-right text-dim">{dec(idealOn(plan, p.day))}</td>
                 <td className={`py-1.5 text-right font-bold ${d > 0.05 ? 'text-alert' : d < -0.05 ? 'text-ok' : 'text-active'}`}>
                   {d > 0.05 ? '▲ ' : d < -0.05 ? '▼ ' : ''}
                   {devTxt(d)}

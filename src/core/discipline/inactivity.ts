@@ -1,7 +1,7 @@
 /** Más de 48 h sin carrera ni sesión de fuerza: operador inactivo. */
-export const INACTIVE_H = 48;
+const INACTIVE_H = 48;
 /** Desde las 36 h, aviso previo. */
-export const IDLE_WARN_H = 36;
+const IDLE_WARN_H = 36;
 
 export type ActivityState = 'active' | 'idle' | 'inactive';
 

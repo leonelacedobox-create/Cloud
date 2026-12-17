@@ -4,9 +4,9 @@ import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
 export const PROJ_WINDOW = 14;
 export const PROJ_MIN_POINTS = 3;
 export const PROJ_MIN_SPAN = 5;
-export const HORIZONS = [30, 60, 90] as const;
+const HORIZONS = [30, 60, 90] as const;
 
-export interface ProjectionRow {
+interface ProjectionRow {
   days: number;
   day: DayKey;
   /** peso al ritmo actual */
@@ -19,7 +19,7 @@ export interface ProjectionRow {
   reached: boolean;
 }
 
-export type Projection =
+type Projection =
   | { kind: 'insufficient'; points: number; span: number }
   | { kind: 'ok'; rateKgWeek: number; requiredKgWeek: number; smoothKg: number; rows: ProjectionRow[] };
 

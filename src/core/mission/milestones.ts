@@ -3,7 +3,7 @@ import { daysBetween, type DayKey } from '@/core/time/dates';
 export type MilestoneStep = 2 | 3;
 export const isMilestoneStep = (v: unknown): v is MilestoneStep => v === 2 || v === 3;
 
-export interface Milestone {
+interface Milestone {
   /** número de hito (1, 2, …) */
   n: number;
   /** kg bajados al cruzarlo */

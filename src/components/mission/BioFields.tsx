@@ -2,7 +2,7 @@ import { Field } from '@/components/ui/Field';
 import { parseDecimal } from '@/core/format/number';
 import { ACTIVITY_LABEL, isBio, type Activity, type Bio, type Sex } from '@/core/mission/metabolism';
 
-export interface BioDraft {
+interface BioDraft {
   sex: Sex | null;
   birthYear: string;
   heightCm: string;

@@ -99,7 +99,7 @@ export function sectionCount(name: string, env: unknown): number | null {
   return f ? f(data) : size(data);
 }
 
-export interface BuildMeta {
+interface BuildMeta {
   app: string;
   version: string;
   campaign?: number;

@@ -5,7 +5,7 @@ export interface Macros {
   f: number; // grasa
 }
 
-export const KCAL_PER_G = { p: 4, c: 4, f: 9 } as const;
+const KCAL_PER_G = { p: 4, c: 4, f: 9 } as const;
 
 export const kcalFromMacros = (m: Partial<Macros>) => (m.p ?? 0) * KCAL_PER_G.p + (m.c ?? 0) * KCAL_PER_G.c + (m.f ?? 0) * KCAL_PER_G.f;
 
@@ -25,8 +25,8 @@ export function sumMacros(list: readonly Partial<Macros>[]): Macros {
  * Proteína 1.8 g/kg (piso, preserva músculo), grasa 0.7 g/kg (techo),
  * carbohidratos = lo que queda del límite (techo).
  */
-export const PROTEIN_G_PER_KG = 1.8;
-export const FAT_G_PER_KG = 0.7;
+const PROTEIN_G_PER_KG = 1.8;
+const FAT_G_PER_KG = 0.7;
 
 export function macroTargets(refKg: number, kcalLimit: number): Macros {
   const p = Math.round(Math.min(PROTEIN_G_PER_KG * refKg, 240));
@@ -35,7 +35,7 @@ export function macroTargets(refKg: number, kcalLimit: number): Macros {
   return { p, c, f };
 }
 
-export interface FoodInput {
+interface FoodInput {
   label: string;
   kcal: number | null;
   p: number | null;
@@ -43,7 +43,7 @@ export interface FoodInput {
   f: number | null;
 }
 
-export type FoodResult =
+type FoodResult =
   | { ok: true; value: { kcal: number; label?: string } & Partial<Macros> }
   | { ok: false; error: string };
 

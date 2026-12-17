@@ -2,7 +2,7 @@ import { endOfDay, type DayKey } from '@/core/time/dates';
 import { runningKcal } from './calories';
 import type { RunRecord } from './record';
 
-export interface ManualInput {
+interface ManualInput {
   date: DayKey;
   distanceKm: number;
   durationMs: number;

@@ -22,8 +22,6 @@ export function unlockAudio(): void {
   }
 }
 
-/** Contexto de audio ya desbloqueado (o null si todavía no hubo gesto). */
-export const audioCtx = (): AudioContext | null => ctx;
 
 export interface Tone {
   /** frecuencia inicial (Hz) */

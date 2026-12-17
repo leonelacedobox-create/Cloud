@@ -7,7 +7,7 @@ import { dayKey } from '@/core/time/dates';
 import { runStore } from './run';
 import { runsStore } from './runs';
 
-export interface StorageUsage {
+interface StorageUsage {
   total: number; // bytes (caracteres × 2)
   level: StorageLevel;
   parts: { name: string; label: string; bytes: number }[]; // de mayor a menor
@@ -42,7 +42,7 @@ export function storageUsage(storage: Enumerable | null = browserStorage()): Sto
 
 export const compactCandidates = (today = dayKey()) => compactable(runsStore.get(), today).length;
 
-export type CompactOutcome = { ok: true; touched: number; savedBytes: number } | { ok: false; error: string };
+type CompactOutcome = { ok: true; touched: number; savedBytes: number } | { ok: false; error: string };
 
 /** Simplifica a 10 m las rutas de más de 6 meses y guarda en el acto. Nunca durante una carrera. */
 export function compactOldRuns(today = dayKey()): CompactOutcome {

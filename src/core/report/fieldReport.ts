@@ -58,11 +58,8 @@ export interface FieldReport {
 /** Desde esta hora, lo que falta del día ya es urgencia. */
 export const RISK_HOUR = 20;
 
-const n0 = int;
-const n1 = (v: number) => dec(v);
-const n2 = (v: number) => dec(v, 2);
 const hhmm = (h: number) => `${hm(h)} h`;
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n1(Math.abs(v))}`;
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${dec(Math.abs(v))}`;
 
 export function fieldReport(i: ReportInput): FieldReport {
   const v = i.verdict;
@@ -76,33 +73,33 @@ export function fieldReport(i: ReportInput): FieldReport {
 
   const lines: ReportLine[] = [];
   if (v.status !== 'void') {
-    lines.push({ id: 'food', label: 'Ingesta', value: v.logged ? `${n0(v.eaten)} / ${n0(budget)} kcal` : 'Sin cargar', tone: !v.logged ? (i.closed ? 'alert' : 'dim') : over ? 'alert' : 'ok' });
-    if (v.logged) lines.push({ id: 'margin', label: over ? 'Exceso' : 'Margen', value: `${n0(Math.abs(excess))} kcal`, tone: over ? 'alert' : 'ok' });
+    lines.push({ id: 'food', label: 'Ingesta', value: v.logged ? `${int(v.eaten)} / ${int(budget)} kcal` : 'Sin cargar', tone: !v.logged ? (i.closed ? 'alert' : 'dim') : over ? 'alert' : 'ok' });
+    if (v.logged) lines.push({ id: 'margin', label: over ? 'Exceso' : 'Margen', value: `${int(Math.abs(excess))} kcal`, tone: over ? 'alert' : 'ok' });
   }
-  lines.push({ id: 'run', label: 'Carrera', value: v.kmRun > 0 ? `${n2(v.kmRun)} km${i.runs > 1 ? ` · ${i.runs} salidas` : ''}` : 'Sin correr', tone: v.kmRun >= 1 ? 'ok' : v.kmRun > 0 ? 'active' : 'dim' });
+  lines.push({ id: 'run', label: 'Carrera', value: v.kmRun > 0 ? `${dec(v.kmRun, 2)} km${i.runs > 1 ? ` · ${i.runs} salidas` : ''}` : 'Sin correr', tone: v.kmRun >= 1 ? 'ok' : v.kmRun > 0 ? 'active' : 'dim' });
   lines.push({
     id: 'strength',
     label: 'Fuerza / rutinas',
-    value: i.strengthEq > 0 || i.workoutMin > 0 ? [i.strengthEq > 0 ? `${n0(i.strengthEq)} reps` : '', i.workoutMin > 0 ? `${int(i.workoutMin)} min` : ''].filter(Boolean).join(' · ') : '—',
+    value: i.strengthEq > 0 || i.workoutMin > 0 ? [i.strengthEq > 0 ? `${int(i.strengthEq)} reps` : '', i.workoutMin > 0 ? `${int(i.workoutMin)} min` : ''].filter(Boolean).join(' · ') : '—',
     tone: i.strengthEq > 0 || i.workoutMin > 0 ? 'ok' : 'dim',
   });
-  if (i.steps) lines.push({ id: 'steps', label: 'Pasos', value: n0(i.steps), tone: i.steps >= 10_000 ? 'ok' : 'active' });
-  lines.push({ id: 'water', label: 'Agua', value: `${n2(i.waterMl / 1000)} / ${n2(i.waterGoalMl / 1000)} L`, tone: waterOk ? 'ok' : i.waterMl > 0 ? 'active' : 'dim' });
+  if (i.steps) lines.push({ id: 'steps', label: 'Pasos', value: int(i.steps), tone: i.steps >= 10_000 ? 'ok' : 'active' });
+  lines.push({ id: 'water', label: 'Agua', value: `${dec(i.waterMl / 1000, 2)} / ${dec(i.waterGoalMl / 1000, 2)} L`, tone: waterOk ? 'ok' : i.waterMl > 0 ? 'active' : 'dim' });
   lines.push({ id: 'sleep', label: 'Sueño', value: i.sleepH === null ? 'Sin cargar' : hhmm(i.sleepH), tone: i.sleepH === null ? 'dim' : sleepOk ? 'ok' : 'active' });
   const delta = i.kgToday !== null && i.kgPrev !== null ? i.kgToday - i.kgPrev : null;
   lines.push({
     id: 'weight',
     label: 'Peso',
-    value: i.kgToday === null ? 'Sin pesaje' : `${n1(i.kgToday)} kg${delta !== null ? ` (${signed(delta)})` : ''}`,
+    value: i.kgToday === null ? 'Sin pesaje' : `${dec(i.kgToday)} kg${delta !== null ? ` (${signed(delta)})` : ''}`,
     tone: i.kgToday === null ? 'dim' : delta === null ? 'active' : delta < -0.05 ? 'ok' : delta > 0.05 ? 'alert' : 'active',
   });
 
   const pending: string[] = [];
   if (!i.closed && v.status !== 'void') {
     if (!v.logged) pending.push('Cargá todo lo que comiste');
-    if (over) pending.push(`Quemá el exceso: ~${n1(Math.ceil((excess / (i.bodyKg * 1.036)) * 10) / 10)} km`);
+    if (over) pending.push(`Quemá el exceso: ~${dec(Math.ceil((excess / (i.bodyKg * 1.036)) * 10) / 10)} km`);
     if (!v.trained) pending.push('Entrená: 1 km, 100 reps, 10 min de rutina o 10.000 pasos');
-    if (!waterOk) pending.push(`Tomá ${n2((i.waterGoalMl - i.waterMl) / 1000)} L más de agua`);
+    if (!waterOk) pending.push(`Tomá ${dec((i.waterGoalMl - i.waterMl) / 1000, 2)} L más de agua`);
     if (i.sleepH === null) pending.push('Cargá cuántas horas dormiste');
     if (i.kgToday === null) pending.push('Registrá el pesaje');
   }
@@ -125,14 +122,14 @@ export function fieldReport(i: ReportInput): FieldReport {
     status === 'void'
       ? 'Sin biometría: no hay límite contra el cual medirte. Completá el perfil.'
       : status === 'fail'
-        ? `Día perdido: ${reasons.join(' y ')}. Deuda: +${n1(v.penaltyKm)} km.`
+        ? `Día perdido: ${reasons.join(' y ')}. Deuda: +${dec(v.penaltyKm)} km.`
         : status === 'ok'
           ? i.closed
             ? 'Día cumplido. Así se hace.'
             : 'Objetivos del día cumplidos. No regales lo ganado.'
           : status === 'risk'
             ? over
-              ? `Zona roja: ${n0(excess)} kcal de exceso. Corregilo antes de medianoche.`
+              ? `Zona roja: ${int(excess)} kcal de exceso. Corregilo antes de medianoche.`
               : `Zona roja: ${reasons.join(' y ')}. Quedan horas, no excusas.`
             : `Misión en curso: ${pending.length} ${pending.length === 1 ? 'orden pendiente' : 'órdenes pendientes'}.`;
 

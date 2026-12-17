@@ -17,7 +17,7 @@ export const visionStore = createStore<VisionMode>('normal');
  * Fija las variables del tema y del modo de visión en :root (inline: ganan sobre @theme sin depender del orden
  * del CSS). Al salir de un modo, lo que el tema no define vuelve a los valores del CSS.
  */
-export function applyTheme(id: ThemeId, vision: VisionMode = 'normal', root: HTMLElement = document.documentElement, nightRed = false, accent: AccentId = 'theme') {
+function applyTheme(id: ThemeId, vision: VisionMode = 'normal', root: HTMLElement = document.documentElement, nightRed = false, accent: AccentId = 'theme') {
   const t = withAccent(themeOf(id), accent);
   const base = themeVars(t);
   for (const k of VISION_KEYS) if (!(k in base)) root.style.removeProperty(k);
@@ -33,7 +33,7 @@ export function applyTheme(id: ThemeId, vision: VisionMode = 'normal', root: HTM
 let probe: HTMLElement | null = null;
 
 /** Letra raíz ÷ letra del sistema: lo que de verdad se agrandó. */
-export function measureScale(root: HTMLElement = document.documentElement) {
+function measureScale(root: HTMLElement = document.documentElement) {
   if (!probe) {
     probe = document.createElement('span');
     probe.setAttribute('aria-hidden', 'true');
@@ -49,7 +49,7 @@ export function measureScale(root: HTMLElement = document.documentElement) {
 }
 
 /** Escala: % sobre la letra del navegador (respeta la que eligió el usuario en el sistema). */
-export function applyScale(scale: UiScale, root: HTMLElement = document.documentElement) {
+function applyScale(scale: UiScale, root: HTMLElement = document.documentElement) {
   root.style.setProperty('--ui-scale', `${scale}%`);
   measureScale(root);
 }

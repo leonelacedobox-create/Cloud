@@ -2,9 +2,9 @@ import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
 import { KCAL_PER_KG, type DeficitPlan } from './deficit';
 import { kmToBurn, ON_TRACK_KG } from './messages';
 
-export type DeviationStatus = 'behind' | 'ahead' | 'on';
+type DeviationStatus = 'behind' | 'ahead' | 'on';
 
-export interface DeviationReport {
+interface DeviationReport {
   /** Gramos sobre (+) o bajo (−) la curva ideal, redondeado a 10 g. */
   grams: number;
   status: DeviationStatus;
@@ -24,7 +24,7 @@ interface Weighing {
 }
 
 /** Mínimo de días entre pesajes para medir un ritmo sin ruido de balanza. */
-export const MIN_RATE_DAYS = 3;
+const MIN_RATE_DAYS = 3;
 
 /** Ritmo de pérdida reciente en g/día (+ = bajando). Ventana ~7 días hacia atrás desde el último pesaje. */
 export function lossRate(weights: readonly Weighing[]): number | null {

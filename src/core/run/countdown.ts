@@ -1,7 +1,7 @@
 /** Avisos de cuenta regresiva (m que faltan). */
-export const COUNTDOWN_MARKS = [1000, 500, 200, 100] as const;
+const COUNTDOWN_MARKS = [1000, 500, 200, 100] as const;
 
-export interface Countdown {
+interface Countdown {
   remainingM: number;
   /** ms hasta llegar al ritmo dado; null sin ritmo */
   etaMs: number | null;

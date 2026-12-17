@@ -5,7 +5,6 @@ import { runsStore } from '@/state/runs';
 import { dec, int } from '@/core/format/number';
 
 const QUICK = [150, 300, 500, 800];
-const fmt1 = (v: number) => dec(v);
 
 /** Deuda de hoy: kcal excedidas → km y minutos de trote a tu ritmo habitual. */
 export function CalorieDebtLine({ excess, kg }: { excess: number; kg: number }) {
@@ -16,7 +15,7 @@ export function CalorieDebtLine({ excess, kg }: { excess: number; kg: number }) 
     <div className="mt-3 border border-alert bg-alert/10 p-2 text-xs font-semibold uppercase tracking-[0.08em] text-alert" role="status">
       <p className="font-black tracking-[0.15em]">Deuda calórica · +{int(d.kcal)} kcal</p>
       <p className="mt-1 text-ink">
-        Pagala hoy: <b className="text-alert">{fmt1(d.km)} km</b> de trote ≈ <b className="text-alert">{d.minutes} min</b> a {fmtPace(d.paceS)}/km
+        Pagala hoy: <b className="text-alert">{dec(d.km)} km</b> de trote ≈ <b className="text-alert">{d.minutes} min</b> a {fmtPace(d.paceS)}/km
         {d.ownPace ? ' (tu ritmo)' : ' (ritmo base)'}.
       </p>
     </div>
@@ -63,7 +62,7 @@ export function CalorieDebtCalc({ kg }: { kg: number }) {
           <p className="mt-3 text-sm font-bold uppercase tracking-[0.06em]" aria-live="polite">
             {d.km ? (
               <>
-                <span className="text-alert">{fmt1(d.km)} km</span> <span className="text-dim">de trote ≈</span> <span className="text-alert">{d.minutes} min</span>{' '}
+                <span className="text-alert">{dec(d.km)} km</span> <span className="text-dim">de trote ≈</span> <span className="text-alert">{d.minutes} min</span>{' '}
                 <span className="text-xs text-dim">a {fmtPace(d.paceS)}/km{d.ownPace ? ' · tu ritmo' : ' · ritmo base'}</span>
               </>
             ) : (

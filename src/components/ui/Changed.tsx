@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type HTMLAttributes, type ReactNode } from 'react';
 
-export type ChangeAnim = 'tick' | 'flash' | 'pop' | 'ring';
+type ChangeAnim = 'tick' | 'flash' | 'pop' | 'ring';
 // clases enteras: Tailwind las detecta
 const ANIM: Record<ChangeAnim, string> = { tick: 'animate-tick', flash: 'animate-flash', pop: 'animate-pop', ring: 'animate-ring' };
 
 /** Cuántas veces cambió `value` desde que se montó (0 al montar). */
-export function useChanged(value: unknown): number {
+function useChanged(value: unknown): number {
   const [s, set] = useState({ v: value, n: 0 });
   if (Object.is(s.v, value)) return s.n;
   // ajuste de estado durante el render (patrón de React para estado derivado de props)
@@ -33,7 +33,7 @@ const seen = new Set<string>();
  * true la primera vez en la sesión que aparece esta alerta (`key` = alerta + nivel): la interferencia de entrada
  * marca lo nuevo, no cada visita al HUD. Con `null` (sin alerta) devuelve false.
  */
-export function useFreshAlert(key: string | null): boolean {
+function useFreshAlert(key: string | null): boolean {
   const fresh = useMemo(() => key !== null && !seen.has(key), [key]);
   useEffect(() => {
     if (key !== null) seen.add(key);

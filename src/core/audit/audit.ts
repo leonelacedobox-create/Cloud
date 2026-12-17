@@ -3,7 +3,7 @@ import type { DayKey } from '@/core/time/dates';
 import { dec, int } from '@/core/format/number';
 
 /** Límites de lo posible. Fuera de esto es un error de carga, de reloj o de GPS. */
-export const AUDIT = {
+const AUDIT = {
   kgMin: 30,
   kgMax: 350,
   kcalMax: 10_000,
@@ -49,7 +49,6 @@ export interface AuditInput {
   ledger: Readonly<Record<DayKey, unknown>>;
 }
 
-const n1 = (v: number) => dec(v);
 
 /**
  * Revisión de integridad: fechas futuras y valores imposibles en todo lo guardado, y datos de prueba mezclados
@@ -67,7 +66,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number, o: { sim?: 
   }
   for (const w of i.weights) {
     if (future(w.date)) out.push({ store: 'weights', ref: w.date, problem: `Pesaje con fecha futura (${w.date})`, fix: 'remove' });
-    else if (!(w.kg >= AUDIT.kgMin && w.kg <= AUDIT.kgMax)) out.push({ store: 'weights', ref: w.date, problem: `Peso imposible: ${n1(w.kg)} kg`, fix: 'remove' });
+    else if (!(w.kg >= AUDIT.kgMin && w.kg <= AUDIT.kgMax)) out.push({ store: 'weights', ref: w.date, problem: `Peso imposible: ${dec(w.kg)} kg`, fix: 'remove' });
   }
   for (const r of i.runs) {
     const pace = r.distanceM > 0 ? r.durationMs / 1000 / (r.distanceM / 1000) : Infinity;
@@ -93,7 +92,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number, o: { sim?: 
   }
   for (const w of i.workouts ?? []) {
     if (future(w.date) || futureTs(w.ts)) out.push({ store: 'workouts', ref: w.id, problem: `Sesión con fecha futura (${w.date})`, fix: 'remove' });
-    else if (w.totalS > AUDIT.sessionMaxS) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${n1(w.totalS / 3600)} h, imposible`, fix: 'remove' });
+    else if (w.totalS > AUDIT.sessionMaxS) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${dec(w.totalS / 3600)} h, imposible`, fix: 'remove' });
     else if (!(w.kcal >= 0 && w.kcal <= AUDIT.sessionKcalMax)) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${int(w.kcal)} kcal, imposible`, fix: 'remove' });
   }
   for (const c of i.caffeine ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'caffeine', ref: c.id, problem: `Cafeína con fecha futura (${c.date})`, fix: 'remove' });

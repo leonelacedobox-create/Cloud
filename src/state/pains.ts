@@ -29,7 +29,6 @@ export function logPain(o: { zone: PainZone; side?: Side; level: number; note?: 
   return e;
 }
 
-export const deletePain = (id: string) => painsStore.set((l) => l.filter((e) => e.id !== id));
 
 export function usePainZones(today: DayKey = dayKey()): ZoneStatus[] {
   const list = useStore(painsStore);

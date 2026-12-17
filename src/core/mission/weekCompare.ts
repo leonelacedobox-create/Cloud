@@ -1,6 +1,6 @@
 import { addDays, weekStart, type DayKey } from '@/core/time/dates';
 
-export type WeekVerdict = 'advance' | 'stalled' | 'regress';
+type WeekVerdict = 'advance' | 'stalled' | 'regress';
 
 export interface WeekAvg {
   from: DayKey;
@@ -10,7 +10,7 @@ export interface WeekAvg {
   n: number;
 }
 
-export interface WeekCompare {
+interface WeekCompare {
   current: WeekAvg;
   previous: WeekAvg;
   /** kg (actual − anterior), null si falta una de las dos */
@@ -19,7 +19,7 @@ export interface WeekCompare {
 }
 
 /** Por debajo de 200 g de diferencia entre promedios no hay avance que valga: estancado. */
-export const STALL_KG = 0.2;
+const STALL_KG = 0.2;
 
 interface Point {
   date: DayKey;

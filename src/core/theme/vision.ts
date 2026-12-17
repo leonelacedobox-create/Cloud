@@ -57,7 +57,7 @@ export function visionVars(mode: VisionMode, theme: Theme): Record<string, strin
 }
 
 /** Oscurece un color multiplicando cada canal. */
-export function scale(hex: string, k: number): string {
+function scale(hex: string, k: number): string {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
   return `#${hex2(r * k)}${hex2(g * k)}${hex2(b * k)}`;
 }
@@ -67,7 +67,7 @@ const minutes = (hhmm: string) => {
   return (h ?? 0) * 60 + (m ?? 0);
 };
 /** Hasta qué hora dura el nocturno automático. */
-export const NIGHT_END = '06:30';
+const NIGHT_END = '06:30';
 /** Desde una hora antes de acostarse hasta las 6:30. */
 export function nightWindow(bedAt: string): { from: string; to: string } {
   const m = (minutes(bedAt) - 60 + 1440) % 1440;

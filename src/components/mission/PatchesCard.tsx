@@ -24,7 +24,7 @@ const INNER: Record<PatchCat, string> = {
 };
 
 /** Parche bordado: a color si está ganado, apagado con avance si no. */
-export function PatchBadge({ p, size = 56 }: { p: PatchState; size?: number }) {
+function PatchBadge({ p, size = 56 }: { p: PatchState; size?: number }) {
   const on = !!p.earned;
   const c = on ? 'var(--color-ok)' : 'var(--color-mute)';
   const fs = p.def.glyph.length >= 4 ? 13 : p.def.glyph.length === 3 ? 16 : 20;

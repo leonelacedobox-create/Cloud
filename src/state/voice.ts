@@ -3,7 +3,7 @@ import { currentVoice, listVoices, onVoicesChanged, setVoiceConfig } from '@/cor
 import { parseVoiceCfg, type VoiceCfg } from '@/core/audio/voice';
 import { settingsStore, type Settings } from './settings';
 
-export const voiceCfgOf = (s: Settings): VoiceCfg =>
+const voiceCfgOf = (s: Settings): VoiceCfg =>
   parseVoiceCfg({ lang: s.voiceLang, name: s.voiceName, rate: s.voiceRate, pitch: s.voicePitch, volume: s.voiceVolume });
 
 /** La voz sigue los ajustes guardados (antes del primer anuncio y en cada cambio). */

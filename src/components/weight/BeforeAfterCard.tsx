@@ -14,8 +14,7 @@ const MODES = [
   { value: 'slide', label: 'Corte' },
   { value: 'fade', label: 'Fundido' },
 ] as const;
-const n1 = (v: number) => dec(v);
-const signed = (v: number) => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${n1(Math.abs(v))}`;
+const signed = (v: number) => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${dec(Math.abs(v))}`;
 const clamp = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
 
 /** Antes / después: dos fotos de la línea de tiempo, una sobre otra, con un corte que se arrastra. */
@@ -51,7 +50,7 @@ export function BeforeAfterCard({ entries, startKg }: { entries: readonly Weight
     const r = stage.current?.getBoundingClientRect();
     if (r && r.width) setPos(clamp(((e.clientX - r.left) / r.width) * 100));
   };
-  const opt = (i: TimelineItem) => `${fmtDay(i.date)} · ${n1(kg(i))} kg${i.tag ? ` · ${i.tag}` : ''}`;
+  const opt = (i: TimelineItem) => `${fmtDay(i.date)} · ${dec(kg(i))} kg${i.tag ? ` · ${i.tag}` : ''}`;
   const pick = (label: string, cur: TimelineItem, set: (k: string) => void) => (
     <label className="flex min-w-0 flex-1 flex-col gap-1 text-[0.625rem] uppercase tracking-[0.12em] text-dim">
       {label}

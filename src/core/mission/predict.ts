@@ -92,7 +92,7 @@ export function requiredKgWeek(currentKg: number, targetKg: number, deadline: Da
   return left > 0 ? (kg / left) * 7 : Infinity;
 }
 
-export interface PredictionPoint {
+interface PredictionPoint {
   day: DayKey;
   /** días respecto del límite (+ tarde); null = sin fecha */
   vsDeadline: number | null;
@@ -125,7 +125,7 @@ export function predictionDrift(h: readonly PredictionPoint[]): { from: Predicti
 }
 
 /** Umbral de «tarde» con histéresis: tarde si pasa +3 días, en fecha si vuelve a ≤ 0. Entre medio conserva el estado previo. */
-export const LATE_ON_DAYS = 3;
+const LATE_ON_DAYS = 3;
 export function lateState(p: Prediction, prev: boolean | null): boolean | null {
   if (p.kind === 'done') return false;
   if (p.kind === 'stalled') return true;
@@ -135,7 +135,7 @@ export function lateState(p: Prediction, prev: boolean | null): boolean | null {
   return prev;
 }
 
-export type PredTone = 'ok' | 'active' | 'alert';
+type PredTone = 'ok' | 'active' | 'alert';
 
 /** Tono por llegada: antes/en el límite = verde, hasta 2 días = ámbar, tarde o estancado = rojo. */
 export function predictionTone(p: Prediction): PredTone {

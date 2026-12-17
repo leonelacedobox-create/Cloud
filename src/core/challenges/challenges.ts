@@ -1,8 +1,8 @@
 import { daysBetween, type DayKey } from '@/core/time/dates';
 
-export type ChallengeKind = 'km' | 'deficitDays' | 'waterDays' | 'pushups' | 'weighins' | 'longRun' | 'strengthDays' | 'cleanDays';
+type ChallengeKind = 'km' | 'deficitDays' | 'waterDays' | 'pushups' | 'weighins' | 'longRun' | 'strengthDays' | 'cleanDays';
 
-export interface Challenge {
+interface Challenge {
   kind: ChallengeKind;
   target: number;
   title: string;

@@ -9,7 +9,7 @@ export const isStepGoal = (v: unknown): v is StepGoal => STEP_GOALS.includes(v a
 export const clampSteps = (n: number) => Math.max(0, Math.min(STEPS_MAX, Math.round(n)));
 
 /** Largo de paso caminando ≈ 41,5 % de la altura. */
-export const strideM = (heightCm: number) => (heightCm * 0.415) / 100;
+const strideM = (heightCm: number) => (heightCm * 0.415) / 100;
 export const stepsKm = (steps: number, heightCm: number) => (steps * strideM(heightCm)) / 1000;
 
 /**

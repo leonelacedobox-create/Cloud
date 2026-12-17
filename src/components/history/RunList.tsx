@@ -11,7 +11,7 @@ import { dec } from '@/core/format/number';
 import { setTab } from '@/state/ui';
 
 /** Filas por página: con cientos de carreras, renderizar todo frena el cambio de pestaña. */
-export const PAGE = 25;
+const PAGE = 25;
 
 interface Props {
   /** ya en el orden en que se muestran (lo decide el filtro) */

@@ -5,9 +5,9 @@ export interface Point {
   kg: number;
 }
 
-export type Direction = 'down' | 'up' | 'flat';
+type Direction = 'down' | 'up' | 'flat';
 
-export interface Trend {
+interface Trend {
   lastDelta: number | null; // vs pesaje anterior
   weekDelta: number | null; // vs pesaje de hace ~7 días (o el más viejo disponible)
   direction: Direction | null;
@@ -16,7 +16,7 @@ export interface Trend {
 /** ±50 g se considera estable (ruido de balanza). */
 const FLAT = 0.05;
 
-export const directionOf = (d: number): Direction => (d < -FLAT ? 'down' : d > FLAT ? 'up' : 'flat');
+const directionOf = (d: number): Direction => (d < -FLAT ? 'down' : d > FLAT ? 'up' : 'flat');
 
 export function trend(points: readonly Point[]): Trend {
   const n = points.length;

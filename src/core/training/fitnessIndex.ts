@@ -9,14 +9,14 @@ import { dec, int } from '@/core/format/number';
  * 100 = igual que al empezar; 115 = 15 % mejor en promedio. Cada métrica se topa en ±50 % para que una
  * sola no tape al resto.
  */
-export const WINDOW_DAYS = 28;
+const WINDOW_DAYS = 28;
 export const CLAMP_PCT = 50;
 /** carreras que entran al ritmo medio: las de 2 km o más */
-export const PACE_MIN_M = 2000;
+const PACE_MIN_M = 2000;
 
-export type MetricId = 'pace' | 'best1k' | 'volume' | 'vo2' | Exercise;
+type MetricId = 'pace' | 'best1k' | 'volume' | 'vo2' | Exercise;
 
-export interface Metric {
+interface Metric {
   id: MetricId;
   label: string;
   first: number;
@@ -27,7 +27,7 @@ export interface Metric {
   pct: number;
 }
 
-export interface FitnessIndex {
+interface FitnessIndex {
   /** primer día con registros */
   start: DayKey;
   /** último día del primer mes */

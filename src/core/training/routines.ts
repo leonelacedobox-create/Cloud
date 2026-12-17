@@ -1,9 +1,9 @@
 import type { MoveId } from './moves';
 import type { Step } from './timeline';
 
-export type RoutineId = 'express10' | 'express15';
+type RoutineId = 'express10' | 'express15';
 
-export interface RoutineDef {
+interface RoutineDef {
   id: RoutineId;
   label: string;
   /** descripción corta para el selector */

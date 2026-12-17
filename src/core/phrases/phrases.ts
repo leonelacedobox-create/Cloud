@@ -48,7 +48,7 @@ export const KIND_MARKERS: Record<PhraseKind, readonly string[]> = {
 /** Valores de ejemplo para la vista previa. */
 export const SAMPLE_VALUES: Record<string, string> = { kg: '1.4', km: '14', seg: '18' };
 
-export const PHRASE_MIN = 3;
+const PHRASE_MIN = 3;
 export const PHRASE_MAX = 140;
 export const PHRASES_PER_KIND = 20;
 export const MOTTO_MAX = 24;

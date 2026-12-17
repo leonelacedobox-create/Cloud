@@ -13,7 +13,6 @@ import { reportFor } from '@/state/report';
 import { uiStore } from '@/state/ui';
 import { dec, int } from '@/core/format/number';
 
-const n1 = (v: number) => dec(v);
 
 /**
  * Mientras el enfoque está abierto, el resto de la app queda inerte (ni teclado ni lector de pantalla llegan).
@@ -103,7 +102,7 @@ function FocusScreen({ s }: { s: FocusSession }) {
 
         <dl className="mt-4 grid grid-cols-3 gap-2">
           <Metric k="Kcal libres" v={kcal === null ? '—' : int(kcal)} tone={kcal !== null && kcal < 0 ? 'text-alert' : 'text-ink'} />
-          <Metric k="Falta kg" v={left === null ? '—' : n1(left)} tone="text-active" />
+          <Metric k="Falta kg" v={left === null ? '—' : dec(left)} tone="text-active" />
           <Metric k="Racha" v={d ? `${d.streak.current} d` : '—'} tone={d && d.streak.current > 0 ? 'text-ok' : 'text-dim'} />
         </dl>
 

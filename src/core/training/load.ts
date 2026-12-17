@@ -8,16 +8,16 @@ import type { Workout, WorkoutKind } from './workout';
  * La relación aguda/crónica (7 días contra el promedio semanal de 28) marca saltos bruscos:
  * por encima de 1,5 el riesgo de lesión sube fuerte.
  */
-export interface LoadSources {
+interface LoadSources {
   runs: readonly RunRecord[];
   strength: readonly StrengthSet[];
   workouts: readonly Workout[];
 }
 
-export const KIND_INTENSITY: Record<WorkoutKind, number> = { express: 7, hiit: 8, test: 9, warmup: 3, cooldown: 2, activeRest: 2 };
+const KIND_INTENSITY: Record<WorkoutKind, number> = { express: 7, hiit: 8, test: 9, warmup: 3, cooldown: 2, activeRest: 2 };
 /** Fuerza: el tiempo bajo tensión es una fracción de la sesión real (pausas incluidas). */
-export const STRENGTH_SESSION_X = 2;
-export const STRENGTH_INTENSITY = 5;
+const STRENGTH_SESSION_X = 2;
+const STRENGTH_INTENSITY = 5;
 
 /** Intensidad de una carrera por su velocidad media (o 8 si fueron intervalos). */
 export function runIntensity(r: RunRecord): number {
@@ -41,13 +41,13 @@ export type LoadLevel = 'building' | 'low' | 'ok' | 'caution' | 'overload';
 
 export const RATIO = { low: 0.8, caution: 1.3, overload: 1.5 } as const;
 /** Con menos de esto por semana no hay base para comparar. */
-export const MIN_CHRONIC = 150;
+const MIN_CHRONIC = 150;
 /** Días seguidos con carga que piden un descanso. */
 export const NO_REST_DAYS = 7;
 /** Un día con menos carga que esto cuenta como descanso (estirar, caminar un rato). */
-export const REST_DAY_MAX = 40;
+const REST_DAY_MAX = 40;
 
-export interface LoadStatus {
+interface LoadStatus {
   acute: number;
   /** promedio semanal de las últimas 4 semanas */
   chronic: number;

@@ -5,8 +5,8 @@ export interface Lap {
 }
 
 /** Dos toques en menos de esto son un doble toque, no dos vueltas. */
-export const LAP_MIN_GAP_MS = 3000;
-export const MAX_LAPS = 200;
+const LAP_MIN_GAP_MS = 3000;
+const MAX_LAPS = 200;
 
 export function addLap(laps: readonly Lap[], e: number, d: number, minGap = LAP_MIN_GAP_MS): Lap[] {
   const prevE = laps.length ? laps[laps.length - 1]!.e : 0;
@@ -14,7 +14,7 @@ export function addLap(laps: readonly Lap[], e: number, d: number, minGap = LAP_
   return [...laps, { e: Math.round(e), d: Math.round(d * 10) / 10 }];
 }
 
-export interface LapRow {
+interface LapRow {
   n: number;
   ms: number;
   m: number;

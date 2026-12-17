@@ -8,7 +8,7 @@ import { strengthStore } from './strength';
 import { workoutDay, type Workout, type WorkoutDay } from '@/core/training/workout';
 import { workoutsStore } from './workouts';
 
-export interface DayActivity {
+interface DayActivity {
   /** kcal totales: carreras + fuerza */
   kcal: number;
   km: number;

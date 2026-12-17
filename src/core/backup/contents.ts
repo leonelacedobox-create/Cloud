@@ -1,7 +1,7 @@
 import { checkSum, sectionCount, type Backup, type SumCheck } from './backup';
 import { KEY_LABEL } from './labels';
 
-export interface Section {
+interface Section {
   name: string;
   label: string;
   /** elementos (pesajes, carreras, días…); null = configuración, va entera */

@@ -11,9 +11,9 @@ export const INTERVAL_PRESETS: { label: string; cfg: IntervalCfg }[] = [
   { label: 'Tabata 20″/10″ ×8', cfg: { workS: 20, restS: 10, rounds: 8 } },
 ];
 
-export type Phase = 'work' | 'rest' | 'done';
+type Phase = 'work' | 'rest' | 'done';
 
-export interface PhaseState {
+interface PhaseState {
   phase: Phase;
   round: number; // 1..rounds
   remainingMs: number; // de la fase actual

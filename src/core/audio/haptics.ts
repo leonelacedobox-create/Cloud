@@ -18,7 +18,7 @@ export const PATTERNS: Record<Exclude<PatternId, 'off'>, { label: string; ms: re
   victoria: { label: 'Victoria', ms: [300, 100, 300, 100, 600] },
 };
 export const PATTERN_IDS = ['off', ...Object.keys(PATTERNS)] as PatternId[];
-export const isPatternId = (v: unknown): v is PatternId => PATTERN_IDS.includes(v as PatternId);
+const isPatternId = (v: unknown): v is PatternId => PATTERN_IDS.includes(v as PatternId);
 export const patternLabel = (id: PatternId) => (id === 'off' ? 'Apagado' : PATTERNS[id].label);
 
 /** Grupo: carrera y entrenamiento siguen «vibración en carrera»; avisos e interfaz siguen «vibración háptica». */
@@ -50,7 +50,7 @@ export const HAPTIC_EVENTS = [
 ] as const satisfies readonly { id: string; label: string; group: HapticGroup; def: PatternId }[];
 
 export type HapticEvent = (typeof HAPTIC_EVENTS)[number]['id'];
-export const isHapticEvent = (v: unknown): v is HapticEvent => HAPTIC_EVENTS.some((e) => e.id === v);
+const isHapticEvent = (v: unknown): v is HapticEvent => HAPTIC_EVENTS.some((e) => e.id === v);
 export const eventDef = (id: HapticEvent) => HAPTIC_EVENTS.find((e) => e.id === id)!;
 
 export type HapticGain = 'soft' | 'normal' | 'strong';

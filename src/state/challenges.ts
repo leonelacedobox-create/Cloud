@@ -49,7 +49,7 @@ export function historyBefore(ws: DayKey, src: Sources): ChallengeHistory {
   return { avgWeeklyKm: km / 4, longestRunKm: longest };
 }
 
-export interface WeekChallenges {
+interface WeekChallenges {
   weekStart: DayKey;
   current: ChallengeProgress[];
   previous: ChallengeProgress[] | null;

@@ -7,12 +7,11 @@ import { int } from '@/core/format/number';
  * Día de recuperación: un día entero sin entrenar que NO rompe la racha, pero sólo si los datos lo justifican
  * (sobrecarga, carga alta, 7 días sin bajar o deuda de sueño) y se cumple el protocolo. Uno por semana (lunes a domingo).
  */
-export const RECOVERY_PER_WEEK = 1;
 export const RECOVERY_MOVE_MIN = 10;
 export const RECOVERY_STEPS = 5000;
-export const SLEEP_DEBT_H = 5;
+const SLEEP_DEBT_H = 5;
 /** Más que esto ya no es recuperar: es entrenar. */
-export const HARD_KM = 5;
+const HARD_KM = 5;
 
 export interface RecoveryMark {
   /** cuándo se activó */

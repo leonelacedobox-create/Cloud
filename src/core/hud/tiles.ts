@@ -41,7 +41,7 @@ export const TILE_MODULE: Record<TileId, HudModuleId | null> = {
   fitness: 'fitness',
 };
 
-export const isTileId = (v: unknown): v is TileId => typeof v === 'string' && (TILE_IDS as readonly string[]).includes(v);
+const isTileId = (v: unknown): v is TileId => typeof v === 'string' && (TILE_IDS as readonly string[]).includes(v);
 
 /** 4 casillas distintas y válidas; lo que falte se completa con las de fábrica que no estén. */
 export function parseTiles(v: unknown): TileId[] {

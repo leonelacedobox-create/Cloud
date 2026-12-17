@@ -46,15 +46,14 @@ const LEGEND: { s: CellState; label: string }[] = [
   { s: 'today', label: 'Hoy' },
 ];
 
-const n1 = (v: number) => dec(v);
-const kmShort = (km: number) => (km >= 10 ? String(Math.round(km)) : n1(km));
+const kmShort = (km: number) => (km >= 10 ? String(Math.round(km)) : dec(km));
 const weekday = (day: DayKey) => WEEKDAY_NAMES[(parseDayKey(day).getDay() + 6) % 7]!;
 const longDay = (day: DayKey) => `${weekday(day)} ${Number(day.slice(8))} de ${monthLabel(monthOf(day)).split(' ')[0]!.toLowerCase()}`;
 
 function cellLabel(c: MonthCell): string {
   const parts = [longDay(c.day), STATE_TEXT[c.state]];
-  if (c.km > 0) parts.push(`${n1(c.km)} km`);
-  if (c.kg !== null) parts.push(`pesaje ${n1(c.kg)} kg`);
+  if (c.km > 0) parts.push(`${dec(c.km)} km`);
+  if (c.kg !== null) parts.push(`pesaje ${dec(c.kg)} kg`);
   return parts.join(', ');
 }
 
@@ -172,7 +171,7 @@ export function MonthCalendar({ onOpen }: { onOpen: (runId: string) => void }) {
           <div className="min-w-0 border border-line bg-void px-0.5 py-1.5">
             <dt className="text-[0.5625rem] uppercase text-dim">Peso</dt>
             <dd className={`text-sm font-bold tabular-nums ${s.kgDelta === null ? 'text-dim' : s.kgDelta < 0 ? 'text-ok' : s.kgDelta > 0 ? 'text-alert' : 'text-ink'}`}>
-              {s.kgDelta === null ? '—' : `${s.kgDelta > 0 ? '+' : s.kgDelta < 0 ? '−' : ''}${n1(Math.abs(s.kgDelta))}`}
+              {s.kgDelta === null ? '—' : `${s.kgDelta > 0 ? '+' : s.kgDelta < 0 ? '−' : ''}${dec(Math.abs(s.kgDelta))}`}
             </dd>
           </div>
         </dl>

@@ -1,5 +1,5 @@
 /** Escala lineal mínima (dominio → rango). */
-export interface Linear {
+interface Linear {
   (v: number): number;
   invert(px: number): number;
 }

@@ -33,7 +33,7 @@ export function isGoal(v: unknown): v is Goal {
   return !!g && (g.type === 'distance' || g.type === 'time' || g.type === 'kcal') && typeof g.value === 'number' && g.value > 0;
 }
 
-export interface GoalProgress {
+interface GoalProgress {
   fraction: number; // 0..1+
   done: boolean;
   remaining: number; // en unidad interna

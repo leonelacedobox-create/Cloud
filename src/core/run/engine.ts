@@ -44,7 +44,7 @@ export interface RunState {
   test?: TestKind;
 }
 
-export interface RunMeta {
+interface RunMeta {
   goal?: Goal | null;
   targetPaceS?: number | null;
   intervals?: IntervalCfg | null;

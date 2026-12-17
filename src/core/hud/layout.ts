@@ -51,7 +51,7 @@ export interface HudLayout {
 export const DEFAULT_ORDER: readonly HudModuleId[] = HUD_MODULES.map((m) => m.id);
 export const DEFAULT_LAYOUT: HudLayout = { order: [...DEFAULT_ORDER], hidden: [] };
 
-export const isHudModuleId = (v: unknown): v is HudModuleId => DEFAULT_ORDER.includes(v as HudModuleId);
+const isHudModuleId = (v: unknown): v is HudModuleId => DEFAULT_ORDER.includes(v as HudModuleId);
 export const isLocked = (id: HudModuleId) => HUD_MODULES.some((m) => m.id === id && 'locked' in m && m.locked);
 export const moduleLabel = (id: HudModuleId) => HUD_MODULES.find((m) => m.id === id)?.label ?? id;
 

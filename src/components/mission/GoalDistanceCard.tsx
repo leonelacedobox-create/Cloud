@@ -7,15 +7,14 @@ import type { MissionView } from '@/state/mission';
 import { settingsStore } from '@/state/settings';
 import { dec, int, pct } from '@/core/format/number';
 
-const n1 = (v: number) => dec(v);
-const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n1(Math.abs(v))}`;
+const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${dec(Math.abs(v))}`;
 
 /** Regla de recorrido: inicio a la izquierda, meta a la derecha, hitos y la posición de hoy. */
 function Ruler({ d, startKg, targetKg }: { d: GoalDistance; startKg: number; targetKg: number }) {
   const x = (p: number) => 6 + Math.min(1, Math.max(0, p)) * 288;
   const at = x(d.pos);
   return (
-    <figure className="mt-3" aria-label={`Recorrido: ${pct(d.pct * 100)} del camino, faltan ${n1(d.leftKg)} kg`}>
+    <figure className="mt-3" aria-label={`Recorrido: ${pct(d.pct * 100)} del camino, faltan ${dec(d.leftKg)} kg`}>
       <svg viewBox="0 0 300 30" className="h-8 w-full" aria-hidden="true" data-ruler={Math.round(d.pct * 100)}>
         {/* tramo hecho y tramo que falta: barras finas con extremos rectos */}
         <rect x={6} y={17} width={288} height={4} fill="var(--color-line)" />
@@ -29,9 +28,9 @@ function Ruler({ d, startKg, targetKg }: { d: GoalDistance; startKg: number; tar
         <path d={`M${at - 6} 3 L${at + 6} 3 L${at} 12 Z`} fill={d.gained ? 'var(--color-alert)' : 'var(--color-ink)'} stroke="var(--color-panel)" strokeWidth={2} />
       </svg>
       <figcaption className="mt-0.5 flex justify-between text-[0.5625rem] font-bold uppercase tracking-[0.12em] tabular-nums">
-        <span className="text-dim">Inicio {n1(startKg)}</span>
+        <span className="text-dim">Inicio {dec(startKg)}</span>
         <span className="text-ink">{pct(d.pct * 100)} recorrido</span>
-        <span className="text-ok">Meta {n1(targetKg)}</span>
+        <span className="text-ok">Meta {dec(targetKg)}</span>
       </figcaption>
     </figure>
   );
@@ -73,7 +72,7 @@ export function GoalDistanceCard({ m }: { m: MissionView }) {
           Objetivo alcanzado
         </p>
         <p className="mt-1 text-xs uppercase tracking-[0.12em] text-dim">
-          −{n1(d.lostKg)} kg desde el inicio. Ahora: sostenerlo.
+          −{dec(d.lostKg)} kg desde el inicio. Ahora: sostenerlo.
         </p>
         <Ruler d={d} startKg={m.profile.startWeight} targetKg={m.profile.targetWeight} />
       </HudFrame>
@@ -87,7 +86,7 @@ export function GoalDistanceCard({ m }: { m: MissionView }) {
         <p className="leading-none">
           <span className="text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim">Faltan</span>
           <span className={`ml-2 text-4xl font-bold tabular-nums ${d.gained ? 'text-alert' : 'text-active'}`} data-dist-left={d.leftKg}>
-            {n1(d.leftKg)}
+            {dec(d.leftKg)}
           </span>
           <span className="ml-1 text-sm font-bold text-dim">kg</span>
         </p>

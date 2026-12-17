@@ -1,7 +1,7 @@
 import { addDays, type DayKey } from '@/core/time/dates';
 import type { DayVerdict } from './verdict';
 
-export interface CleanInfo {
+interface CleanInfo {
   /** días limpios seguidos terminando ayer (+ hoy si sigue limpio y registrado) */
   current: number;
   best: number;
@@ -14,7 +14,7 @@ export interface CleanInfo {
 }
 
 /** Día limpio: comida registrada, sin pasarse del límite y sin una sola chatarra. */
-export const isCleanDay = (v: DayVerdict | undefined, junk: boolean) => !!v && v.status !== 'void' && v.logged && v.deficitOk && !junk;
+const isCleanDay = (v: DayVerdict | undefined, junk: boolean) => !!v && v.status !== 'void' && v.logged && v.deficitOk && !junk;
 
 /**
  * Contador de días limpios. Los días sin juzgar (sin biometría) no suman ni cortan; un día sin registro corta

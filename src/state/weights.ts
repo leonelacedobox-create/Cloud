@@ -20,7 +20,7 @@ function parseEntries(d: unknown): WeightEntry[] | null {
   return sortEntries(out);
 }
 
-export const sortEntries = (a: WeightEntry[]) => [...a].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
+const sortEntries = (a: WeightEntry[]) => [...a].sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
 
 export const weightsStore = createPersistedStore<WeightEntry[]>({
   key: STORAGE_KEYS.weights,

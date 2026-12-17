@@ -9,7 +9,7 @@ export interface Bio {
 }
 
 /** Factor de actividad SIN contar el entrenamiento (las carreras se suman aparte). */
-export const ACTIVITY_FACTOR: Record<Activity, number> = { sedentario: 1.2, ligero: 1.375, fisico: 1.55 };
+const ACTIVITY_FACTOR: Record<Activity, number> = { sedentario: 1.2, ligero: 1.375, fisico: 1.55 };
 export const ACTIVITY_LABEL: Record<Activity, string> = {
   sedentario: 'Sedentario (oficina)',
   ligero: 'Ligero (de pie / caminando)',
@@ -33,14 +33,14 @@ export function bmiCategory(v: number): { label: string; tone: 'ok' | 'active' |
   return { label: 'Obesidad III', tone: 'alert' };
 }
 
-export const ageFrom = (birthYear: number, now: Date = new Date()) => now.getFullYear() - birthYear;
+const ageFrom = (birthYear: number, now: Date = new Date()) => now.getFullYear() - birthYear;
 
 /** Mifflin-St Jeor. */
 export function bmr(kg: number, heightCm: number, age: number, sex: Sex): number {
   return 10 * kg + 6.25 * heightCm - 5 * age + (sex === 'm' ? 5 : -161);
 }
 
-export interface Budget {
+interface Budget {
   bmi: number;
   bmr: number;
   tdee: number;

@@ -3,14 +3,14 @@ import { KCAL_PER_KG } from './deficit';
 import { dec } from '@/core/format/number';
 
 /** Ventana del detector: 48 h (hasta 2 días de calendario entre pesajes). */
-export const FALSE_DROP_DAYS = 2;
+const FALSE_DROP_DAYS = 2;
 /** Una bajada así de rápida es sospechosa: ≥ 1 kg o ≥ 1 % del peso, lo que sea mayor. */
-export const FALSE_DROP_MIN_KG = 1;
-export const FALSE_DROP_PCT = 0.01;
+const FALSE_DROP_MIN_KG = 1;
+const FALSE_DROP_PCT = 0.01;
 /** Déficit diario tope razonable para calcular cuánto puede ser grasa de verdad. */
-export const MAX_DEFICIT_KCAL = 1200;
+const MAX_DEFICIT_KCAL = 1200;
 
-export interface FalseDrop {
+interface FalseDrop {
   from: DayKey;
   to: DayKey;
   days: number;

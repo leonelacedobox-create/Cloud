@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["scripts/**/*.{ts,cjs}"],
+  "ignore": ["android/**"],
+  "ignoreDependencies": ["@fontsource-variable/jetbrains-mono", "playwright"]
+}

@@ -3,9 +3,9 @@ import { RUN_KCAL_KG_KM } from '@/core/run/calories';
 /** Ritmo de trote por defecto si todavía no hay carreras: 7:00 min/km. */
 export const DEFAULT_PACE_S = 420;
 /** Carreras que se promedian para el ritmo habitual. */
-export const PACE_SAMPLE = 5;
+const PACE_SAMPLE = 5;
 
-export interface CalorieDebt {
+interface CalorieDebt {
   kcal: number;
   km: number;
   minutes: number;

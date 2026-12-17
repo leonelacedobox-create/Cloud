@@ -2,7 +2,7 @@ import { Changed } from '@/components/ui/Changed';
 import type { FieldReport, ReportStatus, ReportTone } from '@/core/report/fieldReport';
 import { dec } from '@/core/format/number';
 
-export const REPORT_BADGE: Record<ReportStatus, string> = { ok: 'Cumplido', fail: 'Perdido', risk: 'Zona roja', open: 'En curso', void: 'Sin datos' };
+const REPORT_BADGE: Record<ReportStatus, string> = { ok: 'Cumplido', fail: 'Perdido', risk: 'Zona roja', open: 'En curso', void: 'Sin datos' };
 const BADGE_TONE: Record<ReportStatus, string> = {
   ok: 'border-ok text-ok',
   fail: 'border-alert bg-alert text-void',
@@ -11,7 +11,6 @@ const BADGE_TONE: Record<ReportStatus, string> = {
   void: 'border-line text-dim',
 };
 const TONE: Record<ReportTone, string> = { ok: 'text-ok', alert: 'text-alert', active: 'text-active', dim: 'text-dim' };
-const km1 = (v: number) => dec(v);
 
 /** Cuerpo del reporte de campo: estado, titular, líneas, objetivos y órdenes. `live` = día en curso. */
 export function ReportBody({ rep, date, streak, live }: { rep: FieldReport; date: string; streak?: number; live: boolean }) {
@@ -47,7 +46,7 @@ export function ReportBody({ rep, date, streak, live }: { rep: FieldReport; date
         {streak !== undefined && <span className={streak > 0 ? 'text-ok' : 'text-dim'}>Racha {streak} d</span>}
         {rep.penaltyKm > 0 && (
           <span className="text-alert" data-report-debt>
-            {live ? 'Si cerrás así' : 'Deuda'} +{km1(rep.penaltyKm)} km
+            {live ? 'Si cerrás así' : 'Deuda'} +{dec(rep.penaltyKm)} km
           </span>
         )}
       </div>

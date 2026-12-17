@@ -3,7 +3,7 @@ export const CRAVING_MS = 5 * 60_000;
 /** Antojo típico (porción de algo dulce/frito) para calcular el costo. */
 export const CRAVING_KCAL = 500;
 /** Ritmo de referencia para traducir kcal a minutos de carrera. */
-export const REF_PACE_S = 360;
+const REF_PACE_S = 360;
 
 export type CravingOutcome = 'resisted' | 'gave';
 

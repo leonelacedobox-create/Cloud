@@ -16,9 +16,9 @@ export const DEFAULT_SET_PLAN: SetPlan = {
 };
 
 export const SETS_RANGE = { min: 1, max: 10 } as const;
-export const repStep = (ex: Exercise) => (EXERCISES[ex].mode === 'time' ? 15 : 5);
-export const repMin = (ex: Exercise) => (EXERCISES[ex].mode === 'time' ? 15 : 5);
-export const repMax = (ex: Exercise) => (EXERCISES[ex].mode === 'time' ? 600 : 200);
+const repStep = (ex: Exercise) => (EXERCISES[ex].mode === 'time' ? 15 : 5);
+const repMin = (ex: Exercise) => (EXERCISES[ex].mode === 'time' ? 15 : 5);
+const repMax = (ex: Exercise) => (EXERCISES[ex].mode === 'time' ? 600 : 200);
 
 const okTarget = (ex: Exercise, t: unknown): t is SetTarget => {
   const v = t as Partial<SetTarget> | null;

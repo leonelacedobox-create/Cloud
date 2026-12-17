@@ -4,7 +4,7 @@ import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
 export type PaceRange = '90d' | 'all';
 
 /** Carreras cortas distorsionan el ritmo (sprints, pruebas): mínimo 1 km. */
-export const PACE_MIN_M = 1000;
+const PACE_MIN_M = 1000;
 /** Ventana de la media móvil (carreras). */
 export const ROLL_N = 5;
 /** Ritmos fuera de esto son errores de GPS o caminatas. */
@@ -19,7 +19,7 @@ export interface PacePoint {
   id: string;
 }
 
-export interface PaceTrend {
+interface PaceTrend {
   /** media de las últimas ROLL_N */
   recentS: number;
   /** media de las ROLL_N anteriores (null si no hay suficientes) */
@@ -28,7 +28,7 @@ export interface PaceTrend {
   deltaS: number | null;
 }
 
-export interface PaceSeries {
+interface PaceSeries {
   from: DayKey;
   to: DayKey;
   span: number;

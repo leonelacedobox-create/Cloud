@@ -5,7 +5,7 @@ import { buildTimeline, doneUntil, type Step } from './timeline';
 export type HiitMove = 'mix' | 'work' | 'burpees' | 'jacks' | 'climbers' | 'knees' | 'squats';
 export const HIIT_MOVES: readonly HiitMove[] = ['mix', 'work', 'burpees', 'jacks', 'climbers', 'knees', 'squats'];
 /** Mixto: rota estos movimientos en cada intervalo. */
-export const MIX: readonly MoveId[] = ['jacks', 'climbers', 'squats', 'burpees', 'knees', 'skaters'];
+const MIX: readonly MoveId[] = ['jacks', 'climbers', 'squats', 'burpees', 'knees', 'skaters'];
 
 export const hiitMoveLabel = (m: HiitMove) => (m === 'mix' ? 'Mixto' : m === 'work' ? 'Libre' : MOVES[m].label);
 

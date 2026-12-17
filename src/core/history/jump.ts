@@ -2,7 +2,7 @@
 import { addDays, parseDayKey, type DayKey } from '@/core/time/dates';
 import { WEEKDAY_NAMES } from './month';
 
-export type JumpPreset = 'today' | 'yesterday' | 'week' | 'month' | 'start';
+type JumpPreset = 'today' | 'yesterday' | 'week' | 'month' | 'start';
 
 export const JUMP_PRESETS: readonly { id: JumpPreset; label: string; aria: string }[] = [
   { id: 'today', label: 'Hoy', aria: 'Ir a hoy' },
@@ -47,9 +47,9 @@ function valid(y: number, m: number, d: number): DayKey | null {
 
 const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-export const JUMP_HINT = 'Probá «ayer», «3/11», «hace 10» o «lunes».';
+const JUMP_HINT = 'Probá «ayer», «3/11», «hace 10» o «lunes».';
 
-export type JumpParse = { day: DayKey } | { error: string };
+type JumpParse = { day: DayKey } | { error: string };
 
 /**
  * Lee una fecha escrita a mano, siempre hacia atrás desde hoy:

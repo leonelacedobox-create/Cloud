@@ -5,16 +5,16 @@
  */
 export type RouteIssue = 'short' | 'vehicle' | 'gaps' | 'quality';
 
-export const SHORT_M = 300;
+const SHORT_M = 300;
 /** 10 s sostenidos a más de esto (32 km/h) no se corren. */
-export const VEHICLE_MAX_MS = 9;
+const VEHICLE_MAX_MS = 9;
 /** Promedio de más de 23 km/h: récord mundial de maratón es ~21. */
-export const VEHICLE_AVG_MS = 6.5;
+const VEHICLE_AVG_MS = 6.5;
 /** Huecos sin lecturas de más de esto cuentan como hueco. */
-export const GAP_MS = 20_000;
-export const QUALITY_MIN = 60;
+const GAP_MS = 20_000;
+const QUALITY_MIN = 60;
 
-export interface RouteFacts {
+interface RouteFacts {
   distanceM: number;
   activeMs: number;
   maxSpeedMs: number;

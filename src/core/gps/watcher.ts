@@ -1,6 +1,6 @@
 import { fromPosition, type GeoFix } from './types';
 
-export type GpsSupport = 'ok' | 'unsupported' | 'insecure';
+type GpsSupport = 'ok' | 'unsupported' | 'insecure';
 
 /** El GPS del navegador exige HTTPS (o localhost). */
 export function gpsSupport(): GpsSupport {
@@ -11,13 +11,13 @@ export function gpsSupport(): GpsSupport {
 
 export type GpsErrorKind = 'denied' | 'unavailable' | 'timeout';
 
-export function errorKind(e: GeolocationPositionError): GpsErrorKind {
+function errorKind(e: GeolocationPositionError): GpsErrorKind {
   if (e.code === e.PERMISSION_DENIED) return 'denied';
   if (e.code === e.TIMEOUT) return 'timeout';
   return 'unavailable';
 }
 
-export interface WatchOptions {
+interface WatchOptions {
   highAccuracy: boolean;
 }
 

@@ -14,8 +14,6 @@ import { useWeighStatus } from '@/state/weighIn';
 import { weightAt, weightsStore } from '@/state/weights';
 import { dec, int, pct } from '@/core/format/number';
 
-const n1 = (v: number) => dec(v);
-const n2 = (v: number) => dec(v, 2);
 
 function Cell({ k, v, tone = 'text-ink' }: { k: string; v: string; tone?: string }) {
   return (
@@ -72,17 +70,17 @@ export function NoMercyHud({ m }: { m: MissionView }) {
         )}
       </ol>
       <dl className="mt-3 grid grid-cols-3 gap-x-3">
-        <Cell k="Peso" v={n1(m.currentKg)} />
-        <Cell k="Falta" v={n1(Math.max(0, m.currentKg - m.profile.targetWeight))} />
-        <Cell k="Desvío" v={`${m.deviationKg > 0 ? '+' : ''}${n2(m.deviationKg)}`} tone={m.deviationKg > 0.1 ? 'text-alert' : 'text-ok'} />
+        <Cell k="Peso" v={dec(m.currentKg)} />
+        <Cell k="Falta" v={dec(Math.max(0, m.currentKg - m.profile.targetWeight))} />
+        <Cell k="Desvío" v={`${m.deviationKg > 0 ? '+' : ''}${dec(m.deviationKg, 2)}`} tone={m.deviationKg > 0.1 ? 'text-alert' : 'text-ok'} />
         <Cell k="Kcal libres" v={left === null ? '—' : int(left)} tone={left !== null && left < 0 ? 'text-alert' : 'text-ink'} />
-        <Cell k="Km hoy" v={n1(act.km)} tone={t.trained ? 'text-ok' : 'text-alert'} />
-        <Cell k="Agua L" v={`${n1(log.waterMl / 1000)}/${n1(goal / 1000)}`} tone={log.waterMl >= goal ? 'text-ok' : 'text-ink'} />
+        <Cell k="Km hoy" v={dec(act.km)} tone={t.trained ? 'text-ok' : 'text-alert'} />
+        <Cell k="Agua L" v={`${dec(log.waterMl / 1000)}/${dec(goal / 1000)}`} tone={log.waterMl >= goal ? 'text-ok' : 'text-ink'} />
         <Cell k="Racha" v={String(d.streak.current)} tone={d.streak.current ? 'text-ok' : 'text-alert'} />
         <Cell k="ID" v={idx === null ? '—' : pct(idx)} />
-        <Cell k="Deuda km" v={n1(debt)} tone={debt > 0 ? 'text-alert' : 'text-ok'} />
+        <Cell k="Deuda km" v={dec(debt)} tone={debt > 0 ? 'text-alert' : 'text-ok'} />
         <Cell k="Días" v={String(m.plan.daysLeft)} />
-        <Cell k="Kg/día" v={m.plan.daysLeft ? n2(m.plan.kgToLose / m.plan.daysLeft) : '—'} />
+        <Cell k="Kg/día" v={m.plan.daysLeft ? dec(m.plan.kgToLose / m.plan.daysLeft, 2) : '—'} />
         <Cell k="Kcal déf." v={Number.isFinite(m.plan.dailyDeficitKcal) ? String(Math.round(m.plan.dailyDeficitKcal)) : '∞'} />
       </dl>
     </section>

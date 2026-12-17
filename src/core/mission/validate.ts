@@ -1,9 +1,9 @@
 import { addDays, daysBetween, isDayKey, type DayKey } from '@/core/time/dates';
 
-export const WEIGHT_MIN = 30;
-export const WEIGHT_MAX = 350;
+const WEIGHT_MIN = 30;
+const WEIGHT_MAX = 350;
 /** Ventana mínima: menos de 7 días no es una misión, es un capricho. */
-export const MIN_MISSION_DAYS = 7;
+const MIN_MISSION_DAYS = 7;
 
 export function validateWeight(kg: number | null): string | null {
   if (kg === null) return 'Número inválido.';

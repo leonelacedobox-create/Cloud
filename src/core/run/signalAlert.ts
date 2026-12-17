@@ -12,7 +12,7 @@ export interface SignalWatch {
 
 export const NO_LOSS: SignalWatch = { lostSince: null, alerted: false };
 
-export interface SignalInput {
+interface SignalInput {
   now: number;
   /** momento de la última lectura (null: ninguna) */
   lastFixT: number | null;

@@ -3,7 +3,7 @@ export type DayKey = string;
 
 const p2 = (n: number) => String(n).padStart(2, '0');
 
-export const MS_DAY = 86_400_000;
+const MS_DAY = 86_400_000;
 
 export function dayKey(d: Date = new Date()): DayKey {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;

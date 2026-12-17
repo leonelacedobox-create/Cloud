@@ -2,12 +2,12 @@ import { addDays, type DayKey } from '@/core/time/dates';
 import type { Exercise, StrengthSet } from './strength';
 
 export type RetoMode = 'pushups' | 'squats' | 'both';
-export const RETO_MODES: readonly RetoMode[] = ['pushups', 'squats', 'both'];
+const RETO_MODES: readonly RetoMode[] = ['pushups', 'squats', 'both'];
 export const isRetoMode = (v: unknown): v is RetoMode => RETO_MODES.includes(v as RetoMode);
 export const RETO_TARGET = 100;
 /** Ventana del día en la que se reparte el reto (para el «deberías llevar»). */
-export const RETO_FROM_H = 8;
-export const RETO_TO_H = 22;
+const RETO_FROM_H = 8;
+const RETO_TO_H = 22;
 
 export const retoExercises = (m: RetoMode): Exercise[] => (m === 'both' ? ['pushups', 'squats'] : [m]);
 
@@ -22,7 +22,7 @@ export const retoDone = (sets: readonly StrengthSet[], day: DayKey, m: RetoMode)
   return retoExercises(m).every((ex) => r[ex as 'pushups' | 'squats'] >= RETO_TARGET);
 };
 
-export interface RetoStreak {
+interface RetoStreak {
   current: number;
   best: number;
   todayDone: boolean;
@@ -55,7 +55,7 @@ export function retoExpected(now: Date): number {
   return Math.round(RETO_TARGET * f);
 }
 
-export type RetoDayStatus = 'done' | 'partial' | 'none' | 'off';
+type RetoDayStatus = 'done' | 'partial' | 'none' | 'off';
 
 /** Últimos 7 días (el más viejo primero). */
 export function retoWeek(sets: readonly StrengthSet[], today: DayKey, m: RetoMode, from: DayKey): { day: DayKey; status: RetoDayStatus }[] {

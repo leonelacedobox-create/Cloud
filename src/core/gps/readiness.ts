@@ -3,7 +3,7 @@ import { int } from '@/core/format/number';
  * ¿Se puede largar? La precisión de UNA lectura no alcanza: el primer fix suele venir de antenas o wifi y miente.
  * Se exige una racha de lecturas buenas seguidas y que la última sea fresca.
  */
-export type Readiness = 'off' | 'none' | 'stale' | 'poor' | 'settling' | 'ready';
+type Readiness = 'off' | 'none' | 'stale' | 'poor' | 'settling' | 'ready';
 
 /** Radio máximo (m) para largar: por encima se pierden metros en cada curva. */
 export const READY_ACC_M = 20;
@@ -12,7 +12,7 @@ export const READY_STREAK = 3;
 /** Una lectura más vieja que esto ya no dice dónde estás. */
 export const STALE_S = 10;
 
-export interface ReadinessInput {
+interface ReadinessInput {
   /** GPS encendido (la pantalla lo pidió y no hay bloqueo). */
   on: boolean;
   acc: number | null;

@@ -1,11 +1,11 @@
 /** Relación cintura/altura (WHtR): la cintura tiene que medir menos de la mitad de tu altura. */
-export type WhtrBand = 'low' | 'healthy' | 'risk' | 'high';
+type WhtrBand = 'low' | 'healthy' | 'risk' | 'high';
 
 export const WHTR_TARGET = 0.5;
 export const WHTR_HIGH = 0.6;
 export const WHTR_LOW = 0.4;
 
-export interface Whtr {
+interface Whtr {
   ratio: number;
   band: WhtrBand;
   /** cm de cintura que sobran para llegar a 0,5 (0 si ya está) */

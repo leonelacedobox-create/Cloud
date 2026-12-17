@@ -1,11 +1,11 @@
 import { RUN_KCAL_KG_KM, WALK_KCAL_KG_KM, WALK_SPEED_MS } from './calories';
 
 /** Más rápido que esto no es un plan, es una fantasía. */
-export const FASTEST_PACE_S = 180;
+const FASTEST_PACE_S = 180;
 /** Ritmo desde el que se cuenta como caminata (8:20/km = 2 m/s). */
-export const WALK_PACE_S = Math.round(1000 / WALK_SPEED_MS);
+const WALK_PACE_S = Math.round(1000 / WALK_SPEED_MS);
 
-export type KcalPlan =
+type KcalPlan =
   | { mode: 'run'; km: number; paceS: number }
   /** el tiempo sobra: trotando suave (8:20) se cumple antes */
   | { mode: 'easy'; km: number; paceS: number; minutes: number }

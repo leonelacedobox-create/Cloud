@@ -29,11 +29,10 @@ interface Tile {
   sub: string;
   tone: Tone;
 }
-const n1 = (v: number) => dec(v);
 const LOAD_SHORT = { building: 'Midiendo', low: 'Aflojando', ok: 'En zona', caution: 'Alta', overload: 'Sobrecarga' } as const;
 
 /** Salta al módulo de la casilla (o a la tarjeta de misión). */
-export function jumpTo(id: TileId) {
+function jumpTo(id: TileId) {
   const mod = TILE_MODULE[id];
   const el = document.getElementById(mod ? `hud-mod-${mod}` : 'hud-mission');
   if (!el || !el.firstElementChild) return false;
@@ -69,14 +68,14 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
       }
       case 'deviation': {
         const v = m.deviationKg;
-        return { value: `${v > 0.05 ? '+' : v < -0.05 ? '−' : ''}${n1(Math.abs(v))}`, unit: 'kg', sub: v > 0.05 ? 'sobre la curva' : 'en la curva', tone: v > 0.05 ? 'alert' : 'ok' };
+        return { value: `${v > 0.05 ? '+' : v < -0.05 ? '−' : ''}${dec(Math.abs(v))}`, unit: 'kg', sub: v > 0.05 ? 'sobre la curva' : 'en la curva', tone: v > 0.05 ? 'alert' : 'ok' };
       }
       case 'weight':
-        return { value: n1(m.currentKg), unit: 'kg', sub: m.weighedToday ? 'pesado hoy' : 'sin pesaje hoy', tone: m.weighedToday ? 'ok' : 'active' };
+        return { value: dec(m.currentKg), unit: 'kg', sub: m.weighedToday ? 'pesado hoy' : 'sin pesaje hoy', tone: m.weighedToday ? 'ok' : 'active' };
       case 'left': {
         const left = Math.max(0, m.currentKg - m.profile.targetWeight);
         const total = Math.max(0.1, m.profile.startWeight - m.profile.targetWeight);
-        return left ? { value: n1(left), unit: 'kg', sub: `${pct(Math.min(100, Math.max(0, (1 - left / total) * 100)))} hecho`, tone: 'active' } : { value: '✔', sub: 'objetivo', tone: 'ok' };
+        return left ? { value: dec(left), unit: 'kg', sub: `${pct(Math.min(100, Math.max(0, (1 - left / total) * 100)))} hecho`, tone: 'active' } : { value: '✔', sub: 'objetivo', tone: 'ok' };
       }
       case 'streak': {
         const s = d?.streak;
@@ -87,11 +86,11 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
         const from = weekStart(today);
         const km = runs.reduce((a, r) => a + (r.date >= from && r.date <= today ? r.distanceM : 0), 0) / 1000;
         const goal = plan?.kmPlan;
-        return { value: n1(km), unit: 'km', sub: goal ? `de ${int(goal)}` : 'esta semana', tone: goal ? (km >= goal * 0.8 ? 'ok' : 'active') : 'ok' };
+        return { value: dec(km), unit: 'km', sub: goal ? `de ${int(goal)}` : 'esta semana', tone: goal ? (km >= goal * 0.8 ? 'ok' : 'active') : 'ok' };
       }
       case 'water': {
         const goal = waterGoalMl(m.currentKg);
-        return { value: n1(log.waterMl / 1000), unit: 'L', sub: `de ${n1(goal / 1000)}`, tone: log.waterMl >= goal ? 'ok' : 'active' };
+        return { value: dec(log.waterMl / 1000), unit: 'L', sub: `de ${dec(goal / 1000)}`, tone: log.waterMl >= goal ? 'ok' : 'active' };
       }
       case 'steps': {
         const s = log.steps ?? 0;

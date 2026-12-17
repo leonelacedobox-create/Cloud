@@ -2,8 +2,8 @@ import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
 
 export const KCAL_PER_KG = 7700;
 /** Diferencia teórico vs. real (kg) a partir de la cual se interpreta. */
-export const BAL_GAP_KG = 0.8;
-export const BAL_MIN_LOGGED = 10;
+const BAL_GAP_KG = 0.8;
+const BAL_MIN_LOGGED = 10;
 
 export interface EnergyDay {
   day: DayKey;

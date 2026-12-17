@@ -1,7 +1,7 @@
 import { haversine } from '@/core/gps/geo';
 import type { GeoFix } from '@/core/gps/types';
 
-export interface AutoPauseCfg {
+interface AutoPauseCfg {
   /** por debajo: frenado (m/s). 0.9 m/s ≈ 3.2 km/h */
   stopSpeed: number;
   /** por encima: en movimiento otra vez (m/s). 1.6 m/s ≈ 5.8 km/h */
@@ -10,7 +10,7 @@ export interface AutoPauseCfg {
   goAfterMs: number;
 }
 
-export const DEFAULT_AUTOPAUSE: AutoPauseCfg = { stopSpeed: 0.9, goSpeed: 1.6, stopAfterMs: 5000, goAfterMs: 2000 };
+const DEFAULT_AUTOPAUSE: AutoPauseCfg = { stopSpeed: 0.9, goSpeed: 1.6, stopAfterMs: 5000, goAfterMs: 2000 };
 
 export interface Detector {
   window: GeoFix[]; // lecturas crudas recientes (≤ 10 s)
@@ -33,7 +33,7 @@ export function speedEstimate(w: readonly GeoFix[]): number | null {
   return dt >= 3 ? haversine(a, b) / dt : null;
 }
 
-export type AutoAction = { type: 'pause' | 'resume'; at: number } | null;
+type AutoAction = { type: 'pause' | 'resume'; at: number } | null;
 
 /**
  * Procesa una lectura. `mode` = 'running' (puede auto-pausar) o 'auto' (auto-pausado: puede reanudar).

@@ -1,5 +1,5 @@
 /** Rango táctico: se exige AMBAS condiciones (kg perdidos y km acumulados). */
-export interface Rank {
+interface Rank {
   id: string;
   name: string;
   kg: number;
@@ -18,7 +18,7 @@ export const RANKS: readonly Rank[] = [
   { id: 'leyenda', name: 'Leyenda', kg: 30, km: 600, motto: 'Rango máximo. Mantenelo.' },
 ];
 
-export interface RankStatus {
+interface RankStatus {
   index: number;
   rank: Rank;
   next: Rank | null;

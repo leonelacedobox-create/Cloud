@@ -1,6 +1,6 @@
 import { lossRate } from './deviation';
 
-export interface StatusSummary {
+interface StatusSummary {
   currentKg: number;
   /** cambio contra el pesaje anterior */
   lastDelta: number | null;
@@ -16,7 +16,7 @@ export interface StatusSummary {
 }
 
 /** Ritmo exigido por encima del cual el plan es agresivo. */
-export const AGGRESSIVE_KG_WEEK = 1;
+const AGGRESSIVE_KG_WEEK = 1;
 
 interface Point {
   date: string;

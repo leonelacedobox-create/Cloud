@@ -3,7 +3,7 @@ import { swLabel, UPDATE_CHECK_MS } from '@/core/pwa/update';
 import { flushAllStores } from '@/core/storage/persisted';
 import { createStore } from '@/core/store/store';
 
-export interface PwaState {
+interface PwaState {
   /** hay un SW controlando la página (modo offline activo) */
   offlineReady: boolean;
   /** versión del SW activo */

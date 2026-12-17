@@ -4,7 +4,7 @@ import type { LoadLevel } from './load';
 
 /** Lo que toca cada día. La semana va de lunes a domingo. */
 export type PlanKind = 'run' | 'long' | 'strength' | 'hiit' | 'activeRest';
-export const PLAN_KINDS: readonly PlanKind[] = ['run', 'long', 'strength', 'hiit', 'activeRest'];
+const PLAN_KINDS: readonly PlanKind[] = ['run', 'long', 'strength', 'hiit', 'activeRest'];
 
 export const PLAN_LABEL: Record<PlanKind, string> = {
   run: 'Carrera',
@@ -121,9 +121,9 @@ export function parseWeekPlan(v: unknown): WeekPlan | null {
 }
 
 /** Qué tan importante es cada sesión: al reprogramar, lo fallado pisa lo menos importante que quede. */
-export const PRIORITY: Record<PlanKind, number> = { long: 5, run: 4, strength: 3, hiit: 2, activeRest: 1 };
+const PRIORITY: Record<PlanKind, number> = { long: 5, run: 4, strength: 3, hiit: 2, activeRest: 1 };
 /** Lo que se posterga se paga con interés: +10 % de km. */
-export const INTEREST = 1.1;
+const INTEREST = 1.1;
 
 export type Reschedule =
   | { ok: true; plan: WeekPlan; to: DayKey; replaced: PlanKind; km?: number }

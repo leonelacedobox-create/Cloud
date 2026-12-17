@@ -3,7 +3,7 @@ import type { DayKey } from '@/core/time/dates';
 
 export type Exercise = 'pushups' | 'situps' | 'squats' | 'plank';
 
-export interface ExerciseDef {
+interface ExerciseDef {
   label: string;
   short: string;
   mode: 'reps' | 'time';
@@ -37,7 +37,7 @@ export const STRENGTH_MIN_EQ = 100;
 export const REST_S = 60;
 export const MAX_AMOUNT = { reps: 500, time: 1800 } as const;
 
-export const secondsOf = (ex: Exercise, amount: number) => (EXERCISES[ex].mode === 'time' ? amount : amount * EXERCISES[ex].secPerRep);
+const secondsOf = (ex: Exercise, amount: number) => (EXERCISES[ex].mode === 'time' ? amount : amount * EXERCISES[ex].secPerRep);
 
 /** kcal = MET × kg × horas. */
 export const setKcal = (ex: Exercise, amount: number, kg: number) => (EXERCISES[ex].met * kg * secondsOf(ex, amount)) / 3600;

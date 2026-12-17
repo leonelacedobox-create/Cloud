@@ -5,7 +5,7 @@ export const KCAL_KG = 7700;
 /** kcal por km corrido (misma fórmula que las carreras). */
 export const kcalPerKm = (kg: number) => kg * 1.036;
 
-export interface ScenarioBase {
+interface ScenarioBase {
   /** peso de partida (suavizado si hay recta) */
   kg: number;
   /** kg/día medidos (negativo = bajando); 0 si no hay datos */
@@ -22,7 +22,7 @@ export function scenarioBase(p: Prediction, currentKg: number): ScenarioBase {
 /** kcal/día extra de un escenario: comer menos + correr más km por semana. */
 export const extraKcalDay = (lessKcal: number, moreKmWeek: number, kg: number) => lessKcal + (moreKmWeek * kcalPerKm(kg)) / 7;
 
-export type ScenarioResult = { kind: 'never' } | { kind: 'eta'; days: number; date: DayKey; vsDeadline: number; slope: number };
+type ScenarioResult = { kind: 'never' } | { kind: 'eta'; days: number; date: DayKey; vsDeadline: number; slope: number };
 
 /** Nueva fecha de llegada sumando un déficit extra al ritmo medido. */
 export function scenarioEta(b: ScenarioBase, targetKg: number, deadline: DayKey, today: DayKey, extraKcal: number): ScenarioResult {

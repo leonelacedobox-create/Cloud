@@ -21,7 +21,6 @@ export function dec(n: number, d = 1): string {
   return `${neg ? '−' : ''}${i.replace(/\B(?=(\d{3})+(?!\d))/g, '.')}${f ? `,${f}` : ''}`;
 }
 
-export const kg = (n: number, d = 1) => `${dec(n, d)} KG`;
 
 export const signed = (n: number, d = 1) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${dec(Math.abs(n), d)}`;
 

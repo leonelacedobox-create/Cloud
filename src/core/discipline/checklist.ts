@@ -3,7 +3,7 @@ import { dec, hm } from '@/core/format/number';
 export const waterGoalMl = (kg: number) => Math.round((kg * 35) / 250) * 250;
 export const SLEEP_MIN_H = 7;
 
-export interface ChecklistInput {
+interface ChecklistInput {
   waterMl: number;
   waterGoalMl: number;
   trained: boolean;
@@ -11,7 +11,7 @@ export interface ChecklistInput {
   sleepH: number | null;
 }
 
-export interface ChecklistItem {
+interface ChecklistItem {
   id: 'water' | 'train' | 'deficit' | 'sleep';
   label: string;
   done: boolean;

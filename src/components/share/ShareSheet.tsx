@@ -16,7 +16,7 @@ interface Props {
 }
 
 /** Nombre de archivo por formato: la historia lleva sufijo para no pisar al post. */
-export const cardFileName = (base: string, f: CardFormat) => (f === 'story' ? base.replace(/\.png$/, '-historia.png') : base);
+const cardFileName = (base: string, f: CardFormat) => (f === 'story' ? base.replace(/\.png$/, '-historia.png') : base);
 
 /** Genera la tarjeta PNG (post 4:5 o historia 9:16, con el tema activo), la muestra y permite compartirla o descargarla. */
 export function ShareSheet({ open, onClose, spec, filename, title }: Props) {

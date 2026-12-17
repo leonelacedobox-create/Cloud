@@ -15,7 +15,7 @@ export function dismiss(id: string) {
   noticesStore.set((l) => dropNotice(l, id));
 }
 
-export interface NotifyInput {
+interface NotifyInput {
   tone: NoticeTone;
   title: string;
   body?: string;

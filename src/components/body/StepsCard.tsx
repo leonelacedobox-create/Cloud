@@ -13,7 +13,6 @@ import { setSetting, settingsStore } from '@/state/settings';
 import { dec, int } from '@/core/format/number';
 
 const GOALS = STEP_GOALS.map((g) => ({ value: String(g) as `${StepGoal}`, label: `${g / 1000}k` }));
-const fmt = int;
 
 /** Pasos del día: carga rápida o el total del podómetro. 10.000 cuentan como día entrenado. */
 export function StepsCard({ kg }: { kg: number }) {
@@ -30,8 +29,8 @@ export function StepsCard({ kg }: { kg: number }) {
   const goalHit = steps >= stepGoal;
 
   const crossed = (before: number, after: number) => {
-    if (before < STEPS_TRAIN && after >= STEPS_TRAIN) notify({ tone: 'ok', title: `${fmt(STEPS_TRAIN)} pasos`, body: 'Cuenta como día entrenado.' });
-    else if (before < stepGoal && after >= stepGoal) notify({ tone: 'ok', title: 'Meta de pasos cumplida', body: `${fmt(after)} hoy.` });
+    if (before < STEPS_TRAIN && after >= STEPS_TRAIN) notify({ tone: 'ok', title: `${int(STEPS_TRAIN)} pasos`, body: 'Cuenta como día entrenado.' });
+    else if (before < stepGoal && after >= stepGoal) notify({ tone: 'ok', title: 'Meta de pasos cumplida', body: `${int(after)} hoy.` });
   };
   const add = (n: number) => {
     addSteps(n);
@@ -51,8 +50,8 @@ export function StepsCard({ kg }: { kg: number }) {
     <HudFrame label="Pasos · hoy" accent={goalHit ? 'ok' : trained ? 'ok' : steps ? 'active' : 'line'}>
       <div className="flex flex-wrap items-end justify-between gap-2" data-steps={steps}>
         <p className={`text-[2rem] font-black leading-none tabular-nums ${goalHit ? 'text-ok' : 'text-ink'}`}>
-          {fmt(steps)}
-          <span className="text-sm text-dim"> / {fmt(stepGoal)}</span>
+          {int(steps)}
+          <span className="text-sm text-dim"> / {int(stepGoal)}</span>
         </p>
         <Segmented label="Meta de pasos" value={String(stepGoal) as `${StepGoal}`} options={GOALS} onChange={(v) => setSetting('stepGoal', Number(v) as StepGoal)} />
       </div>
@@ -64,13 +63,13 @@ export function StepsCard({ kg }: { kg: number }) {
         {act.km > 0 ? ' (sin la carrera)' : ''} · <span className="text-dim">no suman al presupuesto</span>
       </p>
       <p className={`mt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${trained ? 'text-ok' : 'text-dim'}`}>
-        {trained ? '✔ Cuenta como día entrenado' : `Faltan ${fmt(STEPS_TRAIN - steps)} para el día entrenado`}
-        {avg7 !== null && <span className="font-normal text-dim"> · prom. 7 días {fmt(avg7)}</span>}
+        {trained ? '✔ Cuenta como día entrenado' : `Faltan ${int(STEPS_TRAIN - steps)} para el día entrenado`}
+        {avg7 !== null && <span className="font-normal text-dim"> · prom. 7 días {int(avg7)}</span>}
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {[500, 1000, 2500].map((n) => (
-          <button key={n} type="button" onClick={() => add(n)} aria-label={`Sumar ${fmt(n)} pasos`} className="min-h-11 border border-line text-xs font-bold tabular-nums text-ink active:bg-void">
-            +{fmt(n)}
+          <button key={n} type="button" onClick={() => add(n)} aria-label={`Sumar ${int(n)} pasos`} className="min-h-11 border border-line text-xs font-bold tabular-nums text-ink active:bg-void">
+            +{int(n)}
           </button>
         ))}
       </div>

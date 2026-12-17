@@ -8,7 +8,7 @@ import { activityOn } from './exercise';
 import { factsFor, missionStartDay, type Discipline } from './ledger';
 import { weightAt } from './weights';
 
-export interface DayReport {
+interface DayReport {
   day: DayKey;
   report: FieldReport;
   streak: number;

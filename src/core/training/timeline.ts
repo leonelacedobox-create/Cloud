@@ -13,7 +13,7 @@ export interface Step {
   cut?: boolean;
 }
 
-export interface Timeline {
+interface Timeline {
   steps: readonly Step[];
   /** inicio de cada paso en ms desde el arranque */
   starts: readonly number[];

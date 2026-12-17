@@ -14,7 +14,7 @@ export interface WeekBar {
   met: boolean;
 }
 
-export interface WeeklyVolume {
+interface WeeklyVolume {
   weeks: WeekBar[];
   /** promedio de las semanas completas mostradas */
   avgKm: number;

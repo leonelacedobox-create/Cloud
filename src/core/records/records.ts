@@ -3,17 +3,17 @@ import { addDays, weekStart, type DayKey } from '@/core/time/dates';
 
 export type RunRecordKind = 'best1k' | 'best5k' | 'longest' | 'bestPace';
 
-export interface RunPR {
+interface RunPR {
   kind: RunRecordKind;
   value: number; // ms (1k/5k), m (longest), s/km (pace)
   runId: string;
   date: DayKey;
 }
 
-export type RunPRs = Record<RunRecordKind, RunPR | null>;
+type RunPRs = Record<RunRecordKind, RunPR | null>;
 
 /** Ritmo medio récord sólo cuenta en carreras de al menos 3 km. */
-export const PACE_MIN_M = 3000;
+const PACE_MIN_M = 3000;
 
 type Pick = { kind: RunRecordKind; get: (r: RunRecord) => number | null; better: (a: number, b: number) => boolean };
 
@@ -63,7 +63,7 @@ export function brokenBy(runs: readonly RunRecord[], runId: string): Broken[] {
 export const heldBy = (prs: RunPRs, runId: string): RunRecordKind[] =>
   (Object.values(prs).filter((p) => p && p.runId === runId) as RunPR[]).map((p) => p.kind);
 
-export interface WeekLoss {
+interface WeekLoss {
   kg: number;
   from: DayKey; // lunes
   to: DayKey; // domingo

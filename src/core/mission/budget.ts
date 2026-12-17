@@ -1,4 +1,4 @@
-export interface DayBudget {
+interface DayBudget {
   limit: number; // límite estricto de ingesta
   burned: number; // kcal de entrenamiento del día
   eaten: number;

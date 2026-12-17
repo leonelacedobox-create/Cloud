@@ -17,7 +17,7 @@ export const ZONE_LABEL: Record<PainZone, string> = {
   other: 'Otra',
 };
 /** Zonas que la carrera castiga: con dolor fuerte acá, no se corre. */
-export const RUN_ZONES: ReadonlySet<PainZone> = new Set(['foot', 'ankle', 'shin', 'calf', 'knee', 'hamstring', 'quad', 'hip']);
+const RUN_ZONES: ReadonlySet<PainZone> = new Set(['foot', 'ankle', 'shin', 'calf', 'knee', 'hamstring', 'quad', 'hip']);
 /** Zonas sin lado. */
 export const MIDLINE: ReadonlySet<PainZone> = new Set(['back', 'other']);
 
@@ -35,7 +35,7 @@ export interface PainEntry {
   note?: string;
 }
 
-export const isPainZone = (v: unknown): v is PainZone => typeof v === 'string' && (PAIN_ZONES as readonly string[]).includes(v);
+const isPainZone = (v: unknown): v is PainZone => typeof v === 'string' && (PAIN_ZONES as readonly string[]).includes(v);
 const isSide = (v: unknown): v is Side => v === 'l' || v === 'r' || v === 'both';
 
 export function parsePain(v: unknown): PainEntry | null {
@@ -59,15 +59,15 @@ export const PAIN_FROM = 4;
 /** Con esto no se entrena la zona. */
 export const SEVERE = 7;
 /** Días que una zona sigue «activa» desde el último registro. */
-export const ACTIVE_DAYS = 3;
+const ACTIVE_DAYS = 3;
 /** Registros en los últimos 7 días que la vuelven persistente. */
-export const PERSIST_N = 3;
+const PERSIST_N = 3;
 
 export const levelWord = (l: number) => (l === 0 ? 'Sin dolor' : l < PAIN_FROM ? 'Molestia' : l < SEVERE ? 'Dolor' : 'Dolor fuerte');
 
 /** Clave de zona + lado: la rodilla izquierda y la derecha son dos historias. */
 export const zoneKey = (e: Pick<PainEntry, 'zone' | 'side'>) => `${e.zone}${e.side && e.side !== 'both' ? `:${e.side}` : ''}`;
-export const zoneName = (e: Pick<PainEntry, 'zone' | 'side'>) => `${ZONE_LABEL[e.zone]}${e.side && e.side !== 'both' ? ` ${e.side === 'l' ? 'izq.' : 'der.'}` : ''}`;
+const zoneName = (e: Pick<PainEntry, 'zone' | 'side'>) => `${ZONE_LABEL[e.zone]}${e.side && e.side !== 'both' ? ` ${e.side === 'l' ? 'izq.' : 'der.'}` : ''}`;
 
 export interface ZoneStatus {
   key: string;

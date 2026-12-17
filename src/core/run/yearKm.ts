@@ -2,7 +2,7 @@ import type { DayKey } from '@/core/time/dates';
 
 type RunLike = { date: DayKey; distanceM: number };
 
-export interface YearKm {
+interface YearKm {
   year: number;
   /** km por mes del año en curso (meses futuros en 0) */
   months: number[];

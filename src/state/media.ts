@@ -13,7 +13,7 @@ import { int } from '@/core/format/number';
 /** Fotos guardadas ahora. */
 export const storedPhotos = (): StoredPhoto[] => photoInventory({ photos: photosStore.get(), gallery: galleryStore.get() });
 
-export type RecompressOutcome = { ok: true; touched: number; before: number; after: number; failed: number } | { ok: false; error: string };
+type RecompressOutcome = { ok: true; touched: number; before: number; after: number; failed: number } | { ok: false; error: string };
 
 /** Escribe la versión nueva de cada foto en su lugar (sin tocar fecha ni id). */
 function put(p: StoredPhoto, u: string) {

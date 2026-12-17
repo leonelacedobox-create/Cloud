@@ -9,7 +9,7 @@ export interface IndexWindow {
   pct: number | null;
 }
 
-export interface DisciplineIndex {
+interface DisciplineIndex {
   /** desde el arranque de la misión */
   total: IndexWindow;
   /** últimos 30 días */
@@ -20,7 +20,7 @@ export interface DisciplineIndex {
   delta: number | null;
 }
 
-export type IndexTone = 'ok' | 'active' | 'alert' | 'line';
+type IndexTone = 'ok' | 'active' | 'alert' | 'line';
 
 /** ≥80 verde, ≥50 ámbar, menos rojo. Sin datos, neutro. */
 export const indexTone = (pct: number | null): IndexTone => (pct === null ? 'line' : pct >= 80 ? 'ok' : pct >= 50 ? 'active' : 'alert');

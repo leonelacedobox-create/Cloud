@@ -6,17 +6,17 @@ import { SLEEP_GOAL_H } from './sleep';
  * Sueño contra rendimiento: el ritmo de cada carrera se compara con TU ritmo medio de los 28 días previos
  * (así la mejora de forma no se confunde con el sueño) y se agrupa por cuánto dormiste la noche anterior.
  */
-export const PERF_WINDOW_DAYS = 90;
-export const BASE_DAYS = 28;
-export const PACE_MIN_M = 2000;
+const PERF_WINDOW_DAYS = 90;
+const BASE_DAYS = 28;
+const PACE_MIN_M = 2000;
 export const MIN_PAIRS = 5;
 
 export type Bucket = 'short' | 'mid' | 'good';
-export const BUCKETS: readonly Bucket[] = ['short', 'mid', 'good'];
+const BUCKETS: readonly Bucket[] = ['short', 'mid', 'good'];
 export const BUCKET_LABEL: Record<Bucket, string> = { short: '< 6 h', mid: '6–7 h', good: `≥ ${SLEEP_GOAL_H} h` };
 export const bucketOf = (h: number): Bucket => (h < 6 ? 'short' : h < SLEEP_GOAL_H ? 'mid' : 'good');
 
-export interface Pair {
+interface Pair {
   day: DayKey;
   h: number;
   /** segundos por km más rápido que tu media (negativo = más lento) */
@@ -35,7 +35,7 @@ export interface BucketStat {
   gainS: number | null;
 }
 
-export interface SleepPerf {
+interface SleepPerf {
   pairs: Pair[];
   buckets: BucketStat[];
   /** correlación de Pearson horas ↔ ganancia (null con menos de MIN_PAIRS) */

@@ -43,7 +43,7 @@ export const EXCUSE_MAX = 140;
 
 export type DaysState = Record<DayKey, DayLog>;
 
-export const emptyDay = (): DayLog => ({ food: [], waterMl: 0, sleepH: null, checks: {} });
+const emptyDay = (): DayLog => ({ food: [], waterMl: 0, sleepH: null, checks: {} });
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -92,7 +92,7 @@ export const daysStore = createPersistedStore<DaysState>({
 
 export const getDay = (s: DaysState, k: DayKey): DayLog => s[k] ?? emptyDay();
 
-export function updateDay(k: DayKey, fn: (d: DayLog) => DayLog) {
+function updateDay(k: DayKey, fn: (d: DayLog) => DayLog) {
   daysStore.set((s) => ({ ...s, [k]: fn(getDay(s, k)) }));
 }
 

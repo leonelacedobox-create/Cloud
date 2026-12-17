@@ -1,7 +1,7 @@
 import { addDays, type DayKey } from '@/core/time/dates';
 import type { DayVerdict } from './verdict';
 
-export interface StreakInfo {
+interface StreakInfo {
   current: number;
   best: number;
   /** true si ayer se cortó (racha en 0, mostrar en rojo) */

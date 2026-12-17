@@ -1,20 +1,20 @@
 /** Lógica pura del service worker (testeable en node). Sin imports: se empaqueta aparte. */
 
-export type Route = 'shell' | 'asset' | 'tile' | 'pass';
+type Route = 'shell' | 'asset' | 'tile' | 'pass';
 
-export interface Req {
+interface Req {
   url: string;
   method: string;
   mode: string;
 }
 
 /** Teselas del mapa oscuro (CARTO). */
-export const TILE_HOST = /(^|\.)basemaps\.cartocdn\.com$/;
+const TILE_HOST = /(^|\.)basemaps\.cartocdn\.com$/;
 
-export const SHELL_PREFIX = 'dos-shell-';
+const SHELL_PREFIX = 'dos-shell-';
 export const TILE_CACHE = 'dos-tiles-v1';
 /** ~15 KB por tesela → ~18 MB como máximo. */
-export const MAX_TILES = 1200;
+const MAX_TILES = 1200;
 /** Recortar cada N teselas nuevas (no en cada una). */
 export const TRIM_EVERY = 25;
 

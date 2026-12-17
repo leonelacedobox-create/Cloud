@@ -96,6 +96,10 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Código muerto** (C2 v0.0.95): barrido con `npx knip` (configurado en `knip.json`, hoy da cero hallazgos). Se
+  borraron 7 funciones y constantes que nadie usaba, se sacó el `export` a ~190 nombres que solo se usan dentro de su
+  archivo (la interfaz pública de cada módulo es ahora la real) y se quitaron 23 envoltorios de formato que solo
+  llamaban a `dec`/`int`. Sin TODOs, `console.log` ni código comentado; todas las clases propias del CSS están en uso.
 - **Flujo completo en el celular** (C2 v0.0.94): prueba de punta a punta de un día real en Android (Pixel 5),
   iPhone 13 e iPhone SE emulados, con GPS falso y reloj simulado: alta con coma decimal → pesaje → comida por atajo →
   agua → carrera de 6 min con pausa → informe «Guardada» y en disco al instante → historial y calendario → serie de

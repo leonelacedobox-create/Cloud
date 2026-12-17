@@ -16,7 +16,7 @@ export const DEFAULT_FILTER: FilterConfig = { maxAccuracyM: 30, maxSpeedMs: 11, 
 
 export type RejectReason = 'accuracy' | 'stale' | 'speed' | 'jitter';
 
-export type Verdict = { accept: true; stepM: number } | { accept: false; reason: RejectReason; stepM: number };
+type Verdict = { accept: true; stepM: number } | { accept: false; reason: RejectReason; stepM: number };
 
 /** Decide si una lectura entra en la ruta, relativa al último punto aceptado. */
 export function evaluateFix(anchor: (LatLon & { t: number }) | null, f: GeoFix, cfg: FilterConfig = DEFAULT_FILTER): Verdict {

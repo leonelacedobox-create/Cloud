@@ -26,9 +26,9 @@ export const PRESETS: readonly { id: string; label: string; mg: number; stim?: b
 /** Tope diario de referencia para adultos sanos (EFSA / FDA). */
 export const DAILY_MAX_MG = 400;
 /** Toma única que ya conviene no superar. */
-export const SINGLE_MAX_MG = 200;
+const SINGLE_MAX_MG = 200;
 /** Vida media típica de la cafeína. */
-export const HALF_LIFE_H = 5;
+const HALF_LIFE_H = 5;
 /** A la hora de dormir, por encima de esto el sueño se resiente. */
 export const BED_MAX_MG = 50;
 export const MAX_DOSE_MG = 1000;

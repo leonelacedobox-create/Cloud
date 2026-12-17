@@ -14,7 +14,7 @@ import { uiStore } from './ui';
 import { weightsStore } from './weights';
 
 /** Arma la entrada de los parches con lo que hay en los stores. */
-export function patchInput(today: string = dayKey()): PatchInput | null {
+function patchInput(today: string = dayKey()): PatchInput | null {
   const p = profileStore.get();
   if (!p) return null;
   const ph = photosStore.get();
@@ -47,7 +47,7 @@ export function usePatches(today: string = dayKey()): PatchState[] {
  * Anuncia cada parche nuevo una sola vez (aviso + bitácora). La primera vez que corre, los que ya estaban
  * ganados se marcan sin una catarata de avisos: va uno solo con el total.
  */
-export function checkPatches(today: string = dayKey()): string[] {
+function checkPatches(today: string = dayKey()): string[] {
   const i = patchInput(today);
   if (!i) return [];
   const list = patches(i);

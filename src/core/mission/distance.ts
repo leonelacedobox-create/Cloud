@@ -2,7 +2,7 @@
 import { daysBetween, type DayKey } from '@/core/time/dates';
 import { kmToBurn } from './messages';
 
-export const KCAL_PER_KG = 7700;
+const KCAL_PER_KG = 7700;
 /** Con el último pesaje más viejo que esto, la distancia puede estar desactualizada. */
 export const STALE_WEIGH_DAYS = 4;
 

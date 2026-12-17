@@ -61,7 +61,7 @@ export function limitFor(day: DayKey, src: Sources): LimitBreakdown | null {
 }
 
 /** Día de recuperación acreditado: marcado, primero de su semana y con agua y movimiento suave. */
-export function recoveryOn(day: DayKey, src: Pick<Sources, 'days' | 'workouts'>, bodyKg: number, kmRun: number): boolean {
+function recoveryOn(day: DayKey, src: Pick<Sources, 'days' | 'workouts'>, bodyKg: number, kmRun: number): boolean {
   const log = getDay(src.days, day);
   if (!log.recovery) return false;
   return recoveryCredited({
@@ -118,7 +118,7 @@ export const ledgerStore = createPersistedStore<Record<DayKey, DayVerdict>>({
   },
 });
 
-export const REOPEN_DAYS = 7;
+const REOPEN_DAYS = 7;
 
 export const missionStartDay = (p: Profile) => dayKey(new Date(p.startDate));
 
@@ -155,7 +155,7 @@ export interface Discipline {
 // Memo compartido: varias tarjetas del HUD usan la misma disciplina por render.
 let memo: { k: readonly unknown[]; v: Discipline } | null = null;
 
-export function disciplineOf(today: DayKey, src: Sources, ledger: Record<DayKey, DayVerdict>): Discipline {
+function disciplineOf(today: DayKey, src: Sources, ledger: Record<DayKey, DayVerdict>): Discipline {
   const k = [today, src.profile, src.weights, src.days, src.runs, src.strength, src.workouts, src.shieldFrom ?? null, src.adjustFrom ?? null, ledger];
   if (memo && memo.k.length === k.length && k.every((x, i) => x === memo!.k[i])) return memo.v;
   const todayVerdict = evaluateDay(factsFor(today, src));

@@ -2,7 +2,7 @@ import { idealWeightAt, type TrajectoryInput } from '@/core/mission/trajectory';
 import { addDays, dayKey, daysBetween, parseDayKey, type DayKey } from '@/core/time/dates';
 
 export type ChartRange = 'mission' | 'recent';
-export const RECENT_DAYS = 30;
+const RECENT_DAYS = 30;
 
 export interface SeriesPoint {
   day: DayKey;
@@ -10,7 +10,7 @@ export interface SeriesPoint {
   kg: number;
 }
 
-export interface WeightSeries {
+interface WeightSeries {
   from: DayKey;
   to: DayKey;
   span: number; // días de la ventana (≥ 1)

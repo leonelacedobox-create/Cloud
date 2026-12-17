@@ -14,7 +14,7 @@ export const RUN_TAGS = [
 
 export type RunTag = (typeof RUN_TAGS)[number]['id'];
 const IDS = new Set<string>(RUN_TAGS.map((t) => t.id));
-export const isRunTag = (v: unknown): v is RunTag => typeof v === 'string' && IDS.has(v);
+const isRunTag = (v: unknown): v is RunTag => typeof v === 'string' && IDS.has(v);
 export const tagLabel = (id: RunTag) => RUN_TAGS.find((t) => t.id === id)!.label;
 
 /** Sin repetidos, en el orden de la lista. */
@@ -38,7 +38,7 @@ interface Pacey {
   tags?: readonly RunTag[];
 }
 
-export interface TagPace {
+interface TagPace {
   tag: RunTag;
   runs: number;
   paceS: number;

@@ -1,4 +1,4 @@
-export type KeyStyle = 'real' | 'ideal' | 'target' | 'trend' | 'dot' | 'forecast';
+type KeyStyle = 'real' | 'ideal' | 'target' | 'trend' | 'dot' | 'forecast';
 
 const STROKE: Record<Exclude<KeyStyle, 'dot'>, { color: string; dash?: string; w: number }> = {
   real: { color: 'var(--color-active)', w: 2 },

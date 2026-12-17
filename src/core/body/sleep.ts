@@ -9,7 +9,7 @@ export const isSleepQ = (v: unknown): v is SleepQ => v === 1 || v === 2 || v ===
 export const SLEEP_Q_LABEL: Record<SleepQ, string> = { 1: 'Pésima', 2: 'Mala', 3: 'Regular', 4: 'Buena', 5: 'Profunda' };
 
 export const SLEEP_GOAL_H = SLEEP_MIN_H;
-export const SLEEP_MAX_H = 16;
+const SLEEP_MAX_H = 16;
 /** 7,5 → «7:30». */
 export const fmtSleepH = hm;
 export const clampSleepH = (h: number) => Math.max(0, Math.min(SLEEP_MAX_H, Math.round(h * 4) / 4));
@@ -40,7 +40,7 @@ export function sleepScore(h: number, q: SleepQ | undefined): number {
   return Math.round(hp + qp);
 }
 
-export interface Night {
+interface Night {
   day: DayKey;
   h: number;
   q?: SleepQ;

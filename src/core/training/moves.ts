@@ -26,7 +26,7 @@ export type MoveId =
   | 'child'
   | 'work';
 
-export interface MoveDef {
+interface MoveDef {
   label: string;
   met: number;
   /** consigna corta que se lee en pantalla y se dice en voz alta */

@@ -1,7 +1,7 @@
 import { addDays, type DayKey } from '@/core/time/dates';
 import type { DayVerdict, FailReason } from './verdict';
 
-export interface ExcuseRow {
+interface ExcuseRow {
   day: DayKey;
   reasons: FailReason[];
   penaltyKm: number;
@@ -10,7 +10,7 @@ export interface ExcuseRow {
 }
 
 /** Días para atrás en los que se pide la excusa de un fallo sin escribir. */
-export const EXCUSE_WINDOW = 7;
+const EXCUSE_WINDOW = 7;
 
 /** Historial de días fallados (más reciente primero) con la excusa escrita, si hay. */
 export function excuseLog(ledger: Readonly<Record<DayKey, DayVerdict>>, noteOf: (d: DayKey) => string | undefined, start: DayKey, today: DayKey): ExcuseRow[] {

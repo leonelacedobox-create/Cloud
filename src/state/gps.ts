@@ -7,7 +7,7 @@ import { createStore } from '@/core/store/store';
 
 export type GpsStatus = 'off' | 'acquiring' | 'weak' | 'locked' | 'denied' | 'unavailable' | 'insecure' | 'unsupported';
 
-export interface GpsState {
+interface GpsState {
   status: GpsStatus;
   last: GeoFix | null;
   fixes: number;
@@ -21,7 +21,7 @@ export interface GpsState {
 }
 
 /** Precisión aceptable para correr. */
-export const GOOD_ACCURACY_M = 25;
+const GOOD_ACCURACY_M = 25;
 
 export const gpsStore = createStore<GpsState>({ status: 'off', last: null, fixes: 0, streak: 0, error: null, perm: 'unknown', since: null });
 
@@ -40,8 +40,8 @@ export const statusFor = (f: GeoFix): GpsStatus => (f.acc <= GOOD_ACCURACY_M ? '
  * Android puede dejar de entregar lecturas tras volver de segundo plano, y Safari tras bloquear la pantalla. Antes
  * quedaba «sin señal» hasta salir y volver a la pantalla, cosa imposible en plena carrera.
  */
-export const STALL_MS = 25_000;
-export const WATCHDOG_EVERY_MS = 5_000;
+const STALL_MS = 25_000;
+const WATCHDOG_EVERY_MS = 5_000;
 let lastRx = 0;
 /**
  * Hubo al menos una lectura desde que se encendió. Antes de la primera no se rearma: un arranque en frío puede
@@ -74,7 +74,7 @@ function startWatch() {
  * Rearma si está trabado. Nunca antes de la primera lectura, con el permiso denegado (no se insiste) ni con la app
  * oculta (ahí no hay lecturas).
  */
-export function checkStall(now = Date.now()): boolean {
+function checkStall(now = Date.now()): boolean {
   if (!stop || !delivered || gpsStore.get().status === 'denied') return false;
   if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
   if (now - lastRx < STALL_MS) return false;
@@ -180,7 +180,7 @@ export function readinessOf(s: GpsState, now: number) {
 }
 
 /** Plataforma para los pasos de ayuda (Android, iPhone, APK). */
-export const gpsPlatform = (): Platform => detectPlatform(typeof navigator === 'undefined' ? undefined : navigator, isNativeApp());
+const gpsPlatform = (): Platform => detectPlatform(typeof navigator === 'undefined' ? undefined : navigator, isNativeApp());
 
 /** Qué le pasa al GPS ahora y qué tocar (null: nada que reportar). */
 export function issueOf(s: GpsState, now: number, running: boolean): GpsIssue | null {

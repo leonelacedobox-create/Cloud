@@ -9,7 +9,7 @@ export interface InboxEntry {
   read: boolean;
 }
 
-export interface InboxGroup<T extends InboxEntry = InboxEntry> {
+interface InboxGroup<T extends InboxEntry = InboxEntry> {
   day: DayKey;
   label: string;
   items: T[];

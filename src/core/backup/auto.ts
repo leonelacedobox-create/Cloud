@@ -5,7 +5,7 @@ import { daysBetween, weekStart, type DayKey } from '@/core/time/dates';
  * Se guardan las de los últimos AUTO_KEEP días con copia y, además, la última de cada semana de las últimas
  * AUTO_WEEKS: un error que se nota tarde todavía tiene de dónde volver.
  */
-export const AUTO_PREFIX = 'auto:';
+const AUTO_PREFIX = 'auto:';
 export const AUTO_KEEP = 3;
 export const AUTO_WEEKS = 4;
 
@@ -50,7 +50,7 @@ export function autoPlan(keys: readonly string[], today: DayKey, keep = AUTO_KEE
  * que es la única que tiene lo que no entró en disco.
  */
 export const SOS_PREFIX = 'sos:';
-export const SOS_KEEP = 3;
+const SOS_KEEP = 3;
 export const sosKey = (sessionIso: string) => `${SOS_PREFIX}${sessionIso}`;
 export const isSosKey = (key: string) => key.startsWith(SOS_PREFIX);
 

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.95 | Código muerto: knip en cero, 7 símbolos borrados, exportaciones internas privadas, envoltorios de formato quitados |
 | 0.0.94 | Flujo completo en celular: prueba de punta a punta en 3 teléfonos, checklist manual, Esc cierra la hoja de arriba |
 | 0.0.93 | Estados vacíos: alta nueva sin datos revisada, historial con salida a correr, gráficos sin ejes vacíos |
 | 0.0.92 | Consistencia de unidades: coma decimal y punto de miles en toda la app, sin ritmos 5:60 |

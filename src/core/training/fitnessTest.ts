@@ -68,7 +68,7 @@ export function testHistory(runs: readonly RunRecord[], kind?: TestKind): TestRe
   return out.sort((a, b) => a.ts - b.ts);
 }
 
-export type Vo2Band = 'poor' | 'low' | 'fair' | 'good' | 'great' | 'elite';
+type Vo2Band = 'poor' | 'low' | 'fair' | 'good' | 'great' | 'elite';
 /** Bandas generales de adulto (sin edad ni sexo cargados: referencia, no diagnóstico). */
 const BANDS: [number, Vo2Band][] = [
   [54, 'elite'],
@@ -92,7 +92,7 @@ export function testDelta(cur: TestResult, prev: TestResult | undefined) {
   };
 }
 
-export const fmtTestTime = (ms: number) => {
+const fmtTestTime = (ms: number) => {
   const s = Math.round(ms / 1000);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };

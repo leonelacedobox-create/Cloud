@@ -6,7 +6,7 @@ type RunLike = { date: DayKey; distanceM: number; kcal: number };
 const ym = (k: DayKey) => k.slice(0, 7);
 const dim = (y: number, m: number) => new Date(y, m, 0).getDate(); // m 1-12
 
-export interface MonthKm {
+interface MonthKm {
   km: number;
   runs: number;
   kcal: number;

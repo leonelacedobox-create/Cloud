@@ -6,7 +6,7 @@ import { activityOn } from './exercise';
 import { missionStartDay, type Discipline } from './ledger';
 import { weightAt } from './weights';
 
-export type DebtView = DebtInfo & { baseKm: number };
+type DebtView = DebtInfo & { baseKm: number };
 
 let memo: { d: Discipline; today: DayKey; v: DebtView } | null = null;
 

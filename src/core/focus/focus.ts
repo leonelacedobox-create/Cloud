@@ -27,7 +27,7 @@ export interface FocusEntry {
   leaves: number;
 }
 
-export const blockMs = (s: Pick<FocusSession, 'minutes'>) => s.minutes * 60_000;
+const blockMs = (s: Pick<FocusSession, 'minutes'>) => s.minutes * 60_000;
 
 export function focusProgress(s: FocusSession, now: number) {
   const total = blockMs(s);
@@ -53,7 +53,7 @@ export function closeSession(s: FocusSession, now: number): FocusEntry {
 
 export const appendLog = (log: readonly FocusEntry[], e: FocusEntry): FocusEntry[] => [...log, e].slice(-FOCUS_LOG_MAX);
 
-export interface FocusStats {
+interface FocusStats {
   todayBlocks: number;
   todayMin: number;
   weekMin: number;

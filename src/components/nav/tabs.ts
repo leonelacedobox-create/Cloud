@@ -3,7 +3,7 @@ import { IconHistory, IconHud, IconRun, IconSettings, IconWeight } from '@/compo
 
 export type TabId = 'hud' | 'run' | 'weight' | 'history' | 'settings';
 
-export interface TabDef {
+interface TabDef {
   id: TabId;
   label: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;

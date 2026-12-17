@@ -4,10 +4,10 @@ import { addDays, type DayKey } from '@/core/time/dates';
 import { factsFor, type Sources } from './ledger';
 import { weightAt } from './weights';
 
-export const BALANCE_DAYS = 30;
+const BALANCE_DAYS = 30;
 
 /** Energía de un día: hechos del libro + gasto (TDEE) con el peso de ese día. */
-export function energyOn(day: DayKey, src: Sources): EnergyDay | null {
+function energyOn(day: DayKey, src: Sources): EnergyDay | null {
   const bio = src.profile.bio;
   if (!bio) return null;
   const f = factsFor(day, src);

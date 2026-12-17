@@ -18,8 +18,8 @@ export const unpackPoints = (str: string, t0: number): TrackPoint[] =>
 
 /** Altitudes aparte (a 0,1 m; sin dato = NO_ALT): los `pts` de versiones anteriores siguen leyéndose igual. */
 const NO_ALT = -99_999;
-export const packAlts = (points: readonly TrackPoint[]) => encode(points.map((p) => [p.a ?? NO_ALT]), [10]);
-export function applyAlts(points: TrackPoint[], str: unknown): TrackPoint[] {
+const packAlts = (points: readonly TrackPoint[]) => encode(points.map((p) => [p.a ?? NO_ALT]), [10]);
+function applyAlts(points: TrackPoint[], str: unknown): TrackPoint[] {
   if (typeof str !== 'string') return points;
   const alts = decode(str, [10]);
   if (alts.length !== points.length) return points;
@@ -107,7 +107,7 @@ function toPaused(r: Record<string, unknown>): RunState | null {
   }
 }
 
-export type Recovery =
+type Recovery =
   /** vuelve en pausa */
   | { kind: 'resume'; state: RunState; savedAt: number | null }
   /** olvidada hace horas: se cierra en el último guardado */

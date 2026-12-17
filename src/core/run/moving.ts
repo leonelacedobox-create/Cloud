@@ -1,7 +1,7 @@
 import type { TrackPoint } from './engine';
 
 /** Debajo de esto (≈2,9 km/h) estás parado o esperando un semáforo, aunque el reloj siga. */
-export const MOVING_MIN_MS = 0.8;
+const MOVING_MIN_MS = 0.8;
 
 /**
  * Tiempo en movimiento: suma de los tramos entre lecturas a velocidad de marcha o más, dentro del mismo segmento.
@@ -20,7 +20,7 @@ export function movingMs(points: readonly TrackPoint[], minSpeed = MOVING_MIN_MS
   return ms;
 }
 
-export interface TimeBreakdown {
+interface TimeBreakdown {
   totalMs: number;
   activeMs: number;
   movingMs: number;

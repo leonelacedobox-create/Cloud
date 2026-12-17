@@ -30,7 +30,7 @@ export interface IssueInput {
 }
 
 /** Más de esto es ubicación aproximada (Android 12+ «aproximada», iPhone sin «Ubicación exacta»: 1–3 km). */
-export const APPROX_M = 500;
+const APPROX_M = 500;
 /** Sin una sola lectura tras esto: el primer fijado ya debería haber llegado. */
 export const NO_FIX_S = 45;
 /** En carrera, sin lecturas desde hace esto: señal perdida. */

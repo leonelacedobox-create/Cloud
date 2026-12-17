@@ -25,7 +25,7 @@ export function currentWeight(profile: Profile, weights: readonly WeightEntry[])
   return latestEntry(weights)?.kg ?? profile.startWeight;
 }
 
-export function buildMission(profile: Profile, weights: readonly WeightEntry[], now: Date = new Date(), bank?: MessageBank): MissionView {
+function buildMission(profile: Profile, weights: readonly WeightEntry[], now: Date = new Date(), bank?: MessageBank): MissionView {
   const today = dayKey(now);
   const currentKg = currentWeight(profile, weights);
   const weighedToday = latestEntry(weights)?.date === today;

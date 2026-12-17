@@ -51,7 +51,7 @@ export interface RunRecord {
 
 const FACTORS = [1e5, 1e5, 1] as const;
 /** Tolerancia de simplificación: 3 m no se ven en un mapa y ahorran ~80% de puntos. */
-export const ROUTE_TOLERANCE_M = 3;
+const ROUTE_TOLERANCE_M = 3;
 
 /** Mejor tiempo (ms activos) para cubrir `distM` dentro de la ruta (ventana deslizante, interpolada). */
 export function bestEffortMs(points: readonly TrackPoint[], distM: number): number | null {

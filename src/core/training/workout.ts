@@ -36,7 +36,7 @@ export const WORKOUT_MIN_MIN = 10;
 /** Por debajo de esto no se guarda: arrancar y cortar no es entrenar. */
 export const WORKOUT_SAVE_MIN_S = 60;
 
-export const countsAsTraining = (k: WorkoutKind) => k === 'express' || k === 'hiit' || k === 'test';
+const countsAsTraining = (k: WorkoutKind) => k === 'express' || k === 'hiit' || k === 'test';
 
 export interface WorkoutDay {
   n: number;

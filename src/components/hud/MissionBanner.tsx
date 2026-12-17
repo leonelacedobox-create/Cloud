@@ -16,7 +16,6 @@ const FILTER: Record<BannerTint, string> = {
   ok: 'grayscale(1) contrast(1.2) brightness(0.95)',
 };
 const OVERLAY: Partial<Record<BannerTint, string>> = { alert: 'var(--color-alert)', active: 'var(--color-active)', ok: 'var(--color-ok)' };
-const n1 = (v: number) => dec(v);
 
 interface View {
   image: string | null;
@@ -43,7 +42,7 @@ export function BannerView({ v, m }: { v: View; m: MissionView }) {
         {v.title && <p className="line-clamp-2 break-words text-base font-black uppercase leading-tight tracking-[0.08em] text-ink [text-shadow:0_1px_2px_#000] min-[360px]:text-lg">{v.title}</p>}
         {v.motto && <p className="line-clamp-2 text-[0.6875rem] uppercase leading-snug tracking-[0.12em] text-ink/85 [text-shadow:0_1px_2px_#000]">{v.motto}</p>}
         <p className="mt-1 truncate text-[0.625rem] font-bold uppercase tracking-[0.1em] text-active tabular-nums [text-shadow:0_1px_2px_#000]">
-          Día {s.day} · {s.leftKg ? `faltan ${n1(s.leftKg)} kg` : 'objetivo pisado'} · {s.daysLeft === 1 ? '1 día' : `${s.daysLeft} días`}
+          Día {s.day} · {s.leftKg ? `faltan ${dec(s.leftKg)} kg` : 'objetivo pisado'} · {s.daysLeft === 1 ? '1 día' : `${s.daysLeft} días`}
         </p>
         <div className="h-0.5 w-full bg-void/70" aria-hidden="true">
           <div className="h-full bg-active" style={{ width: `${Math.round(s.pct * 100)}%` }} />

@@ -23,7 +23,7 @@ export function localMs(day: DayKey, hour: number): number {
   return new Date(y, m - 1, d, Math.floor(hour), Math.round((hour % 1) * 60)).getTime();
 }
 
-export interface SimData {
+interface SimData {
   profile: unknown;
   weights: unknown[];
   runs: RunRecord[];

@@ -1,7 +1,7 @@
 /** Margen (s/km) alrededor del objetivo que todavía cuenta como «en ritmo». */
-export const PACE_TOL_S = 5;
+const PACE_TOL_S = 5;
 
-export type PaceVerdict = 'ahead' | 'on' | 'behind';
+type PaceVerdict = 'ahead' | 'on' | 'behind';
 
 /** Ritmo actual contra el objetivo (menos s/km = más rápido). null: falta alguno de los dos. */
 export function paceVerdict(pace: number | null, target: number | null, tol = PACE_TOL_S): PaceVerdict | null {
@@ -15,7 +15,7 @@ export function paceVerdict(pace: number | null, target: number | null, tol = PA
 /** Diferencia firmada en s/km: negativa = más rápido que el objetivo. */
 export const paceDiff = (pace: number, target: number) => Math.round(pace - target);
 
-export interface PacePreset {
+interface PacePreset {
   label: string;
   paceS: number;
 }

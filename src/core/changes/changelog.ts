@@ -68,7 +68,7 @@ export function searchChanges(list: readonly Change[], q: string): Change[] {
 }
 
 /** Qué hacer al arrancar con lo último que vio el usuario. */
-export type Novelty =
+type Novelty =
   /** primera vez (alta nueva) o misma versión: solo anotar */
   | { kind: 'mark' }
   /** actualización dentro de la campaña: anunciar */

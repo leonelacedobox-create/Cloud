@@ -21,7 +21,7 @@ export function segmentsOf(points: readonly MapPoint[]): [number, number][][] {
   return out;
 }
 
-export interface ColoredLine {
+interface ColoredLine {
   coords: [number, number][];
   fast: boolean;
 }

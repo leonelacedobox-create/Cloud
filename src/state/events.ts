@@ -19,9 +19,9 @@ import { storageUsage } from './storage';
 import { uiStore } from './ui';
 import { useLoadStatus } from './load';
 
-export type InboxItem = InboxEntry;
+type InboxItem = InboxEntry;
 
-export interface EventsState {
+interface EventsState {
   snap: EventSnapshot | null;
   inbox: InboxItem[];
 }

@@ -10,7 +10,7 @@ export const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 export { KEY_LABEL };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 
-export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; error: string };
+type ParsedBackup = { ok: true; backup: Backup } | { ok: false; error: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -56,7 +56,7 @@ const cleanItems = (o: Record<string, unknown>) =>
  * Lleva un respaldo de cualquier esquema conocido al actual. Hoy existe solo el esquema 1;
  * cada cambio futuro agrega un paso acá (los datos de cada clave los migra su propio store).
  */
-export function migrateBackup(b: Backup): Backup {
+function migrateBackup(b: Backup): Backup {
   return { ...b, schema: BACKUP_SCHEMA };
 }
 
@@ -184,7 +184,7 @@ export function countsOf(val: (name: string) => unknown): ImportCounts {
   };
 }
 
-export type ApplyResult = { ok: true; written: number } | { ok: false; error: string };
+type ApplyResult = { ok: true; written: number } | { ok: false; error: string };
 
 /**
  * Reemplazo exacto: borra todas las claves destino y escribe las del respaldo tal cual

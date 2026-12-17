@@ -10,7 +10,7 @@ export const SMOOTH_TAU_MS = 12_000;
 /** Intervalos: más reactivo (series cortas). */
 export const SMOOTH_TAU_FAST_MS = 5_000;
 /** Debajo de esto no es correr ni caminar: ritmo «--». */
-export const MIN_SPEED_MS = 0.5;
+const MIN_SPEED_MS = 0.5;
 /** Mínimo recorrido en la historia usada para dar un número. */
 const MIN_DIST_M = 15;
 

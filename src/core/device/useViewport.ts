@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 
-export interface Insets {
+interface Insets {
   top: number;
   right: number;
   bottom: number;
   left: number;
 }
 
-export interface ViewportInfo {
+interface ViewportInfo {
   width: number;
   height: number;
   insets: Insets;

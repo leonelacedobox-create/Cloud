@@ -4,7 +4,7 @@ import { createStore } from '@/core/store/store';
 import type { DayKey } from '@/core/time/dates';
 import { setHistoryView, setTab } from './ui';
 
-export interface CalendarNav {
+interface CalendarNav {
   /** null = el mes actual */
   month: MonthKey | null;
   /** día con el detalle abierto */

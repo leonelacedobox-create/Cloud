@@ -25,7 +25,7 @@ const qualifies = (w: Workout) => w.kind === 'activeRest' && w.totalS >= ACTIVE_
  * Días de la semana de `day` que el descanso activo salva: los primeros ACTIVE_REST_PER_WEEK días
  * (en orden) con una sesión de ≥ 20 min. El resto suma kcal pero no salva nada.
  */
-export function creditedRestDays(list: readonly Workout[], day: DayKey): DayKey[] {
+function creditedRestDays(list: readonly Workout[], day: DayKey): DayKey[] {
   const ws = weekStart(day);
   const days = [...new Set(list.filter((w) => qualifies(w) && weekStart(w.date) === ws).map((w) => w.date))].sort();
   return days.slice(0, ACTIVE_REST_PER_WEEK);

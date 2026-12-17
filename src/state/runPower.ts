@@ -7,7 +7,7 @@ import { runStore } from './run';
  * Rendimiento de la sesión: batería al largar y cada minuto (si el navegador la expone) y cadencia/precisión del
  * GPS. Con eso el informe dice cuánto te costó la carrera en batería y si el GPS dio la talla.
  */
-export interface RunPower {
+interface RunPower {
   samples: BatterySample[];
   fixes: number;
   accSum: number;
@@ -15,7 +15,7 @@ export interface RunPower {
 
 const empty = (): RunPower => ({ samples: [], fixes: 0, accSum: 0 });
 export const powerStore = createStore<RunPower>(empty());
-export const SAMPLE_EVERY_MS = 60_000;
+const SAMPLE_EVERY_MS = 60_000;
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let unsub: (() => void) | null = null;

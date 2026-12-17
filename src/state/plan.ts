@@ -15,7 +15,7 @@ import { daysStore, intensityOf, type DaysState } from './days';
 import { INTENSITY, scaleKm, type Intensity } from '@/core/training/intensity';
 
 /** Envuelto en un objeto: un store que puede valer null no pasaría la validación del respaldo. */
-export interface PlanState {
+interface PlanState {
   cur: WeekPlan | null;
 }
 export const planStore = createPersistedStore<PlanState>({
@@ -34,7 +34,7 @@ interface Src {
 const srcNow = (): Src => ({ runs: runsStore.get(), strength: strengthStore.get(), workouts: workoutsStore.get() });
 
 /** Base del plan: las 4 semanas anteriores a la semana del plan. */
-export function planInputs(week: DayKey, s: Src) {
+function planInputs(week: DayKey, s: Src) {
   const from = addDays(week, -28);
   const runs = s.runs.filter((r) => r.date >= from && r.date < week);
   const km = runs.reduce((a, r) => a + r.distanceM, 0) / 1000;
@@ -61,7 +61,7 @@ export function rebuildWeekPlan(today: DayKey = dayKey(), now = Date.now()): Wee
   return p;
 }
 
-export function dayDone(day: DayKey, s: Src): DayDone {
+function dayDone(day: DayKey, s: Src): DayDone {
   let km = 0;
   for (const r of s.runs) if (r.date === day) km += r.distanceM / 1000;
   let hiitS = 0;
@@ -70,7 +70,7 @@ export function dayDone(day: DayKey, s: Src): DayDone {
 }
 
 /** Días de la semana con algo registrado: no se pisan al reprogramar. */
-export function doneDays(plan: WeekPlan, today: DayKey, s: Src = srcNow(), days: DaysState = daysStore.get()): Set<DayKey> {
+function doneDays(plan: WeekPlan, today: DayKey, s: Src = srcNow(), days: DaysState = daysStore.get()): Set<DayKey> {
   const created = dayKey(new Date(plan.createdAt));
   const out = new Set<DayKey>();
   for (const p of plan.days) {
@@ -89,7 +89,7 @@ export function rescheduleMissed(day: DayKey, today: DayKey = dayKey()): Resched
   return r;
 }
 
-export interface PlanView {
+interface PlanView {
   plan: WeekPlan;
   rows: { p: WeekPlan['days'][number]; done: DayDone; status: PlanStatus; movable: boolean; intensity: Intensity; km?: number }[];
   doneN: number;

@@ -5,7 +5,7 @@ import { fmtDay } from '@/core/time/dates';
 import { deleteWeight, type WeightEntry } from '@/state/weights';
 import { dec } from '@/core/format/number';
 
-export const WEIGHT_PAGE = 30;
+const WEIGHT_PAGE = 30;
 
 /** Lista de pesajes (más reciente arriba) con variación respecto al anterior, paginada. */
 export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {

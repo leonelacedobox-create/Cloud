@@ -20,7 +20,7 @@ export const BANNER_OPTS = PHOTO_OPTS.banner;
 /** Texto limpio: sin saltos ni espacios de más, recortado al tope. */
 export const cleanBannerText = (s: string, max: number) => s.replace(/\s+/g, ' ').trimStart().slice(0, max);
 
-export interface BannerStats {
+interface BannerStats {
   /** día de misión (el primero es 1) */
   day: number;
   daysLeft: number;

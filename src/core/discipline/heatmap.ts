@@ -10,14 +10,14 @@ export interface HeatCell {
   verdict: DayVerdict | null;
 }
 
-export interface Heatmap {
+interface Heatmap {
   weeks: HeatCell[][]; // columnas lunes→domingo
   months: { col: number; label: string }[];
   stats: { ok: number; fail: number; rate: number | null };
 }
 
 /** Día cumplido con ≥5 km corridos = verde intenso. Fallo con ≥2 motivos = rojo intenso. */
-export const HI_KM = 5;
+const HI_KM = 5;
 
 const MONTHS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 

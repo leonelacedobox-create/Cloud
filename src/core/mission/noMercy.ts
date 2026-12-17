@@ -17,19 +17,18 @@ export interface NoMercyFacts {
   redKg: number;
 }
 
-const n1 = (v: number) => dec(v);
 
 /** Órdenes en orden de urgencia. Vacío = día cumplido. */
 export function noMercyOrders(f: NoMercyFacts): string[] {
   const out: string[] = [];
   if (f.weighDue && !f.weighedToday) out.push('Pesate. Ahora.');
-  if (f.kcalLeft !== null && f.kcalLeft < 0) out.push(`Pagá ${n1(f.overKm)} km. Te pasaste ${-f.kcalLeft} kcal.`);
+  if (f.kcalLeft !== null && f.kcalLeft < 0) out.push(`Pagá ${dec(f.overKm)} km. Te pasaste ${-f.kcalLeft} kcal.`);
   else if (!f.foodLogged) out.push('Registrá cada bocado.');
   else if (f.kcalLeft !== null) out.push(`Máximo ${f.kcalLeft} kcal más. Ni una.`);
-  if (!f.trained) out.push(`Corré ${n1(f.runKm)} km.`);
-  if (f.waterLeftMl > 0) out.push(`Tomá ${n1(f.waterLeftMl / 1000)} L.`);
-  if (f.debtKm > 0) out.push(`Deuda: ${n1(f.debtKm)} km. Pagala.`);
-  if (f.redKg > 0) out.push(`Zona roja: +${n1(f.redKg)} kg. Sin margen.`);
+  if (!f.trained) out.push(`Corré ${dec(f.runKm)} km.`);
+  if (f.waterLeftMl > 0) out.push(`Tomá ${dec(f.waterLeftMl / 1000)} L.`);
+  if (f.debtKm > 0) out.push(`Deuda: ${dec(f.debtKm)} km. Pagala.`);
+  if (f.redKg > 0) out.push(`Zona roja: +${dec(f.redKg)} kg. Sin margen.`);
   return out;
 }
 

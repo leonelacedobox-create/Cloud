@@ -1,4 +1,4 @@
-export interface Countdown {
+interface Countdown {
   totalMs: number;
   days: number;
   hours: number;

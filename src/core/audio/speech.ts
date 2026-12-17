@@ -40,7 +40,6 @@ export function setVoiceConfig(next: VoiceCfg): void {
   cfg = next;
 }
 
-export const voiceConfig = (): VoiceCfg => cfg;
 
 /** La voz que se usaría ahora (null = la del sistema). */
 export function currentVoice(): SpeechSynthesisVoice | null {

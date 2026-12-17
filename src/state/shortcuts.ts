@@ -6,7 +6,7 @@ import { profileStore } from './profile';
 import { setTab } from './ui';
 
 /** Ejecuta un acceso directo. Sin perfil (onboarding pendiente) no hace nada. */
-export function runShortcut(sc: Shortcut): void {
+function runShortcut(sc: Shortcut): void {
   if (!profileStore.get()) return;
   switch (sc) {
     case 'run':

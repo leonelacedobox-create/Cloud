@@ -14,7 +14,7 @@ import { runStore } from './run';
 import { readSimFlag, simActive } from './simFlag';
 
 /** Copia de los datos reales mientras dura la simulación. */
-export const SIM_REAL = 'sim:real';
+const SIM_REAL = 'sim:real';
 
 /** Siguen siendo del operador durante la simulación: cómo se ve y suena la app, sus frases y atajos. */
 const KEEP = ['settings', 'ui', 'phrases', 'campaign', 'foods'] as const;
@@ -90,7 +90,7 @@ export async function exitSim(o: { reload?: () => void } = {}): Promise<ApplyOut
 /** Registros generados por la simulación que hay ahora en los datos (fuera de simulación: mezclados). */
 export const simLeftovers = (): AuditIssue[] => simIssues(auditInput());
 /** ¿Quedan registros generados por la simulación en lo que hay ahora? */
-export const hasSimData = () => simLeftovers().length > 0;
+const hasSimData = () => simLeftovers().length > 0;
 
 /** Quita los datos de prueba mezclados con los reales (con punto para deshacer) y la copia que ya no hace falta. */
 export async function cleanSimData(): Promise<RepairOutcome> {
@@ -138,4 +138,4 @@ export async function tidySim(): Promise<void> {
   if ((await vaultGet(SIM_REAL)) !== null) await vaultDel(SIM_REAL);
 }
 
-export { readSimFlag, simActive };
+export { readSimFlag,  };

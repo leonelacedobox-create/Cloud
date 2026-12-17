@@ -6,10 +6,10 @@ import type { NoticeTone } from '@/core/notify/queue';
 import { settingsStore } from './settings';
 
 /** Ventana anti-ráfaga por tipo (ms): varios avisos juntos suenan una vez. */
-export const SFX_GATE_MS: Record<Sfx, number> = { tap: 40, confirm: 350, success: 350, alert: 350, error: 350 };
+const SFX_GATE_MS: Record<Sfx, number> = { tap: 40, confirm: 350, success: 350, alert: 350, error: 350 };
 const last = new Map<Sfx, number>();
 
-export interface FeedbackOpts {
+interface FeedbackOpts {
   /** ignora las preferencias (botón «Probar») */
   force?: boolean;
   /** sin vibración (para el click de cada botón) */

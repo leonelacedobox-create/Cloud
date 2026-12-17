@@ -12,8 +12,8 @@ export const MEASURE_HINT: Record<MeasureKey, string> = {
 };
 
 /** Rango creíble en cm: fuera de esto es un error de tipeo. */
-export const MEASURE_MIN = 20;
-export const MEASURE_MAX = 250;
+const MEASURE_MIN = 20;
+const MEASURE_MAX = 250;
 
 export type MeasureValues = Partial<Record<MeasureKey, number>>;
 
@@ -52,7 +52,7 @@ export function upsertMeasures(list: readonly MeasureEntry[], date: DayKey, valu
   return [...list.filter((e) => e.date !== date), next].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
-export interface MeasureLine {
+interface MeasureLine {
   key: MeasureKey;
   current: number | null;
   date: DayKey | null;

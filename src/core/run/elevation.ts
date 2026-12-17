@@ -5,13 +5,13 @@ import type { TrackPoint } from './engine';
  * vuelta plana. Dos defensas: mediana móvil de 5 lecturas (mata picos sueltos) e histéresis de ELEV_HYST_M (sólo
  * cuenta una subida cuando el terreno ya subió eso desde el último punto de referencia).
  */
-export const ELEV_HYST_M = 4;
+const ELEV_HYST_M = 4;
 /** Lecturas con altitud que hacen falta para dar un número. */
-export const ELEV_MIN_POINTS = 10;
+const ELEV_MIN_POINTS = 10;
 /** Proporción mínima de lecturas con altitud (sin esto el número miente). */
-export const ELEV_MIN_COVERAGE = 0.5;
+const ELEV_MIN_COVERAGE = 0.5;
 
-export interface Elevation {
+interface Elevation {
   gainM: number;
   lossM: number;
   minM: number;

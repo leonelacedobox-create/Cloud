@@ -10,9 +10,9 @@ import { getLocalStorage, type StorageLike } from './localStore';
  *   usuario. Se fuerza al ocultar/cerrar la app (flushAllStores).
  * - Los datos pesados (rutas GPS, fotos) van en claves propias.
  */
-export const WRITE_DELAY_MS = 60;
+const WRITE_DELAY_MS = 60;
 
-export interface PersistedStoreOptions<T> {
+interface PersistedStoreOptions<T> {
   key: string;
   version: number;
   initial: T;
@@ -174,9 +174,6 @@ export function resetAllStores(): void {
   registry.forEach((s) => s.reset());
 }
 
-export function allStores(): readonly PersistedStore<unknown>[] {
-  return registry;
-}
 
 /** Fuerza la escritura de todo lo pendiente (antes de exportar, al ocultar o cerrar). */
 export function flushAllStores(): void {

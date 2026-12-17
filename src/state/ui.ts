@@ -4,7 +4,7 @@ import { createPersistedStore } from '@/core/storage/persisted';
 import { parseLog, parseSession, type FocusEntry, type FocusSession } from '@/core/focus/focus';
 import { DEFAULT_FILTER, parseFilter, type RunFilter } from '@/core/history/filter';
 
-export interface UiState {
+interface UiState {
   tab: TabId;
   /** ISO del último respaldo exportado */
   lastBackup: string | null;

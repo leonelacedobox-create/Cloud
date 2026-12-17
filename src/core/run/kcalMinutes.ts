@@ -49,7 +49,7 @@ export function groupMinutes(perMin: readonly number[], maxBars = 60): { bars: K
   return { bars, size };
 }
 
-export interface KcalStats {
+interface KcalStats {
   total: number;
   /** promedio por minuto completo */
   avg: number;

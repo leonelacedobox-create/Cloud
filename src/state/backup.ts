@@ -138,7 +138,7 @@ export async function inspectBackupFile(file: File): Promise<Inspection> {
 /** Aviso que sobrevive a la recarga posterior a importar o deshacer. */
 const DONE_KEY = 'dos:imported';
 /** Copia de lo que había antes de importar (en la bóveda IndexedDB). */
-export const PRE_IMPORT = 'pre-import';
+const PRE_IMPORT = 'pre-import';
 
 export interface Snapshot {
   at: string;
@@ -146,7 +146,7 @@ export interface Snapshot {
 }
 
 export type ApplyOutcome = { ok: true } | { ok: false; error: string };
-export type Done = { kind: 'import' | 'merge' | 'undo' | 'sim-on' | 'sim-off'; counts: ImportCounts };
+type Done = { kind: 'import' | 'merge' | 'undo' | 'sim-on' | 'sim-off'; counts: ImportCounts };
 const DONE_KINDS: readonly Done['kind'][] = ['import', 'merge', 'undo', 'sim-on', 'sim-off'];
 
 /**
@@ -320,7 +320,7 @@ export async function autoSnapshotIfNewDay(today: string = dayKey()): Promise<vo
   }
 }
 
-export const EMERGENCY_DELAY_MS = 1500;
+const EMERGENCY_DELAY_MS = 1500;
 /** Identifica esta sesión de la app (de carga a cierre): una copia de emergencia por sesión. */
 const SESSION = new Date().toISOString();
 let emergencyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -339,7 +339,7 @@ export function scheduleEmergencyCopy(onSaved: (first: boolean) => void): void {
   }, EMERGENCY_DELAY_MS);
 }
 
-export async function emergencyCopy(session = SESSION): Promise<boolean> {
+async function emergencyCopy(session = SESSION): Promise<boolean> {
   const storage = getLocalStorage();
   if (!storage || profileStore.get() === null || simActive()) return false;
   if (!(await vaultPut(sosKey(session), snapshotNow(storage)))) return false;

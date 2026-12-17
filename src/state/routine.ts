@@ -21,7 +21,7 @@ export interface RoutineSession {
 }
 
 /** Una rutina abandonada más de 3 h se descarta al abrir. */
-export const ROUTINE_STALE_MS = 3 * 3600_000;
+const ROUTINE_STALE_MS = 3 * 3600_000;
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 

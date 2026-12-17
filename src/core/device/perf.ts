@@ -3,7 +3,7 @@ import { dec } from '@/core/format/number';
  * Medición liviana en el dispositivo real: cuánto tardó la app en estar en pantalla y cuánto se trabó el hilo
  * principal desde que abrió (tareas de más de 50 ms; Chrome y Android, Safari no las informa).
  */
-export interface PerfSnapshot {
+interface PerfSnapshot {
   /** ms desde que se pidió la página hasta el primer cuadro con la app dibujada (null: todavía no) */
   readyMs: number | null;
   /** tareas largas desde el arranque (null: el navegador no las informa) */

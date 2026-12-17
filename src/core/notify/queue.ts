@@ -12,7 +12,7 @@ export interface Notice {
   ms: number;
 }
 
-export const MAX_VISIBLE = 3;
+const MAX_VISIBLE = 3;
 export const DEFAULT_MS: Record<NoticeTone, number> = { ok: 3500, active: 3500, water: 2500, alert: 6000 };
 
 /** Agrega un aviso: reemplaza por clave, el más nuevo arriba, recorta a `max`. */

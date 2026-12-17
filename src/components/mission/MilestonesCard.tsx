@@ -8,7 +8,6 @@ import type { MissionView } from '@/state/mission';
 import { setSetting, settingsStore } from '@/state/settings';
 import { dec } from '@/core/format/number';
 
-const n1 = (v: number) => dec(v);
 const STEPS = [
   { value: '2', label: '2 kg' },
   { value: '3', label: '3 kg' },
@@ -25,7 +24,7 @@ export function MilestonesCard({ m }: { m: MissionView }) {
       <div className="flex items-center justify-between gap-3">
         {next ? (
           <p className="text-xs font-bold uppercase tracking-[0.1em]">
-            Próximo: <span className="text-active">{n1(next.m.kg)} kg</span> · faltan <span className="text-active">{n1(next.leftKg)}</span>
+            Próximo: <span className="text-active">{dec(next.m.kg)} kg</span> · faltan <span className="text-active">{dec(next.leftKg)}</span>
           </p>
         ) : (
           <p className="text-xs font-bold uppercase tracking-[0.1em] text-ok">✔ Todos los hitos cruzados</p>
@@ -39,7 +38,7 @@ export function MilestonesCard({ m }: { m: MissionView }) {
               {x.final ? '★' : x.n}
             </span>
             <span className="flex-1 font-bold uppercase tracking-[0.08em]">
-              −{n1(x.lostKg)} kg <span className="font-normal text-dim">· {n1(x.kg)}</span>
+              −{dec(x.lostKg)} kg <span className="font-normal text-dim">· {dec(x.kg)}</span>
             </span>
             <span className="text-right tabular-nums">
               {x.day ? (

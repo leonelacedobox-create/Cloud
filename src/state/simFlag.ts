@@ -2,7 +2,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { getLocalStorage } from '@/core/storage/localStore';
 
 /** Marca del modo simulación: desde cuándo y con qué semilla. Vive fuera de los stores (no entra en respaldos). */
-export interface SimFlag {
+interface SimFlag {
   since: string;
   seed: number;
 }

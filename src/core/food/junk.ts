@@ -1,5 +1,5 @@
 /** Palabras que delatan chatarra en el nombre de una comida (sin tildes, minúsculas). */
-export const JUNK_WORDS = [
+const JUNK_WORDS = [
   'pizza', 'hamburguesa', 'burger', 'papas fritas', 'fritas', 'helado', 'alfajor', 'gaseosa', 'coca', 'sprite', 'fanta', 'pepsi',
   'cerveza', 'birra', 'fernet', 'chocolate', 'torta', 'factura', 'medialuna', 'golosina', 'caramelo', 'galletita', 'nachos',
   'chizito', 'snack', 'pancho', 'superpancho', 'dona', 'donut', 'mcdonald', 'mc donald', 'burger king', 'kfc', 'chipa frita',

@@ -11,4 +11,3 @@ export const measuresStore = createPersistedStore<MeasureEntry[]>({
 });
 
 export const logMeasures = (values: MeasureValues, date: DayKey = dayKey(), ts = Date.now()) => measuresStore.set((l) => upsertMeasures(l, date, values, ts));
-export const deleteMeasures = (date: DayKey) => measuresStore.set((l) => l.filter((e) => e.date !== date));

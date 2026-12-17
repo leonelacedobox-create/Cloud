@@ -20,11 +20,11 @@ export function timeAt(points: readonly { e: number; d: number }[], d: number): 
 }
 
 /** Desde acá tiene sentido comparar (antes, el arranque y el GPS dominan). */
-export const VS_MIN_M = 100;
+const VS_MIN_M = 100;
 /** Una referencia más corta que esto no sirve para comparar. */
-export const VS_REF_MIN_M = 500;
+const VS_REF_MIN_M = 500;
 
-export type VsLast =
+type VsLast =
   | { kind: 'race'; deltaS: number }
   | { kind: 'beyond'; extraM: number; refMs: number };
 

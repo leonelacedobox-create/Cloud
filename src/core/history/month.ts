@@ -7,7 +7,7 @@ import { addDays, weekStart, type DayKey } from '@/core/time/dates';
 /** «2026-12». */
 export type MonthKey = string;
 
-export const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 export const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 export const WEEKDAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
@@ -35,7 +35,7 @@ export interface MonthCell {
   kg: number | null;
 }
 
-export interface MonthStats {
+interface MonthStats {
   ok: number;
   fail: number;
   /** cumplidos / juzgados (null sin días juzgados) */
@@ -47,7 +47,7 @@ export interface MonthStats {
   kgDelta: number | null;
 }
 
-export interface MonthView {
+interface MonthView {
   month: MonthKey;
   weeks: MonthCell[][];
   stats: MonthStats;

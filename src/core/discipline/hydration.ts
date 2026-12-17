@@ -1,8 +1,8 @@
 /** Ventana de hidratación: el objetivo se reparte linealmente entre estas horas. */
-export const WATER_DAY = { fromH: 7, toH: 21 } as const;
+const WATER_DAY = { fromH: 7, toH: 21 } as const;
 export const WATER_STEP_ML = 250;
 /** Atraso a partir del cual se alerta. */
-export const WATER_BEHIND_ML = 500;
+const WATER_BEHIND_ML = 500;
 
 /** ml que deberías llevar tomados a esta hora (redondeado al vaso). */
 export function expectedWaterMl(goalMl: number, now: Date): number {
@@ -11,7 +11,7 @@ export function expectedWaterMl(goalMl: number, now: Date): number {
   return Math.floor((goalMl * f) / WATER_STEP_ML) * WATER_STEP_ML;
 }
 
-export type HydrationStatus = 'done' | 'behind' | 'ok';
+type HydrationStatus = 'done' | 'behind' | 'ok';
 
 export function hydration(ml: number, goalMl: number, now: Date) {
   const expected = expectedWaterMl(goalMl, now);

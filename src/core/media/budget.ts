@@ -15,9 +15,9 @@ export const PHOTO_OPTS: Readonly<Record<PhotoSlot, CompressOptions & { maxBytes
 export const SLOT_LABEL: Record<PhotoSlot, string> = { avatar: 'Avatar', control: 'Control', banner: 'Banner', gallery: 'Galería' };
 
 /** Más que esto sobre el tope = vino de afuera (respaldo viejo o editado) y se recomprime solo. */
-export const OVERSIZE = 1.25;
+const OVERSIZE = 1.25;
 /** Recomprimir solo si ahorra al menos esto: re-codificar por 2 % pierde calidad sin ganar lugar. */
-export const MIN_GAIN = 0.1;
+const MIN_GAIN = 0.1;
 /** Archivos más grandes no se intentan decodificar (memoria del teléfono). */
 export const MAX_INPUT_BYTES = 40 * 1024 * 1024;
 
@@ -35,7 +35,7 @@ export interface StoredPhoto {
 const isImg = (v: unknown): v is string => typeof v === 'string' && v.startsWith('data:image/');
 const mimeOf = (u: string) => u.slice(5, u.indexOf(';') > 0 ? u.indexOf(';') : u.indexOf(','));
 
-export interface PhotoSources {
+interface PhotoSources {
   photos: { avatar: string | null; banner: string | null; day1: { dataUrl: string } | null; current: { dataUrl: string } | null };
   gallery: readonly { id: string; dataUrl: string }[];
 }
