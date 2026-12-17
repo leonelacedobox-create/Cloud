@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COOLDOWN, minutesSince, WARM_VALID_MIN, WARMUPS } from './warmup';
 import { activeRestCredit, MOBILITY_STEPS, restKcal, restQuota } from './activeRest';
 import { bump, HIIT_PRESETS, hiitLabel, hiitSteps, hiitSummary, isHiitCfg, type HiitCfg } from './hiit';
 import { evaluateDay, type DayFacts } from '@/core/discipline/verdict';
@@ -135,5 +136,21 @@ describe('descanso activo', () => {
   it('la movilidad guiada dura 20 min y cuenta', () => {
     expect(buildTimeline(MOBILITY_STEPS).totalMs).toBe(1_210_000);
     expect(restKcal('walk', 30, 90)).toBeCloseTo(157.5, 1);
+  });
+});
+
+describe('calentar y enfriar', () => {
+  it('duran 3, 5 y 5 minutos, sin pausas', () => {
+    expect(buildTimeline(WARMUPS.short.steps).totalMs).toBe(180_000);
+    expect(buildTimeline(WARMUPS.full.steps).totalMs).toBe(300_000);
+    expect(buildTimeline(COOLDOWN.steps).totalMs).toBe(300_000);
+    expect(WARMUPS.full.steps.some((s) => s.kind === 'rest')).toBe(false);
+  });
+  it('calentado: vale 30 minutos desde que terminó', () => {
+    const w = (ts: number): Workout => ({ id: String(ts), date: '2026-12-18', ts, kind: 'warmup', label: 'Calentar 3′', totalS: 180, workS: 170, kcal: 10 });
+    const l = [w(1_000_000), w(2_000_000)];
+    expect(minutesSince(l, 'warmup', 2_000_000 + 5 * 60_000, WARM_VALID_MIN)).toBe(5);
+    expect(minutesSince(l, 'warmup', 2_000_000 + 31 * 60_000, WARM_VALID_MIN)).toBeNull();
+    expect(minutesSince(l, 'cooldown', 2_000_000, WARM_VALID_MIN)).toBeNull();
   });
 });

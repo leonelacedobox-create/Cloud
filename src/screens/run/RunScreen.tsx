@@ -4,6 +4,9 @@ import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { GhostPicker } from '@/components/run/GhostPicker';
 import { GoalPicker } from '@/components/run/GoalPicker';
+import { WarmupPrompt } from '@/components/training/WarmupPrompt';
+import { finishRoutine, routineStore } from '@/state/routine';
+import { hideRoutine } from '@/state/sheets';
 import { IntervalHud } from '@/components/run/IntervalHud';
 import { IntervalPicker } from '@/components/run/IntervalPicker';
 import { elapsedMs } from '@/core/run/engine';
@@ -48,19 +51,25 @@ export function RunScreen() {
   const s = useReadable(runStore);
   // GPS "caliente" mientras la pantalla está abierta, para fijar señal antes de salir.
   // Se apaga solo a los 3 min sin iniciar: no se drena batería en la mochila.
+  // Mientras dura un calentamiento guiado el GPS no se duerme: al terminar, la señal ya está fija.
   const [warm, setWarm] = useState(true);
+  const warming = useStore(routineStore)?.kind === 'warmup';
+  useEffect(() => {
+    if (warming) setWarm(true);
+  }, [warming]);
   useEffect(() => {
     if (!warm) return;
     const release = acquireGps();
-    const t = setTimeout(() => setWarm(false), 180_000);
+    const t = warming ? undefined : setTimeout(() => setWarm(false), 180_000);
     return () => {
       clearTimeout(t);
       release();
     };
-  }, [warm]);
+  }, [warm, warming]);
   const gps = useReadable(gpsStore);
 
   const { runMode } = useStore(settingsStore);
+  const kg = useMission()?.currentKg ?? 80;
   const [manual, setManual] = useState(false);
   const noGps = runMode === 'run' && gpsBlocked(gps.status);
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
@@ -87,6 +96,7 @@ export function RunScreen() {
           <LowBatteryWarning />
           <PreRunOptions />
           {warm && runMode === 'run' && <WeakGpsWarning />}
+          <WarmupPrompt kg={kg} />
           {noGps && (
             <p id="no-gps" className="border-l-4 border-alert bg-panel p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
               Sin GPS no se mide la carrera: sumaría tiempo y 0 km. Registrala a mano o hacé intervalos (van por tiempo).
@@ -98,7 +108,14 @@ export function RunScreen() {
             className="h-16"
             disabled={noGps}
             aria-describedby={noGps ? 'no-gps' : undefined}
-            onClick={() => startSession()}
+            onClick={() => {
+              // calentamiento a medias: se guarda lo hecho y se larga
+              if (routineStore.get()?.kind === 'warmup') {
+                finishRoutine();
+                hideRoutine();
+              }
+              startSession();
+            }}
           >
             {runMode === 'run' ? 'Iniciar carrera' : 'Iniciar intervalos'}
           </Button>

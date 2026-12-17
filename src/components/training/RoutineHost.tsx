@@ -40,26 +40,38 @@ export function RoutineHost() {
   const [result, setResult] = useState<Workout | 'short' | null>(null);
   if (!session && !result) return null;
   return (
-    <Sheet open={open} onClose={hideRoutine} title={session ? session.label : 'Rutina'} tone="active">
-      {session ? <Player s={session} onDone={setResult} /> : result && <Result r={result} onClose={() => (setResult(null), hideRoutine())} />}
-    </Sheet>
+    <>
+      {session && <Engine s={session} onDone={setResult} />}
+      <Sheet open={open} onClose={hideRoutine} title={session ? session.label : 'Rutina'} tone="active">
+        {session ? <Player s={session} onDone={setResult} /> : result && <Result r={result} onClose={() => (setResult(null), hideRoutine())} />}
+      </Sheet>
+    </>
   );
 }
 
-function Player({ s, onDone }: { s: RoutineSession; onDone: (r: Workout | 'short') => void }) {
+/** Reloj, voz, pitidos, pantalla encendida y cierre automático: siempre montado, con la hoja abierta o no. */
+function Engine({ s, onDone }: { s: RoutineSession; onDone: (r: Workout | 'short') => void }) {
   const paused = s.pausedAt !== null;
   const now = useNow(paused ? 60_000 : 250);
   useWakeLock(!paused);
   const tl = useMemo(() => buildTimeline(s.steps), [s.steps]);
-  const elapsed = elapsedOf(s, now.getTime());
-  const pos = positionAt(tl, elapsed);
+  const pos = positionAt(tl, elapsedOf(s, now.getTime()));
   usePlayerCues(pos, paused, s.startedAt);
-
   useEffect(() => {
     if (!pos.finished) return;
     onDone(endRoutine());
     showRoutine();
   }, [pos.finished, onDone]);
+  return null;
+}
+
+/** Lo que se ve: el mismo reloj absoluto, sin efectos (los maneja Engine). */
+function Player({ s, onDone }: { s: RoutineSession; onDone: (r: Workout | 'short') => void }) {
+  const paused = s.pausedAt !== null;
+  const now = useNow(paused ? 60_000 : 250);
+  const tl = useMemo(() => buildTimeline(s.steps), [s.steps]);
+  const elapsed = elapsedOf(s, now.getTime());
+  const pos = positionAt(tl, elapsed);
 
   const step = pos.step;
   const total = workSteps(tl);
@@ -176,7 +188,7 @@ function Result({ r, onClose }: { r: Workout | 'short'; onClose: () => void }) {
         <Stat k="Trabajo" v={fmtDuration(r.workS * 1000)} />
         <Stat k="Kcal" v={String(Math.round(r.kcal))} />
       </dl>
-      <Button onClick={onClose}>Cerrar</Button>
+      <Button onClick={onClose}>{r.kind === 'warmup' ? 'Listo: a correr' : 'Cerrar'}</Button>
     </div>
   );
 }
