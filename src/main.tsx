@@ -10,7 +10,7 @@ import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
-import { autoSnapshot, consumeImported } from '@/state/backup';
+import { autoSnapshot, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
@@ -19,9 +19,12 @@ import { startZoomLock } from '@/state/zoomLock';
 import { setTab } from '@/state/ui';
 
 startTheme();
-setWriteErrorHandler(() =>
-  notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron. Exportá un respaldo; después liberá lugar en Ajustes → Almacenamiento (compactar rutas viejas, borrar fotos).', ms: 0 }),
-);
+setWriteErrorHandler(() => {
+  notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron en disco. Exportá un respaldo (los incluye); después liberá lugar en Ajustes → Almacenamiento (compactar rutas viejas, borrar fotos).', ms: 0 });
+  scheduleEmergencyCopy((first) => {
+    if (first) notify({ log: true, key: 'storage-copy', tone: 'active', title: 'Copia de emergencia guardada', body: 'Lo que no entró quedó en una copia de emergencia en el teléfono (Ajustes → Respaldo). Si cerrás la app antes de liberar lugar, recuperalo de ahí.' });
+  });
+});
 
 // Fuera de React: un solo registro por carga (StrictMode duplica efectos en dev).
 const boot = registerBoot(getLocalStorage(), APP_VERSION);

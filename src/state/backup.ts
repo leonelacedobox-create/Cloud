@@ -1,5 +1,5 @@
 import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
-import { autoDay, autoPlan, isAutoKey } from '@/core/backup/auto';
+import { autoDay, autoPlan, isAutoKey, isSosKey, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
 import { buildBackup, type Backup } from '@/core/backup/backup';
 import { mergeById, mergeCravings, mergeDays, mergePhotos, mergePhrases, mergeRecord, mergeWeights } from '@/core/backup/merge';
 import type { CravingState } from '@/core/discipline/craving';
@@ -8,7 +8,7 @@ import type { PhrasesState } from '@/core/phrases/phrases';
 import type { StrengthSet } from '@/core/strength/strength';
 import { applyReplace, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type ImportCounts, type ImportPlan, type StoreTarget } from '@/core/backup/restore';
 import { updateAllowed } from '@/core/pwa/update';
-import { getLocalStorage } from '@/core/storage/localStore';
+import { getLocalStorage, type StorageLike } from '@/core/storage/localStore';
 import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
 import { vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
 import { dayKey, fmtDay } from '@/core/time/dates';
@@ -130,10 +130,29 @@ function replaceAndReload(b: Backup, plan: ImportPlan, done: Done, reload: () =>
 
 const reloadPage = () => location.reload();
 
-function snapshotNow(storage: NonNullable<ReturnType<typeof getLocalStorage>>): Snapshot {
+/**
+ * De dónde sale un respaldo: localStorage, salvo los stores cuya última escritura falló (cuota llena), que salen de
+ * memoria: ahí está lo último. Sin esto, «exportá un respaldo» perdía justo lo que no se había podido guardar.
+ * (No todo desde memoria: un store con datos de una versión futura tiene en memoria el valor inicial.)
+ */
+export function backupSource(base: StorageLike, stores: readonly Pick<PersistedStore<unknown>, 'key' | 'lastError' | 'serialize'>[] = Object.values(STORES)): StorageLike {
+  const failed = new Map(stores.filter((s) => s.lastError()).map((s) => [s.key, s] as const));
+  if (failed.size === 0) return base;
+  return { getItem: (k) => failed.get(k)?.serialize() ?? base.getItem(k), setItem: (k, v) => base.setItem(k, v), removeItem: (k) => base.removeItem(k) };
+}
+
+/** Respaldo completo de lo que hay ahora (incluido lo que no entró en disco). */
+export function currentBackup(now = new Date()): Backup | null {
+  const storage = getLocalStorage();
+  if (!storage) return null;
+  flushAllStores();
+  return buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now });
+}
+
+function snapshotNow(storage: StorageLike): Snapshot {
   flushAllStores();
   const now = new Date();
-  return { at: now.toISOString(), backup: buildBackup(storage, STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now }) };
+  return { at: now.toISOString(), backup: buildBackup(backupSource(storage), STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now }) };
 }
 const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' } as const;
 
@@ -202,24 +221,61 @@ export async function autoSnapshot(today: string = dayKey()): Promise<string | n
   return plan.write;
 }
 
+export const EMERGENCY_DELAY_MS = 1500;
+/** Identifica esta sesión de la app (de carga a cierre): una copia de emergencia por sesión. */
+const SESSION = new Date().toISOString();
+let emergencyTimer: ReturnType<typeof setTimeout> | null = null;
+let emergencySaved = 0;
+
+/**
+ * Una escritura falló por cuota: lo que hay en memoria se copia a la bóveda (IndexedDB, cuota aparte y mucho mayor).
+ * Si la app se cierra antes de liberar lugar, se recupera desde Ajustes → Respaldo. Agrupa ráfagas de errores;
+ * `onSaved` recibe si es la primera de la sesión (para avisar una sola vez).
+ */
+export function scheduleEmergencyCopy(onSaved: (first: boolean) => void): void {
+  if (emergencyTimer !== null) return;
+  emergencyTimer = setTimeout(() => {
+    emergencyTimer = null;
+    void emergencyCopy().then((ok) => ok && onSaved(emergencySaved++ === 0));
+  }, EMERGENCY_DELAY_MS);
+}
+
+export async function emergencyCopy(session = SESSION): Promise<boolean> {
+  const storage = getLocalStorage();
+  if (!storage || profileStore.get() === null) return false;
+  if (!(await vaultPut(sosKey(session), snapshotNow(storage)))) return false;
+  await Promise.all(sosRemove(await vaultKeys()).map((k) => vaultDel(k)));
+  return true;
+}
+
 export interface AutoCopy {
   key: string;
+  /** auto = la diaria; sos = de emergencia (almacenamiento lleno) */
+  kind: 'auto' | 'sos';
   day: string;
   at: string;
   counts: ImportCounts;
   inspection: Inspection;
 }
 
-/** Copias automáticas disponibles, de la más nueva a la más vieja, listas para abrir en la hoja de importación. */
+const hhmm = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+/** Copias guardadas en el teléfono (diarias y de emergencia), de la más nueva a la más vieja, listas para abrir en la hoja de importación. */
 export async function autoCopies(): Promise<AutoCopy[]> {
-  const keys = (await vaultKeys()).filter(isAutoKey).sort().reverse();
+  const keys = (await vaultKeys()).filter((k) => isAutoKey(k) || isSosKey(k));
   const out: AutoCopy[] = [];
   for (const key of keys) {
     const s = await vaultGet<Snapshot>(key);
     if (!s?.backup || typeof s.at !== 'string') continue;
     const plan = planImport(s.backup, importTargets());
-    const day = autoDay(key);
-    out.push({ key, day, at: s.at, counts: plan.counts, inspection: { ok: true, backup: s.backup, plan, fileName: `Copia automática ${fmtDay(day)}` } });
+    const kind = isSosKey(key) ? 'sos' : 'auto';
+    const day = kind === 'sos' ? dayKey(new Date(key.slice(SOS_PREFIX.length))) : autoDay(key);
+    const fileName = kind === 'sos' ? `Copia de emergencia ${fmtDay(day)} ${hhmm(s.at)}` : `Copia automática ${fmtDay(day)}`;
+    out.push({ key, kind, day, at: s.at, counts: plan.counts, inspection: { ok: true, backup: s.backup, plan, fileName } });
   }
+  out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return out;
 }

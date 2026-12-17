@@ -38,6 +38,8 @@ export interface PersistedStore<T> {
   flush(): void;
   /** Valida un sobre { v, data } ajeno (respaldo) con el mismo parse/migración, sin escribir nada. */
   validate(env: unknown): EnvelopeCheck<T>;
+  /** El sobre { v, data } del estado en memoria, tal como se escribiría. */
+  serialize(): string;
 }
 
 /** ok = se puede cargar (value ya migrado); future = esquema más nuevo que esta app; invalid = no parsea. */
@@ -88,7 +90,7 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       error = new Error('Almacenamiento no disponible');
     } else {
       try {
-        s.setItem(key, JSON.stringify({ v: version, data: state }));
+        s.setItem(key, store.serialize());
         error = null;
       } catch (e) {
         error = e instanceof Error ? e : new Error(String(e));
@@ -142,6 +144,7 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       return () => listeners.delete(fn);
     },
     lastError: () => error,
+    serialize: () => JSON.stringify({ v: version, data: state }),
     validate(env) {
       const invalid = { status: 'invalid' } as const;
       if (!env || typeof env !== 'object' || Array.isArray(env)) return invalid;

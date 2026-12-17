@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoDay, autoKey, autoPlan } from './auto';
+import { autoDay, autoKey, autoPlan, sosKey, sosRemove } from './auto';
 
 describe('copias automáticas', () => {
   it('una por día y rota las viejas', () => {
@@ -14,5 +14,11 @@ describe('copias automáticas', () => {
   });
   it('clave ↔ día', () => {
     expect(autoDay(autoKey('2026-12-17'))).toBe('2026-12-17');
+  });
+  it('emergencia: una por sesión, quedan las 3 últimas, no tocan las diarias', () => {
+    const k = ['2026-12-17T10:00:00.000Z', '2026-12-17T09:00:00.000Z', '2026-12-16T22:00:00.000Z', '2026-12-17T11:00:00.000Z'].map(sosKey);
+    expect(sosRemove([...k, 'auto:2026-12-01', 'pre-import'])).toEqual([sosKey('2026-12-16T22:00:00.000Z')]);
+    expect(sosRemove(k.slice(0, 3))).toEqual([]);
+    expect(autoPlan([...k, 'auto:2026-12-16'], '2026-12-17')).toEqual({ write: 'auto:2026-12-17', remove: [] });
   });
 });

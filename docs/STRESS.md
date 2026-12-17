@@ -121,3 +121,25 @@ quieta. Medido 5 s en reposo con CPU ×4 (`scripts/stress/idle.cjs`):
 
 El punto queda fijo: era decoración. Los parpadeos de alerta siguen, ahora con opacidad, que corre en el
 compositor. Con «reducir movimiento» no parpadea nada.
+
+## Almacenamiento lleno hasta el último byte (0.0.92)
+
+Prueba: 500 carreras, localStorage relleno hasta que no entra ni un carácter más, recarga.
+
+| Paso | 0.0.91 | 0.0.92 |
+|---|---|---|
+| Abrir la app | **onboarding: «Definí la misión»**, como si no hubiera datos | HUD con todos los datos |
+| Anotar un peso (no entra en disco) | aviso | aviso + copia de emergencia en IndexedDB |
+| «Exportá un respaldo» | sin el peso nuevo (leía de disco) | con el peso nuevo (lo que falló sale de memoria) |
+| Recargar sin liberar lugar y que vuelva a fallar | — | otra copia de emergencia; la anterior sigue |
+| Liberar lugar y restaurar la copia de emergencia | — | vuelve el peso perdido |
+
+- **La sonda de `getLocalStorage` escribía** una clave de prueba. Con la cuota agotada fallaba, todos los stores
+  leían vacío y la app caía al onboarding con los datos intactos en disco. Ahora sólo prueba leer; cada escritura
+  atrapa y avisa su propio error.
+- **Respaldo:** los stores cuya última escritura falló se toman de memoria (`backupSource`). El resto sale de disco,
+  porque un store con datos de una versión futura tiene en memoria el valor inicial. Lo usan la exportación, la
+  copia previa a importar, la diaria y la de emergencia.
+- **Copia de emergencia:** una por sesión de la app (`sos:<inicio>`); se guardan las últimas 3, aparte de las
+  diarias. Ajustes → Respaldo las lista como «Emergencia» con la hora y se restauran o combinan como cualquier
+  respaldo.

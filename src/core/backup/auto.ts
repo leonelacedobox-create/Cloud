@@ -20,3 +20,19 @@ export function autoPlan(keys: readonly string[], today: DayKey, keep = AUTO_KEE
   const write = autos.includes(k) || remove.includes(k) ? null : k;
   return { write, remove: remove.filter((x) => x !== k) };
 }
+
+/**
+ * Copias de emergencia (una escritura falló por cuota): una por sesión de la app, se guardan las últimas 3.
+ * Van aparte de las diarias: si después de recargar vuelve a fallar, la copia nueva no pisa la de la sesión anterior,
+ * que es la única que tiene lo que no entró en disco.
+ */
+export const SOS_PREFIX = 'sos:';
+export const SOS_KEEP = 3;
+export const sosKey = (sessionIso: string) => `${SOS_PREFIX}${sessionIso}`;
+export const isSosKey = (key: string) => key.startsWith(SOS_PREFIX);
+
+/** Qué copias de emergencia sobran (las más viejas por encima de `keep`). */
+export function sosRemove(keys: readonly string[], keep = SOS_KEEP): string[] {
+  const s = keys.filter(isSosKey).sort();
+  return s.slice(0, Math.max(0, s.length - keep));
+}

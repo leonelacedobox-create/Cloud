@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
-import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
-import { BACKUP_STALE_DAYS, backupFilename, backupSummary, buildBackup } from '@/core/backup/backup';
-import { getLocalStorage } from '@/core/storage/localStore';
+import { BACKUP_STALE_DAYS, backupFilename, backupSummary } from '@/core/backup/backup';
 import { fmtBytes } from '@/core/storage/usage';
-import { flushAllStores, useStore } from '@/core/storage/persisted';
+import { useStore } from '@/core/storage/persisted';
 import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
 import { downloadBlob } from '@/core/share/cards';
+import { currentBackup } from '@/state/backup';
 import { markBackup, uiStore } from '@/state/ui';
 import { ImportAction } from './ImportAction';
 import { AutoCopies } from './AutoCopies';
@@ -19,16 +18,14 @@ import { UndoImport } from './UndoImport';
 export function BackupPanel() {
   const { lastBackup } = useStore(uiStore);
   const [msg, setMsg] = useState<string | null>(null);
-  const storage = getLocalStorage();
   const today = dayKey();
   const age = lastBackup ? daysBetween(dayKey(new Date(lastBackup)), today) : null;
   const stale = age === null || age >= BACKUP_STALE_DAYS;
 
   const exportNow = async () => {
-    if (!storage) return setMsg('Almacenamiento no disponible.');
-    flushAllStores();
     const now = new Date();
-    const b = buildBackup(storage, STORAGE_KEYS, { app: APP_NAME, version: APP_VERSION, now });
+    const b = currentBackup(now);
+    if (!b) return setMsg('Almacenamiento no disponible.');
     const json = JSON.stringify(b);
     const blob = new Blob([json], { type: 'application/json' });
     const name = backupFilename(dayKey(now));

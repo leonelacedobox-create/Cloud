@@ -52,3 +52,32 @@ describe('combinar sobre la misión del teléfono', async () => {
     expect((m.backup.keys.profile as { v: number }).v).toBe(profileStore.version);
   });
 });
+
+describe('respaldo con el almacenamiento lleno', async () => {
+  const { backupSource } = await import('./backup');
+  const { createPersistedStore } = await import('@/core/storage/persisted');
+  const { buildBackup } = await import('@/core/backup/backup');
+  it('los stores que no pudieron escribir salen de memoria; el resto, de disco', () => {
+    const disk = new Map<string, string>([['k:a', JSON.stringify({ v: 1, data: [1] })], ['k:b', JSON.stringify({ v: 1, data: 'viejo' })]]);
+    let full = false;
+    const storage = {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (full) throw new DOMException('lleno', 'QuotaExceededError');
+        disk.set(k, v);
+      },
+      removeItem: (k: string) => void disk.delete(k),
+    };
+    const parse = (d: unknown) => d as never;
+    const a = createPersistedStore<number[]>({ key: 'k:a', version: 1, initial: [], parse, storage });
+    const b = createPersistedStore<string>({ key: 'k:b', version: 1, initial: '', parse, storage });
+    expect(backupSource(storage, [a, b])).toBe(storage); // sin fallas: disco tal cual
+    full = true;
+    a.set([1, 2, 3]); // no entra
+    expect(a.lastError()).not.toBeNull();
+    expect(disk.get('k:a')).toBe(JSON.stringify({ v: 1, data: [1] }));
+    const src = backupSource(storage, [a, b]);
+    const bk = buildBackup(src, { a: 'k:a', b: 'k:b' }, { app: '', version: '', now: new Date(0) });
+    expect(bk.keys).toEqual({ a: { v: 1, data: [1, 2, 3] }, b: { v: 1, data: 'viejo' } });
+  });
+});
