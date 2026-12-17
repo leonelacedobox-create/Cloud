@@ -5,6 +5,7 @@ import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/in
 import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_HIIT, isHiitCfg, type HiitCfg } from '@/core/training/hiit';
 import { DEFAULT_SET_PLAN, parseSetPlan, type SetPlan } from '@/core/strength/sets';
+import { isRetoMode, type RetoMode } from '@/core/strength/reto100';
 import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
@@ -74,6 +75,10 @@ export interface Settings {
   hiit: HiitCfg;
   /** plan de series × reps por ejercicio de fuerza */
   setPlan: SetPlan;
+  /** reto diario de 100 reps */
+  reto: RetoMode;
+  /** día desde el que se mide el reto (null = todavía no se activó) */
+  retoFrom: string | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -110,6 +115,8 @@ export const DEFAULT_SETTINGS: Settings = {
   eco: false,
   hiit: DEFAULT_HIIT,
   setPlan: DEFAULT_SET_PLAN,
+  reto: 'both',
+  retoFrom: null,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -140,6 +147,8 @@ export const settingsStore = createPersistedStore<Settings>({
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.hiit = isHiitCfg(r.hiit) ? r.hiit : DEFAULT_HIIT;
     out.setPlan = parseSetPlan(r.setPlan);
+    out.reto = isRetoMode(r.reto) ? r.reto : 'both';
+    out.retoFrom = isDayKey(r.retoFrom) ? r.retoFrom : null;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;
   },

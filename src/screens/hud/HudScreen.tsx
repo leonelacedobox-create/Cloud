@@ -41,6 +41,7 @@ import { useStore } from '@/core/storage/persisted';
 import { visibleModules, type HudModuleId } from '@/core/hud/layout';
 import { StrengthCard } from '@/components/strength/StrengthCard';
 import { TrainingCard } from '@/components/training/TrainingCard';
+import { Reto100Card } from '@/components/strength/Reto100Card';
 import { MonthKmCard } from '@/components/run/MonthKmCard';
 
 /**
@@ -63,6 +64,7 @@ export function HudScreen() {
     hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
     strength: () => <StrengthCard kg={m.currentKg} />,
     training: () => <TrainingCard kg={m.currentKg} />,
+    reto100: () => <Reto100Card kg={m.currentKg} />,
     checklist: () => <ChecklistCard />,
     streak: () => <StreakCard />,
     dindex: () => <DisciplineIndexCard />,
