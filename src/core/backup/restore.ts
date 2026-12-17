@@ -21,6 +21,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   events: 'Avisos',
   phrases: 'Frases',
   campaign: 'Campaña',
+  measures: 'Medidas',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 

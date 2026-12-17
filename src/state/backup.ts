@@ -14,6 +14,8 @@ import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
 import { vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { campaignStore } from './campaign';
+import { measuresStore } from './measures';
+import type { MeasureEntry } from '@/core/body/measures';
 import { cravingsStore } from './cravings';
 import { daysStore, type DaysState } from './days';
 import { eventsStore } from './events';
@@ -45,6 +47,7 @@ const STORES: Record<string, PersistedStore<unknown>> = {
   events: eventsStore,
   phrases: phrasesStore,
   campaign: campaignStore,
+  measures: measuresStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {
@@ -64,6 +67,7 @@ const MERGERS: Record<string, Merger> = {
   photos: (a, b) => mergePhotos(a as PhotoState, b as PhotoState),
   phrases: (a, b) => mergePhrases(a as PhrasesState, b as PhrasesState),
   campaign: (a, b) => mergeCampaigns(a as CampaignLog, b as CampaignLog),
+  measures: (a, b) => mergeWeights(a as MeasureEntry[], b as MeasureEntry[]),
 };
 
 /** Combinar solo tiene sentido sobre una misión existente. */

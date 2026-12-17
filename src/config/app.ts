@@ -27,4 +27,5 @@ export const STORAGE_KEYS = {
   events: `${STORAGE_PREFIX}events`,
   phrases: `${STORAGE_PREFIX}phrases`,
   campaign: `${STORAGE_PREFIX}campaign`,
+  measures: `${STORAGE_PREFIX}measures`,
 } as const;

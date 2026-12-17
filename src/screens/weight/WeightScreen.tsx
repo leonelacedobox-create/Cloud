@@ -3,6 +3,7 @@ import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { PlanPanel } from '@/components/mission/PlanPanel';
 import { ControlPhotos } from '@/components/weight/ControlPhotos';
 import { WeightLog } from '@/components/weight/WeightLog';
+import { MeasuresCard } from '@/components/body/MeasuresCard';
 import { useMission } from '@/state/mission';
 
 export function WeightScreen() {
@@ -12,6 +13,7 @@ export function WeightScreen() {
     <Screen title="Peso / Meta">
       <PlanPanel plan={m.plan} currentKg={m.currentKg} targetKg={m.profile.targetWeight} />
       <MetabolismPanel m={m} />
+      <MeasuresCard />
       <WeightLog entries={m.weights} />
       <ControlPhotos entries={m.weights} startKg={m.profile.startWeight} />
     </Screen>
