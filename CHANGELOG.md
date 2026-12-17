@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.82 | Accesibilidad: hojas modales reales (portal, inert, foco y Tab encerrados, Esc por capa), contraste de textos secundarios, nombres accesibles y estructura de listas; axe 0 violaciones |
 | 0.0.81 | Módulos del HUD: reordenar y ocultar desde Ajustes (desvío y deuda no se esconden), núcleo fijo arriba |
 | 0.0.80 | Tarjetas compartibles en formato historia 9:16 además de post 4:5, con logo y paneles del tema activo; se recuerda el formato |
 | 0.0.79 | Escala de interfaz 100/115/130 % (todo en rem, respeta la letra del sistema), gráficos escalados en proporción, zoom con pellizco permitido salvo en carrera |

@@ -21,7 +21,7 @@ function Summary({ v }: { v: PWVerdict }) {
   if (v.kind === 'weak')
     return (
       <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">
-        Sin relación clara todavía <span className="text-mute">(r = {v.fit.r.toFixed(2)})</span>
+        Sin relación clara todavía <span className="text-dim">(r = {v.fit.r.toFixed(2)})</span>
       </p>
     );
   if (v.kind === 'slower')
@@ -39,7 +39,7 @@ function Summary({ v }: { v: PWVerdict }) {
           · En la meta: <span className="font-bold tabular-nums text-ink">{fmtPace(v.atTarget)}/km</span>
         </>
       )}
-      <span className="block text-[0.5625rem] text-mute">r = {v.fit.r.toFixed(2)} · n = {v.fit.n} · correlación: entrenar también te hace más rápido</span>
+      <span className="block text-[0.5625rem] text-dim">r = {v.fit.r.toFixed(2)} · n = {v.fit.n} · correlación: entrenar también te hace más rápido</span>
     </p>
   );
 }

@@ -24,7 +24,7 @@ export function StrengthCard({ kg }: { kg: number }) {
           return (
             <div key={id}>
               <dt className="hud-label">{EXERCISES[id].short}</dt>
-              <dd className={`text-lg font-bold tabular-nums ${v ? 'text-ink' : 'text-mute'}`}>{EXERCISES[id].mode === 'time' ? fmtDuration(v * 1000) : v}</dd>
+              <dd className={`text-lg font-bold tabular-nums ${v ? 'text-ink' : 'text-dim'}`}>{EXERCISES[id].mode === 'time' ? fmtDuration(v * 1000) : v}</dd>
             </div>
           );
         })}

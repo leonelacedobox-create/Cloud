@@ -61,7 +61,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
       {points.length > 1 ? (
         <LazyRunMap points={points} className="h-80" targetPaceS={run.targetPaceS} />
       ) : (
-        <p className="border border-dashed border-line p-6 text-center text-[0.625rem] uppercase tracking-[0.25em] text-mute">
+        <p className="border border-dashed border-line p-6 text-center text-[0.625rem] uppercase tracking-[0.25em] text-dim">
           {run.source === 'manual' ? 'Registro manual · sin ruta' : 'Sin ruta GPS'}
         </p>
       )}

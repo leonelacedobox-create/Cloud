@@ -29,7 +29,7 @@ export function RecordsCard({ onOpen }: { onOpen: (runId: string) => void }) {
               className="flex min-h-20 flex-col items-start justify-between border border-line bg-void p-2.5 text-left active:border-active disabled:opacity-60"
             >
               <span className="hud-label">{PR_LABEL[k]}</span>
-              <span className={`text-xl font-bold tabular-nums ${p ? 'text-active' : 'text-mute'}`}>{p ? prValue(k, p.value) : '—'}</span>
+              <span className={`text-xl font-bold tabular-nums ${p ? 'text-active' : 'text-dim'}`}>{p ? prValue(k, p.value) : '—'}</span>
               <span className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">{p ? `${fmtDay(p.date)} ›` : 'Sin marca'}</span>
             </button>
           );
@@ -39,7 +39,7 @@ export function RecordsCard({ onOpen }: { onOpen: (runId: string) => void }) {
             <p className="hud-label">Mejor semana · pérdida</p>
             <p className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">{week ? `${fmtDay(week.from)} → ${fmtDay(week.to)}` : 'Pesate cada semana'}</p>
           </div>
-          <p className={`text-2xl font-bold tabular-nums ${week ? 'text-ok' : 'text-mute'}`}>{week ? `−${week.kg.toFixed(1)} kg` : '—'}</p>
+          <p className={`text-2xl font-bold tabular-nums ${week ? 'text-ok' : 'text-dim'}`}>{week ? `−${week.kg.toFixed(1)} kg` : '—'}</p>
         </div>
       </div>
     </HudFrame>

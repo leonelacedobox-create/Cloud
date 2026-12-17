@@ -17,7 +17,7 @@ export function Field({ label, suffix, error, big = false, className = '', ...re
       >
         <input
           {...rest}
-          className={`min-w-0 flex-1 bg-transparent py-3 font-bold text-ink outline-none placeholder:text-mute ${
+          className={`min-w-0 flex-1 bg-transparent py-3 font-bold text-ink outline-none placeholder:font-normal placeholder:text-dim ${
             big ? 'text-4xl' : 'text-lg'
           }`}
         />

@@ -46,7 +46,7 @@ export function PhrasesPanel() {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-mute">Sin frases propias en esta categoría.</p>
+        <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">Sin frases propias en esta categoría.</p>
       )}
 
       <form onSubmit={add} className="mt-3">

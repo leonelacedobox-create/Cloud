@@ -26,7 +26,7 @@ const MARK: Record<KeyStatus, { icon: string; cls: string; note?: string }> = {
   ok: { icon: '✔', cls: 'text-ok' },
   invalid: { icon: '✕', cls: 'text-alert', note: 'dañado' },
   future: { icon: '✕', cls: 'text-alert', note: 'versión nueva' },
-  missing: { icon: '—', cls: 'text-mute', note: 'vacío' },
+  missing: { icon: '—', cls: 'text-dim', note: 'vacío' },
 };
 
 function exported(iso: string): string {

@@ -155,7 +155,7 @@ function LiveLayout() {
         {mapInRun ? (
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />
         ) : (
-          <div className="flex h-full items-center justify-center border border-dashed border-line text-[0.625rem] uppercase tracking-[0.25em] text-mute">
+          <div className="flex h-full items-center justify-center border border-dashed border-line text-[0.625rem] uppercase tracking-[0.25em] text-dim">
             Mapa apagado · ahorro de batería
           </div>
         )}

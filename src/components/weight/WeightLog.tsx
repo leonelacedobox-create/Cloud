@@ -25,7 +25,7 @@ export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {
             <span className="flex-1 text-base font-bold tabular-nums">{e.kg.toFixed(1)}</span>
             <span
               className={`w-16 text-right text-xs tabular-nums ${
-                delta === null ? 'text-mute' : delta > 0 ? 'text-alert' : delta < 0 ? 'text-ok' : 'text-dim'
+                delta === null ? 'text-dim' : delta > 0 ? 'text-alert' : delta < 0 ? 'text-ok' : 'text-dim'
               }`}
             >
               {delta === null ? '—' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(1)}`}
@@ -34,7 +34,7 @@ export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {
               type="button"
               onClick={() => (armed === e.date ? (deleteWeight(e.date), setArmed(null)) : setArmed(e.date))}
               className={`flex h-9 items-center justify-center px-2 text-[0.625rem] uppercase tracking-[0.15em] ${
-                armed === e.date ? 'bg-alert text-void' : 'text-mute'
+                armed === e.date ? 'bg-alert text-void' : 'text-dim'
               }`}
               aria-label={armed === e.date ? 'Confirmar borrado' : `Borrar pesaje del ${fmtDay(e.date)}`}
             >

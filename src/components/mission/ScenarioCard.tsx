@@ -52,7 +52,7 @@ export function ScenarioCard({ m }: { m: MissionView }) {
             </p>
           </>
         )}
-        {base.assumed && <p className="mt-1 text-[0.5625rem] uppercase tracking-[0.12em] text-mute">Sin ritmo medido esta semana: se calcula sólo con el déficit extra.</p>}
+        {base.assumed && <p className="mt-1 text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Sin ritmo medido esta semana: se calcula sólo con el déficit extra.</p>}
       </div>
       <div className="mt-3 border-t border-line pt-3">
         <p className="hud-label mb-1">Para llegar justo al límite</p>
@@ -65,7 +65,7 @@ export function ScenarioCard({ m }: { m: MissionView }) {
           <p className="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ok">✔ Con el ritmo actual alcanza. Sostenelo.</p>
         )}
       </div>
-      <button type="button" onClick={() => (setOpen(false), setLess(0), setKm(0))} className="mt-3 min-h-11 w-full text-[0.625rem] font-bold uppercase tracking-[0.2em] text-mute">
+      <button type="button" onClick={() => (setOpen(false), setLess(0), setKm(0))} className="mt-3 min-h-11 w-full text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim">
         Cerrar simulador
       </button>
     </HudFrame>

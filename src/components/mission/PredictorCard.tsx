@@ -63,17 +63,21 @@ export function PredictorCard({ m }: { m: MissionView }) {
       )}
 
       {(p.kind === 'eta' || p.kind === 'stalled') && (
-        <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
-          <div>
-            <dt className="hud-label">Ritmo real</dt>
-            <dd className={`text-lg font-bold tabular-nums ${p.rateKgWeek <= need ? 'text-ok' : 'text-alert'}`}>{kgw(p.rateKgWeek)}</dd>
-          </div>
-          <div>
-            <dt className="hud-label">Necesario</dt>
-            <dd className="text-lg font-bold tabular-nums text-ink">{Number.isFinite(need) ? kgw(need) : '—'}</dd>
-          </div>
-          <p className="col-span-2 text-[0.5625rem] uppercase tracking-[0.12em] text-mute">Peso suavizado hoy: {p.smoothKg.toFixed(1)} kg (recta de 7 días, sin ruido de balanza)</p>
-        </dl>
+        <>
+          <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+            <div>
+              <dt className="hud-label">Ritmo real</dt>
+              <dd className={`text-lg font-bold tabular-nums ${p.rateKgWeek <= need ? 'text-ok' : 'text-alert'}`}>{kgw(p.rateKgWeek)}</dd>
+            </div>
+            <div>
+              <dt className="hud-label">Necesario</dt>
+              <dd className="text-lg font-bold tabular-nums text-ink">{Number.isFinite(need) ? kgw(need) : '—'}</dd>
+            </div>
+          </dl>
+          <p className="mt-2 text-[0.5625rem] uppercase tracking-[0.12em] text-dim">
+            Peso suavizado hoy: {p.smoothKg.toFixed(1)} kg (recta de 7 días, sin ruido de balanza)
+          </p>
+        </>
       )}
       {p.kind !== 'done' && <PredictionDrift weights={m.weights} targetKg={m.profile.targetWeight} deadline={m.profile.deadline} today={today} />}
     </HudFrame>

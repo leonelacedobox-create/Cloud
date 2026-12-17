@@ -91,7 +91,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
   return (
     <HudFrame label="Operador" accent={top ? 'ok' : 'active'}>
       <div className="flex items-center gap-4">
-        <button type="button" onClick={() => setOpen(true)} aria-label="Cambiar avatar">
+        <button type="button" onClick={() => setOpen(true)} aria-label={avatar ? 'Cambiar avatar' : 'Sin foto: cambiar avatar'}>
           <Avatar src={avatar} tone={top ? 'ok' : 'active'} />
         </button>
         <div className="min-w-0 flex-1">
@@ -126,7 +126,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
           </p>
           <Bar label="Kg perdidos" value={lost} goal={st.next.kg} unit="kg" frac={st.progress.kg} slow={st.bottleneck === 'kg'} />
           <Bar label="Km corridos" value={km} goal={st.next.km} unit="km" frac={st.progress.km} slow={st.bottleneck === 'km'} />
-          <p className="text-[0.5625rem] uppercase tracking-[0.12em] text-mute">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
+          <p className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
         </div>
       ) : (
         <p className="mt-3 border-t border-line pt-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>

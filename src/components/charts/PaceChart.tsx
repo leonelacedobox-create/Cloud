@@ -49,7 +49,7 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
         <li className="flex items-center gap-1.5">
           <LineKey kind="trend" /> Media {ROLL_N} carreras
         </li>
-        <li className="ml-auto text-mute">▲ Arriba = más rápido</li>
+        <li className="ml-auto text-dim">▲ Arriba = más rápido</li>
       </ul>
       {s.points.length === 0 ? (
         <p className="py-6 text-center text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin carreras de 1 km o más en la ventana.</p>

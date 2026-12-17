@@ -49,7 +49,7 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-3.5 bg-ink" aria-hidden /> Meta semanal
         </li>
-        <li className="ml-auto text-mute">Prom. {v.avgKm.toFixed(1)} km</li>
+        <li className="ml-auto text-dim">Prom. {v.avgKm.toFixed(1)} km</li>
       </ul>
       {table ? (
         <WeekTable weeks={v.weeks} />

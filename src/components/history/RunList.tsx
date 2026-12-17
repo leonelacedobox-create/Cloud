@@ -22,7 +22,7 @@ export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?:
             <button type="button" onClick={() => onOpen?.(r.id)} className="flex w-full items-center gap-3 py-3 text-left active:bg-void">
               <span className="w-20 shrink-0">
                 <span className="block text-[0.6875rem] tracking-[0.05em] text-dim">{fmtDay(r.date).slice(0, 5)}</span>
-                <span className="block text-[0.5625rem] uppercase tracking-[0.2em] text-mute">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
+                <span className="block text-[0.5625rem] uppercase tracking-[0.2em] text-dim">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
               </span>
               <span className="flex-1 text-xl font-bold tabular-nums">
                 {fmtKm(r.distanceM)}

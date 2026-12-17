@@ -33,7 +33,7 @@ export function WeightProgressBar({ start, current, target }: Props) {
         </span>
       </div>
 
-      <div className="relative mt-5 h-6 border border-line bg-void" role="progressbar" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="relative mt-5 h-6 border border-line bg-void" role="progressbar" aria-label="Progreso hacia el peso meta" aria-valuenow={Math.round(w)} aria-valuemin={0} aria-valuemax={100}>
         <div className={`bar-fill h-full ${fill}`} style={{ width: `${w}%` }} />
         {[25, 50, 75].map((t) => (
           <span key={t} className="absolute inset-y-0 w-px bg-mute" style={{ left: `${t}%` }} aria-hidden />

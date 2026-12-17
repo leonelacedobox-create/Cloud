@@ -14,7 +14,7 @@ export function InstallCard() {
         Pantalla completa, abre sin red y el GPS no compite con otras pestañas. Una app en el navegador es una excusa más.
       </p>
       <InstallAction method={method} />
-      <button type="button" onClick={dismissInstall} className="mt-2 min-h-11 w-full text-[0.625rem] font-bold uppercase tracking-[0.2em] text-mute">
+      <button type="button" onClick={dismissInstall} className="mt-2 min-h-11 w-full text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim">
         Ahora no
       </button>
     </HudFrame>

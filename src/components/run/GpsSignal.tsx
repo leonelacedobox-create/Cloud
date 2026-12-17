@@ -38,7 +38,7 @@ export function SignalBars({ acc }: { acc: number | null }) {
   const lvl = acc === null ? 0 : acc <= 10 ? 4 : acc <= 20 ? 3 : acc <= 35 ? 2 : 1;
   const color = lvl >= 3 ? 'bg-ok' : lvl === 2 ? 'bg-active' : 'bg-alert';
   return (
-    <span className="inline-flex items-end gap-0.5" aria-label={`Señal ${lvl} de 4`}>
+    <span role="img" className="inline-flex items-end gap-0.5" aria-label={`Señal ${lvl} de 4`}>
       {[1, 2, 3, 4].map((i) => (
         <span key={i} className={`w-1 ${i <= lvl ? color : 'bg-line'}`} style={{ height: 4 + i * 3 }} />
       ))}

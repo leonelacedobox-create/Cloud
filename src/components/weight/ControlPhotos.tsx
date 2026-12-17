@@ -27,7 +27,7 @@ function Slot({
         {photo ? (
           <img src={photo.dataUrl} alt={title} className="size-full object-cover" draggable={false} />
         ) : (
-          <div className="flex size-full items-center justify-center text-[0.625rem] uppercase tracking-[0.25em] text-mute">[ Sin foto ]</div>
+          <div className="flex size-full items-center justify-center text-[0.625rem] uppercase tracking-[0.25em] text-dim">[ Sin foto ]</div>
         )}
         {photo && (
           <div className="absolute inset-x-0 bottom-0 flex justify-between bg-void/80 px-2 py-1 text-[0.625rem] tabular-nums">

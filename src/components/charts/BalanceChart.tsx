@@ -213,7 +213,7 @@ function BalanceTable({ bars }: { bars: readonly BalanceBar[] }) {
               <td className="py-1.5 text-dim">{short(b.day)}</td>
               <td className="py-1.5 text-right text-ink">{b.excess === null ? '—' : int(b.eaten)}</td>
               <td className="py-1.5 text-right text-dim">{int(b.limit + b.burned)}</td>
-              <td className={`py-1.5 text-right font-bold ${b.excess === null ? 'text-mute' : b.excess > 0 ? 'text-alert' : 'text-ok'}`}>
+              <td className={`py-1.5 text-right font-bold ${b.excess === null ? 'text-dim' : b.excess > 0 ? 'text-alert' : 'text-ok'}`}>
                 {b.excess === null ? '✘ s/r' : `${b.excess > 0 ? '▲' : '▼'} ${kcal(b.excess)}`}
               </td>
             </tr>

@@ -31,7 +31,7 @@ export function GoalProgressBar({ goal, distanceM, elapsedMs, kcal }: { goal: Go
         <span className={p.done ? 'text-ok' : 'text-dim'}>{p.done ? '✔ Meta liquidada' : `Meta ${fmtGoal(goal)}`}</span>
         <span className={p.done ? 'text-ok' : 'text-active'}>{p.done ? `${Math.round(p.fraction * 100)}%` : `Faltan ${fmtRemaining(goal, p.remaining)}`}</span>
       </div>
-      <div className="mt-1 h-3 border border-line bg-void" role="progressbar" aria-valuenow={Math.round(Math.min(1, p.fraction) * 100)} aria-valuemin={0} aria-valuemax={100}>
+      <div className="mt-1 h-3 border border-line bg-void" role="progressbar" aria-label="Progreso de la meta de carrera" aria-valuenow={Math.round(Math.min(1, p.fraction) * 100)} aria-valuemin={0} aria-valuemax={100}>
         <div className={`h-full transition-[width] duration-500 ${p.done ? 'bg-ok' : 'bg-active'}`} style={{ width: `${Math.min(1, p.fraction) * 100}%` }} />
       </div>
     </div>

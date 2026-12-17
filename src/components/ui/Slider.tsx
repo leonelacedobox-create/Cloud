@@ -20,7 +20,7 @@ export function Slider({ label, value, min, max, step, onChange, display }: Prop
         <label htmlFor={id} className="text-[0.625rem] font-semibold uppercase tracking-[0.15em] text-dim">
           {label}
         </label>
-        <span className={`text-sm font-bold tabular-nums ${value ? 'text-active' : 'text-mute'}`}>{display}</span>
+        <span className={`text-sm font-bold tabular-nums ${value ? 'text-active' : 'text-dim'}`}>{display}</span>
       </div>
       <input
         id={id}

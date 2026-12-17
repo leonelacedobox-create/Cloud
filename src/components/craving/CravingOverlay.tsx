@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { useModal } from '@/components/ui/useModal';
 import { beep } from '@/core/audio/beep';
 import { CRAVING_KCAL, CRAVING_MS, cravingCost, cravingStats, warningAt } from '@/core/discipline/craving';
 import { fmtDuration } from '@/core/run/format';
@@ -18,7 +20,7 @@ import { haptic } from '@/state/feedback';
 export function CravingOverlay() {
   const { active, log } = useStore(cravingsStore);
   if (!active) return null;
-  return <Protocol start={active} log={log} />;
+  return createPortal(<Protocol start={active} log={log} />, document.body);
 }
 
 function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravingsStore.get>['log'] }) {
@@ -31,6 +33,8 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
   const left = Math.max(0, CRAVING_MS - elapsed);
   const done = left === 0;
   const fired = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+  useModal(root);
 
   useEffect(() => {
     if (done && !fired.current) {
@@ -50,13 +54,13 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
   const frac = elapsed / CRAVING_MS;
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-void px-4 pb-safe pt-safe" role="dialog" aria-modal="true" aria-label="Protocolo anti-antojo">
+    <div ref={root} tabIndex={-1} className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-void px-4 pb-safe pt-safe outline-none" role="dialog" aria-modal="true" aria-label="Protocolo anti-antojo">
       <div className="flex items-center justify-between py-3">
         <p className="flex items-center gap-2 text-[0.6875rem] font-black uppercase tracking-[0.25em] text-alert">
           <span className="size-2 animate-blink bg-alert" aria-hidden /> Protocolo anti-antojo
         </p>
         {!done && (
-          <button type="button" onClick={abortCraving} className="min-h-10 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-mute">
+          <button type="button" onClick={abortCraving} className="min-h-10 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
             Abortar
           </button>
         )}
@@ -106,7 +110,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
           <button type="button" onClick={() => (endCraving('resisted'), setTab('run'))} className="min-h-14 border border-active text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-active">
             Salir a correr
           </button>
-          <button type="button" onClick={() => (endCraving('gave'), setTab('hud'))} className="col-span-2 min-h-11 text-[0.625rem] uppercase tracking-[0.2em] text-mute">
+          <button type="button" onClick={() => (endCraving('gave'), setTab('hud'))} className="col-span-2 min-h-11 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
             Cedí igual (se registra)
           </button>
         </div>

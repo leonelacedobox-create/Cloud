@@ -39,9 +39,9 @@ export function MissionStatusCard({ m }: { m: MissionView }) {
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr_auto_1fr] items-start" role="timer" aria-live="off">
         <Unit value={String(c.days)} label="Días" tone={lowTime ? 'text-alert' : tone} />
-        <span className="pt-1 text-4xl text-mute">:</span>
+        <span className="pt-1 text-4xl text-mute" aria-hidden>:</span>
         <Unit value={pad2(c.hours)} label="Horas" tone={tone} />
-        <span className="pt-1 text-4xl text-mute">:</span>
+        <span className="pt-1 text-4xl text-mute" aria-hidden>:</span>
         <Unit value={pad2(c.minutes)} label="Min" tone={tone} />
       </div>
       <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-[0.625rem] uppercase tracking-[0.2em]">

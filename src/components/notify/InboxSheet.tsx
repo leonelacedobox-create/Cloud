@@ -39,10 +39,10 @@ export function InboxSheet({ open, onClose }: { open: boolean; onClose: () => vo
                   <li key={`${it.ts}-${i}`} className={`border border-l-2 border-line bg-void px-3 py-2 ${BAR[it.tone]}`}>
                     <div className="flex items-baseline justify-between gap-2">
                       <p className={`text-xs font-bold uppercase tracking-[0.12em] ${TXT[it.tone]}`}>
-                        {!it.read && <span className="mr-1.5 inline-block size-1.5 translate-y-[-1px] bg-ink align-middle" aria-label="Nuevo" />}
+                        {!it.read && <span className="mr-1.5 inline-block size-1.5 translate-y-[-1px] bg-ink align-middle" role="img" aria-label="Nuevo" />}
                         {it.title}
                       </p>
-                      <span className="shrink-0 text-[0.625rem] tabular-nums text-mute">{hhmm(it.ts)}</span>
+                      <span className="shrink-0 text-[0.625rem] tabular-nums text-dim">{hhmm(it.ts)}</span>
                     </div>
                     {it.body && <p className="mt-0.5 text-[0.6875rem] leading-snug text-dim">{it.body}</p>}
                   </li>
@@ -51,7 +51,7 @@ export function InboxSheet({ open, onClose }: { open: boolean; onClose: () => vo
             </section>
           ))}
           <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
-            <span className="text-[0.625rem] uppercase tracking-[0.12em] text-mute">
+            <span className="text-[0.625rem] uppercase tracking-[0.12em] text-dim">
               {inbox.length}/{INBOX_MAX} guardados
             </span>
             <button

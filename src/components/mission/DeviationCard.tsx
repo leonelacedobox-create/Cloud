@@ -45,25 +45,29 @@ export function DeviationCard({ m }: { m: MissionView }) {
         {r.status === 'on' && <>Dentro de ±100 g. Sostené el déficit.</>}
       </p>
       {showRate && (
-        <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
-          <div>
-            <dt className="hud-label">Ritmo real 7d</dt>
-            <dd className={`text-lg font-bold tabular-nums ${r.actualGPerDay === null ? 'text-dim' : rateOk ? 'text-ok' : 'text-alert'}`}>
-              {r.actualGPerDay === null ? '—' : `${int(r.actualGPerDay)} g/día`}
-            </dd>
-          </div>
-          <div>
-            <dt className="hud-label">Requerido</dt>
-            <dd className="text-lg font-bold tabular-nums text-ink">{int(r.requiredGPerDay)} g/día</dd>
-          </div>
-          <p className={`col-span-2 text-[0.625rem] font-semibold uppercase tracking-[0.12em] ${r.actualGPerDay === null ? 'text-dim' : rateOk ? 'text-ok' : 'text-alert'}`}>
+        <>
+          <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+            <div>
+              <dt className="hud-label">Ritmo real 7d</dt>
+              <dd className={`text-lg font-bold tabular-nums ${r.actualGPerDay === null ? 'text-dim' : rateOk ? 'text-ok' : 'text-alert'}`}>
+                {r.actualGPerDay === null ? '—' : `${int(r.actualGPerDay)} g/día`}
+              </dd>
+            </div>
+            <div>
+              <dt className="hud-label">Requerido</dt>
+              <dd className="text-lg font-bold tabular-nums text-ink">{int(r.requiredGPerDay)} g/día</dd>
+            </div>
+          </dl>
+          <p
+            className={`mt-2 text-[0.625rem] font-semibold uppercase tracking-[0.12em] ${r.actualGPerDay === null ? 'text-dim' : rateOk ? 'text-ok' : 'text-alert'}`}
+          >
             {r.actualGPerDay === null
               ? 'Pesate al menos cada 3 días para medir ritmo.'
               : rateOk
                 ? '✔ Ritmo suficiente para llegar a término.'
                 : `✘ Faltan ${int(gap)} g/día. Ajustá déficit o sumá km.`}
           </p>
-        </dl>
+        </>
       )}
     </HudFrame>
   );
