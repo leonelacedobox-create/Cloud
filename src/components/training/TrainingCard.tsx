@@ -11,8 +11,11 @@ import { useNow } from '@/core/time/useNow';
 import { elapsedOf, routineStore, startRoutine } from '@/state/routine';
 import { showRoutine } from '@/state/sheets';
 import { deleteWorkout, workoutsStore } from '@/state/workouts';
+import { settingsStore } from '@/state/settings';
+import { hiitLabel, hiitSummary } from '@/core/training/hiit';
+import { HiitSheet } from './HiitSheet';
 
-/** Rutinas guiadas sin equipo. 10 min de rutina cuentan como día entrenado. */
+/** Rutinas guiadas sin equipo y temporizador HIIT. 10 min cuentan como día entrenado. */
 export function TrainingCard({ kg }: { kg: number }) {
   const list = useStore(workoutsStore);
   const session = useStore(routineStore);
@@ -20,6 +23,8 @@ export function TrainingCard({ kg }: { kg: number }) {
   const d = workoutDay(list, today);
   const valid = d.trainMin >= WORKOUT_MIN_MIN;
   const todays = list.filter((w) => w.date === today);
+  const [hiit, setHiit] = useState(false);
+  const hiitCfg = useStore(settingsStore).hiit;
 
   const start = (id: (typeof ROUTINE_IDS)[number]) => {
     unlockAudio();
@@ -29,7 +34,7 @@ export function TrainingCard({ kg }: { kg: number }) {
   };
 
   return (
-    <HudFrame label="Rutinas · hoy" accent={valid ? 'ok' : session ? 'active' : d.n ? 'active' : 'line'}>
+    <HudFrame label="Rutinas y HIIT · hoy" accent={valid ? 'ok' : session ? 'active' : d.n ? 'active' : 'line'}>
       {session ? (
         <Running />
       ) : (
@@ -46,8 +51,15 @@ export function TrainingCard({ kg }: { kg: number }) {
               </button>
             );
           })}
+          <button type="button" onClick={() => setHiit(true)} className="col-span-2 flex min-h-14 items-center justify-between border border-line px-3 text-left active:bg-void" data-hiit-open>
+            <span className="text-sm font-black uppercase tracking-[0.1em] text-ink">Temporizador HIIT</span>
+            <span className="text-[0.625rem] uppercase tracking-[0.15em] text-dim">
+              {hiitLabel(hiitCfg)} · {Math.round(hiitSummary(hiitCfg, kg).totalS / 60)}′ ›
+            </span>
+          </button>
         </div>
       )}
+      <HiitSheet open={hiit} onClose={() => setHiit(false)} kg={kg} />
       <div className="mt-3 flex justify-between text-[0.625rem] uppercase tracking-[0.15em]">
         <span className={valid ? 'font-bold text-ok' : 'text-dim'}>{valid ? '✔ Cuenta como entrenamiento' : `${WORKOUT_MIN_MIN} min de rutina = día entrenado`}</span>
         <span className="tabular-nums text-ink">

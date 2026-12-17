@@ -148,10 +148,11 @@ function usePlayerCues(pos: Position, paused: boolean, startedAt: number) {
     prev.current = pos;
     if (!p && !fresh.current) return; // retomada: arrancar callado desde donde está
     const c = cueFor(p, pos);
-    if (c.beep) BEEPS[c.beep]();
+    const st = settingsStore.get();
+    if (c.beep && st.beep) BEEPS[c.beep]();
     if (c.beep === 'go') haptic([120, 60, 120]);
     if (c.beep === 'rest') haptic(200);
-    if (c.speak && settingsStore.get().voice) say(c.speak);
+    if (c.speak && st.voice) say(c.speak);
   }, [pos, paused]);
 }
 

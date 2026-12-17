@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bump, HIIT_PRESETS, hiitLabel, hiitSteps, hiitSummary, isHiitCfg, type HiitCfg } from './hiit';
 import { evaluateDay, type DayFacts } from '@/core/discipline/verdict';
 import { cueFor } from './cues';
 import { ROUTINES, circuit, PREP_S } from './routines';
@@ -79,5 +80,34 @@ describe('registro de sesiones', () => {
 describe('Quema 10 alcanza justo el mínimo', () => {
   it('completa son 10 min: cuenta como día entrenado', () => {
     expect(buildTimeline(ROUTINES.express10.steps).totalMs).toBe(600_000);
+  });
+});
+
+describe('HIIT', () => {
+  it('Tabata: 8 × 20/10 = 4 min (sin pausa tras el último) + prep', () => {
+    const c = HIIT_PRESETS[0]!.cfg;
+    const steps = hiitSteps(c);
+    expect(steps.filter((s) => s.kind === 'work')).toHaveLength(8);
+    expect(hiitSummary(c, 80).totalS).toBe(PREP_S + 8 * 20 + 7 * 10);
+    expect(steps[1]?.tag).toBe('Ronda 1/8');
+  });
+  it('series con pausa larga entre ellas y mixto rotando movimientos', () => {
+    const c: HiitCfg = { workS: 40, restS: 20, rounds: 3, sets: 2, setRestS: 60, move: 'mix' };
+    const steps = hiitSteps(c);
+    expect(steps.filter((s) => s.tag === 'Pausa entre series')).toHaveLength(1);
+    expect(steps.filter((s) => s.kind === 'work').map((s) => s.move)).toEqual(['jacks', 'climbers', 'squats', 'burpees', 'knees', 'skaters']);
+    expect(steps.find((s) => s.kind === 'work' && s.tag?.startsWith('Serie 2/2'))).toBeTruthy();
+    expect(hiitSummary(c, 80).totalS).toBe(PREP_S + 6 * 40 + 4 * 20 + 60);
+  });
+  it('respeta topes y valida lo guardado', () => {
+    let c = HIIT_PRESETS[0]!.cfg;
+    for (let i = 0; i < 10; i++) c = bump(c, 'workS', -1);
+    expect(c.workS).toBe(10);
+    expect(bump({ ...c, sets: 6 }, 'sets', 1).sets).toBe(6);
+    expect(isHiitCfg(c)).toBe(true);
+    expect(isHiitCfg({ ...c, rounds: 0 })).toBe(false);
+    expect(isHiitCfg({ ...c, move: 'yoga' })).toBe(false);
+    expect(hiitLabel(c)).toBe('HIIT 10/10 ×8');
+    expect(hiitLabel(HIIT_PRESETS[2]!.cfg)).toBe('30/30');
   });
 });

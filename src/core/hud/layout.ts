@@ -12,7 +12,7 @@ export const HUD_MODULES = [
   { id: 'budget', label: 'Presupuesto calórico' },
   { id: 'hydration', label: 'Hidratación' },
   { id: 'strength', label: 'Fuerza' },
-  { id: 'training', label: 'Rutinas guiadas' },
+  { id: 'training', label: 'Rutinas y HIIT' },
   { id: 'checklist', label: 'Checklist diario' },
   { id: 'streak', label: 'Racha' },
   { id: 'dindex', label: 'Índice de disciplina' },
