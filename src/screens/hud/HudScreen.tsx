@@ -47,7 +47,9 @@ export function HudScreen() {
         currentKg={m.currentKg}
         remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)}
         startKg={m.profile.startWeight}
+        targetKg={m.profile.targetWeight}
         since={missionStartDay(m.profile)}
+        deadline={m.profile.deadline}
       />
     </Screen>
   );

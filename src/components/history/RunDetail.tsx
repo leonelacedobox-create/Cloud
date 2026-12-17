@@ -1,4 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { ShareSheet } from '@/components/share/ShareSheet';
+import { APP_VERSION } from '@/config/app';
+import type { CardSpec } from '@/core/share/cards';
+import { fmtDay } from '@/core/time/dates';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
@@ -26,6 +30,20 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
   const splits = recordSplits(run);
   const runs = useStore(runsStore);
   const held = heldBy(runRecords(runs), run.id);
+  const [sharing, setSharing] = useState(false);
+  const spec = (): CardSpec => ({
+    kind: 'run',
+    data: {
+      date: fmtDay(run.date),
+      km: run.distanceM / 1000,
+      duration: fmtDuration(run.durationMs),
+      pace: fmtPace(run.avgPaceS),
+      kcal: Math.round(run.kcal),
+      route: points,
+      records: held.map((k) => PR_LABEL[k]),
+      version: APP_VERSION,
+    },
+  });
 
   return (
     <div className="flex flex-col gap-4 p-4 pb-24">
@@ -56,6 +74,10 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
           <KV k="Mejor 5K" v={run.best5kMs ? fmtDuration(run.best5kMs) : '—'} tone="text-ok" />
         </dl>
       </HudFrame>
+      <Button size="lg" onClick={() => setSharing(true)}>
+        Compartir carrera
+      </Button>
+      <ShareSheet open={sharing} onClose={() => setSharing(false)} spec={spec} filename={`deficit-os-carrera-${run.date}.png`} title="Tarjeta de carrera" />
       <ConfirmButton
         onConfirm={() => {
           deleteRun(run.id);

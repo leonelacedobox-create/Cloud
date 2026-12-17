@@ -1,0 +1,249 @@
+import { fitRoute, fitSeries, type Box, type XY } from './project';
+
+/** Tamaño de las tarjetas (formato 4:5, ideal para historias y feeds). */
+export const CARD_W = 1080;
+export const CARD_H = 1350;
+
+const C = {
+  void: '#000000',
+  panel: '#111111',
+  line: '#222222',
+  alert: '#ff2a2a',
+  ok: '#00ff66',
+  active: '#ffb800',
+  ink: '#e8e8e8',
+  dim: '#8a8a8a',
+  mute: '#4a4a4a',
+};
+const FONT = '"JetBrains Mono Variable", ui-monospace, monospace';
+
+export interface ProgressCardData {
+  date: string;
+  startKg: number;
+  currentKg: number;
+  targetKg: number;
+  days: number;
+  pct: number; // 0..1
+  streak: number;
+  km: number;
+  rank: string;
+  real: { x: number; y: number }[]; // x = día de misión, y = kg
+  ideal: { x: number; y: number }[];
+  xMax: number;
+  version: string;
+}
+
+export interface RunCardData {
+  date: string;
+  km: number;
+  duration: string;
+  pace: string;
+  kcal: number;
+  route: { lat: number; lon: number }[];
+  records: string[];
+  version: string;
+}
+
+type Ctx = CanvasRenderingContext2D;
+
+function text(ctx: Ctx, s: string, x: number, y: number, size: number, color: string, o: { weight?: number; align?: CanvasTextAlign; spacing?: number } = {}) {
+  ctx.font = `${o.weight ?? 400} ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = o.align ?? 'left';
+  ctx.textBaseline = 'alphabetic';
+  if ('letterSpacing' in ctx) (ctx as Ctx & { letterSpacing: string }).letterSpacing = `${o.spacing ?? 0}px`;
+  ctx.fillText(s, x, y);
+}
+
+function brackets(ctx: Ctx, b: Box, color: string, len = 36, w = 5) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.lineCap = 'butt';
+  const { x, y, w: bw, h } = b;
+  const seg = (pts: [number, number][]) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.stroke();
+  };
+  seg([[x, y + len], [x, y], [x + len, y]]);
+  seg([[x + bw - len, y], [x + bw, y], [x + bw, y + len]]);
+  seg([[x, y + h - len], [x, y + h], [x + len, y + h]]);
+  seg([[x + bw - len, y + h], [x + bw, y + h], [x + bw, y + h - len]]);
+}
+
+function polyline(ctx: Ctx, pts: readonly XY[], color: string, width: number, dash: number[] = []) {
+  if (pts.length < 2) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+function frame(ctx: Ctx, accent: string, date: string, version: string) {
+  ctx.fillStyle = C.void;
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+  // grilla táctica tenue
+  ctx.strokeStyle = '#0c0c0c';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= CARD_W; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, CARD_H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= CARD_H; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(CARD_W, y + 0.5);
+    ctx.stroke();
+  }
+  brackets(ctx, { x: 40, y: 40, w: CARD_W - 80, h: CARD_H - 80 }, accent);
+  ctx.fillStyle = accent;
+  ctx.fillRect(90, 100, 16, 16);
+  text(ctx, 'DEFICIT//OS', 124, 116, 30, C.ink, { weight: 700, spacing: 8 });
+  text(ctx, date, CARD_W - 90, 116, 28, C.dim, { align: 'right', spacing: 4 });
+  ctx.fillStyle = C.line;
+  ctx.fillRect(90, 150, CARD_W - 180, 2);
+  text(ctx, 'SIN EXCUSAS.', 90, CARD_H - 96, 30, C.ink, { weight: 800, spacing: 10 });
+  text(ctx, `v${version}`, CARD_W - 90, CARD_H - 96, 24, C.mute, { align: 'right', spacing: 4 });
+}
+
+function stat(ctx: Ctx, label: string, value: string, x: number, y: number, color = C.ink, align: CanvasTextAlign = 'left') {
+  text(ctx, label, x, y, 24, C.dim, { spacing: 6, align });
+  text(ctx, value, x, y + 66, 60, color, { weight: 700, align });
+}
+
+export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
+  const lost = d.startKg - d.currentKg;
+  const good = lost > 0;
+  frame(ctx, good ? C.ok : C.alert, d.date, d.version);
+
+  text(ctx, good ? 'KG PERDIDOS' : 'KG GANADOS', 90, 236, 28, C.dim, { spacing: 8 });
+  text(ctx, `${good ? '−' : '+'}${Math.abs(lost).toFixed(1)}`, 82, 420, 210, good ? C.ok : C.alert, { weight: 800 });
+  text(ctx, `EN ${d.days} DÍA${d.days === 1 ? '' : 'S'} DE MISIÓN`, 90, 480, 28, C.ink, { spacing: 6 });
+
+  const y0 = 560;
+  stat(ctx, 'ACTUAL', d.currentKg.toFixed(1), 90, y0);
+  stat(ctx, 'META', d.targetKg.toFixed(1), CARD_W / 2, y0, C.ink, 'center');
+  stat(ctx, 'FALTAN', Math.max(0, d.currentKg - d.targetKg).toFixed(1), CARD_W - 90, y0, C.alert, 'right');
+
+  // barra de progreso
+  const by = 690;
+  ctx.fillStyle = C.line;
+  ctx.fillRect(90, by, CARD_W - 180, 22);
+  ctx.fillStyle = d.pct >= 1 ? C.ok : C.active;
+  ctx.fillRect(90, by, (CARD_W - 180) * Math.min(1, Math.max(0, d.pct)), 22);
+  text(ctx, `${Math.round(Math.min(1, Math.max(0, d.pct)) * 100)}% COMPLETADO`, 90, by + 64, 26, C.dim, { spacing: 6 });
+
+  // mini gráfico: proyección ideal punteada vs real sólido
+  const box: Box = { x: 90, y: 800, w: CARD_W - 180, h: 180 };
+  ctx.fillStyle = C.panel;
+  ctx.fillRect(box.x - 20, box.y - 20, box.w + 40, box.h + 40);
+  const all = [...d.real.map((p) => p.y), ...d.ideal.map((p) => p.y), d.targetKg];
+  const lo = Math.min(...all) - 0.5;
+  const hi = Math.max(...all) + 0.5;
+  const ty = fitSeries([{ x: 0, y: d.targetKg }], box, lo, hi, 0, d.xMax)[0]!.y;
+  ctx.fillStyle = C.ok;
+  ctx.globalAlpha = 0.6;
+  ctx.fillRect(box.x, ty, box.w, 2);
+  ctx.globalAlpha = 1;
+  polyline(ctx, fitSeries(d.ideal, box, lo, hi, 0, d.xMax), C.dim, 4, [16, 12]);
+  const real = fitSeries(d.real, box, lo, hi, 0, d.xMax);
+  polyline(ctx, real, C.active, 6);
+  const last = real[real.length - 1];
+  if (last) {
+    ctx.fillStyle = C.active;
+    ctx.beginPath();
+    ctx.arc(last.x, last.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const ly = box.y + box.h + 62;
+  text(ctx, '— REAL', box.x, ly, 22, C.active, { spacing: 4 });
+  text(ctx, '- - IDEAL', box.x + 170, ly, 22, C.dim, { spacing: 4 });
+  text(ctx, '— META', box.x + 380, ly, 22, C.ok, { spacing: 4 });
+
+  const y1 = 1110;
+  stat(ctx, 'RACHA', `${d.streak}d`, 90, y1, d.streak > 0 ? C.ok : C.ink);
+  stat(ctx, 'KM', d.km.toFixed(0), CARD_W / 2, y1, C.ink, 'center');
+  stat(ctx, 'RANGO', d.rank.toUpperCase(), CARD_W - 90, y1, C.active, 'right');
+}
+
+export function drawRunCard(ctx: Ctx, d: RunCardData) {
+  frame(ctx, C.active, d.date, d.version);
+  text(ctx, 'DISTANCIA', 90, 236, 28, C.dim, { spacing: 8 });
+  text(ctx, d.km.toFixed(2), 82, 420, 210, C.active, { weight: 800 });
+  const kmW = ctx.measureText(d.km.toFixed(2)).width;
+  text(ctx, 'KM', 82 + kmW + 16, 420, 60, C.dim, { weight: 700 });
+
+  const box: Box = { x: 90, y: 480, w: CARD_W - 180, h: 520 };
+  ctx.fillStyle = C.panel;
+  ctx.fillRect(box.x, box.y, box.w, box.h);
+  const pts = fitRoute(d.route, box, 40);
+  if (pts.length > 1) {
+    polyline(ctx, pts, C.void, 16);
+    polyline(ctx, pts, C.ok, 7);
+    const a = pts[0]!;
+    const b = pts[pts.length - 1]!;
+    ctx.fillStyle = C.ink;
+    ctx.fillRect(a.x - 9, a.y - 9, 18, 18);
+    ctx.fillStyle = C.alert;
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, 12, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    text(ctx, 'SIN RUTA GPS', CARD_W / 2, box.y + box.h / 2, 30, C.mute, { align: 'center', spacing: 8 });
+  }
+
+  const y1 = 1080;
+  stat(ctx, 'TIEMPO', d.duration, 90, y1);
+  stat(ctx, 'RITMO /KM', d.pace, CARD_W / 2, y1, C.ink, 'center');
+  stat(ctx, 'KCAL', String(d.kcal), CARD_W - 90, y1, C.ok, 'right');
+  if (d.records.length) text(ctx, `★ RÉCORD: ${d.records.join(' · ').toUpperCase()}`, 90, 1200, 24, C.ok, { weight: 700, spacing: 4 });
+}
+
+export type CardSpec = { kind: 'progress'; data: ProgressCardData } | { kind: 'run'; data: RunCardData };
+
+/** Renderiza la tarjeta a PNG. Espera las fuentes para no caer en la tipografía por defecto. */
+export async function renderCard(spec: CardSpec): Promise<Blob> {
+  if (document.fonts) await Promise.all([400, 700, 800].map((w) => document.fonts.load(`${w} 40px ${FONT}`).catch(() => []))).catch(() => undefined);
+  const canvas = document.createElement('canvas');
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas no disponible');
+  if (spec.kind === 'progress') drawProgressCard(ctx, spec.data);
+  else drawRunCard(ctx, spec.data);
+  return new Promise((ok, ko) => canvas.toBlob((b) => (b ? ok(b) : ko(new Error('No se pudo generar la imagen'))), 'image/png'));
+}
+
+/** Comparte con la hoja nativa si el sistema acepta archivos; si no, descarga. */
+export async function shareOrDownload(blob: Blob, filename: string, title: string): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const file = new File([blob], filename, { type: 'image/png' });
+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+  if (nav.share && nav.canShare?.({ files: [file] })) {
+    try {
+      await nav.share({ files: [file], title });
+      return 'shared';
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
+    }
+  }
+  downloadBlob(blob, filename);
+  return 'downloaded';
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

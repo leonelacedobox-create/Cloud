@@ -3,7 +3,13 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { Sheet } from '@/components/ui/Sheet';
+import { ShareSheet } from '@/components/share/ShareSheet';
+import { APP_VERSION } from '@/config/app';
 import { rankFor } from '@/core/discipline/ranks';
+import type { CardSpec } from '@/core/share/cards';
+import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
+import { useDiscipline } from '@/state/ledger';
+import { weightsStore } from '@/state/weights';
 import { useStore } from '@/core/storage/persisted';
 import { photosStore, setAvatar } from '@/state/photos';
 import { runsStore } from '@/state/runs';
@@ -14,7 +20,9 @@ interface Props {
   currentKg: number;
   remainingKg: number;
   startKg: number;
+  targetKg: number;
   since: string; // día de inicio de misión
+  deadline: string;
 }
 
 function Bar({ label, value, goal, unit, frac, slow }: { label: string; value: number; goal: number; unit: string; frac: number; slow: boolean }) {
@@ -38,14 +46,43 @@ function Bar({ label, value, goal, unit, frac, slow }: { label: string; value: n
 }
 
 /** Tarjeta de operador: avatar, rango táctico (kg + km) y avance al próximo. Tocar el avatar para cambiarlo. */
-export function OperatorCard({ currentKg, remainingKg, startKg, since }: Props) {
+export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since, deadline }: Props) {
   const { avatar } = useStore(photosStore);
   const runs = useStore(runsStore);
   const [open, setOpen] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const weights = useStore(weightsStore);
+  const streak = useDiscipline()?.streak.current ?? 0;
   const lost = Math.max(0, startKg - currentKg);
   const km = runs.filter((r) => r.date >= since).reduce((a, r) => a + r.distanceM, 0) / 1000;
   const st = rankFor(lost, km);
   const top = st.next === null;
+
+  const spec = (): CardSpec => {
+    const today = dayKey();
+    const total = Math.max(1, daysBetween(since, deadline));
+    return {
+      kind: 'progress',
+      data: {
+        date: fmtDay(today),
+        startKg,
+        currentKg,
+        targetKg,
+        days: Math.max(1, daysBetween(since, today) + 1),
+        pct: startKg > targetKg ? (startKg - currentKg) / (startKg - targetKg) : 1,
+        streak,
+        km,
+        rank: st.rank.name,
+        real: weights.filter((w) => w.date >= since).map((w) => ({ x: daysBetween(since, w.date), y: w.kg })),
+        ideal: [
+          { x: 0, y: startKg },
+          { x: total, y: targetKg },
+        ],
+        xMax: total,
+        version: APP_VERSION,
+      },
+    };
+  };
 
   return (
     <HudFrame label="Operador" accent={top ? 'ok' : 'active'}>
@@ -90,6 +127,10 @@ export function OperatorCard({ currentKg, remainingKg, startKg, since }: Props) 
       ) : (
         <p className="mt-3 border-t border-line pt-3 text-[10px] font-bold uppercase tracking-[0.2em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
       )}
+      <Button className="mt-3" tone="ghost" onClick={() => setSharing(true)}>
+        Compartir progreso
+      </Button>
+      <ShareSheet open={sharing} onClose={() => setSharing(false)} spec={spec} filename={`deficit-os-progreso-${dayKey()}.png`} title="Tarjeta de progreso" />
       <Sheet open={open} onClose={() => setOpen(false)} title="Avatar táctico">
         <div className="flex flex-col items-center gap-4">
           <Avatar src={avatar} size={160} />
