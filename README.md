@@ -96,6 +96,13 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **GPS que no anda** (C2 v0.0.88): `src/core/gps/issue.ts` diagnostica la causa (sin HTTPS, navegador sin GPS,
+  permiso rechazado o bloqueado, ubicación del teléfono apagada, ubicación aproximada de ±km, sin satélites tras 45 s,
+  señal perdida en carrera) y da los pasos para Android, iPhone o el APK, con *Reintentar* cuando sirve. El permiso se
+  lee sin abrir el diálogo (`navigator.permissions`) y, al habilitarlo en ajustes o volver a la app con la ubicación
+  encendida, el GPS se rearma solo. En carrera, un corte de más de 15 s + 20 s avisa una vez por voz y vibración
+  («Señal GPS perdida», o la causa) y avisa al volver; la franja roja dice la causa. Los números grandes de la vista
+  en carrera se ajustan al ancho del panel (`cqw`) y no se parten a 320 px ni con 1:02:33.
 - **Fotos livianas** (C2 v0.0.87): cada clase de foto tiene su tope (`src/core/media/budget.ts`: avatar 256 px/24 KB,
   control 720 px/120 KB, banner 960 px/48 KB, galería 360 px/22 KB), WebP donde el navegador lo codifica, sin EXIF ni
   ubicación. Al arrancar, las que entraron pasadas de tope más de 25 % (respaldo viejo o editado) se achican solas y

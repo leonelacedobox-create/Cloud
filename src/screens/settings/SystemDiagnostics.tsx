@@ -13,6 +13,24 @@ import { campaignStore } from '@/state/campaign';
 import { pwaStore } from '@/state/pwa';
 import { TILE_CACHE } from '@/sw/logic';
 import { quotaUse, requestPersist, storageHealth, type StorageHealth } from '@/core/storage/persist';
+import { gpsSupport, permissionState } from '@/core/gps/watcher';
+import { PERM_LABEL, type PermState } from '@/core/gps/issue';
+
+/** Permiso de ubicación sin disparar el diálogo. */
+function useGpsPerm(): PermState | 'insecure' | 'unsupported' {
+  const sup = gpsSupport();
+  const [p, setP] = useState<PermState>('unknown');
+  useEffect(() => {
+    if (sup !== 'ok') return;
+    let alive = true;
+    void permissionState().then((x) => alive && setP(x as PermState));
+    return () => {
+      alive = false;
+    };
+  }, [sup]);
+  return sup === 'ok' ? p : sup;
+}
+const GPS_PERM: Record<PermState | 'insecure' | 'unsupported', string> = { ...PERM_LABEL, insecure: 'Sin HTTPS', unsupported: 'Sin GPS' };
 
 function useStorageHealth(): [StorageHealth | null, () => void] {
   const [h, setH] = useState<StorageHealth | null>(null);
@@ -68,6 +86,7 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
   const online = useOnline();
   const tiles = useTileCount();
   const [health, refresh] = useStorageHealth();
+  const gpsPerm = useGpsPerm();
   const use = health ? quotaUse(health) : null;
   const protect = async () => {
     await requestPersist();
@@ -86,6 +105,7 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
         ) : (
           <KV k="Modo offline" v={pwa.offlineReady ? `ACTIVO${pwa.version ? ` · v${pwa.version}` : ''}` : 'NO DISPONIBLE'} tone={pwa.offlineReady ? 'text-ok' : 'text-dim'} />
         )}
+        <KV k="Permiso GPS" v={GPS_PERM[gpsPerm].toUpperCase()} tone={gpsPerm === 'granted' ? 'text-ok' : gpsPerm === 'prompt' || gpsPerm === 'unknown' ? 'text-dim' : 'text-alert'} />
         <KV k="Mapa sin red" v={tiles === null ? '—' : `${tiles} teselas`} />
         <KV k="Almacenamiento" v={boot ? 'OK' : 'FALLA — DATOS NO SE GUARDAN'} tone={boot ? 'text-ok' : 'text-alert'} />
         <KV k="Uso local" v={fmtBytes(storageBytes(safeLocalStorage()))} />

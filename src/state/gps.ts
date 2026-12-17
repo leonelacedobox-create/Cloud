@@ -1,5 +1,7 @@
 import type { GeoFix } from '@/core/gps/types';
 import { gpsReadiness, nextStreak } from '@/core/gps/readiness';
+import { detectPlatform, gpsIssue, type GpsIssue, type PermState, type Platform } from '@/core/gps/issue';
+import { isNativeApp } from '@/core/device/displayMode';
 import { gpsSupport, watchGps, type GpsErrorKind } from '@/core/gps/watcher';
 import { createStore } from '@/core/store/store';
 
@@ -12,12 +14,16 @@ export interface GpsState {
   /** Lecturas buenas seguidas (para el «listo para largar»). */
   streak: number;
   error: GpsErrorKind | null;
+  /** permiso de ubicación según el navegador (sin disparar el diálogo) */
+  perm: PermState;
+  /** cuándo se encendió (ms; null apagado): para «sin satélites hace X s» */
+  since: number | null;
 }
 
 /** Precisión aceptable para correr. */
 export const GOOD_ACCURACY_M = 25;
 
-export const gpsStore = createStore<GpsState>({ status: 'off', last: null, fixes: 0, streak: 0, error: null });
+export const gpsStore = createStore<GpsState>({ status: 'off', last: null, fixes: 0, streak: 0, error: null, perm: 'unknown', since: null });
 
 type FixListener = (f: GeoFix) => void;
 const fixListeners = new Set<FixListener>();
@@ -52,7 +58,7 @@ function startWatch() {
     (f) => {
       lastRx = Date.now();
       delivered = true;
-      gpsStore.set((s) => ({ status: statusFor(f), last: f, fixes: s.fixes + 1, streak: nextStreak(s.streak, f.acc), error: null }));
+      gpsStore.set((s) => ({ ...s, status: statusFor(f), last: f, fixes: s.fixes + 1, streak: nextStreak(s.streak, f.acc), error: null, perm: 'granted' }));
       fixListeners.forEach((l) => l(f));
     },
     (k) =>
@@ -82,16 +88,56 @@ export function checkStall(now = Date.now()): boolean {
 export function retryGps(): void {
   if (!stop) return;
   stop();
-  gpsStore.set((s) => ({ ...s, status: s.last ? statusFor(s.last) : 'acquiring', error: null }));
+  gpsStore.set((s) => ({ ...s, status: s.last ? statusFor(s.last) : 'acquiring', error: null, since: Date.now() }));
   startWatch();
 }
 
 /** Sin GPS posible: no se puede medir una carrera (sí intervalos, que van por tiempo). */
 export const gpsBlocked = (st: GpsStatus) => st === 'denied' || st === 'insecure' || st === 'unsupported';
 
+/**
+ * Al volver a la app (por ejemplo, de los ajustes del teléfono): si la ubicación estaba apagada o el permiso negado,
+ * se reintenta solo. Con el permiso bloqueado el navegador responde al instante sin preguntar: no molesta.
+ */
 const onVisible = () => {
-  if (document.visibilityState === 'visible') checkStall();
+  if (document.visibilityState !== 'visible') return;
+  const { status: st, perm } = gpsStore.get();
+  // rechazado con el permiso todavía «a preguntar»: no se insiste con el diálogo cada vez que se vuelve
+  if (st === 'unavailable' || (st === 'denied' && perm !== 'prompt')) retryGps();
+  else checkStall();
 };
+
+/** Escucha el permiso de ubicación (Chrome y Safari recientes): habilitarlo en ajustes rearma el GPS sin tocar nada. */
+let permStatus: PermissionStatus | null = null;
+let permGen = 0;
+function onPermChange(this: PermissionStatus) {
+  const perm = this.state as PermState;
+  const was = gpsStore.get();
+  gpsStore.set((s) => ({ ...s, perm }));
+  if (perm === 'granted' && (was.status === 'denied' || was.status === 'unavailable')) retryGps();
+  else if (perm === 'denied' && stop) gpsStore.set((s) => ({ ...s, status: 'denied', error: 'denied', streak: 0 }));
+}
+function watchPermission() {
+  const gen = ++permGen;
+  let q: Promise<PermissionStatus> | undefined;
+  try {
+    q = navigator.permissions?.query({ name: 'geolocation' });
+  } catch {
+    q = undefined;
+  }
+  if (!q) return;
+  q.then((ps) => {
+    if (gen !== permGen || !stop) return; // se apagó mientras tanto
+    permStatus = ps;
+    gpsStore.set((s) => ({ ...s, perm: ps.state as PermState }));
+    ps.addEventListener('change', onPermChange);
+  }).catch(() => undefined);
+}
+function unwatchPermission() {
+  permGen++;
+  permStatus?.removeEventListener('change', onPermChange);
+  permStatus = null;
+}
 
 /** Enciende el GPS (con conteo de referencias: varias pantallas pueden pedirlo). */
 export function acquireGps(): () => void {
@@ -101,9 +147,10 @@ export function acquireGps(): () => void {
     if (sup !== 'ok') {
       gpsStore.set((s) => ({ ...s, status: sup }));
     } else {
-      gpsStore.set((s) => ({ ...s, status: s.last ? s.status : 'acquiring', error: null }));
+      gpsStore.set((s) => ({ ...s, status: s.last ? s.status : 'acquiring', error: null, since: Date.now() }));
       delivered = false;
       startWatch();
+      watchPermission();
       watchdog = setInterval(() => checkStall(), WATCHDOG_EVERY_MS);
       document.addEventListener('visibilitychange', onVisible);
     }
@@ -119,7 +166,8 @@ export function acquireGps(): () => void {
       if (watchdog !== null) clearInterval(watchdog);
       watchdog = null;
       document.removeEventListener('visibilitychange', onVisible);
-      gpsStore.set((s) => ({ ...s, status: 'off', streak: 0 }));
+      unwatchPermission();
+      gpsStore.set((s) => ({ ...s, status: 'off', streak: 0, since: null }));
     }
   };
 }
@@ -129,4 +177,21 @@ export function readinessOf(s: GpsState, now: number) {
   const on = s.status !== 'off' && !gpsBlocked(s.status);
   const ageS = s.last ? Math.max(0, Math.round((now - s.last.t) / 1000)) : null;
   return gpsReadiness({ on, acc: s.last?.acc ?? null, ageS, streak: s.streak });
+}
+
+/** Plataforma para los pasos de ayuda (Android, iPhone, APK). */
+export const gpsPlatform = (): Platform => detectPlatform(typeof navigator === 'undefined' ? undefined : navigator, isNativeApp());
+
+/** Qué le pasa al GPS ahora y qué tocar (null: nada que reportar). */
+export function issueOf(s: GpsState, now: number, running: boolean): GpsIssue | null {
+  const sec = (ms: number) => Math.max(0, Math.round(ms / 1000));
+  return gpsIssue({
+    status: s.status,
+    perm: s.perm,
+    ageS: s.last ? sec(now - s.last.t) : null,
+    searchingS: s.since === null ? null : sec(now - s.since),
+    acc: s.last?.acc ?? null,
+    running,
+    platform: gpsPlatform(),
+  });
 }

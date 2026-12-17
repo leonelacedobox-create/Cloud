@@ -12,7 +12,7 @@ import { SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS, smoothPace } from '@/core/run/smooth
 import { fmtDuration, fmtKm, fmtPace, fmtSpeed, speedUnitLabel } from '@/core/run/format';
 import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
-import { gpsStore } from '@/state/gps';
+import { gpsStore, type GpsStatus } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { recoveredStore, runStore } from '@/state/run';
 import { fmtDelta, ghostDeltaS } from '@/core/run/ghost';
@@ -21,11 +21,18 @@ import { VsLastLine } from './VsLastLine';
 import { BatteryTag } from './PowerLine';
 import { SignalBars } from './GpsSignal';
 
-function Big({ label, value, unit, tone = 'text-ink', size, sub, attrs }: { label: string; value: string; unit?: string; tone?: string; size: string; sub?: ReactNode; attrs?: Record<string, string> }) {
+/**
+ * `fit`: además del tope por alto (--big), el número entra a lo ancho de su celda sin partirse: `cq` es el % del
+ * ancho del panel que ocupa la celda y `reserve` los px de unidad y separación. Fuente monoespaciada: 0,58 em por
+ * carácter con tracking-tight.
+ */
+type Fit = { cq: number; reserve: number };
+function Big({ label, value, unit, tone = 'text-ink', size, sub, attrs, fit }: { label: string; value: string; unit?: string; tone?: string; size: string; sub?: ReactNode; attrs?: Record<string, string>; fit?: Fit }) {
+  const style = fit ? { fontSize: `min(var(--big), calc((${fit.cq}cqw - ${fit.reserve}px) / ${(Math.max(3, value.length) * 0.58).toFixed(2)}))` } : undefined;
   return (
     <div className="flex min-w-0 flex-col" {...attrs}>
       <span className="hud-label">{label}</span>
-      <span className={`font-bold leading-none tabular-nums tracking-tight ${size} ${tone}`}>
+      <span className={`whitespace-nowrap font-bold leading-none tabular-nums tracking-tight ${size} ${tone}`} style={style}>
         {value}
         {unit && <span className="ml-1 text-xs font-semibold text-dim">{unit}</span>}
       </span>
@@ -33,6 +40,13 @@ function Big({ label, value, unit, tone = 'text-ink', size, sub, attrs }: { labe
     </div>
   );
 }
+
+/** Corte por causa: permiso quitado o ubicación apagada se arreglan en el teléfono (al volver, el GPS se rearma solo). */
+const LOST_TEXT: Partial<Record<GpsStatus, string>> = { denied: 'Permiso de ubicación quitado', unavailable: 'Ubicación del teléfono apagada' };
+
+const FIT_FULL: Fit = { cq: 100, reserve: 26 };
+const FIT_HALF: Fit = { cq: 50, reserve: 8 };
+const FIT_HALF_UNIT: Fit = { cq: 50, reserve: 36 };
 
 const VERDICT_TONE = { ahead: 'text-ok', on: 'text-ok', behind: 'text-alert' } as const;
 
@@ -47,7 +61,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const kg = useMission()?.currentKg ?? 80;
   const kcal = useMemo(() => kcalFromTrack(s.points, kg), [s.points, kg]); // recorre toda la ruta: no en cada tic del reloj
   const recovered = useReadable(recoveredStore);
-  const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30);
+  const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30 || gps.status === 'denied' || gps.status === 'unavailable');
   const elev = useMemo(() => elevation(s.points), [s.points]);
   // Sólo cambia con cada lectura aceptada, no con el reloj. Sin señal no se muestra un ritmo congelado.
   const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
@@ -62,7 +76,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const cd = cdOn && s.goal?.type === 'distance' ? countdown(s.goal.value, s.distanceM, shown ?? avgPace(s.distanceM, el)) : null;
 
   return (
-    <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
+    <section className={`@container shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
       <div className="mb-1 flex items-center justify-between">
         <span className={`text-xs font-bold uppercase tracking-[0.3em] ${paused ? 'animate-blink text-active' : 'text-ok'}`}>
           ■ {paused ? (s.autoPaused ? 'Auto-pausa' : 'Pausa') : 'En carrera'}
@@ -80,7 +94,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
       )}
       {lostSignal && (
         <p className="mb-2 animate-blink bg-alert p-2 text-center text-xs font-black uppercase tracking-[0.12em] text-void" role="alert">
-          ⚠ Señal GPS perdida · la distancia no suma
+          ⚠ {LOST_TEXT[gps.status] ?? 'Señal GPS perdida'} · la distancia no suma
         </p>
       )}
       {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} pctOnly={!!cd && !cd.done} />}
@@ -89,7 +103,8 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           label={`Faltan · llevás ${fmtKm(s.distanceM)} km`}
           value={fmtKm(cd.remainingM)}
           unit="KM"
-          size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)] short:text-[clamp(3rem,12dvh,7rem)]'}
+          size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)] short:text-[clamp(3rem,12dvh,7rem)] [--big:clamp(3.5rem,13dvh,7rem)] short:[--big:clamp(3rem,12dvh,7rem)]'}
+          fit={compact ? undefined : FIT_FULL}
           tone={paused ? 'text-active' : cd.remainingM <= 200 ? 'text-ok' : 'text-ink'}
           attrs={{ 'data-countdown': String(Math.round(cd.remainingM)) }}
           sub={
@@ -101,15 +116,16 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           }
         />
       ) : (
-        <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)] short:text-[clamp(3rem,12dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
+        <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)] short:text-[clamp(3rem,12dvh,7rem)] [--big:clamp(3.5rem,13dvh,7rem)] short:[--big:clamp(3rem,12dvh,7rem)]'} fit={compact ? undefined : FIT_FULL} tone={paused ? 'text-active' : 'text-ink'} />
       )}
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
-        <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
+        <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)] [--big:clamp(2rem,6.5dvh,3rem)]'} fit={compact ? undefined : FIT_HALF} />
         <Big
           label={`${unit === 'kmh' ? 'Velocidad' : 'Ritmo'}${s.targetPaceS !== null ? ` · obj ${fmtSpeed(s.targetPaceS, unit)}` : unit === 'kmh' ? '' : ' actual'}`}
           value={fmtSpeed(shown, unit)}
           unit={speedUnitLabel(unit)}
-          size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'}
+          size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)] [--big:clamp(2rem,6.5dvh,3rem)]'}
+          fit={compact ? undefined : FIT_HALF_UNIT}
           tone={pv ? VERDICT_TONE[pv] : 'text-active'}
           attrs={{ 'data-pace': pv ?? 'none' }}
           sub={

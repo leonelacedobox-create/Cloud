@@ -1,10 +1,11 @@
 import { HudFrame } from '@/components/hud/HudFrame';
-import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
 import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
 import { READINESS_TONE, readinessText } from '@/core/gps/readiness';
-import { gpsStore, readinessOf, retryGps, type GpsStatus } from '@/state/gps';
+import { PERM_LABEL } from '@/core/gps/issue';
+import { gpsStore, issueOf, readinessOf, type GpsStatus } from '@/state/gps';
+import { GpsIssueBox } from './GpsIssueBox';
 
 const LABEL: Record<GpsStatus, string> = {
   off: 'GPS apagado',
@@ -28,17 +29,6 @@ const TONE: Record<GpsStatus, 'ok' | 'active' | 'alert' | 'line'> = {
   unsupported: 'alert',
 };
 
-const IOS = typeof navigator !== 'undefined' && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
-
-const HELP: Partial<Record<GpsStatus, string>> = {
-  denied: IOS
-    ? 'iPhone: Ajustes → Privacidad y seguridad → Localización: activada, y en Safari (o en esta app si la instalaste) «Al usar la app». Después tocá Reintentar.'
-    : 'Android: tocá el candado junto a la dirección → Permisos → Ubicación → Permitir (app instalada: mantené el ícono → Información → Permisos). Ubicación del teléfono encendida. Después tocá Reintentar.',
-  insecure: 'El navegador bloquea el GPS fuera de HTTPS. Abrí la app desde la URL segura (https://).',
-  unsupported: 'Usá Chrome (Android) o Safari (iOS).',
-  unavailable: 'Salí al aire libre, lejos de edificios altos.',
-};
-
 /** Barras de señal según precisión. */
 export function SignalBars({ acc }: { acc: number | null }) {
   const lvl = acc === null ? 0 : acc <= 10 ? 4 : acc <= 20 ? 3 : acc <= 35 ? 2 : 1;
@@ -57,6 +47,7 @@ export function GpsSignal() {
   const now = useNow(1000);
   const age = g.last ? Math.max(0, Math.round((now.getTime() - g.last.t) / 1000)) : null;
   const ready = readinessOf(g, now.getTime());
+  const issue = issueOf(g, now.getTime(), false);
   const rTone = READINESS_TONE[ready];
   const rCls = rTone === 'ok' ? 'text-ok' : rTone === 'alert' ? 'text-alert' : rTone === 'active' ? 'text-active' : 'text-dim';
 
@@ -82,13 +73,9 @@ export function GpsSignal() {
         <KV k="Posición" v={g.last ? `${g.last.lat.toFixed(5)}, ${g.last.lon.toFixed(5)}` : '—'} />
         <KV k="Lecturas" v={g.fixes} />
         <KV k="Última" v={age === null ? '—' : `hace ${age} s`} tone={age !== null && age > 10 ? 'text-alert' : 'text-ink'} />
+        <KV k="Permiso" v={PERM_LABEL[g.perm]} tone={g.perm === 'granted' ? 'text-ok' : g.perm === 'denied' ? 'text-alert' : 'text-dim'} />
       </dl>
-      {HELP[g.status] && <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.08em] text-alert">{HELP[g.status]}</p>}
-      {(g.status === 'denied' || g.status === 'unavailable') && (
-        <Button tone="ghost" className="mt-3 w-full" onClick={retryGps}>
-          Reintentar GPS
-        </Button>
-      )}
+      {issue && <GpsIssueBox issue={issue} />}
     </HudFrame>
   );
 }

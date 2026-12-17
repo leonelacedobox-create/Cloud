@@ -22,7 +22,8 @@ import { currentWeight } from './mission';
 import { notify } from './notify';
 import { MIN_SAVE_M, MIN_SAVE_MS, runsStore, saveRun } from './runs';
 import { weightsStore } from './weights';
-import { acquireGps, onFix } from './gps';
+import { acquireGps, gpsStore, onFix } from './gps';
+import { NO_LOSS, watchSignal, type SignalWatch } from '@/core/run/signalAlert';
 import { settingsStore } from './settings';
 import { phrasesStore, poolFor } from './phrases';
 
@@ -141,9 +142,29 @@ function checkTest(now: number): boolean {
 }
 let testTick: ReturnType<typeof setInterval> | null = null;
 
+// ── Aviso de señal perdida en plena carrera (voz + vibración, una vez por corte; y al volver) ──
+let signal: SignalWatch = NO_LOSS;
+let signalTick: ReturnType<typeof setInterval> | null = null;
+export function checkSignal(now = Date.now()): 'lost' | 'back' | null {
+  const s = runStore.get();
+  if (s.intervals) return null; // por tiempo: el GPS no cuenta
+  const g = gpsStore.get();
+  const r = watchSignal(signal, { now, lastFixT: g.last?.t ?? null, blocked: g.status === 'denied' || g.status === 'unavailable', running: s.status === 'running' });
+  signal = r.w;
+  if (!r.event) return null;
+  const st = settingsStore.get();
+  if (r.event === 'lost') {
+    buzz('gpsLost');
+    if (st.voice) say(g.status === 'denied' ? 'Permiso de ubicación quitado. La distancia no suma.' : g.status === 'unavailable' ? 'Ubicación del teléfono apagada. La distancia no suma.' : 'Señal GPS perdida. La distancia no suma.');
+    else if (st.beep) beep(440, 400, 2);
+  } else if (st.voice) say('Señal recuperada.');
+  return r.event;
+}
+
 function attach() {
   releaseGps ??= acquireGps();
   unsubFix ??= onFix(handleFix);
+  signalTick ??= setInterval(() => checkSignal(), 2000);
   armTest();
 }
 
@@ -159,6 +180,9 @@ function detach() {
   releaseGps = null;
   if (testTick) clearInterval(testTick);
   testTick = null;
+  if (signalTick) clearInterval(signalTick);
+  signalTick = null;
+  signal = NO_LOSS;
 }
 
 /** Aviso al cerrar una prueba: marca, VO₂máx estimado y contra la anterior. */

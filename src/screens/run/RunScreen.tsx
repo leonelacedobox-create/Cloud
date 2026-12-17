@@ -292,7 +292,7 @@ function LiveLayout() {
             {eco ? 'Ahorro extremo · mapa y pantalla fija apagados' : 'Mapa apagado · ahorro de batería'}
           </div>
         )}
-        <div className="absolute bottom-2 left-2 z-[500] flex gap-2">
+        <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-[500] flex flex-wrap gap-2 [&>*]:pointer-events-auto">
           <button
             type="button"
             disabled={eco}

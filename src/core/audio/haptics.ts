@@ -34,6 +34,7 @@ export const HAPTIC_EVENTS = [
   { id: 'work', label: 'Intervalo: a fondo', group: 'carrera', def: 'martillo' },
   { id: 'rest', label: 'Intervalo: recuperá', group: 'carrera', def: 'largo' },
   { id: 'intervalsDone', label: 'Intervalos completos', group: 'carrera', def: 'victoria' },
+  { id: 'gpsLost', label: 'Señal GPS perdida', group: 'carrera', def: 'largo' },
   { id: 'setDone', label: 'Serie hecha', group: 'entreno', def: 'corto' },
   { id: 'setGoal', label: 'Bloque completo', group: 'entreno', def: 'doble' },
   { id: 'routineGo', label: 'Rutina: empezá', group: 'entreno', def: 'doble' },
