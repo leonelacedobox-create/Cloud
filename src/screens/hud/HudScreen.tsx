@@ -43,6 +43,7 @@ import { StrengthCard } from '@/components/strength/StrengthCard';
 import { TrainingCard } from '@/components/training/TrainingCard';
 import { Reto100Card } from '@/components/strength/Reto100Card';
 import { LoadCard } from '@/components/training/LoadCard';
+import { StepsCard } from '@/components/body/StepsCard';
 import { MonthKmCard } from '@/components/run/MonthKmCard';
 
 /**
@@ -63,6 +64,7 @@ export function HudScreen() {
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,
     budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),
     hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
+    steps: () => <StepsCard kg={m.currentKg} />,
     strength: () => <StrengthCard kg={m.currentKg} />,
     training: () => <TrainingCard kg={m.currentKg} />,
     reto100: () => <Reto100Card kg={m.currentKg} />,

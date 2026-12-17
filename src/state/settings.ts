@@ -6,6 +6,7 @@ import { createPersistedStore } from '@/core/storage/persisted';
 import { DEFAULT_HIIT, isHiitCfg, type HiitCfg } from '@/core/training/hiit';
 import { DEFAULT_SET_PLAN, parseSetPlan, type SetPlan } from '@/core/strength/sets';
 import { isRetoMode, type RetoMode } from '@/core/strength/reto100';
+import { isStepGoal, type StepGoal } from '@/core/body/steps';
 import { DEFAULT_THEME, isThemeId, isUiScale, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actions';
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
@@ -79,6 +80,8 @@ export interface Settings {
   reto: RetoMode;
   /** día desde el que se mide el reto (null = todavía no se activó) */
   retoFrom: string | null;
+  /** meta diaria de pasos (nunca menos de 10.000) */
+  stepGoal: StepGoal;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -117,6 +120,7 @@ export const DEFAULT_SETTINGS: Settings = {
   setPlan: DEFAULT_SET_PLAN,
   reto: 'both',
   retoFrom: null,
+  stepGoal: 10_000,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -149,6 +153,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.setPlan = parseSetPlan(r.setPlan);
     out.reto = isRetoMode(r.reto) ? r.reto : 'both';
     out.retoFrom = isDayKey(r.retoFrom) ? r.retoFrom : null;
+    out.stepGoal = isStepGoal(r.stepGoal) ? r.stepGoal : 10_000;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;
   },

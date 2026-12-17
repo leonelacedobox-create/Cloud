@@ -1,4 +1,5 @@
 import { isJunk } from '@/core/food/junk';
+import { clampSteps } from '@/core/body/steps';
 import { STORAGE_KEYS } from '@/config/app';
 import { uid } from '@/core/id';
 import { createPersistedStore } from '@/core/storage/persisted';
@@ -24,6 +25,8 @@ export interface DayLog {
   checks: Record<string, boolean>;
   /** excusa del día fallado, escrita por el operador (máx. 140) */
   note?: string;
+  /** pasos del día (carga manual desde el podómetro) */
+  steps?: number;
 }
 
 /** Largo máximo de una excusa: corta, sin novela. */
@@ -62,6 +65,7 @@ export function parseDays(d: unknown): DaysState | null {
       sleepH: num(r.sleepH) ? r.sleepH : null,
       checks,
       ...(typeof r.note === 'string' && r.note.trim() ? { note: r.note.trim().slice(0, EXCUSE_MAX) } : {}),
+      ...(num(r.steps) && r.steps > 0 ? { steps: clampSteps(r.steps) } : {}),
     };
   }
   return out;
@@ -104,4 +108,13 @@ export const setJunk = (id: string, junk: boolean, k: DayKey = dayKey()) =>
   updateDay(k, (d) => ({ ...d, food: d.food.map((f) => (f.id === id ? { ...f, junk } : f)) }));
 /** ¿Hubo chatarra ese día? */
 export const junkOn = (s: DaysState, k: DayKey) => getDay(s, k).food.some(isJunk);
+/** Total de pasos del día (0 lo borra). */
+export const setSteps = (n: number, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => {
+    const { steps: _old, ...rest } = d;
+    const v = clampSteps(n);
+    return v > 0 ? { ...rest, steps: v } : rest;
+  });
+export const addSteps = (delta: number, k: DayKey = dayKey()) => setSteps((getDayNow(k).steps ?? 0) + delta, k);
+const getDayNow = (k: DayKey) => getDay(daysStore.get(), k);
 export const setCheck = (name: string, v: boolean, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, checks: { ...d.checks, [name]: v } }));

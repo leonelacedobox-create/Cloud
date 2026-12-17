@@ -11,6 +11,7 @@ export const HUD_MODULES = [
   { id: 'scenario', label: 'Simulador' },
   { id: 'budget', label: 'Presupuesto calórico' },
   { id: 'hydration', label: 'Hidratación' },
+  { id: 'steps', label: 'Pasos' },
   { id: 'strength', label: 'Fuerza' },
   { id: 'training', label: 'Rutinas y HIIT' },
   { id: 'reto100', label: 'Reto 100 diario' },

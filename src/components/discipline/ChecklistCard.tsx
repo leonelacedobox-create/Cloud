@@ -52,7 +52,12 @@ export function ChecklistCard() {
                 </Step>
               </span>
             )}
-            {it.id === 'train' && !ranByGps && (
+            {it.id === 'train' && !ranByGps && (log.steps ?? 0) > 0 && (
+              <span className="text-[0.625rem] font-bold tabular-nums text-dim" data-check-steps>
+                {(log.steps ?? 0).toLocaleString('es-AR')} pasos
+              </span>
+            )}
+            {it.id === 'train' && !ranByGps && !log.steps && (
               <button
                 type="button"
                 onClick={() => setCheck('steps', !log.checks.steps)}
