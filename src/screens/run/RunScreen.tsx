@@ -15,6 +15,7 @@ import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunLockOverlay } from '@/components/run/RunLockOverlay';
 import { LapButton } from '@/components/run/LapButton';
 import { LapsTable } from '@/components/run/LapsTable';
+import { KcalMinuteChart } from '@/components/charts/KcalMinuteChart';
 import { lockRun } from '@/state/runLock';
 import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -294,6 +295,7 @@ function Finished() {
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
       {s.laps.length > 0 && <LapsTable laps={s.laps} endMs={s.activeMs} endM={s.distanceM} />}
+      <KcalMinuteChart points={s.points} kg={kg} activeMs={s.activeMs} />
       <GpsQualityLine q={gpsQuality(s)} />
       <p className={`text-center text-xs font-bold uppercase tracking-[0.12em] ${saved ? 'text-ok' : 'text-alert'}`}>
         {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : 'Muy corta: no se guardó'}
