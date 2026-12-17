@@ -135,3 +135,26 @@ export function parseRecord(v: unknown): RunRecord | null {
   if (typeof r.note === 'string') out.note = r.note;
   return out;
 }
+
+/** Resumen para la UI a partir de un registro guardado. */
+export function recordSummary(r: RunRecord) {
+  return {
+    startedAt: r.startedAt,
+    endedAt: r.endedAt,
+    durationMs: r.durationMs,
+    distanceM: r.distanceM,
+    avgPaceS: r.avgPaceS,
+    maxSpeedMs: r.maxSpeedMs,
+    kcal: r.kcal,
+    pauses: Math.max(0, r.route.length - 1),
+  };
+}
+
+/** Parciales con tiempo acumulado, desde las duraciones guardadas. */
+export function recordSplits(r: RunRecord) {
+  let at = 0;
+  return r.splitsMs.map((durationMs, i) => {
+    at += durationMs;
+    return { km: i + 1, atMs: at, durationMs };
+  });
+}

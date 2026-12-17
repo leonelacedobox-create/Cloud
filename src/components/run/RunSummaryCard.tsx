@@ -22,7 +22,7 @@ export function RunSummaryCard({ sum, children }: { sum: RunSummary; children?: 
   const v = verdict(sum);
   const d = new Date(sum.startedAt);
   return (
-    <HudFrame label={`Informe de carrera · ${d.toLocaleDateString('es-AR')} ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}`} accent={v.tone}>
+    <HudFrame label={`Informe de carrera · ${d.toLocaleDateString('es-AR')} ${d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}`} accent={v.tone}>
       <p className="hud-label">Distancia</p>
       <p className="text-7xl font-bold leading-none tabular-nums">
         {fmtKm(sum.distanceM)}

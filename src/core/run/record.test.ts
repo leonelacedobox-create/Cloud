@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addFix, finishRun, initialRun, pauseRun, resumeRun, startRun } from './engine';
-import { bestEffortMs, buildRecord, decodeRoute, parseRecord } from './record';
+import { bestEffortMs, buildRecord, decodeRoute, parseRecord, recordSplits } from './record';
 import { straightRun } from './sim';
 
 const BA = { lat: -34.6, lon: -58.4 };
@@ -38,5 +38,14 @@ describe('registro de carrera', () => {
     const r = buildRecord(sampleRun(), 80, 'x');
     expect(parseRecord(JSON.parse(JSON.stringify(r)))).toEqual(r);
     expect(parseRecord({ id: 'x' })).toBeNull();
+  });
+});
+
+describe('vista de registro', () => {
+  it('parciales acumulados', () => {
+    const r = buildRecord(sampleRun(), 80, 'x');
+    const sp = recordSplits(r);
+    expect(sp.map((x) => x.km)).toEqual([1, 2, 3]);
+    expect(sp[2]!.atMs).toBe(r.splitsMs[0]! + r.splitsMs[1]! + r.splitsMs[2]!);
   });
 });
