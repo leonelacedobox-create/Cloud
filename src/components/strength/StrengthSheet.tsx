@@ -12,6 +12,8 @@ import { haptic } from '@/state/feedback';
 import { settingsStore, setSetting } from '@/state/settings';
 import { adjustTarget, bestSet, isNewBest, setProgress, type SetProgress } from '@/core/strength/sets';
 import { fmtDay } from '@/core/time/dates';
+import { INTENSITY, intensityPlan, type Intensity } from '@/core/training/intensity';
+import { daysStore, intensityOf } from '@/state/days';
 
 interface Props {
   open: boolean;
@@ -35,7 +37,9 @@ function Console({ kg }: { kg: number }) {
   const today = dayKey();
   const day = strengthDay(sets, today);
   const def = EXERCISES[ex];
-  const plan = useStore(settingsStore).setPlan;
+  const base = useStore(settingsStore).setPlan;
+  const intensity = intensityOf(useStore(daysStore), today);
+  const plan = intensityPlan(base, intensity);
 
   const prog = setProgress(sets, today, ex, plan);
   const done = (amount: number) => {
@@ -71,7 +75,7 @@ function Console({ kg }: { kg: number }) {
         ))}
       </div>
 
-      <PlanBar ex={ex} prog={prog} best={bestSet(sets, ex)} />
+      <PlanBar ex={ex} prog={prog} best={bestSet(sets, ex)} intensity={intensity} />
 
       {restUntil && <Rest until={restUntil} onEnd={() => setRestUntil(null)} />}
 
@@ -225,7 +229,7 @@ function TodaySets({ sets }: { sets: readonly StrengthSet[] }) {
 }
 
 /** Plan series × reps del ejercicio elegido, con cada serie de hoy como casilla. */
-function PlanBar({ ex, prog, best }: { ex: Exercise; prog: SetProgress; best: { amount: number; date: string } | null }) {
+function PlanBar({ ex, prog, best, intensity }: { ex: Exercise; prog: SetProgress; best: { amount: number; date: string } | null; intensity: Intensity }) {
   const plan = useStore(settingsStore).setPlan;
   const t = prog.target;
   const time = EXERCISES[ex].mode === 'time';
@@ -235,7 +239,15 @@ function PlanBar({ ex, prog, best }: { ex: Exercise; prog: SetProgress; best: { 
   return (
     <section className="border border-line p-3" data-setplan={prog.complete ? 'done' : 'open'}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="hud-caption">Plan</h3>
+        <h3 className="hud-caption">
+          Plan
+          {INTENSITY[intensity].setDelta !== 0 && (
+            <span className={intensity === 'assault' ? 'text-alert' : 'text-active'} data-intensity={intensity}>
+              {' '}
+              · {INTENSITY[intensity].label} {INTENSITY[intensity].setDelta > 0 ? '+1' : '−1'}
+            </span>
+          )}
+        </h3>
         <div className="flex items-center gap-1 text-sm font-bold tabular-nums">
           <PlanStep label="Menos series" onClick={() => adj('sets', -1)}>−</PlanStep>
           <span aria-label={`${t.sets} series`}>{t.sets}</span>

@@ -17,4 +17,11 @@ describe('parseDays', () => {
     expect(parseDays([])).toBeNull();
     expect(parseDays('x')).toBeNull();
   });
+
+  it('intensidad: suave y asalto se guardan; estándar y basura no', () => {
+    const s = parseDays({ '2026-12-17': { intensity: 'assault' }, '2026-12-16': { intensity: 'standard' }, '2026-12-15': { intensity: 'turbo' } });
+    expect(s['2026-12-17']!.intensity).toBe('assault');
+    expect(s['2026-12-16']!.intensity).toBeUndefined();
+    expect(s['2026-12-15']!.intensity).toBeUndefined();
+  });
 });

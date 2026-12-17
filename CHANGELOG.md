@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.55 | Selector de intensidad del día: Suave, Estándar o Asalto escalan los km del plan y las series; sugerencia por carga y sueño con aviso si vas contra los datos |
 | 0.0.54 | Índice de mejora física: ritmo, mejor km, volumen, fuerza y VO2 del último mes contra el primer mes, base 100 |
 | 0.0.53 | Prueba de esfuerzo: test de 1 km o Cooper 12 min como modo de carrera, corta solo, VO2máx estimado y comparación con la anterior |
 | 0.0.52 | Reprogramador de día perdido: la sesión fallada pisa lo menos importante que quede con +10 % de interés; sin lugar, la mitad de la carrera va al fondo |

@@ -45,6 +45,7 @@ import { Reto100Card } from '@/components/strength/Reto100Card';
 import { LoadCard } from '@/components/training/LoadCard';
 import { FitnessIndexCard } from '@/components/training/FitnessIndexCard';
 import { PlanCard } from '@/components/training/PlanCard';
+import { IntensityCard } from '@/components/training/IntensityCard';
 import { StepsCard } from '@/components/body/StepsCard';
 import { MonthKmCard } from '@/components/run/MonthKmCard';
 
@@ -62,6 +63,7 @@ export function HudScreen() {
     deviation: () => <DeviationCard m={m} />,
     weighin: () => <WeighCountdownCard />,
     plan: () => <PlanCard />,
+    intensity: () => <IntensityCard />,
     predictor: () => !m.accomplished && <PredictorCard m={m} />,
     projection: () => !m.accomplished && <ProjectionCard m={m} />,
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,

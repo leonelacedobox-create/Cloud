@@ -1,3 +1,4 @@
+import { isIntensity, type Intensity } from '@/core/training/intensity';
 import { isJunk } from '@/core/food/junk';
 import { clampSteps } from '@/core/body/steps';
 import { STORAGE_KEYS } from '@/config/app';
@@ -27,6 +28,8 @@ export interface DayLog {
   note?: string;
   /** pasos del día (carga manual desde el podómetro) */
   steps?: number;
+  /** intensidad elegida para el día (sin valor = estándar) */
+  intensity?: Intensity;
 }
 
 /** Largo máximo de una excusa: corta, sin novela. */
@@ -66,6 +69,7 @@ export function parseDays(d: unknown): DaysState | null {
       checks,
       ...(typeof r.note === 'string' && r.note.trim() ? { note: r.note.trim().slice(0, EXCUSE_MAX) } : {}),
       ...(num(r.steps) && r.steps > 0 ? { steps: clampSteps(r.steps) } : {}),
+      ...(isIntensity(r.intensity) && r.intensity !== 'standard' ? { intensity: r.intensity } : {}),
     };
   }
   return out;
@@ -117,4 +121,11 @@ export const setSteps = (n: number, k: DayKey = dayKey()) =>
   });
 export const addSteps = (delta: number, k: DayKey = dayKey()) => setSteps((getDayNow(k).steps ?? 0) + delta, k);
 const getDayNow = (k: DayKey) => getDay(daysStore.get(), k);
+/** Intensidad del día (estándar no se guarda). */
+export const setIntensity = (i: Intensity, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => {
+    const { intensity: _old, ...rest } = d;
+    return i === 'standard' ? rest : { ...rest, intensity: i };
+  });
+export const intensityOf = (s: DaysState, k: DayKey): Intensity => s[k]?.intensity ?? 'standard';
 export const setCheck = (name: string, v: boolean, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, checks: { ...d.checks, [name]: v } }));

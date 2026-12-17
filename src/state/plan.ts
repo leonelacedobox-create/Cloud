@@ -11,6 +11,8 @@ import { addDays, dayKey, weekStart, type DayKey } from '@/core/time/dates';
 import { runsStore } from './runs';
 import { strengthStore } from './strength';
 import { workoutsStore } from './workouts';
+import { daysStore, intensityOf, type DaysState } from './days';
+import { INTENSITY, scaleKm, type Intensity } from '@/core/training/intensity';
 
 /** Envuelto en un objeto: un store que puede valer null no pasaría la validación del respaldo. */
 export interface PlanState {
@@ -68,11 +70,11 @@ export function dayDone(day: DayKey, s: Src): DayDone {
 }
 
 /** Días de la semana con algo registrado: no se pisan al reprogramar. */
-export function doneDays(plan: WeekPlan, today: DayKey, s: Src = srcNow()): Set<DayKey> {
+export function doneDays(plan: WeekPlan, today: DayKey, s: Src = srcNow(), days: DaysState = daysStore.get()): Set<DayKey> {
   const created = dayKey(new Date(plan.createdAt));
   const out = new Set<DayKey>();
   for (const p of plan.days) {
-    const st = planStatus(p, dayDone(p.day, s), today, created);
+    const st = planStatus(p, dayDone(p.day, s), today, created, INTENSITY[intensityOf(days, p.day)].factor);
     if (st === 'done' || st === 'partial' || st === 'swapped') out.add(p.day);
   }
   return out;
@@ -89,7 +91,7 @@ export function rescheduleMissed(day: DayKey, today: DayKey = dayKey()): Resched
 
 export interface PlanView {
   plan: WeekPlan;
-  rows: { p: WeekPlan['days'][number]; done: DayDone; status: PlanStatus; movable: boolean }[];
+  rows: { p: WeekPlan['days'][number]; done: DayDone; status: PlanStatus; movable: boolean; intensity: Intensity; km?: number }[];
   doneN: number;
   kmDone: number;
   kmPlan: number;
@@ -100,19 +102,21 @@ export function usePlanView(today: DayKey = dayKey()): PlanView | null {
   const runs = useStore(runsStore);
   const strength = useStore(strengthStore);
   const workouts = useStore(workoutsStore);
+  const days = useStore(daysStore);
   return useMemo(() => {
     if (!plan || plan.week !== weekStart(today)) return null;
     const s = { runs, strength, workouts };
     const created = dayKey(new Date(plan.createdAt));
     const base = plan.days.map((p) => {
       const done = dayDone(p.day, s);
-      return { p, done, status: planStatus(p, done, today, created) };
+      const intensity = intensityOf(days, p.day);
+      return { p, done, intensity, ...(p.km !== undefined ? { km: scaleKm(p.km, intensity) } : {}), status: planStatus(p, done, today, created, INTENSITY[intensity].factor) };
     });
     const busy = new Set(base.filter((r) => r.status === 'done' || r.status === 'partial' || r.status === 'swapped').map((r) => r.p.day));
     const rows = base.map((r) => ({ ...r, movable: r.status === 'missed' && reschedule(plan, r.p.day, today, busy).ok }));
     const kmDone = rows.reduce((a, r) => a + r.done.km, 0);
     // lo movido no cuenta doble: vale donde quedó
-    const kmPlan = plan.days.reduce((a, d) => a + (d.movedTo ? 0 : (d.km ?? 0)), 0);
+    const kmPlan = rows.reduce((a, r) => a + (r.p.movedTo ? 0 : (r.km ?? 0)), 0);
     return { plan, rows, doneN: rows.filter((r) => r.status === 'done').length, kmDone, kmPlan };
-  }, [plan, runs, strength, workouts, today]);
+  }, [plan, runs, strength, workouts, days, today]);
 }

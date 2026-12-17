@@ -85,10 +85,11 @@ export interface DayDone {
 export type PlanStatus = 'done' | 'partial' | 'swapped' | 'missed' | 'moved' | 'before' | 'today' | 'upcoming';
 
 /** Un día cumple lo suyo; si hizo otra cosa que también cuenta, es «cambiado» (no se pierde, pero no es el plan). */
-export function planStatus(p: PlanDay, done: DayDone, today: DayKey, createdDay: DayKey = p.day): PlanStatus {
+/** `factor`: intensidad del día (0,7 suave · 1 · 1,25 asalto) sobre los km del plan. */
+export function planStatus(p: PlanDay, done: DayDone, today: DayKey, createdDay: DayKey = p.day, factor = 1): PlanStatus {
   const ok =
     p.kind === 'run' || p.kind === 'long'
-      ? done.km >= (p.km ?? 0) * (p.kind === 'long' ? 0.9 : 0.8)
+      ? done.km >= (p.km ?? 0) * factor * (p.kind === 'long' ? 0.9 : 0.8)
       : p.kind === 'strength'
         ? done.strength
         : p.kind === 'hiit'

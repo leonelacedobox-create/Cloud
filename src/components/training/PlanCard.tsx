@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { PLAN_LABEL, type PlanDay, type PlanStatus } from '@/core/training/weekPlan';
+import { INTENSITY } from '@/core/training/intensity';
 import { dayKey } from '@/core/time/dates';
 import { notify } from '@/state/notify';
 import { rebuildWeekPlan, rescheduleMissed, usePlanView } from '@/state/plan';
@@ -34,8 +35,8 @@ function move(day: string) {
     });
 }
 
-const target = (p: PlanDay) =>
-  p.kind === 'run' || p.kind === 'long' ? `${p.km} km` : p.kind === 'strength' ? 'Series + reto 100' : p.kind === 'hiit' ? '≥ 10 min' : '≥ 20 min suave';
+const target = (p: PlanDay, km?: number) =>
+  p.kind === 'run' || p.kind === 'long' ? `${km ?? p.km} km` : p.kind === 'strength' ? 'Series + reto 100' : p.kind === 'hiit' ? '≥ 10 min' : '≥ 20 min suave';
 
 /** Semana armada sola con lo que venís haciendo: cada día lo suyo, juzgado contra lo registrado. */
 export function PlanCard() {
@@ -51,11 +52,11 @@ export function PlanCard() {
           <b className="text-sm tabular-nums text-ink">{v.doneN}</b>/7 cumplidos{missed ? <b className="text-alert"> · {missed} fallado{missed > 1 ? 's' : ''}</b> : null}
         </span>
         <span className="tabular-nums">
-          <b className="text-ink">{v.kmDone.toFixed(1)}</b>/{v.kmPlan} km
+          <b className="text-ink">{v.kmDone.toFixed(1)}</b>/{Math.round(v.kmPlan * 10) / 10} km
         </span>
       </p>
       <ol className="flex flex-col" aria-label="Días del plan">
-        {v.rows.map(({ p, done, status, movable }, i) => {
+        {v.rows.map(({ p, done, status, movable, intensity, km }, i) => {
           const s = STATUS[status];
           const isToday = p.day === today;
           return (
@@ -66,7 +67,8 @@ export function PlanCard() {
               <span className="min-w-0 flex-1">
                 <span className="block text-xs font-bold uppercase tracking-[0.1em]">{PLAN_LABEL[p.kind]}</span>
                 <span className="block text-[0.625rem] text-dim">
-                  {target(p)}
+                  {target(p, km)}
+                  {intensity !== 'standard' ? ` · ${INTENSITY[intensity].label.toLowerCase()}` : ''}
                   {(p.kind === 'run' || p.kind === 'long') && done.km > 0 ? ` · hecho ${done.km.toFixed(1)}` : ''}
                   {p.movedFrom ? ` · movido del ${wd(p.movedFrom)} ${p.movedFrom.slice(8)}` : ''}
                   {p.movedTo ? ` · pasó al ${wd(p.movedTo)} ${p.movedTo.slice(8)}` : ''}
