@@ -77,3 +77,8 @@ export const removeFood = (id: string, k: DayKey = dayKey()) =>
   updateDay(k, (d) => ({ ...d, food: d.food.filter((f) => f.id !== id) }));
 
 export const eatenKcal = (d: DayLog) => d.food.reduce((a, f) => a + f.kcal, 0);
+
+export const setWater = (ml: number, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, waterMl: Math.max(0, Math.min(10_000, Math.round(ml))) }));
+export const addWater = (ml: number, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, waterMl: Math.max(0, Math.min(10_000, d.waterMl + ml)) }));
+export const setSleep = (h: number | null, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, sleepH: h === null ? null : Math.max(0, Math.min(16, h)) }));
+export const setCheck = (name: string, v: boolean, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, checks: { ...d.checks, [name]: v } }));

@@ -1,4 +1,5 @@
 import { OperatorCard } from '@/components/avatar/OperatorCard';
+import { ChecklistCard } from '@/components/discipline/ChecklistCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
 import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
@@ -25,6 +26,7 @@ export function HudScreen() {
       <MissionStatusCard m={m} />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       {m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />}
+      <ChecklistCard />
       <StreakCard />
       <DebtCard />
       <TrendIndicator points={m.weights} />

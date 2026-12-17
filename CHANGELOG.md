@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.38 | Checklist diario militar: agua (objetivo 35 ml/kg), pasos/carrera (auto por GPS o 10k pasos manual), déficit cumplido (auto) y sueño ≥7 h; marcador X/4 y Día Limpio |
 | 0.0.37 | Penalización: cada día fallado genera KM de deuda (exceso kcal→km, sin entrenar 3 km, sin registro 5 km), se paga corriendo después, vence el domingo y crece 20% por semana impaga |
 | 0.0.36 | Sistema de racha: libro diario que cierra cada día (déficit + entrenamiento), racha actual y récord, vuelve a 0 en rojo con el motivo del fallo; estado de hoy en vivo |
 | 0.0.35 | Validación GPS y batería: carrera en curso persistida (cada 15 s, por km, al ocultar la app) y recuperada en pausa tras un cierre; alerta de señal perdida; aviso pre-salida sin señal fijada; GPS de calentamiento se duerme a los 3 min; redibujo del mapa limitado; calidad GPS en el informe |
