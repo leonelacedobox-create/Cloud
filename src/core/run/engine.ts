@@ -2,6 +2,7 @@ import { DEFAULT_FILTER, evaluateFix, type FilterConfig, type RejectReason } fro
 import type { GeoFix } from '@/core/gps/types';
 import type { Goal } from './goal';
 import type { IntervalCfg } from './intervals';
+import { addLap, type Lap } from './laps';
 
 /** Punto aceptado de la ruta. */
 export interface TrackPoint {
@@ -36,6 +37,8 @@ export interface RunState {
   goal: Goal | null;
   targetPaceS: number | null;
   intervals: IntervalCfg | null;
+  /** vueltas marcadas a mano */
+  laps: Lap[];
 }
 
 export interface RunMeta {
@@ -63,6 +66,7 @@ export const initialRun = (): RunState => ({
   goal: null,
   targetPaceS: null,
   intervals: null,
+  laps: [],
 });
 
 export function elapsedMs(s: RunState, now: number): number {
@@ -117,6 +121,13 @@ export function addFix(s: RunState, f: GeoFix, cfg: FilterConfig = DEFAULT_FILTE
   const pt: TrackPoint = { lat: f.lat, lon: f.lon, t: f.t, e, d, s: s.segment };
   if (f.alt !== null && Number.isFinite(f.alt)) pt.a = f.alt;
   return { ...s, points: [...s.points, pt], distanceM: d, anchor: pt, jumpStreak: 0 };
+}
+
+/** Marca una vuelta con el tiempo activo y la distancia de ahora (sólo corriendo). */
+export function markLap(s: RunState, now: number): RunState {
+  if (s.status !== 'running') return s;
+  const laps = addLap(s.laps, elapsedMs(s, now), s.distanceM);
+  return laps === s.laps ? s : { ...s, laps };
 }
 
 /** Ritmo promedio (seg/km). */

@@ -6,6 +6,7 @@ import { fmtDay } from '@/core/time/dates';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
+import { LapsTable } from '@/components/run/LapsTable';
 import { Button } from '@/components/ui/Button';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { KV } from '@/components/ui/KV';
@@ -66,6 +67,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
         </p>
       )}
       <SplitsTable splits={splits} points={points.length ? points : [{ e: 0, d: 0 }]} totalMs={run.durationMs} />
+      {run.laps && <LapsTable laps={run.laps} endMs={run.durationMs} endM={run.distanceM} />}
       <HudFrame label="Parámetros" accent="line">
         <dl>
           <KV k="Peso al correr" v={`${run.kg.toFixed(1)} KG`} />

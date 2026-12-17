@@ -1,4 +1,5 @@
 import { haversine } from '@/core/gps/geo';
+import { isLaps, type Lap } from './laps';
 import { decode, encode, simplify } from '@/core/gps/polyline';
 import { dayKey, isDayKey, type DayKey } from '@/core/time/dates';
 import type { RunState, TrackPoint } from './engine';
@@ -35,6 +36,8 @@ export interface RunRecord {
   /** desnivel positivo / negativo (m), si el GPS dio altitud */
   elevGainM?: number;
   elevLossM?: number;
+  /** vueltas marcadas a mano (tiempo activo y distancia acumulados) */
+  laps?: Lap[];
 }
 
 const FACTORS = [1e5, 1e5, 1] as const;
@@ -109,6 +112,7 @@ export function buildRecord(s: RunState, kg: number, id: string): RunRecord {
     goal: s.goal,
     targetPaceS: s.targetPaceS,
     intervals: s.intervals,
+    ...(s.laps.length ? { laps: s.laps } : {}),
     ...(sum.movingMs !== null ? { movingMs: Math.round(sum.movingMs) } : {}),
     ...(sum.elevGainM !== null ? { elevGainM: sum.elevGainM, elevLossM: sum.elevLossM ?? 0 } : {}),
   };
@@ -144,6 +148,7 @@ export function parseRecord(v: unknown): RunRecord | null {
   if (typeof r.note === 'string') out.note = r.note;
   if (num(r.routeTolM)) out.routeTolM = r.routeTolM;
   if (num(r.movingMs) && r.movingMs >= 0) out.movingMs = r.movingMs;
+  if (isLaps(r.laps) && r.laps.length) out.laps = r.laps;
   if (num(r.elevGainM) && r.elevGainM >= 0) out.elevGainM = r.elevGainM;
   if (num(r.elevLossM) && r.elevLossM >= 0) out.elevLossM = r.elevLossM;
   return out;

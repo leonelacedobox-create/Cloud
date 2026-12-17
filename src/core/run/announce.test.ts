@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kmAnnouncement, spokenPace } from './announce';
+import { kmAnnouncement, lapAnnouncement, spokenPace } from './announce';
 
 describe('anuncios', () => {
   it('ritmo hablado', () => {
@@ -11,5 +11,13 @@ describe('anuncios', () => {
     expect(kmAnnouncement(sp, null)).toBe('Kilómetro 2. Ritmo: 5 minutos 40.');
     expect(kmAnnouncement(sp, 300)).toContain('aflojando');
     expect(kmAnnouncement(sp, 360)).toContain('Sostenelo');
+  });
+});
+
+describe('aviso de vuelta', () => {
+  it('dice número, tiempo y ritmo', () => {
+    expect(lapAnnouncement(3, 105_000, 250)).toBe('Vuelta 3. 1 minuto 45. Ritmo: 4 minutos 10.');
+    expect(lapAnnouncement(1, 45_000, null)).toBe('Vuelta 1. 45 segundos.');
+    expect(lapAnnouncement(2, 120_000, 300)).toBe('Vuelta 2. 2 minutos. Ritmo: 5 minutos.');
   });
 });

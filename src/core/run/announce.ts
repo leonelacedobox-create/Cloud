@@ -18,3 +18,12 @@ export function kmAnnouncement(split: Split, avgPaceS: number | null): string {
   if (diff < -15) return `${base} Más rápido que tu promedio. Sostenelo.`;
   return base;
 }
+
+/** Aviso de vuelta: «Vuelta 3. 1 minuto 45. Ritmo: 4 minutos 10.» */
+export function lapAnnouncement(n: number, ms: number, paceS: number | null): string {
+  const secs = Math.round(ms / 1000);
+  const m = Math.floor(secs / 60);
+  const r = secs % 60;
+  const t = m === 0 ? `${r} segundos` : r === 0 ? `${m} ${m === 1 ? 'minuto' : 'minutos'}` : `${m} ${m === 1 ? 'minuto' : 'minutos'} ${r}`;
+  return `Vuelta ${n}. ${t}.${paceS !== null ? ` Ritmo: ${spokenPace(paceS)}.` : ''}`;
+}

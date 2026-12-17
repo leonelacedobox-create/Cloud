@@ -1,10 +1,11 @@
 import { kmMark, markPhrase } from '@/core/run/countdown';
 import { beep, unlockAudio } from '@/core/audio/beep';
 import { say, vibrate } from '@/core/audio/speech';
-import { kmAnnouncement } from '@/core/run/announce';
+import { kmAnnouncement, lapAnnouncement } from '@/core/run/announce';
+import { lapRows } from '@/core/run/laps';
 import { detect, newDetector, type Detector } from '@/core/run/autopause';
 import { computeSplits } from '@/core/run/splits';
-import { addFix, finishRun, initialRun, pauseRun, resumeRun, startRun, type RunState } from '@/core/run/engine';
+import { addFix, finishRun, initialRun, markLap, pauseRun, resumeRun, startRun, type RunState } from '@/core/run/engine';
 import type { GeoFix } from '@/core/gps/types';
 import { createStore } from '@/core/store/store';
 import { uid } from '@/core/id';
@@ -138,6 +139,21 @@ export function pauseSession(now = Date.now()) {
   runStore.set((s) => pauseRun(s, now));
   persistActive(true);
 }
+/** Vuelta manual: marca, pitido y voz con el tiempo y ritmo de la vuelta. */
+export function lapSession(now = Date.now()): boolean {
+  const before = runStore.get();
+  runStore.set((s) => markLap(s, now));
+  const after = runStore.get();
+  if (after === before) return false;
+  persistActive(true);
+  const row = lapRows(after.laps).at(-1)!;
+  const st = settingsStore.get();
+  if (st.beep) beep(1175, 90, 1);
+  if (st.vibrate) vibrate(120);
+  if (st.voice) say(lapAnnouncement(row.n, row.ms, row.paceS));
+  return true;
+}
+
 export function resumeSession(now = Date.now()) {
   detector = newDetector();
   recoveredStore.set(false);

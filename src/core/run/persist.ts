@@ -2,6 +2,7 @@ import { decode, encode } from '@/core/gps/polyline';
 import type { RunState, TrackPoint } from './engine';
 import { isGoal } from './goal';
 import { isIntervalCfg } from './intervals';
+import { isLaps } from './laps';
 
 /**
  * Puntos en polyline delta: lat/lon a 0,1 m, t y e en ms (t relativo al inicio: el codificador usa enteros de
@@ -79,6 +80,7 @@ export function restoreActive(raw: string | null, now: number): RunState | null 
       goal: isGoal(r.goal) ? r.goal : null,
       targetPaceS: num(r.targetPaceS) ? r.targetPaceS : null,
       intervals: isIntervalCfg(r.intervals) ? r.intervals : null,
+      laps: isLaps(r.laps) ? r.laps : [],
     };
   } catch {
     return null;

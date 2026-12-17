@@ -1,5 +1,8 @@
 @import "tailwindcss" source("..");
 
+/* Pantallas bajas (iPhone SE 1.ª, teclados abiertos): la carrera esconde el mapa para que entren los controles. */
+@custom-variant short (@media (max-height: 700px));
+
 /* Fuente: sólo el subconjunto latino (español completo + signo menos U+2212). */
 @font-face {
   font-family: "JetBrains Mono Variable";

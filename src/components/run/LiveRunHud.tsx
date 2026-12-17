@@ -85,7 +85,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           label={`Faltan · llevás ${fmtKm(s.distanceM)} km`}
           value={fmtKm(cd.remainingM)}
           unit="KM"
-          size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'}
+          size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)] short:text-[clamp(3rem,12dvh,7rem)]'}
           tone={paused ? 'text-active' : cd.remainingM <= 200 ? 'text-ok' : 'text-ink'}
           attrs={{ 'data-countdown': String(Math.round(cd.remainingM)) }}
           sub={
@@ -97,7 +97,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           }
         />
       ) : (
-        <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
+        <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)] short:text-[clamp(3rem,12dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
       )}
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
         <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />

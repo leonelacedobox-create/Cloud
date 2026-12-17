@@ -13,6 +13,8 @@ import { useWakeLock, type WakeState } from '@/core/device/wakeLock';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunLockOverlay } from '@/components/run/RunLockOverlay';
+import { LapButton } from '@/components/run/LapButton';
+import { LapsTable } from '@/components/run/LapsTable';
 import { lockRun } from '@/state/runLock';
 import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -189,10 +191,10 @@ function LiveLayout() {
   const wake = useWakeLock(survival);
 
   return (
-    <div className="flex h-full flex-col gap-3 p-3">
+    <div className="flex h-full flex-col gap-3 p-3 short:gap-2 short:p-2">
       {s.intervals && <LiveIntervals cfg={s.intervals} />}
       <LiveRunHud compact={!!s.intervals} />
-      <div className="relative min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1 short:hidden">
         {mapInRun ? (
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />
         ) : (
@@ -204,32 +206,38 @@ function LiveLayout() {
           <button
             type="button"
             onClick={() => setSetting('mapInRun', !mapInRun)}
-            className="border border-line bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim"
+            className="whitespace-nowrap border border-line bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim"
           >
             Mapa {mapInRun ? 'off' : 'on'}
           </button>
           <SurvivalButton on={survival} state={wake} />
-          <button
-            type="button"
-            onClick={lockRun}
-            aria-label="Bloquear pantalla contra toques"
-            className="border border-active bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-active"
-          >
-            Bloquear
-          </button>
         </div>
+      </div>
+      <div className="flex shrink-0 gap-2">
+        {!s.intervals && <LapButton />}
+        <span className="hidden short:contents">
+          <SurvivalButton on={survival} state={wake} compact />
+        </span>
+        <button
+          type="button"
+          onClick={lockRun}
+          aria-label="Bloquear pantalla contra toques"
+          className={`h-11 whitespace-nowrap border border-active bg-void px-3 text-[0.625rem] font-bold uppercase tracking-[0.1em] text-active ${s.intervals ? 'flex-1' : ''}`}
+        >
+          Bloquear
+        </button>
       </div>
       <div className="grid shrink-0 grid-cols-2 gap-3">
         {s.status === 'running' ? (
-          <HoldButton tone="active" holdMs={1000} onConfirm={() => pauseSession()}>
+          <HoldButton tone="active" holdMs={1000} onConfirm={() => pauseSession()} className="short:h-14">
             Pausar
           </HoldButton>
         ) : (
-          <Button size="lg" tone="ok" className="h-16" onClick={() => resumeSession()}>
+          <Button size="lg" tone="ok" className="h-16 short:h-14" onClick={() => resumeSession()}>
             Reanudar
           </Button>
         )}
-        <HoldButton tone="alert" holdMs={2000} onConfirm={() => finishSession()}>
+        <HoldButton tone="alert" holdMs={2000} onConfirm={() => finishSession()} className="short:h-14">
           Finalizar
         </HoldButton>
       </div>
@@ -251,16 +259,24 @@ function GpsQualityLine({ q }: { q: number | null }) {
 const WAKE_TEXT: Record<WakeState, string> = { on: 'Superv. ON', off: 'Superv. OFF', unsupported: 'Sin wake lock', error: 'Superv. falló' };
 
 /** Modo supervivencia: Wake Lock API para que el celular no se bloquee. */
-function SurvivalButton({ on, state }: { on: boolean; state: WakeState }) {
+function SurvivalButton({ on, state, compact = false }: { on: boolean; state: WakeState; compact?: boolean }) {
   const tone = state === 'on' ? 'border-ok text-ok' : on && state !== 'off' ? 'border-alert text-alert' : 'border-line text-dim';
+  const text = on ? WAKE_TEXT[state] : 'Superv. OFF';
   return (
     <button
       type="button"
       onClick={() => setSetting('survival', !on)}
-      className={`border bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${tone}`}
+      className={`whitespace-nowrap border bg-void font-bold uppercase ${compact ? 'h-11 px-2 text-[0.625rem] tracking-[0.1em]' : 'px-3 py-2 text-[0.625rem] tracking-[0.2em]'} ${tone}`}
       aria-pressed={on}
     >
-      {on ? WAKE_TEXT[state] : 'Superv. OFF'}
+      {compact ? (
+        <>
+          Sup {state === 'on' ? '✓' : on && state !== 'off' ? '✗' : 'off'}
+          <span className="sr-only"> · modo supervivencia: {text}</span>
+        </>
+      ) : (
+        text
+      )}
     </button>
   );
 }
@@ -277,6 +293,7 @@ function Finished() {
       <RunSummaryCard sum={summarize(s, kg)} />
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
+      {s.laps.length > 0 && <LapsTable laps={s.laps} endMs={s.activeMs} endM={s.distanceM} />}
       <GpsQualityLine q={gpsQuality(s)} />
       <p className={`text-center text-xs font-bold uppercase tracking-[0.12em] ${saved ? 'text-ok' : 'text-alert'}`}>
         {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : 'Muy corta: no se guardó'}
