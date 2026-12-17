@@ -22,7 +22,7 @@ function fmtDate(iso: string): string {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** Panel de verificación del dispositivo (se moverá a Ajustes cuando exista). */
+/** Panel de verificación del dispositivo. */
 export function SystemDiagnostics({ boot }: Props) {
   const { width, height, insets } = useViewport();
   const r = (n: number) => Math.round(n);

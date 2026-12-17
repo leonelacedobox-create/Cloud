@@ -33,6 +33,4 @@ src/
 
 ## Versiones
 
-| Versión | Contenido |
-|---|---|
-| 0.0.1 | Shell móvil: viewport bloqueado, safe-areas, fondo negro, tipografía mono, etiqueta de versión, registro de arranque en localStorage |
+Ver [CHANGELOG.md](CHANGELOG.md).

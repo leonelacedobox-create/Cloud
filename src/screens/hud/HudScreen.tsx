@@ -1,16 +1,11 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { ReservedSlot } from '@/components/hud/ReservedSlot';
-import type { BootRecord } from '@/core/storage/bootRecord';
-import { SystemDiagnostics } from './SystemDiagnostics';
+import { Screen } from '@/components/layout/Screen';
 
-interface Props {
-  boot: BootRecord | null;
-}
-
-/** HUD inicial (0.0.1): sin perfil cargado todavía. */
-export function BootScreen({ boot }: Props) {
+/** HUD principal: todavía sin perfil cargado. */
+export function HudScreen() {
   return (
-    <div className="flex flex-col gap-4 p-4">
+    <Screen title="HUD">
       <HudFrame label="Estado de misión" accent="active" className="py-10">
         <div className="flex flex-col items-center text-center">
           <div className="mb-6 flex items-center gap-3 text-mute" aria-hidden>
@@ -30,8 +25,6 @@ export function BootScreen({ boot }: Props) {
         <ReservedSlot label="Avatar" className="aspect-square" />
         <ReservedSlot label="Progreso" />
       </div>
-
-      <SystemDiagnostics boot={boot} />
-    </div>
+    </Screen>
   );
 }
