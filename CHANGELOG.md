@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.95 | Auditoría de la Fase 6: arranque 870 → 707 ms con 1000 carreras, reposo 91 → 6 ms, carrera de 2 h 181 → 114 ms/s; axe 0, Lighthouse 96–97/100/100 |
 | 0.0.94 | Medianoche con la app abierta: cierre del día, aviso y contadores cambian al instante (antes hasta 1 min tarde mostrando el agua de ayer) |
 | 0.0.93 | Pantallas chicas: tope de escala por ancho (sin pisar la letra del sistema), módulos del HUD y barra inferior sin textos encimados, fecha de predicción y meses legibles en 320 px |
 | 0.0.92 | Almacenamiento lleno: la app ya no arranca vacía (la sonda escribía), el respaldo incluye lo que no entró en disco y se guarda una copia de emergencia por sesión en IndexedDB |

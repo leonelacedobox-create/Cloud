@@ -79,6 +79,18 @@ src/
 - **Legibilidad**: rótulos cortos (1–3 palabras, ejes, unidades) pueden ir a 9–10 px; frases, títulos de tarjeta
   (`HudFrame`) y rótulos de campo (`hud-caption`) van a 12 px como mínimo. Lighthouse: accesibilidad 100.
   Cierre de la personalización: [docs/AUDIT-0.0.85.md](docs/AUDIT-0.0.85.md).
+- **Rendimiento y robustez** (0.0.86–0.0.95):
+  - pantallas perezosas;
+  - fotos WebP con tope de bytes;
+  - medidor de almacenamiento contra 5 MB, con «Compactar rutas viejas»;
+  - guardado anti-cierre compacto;
+  - mapa en vivo que no persigue al corredor;
+  - nada animado en reposo;
+  - con el almacenamiento lleno: arranque intacto, respaldo desde memoria y copias de emergencia en IndexedDB;
+  - tope de escala en pantallas angostas;
+  - cambio de día exacto a la medianoche.
+
+  Mediciones en [docs/STRESS.md](docs/STRESS.md), cierre en [docs/AUDIT-0.0.95.md](docs/AUDIT-0.0.95.md).
 - **Tarjetas compartibles** (`src/core/share/cards.ts`): post 4:5 (1080×1350) o historia 9:16 (1080×1920, el
   bloque centrado con 300 px arriba y 270 abajo para la interfaz de la red). Logo y paneles toman el tema; el color
   del resultado (verde/rojo/ámbar) no cambia. Se recuerda el último formato.
