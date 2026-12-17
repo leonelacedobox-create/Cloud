@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
+import { macroTargets, sumMacros } from '@/core/food/macros';
 import { dayBudget } from '@/core/mission/budget';
 import { dailyBudget } from '@/core/mission/metabolism';
 import { kmToBurn } from '@/core/mission/messages';
@@ -10,6 +11,7 @@ import { daysStore, eatenKcal, getDay } from '@/state/days';
 import { useActivity } from '@/state/exercise';
 import type { MissionView } from '@/state/mission';
 import { FoodSheet } from './FoodSheet';
+import { MacroBars } from './MacroBars';
 
 /** Presupuesto calórico de hoy: baja al comer, sube al entrenar. */
 export function CalorieBudgetBar({ m }: { m: MissionView }) {
@@ -21,7 +23,9 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
   if (!bio) return null;
 
   const limit = dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
-  const b = dayBudget(Math.round(limit), eatenKcal(getDay(days, today)), Math.round(act.kcal));
+  const log = getDay(days, today);
+  const b = dayBudget(Math.round(limit), eatenKcal(log), Math.round(act.kcal));
+  const targets = macroTargets(m.profile.targetWeight, Math.round(limit));
   const scale = Math.max(b.available, b.eaten, 1);
   const pct = (v: number) => `${(v / scale) * 100}%`;
 
@@ -61,6 +65,10 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         </div>
       </dl>
 
+      <div className="mt-4 border-t border-line pt-3">
+        <MacroBars totals={sumMacros(log.food)} targets={targets} />
+      </div>
+
       <p className={`mt-3 text-[10px] uppercase tracking-[0.15em] ${act.runs ? 'text-ok' : 'text-alert'}`}>
         {act.runs
           ? `Hoy: ${act.km.toFixed(2)} km · ${act.runs} sesión${act.runs > 1 ? 'es' : ''} · +${Math.round(act.kcal)} kcal`
@@ -74,7 +82,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
       <Button className="mt-3" tone="ghost" onClick={() => setOpen(true)}>
         + Registrar comida
       </Button>
-      <FoodSheet open={open} onClose={() => setOpen(false)} />
+      <FoodSheet open={open} onClose={() => setOpen(false)} targets={targets} />
     </HudFrame>
   );
 }

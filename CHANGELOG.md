@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.41 | Registro rápido de comidas: atajos de 1 toque (fábrica, propios y recientes) con deshacer, carga manual con nombre y macros P/C/G (kcal calculadas si faltan, aviso si no coinciden), guardar como atajo, lista de hoy con borrado en 2 toques; barras de macros vs objetivo en el presupuesto |
 | 0.0.40 | Desvío de misión en gramos: sobre/bajo la curva ideal con su costo en kcal y km de carrera, ritmo real de 7 días vs requerido (g/día) y faltante diario |
 | 0.0.39 | Gráfico de peso: proyección ideal punteada vs peso real sólido, meta y HOY; ventanas Misión/30 días, crosshair con tooltip (tap, puntero y teclado), etiquetas directas sin colisión y vista Tabla con desvío por pesaje |
 | 0.0.38 | Checklist diario militar: agua (objetivo 35 ml/kg), pasos/carrera (auto por GPS o 10k pasos manual), déficit cumplido (auto) y sueño ≥7 h; marcador X/4 y Día Limpio |

@@ -70,8 +70,12 @@ export function updateDay(k: DayKey, fn: (d: DayLog) => DayLog) {
   daysStore.set((s) => ({ ...s, [k]: fn(getDay(s, k)) }));
 }
 
-export const addFood = (e: Omit<FoodEntry, 'id' | 'ts'>, k: DayKey = dayKey()) =>
-  updateDay(k, (d) => ({ ...d, food: [...d.food, { ...e, id: uid(), ts: Date.now() }] }));
+/** Agrega una ingesta y devuelve su id (para deshacer). */
+export function addFood(e: Omit<FoodEntry, 'id' | 'ts'>, k: DayKey = dayKey()): string {
+  const id = uid();
+  updateDay(k, (d) => ({ ...d, food: [...d.food, { ...e, id, ts: Date.now() }] }));
+  return id;
+}
 
 export const removeFood = (id: string, k: DayKey = dayKey()) =>
   updateDay(k, (d) => ({ ...d, food: d.food.filter((f) => f.id !== id) }));
