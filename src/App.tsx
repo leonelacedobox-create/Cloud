@@ -21,6 +21,7 @@ import { daysStore } from '@/state/days';
 import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { syncLedger } from '@/state/ledger';
+import { useEventWatcher } from '@/state/events';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
 import { Toaster } from '@/components/notify/Toaster';
 import { dayKey } from '@/core/time/dates';
@@ -40,6 +41,8 @@ export function App({ boot }: { boot: BootRecord | null }) {
     const t = setTimeout(() => syncLedger(today), 300);
     return () => clearTimeout(t);
   }, [today, profile, weights, days, runs, strength]);
+
+  useEventWatcher();
 
   if (!profile) {
     return (

@@ -1,0 +1,98 @@
+import { useEffect } from 'react';
+import { STORAGE_KEYS } from '@/config/app';
+import { rankFor } from '@/core/discipline/ranks';
+import { REASON_TEXT } from '@/core/discipline/verdict';
+import { diffEvents, parseSnapshot, type EventNotice, type EventSnapshot } from '@/core/notify/events';
+import type { NoticeTone } from '@/core/notify/queue';
+import { createPersistedStore } from '@/core/storage/persisted';
+import { addDays, dayKey } from '@/core/time/dates';
+import { useChallenges } from './challenges';
+import { debtOf } from './debt';
+import { missionStartDay, useDiscipline } from './ledger';
+import { useMission } from './mission';
+import { notify } from './notify';
+
+export interface InboxItem {
+  ts: number;
+  tone: NoticeTone;
+  title: string;
+  body?: string;
+  read: boolean;
+}
+
+export interface EventsState {
+  snap: EventSnapshot | null;
+  inbox: InboxItem[];
+}
+
+export const INBOX_MAX = 40;
+
+const TONES: readonly NoticeTone[] = ['ok', 'alert', 'active', 'water'];
+const parseInbox = (v: unknown): InboxItem[] =>
+  Array.isArray(v)
+    ? v.filter((i): i is InboxItem => !!i && typeof i.ts === 'number' && typeof i.title === 'string' && TONES.includes(i.tone)).slice(0, INBOX_MAX)
+    : [];
+
+export const eventsStore = createPersistedStore<EventsState>({
+  key: STORAGE_KEYS.events,
+  version: 1,
+  initial: { snap: null, inbox: [] },
+  parse: (d) => {
+    if (!d || typeof d !== 'object') return null;
+    const r = d as { snap?: unknown; inbox?: unknown };
+    return { snap: parseSnapshot(r.snap), inbox: parseInbox(r.inbox) };
+  },
+});
+
+/** Registra la foto nueva y devuelve los avisos que corresponden (persistiéndolos en la bandeja). */
+export function applySnapshot(next: EventSnapshot, now = Date.now()): EventNotice[] {
+  const { snap, inbox } = eventsStore.get();
+  const events = diffEvents(snap, next);
+  const items = events.map((e) => ({ ts: now, tone: e.tone, title: e.title, body: e.body, read: false }));
+  eventsStore.set({ snap: next, inbox: [...items.reverse(), ...inbox].slice(0, INBOX_MAX) });
+  return events;
+}
+
+export const markInboxRead = () => eventsStore.set((s) => ({ ...s, inbox: s.inbox.map((i) => (i.read ? i : { ...i, read: true })) }));
+export const clearInbox = () => eventsStore.set((s) => ({ ...s, inbox: [] }));
+
+/** Espera inicial: deja que el libro de días cierre antes de comparar. */
+const SETTLE_MS = 1500;
+
+/** Observa el estado y emite avisos de logros/fallos al cambiar. Montar una sola vez (App). */
+export function useEventWatcher() {
+  const m = useMission();
+  const d = useDiscipline();
+  const ch = useChallenges();
+  const today = dayKey();
+
+  let snap: EventSnapshot | null = null;
+  if (m && d && ch) {
+    const since = missionStartDay(m.profile);
+    const km = d.src.runs.filter((r) => r.date >= since).reduce((a, r) => a + r.distanceM, 0) / 1000;
+    const rank = rankFor(m.profile.startWeight - m.currentKg, km);
+    const y = d.ledger[addDays(today, -1)] ?? null;
+    snap = {
+      rankIndex: rank.index,
+      rankName: rank.rank.name,
+      streak: d.streak.current,
+      week: ch.weekStart,
+      challengesDone: ch.current.filter((c) => c.done).map((c) => c.title),
+      closedDay: y ? y.day : null,
+      closedStatus: y ? y.status : null,
+      closedReasons: y ? y.reasons.map((r) => REASON_TEXT[r]) : [],
+      closedPenaltyKm: y ? y.penaltyKm : 0,
+      debtKm: debtOf(d, today).debtKm,
+      accomplished: m.accomplished,
+    };
+  }
+  const key = snap ? JSON.stringify(snap) : '';
+
+  useEffect(() => {
+    if (!key) return;
+    const t = setTimeout(() => {
+      for (const e of applySnapshot(JSON.parse(key) as EventSnapshot)) notify(e);
+    }, SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [key]);
+}

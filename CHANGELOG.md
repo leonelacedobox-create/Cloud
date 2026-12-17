@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.52 | Avisos automáticos por cambio de estado (foto persistida, primera carga silenciosa): ascenso/degradación de rango, veredicto de ayer (cumplido o fallado con motivos y km de deuda), hitos de racha (3–365), desafío cumplido, deuda saldada y misión cumplida; bandeja de los últimos 40 eventos |
 | 0.0.51 | Notificaciones visuales: pila de avisos tácticos (máx. 3, el más nuevo arriba, barra de tiempo, tocar para cerrar, reemplazo por clave, aria-live) para peso registrado con delta, carrera guardada/descartada, registro manual, agua cumplida, fuerza que cuenta como entrenamiento, antojo resistido/cedido y alerta persistente de almacenamiento lleno |
 | 0.0.50 | CHECKPOINT: auditoría de rendimiento con 1 año de datos y CPU 4× (toque 45–74→22–48 ms, historial 190→83 ms): fechas en UTC, índices por fecha, búsqueda binaria, escritura a disco diferida y agrupada (flush al ocultar), memo de disciplina, historial paginado, fuente sólo latina; limpieza de código muerto; exportación de respaldo .json con alerta de antigüedad (docs/AUDIT-0.0.50.md) |
 | 0.0.49 | Tarjetas compartibles PNG 1080×1350 (canvas): progreso (kg perdidos, actual/meta/faltan, % y mini curva real vs ideal, racha, km, rango) desde Operador, y carrera (distancia, ruta, tiempo, ritmo, kcal, récords) desde el historial; hoja nativa de compartir con archivo o descarga |

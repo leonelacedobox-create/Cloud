@@ -1,11 +1,8 @@
 import { HudFrame } from '@/components/hud/HudFrame';
-import { computeDebt, DEBT_INTEREST } from '@/core/discipline/debt';
-import { dailyBudget } from '@/core/mission/metabolism';
-import { computePlan } from '@/core/mission/deficit';
+import { DEBT_INTEREST } from '@/core/discipline/debt';
 import { dayKey, fmtDay } from '@/core/time/dates';
-import { activityOn } from '@/state/exercise';
-import { missionStartDay, useDiscipline } from '@/state/ledger';
-import { weightAt } from '@/state/weights';
+import { debtOf } from '@/state/debt';
+import { useDiscipline } from '@/state/ledger';
 
 const KIND = { penalty: ['+', 'text-alert', 'Castigo'], payment: ['−', 'text-ok', 'Pagado'], interest: ['+', 'text-alert', 'Interés'] } as const;
 
@@ -14,12 +11,8 @@ export function DebtCard() {
   const d = useDiscipline();
   if (!d) return null;
   const today = dayKey();
-  const { profile, runs, weights } = d.src;
-  const kg = weightAt(weights, today, profile.startWeight);
-  const base = profile.bio
-    ? dailyBudget(kg, profile.bio, computePlan(kg, profile.targetWeight, profile.deadline, today).dailyDeficitKcal).exerciseShortfall / (kg * 1.036)
-    : 0;
-  const debt = computeDebt(d.ledger, (day) => activityOn(day, runs).km, missionStartDay(profile), today, base);
+  const debt = debtOf(d, today);
+  const base = debt.baseKm;
   const recent = debt.events.slice(-5).reverse();
   const owed = debt.debtKm > 0;
 
