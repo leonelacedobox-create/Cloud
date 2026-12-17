@@ -9,8 +9,17 @@ describe('anuncios', () => {
   it('texto por km', () => {
     const sp = { km: 2, atMs: 680_000, durationMs: 340_000 };
     expect(kmAnnouncement(sp, null)).toBe('Kilómetro 2. Ritmo: 5 minutos 40.');
-    expect(kmAnnouncement(sp, 300)).toContain('aflojando');
+    // rotan por km: el 2 dice la primera, el 3 la segunda (con los segundos reales)
+    expect(kmAnnouncement(sp, 300)).toBe('Kilómetro 2. Ritmo: 5 minutos 40. Estás aflojando. Apretá.');
     expect(kmAnnouncement(sp, 360)).toContain('Sostenelo');
+    expect(kmAnnouncement({ ...sp, km: 3 }, 300)).toBe('Kilómetro 3. Ritmo: 5 minutos 40. 40 segundos más lento que tu promedio. Despertate.');
+    expect(kmAnnouncement({ ...sp, km: 3 }, 360)).toContain('20 segundos más rápido');
+    expect(kmAnnouncement(sp, 330)).toBe('Kilómetro 2. Ritmo: 5 minutos 40.');
+  });
+  it('usa las frases propias que se le pasen', () => {
+    const sp = { km: 2, atMs: 680_000, durationMs: 340_000 };
+    expect(kmAnnouncement(sp, 300, { slow: ['Lento por {seg}. Movete.'], fast: [] })).toBe('Kilómetro 2. Ritmo: 5 minutos 40. Lento por 40. Movete.');
+    expect(kmAnnouncement(sp, 360, { slow: [], fast: [] })).toBe('Kilómetro 2. Ritmo: 5 minutos 40.');
   });
 });
 

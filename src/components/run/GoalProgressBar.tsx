@@ -6,6 +6,8 @@ import { fmtDuration, fmtKm } from '@/core/run/format';
 import { crossedMark, markPhrase, onKm } from '@/core/run/countdown';
 import { fmtGoal, goalProgress, type Goal } from '@/core/run/goal';
 import { settingsStore } from '@/state/settings';
+import { phrasesStore, poolFor } from '@/state/phrases';
+import { pickPhrase } from '@/core/phrases/phrases';
 
 function fmtRemaining(g: Goal, rem: number): string {
   if (g.type === 'distance') return `${fmtKm(rem)} KM`;
@@ -37,7 +39,7 @@ export function GoalProgressBar({ goal, distanceM, elapsedMs, kcal, pctOnly = fa
     const st = settingsStore.get();
     if (st.beep) beep(1318, 160, 3);
     buzz('goalDone');
-    if (st.voice) say('Meta liquidada. Si te queda aire, seguí.');
+    if (st.voice) say(pickPhrase(poolFor(phrasesStore.get(), 'goal'), Date.now() / 1000));
   }, [p.done]);
 
   return (

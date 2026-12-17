@@ -57,4 +57,9 @@ describe('frases al combinar', async () => {
     const inc = { mine: { behind: ['corré.', 'Sin pausa.'], craving: ['Agua.'] }, mode: 'mix', motto: 'ACERO' };
     expect(mergePhrases(cur, inc)).toEqual({ mine: { behind: ['Corré.', 'Sin pausa.'], craving: ['Agua.'] }, mode: 'mine', motto: 'ACERO' });
   });
+  it('une las frases del sistema calladas de los dos lados', () => {
+    const cur = { mine: {}, off: ['A'], mode: 'mix', motto: '' };
+    const inc = { mine: {}, off: ['B', 'A'], mode: 'mix', motto: '' };
+    expect(mergePhrases(cur, inc).off).toEqual(['A', 'B']);
+  });
 });

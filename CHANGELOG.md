@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.72 | Frases del comandante: propias para la voz en carrera (km lento, km rápido, meta), editar en el lugar, callar las del sistema, marcadores validados con atajos, vista previa y escuchar |
 | 0.0.71 | Voz configurable: acento (rioplatense, mexicano, latino, España), voz concreta del equipo (locales antes que en red), velocidad, tono y volumen con prueba; el APK usa la voz, tono y volumen elegidos |
 | 0.0.70 | Patrones de vibración por evento: cada aviso con su ritmo (km, metas, intervalos, series, alertas, antojo…), reasignables con vista del ritmo y botón probar, intensidad suave/normal/fuerte |
 | 0.0.69 | Letra extra grande: piso de 11 o 12 px para todo rótulo y texto de detalle más grande, aparte de la escala; lista de carreras y tabla del índice físico rearmadas para que nada se salga con letra y escala grandes |

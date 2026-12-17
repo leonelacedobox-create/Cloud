@@ -24,6 +24,7 @@ import { MIN_SAVE_M, MIN_SAVE_MS, runsStore, saveRun } from './runs';
 import { weightsStore } from './weights';
 import { acquireGps, onFix } from './gps';
 import { settingsStore } from './settings';
+import { phrasesStore, poolFor } from './phrases';
 
 /** Carrera en curso (memoria). Vive fuera de los componentes: cambiar de pestaña no la corta. */
 export const runStore = createStore<RunState>(initialRun());
@@ -118,7 +119,10 @@ function announceKm(s: RunState) {
   const prev = splits[splits.length - 2];
   const prevAvg = prev ? prev.atMs / 1000 / prev.km : null;
   const mark = s.goal?.type === 'distance' ? kmMark(s.goal.value, last.km) : null;
-  if (st.voice) say(kmAnnouncement(last, prevAvg) + (mark !== null ? ` ${markPhrase(mark)}` : ''));
+  if (st.voice) {
+    const ph = phrasesStore.get();
+    say(kmAnnouncement(last, prevAvg, { slow: poolFor(ph, 'slow'), fast: poolFor(ph, 'fast') }) + (mark !== null ? ` ${markPhrase(mark)}` : ''));
+  }
 }
 
 /** Prueba de esfuerzo: corta sola en el km (por GPS) o a las 12:00 justas de tiempo activo. */
