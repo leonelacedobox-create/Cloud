@@ -18,7 +18,7 @@ export const AUDIT = {
   sessionKcalMax: 3000,
 } as const;
 
-export type AuditStore = 'profile' | 'weights' | 'runs' | 'days' | 'measures' | 'strength' | 'workouts' | 'ledger';
+export type AuditStore = 'profile' | 'weights' | 'runs' | 'days' | 'measures' | 'strength' | 'workouts' | 'caffeine' | 'ledger';
 
 export interface AuditIssue {
   store: AuditStore;
@@ -39,6 +39,7 @@ export interface AuditInput {
   measures: readonly { date: DayKey }[];
   strength: readonly { id: string; date: DayKey; ts: number; amount: number }[];
   workouts?: readonly { id: string; date: DayKey; ts: number; totalS: number; kcal: number; label: string }[];
+  caffeine?: readonly { id: string; date: DayKey; ts: number; mg: number }[];
   ledger: Readonly<Record<DayKey, unknown>>;
 }
 
@@ -86,6 +87,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number): AuditIssue
     else if (w.totalS > AUDIT.sessionMaxS) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${n1(w.totalS / 3600)} h, imposible`, fix: 'remove' });
     else if (!(w.kcal >= 0 && w.kcal <= AUDIT.sessionKcalMax)) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${Math.round(w.kcal)} kcal, imposible`, fix: 'remove' });
   }
+  for (const c of i.caffeine ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'caffeine', ref: c.id, problem: `Cafeína con fecha futura (${c.date})`, fix: 'remove' });
   for (const day of Object.keys(i.ledger)) if (day >= today) out.push({ store: 'ledger', ref: day, problem: `Día juzgado antes de terminar (${day})`, fix: 'remove' });
   return out;
 }
@@ -106,6 +108,8 @@ export function repair<I extends AuditInput>(i: I, issues: readonly AuditIssue[]
   if (st.length) out.strength = i.strength.filter((x) => !st.some((k) => k.ref === x.id)) as I['strength'];
   const wk = by('workouts');
   if (wk.length && i.workouts) out.workouts = i.workouts.filter((x) => !wk.some((k) => k.ref === x.id)) as I['workouts'];
+  const cf = by('caffeine');
+  if (cf.length && i.caffeine) out.caffeine = i.caffeine.filter((x) => !cf.some((k) => k.ref === x.id)) as I['caffeine'];
   const l = by('ledger');
   if (l.length) out.ledger = Object.fromEntries(Object.entries(i.ledger).filter(([k]) => !l.some((x) => x.ref === k))) as I['ledger'];
   const d = by('days');

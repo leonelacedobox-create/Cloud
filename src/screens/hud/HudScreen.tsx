@@ -11,6 +11,7 @@ import { HeatmapCard } from '@/components/discipline/HeatmapCard';
 import { HydrationCard } from '@/components/discipline/HydrationCard';
 import { SleepCard } from '@/components/body/SleepCard';
 import { SleepPerfCard } from '@/components/body/SleepPerfCard';
+import { CaffeineCard } from '@/components/body/CaffeineCard';
 import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
 import { Screen } from '@/components/layout/Screen';
@@ -73,6 +74,7 @@ export function HudScreen() {
     hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
     sleep: () => <SleepCard />,
     sleepperf: () => <SleepPerfCard />,
+    caffeine: () => <CaffeineCard />,
     steps: () => <StepsCard kg={m.currentKg} />,
     strength: () => <StrengthCard kg={m.currentKg} />,
     training: () => <TrainingCard kg={m.currentKg} />,

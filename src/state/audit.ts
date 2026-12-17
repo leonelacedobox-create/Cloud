@@ -12,6 +12,7 @@ import { strengthStore } from './strength';
 import { uiStore } from './ui';
 import { weightsStore } from './weights';
 import { workoutsStore } from './workouts';
+import { caffeineStore } from './caffeine';
 
 const input = (): AuditInput => ({
   profile: profileStore.get(),
@@ -21,6 +22,7 @@ const input = (): AuditInput => ({
   measures: measuresStore.get(),
   strength: strengthStore.get(),
   workouts: workoutsStore.get(),
+  caffeine: caffeineStore.get(),
   ledger: ledgerStore.get(),
 });
 
@@ -41,6 +43,7 @@ export async function repairData(issues: readonly AuditIssue[]): Promise<RepairO
   if (r.measures) measuresStore.set([...(r.measures as ReturnType<typeof measuresStore.get>)]);
   if (r.strength) strengthStore.set([...(r.strength as ReturnType<typeof strengthStore.get>)]);
   if (r.workouts) workoutsStore.set([...(r.workouts as ReturnType<typeof workoutsStore.get>)]);
+  if (r.caffeine) caffeineStore.set([...(r.caffeine as ReturnType<typeof caffeineStore.get>)]);
   if (r.ledger) ledgerStore.set(r.ledger as ReturnType<typeof ledgerStore.get>);
   flushAllStores();
   return { ok: true, fixed: todo.length };

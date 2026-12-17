@@ -12,6 +12,7 @@ const STORE_LABEL: Record<AuditIssue['store'], string> = {
   days: 'Días',
   measures: 'Medidas',
   workouts: 'Sesiones',
+  caffeine: 'Cafeína',
   strength: 'Fuerza',
   ledger: 'Disciplina',
 };

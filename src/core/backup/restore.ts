@@ -24,6 +24,7 @@ export const KEY_LABEL: Readonly<Record<string, string>> = {
   measures: 'Medidas',
   workouts: 'Sesiones de entrenamiento',
   plan: 'Plan semanal',
+  caffeine: 'Cafeína',
 };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 

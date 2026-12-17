@@ -31,4 +31,5 @@ export const STORAGE_KEYS = {
   workouts: `${STORAGE_PREFIX}workouts`,
   activeRoutine: `${STORAGE_PREFIX}activeRoutine`,
   plan: `${STORAGE_PREFIX}plan`,
+  caffeine: `${STORAGE_PREFIX}caffeine`,
 } as const;

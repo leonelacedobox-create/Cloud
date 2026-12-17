@@ -51,6 +51,8 @@ export interface Settings {
   quietWins: boolean;
   /** hora del pesaje diario (HH:MM) */
   weighAt: string;
+  /** hora de acostarse (para la cafeína que llega a la cama) */
+  bedAt: string;
   /** alerta diaria cuando se vence el pesaje */
   weighAlert: boolean;
   /** escudo de fin de semana (viernes a domingo: límite −10 %, castigo doble) */
@@ -108,6 +110,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hudLayout: DEFAULT_LAYOUT,
   quietWins: false,
   weighAt: DEFAULT_WEIGH_AT,
+  bedAt: '23:00',
   weighAlert: true,
   weekendShield: true,
   shieldFrom: null,
@@ -147,6 +150,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.cardFormat = isCardFormat(r.cardFormat) ? r.cardFormat : 'post';
     out.hudLayout = parseHudLayout(r.hudLayout);
     out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
+    out.bedAt = parseHHMM(r.bedAt) !== null ? (r.bedAt as string) : '23:00';
     out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;
     out.adjustFrom = isDayKey(r.adjustFrom) ? r.adjustFrom : null;
     out.milestoneStep = isMilestoneStep(r.milestoneStep) ? r.milestoneStep : 2;

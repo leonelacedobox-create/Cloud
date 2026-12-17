@@ -15,6 +15,7 @@ export const HUD_MODULES = [
   { id: 'hydration', label: 'Hidratación' },
   { id: 'sleep', label: 'Sueño' },
   { id: 'sleepperf', label: 'Sueño vs rendimiento' },
+  { id: 'caffeine', label: 'Cafeína y estimulantes' },
   { id: 'steps', label: 'Pasos' },
   { id: 'strength', label: 'Fuerza' },
   { id: 'training', label: 'Rutinas y HIIT' },

@@ -29,6 +29,8 @@ import { runsStore } from './runs';
 import { settingsStore } from './settings';
 import { strengthStore } from './strength';
 import { workoutsStore } from './workouts';
+import { caffeineStore } from './caffeine';
+import type { Dose } from '@/core/body/caffeine';
 import { planStore } from './plan';
 import type { Workout } from '@/core/training/workout';
 import { uiStore } from './ui';
@@ -53,6 +55,7 @@ const STORES: Record<string, PersistedStore<unknown>> = {
   measures: measuresStore,
   workouts: workoutsStore,
   plan: planStore,
+  caffeine: caffeineStore,
 } as Record<string, PersistedStore<unknown>>;
 
 export function importTargets(): StoreTarget[] {
@@ -74,6 +77,7 @@ const MERGERS: Record<string, Merger> = {
   campaign: (a, b) => mergeCampaigns(a as CampaignLog, b as CampaignLog),
   measures: (a, b) => mergeWeights(a as MeasureEntry[], b as MeasureEntry[]),
   workouts: (a, b) => mergeById(a as Workout[], b as Workout[], (x, y) => x.ts - y.ts),
+  caffeine: (a, b) => mergeById(a as Dose[], b as Dose[], (x, y) => x.ts - y.ts),
 };
 
 /** Combinar solo tiene sentido sobre una misión existente. */
