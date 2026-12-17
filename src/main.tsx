@@ -6,12 +6,13 @@ import { APP_VERSION } from '@/config/app';
 import { isStandalone } from '@/core/device/displayMode';
 import { registerServiceWorker } from '@/core/pwa/register';
 import { requestPersist } from '@/core/storage/persist';
-import { registerBoot } from '@/core/storage/bootRecord';
+import { readBoot, registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
 import { autoSnapshotIfNewDay, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
 import { registerCampaign } from '@/state/campaign';
+import { checkWhatsNew } from '@/state/changes';
 import { profileStore } from '@/state/profile';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
@@ -32,7 +33,9 @@ setWriteErrorHandler(() => {
 });
 
 // Fuera de React: un solo registro por carga (StrictMode duplica efectos en dev).
-const boot = registerBoot(getLocalStorage(), APP_VERSION);
+const store = getLocalStorage();
+const prevBootVersion = store ? (readBoot(store)?.version ?? null) : null;
+const boot = registerBoot(store, APP_VERSION);
 
 // Si el sistema mató la app en plena carrera, se recupera en pausa (manda sobre cualquier atajo).
 if (recoverActiveRun()) setTab('run');
@@ -69,6 +72,9 @@ createRoot(document.getElementById('root')!).render(
 );
 
 registerServiceWorker(trackServiceWorker);
+
+// Novedades de la versión: una vez por actualización, después de los avisos del arranque.
+setTimeout(() => void checkWhatsNew(prevBootVersion), 2500);
 
 // Copia automática del día en la bóveda local, fuera del arranque; y si el día cambia con la app abierta.
 setTimeout(() => void autoSnapshotIfNewDay(), 4000);

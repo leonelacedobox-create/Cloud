@@ -24,16 +24,38 @@ export interface UiState {
   focusLog: FocusEntry[];
   /** filtros y orden de la lista de carreras */
   runFilter: RunFilter;
+  /** última versión de la app que el operador ya vio (para anunciar novedades una sola vez) */
+  appSeen: AppRef | null;
+  /** la última actualización anunciada: de qué versión venía y cuándo */
+  lastUpdate: { from: AppRef; to: AppRef; at: string } | null;
 }
+
+export interface AppRef {
+  version: string;
+  campaign: number;
+}
+
+const parseRef = (v: unknown): AppRef | null => {
+  const r = v as { version?: unknown; campaign?: unknown } | null;
+  return r && typeof r.version === 'string' && /^\d+(\.\d+)+$/.test(r.version) && Number.isInteger(r.campaign) && (r.campaign as number) >= 1
+    ? { version: r.version, campaign: r.campaign as number }
+    : null;
+};
+const parseUpdate = (v: unknown): UiState['lastUpdate'] => {
+  const r = v as { from?: unknown; to?: unknown; at?: unknown } | null;
+  const from = parseRef(r?.from);
+  const to = parseRef(r?.to);
+  return from && to && typeof r?.at === 'string' ? { from, to, at: r.at } : null;
+};
 
 export type HistoryView = 'runs' | 'analysis' | 'calendar';
 
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
   version: 1,
-  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null, focus: null, focusLog: [], runFilter: DEFAULT_FILTER },
+  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null, focus: null, focusLog: [], runFilter: DEFAULT_FILTER, appSeen: null, lastUpdate: null },
   parse: (d) => {
-    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown; focus?: unknown; focusLog?: unknown; runFilter?: unknown } | null;
+    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown; focus?: unknown; focusLog?: unknown; runFilter?: unknown; appSeen?: unknown; lastUpdate?: unknown } | null;
     if (!isTabId(r?.tab)) return null;
     return {
       tab: r.tab,
@@ -46,6 +68,8 @@ export const uiStore = createPersistedStore<UiState>({
       focus: parseSession(r.focus),
       focusLog: parseLog(r.focusLog),
       runFilter: parseFilter(r.runFilter),
+      appSeen: parseRef(r.appSeen),
+      lastUpdate: parseUpdate(r.lastUpdate),
     };
   },
 });

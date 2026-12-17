@@ -21,7 +21,8 @@ function isBootRecord(v: unknown): v is BootRecord {
   );
 }
 
-function readBoot(storage: StorageLike): BootRecord | null {
+/** Lo que dejó el arranque anterior (antes de registrar este). */
+export function readBoot(storage: StorageLike): BootRecord | null {
   const raw = storage.getItem(STORAGE_KEYS.boot);
   if (!raw) return null;
   try {

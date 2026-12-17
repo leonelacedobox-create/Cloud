@@ -96,6 +96,11 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Registro de cambios** (C2 v0.0.84): `CHANGELOG.md` entra como texto en un pedazo aparte (precacheado) y se lee con
+  `parseChangelog` (`src/core/changes/`). Ajustes → *Registro de cambios*: versión instalada, búsqueda sin tildes, por
+  campaña, de a 8 y con *Nuevo* en lo que trajo la última actualización. Al arrancar una versión nueva avisa una vez
+  (aviso + campana) cuántos cambios trae desde la anterior (`ui.appSeen`, o el arranque anterior si nunca se anotó);
+  en el alta, con carrera en curso o al cambiar de campaña no avisa.
 - **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md). HUD y Correr van en el paquete principal;
   Peso, Historial, Ajustes, el alta, la hoja de compartir, el mapa y el análisis se cargan aparte
   (`src/screens/lazy.tsx`), se precargan en reposo y están en el precache del service worker.
