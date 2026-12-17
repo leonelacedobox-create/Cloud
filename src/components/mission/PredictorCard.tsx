@@ -1,5 +1,5 @@
 import { HudFrame } from '@/components/hud/HudFrame';
-import { predictArrival, PREDICT_MIN_POINTS, PREDICT_MIN_SPAN, PREDICT_WINDOW, requiredKgWeek, type Prediction } from '@/core/mission/predict';
+import { predictArrival, predictionTone, PREDICT_MIN_POINTS, PREDICT_MIN_SPAN, PREDICT_WINDOW, requiredKgWeek } from '@/core/mission/predict';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import type { MissionView } from '@/state/mission';
 import { PredictionDrift } from './PredictionDrift';
@@ -7,21 +7,13 @@ import { PredictionDrift } from './PredictionDrift';
 const kgw = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)} kg/sem`;
 const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
 
-/** Tono por llegada: antes/en el límite = verde, hasta 2 días = ámbar, tarde = rojo. */
-function toneOf(p: Prediction): 'ok' | 'active' | 'alert' {
-  if (p.kind === 'done') return 'ok';
-  if (p.kind === 'stalled') return 'alert';
-  if (p.kind !== 'eta') return 'active';
-  if (p.beyond || p.vsDeadline > 2) return 'alert';
-  return p.vsDeadline <= 0 ? 'ok' : 'active';
-}
 const TXT = { ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
 
 /** Fecha real de llegada a la meta al ritmo de los últimos 7 días. */
 export function PredictorCard({ m }: { m: MissionView }) {
   const today = dayKey();
   const p = predictArrival(m.weights, m.profile.targetWeight, m.profile.deadline, today);
-  const tone = toneOf(p);
+  const tone = predictionTone(p);
   const needKg = p.kind === 'eta' || p.kind === 'stalled' ? p.smoothKg : m.currentKg;
   const need = -requiredKgWeek(needKg, m.profile.targetWeight, m.profile.deadline, today);
 

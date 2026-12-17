@@ -30,6 +30,8 @@ export interface ProgressCardData {
   real: { x: number; y: number }[]; // x = día de misión, y = kg
   ideal: { x: number; y: number }[];
   xMax: number;
+  /** Fecha estimada al ritmo de 7 días (opcional). */
+  eta?: { text: string; tone: 'ok' | 'active' | 'alert' } | null;
   version: string;
 }
 
@@ -166,6 +168,7 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData) {
   text(ctx, '— REAL', box.x, ly, 22, C.active, { spacing: 4 });
   text(ctx, '- - IDEAL', box.x + 170, ly, 22, C.dim, { spacing: 4 });
   text(ctx, '— META', box.x + 380, ly, 22, C.ok, { spacing: 4 });
+  if (d.eta) text(ctx, d.eta.text, box.x + box.w, ly, 22, C[d.eta.tone], { weight: 700, align: 'right', spacing: 4 });
 
   const y1 = 1110;
   stat(ctx, 'RACHA', `${d.streak}d`, 90, y1, d.streak > 0 ? C.ok : C.ink);

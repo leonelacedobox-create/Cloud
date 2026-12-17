@@ -6,6 +6,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { ShareSheet } from '@/components/share/ShareSheet';
 import { APP_VERSION } from '@/config/app';
 import { rankFor } from '@/core/discipline/ranks';
+import { predictArrival, predictionBadge } from '@/core/mission/predict';
 import type { CardSpec } from '@/core/share/cards';
 import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
 import { useDiscipline } from '@/state/ledger';
@@ -79,6 +80,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
           { x: total, y: targetKg },
         ],
         xMax: total,
+        eta: predictionBadge(predictArrival(weights, targetKg, deadline, today)),
         version: APP_VERSION,
       },
     };

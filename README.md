@@ -44,6 +44,9 @@ src/
 - **Movimiento**: conteos (`<Tick>`), barras (`bar-fill`), entrada de tarjetas (`screen-stack`) y presión táctil;
   todo se apaga con *reducir movimiento* del sistema. Nunca queda un `transform` residual en las tarjetas
   (las hojas `fixed` viven dentro de ellas).
+- **Predictor**: `src/core/mission/predict.ts` (ritmo de 7 días → fecha, banda, deriva, histéresis de «Vas tarde»)
+  y `scenario.ts` (simulador). Gráficos en `src/core/chart/` (cálculo) + `src/components/charts/` (SVG con mira,
+  teclado y tabla). Ver [docs/AUDIT-0.0.70.md](docs/AUDIT-0.0.70.md).
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 
 ## Versiones

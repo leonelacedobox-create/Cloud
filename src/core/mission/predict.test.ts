@@ -86,3 +86,22 @@ describe('estado tarde con histéresis', async () => {
     expect(lateState({ kind: 'done', lastKg: 84 }, true)).toBe(false);
   });
 });
+
+describe('tono y línea para compartir', async () => {
+  const { predictionTone, predictionBadge } = await import('./predict');
+  const eta = (vs: number, beyond = false) => ({ kind: 'eta' as const, date: '2027-01-28', days: 10, early: T, late: T, rateKgWeek: -0.5, smoothKg: 90, vsDeadline: vs, beyond });
+  it('verde en fecha, ámbar hasta 2 días, rojo después', () => {
+    expect(predictionTone(eta(-4))).toBe('ok');
+    expect(predictionTone(eta(0))).toBe('ok');
+    expect(predictionTone(eta(2))).toBe('active');
+    expect(predictionTone(eta(3))).toBe('alert');
+    expect(predictionTone(eta(-10, true))).toBe('alert');
+  });
+  it('texto corto; nada si falta data o ya llegó', () => {
+    expect(predictionBadge(eta(-4))).toEqual({ text: 'LLEGADA 28/01/2027', tone: 'ok' });
+    expect(predictionBadge(eta(9, true))!.text).toBe('LLEGADA: +3 AÑOS');
+    expect(predictionBadge({ kind: 'stalled', rateKgWeek: 0, smoothKg: 90 })).toEqual({ text: 'LLEGADA: NUNCA', tone: 'alert' });
+    expect(predictionBadge({ kind: 'insufficient', points: 1, span: 0 })).toBeNull();
+    expect(predictionBadge({ kind: 'done', lastKg: 84 })).toBeNull();
+  });
+});

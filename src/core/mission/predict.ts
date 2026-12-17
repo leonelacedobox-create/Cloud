@@ -1,4 +1,4 @@
-import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
+import { addDays, daysBetween, fmtDay, type DayKey } from '@/core/time/dates';
 
 /** Ventana de la predicción: últimos 7 días (más hoy). */
 export const PREDICT_WINDOW = 7;
@@ -133,4 +133,22 @@ export function lateState(p: Prediction, prev: boolean | null): boolean | null {
   if (p.beyond || p.vsDeadline > LATE_ON_DAYS) return true;
   if (p.vsDeadline <= 0) return false;
   return prev;
+}
+
+export type PredTone = 'ok' | 'active' | 'alert';
+
+/** Tono por llegada: antes/en el límite = verde, hasta 2 días = ámbar, tarde o estancado = rojo. */
+export function predictionTone(p: Prediction): PredTone {
+  if (p.kind === 'done') return 'ok';
+  if (p.kind === 'stalled') return 'alert';
+  if (p.kind !== 'eta') return 'active';
+  if (p.beyond || p.vsDeadline > 2) return 'alert';
+  return p.vsDeadline <= 0 ? 'ok' : 'active';
+}
+
+/** Línea corta para la tarjeta compartible. null si no hay predicción que mostrar. */
+export function predictionBadge(p: Prediction): { text: string; tone: PredTone } | null {
+  if (p.kind === 'stalled') return { text: 'LLEGADA: NUNCA', tone: 'alert' };
+  if (p.kind !== 'eta') return null;
+  return { text: p.beyond ? 'LLEGADA: +3 AÑOS' : `LLEGADA ${fmtDay(p.date)}`, tone: predictionTone(p) };
 }
