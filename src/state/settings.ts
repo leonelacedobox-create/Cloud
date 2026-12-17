@@ -1,3 +1,4 @@
+import { clampTo, isVoiceLang, PITCH, RATE, VOLUME, type VoiceLang } from '@/core/audio/voice';
 import { isHapticGain, parseHapticMap, type HapticGain, type HapticMap } from '@/core/audio/haptics';
 import { isTextSize, type TextSize } from '@/core/theme/themes';
 import { isAccentId, type AccentId } from '@/core/theme/accents';
@@ -27,6 +28,13 @@ export interface Settings {
   mapInRun: boolean;
   autoPause: boolean;
   voice: boolean;
+  /** acento de la voz ('auto' = la mejor en español del equipo) */
+  voiceLang: VoiceLang;
+  /** voz concreta elegida ('' = automática según el acento) */
+  voiceName: string;
+  voiceRate: number;
+  voicePitch: number;
+  voiceVolume: number;
   beep: boolean;
   vibrate: boolean;
   /** patrón de vibración elegido por evento (solo los que se cambiaron) */
@@ -121,6 +129,11 @@ export const DEFAULT_SETTINGS: Settings = {
   mapInRun: true,
   autoPause: false,
   voice: true,
+  voiceLang: 'auto',
+  voiceName: '',
+  voiceRate: RATE.def,
+  voicePitch: PITCH.def,
+  voiceVolume: VOLUME.def,
   beep: true,
   vibrate: true,
   hapticMap: {},
@@ -196,6 +209,11 @@ export const settingsStore = createPersistedStore<Settings>({
     out.vision = isVisionMode(r.vision) ? r.vision : 'normal';
     out.accent = isAccentId(r.accent) ? r.accent : 'theme';
     out.hapticMap = parseHapticMap(r.hapticMap);
+    out.voiceLang = isVoiceLang(r.voiceLang) ? r.voiceLang : 'auto';
+    out.voiceName = out.voiceName.slice(0, 120);
+    out.voiceRate = clampTo(r.voiceRate, RATE);
+    out.voicePitch = clampTo(r.voicePitch, PITCH);
+    out.voiceVolume = clampTo(r.voiceVolume, VOLUME);
     out.hapticGain = isHapticGain(r.hapticGain) ? r.hapticGain : 'normal';
     out.textSize = isTextSize(r.textSize) ? r.textSize : 'normal';
     out.bannerTint = isBannerTint(r.bannerTint) ? r.bannerTint : 'mono';

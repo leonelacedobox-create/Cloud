@@ -17,10 +17,12 @@ import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
 import { startTheme } from '@/state/theme';
+import { startVoice } from '@/state/voice';
 import { startZoomLock } from '@/state/zoomLock';
 import { setTab } from '@/state/ui';
 
 startTheme();
+startVoice();
 setWriteErrorHandler(() => {
   notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron en disco. Exportá un respaldo (los incluye); después liberá lugar en Ajustes → Almacenamiento (compactar rutas viejas, borrar fotos).', ms: 0 });
   scheduleEmergencyCopy((first) => {

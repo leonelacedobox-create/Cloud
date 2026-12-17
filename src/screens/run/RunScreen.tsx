@@ -251,7 +251,7 @@ function PreRunOptions() {
         on={st.autoLock}
         onChange={(v) => setSetting('autoLock', v)}
       />
-      <Toggle label="Voz por km" hint="Kilómetro y ritmo en voz alta" on={st.voice} onChange={(v) => setSetting('voice', v)} />
+      <Toggle label="Voz por km" hint="Kilómetro y ritmo en voz alta · acento y velocidad en Ajustes" on={st.voice} onChange={(v) => setSetting('voice', v)} />
       <Toggle label="Pitido por km" on={st.beep} onChange={(v) => setSetting('beep', v)} />
       <Toggle label="Vibración por km" on={st.vibrate} onChange={(v) => setSetting('vibrate', v)} />
     </HudFrame>

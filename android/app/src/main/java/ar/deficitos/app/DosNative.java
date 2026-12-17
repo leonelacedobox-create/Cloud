@@ -6,9 +6,11 @@ import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -18,6 +20,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 /** Lo que el WebView no trae, expuesto a la página como `window.DosNative` (ver assets/dos-native.js). */
 public class DosNative {
@@ -35,15 +39,15 @@ public class DosNative {
             ttsReady = status == TextToSpeech.SUCCESS;
             String[] p = pending;
             pending = null;
-            if (ttsReady && p != null) speak(p[0], p[1], Float.parseFloat(p[2]));
+            if (ttsReady && p != null) speakWith(p[0], p[1], Float.parseFloat(p[2]), Float.parseFloat(p[3]), Float.parseFloat(p[4]), p[5]);
         });
     }
 
-    /** es-AR si está; si no, el idioma pedido, español de EE. UU. o cualquier español. */
+    /** El idioma pedido si está; si no, rioplatense, español de EE. UU. o cualquier español. */
     private Locale pickLocale(String lang) {
         Locale[] tries = {
+            Locale.forLanguageTag(lang == null || lang.isEmpty() ? "es-AR" : lang),
             new Locale("es", "AR"),
-            Locale.forLanguageTag(lang == null || lang.isEmpty() ? "es" : lang),
             new Locale("es", "US"),
             new Locale("es")
         };
@@ -55,14 +59,57 @@ public class DosNative {
 
     @JavascriptInterface
     public void speak(String text, String lang, float rate) {
+        speakWith(text, lang, rate, 1f, 1f, "");
+    }
+
+    /** Con voz concreta (nombre de `voices()`, vacío = la del idioma), tono y volumen (0–1). */
+    @JavascriptInterface
+    public void speakWith(String text, String lang, float rate, float pitch, float volume, String voiceName) {
         if (tts == null || text == null || text.isEmpty()) return;
         if (!ttsReady) {
-            pending = new String[] { text, lang, String.valueOf(rate) };
+            pending = new String[] { text, lang, String.valueOf(rate), String.valueOf(pitch), String.valueOf(volume), voiceName == null ? "" : voiceName };
             return;
         }
         tts.setLanguage(pickLocale(lang));
+        Voice chosen = findVoice(voiceName);
+        if (chosen != null) tts.setVoice(chosen);
         tts.setSpeechRate(rate > 0 ? rate : 1f);
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "dos");
+        tts.setPitch(pitch > 0 ? pitch : 1f);
+        Bundle params = new Bundle();
+        params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, volume > 0 ? volume : 1f)));
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "dos");
+    }
+
+    private Voice findVoice(String name) {
+        if (name == null || name.isEmpty() || tts == null) return null;
+        try {
+            for (Voice v : tts.getVoices()) if (name.equals(v.getName())) return v;
+        } catch (Exception e) {
+            /* motor sin lista de voces */
+        }
+        return null;
+    }
+
+    /** Voces en español del motor del teléfono, como JSON: [{name, lang, local}]. */
+    @JavascriptInterface
+    public String voices() {
+        JSONArray out = new JSONArray();
+        if (tts == null || !ttsReady) return out.toString();
+        try {
+            for (Voice v : tts.getVoices()) {
+                Locale l = v.getLocale();
+                if (l == null || !"es".equals(l.getLanguage())) continue;
+                if (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                JSONObject o = new JSONObject();
+                o.put("name", v.getName());
+                o.put("lang", l.toLanguageTag());
+                o.put("local", !v.isNetworkConnectionRequired());
+                out.put(o);
+            }
+        } catch (Exception e) {
+            /* sin lista: queda vacía */
+        }
+        return out.toString();
     }
 
     @JavascriptInterface

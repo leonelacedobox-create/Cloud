@@ -47,7 +47,12 @@
     onvoiceschanged: null,
     speak: function (u) {
       var lang = (u && (u.lang || (u.voice && u.voice.lang))) || 'es-AR';
-      N.speak(String((u && u.text) || ''), lang, Number(u && u.rate) || 1);
+      var text = String((u && u.text) || '');
+      var rate = Number(u && u.rate) || 1;
+      if (typeof N.speakWith === 'function') {
+        var vol = u && typeof u.volume === 'number' ? u.volume : 1;
+        N.speakWith(text, lang, rate, Number(u && u.pitch) || 1, vol, (u && u.voice && u.voice.name) || '');
+      } else N.speak(text, lang, rate);
     },
     cancel: function () {
       N.stopSpeaking();
@@ -55,9 +60,32 @@
     pause: function () {},
     resume: function () {},
     getVoices: function () {
-      return [];
+      // el motor de Android tarda en arrancar: hasta entonces la lista llega vacía
+      if (typeof N.voices !== 'function') return [];
+      try {
+        return JSON.parse(N.voices()).map(function (v) {
+          return { name: v.name, lang: v.lang, voiceURI: v.name, localService: !!v.local, default: false };
+        });
+      } catch (e) {
+        return [];
+      }
     },
-    addEventListener: function () {},
+    addEventListener: function (t, fn) {
+      // sin evento nativo: se avisa una vez, cuando el motor ya tiene voces
+      if (t !== 'voiceschanged' || typeof fn !== 'function') return;
+      var tries = 0;
+      var iv = setInterval(function () {
+        tries++;
+        if (synth.getVoices().length || tries > 20) {
+          clearInterval(iv);
+          try {
+            fn();
+          } catch (e) {
+            /* nada */
+          }
+        }
+      }, 500);
+    },
     removeEventListener: function () {},
   };
   def(window, 'speechSynthesis', synth);
