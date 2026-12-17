@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
-import { linear, ticks } from '@/core/chart/scale';
+import { linear, niceMax, ticks } from '@/core/chart/scale';
 import type { TrackPoint } from '@/core/run/engine';
 import { groupMinutes, kcalPerMinute, kcalStats, type KcalBar } from '@/core/run/kcalMinutes';
 import { svgBox, useChartWidth, useUiScale } from './scaled';
@@ -60,7 +60,7 @@ function Plot({ bars, avg, width, partialLast }: { bars: readonly KcalBar[]; avg
   const k = useUiScale();
   const n = bars.length;
   const max = Math.max(avg, ...bars.map((b) => b.kcal));
-  const yMax = ticks(0, max * 1.1, 3).at(-1) ?? max;
+  const yMax = niceMax(max * 1.05, 3);
   const slot = (width - M.l - M.r) / Math.max(1, n);
   const bw = Math.max(1, Math.min(18, slot - GAP));
   const cx = (i: number) => M.l + slot * i + slot / 2;

@@ -1,5 +1,6 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { monthKm } from '@/core/run/monthKm';
+import { yearKm } from '@/core/run/yearKm';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
 import { runsStore } from '@/state/runs';
@@ -11,6 +12,8 @@ export function MonthKmCard() {
   const runs = useStore(runsStore);
   const today = dayKey();
   const k = monthKm(runs, today);
+  const yk = yearKm(runs, today);
+  const yDiff = yk.total - yk.prevToDate;
   const mi = Number(today.slice(5, 7)) - 1;
   const prevName = MONTHS[(mi + 11) % 12]!;
   const diff = k.km - k.prevToDate;
@@ -49,6 +52,13 @@ export function MonthKmCard() {
         {k.runs} carrera{k.runs === 1 ? '' : 's'} · {Math.round(k.kcal)} kcal · a este ritmo cerrás en{' '}
         <span className={`font-bold ${onTrack ? 'text-ok' : 'text-alert'}`}>{k.projected.toFixed(0)} km</span>
         {met ? <span className="block font-bold text-ok">✔ Meta del mes cumplida. Subila.</span> : <span className="block font-bold text-active">Faltan {k.perDayNeeded.toFixed(1)} km por día hasta fin de mes.</span>}
+      </p>
+      <p className="mt-2 border-t border-line pt-2 text-xs uppercase tracking-[0.1em] text-dim" data-yearline>
+        Año {yk.year}: <span className="font-bold tabular-nums text-ink">{yk.total.toFixed(0)} km</span>{' '}
+        <span className={`font-bold ${yDiff >= 0 ? 'text-ok' : 'text-alert'}`}>
+          ({yDiff >= 0 ? '+' : '−'}
+          {Math.abs(yDiff).toFixed(0)} vs {yk.year - 1})
+        </span>
       </p>
     </HudFrame>
   );

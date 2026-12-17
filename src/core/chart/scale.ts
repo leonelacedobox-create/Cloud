@@ -21,6 +21,13 @@ export function niceStep(span: number, n = 4): number {
 }
 
 /** Marcas redondas dentro de [lo, hi]. */
+/** Tope del eje redondeado hacia arriba a un paso «lindo» (nunca por debajo del dato). */
+export function niceMax(hi: number, n = 4): number {
+  if (!(hi > 0)) return 1;
+  const step = niceStep(hi, n);
+  return Math.ceil(hi / step - 1e-9) * step;
+}
+
 export function ticks(lo: number, hi: number, n = 4): number[] {
   const step = niceStep(hi - lo, n);
   const out: number[] = [];
