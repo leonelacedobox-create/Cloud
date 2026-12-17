@@ -1,3 +1,5 @@
+import { recoveryCredited, recoveryHasQuota, recoveryProtocol } from '@/core/training/recovery';
+import { waterGoalMl } from '@/core/discipline/checklist';
 import { STORAGE_KEYS } from '@/config/app';
 import { computePlan } from '@/core/mission/deficit';
 import { dailyBudget, KCAL_FLOOR } from '@/core/mission/metabolism';
@@ -58,6 +60,17 @@ export function limitFor(day: DayKey, src: Sources): LimitBreakdown | null {
   return composeLimit(baseLimitOn(day, src, bio), adjust, shieldOn(day, src.shieldFrom) ? SHIELD_CUT : 0, KCAL_FLOOR[bio.sex]);
 }
 
+/** Día de recuperación acreditado: marcado, primero de su semana y con agua y movimiento suave. */
+export function recoveryOn(day: DayKey, src: Pick<Sources, 'days' | 'workouts'>, bodyKg: number, kmRun: number): boolean {
+  const log = getDay(src.days, day);
+  if (!log.recovery) return false;
+  return recoveryCredited({
+    marked: true,
+    quota: recoveryHasQuota((d) => !!getDay(src.days, d).recovery, day),
+    protocol: recoveryProtocol({ day, waterMl: log.waterMl, waterGoalMl: waterGoalMl(bodyKg), steps: log.steps ?? 0, workouts: src.workouts ?? [], kmRun }),
+  });
+}
+
 /** Hechos de un día a partir de todos los registros. */
 export function factsFor(day: DayKey, src: Sources): DayFacts {
   const { profile } = src;
@@ -77,6 +90,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
     strengthSessions: act.strength.valid ? 1 : 0,
     workoutMin: act.workouts.trainMin,
     ...(activeRestCredit(src.workouts ?? [], day) ? { activeRest: true } : {}),
+    ...(recoveryOn(day, src, bodyKg, act.km) ? { recovery: true } : {}),
     stepsChecked: !!log.checks.steps || (log.steps ?? 0) >= STEPS_TRAIN,
     bodyKg,
     ...(shield ? { shield } : {}),

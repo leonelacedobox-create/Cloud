@@ -5,6 +5,8 @@ import { useNow } from '@/core/time/useNow';
 import { profileStore } from './profile';
 import { runsStore } from './runs';
 import { strengthStore } from './strength';
+import { daysStore, getDay } from './days';
+import { dayKey } from '@/core/time/dates';
 
 /** Estado de actividad del operador (reloj de 1 min). null sin misión. */
 export function useInactivity(): Inactivity | null {
@@ -12,8 +14,11 @@ export function useInactivity(): Inactivity | null {
   const runs = useStore(runsStore);
   const strength = useStore(strengthStore);
   const now = useNow(60_000);
+  // un día de recuperación declarado cuenta como actividad: no se apaga la pantalla por descansar con método
+  const rec = getDay(useStore(daysStore), dayKey(now)).recovery?.at ?? null;
   if (!profile) return null;
-  return inactivity(lastActivityTs(runs, strength), Date.parse(profile.startDate), now.getTime());
+  const last = lastActivityTs(runs, strength);
+  return inactivity(last === null ? rec : rec === null ? last : Math.max(last, rec), Date.parse(profile.startDate), now.getTime());
 }
 
 /** Inactivo: toda la app cambia de estado visual (html[data-inactive]). Montar una vez. */

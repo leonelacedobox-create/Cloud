@@ -34,6 +34,8 @@ export interface DayFacts {
   workoutMin?: number;
   /** día salvado por descanso activo (cupo semanal) */
   activeRest?: boolean;
+  /** día de recuperación justificado, con cupo y protocolo cumplido */
+  recovery?: boolean;
   stepsChecked: boolean;
   bodyKg: number;
   /** escudo de fin de semana activo ese día (el límite ya viene recortado) */
@@ -47,9 +49,9 @@ export const PENALTY = {
   roundTo: 0.1,
 } as const;
 
-/** Entrenó si corrió ≥1 km o ≥15 min, hizo fuerza, ≥10 min de rutina/HIIT, descanso activo con cupo, o marcó 10.000 pasos. */
+/** Entrenó si corrió ≥1 km o ≥15 min, hizo fuerza, ≥10 min de rutina/HIIT, descanso activo o recuperación con cupo, o marcó 10.000 pasos. */
 export const didTrain = (f: DayFacts) =>
-  f.kmRun >= 1 || f.minutesTrained >= 15 || f.strengthSessions > 0 || (f.workoutMin ?? 0) >= WORKOUT_MIN_MIN || !!f.activeRest || f.stepsChecked;
+  f.kmRun >= 1 || f.minutesTrained >= 15 || f.strengthSessions > 0 || (f.workoutMin ?? 0) >= WORKOUT_MIN_MIN || !!f.activeRest || !!f.recovery || f.stepsChecked;
 
 const roundUp = (v: number) => Math.ceil(v / PENALTY.roundTo) * PENALTY.roundTo;
 

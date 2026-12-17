@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.59 | Modo día de recuperación: sólo con sobrecarga, carga alta, 7 días sin bajar o deuda de sueño; uno por semana; con agua y movimiento suave salva la racha |
 | 0.0.58 | Control de cafeína y estimulantes: tomas rápidas, tope de 400 mg, cafeína activa con vida media de 5 h, lo que llega a la cama y hora de corte, días sin estimulantes |
 | 0.0.57 | Correlación sueño vs rendimiento: ritmo de cada carrera contra tu media de 28 días agrupado por horas dormidas, días entrenados por grupo y r de Pearson |
 | 0.0.56 | Registro de sueño: horas (pasos de media hora o por horario) y calidad 1-5, puntaje, semana con deuda contra 7 h; dormir poco sugiere intensidad suave |

@@ -7,6 +7,9 @@ import { daysStore, getDay, intensityOf, setIntensity } from '@/state/days';
 import { useLoadStatus } from '@/state/load';
 import { usePlanView } from '@/state/plan';
 import { settingsStore } from '@/state/settings';
+import { useMission } from '@/state/mission';
+import { useRecoveryView } from '@/state/recovery';
+import { RecoveryPanel, RecoveryStart } from './RecoveryPanel';
 
 const ON: Record<Intensity, string> = {
   soft: 'border-active bg-active text-void',
@@ -28,6 +31,14 @@ export function IntensityCard() {
   const setPlan = useStore(settingsStore).setPlan;
   const d = INTENSITY[cur].setDelta;
   const sets = setPlan.pushups.sets;
+  const rec = useRecoveryView(today);
+  const kg = useMission()?.currentKg ?? 80;
+  if (rec.active)
+    return (
+      <HudFrame label="Intensidad de hoy" accent={rec.credited ? 'ok' : 'active'}>
+        <RecoveryPanel v={rec} kg={kg} />
+      </HudFrame>
+    );
   return (
     <HudFrame label="Intensidad de hoy" accent={warn ? 'alert' : ACCENT[cur]}>
       <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Intensidad del día" data-intensity={cur}>
@@ -83,6 +94,7 @@ export function IntensityCard() {
           {warn}
         </p>
       )}
+      <RecoveryStart v={rec} />
     </HudFrame>
   );
 }

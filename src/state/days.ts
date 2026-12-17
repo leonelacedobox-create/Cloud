@@ -1,3 +1,4 @@
+import { parseRecoveryMark, type RecoveryMark } from '@/core/training/recovery';
 import { clampSleepH, isSleepQ, type SleepQ } from '@/core/body/sleep';
 import { isIntensity, type Intensity } from '@/core/training/intensity';
 import { isJunk } from '@/core/food/junk';
@@ -33,6 +34,8 @@ export interface DayLog {
   intensity?: Intensity;
   /** calidad del sueño de la noche anterior (1–5) */
   sleepQ?: SleepQ;
+  /** día de recuperación declarado */
+  recovery?: RecoveryMark;
 }
 
 /** Largo máximo de una excusa: corta, sin novela. */
@@ -74,6 +77,7 @@ export function parseDays(d: unknown): DaysState | null {
       ...(num(r.steps) && r.steps > 0 ? { steps: clampSteps(r.steps) } : {}),
       ...(isIntensity(r.intensity) && r.intensity !== 'standard' ? { intensity: r.intensity } : {}),
       ...(isSleepQ(r.sleepQ) ? { sleepQ: r.sleepQ } : {}),
+      ...(parseRecoveryMark(r.recovery) ? { recovery: parseRecoveryMark(r.recovery)! } : {}),
     };
   }
   return out;
@@ -138,4 +142,10 @@ export const setIntensity = (i: Intensity, k: DayKey = dayKey()) =>
     return i === 'standard' ? rest : { ...rest, intensity: i };
   });
 export const intensityOf = (s: DaysState, k: DayKey): Intensity => s[k]?.intensity ?? 'standard';
+/** Marca o desmarca el día de recuperación. */
+export const setRecovery = (m: RecoveryMark | null, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => {
+    const { recovery: _old, ...rest } = d;
+    return m ? { ...rest, recovery: m } : rest;
+  });
 export const setCheck = (name: string, v: boolean, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, checks: { ...d.checks, [name]: v } }));
