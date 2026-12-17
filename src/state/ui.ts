@@ -14,6 +14,8 @@ export interface UiState {
   weighAlerted: string | null;
   /** último día en que la auditoría automática avisó problemas */
   auditNotified: string | null;
+  /** parches ya anunciados (null = nunca se revisó: el primer chequeo no hace catarata de avisos) */
+  patchesSeen: string[] | null;
 }
 
 export type HistoryView = 'runs' | 'analysis';
@@ -21,9 +23,9 @@ export type HistoryView = 'runs' | 'analysis';
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
   version: 1,
-  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null },
+  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null },
   parse: (d) => {
-    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown } | null;
+    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown } | null;
     if (!isTabId(r?.tab)) return null;
     return {
       tab: r.tab,
@@ -32,6 +34,7 @@ export const uiStore = createPersistedStore<UiState>({
       historyView: r.historyView === 'analysis' ? 'analysis' : 'runs',
       weighAlerted: typeof r.weighAlerted === 'string' ? r.weighAlerted : null,
       auditNotified: typeof r.auditNotified === 'string' ? r.auditNotified : null,
+      patchesSeen: Array.isArray(r.patchesSeen) ? r.patchesSeen.filter((x): x is string => typeof x === 'string') : null,
     };
   },
 });

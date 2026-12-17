@@ -27,6 +27,7 @@ import { armShield, settingsStore } from '@/state/settings';
 import { useEventWatcher } from '@/state/events';
 import { useWeighAlert } from '@/state/weighIn';
 import { useInactiveMark, useInactivity } from '@/state/inactivity';
+import { usePatchWatcher } from '@/state/patches';
 import { useTapSound } from '@/components/feedback/useTapSound';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
 import { Toaster } from '@/components/notify/Toaster';
@@ -67,6 +68,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
 
   useEventWatcher();
   useWeighAlert();
+  usePatchWatcher(today);
   useInactiveMark(useInactivity());
   useTapSound();
   const onboarded = !!profile;

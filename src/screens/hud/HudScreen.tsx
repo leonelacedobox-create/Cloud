@@ -5,6 +5,7 @@ import { HudShortcuts } from '@/components/hud/HudShortcuts';
 import { WeightChart } from '@/components/charts/WeightChart';
 import { CravingButton } from '@/components/craving/CravingButton';
 import { ChallengesCard } from '@/components/discipline/ChallengesCard';
+import { PatchesCard } from '@/components/mission/PatchesCard';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
 import { DisciplineIndexCard } from '@/components/discipline/DisciplineIndexCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
@@ -89,6 +90,7 @@ export function HudScreen() {
     dindex: () => <DisciplineIndexCard />,
     clean: () => <CleanDaysCard />,
     challenges: () => <ChallengesCard />,
+    patches: () => <PatchesCard />,
     monthkm: () => <MonthKmCard />,
     heatmap: () => <HeatmapCard />,
     debt: () => <DebtCard />,
