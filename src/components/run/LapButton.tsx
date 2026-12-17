@@ -4,11 +4,13 @@ import { lapRows } from '@/core/run/laps';
 import { useReadable } from '@/core/store/store';
 import { useNow } from '@/core/time/useNow';
 import { lapSession, runStore } from '@/state/run';
+import { useStore } from '@/core/storage/persisted';
+import { settingsStore } from '@/state/settings';
 
 /** Botón de vuelta: toque simple (un doble toque no cuenta dos). Muestra la vuelta en curso y la anterior. */
 export function LapButton() {
   const s = useReadable(runStore);
-  const now = useNow(1000).getTime();
+  const now = useNow(useStore(settingsStore).eco ? 2000 : 1000).getTime();
   const last = s.laps.at(-1) ?? { e: 0, d: 0 };
   const cur = Math.max(0, elapsedMs(s, now) - last.e);
   const prev = s.laps.length ? lapRows(s.laps).at(-1)! : null;

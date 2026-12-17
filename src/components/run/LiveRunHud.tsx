@@ -18,6 +18,7 @@ import { recoveredStore, runStore } from '@/state/run';
 import { fmtDelta, ghostDeltaS } from '@/core/run/ghost';
 import { GoalProgressBar } from './GoalProgressBar';
 import { VsLastLine } from './VsLastLine';
+import { BatteryTag } from './PowerLine';
 import { SignalBars } from './GpsSignal';
 
 function Big({ label, value, unit, tone = 'text-ink', size, sub, attrs }: { label: string; value: string; unit?: string; tone?: string; size: string; sub?: ReactNode; attrs?: Record<string, string> }) {
@@ -39,7 +40,8 @@ const VERDICT_TONE = { ahead: 'text-ok', on: 'text-ok', behind: 'text-alert' } a
 export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
-  const now = useNow(500).getTime();
+  const eco = useStore(settingsStore).eco;
+  const now = useNow(eco ? 2000 : 500).getTime();
   const el = elapsedMs(s, now);
   const paused = s.status === 'paused';
   const kg = useMission()?.currentKg ?? 80;
@@ -66,6 +68,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           ■ {paused ? (s.autoPaused ? 'Auto-pausa' : 'Pausa') : 'En carrera'}
         </span>
         <span className="flex items-center gap-2 text-[0.625rem] text-dim">
+          <BatteryTag />
           {elev && <span className="font-bold text-active" aria-label={`Desnivel positivo ${elev.gainM} metros`}>▲+{elev.gainM}m</span>}
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
         </span>

@@ -21,6 +21,9 @@ import { RunTagsPicker } from '@/components/run/RunTagsPicker';
 import { RouteWarning } from '@/components/run/RouteWarning';
 import { KmPaceChart } from '@/components/charts/KmPaceChart';
 import { lockRun } from '@/state/runLock';
+import { LOW_BATTERY, readBattery, type BatterySample } from '@/core/device/battery';
+import { PowerLine } from '@/components/run/PowerLine';
+import '@/state/runPower';
 import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
@@ -81,6 +84,7 @@ export function RunScreen() {
           ) : (
             <IntervalPicker />
           )}
+          <LowBatteryWarning />
           <PreRunOptions />
           {warm && runMode === 'run' && <WeakGpsWarning />}
           {noGps && (
@@ -106,6 +110,28 @@ export function RunScreen() {
       )}
       {s.status === 'finished' && <Finished />}
     </Screen>
+  );
+}
+
+/** Batería baja antes de salir: el GPS gasta; sin batería no hay carrera registrada. */
+function LowBatteryWarning() {
+  const { eco } = useStore(settingsStore);
+  const [b, setB] = useState<BatterySample | null>(null);
+  useEffect(() => {
+    void readBattery().then(setB);
+  }, []);
+  if (!b || b.charging || b.level >= LOW_BATTERY) return null;
+  return (
+    <div className="border-l-4 border-alert bg-panel p-3" role="alert" data-lowbatt={b.level}>
+      <p className="text-xs font-semibold uppercase tracking-[0.1em] text-alert">
+        Batería {b.level} %. El GPS gasta {eco ? '— ahorro extremo activo.' : 'mucho: activá el ahorro extremo o no llegás.'}
+      </p>
+      {!eco && (
+        <Button tone="ghost" className="mt-2 w-full" onClick={() => setSetting('eco', true)}>
+          Activar ahorro extremo
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -161,6 +187,12 @@ function PreRunOptions() {
         on={st.survival}
         onChange={(v) => setSetting('survival', v)}
       />
+      <Toggle
+        label="Ahorro extremo"
+        hint="Sin mapa, sin pantalla siempre encendida y números cada 2 s: para batería baja o carreras largas"
+        on={st.eco}
+        onChange={(v) => setSetting('eco', v)}
+      />
       <Toggle label="Mapa en carrera" hint="Apagado ahorra batería" on={st.mapInRun} onChange={(v) => setSetting('mapInRun', v)} />
       <Toggle
         label="Velocidad en km/h"
@@ -198,7 +230,10 @@ function LiveIntervals({ cfg }: { cfg: IntervalCfg }) {
 function LiveLayout() {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
-  const { mapInRun, survival } = useStore(settingsStore);
+  const { mapInRun: mapSetting, survival: survSetting, eco } = useStore(settingsStore);
+  // Ahorro extremo: sin mapa ni pantalla siempre encendida, pase lo que pase con esas opciones.
+  const mapInRun = mapSetting && !eco;
+  const survival = survSetting && !eco;
   const wake = useWakeLock(survival);
 
   return (
@@ -210,12 +245,13 @@ function LiveLayout() {
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />
         ) : (
           <div className="flex h-full items-center justify-center border border-dashed border-line text-[0.625rem] uppercase tracking-[0.25em] text-dim">
-            Mapa apagado · ahorro de batería
+            {eco ? 'Ahorro extremo · mapa y pantalla fija apagados' : 'Mapa apagado · ahorro de batería'}
           </div>
         )}
         <div className="absolute bottom-2 left-2 z-[500] flex gap-2">
           <button
             type="button"
+            disabled={eco}
             onClick={() => setSetting('mapInRun', !mapInRun)}
             className="whitespace-nowrap border border-line bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim"
           >
@@ -313,6 +349,7 @@ function Finished() {
       {s.laps.length > 0 && <LapsTable laps={s.laps} endMs={s.activeMs} endM={s.distanceM} />}
       <KcalMinuteChart points={s.points} kg={kg} activeMs={s.activeMs} />
       <GpsQualityLine q={gpsQuality(s)} />
+      <PowerLine activeMs={s.activeMs} />
       <p className={`text-center text-xs font-bold uppercase tracking-[0.12em] ${saved ? 'text-ok' : 'text-alert'}`}>
         {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : issues.includes('vehicle') ? 'Ruta sospechosa: no se guardó' : 'Muy corta: no se guardó'}
       </p>

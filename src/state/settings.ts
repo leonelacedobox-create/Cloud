@@ -66,6 +66,8 @@ export interface Settings {
   autoLock: boolean;
   /** comparación en vivo contra la carrera anterior */
   vsLast: boolean;
+  /** ahorro extremo en carrera: sin mapa, sin pantalla siempre encendida, refresco cada 2 s */
+  eco: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -99,6 +101,7 @@ export const DEFAULT_SETTINGS: Settings = {
   speedUnit: 'pace',
   autoLock: false,
   vsLast: true,
+  eco: false,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
