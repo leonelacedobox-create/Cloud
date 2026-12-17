@@ -1,3 +1,4 @@
+import { kmMark, markPhrase } from '@/core/run/countdown';
 import { beep, unlockAudio } from '@/core/audio/beep';
 import { say, vibrate } from '@/core/audio/speech';
 import { kmAnnouncement } from '@/core/run/announce';
@@ -108,7 +109,8 @@ function announceKm(s: RunState) {
   // Promedio de los km anteriores (para decir si aflojaste).
   const prev = splits[splits.length - 2];
   const prevAvg = prev ? prev.atMs / 1000 / prev.km : null;
-  if (st.voice) say(kmAnnouncement(last, prevAvg));
+  const mark = s.goal?.type === 'distance' ? kmMark(s.goal.value, last.km) : null;
+  if (st.voice) say(kmAnnouncement(last, prevAvg) + (mark !== null ? ` ${markPhrase(mark)}` : ''));
 }
 
 function attach() {

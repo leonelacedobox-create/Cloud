@@ -2,6 +2,9 @@ import { useMemo, type ReactNode } from 'react';
 import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, elapsedMs } from '@/core/run/engine';
 import { paceDiff, paceVerdict } from '@/core/run/paceTarget';
+import { countdown } from '@/core/run/countdown';
+import { useStore } from '@/core/storage/persisted';
+import { settingsStore } from '@/state/settings';
 import { elevation } from '@/core/run/elevation';
 import { SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS, smoothPace } from '@/core/run/smoothPace';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
@@ -45,6 +48,9 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
   const shown = s.status === 'running' && !lostSignal ? pace : null;
   const pv = paceVerdict(shown, s.targetPaceS);
+  const { countdown: cdOn } = useStore(settingsStore);
+  // Llegada: con el ritmo suavizado si hay; si no, con el promedio.
+  const cd = cdOn && s.goal?.type === 'distance' ? countdown(s.goal.value, s.distanceM, shown ?? avgPace(s.distanceM, el)) : null;
 
   return (
     <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
@@ -67,8 +73,26 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
           ⚠ Señal GPS perdida · la distancia no suma
         </p>
       )}
-      {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} />}
-      <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
+      {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} pctOnly={!!cd && !cd.done} />}
+      {cd && !cd.done ? (
+        <Big
+          label={`Faltan · llevás ${fmtKm(s.distanceM)} km`}
+          value={fmtKm(cd.remainingM)}
+          unit="KM"
+          size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'}
+          tone={paused ? 'text-active' : cd.remainingM <= 200 ? 'text-ok' : 'text-ink'}
+          attrs={{ 'data-countdown': String(Math.round(cd.remainingM)) }}
+          sub={
+            cd.etaMs !== null && !paused ? (
+              <span className="mt-1 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-dim">
+                Llegás en {fmtDuration(cd.etaMs)} · {new Date(now + cd.etaMs).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })}
+              </span>
+            ) : undefined
+          }
+        />
+      ) : (
+        <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
+      )}
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
         <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
         <Big

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Field } from '@/components/ui/Field';
+import { Toggle } from '@/components/ui/Toggle';
 import { parseDecimal } from '@/core/format/number';
 import { GOAL_LABEL, GOAL_PRESETS, GOAL_UNIT, fmtGoal, goalFromUser, goalToUser, type GoalType } from '@/core/run/goal';
 import { useStore } from '@/core/storage/persisted';
@@ -16,7 +17,7 @@ const MODES: [Mode, string][] = [
 
 /** Objetivo de la sesión: por km, por tiempo o por calorías. */
 export function GoalPicker() {
-  const { goal } = useStore(settingsStore);
+  const { goal, countdown } = useStore(settingsStore);
   const mode: Mode = goal?.type ?? 'free';
   const [custom, setCustom] = useState('');
 
@@ -69,6 +70,16 @@ export function GoalPicker() {
               if (n !== null && n > 0 && n < 10_000) setSetting('goal', goalFromUser(goal.type, n));
             }}
           />
+          {goal.type === 'distance' && (
+            <div className="mt-3">
+              <Toggle
+                label="Cuenta regresiva"
+                hint="El número grande muestra lo que falta y la hora de llegada; aviso a 1 km, 500, 200 y 100 m"
+                on={countdown}
+                onChange={(v) => setSetting('countdown', v)}
+              />
+            </div>
+          )}
         </>
       ) : (
         <p className="mt-3 text-xs uppercase tracking-[0.1em] text-dim">Sin meta. Sin excusa tampoco: corré hasta que duela.</p>

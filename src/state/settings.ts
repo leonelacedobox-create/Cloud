@@ -57,6 +57,8 @@ export interface Settings {
   autoAdjust: boolean;
   /** día desde el que rige el ajuste (no se aplica para atrás) */
   adjustFrom: string | null;
+  /** con meta de distancia, el número grande muestra lo que falta */
+  countdown: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -86,6 +88,7 @@ export const DEFAULT_SETTINGS: Settings = {
   milestoneStep: 2,
   autoAdjust: true,
   adjustFrom: null,
+  countdown: true,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
