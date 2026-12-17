@@ -3,7 +3,8 @@
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
 **Estado: campaña 2 en curso (C2 · v0.0.1 → 1.0.0), hoja de ruta en [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md).**
-Bloques A (presión y penalizaciones, 0.0.1–0.0.20) y B (telemetría GPS, 0.0.21–0.0.40) cerrados. La campaña 1 cerró en 0.0.99 como candidata a
+Bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS, 0.0.21–0.0.40) y C (entrenamiento
+complementario y recuperación, 0.0.41–0.0.60) cerrados. La campaña 1 cerró en 0.0.99 como candidata a
 0.1.0, verificada en el laboratorio; la prueba en teléfonos reales sigue pendiente
 ([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
@@ -117,6 +118,16 @@ src/
   terreno y clima, calculadora ritmo→kcal, filtro de rutas en vehículo (no se guardan solas), km del mes y del año,
   y modo ahorro extremo con batería (`state/runPower.ts`). En pantallas bajas (≤ 700 px, variante `short:`) el
   mapa en vivo se esconde y todo entra sin superponerse desde 320×568.
+- **Entrenamiento complementario** (campaña 2, bloque C, `src/core/training/`, `src/core/strength/`,
+  `src/core/body/`): motor de rutinas guiadas por tiempo absoluto (`timeline.ts`, `state/routine.ts`: sigue con la
+  hoja minimizada o tras recargar), Quema 10/15, HIIT configurable, series × reps con récords, reto 100, descanso
+  activo con cupo semanal, carga aguda/crónica y sobrecarga (`load.ts`), calentamiento y enfriamiento guiados, pasos,
+  plan semanal automático con reprogramador de días perdidos (`weekPlan.ts`), prueba de esfuerzo de 1 km o Cooper
+  como modo de carrera (`fitnessTest.ts`, corta sola), índice de mejora contra el primer mes (`fitnessIndex.ts`),
+  intensidad del día Suave/Estándar/Asalto (`intensity.ts`), sueño con calidad y su correlación con el ritmo
+  (`sleep.ts`, `sleepPerf.ts`), cafeína con vida media y hora de corte (`caffeine.ts`, `dos:caffeine`), día de
+  recuperación justificado por datos (`recovery.ts`) y molestias/dolores por zona (`pain.ts`, `dos:pains`): el dolor
+  fuerte en piernas frena la carrera, sugiere intensidad suave y habilita la recuperación.
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 - **Frases propias** (`src/core/phrases/`, Ajustes → Frases propias): atraso/ventaja/clavado (con `{kg}` y `{km}`
   reemplazados por números reales) y antojo; se mezclan con las del sistema o van solas. El lema reemplaza
@@ -124,7 +135,7 @@ src/
 - **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
   mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
 - **Módulos del HUD** (`src/core/hud/layout.ts`, Ajustes → Módulos del HUD): mensaje, accesos, estado y progreso
-  quedan fijos arriba; los módulos restantes (21 en C2 v0.0.40) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
+  quedan fijos arriba; los módulos restantes (32 en C2 v0.0.60) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
   KM de deuda se pueden mover pero no esconder. Los módulos nuevos de versiones futuras aparecen junto a su vecino.
 - **Temas** (`src/core/theme/themes.ts`, Ajustes → Apariencia): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de
