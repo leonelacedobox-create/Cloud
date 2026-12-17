@@ -6,6 +6,8 @@ import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { Button } from '@/components/ui/Button';
 import { HoldButton } from '@/components/ui/HoldButton';
+import { Toggle } from '@/components/ui/Toggle';
+import { HudFrame } from '@/components/hud/HudFrame';
 import { useStore } from '@/core/storage/persisted';
 import { useReadable } from '@/core/store/store';
 import { summarize } from '@/core/run/summary';
@@ -26,6 +28,7 @@ export function RunScreen() {
       {s.status === 'idle' && (
         <>
           <GpsSignal />
+          <PreRunOptions />
           <Button size="lg" tone="ok" className="h-16" onClick={() => startSession()}>
             Iniciar carrera
           </Button>
@@ -33,6 +36,21 @@ export function RunScreen() {
       )}
       {s.status === 'finished' && <Finished />}
     </Screen>
+  );
+}
+
+function PreRunOptions() {
+  const st = useStore(settingsStore);
+  return (
+    <HudFrame label="Opciones de sesión" accent="line">
+      <Toggle
+        label="Auto-pausa"
+        hint="Pausa sola si frenás >5 s (semáforo) o caminás muy lento"
+        on={st.autoPause}
+        onChange={(v) => setSetting('autoPause', v)}
+      />
+      <Toggle label="Mapa en carrera" hint="Apagado ahorra batería" on={st.mapInRun} onChange={(v) => setSetting('mapInRun', v)} />
+    </HudFrame>
   );
 }
 

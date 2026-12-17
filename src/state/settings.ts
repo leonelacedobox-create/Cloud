@@ -4,10 +4,12 @@ import { createPersistedStore } from '@/core/storage/persisted';
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
 export interface Settings {
   mapInRun: boolean;
+  autoPause: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   mapInRun: true,
+  autoPause: false,
 };
 
 export const settingsStore = createPersistedStore<Settings>({

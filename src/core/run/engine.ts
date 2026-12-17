@@ -26,6 +26,9 @@ export interface RunState {
   anchor: TrackPoint | null;
   rejected: Record<RejectReason, number>;
   jumpStreak: number;
+  /** pausa disparada por el detector (se reanuda sola) */
+  autoPaused: boolean;
+  autoPauses: number;
 }
 
 const noRejects = (): Record<RejectReason, number> => ({ accuracy: 0, stale: 0, speed: 0, jitter: 0 });
@@ -42,6 +45,8 @@ export const initialRun = (): RunState => ({
   anchor: null,
   rejected: noRejects(),
   jumpStreak: 0,
+  autoPaused: false,
+  autoPauses: 0,
 });
 
 export function elapsedMs(s: RunState, now: number): number {
@@ -53,19 +58,30 @@ export function startRun(s: RunState, now: number): RunState {
   return { ...initialRun(), status: 'running', startedAt: now, resumedAt: now };
 }
 
-export function pauseRun(s: RunState, now: number): RunState {
+/** `auto`: pausa del detector. Una pausa manual sobre una auto la vuelve manual. */
+export function pauseRun(s: RunState, now: number, auto = false): RunState {
+  if (s.status === 'paused' && s.autoPaused && !auto) return { ...s, autoPaused: false };
   if (s.status !== 'running') return s;
-  return { ...s, status: 'paused', activeMs: elapsedMs(s, now), resumedAt: null, anchor: null };
+  const at = s.resumedAt !== null ? Math.max(now, s.resumedAt) : now;
+  return {
+    ...s,
+    status: 'paused',
+    activeMs: elapsedMs(s, at),
+    resumedAt: null,
+    anchor: null,
+    autoPaused: auto,
+    autoPauses: s.autoPauses + (auto ? 1 : 0),
+  };
 }
 
 export function resumeRun(s: RunState, now: number): RunState {
   if (s.status !== 'paused') return s;
-  return { ...s, status: 'running', resumedAt: now, segment: s.segment + 1, anchor: null };
+  return { ...s, status: 'running', resumedAt: now, segment: s.segment + 1, anchor: null, autoPaused: false };
 }
 
 export function finishRun(s: RunState, now: number): RunState {
   if (s.status !== 'running' && s.status !== 'paused') return s;
-  return { ...s, status: 'finished', activeMs: elapsedMs(s, now), resumedAt: null, endedAt: now, anchor: null };
+  return { ...s, status: 'finished', activeMs: elapsedMs(s, now), resumedAt: null, endedAt: now, anchor: null, autoPaused: false };
 }
 
 /** Procesa una lectura cruda mientras se corre: filtra y, si entra, suma a la ruta. */

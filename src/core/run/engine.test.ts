@@ -74,3 +74,18 @@ describe('motor + filtro', () => {
     expect(s.distanceM).toBeLessThan(25); // solo lo recorrido tras re-anclar
   });
 });
+
+describe('auto-pausa en el motor', () => {
+  it('pausa automática marcada y convertible en manual', () => {
+    let s = startRun(initialRun(), 0);
+    s = pauseRun(s, 10_000, true);
+    expect(s.autoPaused).toBe(true);
+    expect(s.autoPauses).toBe(1);
+    expect(s.activeMs).toBe(10_000);
+    s = pauseRun(s, 12_000); // manual encima de auto
+    expect(s.autoPaused).toBe(false);
+    s = resumeRun(s, 20_000);
+    expect(s.autoPaused).toBe(false);
+    expect(s.status).toBe('running');
+  });
+});

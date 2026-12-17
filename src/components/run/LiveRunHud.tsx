@@ -34,7 +34,7 @@ export function LiveRunHud() {
     <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
       <div className="mb-1 flex items-center justify-between">
         <span className={`text-xs font-bold uppercase tracking-[0.3em] ${paused ? 'animate-blink text-active' : 'text-ok'}`}>
-          ■ {paused ? 'Pausa' : 'En carrera'}
+          ■ {paused ? (s.autoPaused ? 'Auto-pausa' : 'Pausa') : 'En carrera'}
         </span>
         <span className="flex items-center gap-2 text-[10px] text-dim">
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
