@@ -17,6 +17,7 @@ import { LapButton } from '@/components/run/LapButton';
 import { LapsTable } from '@/components/run/LapsTable';
 import { KcalMinuteChart } from '@/components/charts/KcalMinuteChart';
 import { RunDebrief } from '@/components/run/RunDebrief';
+import { KmPaceChart } from '@/components/charts/KmPaceChart';
 import { lockRun } from '@/state/runLock';
 import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -302,6 +303,7 @@ function Finished() {
       <RunSummaryCard sum={summarize(s, kg)} />
       {savedRec && <RunDebrief run={savedRec} runs={runs} />}
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
+      <KmPaceChart points={s.points} splitsMs={computeSplits(s.points).map((x) => x.durationMs)} totalMs={s.activeMs} targetPaceS={s.targetPaceS} />
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
       {s.laps.length > 0 && <LapsTable laps={s.laps} endMs={s.activeMs} endM={s.distanceM} />}
       <KcalMinuteChart points={s.points} kg={kg} activeMs={s.activeMs} />

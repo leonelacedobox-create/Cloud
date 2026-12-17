@@ -8,6 +8,7 @@ import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
 import { LapsTable } from '@/components/run/LapsTable';
 import { RunDebrief } from '@/components/run/RunDebrief';
+import { KmPaceChart } from '@/components/charts/KmPaceChart';
 import { KcalMinuteChart } from '@/components/charts/KcalMinuteChart';
 import { Button } from '@/components/ui/Button';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
@@ -69,6 +70,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
           {run.source === 'manual' ? 'Registro manual · sin ruta' : 'Sin ruta GPS'}
         </p>
       )}
+      {points.length > 1 && <KmPaceChart points={points} splitsMs={run.splitsMs} totalMs={run.durationMs} targetPaceS={run.targetPaceS} />}
       <SplitsTable splits={splits} points={points.length ? points : [{ e: 0, d: 0 }]} totalMs={run.durationMs} />
       {run.laps && <LapsTable laps={run.laps} endMs={run.durationMs} endM={run.distanceM} />}
       {points.length > 1 && run.kg > 0 && <KcalMinuteChart points={points} kg={run.kg} activeMs={run.durationMs} />}

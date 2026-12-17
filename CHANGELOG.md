@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.34 | Gráfico de ritmo por km: escalones por kilómetro (mejor en verde, peor en rojo, tramo final punteado) sobre el perfil fino cada 100 m, con promedio y ritmo objetivo, eje invertido (arriba = más rápido) y detalle al tocar; en el informe y en el historial, con la tabla de parciales debajo |
 | 0.0.33 | Resumen visual post-carrera: al terminar (y en el historial) un informe contra tu carrera anterior con flechas verdes y rojas en distancia, ritmo y kcal, tu puesto por distancia en el mes con barras de todas las carreras del mes, el porcentaje de tus carreras al que le ganás en ritmo y los gramos de grasa quemados |
 | 0.0.32 | Comparación en vivo contra la carrera anterior: en carrera, segundos adelante (verde) o atrás (rojo) de tu última carrera GPS a la misma distancia (interpolada sobre su ruta guardada), y al pasar su distancia total, cuántos km de más llevás; se apaga en las opciones de sesión |
 | 0.0.31 | Calorías por tramo minuto a minuto: gráfico de barras de kcal por minuto (agrupa de a N en carreras de más de una hora) con promedio punteado, pico, tramos 30 % bajo el promedio en rojo («Aflojaste»), el minuto final parcial en gris, detalle al tocar y vista de tabla; en el informe y en el historial |
