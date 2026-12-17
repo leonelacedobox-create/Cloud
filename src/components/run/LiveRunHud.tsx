@@ -64,7 +64,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
       {s.goal && <GoalProgressBar goal={s.goal} distanceM={s.distanceM} elapsedMs={el} kcal={kcal} />}
       <Big label="Distancia" value={fmtKm(s.distanceM)} unit="KM" size={compact ? 'text-4xl' : 'text-[clamp(3.5rem,13dvh,7rem)]'} tone={paused ? 'text-active' : 'text-ink'} />
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
-        <Big label="Tiempo" value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
+        <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
         <Big
           label="Ritmo actual"
           value={fmtPace(s.status === 'running' && !lostSignal ? pace : null)}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { fmtDuration, fmtKm, fmtPace, kmh } from '@/core/run/format';
+import { timeBreakdown } from '@/core/run/moving';
 import { verdict, type RunSummary } from '@/core/run/summary';
 
 function Stat({ label, value, unit, tone = 'text-ink' }: { label: string; value: ReactNode; unit?: string; tone?: string }) {
@@ -34,6 +35,7 @@ export function RunSummaryCard({ sum, children }: { sum: RunSummary; children?: 
         <Stat label="Vel. máxima" value={kmh(sum.maxSpeedMs).toFixed(1)} unit="KM/H" />
         <Stat label="Kcal borradas" value={Math.round(sum.kcal)} tone="text-ok" />
       </div>
+      {sum.movingMs !== null && <TimeSplit sum={sum} movingMs={sum.movingMs} />}
       {sum.elevGainM !== null && (
         <p className="mt-2 flex justify-between border border-line bg-void px-3 py-2 text-sm font-bold tabular-nums" data-elev>
           <span className="hud-label">Desnivel</span>
@@ -47,5 +49,37 @@ export function RunSummaryCard({ sum, children }: { sum: RunSummary; children?: 
       <p className={`mt-4 border-l-4 bg-void p-3 text-xs font-semibold uppercase leading-relaxed tracking-[0.08em] ${TONE[v.tone]}`}>{v.text}</p>
       {children}
     </HudFrame>
+  );
+}
+
+/** Total (reloj de pared) vs en movimiento: lo que se fue en semáforos y charlas queda a la vista. */
+function TimeSplit({ sum, movingMs }: { sum: RunSummary; movingMs: number }) {
+  const b = timeBreakdown(sum.endedAt - sum.startedAt, sum.durationMs, movingMs);
+  const movPace = sum.distanceM >= 50 && b.movingMs > 0 ? b.movingMs / 1000 / (sum.distanceM / 1000) : null;
+  const tone = b.movingPct >= 90 ? 'text-ok' : b.movingPct >= 75 ? 'text-active' : 'text-alert';
+  return (
+    <div className="mt-2 border border-line bg-void p-3" data-timesplit>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div>
+          <p className="hud-label">Total</p>
+          <p className="text-lg font-bold tabular-nums">{fmtDuration(b.totalMs)}</p>
+        </div>
+        <div>
+          <p className="hud-label">En movim.</p>
+          <p className={`text-lg font-bold tabular-nums ${tone}`}>{fmtDuration(b.movingMs)}</p>
+        </div>
+        <div>
+          <p className="hud-label">Parado</p>
+          <p className={`text-lg font-bold tabular-nums ${b.stoppedMs > 0 ? 'text-alert' : 'text-dim'}`}>{fmtDuration(b.stoppedMs)}</p>
+        </div>
+      </div>
+      <div className="mt-2 h-1.5 bg-line" role="img" aria-label={`${b.movingPct}% del tiempo en movimiento`}>
+        <div className={`h-full ${tone.replace('text-', 'bg-')}`} style={{ width: `${b.movingPct}%` }} />
+      </div>
+      <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">
+        {b.movingPct}% en movimiento{movPace !== null ? ` · ritmo en movimiento ${fmtPace(movPace)}/km` : ''}
+        {b.movingPct < 75 ? ' · demasiado tiempo quieto' : ''}
+      </p>
+    </div>
   );
 }

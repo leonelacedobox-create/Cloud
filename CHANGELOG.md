@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.24 | Tiempo en movimiento vs tiempo total: el informe separa el reloj de pared, el tiempo en movimiento (tramos a más de 2,9 km/h) y el tiempo parado (pausas + semáforos sin pausar), con barra de porcentaje, ritmo en movimiento y aviso si quedaste quieto más del 25 %; se guarda en el historial y en carrera el tiempo muestra el total cuando hubo pausas |
 | 0.0.23 | Desnivel acumulado: cada punto guarda la altitud del GPS (también en la carrera en curso, que sobrevive a un cierre); subida y bajada con mediana de 5 lecturas e histéresis de 4 m para que el ruido no infle metros en llano ni cuente lo que pasó en una pausa; ▲ en vivo en la carrera y desnivel en el informe y en el historial |
 | 0.0.22 | Ritmo instantáneo suavizado: media exponencial de la velocidad entre lecturas (constante de 12 s en carrera, 5 s en intervalos) que diluye los saltos del GPS, no subestima lecturas espaciadas y nunca cruza una pausa; con señal perdida muestra --:-- en vez de un ritmo congelado |
 | 0.0.21 | Indicador de señal GPS en vivo: precisión en metros en grande antes de largar y veredicto «Listo para largar» que exige 3 lecturas seguidas de ±20 m o mejor y una lectura fresca (menos de 10 s); avisa «no largues» con la precisión que falta y «lectura vieja» si el GPS se calla |
