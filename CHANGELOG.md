@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.71 | Importar respaldo: validación del archivo y de cada clave con el parse/migración de su store, vista previa ahora vs respaldo con pérdidas en rojo, reemplazo total con vuelta atrás si se llena la cuota, recarga con aviso; también desde el alta («Tengo un respaldo») |
 | 0.0.70 | Cierre del bloque predictor: fecha de llegada (verde/ámbar/rojo) en la tarjeta compartible de progreso, tono del predictor unificado en core, auditoría docs/AUDIT-0.0.70.md |
 | 0.0.69 | Proyección del ritmo de 7 días en la curva de peso (línea punteada ámbar hasta la llegada o el límite, «LLEGADA dd/mm» / «AL LÍMITE xx.x»), aviso automático «Vas tarde» / «De vuelta en fecha» con histéresis (+3 días / ≤0) y marcadores del peso real solo cuando no se pisan |
 | 0.0.68 | Simulador «¿Y si…?» en el HUD (plegado): deslizadores de kcal/día de recorte y km/semana extra (kcal por km con tu peso) sobre el ritmo medido de 7 días → nueva fecha de llegada, días antes/tarde y kg/sem; cálculo inverso «para llegar justo al límite: −X kcal/día ó +Y km/semana»; deslizador nativo accesible |

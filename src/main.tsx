@@ -11,6 +11,7 @@ import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
+import { consumeImported } from '@/state/backup';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
@@ -27,6 +28,19 @@ const boot = registerBoot(getLocalStorage(), APP_VERSION);
 // Si el sistema mató la app en plena carrera, se recupera en pausa (manda sobre cualquier atajo).
 if (recoverActiveRun()) setTab('run');
 else consumeShortcut();
+
+// Recarga posterior a importar un respaldo: confirmar qué se cargó.
+const imported = consumeImported();
+if (imported) {
+  setTab('hud');
+  const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
+  notify({
+    log: true,
+    tone: 'ok',
+    title: 'Respaldo importado',
+    body: `${n(imported.weights, 'pesaje', 'pesajes')} · ${n(imported.runs, 'carrera', 'carreras')} · ${n(imported.days, 'día', 'días')}`,
+  });
+}
 
 listenInstall(() => {
   void requestPersist();

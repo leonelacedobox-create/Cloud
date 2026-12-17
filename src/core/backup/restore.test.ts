@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest';
+import { createPersistedStore } from '@/core/storage/persisted';
+import { memoryStorage } from '@/test/memoryStorage';
+import { buildBackup, type Backup } from './backup';
+import { applyReplace, MAX_BACKUP_BYTES, parseBackup, planImport, type StoreTarget } from './restore';
+
+const KEYS = { boot: 'dos:boot', profile: 'dos:profile', weights: 'dos:weights', runs: 'dos:runs', activeRun: 'dos:activeRun' };
+
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Stores de juguete con la misma mecánica que los reales (versión, migración, filtro). */
+function targets(storage = memoryStorage()): StoreTarget[] {
+  const profile = createPersistedStore<{ kg: number; bio?: string } | null>({
+    key: KEYS.profile,
+    version: 2,
+    initial: null,
+    storage,
+    parse: (d, from) => {
+      const p = d as { kg?: unknown; bio?: unknown } | null;
+      if (!p || !isNum(p.kg)) return null;
+      return from < 2 ? { kg: p.kg } : { kg: p.kg, bio: String(p.bio ?? '') };
+    },
+  });
+  const list = (key: string) =>
+    createPersistedStore<number[]>({ key, version: 1, initial: [], storage, parse: (d) => (Array.isArray(d) ? d.filter(isNum) : null) });
+  const s = { profile, weights: list(KEYS.weights), runs: list(KEYS.runs) };
+  return Object.entries(s).map(([name, st]) => ({ name, key: st.key, validate: (e: unknown) => st.validate(e) }));
+}
+
+const backup = (keys: Record<string, unknown>, extra: Partial<Backup> = {}) =>
+  JSON.stringify({ format: 'deficit-os-backup', schema: 1, app: 'DEFICIT//OS', version: '0.0.70', exportedAt: '2026-12-10T10:00:00.000Z', keys, ...extra });
+
+describe('leer el archivo', () => {
+  it('rechaza lo que no es un respaldo, con un motivo claro', () => {
+    expect(parseBackup('hola')).toEqual({ ok: false, error: 'El archivo no es un JSON válido.' });
+    expect(parseBackup('[]')).toMatchObject({ ok: false, error: 'No es un respaldo de DEFICIT//OS.' });
+    expect(parseBackup('{"format":"otra-app"}')).toMatchObject({ ok: false });
+    expect(parseBackup(backup({}, { schema: 0 }))).toMatchObject({ ok: false, error: 'Respaldo dañado: esquema ilegible.' });
+    expect(parseBackup(backup({}, { schema: 9 }))).toMatchObject({ ok: false, error: expect.stringContaining('más nueva') });
+    expect(parseBackup(backup({}, { keys: [] as never }))).toMatchObject({ ok: false, error: 'Respaldo dañado: no trae datos.' });
+    expect(parseBackup(' '.repeat(MAX_BACKUP_BYTES + 1))).toMatchObject({ ok: false, error: expect.stringContaining('grande') });
+  });
+  it('acepta el formato que exporta la app (ida y vuelta)', () => {
+    const s = memoryStorage({ 'dos:profile': '{"v":2,"data":{"kg":90,"bio":"x"}}', 'dos:weights': '{"v":1,"data":[90,89.5]}' });
+    const b = buildBackup(s, KEYS, { app: 'DEFICIT//OS', version: '0.0.70', now: new Date('2026-12-17T10:00:00Z') });
+    const r = parseBackup(JSON.stringify(b));
+    expect(r.ok && r.backup).toEqual(b);
+  });
+});
+
+describe('plan de importación', () => {
+  it('cuenta lo que se va a cargar ya migrado y filtrado', () => {
+    const r = parseBackup(backup({ profile: { v: 1, data: { kg: 95 } }, weights: { v: 1, data: [95, 'x', 94] }, runs: { v: 1, data: [] } }));
+    if (!r.ok) throw new Error(r.error);
+    const p = planImport(r.backup, targets());
+    expect(p.ok).toBe(true);
+    expect(p.blockers).toEqual([]);
+    expect(p.entries.find((e) => e.name === 'profile')!.value).toEqual({ kg: 95 }); // migrado desde v1
+    expect(p.counts.weights).toBe(2); // el valor roto se descarta
+  });
+  it('bloquea sin perfil, con datos dañados o de una versión futura', () => {
+    const t = targets();
+    const plan = (keys: Record<string, unknown>) => {
+      const r = parseBackup(backup(keys));
+      if (!r.ok) throw new Error(r.error);
+      return planImport(r.backup, t);
+    };
+    expect(plan({ weights: { v: 1, data: [] } }).blockers[0]).toContain('perfil');
+    expect(plan({ profile: { v: 2, data: { kg: 'no' } } }).blockers[0]).toContain('perfil');
+    const bad = plan({ profile: { v: 2, data: { kg: 90 } }, weights: { v: 1, data: 'roto' }, runs: { v: 7, data: [] } });
+    expect(bad.ok).toBe(false);
+    expect(bad.blockers).toEqual(['Datos de una versión más nueva en: Carreras. Actualizá la app.', 'Datos dañados en: Pesajes.']);
+  });
+  it('avisa claves desconocidas; ignora las efímeras; las que no vienen quedan vacías', () => {
+    const r = parseBackup(backup({ profile: { v: 2, data: { kg: 90 } }, boot: { v: 1, data: {} }, activeRun: {}, futuro: { v: 1, data: 1 } }));
+    if (!r.ok) throw new Error(r.error);
+    const p = planImport(r.backup, targets());
+    expect(p.ok).toBe(true);
+    expect(p.warnings).toEqual(['Se ignoran claves desconocidas: futuro.']);
+    expect(p.entries.filter((e) => e.status === 'missing').map((e) => e.name)).toEqual(['weights', 'runs']);
+  });
+});
+
+describe('reemplazo', () => {
+  it('escribe el respaldo exacto y borra lo que no trae', () => {
+    const storage = memoryStorage({ 'dos:profile': '{"v":2,"data":{"kg":80,"bio":""}}', 'dos:runs': '{"v":1,"data":[5,6]}', otra: 'intacta' });
+    const r = parseBackup(backup({ profile: { v: 1, data: { kg: 95 } }, weights: { v: 1, data: [95] } }));
+    if (!r.ok) throw new Error(r.error);
+    const res = applyReplace(storage, r.backup, planImport(r.backup, targets(storage)));
+    expect(res).toEqual({ ok: true, written: 2 });
+    expect(storage.data).toEqual({ 'dos:profile': '{"v":1,"data":{"kg":95}}', 'dos:weights': '{"v":1,"data":[95]}', otra: 'intacta' });
+    // al recargar, el store migra lo escrito
+    const t = targets(storage).find((x) => x.name === 'profile')!;
+    expect(t.validate(JSON.parse(storage.data['dos:profile']!))).toEqual({ status: 'ok', value: { kg: 95 } });
+  });
+  it('si se llena la cuota a mitad, vuelve todo a como estaba', () => {
+    const storage = memoryStorage({ 'dos:profile': '{"v":2,"data":{"kg":80,"bio":""}}', 'dos:runs': '{"v":1,"data":[5]}' });
+    const before = { ...storage.data };
+    const r = parseBackup(backup({ profile: { v: 2, data: { kg: 95, bio: '' } }, weights: { v: 1, data: [1, 2, 3] } }));
+    if (!r.ok) throw new Error(r.error);
+    const plan = planImport(r.backup, targets(storage));
+    const set = storage.setItem;
+    let n = 0;
+    storage.setItem = (k, v) => {
+      if (++n === 2) throw new DOMException('lleno', 'QuotaExceededError');
+      set(k, v);
+    };
+    const res = applyReplace(storage, r.backup, plan);
+    expect(res).toEqual({ ok: false, error: 'Sin espacio en el teléfono para importar. No se cambió nada.' });
+    expect(storage.data).toEqual(before);
+  });
+  it('no escribe nada si el plan está bloqueado', () => {
+    const storage = memoryStorage({ 'dos:runs': '{"v":1,"data":[5]}' });
+    const r = parseBackup(backup({ weights: { v: 1, data: [] } }));
+    if (!r.ok) throw new Error(r.error);
+    expect(applyReplace(storage, r.backup, planImport(r.backup, targets(storage))).ok).toBe(false);
+    expect(storage.data).toEqual({ 'dos:runs': '{"v":1,"data":[5]}' });
+  });
+});

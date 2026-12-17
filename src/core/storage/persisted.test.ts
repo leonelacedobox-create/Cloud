@@ -46,6 +46,20 @@ describe('createPersistedStore', () => {
     expect(createPersistedStore({ key: 'future', version: 1, initial: 7, parse: num, storage }).get()).toBe(7);
   });
 
+  it('valida sobres ajenos con el mismo parse/migración, sin escribir', () => {
+    const storage = memoryStorage({ x: JSON.stringify({ v: 2, data: 5 }) });
+    const s = createPersistedStore({ key: 'x', version: 2, initial: 0, storage, parse: (d, from) => (from === 1 ? (d as { kg: number }).kg : num(d)) });
+    expect(s.validate({ v: 1, data: { kg: 88 } })).toEqual({ status: 'ok', value: 88 });
+    expect(s.validate({ v: 2, data: 3 })).toEqual({ status: 'ok', value: 3 });
+    expect(s.validate({ v: 3, data: 3 })).toEqual({ status: 'future' });
+    expect(s.validate({ v: 2, data: 'x' })).toEqual({ status: 'invalid' });
+    expect(s.validate({ data: 3 })).toEqual({ status: 'invalid' });
+    expect(s.validate([1])).toEqual({ status: 'invalid' });
+    expect(s.validate(null)).toEqual({ status: 'invalid' });
+    expect(s.get()).toBe(5);
+    expect(storage.getItem('x')).toBe(JSON.stringify({ v: 2, data: 5 }));
+  });
+
   it('registra el error si escribir falla, sin perder el estado en memoria', () => {
     const storage = memoryStorage();
     storage.setItem = () => {

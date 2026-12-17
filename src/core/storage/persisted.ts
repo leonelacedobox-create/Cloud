@@ -34,7 +34,12 @@ export interface PersistedStore<T> {
   lastError(): Error | null;
   /** Escribe ya si hay cambios pendientes. */
   flush(): void;
+  /** Valida un sobre { v, data } ajeno (respaldo) con el mismo parse/migración, sin escribir nada. */
+  validate(env: unknown): EnvelopeCheck<T>;
 }
+
+/** ok = se puede cargar (value ya migrado); future = esquema más nuevo que esta app; invalid = no parsea. */
+export type EnvelopeCheck<T = unknown> = { status: 'ok'; value: T } | { status: 'future' } | { status: 'invalid' };
 
 const registry: PersistedStore<unknown>[] = [];
 
@@ -134,6 +139,19 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       return () => listeners.delete(fn);
     },
     lastError: () => error,
+    validate(env) {
+      const invalid = { status: 'invalid' } as const;
+      if (!env || typeof env !== 'object' || Array.isArray(env)) return invalid;
+      const { v, data } = env as { v?: unknown; data?: unknown };
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return invalid;
+      if (v > version) return { status: 'future' };
+      try {
+        const value = parse(data, v);
+        return value === null ? invalid : { status: 'ok', value };
+      } catch {
+        return invalid;
+      }
+    },
   };
 
   registry.push(store as PersistedStore<unknown>);

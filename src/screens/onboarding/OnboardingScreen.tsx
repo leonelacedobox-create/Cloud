@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { APP_NAME } from '@/config/app';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
+import { ImportAction } from '@/screens/settings/ImportAction';
 import { Field } from '@/components/ui/Field';
 import { BioFields, emptyBioDraft, parseBio } from '@/components/mission/BioFields';
 import { PlanPanel } from '@/components/mission/PlanPanel';
@@ -141,6 +142,8 @@ export function OnboardingScreen() {
           </div>
         )}
       </HudFrame>
+
+      {step === 0 && <ImportAction className="mt-3">Tengo un respaldo · restaurar</ImportAction>}
 
       <div className="mt-auto flex gap-3 pb-4">
         {step > 0 && (

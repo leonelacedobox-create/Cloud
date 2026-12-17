@@ -32,7 +32,9 @@ src/
 - **Versión**: única fuente en `package.json` → inyectada como `__APP_VERSION__`.
 - **Storage**: todas las claves con prefijo `dos:` (`src/config/app.ts`), sobre `{ v, data }`
   con parse/migración por store. La escritura a disco se agrupa (60 ms) y se fuerza al ocultar la app.
-- **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero).
+- **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero). *Importar* valida el
+  archivo clave por clave con el mismo parse/migración de cada store (`store.validate`), muestra ahora vs respaldo y
+  reemplaza todo de una (si se llena la cuota a mitad, vuelve atrás). También desde el alta: *Tengo un respaldo*.
 - **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md).
 - **PWA**: `public/manifest.webmanifest`, íconos generados con `node scripts/gen-icons.cjs`, service worker en
   `src/sw/` (tipado aparte con `tsconfig.sw.json`, empaquetado por `vite.sw.ts` en el build). Sólo se registra en
