@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createPersistedStore } from '@/core/storage/persisted';
 import { memoryStorage } from '@/test/memoryStorage';
 import { buildBackup, type Backup } from './backup';
-import { applyReplace, MAX_BACKUP_BYTES, parseBackup, planImport, type StoreTarget } from './restore';
+import { applyReplace, compareApp, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type StoreTarget } from './restore';
 
 const KEYS = { boot: 'dos:boot', profile: 'dos:profile', weights: 'dos:weights', runs: 'dos:runs', activeRun: 'dos:activeRun' };
 
@@ -137,5 +137,53 @@ describe('reemplazo', () => {
     if (!r.ok) throw new Error(r.error);
     expect(applyReplace(storage, r.backup, planImport(r.backup, targets(storage))).ok).toBe(false);
     expect(storage.data).toEqual({ 'dos:runs': '{"v":1,"data":[5]}' });
+  });
+});
+
+describe('validación al importar (C2 0.0.82)', () => {
+  const disk = () => memoryStorage({ 'dos:profile': '{"v":2,"data":{"kg":90,"bio":""}}', 'dos:weights': '{"v":1,"data":[90,89.5]}', 'dos:runs': '{"v":1,"data":[5]}' });
+  const sealed = () => buildBackup(disk(), KEYS, { app: 'DEFICIT//OS', version: '0.0.82', campaign: 2, now: new Date('2026-12-17T12:00:00Z') });
+  const read = (b: unknown) => {
+    const r = parseBackup(JSON.stringify(b));
+    if (!r.ok) throw new Error(r.error);
+    return r.backup;
+  };
+  it('un respaldo sellado e intacto: huella íntegra, sin avisos', () => {
+    const p = planImport(read(sealed()), targets(), { app: { version: '0.0.82', campaign: 2 }, now: new Date('2026-12-17T13:00:00Z') });
+    expect(p.ok).toBe(true);
+    expect(p.integrity).toEqual({ sum: 'ok', short: [] });
+    expect(p.warnings).toEqual([]);
+  });
+  it('editado a mano o cortado: la huella no coincide y se nombra la sección', () => {
+    const b = sealed();
+    const edited = read({ ...b, keys: { ...b.keys, weights: { v: 1, data: [90, 70] } } });
+    expect(planImport(edited, targets()).integrity).toEqual({ sum: 'mismatch', short: [] });
+    const cut = read({ ...b, keys: { ...b.keys, runs: { v: 1, data: [] } } });
+    expect(planImport(cut, targets()).integrity).toEqual({ sum: 'mismatch', short: ['Carreras'] });
+    // la validación de cada sección sigue igual: se puede importar si el usuario lo acepta
+    expect(planImport(cut, targets()).ok).toBe(true);
+  });
+  it('respaldo viejo sin huella: se acepta, marcado como tal', () => {
+    const p = planImport(read({ format: 'deficit-os-backup', schema: 1, app: '', version: '0.0.70', exportedAt: '', keys: { profile: { v: 2, data: { kg: 90 } } } }), targets());
+    expect(p.integrity).toEqual({ sum: 'absent', short: [] });
+  });
+  it('avisa si viene de una app más nueva o con fecha en el futuro', () => {
+    const b = read({ ...sealed(), version: '0.0.95', exportedAt: '2026-12-25T00:00:00Z' });
+    const p = planImport(b, targets(), { app: { version: '0.0.82', campaign: 2 }, now: new Date('2026-12-17T12:00:00Z') });
+    expect(p.ok).toBe(true);
+    expect(p.warnings).toEqual([expect.stringContaining('C2 · v0.0.95'), expect.stringContaining('futuro')]);
+    // un día de desfase entre relojes no alarma
+    const near = planImport(read({ ...sealed(), exportedAt: '2026-12-18T10:00:00Z' }), targets(), { now: new Date('2026-12-17T12:00:00Z') });
+    expect(near.warnings).toEqual([]);
+  });
+  it('orden de versiones: campaña primero, después número a número', () => {
+    expect(compareApp({ version: '0.0.99', campaign: 1 }, { version: '0.0.1', campaign: 2 })).toBeLessThan(0);
+    expect(compareApp({ version: '0.0.10', campaign: 2 }, { version: '0.0.9', campaign: 2 })).toBeGreaterThan(0);
+    expect(compareApp({ version: '1.0.0', campaign: 2 }, { version: '0.0.99', campaign: 2 })).toBeGreaterThan(0);
+    expect(compareApp({ version: '0.0.82', campaign: 2 }, { version: '0.0.82', campaign: 2 })).toBe(0);
+  });
+  it('cuenta también lo de C2: medidas, antojos, cafeína y dolores', () => {
+    const vals: Record<string, unknown> = { measures: [{}, {}], cravings: { active: null, log: [{}, {}, {}] }, caffeine: [{}], pains: [], photos: { a: 'x', b: null }, gallery: [{}] };
+    expect(countsOf((n) => vals[n])).toEqual({ weights: 0, runs: 0, days: 0, strength: 0, workouts: 0, photos: 2, measures: 2, cravings: 3, caffeine: 1, pains: 0 });
   });
 });

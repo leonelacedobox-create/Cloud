@@ -5,6 +5,9 @@ import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
 import { Segmented } from '@/components/ui/Segmented';
 import { Sheet } from '@/components/ui/Sheet';
+import { Toggle } from '@/components/ui/Toggle';
+import { fingerprint } from '@/core/backup/backup';
+import type { Integrity } from '@/core/backup/contents';
 import type { ImportCounts, KeyStatus } from '@/core/backup/restore';
 import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
 import { applyBackup, canMerge, currentCounts, mergedBackup, type Inspection } from '@/state/backup';
@@ -16,6 +19,13 @@ const ROWS: { k: keyof ImportCounts; label: string }[] = [
   { k: 'strength', label: 'Fuerza' },
   { k: 'workouts', label: 'Sesiones' },
   { k: 'photos', label: 'Fotos' },
+];
+/** Filas de C2 que solo aparecen si hay algo en el teléfono, en el respaldo o en el resultado. */
+const EXTRA: { k: keyof ImportCounts; label: string }[] = [
+  { k: 'measures', label: 'Medidas' },
+  { k: 'cravings', label: 'Antojos' },
+  { k: 'caffeine', label: 'Cafeína' },
+  { k: 'pains', label: 'Dolores' },
 ];
 
 type Mode = 'merge' | 'replace';
@@ -45,6 +55,8 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
   // Combinar solo sobre una misión existente y con un respaldo sano.
   const merged = useMemo(() => (ins.ok && ins.plan.ok && canMerge() ? mergedBackup(ins.backup, ins.plan) : null), [ins]);
   const [mode, setMode] = useState<Mode>(merged ? 'merge' : 'replace');
+  // archivo tocado desde que se exportó: hay que decir que sí a sabiendas
+  const [accepted, setAccepted] = useState(false);
 
   if (!ins.ok) {
     return (
@@ -65,7 +77,10 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
   const merging = mode === 'merge' && merged !== null;
   const target = merging ? merged : { backup, plan };
   const result = target.plan.counts;
-  const lose = ROWS.filter((r) => result[r.k] < now[r.k]);
+  const rows = [...ROWS, ...EXTRA.filter((r) => now[r.k] + plan.counts[r.k] + result[r.k] > 0)];
+  const lose = rows.filter((r) => result[r.k] < now[r.k]);
+  const tampered = plan.integrity.sum === 'mismatch' || plan.integrity.short.length > 0;
+  const ready = plan.ok && (!tampered || accepted);
   const apply = async () => {
     setErr(null);
     const r = await applyBackup(target.backup, target.plan, { kind: merging ? 'merge' : 'import' });
@@ -78,7 +93,20 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
       <dl className="mt-2">
         <KV k="Exportado" v={exported(backup.exportedAt)} />
         <KV k="Versión de la app" v={backup.version ? versionTag(backup.version, backup.campaign ?? 1) : '—'} tone="text-dim" />
+        <Seal integrity={plan.integrity} sum={backup.sum} />
       </dl>
+
+      {tampered && (
+        <div className="mt-3 border border-alert p-2" data-tampered>
+          <p className="text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+            ⚠ El archivo cambió desde que se exportó: se editó a mano o llegó cortado.
+          </p>
+          {plan.integrity.short.length > 0 && (
+            <p className="mt-1 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-alert">Conteo distinto en: {plan.integrity.short.join(', ')}.</p>
+          )}
+          {plan.ok && <Toggle label="Lo revisé: importar igual" hint="Cada sección igual pasa por su validación" on={accepted} onChange={setAccepted} />}
+        </div>
+      )}
 
       {merged && (
         <div className="mt-3">
@@ -98,7 +126,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
             </tr>
           </thead>
           <tbody>
-            {ROWS.map((r) => {
+            {rows.map((r) => {
               const down = result[r.k] < now[r.k];
               return (
                 <tr key={r.k} className="border-t border-line">
@@ -141,7 +169,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
         </p>
       ))}
 
-      {plan.ok ? (
+      {ready ? (
         <>
           {merging ? (
             <p className="mt-4 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
@@ -164,5 +192,23 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
         </Button>
       )}
     </Sheet>
+  );
+}
+
+/** Huella del archivo: la misma que se vio al exportarlo, y si el contenido todavía le corresponde. */
+function Seal({ integrity, sum }: { integrity: Integrity; sum: string | undefined }) {
+  const fp = fingerprint(sum);
+  if (integrity.sum === 'absent' || !fp) return <KV k="Huella" v="Sin huella · anterior a C2 v0.0.81" tone="text-dim" />;
+  const ok = integrity.sum === 'ok' && integrity.short.length === 0;
+  return (
+    <KV
+      k="Huella"
+      v={
+        <span data-seal={ok ? 'ok' : 'bad'}>
+          <span className="tabular-nums tracking-[0.1em]">{fp}</span> · {ok ? '✔ íntegro' : '✕ no coincide'}
+        </span>
+      }
+      tone={ok ? 'text-ok' : 'text-alert'}
+    />
   );
 }

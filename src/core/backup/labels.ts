@@ -1,0 +1,23 @@
+/** Nombre legible de cada clave del respaldo. */
+export const KEY_LABEL: Readonly<Record<string, string>> = {
+  profile: 'Perfil',
+  weights: 'Pesajes',
+  runs: 'Carreras',
+  days: 'Días',
+  photos: 'Fotos',
+  settings: 'Ajustes',
+  ui: 'Interfaz',
+  ledger: 'Disciplina',
+  foods: 'Atajos',
+  strength: 'Fuerza',
+  cravings: 'Antojos',
+  events: 'Avisos',
+  phrases: 'Frases',
+  campaign: 'Campaña',
+  measures: 'Medidas',
+  workouts: 'Sesiones',
+  plan: 'Plan semanal',
+  caffeine: 'Cafeína',
+  pains: 'Dolores',
+  gallery: 'Galería',
+};

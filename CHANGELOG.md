@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.82 | Importar con validación: huella íntegra o no, conteos por sección, confirmación si el archivo se tocó, avisos de app más nueva y fecha futura, filas de C2 en la tabla |
 | 0.0.81 | Respaldo completo verificado: huella de integridad, conteo por sección, autoverificación al exportar, qué incluye y nombre con hora |
 | 0.0.80 | Pantallas chicas: sin palabras partidas ni desbordes desde 280 px (Galaxy Fold) y con letra extra grande o escala 130 %; selectores que bajan enteros de renglón, grillas que ponen las columnas que entran, filas de 4 datos en 2×2 con letra grande, avatar que se achica y barra inferior en un renglón con el teléfono acostado; cierre del bloque D |
 | 0.0.79 | Animaciones sutiles de estado: el número que cambia cae y se enciende, la línea del reporte destella, el sello del día salta (anillo verde al cumplir), los acentos se funden y la alerta nueva entra con interferencia una sola vez; nada se anima al cambiar de pestaña, y se apagan en Ajustes o con «reducir movimiento» del sistema |

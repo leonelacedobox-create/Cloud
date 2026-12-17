@@ -12,7 +12,7 @@ describe('destinos de importación', () => {
   });
   it('sin almacenamiento no recarga ni promete nada', async () => {
     let reloaded = false;
-    const plan = { entries: [], ok: true, blockers: [], warnings: [], counts: { weights: 0, runs: 0, days: 0, strength: 0, workouts: 0, photos: 0 } };
+    const plan = { entries: [], ok: true, blockers: [], warnings: [], counts: { weights: 0, runs: 0, days: 0, strength: 0, workouts: 0, photos: 0, measures: 0, cravings: 0, caffeine: 0, pains: 0 }, integrity: { sum: 'absent' as const, short: [] } };
     const r = await applyBackup({ format: 'deficit-os-backup', schema: 1, app: '', version: '', exportedAt: '', keys: {} }, plan, { reload: () => (reloaded = true) });
     expect(r).toEqual({ ok: false, error: 'Almacenamiento no disponible.' });
     expect(reloaded).toBe(false);

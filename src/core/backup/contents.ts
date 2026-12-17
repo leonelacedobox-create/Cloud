@@ -1,5 +1,5 @@
 import { checkSum, sectionCount, type Backup, type SumCheck } from './backup';
-import { KEY_LABEL } from './restore';
+import { KEY_LABEL } from './labels';
 
 export interface Section {
   name: string;

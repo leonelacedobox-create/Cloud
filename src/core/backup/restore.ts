@@ -1,33 +1,13 @@
 import type { StorageLike } from '@/core/storage/localStore';
 import type { EnvelopeCheck } from '@/core/storage/persisted';
 import { BACKUP_EXCLUDE, BACKUP_FORMAT, BACKUP_SCHEMA, type Backup } from './backup';
+import { integrityOf, type Integrity } from './contents';
+import { KEY_LABEL } from './labels';
 
 /** Tope del archivo a importar (localStorage no llega ni a la mitad). */
 export const MAX_BACKUP_BYTES = 25 * 1024 * 1024;
 
-/** Nombre legible de cada clave del respaldo. */
-export const KEY_LABEL: Readonly<Record<string, string>> = {
-  profile: 'Perfil',
-  weights: 'Pesajes',
-  runs: 'Carreras',
-  days: 'Días',
-  photos: 'Fotos',
-  settings: 'Ajustes',
-  ui: 'Interfaz',
-  ledger: 'Disciplina',
-  foods: 'Atajos',
-  strength: 'Fuerza',
-  cravings: 'Antojos',
-  events: 'Avisos',
-  phrases: 'Frases',
-  campaign: 'Campaña',
-  measures: 'Medidas',
-  workouts: 'Sesiones',
-  plan: 'Plan semanal',
-  caffeine: 'Cafeína',
-  pains: 'Dolores',
-  gallery: 'Galería',
-};
+export { KEY_LABEL };
 const label = (name: string) => KEY_LABEL[name] ?? name;
 
 export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; error: string };
@@ -106,6 +86,11 @@ export interface ImportCounts {
   /** sesiones (rutinas, HIIT, calentar…) */
   workouts: number;
   photos: number;
+  /** C2: medidas, antojos registrados, dosis de cafeína y dolores */
+  measures: number;
+  cravings: number;
+  caffeine: number;
+  pains: number;
 }
 
 export interface ImportPlan {
@@ -115,7 +100,31 @@ export interface ImportPlan {
   blockers: string[];
   warnings: string[];
   counts: ImportCounts;
+  /** huella y conteos anotados al exportar contra lo que trae el archivo */
+  integrity: Integrity;
 }
+
+/** La app que lee el respaldo (para avisar si viene de una más nueva). */
+export interface AppRef {
+  version: string;
+  campaign: number;
+}
+
+const parts = (v: string) => v.split(/[^0-9]+/).filter(Boolean).map(Number);
+/** >0 si a es más nueva que b (campaña primero, después versión numérica). */
+export function compareApp(a: AppRef, b: AppRef): number {
+  if (a.campaign !== b.campaign) return a.campaign - b.campaign;
+  const x = parts(a.version);
+  const y = parts(b.version);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const d = (x[i] ?? 0) - (y[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+/** Margen para relojes desfasados entre teléfonos. */
+const CLOCK_SLACK_MS = 36 * 3600e3;
 
 const len = (v: unknown) => (Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : 0);
 
@@ -123,7 +132,7 @@ const len = (v: unknown) => (Array.isArray(v) ? v.length : isObj(v) ? Object.key
  * Revisa clave por clave con el parse/migración de cada store. No escribe nada.
  * `requireProfile: false` solo para deshacer: volver a un teléfono vacío es válido.
  */
-export function planImport(b: Backup, targets: readonly StoreTarget[], o: { requireProfile?: boolean } = {}): ImportPlan {
+export function planImport(b: Backup, targets: readonly StoreTarget[], o: { requireProfile?: boolean; app?: AppRef; now?: Date } = {}): ImportPlan {
   const known = new Set(targets.map((t) => t.name));
   const entries: PlanEntry[] = targets.map((t) => {
     const base = { name: t.name, label: label(t.name), key: t.key };
@@ -145,9 +154,15 @@ export function planImport(b: Backup, targets: readonly StoreTarget[], o: { requ
   const warnings: string[] = [];
   const unknown = Object.keys(b.keys).filter((k) => !known.has(k) && !(BACKUP_EXCLUDE as readonly string[]).includes(k));
   if (unknown.length) warnings.push(`Se ignoran claves desconocidas: ${unknown.join(', ')}.`);
+  const from = { version: b.version, campaign: b.campaign ?? 1 };
+  if (o.app && b.version && compareApp(from, o.app) > 0) {
+    warnings.push(`Viene de una versión más nueva de la app (C${from.campaign} · v${from.version}): lo que esta no conoce se ignora.`);
+  }
+  const at = Date.parse(b.exportedAt);
+  if (o.now && Number.isFinite(at) && at - o.now.getTime() > CLOCK_SLACK_MS) warnings.push('Fecha de exportación en el futuro: revisá el reloj de los dos teléfonos.');
 
   const val = (n: string) => entries.find((e) => e.name === n && e.status === 'ok')?.value;
-  return { entries, ok: blockers.length === 0, blockers, warnings, counts: countsOf(val) };
+  return { entries, ok: blockers.length === 0, blockers, warnings, counts: countsOf(val), integrity: integrityOf(b) };
 }
 
 /** Cuenta lo importante de un juego de valores (del respaldo o del teléfono), con la misma regla. */
@@ -160,6 +175,10 @@ export function countsOf(val: (name: string) => unknown): ImportCounts {
     strength: len(val('strength')),
     workouts: len(val('workouts')),
     photos: (isObj(photos) ? Object.values(photos).filter((p) => p !== null && p !== undefined).length : 0) + len(val('gallery')),
+    measures: len(val('measures')),
+    cravings: len((val('cravings') as { log?: unknown } | undefined)?.log),
+    caffeine: len(val('caffeine')),
+    pains: len(val('pains')),
   };
 }
 

@@ -110,6 +110,9 @@ export function mergedBackup(b: Backup, plan: ImportPlan): { backup: Backup; pla
   return { backup: merged, plan: planImport(merged, importTargets(), { requireProfile: false }) };
 }
 
+/** Quién lee el respaldo y cuándo: para avisar de una app más nueva o un reloj adelantado. */
+const readerOpts = () => ({ app: { version: APP_VERSION, campaign: APP_CAMPAIGN }, now: new Date() });
+
 /** Lo que hay hoy en el teléfono, contado igual que el respaldo. */
 export const currentCounts = (): ImportCounts => countsOf((n) => STORES[n]?.get());
 
@@ -127,7 +130,7 @@ export async function inspectBackupFile(file: File): Promise<Inspection> {
   }
   const r = parseBackup(text);
   if (!r.ok) return { ...r, fileName };
-  return { ok: true, backup: r.backup, plan: planImport(r.backup, importTargets()), fileName };
+  return { ok: true, backup: r.backup, plan: planImport(r.backup, importTargets(), readerOpts()), fileName };
 }
 
 /** Aviso que sobrevive a la recarga posterior a importar o deshacer. */
@@ -328,7 +331,7 @@ export async function autoCopies(): Promise<AutoCopy[]> {
   for (const key of keys) {
     const s = await vaultGet<Snapshot>(key);
     if (!s?.backup || typeof s.at !== 'string') continue;
-    const plan = planImport(s.backup, importTargets());
+    const plan = planImport(s.backup, importTargets(), readerOpts());
     const kind = isSosKey(key) ? 'sos' : 'auto';
     const day = kind === 'sos' ? dayKey(new Date(key.slice(SOS_PREFIX.length))) : autoDay(key);
     const fileName = kind === 'sos' ? `Copia de emergencia ${fmtDay(day)} ${hhmm(s.at)}` : `Copia automática ${fmtDay(day)}`;

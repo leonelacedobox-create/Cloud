@@ -82,7 +82,10 @@ src/
 - **Respaldo**: Ajustes → *Exportar respaldo .json* (todas las claves menos estado efímero). Desde C2 v0.0.81 lleva
   `items` (conteo por sección) y `sum` (huella `c64:` sobre el JSON canónico de `keys`); al exportar se relee como lo
   haría *Importar* y se avisa si no se podría restaurar. La huella corta (`A1B2-C3D4`) se muestra al usuario; una clave
-  ilegible en disco sale de memoria. *Qué incluye el respaldo* lista cada sección con su conteo. *Importar* valida el
+  ilegible en disco sale de memoria. *Qué incluye el respaldo* lista cada sección con su conteo. Al importar (v0.0.82)
+  se muestra la huella y si sigue íntegra; un archivo editado o cortado (huella o conteos que no cierran) exige
+  *Lo revisé: importar igual* antes de habilitar el botón, y se avisa si viene de una app más nueva o con fecha
+  futura. La tabla suma Medidas, Antojos, Cafeína y Dolores cuando hay algo que mostrar. *Importar* valida el
   archivo clave por clave con el mismo parse/migración de cada store (`store.validate`), muestra ahora vs respaldo y
   reemplaza todo de una (si se llena la cuota a mitad, vuelve atrás). También desde el alta: *Tengo un respaldo*.
   Antes de reemplazar guarda lo actual en una bóveda IndexedDB (`src/core/storage/vault.ts`, fuera de la cuota de
