@@ -1,3 +1,4 @@
+import { clampSleepH, isSleepQ, type SleepQ } from '@/core/body/sleep';
 import { isIntensity, type Intensity } from '@/core/training/intensity';
 import { isJunk } from '@/core/food/junk';
 import { clampSteps } from '@/core/body/steps';
@@ -30,6 +31,8 @@ export interface DayLog {
   steps?: number;
   /** intensidad elegida para el día (sin valor = estándar) */
   intensity?: Intensity;
+  /** calidad del sueño de la noche anterior (1–5) */
+  sleepQ?: SleepQ;
 }
 
 /** Largo máximo de una excusa: corta, sin novela. */
@@ -70,6 +73,7 @@ export function parseDays(d: unknown): DaysState | null {
       ...(typeof r.note === 'string' && r.note.trim() ? { note: r.note.trim().slice(0, EXCUSE_MAX) } : {}),
       ...(num(r.steps) && r.steps > 0 ? { steps: clampSteps(r.steps) } : {}),
       ...(isIntensity(r.intensity) && r.intensity !== 'standard' ? { intensity: r.intensity } : {}),
+      ...(isSleepQ(r.sleepQ) ? { sleepQ: r.sleepQ } : {}),
     };
   }
   return out;
@@ -101,7 +105,13 @@ export const removeFood = (id: string, k: DayKey = dayKey()) =>
 export const eatenKcal = (d: DayLog) => d.food.reduce((a, f) => a + f.kcal, 0);
 
 export const addWater = (ml: number, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, waterMl: Math.max(0, Math.min(10_000, d.waterMl + ml)) }));
-export const setSleep = (h: number | null, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, sleepH: h === null ? null : Math.max(0, Math.min(16, h)) }));
+export const setSleep = (h: number | null, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, sleepH: h === null ? null : clampSleepH(h) }));
+/** Calidad de la noche (null la borra). */
+export const setSleepQ = (q: SleepQ | null, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => {
+    const { sleepQ: _old, ...rest } = d;
+    return q === null ? rest : { ...rest, sleepQ: q };
+  });
 export const setNote = (text: string, k: DayKey) =>
   updateDay(k, (d) => {
     const t = text.trim().slice(0, EXCUSE_MAX);

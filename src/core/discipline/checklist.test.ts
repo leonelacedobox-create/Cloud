@@ -9,6 +9,6 @@ describe('checklist', () => {
   it('ítems y estado', () => {
     const c = checklist({ waterMl: 3300, waterGoalMl: 3250, trained: true, deficitOk: false, sleepH: 6.5 });
     expect(c.map((x) => x.done)).toEqual([true, true, false, false]);
-    expect(c[3]!.detail).toBe('6.5 h');
+    expect(c[3]!.detail).toBe('6:30 h');
   });
 });

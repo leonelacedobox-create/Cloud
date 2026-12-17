@@ -36,6 +36,7 @@ interface DayLike {
   note?: string;
   steps?: number;
   intensity?: string;
+  sleepQ?: number;
 }
 
 /** Un día registrado en los dos: comidas sumadas por id, el agua y los pasos mayores, el sueño de cualquiera, marcas de ambos. */
@@ -51,6 +52,7 @@ export function mergeDay<D extends DayLike>(a: D, b: D): D {
     ...((a.note ?? b.note) ? { note: a.note ?? b.note } : {}),
     ...((a.steps ?? b.steps) ? { steps: Math.max(a.steps ?? 0, b.steps ?? 0) } : {}),
     ...((a.intensity ?? b.intensity) ? { intensity: a.intensity ?? b.intensity } : {}),
+    ...((a.sleepQ ?? b.sleepQ) ? { sleepQ: a.sleepQ ?? b.sleepQ } : {}),
   };
 }
 

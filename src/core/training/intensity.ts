@@ -1,3 +1,4 @@
+import { fmtSleepH } from '@/core/body/sleep';
 import { SETS_RANGE, type SetPlan } from '@/core/strength/sets';
 import type { LoadLevel } from './load';
 
@@ -29,7 +30,7 @@ export function intensityPlan(plan: SetPlan, i: Intensity): SetPlan {
 export function suggestIntensity(o: { level: LoadLevel; noRest: boolean; sleepH: number | null }): { i: Intensity; why: string } {
   if (o.level === 'overload') return { i: 'soft', why: 'Sobrecarga: la carga del mes pide bajar hoy.' };
   if (o.noRest) return { i: 'soft', why: '7 días sin bajar: hoy suave o te rompés.' };
-  if (o.sleepH !== null && o.sleepH < 6) return { i: 'soft', why: `Dormiste ${o.sleepH} h: hoy suave, mañana se recupera.` };
+  if (o.sleepH !== null && o.sleepH < 6) return { i: 'soft', why: `Dormiste ${fmtSleepH(o.sleepH)} h: hoy suave, mañana se recupera.` };
   if (o.level === 'low') return { i: 'assault', why: 'Venís aflojando: hoy se recupera terreno.' };
   if (o.level === 'caution') return { i: 'standard', why: 'Carga alta: lo planificado, sin extras.' };
   return { i: 'standard', why: 'Carga en zona: lo planificado.' };

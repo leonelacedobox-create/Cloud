@@ -9,6 +9,7 @@ import { DisciplineIndexCard } from '@/components/discipline/DisciplineIndexCard
 import { DebtCard } from '@/components/discipline/DebtCard';
 import { HeatmapCard } from '@/components/discipline/HeatmapCard';
 import { HydrationCard } from '@/components/discipline/HydrationCard';
+import { SleepCard } from '@/components/body/SleepCard';
 import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
 import { Screen } from '@/components/layout/Screen';
@@ -69,6 +70,7 @@ export function HudScreen() {
     scenario: () => !m.accomplished && <ScenarioCard m={m} />,
     budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),
     hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
+    sleep: () => <SleepCard />,
     steps: () => <StepsCard kg={m.currentKg} />,
     strength: () => <StrengthCard kg={m.currentKg} />,
     training: () => <TrainingCard kg={m.currentKg} />,

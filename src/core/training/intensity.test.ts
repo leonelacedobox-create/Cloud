@@ -20,7 +20,7 @@ describe('intensidad del día', () => {
   it('sugerencia según carga y sueño', () => {
     expect(suggestIntensity({ level: 'overload', noRest: false, sleepH: 8 }).i).toBe('soft');
     expect(suggestIntensity({ level: 'ok', noRest: true, sleepH: 8 }).i).toBe('soft');
-    expect(suggestIntensity({ level: 'ok', noRest: false, sleepH: 5 }).why).toMatch(/5 h/);
+    expect(suggestIntensity({ level: 'ok', noRest: false, sleepH: 5 }).why).toMatch(/5:00 h/);
     expect(suggestIntensity({ level: 'low', noRest: false, sleepH: null }).i).toBe('assault');
     expect(suggestIntensity({ level: 'ok', noRest: false, sleepH: 7 }).i).toBe('standard');
     expect(intensityWarning('assault', { level: 'overload', noRest: false, sleepH: 8 })).toMatch(/lesiones/);
@@ -36,7 +36,7 @@ describe('intensidad del día', () => {
   });
 
   it('el respaldo conserva la intensidad', () => {
-    const d = { food: [], waterMl: 0, sleepH: null, checks: {} };
+    const d: { food: never[]; waterMl: number; sleepH: null; checks: Record<string, boolean>; intensity?: string } = { food: [], waterMl: 0, sleepH: null, checks: {} };
     expect(mergeDay({ ...d }, { ...d, intensity: 'assault' }).intensity).toBe('assault');
     expect(mergeDay({ ...d, intensity: 'soft' }, { ...d, intensity: 'assault' }).intensity).toBe('soft');
   });
