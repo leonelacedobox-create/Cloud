@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.10 | Indicador de tendencia: flecha verde si bajaste, roja + alerta si subiste; variación último pesaje y 7 días |
 | 0.0.9 | Registro rápido de peso diario: botón + flotante, hoja inferior con ±0.1/±0.5, un pesaje por día, lista con variaciones y borrado en dos toques |
 | 0.0.8 | Mensajes dinámicos agresivos según estado (atrasado/adelantado/en línea/vencida/cumplida/irreal) con kg exactos y km equivalentes; curva ideal lineal |
 | 0.0.7 | HUD: barra de progreso brutalista inicial → actual → objetivo con % exacto, retroceso en rojo y meta en verde |
