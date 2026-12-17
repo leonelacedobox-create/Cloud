@@ -1,3 +1,4 @@
+import { isJunk } from '@/core/food/junk';
 import { STORAGE_KEYS } from '@/config/app';
 import { uid } from '@/core/id';
 import { createPersistedStore } from '@/core/storage/persisted';
@@ -11,6 +12,8 @@ export interface FoodEntry {
   p?: number; // proteína g
   c?: number; // carbohidratos g
   f?: number; // grasa g
+  /** chatarra: marca explícita (sin marca se deduce del nombre) */
+  junk?: boolean;
 }
 
 export interface DayLog {
@@ -40,6 +43,7 @@ function parseFood(v: unknown): FoodEntry | null {
   if (num(f.p)) out.p = f.p;
   if (num(f.c)) out.c = f.c;
   if (num(f.f)) out.f = f.f;
+  if (typeof f.junk === 'boolean') out.junk = f.junk;
   return out;
 }
 
@@ -96,4 +100,8 @@ export const setNote = (text: string, k: DayKey) =>
     const { note: _old, ...rest } = d;
     return t ? { ...rest, note: t } : rest;
   });
+export const setJunk = (id: string, junk: boolean, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => ({ ...d, food: d.food.map((f) => (f.id === id ? { ...f, junk } : f)) }));
+/** ¿Hubo chatarra ese día? */
+export const junkOn = (s: DaysState, k: DayKey) => getDay(s, k).food.some(isJunk);
 export const setCheck = (name: string, v: boolean, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, checks: { ...d.checks, [name]: v } }));

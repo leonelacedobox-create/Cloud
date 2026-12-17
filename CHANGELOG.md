@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.18 | Contador de días limpios: días seguidos con comida registrada, sin pasarse del límite y sin chatarra (récord y total); la chatarra se detecta por el nombre (pizza, hamburguesa, gaseosa, alfajor…) y se puede marcar o desmarcar en cada comida; nuevo módulo del HUD |
 | 0.0.17 | Historial de metas intermedias: hitos cada 2 o 3 kg (elegible) desde el peso inicial hasta la meta, con la fecha en que se cruzó cada uno y los días que llevó; aviso al cruzar un hito al registrar el peso; tarjeta en Peso con el próximo hito y lo que falta |
 | 0.0.16 | Tarjeta de estado fija en el HUD: peso actual con el cambio contra el pesaje anterior, kg que faltan con el % hecho y ritmo semanal exigido contra el real (rojo si el plan exige más de 1 kg por semana o si vas por debajo) |
 | 0.0.15 | Modo Sin piedad (Ajustes → Reglas de disciplina): el HUD queda en órdenes de una línea por urgencia (pesate, pagá km, corré, tomá, deuda, zona roja) y una grilla de números crudos; sin frases ni gráficos, sólo la excusa pendiente y el semáforo |

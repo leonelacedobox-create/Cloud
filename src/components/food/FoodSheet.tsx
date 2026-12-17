@@ -8,7 +8,8 @@ import { FOOD_PRESETS, type FoodPreset } from '@/core/food/presets';
 import { parseDecimal } from '@/core/format/number';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
-import { addFood, daysStore, eatenKcal, getDay, removeFood, type FoodEntry } from '@/state/days';
+import { addFood, daysStore, eatenKcal, getDay, removeFood, setJunk, type FoodEntry } from '@/state/days';
+import { isJunk, looksJunk } from '@/core/food/junk';
 import { addShortcut, recentFoods, removeShortcut, shortcutsStore } from '@/state/foods';
 import { MacroBars } from './MacroBars';
 
@@ -126,8 +127,11 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
   );
 }
 
+const dayKeyOf = (ts: number) => dayKey(new Date(ts));
+
 function FoodRow({ f }: { f: FoodEntry }) {
   const [armed, setArmed] = useState(false);
+  const junk = isJunk(f);
   return (
     <li className="flex min-h-12 items-center gap-3 border-b border-line py-1.5 last:border-b-0">
       <span className="w-11 shrink-0 text-[0.625rem] tabular-nums text-dim">{hhmm(f.ts)}</span>
@@ -136,6 +140,15 @@ function FoodRow({ f }: { f: FoodEntry }) {
         {macroLine(f) && <span className="block text-[0.625rem] tabular-nums text-dim">{macroLine(f)}</span>}
       </span>
       <span className="shrink-0 text-sm font-bold tabular-nums">{f.kcal}</span>
+      <button
+        type="button"
+        aria-pressed={junk}
+        aria-label={`Chatarra: ${f.label ?? 'ingesta'}`}
+        onClick={() => setJunk(f.id, !junk, dayKeyOf(f.ts))}
+        className={`flex h-10 shrink-0 items-center justify-center border px-1.5 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${junk ? 'border-alert bg-alert/15 text-alert' : 'border-line text-mute'}`}
+      >
+        Chat.
+      </button>
       <button
         type="button"
         aria-label={armed ? 'Confirmar borrado' : `Borrar ${f.label ?? 'ingesta'}`}
@@ -158,7 +171,9 @@ function ManualForm({ onSaved }: { onSaved: (e: { id: string; label: string; kca
   const [c, setC] = useState('');
   const [f, setF] = useState('');
   const [keep, setKeep] = useState(false);
+  const [junk, setJunkFlag] = useState<boolean | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const junkOn = junk ?? looksJunk(label);
 
   const n = (s: string) => (s.trim() === '' ? null : parseDecimal(s));
   const bad = [kcal, p, c, f].some((s) => s.trim() !== '' && parseDecimal(s) === null);
@@ -170,7 +185,7 @@ function ManualForm({ onSaved }: { onSaved: (e: { id: string; label: string; kca
     if (bad) return setErr('Números inválidos.');
     const r = validateFood({ label, kcal: kc, p: n(p), c: n(c), f: n(f) });
     if (!r.ok) return setErr(r.error);
-    const id = addFood(r.value);
+    const id = addFood({ ...r.value, ...(junkOn !== looksJunk(r.value.label) ? { junk: junkOn } : {}) });
     if (keep && r.value.label) addShortcut(r.value);
     onSaved({ id, label: r.value.label ?? 'Ingesta', kcal: r.value.kcal });
     setLabel('');
@@ -179,6 +194,7 @@ function ManualForm({ onSaved }: { onSaved: (e: { id: string; label: string; kca
     setC('');
     setF('');
     setKeep(false);
+    setJunkFlag(null);
     setErr(null);
   };
   const clear = () => setErr(null);
@@ -215,6 +231,7 @@ function ManualForm({ onSaved }: { onSaved: (e: { id: string; label: string; kca
           Según macros: {Math.round(fromMacros)} kcal{mismatch ? ' · no coincide con lo cargado' : kc === null ? ' · se usará este valor' : ''}
         </p>
       )}
+      <Toggle label="Chatarra" hint="Corta la racha de días limpios" on={junkOn} onChange={setJunkFlag} />
       <Toggle
         label="Guardar como atajo"
         hint={label.trim() ? 'Aparece arriba para cargarlo en 1 toque' : 'Requiere nombre'}

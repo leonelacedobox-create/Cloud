@@ -15,6 +15,7 @@ export const HUD_MODULES = [
   { id: 'checklist', label: 'Checklist diario' },
   { id: 'streak', label: 'Racha' },
   { id: 'dindex', label: 'Índice de disciplina' },
+  { id: 'clean', label: 'Días limpios' },
   { id: 'challenges', label: 'Desafíos semanales' },
   { id: 'heatmap', label: 'Calendario de disciplina' },
   { id: 'debt', label: 'KM de deuda', locked: true },

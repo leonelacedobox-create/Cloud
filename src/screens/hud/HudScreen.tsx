@@ -26,6 +26,7 @@ import { ProjectionCard } from '@/components/mission/ProjectionCard';
 import { MissionLights } from '@/components/mission/MissionLights';
 import { NoMercyHud } from '@/components/mission/NoMercyHud';
 import { StatusCard } from '@/components/mission/StatusCard';
+import { CleanDaysCard } from '@/components/discipline/CleanDaysCard';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -62,6 +63,7 @@ export function HudScreen() {
     checklist: () => <ChecklistCard />,
     streak: () => <StreakCard />,
     dindex: () => <DisciplineIndexCard />,
+    clean: () => <CleanDaysCard />,
     challenges: () => <ChallengesCard />,
     heatmap: () => <HeatmapCard />,
     debt: () => <DebtCard />,
