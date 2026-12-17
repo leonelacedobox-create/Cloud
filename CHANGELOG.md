@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.90 | Carrera larga: guardado anti-cierre 9× más chico (1,2 MB → 137 KB a las 2 h), mapa que sigue sin perseguir y marcador en SVG (−37 % de hilo principal en la hora 2) |
 | 0.0.89 | Almacenamiento: medidor contra el límite más estricto (5 MB), aviso al 60/85 %, compactar rutas de más de 6 meses (−474 KB con 1000 carreras) |
 | 0.0.88 | Fotos en WebP cuando el navegador lo codifica (menos de la mitad que JPEG) con tope de bytes por foto: baja calidad y después tamaño |
 | 0.0.87 | Prueba de estrés con 1000 carreras GPS y 1000 días (3,5 MB): pesajes paginados de a 30, análisis precargado; generador y medidor en scripts/stress |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addFix, initialRun, pauseRun, startRun } from './engine';
-import { gpsQuality, restoreActive, serializeActive } from './persist';
+import { gpsQuality, packPoints, restoreActive, serializeActive, unpackPoints } from './persist';
 import { straightRun } from './sim';
 
 const BA = { lat: -34.6, lon: -58.4 };
@@ -23,6 +23,39 @@ describe('recuperación de carrera', () => {
     expect(restoreActive('{roto', 0)).toBeNull();
     expect(restoreActive(serializeActive(initialRun(), 0), 0)).toBeNull();
     expect(restoreActive(null, 0)).toBeNull();
+  });
+  it('los puntos van compactos y vuelven con 0,1 m / 1 ms de precisión', () => {
+    const t0 = 1_766_000_000_000;
+    let s = startRun(initialRun(), t0);
+    for (const f of straightRun(BA, t0, 3.1, 1800)) s = addFix(s, { ...f, lat: f.lat + Math.sin(f.t) * 1e-5 });
+    s = pauseRun(s, t0 + 1_800_000);
+    const raw = serializeActive(s, t0 + 1_800_000);
+    const old = JSON.stringify({ ...s, anchor: null, savedAt: t0 + 1_800_000 });
+    expect(raw.length).toBeLessThan(old.length / 6);
+    expect(raw).not.toContain('"points"');
+    const r = restoreActive(raw, t0 + 1_900_000)!;
+    expect(r.points).toHaveLength(s.points.length);
+    r.points.forEach((p, i) => {
+      const q = s.points[i]!;
+      expect(Math.abs(p.lat - q.lat)).toBeLessThan(6e-7);
+      expect(Math.abs(p.lon - q.lon)).toBeLessThan(6e-7);
+      expect(p.t).toBe(q.t);
+      expect(p.e).toBe(q.e);
+      expect(Math.abs(p.d - q.d)).toBeLessThanOrEqual(0.05 + 1e-9);
+      expect(p.s).toBe(q.s);
+    });
+    expect(r.distanceM).toBe(s.distanceM);
+  });
+  it('recupera el formato viejo (puntos en JSON) y tramos después de pausas', () => {
+    let s = startRun(initialRun(), 0);
+    for (const f of straightRun(BA, 0, 3, 60)) s = addFix(s, f);
+    const old = JSON.stringify({ ...s, anchor: null, savedAt: 60_000 });
+    expect(restoreActive(old, 70_000)!.points).toEqual(s.points);
+    const pts = [
+      { lat: -34.6, lon: -58.4, t: 5, e: 0, d: 0, s: 0 },
+      { lat: -34.60001, lon: -58.40002, t: 43_200_000, e: 43_199_000, d: 99_999.9, s: 3 },
+    ];
+    expect(unpackPoints(packPoints(pts, 0), 0)).toEqual(pts);
   });
   it('calidad GPS', () => {
     let s = startRun(initialRun(), 0);

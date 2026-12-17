@@ -7,6 +7,7 @@ import { GoalPicker } from '@/components/run/GoalPicker';
 import { IntervalHud } from '@/components/run/IntervalHud';
 import { IntervalPicker } from '@/components/run/IntervalPicker';
 import { elapsedMs } from '@/core/run/engine';
+import type { IntervalCfg } from '@/core/run/intervals';
 import { useNow } from '@/core/time/useNow';
 import { useWakeLock, type WakeState } from '@/core/device/wakeLock';
 import { GpsSignal } from '@/components/run/GpsSignal';
@@ -139,17 +140,23 @@ function PreRunOptions() {
   );
 }
 
+/** Reloj de 250 ms sólo para los intervalos: si no hay, la vista en carrera no se redibuja 4 veces por segundo. */
+function LiveIntervals({ cfg }: { cfg: IntervalCfg }) {
+  const s = useReadable(runStore);
+  const now = useNow(250).getTime();
+  return <IntervalHud cfg={cfg} elapsedMs={elapsedMs(s, now)} />;
+}
+
 /** Vista en carrera: sin scroll. Números arriba, mapa flexible, controles al pulgar. */
 function LiveLayout() {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
   const { mapInRun, survival } = useStore(settingsStore);
-  const now = useNow(250).getTime();
   const wake = useWakeLock(survival);
 
   return (
     <div className="flex h-full flex-col gap-3 p-3">
-      {s.intervals && <IntervalHud cfg={s.intervals} elapsedMs={elapsedMs(s, now)} />}
+      {s.intervals && <LiveIntervals cfg={s.intervals} />}
       <LiveRunHud compact={!!s.intervals} />
       <div className="relative min-h-0 flex-1">
         {mapInRun ? (

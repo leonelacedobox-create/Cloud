@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, currentPace, elapsedMs } from '@/core/run/engine';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
@@ -30,7 +31,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const el = elapsedMs(s, now);
   const paused = s.status === 'paused';
   const kg = useMission()?.currentKg ?? 80;
-  const kcal = kcalFromTrack(s.points, kg);
+  const kcal = useMemo(() => kcalFromTrack(s.points, kg), [s.points, kg]); // recorre toda la ruta: no en cada tic del reloj
   const recovered = useReadable(recoveredStore);
   const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30);
 

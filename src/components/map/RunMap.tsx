@@ -20,6 +20,8 @@ interface Props {
 const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>';
 
+const liveRedrawMs = (n: number) => Math.max(3000, n * 2);
+
 /** Mapa negro con la ruta trazada en verde neón. Leaflet directo, sin wrappers. */
 export default function RunMap({ points, position = null, live = false, className = 'h-72', color = '#00ff66', targetPaceS = null }: Props) {
   const el = useRef<HTMLDivElement>(null);
@@ -27,6 +29,7 @@ export default function RunMap({ points, position = null, live = false, classNam
   const routes = useRef<L.LayerGroup | null>(null);
   const marker = useRef<L.CircleMarker | null>(null);
   const [follow, setFollow] = useState(live);
+  const centered = useRef(false);
 
   useEffect(() => {
     if (!el.current) return;
@@ -43,7 +46,8 @@ export default function RunMap({ points, position = null, live = false, classNam
     };
   }, []);
 
-  // Ahorro de batería: en vivo se redibuja la ruta como mucho cada 3 s y nunca con la app oculta.
+  // Ahorro de batería: en vivo la ruta se redibuja cada 3 s (o 2 ms por punto en carreras largas: ~11 s en la hora 2,
+  // donde redibujarla entera es lo que más crece) y nunca con la app oculta. El marcador sí sigue cada lectura.
   const lastDraw = useRef(0);
   useEffect(() => {
     const m = map.current;
@@ -51,7 +55,7 @@ export default function RunMap({ points, position = null, live = false, classNam
     if (!m || !g) return;
     if (live) {
       const now = performance.now();
-      if (document.visibilityState === 'hidden' || (now - lastDraw.current < 3000 && points.length > 2)) return;
+      if (document.visibilityState === 'hidden' || (now - lastDraw.current < liveRedrawMs(points.length) && points.length > 2)) return;
       lastDraw.current = now;
     }
     g.clearLayers();
@@ -76,10 +80,24 @@ export default function RunMap({ points, position = null, live = false, classNam
     if (!target) return;
     const ll: [number, number] = [target.lat, target.lon];
     if (!marker.current) {
-      marker.current = L.circleMarker(ll, { radius: 8, color: '#000', weight: 3, fillColor: '#ff2a2a', fillOpacity: 1 }).addTo(m);
+      // Renderer propio (SVG): moverlo cada segundo no obliga a repintar la ruta del canvas.
+      marker.current = L.circleMarker(ll, { radius: 8, color: '#000', weight: 3, fillColor: '#ff2a2a', fillOpacity: 1, renderer: L.svg({ padding: 0.1 }) }).addTo(m);
       m.setView(ll, 17);
+      centered.current = true;
     } else marker.current.setLatLng(ll);
-    if (follow) m.panTo(ll, { animate: true });
+    if (!follow) {
+      centered.current = false;
+      return;
+    }
+    // «Centrar» recién tocado: al medio. Después, seguir sin perseguir: el mapa sólo se mueve cuando el corredor sale del
+    // 40 % central. Centrar en cada lectura animaba y redibujaba toda la ruta una vez por segundo (la mitad del gasto).
+    if (!centered.current) {
+      m.panTo(ll, { animate: true });
+      centered.current = true;
+      return;
+    }
+    const sz = m.getSize();
+    m.panInside(ll, { padding: [sz.x * 0.3, sz.y * 0.3], animate: true });
   }, [position, points, live, follow]);
 
   return (

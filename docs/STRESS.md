@@ -80,3 +80,28 @@ no cambian. No corre durante una carrera.
 | Km totales / mejor 1K | 8577,346 / 4:20 | iguales |
 
 El detalle de una carrera compactada dibuja la ruta con sus colores de ritmo (verificado en el canvas del mapa).
+
+## Carrera larga (0.0.90)
+
+2 h de GPS a 1 lectura/s (`scripts/stress/longrun.cjs`, con 1000 carreras ya guardadas, CPU ×4): GPS falso y reloj
+adelantado, cierre forzado a la mitad del camino, recuperación y guardado. Resultado: 5658 puntos, 21,51 km. Tras el
+cierre vuelve en pausa con 2:00:04 y se guarda con 21 parciales. El heap pasa de 7,8 a 10 MB, sin fugas.
+
+| | 0.0.89 | 0.0.90 |
+|---|---|---|
+| Guardado anti-cierre a las 2 h (`dos:activeRun`) | 1225 KB | 137 KB |
+| Serializarlo (cada 15 s) | 4,0 ms | 1,8 ms |
+| Hilo principal ocupado, minuto 5 (ms por segundo, CPU ×4) | 150 | 98 |
+| Hilo principal ocupado, hora 2 | 181 | 114 |
+| Mismo, con el mapa apagado | 92 | 62 |
+
+- **Guardado anti-cierre compacto:** los puntos van en polyline delta: lat/lon a 0,1 m, tiempos en ms y distancia
+  en dm, unos 13 caracteres por punto en vez de 110. Con 1000 carreras ocupando 69 %, el formato viejo llevaba el
+  total a 93 % en plena carrera, y en Safari ese guardado podía fallar justo cuando más falta hacía. Lee también el
+  formato anterior.
+- **El mapa sigue sin perseguir:** sólo se desplaza cuando el corredor sale del 40 % central. Antes centraba con
+  animación en cada lectura y repintaba toda la ruta.
+- **El marcador tiene renderer propio (SVG):** moverlo una vez por segundo ya no repinta el canvas de la ruta.
+- **La ruta en vivo se redibuja cada 3 s, o cada 2 ms por punto en carreras largas** (unos 11 s en la hora 2).
+- **El reloj de 250 ms sólo corre con intervalos:** antes redibujaba toda la vista en carrera 4 veces por segundo.
+  Las calorías se memorizan: recorren la ruta entera.
