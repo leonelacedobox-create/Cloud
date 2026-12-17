@@ -10,6 +10,8 @@ import { daysStore, eatenKcal, getDay, type DaysState } from './days';
 import { activityOn } from './exercise';
 import { profileStore, type Profile } from './profile';
 import { runsStore } from './runs';
+import { strengthStore } from './strength';
+import type { StrengthSet } from '@/core/strength/strength';
 import { weightAt, weightsStore, type WeightEntry } from './weights';
 
 export interface Sources {
@@ -17,6 +19,7 @@ export interface Sources {
   weights: readonly WeightEntry[];
   days: DaysState;
   runs: readonly RunRecord[];
+  strength?: readonly StrengthSet[];
 }
 
 /** Hechos de un día a partir de todos los registros. */
@@ -24,7 +27,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
   const { profile } = src;
   const bodyKg = weightAt(src.weights, day, profile.startWeight);
   const log = getDay(src.days, day);
-  const act = activityOn(day, src.runs);
+  const act = activityOn(day, src.runs, src.strength);
   const limit = profile.bio
     ? Math.round(dailyBudget(bodyKg, profile.bio, computePlan(bodyKg, profile.targetWeight, profile.deadline, day).dailyDeficitKcal, new Date(`${day}T12:00:00`)).dailyLimit)
     : null;
@@ -36,7 +39,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
     burned: Math.round(act.kcal),
     kmRun: act.km,
     minutesTrained: act.minutes,
-    strengthSessions: 0,
+    strengthSessions: act.strength.valid ? 1 : 0,
     stepsChecked: !!log.checks.steps,
     bodyKg,
   };
@@ -83,7 +86,7 @@ export function closeLedger(src: Sources, ledger: Record<DayKey, DayVerdict>, to
 export function syncLedger(today: DayKey = dayKey()) {
   const profile = profileStore.get();
   if (!profile) return;
-  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get() };
+  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get(), strength: strengthStore.get() };
   const cur = ledgerStore.get();
   const next = closeLedger(src, cur, today);
   if (JSON.stringify(next) !== JSON.stringify(cur)) ledgerStore.set(next);
@@ -95,9 +98,10 @@ export function useDiscipline(today: DayKey = dayKey()) {
   const weights = useStore(weightsStore);
   const days = useStore(daysStore);
   const runs = useStore(runsStore);
+  const strength = useStore(strengthStore);
   const ledger = useStore(ledgerStore);
   if (!profile) return null;
-  const src = { profile, weights, days, runs };
+  const src = { profile, weights, days, runs, strength };
   const todayVerdict = evaluateDay(factsFor(today, src));
   const streak = computeStreak(ledger, today, todayVerdict, missionStartDay(profile));
   const yesterday = ledger[addDays(today, -1)] ?? null;

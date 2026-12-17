@@ -15,6 +15,7 @@ import { TrendIndicator } from '@/components/mission/TrendIndicator';
 import { WeightProgressBar } from '@/components/mission/WeightProgressBar';
 import { missionStartDay } from '@/state/ledger';
 import { useMission } from '@/state/mission';
+import { StrengthCard } from '@/components/strength/StrengthCard';
 
 /**
  * HUD principal. Orden por urgencia: mensaje → tiempo → progreso → hoy.
@@ -32,6 +33,7 @@ export function HudScreen() {
       <DeviationCard m={m} />
       {m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />}
       <HydrationCard fallbackKg={m.currentKg} />
+      <StrengthCard kg={m.currentKg} />
       <ChecklistCard />
       <StreakCard />
       <HeatmapCard />

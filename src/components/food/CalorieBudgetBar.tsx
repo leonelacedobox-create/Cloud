@@ -69,9 +69,15 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         <MacroBars totals={sumMacros(log.food)} targets={targets} />
       </div>
 
-      <p className={`mt-3 text-[10px] uppercase tracking-[0.15em] ${act.runs ? 'text-ok' : 'text-alert'}`}>
-        {act.runs
-          ? `Hoy: ${act.km.toFixed(2)} km · ${act.runs} sesión${act.runs > 1 ? 'es' : ''} · +${Math.round(act.kcal)} kcal`
+      <p className={`mt-3 text-[10px] uppercase tracking-[0.15em] ${act.runs || act.strength.sets ? 'text-ok' : 'text-alert'}`}>
+        {act.runs || act.strength.sets
+          ? [
+              act.runs ? `Hoy: ${act.km.toFixed(2)} km · ${act.runs} carrera${act.runs > 1 ? 's' : ''}` : 'Hoy: 0 km',
+              act.strength.sets ? `fuerza +${Math.round(act.strength.kcal)} kcal` : null,
+              `total +${Math.round(act.kcal)} kcal`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
           : 'Hoy: 0 km. El presupuesto no se amplía solo.'}
       </p>
       {b.over && (

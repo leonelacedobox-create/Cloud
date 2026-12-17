@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.46 | Módulo de fuerza: flexiones, abdominales, sentadillas (contador gigante a pulgar, +5/+10) y plancha (cronómetro con objetivo 30–120 s y pitido); descanso de 60 s entre series; kcal por MET al presupuesto; ≥100 reps equivalentes cuenta como día entrenado en racha y checklist |
 | 0.0.45 | Récords personales: mejor 1K, mejor 5K, distancia máxima, ritmo medio (≥3 km) y mejor semana de pérdida; tocar abre la carrera, badge de récord vigente en el detalle y banner ★ NUEVO RÉCORD con la mejora al terminar una carrera |
 | 0.0.44 | Rangos tácticos (Recluta → Soldado → Cabo → Sargento → Ejecutor → Comando → Máquina → Leyenda) que exigen kg perdidos Y km corridos; insignia con chevrones/estrellas, barras al próximo rango con el eje que te frena; recuperar peso degrada |
 | 0.0.43 | Calendario de disciplina tipo contribuciones (16 semanas, lunes→domingo): negro sin datos, verde cumplido (intenso con ≥5 km), rojo fallado (intenso con 2+ motivos), hoy en ámbar; efectividad y detalle del día al tocar (kcal, km, motivos y deuda) |

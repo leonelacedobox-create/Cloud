@@ -19,4 +19,5 @@ export const STORAGE_KEYS = {
   activeRun: `${STORAGE_PREFIX}activeRun`,
   ledger: `${STORAGE_PREFIX}ledger`,
   foods: `${STORAGE_PREFIX}foods`,
+  strength: `${STORAGE_PREFIX}strength`,
 } as const;
