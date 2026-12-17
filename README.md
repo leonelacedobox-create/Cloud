@@ -1,6 +1,9 @@
 # DEFICIT//OS
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
+
+**Estado: 0.0.99, candidata a 0.1.0.** Verificada en el laboratorio; falta la prueba en teléfonos reales
+([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
 
 ## Comandos

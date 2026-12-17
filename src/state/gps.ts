@@ -34,6 +34,11 @@ export const statusFor = (f: GeoFix): GpsStatus => (f.acc <= GOOD_ACCURACY_M ? '
 export const STALL_MS = 25_000;
 export const WATCHDOG_EVERY_MS = 5_000;
 let lastRx = 0;
+/**
+ * Hubo al menos una lectura desde que se encendió. Antes de la primera no se rearma: un arranque en frío puede
+ * tardar más de 25 s en fijar y el diálogo de permiso puede seguir abierto; reiniciar ahí sólo lo demoraría.
+ */
+let delivered = false;
 let watchdog: ReturnType<typeof setInterval> | null = null;
 /** Rearmados en esta sesión (diagnóstico y tests). */
 export let gpsRestarts = 0;
@@ -43,6 +48,7 @@ function startWatch() {
   stop = watchGps(
     (f) => {
       lastRx = Date.now();
+      delivered = true;
       gpsStore.set((s) => ({ status: statusFor(f), last: f, fixes: s.fixes + 1, error: null }));
       fixListeners.forEach((l) => l(f));
     },
@@ -55,9 +61,12 @@ function startWatch() {
   );
 }
 
-/** Rearma si está trabado. Nunca con el permiso denegado (no se insiste) ni con la app oculta (ahí no hay lecturas). */
+/**
+ * Rearma si está trabado. Nunca antes de la primera lectura, con el permiso denegado (no se insiste) ni con la app
+ * oculta (ahí no hay lecturas).
+ */
 export function checkStall(now = Date.now()): boolean {
-  if (!stop || gpsStore.get().status === 'denied') return false;
+  if (!stop || !delivered || gpsStore.get().status === 'denied') return false;
   if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
   if (now - lastRx < STALL_MS) return false;
   stop();
@@ -90,6 +99,7 @@ export function acquireGps(): () => void {
       gpsStore.set((s) => ({ ...s, status: sup }));
     } else {
       gpsStore.set((s) => ({ ...s, status: s.last ? s.status : 'acquiring', error: null }));
+      delivered = false;
       startWatch();
       watchdog = setInterval(() => checkStall(), WATCHDOG_EVERY_MS);
       document.addEventListener('visibilitychange', onVisible);

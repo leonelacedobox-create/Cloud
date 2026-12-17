@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.99 | Candidata a 0.1.0: el perro guardián del GPS ya no reinicia la búsqueda antes de la primera lectura (arranque en frío o diálogo de permiso abierto); revisión final del congelamiento, npm audit 0, estado y checklist de teléfono real en README |
 | 0.0.98 | Preparación de 0.1.0: CI y deploy a GitHub Pages (verificado en subcarpeta y sin conexión), checklist de prueba en teléfono real (docs/RELEASE-0.1.0.md); el CSS ya no depende de la documentación (build idéntico) y fuera del repo el tsbuildinfo |
 | 0.0.97 | Sin GPS: no se puede iniciar una carrera que sumaría 0 km (quedan manual e intervalos), «Reintentar GPS» sin recargar y pasos para iPhone/Android |
 | 0.0.96 | Congelamiento de código. GPS móvil: hora del GPS desfasada ya no rompe ritmo ni enciende «sin señal»; perro guardián rearma el GPS si deja de entregar lecturas |

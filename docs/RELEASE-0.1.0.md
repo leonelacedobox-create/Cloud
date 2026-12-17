@@ -1,6 +1,6 @@
 # Publicación 0.1.0
 
-Congelamiento de código desde 0.0.96: sólo entran correcciones. Esta lista dice qué está verificado en el
+**Estado: 0.0.99, candidata.** Congelamiento de código desde 0.0.96: sólo entran correcciones. Esta lista dice qué está verificado en el
 laboratorio (Chromium + Playwright con teléfonos emulados) y qué sólo se puede confirmar con un teléfono en la mano.
 
 ## Publicar

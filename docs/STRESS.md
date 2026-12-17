@@ -216,3 +216,15 @@ el CSS publicado (`contents: read` del YAML generaba `.contents`). Ahora sólo l
 Regresión completa sobre el build de producción, sin fallas: importar, deshacer, combinar, copias automáticas,
 frases, accesos del HUD, módulos, escala, toque en gráficos, axe (0), carrera con GPS emulado, GPS desfasado y
 trabado, GPS denegado, almacenamiento lleno, medianoche, modo sin conexión y actualización del service worker.
+
+## Candidata a 0.1.0 (0.0.99)
+
+Revisión final del código del congelamiento (0.0.96–0.0.98), `npm audit` sin vulnerabilidades y sin restos de
+depuración. Una falla encontrada y corregida:
+
+| Falla | Qué pasaba | Arreglo | Verificado |
+|---|---|---|---|
+| El perro guardián del GPS (0.0.96) rearmaba antes de la primera lectura | En un arranque en frío (el primer fix puede tardar más de 25 s) o con el diálogo de permiso abierto, reiniciaba la búsqueda cada 25 s y podía demorar o impedir que fije | Sólo rearma una escucha que ya entregó lecturas en esta sesión | Test: 90 s sin primera lectura → 0 rearmes (antes 3). Navegador con reloj simulado: 90 s en frío → 1 sola escucha; primera lectura y 40 s trabado → rearma |
+
+Las lecturas con hora anterior al último punto ya se descartaban (`stale`): si la hora del GPS cruza el umbral de
+30 s, no se suma ni tiempo ni distancia falsa.

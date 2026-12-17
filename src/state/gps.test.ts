@@ -36,11 +36,13 @@ describe('perro guardián del GPS', async () => {
   });
   const pos = (t: number) => ({ coords: { latitude: -34.6, longitude: -58.4, accuracy: 6, altitude: null, speed: null }, timestamp: t });
 
-  it('rearma watchPosition tras 25 s sin lecturas con la app visible; no con la app oculta ni con permiso denegado', async () => {
+  it('rearma watchPosition tras 25 s sin lecturas con la app visible; no antes de la primera, con la app oculta ni con permiso denegado', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(1_766_000_000_000);
     const gps = await import('./gps');
     const release = gps.acquireGps();
+    expect(watches).toBe(1);
+    vi.advanceTimersByTime(90_000); // sin primera lectura (arranque en frío, diálogo de permiso abierto): no se toca
     expect(watches).toBe(1);
     deliver!(pos(Date.now()));
     vi.advanceTimersByTime(20_000);
