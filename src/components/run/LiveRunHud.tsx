@@ -17,6 +17,7 @@ import { useMission } from '@/state/mission';
 import { recoveredStore, runStore } from '@/state/run';
 import { fmtDelta, ghostDeltaS } from '@/core/run/ghost';
 import { GoalProgressBar } from './GoalProgressBar';
+import { VsLastLine } from './VsLastLine';
 import { SignalBars } from './GpsSignal';
 
 function Big({ label, value, unit, tone = 'text-ink', size, sub, attrs }: { label: string; value: string; unit?: string; tone?: string; size: string; sub?: ReactNode; attrs?: Record<string, string> }) {
@@ -118,6 +119,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         />
       </div>
       {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
+      {!s.intervals && <VsLastLine distanceM={s.distanceM} elapsedMs={el} />}
       <div className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-2">
         <Big label="Prom." value={fmtSpeed(avg, unit)} size="text-xl" />
         <Big

@@ -64,6 +64,8 @@ export interface Settings {
   speedUnit: SpeedUnit;
   /** bloqueo anti-toques automático al largar */
   autoLock: boolean;
+  /** comparación en vivo contra la carrera anterior */
+  vsLast: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -96,6 +98,7 @@ export const DEFAULT_SETTINGS: Settings = {
   countdown: true,
   speedUnit: 'pace',
   autoLock: false,
+  vsLast: true,
 };
 
 export const settingsStore = createPersistedStore<Settings>({

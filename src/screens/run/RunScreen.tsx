@@ -165,6 +165,12 @@ function PreRunOptions() {
         onChange={(v) => setSetting('speedUnit', v ? 'kmh' : 'pace')}
       />
       <Toggle
+        label="Comparar con la carrera anterior"
+        hint="En vivo: segundos adelante o atrás de tu última carrera a la misma distancia"
+        on={st.vsLast}
+        onChange={(v) => setSetting('vsLast', v)}
+      />
+      <Toggle
         label="Bloqueo automático"
         hint="Al iniciar, la pantalla ignora toques; se libera manteniendo apretado 1,5 s"
         on={st.autoLock}

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.32 | Comparación en vivo contra la carrera anterior: en carrera, segundos adelante (verde) o atrás (rojo) de tu última carrera GPS a la misma distancia (interpolada sobre su ruta guardada), y al pasar su distancia total, cuántos km de más llevás; se apaga en las opciones de sesión |
 | 0.0.31 | Calorías por tramo minuto a minuto: gráfico de barras de kcal por minuto (agrupa de a N en carreras de más de una hora) con promedio punteado, pico, tramos 30 % bajo el promedio en rojo («Aflojaste»), el minuto final parcial en gris, detalle al tocar y vista de tabla; en el informe y en el historial |
 | 0.0.30 | Marcador de vueltas manual: botón «+ Vuelta» en carrera (un doble toque no cuenta dos) con el tiempo de la vuelta en curso, pitido, vibración y voz con tiempo y ritmo de cada vuelta; tabla de vueltas con la mejor resaltada en el informe y en el historial, y la carrera en curso las conserva tras un cierre. Vista en carrera reordenada: vuelta y bloqueo en su propia fila y, en pantallas bajas (≤700 px), sin mapa y con controles compactos para que nada se pise |
 | 0.0.29 | Bloqueo anti-toques en carrera: botón Bloquear (y opción de bloqueo automático al largar) que tapa toda la pantalla con los números a la vista; pausar, finalizar, mapa y pestañas quedan sin efecto hasta mantener Desbloquear 1,5 s; se libera solo al terminar la carrera |
