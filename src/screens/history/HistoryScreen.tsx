@@ -5,6 +5,8 @@ import { Screen } from '@/components/layout/Screen';
 import { RecordsCard } from '@/components/records/RecordsCard';
 import { PaceChart } from '@/components/charts/PaceChart';
 import { PaceWeightChart } from '@/components/charts/PaceWeightChart';
+import { WeeklyVolumeChart } from '@/components/charts/WeeklyVolumeChart';
+import { dayKey } from '@/core/time/dates';
 import { profileStore } from '@/state/profile';
 import { useBackClose } from '@/core/device/useBackClose';
 import { useStore } from '@/core/storage/persisted';
@@ -22,6 +24,7 @@ export function HistoryScreen() {
   return (
     <Screen title="Historial">
       <RecordsCard onOpen={setOpenId} />
+      {profile && <WeeklyVolumeChart runs={runs} since={dayKey(new Date(profile.startDate))} />}
       <PaceChart runs={runs} onOpen={setOpenId} />
       {profile && <PaceWeightChart runs={runs} targetKg={profile.targetWeight} onOpen={setOpenId} />}
       <RunList runs={runs} onOpen={setOpenId} />

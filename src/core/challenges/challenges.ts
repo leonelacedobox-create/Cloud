@@ -39,10 +39,13 @@ export function hash(s: string): number {
   return h >>> 0;
 }
 
+/** Meta semanal de km: +15 % sobre el promedio de las 4 semanas previas, mínimo 10. */
+export const kmTarget = (avgWeeklyKm: number): number => Math.max(10, Math.round(avgWeeklyKm * 1.15));
+
 function make(kind: ChallengeKind, h: ChallengeHistory): Challenge {
   switch (kind) {
     case 'km': {
-      const t = Math.max(10, Math.round(h.avgWeeklyKm * 1.15));
+      const t = kmTarget(h.avgWeeklyKm);
       return { kind, target: t, title: `Correr ${t} km en la semana`, unit: 'km' };
     }
     case 'deficitDays':
