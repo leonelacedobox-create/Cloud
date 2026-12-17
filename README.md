@@ -96,6 +96,11 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Funciones congeladas** (C2 v0.0.96): hasta la 1.0.0 solo entran arreglos de errores, rendimiento, accesibilidad,
+  textos y seguridad. El inventario cerrado de la 1.0 y lo que queda para después están en
+  [`docs/FREEZE-1.0.md`](docs/FREEZE-1.0.md). `src/config/freeze.test.ts` vigila el contrato de datos: claves y versión
+  de los 21 almacenes, claves de la bóveda, formato del respaldo y los identificadores de módulos y casillas del HUD;
+  si algo de eso cambia sin migración, la prueba falla antes de que llegue a un teléfono.
 - **Código muerto** (C2 v0.0.95): barrido con `npx knip` (configurado en `knip.json`, hoy da cero hallazgos). Se
   borraron 7 funciones y constantes que nadie usaba, se sacó el `export` a ~190 nombres que solo se usan dentro de su
   archivo (la interfaz pública de cada módulo es ahora la real) y se quitaron 23 envoltorios de formato que solo
