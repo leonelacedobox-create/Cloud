@@ -13,6 +13,7 @@ import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { MissionStatusCard } from '@/components/mission/MissionStatusCard';
 import { TrendIndicator } from '@/components/mission/TrendIndicator';
 import { WeightProgressBar } from '@/components/mission/WeightProgressBar';
+import { missionStartDay } from '@/state/ledger';
 import { useMission } from '@/state/mission';
 
 /**
@@ -37,7 +38,12 @@ export function HudScreen() {
       <DebtCard />
       <TrendIndicator points={m.weights} />
       <WeightChart plan={m.profile} weights={m.weights} />
-      <OperatorCard currentKg={m.currentKg} remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)} />
+      <OperatorCard
+        currentKg={m.currentKg}
+        remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)}
+        startKg={m.profile.startWeight}
+        since={missionStartDay(m.profile)}
+      />
     </Screen>
   );
 }

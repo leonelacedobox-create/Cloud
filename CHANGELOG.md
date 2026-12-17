@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.44 | Rangos tácticos (Recluta → Soldado → Cabo → Sargento → Ejecutor → Comando → Máquina → Leyenda) que exigen kg perdidos Y km corridos; insignia con chevrones/estrellas, barras al próximo rango con el eje que te frena; recuperar peso degrada |
 | 0.0.43 | Calendario de disciplina tipo contribuciones (16 semanas, lunes→domingo): negro sin datos, verde cumplido (intenso con ≥5 km), rojo fallado (intenso con 2+ motivos), hoy en ámbar; efectividad y detalle del día al tocar (kcal, km, motivos y deuda) |
 | 0.0.42 | Hidratación: +250/+500 ml y −250, barra por vasos en azul (tomado) y celeste (atraso según la hora, 07–21 h), alerta con ≥500 ml de atraso; meta 35 ml/kg |
 | 0.0.41 | Registro rápido de comidas: atajos de 1 toque (fábrica, propios y recientes) con deshacer, carga manual con nombre y macros P/C/G (kcal calculadas si faltan, aviso si no coinciden), guardar como atajo, lista de hoy con borrado en 2 toques; barras de macros vs objetivo en el presupuesto |

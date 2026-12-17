@@ -3,39 +3,93 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { PhotoPicker } from '@/components/ui/PhotoPicker';
 import { Sheet } from '@/components/ui/Sheet';
+import { rankFor } from '@/core/discipline/ranks';
 import { useStore } from '@/core/storage/persisted';
 import { photosStore, setAvatar } from '@/state/photos';
+import { runsStore } from '@/state/runs';
 import { Avatar } from './Avatar';
+import { RankInsignia } from './RankInsignia';
 
 interface Props {
   currentKg: number;
   remainingKg: number;
+  startKg: number;
+  since: string; // día de inicio de misión
 }
 
-/** Tarjeta de operador: avatar + datos clave. Tocar el avatar para cambiarlo. */
-export function OperatorCard({ currentKg, remainingKg }: Props) {
+function Bar({ label, value, goal, unit, frac, slow }: { label: string; value: number; goal: number; unit: string; frac: number; slow: boolean }) {
+  return (
+    <div>
+      <div className="flex justify-between text-[10px] uppercase tracking-[0.15em]">
+        <span className={slow ? 'font-bold text-alert' : frac >= 1 ? 'font-bold text-ok' : 'text-dim'}>
+          {frac >= 1 ? '✔ ' : ''}
+          {label}
+          {slow ? ' · te frena' : ''}
+        </span>
+        <span className="tabular-nums text-ink">
+          {value.toFixed(1)} / {goal} {unit}
+        </span>
+      </div>
+      <div className="mt-1 h-1.5 bg-line">
+        <div className={`h-full ${slow ? 'bg-alert' : frac >= 1 ? 'bg-ok' : 'bg-active'}`} style={{ width: `${frac * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+/** Tarjeta de operador: avatar, rango táctico (kg + km) y avance al próximo. Tocar el avatar para cambiarlo. */
+export function OperatorCard({ currentKg, remainingKg, startKg, since }: Props) {
   const { avatar } = useStore(photosStore);
+  const runs = useStore(runsStore);
   const [open, setOpen] = useState(false);
+  const lost = Math.max(0, startKg - currentKg);
+  const km = runs.filter((r) => r.date >= since).reduce((a, r) => a + r.distanceM, 0) / 1000;
+  const st = rankFor(lost, km);
+  const top = st.next === null;
 
   return (
-    <HudFrame label="Operador" accent="line">
+    <HudFrame label="Operador" accent={top ? 'ok' : 'active'}>
       <div className="flex items-center gap-4">
         <button type="button" onClick={() => setOpen(true)} aria-label="Cambiar avatar">
-          <Avatar src={avatar} />
+          <Avatar src={avatar} tone={top ? 'ok' : 'active'} />
         </button>
-        <dl className="flex-1 space-y-2">
-          <div>
-            <dt className="hud-label">Peso actual</dt>
-            <dd className="text-2xl font-bold tabular-nums">{currentKg.toFixed(1)}<span className="ml-1 text-xs text-dim">KG</span></dd>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-3">
+            <RankInsignia index={st.index} max={top} />
+            <div className="min-w-0">
+              <p className="hud-label">Rango {st.index + 1}/8</p>
+              <p className={`truncate text-xl font-black uppercase tracking-[0.12em] ${top ? 'text-ok' : 'text-active'}`}>{st.rank.name}</p>
+            </div>
           </div>
-          <div>
-            <dt className="hud-label">Faltan</dt>
-            <dd className={`text-lg font-bold tabular-nums ${remainingKg > 0 ? 'text-alert' : 'text-ok'}`}>
-              {remainingKg.toFixed(1)} KG
-            </dd>
-          </div>
-        </dl>
+          <p className="mt-2 text-[10px] uppercase tracking-[0.1em] text-dim">{st.rank.motto}</p>
+        </div>
       </div>
+      <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3">
+        <div>
+          <dt className="hud-label">Peso</dt>
+          <dd className="text-lg font-bold tabular-nums">{currentKg.toFixed(1)}</dd>
+        </div>
+        <div>
+          <dt className="hud-label">Perdido</dt>
+          <dd className={`text-lg font-bold tabular-nums ${lost > 0 ? 'text-ok' : 'text-dim'}`}>{lost.toFixed(1)}</dd>
+        </div>
+        <div className="text-right">
+          <dt className="hud-label">Faltan</dt>
+          <dd className={`text-lg font-bold tabular-nums ${remainingKg > 0 ? 'text-alert' : 'text-ok'}`}>{remainingKg.toFixed(1)}</dd>
+        </div>
+      </dl>
+      {st.next ? (
+        <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
+          <p className="hud-caption">
+            Próximo: <span className="text-ink">{st.next.name}</span>
+          </p>
+          <Bar label="Kg perdidos" value={lost} goal={st.next.kg} unit="kg" frac={st.progress.kg} slow={st.bottleneck === 'kg'} />
+          <Bar label="Km corridos" value={km} goal={st.next.km} unit="km" frac={st.progress.km} slow={st.bottleneck === 'km'} />
+          <p className="text-[9px] uppercase tracking-[0.12em] text-mute">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
+        </div>
+      ) : (
+        <p className="mt-3 border-t border-line pt-3 text-[10px] font-bold uppercase tracking-[0.2em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
+      )}
       <Sheet open={open} onClose={() => setOpen(false)} title="Avatar táctico">
         <div className="flex flex-col items-center gap-4">
           <Avatar src={avatar} size={160} />
