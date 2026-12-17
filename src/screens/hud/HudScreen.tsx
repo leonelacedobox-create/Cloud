@@ -40,6 +40,7 @@ import { settingsStore } from '@/state/settings';
 import { useStore } from '@/core/storage/persisted';
 import { visibleModules, type HudModuleId } from '@/core/hud/layout';
 import { StrengthCard } from '@/components/strength/StrengthCard';
+import { MonthKmCard } from '@/components/run/MonthKmCard';
 
 /**
  * HUD principal. Núcleo fijo por urgencia: mensaje → accesos → tiempo → progreso.
@@ -65,6 +66,7 @@ export function HudScreen() {
     dindex: () => <DisciplineIndexCard />,
     clean: () => <CleanDaysCard />,
     challenges: () => <ChallengesCard />,
+    monthkm: () => <MonthKmCard />,
     heatmap: () => <HeatmapCard />,
     debt: () => <DebtCard />,
     trend: () => <TrendIndicator points={m.weights} />,

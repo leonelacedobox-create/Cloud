@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.38 | Kilometraje mensual en el HUD: módulo «Km del mes» con km contra la meta del mes (la del desafío semanal +15 % llevada a los días del mes), comparación con el mes anterior al mismo día, barras por día, proyección a fin de mes y km por día que faltan |
 | 0.0.37 | Filtrado de rutas cortas o erróneas: al terminar se revisa la ruta (menos de 300 m, velocidad de vehículo, más de un cuarto del tiempo sin señal, menos del 60 % de lecturas válidas); en vehículo no se guarda sola (se puede «guardar igual»), el resto se guarda con aviso y botón para descartarla; el historial lista las carreras guardadas sospechosas para borrarlas o marcarlas como reales |
 | 0.0.36 | Calculadora de ritmo para meta calórica: con meta en kcal, elegís los minutos que tenés (20/30/45/60 u otros) y te dice cuántos km y a qué ritmo, si es imposible (menos de 3:00/km, con el tiempo mínimo) o si te sobra tiempo trotando suave, más la alternativa caminando; un toque lo fija como liebre |
 | 0.0.35 | Etiquetas de terreno y clima: al terminar y en el detalle de cada carrera se marca el terreno (asfalto, tierra, pista, cerro, cinta; uno solo) y el clima (calor, frío, lluvia, viento, noche); el historial filtra por etiqueta y Análisis muestra el ritmo medio con cada etiqueta contra el resto, para ver cuánto te frena de verdad cada condición |

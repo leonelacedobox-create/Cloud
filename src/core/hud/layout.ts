@@ -17,6 +17,7 @@ export const HUD_MODULES = [
   { id: 'dindex', label: 'Índice de disciplina' },
   { id: 'clean', label: 'Días limpios' },
   { id: 'challenges', label: 'Desafíos semanales' },
+  { id: 'monthkm', label: 'Km del mes' },
   { id: 'heatmap', label: 'Calendario de disciplina' },
   { id: 'debt', label: 'KM de deuda', locked: true },
   { id: 'trend', label: 'Tendencia' },
