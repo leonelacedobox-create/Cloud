@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { memoryStorage } from '@/test/memoryStorage';
-import { createPersistedStore } from './persisted';
+import { createPersistedStore, flushAllStores, setWriteErrorHandler, setWriteRecoveredHandler } from './persisted';
 
 const num = (d: unknown) => (typeof d === 'number' ? d : null);
 
@@ -69,6 +69,7 @@ describe('createPersistedStore', () => {
     s.set(3);
     expect(s.get()).toBe(3);
     expect(s.lastError()?.message).toBe('QuotaExceededError');
+    s.reset(); // los pendientes son globales: que no queden para los tests de abajo
   });
 });
 
@@ -95,5 +96,96 @@ describe('escritura diferida', () => {
     expect(writes).toBe(2);
     s.flush(); // nada pendiente
     expect(writes).toBe(2);
+  });
+});
+
+/** localStorage en memoria con cupo de caracteres (clave + valor), como el del navegador. */
+function quotaStorage(cap: number) {
+  const s = memoryStorage();
+  const used = (skip: string) => Object.entries(s.data).reduce((t, [k, v]) => (k === skip ? t : t + k.length + v.length), 0);
+  s.setItem = (k, v) => {
+    if (used(k) + k.length + v.length > cap) throw new Error('QuotaExceededError');
+    s.data[k] = v;
+  };
+  return s;
+}
+
+describe('almacenamiento lleno', () => {
+  const list = (d: unknown) => (Array.isArray(d) ? (d as string[]) : null);
+  const make = (key: string, storage: ReturnType<typeof quotaStorage>) => createPersistedStore<string[]>({ key, version: 1, initial: [], parse: list, storage });
+
+  it('avisa una vez por store, aunque siga fallando (sin bucle de avisos)', () => {
+    const storage = quotaStorage(60);
+    const calls: [string, boolean][] = [];
+    setWriteErrorHandler((k, _e, fresh) => calls.push([k, fresh]));
+    const a = make('f:a', storage);
+    a.set(['x'.repeat(80)]);
+    a.set(['y'.repeat(80)]);
+    expect(calls).toEqual([
+      ['f:a', true],
+      ['f:a', false],
+    ]);
+    // un reintento sin cambios nuevos que vuelve a fallar no avisa (la copia de emergencia reintenta: sería un bucle)
+    flushAllStores();
+    expect(calls).toHaveLength(2);
+    expect(a.lastError()).not.toBeNull();
+    a.reset();
+    setWriteErrorHandler(null);
+  });
+
+  it('lo que falló se reintenta al liberar lugar otro store, sin esperar un cambio propio', () => {
+    const storage = quotaStorage(120);
+    let recovered = 0;
+    setWriteRecoveredHandler(() => recovered++);
+    const big = make('f:big', storage);
+    const weights = make('f:w', storage);
+    big.set(['b'.repeat(70)]);
+    weights.set(['77,7']);
+    weights.set(['77,7', 'x'.repeat(30)]); // no entra
+    expect(weights.lastError()).not.toBeNull();
+    expect(storage.getItem('f:w')).toBe(JSON.stringify({ v: 1, data: ['77,7'] }));
+    return Promise.resolve()
+      .then(() => big.set(['b'.repeat(10)])) // compactar: ocupa menos
+      .then(() => new Promise((r) => setTimeout(r, 0)))
+      .then(() => {
+        expect(weights.lastError()).toBeNull();
+        expect(JSON.parse(storage.getItem('f:w')!).data).toEqual(['77,7', 'x'.repeat(30)]);
+        expect(recovered).toBe(1);
+        big.reset();
+        weights.reset();
+        setWriteRecoveredHandler(null);
+      });
+  });
+
+  it('flush (al ocultar o cerrar) reintenta lo que falló aunque no haya cambios nuevos', () => {
+    const storage = quotaStorage(80);
+    const s = make('f:s', storage);
+    storage.setItem('ajeno', 'z'.repeat(60));
+    s.set(['dato']);
+    expect(s.lastError()).not.toBeNull();
+    storage.removeItem('ajeno'); // se liberó lugar por fuera
+    flushAllStores();
+    expect(s.lastError()).toBeNull();
+    expect(JSON.parse(storage.getItem('f:s')!).data).toEqual(['dato']);
+    s.reset();
+  });
+
+  it('releer de disco descarta lo pendiente: no se reintenta ni se anuncia como guardado', () => {
+    const storage = quotaStorage(80);
+    let recovered = 0;
+    setWriteRecoveredHandler(() => recovered++);
+    const s = make('f:r', storage);
+    storage.setItem('ajeno', 'z'.repeat(60));
+    s.set(['pendiente']);
+    expect(s.lastError()).not.toBeNull();
+    storage.removeItem('ajeno');
+    storage.setItem('f:r', JSON.stringify({ v: 1, data: ['importado'] }));
+    s.reload();
+    expect(s.lastError()).toBeNull();
+    flushAllStores();
+    expect(JSON.parse(storage.getItem('f:r')!).data).toEqual(['importado']);
+    expect(recovered).toBe(0);
+    s.reset();
+    setWriteRecoveredHandler(null);
   });
 });

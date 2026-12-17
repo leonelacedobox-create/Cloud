@@ -96,6 +96,13 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Historial largo** (C2 v0.0.97): 1, 3 y 5 años de uso diario en todos los almacenes (el generador de la simulación
+  estirado, `scripts/stress/long.ts`) más galería y fotos al tope, medidos con CPU ×4. Abre en 1 s con 5 años y no
+  pierde memoria. Cupo de Safari: 1 año con fotos 57 %, 3 años 94 %, 5 años sin fotos 92 %. Al llenarse aparecieron
+  dos fallas, arregladas: lo que no entraba quedaba sólo en memoria aunque después se liberara lugar (al cerrar se
+  perdía), y el aviso de almacenamiento lleno se anotaba en una bitácora que tampoco entraba y se repetía en bucle
+  16 veces por segundo (sonido y vibración de alerta 3 veces por segundo). Prueba de punta a punta en `scripts/stress/full.cjs`; detalle en
+  [`docs/STRESS.md`](docs/STRESS.md).
 - **Funciones congeladas** (C2 v0.0.96): hasta la 1.0.0 solo entran arreglos de errores, rendimiento, accesibilidad,
   textos y seguridad. El inventario cerrado de la 1.0 y lo que queda para después están en
   [`docs/FREEZE-1.0.md`](docs/FREEZE-1.0.md). `src/config/freeze.test.ts` vigila el contrato de datos: claves y versión

@@ -86,13 +86,16 @@ function route(rnd: () => number, km: number, paceS: number, t0: number): TrackP
  * fallados y chatarra), agua, sueño, carreras GPS y manuales con splits y rutas, intervalos, fuerza, sesiones,
  * medidas, cafeína, dolores y antojos. Nada de hoy después de `nowMs`. Determinista con `seed`.
  */
-export function generateSim(today: DayKey, nowMs: number, seed = 7): SimData {
+export function generateSim(today: DayKey, nowMs: number, seed = 7, N = SIM_DAYS): SimData {
   const rnd = prng(seed);
   const pick = <T>(l: readonly T[]) => l[Math.floor(rnd() * l.length)]!;
-  const N = SIM_DAYS;
   const start = addDays(today, -N);
   const startKg = 98.4;
-  const kgAt = (n: number) => startKg - 0.135 * (N - n) + Math.sin(n / 3) * 0.35 + (rnd() - 0.5) * 0.3;
+  // ~0,135 kg/día; en historias largas (pruebas de estrés) la baja total se limita a 14 kg
+  const slope = Math.min(0.135, 14 / N);
+  /** avance de la campaña llevado a la escala de 42 días: en historias largas mejora igual, sin ritmos imposibles */
+  const prog = (n: number) => ((N - n) * SIM_DAYS) / N;
+  const kgAt = (n: number) => startKg - slope * (N - n) + Math.sin(n / 3) * 0.35 + (rnd() - 0.5) * 0.3;
   const day = (n: number) => addDays(today, -n);
   const before = (t: number) => t <= nowMs;
 
@@ -152,8 +155,8 @@ export function generateSim(today: DayKey, nowMs: number, seed = 7): SimData {
       const i = runs.length;
       const t0 = localMs(k, 18.5 + rnd());
       const manual = i % 7 === 4;
-      const km = +(3 + rnd() * 5 + (N - n) / 20).toFixed(2);
-      const pace = Math.round(375 - (N - n) * 0.9 + (rnd() - 0.5) * 30);
+      const km = +(3 + rnd() * 5 + prog(n) / 20).toFixed(2);
+      const pace = Math.round(375 - prog(n) * 0.9 + (rnd() - 0.5) * 30);
       const tags = [pick(['asfalto', 'asfalto', 'tierra', 'pista'] as const), ...(rnd() < 0.3 ? [pick(['calor', 'viento', 'noche', 'lluvia'] as const)] : [])];
       if (manual) {
         const ms = Math.round(km * pace * 1000);
@@ -203,7 +206,7 @@ export function generateSim(today: DayKey, nowMs: number, seed = 7): SimData {
     }
     // medidas: una por semana, bajando
     if (n % 7 === 0) {
-      const w = N - n;
+      const w = prog(n);
       measures.push({ date: k, ts: localMs(k, 7.6), waist: +(104 - w * 0.12).toFixed(1), chest: +(110 - w * 0.06).toFixed(1), thigh: +(62 - w * 0.04).toFixed(1), hip: +(108 - w * 0.08).toFixed(1) });
     }
     // cafeína: las últimas dos semanas

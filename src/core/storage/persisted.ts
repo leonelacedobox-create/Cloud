@@ -47,11 +47,35 @@ export type EnvelopeCheck<T = unknown> = { status: 'ok'; value: T } | { status: 
 
 const registry: PersistedStore<unknown>[] = [];
 
-/** Aviso global cuando una escritura falla (cuota llena, modo privado). */
-let onWriteError: ((key: string, e: Error) => void) | null = null;
-export const setWriteErrorHandler = (fn: ((key: string, e: Error) => void) | null) => {
+/**
+ * Aviso global cuando una escritura falla (cuota llena, modo privado). `fresh`: ese store venía guardando bien (para
+ * avisar una sola vez: si no, un aviso que se anota en un store sin lugar vuelve a fallar y a avisar en bucle).
+ */
+let onWriteError: ((key: string, e: Error, fresh: boolean) => void) | null = null;
+export const setWriteErrorHandler = (fn: ((key: string, e: Error, fresh: boolean) => void) | null) => {
   onWriteError = fn;
 };
+/** Aviso cuando todo lo que no había entrado quedó escrito (se liberó lugar). */
+let onWriteRecovered: (() => void) | null = null;
+export const setWriteRecoveredHandler = (fn: (() => void) | null) => {
+  onWriteRecovered = fn;
+};
+
+/**
+ * Stores cuya última escritura falló. No esperan a su próximo cambio: se reintentan cuando otro store achica lo que
+ * ocupa en disco (compactar, recomprimir o borrar fotos) y al ocultar o cerrar la app. Si no, «liberá lugar» no
+ * alcanzaba: lo que había fallado seguía sólo en memoria y se perdía al cerrar.
+ */
+const failing = new Set<{ flush(): void }>();
+let retryQueued = false;
+function retryFailing() {
+  if (retryQueued || failing.size === 0) return;
+  retryQueued = true;
+  queueMicrotask(() => {
+    retryQueued = false;
+    [...failing].forEach((s) => s.flush());
+  });
+}
 
 export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): PersistedStore<T> {
   const { key, version, initial, parse } = opts;
@@ -79,10 +103,19 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
   };
 
   let state: T = read();
+  /** caracteres que ocupa en disco (para saber cuándo una escritura libera lugar) */
+  let onDisk = (() => {
+    try {
+      return getStorage()?.getItem(key)?.length ?? 0;
+    } catch {
+      return 0;
+    }
+  })();
 
   const emit = () => listeners.forEach((l) => l());
 
-  const write = () => {
+  /** `retry`: reintento sin cambios nuevos; si vuelve a fallar no se avisa (ya se avisó y no se perdió nada nuevo). */
+  const write = (retry = false) => {
     timer = null;
     const before = error;
     const s = getStorage();
@@ -90,11 +123,16 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       error = new Error('Almacenamiento no disponible');
     } else {
       try {
-        s.setItem(key, store.serialize());
+        const raw = store.serialize();
+        s.setItem(key, raw);
         error = null;
+        const freed = raw.length < onDisk;
+        onDisk = raw.length;
+        settle(freed);
       } catch (e) {
         error = e instanceof Error ? e : new Error(String(e));
-        onWriteError?.(key, error);
+        failing.add(store);
+        if (!retry) onWriteError?.(key, error, before === null);
       }
     }
     // Si cambió el estado de error después de notificar, avisar de nuevo.
@@ -104,6 +142,14 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
   const cancel = () => {
     if (timer !== null) clearTimeout(timer);
     timer = null;
+  };
+
+  /** Este store quedó al día con el disco: sale de los pendientes; si liberó lugar, reintenta los demás. */
+  const settle = (freed: boolean) => {
+    const was = failing.size;
+    failing.delete(store);
+    if (was > 0 && failing.size === 0) onWriteRecovered?.();
+    else if (freed) retryFailing();
   };
 
   const store: PersistedStore<T> = {
@@ -122,21 +168,33 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
       if (timer !== null) {
         cancel();
         write();
-      }
+      } else if (error !== null) write(true); // la última falló: se reintenta aunque no haya cambios nuevos
     },
     reset() {
       cancel();
       state = initial;
+      error = null;
       try {
         getStorage()?.removeItem(key);
       } catch {
         /* ignorar */
       }
+      const freed = onDisk > 0;
+      onDisk = 0;
+      settle(freed);
       emit();
     },
     reload() {
       cancel();
       state = read();
+      // lo de memoria es lo del disco: no queda nada pendiente
+      error = null;
+      try {
+        onDisk = getStorage()?.getItem(key)?.length ?? 0;
+      } catch {
+        onDisk = 0;
+      }
+      failing.delete(store); // descartado a propósito (importación, otra pestaña): no se anuncia como guardado
       emit();
     },
     subscribe(fn) {

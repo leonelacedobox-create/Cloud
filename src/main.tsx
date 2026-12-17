@@ -9,7 +9,7 @@ import { registerServiceWorker } from '@/core/pwa/register';
 import { requestPersist } from '@/core/storage/persist';
 import { readBoot, registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
-import { setWriteErrorHandler } from '@/core/storage/persisted';
+import { setWriteErrorHandler, setWriteRecoveredHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
 import { autoSnapshotIfNewDay, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
 import { registerCampaign } from '@/state/campaign';
@@ -28,12 +28,18 @@ import { setTab } from '@/state/ui';
 
 startTheme();
 startVoice();
-setWriteErrorHandler(() => {
-  notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron en disco. Exportá un respaldo (los incluye); después liberá lugar en Ajustes → Almacenamiento (compactar rutas viejas, borrar fotos).', ms: 0 });
+setWriteErrorHandler((_key, _e, fresh) => {
+  // a la bitácora y con sonido sólo la primera vez por store: si la bitácora tampoco entra, anotarlo de nuevo fallaría
+  // y volvería a avisar en bucle. Las siguientes fallas sólo lo vuelven a mostrar arriba.
+  notify({ log: fresh, quiet: !fresh, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron en disco. Exportá un respaldo (los incluye); después liberá lugar en Ajustes → Almacenamiento (compactar rutas viejas, borrar fotos).', ms: 0 });
+  // la copia de emergencia sí se renueva con cada falla: tiene que llevar lo último
   scheduleEmergencyCopy((first) => {
     if (first) notify({ log: true, key: 'storage-copy', tone: 'active', title: 'Copia de emergencia guardada', body: 'Lo que no entró quedó en una copia de emergencia en el teléfono (Ajustes → Respaldo). Si cerrás la app antes de liberar lugar, recuperalo de ahí.' });
   });
 });
+setWriteRecoveredHandler(() =>
+  notify({ log: true, key: 'storage', tone: 'ok', title: 'Cambios guardados', body: 'Se liberó lugar: lo que no había entrado ya está en disco.' }),
+);
 
 // Fuera de React: un solo registro por carga (StrictMode duplica efectos en dev).
 const store = getLocalStorage();

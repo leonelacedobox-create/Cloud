@@ -247,3 +247,67 @@ Android en el laboratorio (sin aceleración por hardware): el puente se probó e
 
 Lo nativo (TextToSpeech, Descargas, hoja para compartir, permiso de ubicación, botón atrás) queda en la checklist
 de teléfono real de [RELEASE-0.1.0.md](RELEASE-0.1.0.md).
+
+## Historial largo en todos los almacenes (C2 0.0.97)
+
+La prueba de la campaña 1 cargaba carreras, pesajes, días y fuerza. Esta usa el generador de la simulación
+(`generateSim`, ahora con la cantidad de días como parámetro) para llenar **todos** los almacenes: comidas con
+macros, agua, sueño, carreras GPS y manuales, intervalos, fuerza, sesiones, medidas, cafeína, dolores y antojos. Encima
+van 20 fotos de galería, control inicial y actual, avatar y banner, codificadas en el navegador con el tope de bytes
+de cada clase, como lo hace la app. iPhone 13 emulado, CPU ×4.
+
+```
+npx tsx scripts/stress/long.ts 1825 /tmp/long5.json
+npm run build && npx vite preview --port 4173
+node scripts/stress/long.cjs /tmp/long5.json 4 fotos
+```
+
+### Cuánto entra
+
+| Historia | Carreras | Sin fotos | Con fotos al tope |
+|---|---|---|---|
+| 1 año | 171 | 932 KB · 18 % | 2,8 MB · 57 % |
+| 3 años | 544 | 2,8 MB · 55 % | 4,7 MB · **94 %** |
+| 5 años | 911 | 4,6 MB · **92 %** | 6,5 MB · **131 %** (en Safari no entra) |
+
+Porcentajes contra el cupo de Safari (5 MiB en UTF-16, `core/storage/budget.ts`). Las fotos al tope ocupan 1,9 MB
+(galería 1,2 MB, fijas 0,8 MB). Con 5 años sin fotos, los días ocupan 1,71 MB, las carreras 1,39 MB, la fuerza 620 KB
+y el libro de disciplina 613 KB. Compactar rutas viejas libera 186 KB con 3 años. Uso diario intenso: con fotos, el
+aviso ámbar (60 %) llega cerca del año y el rojo (85 %) cerca de los dos años y medio.
+
+### Tiempos (CPU ×4, tarea larga máxima)
+
+| | 1 año | 3 años | 5 años | 5 años + fotos |
+|---|---|---|---|---|
+| Recarga → HUD | 564 ms | 661 ms | 941 ms | 1013 ms |
+| Arranque | 267 ms | 309 ms | 364 ms | 414 ms |
+| Memoria JS en el HUD | 6 MB | 8 MB | 10 MB | 12 MB |
+| Peso | 75 ms | 79 ms | 98 ms | 132 ms |
+| Historial / Análisis | 0 / 0 ms | 69 / 65 ms | 114 / 63 ms | 108 / 67 ms |
+| Ajustes | 175 ms | 233 ms | 314 ms | 297 ms |
+| Volver al HUD | 208 ms | 254 ms | 282 ms | 283 ms |
+| +250 ml de agua | 68 ms | 92 ms | 118 ms | 131 ms |
+
+**Sin fugas:** tras recolectar basura, el HUD tiene los mismos nodos antes y después de recorrer las cinco pestañas
+(2812 → 2808 con 5 años y fotos). Sin errores de página ni de consola en los seis casos.
+
+### Almacenamiento lleno con historia larga
+
+`scripts/stress/full.cjs`: 3 años con fotos (94 %), localStorage relleno con una clave ajena hasta no dejar ni un
+carácter, como el cupo de Safari. Se anota un peso y agua, se compacta, se cierra la app y se vuelve a abrir.
+
+| Paso | 0.0.96 | 0.0.97 |
+|---|---|---|
+| El peso no entra | aviso + copia de emergencia | igual |
+| App quieta después | **50 escrituras fallidas en 3 s**: el aviso se anota en la bitácora, que tampoco entra, y vuelve a avisar en bucle (sonido y vibración de alerta 3 veces por segundo) | 0: se avisa una vez por almacén y sólo la primera vez va a la bitácora |
+| Tres avisos más | el de almacenamiento lleno se cae de la pila (sólo se ven 3) | los fijos se quedan: se van primero los pasajeros más viejos |
+| Compactar libera 186 KB | «✔ 394 carreras compactadas» y nada más | lo que había fallado se escribe en el acto y avisa «Cambios guardados» |
+| Cerrar y volver a abrir | **el peso 77,7 no está** (sólo en la copia de emergencia) | está en disco |
+
+- **Lo que fallaba esperaba su próximo cambio.** Un almacén cuya escritura no entró sólo volvía a intentar si se
+  anotaba algo nuevo en él, y al cerrar la app tampoco (no tenía escritura pendiente). Ahora quedan en una lista: se
+  reintentan cuando otro almacén achica lo que ocupa (compactar, recomprimir o borrar fotos) y al ocultar o cerrar la
+  app. Un reintento sin datos nuevos que vuelve a fallar no avisa ni pide otra copia de emergencia: la copia ya tiene
+  eso, y si no, la copia (que fuerza el guardado) y el aviso se pedían uno al otro cada 1,5 s.
+- **Releer de disco descarta lo pendiente** (importar un respaldo, cambios desde otra pestaña): no se reintenta ni
+  se anuncia como guardado.

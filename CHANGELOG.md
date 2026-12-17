@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.97 | Estrés de historial largo: 5 años en todos los almacenes con fotos; lo que no entraba se reescribe al liberar lugar; sin bucle de avisos con la memoria llena |
 | 0.0.96 | Congelamiento de funciones: inventario cerrado de la 1.0 y prueba del contrato de datos |
 | 0.0.95 | Código muerto: knip en cero, 7 símbolos borrados, exportaciones internas privadas, envoltorios de formato quitados |
 | 0.0.94 | Flujo completo en celular: prueba de punta a punta en 3 teléfonos, checklist manual, Esc cierra la hoja de arriba |

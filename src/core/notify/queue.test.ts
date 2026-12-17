@@ -15,6 +15,15 @@ describe('cola de avisos', () => {
     l = pushNotice(l, n('c', 'agua'));
     expect(l.map((x) => x.id)).toEqual(['c', 'b']);
   });
+  it('un aviso fijo no se cae por avisos pasajeros nuevos', () => {
+    let l = pushNotice([], { ...n('lleno', 'storage'), ms: 0 });
+    for (const id of ['a', 'b', 'c', 'd']) l = pushNotice(l, n(id));
+    expect(l.map((x) => x.id)).toEqual(['d', 'c', 'lleno']);
+    // si todos son fijos, se va el más viejo
+    let f: Notice[] = [];
+    for (const id of ['a', 'b', 'c', 'd']) f = pushNotice(f, { ...n(id), ms: 0 });
+    expect(f.map((x) => x.id)).toEqual(['d', 'c', 'b']);
+  });
   it('quitar', () => {
     expect(dropNotice([n('a'), n('b')], 'a').map((x) => x.id)).toEqual(['b']);
   });
