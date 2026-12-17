@@ -48,6 +48,8 @@ export interface Settings {
   weekendShield: boolean;
   /** día desde el que rige el escudo (no se aplica para atrás) */
   shieldFrom: string | null;
+  /** modo Sin piedad: HUD sólo con métricas crudas y órdenes */
+  noMercy: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weighAlert: true,
   weekendShield: true,
   shieldFrom: null,
+  noMercy: false,
 };
 
 export const settingsStore = createPersistedStore<Settings>({

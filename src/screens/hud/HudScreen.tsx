@@ -24,6 +24,7 @@ import { InactiveBanner } from '@/components/discipline/InactiveBanner';
 import { useInactivity } from '@/state/inactivity';
 import { ProjectionCard } from '@/components/mission/ProjectionCard';
 import { MissionLights } from '@/components/mission/MissionLights';
+import { NoMercyHud } from '@/components/mission/NoMercyHud';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -44,7 +45,7 @@ import { StrengthCard } from '@/components/strength/StrengthCard';
  */
 export function HudScreen() {
   const m = useMission();
-  const { hudLayout } = useStore(settingsStore);
+  const { hudLayout, noMercy } = useStore(settingsStore);
   const idle = useInactivity();
   if (!m) return null;
 
@@ -78,6 +79,16 @@ export function HudScreen() {
       />
     ),
   };
+
+  if (noMercy) {
+    return (
+      <Screen title="HUD" aside={<CravingButton />}>
+        <NoMercyHud m={m} />
+        <ExcusePrompt />
+        <MissionLights fallbackKg={m.currentKg} />
+      </Screen>
+    );
+  }
 
   return (
     <Screen title="HUD" aside={<CravingButton />}>
