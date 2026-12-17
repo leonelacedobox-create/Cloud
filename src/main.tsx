@@ -29,16 +29,17 @@ const boot = registerBoot(getLocalStorage(), APP_VERSION);
 if (recoverActiveRun()) setTab('run');
 else consumeShortcut();
 
-// Recarga posterior a importar un respaldo: confirmar qué se cargó.
-const imported = consumeImported();
-if (imported) {
+// Recarga posterior a importar un respaldo (o a deshacerlo): confirmar qué quedó.
+const done = consumeImported();
+if (done) {
   setTab('hud');
+  const { weights, runs, days } = done.counts;
   const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
   notify({
     log: true,
-    tone: 'ok',
-    title: 'Respaldo importado',
-    body: `${n(imported.weights, 'pesaje', 'pesajes')} · ${n(imported.runs, 'carrera', 'carreras')} · ${n(imported.days, 'día', 'días')}`,
+    tone: done.kind === 'import' ? 'ok' : 'active',
+    title: done.kind === 'import' ? 'Respaldo importado' : 'Importación deshecha',
+    body: `${n(weights, 'pesaje', 'pesajes')} · ${n(runs, 'carrera', 'carreras')} · ${n(days, 'día', 'días')}`,
   });
 }
 

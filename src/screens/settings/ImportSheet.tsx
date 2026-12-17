@@ -116,14 +116,15 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
       {plan.ok ? (
         <>
           <p className="mt-4 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
-            Reemplaza todo lo que hay en este teléfono.
+            Reemplaza todo lo que hay en este teléfono (queda una copia para deshacer).
             {lose.length > 0 && ` Perdés ${lose.map((r) => `${now[r.k] - plan.counts[r.k]} ${r.label.toLowerCase()}`).join(', ')}.`}
           </p>
           <HoldButton
             className="mt-3"
-            onConfirm={() => {
-              const r = applyBackup(backup, plan);
-              setErr(r.ok ? null : r.error);
+            onConfirm={async () => {
+              setErr(null);
+              const r = await applyBackup(backup, plan);
+              if (!r.ok) setErr(r.error);
             }}
           >
             Mantener para reemplazar

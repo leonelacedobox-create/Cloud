@@ -11,6 +11,7 @@ import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
 import { downloadBlob } from '@/core/share/cards';
 import { markBackup, uiStore } from '@/state/ui';
 import { ImportAction } from './ImportAction';
+import { UndoImport } from './UndoImport';
 
 /** Días sin respaldo a partir de los cuales se alerta. */
 const STALE_DAYS = 7;
@@ -63,6 +64,7 @@ export function BackupPanel() {
       </Button>
       {msg && <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.15em] text-ok">{msg}</p>}
       <ImportAction className="mt-3">Importar respaldo .json</ImportAction>
+      <UndoImport />
     </HudFrame>
   );
 }

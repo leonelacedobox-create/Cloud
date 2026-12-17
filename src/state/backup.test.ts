@@ -10,10 +10,10 @@ describe('destinos de importación', () => {
     expect(t.map((x) => x.name).sort()).toEqual(names.sort());
     for (const x of t) expect(x.key).toBe(STORAGE_KEYS[x.name as keyof typeof STORAGE_KEYS]);
   });
-  it('sin almacenamiento no recarga ni promete nada', () => {
+  it('sin almacenamiento no recarga ni promete nada', async () => {
     let reloaded = false;
     const plan = { entries: [], ok: true, blockers: [], warnings: [], counts: { weights: 0, runs: 0, days: 0, strength: 0, photos: 0 } };
-    const r = applyBackup({ format: 'deficit-os-backup', schema: 1, app: '', version: '', exportedAt: '', keys: {} }, plan, () => (reloaded = true));
+    const r = await applyBackup({ format: 'deficit-os-backup', schema: 1, app: '', version: '', exportedAt: '', keys: {} }, plan, () => (reloaded = true));
     expect(r).toEqual({ ok: false, error: 'Almacenamiento no disponible.' });
     expect(reloaded).toBe(false);
   });

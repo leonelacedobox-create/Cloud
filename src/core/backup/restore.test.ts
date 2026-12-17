@@ -70,6 +70,15 @@ describe('plan de importación', () => {
     expect(bad.ok).toBe(false);
     expect(bad.blockers).toEqual(['Datos de una versión más nueva en: Carreras. Actualizá la app.', 'Datos dañados en: Pesajes.']);
   });
+  it('para deshacer, un teléfono vacío (sin perfil) es un destino válido; un perfil roto no', () => {
+    const r = parseBackup(backup({}));
+    if (!r.ok) throw new Error(r.error);
+    expect(planImport(r.backup, targets()).ok).toBe(false);
+    expect(planImport(r.backup, targets(), { requireProfile: false }).ok).toBe(true);
+    const bad = parseBackup(backup({ profile: { v: 2, data: null } }));
+    if (!bad.ok) throw new Error(bad.error);
+    expect(planImport(bad.backup, targets(), { requireProfile: false }).ok).toBe(false);
+  });
   it('avisa claves desconocidas; ignora las efímeras; las que no vienen quedan vacías', () => {
     const r = parseBackup(backup({ profile: { v: 2, data: { kg: 90 } }, boot: { v: 1, data: {} }, activeRun: {}, futuro: { v: 1, data: 1 } }));
     if (!r.ok) throw new Error(r.error);

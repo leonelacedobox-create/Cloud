@@ -102,8 +102,11 @@ export interface ImportPlan {
 
 const len = (v: unknown) => (Array.isArray(v) ? v.length : isObj(v) ? Object.keys(v).length : 0);
 
-/** Revisa clave por clave con el parse/migración de cada store. No escribe nada. */
-export function planImport(b: Backup, targets: readonly StoreTarget[]): ImportPlan {
+/**
+ * Revisa clave por clave con el parse/migración de cada store. No escribe nada.
+ * `requireProfile: false` solo para deshacer: volver a un teléfono vacío es válido.
+ */
+export function planImport(b: Backup, targets: readonly StoreTarget[], o: { requireProfile?: boolean } = {}): ImportPlan {
   const known = new Set(targets.map((t) => t.name));
   const entries: PlanEntry[] = targets.map((t) => {
     const base = { name: t.name, label: label(t.name), key: t.key };
@@ -115,7 +118,8 @@ export function planImport(b: Backup, targets: readonly StoreTarget[]): ImportPl
   const blockers: string[] = [];
   const of = (s: KeyStatus) => entries.filter((e) => e.status === s).map((e) => e.label);
   const profile = entries.find((e) => e.name === 'profile');
-  if (!profile || profile.status !== 'ok') blockers.push('El respaldo no trae un perfil válido: no hay misión que restaurar.');
+  const profileOk = profile?.status === 'ok' || (o.requireProfile === false && profile?.status === 'missing');
+  if (!profileOk) blockers.push('El respaldo no trae un perfil válido: no hay misión que restaurar.');
   const future = of('future');
   if (future.length) blockers.push(`Datos de una versión más nueva en: ${future.join(', ')}. Actualizá la app.`);
   const bad = of('invalid').filter((l) => l !== label('profile'));
