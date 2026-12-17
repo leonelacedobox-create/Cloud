@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source("..");
 
 /* Fuente: sólo el subconjunto latino (español completo + signo menos U+2212). */
 @font-face {

@@ -201,3 +201,18 @@ Desde 0.0.96 sólo entran correcciones. Revisión del camino GPS → carrera bus
 
 Verificado con Pixel 7 y iPhone 13 emulados: denegado → botón bloqueado y pasos de la plataforma → intervalos
 habilitados → se otorga el permiso → «Reintentar GPS» → «Señal fijada» y carrera habilitada, sin recargar.
+
+## Publicación en una subcarpeta (0.0.98)
+
+GitHub Pages sirve la app en `/<repo>/`, no en la raíz. Build servido en `/Cloud/` con Pixel 7 emulado: service
+worker con alcance `/Cloud/`, manifest e íconos resueltos ahí, 0 respuestas con error. En modo avión recarga y abren
+las 5 pestañas con sus módulos perezosos desde el precache. Un clon nuevo con `npm ci` pasa typecheck, tests y build
+y da el mismo hash de precache que el build local. Lista para el teléfono real en [RELEASE-0.1.0.md](RELEASE-0.1.0.md).
+
+Corrección del build: Tailwind buscaba clases en todo el repo, así que la documentación y los workflows cambiaban
+el CSS publicado (`contents: read` del YAML generaba `.contents`). Ahora sólo lee `src/`
+(`@import "tailwindcss" source("..")`): el build de 0.0.98 es idéntico byte a byte al de 0.0.97.
+
+Regresión completa sobre el build de producción, sin fallas: importar, deshacer, combinar, copias automáticas,
+frases, accesos del HUD, módulos, escala, toque en gráficos, axe (0), carrera con GPS emulado, GPS desfasado y
+trabado, GPS denegado, almacenamiento lleno, medianoche, modo sin conexión y actualización del service worker.

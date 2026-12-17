@@ -16,6 +16,13 @@ npm test           # tests unitarios (vitest)
 
 > El GPS (`navigator.geolocation`) exige HTTPS en el celular (salvo `localhost`).
 
+## Publicar
+
+Al mergear a `main`, `.github/workflows/pages.yml` publica en GitHub Pages (HTTPS, así que GPS y modo sin conexión
+funcionan en el teléfono). Hace falta elegir una vez *Settings → Pages → Source: GitHub Actions*. CI
+(`.github/workflows/ci.yml`) corre typecheck, tests y build en cada push y PR. Qué falta probar en un teléfono real
+antes de 0.1.0: [docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md).
+
 ## Arquitectura
 
 ```
