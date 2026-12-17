@@ -1,6 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, elapsedMs } from '@/core/run/engine';
+import { paceDiff, paceVerdict } from '@/core/run/paceTarget';
 import { elevation } from '@/core/run/elevation';
 import { SMOOTH_TAU_FAST_MS, SMOOTH_TAU_MS, smoothPace } from '@/core/run/smoothPace';
 import { fmtDuration, fmtKm, fmtPace } from '@/core/run/format';
@@ -13,17 +14,20 @@ import { fmtDelta, ghostDeltaS } from '@/core/run/ghost';
 import { GoalProgressBar } from './GoalProgressBar';
 import { SignalBars } from './GpsSignal';
 
-function Big({ label, value, unit, tone = 'text-ink', size }: { label: string; value: string; unit?: string; tone?: string; size: string }) {
+function Big({ label, value, unit, tone = 'text-ink', size, sub, attrs }: { label: string; value: string; unit?: string; tone?: string; size: string; sub?: ReactNode; attrs?: Record<string, string> }) {
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col" {...attrs}>
       <span className="hud-label">{label}</span>
       <span className={`font-bold leading-none tabular-nums tracking-tight ${size} ${tone}`}>
         {value}
         {unit && <span className="ml-1 text-xs font-semibold text-dim">{unit}</span>}
       </span>
+      {sub}
     </div>
   );
 }
+
+const VERDICT_TONE = { ahead: 'text-ok', on: 'text-ok', behind: 'text-alert' } as const;
 
 /** Números gigantes para leer al sol y en movimiento. Escalan con el alto de pantalla. */
 export function LiveRunHud({ compact = false }: { compact?: boolean }) {
@@ -36,9 +40,11 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const kcal = useMemo(() => kcalFromTrack(s.points, kg), [s.points, kg]); // recorre toda la ruta: no en cada tic del reloj
   const recovered = useReadable(recoveredStore);
   const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30);
-  // Sólo cambia con cada lectura aceptada, no con el reloj. Sin señal no se muestra un ritmo congelado.
   const elev = useMemo(() => elevation(s.points), [s.points]);
+  // Sólo cambia con cada lectura aceptada, no con el reloj. Sin señal no se muestra un ritmo congelado.
   const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
+  const shown = s.status === 'running' && !lostSignal ? pace : null;
+  const pv = paceVerdict(shown, s.targetPaceS);
 
   return (
     <section className={`shrink-0 border bg-panel p-3 ${paused ? 'border-active' : 'border-line'}`}>
@@ -66,11 +72,19 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
       <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
         <Big label={s.startedAt !== null && now - s.startedAt - el > 5000 ? `Tiempo · total ${fmtDuration(now - s.startedAt)}` : 'Tiempo'} value={fmtDuration(el)} size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'} />
         <Big
-          label="Ritmo actual"
-          value={fmtPace(s.status === 'running' && !lostSignal ? pace : null)}
+          label={s.targetPaceS !== null ? `Ritmo · obj ${fmtPace(s.targetPaceS)}` : 'Ritmo actual'}
+          value={fmtPace(shown)}
           unit="/KM"
           size={compact ? 'text-2xl' : 'text-[clamp(2rem,6.5dvh,3rem)]'}
-          tone="text-active"
+          tone={pv ? VERDICT_TONE[pv] : 'text-active'}
+          attrs={{ 'data-pace': pv ?? 'none' }}
+          sub={
+            pv && shown !== null && s.targetPaceS !== null ? (
+              <span className={`mt-1 text-[0.625rem] font-bold uppercase tracking-[0.15em] ${VERDICT_TONE[pv]}`}>
+                {pv === 'behind' ? `▼ ${paceDiff(shown, s.targetPaceS)} s lento · apretá` : pv === 'ahead' ? `▲ ${-paceDiff(shown, s.targetPaceS)} s rápido` : '■ en ritmo'}
+              </span>
+            ) : undefined
+          }
         />
       </div>
       {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
