@@ -58,3 +58,6 @@ export async function vaultDel(key: string): Promise<void> {
 export async function vaultKeys(): Promise<string[]> {
   return ((await run('readonly', (s) => s.getAllKeys())) ?? []).map(String);
 }
+
+/** Hay bóveda (IndexedDB abre): sin ella no hay copias automáticas ni de emergencia. */
+export const vaultAvailable = async (): Promise<boolean> => (await db()) !== null;

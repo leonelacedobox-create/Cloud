@@ -1,6 +1,7 @@
 import { APP_CAMPAIGN, APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
 import { mergeCampaigns, type CampaignLog } from '@/core/campaign/campaign';
-import { autoDay, autoPlan, isAutoKey, isSosKey, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
+import { autoDay, autoKey, autoPlan, isAutoKey, isSosKey, isWeekly, SOS_PREFIX, sosKey, sosRemove } from '@/core/backup/auto';
+import { createStore } from '@/core/store/store';
 import { buildBackup, checkSum, type Backup } from '@/core/backup/backup';
 import { itemsMismatch } from '@/core/backup/contents';
 import { mergeById, mergeCravings, mergeDays, mergePhotos, mergePhrases, mergeRecord, mergeWeights } from '@/core/backup/merge';
@@ -12,7 +13,7 @@ import { applyReplace, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type
 import { updateAllowed } from '@/core/pwa/update';
 import { getLocalStorage, type StorageLike } from '@/core/storage/localStore';
 import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
-import { vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
+import { vaultAvailable, vaultDel, vaultGet, vaultKeys, vaultPut } from '@/core/storage/vault';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { campaignStore } from './campaign';
 import { measuresStore } from './measures';
@@ -267,19 +268,45 @@ export function consumeImported(): Done | null {
   }
 }
 
+/** Sube cada vez que cambian las copias de la bóveda (para refrescar la lista en pantalla). */
+export const vaultTick = createStore(0);
+const bump = () => vaultTick.set((n) => n + 1);
+
 /**
- * Copia automática del día en la bóveda (la primera vez que se abre la app cada día) y rotación.
+ * Copia automática del día en la bóveda (la primera vez que se abre la app cada día, o al cambiar el día con la app
+ * abierta) y rotación. `force` pisa la de hoy con lo actual («Guardar copia ahora»).
  * Protege contra errores propios o datos rotos, no contra perder el teléfono.
  */
-export async function autoSnapshot(today: string = dayKey()): Promise<string | null> {
+export async function autoSnapshot(today: string = dayKey(), o: { force?: boolean } = {}): Promise<string | null> {
   if (profileStore.get() === null || !updateAllowed(runStore.get().status)) return null;
   const storage = getLocalStorage();
   if (!storage) return null;
-  const plan = autoPlan(await vaultKeys(), today);
-  if (!plan.write) return null;
-  if (!(await vaultPut(plan.write, snapshotNow(storage)))) return null;
+  const keys = await vaultKeys();
+  const plan = autoPlan(keys, today);
+  const write = plan.write ?? (o.force && keys.includes(autoKey(today)) ? autoKey(today) : null);
+  if (!write) return null;
+  if (!(await vaultPut(write, snapshotNow(storage)))) return null;
   await Promise.all(plan.remove.map((k) => vaultDel(k)));
-  return plan.write;
+  bump();
+  return write;
+}
+
+let lastAutoDay: string | null = null;
+let autoBusy = false;
+/**
+ * Al abrir, al volver a la app o cada tanto: si cambió el día desde la última copia, copia del día nuevo.
+ * Sin misión o con una carrera en curso no cuenta como intento: se reintenta en la próxima.
+ */
+export async function autoSnapshotIfNewDay(today: string = dayKey()): Promise<void> {
+  if (lastAutoDay === today || autoBusy) return;
+  if (profileStore.get() === null || !updateAllowed(runStore.get().status)) return;
+  autoBusy = true;
+  try {
+    await autoSnapshot(today);
+    lastAutoDay = today;
+  } finally {
+    autoBusy = false;
+  }
 }
 
 export const EMERGENCY_DELAY_MS = 1500;
@@ -306,6 +333,7 @@ export async function emergencyCopy(session = SESSION): Promise<boolean> {
   if (!storage || profileStore.get() === null) return false;
   if (!(await vaultPut(sosKey(session), snapshotNow(storage)))) return false;
   await Promise.all(sosRemove(await vaultKeys()).map((k) => vaultDel(k)));
+  bump();
   return true;
 }
 
@@ -313,6 +341,10 @@ export interface AutoCopy {
   key: string;
   /** auto = la diaria; sos = de emergencia (almacenamiento lleno) */
   kind: 'auto' | 'sos';
+  /** se conserva por ser la última de su semana (ya no es de los últimos días) */
+  weekly: boolean;
+  /** la huella no cierra: la copia se dañó en la bóveda */
+  damaged: boolean;
   day: string;
   at: string;
   counts: ImportCounts;
@@ -327,6 +359,7 @@ const hhmm = (iso: string) => {
 /** Copias guardadas en el teléfono (diarias y de emergencia), de la más nueva a la más vieja, listas para abrir en la hoja de importación. */
 export async function autoCopies(): Promise<AutoCopy[]> {
   const keys = (await vaultKeys()).filter((k) => isAutoKey(k) || isSosKey(k));
+  const autoDays = keys.filter(isAutoKey).map(autoDay);
   const out: AutoCopy[] = [];
   for (const key of keys) {
     const s = await vaultGet<Snapshot>(key);
@@ -335,8 +368,12 @@ export async function autoCopies(): Promise<AutoCopy[]> {
     const kind = isSosKey(key) ? 'sos' : 'auto';
     const day = kind === 'sos' ? dayKey(new Date(key.slice(SOS_PREFIX.length))) : autoDay(key);
     const fileName = kind === 'sos' ? `Copia de emergencia ${fmtDay(day)} ${hhmm(s.at)}` : `Copia automática ${fmtDay(day)}`;
-    out.push({ key, kind, day, at: s.at, counts: plan.counts, inspection: { ok: true, backup: s.backup, plan, fileName } });
+    const damaged = plan.integrity.sum === 'mismatch' || plan.integrity.short.length > 0;
+    const weekly = kind === 'auto' && isWeekly(day, autoDays);
+    out.push({ key, kind, weekly, damaged, day, at: s.at, counts: plan.counts, inspection: { ok: true, backup: s.backup, plan, fileName } });
   }
   out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return out;
 }
+
+export { vaultAvailable };

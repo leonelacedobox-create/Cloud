@@ -92,7 +92,10 @@ src/
   localStorage) para *Deshacer importación*; si hay misión y esa copia falla, no importa. Sobre una misión existente
   el modo por defecto es *Combinar* (`src/core/backup/merge.ts`): suma historial (pesajes por día, el más nuevo
   manda; carreras, fuerza y comidas por id) y deja perfil, ajustes y avisos del teléfono. Además, la primera apertura
-  de cada día guarda una copia automática en la bóveda (quedan 3, `src/core/backup/auto.ts`), restaurable desde Ajustes.
+  de cada día guarda una copia automática en la bóveda (`src/core/backup/auto.ts`), restaurable desde Ajustes. Desde
+  C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
+  cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
+  de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
 - **Rendimiento**: ver [docs/AUDIT-0.0.50.md](docs/AUDIT-0.0.50.md). HUD y Correr van en el paquete principal;
   Peso, Historial, Ajustes, el alta, la hoja de compartir, el mapa y el análisis se cargan aparte
   (`src/screens/lazy.tsx`), se precargan en reposo y están en el precache del service worker.

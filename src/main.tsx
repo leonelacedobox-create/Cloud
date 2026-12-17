@@ -10,7 +10,7 @@ import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { setWriteErrorHandler } from '@/core/storage/persisted';
 import { notify } from '@/state/notify';
-import { autoSnapshot, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
+import { autoSnapshotIfNewDay, consumeImported, scheduleEmergencyCopy } from '@/state/backup';
 import { registerCampaign } from '@/state/campaign';
 import { profileStore } from '@/state/profile';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
@@ -70,8 +70,10 @@ createRoot(document.getElementById('root')!).render(
 
 registerServiceWorker(trackServiceWorker);
 
-// Copia automática del día en la bóveda local, fuera del arranque.
-setTimeout(() => void autoSnapshot(), 4000);
+// Copia automática del día en la bóveda local, fuera del arranque; y si el día cambia con la app abierta.
+setTimeout(() => void autoSnapshotIfNewDay(), 4000);
+document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && void autoSnapshotIfNewDay());
+setInterval(() => document.visibilityState === 'visible' && void autoSnapshotIfNewDay(), 30 * 60e3);
 
 // Instalada: pedir que el navegador nunca borre los datos (Chrome lo concede sin preguntar).
 if (isStandalone()) void requestPersist();
