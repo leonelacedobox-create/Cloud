@@ -11,6 +11,7 @@ import { useNow } from '@/core/time/useNow';
 import { useWakeLock, type WakeState } from '@/core/device/wakeLock';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
+import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
 import { computeSplits } from '@/core/run/splits';
@@ -18,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { HoldButton } from '@/components/ui/HoldButton';
 import { Toggle } from '@/components/ui/Toggle';
 import { HudFrame } from '@/components/hud/HudFrame';
+import { brokenBy } from '@/core/records/records';
 import { useStore } from '@/core/storage/persisted';
 import { useReadable } from '@/core/store/store';
 import { summarize } from '@/core/run/summary';
@@ -25,7 +27,7 @@ import { gpsQuality } from '@/core/run/persist';
 import { acquireGps, gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { discardSession, finishSession, pauseSession, resumeSession, runStore, savedRunStore, startSession } from '@/state/run';
-import { deleteRun } from '@/state/runs';
+import { deleteRun, runsStore } from '@/state/runs';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { setSetting, settingsStore } from '@/state/settings';
 
@@ -217,8 +219,11 @@ function Finished() {
   const s = useReadable(runStore);
   const saved = useReadable(savedRunStore);
   const kg = useMission()?.currentKg ?? 80;
+  const runs = useStore(runsStore);
+  const broken = saved ? brokenBy(runs, saved) : [];
   return (
     <>
+      <NewRecords list={broken} />
       <RunSummaryCard sum={summarize(s, kg)} />
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />

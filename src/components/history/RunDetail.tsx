@@ -9,7 +9,10 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { decodeRoute, recordSplits, recordSummary, type RunRecord } from '@/core/run/record';
 import { fmtDuration, fmtPace } from '@/core/run/format';
 import { fmtGoal } from '@/core/run/goal';
-import { deleteRun } from '@/state/runs';
+import { PR_LABEL } from '@/components/records/prText';
+import { heldBy, runRecords } from '@/core/records/records';
+import { useStore } from '@/core/storage/persisted';
+import { deleteRun, runsStore } from '@/state/runs';
 
 /** Carrera pasada: mapa negro con el recorrido, informe y parciales. */
 export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => void }) {
@@ -21,12 +24,19 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
     }
   }, [run.route]);
   const splits = recordSplits(run);
+  const runs = useStore(runsStore);
+  const held = heldBy(runRecords(runs), run.id);
 
   return (
     <div className="flex flex-col gap-4 p-4 pb-24">
       <Button tone="ghost" onClick={onClose} className="w-auto self-start px-4">
         ← Volver
       </Button>
+      {held.length > 0 && (
+        <p className="border border-ok px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-ok">
+          ★ Récord vigente: {held.map((k) => PR_LABEL[k]).join(' · ')}
+        </p>
+      )}
       <RunSummaryCard sum={recordSummary(run)} />
       {points.length > 1 ? (
         <LazyRunMap points={points} className="h-80" targetPaceS={run.targetPaceS} />
