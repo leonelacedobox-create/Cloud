@@ -20,6 +20,7 @@ import { daysStore } from '@/state/days';
 import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { syncLedger } from '@/state/ledger';
+import { bootAudit } from '@/state/audit';
 import { armShield, settingsStore } from '@/state/settings';
 import { useEventWatcher } from '@/state/events';
 import { useWeighAlert } from '@/state/weighIn';
@@ -46,6 +47,10 @@ export function App({ boot }: { boot: BootRecord | null }) {
   useEffect(() => {
     if (profile) armShield(today);
   }, [profile, today, settings.weekendShield, settings.autoAdjust]);
+  useEffect(() => {
+    const t = setTimeout(() => bootAudit(), 2500);
+    return () => clearTimeout(t);
+  }, [today]);
   useEffect(() => {
     const t = setTimeout(() => syncLedger(today), 300);
     return () => clearTimeout(t);

@@ -10,6 +10,7 @@ import { ProfilePanel } from './ProfilePanel';
 import { ThemePanel } from './ThemePanel';
 import { WeighPanel } from './WeighPanel';
 import { DisciplinePanel } from './DisciplinePanel';
+import { AuditPanel } from './AuditPanel';
 import { StoragePanel } from './StoragePanel';
 import { SystemDiagnostics } from './SystemDiagnostics';
 
@@ -26,6 +27,7 @@ export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
       <PhrasesPanel />
       <FeedbackPanel />
       <BackupPanel />
+      <AuditPanel />
       <StoragePanel />
       <SystemDiagnostics boot={boot} />
     </Screen>

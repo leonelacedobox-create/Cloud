@@ -12,6 +12,8 @@ export interface UiState {
   historyView: HistoryView;
   /** último día en que saltó la alerta de pesaje (una por día) */
   weighAlerted: string | null;
+  /** último día en que la auditoría automática avisó problemas */
+  auditNotified: string | null;
 }
 
 export type HistoryView = 'runs' | 'analysis';
@@ -19,9 +21,9 @@ export type HistoryView = 'runs' | 'analysis';
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
   version: 1,
-  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null },
+  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null },
   parse: (d) => {
-    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown } | null;
+    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown } | null;
     if (!isTabId(r?.tab)) return null;
     return {
       tab: r.tab,
@@ -29,6 +31,7 @@ export const uiStore = createPersistedStore<UiState>({
       installDismissed: r.installDismissed === true,
       historyView: r.historyView === 'analysis' ? 'analysis' : 'runs',
       weighAlerted: typeof r.weighAlerted === 'string' ? r.weighAlerted : null,
+      auditNotified: typeof r.auditNotified === 'string' ? r.auditNotified : null,
     };
   },
 });

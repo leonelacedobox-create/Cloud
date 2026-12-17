@@ -1,0 +1,55 @@
+import { auditData, fixable, repair, type AuditInput, type AuditIssue } from '@/core/audit/audit';
+import { flushAllStores } from '@/core/storage/persisted';
+import { dayKey } from '@/core/time/dates';
+import { saveUndoPoint } from './backup';
+import { daysStore } from './days';
+import { logInbox } from './events';
+import { ledgerStore } from './ledger';
+import { measuresStore } from './measures';
+import { profileStore } from './profile';
+import { runsStore } from './runs';
+import { strengthStore } from './strength';
+import { uiStore } from './ui';
+import { weightsStore } from './weights';
+
+const input = (): AuditInput => ({
+  profile: profileStore.get(),
+  weights: weightsStore.get(),
+  runs: runsStore.get(),
+  days: daysStore.get(),
+  measures: measuresStore.get(),
+  strength: strengthStore.get(),
+  ledger: ledgerStore.get(),
+});
+
+/** Corre la auditoría sobre lo guardado ahora. */
+export const runAudit = (now = new Date()): AuditIssue[] => auditData(input(), dayKey(now), now.getTime());
+
+export type RepairOutcome = { ok: true; fixed: number } | { ok: false; error: string };
+
+/** Repara lo reparable. Antes guarda un punto para deshacer: si no se puede, no toca nada. */
+export async function repairData(issues: readonly AuditIssue[]): Promise<RepairOutcome> {
+  const todo = fixable(issues);
+  if (!todo.length) return { ok: true, fixed: 0 };
+  if (!(await saveUndoPoint())) return { ok: false, error: 'No se pudo guardar una copia para deshacer. Exportá un respaldo primero.' };
+  const r = repair(input(), todo);
+  if (r.weights) weightsStore.set([...r.weights]);
+  if (r.runs) runsStore.set([...(r.runs as ReturnType<typeof runsStore.get>)]);
+  if (r.days) daysStore.set(r.days as ReturnType<typeof daysStore.get>);
+  if (r.measures) measuresStore.set([...(r.measures as ReturnType<typeof measuresStore.get>)]);
+  if (r.strength) strengthStore.set([...(r.strength as ReturnType<typeof strengthStore.get>)]);
+  if (r.ledger) ledgerStore.set(r.ledger as ReturnType<typeof ledgerStore.get>);
+  flushAllStores();
+  return { ok: true, fixed: todo.length };
+}
+
+/** Auditoría silenciosa al abrir: si encuentra algo, lo deja en la bitácora (una vez por día). */
+export function bootAudit(now = new Date()) {
+  if (!profileStore.get()) return;
+  const today = dayKey(now);
+  if (uiStore.get().auditNotified === today) return;
+  const xs = runAudit(now);
+  if (!xs.length) return;
+  uiStore.set((s) => ({ ...s, auditNotified: today }));
+  logInbox({ ts: now.getTime(), tone: 'alert', title: `Auditoría: ${xs.length} dato${xs.length === 1 ? '' : 's'} inválido${xs.length === 1 ? '' : 's'}`, body: 'Fechas futuras o valores imposibles. Revisalos en Ajustes → Auditoría de datos.' });
+}

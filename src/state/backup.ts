@@ -180,6 +180,12 @@ export async function applyBackup(b: Backup, plan: ImportPlan, o: { kind?: 'impo
   return replaceAndReload(b, plan, { kind: o.kind ?? 'import', counts: plan.counts }, o.reload ?? reloadPage);
 }
 
+/** Guarda lo actual como punto para deshacer (mismo lugar que la copia previa a importar). */
+export async function saveUndoPoint(): Promise<boolean> {
+  const storage = getLocalStorage();
+  return !!storage && (await vaultPut(PRE_IMPORT, snapshotNow(storage)));
+}
+
 /** Metadatos de la copia previa a la última importación (null si no hay). */
 export async function preImportInfo(): Promise<{ at: string; counts: ImportCounts; empty: boolean } | null> {
   const s = await vaultGet<Snapshot>(PRE_IMPORT);
