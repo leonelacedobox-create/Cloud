@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.28 | Parciales km a km al terminar: ritmo por km, barra relativa, mejor en verde/peor en rojo, diferencia vs promedio, tramo parcial final y racha de km acelerando |
 | 0.0.27 | Liebre virtual: ritmo objetivo M:SS, diferencia en segundos en vivo (−15 S adelante en verde / +20 S atrás en rojo) y ruta del mapa pintada verde/roja según ritmo |
 | 0.0.26 | Barra de progreso de la meta en vivo dentro de la carrera: lo que falta en km/tiempo/kcal y aviso único de voz, pitido y vibración al liquidarla |
 | 0.0.25 | Meta por sesión antes de salir: libre, por km, por tiempo o por calorías, con valores rápidos y valor propio; se recuerda la última meta |

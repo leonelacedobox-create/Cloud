@@ -24,3 +24,25 @@ export function computeSplits(points: readonly TrackPoint[], unitM = 1000): Spli
   }
   return out;
 }
+
+/** Tramo final incompleto (después del último km entero). */
+export function partialSplit(points: readonly { e: number; d: number }[], splits: readonly Split[], totalMs: number): { distM: number; durationMs: number } | null {
+  const last = points[points.length - 1];
+  if (!last) return null;
+  const doneM = splits.length * 1000;
+  const distM = last.d - doneM;
+  if (distM < 50) return null;
+  const prevAt = splits[splits.length - 1]?.atMs ?? 0;
+  return { distM, durationMs: Math.max(0, totalMs - prevAt) };
+}
+
+/** Mayor cantidad de km seguidos, cada uno más rápido que el anterior (negative splits). */
+export function splitStreak(splits: readonly Split[]): number {
+  let best = 0;
+  let cur = 0;
+  for (let i = 1; i < splits.length; i++) {
+    cur = splits[i]!.durationMs < splits[i - 1]!.durationMs ? cur + 1 : 0;
+    best = Math.max(best, cur);
+  }
+  return best;
+}

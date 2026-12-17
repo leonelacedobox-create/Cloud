@@ -6,6 +6,8 @@ import { GoalPicker } from '@/components/run/GoalPicker';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
+import { SplitsTable } from '@/components/run/SplitsTable';
+import { computeSplits } from '@/core/run/splits';
 import { Button } from '@/components/ui/Button';
 import { HoldButton } from '@/components/ui/HoldButton';
 import { Toggle } from '@/components/ui/Toggle';
@@ -111,6 +113,7 @@ function Finished() {
     <>
       <RunSummaryCard sum={summarize(s, kg)} />
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
+      <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
       <Button size="lg" tone="ghost" onClick={discardSession}>
         Cerrar informe
       </Button>

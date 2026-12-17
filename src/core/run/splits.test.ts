@@ -25,3 +25,18 @@ describe('splits', () => {
     for (const sp of s) expect(sp.durationMs / 1000).toBeCloseTo(333.3, -1);
   });
 });
+
+import { partialSplit, splitStreak } from './splits';
+
+describe('racha y parcial', () => {
+  const sp = (km: number, dur: number) => ({ km, atMs: 0, durationMs: dur });
+  it('racha de km cada vez más rápidos', () => {
+    expect(splitStreak([sp(1, 340), sp(2, 330), sp(3, 320), sp(4, 335), sp(5, 300)])).toBe(2);
+    expect(splitStreak([sp(1, 300)])).toBe(0);
+  });
+  it('tramo parcial final', () => {
+    const pts = [{ e: 0, d: 0 }, { e: 400_000, d: 1300 }];
+    expect(partialSplit(pts, [{ km: 1, atMs: 300_000, durationMs: 300_000 }], 400_000)).toEqual({ distM: 300, durationMs: 100_000 });
+    expect(partialSplit([{ e: 0, d: 1020 }], [{ km: 1, atMs: 1, durationMs: 1 }], 5)).toBeNull();
+  });
+});
