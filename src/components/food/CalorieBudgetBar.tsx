@@ -1,0 +1,74 @@
+import { useState } from 'react';
+import { HudFrame } from '@/components/hud/HudFrame';
+import { Button } from '@/components/ui/Button';
+import { dayBudget } from '@/core/mission/budget';
+import { dailyBudget } from '@/core/mission/metabolism';
+import { kmToBurn } from '@/core/mission/messages';
+import { useStore } from '@/core/storage/persisted';
+import { dayKey } from '@/core/time/dates';
+import { daysStore, eatenKcal, getDay } from '@/state/days';
+import { burnedOn } from '@/state/exercise';
+import type { MissionView } from '@/state/mission';
+import { FoodSheet } from './FoodSheet';
+
+/** Presupuesto calórico de hoy: baja al comer, sube al entrenar. */
+export function CalorieBudgetBar({ m }: { m: MissionView }) {
+  const days = useStore(daysStore);
+  const [open, setOpen] = useState(false);
+  const bio = m.profile.bio;
+  if (!bio) return null;
+
+  const today = dayKey();
+  const limit = dailyBudget(m.currentKg, bio, m.plan.dailyDeficitKcal).dailyLimit;
+  const b = dayBudget(Math.round(limit), eatenKcal(getDay(days, today)), Math.round(burnedOn(today)));
+  const scale = Math.max(b.available, b.eaten, 1);
+  const pct = (v: number) => `${(v / scale) * 100}%`;
+
+  return (
+    <HudFrame label="Presupuesto calórico · hoy" accent={b.over ? 'alert' : 'active'}>
+      <div className="flex items-end justify-between">
+        <div>
+          <p className="text-[9px] uppercase tracking-[0.25em] text-dim">{b.over ? 'Excedido' : 'Disponible'}</p>
+          <p className={`text-5xl font-bold leading-none tabular-nums ${b.over ? 'text-alert' : 'text-active'}`}>
+            {Math.abs(Math.round(b.remaining))}
+            <span className="ml-1 text-sm text-dim">KCAL</span>
+          </p>
+        </div>
+        <p className="text-right text-[10px] uppercase tracking-[0.15em] text-dim">
+          {Math.round(b.eaten)} / {Math.round(b.available)}
+        </p>
+      </div>
+
+      <div className="relative mt-4 h-5 border border-line bg-void" aria-hidden>
+        <div className="absolute inset-y-0 left-0 border-r border-dashed border-ok/60 bg-ok/10" style={{ left: pct(b.limit), width: pct(b.burned) }} />
+        <div className={`absolute inset-y-0 left-0 ${b.over ? 'bg-alert' : 'bg-active'}`} style={{ width: pct(Math.min(b.eaten, scale)) }} />
+        <div className="absolute -inset-y-1 w-0.5 bg-ink" style={{ left: pct(b.limit) }} />
+      </div>
+
+      <dl className="mt-3 grid grid-cols-3 gap-2 text-[10px] uppercase tracking-[0.15em]">
+        <div>
+          <dt className="text-dim">Límite</dt>
+          <dd className="text-sm font-bold text-ink">{b.limit}</dd>
+        </div>
+        <div>
+          <dt className="text-dim">+ Entreno</dt>
+          <dd className="text-sm font-bold text-ok">{b.burned}</dd>
+        </div>
+        <div className="text-right">
+          <dt className="text-dim">− Comido</dt>
+          <dd className={`text-sm font-bold ${b.over ? 'text-alert' : 'text-ink'}`}>{b.eaten}</dd>
+        </div>
+      </dl>
+
+      {b.over && (
+        <p className="mt-3 border border-alert p-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-alert">
+          Te pasaste {Math.round(-b.remaining)} kcal. Pagalo: {kmToBurn(-b.remaining / 7700, m.currentKg).toFixed(1)} km.
+        </p>
+      )}
+      <Button className="mt-3" tone="ghost" onClick={() => setOpen(true)}>
+        + Registrar comida
+      </Button>
+      <FoodSheet open={open} onClose={() => setOpen(false)} />
+    </HudFrame>
+  );
+}

@@ -1,6 +1,7 @@
 import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { ReservedSlot } from '@/components/hud/ReservedSlot';
 import { Screen } from '@/components/layout/Screen';
+import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MissionStatusCard } from '@/components/mission/MissionStatusCard';
@@ -20,6 +21,7 @@ export function HudScreen() {
       <MissionStatusCard m={m} />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       <TrendIndicator points={m.weights} />
+      <CalorieBudgetBar m={m} />
       <MetabolismPanel m={m} />
       <PlanPanel plan={m.plan} currentKg={m.currentKg} targetKg={m.profile.targetWeight} />
       <OperatorCard currentKg={m.currentKg} remainingKg={Math.max(0, m.currentKg - m.profile.targetWeight)} />

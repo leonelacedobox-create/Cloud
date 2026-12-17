@@ -1,0 +1,79 @@
+import { STORAGE_KEYS } from '@/config/app';
+import { uid } from '@/core/id';
+import { createPersistedStore } from '@/core/storage/persisted';
+import { dayKey, isDayKey, type DayKey } from '@/core/time/dates';
+
+export interface FoodEntry {
+  id: string;
+  ts: number;
+  kcal: number;
+  label?: string;
+  p?: number; // proteína g
+  c?: number; // carbohidratos g
+  f?: number; // grasa g
+}
+
+export interface DayLog {
+  food: FoodEntry[];
+  waterMl: number;
+  sleepH: number | null;
+  /** marcas manuales del checklist (pasos/caminata, etc.) */
+  checks: Record<string, boolean>;
+}
+
+export type DaysState = Record<DayKey, DayLog>;
+
+export const emptyDay = (): DayLog => ({ food: [], waterMl: 0, sleepH: null, checks: {} });
+
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function parseFood(v: unknown): FoodEntry | null {
+  const f = v as Partial<FoodEntry> | null;
+  if (!f || typeof f.id !== 'string' || !num(f.ts) || !num(f.kcal)) return null;
+  const out: FoodEntry = { id: f.id, ts: f.ts, kcal: f.kcal };
+  if (typeof f.label === 'string') out.label = f.label;
+  if (num(f.p)) out.p = f.p;
+  if (num(f.c)) out.c = f.c;
+  if (num(f.f)) out.f = f.f;
+  return out;
+}
+
+export function parseDays(d: unknown): DaysState | null {
+  if (typeof d !== 'object' || d === null || Array.isArray(d)) return null;
+  const out: DaysState = {};
+  for (const [k, v] of Object.entries(d)) {
+    if (!isDayKey(k) || typeof v !== 'object' || v === null) continue;
+    const r = v as Record<string, unknown>;
+    const checks: Record<string, boolean> = {};
+    if (r.checks && typeof r.checks === 'object')
+      for (const [ck, cv] of Object.entries(r.checks)) if (typeof cv === 'boolean') checks[ck] = cv;
+    out[k] = {
+      food: Array.isArray(r.food) ? r.food.map(parseFood).filter((x): x is FoodEntry => x !== null) : [],
+      waterMl: num(r.waterMl) ? r.waterMl : 0,
+      sleepH: num(r.sleepH) ? r.sleepH : null,
+      checks,
+    };
+  }
+  return out;
+}
+
+export const daysStore = createPersistedStore<DaysState>({
+  key: STORAGE_KEYS.days,
+  version: 1,
+  initial: {},
+  parse: parseDays,
+});
+
+export const getDay = (s: DaysState, k: DayKey): DayLog => s[k] ?? emptyDay();
+
+export function updateDay(k: DayKey, fn: (d: DayLog) => DayLog) {
+  daysStore.set((s) => ({ ...s, [k]: fn(getDay(s, k)) }));
+}
+
+export const addFood = (e: Omit<FoodEntry, 'id' | 'ts'>, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => ({ ...d, food: [...d.food, { ...e, id: uid(), ts: Date.now() }] }));
+
+export const removeFood = (id: string, k: DayKey = dayKey()) =>
+  updateDay(k, (d) => ({ ...d, food: d.food.filter((f) => f.id !== id) }));
+
+export const eatenKcal = (d: DayLog) => d.food.reduce((a, f) => a + f.kcal, 0);

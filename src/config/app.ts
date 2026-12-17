@@ -13,4 +13,5 @@ export const STORAGE_KEYS = {
   profile: `${STORAGE_PREFIX}profile`,
   weights: `${STORAGE_PREFIX}weights`,
   photos: `${STORAGE_PREFIX}photos`,
+  days: `${STORAGE_PREFIX}days`,
 } as const;

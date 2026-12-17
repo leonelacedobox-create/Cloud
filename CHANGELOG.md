@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.14 | Barra de Presupuesto Calórico de Hoy (límite + entreno − comido), excedente en rojo con km para pagarlo, registro rápido de kcal; log diario persistente |
 | 0.0.13 | Metabolismo: IMC con categoría, TMB Mifflin-St Jeor, mantenimiento, límite diario estricto con piso y km diarios obligatorios si el piso no alcanza; biometría en onboarding y editable |
 | 0.0.12 | Foto de control: comparativa lado a lado Día 1 vs Actualidad, compresión JPEG 720px, fecha y peso de cada foto, diferencia en kg |
 | 0.0.11 | Avatar táctico: foto propia (cámara/galería, recorte 1:1, compresión JPEG 256px, escala de grises) o placeholder con retícula; clave de storage propia para imágenes |
