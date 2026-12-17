@@ -180,3 +180,13 @@ El día salía de relojes que avanzan de a 60 s desde que se montó cada compone
 programa a la medianoche local. `useNow` también se despierta a esa hora, así que todo lo que deriva la fecha de
 su reloj cambia junto. Ambos se revisan al volver a la app, porque en segundo plano el teléfono congela los
 timers.
+
+## GPS en el teléfono (0.0.96, congelamiento de código)
+
+Desde 0.0.96 sólo entran correcciones. Revisión del camino GPS → carrera buscando fallas propias de los teléfonos:
+
+| Falla | Qué pasaba | Arreglo | Verificado |
+|---|---|---|---|
+| Hora del GPS desfasada (Android/WebViews con horas o un día de diferencia, microsegundos en Firefox viejo) | Sin ritmo, parciales en 0 y «Señal GPS perdida» fijo con buena señal | Si difiere más de 30 s del reloj del teléfono, se usa la hora de recepción (`fixTime`) | GPS falso con un día de atraso: 60 lecturas, ritmo 5:33, sin cartel |
+| `watchPosition` deja de entregar (Chrome Android tras segundo plano, Safari tras bloquear) | «Sin señal» hasta salir de la pantalla, imposible en carrera | Perro guardián: con la app visible y 25 s sin lecturas, rearma la escucha. No insiste con el permiso denegado ni con la app oculta | 35 s trabado: rearma y vuelve a sumar distancia; el cartel aparece y se va |
+| Wake Lock soltado al ocultar | — | Ya se volvía a pedir al regresar (revisado) | — |

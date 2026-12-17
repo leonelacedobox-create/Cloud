@@ -26,6 +26,50 @@ let users = 0;
 
 export const statusFor = (f: GeoFix): GpsStatus => (f.acc <= GOOD_ACCURACY_M ? 'locked' : 'weak');
 
+/**
+ * Perro guardián: si con la app visible pasan STALL_MS sin una sola lectura, se rearma watchPosition. Chrome en
+ * Android puede dejar de entregar lecturas tras volver de segundo plano, y Safari tras bloquear la pantalla. Antes
+ * quedaba «sin señal» hasta salir y volver a la pantalla, cosa imposible en plena carrera.
+ */
+export const STALL_MS = 25_000;
+export const WATCHDOG_EVERY_MS = 5_000;
+let lastRx = 0;
+let watchdog: ReturnType<typeof setInterval> | null = null;
+/** Rearmados en esta sesión (diagnóstico y tests). */
+export let gpsRestarts = 0;
+
+function startWatch() {
+  lastRx = Date.now();
+  stop = watchGps(
+    (f) => {
+      lastRx = Date.now();
+      gpsStore.set((s) => ({ status: statusFor(f), last: f, fixes: s.fixes + 1, error: null }));
+      fixListeners.forEach((l) => l(f));
+    },
+    (k) =>
+      gpsStore.set((s) => ({
+        ...s,
+        error: k,
+        status: k === 'denied' ? 'denied' : k === 'timeout' ? (s.last ? s.status : 'acquiring') : 'unavailable',
+      })),
+  );
+}
+
+/** Rearma si está trabado. Nunca con el permiso denegado (no se insiste) ni con la app oculta (ahí no hay lecturas). */
+export function checkStall(now = Date.now()): boolean {
+  if (!stop || gpsStore.get().status === 'denied') return false;
+  if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
+  if (now - lastRx < STALL_MS) return false;
+  stop();
+  gpsRestarts++;
+  startWatch();
+  return true;
+}
+
+const onVisible = () => {
+  if (document.visibilityState === 'visible') checkStall();
+};
+
 /** Enciende el GPS (con conteo de referencias: varias pantallas pueden pedirlo). */
 export function acquireGps(): () => void {
   users++;
@@ -35,18 +79,9 @@ export function acquireGps(): () => void {
       gpsStore.set((s) => ({ ...s, status: sup }));
     } else {
       gpsStore.set((s) => ({ ...s, status: s.last ? s.status : 'acquiring', error: null }));
-      stop = watchGps(
-        (f) => {
-          gpsStore.set((s) => ({ status: statusFor(f), last: f, fixes: s.fixes + 1, error: null }));
-          fixListeners.forEach((l) => l(f));
-        },
-        (k) =>
-          gpsStore.set((s) => ({
-            ...s,
-            error: k,
-            status: k === 'denied' ? 'denied' : k === 'timeout' ? (s.last ? s.status : 'acquiring') : 'unavailable',
-          })),
-      );
+      startWatch();
+      watchdog = setInterval(() => checkStall(), WATCHDOG_EVERY_MS);
+      document.addEventListener('visibilitychange', onVisible);
     }
   }
   let released = false;
@@ -57,6 +92,9 @@ export function acquireGps(): () => void {
     if (users === 0 && stop) {
       stop();
       stop = null;
+      if (watchdog !== null) clearInterval(watchdog);
+      watchdog = null;
+      document.removeEventListener('visibilitychange', onVisible);
       gpsStore.set((s) => ({ ...s, status: 'off' }));
     }
   };
