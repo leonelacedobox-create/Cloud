@@ -2,6 +2,7 @@ import { OperatorCard } from '@/components/avatar/OperatorCard';
 import { WeightChart } from '@/components/charts/WeightChart';
 import { ChecklistCard } from '@/components/discipline/ChecklistCard';
 import { DebtCard } from '@/components/discipline/DebtCard';
+import { HeatmapCard } from '@/components/discipline/HeatmapCard';
 import { HydrationCard } from '@/components/discipline/HydrationCard';
 import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
@@ -32,6 +33,7 @@ export function HudScreen() {
       <HydrationCard fallbackKg={m.currentKg} />
       <ChecklistCard />
       <StreakCard />
+      <HeatmapCard />
       <DebtCard />
       <TrendIndicator points={m.weights} />
       <WeightChart plan={m.profile} weights={m.weights} />
