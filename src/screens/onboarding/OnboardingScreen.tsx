@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { APP_NAME } from '@/config/app';
+import { HudFrame } from '@/components/hud/HudFrame';
+import { Button } from '@/components/ui/Button';
+import { Field } from '@/components/ui/Field';
+import { parseDecimal } from '@/core/format/number';
+import { minDeadline, validateDeadline, validateTarget, validateWeight } from '@/core/mission/validate';
+import { dayKey, fmtDay } from '@/core/time/dates';
+import { saveProfile } from '@/state/profile';
+
+type Step = 0 | 1 | 2 | 3;
+
+const STEPS = ['Peso actual', 'Peso objetivo', 'Fecha límite', 'Confirmación'] as const;
+
+/** Configuración inicial en 4 pasos. Sin vueltas. */
+export function OnboardingScreen() {
+  const today = dayKey();
+  const [step, setStep] = useState<Step>(0);
+  const [cur, setCur] = useState('');
+  const [tgt, setTgt] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const [touched, setTouched] = useState(false);
+
+  const curN = parseDecimal(cur);
+  const tgtN = parseDecimal(tgt);
+  const errors = [
+    validateWeight(curN),
+    curN === null ? 'Falta el peso actual.' : validateTarget(curN, tgtN),
+    validateDeadline(deadline, today),
+    null,
+  ] as const;
+  const err = touched ? errors[step] : null;
+
+  const next = () => {
+    if (errors[step]) {
+      setTouched(true);
+      return;
+    }
+    setTouched(false);
+    if (step < 3) setStep((step + 1) as Step);
+  };
+
+  const commit = () => {
+    const now = new Date().toISOString();
+    saveProfile({ startWeight: curN!, targetWeight: tgtN!, startDate: now, deadline, createdAt: now });
+  };
+
+  return (
+    <div className="flex min-h-full flex-col gap-6 p-4">
+      <header className="pt-4">
+        <p className="text-[10px] uppercase tracking-[0.3em] text-alert">// {APP_NAME} · alta de operador</p>
+        <h1 className="mt-3 text-2xl font-bold uppercase leading-tight tracking-[0.1em]">
+          Definí la misión.
+          <br />
+          <span className="text-dim">Sin mentirte.</span>
+        </h1>
+        <ol className="mt-5 grid grid-cols-4 gap-1" aria-label="Progreso">
+          {STEPS.map((s, i) => (
+            <li key={s} className={`h-1 ${i <= step ? 'bg-active' : 'bg-line'}`} title={s} />
+          ))}
+        </ol>
+      </header>
+
+      <HudFrame label={`Paso ${step + 1}/4 · ${STEPS[step]}`} accent={err ? 'alert' : 'active'}>
+        {step === 0 && (
+          <Field
+            label="¿Cuánto pesás HOY?"
+            big
+            inputMode="decimal"
+            autoFocus
+            placeholder="00.0"
+            value={cur}
+            onChange={(e) => setCur(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && next()}
+            suffix="KG"
+            error={err}
+          />
+        )}
+        {step === 1 && (
+          <Field
+            label="¿A cuánto vas a bajar?"
+            big
+            inputMode="decimal"
+            autoFocus
+            placeholder="00.0"
+            value={tgt}
+            onChange={(e) => setTgt(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && next()}
+            suffix="KG"
+            error={err}
+          />
+        )}
+        {step === 2 && (
+          <Field
+            label="¿Para cuándo? Fecha exacta"
+            type="date"
+            min={minDeadline(today)}
+            value={deadline}
+            onChange={(e) => setDeadline(e.target.value)}
+            error={err}
+          />
+        )}
+        {step === 3 && curN !== null && tgtN !== null && (
+          <div className="space-y-2 text-sm uppercase tracking-[0.15em]">
+            <p>
+              Hoy: <b className="text-ink">{curN.toFixed(1)} kg</b>
+            </p>
+            <p>
+              Objetivo: <b className="text-ok">{tgtN.toFixed(1)} kg</b>
+            </p>
+            <p>
+              Límite: <b className="text-active">{fmtDay(deadline)}</b>
+            </p>
+            <p className="pt-3 text-xs text-alert">
+              A eliminar: {(curN - tgtN).toFixed(1)} kg. Cada día cuenta. Cada falla se registra.
+            </p>
+          </div>
+        )}
+      </HudFrame>
+
+      <div className="mt-auto flex gap-3 pb-4">
+        {step > 0 && (
+          <Button tone="ghost" size="lg" className="w-1/3 shrink-0" onClick={() => setStep((step - 1) as Step)}>
+            Atrás
+          </Button>
+        )}
+        {step < 3 ? (
+          <Button size="lg" className="flex-1" onClick={next}>
+            Siguiente
+          </Button>
+        ) : (
+          <Button tone="alert" size="lg" className="flex-1" onClick={commit}>
+            Acepto la misión
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

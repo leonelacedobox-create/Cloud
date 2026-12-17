@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.4 | Onboarding agresivo en 4 pasos: peso actual, objetivo y fecha límite exacta con validación; utilidades de fechas locales |
 | 0.0.3 | Sistema de almacenamiento: stores persistentes versionados (guardar/cargar/resetear/migrar), perfil, pestaña activa persistida, borrado total con doble confirmación |
 | 0.0.2 | Barra de navegación inferior fija (HUD, Correr, Peso, Historial, Ajustes) con iconos SVG minimalistas |
 | 0.0.1 | Shell móvil: viewport bloqueado, safe-areas, fondo negro, tipografía mono, versión en pantalla, registro de arranque |
