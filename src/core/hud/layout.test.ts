@@ -16,7 +16,8 @@ describe('disposición del HUD', () => {
     expect(l.order[0]).toBe('chart');
     expect(l.order[1]).toBe('deviation');
     expect(l.order.indexOf('weighin')).toBe(l.order.indexOf('deviation') + 1);
-    expect(l.order.indexOf('plan')).toBe(l.order.indexOf('weighin') + 1);
+    expect(l.order.indexOf('report')).toBe(l.order.indexOf('weighin') + 1);
+    expect(l.order.indexOf('plan')).toBe(l.order.indexOf('report') + 1);
     expect(l.order.indexOf('intensity')).toBe(l.order.indexOf('plan') + 1);
     expect(l.order.indexOf('predictor')).toBe(l.order.indexOf('intensity') + 1);
     expect(l.order.at(-1)).toBe('operator');

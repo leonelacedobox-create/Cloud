@@ -63,6 +63,19 @@ export interface RunCardData {
   version: string;
 }
 
+export interface DayCardData {
+  date: string;
+  /** «DÍA 12 · CERRADO» */
+  title: string;
+  status: 'ok' | 'fail' | 'open' | 'risk' | 'void';
+  headline: string;
+  lines: { label: string; value: string; tone: 'ok' | 'alert' | 'active' | 'dim' }[];
+  score: { done: number; total: number };
+  streak: number;
+  motto?: string;
+  version: string;
+}
+
 type Ctx = CanvasRenderingContext2D;
 
 function text(ctx: Ctx, s: string, x: number, y: number, size: number, color: string, o: { weight?: number; align?: CanvasTextAlign; spacing?: number } = {}) {
@@ -230,7 +243,63 @@ export function drawRunCard(ctx: Ctx, d: RunCardData, look: CardLook = DEFAULT_L
   if (d.records.length) text(ctx, `★ RÉCORD: ${d.records.join(' · ').toUpperCase()}`, 90, 1200, 24, C.ok, { weight: 700, spacing: 4 });
 }
 
-export type CardSpec = { kind: 'progress'; data: ProgressCardData } | { kind: 'run'; data: RunCardData };
+const DAY_WORD: Record<DayCardData['status'], string> = { ok: 'CUMPLIDO', fail: 'PERDIDO', open: 'EN CURSO', risk: 'ZONA ROJA', void: 'SIN DATOS' };
+const DAY_COLOR: Record<DayCardData['status'], string> = { ok: C.ok, fail: C.alert, open: C.active, risk: C.alert, void: C.dim };
+
+/** Corta un texto en renglones que entren en `maxW` (como mucho `max`; el último lleva «…» si sobra). */
+export function wrapLines(ctx: Ctx, s: string, maxW: number, max: number): string[] {
+  const words = s.split(/\s+/).filter(Boolean);
+  const out: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (ctx.measureText(next).width <= maxW || !cur) cur = next;
+    else {
+      out.push(cur);
+      cur = w;
+    }
+  }
+  if (cur) out.push(cur);
+  if (out.length <= max) return out;
+  const kept = out.slice(0, max);
+  let last = kept[max - 1]!;
+  while (last.length > 1 && ctx.measureText(`${last}…`).width > maxW) last = last.slice(0, -1);
+  kept[max - 1] = `${last.trimEnd()}…`;
+  return kept;
+}
+
+export function drawDayCard(ctx: Ctx, d: DayCardData, look: CardLook = DEFAULT_LOOK) {
+  const color = DAY_COLOR[d.status];
+  frame(ctx, color, look, d.date, d.version, d.motto);
+  text(ctx, 'REPORTE DE CAMPO', 90, 236, 28, C.dim, { spacing: 8 });
+  text(ctx, DAY_WORD[d.status], 84, 356, 116, color, { weight: 800, spacing: 2 });
+  text(ctx, d.title.toUpperCase(), 90, 414, 28, C.ink, { spacing: 6 });
+
+  ctx.font = `400 30px ${FONT}`;
+  if ('letterSpacing' in ctx) (ctx as Ctx & { letterSpacing: string }).letterSpacing = '1px';
+  wrapLines(ctx, d.headline, CARD_W - 180, 3).forEach((l, i) => text(ctx, l, 90, 480 + i * 42, 30, C.ink, { spacing: 1 }));
+
+  const top = 630;
+  const rowH = Math.min(64, Math.floor(480 / Math.max(1, d.lines.length)));
+  ctx.fillStyle = look.panel;
+  ctx.fillRect(70, top - 20, CARD_W - 140, rowH * d.lines.length + 24);
+  d.lines.slice(0, 8).forEach((l, i) => {
+    const y = top + i * rowH + rowH * 0.66;
+    text(ctx, l.label.toUpperCase(), 100, y, 26, C.dim, { spacing: 4 });
+    text(ctx, l.value, CARD_W - 100, y, 34, C[l.tone], { weight: 700, align: 'right' });
+    if (i < d.lines.length - 1) {
+      ctx.fillStyle = look.line;
+      ctx.fillRect(100, top + (i + 1) * rowH, CARD_W - 200, 2);
+    }
+  });
+
+  const y1 = top + rowH * d.lines.length + 74;
+  const full = d.score.done === d.score.total;
+  text(ctx, `OBJETIVOS ${d.score.done}/${d.score.total}`, 90, y1, 30, full ? C.ok : d.score.done >= 3 ? C.active : C.alert, { weight: 700, spacing: 6 });
+  text(ctx, `RACHA ${d.streak}D`, CARD_W - 90, y1, 30, d.streak > 0 ? C.ok : C.dim, { weight: 700, spacing: 6, align: 'right' });
+}
+
+export type CardSpec = { kind: 'progress'; data: ProgressCardData } | { kind: 'run'; data: RunCardData } | { kind: 'day'; data: DayCardData };
 
 export interface CardOpts {
   format?: CardFormat;
@@ -244,6 +313,7 @@ export function drawCard(ctx: Ctx, spec: CardSpec, { format = 'post', look = DEF
   ctx.save();
   if (format === 'story') ctx.translate(0, STORY_TOP);
   if (spec.kind === 'progress') drawProgressCard(ctx, spec.data, look);
+  else if (spec.kind === 'day') drawDayCard(ctx, spec.data, look);
   else drawRunCard(ctx, spec.data, look);
   ctx.restore();
 }

@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.73 | Reporte de campo del día: parte de hoy (en curso, zona roja desde las 20) o de ayer (cerrado) con ingesta, margen, carrera, fuerza, agua, sueño, peso, objetivos, deuda y órdenes pendientes; tarjeta compartible y texto para copiar |
 | 0.0.72 | Frases del comandante: propias para la voz en carrera (km lento, km rápido, meta), editar en el lugar, callar las del sistema, marcadores validados con atajos, vista previa y escuchar |
 | 0.0.71 | Voz configurable: acento (rioplatense, mexicano, latino, España), voz concreta del equipo (locales antes que en red), velocidad, tono y volumen con prueba; el APK usa la voz, tono y volumen elegidos |
 | 0.0.70 | Patrones de vibración por evento: cada aviso con su ritmo (km, metas, intervalos, series, alertas, antojo…), reasignables con vista del ritmo y botón probar, intensidad suave/normal/fuerte |

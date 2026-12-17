@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { THEMES } from '@/core/theme/themes';
-import { CARD_H, cardSize, drawCard, isCardFormat, STORY_TOP, type CardSpec } from './cards';
+import { CARD_H, cardSize, drawCard, isCardFormat, STORY_TOP, wrapLines, type CardSpec } from './cards';
 
 /** Contexto 2D falso: registra rellenos (color + rect) y traslados; el resto no hace nada. */
 function fakeCtx() {
@@ -74,5 +74,29 @@ describe('tarjetas compartibles', () => {
     drawCard(ctx, progress, { look: sangre });
     // barra de progreso: ámbar (métrica activa) en cualquier tema
     expect(fills.some((f) => f.color === '#ffb800' && f.y === 690)).toBe(true);
+  });
+
+  it('reporte de campo: entra en el bloque, con el panel del tema y las líneas separadas', () => {
+    const day: CardSpec = {
+      kind: 'day',
+      data: {
+        date: '17/12/2026', title: 'Día 12 · cerrado', status: 'fail', headline: 'Día perdido: no entrenaste. Deuda: +3,0 km.',
+        lines: Array.from({ length: 8 }, (_, i) => ({ label: `L${i}`, value: `${i}`, tone: 'ok' as const })),
+        score: { done: 3, total: 5 }, streak: 0, version: '0.0.80',
+      },
+    };
+    const sangre = THEMES.find((t) => t.id === 'sangre')!;
+    const { ctx, fills } = fakeCtx();
+    drawCard(ctx, day, { look: sangre });
+    const panel = fills.find((f) => f.color === sangre.panel)!;
+    expect(panel.y + panel.h).toBeLessThan(CARD_H - 160);
+    expect(fills.filter((f) => f.color === sangre.line && f.h === 2 && f.x === 100)).toHaveLength(7);
+  });
+
+  it('corta el titular en renglones y marca lo que sobra', () => {
+    const { ctx } = fakeCtx();
+    // medidas falsas: 10 px por carácter
+    expect(wrapLines(ctx, 'uno dos tres cuatro', 80, 3)).toEqual(['uno dos', 'tres', 'cuatro']);
+    expect(wrapLines(ctx, 'uno dos tres cuatro cinco seis', 80, 2)).toEqual(['uno dos', 'tres…']);
   });
 });
