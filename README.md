@@ -3,7 +3,7 @@
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
 **Estado: campaña 2 en curso (C2 · v0.0.1 → 1.0.0), hoja de ruta en [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md).**
-Bloque A (motor de presión y penalizaciones, 0.0.1–0.0.20) cerrado. La campaña 1 cerró en 0.0.99 como candidata a
+Bloques A (presión y penalizaciones, 0.0.1–0.0.20) y B (telemetría GPS, 0.0.21–0.0.40) cerrados. La campaña 1 cerró en 0.0.99 como candidata a
 0.1.0, verificada en el laboratorio; la prueba en teléfonos reales sigue pendiente
 ([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
@@ -110,6 +110,13 @@ src/
   escudo y ajuste rigen desde el día en que se encienden (`shieldFrom`, `adjustFrom`), nunca para atrás. Medidas
   (`dos:measures`), cintura/altura, hitos, excusas (`note` del día), días limpios (chatarra por nombre o marca) y la
   auditoría de integridad (`core/audit/audit.ts`, reparación con punto para deshacer).
+- **Telemetría GPS** (campaña 2, bloque B, `src/core/run/`): señal lista (`core/gps/readiness.ts`), ritmo suavizado
+  (EMA que no cruza pausas), desnivel (mediana + histéresis de 4 m), tiempo en movimiento, ritmo objetivo con liebre,
+  cuenta regresiva con voz, último km, km/h, bloqueo de pantalla (`state/runLock.ts`), vueltas manuales, kcal por
+  minuto, comparación en vivo con la carrera anterior, informe post carrera, gráfico de ritmo por km, etiquetas de
+  terreno y clima, calculadora ritmo→kcal, filtro de rutas en vehículo (no se guardan solas), km del mes y del año,
+  y modo ahorro extremo con batería (`state/runPower.ts`). En pantallas bajas (≤ 700 px, variante `short:`) el
+  mapa en vivo se esconde y todo entra sin superponerse desde 320×568.
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 - **Frases propias** (`src/core/phrases/`, Ajustes → Frases propias): atraso/ventaja/clavado (con `{kg}` y `{km}`
   reemplazados por números reales) y antojo; se mezclan con las del sistema o van solas. El lema reemplaza
@@ -117,7 +124,7 @@ src/
 - **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
   mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
 - **Módulos del HUD** (`src/core/hud/layout.ts`, Ajustes → Módulos del HUD): mensaje, accesos, estado y progreso
-  quedan fijos arriba; los módulos restantes (20 en C2 v0.0.20) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
+  quedan fijos arriba; los módulos restantes (21 en C2 v0.0.40) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
   KM de deuda se pueden mover pero no esconder. Los módulos nuevos de versiones futuras aparecen junto a su vecino.
 - **Temas** (`src/core/theme/themes.ts`, Ajustes → Apariencia): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de

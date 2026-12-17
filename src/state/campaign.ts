@@ -25,7 +25,7 @@ export function registerCampaign(o: { hasMission: boolean; storageOk: boolean; n
   if (!added) return null;
   campaignStore.set(list);
   const title = `Nueva campaña · C${added.n}`;
-  const body = `Arranca hoy, ${fmtDay(dayKey(new Date(added.startedAt)))}. Contador de versiones reiniciado en v${APP_VERSION}. Tus datos siguen intactos. Sin excusas.`;
+  const body = `Arranca hoy, ${fmtDay(dayKey(new Date(added.startedAt)))}. Contador de versiones reiniciado: ahora vas por C${added.n} · v${APP_VERSION}. Tus datos siguen intactos. Sin excusas.`;
   // sin sonido ni vibración: al abrir todavía no hubo un toque y el navegador los bloquea
   if (o.hasMission) notify({ log: true, quiet: true, tone: 'active', ms: 9000, title, body });
   else logInbox({ ts: Date.parse(added.startedAt), tone: 'active', title, body });
