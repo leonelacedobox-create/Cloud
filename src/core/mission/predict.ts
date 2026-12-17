@@ -91,3 +91,35 @@ export function requiredKgWeek(currentKg: number, targetKg: number, deadline: Da
   if (kg === 0) return 0;
   return left > 0 ? (kg / left) * 7 : Infinity;
 }
+
+export interface PredictionPoint {
+  day: DayKey;
+  /** días respecto del límite (+ tarde); null = sin fecha */
+  vsDeadline: number | null;
+  kind: Prediction['kind'];
+}
+
+/** Cómo se movió la predicción: la de cada día con los pesajes que había ese día. */
+export function predictionHistory(weights: readonly Weighing[], targetKg: number, deadline: DayKey, today: DayKey, days = 14): PredictionPoint[] {
+  const out: PredictionPoint[] = [];
+  for (let k = days - 1; k >= 0; k--) {
+    const day = addDays(today, -k);
+    const p = predictArrival(
+      weights.filter((w) => w.date <= day),
+      targetKg,
+      deadline,
+      day,
+    );
+    out.push({ day, kind: p.kind, vsDeadline: p.kind === 'eta' && !p.beyond ? p.vsDeadline : null });
+  }
+  return out;
+}
+
+/** Cambio de la fecha predicha entre el primer y el último día con fecha (− = se adelantó). */
+export function predictionDrift(h: readonly PredictionPoint[]): { from: PredictionPoint; to: PredictionPoint; days: number } | null {
+  const withDate = h.filter((p) => p.vsDeadline !== null);
+  const from = withDate[0];
+  const to = withDate[withDate.length - 1];
+  if (!from || !to || from === to) return null;
+  return { from, to, days: to.vsDeadline! - from.vsDeadline! };
+}

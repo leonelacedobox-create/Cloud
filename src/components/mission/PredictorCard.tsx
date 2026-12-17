@@ -2,6 +2,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { predictArrival, PREDICT_MIN_POINTS, PREDICT_MIN_SPAN, PREDICT_WINDOW, requiredKgWeek, type Prediction } from '@/core/mission/predict';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import type { MissionView } from '@/state/mission';
+import { PredictionDrift } from './PredictionDrift';
 
 const kgw = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)} kg/sem`;
 const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
@@ -82,6 +83,7 @@ export function PredictorCard({ m }: { m: MissionView }) {
           <p className="col-span-2 text-[9px] uppercase tracking-[0.12em] text-mute">Peso suavizado hoy: {p.smoothKg.toFixed(1)} kg (recta de 7 días, sin ruido de balanza)</p>
         </dl>
       )}
+      {p.kind !== 'done' && <PredictionDrift weights={m.weights} targetKg={m.profile.targetWeight} deadline={m.profile.deadline} today={today} />}
     </HudFrame>
   );
 }

@@ -54,3 +54,21 @@ describe('predicción de llegada', () => {
     expect(requiredKgWeek(90, 85, T, T)).toBe(Infinity);
   });
 });
+
+describe('historial de predicción', async () => {
+  const { predictionHistory, predictionDrift } = await import('./predict');
+  it('una predicción por día con los datos de ese día; la fecha se adelanta si acelera', () => {
+    // 10 días a −0.05/día, últimos 6 a −0.2/día
+    const kgs = [...Array.from({ length: 10 }, (_, i) => 92 - i * 0.05), ...Array.from({ length: 6 }, (_, i) => 91.5 - (i + 1) * 0.2)];
+    const h = predictionHistory(series(kgs), 85, addDays(T, 60), T, 14);
+    expect(h).toHaveLength(14);
+    expect(h.at(-1)!.day).toBe(T);
+    const d = predictionDrift(h)!;
+    expect(d.days).toBeLessThan(0);
+  });
+  it('sin fecha → null, sin deriva', () => {
+    const h = predictionHistory([], 85, T, T, 5);
+    expect(h.every((p) => p.vsDeadline === null && p.kind === 'insufficient')).toBe(true);
+    expect(predictionDrift(h)).toBeNull();
+  });
+});
