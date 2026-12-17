@@ -7,6 +7,7 @@ import { DEFAULT_HUD, parseHudActions, type HudActionId } from '@/core/hud/actio
 import { DEFAULT_LAYOUT, parseHudLayout, type HudLayout } from '@/core/hud/layout';
 import { DEFAULT_WEIGH_AT, parseHHMM } from '@/core/mission/weighIn';
 import { isDayKey } from '@/core/time/dates';
+import { isMilestoneStep, type MilestoneStep } from '@/core/mission/milestones';
 import { isCardFormat, type CardFormat } from '@/core/share/format';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
@@ -50,6 +51,8 @@ export interface Settings {
   shieldFrom: string | null;
   /** modo Sin piedad: HUD sólo con métricas crudas y órdenes */
   noMercy: boolean;
+  /** metas intermedias cada 2 o 3 kg */
+  milestoneStep: MilestoneStep;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -76,6 +79,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekendShield: true,
   shieldFrom: null,
   noMercy: false,
+  milestoneStep: 2,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -99,6 +103,7 @@ export const settingsStore = createPersistedStore<Settings>({
     out.hudLayout = parseHudLayout(r.hudLayout);
     out.weighAt = parseHHMM(r.weighAt) !== null ? (r.weighAt as string) : DEFAULT_WEIGH_AT;
     out.shieldFrom = isDayKey(r.shieldFrom) ? r.shieldFrom : null;
+    out.milestoneStep = isMilestoneStep(r.milestoneStep) ? r.milestoneStep : 2;
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
