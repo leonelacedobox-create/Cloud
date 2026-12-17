@@ -2,7 +2,8 @@
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
-**Estado: campaña 2, contador reiniciado (C2 · v0.0.1 → 1.0.0).** La campaña 1 cerró en 0.0.99 como candidata a
+**Estado: campaña 2 en curso (C2 · v0.0.1 → 1.0.0), hoja de ruta en [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md).**
+Bloque A (motor de presión y penalizaciones, 0.0.1–0.0.20) cerrado. La campaña 1 cerró en 0.0.99 como candidata a
 0.1.0, verificada en el laboratorio; la prueba en teléfonos reales sigue pendiente
 ([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
@@ -101,6 +102,14 @@ src/
 - **Predictor**: `src/core/mission/predict.ts` (ritmo de 7 días → fecha, banda, deriva, histéresis de «Vas tarde»)
   y `scenario.ts` (simulador). Gráficos en `src/core/chart/` (cálculo) + `src/components/charts/` (SVG con mira,
   teclado y tabla). Ver [docs/AUDIT-0.0.70.md](docs/AUDIT-0.0.70.md).
+- **Presión y penalizaciones** (campaña 2, bloque A): Índice de Disciplina (`core/discipline/disciplineIndex.ts`),
+  Zona Roja (`core/mission/redZone.ts`, marca `html[data-zone]`: la marca pasa a rojo y aparece un marco),
+  operador inactivo a las 48 h (`html[data-inactive]`, HUD en gris salvo lo marcado `data-keep-color`), semáforo
+  diario, tarjeta de estado, modo Sin piedad, escudo de fin de semana y ajuste automático del límite. El límite de
+  cada día sale de `limitFor()` (`state/ledger.ts`): base por peso − deuda de la semana − escudo, nunca bajo el piso;
+  escudo y ajuste rigen desde el día en que se encienden (`shieldFrom`, `adjustFrom`), nunca para atrás. Medidas
+  (`dos:measures`), cintura/altura, hitos, excusas (`note` del día), días limpios (chatarra por nombre o marca) y la
+  auditoría de integridad (`core/audit/audit.ts`, reparación con punto para deshacer).
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
 - **Frases propias** (`src/core/phrases/`, Ajustes → Frases propias): atraso/ventaja/clavado (con `{kg}` y `{km}`
   reemplazados por números reales) y antojo; se mezclan con las del sistema o van solas. El lema reemplaza
@@ -108,7 +117,7 @@ src/
 - **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
   mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
 - **Módulos del HUD** (`src/core/hud/layout.ts`, Ajustes → Módulos del HUD): mensaje, accesos, estado y progreso
-  quedan fijos arriba; los 14 módulos restantes se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
+  quedan fijos arriba; los módulos restantes (20 en C2 v0.0.20) se reordenan (▲▼, el foco sigue al módulo) y se ocultan. Desvío y
   KM de deuda se pueden mover pero no esconder. Los módulos nuevos de versiones futuras aparecen junto a su vecino.
 - **Temas** (`src/core/theme/themes.ts`, Ajustes → Apariencia): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de
