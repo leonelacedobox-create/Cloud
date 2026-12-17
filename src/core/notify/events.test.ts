@@ -39,3 +39,13 @@ describe('eventos', () => {
     expect(diffEvents(base, { ...base, accomplished: true })[0]!.title).toBe('Misión cumplida');
   });
 });
+
+describe('aviso de predicción', async () => {
+  const { diffEvents } = await import('./events');
+  const base = { rankIndex: 1, rankName: 'Soldado', streak: 2, week: '2026-12-14', challengesDone: [], closedDay: '2026-12-15', closedStatus: 'ok' as const, closedReasons: [], closedPenaltyKm: 0, debtKm: 0, accomplished: false };
+  it('en fecha → tarde avisa con la fecha; vuelta avisa ok; sin campo (foto vieja) no avisa', () => {
+    expect(diffEvents({ ...base, predLate: false }, { ...base, predLate: true, predDate: '2027-03-02' }).map((e) => [e.title, e.body])).toEqual([['Vas tarde', 'Al ritmo de 7 días llegás el 02/03/2027, después del límite.']]);
+    expect(diffEvents({ ...base, predLate: true }, { ...base, predLate: false, predDate: '2027-01-20' })[0]!.title).toBe('De vuelta en fecha');
+    expect(diffEvents(base, { ...base, predLate: true })).toEqual([]);
+  });
+});

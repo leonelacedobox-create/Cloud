@@ -93,3 +93,22 @@ export function weightSeries(
 
 /** kg sobre (+) / bajo (−) la recta ideal en el día de cada pesaje. */
 export const deviationOn = (p: TrajectoryInput, pt: { day: DayKey; kg: number }): number => pt.kg - idealOn(p, pt.day);
+
+export interface Forecast {
+  /** dos puntos: hoy (peso suavizado) → llegada o borde derecho */
+  points: [SeriesPoint, SeriesPoint];
+  /** llega a la meta dentro de la ventana */
+  arrives: boolean;
+}
+
+/**
+ * Proyección del ritmo de 7 días sobre la ventana del gráfico (sólo si hoy está adentro).
+ * Si la llegada cae después del borde, la línea termina en el borde con el peso que tendrías ahí.
+ */
+export function forecastOf(s: WeightSeries, today: DayKey, smoothKg: number, slopeKgDay: number, arrival: DayKey): Forecast | null {
+  if (s.todayI === null || slopeKgDay >= 0) return null;
+  const a: SeriesPoint = { day: today, i: s.todayI, kg: smoothKg };
+  if (arrival <= s.to) return { points: [a, { day: arrival, i: daysBetween(s.from, arrival), kg: s.target }], arrives: true };
+  const days = daysBetween(today, s.to);
+  return { points: [a, { day: s.to, i: s.span, kg: smoothKg + slopeKgDay * days }], arrives: false };
+}

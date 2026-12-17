@@ -2,7 +2,8 @@ import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Segmented } from '@/components/ui/Segmented';
 import { linear, nearestIndex, pathOf, ticks } from '@/core/chart/scale';
-import { deviationOn, idealOn, weightSeries, type ChartRange, type SeriesPoint } from '@/core/chart/weightSeries';
+import { deviationOn, forecastOf, idealOn, weightSeries, type ChartRange, type Forecast, type SeriesPoint } from '@/core/chart/weightSeries';
+import { predictArrival } from '@/core/mission/predict';
 import { useWidth } from '@/core/device/useWidth';
 import type { TrajectoryInput } from '@/core/mission/trajectory';
 import { dayKey, fmtDay } from '@/core/time/dates';
@@ -10,7 +11,8 @@ import { LineKey } from './LineKey';
 
 const H = 184;
 const M = { l: 34, r: 10, t: 16, b: 22 };
-const MAX_MARKERS = 45;
+/** Separación mínima (px) entre puntos para dibujar todos los marcadores sin que se pisen. */
+const MARKER_GAP = 11;
 const RANGES = [
   { value: 'mission', label: 'Misión' },
   { value: 'recent', label: '30 días' },
@@ -36,6 +38,10 @@ export function WeightChart({ plan, weights }: Props) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const today = dayKey();
   const s = useMemo(() => weightSeries(plan, weights, range, today), [plan, weights, range, today]);
+  const fc = useMemo(() => {
+    const p = predictArrival(weights, plan.targetWeight, plan.deadline, today);
+    return p.kind === 'eta' ? forecastOf(s, today, p.smoothKg, p.rateKgWeek / 7, p.date) : null;
+  }, [s, weights, plan.targetWeight, plan.deadline, today]);
 
   const pick = (r: ChartRange) => {
     setRange(r);
@@ -67,12 +73,17 @@ export function WeightChart({ plan, weights }: Props) {
             <LineKey kind="target" /> Meta
           </li>
         )}
+        {fc && (
+          <li className="flex items-center gap-1.5">
+            <LineKey kind="forecast" /> Proyección 7 días
+          </li>
+        )}
       </ul>
       {table ? (
         <SeriesTable plan={plan} points={s.real} />
       ) : (
         <div ref={ref} className="relative" style={{ height: H }}>
-          {width > 0 && <Plot plan={plan} s={s} width={width} sel={sel} setSel={setSel} />}
+          {width > 0 && <Plot plan={plan} s={s} fc={fc} width={width} sel={sel} setSel={setSel} />}
         </div>
       )}
       {s.real.length === 0 && <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-dim">Sin pesajes en esta ventana.</p>}
@@ -83,12 +94,19 @@ export function WeightChart({ plan, weights }: Props) {
 interface PlotProps {
   plan: TrajectoryInput;
   s: ReturnType<typeof weightSeries>;
+  fc: Forecast | null;
   width: number;
   sel: number | null;
   setSel: (i: number | null) => void;
 }
 
 /** Separa dos etiquetas verticales al menos `gap` px manteniendo su orden. */
+/** true si los puntos están lo bastante separados como para marcar cada uno. */
+function sparse(pts: readonly { x: number }[]): boolean {
+  for (let k = 1; k < pts.length; k++) if (pts[k]!.x - pts[k - 1]!.x < MARKER_GAP) return false;
+  return true;
+}
+
 function spread(a: number, b: number, gap: number): [number, number] {
   if (Math.abs(a - b) >= gap) return [a, b];
   const mid = (a + b) / 2;
@@ -96,7 +114,7 @@ function spread(a: number, b: number, gap: number): [number, number] {
   return [mid + (up ? -gap / 2 : gap / 2), mid + (up ? gap / 2 : -gap / 2)];
 }
 
-function Plot({ plan, s, width, sel, setSel }: PlotProps) {
+function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
   // Si la serie termina en el borde derecho, las etiquetas van en un margen propio.
   const edge = s.todayI === null;
   const right = edge ? 72 : M.r;
@@ -206,11 +224,33 @@ function Plot({ plan, s, width, sel, setSel }: PlotProps) {
         )}
         {/* proyección ideal */}
         <path d={pathOf(ideal)} fill="none" stroke="var(--color-dim)" strokeWidth={2} strokeDasharray="6 4" />
+        {/* proyección del ritmo de 7 días */}
+        {fc && (
+          <g pointerEvents="none">
+            <path d={pathOf(fc.points.map((p) => ({ x: x(p.i), y: y(p.kg) })))} fill="none" stroke="var(--color-active)" strokeWidth={2} strokeDasharray="2 3" />
+            <circle cx={x(fc.points[1].i)} cy={y(fc.points[1].kg)} r={4} fill="var(--color-panel)" stroke={fc.arrives ? 'var(--color-ok)' : 'var(--color-alert)'} strokeWidth={2} />
+            {sel === null && (
+              <text
+                x={x(fc.points[1].i) - 7}
+                y={y(fc.points[1].kg) + (fc.arrives ? -8 : 14)}
+                textAnchor="end"
+                fontSize={9}
+                fontWeight={700}
+                fill="var(--color-ink)"
+                paintOrder="stroke"
+                stroke="var(--color-panel)"
+                strokeWidth={3}
+              >
+                {fc.arrives ? `LLEGADA ${shortDay(fc.points[1].day)}` : `AL LÍMITE ${kgTxt(fc.points[1].kg)}`}
+              </text>
+            )}
+          </g>
+        )}
         {/* peso real */}
         {real.length > 1 && (
           <path d={pathOf(real)} fill="none" stroke="var(--color-active)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         )}
-        {(real.length <= MAX_MARKERS ? real : real.slice(-1)).map((p, i) => (
+        {(sparse(real) ? real : real.slice(-1)).map((p, i) => (
           <circle key={i} cx={p.x} cy={p.y} r={4} fill="var(--color-active)" stroke="var(--color-panel)" strokeWidth={2} />
         ))}
         {/* etiquetas directas */}

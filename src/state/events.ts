@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { STORAGE_KEYS } from '@/config/app';
 import { rankFor } from '@/core/discipline/ranks';
+import { lateState, predictArrival } from '@/core/mission/predict';
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { diffEvents, parseSnapshot, type EventNotice, type EventSnapshot } from '@/core/notify/events';
 import type { InboxEntry } from '@/core/notify/inbox';
@@ -85,6 +86,10 @@ export function useEventWatcher() {
       closedPenaltyKm: y ? y.penaltyKm : 0,
       debtKm: debtOf(d, today).debtKm,
       accomplished: m.accomplished,
+      ...(() => {
+        const p = predictArrival(m.weights, m.profile.targetWeight, m.profile.deadline, today);
+        return { predLate: lateState(p, eventsStore.get().snap?.predLate ?? null), predDate: p.kind === 'eta' && !p.beyond ? p.date : null };
+      })(),
     };
   }
   const key = snap ? JSON.stringify(snap) : '';

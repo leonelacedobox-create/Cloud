@@ -123,3 +123,14 @@ export function predictionDrift(h: readonly PredictionPoint[]): { from: Predicti
   if (!from || !to || from === to) return null;
   return { from, to, days: to.vsDeadline! - from.vsDeadline! };
 }
+
+/** Umbral de «tarde» con histéresis: tarde si pasa +3 días, en fecha si vuelve a ≤ 0. Entre medio conserva el estado previo. */
+export const LATE_ON_DAYS = 3;
+export function lateState(p: Prediction, prev: boolean | null): boolean | null {
+  if (p.kind === 'done') return false;
+  if (p.kind === 'stalled') return true;
+  if (p.kind !== 'eta') return prev;
+  if (p.beyond || p.vsDeadline > LATE_ON_DAYS) return true;
+  if (p.vsDeadline <= 0) return false;
+  return prev;
+}

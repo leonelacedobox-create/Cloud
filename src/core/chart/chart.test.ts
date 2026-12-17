@@ -76,3 +76,21 @@ describe('weightSeries', () => {
     expect(deviationOn(P, { day: '2026-01-30', kg: mid + 0.5 })).toBeCloseTo(0.5, 6);
   });
 });
+
+describe('proyección sobre el gráfico de peso', async () => {
+  const { forecastOf } = await import('./weightSeries');
+  const s = { from: '2026-03-01', to: '2026-04-30', span: 60, real: [], ideal: [], target: 85, showTarget: true, todayI: 20, yMin: 84, yMax: 95 };
+  it('llega dentro de la ventana → termina en la meta el día de llegada', () => {
+    const f = forecastOf(s, '2026-03-21', 90, -0.1, '2026-05-10');
+    const g = forecastOf(s, '2026-03-21', 90, -0.1, '2026-04-20')!;
+    expect(g.arrives).toBe(true);
+    expect(g.points[1]).toEqual({ day: '2026-04-20', i: 50, kg: 85 });
+    expect(f!.arrives).toBe(false);
+    expect(f!.points[1].i).toBe(60);
+    expect(f!.points[1].kg).toBeCloseTo(90 - 0.1 * 40);
+  });
+  it('sin hoy en la ventana o sin bajar → nada', () => {
+    expect(forecastOf({ ...s, todayI: null }, '2026-03-21', 90, -0.1, '2026-04-20')).toBeNull();
+    expect(forecastOf(s, '2026-03-21', 90, 0, '2026-04-20')).toBeNull();
+  });
+});

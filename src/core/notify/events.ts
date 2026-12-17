@@ -14,6 +14,9 @@ export interface EventSnapshot {
   closedPenaltyKm: number;
   debtKm: number;
   accomplished: boolean;
+  /** predicción de llegada: true tarde, false en fecha, null sin datos (opcional: fotos viejas no lo tienen) */
+  predLate?: boolean | null;
+  predDate?: DayKey | null;
 }
 
 export interface EventNotice {
@@ -52,6 +55,11 @@ export function diffEvents(prev: EventSnapshot | null, next: EventSnapshot): Eve
   if (next.week === prev.week) {
     for (const c of next.challengesDone) if (!prev.challengesDone.includes(c)) out.push({ tone: 'ok', title: 'Desafío cumplido', body: c });
   }
+
+  if (prev.predLate === false && next.predLate === true)
+    out.push({ tone: 'alert', title: 'Vas tarde', body: next.predDate ? `Al ritmo de 7 días llegás el ${next.predDate.split('-').reverse().join('/')}, después del límite.` : 'Estancado: así no llegás.', key: 'pred' });
+  else if (prev.predLate === true && next.predLate === false)
+    out.push({ tone: 'ok', title: 'De vuelta en fecha', body: next.predDate ? `Llegada predicha: ${next.predDate.split('-').reverse().join('/')}.` : 'La predicción volvió a entrar en el límite.', key: 'pred' });
 
   if (prev.debtKm > 0 && next.debtKm === 0) out.push({ tone: 'ok', title: 'Deuda saldada', body: 'Cero km pendientes. Que siga así.', key: 'debt' });
 

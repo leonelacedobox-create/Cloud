@@ -72,3 +72,17 @@ describe('historial de predicción', async () => {
     expect(predictionDrift(h)).toBeNull();
   });
 });
+
+describe('estado tarde con histéresis', async () => {
+  const { lateState } = await import('./predict');
+  const eta = (vs: number) => ({ kind: 'eta' as const, date: T, days: 10, early: T, late: T, rateKgWeek: -0.5, smoothKg: 90, vsDeadline: vs, beyond: false });
+  it('umbrales y memoria', () => {
+    expect(lateState(eta(5), false)).toBe(true);
+    expect(lateState(eta(2), true)).toBe(true);
+    expect(lateState(eta(2), false)).toBe(false);
+    expect(lateState(eta(0), true)).toBe(false);
+    expect(lateState({ kind: 'stalled', rateKgWeek: 0, smoothKg: 90 }, false)).toBe(true);
+    expect(lateState({ kind: 'insufficient', points: 0, span: 0 }, null)).toBeNull();
+    expect(lateState({ kind: 'done', lastKg: 84 }, true)).toBe(false);
+  });
+});

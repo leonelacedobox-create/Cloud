@@ -1,10 +1,11 @@
-export type KeyStyle = 'real' | 'ideal' | 'target' | 'trend' | 'dot';
+export type KeyStyle = 'real' | 'ideal' | 'target' | 'trend' | 'dot' | 'forecast';
 
 const STROKE: Record<Exclude<KeyStyle, 'dot'>, { color: string; dash?: string; w: number }> = {
   real: { color: 'var(--color-active)', w: 2 },
   ideal: { color: 'var(--color-dim)', dash: '4 3', w: 2 },
   target: { color: 'var(--color-ok)', w: 1 },
   trend: { color: 'var(--color-ink)', w: 2 },
+  forecast: { color: 'var(--color-active)', dash: '2 3', w: 2 },
 };
 
 /** Clave de línea (no caja): replica el trazo de la serie. `dot` = marcador de punto. */
