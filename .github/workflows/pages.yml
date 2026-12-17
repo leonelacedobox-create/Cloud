@@ -1,10 +1,9 @@
 name: Deploy a GitHub Pages
 
-# Publica `dist/` en https://<usuario>.github.io/<repo>/ al empujar a main.
-# Requiere una sola vez: Settings → Pages → Source: «GitHub Actions».
+# Publica `dist/` en https://<usuario>.github.io/<repo>/. Sólo a mano (Actions → Run workflow):
+# en este repo GitHub Pages ya lo usa Mis Horas, y publicar acá la reemplazaría. Pensado para un repo propio,
+# con Settings → Pages → Source: «GitHub Actions».
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

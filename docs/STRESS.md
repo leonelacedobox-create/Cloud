@@ -228,3 +228,22 @@ depuración. Una falla encontrada y corregida:
 
 Las lecturas con hora anterior al último punto ya se descartaban (`stale`): si la hora del GPS cruza el umbral de
 30 s, no se suma ni tiempo ni distancia falsa.
+
+## App Android (0.0.99)
+
+APK de 1,2 MB (Capacitor 9, minSdk 26, targetSdk 37), firmado (esquema v2), versionCode 99. No hay emulador de
+Android en el laboratorio (sin aceleración por hardware): el puente se probó en Chromium con la página real,
+`window.Capacitor` y un `DosNative` falso que registra las llamadas, más `assets/dos-native.js` inyectado al inicio.
+
+| Qué | Resultado |
+|---|---|
+| Service worker | No se registra (0 registros); la versión web sigue registrándolo y actualizándose |
+| «Instalá la app» | No aparece; Ajustes muestra «App Android» y modo offline «En el APK» |
+| Voz | Intervalos con el reloj adelantado: 16 anuncios llegan a `speak` con su texto («Ronda 2. ¡Corré al máximo!») |
+| Pantalla encendida | `keepScreenOn(true)` al iniciar; `false` al ocultar la app; `true` de nuevo al volver |
+| Exportar respaldo | Va a la hoja de Android con el `.json` completo (como en Chrome para Android) |
+| `<a download>` de un blob | Llega a `saveFile` con el contenido exacto y la página no navega |
+| Firma y contenido | `apksigner` verifica; el APK trae la misma web que `dist/` y los 5 métodos del puente sobreviven a R8 |
+
+Lo nativo (TextToSpeech, Descargas, hoja para compartir, permiso de ubicación, botón atrás) queda en la checklist
+de teléfono real de [RELEASE-0.1.0.md](RELEASE-0.1.0.md).

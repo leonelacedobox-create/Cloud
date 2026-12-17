@@ -1,0 +1,14 @@
+{
+  "appId": "ar.deficitos.app",
+  "appName": "DEFICIT//OS",
+  "webDir": "dist",
+  "android": {
+    "backgroundColor": "#000000"
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

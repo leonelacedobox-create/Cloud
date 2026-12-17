@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
-import { isStandalone } from '@/core/device/displayMode';
+import { isNativeApp, isStandalone } from '@/core/device/displayMode';
 import { useViewport } from '@/core/device/useViewport';
 import type { BootRecord } from '@/core/storage/bootRecord';
 import { fmtBytes, storageBytes } from '@/core/storage/usage';
@@ -76,9 +76,13 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
       <dl>
         <KV k="Viewport" v={`${width}×${height}`} />
         <KV k="Safe-area" v={`S${r(insets.top)} · I${r(insets.bottom)} · L${r(insets.left)} · R${r(insets.right)}`} />
-        <KV k="Modo" v={isStandalone() ? 'INSTALADA' : 'NAVEGADOR'} />
+        <KV k="Modo" v={isNativeApp() ? 'APP ANDROID' : isStandalone() ? 'INSTALADA' : 'NAVEGADOR'} />
         <KV k="Red" v={online ? 'EN LÍNEA' : 'SIN CONEXIÓN'} tone={online ? 'text-ok' : 'text-alert'} />
-        <KV k="Modo offline" v={pwa.offlineReady ? `ACTIVO${pwa.version ? ` · v${pwa.version}` : ''}` : 'NO DISPONIBLE'} tone={pwa.offlineReady ? 'text-ok' : 'text-dim'} />
+        {isNativeApp() ? (
+          <KV k="Modo offline" v="ACTIVO · EN EL APK" tone="text-ok" />
+        ) : (
+          <KV k="Modo offline" v={pwa.offlineReady ? `ACTIVO${pwa.version ? ` · v${pwa.version}` : ''}` : 'NO DISPONIBLE'} tone={pwa.offlineReady ? 'text-ok' : 'text-dim'} />
+        )}
         <KV k="Mapa sin red" v={tiles === null ? '—' : `${tiles} teselas`} />
         <KV k="Almacenamiento" v={boot ? 'OK' : 'FALLA — DATOS NO SE GUARDAN'} tone={boot ? 'text-ok' : 'text-alert'} />
         <KV k="Uso local" v={fmtBytes(storageBytes(safeLocalStorage()))} />

@@ -5,15 +5,26 @@ laboratorio (Chromium + Playwright con teléfonos emulados) y qué sólo se pued
 
 ## Publicar
 
-1. Mergear la rama a `main`.
+### Android: APK
+
+`descargas/DEFICIT-OS.apk` (ver [App Android](../README.md#app-android)). Se compila con `npm run android` y se firma
+con la clave de `privado/` (fuera de git). Es el camino para probar en la calle sin servidor: los archivos van
+adentro del APK y el WebView corre en `https://localhost`, que cuenta como seguro para el GPS.
+
+### Web: repo propio
+
+GitHub Pages de este repo ya lo usa Mis Horas (se publica desde la rama `claude/work-hours-tracker-app-6i9j3w` en
+`github.io/Cloud/`). Publicar DEFICIT//OS ahí la reemplazaría. Para la versión web (y para iPhone, que no instala
+APK) hace falta un repo propio:
+
+1. Subir el código al repo nuevo.
 2. Una sola vez: *Settings → Pages → Source: GitHub Actions*.
-3. `.github/workflows/pages.yml` corre tests y build y publica `dist/` en `https://<usuario>.github.io/<repo>/`.
-   También se puede lanzar a mano (*Actions → Deploy a GitHub Pages → Run workflow*).
+3. *Actions → Deploy a GitHub Pages → Run workflow* (`.github/workflows/pages.yml`, sólo manual).
 
 `.github/workflows/ci.yml` corre typecheck, tests y build en cada push a `main` o a `claude/**` y en cada PR.
 
-GitHub Pages sirve con HTTPS, que es lo que el GPS y el service worker exigen en el teléfono. Es el camino más
-corto para probar en la calle; `npm run host` en la red local no alcanza, porque es HTTP.
+Pages sirve con HTTPS, que es lo que el GPS y el service worker exigen en el teléfono; `npm run host` en la red
+local no alcanza, porque es HTTP.
 
 ### Verificado para Pages (0.0.98)
 
@@ -79,6 +90,19 @@ Nada de esto se puede emular de forma confiable. Es lo que hay que probar antes 
 - [ ] Cuota real: el medidor asume 5 MB; ver que el aviso del 85 % llegue antes que el error.
 - [ ] Hojas modales con VoiceOver: el foco queda adentro y el fondo no se lee (`inert` existe desde iOS 15.5).
 - [ ] Fotos de control: en iOS anterior a 14 no hay WebP; deben guardarse en JPEG.
+
+### APK de Android
+
+- [ ] Instalar desde el link (permitir apps de origen desconocido) y abrir: arranca en negro, sin pantalla blanca.
+- [ ] Primera carrera: Android pide la ubicación («Al usar la app») y la carrera suma distancia.
+- [ ] Voz: anuncia los kilómetros y las rondas de intervalos (motor de voz del teléfono; si no tiene español,
+      instalarlo en *Ajustes → Sistema → Idiomas → Texto a voz*).
+- [ ] La pantalla no se apaga durante la carrera y vuelve a apagarse sola al terminar.
+- [ ] *Exportar respaldo* abre la hoja de Android (Drive, WhatsApp…); «Descargar» de una tarjeta la guarda en
+      *Descargas/DEFICIT-OS*.
+- [ ] Botón atrás: cierra la hoja abierta; sin hojas, sale de la app.
+- [ ] Barra de estado y de gestos: nada queda tapado.
+- [ ] Instalar encima una versión nueva del APK: los datos quedan.
 
 ### Ambos
 

@@ -3,7 +3,7 @@
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
 **Estado: 0.0.99, candidata a 0.1.0.** Verificada en el laboratorio; falta la prueba en teléfonos reales
-([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)).
+([docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md)). Para Android hay APK: ver [App Android](#app-android).
 Stack: Vite + React 19 + TypeScript (strict) + Tailwind CSS v4. Estado persistido en `localStorage`.
 
 ## Comandos
@@ -19,12 +19,42 @@ npm test           # tests unitarios (vitest)
 
 > El GPS (`navigator.geolocation`) exige HTTPS en el celular (salvo `localhost`).
 
-## Publicar
+## App Android
 
-Al mergear a `main`, `.github/workflows/pages.yml` publica en GitHub Pages (HTTPS, así que GPS y modo sin conexión
-funcionan en el teléfono). Hace falta elegir una vez *Settings → Pages → Source: GitHub Actions*. CI
-(`.github/workflows/ci.yml`) corre typecheck, tests y build en cada push y PR. Qué falta probar en un teléfono real
-antes de 0.1.0: [docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md).
+**Descargar:** https://github.com/leonelacedobox-create/Cloud/raw/refs/heads/claude/wizardly-carson-nsn2m5/descargas/DEFICIT-OS.apk
+
+Abrir el link en el celular y tocar el archivo descargado. Android pide permiso para instalar apps de origen
+desconocido una vez. Al iniciar la primera carrera pide la ubicación. Una versión nueva se instala encima y los
+datos quedan (misma firma).
+
+Es la misma app web dentro de un WebView (Capacitor, `android/`). Lo que el WebView no trae lo cubre
+`android/app/src/main/assets/dos-native.js`, que se inyecta antes que la app, con `DosNative.java`:
+
+- voz con el TextToSpeech de Android (es-AR si está);
+- pantalla encendida en carrera (`FLAG_KEEP_SCREEN_ON`);
+- compartir tarjetas y respaldos con la hoja de Android;
+- descargas en *Descargas/DEFICIT-OS*.
+
+La app web no cambia: usa las mismas APIs que en el navegador. Dentro del APK no registra el service worker, porque
+los archivos ya vienen adentro (`isNativeApp()`).
+
+Compilar: Node 24 (lo pide Capacitor), JDK 21 y el SDK de Android 37 (`android/local.properties` con `sdk.dir`).
+
+```bash
+npm run android          # build web + cap sync + gradlew assembleRelease
+node scripts/gen-android-icons.cjs   # íconos desde public/icon-maskable.svg
+```
+
+La versión sale de `package.json` (0.0.99 → versionCode 99). La firma vive en `privado/` (fuera de git): sin
+`privado/firma-android.properties` el release sale sin firmar. Una actualización firmada con otra clave no se
+instala encima: hay que desinstalar, y eso borra los datos. Antes de desinstalar, exportar un respaldo.
+
+## Versión web
+
+GitHub Pages de este repo ya lo usa Mis Horas (`github.io/Cloud/`), así que la versión web necesita un repo
+propio. Ahí, `.github/workflows/pages.yml` la publica a mano (*Actions → Run workflow*, con *Settings → Pages →
+Source: GitHub Actions*). CI (`.github/workflows/ci.yml`) corre typecheck, tests y build en cada push y PR. Qué
+falta probar en un teléfono real antes de 0.1.0: [docs/RELEASE-0.1.0.md](docs/RELEASE-0.1.0.md).
 
 ## Arquitectura
 

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fondo del arranque (Android 8–11). En 12+ el sistema muestra el ícono sobre negro (styles.xml). -->
+<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="#000000" />
