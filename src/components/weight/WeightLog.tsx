@@ -4,16 +4,25 @@ import { IconClose } from '@/components/icons/Icons';
 import { fmtDay } from '@/core/time/dates';
 import { deleteWeight, type WeightEntry } from '@/state/weights';
 
-/** Lista de pesajes (más reciente arriba) con variación respecto al anterior. */
+export const WEIGHT_PAGE = 30;
+
+/** Lista de pesajes (más reciente arriba) con variación respecto al anterior, paginada. */
 export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {
   const [armed, setArmed] = useState<string | null>(null);
+  const [shown, setShown] = useState(WEIGHT_PAGE);
   useEffect(() => {
     if (!armed) return;
     const t = setTimeout(() => setArmed(null), 3000);
     return () => clearTimeout(t);
   }, [armed]);
 
-  const rows = entries.map((e, i) => ({ e, delta: i > 0 ? e.kg - entries[i - 1]!.kg : null })).reverse();
+  // solo los últimos `shown` (con su variación contra el anterior, aunque ese no se muestre)
+  const from = Math.max(0, entries.length - shown);
+  const rows = entries
+    .slice(from)
+    .map((e, j) => ({ e, delta: from + j > 0 ? e.kg - entries[from + j - 1]!.kg : null }))
+    .reverse();
+  const rest = entries.length - rows.length;
 
   return (
     <HudFrame label={`Pesajes · ${entries.length}`} accent="line">
@@ -43,6 +52,11 @@ export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {
           </li>
         ))}
       </ul>
+      {rest > 0 && (
+        <button type="button" onClick={() => setShown((n) => n + WEIGHT_PAGE)} className="mt-2 min-h-12 w-full border border-line text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim active:bg-void">
+          Ver {Math.min(WEIGHT_PAGE, rest)} más · quedan {rest}
+        </button>
+      )}
     </HudFrame>
   );
 }

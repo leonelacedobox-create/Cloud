@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.87 | Prueba de estrés con 1000 carreras GPS y 1000 días (3,5 MB): pesajes paginados de a 30, análisis precargado; generador y medidor en scripts/stress |
 | 0.0.86 | Carga diferida de Peso, Historial, Ajustes, alta y hoja de compartir (paquete principal 468 → 425 kB), precarga en reposo sin parpadeo, offline verificado |
 | 0.0.85 | Auditoría de la Fase 5 (personalización): decisiones, verificación de punta a punta, axe 0 violaciones, Lighthouse 98/100/100 |
 | 0.0.84 | Logros en silencio: ascensos, rachas y desafíos pueden ir directo a la bitácora; fallos y misión cumplida saltan siempre |
