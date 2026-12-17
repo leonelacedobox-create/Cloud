@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.68 | Simulador «¿Y si…?» en el HUD (plegado): deslizadores de kcal/día de recorte y km/semana extra (kcal por km con tu peso) sobre el ritmo medido de 7 días → nueva fecha de llegada, días antes/tarde y kg/sem; cálculo inverso «para llegar justo al límite: −X kcal/día ó +Y km/semana»; deslizador nativo accesible |
 | 0.0.67 | Deriva de la predicción: la fecha que se predecía cada uno de los últimos 14 días (recalculada con los pesajes de ese día, sin guardar nada) en una línea respecto del límite (franja verde antes / roja tarde, ✕ = sin fecha), «se adelantó/atrasó N días», recorte visual a ±45 días y lectura por toque o teclado |
 | 0.0.66 | Predictor de fecha real: recta de mínimos cuadrados sobre los pesajes de los últimos 7 días (≥3 pesajes en ≥3 días) → fecha de llegada a la meta, días antes/después del límite, rango optimista/pesimista por error estándar de la pendiente, peso suavizado sin ruido de balanza, ritmo real vs. necesario en kg/sem; estados sin datos, estancado («Nunca»), +3 años y meta alcanzada |
 | 0.0.65 | Historial con dos vistas (Carreras / Análisis, recordada): Análisis en chunk aparte (31 KB) con volumen semanal, balance calórico, ritmo y ritmo vs. peso; corregido bug: el botón «Ver carrera» del tooltip nunca abría (el blur del gráfico desmontaba el tooltip antes del click); 300 carreras a CPU 4×: primera apertura 467 ms, reapertura 140 ms |
