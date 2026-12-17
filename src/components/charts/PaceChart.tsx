@@ -85,7 +85,7 @@ function Plot({ s, width, onOpen }: { s: ReturnType<typeof paceSeries>; width: n
         height={H}
         role="group"
         aria-label={`Ritmo por carrera del ${fmtDay(s.from)} al ${fmtDay(s.to)}. Flechas para recorrer.`}
-        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
+        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
         style={{ fontFamily: 'inherit' }}
         {...ch.svgProps}
       >

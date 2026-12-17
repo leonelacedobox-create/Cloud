@@ -1,8 +1,9 @@
 import type { ButtonHTMLAttributes } from 'react';
 
-type Tone = 'active' | 'ok' | 'alert' | 'ghost';
+type Tone = 'brand' | 'active' | 'ok' | 'alert' | 'ghost';
 
 const TONES: Record<Tone, string> = {
+  brand: 'bg-brand text-void border-brand',
   active: 'bg-active text-void border-active',
   ok: 'bg-ok text-void border-ok',
   alert: 'bg-alert text-void border-alert',
@@ -15,7 +16,7 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /** Botón táctico. `lg` = 56px de alto para uso con el pulgar. */
-export function Button({ tone = 'active', size = 'md', className = '', ...rest }: Props) {
+export function Button({ tone = 'brand', size = 'md', className = '', ...rest }: Props) {
   const h = size === 'lg' ? 'h-14 text-sm' : 'h-12 text-xs';
   const w = /(^|\s)(w-|flex-1|basis-)/.test(className) ? '' : 'w-full';
   return (

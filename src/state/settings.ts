@@ -2,6 +2,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { isGoal, type Goal } from '@/core/run/goal';
 import { INTERVAL_PRESETS, isIntervalCfg, type IntervalCfg } from '@/core/run/intervals';
 import { createPersistedStore } from '@/core/storage/persisted';
+import { DEFAULT_THEME, isThemeId, type ThemeId } from '@/core/theme/themes';
 
 /** Preferencias del operador. Agregar campos con default: los viejos se completan solos. */
 export interface Settings {
@@ -22,6 +23,8 @@ export interface Settings {
   uiSound: boolean;
   /** vibración en avisos, series y temporizadores */
   haptics: boolean;
+  /** tema visual (solo marca y tinte de paneles; los colores de estado no cambian) */
+  theme: ThemeId;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -37,6 +40,7 @@ export const DEFAULT_SETTINGS: Settings = {
   intervals: INTERVAL_PRESETS[0]!.cfg,
   uiSound: false,
   haptics: true,
+  theme: DEFAULT_THEME,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -53,6 +57,7 @@ export const settingsStore = createPersistedStore<Settings>({
       if (def !== null && typeof def !== 'object' && typeof v === typeof def) (out as Record<string, unknown>)[k] = v;
     }
     out.goal = isGoal(r.goal) ? r.goal : null;
+    out.theme = isThemeId(r.theme) ? r.theme : DEFAULT_THEME;
     out.runMode = r.runMode === 'intervals' ? 'intervals' : 'run';
     out.intervals = isIntervalCfg(r.intervals) ? r.intervals : DEFAULT_SETTINGS.intervals;
     out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;

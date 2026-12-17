@@ -19,11 +19,11 @@ export function BottomNav({ active, onChange }: Props) {
                 onClick={() => onChange(id)}
                 aria-current={on ? 'page' : undefined}
                 className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-[0.15em] transition-colors active:bg-panel ${
-                  on ? 'text-active' : 'text-dim'
+                  on ? 'text-brand' : 'text-dim'
                 }`}
               >
                 <span
-                  className={`absolute inset-x-3 top-0 h-0.5 ${on ? 'bg-active' : 'bg-transparent'}`}
+                  className={`absolute inset-x-3 top-0 h-0.5 ${on ? 'bg-brand' : 'bg-transparent'}`}
                   aria-hidden
                 />
                 <Icon />

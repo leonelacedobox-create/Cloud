@@ -15,9 +15,11 @@ import { autoSnapshot, consumeImported } from '@/state/backup';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
+import { startTheme } from '@/state/theme';
 import { setTab } from '@/state/ui';
 
 lockViewport();
+startTheme();
 setWriteErrorHandler(() =>
   notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron. Exportá un respaldo y borrá fotos.', ms: 0 }),
 );

@@ -135,7 +135,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
         onKeyDown={onKey}
         onFocus={() => sel === null && pts.length && setSel(last)}
         onBlur={keep.onBlur}
-        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
+        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
         style={{ fontFamily: 'inherit' }}
       >
         {paceTicks(pw.yMin, pw.yMax).map((t) => (

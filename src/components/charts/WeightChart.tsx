@@ -185,7 +185,7 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
         onKeyDown={onKey}
         onFocus={() => sel === null && xs.length && setSel(xs.length - 1)}
         onBlur={() => setSel(null)}
-        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
+        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
         style={{ fontFamily: 'inherit' }}
       >
         {/* grilla y eje Y */}

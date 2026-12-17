@@ -6,13 +6,13 @@ interface Props {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  tone?: 'active' | 'alert' | 'ok';
+  tone?: 'brand' | 'active' | 'alert' | 'ok';
 }
 
-const BAR = { active: 'bg-active', alert: 'bg-alert', ok: 'bg-ok' } as const;
+const BAR = { brand: 'bg-brand', active: 'bg-active', alert: 'bg-alert', ok: 'bg-ok' } as const;
 
 /** Hoja inferior modal: se opera con el pulgar. */
-export function Sheet({ open, title, onClose, children, tone = 'active' }: Props) {
+export function Sheet({ open, title, onClose, children, tone = 'brand' }: Props) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();

@@ -13,7 +13,7 @@ export function Field({ label, suffix, error, big = false, className = '', ...re
     <label className={`block ${className}`}>
       <span className="mb-2 block hud-caption">{label}</span>
       <span
-        className={`flex items-center border bg-void px-3 focus-within:border-active ${error ? 'border-alert' : 'border-line'}`}
+        className={`flex items-center border bg-void px-3 focus-within:border-brand ${error ? 'border-alert' : 'border-line'}`}
       >
         <input
           {...rest}

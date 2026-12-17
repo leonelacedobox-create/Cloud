@@ -122,7 +122,7 @@ function Plot({ b, width }: { b: Balance; width: number }) {
         height={H}
         role="group"
         aria-label={`Exceso o margen calórico diario de ${n} días respecto del límite. Flechas para recorrer.`}
-        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
+        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
         style={{ fontFamily: 'inherit' }}
         {...ch.svgProps}
       >

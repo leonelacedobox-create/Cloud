@@ -18,6 +18,7 @@
   --color-alert: #ff2a2a;  /* déficit / advertencia */
   --color-ok: #00ff66;     /* meta cumplida */
   --color-active: #ffb800; /* métrica activa */
+  --color-brand: #ffb800;  /* marca: navegación, botón primario, selectores, foco (cambia con el tema) */
   --color-water: #1e8bff;  /* hidratación: tomado */
   --color-water-lite: #7fd8ff; /* hidratación: celeste (meta / pendiente) */
   --color-ink: #e8e8e8;    /* texto principal */
@@ -132,7 +133,7 @@
     height: 100%;
   }
   ::selection {
-    background: var(--color-active);
+    background: var(--color-brand);
     color: #000;
   }
 }

@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.76 | Temas: Táctico, Rojo sangre, Verde táctico y Blanco minimal. Token nuevo «brand» para navegación, botón primario, selectores, deslizadores y foco, más tinte de paneles/bordes; rojo/verde/ámbar conservan su significado en todos. Contraste y separación validados por test; se aplica antes del primer render |
 | 0.0.75 | Cierre del bloque de respaldo: aviso «Respaldo vencido» una vez por semana vencida (7/14/21… días; sin respaldo cuenta desde el inicio de la misión), umbral compartido con el panel, auditoría docs/AUDIT-0.0.75.md |
 | 0.0.74 | Copias automáticas: la primera apertura de cada día guarda una copia completa en la bóveda IndexedDB (rota a 3, nunca durante una carrera ni sin misión); lista en Ajustes → Respaldo con «Ver» que abre la misma hoja para combinar o reemplazar |
 | 0.0.73 | Combinar respaldo con la misión del teléfono (modo por defecto si hay perfil): pesajes por día con el más nuevo, carreras/fuerza/comidas/atajos por id, días fusionados (agua mayor, marcas de ambos), fotos y veredictos completados; columna «Queda» para comparar combinar vs reemplazar; también deshacible |

@@ -55,6 +55,9 @@ src/
   y `scenario.ts` (simulador). Gráficos en `src/core/chart/` (cálculo) + `src/components/charts/` (SVG con mira,
   teclado y tabla). Ver [docs/AUDIT-0.0.70.md](docs/AUDIT-0.0.70.md).
 - **Colores**: `void #000`, `panel #111`, `line #222`, `alert #FF2A2A`, `ok #00FF66`, `active #FFB800`.
+- **Temas** (`src/core/theme/themes.ts`, Ajustes → Tema): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
+  Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de
+  estado no cambian nunca. Un test verifica contraste ≥ 4,5:1 y distancia de color contra verde/rojo/ámbar.
 
 ## Versiones
 

@@ -74,7 +74,7 @@ function Spark({ h, vals, width }: { h: ReturnType<typeof predictionHistory>; va
         height={H}
         role="group"
         aria-label="Días antes o después del límite según la predicción de cada día. Flechas para recorrer."
-        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-active"
+        className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
         style={{ fontFamily: 'inherit' }}
         {...ch.svgProps}
       >
