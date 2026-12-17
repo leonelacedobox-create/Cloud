@@ -17,6 +17,7 @@ export const HUD_MODULES = [
   { id: 'training', label: 'Rutinas y HIIT' },
   { id: 'reto100', label: 'Reto 100 diario' },
   { id: 'load', label: 'Carga y fatiga' },
+  { id: 'fitness', label: 'Índice de mejora física' },
   { id: 'checklist', label: 'Checklist diario' },
   { id: 'streak', label: 'Racha' },
   { id: 'dindex', label: 'Índice de disciplina' },

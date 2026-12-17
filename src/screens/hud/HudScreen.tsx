@@ -43,6 +43,7 @@ import { StrengthCard } from '@/components/strength/StrengthCard';
 import { TrainingCard } from '@/components/training/TrainingCard';
 import { Reto100Card } from '@/components/strength/Reto100Card';
 import { LoadCard } from '@/components/training/LoadCard';
+import { FitnessIndexCard } from '@/components/training/FitnessIndexCard';
 import { PlanCard } from '@/components/training/PlanCard';
 import { StepsCard } from '@/components/body/StepsCard';
 import { MonthKmCard } from '@/components/run/MonthKmCard';
@@ -71,6 +72,7 @@ export function HudScreen() {
     training: () => <TrainingCard kg={m.currentKg} />,
     reto100: () => <Reto100Card kg={m.currentKg} />,
     load: () => <LoadCard />,
+    fitness: () => <FitnessIndexCard />,
     checklist: () => <ChecklistCard />,
     streak: () => <StreakCard />,
     dindex: () => <DisciplineIndexCard />,

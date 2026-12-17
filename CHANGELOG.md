@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.54 | Índice de mejora física: ritmo, mejor km, volumen, fuerza y VO2 del último mes contra el primer mes, base 100 |
 | 0.0.53 | Prueba de esfuerzo: test de 1 km o Cooper 12 min como modo de carrera, corta solo, VO2máx estimado y comparación con la anterior |
 | 0.0.52 | Reprogramador de día perdido: la sesión fallada pisa lo menos importante que quede con +10 % de interés; sin lugar, la mitad de la carrera va al fondo |
 | 0.0.51 | Plan semanal automático: al empezar cada semana (o en la primera apertura) arma lunes a domingo con lo que venís haciendo: km = promedio de 4 semanas +15 %, días de carrera según tu costumbre, fondo el domingo (35 %), fuerza, HIIT y un descanso activo fijo. Con sobrecarga baja a descarga (−10 % y un día menos); aflojando suma un día. Cada día se juzga contra lo registrado (hecho, a medias, cambiado, fallado); lo anterior a la creación del plan no cuenta como fallado. Se puede rehacer y entra en el respaldo. |
