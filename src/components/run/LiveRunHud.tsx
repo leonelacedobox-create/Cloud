@@ -6,6 +6,7 @@ import { useNow } from '@/core/time/useNow';
 import { gpsStore } from '@/state/gps';
 import { useMission } from '@/state/mission';
 import { runStore } from '@/state/run';
+import { fmtDelta, ghostDeltaS } from '@/core/run/ghost';
 import { GoalProgressBar } from './GoalProgressBar';
 import { SignalBars } from './GpsSignal';
 
@@ -47,11 +48,25 @@ export function LiveRunHud() {
         <Big label="Tiempo" value={fmtDuration(el)} size="text-[clamp(2rem,6.5dvh,3rem)]" />
         <Big label="Ritmo actual" value={fmtPace(s.status === 'running' ? currentPace(s.points) : null)} unit="/KM" size="text-[clamp(2rem,6.5dvh,3rem)]" tone="text-active" />
       </div>
+      {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
       <div className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-2">
         <Big label="Prom." value={fmtPace(avgPace(s.distanceM, el))} size="text-xl" />
         <Big label="Kcal" value={String(Math.round(kcal))} size="text-xl" tone="text-ok" />
         <Big label="GPS ok/desc" value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`} size="text-xl" tone="text-dim" />
       </div>
     </section>
+  );
+}
+
+/** Liebre: −15 S (adelante, verde) / +20 S (atrás, rojo). */
+function GhostLine({ delta, pace }: { delta: number; pace: number }) {
+  const ahead = delta <= 0;
+  return (
+    <div className={`mt-3 flex items-center justify-between border-l-4 bg-void px-3 py-2 ${ahead ? 'border-ok' : 'border-alert'}`}>
+      <span className="hud-label">Liebre {fmtPace(pace)}/km</span>
+      <span className={`text-2xl font-bold tabular-nums ${ahead ? 'text-ok' : 'text-alert'}`}>
+        {fmtDelta(delta)} <span className="text-[10px] tracking-[0.2em]">{ahead ? 'ADELANTE' : 'ATRÁS'}</span>
+      </span>
+    </div>
   );
 }

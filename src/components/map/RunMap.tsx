@@ -2,7 +2,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef, useState } from 'react';
 import type { LatLon } from '@/core/gps/geo';
-import { segmentsOf, type MapPoint } from './segments';
+import { colorByPace, segmentsOf, type MapPoint, type PacedPoint } from './segments';
 
 
 interface Props {
@@ -13,13 +13,15 @@ interface Props {
   live?: boolean;
   className?: string;
   color?: string;
+  /** si se da, la ruta se pinta verde (en ritmo) o roja (lento) */
+  targetPaceS?: number | null;
 }
 
 const TILES = 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
 const ATTRIBUTION = '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>';
 
 /** Mapa negro con la ruta trazada en verde neón. Leaflet directo, sin wrappers. */
-export default function RunMap({ points, position = null, live = false, className = 'h-72', color = '#00ff66' }: Props) {
+export default function RunMap({ points, position = null, live = false, className = 'h-72', color = '#00ff66', targetPaceS = null }: Props) {
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const routes = useRef<L.LayerGroup | null>(null);
@@ -47,10 +49,10 @@ export default function RunMap({ points, position = null, live = false, classNam
     if (!m || !g) return;
     g.clearLayers();
     const segs = segmentsOf(points);
-    for (const s of segs) {
-      L.polyline(s, { color: '#000', weight: 9, opacity: 0.9 }).addTo(g);
-      L.polyline(s, { color, weight: 5, opacity: 1 }).addTo(g);
-    }
+    for (const s of segs) L.polyline(s, { color: '#000', weight: 9, opacity: 0.9 }).addTo(g);
+    const paced = targetPaceS && points.length > 1 && 'e' in points[0]! ? colorByPace(points as PacedPoint[], targetPaceS) : null;
+    if (paced) for (const l of paced) L.polyline(l.coords, { color: l.fast ? '#00ff66' : '#ff2a2a', weight: 5, opacity: 1 }).addTo(g);
+    else for (const s of segs) L.polyline(s, { color, weight: 5, opacity: 1 }).addTo(g);
     if (!live && points.length) {
       const first = points[0]!;
       const last = points[points.length - 1]!;
@@ -58,7 +60,7 @@ export default function RunMap({ points, position = null, live = false, classNam
       L.circleMarker([last.lat, last.lon], { radius: 6, color: '#000', weight: 2, fillColor: '#ff2a2a', fillOpacity: 1 }).addTo(g);
       m.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon] as [number, number])), { padding: [24, 24], maxZoom: 17 });
     }
-  }, [points, live, color]);
+  }, [points, live, color, targetPaceS]);
 
   useEffect(() => {
     const m = map.current;

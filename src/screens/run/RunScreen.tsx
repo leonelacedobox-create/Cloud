@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
+import { GhostPicker } from '@/components/run/GhostPicker';
 import { GoalPicker } from '@/components/run/GoalPicker';
 import { GpsSignal } from '@/components/run/GpsSignal';
 import { LiveRunHud } from '@/components/run/LiveRunHud';
@@ -30,6 +31,7 @@ export function RunScreen() {
         <>
           <GpsSignal />
           <GoalPicker />
+          <GhostPicker />
           <PreRunOptions />
           <Button size="lg" tone="ok" className="h-16" onClick={() => startSession()}>
             Iniciar carrera
@@ -70,7 +72,7 @@ function LiveLayout() {
       <LiveRunHud />
       <div className="relative min-h-0 flex-1">
         {mapInRun ? (
-          <LazyRunMap points={s.points} position={gps.last} live className="h-full" />
+          <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />
         ) : (
           <div className="flex h-full items-center justify-center border border-dashed border-line text-[10px] uppercase tracking-[0.25em] text-mute">
             Mapa apagado · ahorro de batería
@@ -108,7 +110,7 @@ function Finished() {
   return (
     <>
       <RunSummaryCard sum={summarize(s, kg)} />
-      {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" />}
+      {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <Button size="lg" tone="ghost" onClick={discardSession}>
         Cerrar informe
       </Button>

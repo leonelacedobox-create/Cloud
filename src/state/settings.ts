@@ -11,6 +11,8 @@ export interface Settings {
   vibrate: boolean;
   /** última meta usada (null = libre) */
   goal: Goal | null;
+  /** ritmo objetivo de la liebre (seg/km), null = sin liebre */
+  targetPaceS: number | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   beep: true,
   vibrate: true,
   goal: null,
+  targetPaceS: null,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
@@ -35,6 +38,7 @@ export const settingsStore = createPersistedStore<Settings>({
       if (DEFAULT_SETTINGS[k] !== null && typeof v === typeof DEFAULT_SETTINGS[k]) (out as Record<string, unknown>)[k] = v;
     }
     out.goal = isGoal(r.goal) ? r.goal : null;
+    out.targetPaceS = typeof r.targetPaceS === 'number' && r.targetPaceS >= 120 && r.targetPaceS <= 1200 ? r.targetPaceS : null;
     return out;
   },
 });
