@@ -14,7 +14,13 @@ interface AppShellProps {
  */
 export function AppShell({ top, bottom, scrollKey, children }: AppShellProps) {
   const main = useRef<HTMLElement>(null);
+  const first = useRef(true);
   useEffect(() => {
+    // al montar ya está arriba: llamar scrollTo ahí forzaba un layout completo extra en pleno arranque
+    if (first.current) {
+      first.current = false;
+      return;
+    }
     main.current?.scrollTo({ top: 0 });
   }, [scrollKey]);
 

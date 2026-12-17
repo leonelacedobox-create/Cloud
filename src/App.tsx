@@ -1,5 +1,6 @@
 import { Suspense, useEffect } from 'react';
 import { StatusBar } from '@/components/hud/StatusBar';
+import { markReady } from '@/core/device/perf';
 import { IconPlus } from '@/components/icons/Icons';
 import { AppShell } from '@/components/layout/AppShell';
 import { BottomNav } from '@/components/nav/BottomNav';
@@ -39,6 +40,7 @@ import { useNow } from '@/core/time/useNow';
 import { useToday } from '@/core/time/useToday';
 
 export function App({ boot }: { boot: BootRecord | null }) {
+  useEffect(markReady, []);
   const { tab } = useStore(uiStore);
   const profile = useStore(profileStore);
   const weights = useStore(weightsStore);

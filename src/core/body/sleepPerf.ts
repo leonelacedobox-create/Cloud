@@ -86,7 +86,8 @@ export function sleepPerf(o: {
   for (const [day, rs] of byDay) {
     const h = o.sleepOn(day);
     if (h === null) continue;
-    const base = long.filter((r) => r.date < day && r.date >= addDays(day, -BASE_DAYS));
+    const lo = addDays(day, -BASE_DAYS); // fuera del filtro: era una cuenta de fechas por carrera y por día
+    const base = long.filter((r) => r.date < day && r.date >= lo);
     if (base.length < 2) continue;
     pairs.push({ day, h, gainS: Math.round(paceOf(base) - paceOf(rs)) });
   }

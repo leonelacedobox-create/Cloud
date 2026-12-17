@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { redZoneText } from '@/core/mission/redZone';
 import { useMission, zoneOf } from '@/state/mission';
 
@@ -10,7 +10,9 @@ export function RedZoneStrip() {
   const m = useMission();
   const z = m ? zoneOf(m) : null;
   const level = z?.level ?? 'off';
-  useEffect(() => {
+  // antes del primer layout: --color-brand se hereda a todo el documento, y fijarlo después obligaba a
+  // recalcular el estilo de toda la pantalla una segunda vez en pleno arranque
+  useLayoutEffect(() => {
     const root = document.documentElement;
     if (level === 'off') delete root.dataset.zone;
     else root.dataset.zone = level;

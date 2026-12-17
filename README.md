@@ -96,6 +96,13 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Rendimiento** (C2 v0.0.90, auditado con 1000 carreras, 1000 pesajes y CPU ×4): una sola pasada de estilo y layout
+  al arrancar (antes dos): la tipografía se precarga (`fontPreload` en `vite.config.ts`, antes llegaba tarde y
+  obligaba a maquetar todo de nuevo), la zona roja se fija antes del primer layout (`useLayoutEffect`) y el shell no
+  fuerza un `scrollTo` al montar. `sleepPerf` dejó de hacer una cuenta de fechas por carrera y por día (84 → 9 ms) y
+  las conversiones de fecha se memorizan (`src/core/time/dates.ts`). A/B contra v0.0.89 (mediana de 8): primer
+  pintado 1224 → 940 ms, bloqueo total (TBT) 593 → 344 ms, tarea más larga 541 → 336 ms. Ajustes → *Diagnóstico*
+  muestra el arranque y las trabas de más de 50 ms medidas en el propio teléfono (`src/core/device/perf.ts`).
 - **Carrera que no se pierde** (C2 v0.0.89): la carrera en curso se guarda cada 15 s, en cada km, al pausar y al ocultar
   la app (`dos:activeRun`, puntos compactos). Al abrir, `planRecovery` (`src/core/run/persist.ts`) decide: menos de
   3 h → vuelve en pausa con aviso (km, tiempo y «último guardado hace…»); de 3 h a 7 días → se cierra sola en el

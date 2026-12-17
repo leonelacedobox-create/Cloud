@@ -14,6 +14,7 @@ import { pwaStore } from '@/state/pwa';
 import { TILE_CACHE } from '@/sw/logic';
 import { quotaUse, requestPersist, storageHealth, type StorageHealth } from '@/core/storage/persist';
 import { gpsSupport, permissionState } from '@/core/gps/watcher';
+import { fmtSeconds, perfSnapshot } from '@/core/device/perf';
 import { PERM_LABEL, type PermState } from '@/core/gps/issue';
 
 /** Permiso de ubicación sin disparar el diálogo. */
@@ -115,6 +116,7 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
           tone={health?.persisted === true ? 'text-ok' : health?.persisted === false ? 'text-alert' : 'text-dim'}
         />
         <KV k="Origen / cuota" v={health?.usage != null && health.quota ? `${fmtBytes(health.usage)} / ${fmtBytes(health.quota)}` : '—'} tone={use !== null && use > 0.8 ? 'text-alert' : 'text-ink'} />
+        <PerfRows />
         <KV k="Arranques" v={boot ? String(boot.bootCount) : '—'} />
         <KV k="Primer arranque" v={boot ? fmtDate(boot.firstBoot) : '—'} />
         {campaigns.map((c) => (
@@ -132,5 +134,20 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
         </>
       )}
     </HudFrame>
+  );
+}
+
+/** Arranque y trabas del hilo principal en este teléfono (para comparar con la medición de laboratorio). */
+function PerfRows() {
+  const p = perfSnapshot();
+  return (
+    <>
+      <KV k="Arranque" v={p.readyMs === null ? '—' : fmtSeconds(p.readyMs)} tone={p.readyMs !== null && p.readyMs > 3000 ? 'text-alert' : 'text-ink'} />
+      <KV
+        k="Trabas > 50 ms"
+        v={p.longTasks === null ? 'NO INFORMA' : p.longTasks === 0 ? 'NINGUNA' : `${p.longTasks} · ${p.longMs} ms · peor ${p.worstMs} ms`}
+        tone={p.worstMs !== null && p.worstMs > 500 ? 'text-alert' : p.longTasks === null ? 'text-dim' : 'text-ink'}
+      />
+    </>
   );
 }

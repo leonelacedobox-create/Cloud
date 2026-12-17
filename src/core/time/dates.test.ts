@@ -30,3 +30,24 @@ describe('dates', () => {
     expect(weekStart('2026-12-14')).toBe('2026-12-14');
   });
 });
+
+describe('memoria de fechas (rendimiento)', async () => {
+  const { addDays, daysBetween, isDayKey } = await import('./dates');
+  it('sigue exacta después de vaciarse por tamaño (más de 20 000 días distintos)', () => {
+    let k = '1950-01-01';
+    for (let i = 0; i < 25_000; i++) k = addDays(k, 1);
+    expect(k).toBe('2018-06-13');
+    expect(daysBetween('1950-01-01', k)).toBe(25_000);
+    expect(addDays('2024-02-28', 1)).toBe('2024-02-29');
+    expect(addDays('2025-02-28', 1)).toBe('2025-03-01');
+    expect(addDays('2026-03-29', -1)).toBe('2026-03-28');
+  });
+  it('isDayKey recuerda las válidas y nunca acepta una inválida', () => {
+    for (let i = 0; i < 3; i++) {
+      expect(isDayKey('2026-12-17')).toBe(true);
+      expect(isDayKey('2026-02-30')).toBe(false);
+      expect(isDayKey('2026-1-05')).toBe(false);
+      expect(isDayKey(20261217)).toBe(false);
+    }
+  });
+});

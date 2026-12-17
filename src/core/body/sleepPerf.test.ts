@@ -58,3 +58,15 @@ describe('sueño vs rendimiento', () => {
     expect(p.edgeTrainPts).toBe(100);
   });
 });
+
+describe('rendimiento con historial largo', () => {
+  it('1000 carreras y 90 noches: lineal, no una cuenta de fechas por carrera y por día', () => {
+    const runs: RunRecord[] = [];
+    for (let i = 0; i < 1000; i++) runs.push(run(addDays('2026-12-17', -Math.floor(i / 3)), 5, 330 + (i % 40)));
+    runs.sort((a, b) => a.startedAt - b.startedAt);
+    const t = performance.now();
+    const r = sleepPerf({ runs, sleepOn: (d) => 5 + (d.charCodeAt(9) % 4), trainedOn: () => true, today: '2026-12-17' });
+    expect(performance.now() - t).toBeLessThan(250);
+    expect(r.buckets.reduce((a, b) => a + b.runs, 0)).toBeGreaterThan(50);
+  });
+});

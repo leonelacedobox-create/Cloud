@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { watchLongTasks } from '@/core/device/perf';
 import '@/styles/index.css';
 import { App } from '@/App';
 import { APP_VERSION } from '@/config/app';
@@ -81,6 +82,7 @@ listenInstall(() => {
   notify({ log: true, tone: 'ok', title: 'App instalada', body: 'Abrila desde la pantalla de inicio: pantalla completa y sin red.' });
 });
 
+watchLongTasks();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App boot={boot} />
