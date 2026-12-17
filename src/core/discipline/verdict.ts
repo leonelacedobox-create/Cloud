@@ -1,5 +1,6 @@
 import type { DayKey } from '@/core/time/dates';
 import { SHIELD_PENALTY_X } from './weekendShield';
+import { WORKOUT_MIN_MIN } from '@/core/training/workout';
 
 export type FailReason = 'over' | 'noTrain' | 'noLog';
 
@@ -29,6 +30,8 @@ export interface DayFacts {
   kmRun: number;
   minutesTrained: number;
   strengthSessions: number;
+  /** minutos de rutinas/HIIT/pruebas (calentar y enfriar no cuentan) */
+  workoutMin?: number;
   stepsChecked: boolean;
   bodyKg: number;
   /** escudo de fin de semana activo ese día (el límite ya viene recortado) */
@@ -42,8 +45,9 @@ export const PENALTY = {
   roundTo: 0.1,
 } as const;
 
-/** Entrenó si corrió ≥1 km o ≥15 min, hizo fuerza, o marcó 10.000 pasos. */
-export const didTrain = (f: DayFacts) => f.kmRun >= 1 || f.minutesTrained >= 15 || f.strengthSessions > 0 || f.stepsChecked;
+/** Entrenó si corrió ≥1 km o ≥15 min, hizo fuerza, ≥10 min de rutina/HIIT, o marcó 10.000 pasos. */
+export const didTrain = (f: DayFacts) =>
+  f.kmRun >= 1 || f.minutesTrained >= 15 || f.strengthSessions > 0 || (f.workoutMin ?? 0) >= WORKOUT_MIN_MIN || f.stepsChecked;
 
 const roundUp = (v: number) => Math.ceil(v / PENALTY.roundTo) * PENALTY.roundTo;
 

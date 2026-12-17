@@ -28,4 +28,6 @@ export const STORAGE_KEYS = {
   phrases: `${STORAGE_PREFIX}phrases`,
   campaign: `${STORAGE_PREFIX}campaign`,
   measures: `${STORAGE_PREFIX}measures`,
+  workouts: `${STORAGE_PREFIX}workouts`,
+  activeRoutine: `${STORAGE_PREFIX}activeRoutine`,
 } as const;

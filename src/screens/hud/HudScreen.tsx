@@ -40,6 +40,7 @@ import { settingsStore } from '@/state/settings';
 import { useStore } from '@/core/storage/persisted';
 import { visibleModules, type HudModuleId } from '@/core/hud/layout';
 import { StrengthCard } from '@/components/strength/StrengthCard';
+import { TrainingCard } from '@/components/training/TrainingCard';
 import { MonthKmCard } from '@/components/run/MonthKmCard';
 
 /**
@@ -61,6 +62,7 @@ export function HudScreen() {
     budget: () => (m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />),
     hydration: () => <HydrationCard fallbackKg={m.currentKg} />,
     strength: () => <StrengthCard kg={m.currentKg} />,
+    training: () => <TrainingCard kg={m.currentKg} />,
     checklist: () => <ChecklistCard />,
     streak: () => <StreakCard />,
     dindex: () => <DisciplineIndexCard />,

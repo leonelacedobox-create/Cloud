@@ -14,6 +14,8 @@ import { activityOn } from './exercise';
 import { profileStore, type Profile } from './profile';
 import { runsStore } from './runs';
 import { strengthStore } from './strength';
+import { workoutsStore } from './workouts';
+import type { Workout } from '@/core/training/workout';
 import type { StrengthSet } from '@/core/strength/strength';
 import { weightAt, weightsStore, type WeightEntry } from './weights';
 
@@ -23,6 +25,7 @@ export interface Sources {
   days: DaysState;
   runs: readonly RunRecord[];
   strength?: readonly StrengthSet[];
+  workouts?: readonly Workout[];
   /** día desde el que rige el escudo de fin de semana (null = apagado) */
   shieldFrom?: DayKey | null;
   /** día desde el que rige el ajuste automático por deuda (null = apagado) */
@@ -41,7 +44,7 @@ function excessOn(day: DayKey, src: Sources, bio: NonNullable<Profile['bio']>): 
   if (day < missionStartDay(src.profile)) return 0;
   const log = getDay(src.days, day);
   if (!log.food.length) return 0;
-  return eatenKcal(log) - (baseLimitOn(day, src, bio) + Math.round(activityOn(day, src.runs, src.strength).kcal));
+  return eatenKcal(log) - (baseLimitOn(day, src, bio) + Math.round(activityOn(day, src.runs, src.strength, src.workouts).kcal));
 }
 
 /** Límite del día desglosado: base por peso, recorte por deuda de la última semana, escudo y piso. */
@@ -58,7 +61,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
   const { profile } = src;
   const bodyKg = weightAt(src.weights, day, profile.startWeight);
   const log = getDay(src.days, day);
-  const act = activityOn(day, src.runs, src.strength);
+  const act = activityOn(day, src.runs, src.strength, src.workouts);
   const shield = shieldOn(day, src.shieldFrom);
   const limit = limitFor(day, src)?.limit ?? null;
   return {
@@ -70,6 +73,7 @@ export function factsFor(day: DayKey, src: Sources): DayFacts {
     kmRun: act.km,
     minutesTrained: act.minutes,
     strengthSessions: act.strength.valid ? 1 : 0,
+    workoutMin: act.workouts.trainMin,
     stepsChecked: !!log.checks.steps,
     bodyKg,
     ...(shield ? { shield } : {}),
@@ -117,7 +121,7 @@ export function closeLedger(src: Sources, ledger: Record<DayKey, DayVerdict>, to
 export function syncLedger(today: DayKey = dayKey()) {
   const profile = profileStore.get();
   if (!profile) return;
-  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get(), strength: strengthStore.get(), shieldFrom: shieldFromOf(settingsStore.get()), adjustFrom: adjustFromOf(settingsStore.get()) };
+  const src = { profile, weights: weightsStore.get(), days: daysStore.get(), runs: runsStore.get(), strength: strengthStore.get(), workouts: workoutsStore.get(), shieldFrom: shieldFromOf(settingsStore.get()), adjustFrom: adjustFromOf(settingsStore.get()) };
   const cur = ledgerStore.get();
   const next = closeLedger(src, cur, today);
   if (JSON.stringify(next) !== JSON.stringify(cur)) ledgerStore.set(next);
@@ -135,7 +139,7 @@ export interface Discipline {
 let memo: { k: readonly unknown[]; v: Discipline } | null = null;
 
 export function disciplineOf(today: DayKey, src: Sources, ledger: Record<DayKey, DayVerdict>): Discipline {
-  const k = [today, src.profile, src.weights, src.days, src.runs, src.strength, src.shieldFrom ?? null, src.adjustFrom ?? null, ledger];
+  const k = [today, src.profile, src.weights, src.days, src.runs, src.strength, src.workouts, src.shieldFrom ?? null, src.adjustFrom ?? null, ledger];
   if (memo && memo.k.length === k.length && k.every((x, i) => x === memo!.k[i])) return memo.v;
   const todayVerdict = evaluateDay(factsFor(today, src));
   const streak = computeStreak(ledger, today, todayVerdict, missionStartDay(src.profile));
@@ -152,10 +156,11 @@ export function useDiscipline(today: DayKey = dayKey()): Discipline | null {
   const days = useStore(daysStore);
   const runs = useStore(runsStore);
   const strength = useStore(strengthStore);
+  const workouts = useStore(workoutsStore);
   const ledger = useStore(ledgerStore);
   const st = useStore(settingsStore);
   const shieldFrom = shieldFromOf(st);
   const adjustFrom = adjustFromOf(st);
   if (!profile) return null;
-  return disciplineOf(today, { profile, weights, days, runs, strength, shieldFrom, adjustFrom }, ledger);
+  return disciplineOf(today, { profile, weights, days, runs, strength, workouts, shieldFrom, adjustFrom }, ledger);
 }

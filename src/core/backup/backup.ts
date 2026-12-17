@@ -5,7 +5,7 @@ export const BACKUP_FORMAT = 'deficit-os-backup';
 export const BACKUP_SCHEMA = 1;
 
 /** Claves que no se respaldan: estado efímero del dispositivo. */
-export const BACKUP_EXCLUDE = ['boot', 'activeRun'] as const;
+export const BACKUP_EXCLUDE = ['boot', 'activeRun', 'activeRoutine'] as const;
 
 export interface Backup {
   format: typeof BACKUP_FORMAT;
