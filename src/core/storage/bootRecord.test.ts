@@ -3,7 +3,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { registerBoot } from './bootRecord';
 import type { StorageLike } from './localStore';
 
-function memoryStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
+function memoryStorageLegacy(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data = { ...seed };
   return {
     data,
@@ -19,7 +19,7 @@ function memoryStorage(seed: Record<string, string> = {}): StorageLike & { data:
 
 describe('registerBoot', () => {
   it('crea el registro en el primer arranque', () => {
-    const s = memoryStorage();
+    const s = memoryStorageLegacy();
     const now = new Date('2026-12-17T10:00:00Z');
     const r = registerBoot(s, '0.0.1', now);
     expect(r).toEqual({
@@ -32,7 +32,7 @@ describe('registerBoot', () => {
   });
 
   it('incrementa el contador y conserva el primer arranque', () => {
-    const s = memoryStorage();
+    const s = memoryStorageLegacy();
     registerBoot(s, '0.0.1', new Date('2026-12-17T10:00:00Z'));
     const r = registerBoot(s, '0.0.2', new Date('2026-12-18T10:00:00Z'));
     expect(r?.bootCount).toBe(2);
@@ -42,9 +42,9 @@ describe('registerBoot', () => {
   });
 
   it('se recupera de datos corruptos', () => {
-    const s = memoryStorage({ [STORAGE_KEYS.boot]: '{basura' });
+    const s = memoryStorageLegacy({ [STORAGE_KEYS.boot]: '{basura' });
     expect(registerBoot(s, '0.0.1')?.bootCount).toBe(1);
-    const s2 = memoryStorage({ [STORAGE_KEYS.boot]: '{"bootCount":"x"}' });
+    const s2 = memoryStorageLegacy({ [STORAGE_KEYS.boot]: '{"bootCount":"x"}' });
     expect(registerBoot(s2, '0.0.1')?.bootCount).toBe(1);
   });
 
