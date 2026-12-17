@@ -7,7 +7,7 @@ export function CravingButton() {
     <button
       type="button"
       onClick={() => (unlockAudio(), startCraving())}
-      className="min-h-10 border border-alert bg-alert/10 px-3 text-[0.625rem] font-black uppercase tracking-[0.2em] text-alert active:bg-alert active:text-void"
+      className="min-h-11 border border-alert bg-alert/10 px-3 text-[0.625rem] font-black uppercase tracking-[0.2em] text-alert active:bg-alert active:text-void"
     >
       ⚠ Antojo
     </button>

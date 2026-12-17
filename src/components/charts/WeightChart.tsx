@@ -56,7 +56,7 @@ export function WeightChart({ plan, weights }: Props) {
           type="button"
           aria-pressed={table}
           onClick={() => setTable((t) => !t)}
-          className={`min-h-9 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          className={`min-h-11 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
         >
           {table ? 'Gráfico' : 'Tabla'}
         </button>

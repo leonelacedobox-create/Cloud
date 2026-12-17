@@ -23,7 +23,7 @@ export function SimStrip({ onboarding = false }: { onboarding?: boolean }) {
         Simulación <span className="text-ink">· datos de prueba</span>
       </span>
       {!onboarding && (
-        <button type="button" onClick={go} className="min-h-9 shrink-0 border border-active px-2 text-[0.625rem] uppercase tracking-[0.18em] text-active">
+        <button type="button" onClick={go} className="min-h-11 shrink-0 border border-active px-2 text-[0.625rem] uppercase tracking-[0.18em] text-active">
           Salir ›
         </button>
       )}

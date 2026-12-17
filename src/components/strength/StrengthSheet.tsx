@@ -189,7 +189,7 @@ function Rest({ until, onEnd }: { until: number; onEnd: () => void }) {
     <div className="flex items-center justify-between border border-water-lite bg-water-lite/10 px-3 py-2" role="timer">
       <span className="text-[0.625rem] font-bold uppercase tracking-[0.2em] text-water-lite">Descanso</span>
       <span className="text-2xl font-black tabular-nums text-water-lite">{fmtDuration(left + 999)}</span>
-      <button type="button" onClick={onEnd} className="min-h-9 border border-line px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
+      <button type="button" onClick={onEnd} className="min-h-11 border border-line px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
         Saltar
       </button>
     </div>
@@ -218,7 +218,7 @@ function TodaySets({ sets }: { sets: readonly StrengthSet[] }) {
             type="button"
             aria-label={armed === s.id ? 'Confirmar borrado' : 'Borrar serie'}
             onClick={() => (armed === s.id ? (deleteSet(s.id), setArmed(null)) : setArmed(s.id))}
-            className={`h-9 min-w-9 border px-2 text-[0.625rem] font-bold uppercase ${armed === s.id ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
+            className={`h-11 min-w-11 border px-2 text-[0.625rem] font-bold uppercase ${armed === s.id ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
           >
             {armed === s.id ? 'Borrar' : '✕'}
           </button>
@@ -294,7 +294,7 @@ function PlanBar({ ex, prog, best, intensity }: { ex: Exercise; prog: SetProgres
 
 function PlanStep({ label, onClick, children }: { label: string; onClick: () => void; children: string }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="h-9 w-9 border border-line text-ink active:bg-void">
+    <button type="button" aria-label={label} onClick={onClick} className="h-11 w-11 border border-line text-ink active:bg-void">
       {children}
     </button>
   );

@@ -31,7 +31,7 @@ export function Slider({ label, value, min, max, step, onChange, display }: Prop
         value={value}
         aria-valuetext={display}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="h-8 w-full cursor-pointer accent-brand"
+        className="h-11 w-full cursor-pointer accent-brand"
       />
     </div>
   );

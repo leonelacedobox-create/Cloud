@@ -32,7 +32,7 @@ export function CalorieDebtCalc({ kg }: { kg: number }) {
   const d = calorieDebt(n, kg, usualPace(runs));
   return (
     <div className="mt-3 border-t border-line pt-3">
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between py-1 text-left hud-caption">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className="flex min-h-11 w-full items-center justify-between py-1 text-left hud-caption">
         <span>Calculadora de deuda</span>
         <span aria-hidden className="text-brand">{open ? '−' : '+'}</span>
       </button>

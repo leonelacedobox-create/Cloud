@@ -35,7 +35,7 @@ export function YearKmChart({ runs }: { runs: readonly RunRecord[] }) {
           type="button"
           aria-pressed={table}
           onClick={() => setTable(!table)}
-          className={`min-h-9 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          className={`min-h-11 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
         >
           {table ? 'Gráfico' : 'Tabla'}
         </button>

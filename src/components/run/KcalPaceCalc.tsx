@@ -32,7 +32,7 @@ export function KcalPaceCalc({ kcal }: { kcal: number }) {
               setTxt('');
               setMin(m);
             }}
-            className={`h-10 border text-xs font-bold tabular-nums ${min === m && !txt ? 'border-active text-active' : 'border-line text-dim'}`}
+            className={`h-11 border text-xs font-bold tabular-nums ${min === m && !txt ? 'border-active text-active' : 'border-line text-dim'}`}
           >
             {m}′
           </button>

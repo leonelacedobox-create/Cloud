@@ -11,6 +11,11 @@ import { addPhrase, editPhrase, phrasesStore, poolFor, removePhrase, setMotto, s
 
 const GROUPS = PHRASE_GROUPS.map((g) => ({ value: g.id, label: g.label }));
 
+/** Texto de frase con los marcadores («~{km}», «{kg}») sin cortar en dos renglones. */
+function PhraseText({ text }: { text: string }) {
+  return text.split(/(\S*\{\w+\}\S*)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part));
+}
+
 /** Frases propias del comandante (banner, antojo y voz en carrera), las del sistema que se callan, y el lema. */
 export function PhrasesPanel() {
   const st = useStore(phrasesStore);
@@ -75,8 +80,8 @@ export function PhrasesPanel() {
         <ul className="mt-2" aria-label={`Mis frases de ${KIND_LABEL[kind].toLowerCase()}`}>
           {mine.map((p, i) => (
             <li key={p} className={`flex items-start justify-between gap-1 border-b border-line py-1.5 last:border-b-0 ${editing === i ? 'bg-void' : ''}`}>
-              <span className="min-w-0 flex-1 break-words text-xs leading-relaxed text-ink">{p}</span>
-              <button type="button" onClick={() => startEdit(i)} aria-label={`Editar: ${p}`} className="flex size-9 shrink-0 items-center justify-center text-sm text-active">
+              <span className="min-w-0 flex-1 break-words text-xs leading-relaxed text-ink"><PhraseText text={p} /></span>
+              <button type="button" onClick={() => startEdit(i)} aria-label={`Editar: ${p}`} className="flex size-11 shrink-0 items-center justify-center text-sm text-active">
                 ✎
               </button>
               <button
@@ -86,7 +91,7 @@ export function PhrasesPanel() {
                   if (editing !== null) (setEditing(null), setDraft(''));
                 }}
                 aria-label={`Borrar: ${p}`}
-                className="-mr-2 flex size-9 shrink-0 items-center justify-center text-sm text-alert"
+                className="-mr-2 flex size-11 shrink-0 items-center justify-center text-sm text-alert"
               >
                 ✕
               </button>
@@ -113,7 +118,7 @@ export function PhrasesPanel() {
         {markers.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Insertar marcador">
             {markers.map((m) => (
-              <button key={m} type="button" onClick={() => insert(m)} className="min-h-9 border border-line px-2 text-[0.6875rem] font-bold tracking-[0.06em] text-active active:bg-void">
+              <button key={m} type="button" onClick={() => insert(m)} className="min-h-11 border border-line px-2 text-[0.6875rem] font-bold tracking-[0.06em] text-active active:bg-void">
                 + {`{${m}}`}
               </button>
             ))}
@@ -166,7 +171,7 @@ export function PhrasesPanel() {
                   className="flex min-h-11 w-full items-start gap-2 border-b border-line py-1.5 text-left last:border-b-0"
                 >
                   <span className={`mt-0.5 w-14 shrink-0 whitespace-nowrap text-[0.5625rem] font-bold uppercase tracking-[0.06em] ${off ? 'text-mute' : 'text-ok'}`}>{off ? 'Callada' : 'Activa'}</span>
-                  <span className={`min-w-0 flex-1 text-[0.6875rem] leading-relaxed ${off ? 'text-mute line-through' : 'text-dim'}`}>{p}</span>
+                  <span className={`min-w-0 flex-1 text-[0.6875rem] leading-relaxed ${off ? 'text-mute line-through' : 'text-dim'}`}><PhraseText text={p} /></span>
                 </button>
               </li>
             );

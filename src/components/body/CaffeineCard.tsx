@@ -114,7 +114,7 @@ export function CaffeineCard() {
               <span className="w-11 tabular-nums text-dim">{hhmm(d.ts)}</span>
               <span className={`min-w-0 flex-1 truncate font-bold uppercase tracking-[0.06em] ${d.stim ? 'text-alert' : ''}`}>{d.label}</span>
               <span className="tabular-nums">{d.mg} mg</span>
-              <button type="button" onClick={() => deleteDose(d.id)} aria-label={`Borrar ${d.label} de las ${hhmm(d.ts)}`} className="flex size-10 items-center justify-center text-dim">
+              <button type="button" onClick={() => deleteDose(d.id)} aria-label={`Borrar ${d.label} de las ${hhmm(d.ts)}`} className="flex size-11 items-center justify-center text-dim">
                 ×
               </button>
             </li>
@@ -124,7 +124,7 @@ export function CaffeineCard() {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">
         <label className="flex items-center gap-2">
           Me acuesto
-          <input type="time" value={bedAt} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && setSetting('bedAt', e.target.value)} className="h-9 border border-line bg-void px-1 text-xs text-ink" />
+          <input type="time" value={bedAt} onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && setSetting('bedAt', e.target.value)} className="h-11 border border-line bg-void px-1 text-xs text-ink" />
         </label>
         <span data-caffeine-clean={clean} className={doses.length ? '' : 'invisible'}>
           Sin estimulantes: <b className={clean >= 7 ? 'text-ok' : 'text-ink'}>{clean} d</b>

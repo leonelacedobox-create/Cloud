@@ -21,7 +21,7 @@ export function RunTagsPicker({ run }: { run: RunRecord }) {
                   aria-pressed={on}
                   data-tag={t.id}
                   onClick={() => setRunTags(run.id, toggleTag(tags, t.id))}
-                  className={`min-h-10 border px-3 text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${on ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+                  className={`min-h-11 border px-3 text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${on ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
                 >
                   {t.label}
                 </button>

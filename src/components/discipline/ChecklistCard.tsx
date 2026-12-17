@@ -9,7 +9,7 @@ import { weightAt } from '@/state/weights';
 
 function Step({ onClick, children, label }: { onClick: () => void; children: string; label: string }) {
   return (
-    <button type="button" onClick={onClick} aria-label={label} className="flex size-10 items-center justify-center border border-line text-base text-dim active:bg-void">
+    <button type="button" onClick={onClick} aria-label={label} className="flex size-11 items-center justify-center border border-line text-base text-dim active:bg-void">
       {children}
     </button>
   );
@@ -60,7 +60,7 @@ export function ChecklistCard() {
                 type="button"
                 onClick={() => setCheck('steps', !log.checks.steps)}
                 aria-pressed={!!log.checks.steps}
-                className={`h-10 border px-2 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${log.checks.steps ? 'border-ok text-ok' : 'border-line text-dim'}`}
+                className={`h-11 border px-2 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${log.checks.steps ? 'border-ok text-ok' : 'border-line text-dim'}`}
               >
                 10k pasos
               </button>

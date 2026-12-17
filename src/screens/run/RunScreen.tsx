@@ -297,7 +297,7 @@ function LiveLayout() {
             type="button"
             disabled={eco}
             onClick={() => setSetting('mapInRun', !mapInRun)}
-            className="whitespace-nowrap border border-line bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim"
+            className="min-h-11 whitespace-nowrap border border-line bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim"
           >
             Mapa {mapInRun ? 'off' : 'on'}
           </button>
@@ -358,7 +358,7 @@ function SurvivalButton({ on, state, compact = false }: { on: boolean; state: Wa
     <button
       type="button"
       onClick={() => setSetting('survival', !on)}
-      className={`whitespace-nowrap border bg-void font-bold uppercase ${compact ? 'h-11 px-2 text-[0.625rem] tracking-[0.1em]' : 'px-3 py-2 text-[0.625rem] tracking-[0.2em]'} ${tone}`}
+      className={`whitespace-nowrap border bg-void font-bold uppercase ${compact ? 'h-11 px-2 text-[0.625rem] tracking-[0.1em]' : 'min-h-11 px-3 py-2 text-[0.625rem] tracking-[0.2em]'} ${tone}`}
       aria-pressed={on}
     >
       {compact ? (

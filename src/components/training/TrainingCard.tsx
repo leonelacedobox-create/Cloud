@@ -117,7 +117,7 @@ function TodayList({ items }: { items: readonly Workout[] }) {
             type="button"
             aria-label={armed === w.id ? 'Confirmar borrado' : `Borrar ${w.label}`}
             onClick={() => (armed === w.id ? (deleteWorkout(w.id), setArmed(null)) : setArmed(w.id))}
-            className={`h-9 min-w-9 border px-2 text-[0.625rem] font-bold uppercase ${armed === w.id ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
+            className={`h-11 min-w-11 border px-2 text-[0.625rem] font-bold uppercase ${armed === w.id ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
           >
             {armed === w.id ? 'Borrar' : '✕'}
           </button>

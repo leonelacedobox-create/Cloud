@@ -19,7 +19,7 @@ export function UpdateBanner() {
         type="button"
         disabled={!ok}
         onClick={applyUpdate}
-        className="min-h-9 shrink-0 border border-active bg-active px-3 text-[0.625rem] font-black uppercase tracking-[0.15em] text-void disabled:border-line disabled:bg-transparent disabled:text-mute"
+        className="min-h-11 shrink-0 border border-active bg-active px-3 text-[0.625rem] font-black uppercase tracking-[0.15em] text-void disabled:border-line disabled:bg-transparent disabled:text-mute"
       >
         Aplicar
       </button>

@@ -10,7 +10,7 @@ export function SunButton({ className = '' }: { className?: string }) {
       type="button"
       aria-pressed={on}
       onClick={() => setSetting('vision', on ? 'normal' : 'solar')}
-      className={`whitespace-nowrap border px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${on ? 'border-active bg-active text-void' : 'border-line bg-void text-dim'} ${className}`}
+      className={`min-h-11 whitespace-nowrap border px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${on ? 'border-active bg-active text-void' : 'border-line bg-void text-dim'} ${className}`}
       data-sun={on ? 'on' : 'off'}
     >
       ☀ Sol {on ? 'on' : 'off'}

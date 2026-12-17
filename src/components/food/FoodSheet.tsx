@@ -61,7 +61,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
           </span>
           <button
             type="button"
-            className="min-h-9 shrink-0 border border-ok px-2 text-[0.625rem] tracking-[0.2em]"
+            className="min-h-11 shrink-0 border border-ok px-2 text-[0.625rem] tracking-[0.2em]"
             onClick={() => (removeFood(last.id), setLast(null))}
           >
             Deshacer
@@ -73,7 +73,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
         <div className="mb-2 flex items-center justify-between">
           <h3 className="hud-caption">Atajos · 1 toque</h3>
           {custom.length > 0 && (
-            <button type="button" onClick={() => setEdit((e) => !e)} className="min-h-9 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
+            <button type="button" onClick={() => setEdit((e) => !e)} className="min-h-11 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
               {edit ? 'Listo' : 'Editar'}
             </button>
           )}
@@ -145,7 +145,7 @@ function FoodRow({ f }: { f: FoodEntry }) {
         aria-pressed={junk}
         aria-label={`Chatarra: ${f.label ?? 'ingesta'}`}
         onClick={() => setJunk(f.id, !junk, dayKeyOf(f.ts))}
-        className={`flex h-10 shrink-0 items-center justify-center border px-1.5 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${junk ? 'border-alert bg-alert/15 text-alert' : 'border-line text-mute'}`}
+        className={`flex h-11 shrink-0 items-center justify-center border px-1.5 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${junk ? 'border-alert bg-alert/15 text-alert' : 'border-line text-mute'}`}
       >
         Chat.
       </button>
@@ -154,7 +154,7 @@ function FoodRow({ f }: { f: FoodEntry }) {
         aria-label={armed ? 'Confirmar borrado' : `Borrar ${f.label ?? 'ingesta'}`}
         onClick={() => (armed ? removeFood(f.id) : setArmed(true))}
         onBlur={() => setArmed(false)}
-        className={`flex h-10 min-w-10 shrink-0 items-center justify-center border px-2 text-[0.625rem] font-bold uppercase ${
+        className={`flex h-11 min-w-11 shrink-0 items-center justify-center border px-2 text-[0.625rem] font-bold uppercase ${
           armed ? 'border-alert bg-alert text-void' : 'border-line text-dim'
         }`}
       >

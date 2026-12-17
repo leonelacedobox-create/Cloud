@@ -89,7 +89,7 @@ function Config({ kg, onStart }: { kg: number; onStart: () => void }) {
               role="radio"
               aria-checked={hiit.move === m}
               onClick={() => set({ ...hiit, move: m })}
-              className={`min-h-10 border px-2.5 text-[0.625rem] font-bold uppercase tracking-[0.08em] ${hiit.move === m ? 'border-ink text-ink' : 'border-line text-dim'}`}
+              className={`min-h-11 border px-2.5 text-[0.625rem] font-bold uppercase tracking-[0.08em] ${hiit.move === m ? 'border-ink text-ink' : 'border-line text-dim'}`}
             >
               {hiitMoveLabel(m)}
             </button>

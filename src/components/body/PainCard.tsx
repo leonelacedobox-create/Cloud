@@ -54,7 +54,7 @@ export function PainCard() {
             role="radio"
             aria-checked={zone === zn}
             onClick={() => setZone(zone === zn ? null : zn)}
-            className={`h-10 border px-1 text-[0.625rem] font-bold uppercase tracking-[0.04em] ${zone === zn ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+            className={`h-11 border px-1 text-[0.625rem] font-bold uppercase tracking-[0.04em] ${zone === zn ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
           >
             {ZONE_LABEL[zn]}
           </button>
@@ -65,7 +65,7 @@ export function PainCard() {
           {!MIDLINE.has(zone) && (
             <div className="grid grid-cols-3 gap-1" role="radiogroup" aria-label="Lado">
               {SIDES.map((s) => (
-                <button key={s} type="button" role="radio" aria-checked={side === s} onClick={() => setSide(s)} className={`h-10 border text-[0.625rem] font-bold uppercase tracking-[0.08em] ${side === s ? 'border-ink text-ink' : 'border-line text-dim'}`}>
+                <button key={s} type="button" role="radio" aria-checked={side === s} onClick={() => setSide(s)} className={`h-11 border text-[0.625rem] font-bold uppercase tracking-[0.08em] ${side === s ? 'border-ink text-ink' : 'border-line text-dim'}`}>
                   {SIDE_LABEL[s]}
                 </button>
               ))}
@@ -78,14 +78,14 @@ export function PainCard() {
                 {level}/10 <span className="text-[0.625rem]">{levelWord(level)}</span>
               </b>
             </span>
-            <input type="range" min={0} max={10} step={1} value={level} onChange={(e) => setLevel(Number(e.target.value))} className="h-8 w-full accent-[var(--color-active)]" aria-valuetext={`${level} de 10: ${levelWord(level)}`} />
+            <input type="range" min={0} max={10} step={1} value={level} onChange={(e) => setLevel(Number(e.target.value))} className="h-11 w-full accent-[var(--color-active)]" aria-valuetext={`${level} de 10: ${levelWord(level)}`} />
           </label>
           <input
             value={note}
             onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
             placeholder="Nota (opcional): al bajar escaleras, tras 5 km…"
             aria-label="Nota del dolor"
-            className="h-10 border border-line bg-void px-2 text-xs text-ink placeholder:text-dim"
+            className="h-11 border border-line bg-void px-2 text-xs text-ink placeholder:text-dim"
           />
           <button type="button" onClick={save} className="h-11 border border-active bg-active text-xs font-bold uppercase tracking-[0.15em] text-void">
             Registrar {ZONE_LABEL[zone]} · {level}/10
@@ -128,7 +128,7 @@ function ZoneRow({ z }: { z: ZoneStatus }) {
           notify({ tone: 'ok', title: `${z.name}: sin dolor`, body: 'Zona cerrada. Volvé de a poco.' });
         }}
         aria-label={`${z.name}: ya no duele`}
-        className="h-10 shrink-0 border border-ok px-2 text-[0.5625rem] font-bold uppercase tracking-[0.08em] text-ok"
+        className="h-11 shrink-0 border border-ok px-2 text-[0.5625rem] font-bold uppercase tracking-[0.08em] text-ok"
       >
         Ya no duele
       </button>

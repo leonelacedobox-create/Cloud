@@ -54,11 +54,11 @@ export function SleepCard() {
       <div className="mt-2 flex flex-wrap items-end gap-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">
         <label className="flex flex-col gap-0.5">
           Me acosté
-          <input type="time" value={bed} onChange={(e) => setBed(e.target.value)} className="h-9 w-24 border border-line bg-void px-1 text-xs text-ink" />
+          <input type="time" value={bed} onChange={(e) => setBed(e.target.value)} className="h-11 w-24 border border-line bg-void px-1 text-xs text-ink" />
         </label>
         <label className="flex flex-col gap-0.5">
           Me levanté
-          <input type="time" value={wake} onChange={(e) => setWake(e.target.value)} className="h-9 w-24 border border-line bg-void px-1 text-xs text-ink" />
+          <input type="time" value={wake} onChange={(e) => setWake(e.target.value)} className="h-11 w-24 border border-line bg-void px-1 text-xs text-ink" />
         </label>
         <button
           type="button"
@@ -69,7 +69,7 @@ export function SleepCard() {
             setBed('');
             setWake('');
           }}
-          className="h-9 flex-1 border border-active px-2 text-[0.625rem] font-bold uppercase tracking-[0.1em] text-active disabled:border-line disabled:text-dim"
+          className="h-11 flex-1 border border-active px-2 text-[0.625rem] font-bold uppercase tracking-[0.1em] text-active disabled:border-line disabled:text-dim"
         >
           {byClock === null ? 'Por horario' : `Cargar ${fmtH(byClock)} h`}
         </button>

@@ -17,7 +17,7 @@ export function InboxBell() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={u.count ? `Bitácora: ${u.count} sin leer` : 'Bitácora de eventos'}
-        className={`relative -my-1 flex size-10 items-center justify-center ${tone}`}
+        className={`relative -my-0.5 flex size-11 items-center justify-center ${tone}`}
       >
         <IconBell width={20} height={20} />
         {u.count > 0 && (

@@ -43,7 +43,7 @@ export function RecoveryPanel({ v, kg }: { v: RecoveryView; kg: number }) {
       <ul className="mt-2 flex flex-col">
         <Item ok={v.protocol.water} label="Agua" detail={`${v.water} / ${v.waterGoal} ml`}>
           {!v.protocol.water && (
-            <button type="button" onClick={() => addWater(250)} className="h-10 shrink-0 border border-line px-2 text-[0.625rem] font-bold uppercase tracking-[0.08em] text-ink">
+            <button type="button" onClick={() => addWater(250)} className="h-11 shrink-0 border border-line px-2 text-[0.625rem] font-bold uppercase tracking-[0.08em] text-ink">
               +250 ml
             </button>
           )}
@@ -57,7 +57,7 @@ export function RecoveryPanel({ v, kg }: { v: RecoveryView; kg: number }) {
                 startRoutine({ kind: 'activeRest', label: 'Movilidad 10', steps: MOBILITY_10, kg });
                 showRoutine();
               }}
-              className="h-10 shrink-0 border border-active px-2 text-[0.625rem] font-bold uppercase tracking-[0.08em] text-active"
+              className="h-11 shrink-0 border border-active px-2 text-[0.625rem] font-bold uppercase tracking-[0.08em] text-active"
             >
               Movilidad 10′
             </button>

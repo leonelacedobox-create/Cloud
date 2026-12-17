@@ -42,7 +42,7 @@ export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {
             <button
               type="button"
               onClick={() => (armed === e.date ? (deleteWeight(e.date), setArmed(null)) : setArmed(e.date))}
-              className={`flex h-9 items-center justify-center px-2 text-[0.625rem] uppercase tracking-[0.15em] ${
+              className={`flex h-11 min-w-11 items-center justify-center px-2 text-[0.625rem] uppercase tracking-[0.15em] ${
                 armed === e.date ? 'bg-alert text-void' : 'text-dim'
               }`}
               aria-label={armed === e.date ? 'Confirmar borrado' : `Borrar pesaje del ${fmtDay(e.date)}`}

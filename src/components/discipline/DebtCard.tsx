@@ -19,12 +19,12 @@ export function DebtCard() {
 
   return (
     <HudFrame label="KM de deuda" accent={owed ? 'alert' : 'ok'}>
-      <div className="flex items-end justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <p className={`text-6xl font-black leading-none tabular-nums ${owed ? 'text-alert' : 'text-ok'}`}>
           <Tick value={debt.debtKm} format={(v) => v.toFixed(1)} unit={0.1} />
           <span className="ml-1 text-sm text-dim">KM</span>
         </p>
-        <p className="text-right text-xs uppercase tracking-[0.15em] text-dim">
+        <p className="ml-auto text-right text-xs uppercase tracking-[0.15em] text-dim">
           {owed ? (
             <>
               Vence {fmtDay(debt.dueDay).slice(0, 5)}

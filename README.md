@@ -96,6 +96,12 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Accesibilidad táctil** (C2 v0.0.91): todo botón, campo y selector mide al menos 44 × 44 px (antes había de 32–40 px),
+  auditado en todas las pantallas, las hojas (comida, fuerza, HIIT, descanso, pesaje, carrera manual, avisos), el detalle
+  de carrera y la carrera en vivo, a 320 y 390 px. El calendario de disciplina es una grilla con una sola parada de
+  tabulación: flechas por día y semana, Inicio/Fin, Enter elige; al tocar se elige el día más cercano al dedo y el
+  detalle trae botones ‹ › de 44 px para moverse sin acertarle a celdas de 12–16 px. Los marcadores de las frases
+  (`~{km}`, `{kg}`) ya no se cortan en dos renglones, y la tarjeta de deuda baja la fecha de vencimiento si no entra.
 - **Rendimiento** (C2 v0.0.90, auditado con 1000 carreras, 1000 pesajes y CPU ×4): una sola pasada de estilo y layout
   al arrancar (antes dos): la tipografía se precarga (`fontPreload` en `vite.config.ts`, antes llegaba tarde y
   obligaba a maquetar todo de nuevo), la zona roja se fija antes del primer layout (`useLayoutEffect`) y el shell no

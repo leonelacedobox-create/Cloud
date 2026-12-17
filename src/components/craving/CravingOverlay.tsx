@@ -60,7 +60,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
           <span className="size-2 animate-blink bg-alert" aria-hidden /> Protocolo anti-antojo
         </p>
         {!done && (
-          <button type="button" onClick={abortCraving} className="min-h-10 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
+          <button type="button" onClick={abortCraving} className="min-h-11 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
             Abortar
           </button>
         )}
