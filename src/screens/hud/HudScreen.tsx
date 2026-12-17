@@ -23,6 +23,7 @@ import { ExcusePrompt } from '@/components/discipline/ExcusePrompt';
 import { InactiveBanner } from '@/components/discipline/InactiveBanner';
 import { useInactivity } from '@/state/inactivity';
 import { ProjectionCard } from '@/components/mission/ProjectionCard';
+import { MissionLights } from '@/components/mission/MissionLights';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -86,6 +87,7 @@ export function HudScreen() {
       <RedZoneBanner m={m} />
       <WeekendShieldBanner />
       <HudShortcuts />
+      <MissionLights fallbackKg={m.currentKg} />
       <MissionStatusCard m={m} />
       <InstallCard />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
