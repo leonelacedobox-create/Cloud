@@ -14,8 +14,8 @@ interface Props<T extends string> {
 
 /** Selector segmentado compacto (filtros de rango, modos). */
 export function Segmented<T extends string>({ value, options, onChange, label, full = false }: Props<T>) {
-  // 4 opciones o más en una fila de 320 px: menos aire para que nada se salga
-  const dense = full && options.length >= 4;
+  // 4 opciones o más (o etiquetas largas) en una fila de 320 px: menos aire para que ninguna palabra se parta
+  const dense = full && (options.length >= 4 || options.reduce((a, o) => a + o.label.length, 0) > 20);
   return (
     <div role="radiogroup" aria-label={label} className={`flex border border-line ${full ? 'w-full' : ''}`}>
       {options.map((o) => {

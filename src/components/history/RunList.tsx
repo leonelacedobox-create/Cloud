@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
-import { fmtDuration, fmtKm, fmtSpeed } from '@/core/run/format';
+import { totals } from '@/core/history/filter';
+import { fmtDuration, fmtKm, fmtSpeed, speedUnitLabel } from '@/core/run/format';
 import { useStore } from '@/core/storage/persisted';
 import { settingsStore } from '@/state/settings';
 import type { RunRecord } from '@/core/run/record';
@@ -9,16 +10,43 @@ import { fmtDay } from '@/core/time/dates';
 /** Filas por página: con cientos de carreras, renderizar todo frena el cambio de pestaña. */
 export const PAGE = 25;
 
-/** Lista de carreras guardadas, más reciente arriba, paginada. */
-export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?: (id: string) => void }) {
+interface Props {
+  /** ya en el orden en que se muestran (lo decide el filtro) */
+  runs: readonly RunRecord[];
+  onOpen?: (id: string) => void;
+  /** total sin filtrar: si difiere, la lista está filtrada */
+  total?: number;
+  onClear?: () => void;
+}
+
+/** Lista de carreras guardadas, en el orden del filtro, paginada. */
+export function RunList({ runs, onOpen, total = runs.length, onClear }: Props) {
   const unit = useStore(settingsStore).speedUnit;
   const [shown, setShown] = useState(PAGE);
-  const list = runs.slice(Math.max(0, runs.length - shown)).reverse();
+  const list = runs.slice(0, shown);
   const rest = Math.max(0, runs.length - shown);
-  const totalKm = runs.reduce((a, r) => a + r.distanceM, 0) / 1000;
+  const t = totals(runs);
+  const filtered = total !== runs.length;
   return (
-    <HudFrame label={`Carreras · ${runs.length} · ${totalKm.toFixed(1)} km`} accent="line">
-      {list.length === 0 && <p className="text-xs uppercase tracking-[0.2em] text-dim">Sin carreras. El historial no se llena solo.</p>}
+    <HudFrame label={`Carreras · ${filtered ? `${runs.length} de ${total}` : runs.length} · ${t.km.toFixed(1)} km`} accent="line">
+      {filtered && runs.length > 0 && (
+        <p className="mb-1 text-[0.625rem] uppercase tracking-[0.12em] text-dim" data-run-totals>
+          {fmtDuration(t.ms)} en total · ritmo medio <span className="text-active">{fmtSpeed(t.paceS, unit)}</span> {speedUnitLabel(unit)}
+        </p>
+      )}
+      {list.length === 0 &&
+        (total === 0 ? (
+          <p className="text-xs uppercase tracking-[0.2em] text-dim">Sin carreras. El historial no se llena solo.</p>
+        ) : (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-xs uppercase tracking-[0.2em] text-dim">Ninguna carrera pasa el filtro.</p>
+            {onClear && (
+              <button type="button" onClick={onClear} className="min-h-11 border border-line px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-ink active:bg-void">
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        ))}
       <ul>
         {list.map((r) => (
           <li key={r.id} className="border-b border-line last:border-b-0">

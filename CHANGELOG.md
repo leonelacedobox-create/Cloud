@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.77 | Filtros en el historial: orden (nuevas, viejas, largas, rápidas) y filtros por período, distancia, tipo, terreno, clima y notas, con totales del recorte y recordados entre visitas; el selector de vista del historial ya no parte «Calendario» a 320 px |
 | 0.0.76 | Calendario mensual: vista en el Historial con cada día marcado por su veredicto (✓/✕, se lee también en gris), km corridos y pesaje, resumen del mes y detalle del día con su reporte de campo y sus carreras |
 | 0.0.75 | Modo enfoque total: bloques de 15 a 90 min a pantalla completa con reloj, la orden que importa y lo esencial; silencia avisos menores (quedan en la campana), cuenta salidas de la app, abandonar cuesta mantener apretado y queda registrado; acceso en el HUD y estadísticas en Ajustes |
 | 0.0.74 | Distancia al objetivo: módulo con los kg que faltan, regla de recorrido con hitos y posición de hoy, déficit en kcal, km de carrera y salidas de 5 km, gramos por día hasta el límite, ritmo de la semana y aviso de pesaje viejo; la casilla «Falta» salta acá |

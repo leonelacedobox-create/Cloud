@@ -2,6 +2,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { isTabId, type TabId } from '@/components/nav/tabs';
 import { createPersistedStore } from '@/core/storage/persisted';
 import { parseLog, parseSession, type FocusEntry, type FocusSession } from '@/core/focus/focus';
+import { DEFAULT_FILTER, parseFilter, type RunFilter } from '@/core/history/filter';
 
 export interface UiState {
   tab: TabId;
@@ -21,6 +22,8 @@ export interface UiState {
   focus: FocusSession | null;
   /** bloques de enfoque terminados o abandonados */
   focusLog: FocusEntry[];
+  /** filtros y orden de la lista de carreras */
+  runFilter: RunFilter;
 }
 
 export type HistoryView = 'runs' | 'analysis' | 'calendar';
@@ -28,9 +31,9 @@ export type HistoryView = 'runs' | 'analysis' | 'calendar';
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
   version: 1,
-  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null, focus: null, focusLog: [] },
+  initial: { tab: 'hud', lastBackup: null, installDismissed: false, historyView: 'runs', weighAlerted: null, auditNotified: null, patchesSeen: null, focus: null, focusLog: [], runFilter: DEFAULT_FILTER },
   parse: (d) => {
-    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown; focus?: unknown; focusLog?: unknown } | null;
+    const r = d as { tab?: unknown; lastBackup?: unknown; installDismissed?: unknown; historyView?: unknown; weighAlerted?: unknown; auditNotified?: unknown; patchesSeen?: unknown; focus?: unknown; focusLog?: unknown; runFilter?: unknown } | null;
     if (!isTabId(r?.tab)) return null;
     return {
       tab: r.tab,
@@ -42,6 +45,7 @@ export const uiStore = createPersistedStore<UiState>({
       patchesSeen: Array.isArray(r.patchesSeen) ? r.patchesSeen.filter((x): x is string => typeof x === 'string') : null,
       focus: parseSession(r.focus),
       focusLog: parseLog(r.focusLog),
+      runFilter: parseFilter(r.runFilter),
     };
   },
 });
@@ -52,4 +56,7 @@ export const setTab = (tab: TabId) => uiStore.set((s) => ({ ...s, tab }));
 
 export const dismissInstall = () => uiStore.set((s) => ({ ...s, installDismissed: true }));
 export const setHistoryView = (v: HistoryView) => uiStore.set((s) => ({ ...s, historyView: v }));
+export const setRunFilter = (p: Partial<RunFilter>) => uiStore.set((s) => ({ ...s, runFilter: { ...s.runFilter, ...p } }));
+/** limpia los filtros; el orden elegido se queda */
+export const clearRunFilter = () => uiStore.set((s) => ({ ...s, runFilter: { ...DEFAULT_FILTER, sort: s.runFilter.sort } }));
 export const markWeighAlerted = (day: string) => uiStore.set((s) => ({ ...s, weighAlerted: day }));
