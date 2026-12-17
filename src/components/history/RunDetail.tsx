@@ -7,6 +7,7 @@ import { LazyRunMap } from '@/components/map/LazyRunMap';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
 import { SplitsTable } from '@/components/run/SplitsTable';
 import { LapsTable } from '@/components/run/LapsTable';
+import { RunDebrief } from '@/components/run/RunDebrief';
 import { KcalMinuteChart } from '@/components/charts/KcalMinuteChart';
 import { Button } from '@/components/ui/Button';
 import { ConfirmButton } from '@/components/ui/ConfirmButton';
@@ -60,6 +61,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
         </p>
       )}
       <RunSummaryCard sum={recordSummary(run)} />
+      {!run.intervals && <RunDebrief run={run} runs={runs} />}
       {points.length > 1 ? (
         <LazyRunMap points={points} className="h-80" targetPaceS={run.targetPaceS} />
       ) : (

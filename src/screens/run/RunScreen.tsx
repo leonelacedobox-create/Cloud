@@ -16,6 +16,7 @@ import { RunLockOverlay } from '@/components/run/RunLockOverlay';
 import { LapButton } from '@/components/run/LapButton';
 import { LapsTable } from '@/components/run/LapsTable';
 import { KcalMinuteChart } from '@/components/charts/KcalMinuteChart';
+import { RunDebrief } from '@/components/run/RunDebrief';
 import { lockRun } from '@/state/runLock';
 import { NewRecords } from '@/components/records/NewRecords';
 import { RunSummaryCard } from '@/components/run/RunSummaryCard';
@@ -294,10 +295,12 @@ function Finished() {
   const kg = useMission()?.currentKg ?? 80;
   const runs = useStore(runsStore);
   const broken = saved ? brokenBy(runs, saved) : [];
+  const savedRec = saved ? runs.find((r) => r.id === saved) : undefined;
   return (
     <>
       <NewRecords list={broken} />
       <RunSummaryCard sum={summarize(s, kg)} />
+      {savedRec && <RunDebrief run={savedRec} runs={runs} />}
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
       {s.laps.length > 0 && <LapsTable laps={s.laps} endMs={s.activeMs} endM={s.distanceM} />}
