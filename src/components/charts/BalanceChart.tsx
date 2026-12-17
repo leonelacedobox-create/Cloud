@@ -3,7 +3,7 @@ import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import type { Balance, BalanceBar } from '@/core/chart/balance';
 import { linear } from '@/core/chart/scale';
-import { int } from '@/core/format/number';
+import { dec, int } from '@/core/format/number';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { balanceFor } from '@/state/balance';
 import { useDiscipline } from '@/state/ledger';
@@ -12,7 +12,7 @@ import { useCrosshair } from './useCrosshair';
 const H = 170;
 const M = { l: 40, r: 8, t: 12, b: 22 };
 const short = (k: string) => fmtDay(k).slice(0, 5);
-const kg = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)} kg`;
+const kg = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${dec(Math.abs(v))} kg`;
 const kcal = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${int(Math.abs(v))}`;
 
 function Verdict({ b }: { b: Balance }) {

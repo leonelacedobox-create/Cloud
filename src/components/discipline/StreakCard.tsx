@@ -2,6 +2,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { useDiscipline } from '@/state/ledger';
 import { Tick } from '@/components/ui/Tick';
+import { dec, int } from '@/core/format/number';
 
 function Mark({ ok, label }: { ok: boolean; label: string }) {
   return (
@@ -45,8 +46,8 @@ export function StreakCard() {
           <p className="text-xs uppercase text-dim">Completá la biometría para que el día se juzgue.</p>
         ) : (
           <>
-            <Mark ok={t.deficitOk} label={t.logged ? `Déficit (${t.eaten}/${t.limit + t.burned} kcal)` : 'Déficit · sin comida registrada'} />
-            <Mark ok={t.trained} label={t.trained ? `Entrenamiento (${t.kmRun.toFixed(1)} km)` : 'Entrenamiento pendiente'} />
+            <Mark ok={t.deficitOk} label={t.logged ? `Déficit (${int(t.eaten)}/${int(t.limit + t.burned)} kcal)` : 'Déficit · sin comida registrada'} />
+            <Mark ok={t.trained} label={t.trained ? `Entrenamiento (${dec(t.kmRun)} km)` : 'Entrenamiento pendiente'} />
           </>
         )}
       </div>

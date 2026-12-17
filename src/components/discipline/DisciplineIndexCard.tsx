@@ -6,11 +6,12 @@ import { dayKey } from '@/core/time/dates';
 import { campaignStore, currentCampaign } from '@/state/campaign';
 import { missionStartDay, useDiscipline } from '@/state/ledger';
 import { APP_CAMPAIGN } from '@/config/app';
+import { dec, pct } from '@/core/format/number';
 
 const COLOR = { ok: 'text-ok', active: 'text-active', alert: 'text-alert', line: 'text-dim' } as const;
 const BAR = { ok: 'bg-ok', active: 'bg-active', alert: 'bg-alert', line: 'bg-mute' } as const;
 
-const fmt = (w: IndexWindow) => (w.pct === null ? '—' : `${Math.round(w.pct)}%`);
+const fmt = (w: IndexWindow) => (w.pct === null ? '—' : pct(w.pct));
 
 function Row({ label, w }: { label: string; w: IndexWindow }) {
   const t = indexTone(w.pct);
@@ -41,11 +42,11 @@ export function DisciplineIndexCard() {
     <HudFrame label="Índice de disciplina" accent={tone}>
       <div className="flex items-end justify-between gap-3">
         <p className={`text-6xl font-black leading-none tabular-nums ${COLOR[tone]}`} aria-label={`Índice de disciplina ${fmt(total)}`}>
-          {total.pct === null ? '—' : <Tick value={total.pct} format={(v) => `${Math.round(v)}%`} />}
+          {total.pct === null ? '—' : <Tick value={total.pct} format={(v) => pct(v)} />}
         </p>
         {delta !== null && delta !== 0 && (
           <p className={`text-sm font-bold tabular-nums ${delta > 0 ? 'text-ok' : 'text-alert'}`}>
-            {delta > 0 ? '▲' : '▼'} {Math.abs(delta).toFixed(1)} pts
+            {delta > 0 ? '▲' : '▼'} {dec(Math.abs(delta))} pts
           </p>
         )}
       </div>

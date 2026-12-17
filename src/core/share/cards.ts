@@ -5,6 +5,7 @@ export const CARD_W = 1080;
 export const CARD_H = 1350;
 
 import type { CardFormat } from './format';
+import { dec, pct } from '@/core/format/number';
 export { CARD_FORMATS, isCardFormat, type CardFormat } from './format';
 /** Margen superior de la historia: múltiplo de la grilla (60) y fuera de la zona que tapa la app (~250 px). */
 export const STORY_TOP = 300;
@@ -160,13 +161,13 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook =
   frame(ctx, good ? C.ok : C.alert, look, d.date, d.version, d.motto);
 
   text(ctx, good ? 'KG PERDIDOS' : 'KG GANADOS', 90, 236, 28, C.dim, { spacing: 8 });
-  text(ctx, `${good ? '−' : '+'}${Math.abs(lost).toFixed(1)}`, 82, 420, 210, good ? C.ok : C.alert, { weight: 800 });
+  text(ctx, `${good ? '−' : '+'}${dec(Math.abs(lost))}`, 82, 420, 210, good ? C.ok : C.alert, { weight: 800 });
   text(ctx, `EN ${d.days} DÍA${d.days === 1 ? '' : 'S'} DE MISIÓN`, 90, 480, 28, C.ink, { spacing: 6 });
 
   const y0 = 560;
-  stat(ctx, 'ACTUAL', d.currentKg.toFixed(1), 90, y0);
-  stat(ctx, 'META', d.targetKg.toFixed(1), CARD_W / 2, y0, C.ink, 'center');
-  stat(ctx, 'FALTAN', Math.max(0, d.currentKg - d.targetKg).toFixed(1), CARD_W - 90, y0, C.alert, 'right');
+  stat(ctx, 'ACTUAL', dec(d.currentKg), 90, y0);
+  stat(ctx, 'META', dec(d.targetKg), CARD_W / 2, y0, C.ink, 'center');
+  stat(ctx, 'FALTAN', dec(Math.max(0, d.currentKg - d.targetKg)), CARD_W - 90, y0, C.alert, 'right');
 
   // barra de progreso
   const by = 690;
@@ -174,7 +175,7 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook =
   ctx.fillRect(90, by, CARD_W - 180, 22);
   ctx.fillStyle = d.pct >= 1 ? C.ok : C.active;
   ctx.fillRect(90, by, (CARD_W - 180) * Math.min(1, Math.max(0, d.pct)), 22);
-  text(ctx, `${Math.round(Math.min(1, Math.max(0, d.pct)) * 100)}% COMPLETADO`, 90, by + 64, 26, C.dim, { spacing: 6 });
+  text(ctx, `${pct(Math.min(1, Math.max(0, d.pct)) * 100)} COMPLETADO`, 90, by + 64, 26, C.dim, { spacing: 6 });
 
   // mini gráfico: proyección ideal punteada vs real sólido
   const box: Box = { x: 90, y: 800, w: CARD_W - 180, h: 180 };
@@ -206,15 +207,15 @@ export function drawProgressCard(ctx: Ctx, d: ProgressCardData, look: CardLook =
 
   const y1 = 1110;
   stat(ctx, 'RACHA', `${d.streak}d`, 90, y1, d.streak > 0 ? C.ok : C.ink);
-  stat(ctx, 'KM', d.km.toFixed(0), CARD_W / 2, y1, C.ink, 'center');
+  stat(ctx, 'KM', dec(d.km, 0), CARD_W / 2, y1, C.ink, 'center');
   stat(ctx, 'RANGO', d.rank.toUpperCase(), CARD_W - 90, y1, C.active, 'right');
 }
 
 export function drawRunCard(ctx: Ctx, d: RunCardData, look: CardLook = DEFAULT_LOOK) {
   frame(ctx, C.active, look, d.date, d.version, d.motto);
   text(ctx, 'DISTANCIA', 90, 236, 28, C.dim, { spacing: 8 });
-  text(ctx, d.km.toFixed(2), 82, 420, 210, C.active, { weight: 800 });
-  const kmW = ctx.measureText(d.km.toFixed(2)).width;
+  text(ctx, dec(d.km, 2), 82, 420, 210, C.active, { weight: 800 });
+  const kmW = ctx.measureText(dec(d.km, 2)).width;
   text(ctx, 'KM', 82 + kmW + 16, 420, 60, C.dim, { weight: 700 });
 
   const box: Box = { x: 90, y: 480, w: CARD_W - 180, h: 520 };

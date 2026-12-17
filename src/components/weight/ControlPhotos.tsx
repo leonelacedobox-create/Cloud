@@ -5,6 +5,7 @@ import { useStore } from '@/core/storage/persisted';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { photosStore, setControlPhoto, type Photo } from '@/state/photos';
 import { weightAt, type WeightEntry } from '@/state/weights';
+import { dec } from '@/core/format/number';
 
 const OPTS = PHOTO_OPTS.control;
 
@@ -33,7 +34,7 @@ function Slot({
         {photo && (
           <div className="absolute inset-x-0 bottom-0 flex justify-between bg-void/80 px-2 py-1 text-[0.625rem] tabular-nums">
             <span className="text-dim">{fmtDay(photo.date)}</span>
-            {kg !== null && <span className="font-bold text-ink">{kg.toFixed(1)} KG</span>}
+            {kg !== null && <span className="font-bold text-ink">{dec(kg)} KG</span>}
           </div>
         )}
       </div>
@@ -70,7 +71,7 @@ export function ControlPhotos({ entries, startKg }: { entries: readonly WeightEn
       {diff !== null && (
         <p className={`mt-3 text-center text-sm font-bold uppercase tracking-[0.15em] ${diff < 0 ? 'text-ok' : 'text-alert'}`}>
           Diferencia: {diff > 0 ? '+' : diff < 0 ? '−' : '±'}
-          {Math.abs(diff).toFixed(1)} KG
+          {dec(Math.abs(diff))} KG
         </p>
       )}
       <p className="mt-2 text-xs uppercase tracking-[0.15em] text-dim">Misma luz, misma pose, misma hora. Sin trampas.</p>

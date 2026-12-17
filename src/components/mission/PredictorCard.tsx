@@ -3,8 +3,9 @@ import { predictArrival, predictionTone, PREDICT_MIN_POINTS, PREDICT_MIN_SPAN, P
 import { dayKey, fmtDay } from '@/core/time/dates';
 import type { MissionView } from '@/state/mission';
 import { PredictionDrift } from './PredictionDrift';
+import { dec } from '@/core/format/number';
 
-const kgw = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)} kg/sem`;
+const kgw = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${dec(Math.abs(v), 2)} kg/sem`;
 const plural = (n: number, s: string) => `${n} ${s}${n === 1 ? '' : 's'}`;
 
 const TXT = { ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
@@ -75,7 +76,7 @@ export function PredictorCard({ m }: { m: MissionView }) {
             </div>
           </dl>
           <p className="mt-2 text-[0.5625rem] uppercase tracking-[0.12em] text-dim">
-            Peso suavizado hoy: {p.smoothKg.toFixed(1)} kg (recta de 7 días, sin ruido de balanza)
+            Peso suavizado hoy: {dec(p.smoothKg)} kg (recta de 7 días, sin ruido de balanza)
           </p>
         </>
       )}

@@ -7,6 +7,7 @@ import { kmPaceRows, paceDomain, paceProfile, type KmPaceRow } from '@/core/run/
 import { partialSplit } from '@/core/run/splits';
 import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { useCrosshair } from './useCrosshair';
+import { dec, int } from '@/core/format/number';
 
 const H = 170;
 const M = { l: 38, r: 10, t: 14, b: 20 };
@@ -95,7 +96,7 @@ function Plot({ rows, profile, avg, target, width }: { rows: readonly KmPaceRow[
             <line x1={x(r.from) + 1} x2={x(r.to) - 1} y1={clampY(r.paceS)} y2={clampY(r.paceS)} stroke={color(r)} strokeWidth={3} strokeLinecap="round" strokeDasharray={r.partial ? '3 3' : undefined} />
             {i % kmEvery === 0 && (
               <text x={x((r.from + r.to) / 2)} y={H - 6} textAnchor="middle" fontSize={8} fill="var(--color-dim)">
-                {r.partial ? `${(r.to / 1000).toFixed(1)}` : r.km}
+                {r.partial ? `${dec(r.to / 1000)}` : r.km}
               </text>
             )}
           </g>
@@ -108,7 +109,7 @@ function Plot({ rows, profile, avg, target, width }: { rows: readonly KmPaceRow[
           style={x((hr.from + hr.to) / 2) > width / 2 ? { right: (width - x((hr.from + hr.to) / 2)) * k + 12 } : { left: x((hr.from + hr.to) / 2) * k + 12 }}
           role="status"
         >
-          <p className="hud-label mb-1">{hr.partial ? `Tramo final · ${Math.round(hr.to - hr.from)} m` : `Km ${hr.km}`}</p>
+          <p className="hud-label mb-1">{hr.partial ? `Tramo final · ${int(hr.to - hr.from)} m` : `Km ${hr.km}`}</p>
           <p className="text-sm font-bold tabular-nums text-ink">
             {fmtPace(hr.paceS)} <span className="text-[0.5625rem] font-normal text-dim">/KM</span>
           </p>

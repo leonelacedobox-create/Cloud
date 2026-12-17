@@ -10,6 +10,7 @@ import { activityOn } from '@/state/exercise';
 import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { workoutsStore } from '@/state/workouts';
+import { dec } from '@/core/format/number';
 
 const SCALE_S = 30;
 /** diferencias menores son ruido de GPS y terreno */
@@ -58,7 +59,7 @@ export function SleepPerfCard() {
         </tbody>
       </table>
       <p className="mt-2 text-[0.625rem] text-dim">
-        {p.r !== null ? `Correlación horas ↔ ritmo: r = ${p.r.toFixed(2)} (${strengthOf(p.r)}). ` : ''}
+        {p.r !== null ? `Correlación horas ↔ ritmo: r = ${dec(p.r, 2)} (${strengthOf(p.r)}). ` : ''}
         Últimos 90 días · cada carrera de 2 km o más contra tu ritmo medio de los 28 días previos.
       </p>
     </HudFrame>

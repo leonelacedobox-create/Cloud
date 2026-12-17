@@ -1,3 +1,4 @@
+import { dec } from '@/core/format/number';
 /**
  * Medición liviana en el dispositivo real: cuánto tardó la app en estar en pantalla y cuánto se trabó el hilo
  * principal desde que abrió (tareas de más de 50 ms; Chrome y Android, Safari no las informa).
@@ -52,4 +53,4 @@ export const perfSnapshot = (): PerfSnapshot => ({
 });
 
 /** «0,94 s» */
-export const fmtSeconds = (ms: number) => `${(ms / 1000).toFixed(2).replace('.', ',')} s`;
+export const fmtSeconds = (ms: number) => `${dec(ms / 1000, 2)} s`;

@@ -20,6 +20,7 @@ import { GoalProgressBar } from './GoalProgressBar';
 import { VsLastLine } from './VsLastLine';
 import { BatteryTag } from './PowerLine';
 import { SignalBars } from './GpsSignal';
+import { int, pct } from '@/core/format/number';
 
 /**
  * `fit`: además del tope por alto (--big), el número entra a lo ancho de su celda sin partirse: `cq` es el % del
@@ -51,7 +52,7 @@ const FIT_HALF_UNIT: Fit = { cq: 50, reserve: 36 };
 /** «hace 12 s», «hace 4 min», «hace 2 h». */
 const ago = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
-  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
+  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${int(s / 60)} min` : `hace ${int(s / 3600)} h`;
 };
 
 const VERDICT_TONE = { ahead: 'text-ok', on: 'text-ok', behind: 'text-alert' } as const;
@@ -161,7 +162,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         <Big label="Kcal" value={String(Math.round(kcal))} size="text-xl" tone="text-ok" />
         <Big
           label="GPS ok"
-          value={q === null ? '--' : `${Math.round(q)}%`}
+          value={q === null ? '--' : pct(q)}
           size="text-xl"
           tone={q === null || q >= 90 ? 'text-dim' : q >= 70 ? 'text-active' : 'text-alert'}
           attrs={{ title: `${s.points.length} lecturas aceptadas, ${s.rejected.accuracy + s.rejected.speed + s.rejected.stale} descartadas` }}

@@ -2,9 +2,10 @@ import { useId, useState } from 'react';
 import { calorieDebt, fmtPace, usualPace } from '@/core/mission/calorieDebt';
 import { useStore } from '@/core/storage/persisted';
 import { runsStore } from '@/state/runs';
+import { dec, int } from '@/core/format/number';
 
 const QUICK = [150, 300, 500, 800];
-const fmt1 = (v: number) => v.toFixed(1).replace('.', ',');
+const fmt1 = (v: number) => dec(v);
 
 /** Deuda de hoy: kcal excedidas → km y minutos de trote a tu ritmo habitual. */
 export function CalorieDebtLine({ excess, kg }: { excess: number; kg: number }) {
@@ -13,7 +14,7 @@ export function CalorieDebtLine({ excess, kg }: { excess: number; kg: number }) 
   if (!d.km) return null;
   return (
     <div className="mt-3 border border-alert bg-alert/10 p-2 text-xs font-semibold uppercase tracking-[0.08em] text-alert" role="status">
-      <p className="font-black tracking-[0.15em]">Deuda calórica · +{d.kcal} kcal</p>
+      <p className="font-black tracking-[0.15em]">Deuda calórica · +{int(d.kcal)} kcal</p>
       <p className="mt-1 text-ink">
         Pagala hoy: <b className="text-alert">{fmt1(d.km)} km</b> de trote ≈ <b className="text-alert">{d.minutes} min</b> a {fmtPace(d.paceS)}/km
         {d.ownPace ? ' (tu ritmo)' : ' (ritmo base)'}.

@@ -6,6 +6,7 @@ import { dayKey } from '@/core/time/dates';
 import { daysStore, getDay, setCheck, setSleep } from '@/state/days';
 import { useDiscipline } from '@/state/ledger';
 import { weightAt } from '@/state/weights';
+import { int } from '@/core/format/number';
 
 function Step({ onClick, children, label }: { onClick: () => void; children: string; label: string }) {
   return (
@@ -52,7 +53,7 @@ export function ChecklistCard() {
             )}
             {it.id === 'train' && !ranByGps && (log.steps ?? 0) > 0 && (
               <span className="text-[0.625rem] font-bold tabular-nums text-dim" data-check-steps>
-                {(log.steps ?? 0).toLocaleString('es-AR')} pasos
+                {int(log.steps ?? 0)} pasos
               </span>
             )}
             {it.id === 'train' && !ranByGps && !log.steps && (

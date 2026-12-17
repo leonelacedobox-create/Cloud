@@ -6,6 +6,7 @@ import type { MissionView } from '@/state/mission';
 import { missionStartDay } from '@/state/ledger';
 import { photosStore } from '@/state/photos';
 import { settingsStore } from '@/state/settings';
+import { dec } from '@/core/format/number';
 
 const FILTER: Record<BannerTint, string> = {
   color: 'brightness(0.85)',
@@ -15,7 +16,7 @@ const FILTER: Record<BannerTint, string> = {
   ok: 'grayscale(1) contrast(1.2) brightness(0.95)',
 };
 const OVERLAY: Partial<Record<BannerTint, string>> = { alert: 'var(--color-alert)', active: 'var(--color-active)', ok: 'var(--color-ok)' };
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 
 interface View {
   image: string | null;

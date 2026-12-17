@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Sheet } from '@/components/ui/Sheet';
-import { parseDecimal } from '@/core/format/number';
+import { dec, parseDecimal } from '@/core/format/number';
 import { validateWeight } from '@/core/mission/validate';
 import { dayKey } from '@/core/time/dates';
 import { notify } from '@/state/notify';
@@ -29,11 +29,11 @@ export function WeightEntrySheet({ open, onClose, lastKg }: Props) {
 }
 
 function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
-  const [val, setVal] = useState(lastKg.toFixed(1));
+  const [val, setVal] = useState(dec(lastKg));
   const [err, setErr] = useState<string | null>(null);
   const n = parseDecimal(val);
 
-  const bump = (d: number) => setVal(((n ?? lastKg) + d).toFixed(1));
+  const bump = (d: number) => setVal(dec((n ?? lastKg) + d));
   const save = () => {
     const e = validateWeight(n);
     if (e) return setErr(e);
@@ -48,8 +48,8 @@ function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
     notify({
       key: 'weight',
       tone: d > 0 ? 'alert' : 'ok',
-      title: `Peso registrado · ${kg.toFixed(1)} kg`,
-      body: d === 0 ? 'Sin cambios. Apretá el déficit.' : d > 0 ? `+${d.toFixed(1)} kg. Hoy: déficit total y carrera.` : `−${Math.abs(d).toFixed(1)} kg. Seguí así.`,
+      title: `Peso registrado · ${dec(kg)} kg`,
+      body: d === 0 ? 'Sin cambios. Apretá el déficit.' : d > 0 ? `+${dec(d)} kg. Hoy: déficit total y carrera.` : `−${dec(Math.abs(d))} kg. Seguí así.`,
     });
     const f = falseDrop(weightsStore.get());
     if (hit)
@@ -58,8 +58,8 @@ function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
         tone: 'ok',
         log: true,
         ms: 10_000,
-        title: hit.final ? 'Meta alcanzada' : `Hito ${hit.n} cruzado · −${hit.lostKg.toFixed(1).replace('.', ',')} kg`,
-        body: hit.final ? 'Llegaste al peso objetivo. Ahora sostenelo.' : `${hit.kg.toFixed(1).replace('.', ',')} kg en ${hit.tookDays} días. El próximo ya corre.`,
+        title: hit.final ? 'Meta alcanzada' : `Hito ${hit.n} cruzado · −${dec(hit.lostKg)} kg`,
+        body: hit.final ? 'Llegaste al peso objetivo. Ahora sostenelo.' : `${dec(hit.kg)} kg en ${hit.tookDays} días. El próximo ya corre.`,
       });
     if (f && f.to === dayKey()) notify({ key: 'falsedrop', tone: 'active', log: true, quiet: true, ms: 12_000, ...falseDropText(f) });
     onDone();
@@ -92,7 +92,7 @@ function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
       {n !== null && !err && (
         <p className={`text-center text-xs uppercase tracking-[0.2em] ${n > lastKg ? 'text-alert' : n < lastKg ? 'text-ok' : 'text-dim'}`}>
           vs último: {n > lastKg ? '+' : n < lastKg ? '−' : '±'}
-          {Math.abs(n - lastKg).toFixed(1)} kg
+          {dec(Math.abs(n - lastKg))} kg
         </p>
       )}
       <Button size="lg" onClick={save}>

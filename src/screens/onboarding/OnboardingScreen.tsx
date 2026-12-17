@@ -9,7 +9,7 @@ import { Field } from '@/components/ui/Field';
 import { BioFields, emptyBioDraft, parseBio } from '@/components/mission/BioFields';
 import { PlanPanel } from '@/components/mission/PlanPanel';
 import { computePlan } from '@/core/mission/deficit';
-import { parseDecimal } from '@/core/format/number';
+import { dec, parseDecimal } from '@/core/format/number';
 import { minDeadline, validateDeadline, validateTarget, validateWeight } from '@/core/mission/validate';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { saveProfile } from '@/state/profile';
@@ -125,16 +125,16 @@ export function OnboardingScreen() {
         {step === 4 && curN !== null && tgtN !== null && (
           <div className="space-y-2 text-sm uppercase tracking-[0.15em]">
             <p>
-              Hoy: <b className="text-ink">{curN.toFixed(1)} kg</b>
+              Hoy: <b className="text-ink">{dec(curN)} kg</b>
             </p>
             <p>
-              Objetivo: <b className="text-ok">{tgtN.toFixed(1)} kg</b>
+              Objetivo: <b className="text-ok">{dec(tgtN)} kg</b>
             </p>
             <p>
               Límite: <b className="text-active">{fmtDay(deadline)}</b>
             </p>
             <p className="pt-3 text-xs text-alert">
-              A eliminar: {(curN - tgtN).toFixed(1)} kg. Cada día cuenta. Cada falla se registra.
+              A eliminar: {dec(curN - tgtN)} kg. Cada día cuenta. Cada falla se registra.
             </p>
           </div>
         )}

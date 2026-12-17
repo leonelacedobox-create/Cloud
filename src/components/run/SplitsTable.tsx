@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { fmtDuration, fmtPace } from '@/core/run/format';
 import { partialSplit, splitStreak, type Split } from '@/core/run/splits';
+import { dec } from '@/core/format/number';
 
 interface Props {
   splits: readonly Split[];
@@ -49,14 +50,14 @@ export function SplitsTable({ splits, points, totalMs }: Props) {
                   </div>
                 </td>
                 <td className={`py-1.5 text-right ${diff > 0 ? 'text-alert' : 'text-ok'}`}>
-                  {splits.length > 1 ? `${diff > 0 ? '+' : '−'}${Math.abs(Math.round(diff))}s` : '—'}
+                  {splits.length > 1 ? `${Math.round(diff) > 0 ? '+' : Math.round(diff) < 0 ? '−' : '±'}${Math.abs(Math.round(diff))} s` : '—'}
                 </td>
               </tr>
             );
           })}
           {partial && (
             <tr className="border-t border-line text-dim">
-              <td className="py-1.5">{(partial.distM / 1000).toFixed(2)}</td>
+              <td className="py-1.5">{dec(partial.distM / 1000, 2)}</td>
               <td className="py-1.5">{fmtPace(partial.durationMs / 1000 / (partial.distM / 1000))}</td>
               <td className="py-1.5 text-[0.625rem] uppercase tracking-[0.15em]">parcial</td>
               <td className="py-1.5 text-right">{fmtDuration(partial.durationMs)}</td>

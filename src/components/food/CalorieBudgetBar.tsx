@@ -16,6 +16,7 @@ import { limitFor, useDiscipline } from '@/state/ledger';
 import { settingsStore, shieldFromOf } from '@/state/settings';
 import { CalorieDebtCalc, CalorieDebtLine } from './CalorieDebtCalc';
 import { Tick } from '@/components/ui/Tick';
+import { dec, int } from '@/core/format/number';
 
 /** Presupuesto calórico de hoy: baja al comer, sube al entrenar. */
 export function CalorieBudgetBar({ m }: { m: MissionView }) {
@@ -48,7 +49,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
           </p>
         </div>
         <p className="text-right text-[0.625rem] uppercase tracking-[0.15em] text-dim">
-          {Math.round(b.eaten)} / {Math.round(b.available)}
+          {int(b.eaten)} / {int(b.available)}
         </p>
       </div>
 
@@ -61,25 +62,25 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
       <dl className="mt-3 grid grid-cols-3 gap-2 text-[0.625rem] uppercase tracking-[0.15em]">
         <div>
           <dt className="text-dim">Límite</dt>
-          <dd className="text-sm font-bold text-ink">{b.limit}</dd>
+          <dd className="text-sm font-bold text-ink">{int(b.limit)}</dd>
         </div>
         <div>
           <dt className="text-dim">+ Entreno</dt>
-          <dd className="text-sm font-bold text-ok">{b.burned}</dd>
+          <dd className="text-sm font-bold text-ok">{int(b.burned)}</dd>
         </div>
         <div className="text-right">
           <dt className="text-dim">− Comido</dt>
-          <dd className={`text-sm font-bold ${b.over ? 'text-alert' : 'text-ink'}`}>{b.eaten}</dd>
+          <dd className={`text-sm font-bold ${b.over ? 'text-alert' : 'text-ink'}`}>{int(b.eaten)}</dd>
         </div>
       </dl>
 
       {lb && (lb.adjust > 0 || lb.shield > 0) && (
         <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">
-          Base {lb.base}
-          {lb.adjust > 0 && <span className="text-alert"> − deuda {lb.adjust}</span>}
-          {lb.shield > 0 && <span className="text-active"> − escudo {lb.shield}</span>}
-          {' '}= {lb.limit}
-          {lb.floored && <span className="text-ok"> (piso {lb.floor})</span>}
+          Base {int(lb.base)}
+          {lb.adjust > 0 && <span className="text-alert"> − deuda {int(lb.adjust)}</span>}
+          {lb.shield > 0 && <span className="text-active"> − escudo {int(lb.shield)}</span>}
+          {' '}= {int(lb.limit)}
+          {lb.floored && <span className="text-ok"> (piso {int(lb.floor)})</span>}
         </p>
       )}
       <div className="mt-4 border-t border-line pt-3">
@@ -89,9 +90,9 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
       <p className={`mt-3 text-xs uppercase tracking-[0.15em] ${act.runs || act.strength.sets ? 'text-ok' : 'text-alert'}`}>
         {act.runs || act.strength.sets
           ? [
-              act.runs ? `Hoy: ${act.km.toFixed(2)} km · ${act.runs} carrera${act.runs > 1 ? 's' : ''}` : 'Hoy: 0 km',
-              act.strength.sets ? `fuerza +${Math.round(act.strength.kcal)} kcal` : null,
-              `total +${Math.round(act.kcal)} kcal`,
+              act.runs ? `Hoy: ${dec(act.km, 2)} km · ${act.runs} carrera${act.runs > 1 ? 's' : ''}` : 'Hoy: 0 km',
+              act.strength.sets ? `fuerza +${int(act.strength.kcal)} kcal` : null,
+              `total +${int(act.kcal)} kcal`,
             ]
               .filter(Boolean)
               .join(' · ')

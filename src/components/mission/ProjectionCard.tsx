@@ -2,9 +2,10 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { PROJ_MIN_POINTS, PROJ_MIN_SPAN, PROJ_WINDOW, projection } from '@/core/mission/projection';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import type { MissionView } from '@/state/mission';
+import { dec } from '@/core/format/number';
 
-const kg = (v: number) => v.toFixed(1).replace('.', ',');
-const kgw = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(2).replace('.', ',')}`;
+const kg = (v: number) => dec(v);
+const kgw = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${dec(Math.abs(v), 2)}`;
 
 /** Proyección a 30, 60 y 90 días: tu ritmo real contra el que exige el plan. */
 export function ProjectionCard({ m }: { m: MissionView }) {

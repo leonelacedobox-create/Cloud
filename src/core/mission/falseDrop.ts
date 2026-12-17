@@ -1,5 +1,6 @@
 import { daysBetween, type DayKey } from '@/core/time/dates';
 import { KCAL_PER_KG } from './deficit';
+import { dec } from '@/core/format/number';
 
 /** Ventana del detector: 48 h (hasta 2 días de calendario entre pesajes). */
 export const FALSE_DROP_DAYS = 2;
@@ -48,7 +49,7 @@ export function falseDrop(points: readonly Point[]): FalseDrop | null {
 }
 
 export const falseDropText = (f: FalseDrop) => {
-  const n = (v: number) => v.toFixed(1).replace('.', ',');
+  const n = (v: number) => dec(v);
   return {
     title: 'Falsa baja',
     body: `−${n(f.dropKg)} kg en ${f.days * 24} h. Grasa real: como mucho ${n(f.fatKg)} kg. El resto (${n(f.waterKg)} kg) es agua y glucógeno: vuelve. No festejes, no aflojes.`,

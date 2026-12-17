@@ -18,6 +18,7 @@ import { usePlanView } from '@/state/plan';
 import { runsStore } from '@/state/runs';
 import { settingsStore } from '@/state/settings';
 import { strengthStore } from '@/state/strength';
+import { dec, int, pct } from '@/core/format/number';
 
 type Tone = 'ok' | 'active' | 'alert' | 'dim';
 const TONE: Record<Tone, string> = { ok: 'text-ok', active: 'text-active', alert: 'text-alert', dim: 'text-dim' };
@@ -28,7 +29,7 @@ interface Tile {
   sub: string;
   tone: Tone;
 }
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 const LOAD_SHORT = { building: 'Midiendo', low: 'Aflojando', ok: 'En zona', caution: 'Alta', overload: 'Sobrecarga' } as const;
 
 /** Salta al módulo de la casilla (o a la tarjeta de misión). */
@@ -64,7 +65,7 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
         if (!t || t.status === 'void') return { value: '—', sub: 'sin límite', tone: 'dim' };
         const total = t.limit + t.burned;
         const left = Math.round(total - t.eaten);
-        return { value: String(left), unit: 'kcal', sub: `de ${Math.round(total)}`, tone: left < 0 ? 'alert' : left < 200 ? 'active' : 'ok' };
+        return { value: int(left), unit: 'kcal', sub: `de ${int(total)}`, tone: left < 0 ? 'alert' : left < 200 ? 'active' : 'ok' };
       }
       case 'deviation': {
         const v = m.deviationKg;
@@ -75,7 +76,7 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
       case 'left': {
         const left = Math.max(0, m.currentKg - m.profile.targetWeight);
         const total = Math.max(0.1, m.profile.startWeight - m.profile.targetWeight);
-        return left ? { value: n1(left), unit: 'kg', sub: `${Math.round(Math.min(100, Math.max(0, (1 - left / total) * 100)))}% hecho`, tone: 'active' } : { value: '✔', sub: 'objetivo', tone: 'ok' };
+        return left ? { value: n1(left), unit: 'kg', sub: `${pct(Math.min(100, Math.max(0, (1 - left / total) * 100)))} hecho`, tone: 'active' } : { value: '✔', sub: 'objetivo', tone: 'ok' };
       }
       case 'streak': {
         const s = d?.streak;
@@ -86,7 +87,7 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
         const from = weekStart(today);
         const km = runs.reduce((a, r) => a + (r.date >= from && r.date <= today ? r.distanceM : 0), 0) / 1000;
         const goal = plan?.kmPlan;
-        return { value: n1(km), unit: 'km', sub: goal ? `de ${Math.round(goal)}` : 'esta semana', tone: goal ? (km >= goal * 0.8 ? 'ok' : 'active') : 'ok' };
+        return { value: n1(km), unit: 'km', sub: goal ? `de ${int(goal)}` : 'esta semana', tone: goal ? (km >= goal * 0.8 ? 'ok' : 'active') : 'ok' };
       }
       case 'water': {
         const goal = waterGoalMl(m.currentKg);
@@ -94,7 +95,7 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
       }
       case 'steps': {
         const s = log.steps ?? 0;
-        return { value: s ? s.toLocaleString('es-AR') : '0', sub: `meta ${st.stepGoal / 1000}k`, tone: s >= st.stepGoal ? 'ok' : s ? 'active' : 'dim' };
+        return { value: int(s), sub: `meta ${st.stepGoal / 1000}k`, tone: s >= st.stepGoal ? 'ok' : s ? 'active' : 'dim' };
       }
       case 'sleep': {
         const h = log.sleepH;
@@ -103,7 +104,7 @@ export function PrimaryTiles({ m }: { m: MissionView }) {
       }
       case 'load':
         return {
-          value: load.ratio === null ? '—' : load.ratio.toFixed(2).replace('.', ','),
+          value: load.ratio === null ? '—' : dec(load.ratio, 2),
           sub: load.noRest ? '7 días sin bajar' : LOAD_SHORT[load.level],
           tone: load.level === 'overload' || load.noRest ? 'alert' : load.level === 'ok' ? 'ok' : load.level === 'building' ? 'dim' : 'active',
         };

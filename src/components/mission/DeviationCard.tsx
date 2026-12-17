@@ -1,6 +1,6 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { deviationReport } from '@/core/mission/deviation';
-import { int } from '@/core/format/number';
+import { dec, int } from '@/core/format/number';
 import type { MissionView } from '@/state/mission';
 
 const gTxt = (g: number) => `${g > 0 ? '+' : g < 0 ? '−' : '±'}${int(Math.abs(g))} g`;
@@ -34,7 +34,7 @@ export function DeviationCard({ m }: { m: MissionView }) {
       <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.1em] text-dim">
         {r.status === 'behind' && (
           <>
-            Deuda: <b className="text-ink">{int(r.kcal)} kcal</b> ≈ <b className="text-ink">{r.km.toFixed(1)} km</b> de carrera.
+            Deuda: <b className="text-ink">{int(r.kcal)} kcal</b> ≈ <b className="text-ink">{dec(r.km)} km</b> de carrera.
           </>
         )}
         {r.status === 'ahead' && (

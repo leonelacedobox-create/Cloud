@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Slider } from '@/components/ui/Slider';
-import { int } from '@/core/format/number';
+import { dec, int } from '@/core/format/number';
 import { predictArrival } from '@/core/mission/predict';
 import { extraKcalDay, gapToDeadline, scenarioBase, scenarioEta } from '@/core/mission/scenario';
 import { dayKey, fmtDay } from '@/core/time/dates';
@@ -48,7 +48,7 @@ export function ScenarioCard({ m }: { m: MissionView }) {
             <p className={`text-3xl font-bold tabular-nums ${txt}`}>{fmtDay(r.date)}</p>
             <p className={`text-xs font-bold uppercase tracking-[0.12em] ${txt}`}>
               {r.vsDeadline > 0 ? `▲ ${plural(r.vsDeadline, 'día')} tarde` : r.vsDeadline < 0 ? `▼ ${plural(-r.vsDeadline, 'día')} antes` : '■ Justo en el límite'}
-              <span className="font-normal text-dim"> · {(r.slope * 7).toFixed(2)} kg/sem</span>
+              <span className="font-normal text-dim"> · {dec(r.slope * 7, 2)} kg/sem</span>
             </p>
           </>
         )}

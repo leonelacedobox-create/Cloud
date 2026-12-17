@@ -6,6 +6,7 @@ import { weeklyVolume, type WeekBar } from '@/core/chart/weeklyVolume';
 import type { RunRecord } from '@/core/run/record';
 import { addDays, daysBetween, dayKey, fmtDay } from '@/core/time/dates';
 import { useCrosshair } from './useCrosshair';
+import { dec, int, num } from '@/core/format/number';
 
 const H = 170;
 const M = { l: 30, r: 8, t: 16, b: 22 };
@@ -27,9 +28,9 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
       <div className="mb-2 flex items-start justify-between gap-2">
         {cur && (
           <p className="text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
-            Esta semana: <span className="font-bold tabular-nums text-ink">{cur.km.toFixed(1)}</span> / {cur.target} km
+            Esta semana: <span className="font-bold tabular-nums text-ink">{dec(cur.km)}</span> / {num(cur.target)} km
             <span className={`block font-bold ${cur.met ? 'text-ok' : 'text-active'}`}>
-              {cur.met ? '✔ Meta cumplida' : `Faltan ${left.toFixed(1)} km en ${daysLeft} día${daysLeft === 1 ? '' : 's'}`}
+              {cur.met ? '✔ Meta cumplida' : `Faltan ${dec(left)} km en ${daysLeft} día${daysLeft === 1 ? '' : 's'}`}
             </span>
           </p>
         )}
@@ -49,7 +50,7 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-3.5 bg-ink" aria-hidden /> Meta semanal
         </li>
-        <li className="ml-auto text-dim">Prom. {v.avgKm.toFixed(1)} km</li>
+        <li className="ml-auto text-dim">Prom. {dec(v.avgKm)} km</li>
       </ul>
       {table ? (
         <WeekTable weeks={v.weeks} />
@@ -132,10 +133,10 @@ function Tip({ w, x, width }: { w: WeekBar; x: number; width: number }) {
         {w.current ? ' · en curso' : ''}
       </p>
       <p className="text-sm font-bold tabular-nums text-ink">
-        {w.km.toFixed(1)} <span className="text-[0.5625rem] font-normal text-dim">/ {w.target} KM</span>
+        {dec(w.km)} <span className="text-[0.5625rem] font-normal text-dim">/ {num(w.target)} KM</span>
       </p>
       <p className="text-[0.625rem] tabular-nums text-dim">
-        {w.runs} carrera{w.runs === 1 ? '' : 's'} · {w.kcal} kcal
+        {w.runs} carrera{w.runs === 1 ? '' : 's'} · {int(w.kcal)} kcal
       </p>
       {!w.current && <p className={`mt-0.5 text-[0.625rem] font-bold uppercase ${w.met ? 'text-ok' : 'text-alert'}`}>{w.met ? '✔ Cumplida' : '✘ Fallada'}</p>}
     </div>
@@ -159,8 +160,8 @@ function WeekTable({ weeks }: { weeks: readonly WeekBar[] }) {
           {[...weeks].reverse().map((w) => (
             <tr key={w.ws} className="border-t border-line">
               <td className="py-1.5 text-dim">{short(w.ws)}</td>
-              <td className="py-1.5 text-right font-bold text-ink">{w.km.toFixed(1)}</td>
-              <td className="py-1.5 text-right text-dim">{w.target}</td>
+              <td className="py-1.5 text-right font-bold text-ink">{dec(w.km)}</td>
+              <td className="py-1.5 text-right text-dim">{num(w.target)}</td>
               <td className={`py-1.5 text-right font-bold ${w.current ? 'text-active' : w.met ? 'text-ok' : 'text-alert'}`}>{w.current ? 'En curso' : w.met ? '✔' : '✘'}</td>
             </tr>
           ))}

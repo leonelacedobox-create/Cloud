@@ -5,6 +5,7 @@ import { useStore } from '@/core/storage/persisted';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { setAutoAdjust, setSetting, setWeekendShield, settingsStore } from '@/state/settings';
 import { ADJUST_MAX, ADJUST_WINDOW } from '@/core/mission/autoAdjust';
+import { pct } from '@/core/format/number';
 
 /** Reglas de disciplina que endurecen el juicio de los días. */
 export function DisciplinePanel() {
@@ -13,7 +14,7 @@ export function DisciplinePanel() {
     <HudFrame label="Reglas de disciplina" accent={st.noMercy ? 'alert' : st.weekendShield ? 'active' : 'line'}>
       <Toggle
         label="Escudo de fin de semana"
-        hint={`Vie a dom: límite −${Math.round(SHIELD_CUT * 100)} % y castigo ×${SHIELD_PENALTY_X}${st.weekendShield && st.shieldFrom ? ` · rige desde ${fmtDay(st.shieldFrom)}` : ''}`}
+        hint={`Vie a dom: límite −${pct(SHIELD_CUT * 100)} y castigo ×${SHIELD_PENALTY_X}${st.weekendShield && st.shieldFrom ? ` · rige desde ${fmtDay(st.shieldFrom)}` : ''}`}
         on={st.weekendShield}
         onChange={(v) => setWeekendShield(v, dayKey())}
       />

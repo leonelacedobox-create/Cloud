@@ -16,6 +16,7 @@ import { reportFor } from '@/state/report';
 import { runsStore } from '@/state/runs';
 import { settingsStore } from '@/state/settings';
 import { weightsStore } from '@/state/weights';
+import { dec, pct } from '@/core/format/number';
 
 const CELL: Record<CellState, string> = {
   none: 'border-line bg-void text-dim',
@@ -45,7 +46,7 @@ const LEGEND: { s: CellState; label: string }[] = [
   { s: 'today', label: 'Hoy' },
 ];
 
-const n1 = (v: number) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const n1 = (v: number) => dec(v);
 const kmShort = (km: number) => (km >= 10 ? String(Math.round(km)) : n1(km));
 const weekday = (day: DayKey) => WEEKDAY_NAMES[(parseDayKey(day).getDay() + 6) % 7]!;
 const longDay = (day: DayKey) => `${weekday(day)} ${Number(day.slice(8))} de ${monthLabel(monthOf(day)).split(' ')[0]!.toLowerCase()}`;
@@ -103,7 +104,7 @@ function DaySheet({ day, min, onClose, onOpen }: { day: DayKey; min: DayKey; onC
                     }}
                     className="flex min-h-11 w-full items-baseline justify-between gap-3 border-b border-line py-2 text-left text-xs font-bold tabular-nums last:border-b-0 active:bg-void"
                   >
-                    <span className="text-active">{(x.distanceM / 1000).toFixed(2).replace('.', ',')} km</span>
+                    <span className="text-active">{dec(x.distanceM / 1000, 2)} km</span>
                     <span className="text-dim">
                       {fmtDuration(x.durationMs)} · {fmtSpeed(x.avgPaceS, speedUnit)} {speedUnitLabel(speedUnit)} ›
                     </span>
@@ -232,7 +233,7 @@ export function MonthCalendar({ onOpen }: { onOpen: (runId: string) => void }) {
         </ul>
         <p className="mt-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">
           {s.runs} {s.runs === 1 ? 'salida' : 'salidas'} · {s.weighs} {s.weighs === 1 ? 'pesaje' : 'pesajes'}
-          {s.rate !== null && ` · ${Math.round(s.rate * 100)} % cumplido`}
+          {s.rate !== null && ` · ${pct(s.rate * 100)} cumplido`}
         </p>
         {sel && <DaySheet day={sel} min={minDay} onClose={closeDay} onOpen={onOpen} />}
       </HudFrame>

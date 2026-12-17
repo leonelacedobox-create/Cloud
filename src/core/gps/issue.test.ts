@@ -30,7 +30,7 @@ describe('diagnóstico del GPS', () => {
   it('ubicación aproximada: precisión de kilómetros', () => {
     const a = at({ status: 'weak', acc: 1800, ageS: 2 })!;
     expect(a.code).toBe('approx');
-    expect(a.title).toMatch(/±1\.8 km/);
+    expect(a.title).toMatch(/±1,8 km/);
     expect(at({ status: 'weak', acc: 60, ageS: 2 })).toBeNull();
   });
 

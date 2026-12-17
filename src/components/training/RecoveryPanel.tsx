@@ -8,6 +8,7 @@ import { notify } from '@/state/notify';
 import { activateRecovery, cancelRecovery, type RecoveryView } from '@/state/recovery';
 import { startRoutine } from '@/state/routine';
 import { showRoutine } from '@/state/sheets';
+import { int } from '@/core/format/number';
 
 /** Movilidad de 10 min: preparación y 5 bloques de 2 min de «Movilidad 20». */
 const PICK = new Set(['arms', 'hips', 'legSwings', 'hamstring', 'child']);
@@ -41,14 +42,14 @@ export function RecoveryPanel({ v, kg }: { v: RecoveryView; kg: number }) {
       <p className="text-2xl font-black uppercase leading-none tracking-[0.08em] text-active">Recuperación</p>
       <p className="mt-1 text-[0.625rem] uppercase tracking-[0.1em] text-dim">Motivo: {v.why}. Hoy no se entrena: se recupera con método.</p>
       <ul className="mt-2 flex flex-col">
-        <Item ok={v.protocol.water} label="Agua" detail={`${v.water} / ${v.waterGoal} ml`}>
+        <Item ok={v.protocol.water} label="Agua" detail={`${int(v.water)} / ${int(v.waterGoal)} ml`}>
           {!v.protocol.water && (
             <button type="button" onClick={() => addWater(250)} className="h-11 shrink-0 border border-line px-2 text-[0.625rem] font-bold uppercase tracking-[0.08em] text-ink">
               +250 ml
             </button>
           )}
         </Item>
-        <Item ok={v.protocol.move} label="Movimiento suave" detail={`${v.lightMin}′ de movilidad o ${v.steps.toLocaleString('es-AR')} pasos · meta ${v.moveMin}′ o ${RECOVERY_STEPS.toLocaleString('es-AR')}`}>
+        <Item ok={v.protocol.move} label="Movimiento suave" detail={`${v.lightMin}′ de movilidad o ${int(v.steps)} pasos · meta ${v.moveMin}′ o ${RECOVERY_STEPS.toLocaleString('es-AR')}`}>
           {!v.protocol.move && (
             <button
               type="button"

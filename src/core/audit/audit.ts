@@ -1,5 +1,6 @@
 import { simIssues } from '@/core/sim/clean';
 import type { DayKey } from '@/core/time/dates';
+import { dec, int } from '@/core/format/number';
 
 /** Límites de lo posible. Fuera de esto es un error de carga, de reloj o de GPS. */
 export const AUDIT = {
@@ -48,7 +49,7 @@ export interface AuditInput {
   ledger: Readonly<Record<DayKey, unknown>>;
 }
 
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 
 /**
  * Revisión de integridad: fechas futuras y valores imposibles en todo lo guardado, y datos de prueba mezclados
@@ -72,7 +73,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number, o: { sim?: 
     const pace = r.distanceM > 0 ? r.durationMs / 1000 / (r.distanceM / 1000) : Infinity;
     if (future(r.date) || futureTs(r.startedAt)) out.push({ store: 'runs', ref: r.id, problem: `Carrera con fecha futura (${r.date})`, fix: 'remove' });
     else if (!(r.distanceM >= 0) || !(r.durationMs > 0) || r.endedAt < r.startedAt) out.push({ store: 'runs', ref: r.id, problem: `Carrera del ${r.date} con distancia o tiempo inválidos`, fix: 'remove' });
-    else if (r.distanceM >= 1000 && pace < AUDIT.paceMinS) out.push({ store: 'runs', ref: r.id, problem: `Carrera del ${r.date}: ritmo imposible (${Math.round(pace)} s/km)`, fix: 'remove' });
+    else if (r.distanceM >= 1000 && pace < AUDIT.paceMinS) out.push({ store: 'runs', ref: r.id, problem: `Carrera del ${r.date}: ritmo imposible (${int(pace)} s/km)`, fix: 'remove' });
   }
   for (const [day, d] of Object.entries(i.days)) {
     if (future(day)) {
@@ -93,7 +94,7 @@ export function auditData(i: AuditInput, today: DayKey, now: number, o: { sim?: 
   for (const w of i.workouts ?? []) {
     if (future(w.date) || futureTs(w.ts)) out.push({ store: 'workouts', ref: w.id, problem: `Sesión con fecha futura (${w.date})`, fix: 'remove' });
     else if (w.totalS > AUDIT.sessionMaxS) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${n1(w.totalS / 3600)} h, imposible`, fix: 'remove' });
-    else if (!(w.kcal >= 0 && w.kcal <= AUDIT.sessionKcalMax)) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${Math.round(w.kcal)} kcal, imposible`, fix: 'remove' });
+    else if (!(w.kcal >= 0 && w.kcal <= AUDIT.sessionKcalMax)) out.push({ store: 'workouts', ref: w.id, problem: `${w.label} del ${w.date}: ${int(w.kcal)} kcal, imposible`, fix: 'remove' });
   }
   for (const c of i.caffeine ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'caffeine', ref: c.id, problem: `Cafeína con fecha futura (${c.date})`, fix: 'remove' });
   for (const c of i.pains ?? []) if (future(c.date) || futureTs(c.ts)) out.push({ store: 'pains', ref: c.id, problem: `Dolor con fecha futura (${c.date})`, fix: 'remove' });

@@ -1,6 +1,7 @@
 import { addDays, weekStart, type DayKey } from '@/core/time/dates';
 import type { LoadLevel } from './load';
 import type { Workout } from './workout';
+import { int } from '@/core/format/number';
 
 /**
  * Día de recuperación: un día entero sin entrenar que NO rompe la racha, pero sólo si los datos lo justifican
@@ -32,7 +33,7 @@ export function recoveryJustified(o: { level: LoadLevel; noRest: boolean; sleepD
   if (o.level === 'overload') return { ok: true, why: 'Sobrecarga de entrenamiento' };
   if (o.noRest) return { ok: true, why: '7 días seguidos sin bajar' };
   if (o.level === 'caution') return { ok: true, why: 'Carga alta' };
-  if (o.sleepDebtH >= SLEEP_DEBT_H) return { ok: true, why: `Deuda de sueño de ${Math.round(o.sleepDebtH)} h` };
+  if (o.sleepDebtH >= SLEEP_DEBT_H) return { ok: true, why: `Deuda de sueño de ${int(o.sleepDebtH)} h` };
   return { ok: false, why: 'Carga en zona y sueño en orden: no hay nada que recuperar. Hoy se entrena.' };
 }
 

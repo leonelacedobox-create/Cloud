@@ -2,8 +2,9 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { IconArrowDown, IconArrowUp, IconFlat } from '@/components/icons/Icons';
 import { trend, type Point } from '@/core/mission/trend';
 import { falseDrop, falseDropText } from '@/core/mission/falseDrop';
+import { dec } from '@/core/format/number';
 
-const fmt = (d: number | null) => (d === null ? '—' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${Math.abs(d).toFixed(1)} KG`);
+const fmt = (d: number | null) => (d === null ? '—' : `${d > 0 ? '+' : d < 0 ? '−' : '±'}${dec(Math.abs(d))} KG`);
 const tone = (d: number | null) => (d === null ? 'text-dim' : d > 0.05 ? 'text-alert' : d < -0.05 ? 'text-ok' : 'text-active');
 
 /** Flecha verde abajo si bajaste, roja arriba + alerta si subiste. */

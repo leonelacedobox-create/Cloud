@@ -6,6 +6,7 @@ import { yearKm } from '@/core/run/yearKm';
 import { dayKey } from '@/core/time/dates';
 import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { useCrosshair } from './useCrosshair';
+import { dec } from '@/core/format/number';
 
 const H = 160;
 const M = { l: 30, r: 6, t: 12, b: 20 };
@@ -24,12 +25,12 @@ export function YearKmChart({ runs }: { runs: readonly RunRecord[] }) {
     <HudFrame label={`Km del año · ${y.year}`} accent={diff >= 0 ? 'ok' : 'alert'}>
       <div className="mb-2 flex items-start justify-between gap-2">
         <p className="text-xs uppercase leading-relaxed tracking-[0.12em] text-dim" data-yearkm>
-          <span className="text-2xl font-bold tabular-nums text-ink">{y.total.toFixed(0)}</span> km · {y.perWeek.toFixed(1)} km/sem
+          <span className="text-2xl font-bold tabular-nums text-ink">{dec(y.total, 0)}</span> km · {dec(y.perWeek)} km/sem
           <span className={`block font-bold ${diff >= 0 ? 'text-ok' : 'text-alert'}`}>
             {diff >= 0 ? '▲ +' : '▼ −'}
-            {Math.abs(diff).toFixed(0)} km vs {y.year - 1} a esta fecha
+            {dec(Math.abs(diff), 0)} km vs {y.year - 1} a esta fecha
           </span>
-          <span className="block">Cierre proyectado: {y.projected.toFixed(0)} km</span>
+          <span className="block">Cierre proyectado: {dec(y.projected, 0)} km</span>
         </p>
         <button
           type="button"
@@ -67,8 +68,8 @@ export function YearKmChart({ runs }: { runs: readonly RunRecord[] }) {
             {MONTH.map((name, i) => (
               <tr key={name} className="border-t border-line">
                 <td className="py-1.5 text-dim">{name}</td>
-                <td className={`py-1.5 text-right font-bold ${i === y.bestMonth ? 'text-ok' : 'text-ink'}`}>{i > curMonth ? '—' : y.months[i]!.toFixed(1)}</td>
-                <td className="py-1.5 text-right text-dim">{y.prevMonths[i]!.toFixed(1)}</td>
+                <td className={`py-1.5 text-right font-bold ${i === y.bestMonth ? 'text-ok' : 'text-ink'}`}>{i > curMonth ? '—' : dec(y.months[i]!)}</td>
+                <td className="py-1.5 text-right text-dim">{dec(y.prevMonths[i]!)}</td>
               </tr>
             ))}
           </tbody>
@@ -135,10 +136,10 @@ function Plot({ months, prev, cur, best, width, year }: { months: number[]; prev
         <div className="pointer-events-none absolute top-0 min-w-28 border border-line bg-void/95 px-2.5 py-2" style={cx(s) > width / 2 ? { right: (width - cx(s)) * k + 12 } : { left: cx(s) * k + 12 }} role="status">
           <p className="hud-label mb-1">{MONTH[s]}</p>
           <p className="text-sm font-bold tabular-nums text-ink">
-            {s > cur ? '—' : months[s]!.toFixed(1)} <span className="text-[0.5625rem] font-normal text-dim">KM {year}</span>
+            {s > cur ? '—' : dec(months[s]!)} <span className="text-[0.5625rem] font-normal text-dim">KM {year}</span>
           </p>
           <p className="text-[0.625rem] tabular-nums text-dim">
-            {prev[s]!.toFixed(1)} km {year - 1}
+            {dec(prev[s]!)} km {year - 1}
           </p>
         </div>
       )}

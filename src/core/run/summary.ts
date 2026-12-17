@@ -2,6 +2,7 @@ import { kcalFromTrack } from './calories';
 import { elevation } from './elevation';
 import { movingMs } from './moving';
 import { avgPace, type RunState, type TrackPoint } from './engine';
+import { dec, int } from '@/core/format/number';
 
 /**
  * Velocidad máxima sostenida (m/s) sobre ventanas de ≥ windowMs de tiempo activo
@@ -58,7 +59,7 @@ export function summarize(s: RunState, kg: number): RunSummary {
 export function verdict(sum: RunSummary): { tone: 'ok' | 'active' | 'alert'; text: string } {
   const km = sum.distanceM / 1000;
   const fatG = Math.round(sum.kcal / 7.7);
-  if (km < 1) return { tone: 'alert', text: `${km.toFixed(2)} km. Eso no fue una carrera, fue un paseo. Mañana el doble.` };
-  if (km < 3) return { tone: 'active', text: `${Math.round(sum.kcal)} kcal borradas (≈${fatG} g de grasa). Mínimo aceptable. No te acostumbres.` };
-  return { tone: 'ok', text: `${Math.round(sum.kcal)} kcal borradas (≈${fatG} g de grasa). Cumplido. Repetilo mañana.` };
+  if (km < 1) return { tone: 'alert', text: `${dec(km, 2)} km. Eso no fue una carrera, fue un paseo. Mañana el doble.` };
+  if (km < 3) return { tone: 'active', text: `${int(sum.kcal)} kcal borradas (≈${fatG} g de grasa). Mínimo aceptable. No te acostumbres.` };
+  return { tone: 'ok', text: `${int(sum.kcal)} kcal borradas (≈${fatG} g de grasa). Cumplido. Repetilo mañana.` };
 }

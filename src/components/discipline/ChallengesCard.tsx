@@ -2,8 +2,9 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { daysLeftInWeek, type ChallengeProgress } from '@/core/challenges/challenges';
 import { dayKey } from '@/core/time/dates';
 import { useChallenges } from '@/state/challenges';
+import { dec, int, num } from '@/core/format/number';
 
-const fmt = (c: ChallengeProgress, v: number) => (c.unit === 'km' ? v.toFixed(1) : String(Math.floor(v)));
+const fmt = (c: ChallengeProgress, v: number) => (c.unit === 'km' ? dec(v) : int(Math.floor(v)));
 
 /** Desafíos automáticos de la semana (lunes→domingo). */
 export function ChallengesCard() {
@@ -29,7 +30,7 @@ export function ChallengesCard() {
                 {c.title}
               </span>
               <span className="shrink-0 text-[0.625rem] tabular-nums text-dim">
-                {fmt(c, c.value)}/{c.target} {c.unit}
+                {fmt(c, c.value)}/{num(c.target)} {c.unit}
               </span>
             </div>
             <div className="mt-1 h-1.5 bg-line">

@@ -77,7 +77,7 @@ describe('índice de mejora física', () => {
 
   it('formato', () => {
     expect(fmtMetric('pace', 375.4)).toBe('6:15');
-    expect(fmtMetric('volume', 7.25)).toBe('7.3');
+    expect(fmtMetric('volume', 7.25)).toBe('7,3');
     expect(fmtMetric('plank', 61)).toBe('61 s');
     expect(indexLevel(97)).toBe('down');
     expect(indexLevel(101)).toBe('flat');

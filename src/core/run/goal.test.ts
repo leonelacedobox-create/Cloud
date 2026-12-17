@@ -6,7 +6,7 @@ describe('meta de sesión', () => {
     expect(goalFromUser('distance', 5)).toEqual({ type: 'distance', value: 5000 });
     expect(goalFromUser('time', 30)).toEqual({ type: 'time', value: 1_800_000 });
     expect(goalToUser({ type: 'kcal', value: 400 })).toBe(400);
-    expect(fmtGoal({ type: 'distance', value: 7500 })).toBe('7.5 KM');
+    expect(fmtGoal({ type: 'distance', value: 7500 })).toBe('7,5 KM');
     expect(fmtGoal({ type: 'time', value: 1_800_000 })).toBe('30 MIN');
   });
   it('progreso', () => {

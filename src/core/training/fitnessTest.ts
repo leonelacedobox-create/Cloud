@@ -1,6 +1,7 @@
 import type { Goal } from '@/core/run/goal';
 import type { RunRecord } from '@/core/run/record';
 import type { DayKey } from '@/core/time/dates';
+import { dec, int } from '@/core/format/number';
 
 /** Prueba de esfuerzo: 1 km a fondo o 12 minutos a fondo (Cooper). Corta sola al llegar. */
 export type TestKind = 'km1' | 'cooper12';
@@ -45,7 +46,7 @@ export function testResult(r: RunRecord): TestResult | null {
   const base = { runId: r.id, date: r.date, ts: r.startedAt, kind: r.test };
   if (r.test === 'km1') {
     const t = r.splitsMs[0] ?? (r.distanceM >= 990 ? (r.durationMs * 1000) / r.distanceM : null);
-    if (t === null || r.distanceM < 990) return { ...base, timeMs: r.durationMs, distanceM: r.distanceM, vo2: 0, valid: false, why: `Cortaste a los ${Math.round(r.distanceM)} m: no llegaste al km.` };
+    if (t === null || r.distanceM < 990) return { ...base, timeMs: r.durationMs, distanceM: r.distanceM, vo2: 0, valid: false, why: `Cortaste a los ${int(r.distanceM)} m: no llegaste al km.` };
     if (t < 140_000) return { ...base, timeMs: t, distanceM: 1000, vo2: 0, valid: false, why: 'Menos de 2:20 el km: GPS roto o en vehículo.' };
     return { ...base, timeMs: Math.round(t), distanceM: 1000, vo2: vo2Km1(t), valid: true };
   }
@@ -97,7 +98,7 @@ export const fmtTestTime = (ms: number) => {
 };
 
 /** Lo que mide cada prueba, en texto corto. */
-export const testMark = (t: TestResult) => (t.kind === 'km1' ? fmtTestTime(t.timeMs) : `${(t.distanceM / 1000).toFixed(2)} km`);
+export const testMark = (t: TestResult) => (t.kind === 'km1' ? fmtTestTime(t.timeMs) : `${dec(t.distanceM / 1000, 2)} km`);
 
 /** Cada cuánto conviene repetirla: una vez por mes. */
 export const TEST_EVERY_DAYS = 28;

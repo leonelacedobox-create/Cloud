@@ -8,6 +8,7 @@ import { galleryStore } from './gallery';
 import { photosStore } from './photos';
 import { runStore } from './run';
 import { simActive } from './simFlag';
+import { int } from '@/core/format/number';
 
 /** Fotos guardadas ahora. */
 export const storedPhotos = (): StoredPhoto[] => photoInventory({ photos: photosStore.get(), gallery: galleryStore.get() });
@@ -62,7 +63,7 @@ export async function shrinkOversizedPhotos(now = new Date()): Promise<number> {
   if (simActive() || !oversized(storedPhotos()).length) return 0;
   const r = await recompressPhotos();
   if (!r.ok || !r.touched) return 0;
-  const kb = (n: number) => `${Math.round(n / 1024)} KB`;
+  const kb = (n: number) => `${int(n / 1024)} KB`;
   logInbox({ ts: now.getTime(), tone: 'ok', title: `${r.touched} foto${r.touched === 1 ? '' : 's'} achicada${r.touched === 1 ? '' : 's'}`, body: `Venían pasadas de tamaño: ${kb(r.before)} → ${kb(r.after)}. Se ven igual en el teléfono.` });
   return r.touched;
 }

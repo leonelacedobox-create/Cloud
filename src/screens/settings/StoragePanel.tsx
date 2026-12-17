@@ -11,6 +11,7 @@ import { photoTotals, SLOT_LABEL, type PhotoSlot } from '@/core/media/budget';
 import { galleryStore } from '@/state/gallery';
 import { photosStore } from '@/state/photos';
 import { recompressPhotos, storedPhotos } from '@/state/media';
+import { pct as fmtPct } from '@/core/format/number';
 
 const TONE: Record<StorageLevel, { bar: string; text: string; accent: 'line' | 'active' | 'alert' }> = {
   ok: { bar: 'bg-ok', text: 'text-ok', accent: 'line' },
@@ -56,7 +57,7 @@ export function StoragePanel() {
   return (
     <HudFrame label="Almacenamiento" accent={tone.accent}>
       <div className="flex items-baseline justify-between gap-2">
-        <span className={`text-2xl font-black tabular-nums ${tone.text}`}>{Math.round(pct * 100)}%</span>
+        <span className={`text-2xl font-black tabular-nums ${tone.text}`}>{fmtPct(pct * 100)}</span>
         <span className="text-xs tabular-nums text-dim">
           {fmtBytes(u.total)} de {fmtBytes(LOCAL_BUDGET_BYTES)}
         </span>

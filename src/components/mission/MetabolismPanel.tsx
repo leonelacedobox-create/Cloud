@@ -7,6 +7,7 @@ import { bmi, bmiCategory, dailyBudget } from '@/core/mission/metabolism';
 import { updateProfile } from '@/state/profile';
 import type { MissionView } from '@/state/mission';
 import { BioFields, emptyBioDraft, parseBio } from './BioFields';
+import { dec, int } from '@/core/format/number';
 
 const TONE = { ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
 
@@ -41,26 +42,26 @@ function Data({ m }: { m: MissionView }) {
         <div>
           <p className="hud-label">Límite diario estricto</p>
           <p className="text-4xl font-bold tabular-nums text-active">
-            {Math.round(b.dailyLimit)}
+            {int(b.dailyLimit)}
             <span className="ml-1 text-sm text-dim">KCAL</span>
           </p>
         </div>
         <div className="text-right">
           <p className="hud-label">IMC</p>
-          <p className={`text-2xl font-bold tabular-nums ${TONE[cat.tone]}`}>{b.bmi.toFixed(1)}</p>
+          <p className={`text-2xl font-bold tabular-nums ${TONE[cat.tone]}`}>{dec(b.bmi)}</p>
           <p className={`text-[0.5625rem] uppercase tracking-[0.15em] ${TONE[cat.tone]}`}>{cat.label}</p>
         </div>
       </div>
       <dl>
-        <KV k="TMB (reposo)" v={`${Math.round(b.bmr)} KCAL`} />
-        <KV k="Mantenimiento" v={`${Math.round(b.tdee)} KCAL`} />
+        <KV k="TMB (reposo)" v={`${int(b.bmr)} KCAL`} />
+        <KV k="Mantenimiento" v={`${int(b.tdee)} KCAL`} />
         <KV k="Déficit exigido" v={`−${Number.isFinite(m.plan.dailyDeficitKcal) ? Math.round(m.plan.dailyDeficitKcal) : '∞'} KCAL`} tone="text-alert" />
-        <KV k="IMC objetivo" v={targetBmi.toFixed(1)} tone={targetBmi < 18.5 ? 'text-alert' : 'text-ok'} />
+        <KV k="IMC objetivo" v={dec(targetBmi)} tone={targetBmi < 18.5 ? 'text-alert' : 'text-ok'} />
       </dl>
       {b.exerciseShortfall > 0 && (
         <p className="mt-3 border border-alert p-2 text-xs font-semibold uppercase leading-relaxed tracking-[0.08em] text-alert">
-          Piso de {b.floor} kcal alcanzado. Faltan {Math.round(b.exerciseShortfall)} kcal/día que solo salen corriendo: ≈{' '}
-          {kmDay.toFixed(1)} km diarios obligatorios.
+          Piso de {int(b.floor)} kcal alcanzado. Faltan {int(b.exerciseShortfall)} kcal/día que solo salen corriendo: ≈{' '}
+          {dec(kmDay)} km diarios obligatorios.
         </p>
       )}
       {targetBmi < 18.5 && (

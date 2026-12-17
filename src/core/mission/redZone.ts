@@ -1,4 +1,5 @@
 import { ON_TRACK_KG, kmToBurn } from './messages';
+import { dec } from '@/core/format/number';
 
 export type ZoneLevel = 'off' | 'red' | 'critical';
 
@@ -24,8 +25,8 @@ export function redZone(o: { deviationKg: number; currentKg: number; accomplishe
 }
 
 export function redZoneText(z: RedZone): { title: string; body: string } {
-  const kg = z.kg.toFixed(2).replace('.', ',');
-  const km = z.km.toFixed(1).replace('.', ',');
+  const kg = dec(z.kg, 2);
+  const km = dec(z.km);
   if (z.level === 'critical') return { title: 'Zona roja crítica', body: `+${kg} kg sobre la curva. La misión se cae. Equivale a ${km} km de trote: déficit total hasta volver a la línea.` };
   return { title: 'Zona roja', body: `+${kg} kg sobre la curva ideal. Equivale a ${km} km de trote. Déficit sin margen hasta volver a la línea.` };
 }

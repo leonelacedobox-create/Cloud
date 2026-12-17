@@ -4,6 +4,7 @@ import { useStore } from '@/core/storage/persisted';
 import { foodCatalog, STATIC_LABEL } from '@/state/hudActions';
 import { shortcutsStore } from '@/state/foods';
 import { setSetting, settingsStore } from '@/state/settings';
+import { int } from '@/core/format/number';
 
 /** Elegir hasta 4 accesos rápidos para el HUD; el orden es el de elección. */
 export function HudShortcutsPanel() {
@@ -13,7 +14,7 @@ export function HudShortcutsPanel() {
   type Opt = { id: HudActionId; label: string; sub?: string };
   const opts: Opt[] = [
     ...STATIC_ACTIONS.map((id) => ({ id, label: STATIC_LABEL[id] ?? id })),
-    ...foodCatalog(mine).map((f) => ({ id: foodAction(f.id), label: f.label, sub: `${f.kcal} kcal` })),
+    ...foodCatalog(mine).map((f) => ({ id: foodAction(f.id), label: f.label, sub: `${int(f.kcal)} kcal` })),
   ];
 
   const chip = (o: Opt) => {

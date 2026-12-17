@@ -18,6 +18,7 @@ import { mottoOf, phrasesStore } from '@/state/phrases';
 import { runsStore } from '@/state/runs';
 import { Avatar } from './Avatar';
 import { RankInsignia } from './RankInsignia';
+import { dec, num } from '@/core/format/number';
 
 interface Props {
   currentKg: number;
@@ -38,7 +39,7 @@ function Bar({ label, value, goal, unit, frac, slow }: { label: string; value: n
           {slow ? ' · te frena' : ''}
         </span>
         <span className="tabular-nums text-ink">
-          {value.toFixed(1)} / {goal} {unit}
+          {dec(value)} / {num(goal)} {unit}
         </span>
       </div>
       <div className="mt-1 h-1.5 bg-line">
@@ -109,15 +110,15 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
       <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3">
         <div>
           <dt className="hud-label">Peso</dt>
-          <dd className="text-lg font-bold tabular-nums">{currentKg.toFixed(1)}</dd>
+          <dd className="text-lg font-bold tabular-nums">{dec(currentKg)}</dd>
         </div>
         <div>
           <dt className="hud-label">Perdido</dt>
-          <dd className={`text-lg font-bold tabular-nums ${lost > 0 ? 'text-ok' : 'text-dim'}`}>{lost.toFixed(1)}</dd>
+          <dd className={`text-lg font-bold tabular-nums ${lost > 0 ? 'text-ok' : 'text-dim'}`}>{dec(lost)}</dd>
         </div>
         <div className="text-right">
           <dt className="hud-label">Faltan</dt>
-          <dd className={`text-lg font-bold tabular-nums ${remainingKg > 0 ? 'text-alert' : 'text-ok'}`}>{remainingKg.toFixed(1)}</dd>
+          <dd className={`text-lg font-bold tabular-nums ${remainingKg > 0 ? 'text-alert' : 'text-ok'}`}>{dec(remainingKg)}</dd>
         </div>
       </dl>
       {st.next ? (
@@ -130,7 +131,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
           <p className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
         </div>
       ) : (
-        <p className="mt-3 border-t border-line pt-3 text-xs font-bold uppercase tracking-[0.12em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
+        <p className="mt-3 border-t border-line pt-3 text-xs font-bold uppercase tracking-[0.12em] text-ok">Rango máximo alcanzado · {dec(km, 0)} km</p>
       )}
       <Button className="mt-3" tone="ghost" onClick={() => setSharing(true)}>
         Compartir progreso

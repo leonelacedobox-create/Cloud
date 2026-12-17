@@ -2,6 +2,7 @@ import { levelRank, type StorageLevel } from '@/core/storage/budget';
 import type { DayKey } from '@/core/time/dates';
 import type { NoticeTone } from './queue';
 import type { LoadLevel } from '@/core/training/load';
+import { dec } from '@/core/format/number';
 
 /** Foto del estado que importa para avisar cambios entre una apertura y otra. */
 export interface EventSnapshot {
@@ -53,7 +54,7 @@ export function diffEvents(prev: EventSnapshot | null, next: EventSnapshot): Eve
       out.push({
         tone: 'alert',
         title: 'Ayer fallaste',
-        body: `${next.closedReasons.join(' · ')}${next.closedPenaltyKm > 0 ? ` · +${next.closedPenaltyKm.toFixed(1)} km de deuda` : ''}`,
+        body: `${next.closedReasons.join(' · ')}${next.closedPenaltyKm > 0 ? ` · +${dec(next.closedPenaltyKm)} km de deuda` : ''}`,
         key: 'closed',
       });
     else if (next.closedStatus === 'ok') out.push({ tone: 'ok', title: 'Ayer: cumplido', body: `Racha en ${next.streak} día${next.streak === 1 ? '' : 's'}.`, key: 'closed' });

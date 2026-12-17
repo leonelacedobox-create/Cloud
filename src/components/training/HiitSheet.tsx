@@ -7,6 +7,7 @@ import { bump, HIIT_MOVES, HIIT_PRESETS, hiitLabel, hiitMoveLabel, hiitSteps, hi
 import { startRoutine } from '@/state/routine';
 import { setSetting, settingsStore } from '@/state/settings';
 import { showRoutine } from '@/state/sheets';
+import { int } from '@/core/format/number';
 
 interface Props {
   open: boolean;
@@ -70,7 +71,7 @@ function Config({ kg, onStart }: { kg: number; onStart: () => void }) {
             </button>
             <output className="w-16 text-center text-xl font-black tabular-nums text-ink" aria-label={label} data-field={f}>
               {hiit[f]}
-              {unit}
+              {unit && <span className="ml-1 text-sm font-bold text-dim">{unit}</span>}
             </output>
             <button type="button" aria-label={`Más ${label.toLowerCase()}`} onClick={() => set(bump(hiit, f, 1))} className="h-11 w-11 border border-line text-lg font-bold text-ink active:bg-void">
               +
@@ -108,7 +109,7 @@ function Config({ kg, onStart }: { kg: number; onStart: () => void }) {
         </div>
         <div>
           <dt className="hud-label">Kcal aprox.</dt>
-          <dd className="text-lg font-black tabular-nums">{Math.round(sum.kcal)}</dd>
+          <dd className="text-lg font-black tabular-nums">{int(sum.kcal)}</dd>
         </div>
       </dl>
       {sum.totalS < 600 && <p className="text-[0.6875rem] text-dim">Menos de 10 min: suma kcal pero no salva el día. Agregá una serie.</p>}

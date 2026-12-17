@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Field } from '@/components/ui/Field';
-import { parseDecimal } from '@/core/format/number';
+import { dec, int, parseDecimal } from '@/core/format/number';
 import { fmtPace } from '@/core/run/format';
 import { kcalPlan, walkAlternative } from '@/core/run/kcalPace';
 import { useStore } from '@/core/storage/persisted';
@@ -53,21 +53,21 @@ export function KcalPaceCalc({ kcal }: { kcal: number }) {
       <p className="mt-3 text-sm font-bold uppercase leading-snug tracking-[0.08em]" role="status">
         {plan.mode === 'impossible' ? (
           <span className="text-alert">
-            {Math.round(kcal)} kcal en {min} min pide menos de 3:00/km. Imposible: hacen falta al menos {plan.minMinutes} min ({plan.km.toFixed(1)} km).
+            {int(kcal)} kcal en {min} min pide menos de 3:00/km. Imposible: hacen falta al menos {plan.minMinutes} min ({dec(plan.km)} km).
           </span>
         ) : plan.mode === 'easy' ? (
           <span className="text-ok">
-            Te sobra tiempo: {plan.km.toFixed(1)} km trotando suave ({fmtPace(plan.paceS)}/km) en {plan.minutes} min.
+            Te sobra tiempo: {dec(plan.km)} km trotando suave ({fmtPace(plan.paceS)}/km) en {plan.minutes} min.
           </span>
         ) : (
           <span className="text-ink">
-            <span className="text-active">{plan.km.toFixed(1)} km</span> a <span className="text-active">{fmtPace(plan.paceS)}/km</span> en {min} min.
+            <span className="text-active">{dec(plan.km)} km</span> a <span className="text-active">{fmtPace(plan.paceS)}/km</span> en {min} min.
           </span>
         )}
       </p>
       {walk && plan.mode !== 'impossible' && (
         <p className="mt-1 text-[0.625rem] uppercase tracking-[0.12em] text-dim">
-          Caminando: {walk.km.toFixed(1)} km, ~{walk.minutes} min. Correr rinde el doble por km.
+          Caminando: {dec(walk.km)} km, ~{walk.minutes} min. Correr rinde el doble por km.
         </p>
       )}
       {pace !== null && (

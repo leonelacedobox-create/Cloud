@@ -1,5 +1,6 @@
 import { Changed } from '@/components/ui/Changed';
 import type { FieldReport, ReportStatus, ReportTone } from '@/core/report/fieldReport';
+import { dec } from '@/core/format/number';
 
 export const REPORT_BADGE: Record<ReportStatus, string> = { ok: 'Cumplido', fail: 'Perdido', risk: 'Zona roja', open: 'En curso', void: 'Sin datos' };
 const BADGE_TONE: Record<ReportStatus, string> = {
@@ -10,7 +11,7 @@ const BADGE_TONE: Record<ReportStatus, string> = {
   void: 'border-line text-dim',
 };
 const TONE: Record<ReportTone, string> = { ok: 'text-ok', alert: 'text-alert', active: 'text-active', dim: 'text-dim' };
-const km1 = (v: number) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const km1 = (v: number) => dec(v);
 
 /** Cuerpo del reporte de campo: estado, titular, líneas, objetivos y órdenes. `live` = día en curso. */
 export function ReportBody({ rep, date, streak, live }: { rep: FieldReport; date: string; streak?: number; live: boolean }) {

@@ -15,6 +15,7 @@ import {
 import { useStore } from '@/core/storage/persisted';
 import { addDays, dayKey } from '@/core/time/dates';
 import { daysStore, getDay, setSleep, setSleepQ } from '@/state/days';
+import { dec } from '@/core/format/number';
 
 const ACCENT: Record<SleepLevel, 'line' | 'alert' | 'active' | 'ok'> = { none: 'line', debt: 'alert', short: 'active', ok: 'ok' };
 const TONE: Record<SleepLevel, string> = { none: 'text-dim', debt: 'text-alert', short: 'text-active', ok: 'text-ok' };
@@ -95,7 +96,7 @@ export function SleepCard() {
         <div className="flex justify-between text-[0.625rem] uppercase tracking-[0.1em] text-dim" data-sleep-week={lvl}>
           <span>
             7 noches: <b className="text-ink tabular-nums">{w.avgH === null ? '—' : `${fmtH(w.avgH)} h`}</b>
-            {w.avgQ !== null && <> · calidad <b className="text-ink tabular-nums">{w.avgQ.toFixed(1)}</b></>}
+            {w.avgQ !== null && <> · calidad <b className="text-ink tabular-nums">{dec(w.avgQ)}</b></>}
           </span>
           <span className="shrink-0 whitespace-nowrap pl-2">
             Deuda <b className={`tabular-nums ${w.debtH >= 5 ? 'text-alert' : 'text-ink'}`}>{fmtH(w.debtH)} h</b>

@@ -33,5 +33,8 @@ describe('usualPace', () => {
     expect(usualPace([])).toBeNull();
     expect(usualPace([run(2, 60, 1)])).toBeNull();
   });
-  it('formato de ritmo', () => expect(fmtPace(395)).toBe('6:35'));
+  it('formato de ritmo', () => {
+    expect(fmtPace(395)).toBe('6:35');
+    expect(fmtPace(359.6)).toBe('6:00');
+  });
 });

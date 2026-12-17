@@ -4,6 +4,7 @@ import { heatmap, type CellState, type HeatCell } from '@/core/discipline/heatma
 import { REASON_TEXT } from '@/core/discipline/verdict';
 import { addDays, dayKey, fmtDay, parseDayKey } from '@/core/time/dates';
 import { missionStartDay, useDiscipline } from '@/state/ledger';
+import { dec, int, pct } from '@/core/format/number';
 
 const WEEKS = 16;
 const DOW = ['L', '', 'M', '', 'V', '', 'D'];
@@ -107,7 +108,7 @@ export function HeatmapCard() {
         </dl>
         <div className="ml-auto text-right">
           <p className="hud-label">Efectividad · {WEEKS} sem</p>
-          <p className="text-xl font-bold tabular-nums text-ink">{h.stats.rate === null ? '—' : `${Math.round(h.stats.rate * 100)}%`}</p>
+          <p className="text-xl font-bold tabular-nums text-ink">{h.stats.rate === null ? '—' : pct(h.stats.rate * 100)}</p>
         </div>
       </div>
 
@@ -201,11 +202,11 @@ function Detail({ cell, onStep, canStep }: { cell: HeatCell | null; onStep: (del
         {v && v.status !== 'void' && (
           <>
             <p className="mt-1 text-dim">
-              {Math.round(v.eaten)} / {Math.round(v.limit + v.burned)} kcal · {v.kmRun.toFixed(1)} km
+              {int(v.eaten)} / {int(v.limit + v.burned)} kcal · {dec(v.kmRun)} km
             </p>
             {v.reasons.length > 0 && (
               <p className="mt-1 font-semibold text-alert">
-                {v.reasons.map((r) => REASON_TEXT[r]).join(' · ')} · +{v.penaltyKm.toFixed(1)} km de deuda
+                {v.reasons.map((r) => REASON_TEXT[r]).join(' · ')} · +{dec(v.penaltyKm)} km de deuda
               </p>
             )}
           </>

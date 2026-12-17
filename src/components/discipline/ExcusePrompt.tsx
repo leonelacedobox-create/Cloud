@@ -8,6 +8,7 @@ import { dayKey, fmtDay } from '@/core/time/dates';
 import { daysStore, EXCUSE_MAX, setNote } from '@/state/days';
 import { missionStartDay, useDiscipline } from '@/state/ledger';
 import { notify } from '@/state/notify';
+import { dec } from '@/core/format/number';
 
 /** Día fallado sin excusa escrita: el HUD la pide hasta que la escribas. Mirarla de frente es parte del castigo. */
 export function ExcusePrompt() {
@@ -28,7 +29,7 @@ export function ExcusePrompt() {
     <FreshAlert fresh={`excuse:${p.day}`} data-keep-color aria-label={`Excusa del ${fmtDay(p.day)}`} className="border border-alert bg-panel p-3">
       <p className="text-xs font-black uppercase tracking-[0.2em] text-alert">✘ Día fallado · {fmtDay(p.day)}</p>
       <p className="mt-1 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-ink">
-        {p.reasons.map((r) => REASON_TEXT[r]).join(' · ')} · +{p.penaltyKm.toFixed(1).replace('.', ',')} km{p.shield ? ' (escudo ×2)' : ''}
+        {p.reasons.map((r) => REASON_TEXT[r]).join(' · ')} · +{dec(p.penaltyKm)} km{p.shield ? ' (escudo ×2)' : ''}
       </p>
       <label className="mt-3 block">
         <span className="hud-label">¿Cuál fue la excusa? Escribila.</span>

@@ -6,6 +6,7 @@ import { useStore } from '@/core/storage/persisted';
 import { settingsStore } from '@/state/settings';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
+import { dec } from '@/core/format/number';
 
 /** Filas por página: con cientos de carreras, renderizar todo frena el cambio de pestaña. */
 export const PAGE = 25;
@@ -28,7 +29,7 @@ export function RunList({ runs, onOpen, total = runs.length, onClear }: Props) {
   const t = totals(runs);
   const filtered = total !== runs.length;
   return (
-    <HudFrame label={`Carreras · ${filtered ? `${runs.length} de ${total}` : runs.length} · ${t.km.toFixed(1)} km`} accent="line">
+    <HudFrame label={`Carreras · ${filtered ? `${runs.length} de ${total}` : runs.length} · ${dec(t.km)} km`} accent="line">
       {filtered && runs.length > 0 && (
         <p className="mb-1 text-[0.625rem] uppercase tracking-[0.12em] text-dim" data-run-totals>
           {fmtDuration(t.ms)} en total · ritmo medio <span className="text-active">{fmtSpeed(t.paceS, unit)}</span> {speedUnitLabel(unit)}

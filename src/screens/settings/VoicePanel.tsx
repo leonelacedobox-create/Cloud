@@ -7,8 +7,8 @@ import { PITCH, RATE, rateLabel, rateWord, requestLang, spanishVoices, VOICE_LAN
 import { useStore } from '@/core/storage/persisted';
 import { setSetting, settingsStore } from '@/state/settings';
 import { useVoices } from '@/state/voice';
+import { pct } from '@/core/format/number';
 
-const pct = (v: number) => `${Math.round(v * 100)} %`;
 const pitchWord = (p: number) => (p < 0.9 ? 'Grave' : p > 1.1 ? 'Aguda' : 'Natural');
 
 /** Voz del comandante: acento, voz concreta, velocidad, tono y volumen, con prueba en el acto. */
@@ -78,7 +78,7 @@ export function VoicePanel() {
 
       <Slider label="Velocidad" value={st.voiceRate} min={RATE.min} max={RATE.max} step={RATE.step} onChange={(v) => setSetting('voiceRate', v)} display={`${rateLabel(st.voiceRate)} · ${rateWord(st.voiceRate)}`} />
       <Slider label="Tono" value={st.voicePitch} min={PITCH.min} max={PITCH.max} step={PITCH.step} onChange={(v) => setSetting('voicePitch', v)} display={pitchWord(st.voicePitch)} />
-      <Slider label="Volumen" value={st.voiceVolume} min={VOLUME.min} max={VOLUME.max} step={VOLUME.step} onChange={(v) => setSetting('voiceVolume', v)} display={pct(st.voiceVolume)} />
+      <Slider label="Volumen" value={st.voiceVolume} min={VOLUME.min} max={VOLUME.max} step={VOLUME.step} onChange={(v) => setSetting('voiceVolume', v)} display={pct(st.voiceVolume * 100)} />
 
       <dl className="mt-1" data-voice-live={active?.name ?? ''}>
         <KV k="Habla ahora" v={live} tone={active ? 'text-ink' : 'text-dim'} />

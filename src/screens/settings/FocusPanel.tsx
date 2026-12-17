@@ -7,6 +7,7 @@ import { dayKey, fmtDay } from '@/core/time/dates';
 import { startFocus } from '@/state/focus';
 import { setSetting, settingsStore } from '@/state/settings';
 import { uiStore } from '@/state/ui';
+import { pct } from '@/core/format/number';
 
 const hhmm = (ts: number) => new Date(ts).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
 
@@ -58,7 +59,7 @@ export function FocusPanel() {
         </div>
         <div className="border border-line bg-void p-2">
           <dt className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Cumplidos</dt>
-          <dd className={`text-sm font-bold tabular-nums ${s.weekRate === null ? 'text-dim' : s.weekRate >= 0.8 ? 'text-ok' : s.weekRate >= 0.5 ? 'text-active' : 'text-alert'}`}>{s.weekRate === null ? '—' : `${Math.round(s.weekRate * 100)} %`}</dd>
+          <dd className={`text-sm font-bold tabular-nums ${s.weekRate === null ? 'text-dim' : s.weekRate >= 0.8 ? 'text-ok' : s.weekRate >= 0.5 ? 'text-active' : 'text-alert'}`}>{s.weekRate === null ? '—' : pct(s.weekRate * 100)}</dd>
         </div>
       </dl>
       {recent.length > 0 && (

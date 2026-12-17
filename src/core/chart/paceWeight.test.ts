@@ -50,7 +50,7 @@ describe('ritmo vs peso', () => {
   });
   it('pocos datos o poco rango → insuficiente con qué falta', () => {
     const pw = paceWeight([run(90, 300), run(90.5, 305), run(91, 310)], 84);
-    expect(pw.verdict).toEqual({ kind: 'insufficient', need: '3 carreras más de 2 km y 0.5 kg más de rango' });
+    expect(pw.verdict).toEqual({ kind: 'insufficient', need: '3 carreras más de 2 km y 0,5 kg más de rango' });
   });
   it('excluye carreras cortas', () => {
     const pw = paceWeight([run(90, 300, 1.5)], 84);

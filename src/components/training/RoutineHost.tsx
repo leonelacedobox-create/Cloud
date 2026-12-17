@@ -20,6 +20,7 @@ import { notify } from '@/state/notify';
 import { cancelRoutine, elapsedOf, finishRoutine, routineStore, skipStep, togglePause, type RoutineSession } from '@/state/routine';
 import { settingsStore } from '@/state/settings';
 import { hideRoutine, routineSheetStore, showRoutine } from '@/state/sheets';
+import { int } from '@/core/format/number';
 
 /** Cómo se llama el trabajo según la sesión: no es lo mismo un HIIT que estirar. */
 const WORK_WORD: Record<WorkoutKind, string> = { express: 'A fondo', hiit: 'A fondo', test: 'A fondo', warmup: 'Activá', cooldown: 'Soltá', activeRest: 'Suave' };
@@ -151,7 +152,7 @@ function endRoutine(): Workout | 'short' {
     tone: w.partial ? 'active' : 'ok',
     log: true,
     title: `${w.label}: ${w.partial ? 'cortada' : 'completa'}`,
-    body: `${fmtDuration(w.totalS * 1000)} · ${Math.round(w.kcal)} kcal quemadas.${w.partial ? ' Se guardó lo hecho.' : ' Sin excusas.'}`,
+    body: `${fmtDuration(w.totalS * 1000)} · ${int(w.kcal)} kcal quemadas.${w.partial ? ' Se guardó lo hecho.' : ' Sin excusas.'}`,
   });
   return w;
 }

@@ -1,3 +1,4 @@
+import { dec } from '@/core/format/number';
 const p2 = (n: number) => String(n).padStart(2, '0');
 
 /** ms → "M:SS" o "H:MM:SS". */
@@ -16,7 +17,7 @@ export function fmtPace(secPerKm: number | null): string {
   return `${Math.floor(s / 60)}:${p2(s % 60)}`;
 }
 
-export const fmtKm = (m: number, d = 2) => (m / 1000).toFixed(d);
+export const fmtKm = (m: number, d = 2) => dec(m / 1000, d);
 
 /** m/s → km/h */
 export const kmh = (ms: number) => ms * 3.6;
@@ -25,7 +26,7 @@ export const kmh = (ms: number) => ms * 3.6;
 export const avgKmh = (distanceM: number, ms: number): number | null => (distanceM >= 50 && ms > 0 ? (distanceM / (ms / 1000)) * 3.6 : null);
 /** Ritmo (s/km) → km/h. */
 export const paceToKmh = (paceS: number | null): number | null => (paceS !== null && paceS > 0 && Number.isFinite(paceS) ? 3600 / paceS : null);
-export const fmtKmh = (v: number | null) => (v === null || !Number.isFinite(v) || v <= 0 || v > 60 ? '--.-' : v.toFixed(1));
+export const fmtKmh = (v: number | null) => (v === null || !Number.isFinite(v) || v <= 0 || v > 60 ? '--,-' : dec(v));
 
 export type SpeedUnit = 'pace' | 'kmh';
 /** Ritmo en la unidad elegida: «5:40» o «10.6». */

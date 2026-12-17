@@ -29,6 +29,7 @@ import { acquireGps, gpsStore, onFix } from './gps';
 import { NO_LOSS, watchSignal, type SignalWatch } from '@/core/run/signalAlert';
 import { settingsStore } from './settings';
 import { phrasesStore, poolFor } from './phrases';
+import { dec, int } from '@/core/format/number';
 
 /** Carrera en curso (memoria). Vive fuera de los componentes: cambiar de pestaña no la corta. */
 export const runStore = createStore<RunState>(initialRun());
@@ -134,7 +135,7 @@ function applyRecovery(raw: string | null, now: number): boolean {
   const rec = saveFinished(plan.state);
   notify(
     rec
-      ? { log: true, tone: 'active', title: `Carrera sin cerrar: guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `Quedó abierta desde el ${fmtHm(plan.savedAt)}. Se cerró en el último guardado.` }
+      ? { log: true, tone: 'active', title: `Carrera sin cerrar: guardada · ${dec(rec.distanceM / 1000, 2)} km`, body: `Quedó abierta desde el ${fmtHm(plan.savedAt)}. Se cerró en el último guardado.` }
       : { log: true, tone: 'alert', title: 'Carrera sin cerrar: muy corta, no se guardó', body: `Quedó abierta desde el ${fmtHm(plan.savedAt)}.` },
   );
   runStore.set(initialRun());
@@ -295,9 +296,9 @@ function announceTest(id: string) {
         ? ` ${d.gain} m más que la anterior.`
         : ` ${-d.gain} m menos que la anterior.`
     : ' Primera prueba: esta es tu base.';
-  notify({ log: true, tone: d && d.gain < 0 ? 'alert' : 'ok', title: `Prueba ${TEST_SHORT[t.kind]}: ${testMark(t)}`, body: `VO₂máx ≈ ${t.vo2.toFixed(0)} · ${BAND_LABEL[vo2Band(t.vo2)]}.${vs}` });
+  notify({ log: true, tone: d && d.gain < 0 ? 'alert' : 'ok', title: `Prueba ${TEST_SHORT[t.kind]}: ${testMark(t)}`, body: `VO₂máx ≈ ${dec(t.vo2, 0)} · ${BAND_LABEL[vo2Band(t.vo2)]}.${vs}` });
   if (st.beep) beep(880, 400, 1);
-  if (st.voice) say(`Prueba terminada. ${t.kind === 'km1' ? `Un kilómetro en ${Math.floor(t.timeMs / 60000)} minutos ${Math.round((t.timeMs % 60000) / 1000)} segundos` : `${t.distanceM} metros en doce minutos`}. ${vs.trim()}`);
+  if (st.voice) say(`Prueba terminada. ${t.kind === 'km1' ? `Un kilómetro en ${Math.floor(Math.round(t.timeMs / 1000) / 60)} minutos ${Math.round(t.timeMs / 1000) % 60} segundos` : `${t.distanceM} metros en doce minutos`}. ${vs.trim()}`);
 }
 
 export function startSession(now = Date.now()) {
@@ -421,7 +422,7 @@ export function finishSession(now = Date.now()) {
   settle(rec);
   if (rec) {
     savedRunStore.set(rec.id);
-    notify({ log: true, tone: 'ok', title: `Carrera guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
+    notify({ log: true, tone: 'ok', title: `Carrera guardada · ${dec(rec.distanceM / 1000, 2)} km`, body: `+${int(rec.kcal)} kcal al presupuesto de hoy` });
     if (rec.test) announceTest(rec.id);
   } else {
     savedRunStore.set(null);
@@ -439,7 +440,7 @@ export function forceSaveSession(): string | null {
   savedRunStore.set(rec.id);
   pendingReview = false;
   settle(rec);
-  notify({ log: true, tone: 'active', title: `Guardada a mano · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
+  notify({ log: true, tone: 'active', title: `Guardada a mano · ${dec(rec.distanceM / 1000, 2)} km`, body: `+${int(rec.kcal)} kcal al presupuesto de hoy` });
   return rec.id;
 }
 

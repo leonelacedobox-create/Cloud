@@ -1,4 +1,5 @@
 import type { Severity } from './deficit';
+import { dec } from '@/core/format/number';
 
 export type Tone = 'ok' | 'active' | 'alert';
 export interface SystemMessage {
@@ -51,7 +52,7 @@ const SYSTEM_BANK: MessageBank = { behind: BEHIND, ahead: AHEAD, on: ON };
 
 export function missionMessage(i: MessageInput, bank: MessageBank = SYSTEM_BANK): SystemMessage {
   const fill = (t: string, kg: number) =>
-    t.replaceAll('{kg}', Math.abs(kg).toFixed(1)).replaceAll('{km}', kmToBurn(Math.abs(kg), i.currentKg).toFixed(0));
+    t.replaceAll('{kg}', dec(Math.abs(kg))).replaceAll('{km}', dec(kmToBurn(Math.abs(kg), i.currentKg), 0));
 
   if (i.accomplished)
     return { tone: 'ok', code: 'DONE', text: 'Objetivo alcanzado. No te relajes: mantené o fijá una meta nueva.' };
@@ -59,7 +60,7 @@ export function missionMessage(i: MessageInput, bank: MessageBank = SYSTEM_BANK)
     return {
       tone: 'alert',
       code: 'EXPIRED',
-      text: `Misión vencida. Te faltaron ${i.remainingKg.toFixed(1)} kg. Redefiní la fecha y dejá de fallar.`,
+      text: `Misión vencida. Te faltaron ${dec(i.remainingKg)} kg. Redefiní la fecha y dejá de fallar.`,
     };
   if (i.weighedToday === false)
     return { tone: 'alert', code: 'NO_WEIGH', text: 'Sin pesaje hoy. Subite a la balanza. Lo que no se mide, no baja.' };

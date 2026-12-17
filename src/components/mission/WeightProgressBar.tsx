@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { clampPct, progressPct } from '@/core/mission/progress';
 import { Tick } from '@/components/ui/Tick';
+import { dec } from '@/core/format/number';
 
 interface Props {
   start: number;
@@ -21,14 +22,14 @@ export function WeightProgressBar({ start, current, target }: Props) {
     <HudFrame label="Progreso de peso" accent={regress ? 'alert' : done ? 'ok' : 'active'}>
       <div className="flex items-end justify-between">
         <span className={`text-5xl font-bold leading-none tabular-nums ${tone}`}>
-          <Tick value={pct} format={(v) => v.toFixed(1)} unit={0.1} />
-          <span className="text-2xl">%</span>
+          <Tick value={pct} format={(v) => dec(v)} unit={0.1} />
+          <span className="ml-1 text-2xl">%</span>
         </span>
         <span className="text-right text-[0.625rem] uppercase tracking-[0.2em] text-dim">
           {regress ? 'Retroceso' : done ? 'Objetivo alcanzado' : 'Completado'}
           <br />
           <span className="text-ink">
-            {Math.max(0, start - current).toFixed(1)} / {(start - target).toFixed(1)} KG
+            {dec(Math.max(0, start - current))} / {dec(start - target)} KG
           </span>
         </span>
       </div>
@@ -49,17 +50,17 @@ export function WeightProgressBar({ start, current, target }: Props) {
         <span className="text-dim">
           Inicio
           <br />
-          <b className="text-ink">{start.toFixed(1)}</b>
+          <b className="text-ink">{dec(start)}</b>
         </span>
         <span className="text-center text-dim">
           Actual
           <br />
-          <b className={tone}>{current.toFixed(1)}</b>
+          <b className={tone}>{dec(current)}</b>
         </span>
         <span className="text-right text-dim">
           Objetivo
           <br />
-          <b className="text-ok">{target.toFixed(1)}</b>
+          <b className="text-ok">{dec(target)}</b>
         </span>
       </div>
     </HudFrame>

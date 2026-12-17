@@ -4,6 +4,7 @@
  */
 import { REASON_TEXT, type DayVerdict } from '@/core/discipline/verdict';
 import { SLEEP_MIN_H } from '@/core/discipline/checklist';
+import { dec, hm, int } from '@/core/format/number';
 
 export type ReportStatus = 'ok' | 'fail' | 'open' | 'risk' | 'void';
 export type ReportTone = 'ok' | 'alert' | 'active' | 'dim';
@@ -57,10 +58,10 @@ export interface FieldReport {
 /** Desde esta hora, lo que falta del día ya es urgencia. */
 export const RISK_HOUR = 20;
 
-const n0 = (v: number) => Math.round(v).toLocaleString('es-AR');
-const n1 = (v: number) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const n2 = (v: number) => v.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const hhmm = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')} h`;
+const n0 = int;
+const n1 = (v: number) => dec(v);
+const n2 = (v: number) => dec(v, 2);
+const hhmm = (h: number) => `${hm(h)} h`;
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n1(Math.abs(v))}`;
 
 export function fieldReport(i: ReportInput): FieldReport {
@@ -82,7 +83,7 @@ export function fieldReport(i: ReportInput): FieldReport {
   lines.push({
     id: 'strength',
     label: 'Fuerza / rutinas',
-    value: i.strengthEq > 0 || i.workoutMin > 0 ? [i.strengthEq > 0 ? `${n0(i.strengthEq)} reps` : '', i.workoutMin > 0 ? `${Math.round(i.workoutMin)} min` : ''].filter(Boolean).join(' · ') : '—',
+    value: i.strengthEq > 0 || i.workoutMin > 0 ? [i.strengthEq > 0 ? `${n0(i.strengthEq)} reps` : '', i.workoutMin > 0 ? `${int(i.workoutMin)} min` : ''].filter(Boolean).join(' · ') : '—',
     tone: i.strengthEq > 0 || i.workoutMin > 0 ? 'ok' : 'dim',
   });
   if (i.steps) lines.push({ id: 'steps', label: 'Pasos', value: n0(i.steps), tone: i.steps >= 10_000 ? 'ok' : 'active' });

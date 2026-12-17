@@ -5,6 +5,7 @@ import { INTENSITY } from '@/core/training/intensity';
 import { dayKey } from '@/core/time/dates';
 import { notify } from '@/state/notify';
 import { rebuildWeekPlan, rescheduleMissed, usePlanView } from '@/state/plan';
+import { dec, num } from '@/core/format/number';
 
 const WD = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const STATUS: Record<PlanStatus, { txt: string; cls: string }> = {
@@ -36,7 +37,7 @@ function move(day: string) {
 }
 
 const target = (p: PlanDay, km?: number) =>
-  p.kind === 'run' || p.kind === 'long' ? `${km ?? p.km} km` : p.kind === 'strength' ? 'Series + reto 100' : p.kind === 'hiit' ? '≥ 10 min' : '≥ 20 min suave';
+  p.kind === 'run' || p.kind === 'long' ? `${num(km ?? p.km ?? 0)} km` : p.kind === 'strength' ? 'Series + reto 100' : p.kind === 'hiit' ? '≥ 10 min' : '≥ 20 min suave';
 
 /** Semana armada sola con lo que venís haciendo: cada día lo suyo, juzgado contra lo registrado. */
 export function PlanCard() {
@@ -52,7 +53,7 @@ export function PlanCard() {
           <b className="text-sm tabular-nums text-ink">{v.doneN}</b>/7 cumplidos{missed ? <b className="text-alert"> · {missed} fallado{missed > 1 ? 's' : ''}</b> : null}
         </span>
         <span className="tabular-nums">
-          <b className="text-ink">{v.kmDone.toFixed(1)}</b>/{Math.round(v.kmPlan * 10) / 10} km
+          <b className="text-ink">{dec(v.kmDone)}</b>/{num(v.kmPlan)} km
         </span>
       </p>
       <ol className="flex flex-col" aria-label="Días del plan">
@@ -70,7 +71,7 @@ export function PlanCard() {
                 <span className="block text-[0.625rem] text-dim">
                   {target(p, km)}
                   {intensity !== 'standard' ? ` · ${INTENSITY[intensity].label.toLowerCase()}` : ''}
-                  {(p.kind === 'run' || p.kind === 'long') && done.km > 0 ? ` · hecho ${done.km.toFixed(1)}` : ''}
+                  {(p.kind === 'run' || p.kind === 'long') && done.km > 0 ? ` · hecho ${dec(done.km)}` : ''}
                   {p.movedFrom ? ` · movido del ${wd(p.movedFrom)} ${p.movedFrom.slice(8)}` : ''}
                   {p.movedTo ? ` · pasó al ${wd(p.movedTo)} ${p.movedTo.slice(8)}` : ''}
                 </span>

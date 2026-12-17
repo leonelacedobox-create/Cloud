@@ -2,6 +2,7 @@ import type { RunRecord } from '@/core/run/record';
 import { EXERCISES, type Exercise, type StrengthSet } from '@/core/strength/strength';
 import { addDays, daysBetween, type DayKey } from '@/core/time/dates';
 import { testHistory } from './fitnessTest';
+import { dec, int } from '@/core/format/number';
 
 /**
  * Índice de mejora física: cada métrica del último mes contra la misma métrica del PRIMER mes registrado.
@@ -116,10 +117,10 @@ export function fmtMetric(id: MetricId, v: number): string {
     const s = Math.round(v);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   }
-  if (id === 'volume') return v.toFixed(1);
-  if (id === 'vo2') return v.toFixed(0);
+  if (id === 'volume') return dec(v);
+  if (id === 'vo2') return dec(v, 0);
   if (id === 'plank') return `${Math.round(v)} s`;
-  return `${Math.round(v)}`;
+  return `${int(v)}`;
 }
 
 export type IndexLevel = 'down' | 'flat' | 'up' | 'strong';

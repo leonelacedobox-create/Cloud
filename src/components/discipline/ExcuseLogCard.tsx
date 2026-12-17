@@ -6,6 +6,7 @@ import { useStore } from '@/core/storage/persisted';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { daysStore } from '@/state/days';
 import { missionStartDay, useDiscipline } from '@/state/ledger';
+import { dec } from '@/core/format/number';
 
 const PAGE = 15;
 
@@ -40,7 +41,7 @@ export function ExcuseLogCard() {
               <li key={r.day} className="border-t border-line py-2">
                 <div className="flex items-baseline justify-between gap-2 text-[0.6875rem] uppercase tracking-[0.08em]">
                   <span className="font-bold text-ink">{fmtDay(r.day)}</span>
-                  <span className="tabular-nums text-alert">+{r.penaltyKm.toFixed(1).replace('.', ',')} km{r.shield ? ' ⛨' : ''}</span>
+                  <span className="tabular-nums text-alert">+{dec(r.penaltyKm)} km{r.shield ? ' ⛨' : ''}</span>
                 </div>
                 <p className="text-[0.625rem] uppercase tracking-[0.1em] text-dim">{r.reasons.map((x) => REASON_TEXT[x]).join(' · ')}</p>
                 <p className={`mt-1 text-xs ${r.note ? 'text-ink' : 'italic text-mute'}`}>{r.note ? `«${r.note}»` : 'Sin excusa escrita'}</p>

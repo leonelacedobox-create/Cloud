@@ -3,14 +3,14 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { Field } from '@/components/ui/Field';
 import { Sheet } from '@/components/ui/Sheet';
-import { parseDecimal } from '@/core/format/number';
+import { dec, parseDecimal } from '@/core/format/number';
 import { latestMeasure, MEASURE_HINT, MEASURE_KEYS, MEASURE_LABEL, measureLines, validateCm, type MeasureKey, type MeasureValues } from '@/core/body/measures';
 import { useStore } from '@/core/storage/persisted';
 import { fmtDay } from '@/core/time/dates';
 import { logMeasures, measuresStore } from '@/state/measures';
 import { notify } from '@/state/notify';
 
-const cm = (v: number) => v.toFixed(1).replace('.', ',');
+const cm = (v: number) => dec(v);
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${cm(Math.abs(v))}`;
 // en el cuerpo, bajar es bueno en todas las medidas de esta misión
 const tone = (v: number | null) => (v === null ? 'text-dim' : v < 0 ? 'text-ok' : v > 0 ? 'text-alert' : 'text-dim');

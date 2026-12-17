@@ -1,3 +1,4 @@
+import { dec } from '@/core/format/number';
 /** Voz del comandante: acento, voz concreta, velocidad, tono y volumen. Puro: no toca el navegador. */
 
 export type VoiceLang = 'auto' | 'es-AR' | 'es-MX' | 'es-US' | 'es-ES';
@@ -104,7 +105,7 @@ export function voiceLabel(v: VoiceLike): string {
 }
 
 /** «1,05×». */
-export const rateLabel = (r: number) => `${r.toFixed(2).replace('.', ',')}×`;
+export const rateLabel = (r: number) => `${dec(r, 2)}×`;
 
 /** Descripción corta de la velocidad, para que se entienda sin escuchar. */
 export function rateWord(r: number): string {

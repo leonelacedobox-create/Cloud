@@ -9,6 +9,7 @@ import { dayKey, fmtDay } from '@/core/time/dates';
 import { ChartHead } from './ChartHead';
 import { LineKey } from './LineKey';
 import { useCrosshair } from './useCrosshair';
+import { dec } from '@/core/format/number';
 
 const H = 184;
 const M = { l: 38, r: 12, t: 18, b: 22 };
@@ -154,7 +155,7 @@ function Tip({ p, x, width, onOpen }: { p: PacePoint; x: number; width: number; 
         {fmtPace(p.paceS)}
         <span className="ml-1 text-[0.5625rem] font-normal text-dim">/KM</span>
       </p>
-      <p className="text-[0.625rem] tabular-nums text-dim">{p.km.toFixed(2)} km</p>
+      <p className="text-[0.625rem] tabular-nums text-dim">{dec(p.km, 2)} km</p>
       <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.id)} className="mt-1 text-[0.5625rem] font-bold uppercase tracking-[0.15em] text-active">
         Ver carrera ›
       </button>
@@ -178,7 +179,7 @@ function PaceTable({ points, onOpen }: { points: readonly PacePoint[]; onOpen: (
           {[...points].reverse().map((p) => (
             <tr key={p.id} className="border-t border-line" onClick={() => onOpen(p.id)}>
               <td className="py-1.5 text-dim">{fmtDay(p.day)}</td>
-              <td className="py-1.5 text-right text-ink">{p.km.toFixed(2)}</td>
+              <td className="py-1.5 text-right text-ink">{dec(p.km, 2)}</td>
               <td className="py-1.5 text-right font-bold text-ink">{fmtPace(p.paceS)}</td>
             </tr>
           ))}

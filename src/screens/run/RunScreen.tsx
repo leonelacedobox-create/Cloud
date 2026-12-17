@@ -52,6 +52,7 @@ import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { setSetting, settingsStore } from '@/state/settings';
 import { usePainZones } from '@/state/pains';
 import { runBlockedBy } from '@/core/body/pain';
+import { int, pct } from '@/core/format/number';
 
 export function RunScreen() {
   const s = useReadable(runStore);
@@ -343,7 +344,7 @@ function GpsQualityLine({ q }: { q: number | null }) {
   const tone = q >= 90 ? 'text-ok' : q >= 70 ? 'text-active' : 'text-alert';
   return (
     <p className={`text-center text-xs uppercase tracking-[0.12em] ${tone}`}>
-      Calidad GPS: {q.toFixed(0)}% lecturas válidas{q < 70 ? ' · distancia poco confiable' : ''}
+      Calidad GPS: {pct(q)} lecturas válidas{q < 70 ? ' · distancia poco confiable' : ''}
     </p>
   );
 }
@@ -398,7 +399,7 @@ function Finished() {
       <GpsQualityLine q={gpsQuality(s)} />
       <PowerLine activeMs={s.activeMs} />
       <p className={`text-center text-xs font-bold uppercase tracking-[0.12em] ${saved ? 'text-ok' : 'text-alert'}`}>
-        {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : issues.includes('vehicle') ? 'Ruta sospechosa: no se guardó' : 'Muy corta: no se guardó'}
+        {saved ? `✔ Guardada · +${int(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : issues.includes('vehicle') ? 'Ruta sospechosa: no se guardó' : 'Muy corta: no se guardó'}
       </p>
       <Button size="lg" tone="ghost" onClick={discardSession}>
         Cerrar informe

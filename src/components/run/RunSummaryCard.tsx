@@ -3,6 +3,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { avgKmh, fmtDuration, fmtKm, fmtKmh, fmtPace, kmh } from '@/core/run/format';
 import { timeBreakdown } from '@/core/run/moving';
 import { verdict, type RunSummary } from '@/core/run/summary';
+import { int, pct } from '@/core/format/number';
 
 function Stat({ label, value, unit, tone = 'text-ink' }: { label: string; value: ReactNode; unit?: string; tone?: string }) {
   return (
@@ -42,7 +43,7 @@ export function RunSummaryCard({ sum, children }: { sum: RunSummary; children?: 
             </span>
           }
         />
-        <Stat label="Kcal borradas" value={Math.round(sum.kcal)} tone="text-ok" />
+        <Stat label="Kcal borradas" value={int(sum.kcal)} tone="text-ok" />
       </div>
       {sum.movingMs !== null && <TimeSplit sum={sum} movingMs={sum.movingMs} />}
       {sum.elevGainM !== null && (
@@ -86,7 +87,7 @@ function TimeSplit({ sum, movingMs }: { sum: RunSummary; movingMs: number }) {
         <div className={`h-full ${tone.replace('text-', 'bg-')}`} style={{ width: `${b.movingPct}%` }} />
       </div>
       <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">
-        {b.movingPct}% en movimiento{movPace !== null ? ` · ritmo en movimiento ${fmtPace(movPace)}/km` : ''}
+        {pct(b.movingPct)} en movimiento{movPace !== null ? ` · ritmo en movimiento ${fmtPace(movPace)}/km` : ''}
         {b.movingPct < 75 ? ' · demasiado tiempo quieto' : ''}
       </p>
     </div>

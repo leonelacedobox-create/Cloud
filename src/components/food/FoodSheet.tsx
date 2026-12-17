@@ -5,7 +5,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { Toggle } from '@/components/ui/Toggle';
 import { kcalFromMacros, sumMacros, validateFood, type Macros } from '@/core/food/macros';
 import { FOOD_PRESETS, type FoodPreset } from '@/core/food/presets';
-import { parseDecimal } from '@/core/format/number';
+import { int, parseDecimal } from '@/core/format/number';
 import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
 import { addFood, daysStore, eatenKcal, getDay, removeFood, setJunk, type FoodEntry } from '@/state/days';
@@ -57,7 +57,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
       {last && (
         <div role="status" className="flex items-center justify-between gap-2 border border-ok bg-ok/10 px-3 py-2 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ok">
           <span className="min-w-0 truncate">
-            ✔ {last.label} · +{last.kcal} kcal
+            ✔ {last.label} · +{int(last.kcal)} kcal
           </span>
           <button
             type="button"
@@ -95,7 +95,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
                   {edit && mine ? '✘ ' : recent ? '↺ ' : ''}
                   {s.label}
                 </span>
-                <span className="text-[0.625rem] tabular-nums text-dim">{s.kcal} kcal</span>
+                <span className="text-[0.625rem] tabular-nums text-dim">{int(s.kcal)} kcal</span>
               </button>
             );
           })}
@@ -106,7 +106,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
 
       <section>
         <h3 className="mb-2 hud-caption">
-          Hoy · {eatenKcal(log)} kcal · {log.food.length} registro{log.food.length === 1 ? '' : 's'}
+          Hoy · {int(eatenKcal(log))} kcal · {log.food.length} registro{log.food.length === 1 ? '' : 's'}
         </h3>
         {targets && (
           <div className="mb-3">
@@ -139,7 +139,7 @@ function FoodRow({ f }: { f: FoodEntry }) {
         <span className="block truncate text-xs font-bold uppercase tracking-[0.08em]">{f.label ?? 'Sin nombre'}</span>
         {macroLine(f) && <span className="block text-[0.625rem] tabular-nums text-dim">{macroLine(f)}</span>}
       </span>
-      <span className="shrink-0 text-sm font-bold tabular-nums">{f.kcal}</span>
+      <span className="shrink-0 text-sm font-bold tabular-nums">{int(f.kcal)}</span>
       <button
         type="button"
         aria-pressed={junk}
@@ -228,7 +228,7 @@ function ManualForm({ onSaved }: { onSaved: (e: { id: string; label: string; kca
       </div>
       {fromMacros > 0 && (
         <p className={`text-[0.625rem] uppercase tracking-[0.15em] ${mismatch ? 'text-alert' : 'text-dim'}`}>
-          Según macros: {Math.round(fromMacros)} kcal{mismatch ? ' · no coincide con lo cargado' : kc === null ? ' · se usará este valor' : ''}
+          Según macros: {int(fromMacros)} kcal{mismatch ? ' · no coincide con lo cargado' : kc === null ? ' · se usará este valor' : ''}
         </p>
       )}
       <Toggle label="Chatarra" hint="Corta la racha de días limpios" on={junkOn} onChange={setJunkFlag} />

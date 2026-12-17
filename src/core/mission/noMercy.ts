@@ -1,3 +1,4 @@
+import { dec } from '@/core/format/number';
 /** Modo Sin piedad: el HUD sólo con números crudos y órdenes de una línea. */
 export interface NoMercyFacts {
   weighDue: boolean;
@@ -16,7 +17,7 @@ export interface NoMercyFacts {
   redKg: number;
 }
 
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 
 /** Órdenes en orden de urgencia. Vacío = día cumplido. */
 export function noMercyOrders(f: NoMercyFacts): string[] {

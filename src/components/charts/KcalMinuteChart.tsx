@@ -5,6 +5,7 @@ import type { TrackPoint } from '@/core/run/engine';
 import { groupMinutes, kcalPerMinute, kcalStats, type KcalBar } from '@/core/run/kcalMinutes';
 import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { useCrosshair } from './useCrosshair';
+import { dec } from '@/core/format/number';
 
 const H = 140;
 const M = { l: 28, r: 6, t: 12, b: 20 };
@@ -28,8 +29,8 @@ export function KcalMinuteChart({ points, kg, activeMs }: { points: readonly Tra
     <HudFrame label={`Kcal por ${g.size === 1 ? 'minuto' : `${g.size} min`}`} accent="ok">
       <div className="mb-2 flex items-start justify-between gap-2">
         <p className="text-xs uppercase leading-relaxed tracking-[0.12em] text-dim" data-kcalmin>
-          Prom. <span className="font-bold tabular-nums text-ink">{stats.avg.toFixed(1)}</span> kcal/min · pico{' '}
-          <span className="font-bold tabular-nums text-ok">{stats.peakKcal.toFixed(1)}</span> en el min {stats.peakMin + 1}
+          Prom. <span className="font-bold tabular-nums text-ink">{dec(stats.avg)}</span> kcal/min · pico{' '}
+          <span className="font-bold tabular-nums text-ok">{dec(stats.peakKcal)}</span> en el min {stats.peakMin + 1}
         </p>
         <button
           type="button"
@@ -123,7 +124,7 @@ function Plot({ bars, avg, width, partialLast }: { bars: readonly KcalBar[]; avg
         >
           <p className="hud-label mb-1">{minLabel(hb)}</p>
           <p className="text-sm font-bold tabular-nums text-ink">
-            {hb.kcal.toFixed(1)} <span className="text-[0.5625rem] font-normal text-dim">KCAL</span>
+            {dec(hb.kcal)} <span className="text-[0.5625rem] font-normal text-dim">KCAL</span>
           </p>
           {partial(ch.sel) ? <p className="text-[0.625rem] uppercase text-dim">Minuto parcial</p> : low(ch.sel) && <p className="text-[0.625rem] font-bold uppercase text-alert">Aflojaste</p>}
         </div>
@@ -147,7 +148,7 @@ function BarTable({ bars }: { bars: readonly KcalBar[] }) {
           {bars.map((b) => (
             <tr key={b.from} className="border-t border-line">
               <td className="py-1.5 text-dim">{minLabel(b)}</td>
-              <td className="py-1.5 text-right font-bold text-ink">{b.kcal.toFixed(1)}</td>
+              <td className="py-1.5 text-right font-bold text-ink">{dec(b.kcal)}</td>
             </tr>
           ))}
         </tbody>

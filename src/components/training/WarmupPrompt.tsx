@@ -6,6 +6,7 @@ import { useNow } from '@/core/time/useNow';
 import { routineStore, startRoutine } from '@/state/routine';
 import { showRoutine } from '@/state/sheets';
 import { workoutsStore } from '@/state/workouts';
+import { int } from '@/core/format/number';
 
 const IDS: readonly WarmupId[] = ['short', 'full'];
 
@@ -43,7 +44,7 @@ export function WarmupPrompt({ kg }: { kg: number }) {
         {IDS.map((id) => (
           <button key={id} type="button" disabled={!!session} onClick={() => start(id)} className="min-h-12 border border-active text-xs font-black uppercase tracking-[0.15em] text-active active:bg-active/15 disabled:opacity-30">
             {WARMUPS[id].label}
-            <span className="sr-only"> ({Math.round(buildTimeline(WARMUPS[id].steps).totalMs / 1000)} segundos, guiado)</span>
+            <span className="sr-only"> ({int(buildTimeline(WARMUPS[id].steps).totalMs / 1000)} segundos, guiado)</span>
           </button>
         ))}
       </div>

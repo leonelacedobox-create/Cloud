@@ -11,8 +11,9 @@ import { notify } from '@/state/notify';
 import { photosStore } from '@/state/photos';
 import { storageUsage } from '@/state/storage';
 import { weightAt, type WeightEntry } from '@/state/weights';
+import { dec } from '@/core/format/number';
 
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 const signed = (v: number) => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${n1(Math.abs(v))}`;
 const deltaTone = (v: number) => (v < -0.05 ? 'text-ok' : v > 0.05 ? 'text-alert' : 'text-dim');
 

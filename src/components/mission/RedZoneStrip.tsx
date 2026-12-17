@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react';
 import { redZoneText } from '@/core/mission/redZone';
 import { useMission, zoneOf } from '@/state/mission';
+import { dec } from '@/core/format/number';
 
 /**
  * Zona Roja: con el peso por encima de la curva ideal, franja fija bajo la barra de estado en todas las
@@ -26,7 +27,7 @@ export function RedZoneStrip() {
     <section aria-label={t.title} className="flex w-full shrink-0 items-center gap-2 border-b border-alert bg-alert/15 px-3 py-1.5 text-left text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-alert">
       <span aria-hidden className="size-2 shrink-0 animate-blink bg-alert" />
       <span className="shrink-0">{t.title}</span>
-      <span className="min-w-0 truncate font-semibold normal-case tracking-normal text-ink">+{z.kg.toFixed(2).replace('.', ',')} kg sobre la curva · ≈ {z.km.toFixed(1).replace('.', ',')} km</span>
+      <span className="min-w-0 truncate font-semibold normal-case tracking-normal text-ink">+{dec(z.kg, 2)} kg sobre la curva · ≈ {dec(z.km)} km</span>
       <span className="sr-only">. {t.body}</span>
     </section>
   );

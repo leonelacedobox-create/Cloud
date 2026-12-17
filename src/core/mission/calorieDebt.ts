@@ -43,4 +43,5 @@ export function calorieDebt(kcal: number, bodyKg: number, paceS: number | null):
   return { kcal: k, km, minutes: Math.ceil((km * pace) / 60), paceS: pace, ownPace: paceS !== null };
 }
 
-export const fmtPace = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+/** El mismo formato de ritmo que la carrera (antes había uno propio que mostraba «5:60» con 359,6 s). */
+export { fmtPace } from '@/core/run/format';

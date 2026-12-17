@@ -10,9 +10,10 @@ import { buzz } from '@/state/feedback';
 import { notify } from '@/state/notify';
 import { profileStore } from '@/state/profile';
 import { setSetting, settingsStore } from '@/state/settings';
+import { dec, int } from '@/core/format/number';
 
 const GOALS = STEP_GOALS.map((g) => ({ value: String(g) as `${StepGoal}`, label: `${g / 1000}k` }));
-const fmt = (n: number) => n.toLocaleString('es-AR');
+const fmt = int;
 
 /** Pasos del día: carga rápida o el total del podómetro. 10.000 cuentan como día entrenado. */
 export function StepsCard({ kg }: { kg: number }) {
@@ -59,7 +60,7 @@ export function StepsCard({ kg }: { kg: number }) {
         <div className={`bar-fill h-full ${goalHit ? 'bg-ok' : 'bg-active'}`} style={{ width: `${pct * 100}%` }} />
       </div>
       <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim" data-steps-info>
-        ≈ {stepsKm(steps, heightCm).toFixed(1)} km · ≈ {walkKcal(steps, act.km, kg, heightCm)} kcal caminando
+        ≈ {dec(stepsKm(steps, heightCm))} km · ≈ {walkKcal(steps, act.km, kg, heightCm)} kcal caminando
         {act.km > 0 ? ' (sin la carrera)' : ''} · <span className="text-dim">no suman al presupuesto</span>
       </p>
       <p className={`mt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${trained ? 'text-ok' : 'text-dim'}`}>

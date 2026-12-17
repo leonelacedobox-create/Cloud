@@ -1,4 +1,6 @@
 import type { DayKey } from '@/core/time/dates';
+import { dec } from '@/core/format/number';
+import { fmtPace } from '@/core/run/format';
 
 /** Forma del parche según la rama: peso, carrera, disciplina, fuerza, registro. */
 export type PatchCat = 'peso' | 'carrera' | 'disciplina' | 'fuerza' | 'registro';
@@ -60,12 +62,12 @@ export const PATCHES: readonly PatchDef[] = [
   { id: 'ok100', name: 'Cien días', cat: 'disciplina', glyph: 'C', how: '100 días cumplidos en total (no hace falta seguidos).' },
   { id: 'push100', name: 'Centurión', cat: 'fuerza', glyph: '100', how: '100 flexiones en un mismo día.' },
   { id: 'plank3', name: 'Tabla de acero', cat: 'fuerza', glyph: "3'", how: 'Una plancha de 3 minutos seguidos.' },
-  { id: 'reps5k', name: 'Cinco mil', cat: 'fuerza', glyph: '5000', how: '5000 repeticiones acumuladas (flexiones, abdominales y sentadillas).' },
+  { id: 'reps5k', name: 'Cinco mil', cat: 'fuerza', glyph: '5000', how: '5.000 repeticiones acumuladas (flexiones, abdominales y sentadillas).' },
   { id: 'test', name: 'Bajo prueba', cat: 'registro', glyph: 'VO₂', how: 'Completá una prueba de esfuerzo (1 km o Cooper).' },
   { id: 'photos8', name: 'Diario visual', cat: 'registro', glyph: '▣', how: 'Juntá 8 fotos de progreso.' },
 ];
 
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 const frac = (v: number, goal: number) => (goal <= 0 ? 1 : Math.min(1, Math.max(0, v / goal)));
 const localHour = (ts: number) => {
   const d = new Date(ts);
@@ -149,7 +151,7 @@ export function patches(i: PatchInput): PatchState[] {
     'pace6',
     firstDate(fast, (r) => r.avgPaceS! < 360),
     Number.isFinite(bestPace) ? frac(360, bestPace) : 0,
-    Number.isFinite(bestPace) ? `Tu mejor 5K+: ${Math.floor(bestPace / 60)}:${String(Math.round(bestPace % 60)).padStart(2, '0')} /km` : 'Sin salidas de 5 km todavía',
+    Number.isFinite(bestPace) ? `Tu mejor 5K+: ${fmtPace(bestPace)} /km` : 'Sin salidas de 5 km todavía',
   );
   const dawn = i.runs.filter((r) => hourOf(r.startedAt) < 7);
   put('dawn', crossDate(dawn, () => 1, 5).date, frac(dawn.length, 5), `${dawn.length} de 5 salidas`);

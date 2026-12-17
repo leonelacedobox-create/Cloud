@@ -1,8 +1,9 @@
 import { statusSummary } from '@/core/mission/statusCard';
 import type { MissionView } from '@/state/mission';
+import { dec, pct } from '@/core/format/number';
 
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
-const n2 = (v: number) => v.toFixed(2).replace('.', ',');
+const n1 = (v: number) => dec(v);
+const n2 = (v: number) => dec(v, 2);
 
 /** Tarjeta de estado: peso actual, cuánto falta y el ritmo semanal exigido. Lo primero que se lee. */
 export function StatusCard({ m }: { m: MissionView }) {
@@ -20,7 +21,7 @@ export function StatusCard({ m }: { m: MissionView }) {
       <div className="min-w-0 p-2.5">
         <p className="hud-label">Falta</p>
         <p className={`whitespace-nowrap text-[1.375rem] font-black tabular-nums leading-tight ${s.leftKg ? 'text-active' : 'text-ok'}`}>{s.leftKg ? n1(s.leftKg) : '✔'}</p>
-        <p className="text-[0.625rem] tabular-nums text-dim">{s.donePct}% hecho</p>
+        <p className="text-[0.625rem] tabular-nums text-dim">{pct(s.donePct)} hecho</p>
       </div>
       <div className="min-w-0 p-2.5">
         <p className="hud-label">Exigido</p>

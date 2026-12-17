@@ -3,6 +3,7 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { IconClose } from '@/components/icons/Icons';
 import { fmtDay } from '@/core/time/dates';
 import { deleteWeight, type WeightEntry } from '@/state/weights';
+import { dec } from '@/core/format/number';
 
 export const WEIGHT_PAGE = 30;
 
@@ -31,13 +32,13 @@ export function WeightLog({ entries }: { entries: readonly WeightEntry[] }) {
         {rows.map(({ e, delta }) => (
           <li key={e.date} className="flex items-center gap-3 border-b border-line py-2 last:border-b-0">
             <span className="w-24 text-[0.6875rem] tracking-[0.1em] text-dim">{fmtDay(e.date)}</span>
-            <span className="flex-1 text-base font-bold tabular-nums">{e.kg.toFixed(1)}</span>
+            <span className="flex-1 text-base font-bold tabular-nums">{dec(e.kg)}</span>
             <span
               className={`w-16 text-right text-xs tabular-nums ${
                 delta === null ? 'text-dim' : delta > 0 ? 'text-alert' : delta < 0 ? 'text-ok' : 'text-dim'
               }`}
             >
-              {delta === null ? '—' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${Math.abs(delta).toFixed(1)}`}
+              {delta === null ? '—' : `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${dec(Math.abs(delta))}`}
             </span>
             <button
               type="button"

@@ -96,6 +96,11 @@ src/
   C2 v0.0.83 quedan las de los últimos 3 días y la última de cada semana durante 4 semanas (`autoRetain`); si el día
   cambia con la app abierta, al volver a ella (o cada 30 min) se guarda la del día nuevo; *Guardar copia ahora* pisa la
   de hoy; las copias con huella rota se marcan *Dañada*, y sin IndexedDB se avisa que el .json es la única red.
+- **Unidades consistentes** (C2 v0.0.92): todo número que se ve sale de `src/core/format/number.ts` y usa la norma
+  argentina igual en todos los navegadores: coma decimal y punto de miles (`dec` 6,01 km · `int` 2.600 kcal · `num` 21,5
+  sin ceros de relleno · `pct` 58 % con espacio fijo · `hm` 7:30 h), con el signo menos tipográfico «−». Antes convivían
+  «2,50 L» y «2.50 L» en la misma pantalla y «7.597 KCAL ≈ 82.4 KM» usaba el punto para las dos cosas. Los ritmos y horas
+  redondean antes de partir: ya no aparece «5:60» ni «7:60 h». `toFixed` queda solo para datos, SVG y coordenadas GPS.
 - **Accesibilidad táctil** (C2 v0.0.91): todo botón, campo y selector mide al menos 44 × 44 px (antes había de 32–40 px),
   auditado en todas las pantallas, las hojas (comida, fuerza, HIIT, descanso, pesaje, carrera manual, avisos), el detalle
   de carrera y la carrera en vivo, a 320 y 390 px. El calendario de disciplina es una grilla con una sola parada de

@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { KV } from '@/components/ui/KV';
 import { SEVERITY_TEXT, SEVERITY_TONE, minRealisticDays, type DeficitPlan } from '@/core/mission/deficit';
+import { dec, int } from '@/core/format/number';
 
 const TONE_TEXT = { ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
 
@@ -18,13 +19,13 @@ export function PlanPanel({ plan, currentKg, targetKg, compact = false }: Props)
   const content = (
     <>
       <dl>
-        <KV k="A eliminar" v={`${plan.kgToLose.toFixed(1)} KG`} />
+        <KV k="A eliminar" v={`${dec(plan.kgToLose)} KG`} />
         <KV k="Días restantes" v={plan.daysLeft} />
-        <KV k="Ritmo exigido" v={fin(plan.kgPerWeek) ? `${plan.kgPerWeek.toFixed(2)} KG/SEM` : '∞'} tone={TONE_TEXT[tone]} />
-        <KV k="% corporal/sem" v={fin(plan.pctPerWeek) ? `${plan.pctPerWeek.toFixed(2)} %` : '∞'} tone={TONE_TEXT[tone]} />
+        <KV k="Ritmo exigido" v={fin(plan.kgPerWeek) ? `${dec(plan.kgPerWeek, 2)} KG/SEM` : '∞'} tone={TONE_TEXT[tone]} />
+        <KV k="% corporal/sem" v={fin(plan.pctPerWeek) ? `${dec(plan.pctPerWeek, 2)} %` : '∞'} tone={TONE_TEXT[tone]} />
         <KV
           k="Déficit diario"
-          v={fin(plan.dailyDeficitKcal) ? `${Math.round(plan.dailyDeficitKcal)} KCAL` : '∞'}
+          v={fin(plan.dailyDeficitKcal) ? `${int(plan.dailyDeficitKcal)} KCAL` : '∞'}
           tone={TONE_TEXT[tone]}
         />
         <KV k="Clasificación" v={plan.severity.toUpperCase()} tone={TONE_TEXT[tone]} />

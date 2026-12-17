@@ -18,6 +18,7 @@ import type { RunRecord } from '@/core/run/record';
 import { useStore } from '@/core/storage/persisted';
 import { runsStore } from '@/state/runs';
 import { setSetting, settingsStore } from '@/state/settings';
+import { dec } from '@/core/format/number';
 
 const TONE = { ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
 const fmtDate = (d: string) => `${d.slice(8)}/${d.slice(5, 7)}`;
@@ -52,12 +53,12 @@ export function TestPicker() {
         <div>
           <dt>Última</dt>
           <dd className="text-base font-bold normal-case tracking-normal text-ink tabular-nums">{last ? testMark(last) : '—'}</dd>
-          {last && <dd>{fmtDate(last.date)} · VO₂ {last.vo2.toFixed(0)}</dd>}
+          {last && <dd>{fmtDate(last.date)} · VO₂ {dec(last.vo2, 0)}</dd>}
         </div>
         <div>
           <dt>Mejor</dt>
           <dd className="text-base font-bold normal-case tracking-normal text-ok tabular-nums">{best ? testMark(best) : '—'}</dd>
-          {best && <dd>{fmtDate(best.date)} · VO₂ {best.vo2.toFixed(0)}</dd>}
+          {best && <dd>{fmtDate(best.date)} · VO₂ {dec(best.vo2, 0)}</dd>}
         </div>
       </dl>
       <p className={`mt-2 text-[0.625rem] font-bold uppercase tracking-[0.12em] ${since === null || since >= TEST_EVERY_DAYS ? 'text-alert' : 'text-dim'}`}>
@@ -93,7 +94,7 @@ export function TestResultCard({ run, runs }: { run: RunRecord; runs: readonly R
         </div>
         <div className="text-right">
           <p className="hud-label">VO₂máx estimado</p>
-          <p className={`text-3xl font-bold tabular-nums ${TONE[BAND_TONE[band]]}`}>{t.vo2.toFixed(0)}</p>
+          <p className={`text-3xl font-bold tabular-nums ${TONE[BAND_TONE[band]]}`}>{dec(t.vo2, 0)}</p>
           <p className={`text-[0.625rem] font-bold uppercase tracking-[0.12em] ${TONE[BAND_TONE[band]]}`}>{BAND_LABEL[band]}</p>
         </div>
       </div>
@@ -111,7 +112,7 @@ function Versus({ t, prev }: { t: TestResult; prev: TestResult | undefined }) {
   return (
     <p className={`mt-3 text-xs font-bold uppercase tracking-[0.1em] ${better ? 'text-ok' : d.gain === 0 ? 'text-active' : 'text-alert'}`} data-test-delta={d.gain}>
       {d.gain === 0 ? 'Igual que la anterior' : `${txt} que la anterior`} ({d.days === 0 ? 'hoy mismo' : d.days === 1 ? '1 día' : `${d.days} días`}) · VO₂ {d.vo2 >= 0 ? '+' : ''}
-      {d.vo2.toFixed(1)}
+      {dec(d.vo2)}
       {better ? '. Progreso medido.' : d.gain === 0 ? '. Estancado.' : '. Retroceso: revisá sueño y carga.'}
     </p>
   );

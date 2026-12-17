@@ -9,11 +9,12 @@ import { Toggle } from '@/components/ui/Toggle';
 import { useReadable } from '@/core/store/store';
 import { setSetting, settingsStore } from '@/state/settings';
 import { scaleStore, visionStore } from '@/state/theme';
+import { pct } from '@/core/format/number';
 
 /** Colores de estado: iguales en todos los temas (se muestran para que se vea que no cambian). */
 const STATE = ['var(--color-alert)', 'var(--color-ok)', 'var(--color-active)'];
 
-const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: `${v}%` }));
+const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: pct(v) }));
 
 /** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
@@ -31,7 +32,7 @@ export function ThemePanel() {
       <Segmented full label="Escala de interfaz" value={String(uiScale) as `${UiScale}`} options={SCALES} onChange={(v) => setSetting('uiScale', Number(v) as UiScale)} />
       <p className="mb-3 mt-1 text-xs uppercase tracking-[0.12em] text-dim">
         Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.
-        {capped && <span className="text-active"> En esta pantalla se aplica {effective}% para que nada se corte.</span>}
+        {capped && <span className="text-active"> En esta pantalla se aplica {pct(effective)} para que nada se corte.</span>}
       </p>
       <p className="mb-1 hud-label">Letra</p>
       <Segmented full label="Tamaño de letra" value={textSize} options={TEXT_SIZES} onChange={(v) => setSetting('textSize', v)} />

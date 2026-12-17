@@ -1,3 +1,4 @@
+import { dec } from '@/core/format/number';
 export type GoalType = 'distance' | 'time' | 'kcal';
 
 export interface Goal {
@@ -46,5 +47,5 @@ export function goalProgress(g: Goal, distanceM: number, elapsedMs: number, kcal
 
 export function fmtGoal(g: Goal): string {
   const v = goalToUser(g);
-  return `${g.type === 'distance' ? v.toFixed(v % 1 ? 1 : 0) : Math.round(v)} ${GOAL_UNIT[g.type]}`;
+  return `${g.type === 'distance' ? dec(v, v % 1 ? 1 : 0) : Math.round(v)} ${GOAL_UNIT[g.type]}`;
 }

@@ -26,7 +26,7 @@ describe('eventos', () => {
   });
   it('día cerrado fallado y racha', () => {
     const e = diffEvents(base, { ...base, closedDay: '2026-12-16', closedStatus: 'fail', closedReasons: ['No entrenaste'], closedPenaltyKm: 3, streak: 0 });
-    expect(e).toEqual([{ tone: 'alert', title: 'Ayer fallaste', body: 'No entrenaste · +3.0 km de deuda', key: 'closed' }]);
+    expect(e).toEqual([{ tone: 'alert', title: 'Ayer fallaste', body: 'No entrenaste · +3,0 km de deuda', key: 'closed' }]);
     const ok = diffEvents(base, { ...base, closedDay: '2026-12-16', streak: 7 });
     expect(ok.map((x) => x.title)).toEqual(['Ayer: cumplido', 'Racha de 7 días']);
   });

@@ -1,4 +1,5 @@
 import { hydration } from './hydration';
+import { dec, int } from '@/core/format/number';
 
 export type Light = 'green' | 'amber' | 'red';
 
@@ -27,7 +28,7 @@ export function deficitLight(eaten: number, foodEntries: number, available: numb
 
 /** Movimiento: verde si ya entrenó, ámbar si hizo algo o todavía hay tiempo, rojo de noche sin nada. */
 export function moveLight(trained: boolean, km: number, minutes: number, now: Date): LightInfo {
-  const kmTxt = km >= 0.05 ? `${km.toFixed(1).replace('.', ',')} km` : minutes >= 1 ? `${Math.round(minutes)} min` : '0 km';
+  const kmTxt = km >= 0.05 ? `${dec(km)} km` : minutes >= 1 ? `${int(minutes)} min` : '0 km';
   if (trained) return { light: 'green', value: kmTxt === '0 km' ? '✔' : kmTxt, hint: 'Entrenamiento cumplido' };
   if (km > 0 || minutes > 0) return { light: 'amber', value: kmTxt, hint: 'Insuficiente: ≥1 km o 15 min' };
   return now.getHours() >= MOVE_LATE_H ? { light: 'red', value: '0 km', hint: 'Sin entrenar y se va el día' } : { light: 'amber', value: '0 km', hint: 'Pendiente' };
@@ -36,7 +37,7 @@ export function moveLight(trained: boolean, km: number, minutes: number, now: Da
 /** Agua: verde con el objetivo, rojo si vas atrasado según la hora, ámbar en camino. */
 export function waterLight(ml: number, goalMl: number, now: Date): LightInfo {
   const h = hydration(ml, goalMl, now);
-  const value = `${(ml / 1000).toFixed(1).replace('.', ',')}/${(goalMl / 1000).toFixed(1).replace('.', ',')} L`;
+  const value = `${dec(ml / 1000)}/${dec(goalMl / 1000)} L`;
   if (h.status === 'done') return { light: 'green', value, hint: 'Objetivo cumplido' };
   if (h.status === 'behind') return { light: 'red', value, hint: `Atrasado ${h.deficit} ml` };
   return { light: 'amber', value, hint: 'En camino' };

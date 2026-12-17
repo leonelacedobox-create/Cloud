@@ -6,8 +6,9 @@ import { settingsStore } from '@/state/settings';
 import { openWeigh } from '@/state/sheets';
 import { useWeighStatus } from '@/state/weighIn';
 import { latestEntry, weightsStore } from '@/state/weights';
+import { dec } from '@/core/format/number';
 
-const kg = (v: number) => v.toFixed(1).replace('.', ',');
+const kg = (v: number) => dec(v);
 
 /** Cuenta regresiva al próximo pesaje: ámbar si falta, rojo si se venció, verde si hoy ya está. */
 export function WeighCountdownCard() {

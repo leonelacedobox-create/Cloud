@@ -14,6 +14,7 @@ import { adjustTarget, bestSet, isNewBest, setProgress, type SetProgress } from 
 import { fmtDay } from '@/core/time/dates';
 import { INTENSITY, intensityPlan, type Intensity } from '@/core/training/intensity';
 import { daysStore, intensityOf } from '@/state/days';
+import { int } from '@/core/format/number';
 
 interface Props {
   open: boolean;
@@ -54,7 +55,7 @@ function Console({ kg }: { kg: number }) {
       if (!prog.complete && prog.hit + (amount >= t.reps ? 1 : 0) >= t.sets)
         notify({ tone: 'ok', title: `Plan cumplido: ${def.label}`, body: `${t.sets} × ${t.reps}${unit}. Siguiente ejercicio.` });
       if (day.eq < STRENGTH_MIN_EQ && after >= STRENGTH_MIN_EQ)
-        notify({ tone: 'ok', title: 'Fuerza: día entrenado', body: `${Math.round(after)} reps equivalentes. Cuenta para la racha.` });
+        notify({ tone: 'ok', title: 'Fuerza: día entrenado', body: `${int(after)} reps equivalentes. Cuenta para la racha.` });
     }
   };
 
@@ -85,7 +86,7 @@ function Console({ kg }: { kg: number }) {
         <div className="mb-2 flex items-baseline justify-between">
           <h3 className="hud-caption">Hoy · {day.sets} series</h3>
           <span className={`text-[0.625rem] font-bold uppercase tracking-[0.15em] ${day.valid ? 'text-ok' : 'text-active'}`}>
-            {Math.round(day.eq)}/{STRENGTH_MIN_EQ} eq · +{Math.round(day.kcal)} kcal
+            {int(day.eq)}/{STRENGTH_MIN_EQ} eq · +{int(day.kcal)} kcal
           </span>
         </div>
         <TodaySets sets={sets.filter((s) => s.date === today)} />
@@ -213,7 +214,7 @@ function TodaySets({ sets }: { sets: readonly StrengthSet[] }) {
         <li key={s.id} className="flex min-h-11 items-center gap-3 border-b border-line py-1 last:border-b-0">
           <span className="flex-1 text-xs font-bold uppercase tracking-[0.1em]">{EXERCISES[s.ex].label}</span>
           <span className="text-sm font-bold tabular-nums">{EXERCISES[s.ex].mode === 'time' ? fmtDuration(s.amount * 1000) : `${s.amount} reps`}</span>
-          <span className="w-16 text-right text-[0.625rem] tabular-nums text-dim">+{Math.round(s.kcal)} kcal</span>
+          <span className="w-16 text-right text-[0.625rem] tabular-nums text-dim">+{int(s.kcal)} kcal</span>
           <button
             type="button"
             aria-label={armed === s.id ? 'Confirmar borrado' : 'Borrar serie'}

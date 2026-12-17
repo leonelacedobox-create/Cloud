@@ -8,6 +8,7 @@ import { predictArrival } from '@/core/mission/predict';
 import type { TrajectoryInput } from '@/core/mission/trajectory';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { LineKey } from './LineKey';
+import { dec } from '@/core/format/number';
 
 const H = 184;
 const M = { l: 34, r: 10, t: 16, b: 22 };
@@ -18,10 +19,10 @@ const RANGES = [
   { value: 'recent', label: '30 días' },
 ] as const;
 
-const kgTxt = (v: number) => v.toFixed(1);
+const kgTxt = (v: number) => dec(v);
 const devTxt = (d: number) => {
   const r = Math.round(d * 10) / 10;
-  return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${Math.abs(r).toFixed(1)} kg`;
+  return `${r > 0 ? '+' : r < 0 ? '−' : '±'}${dec(Math.abs(r))} kg`;
 };
 const shortDay = (k: string) => fmtDay(k).slice(0, 5);
 
@@ -193,7 +194,7 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
           <g key={v}>
             <line x1={M.l} x2={width - right} y1={y(v)} y2={y(v)} stroke="var(--color-line)" strokeWidth={1} />
             <text x={M.l - 6} y={y(v) + 3} textAnchor="end" fontSize={9} fill="var(--color-dim)">
-              {v % 1 ? v.toFixed(1) : v}
+              {v % 1 ? dec(v) : v}
             </text>
           </g>
         ))}

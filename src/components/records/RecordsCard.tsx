@@ -5,6 +5,7 @@ import { dayKey, fmtDay } from '@/core/time/dates';
 import { runsStore } from '@/state/runs';
 import { weightsStore } from '@/state/weights';
 import { PR_LABEL, prValue } from './prText';
+import { dec } from '@/core/format/number';
 
 const ORDER: RunRecordKind[] = ['best1k', 'best5k', 'longest', 'bestPace'];
 
@@ -39,7 +40,7 @@ export function RecordsCard({ onOpen }: { onOpen: (runId: string) => void }) {
             <p className="hud-label">Mejor semana · pérdida</p>
             <p className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">{week ? `${fmtDay(week.from)} → ${fmtDay(week.to)}` : 'Pesate cada semana'}</p>
           </div>
-          <p className={`text-2xl font-bold tabular-nums ${week ? 'text-ok' : 'text-dim'}`}>{week ? `−${week.kg.toFixed(1)} kg` : '—'}</p>
+          <p className={`text-2xl font-bold tabular-nums ${week ? 'text-ok' : 'text-dim'}`}>{week ? `−${dec(week.kg)} kg` : '—'}</p>
         </div>
       </div>
     </HudFrame>

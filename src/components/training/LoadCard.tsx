@@ -1,6 +1,7 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { LEVEL_TEXT, NO_REST_DAYS, RATIO, type LoadLevel } from '@/core/training/load';
 import { useLoadStatus } from '@/state/load';
+import { dec } from '@/core/format/number';
 
 const TONE: Record<LoadLevel, string> = { building: 'text-dim', low: 'text-active', ok: 'text-ok', caution: 'text-active', overload: 'text-alert' };
 const ACCENT = { building: 'line', low: 'active', ok: 'ok', caution: 'active', overload: 'alert' } as const;
@@ -15,7 +16,7 @@ export function LoadCard() {
       <div className="flex items-end justify-between gap-3" data-load={st.level}>
         <div>
           <span className="hud-label">Aguda / crónica</span>
-          <p className={`text-4xl font-black leading-none tabular-nums ${TONE[st.level]}`}>{st.ratio === null ? '—' : st.ratio.toFixed(2)}</p>
+          <p className={`text-4xl font-black leading-none tabular-nums ${TONE[st.level]}`}>{st.ratio === null ? '—' : dec(st.ratio, 2)}</p>
         </div>
         <p className={`max-w-[60%] text-right text-[0.6875rem] font-bold uppercase leading-snug tracking-[0.08em] ${TONE[st.level]}`}>{LEVEL_TEXT[st.level]}</p>
       </div>
@@ -26,7 +27,7 @@ export function LoadCard() {
         aria-valuemin={0}
         aria-valuemax={MAX}
         aria-valuenow={st.ratio ?? 0}
-        aria-valuetext={st.ratio === null ? 'sin datos' : `${st.ratio.toFixed(2)}: ${LEVEL_TEXT[st.level]}`}
+        aria-valuetext={st.ratio === null ? 'sin datos' : `${dec(st.ratio, 2)}: ${LEVEL_TEXT[st.level]}`}
       >
         <div className="absolute inset-y-0 left-0 bg-line" style={{ width: pct(RATIO.low) }} />
         <div className="absolute inset-y-0 bg-ok/40" style={{ left: pct(RATIO.low), width: `calc(${pct(RATIO.caution)} - ${pct(RATIO.low)})` }} />

@@ -16,7 +16,7 @@ describe('missionMessage', () => {
   it('atrasado → rojo con kg exactos', () => {
     const m = missionMessage({ ...base, deviationKg: 0.44 });
     expect(m.tone).toBe('alert');
-    expect(m.text).toBe('Vas atrasado 0.4 kg respecto al ritmo ideal. Salí a quemarlo.');
+    expect(m.text).toBe('Vas atrasado 0,4 kg respecto al ritmo ideal. Salí a quemarlo.');
   });
   it('variante con km equivalentes', () => {
     const m = missionMessage({ ...base, deviationKg: 1, daySeed: 1 });
@@ -41,8 +41,8 @@ describe('frases propias en el banner', () => {
     const bank = { behind: ['{kg} kg arriba. {km} km. {kg} kg no se van solos.'], ahead: ['Ventaja {kg}.'], on: ['Exacto.'] };
     const m = missionMessage({ ...base, deviationKg: 1.25, currentKg: 90 }, bank);
     expect(m.code).toBe('BEHIND');
-    expect(m.text).toBe(`1.3 kg arriba. ${Math.round((1.25 * 7700) / (90 * 1.036))} km. 1.3 kg no se van solos.`);
-    expect(missionMessage({ ...base, deviationKg: -0.5 }, bank).text).toBe('Ventaja 0.5.');
+    expect(m.text).toBe(`1,3 kg arriba. ${Math.round((1.25 * 7700) / (90 * 1.036))} km. 1,3 kg no se van solos.`);
+    expect(missionMessage({ ...base, deviationKg: -0.5 }, bank).text).toBe('Ventaja 0,5.');
     expect(missionMessage({ ...base, deviationKg: 0 }, bank).text).toBe('Exacto.');
   });
 });

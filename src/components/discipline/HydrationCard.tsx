@@ -8,8 +8,9 @@ import { addWater, daysStore, getDay } from '@/state/days';
 import { notify } from '@/state/notify';
 import { weightAt, weightsStore } from '@/state/weights';
 import { Tick } from '@/components/ui/Tick';
+import { dec, int } from '@/core/format/number';
 
-const L = (ml: number) => (ml / 1000).toFixed(2);
+const L = (ml: number) => dec(ml / 1000, 2);
 
 /** Hidratación: vasos de 250 ml en azul, el atraso según la hora en celeste. */
 export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
@@ -84,8 +85,8 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
         {h.status === 'done'
           ? '✔ Objetivo de agua cumplido.'
           : h.status === 'behind'
-            ? `⚠ Atraso: ${h.deficit} ml. Tomá ahora, no a la noche.`
-            : `Faltan ${h.remaining} ml.`}
+            ? `⚠ Atraso: ${int(h.deficit)} ml. Tomá ahora, no a la noche.`
+            : `Faltan ${int(h.remaining)} ml.`}
       </p>
 
       <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">

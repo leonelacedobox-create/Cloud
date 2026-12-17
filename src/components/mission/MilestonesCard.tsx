@@ -6,8 +6,9 @@ import { fmtDay } from '@/core/time/dates';
 import { missionStartDay } from '@/state/ledger';
 import type { MissionView } from '@/state/mission';
 import { setSetting, settingsStore } from '@/state/settings';
+import { dec } from '@/core/format/number';
 
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 const STEPS = [
   { value: '2', label: '2 kg' },
   { value: '3', label: '3 kg' },

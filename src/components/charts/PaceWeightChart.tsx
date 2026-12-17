@@ -9,6 +9,7 @@ import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
 import { LineKey } from './LineKey';
 import { useKeepOnBlur } from './useCrosshair';
+import { dec } from '@/core/format/number';
 
 const H = 200;
 const M = { l: 38, r: 14, t: 14, b: 30 };
@@ -21,25 +22,25 @@ function Summary({ v }: { v: PWVerdict }) {
   if (v.kind === 'weak')
     return (
       <p className="mb-2 text-xs uppercase tracking-[0.12em] text-dim">
-        Sin relación clara todavía <span className="text-dim">(r = {v.fit.r.toFixed(2)})</span>
+        Sin relación clara todavía <span className="text-dim">(r = {dec(v.fit.r, 2)})</span>
       </p>
     );
   if (v.kind === 'slower')
     return (
       <p className="mb-2 text-xs uppercase leading-relaxed tracking-[0.12em] text-alert">
-        ▲ Más liviano, más lento: +{v.sPerKg.toFixed(1)} s/km por kg. Señal de déficit excesivo o fatiga: revisá sueño y proteína.
+        ▲ Más liviano, más lento: +{dec(v.sPerKg)} s/km por kg. Señal de déficit excesivo o fatiga: revisá sueño y proteína.
       </p>
     );
   return (
     <p className="mb-2 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
-      Cada kg menos ≈ <span className="font-bold text-ok">{v.sPerKg.toFixed(1)} s/km más rápido</span>
+      Cada kg menos ≈ <span className="font-bold text-ok">{dec(v.sPerKg)} s/km más rápido</span>
       {v.atTarget !== null && (
         <>
           {' '}
           · En la meta: <span className="font-bold tabular-nums text-ink">{fmtPace(v.atTarget)}/km</span>
         </>
       )}
-      <span className="block text-[0.5625rem] text-dim">r = {v.fit.r.toFixed(2)} · n = {v.fit.n} · correlación: entrenar también te hace más rápido</span>
+      <span className="block text-[0.5625rem] text-dim">r = {dec(v.fit.r, 2)} · n = {v.fit.n} · correlación: entrenar también te hace más rápido</span>
     </p>
   );
 }
@@ -147,7 +148,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
         ))}
         {xt.map((t) => (
           <text key={t} x={x(t)} y={H - M.b + 13} textAnchor="middle" fontSize={9} fill="var(--color-dim)">
-            {t % 1 ? t.toFixed(1) : t}
+            {t % 1 ? dec(t) : t}
           </text>
         ))}
         <text x={width - M.r} y={H - 3} textAnchor="end" fontSize={8} fill="var(--color-dim)" letterSpacing="0.15em">
@@ -214,7 +215,7 @@ function Tip({ p, x, width, onOpen }: { p: PWPoint; x: number; width: number; on
         <span className="ml-1 text-[0.5625rem] font-normal text-dim">/KM</span>
       </p>
       <p className="text-[0.625rem] tabular-nums text-dim">
-        {p.kg.toFixed(1)} kg · {p.km.toFixed(1)} km
+        {dec(p.kg)} kg · {dec(p.km)} km
       </p>
       <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.id)} className="mt-1 text-[0.5625rem] font-bold uppercase tracking-[0.15em] text-active">
         Ver carrera ›
@@ -240,8 +241,8 @@ function PWTable({ points, onOpen }: { points: readonly PWPoint[]; onOpen: (id: 
           {[...points].reverse().map((p) => (
             <tr key={p.id} className="border-t border-line" onClick={() => onOpen(p.id)}>
               <td className="py-1.5 text-dim">{fmtDay(p.day)}</td>
-              <td className="py-1.5 text-right text-ink">{p.kg.toFixed(1)}</td>
-              <td className="py-1.5 text-right text-dim">{p.km.toFixed(1)}</td>
+              <td className="py-1.5 text-right text-ink">{dec(p.kg)}</td>
+              <td className="py-1.5 text-right text-dim">{dec(p.km)}</td>
               <td className="py-1.5 text-right font-bold text-ink">{fmtPace(p.paceS)}</td>
             </tr>
           ))}

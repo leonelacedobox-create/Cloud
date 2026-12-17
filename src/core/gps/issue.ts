@@ -1,3 +1,4 @@
+import { dec, int } from '@/core/format/number';
 /**
  * Diagnóstico de un GPS que no anda: por qué y qué tocar, según el estado de la escucha, el permiso del navegador y la
  * plataforma. Puro: lo usan la tarjeta de señal antes de largar y la franja de la vista en carrera.
@@ -90,7 +91,7 @@ export function gpsIssue(i: IssueInput): GpsIssue | null {
     return null;
   }
   if (i.acc !== null && i.acc >= APPROX_M && i.ageS !== null && i.ageS <= LOST_S)
-    return { code: 'approx', title: `Ubicación aproximada · ±${i.acc >= 1000 ? `${(i.acc / 1000).toFixed(1)} km` : `${Math.round(i.acc)} m`}`, steps: [PRECISE[p], 'Con ubicación aproximada la distancia no se puede medir.'], retry: true };
+    return { code: 'approx', title: `Ubicación aproximada · ±${i.acc >= 1000 ? `${dec(i.acc / 1000)} km` : `${int(i.acc)} m`}`, steps: [PRECISE[p], 'Con ubicación aproximada la distancia no se puede medir.'], retry: true };
   if (i.ageS === null && i.searchingS !== null && i.searchingS >= NO_FIX_S)
     return {
       code: 'no-fix',

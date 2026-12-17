@@ -4,12 +4,13 @@ import { WHTR_HIGH, WHTR_LOW, WHTR_TARGET, WHTR_TEXT, whtr, whtrProgress } from 
 import { useStore } from '@/core/storage/persisted';
 import { measuresStore } from '@/state/measures';
 import { profileStore } from '@/state/profile';
+import { dec } from '@/core/format/number';
 
 const MIN = 0.35;
 const MAX = 0.75;
 const pos = (r: number) => `${((Math.min(MAX, Math.max(MIN, r)) - MIN) / (MAX - MIN)) * 100}%`;
-const n3 = (v: number) => v.toFixed(3).replace('.', ',');
-const cm = (v: number) => v.toFixed(1).replace('.', ',');
+const n3 = (v: number) => dec(v, 3);
+const cm = (v: number) => dec(v);
 const TONE = { low: 'line', healthy: 'ok', risk: 'active', high: 'alert' } as const;
 const COLOR = { line: 'text-dim', ok: 'text-ok', active: 'text-active', alert: 'text-alert' } as const;
 

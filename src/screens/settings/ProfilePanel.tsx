@@ -3,6 +3,7 @@ import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { KV } from '@/components/ui/KV';
 import { resetAllStores, useStore } from '@/core/storage/persisted';
 import { profileStore, resetProfile } from '@/state/profile';
+import { dec } from '@/core/format/number';
 
 export function ProfilePanel() {
   const profile = useStore(profileStore);
@@ -11,8 +12,8 @@ export function ProfilePanel() {
     <HudFrame label="Perfil de misión" accent={profile ? 'active' : 'line'}>
       {profile ? (
         <dl className="mb-4">
-          <KV k="Peso inicial" v={`${profile.startWeight.toFixed(1)} KG`} />
-          <KV k="Objetivo" v={`${profile.targetWeight.toFixed(1)} KG`} tone="text-ok" />
+          <KV k="Peso inicial" v={`${dec(profile.startWeight)} KG`} />
+          <KV k="Objetivo" v={`${dec(profile.targetWeight)} KG`} tone="text-ok" />
           <KV k="Fecha límite" v={profile.deadline.split('-').reverse().join('/')} />
         </dl>
       ) : (

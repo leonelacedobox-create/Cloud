@@ -6,6 +6,7 @@ import { READINESS_TONE, readinessText } from '@/core/gps/readiness';
 import { PERM_LABEL } from '@/core/gps/issue';
 import { gpsStore, issueOf, readinessOf, type GpsStatus } from '@/state/gps';
 import { GpsIssueBox } from './GpsIssueBox';
+import { int } from '@/core/format/number';
 
 const LABEL: Record<GpsStatus, string> = {
   off: 'GPS apagado',
@@ -61,7 +62,7 @@ export function GpsSignal() {
       </div>
       <div className="mb-3 flex items-end justify-between gap-3 border-b border-line pb-3" role="status" aria-live="polite" aria-atomic="true">
         <p className={`font-mono text-5xl font-bold leading-none tabular-nums ${rCls}`}>
-          {g.last ? `±${Math.round(g.last.acc)}` : '—'}
+          {g.last ? `±${int(g.last.acc)}` : '—'}
           {g.last && <span className="ml-1 text-base">m</span>}
         </p>
         <p data-ready={ready} className={`min-w-0 text-right text-xs font-bold uppercase leading-snug tracking-[0.12em] ${rCls}`}>

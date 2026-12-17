@@ -4,6 +4,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { CAT_LABEL, CAT_ORDER, type PatchCat, type PatchState } from '@/core/mission/patches';
 import { fmtDay } from '@/core/time/dates';
 import { usePatches } from '@/state/patches';
+import { pct } from '@/core/format/number';
 
 /** Contorno de cada rama (viewBox 0 0 64 64). */
 const SHAPE: Record<PatchCat, string> = {
@@ -108,7 +109,7 @@ export function PatchesCard() {
                   <div className="h-full bg-active" style={{ width: `${Math.round(cur.progress * 100)}%` }} />
                 </div>
                 <p className="mt-2 text-xs font-bold uppercase tracking-[0.15em] text-active">
-                  {Math.round(cur.progress * 100)} % · {cur.left}
+                  {pct(cur.progress * 100)} · {cur.left}
                 </p>
               </div>
             )}

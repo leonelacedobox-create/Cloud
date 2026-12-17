@@ -2,8 +2,9 @@ import { HudFrame } from '@/components/hud/HudFrame';
 import { VERDICT_TEXT, weekCompare, type WeekAvg } from '@/core/mission/weekCompare';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import type { MissionView } from '@/state/mission';
+import { dec } from '@/core/format/number';
 
-const kg = (v: number) => v.toFixed(2).replace('.', ',');
+const kg = (v: number) => dec(v, 2);
 const TONE = { advance: 'ok', stalled: 'active', regress: 'alert' } as const;
 const COLOR = { ok: 'text-ok', active: 'text-active', alert: 'text-alert', line: 'text-dim' } as const;
 

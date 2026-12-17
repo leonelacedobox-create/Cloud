@@ -7,13 +7,14 @@ import { fmtDay } from '@/core/time/dates';
 import { galleryStore } from '@/state/gallery';
 import { photosStore } from '@/state/photos';
 import { weightAt, type WeightEntry } from '@/state/weights';
+import { dec } from '@/core/format/number';
 
 type Mode = 'slide' | 'fade';
 const MODES = [
   { value: 'slide', label: 'Corte' },
   { value: 'fade', label: 'Fundido' },
 ] as const;
-const n1 = (v: number) => v.toFixed(1).replace('.', ',');
+const n1 = (v: number) => dec(v);
 const signed = (v: number) => `${v > 0.05 ? '+' : v < -0.05 ? '−' : '±'}${n1(Math.abs(v))}`;
 const clamp = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
 

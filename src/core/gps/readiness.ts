@@ -1,3 +1,4 @@
+import { int } from '@/core/format/number';
 /**
  * ¿Se puede largar? La precisión de UNA lectura no alcanza: el primer fix suele venir de antenas o wifi y miente.
  * Se exige una racha de lecturas buenas seguidas y que la última sea fresca.
@@ -46,7 +47,7 @@ export function readinessText(r: Readiness, acc: number | null, streak: number):
     case 'stale':
       return 'Lectura vieja · esperá una nueva';
     case 'poor':
-      return `±${Math.round(acc ?? 0)} m · no largues: necesitás ≤${READY_ACC_M} m`;
+      return `±${int(acc ?? 0)} m · no largues: necesitás ≤${READY_ACC_M} m`;
     case 'settling':
       return `Afinando · ${Math.min(streak, READY_STREAK)}/${READY_STREAK} lecturas buenas`;
     case 'ready':

@@ -3,6 +3,7 @@ import { debrief, type Delta } from '@/core/run/debrief';
 import { fmtKm, fmtPace } from '@/core/run/format';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay, dayKey } from '@/core/time/dates';
+import { int, pct } from '@/core/format/number';
 
 const sign = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±');
 
@@ -40,7 +41,7 @@ export function RunDebrief({ run, runs }: { run: RunRecord; runs: readonly RunRe
       <div className="grid grid-cols-3 gap-2" data-debrief>
         <DeltaTile label="Dist. km" d={d.prev?.distance ?? null} text={(x) => `${sign(x.diff)}${fmtKm(Math.abs(x.diff))}`} />
         <DeltaTile label="Ritmo /km" d={d.prev?.pace ?? null} text={(x) => `${sign(x.diff)}${fmtPace(Math.abs(x.diff) || null).replace('--:--', '0:00')}`} />
-        <DeltaTile label="Kcal" d={d.prev?.kcal ?? null} text={(x) => `${sign(x.diff)}${Math.round(Math.abs(x.diff))}`} />
+        <DeltaTile label="Kcal" d={d.prev?.kcal ?? null} text={(x) => `${sign(x.diff)}${int(Math.abs(x.diff))}`} />
       </div>
       <div className="mt-3">
         <p className="text-xs uppercase tracking-[0.12em] text-dim">
@@ -56,7 +57,7 @@ export function RunDebrief({ run, runs }: { run: RunRecord; runs: readonly RunRe
       {d.paceBeatPct !== null && (
         <div className="mt-3">
           <p className="text-xs uppercase tracking-[0.12em] text-dim">
-            Ritmo mejor que el <span className={`font-bold tabular-nums ${d.paceBeatPct >= 50 ? 'text-ok' : 'text-alert'}`}>{d.paceBeatPct}%</span> de tus carreras
+            Ritmo mejor que el <span className={`font-bold tabular-nums ${d.paceBeatPct >= 50 ? 'text-ok' : 'text-alert'}`}>{pct(d.paceBeatPct)}</span> de tus carreras
           </p>
           <div className="mt-1 h-1.5 bg-line" aria-hidden>
             <div className={`h-full ${d.paceBeatPct >= 50 ? 'bg-ok' : 'bg-alert'}`} style={{ width: `${d.paceBeatPct}%` }} />

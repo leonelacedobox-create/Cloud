@@ -15,6 +15,7 @@ import { photosStore } from '@/state/photos';
 import { phrasesStore, poolFor } from '@/state/phrases';
 import { setTab } from '@/state/ui';
 import { buzz } from '@/state/feedback';
+import { dec, int } from '@/core/format/number';
 
 /** Protocolo anti-antojo: 5 minutos de cuenta regresiva a pantalla completa con datos que duelen. */
 export function CravingOverlay() {
@@ -77,10 +78,10 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
       </div>
 
       <dl className="mt-4 grid grid-cols-2 gap-2">
-        <Stat label="Ese antojo (~500 kcal)" value={`${cost.km.toFixed(1)} km`} sub={`${Math.round(cost.minutes)} min corriendo`} alert />
-        <Stat label="Disponible hoy" value={avail === null ? '—' : `${avail} kcal`} sub={avail !== null && avail < CRAVING_KCAL ? 'No te alcanza' : 'No lo gastes acá'} alert={avail !== null && avail < CRAVING_KCAL} />
+        <Stat label="Ese antojo (~500 kcal)" value={`${dec(cost.km)} km`} sub={`${int(cost.minutes)} min corriendo`} alert />
+        <Stat label="Disponible hoy" value={avail === null ? '—' : `${int(avail)} kcal`} sub={avail !== null && avail < CRAVING_KCAL ? 'No te alcanza' : 'No lo gastes acá'} alert={avail !== null && avail < CRAVING_KCAL} />
         <Stat label="Racha actual" value={`${d?.streak.current ?? 0} días`} sub="La perdés si cedés" />
-        <Stat label="Faltan" value={remaining === null ? '—' : `${remaining.toFixed(1)} kg`} sub={daysLeft === null ? '' : `${daysLeft} días al límite`} />
+        <Stat label="Faltan" value={remaining === null ? '—' : `${dec(remaining)} kg`} sub={daysLeft === null ? '' : `${daysLeft} días al límite`} />
         <Stat label="Antojos resistidos" value={String(st.resisted)} sub={`Racha ${st.streak} · cedidos ${st.gave}`} />
         {day1 ? (
           <div className="row-span-1 border border-line bg-panel p-2">
@@ -88,7 +89,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
             <img src={day1.dataUrl} alt="Foto del día 1" className="mt-1 h-20 w-full object-cover grayscale" />
           </div>
         ) : (
-          <Stat label="Peso de arranque" value={m ? `${m.profile.startWeight.toFixed(1)} kg` : '—'} sub="¿Querés volver ahí?" />
+          <Stat label="Peso de arranque" value={m ? `${dec(m.profile.startWeight)} kg` : '—'} sub="¿Querés volver ahí?" />
         )}
       </dl>
 

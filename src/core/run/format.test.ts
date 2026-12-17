@@ -14,7 +14,7 @@ describe('formatos de carrera', () => {
     expect(fmtPace(359.6)).toBe('6:00');
   });
   it('km y parseo de ritmo', () => {
-    expect(fmtKm(5432)).toBe('5.43');
+    expect(fmtKm(5432)).toBe('5,43');
     expect(parsePace('5:40')).toBe(340);
     expect(parsePace('5:60')).toBeNull();
     expect(parsePace('abc')).toBeNull();
@@ -40,9 +40,9 @@ describe('parseDuration', () => {
     expect(avgKmh(40, 60_000)).toBeNull();
     expect(paceToKmh(300)).toBe(12);
     expect(paceToKmh(null)).toBeNull();
-    expect(fmtKmh(12.345)).toBe('12.3');
-    expect(fmtKmh(null)).toBe('--.-');
-    expect(fmtSpeed(300, 'kmh')).toBe('12.0');
+    expect(fmtKmh(12.345)).toBe('12,3');
+    expect(fmtKmh(null)).toBe('--,-');
+    expect(fmtSpeed(300, 'kmh')).toBe('12,0');
     expect(fmtSpeed(300, 'pace')).toBe('5:00');
   });
 });

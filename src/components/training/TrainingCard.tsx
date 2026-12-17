@@ -15,6 +15,7 @@ import { settingsStore } from '@/state/settings';
 import { hiitLabel, hiitSummary } from '@/core/training/hiit';
 import { ActiveRestSheet, HiitSheet } from '@/screens/lazy';
 import { activeRestCredit, restQuota } from '@/core/training/activeRest';
+import { int } from '@/core/format/number';
 
 /** Rutinas guiadas sin equipo y temporizador HIIT. 10 min cuentan como día entrenado. */
 export function TrainingCard({ kg }: { kg: number }) {
@@ -62,7 +63,7 @@ export function TrainingCard({ kg }: { kg: number }) {
           <button type="button" onClick={() => setHiit(true)} className="col-span-2 flex min-h-14 items-center justify-between border border-line px-3 text-left active:bg-void" data-hiit-open>
             <span className="text-sm font-black uppercase tracking-[0.1em] text-ink">Temporizador HIIT</span>
             <span className="text-[0.625rem] uppercase tracking-[0.15em] text-dim">
-              {hiitLabel(hiitCfg)} · {Math.round(hiitSummary(hiitCfg, kg).totalS / 60)}′ ›
+              {hiitLabel(hiitCfg)} · {int(hiitSummary(hiitCfg, kg).totalS / 60)}′ ›
             </span>
           </button>
         </div>
@@ -74,7 +75,7 @@ export function TrainingCard({ kg }: { kg: number }) {
           {valid ? '✔ Cuenta como entrenamiento' : restToday ? '✔ Descanso activo: día salvado' : `${WORKOUT_MIN_MIN} min de rutina = día entrenado`}
         </span>
         <span className="tabular-nums text-ink">
-          {Math.floor(d.trainMin)}/{WORKOUT_MIN_MIN} min · +{Math.round(d.kcal)} kcal
+          {Math.floor(d.trainMin)}/{WORKOUT_MIN_MIN} min · +{int(d.kcal)} kcal
         </span>
       </div>
       <div className="mt-1 h-1.5 bg-line" aria-hidden>
@@ -112,7 +113,7 @@ function TodayList({ items }: { items: readonly Workout[] }) {
             <span className="ml-1 font-normal text-dim">· {KIND_LABEL[w.kind]}{w.partial ? ' · cortada' : ''}</span>
           </span>
           <span className="text-sm font-bold tabular-nums">{fmtDuration(w.totalS * 1000)}</span>
-          <span className="w-14 text-right text-[0.625rem] tabular-nums text-dim">+{Math.round(w.kcal)} kcal</span>
+          <span className="w-14 text-right text-[0.625rem] tabular-nums text-dim">+{int(w.kcal)} kcal</span>
           <button
             type="button"
             aria-label={armed === w.id ? 'Confirmar borrado' : `Borrar ${w.label}`}

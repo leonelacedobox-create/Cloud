@@ -5,9 +5,9 @@ import { lastOnOrBefore } from '@/core/time/byDate';
 import { addDays, dayKey } from '@/core/time/dates';
 import type { MissionView } from '@/state/mission';
 import { settingsStore } from '@/state/settings';
+import { dec, int, pct } from '@/core/format/number';
 
-const n1 = (v: number) => v.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const int = (v: number) => Math.round(v).toLocaleString('es-AR');
+const n1 = (v: number) => dec(v);
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${n1(Math.abs(v))}`;
 
 /** Regla de recorrido: inicio a la izquierda, meta a la derecha, hitos y la posición de hoy. */
@@ -15,7 +15,7 @@ function Ruler({ d, startKg, targetKg }: { d: GoalDistance; startKg: number; tar
   const x = (p: number) => 6 + Math.min(1, Math.max(0, p)) * 288;
   const at = x(d.pos);
   return (
-    <figure className="mt-3" aria-label={`Recorrido: ${Math.round(d.pct * 100)} % del camino, faltan ${n1(d.leftKg)} kg`}>
+    <figure className="mt-3" aria-label={`Recorrido: ${pct(d.pct * 100)} del camino, faltan ${n1(d.leftKg)} kg`}>
       <svg viewBox="0 0 300 30" className="h-8 w-full" aria-hidden="true" data-ruler={Math.round(d.pct * 100)}>
         {/* tramo hecho y tramo que falta: barras finas con extremos rectos */}
         <rect x={6} y={17} width={288} height={4} fill="var(--color-line)" />
@@ -30,7 +30,7 @@ function Ruler({ d, startKg, targetKg }: { d: GoalDistance; startKg: number; tar
       </svg>
       <figcaption className="mt-0.5 flex justify-between text-[0.5625rem] font-bold uppercase tracking-[0.12em] tabular-nums">
         <span className="text-dim">Inicio {n1(startKg)}</span>
-        <span className="text-ink">{Math.round(d.pct * 100)} % recorrido</span>
+        <span className="text-ink">{pct(d.pct * 100)} recorrido</span>
         <span className="text-ok">Meta {n1(targetKg)}</span>
       </figcaption>
     </figure>

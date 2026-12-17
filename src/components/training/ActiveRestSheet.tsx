@@ -9,6 +9,7 @@ import { notify } from '@/state/notify';
 import { startRoutine } from '@/state/routine';
 import { showRoutine } from '@/state/sheets';
 import { logWorkout, workoutsStore } from '@/state/workouts';
+import { int } from '@/core/format/number';
 
 interface Props {
   open: boolean;
@@ -38,7 +39,7 @@ function Body({ kg, onDone }: { kg: number; onDone: () => void }) {
 
   const save = () => {
     const w = logWorkout({ kind: 'activeRest', label: REST_ACTIVITIES[act].label, totalS: min * 60, workS: min * 60, kcal });
-    if (w) notify({ tone: willCount ? 'ok' : 'active', log: true, title: `Descanso activo: ${w.label} ${min}′`, body: willCount ? `+${Math.round(kcal)} kcal. Día salvado. Mañana se vuelve a correr.` : `+${Math.round(kcal)} kcal. No salva el día: cupo semanal usado o menos de ${ACTIVE_REST_MIN} min.` });
+    if (w) notify({ tone: willCount ? 'ok' : 'active', log: true, title: `Descanso activo: ${w.label} ${min}′`, body: willCount ? `+${int(kcal)} kcal. Día salvado. Mañana se vuelve a correr.` : `+${int(kcal)} kcal. No salva el día: cupo semanal usado o menos de ${ACTIVE_REST_MIN} min.` });
     onDone();
   };
   const guided = () => {
@@ -84,7 +85,7 @@ function Body({ kg, onDone }: { kg: number; onDone: () => void }) {
         </button>
       </div>
       <p className="text-xs text-dim">
-        ≈ <b className="text-ink tabular-nums">{Math.round(kcal)}</b> kcal · {willCount ? <span className="font-bold text-ok">salva el día</span> : <span className="font-bold text-alert">no salva el día</span>}
+        ≈ <b className="text-ink tabular-nums">{int(kcal)}</b> kcal · {willCount ? <span className="font-bold text-ok">salva el día</span> : <span className="font-bold text-alert">no salva el día</span>}
       </p>
       <Button tone="ok" size="lg" onClick={save}>
         Registrar {REST_ACTIVITIES[act].label.toLowerCase()} {min}′

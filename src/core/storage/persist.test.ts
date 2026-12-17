@@ -26,8 +26,8 @@ describe('fmtBytes', async () => {
   const { fmtBytes } = await import('./usage');
   it('escala B → KB → MB → GB', () => {
     expect(fmtBytes(512)).toBe('512 B');
-    expect(fmtBytes(1536)).toBe('1.5 KB');
-    expect(fmtBytes(5 * 1024 * 1024)).toBe('5.00 MB');
-    expect(fmtBytes(10 * 1024 ** 3)).toBe('10.0 GB');
+    expect(fmtBytes(1536)).toBe('1,5 KB');
+    expect(fmtBytes(5 * 1024 * 1024)).toBe('5,00 MB');
+    expect(fmtBytes(10 * 1024 ** 3)).toBe('10,0 GB');
   });
 });

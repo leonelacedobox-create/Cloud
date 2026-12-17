@@ -2,6 +2,7 @@ import type { RunRecord } from '@/core/run/record';
 import type { DayKey } from '@/core/time/dates';
 import { runPace } from './paceSeries';
 import { linearFit, type Fit } from './regression';
+import { dec } from '@/core/format/number';
 
 /** Para comparar ritmos hace falta un mínimo de distancia parecida. */
 export const PW_MIN_M = 2000;
@@ -52,7 +53,7 @@ export function paceWeight(runs: readonly RunRecord[], targetKg: number): PaceWe
   if (points.length < PW_MIN_N || span < PW_MIN_KG_SPAN || !fit) {
     const parts: string[] = [];
     if (points.length < PW_MIN_N) parts.push(`${PW_MIN_N - points.length} carrera${PW_MIN_N - points.length === 1 ? '' : 's'} más de ${PW_MIN_M / 1000} km`);
-    if (span < PW_MIN_KG_SPAN) parts.push(`${(PW_MIN_KG_SPAN - span).toFixed(1)} kg más de rango`);
+    if (span < PW_MIN_KG_SPAN) parts.push(`${dec(PW_MIN_KG_SPAN - span)} kg más de rango`);
     verdict = { kind: 'insufficient', need: parts.join(' y ') || 'más datos' };
   } else if (Math.abs(fit.r) < PW_MIN_R) verdict = { kind: 'weak', fit };
   else if (fit.b > 0) {

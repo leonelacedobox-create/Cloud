@@ -12,6 +12,7 @@ import { useStore } from "@/core/storage/persisted";
 import { dayKey, fmtDay } from "@/core/time/dates";
 import { runsStore } from "@/state/runs";
 import { strengthStore } from "@/state/strength";
+import { pct } from '@/core/format/number';
 
 const TONE: Record<IndexLevel, string> = {
   down: "text-alert",
@@ -149,7 +150,7 @@ export function FitnessIndexCard() {
                       className={`w-9 text-right tabular-nums ${m.pct > 0 ? "text-ok" : m.pct < 0 ? "text-alert" : "text-dim"}`}
                     >
                       {m.pct > 0 ? "+" : ""}
-                      {m.pct.toFixed(0)}%
+                      {pct(m.pct)}
                     </b>
                   </span>
                 </td>

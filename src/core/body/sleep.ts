@@ -1,5 +1,6 @@
 import { SLEEP_MIN_H } from '@/core/discipline/checklist';
 import { addDays, type DayKey } from '@/core/time/dates';
+import { hm } from '@/core/format/number';
 
 /** Calidad del sueño, 1 a 5. */
 export type SleepQ = 1 | 2 | 3 | 4 | 5;
@@ -10,7 +11,7 @@ export const SLEEP_Q_LABEL: Record<SleepQ, string> = { 1: 'Pésima', 2: 'Mala', 
 export const SLEEP_GOAL_H = SLEEP_MIN_H;
 export const SLEEP_MAX_H = 16;
 /** 7,5 → «7:30». */
-export const fmtSleepH = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+export const fmtSleepH = hm;
 export const clampSleepH = (h: number) => Math.max(0, Math.min(SLEEP_MAX_H, Math.round(h * 4) / 4));
 
 /** Horas entre acostarse y levantarse (HH:MM), cruzando medianoche si hace falta. */
