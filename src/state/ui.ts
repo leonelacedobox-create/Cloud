@@ -23,7 +23,7 @@ export interface UiState {
   focusLog: FocusEntry[];
 }
 
-export type HistoryView = 'runs' | 'analysis';
+export type HistoryView = 'runs' | 'analysis' | 'calendar';
 
 export const uiStore = createPersistedStore<UiState>({
   key: STORAGE_KEYS.ui,
@@ -36,7 +36,7 @@ export const uiStore = createPersistedStore<UiState>({
       tab: r.tab,
       lastBackup: typeof r.lastBackup === 'string' ? r.lastBackup : null,
       installDismissed: r.installDismissed === true,
-      historyView: r.historyView === 'analysis' ? 'analysis' : 'runs',
+      historyView: r.historyView === 'analysis' || r.historyView === 'calendar' ? r.historyView : 'runs',
       weighAlerted: typeof r.weighAlerted === 'string' ? r.weighAlerted : null,
       auditNotified: typeof r.auditNotified === 'string' ? r.auditNotified : null,
       patchesSeen: Array.isArray(r.patchesSeen) ? r.patchesSeen.filter((x): x is string => typeof x === 'string') : null,

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { RunDetail } from '@/components/history/RunDetail';
 import { RunList } from '@/components/history/RunList';
+import { MonthCalendar } from '@/components/history/MonthCalendar';
 import { Screen } from '@/components/layout/Screen';
 import { RecordsCard } from '@/components/records/RecordsCard';
 import { SuspectRunsCard } from '@/components/history/SuspectRunsCard';
@@ -17,6 +18,7 @@ const AnalysisView = lazy(loadAnalysis);
 
 const VIEWS = [
   { value: 'runs', label: 'Carreras' },
+  { value: 'calendar', label: 'Calendario' },
   { value: 'analysis', label: 'Análisis' },
 ] as const satisfies readonly { value: HistoryView; label: string }[];
 
@@ -41,7 +43,9 @@ export function HistoryScreen() {
   return (
     <Screen title="Historial">
       <Segmented full label="Vista del historial" value={historyView} options={VIEWS} onChange={setHistoryView} />
-      {historyView === 'analysis' && profile ? (
+      {historyView === 'calendar' && profile ? (
+        <MonthCalendar onOpen={setOpenId} />
+      ) : historyView === 'analysis' && profile ? (
         <Suspense fallback={<p className="py-10 text-center text-[0.625rem] uppercase tracking-[0.3em] text-dim">Cargando análisis…</p>}>
           <AnalysisView runs={runs} profile={profile} onOpen={setOpenId} />
         </Suspense>
