@@ -89,7 +89,7 @@ export default function RunMap({ points, position = null, live = false, classNam
         <button
           type="button"
           onClick={() => setFollow(true)}
-          className="absolute right-2 top-2 z-[500] border border-active bg-void px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-active"
+          className="absolute right-2 top-2 z-[500] border border-active bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-active"
         >
           Centrar
         </button>

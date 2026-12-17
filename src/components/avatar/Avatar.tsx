@@ -16,7 +16,7 @@ export function Avatar({ src, size = 96, tone = 'active' }: { src: string | null
           <circle cx="48" cy="36" r="15" fill="#1c1c1c" stroke="#333" />
           <path d="M18 96c2-22 14-32 30-32s28 10 30 32" fill="#1c1c1c" stroke="#333" />
           <path d="M48 14v8M48 50v8M26 36h8M62 36h8" stroke="#ff2a2a" strokeWidth="1.5" />
-          <text x="48" y="90" textAnchor="middle" fontSize="7" fill="#4a4a4a" letterSpacing="2" fontFamily="monospace">
+          <text x="48" y="90" textAnchor="middle" fontSize="9" fill="#8a8a8a" letterSpacing="1.5" fontFamily="monospace">
             SIN FOTO
           </text>
         </svg>

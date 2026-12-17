@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
+import { svgBox, useChartWidth, useUiScale } from '@/components/charts/scaled';
 import { useCrosshair } from '@/components/charts/useCrosshair';
 import { linear, pathOf } from '@/core/chart/scale';
-import { useWidth } from '@/core/device/useWidth';
 import { predictionDrift, predictionHistory } from '@/core/mission/predict';
 import { fmtDay, type DayKey } from '@/core/time/dates';
 
@@ -25,7 +25,7 @@ interface Props {
 export function PredictionDrift({ weights, targetKg, deadline, today }: Props) {
   const h = useMemo(() => predictionHistory(weights, targetKg, deadline, today, DAYS), [weights, targetKg, deadline, today]);
   const drift = predictionDrift(h);
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width, k] = useChartWidth<HTMLDivElement>();
   const vals = h.map((p) => p.vsDeadline).filter((v): v is number => v !== null);
   if (vals.length < 2) return null;
   const better = drift !== null && drift.days < 0;
@@ -35,12 +35,12 @@ export function PredictionDrift({ weights, targetKg, deadline, today }: Props) {
     <div className="mt-3 border-t border-line pt-3">
       <p className="hud-label mb-1">Fecha predicha · últimos {DAYS} días</p>
       {drift && (
-        <p className={`mb-1 text-[11px] font-bold uppercase tracking-[0.1em] ${better ? 'text-ok' : worse ? 'text-alert' : 'text-active'}`}>
+        <p className={`mb-1 text-[0.6875rem] font-bold uppercase tracking-[0.1em] ${better ? 'text-ok' : worse ? 'text-alert' : 'text-active'}`}>
           {better ? '▼ Se adelantó' : worse ? '▲ Se atrasó' : '■ Sin cambios'} {drift.days !== 0 && `${Math.abs(drift.days)} día${Math.abs(drift.days) === 1 ? '' : 's'}`}
           <span className="font-normal text-dim"> desde el {short(drift.from.day)}</span>
         </p>
       )}
-      <div ref={ref} className="relative" style={{ height: H }}>
+      <div ref={ref} className="relative" style={{ height: H * k }}>
         {width > 0 && <Spark h={h} vals={vals} width={width} />}
       </div>
     </div>
@@ -48,6 +48,7 @@ export function PredictionDrift({ weights, targetKg, deadline, today }: Props) {
 }
 
 function Spark({ h, vals, width }: { h: ReturnType<typeof predictionHistory>; vals: number[]; width: number }) {
+  const k = useUiScale();
   const lo = Math.min(-5, ...vals.map(clampV));
   const hi = Math.max(5, ...vals.map(clampV));
   const pad = Math.max(2, (hi - lo) * 0.12);
@@ -70,8 +71,7 @@ function Spark({ h, vals, width }: { h: ReturnType<typeof predictionHistory>; va
   return (
     <div className="relative h-full" {...ch.wrapProps}>
       <svg
-        width={width}
-        height={H}
+        {...svgBox(width, H, k)}
         role="group"
         aria-label="Días antes o después del límite según la predicción de cada día. Flechas para recorrer."
         className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
@@ -105,7 +105,7 @@ function Spark({ h, vals, width }: { h: ReturnType<typeof predictionHistory>; va
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - M.r)} height={H - M.b} fill="transparent" {...ch.captureProps} />
       </svg>
       {sp && (
-        <p role="status" className="pointer-events-none absolute right-0 top-0 border border-line bg-void/95 px-2 py-1 text-[10px] uppercase tracking-[0.1em] text-ink">
+        <p role="status" className="pointer-events-none absolute right-0 top-0 border border-line bg-void/95 px-2 py-1 text-[0.625rem] uppercase tracking-[0.1em] text-ink">
           {short(sp.day)} · {sp.vsDeadline === null ? (sp.kind === 'stalled' ? 'estancado' : 'sin datos') : vsTxt(sp.vsDeadline)}
         </p>
       )}

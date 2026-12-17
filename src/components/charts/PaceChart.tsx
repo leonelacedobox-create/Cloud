@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
+import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { linear, pathOf } from '@/core/chart/scale';
 import { paceSeries, paceTicks, ROLL_N, type PacePoint, type PaceRange } from '@/core/chart/paceSeries';
-import { useWidth } from '@/core/device/useWidth';
 import { fmtPace } from '@/core/run/format';
 import type { RunRecord } from '@/core/run/record';
 import { dayKey, fmtDay } from '@/core/time/dates';
@@ -22,7 +22,7 @@ const shortDay = (k: string) => fmtDay(k).slice(0, 5);
 export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen: (id: string) => void }) {
   const [range, setRange] = useState<PaceRange>('90d');
   const [table, setTable] = useState(false);
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width, k] = useChartWidth<HTMLDivElement>();
   const today = dayKey();
   const s = useMemo(() => paceSeries(runs, range, today), [runs, range, today]);
   const t = s.trend;
@@ -33,7 +33,7 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
     <HudFrame label="Evolución de ritmo" accent={slower ? 'alert' : faster ? 'ok' : 'active'}>
       <ChartHead label="Ventana del gráfico" value={range} options={RANGES} onChange={setRange} table={table} onTable={setTable} />
       {t && (
-        <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-dim">
+        <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">
           Media últimas {ROLL_N}: <span className="font-bold tabular-nums text-ink">{fmtPace(t.recentS)}/km</span>
           {t.deltaS !== null && (
             <span className={`ml-2 font-bold ${faster ? 'text-ok' : slower ? 'text-alert' : 'text-active'}`}>
@@ -42,7 +42,7 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
           )}
         </p>
       )}
-      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-[0.15em] text-dim">
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
         <li className="flex items-center gap-1.5">
           <LineKey kind="dot" /> Carrera
         </li>
@@ -52,11 +52,11 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
         <li className="ml-auto text-mute">▲ Arriba = más rápido</li>
       </ul>
       {s.points.length === 0 ? (
-        <p className="py-6 text-center text-[10px] uppercase tracking-[0.2em] text-dim">Sin carreras de 1 km o más en la ventana.</p>
+        <p className="py-6 text-center text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin carreras de 1 km o más en la ventana.</p>
       ) : table ? (
         <PaceTable points={s.points} onOpen={onOpen} />
       ) : (
-        <div ref={ref} className="relative" style={{ height: H }}>
+        <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot s={s} width={width} onOpen={onOpen} />}
         </div>
       )}
@@ -65,6 +65,7 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
 }
 
 function Plot({ s, width, onOpen }: { s: ReturnType<typeof paceSeries>; width: number; onOpen: (id: string) => void }) {
+  const k = useUiScale();
   const roll = s.rolling.length > 0;
   const right = roll ? 76 : M.r;
   const x = linear(0, s.span, M.l, width - right);
@@ -81,8 +82,7 @@ function Plot({ s, width, onOpen }: { s: ReturnType<typeof paceSeries>; width: n
   return (
     <div className="relative h-full" {...ch.wrapProps}>
       <svg
-        width={width}
-        height={H}
+        {...svgBox(width, H, k)}
         role="group"
         aria-label={`Ritmo por carrera del ${fmtDay(s.from)} al ${fmtDay(s.to)}. Flechas para recorrer.`}
         className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
@@ -140,7 +140,7 @@ function Plot({ s, width, onOpen }: { s: ReturnType<typeof paceSeries>; width: n
         )}
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - right)} height={H - M.b} fill="transparent" {...ch.captureProps} />
       </svg>
-      {hp && hxy && <Tip p={hp} x={hxy.x} width={width} onOpen={onOpen} />}
+      {hp && hxy && <Tip p={hp} x={hxy.x * k} width={width * k} onOpen={onOpen} />}
     </div>
   );
 }
@@ -152,10 +152,10 @@ function Tip({ p, x, width, onOpen }: { p: PacePoint; x: number; width: number; 
       <p className="hud-label mb-1">{fmtDay(p.day)}</p>
       <p className="text-sm font-bold tabular-nums text-ink">
         {fmtPace(p.paceS)}
-        <span className="ml-1 text-[9px] font-normal text-dim">/KM</span>
+        <span className="ml-1 text-[0.5625rem] font-normal text-dim">/KM</span>
       </p>
-      <p className="text-[10px] tabular-nums text-dim">{p.km.toFixed(2)} km</p>
-      <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.id)} className="mt-1 text-[9px] font-bold uppercase tracking-[0.15em] text-active">
+      <p className="text-[0.625rem] tabular-nums text-dim">{p.km.toFixed(2)} km</p>
+      <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.id)} className="mt-1 text-[0.5625rem] font-bold uppercase tracking-[0.15em] text-active">
         Ver carrera ›
       </button>
     </div>

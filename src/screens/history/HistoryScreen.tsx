@@ -31,7 +31,7 @@ export function HistoryScreen() {
     <Screen title="Historial">
       <Segmented full label="Vista del historial" value={historyView} options={VIEWS} onChange={setHistoryView} />
       {historyView === 'analysis' && profile ? (
-        <Suspense fallback={<p className="py-10 text-center text-[10px] uppercase tracking-[0.3em] text-dim">Cargando análisis…</p>}>
+        <Suspense fallback={<p className="py-10 text-center text-[0.625rem] uppercase tracking-[0.3em] text-dim">Cargando análisis…</p>}>
           <AnalysisView runs={runs} profile={profile} onOpen={setOpenId} />
         </Suspense>
       ) : (

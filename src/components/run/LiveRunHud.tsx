@@ -40,17 +40,17 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         <span className={`text-xs font-bold uppercase tracking-[0.3em] ${paused ? 'animate-blink text-active' : 'text-ok'}`}>
           ■ {paused ? (s.autoPaused ? 'Auto-pausa' : 'Pausa') : 'En carrera'}
         </span>
-        <span className="flex items-center gap-2 text-[10px] text-dim">
+        <span className="flex items-center gap-2 text-[0.625rem] text-dim">
           ±{gps.last ? Math.round(gps.last.acc) : '--'}m <SignalBars acc={gps.last?.acc ?? null} />
         </span>
       </div>
       {recovered && paused && (
-        <p className="mb-2 border border-active p-2 text-[10px] font-bold uppercase tracking-[0.15em] text-active">
+        <p className="mb-2 border border-active p-2 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-active">
           Carrera recuperada tras un cierre. Tiempo cortado en el último guardado. Reanudá.
         </p>
       )}
       {lostSignal && (
-        <p className="mb-2 animate-blink bg-alert p-2 text-center text-[11px] font-black uppercase tracking-[0.2em] text-void" role="alert">
+        <p className="mb-2 animate-blink bg-alert p-2 text-center text-[0.6875rem] font-black uppercase tracking-[0.2em] text-void" role="alert">
           ⚠ Señal GPS perdida · la distancia no suma
         </p>
       )}
@@ -83,7 +83,7 @@ function GhostLine({ delta, pace }: { delta: number; pace: number }) {
     <div className={`mt-3 flex items-center justify-between border-l-4 bg-void px-3 py-2 ${ahead ? 'border-ok' : 'border-alert'}`}>
       <span className="hud-label">Liebre {fmtPace(pace)}/km</span>
       <span className={`text-2xl font-bold tabular-nums ${ahead ? 'text-ok' : 'text-alert'}`}>
-        {fmtDelta(delta)} <span className="text-[10px] tracking-[0.2em]">{ahead ? 'ADELANTE' : 'ATRÁS'}</span>
+        {fmtDelta(delta)} <span className="text-[0.625rem] tracking-[0.2em]">{ahead ? 'ADELANTE' : 'ATRÁS'}</span>
       </span>
     </div>
   );

@@ -55,13 +55,13 @@ export function BackupPanel() {
         <KV k="Último respaldo" v={lastBackup ? fmtDay(dayKey(new Date(lastBackup))) : 'Nunca'} tone={stale ? 'text-alert' : 'text-ok'} />
         <KV k="Antigüedad" v={age === null ? '—' : `${age} día${age === 1 ? '' : 's'}`} tone={stale ? 'text-alert' : 'text-ink'} />
       </dl>
-      <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
         Todo vive en este teléfono. Si borrás el navegador o lo perdés, perdés la misión. Exportá un .json cada semana.
       </p>
       <Button className="mt-3" size="lg" onClick={exportNow}>
         Exportar respaldo .json
       </Button>
-      {msg && <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.15em] text-ok">{msg}</p>}
+      {msg && <p className="mt-2 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-ok">{msg}</p>}
       <ImportAction className="mt-3">Importar respaldo .json</ImportAction>
       <UndoImport />
       <AutoCopies />

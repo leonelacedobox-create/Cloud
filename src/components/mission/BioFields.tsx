@@ -34,7 +34,7 @@ function Choice<T extends string>({ value, options, onChange }: { value: T | nul
           type="button"
           onClick={() => onChange(v)}
           aria-pressed={value === v}
-          className={`min-h-12 border px-2 py-2 text-[11px] font-bold uppercase tracking-[0.15em] ${
+          className={`min-h-12 border px-2 py-2 text-[0.6875rem] font-bold uppercase tracking-[0.15em] ${
             value === v ? 'border-active bg-active text-void' : 'border-line text-dim'
           }`}
         >
@@ -79,7 +79,7 @@ export function BioFields({ value, onChange, error }: { value: BioDraft; onChang
               type="button"
               onClick={() => onChange({ ...value, activity: a })}
               aria-pressed={value.activity === a}
-              className={`h-11 border px-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] ${
+              className={`h-11 border px-3 text-left text-[0.6875rem] font-semibold uppercase tracking-[0.12em] ${
                 value.activity === a ? 'border-active text-active' : 'border-line text-dim'
               }`}
             >
@@ -89,7 +89,7 @@ export function BioFields({ value, onChange, error }: { value: BioDraft; onChang
           ))}
         </div>
       </div>
-      {error && <p className="text-[11px] uppercase tracking-[0.1em] text-alert">{error}</p>}
+      {error && <p className="text-[0.6875rem] uppercase tracking-[0.1em] text-alert">{error}</p>}
     </div>
   );
 }

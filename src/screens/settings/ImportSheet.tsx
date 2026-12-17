@@ -49,8 +49,8 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
       <Sheet open title={title} tone="alert" onClose={onClose}>
         <p className="text-2xl font-black uppercase tracking-[0.05em] text-alert">✕ Archivo rechazado</p>
         <p className="mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">{ins.error}</p>
-        <p className="mt-1 truncate text-[10px] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
-        <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-dim">No se tocó nada de lo que hay en este teléfono.</p>
+        <p className="mt-1 truncate text-[0.625rem] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
+        <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">No se tocó nada de lo que hay en este teléfono.</p>
         <Button className="mt-4" tone="ghost" onClick={onPickAnother ?? onClose}>
           {onPickAnother ? 'Elegir otro archivo' : 'Cerrar'}
         </Button>
@@ -72,7 +72,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
 
   return (
     <Sheet open title={title} tone={plan.ok ? 'active' : 'alert'} onClose={onClose}>
-      <p className="truncate text-[10px] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
+      <p className="truncate text-[0.625rem] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
       <dl className="mt-2">
         <KV k="Exportado" v={exported(backup.exportedAt)} />
         <KV k="Versión de la app" v={backup.version ? `v${backup.version}` : '—'} tone="text-dim" />
@@ -88,7 +88,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
         <table className="mt-3 w-full text-xs tabular-nums">
           <caption className="sr-only">Datos en el teléfono, en el respaldo y lo que queda al {merging ? 'combinar' : 'reemplazar'}</caption>
           <thead>
-            <tr className="text-[10px] uppercase tracking-[0.2em] text-dim">
+            <tr className="text-[0.625rem] uppercase tracking-[0.2em] text-dim">
               <th scope="col" className="py-1 text-left font-normal">Dato</th>
               <th scope="col" className="py-1 text-right font-normal">Ahora</th>
               <th scope="col" className="py-1 text-right font-normal">Respaldo</th>
@@ -100,7 +100,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
               const down = result[r.k] < now[r.k];
               return (
                 <tr key={r.k} className="border-t border-line">
-                  <th scope="row" className="py-1.5 text-left text-[10px] font-normal uppercase tracking-[0.2em] text-dim">
+                  <th scope="row" className="py-1.5 text-left text-[0.625rem] font-normal uppercase tracking-[0.2em] text-dim">
                     {r.label}
                   </th>
                   <td className="py-1.5 text-right text-dim">{now[r.k]}</td>
@@ -116,7 +116,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
         </table>
       )}
 
-      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] uppercase tracking-[0.12em]" aria-label="Estado por sección">
+      <ul className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-[0.625rem] uppercase tracking-[0.12em]" aria-label="Estado por sección">
         {plan.entries.map((e) => {
           const m = MARK[e.status];
           return (
@@ -134,7 +134,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
         </p>
       ))}
       {plan.warnings.map((w) => (
-        <p key={w} className="mt-2 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-active">
+        <p key={w} className="mt-2 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-active">
           ▲ {w}
         </p>
       ))}
@@ -142,11 +142,11 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
       {plan.ok ? (
         <>
           {merging ? (
-            <p className="mt-4 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
+            <p className="mt-4 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
               Suma el historial del respaldo al de este teléfono. Perfil, ajustes y avisos quedan como están. Queda una copia para deshacer.
             </p>
           ) : (
-            <p className="mt-4 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+            <p className="mt-4 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
               Reemplaza todo lo que hay en este teléfono (queda una copia para deshacer).
               {lose.length > 0 && ` Perdés ${lose.map((r) => `${now[r.k] - result[r.k]} ${r.label.toLowerCase()}`).join(', ')}.`}
             </p>

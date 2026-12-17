@@ -23,7 +23,7 @@ export function InboxBell() {
         {u.count > 0 && (
           <span
             key={u.count}
-            className={`absolute right-0.5 top-0.5 flex h-4 min-w-4 animate-pop items-center justify-center px-0.5 text-[9px] font-black leading-none tabular-nums text-void ${u.alert ? 'bg-alert' : 'bg-active'}`}
+            className={`absolute right-0.5 top-0.5 flex h-4 min-w-4 animate-pop items-center justify-center px-0.5 text-[0.5625rem] font-black leading-none tabular-nums text-void ${u.alert ? 'bg-alert' : 'bg-active'}`}
           >
             {badgeText(u.count)}
           </span>

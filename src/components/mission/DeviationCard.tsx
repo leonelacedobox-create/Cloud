@@ -29,9 +29,9 @@ export function DeviationCard({ m }: { m: MissionView }) {
           </span>
           {gTxt(r.grams)}
         </span>
-        <span className={`text-right text-[10px] font-bold uppercase tracking-[0.2em] ${h.tone}`}>{h.label}</span>
+        <span className={`text-right text-[0.625rem] font-bold uppercase tracking-[0.2em] ${h.tone}`}>{h.label}</span>
       </div>
-      <p className="mt-3 text-[11px] uppercase leading-relaxed tracking-[0.1em] text-dim">
+      <p className="mt-3 text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] text-dim">
         {r.status === 'behind' && (
           <>
             Deuda: <b className="text-ink">{int(r.kcal)} kcal</b> ≈ <b className="text-ink">{r.km.toFixed(1)} km</b> de carrera.
@@ -56,7 +56,7 @@ export function DeviationCard({ m }: { m: MissionView }) {
             <dt className="hud-label">Requerido</dt>
             <dd className="text-lg font-bold tabular-nums text-ink">{int(r.requiredGPerDay)} g/día</dd>
           </div>
-          <p className={`col-span-2 text-[10px] font-semibold uppercase tracking-[0.12em] ${r.actualGPerDay === null ? 'text-dim' : rateOk ? 'text-ok' : 'text-alert'}`}>
+          <p className={`col-span-2 text-[0.625rem] font-semibold uppercase tracking-[0.12em] ${r.actualGPerDay === null ? 'text-dim' : rateOk ? 'text-ok' : 'text-alert'}`}>
             {r.actualGPerDay === null
               ? 'Pesate al menos cada 3 días para medir ritmo.'
               : rateOk

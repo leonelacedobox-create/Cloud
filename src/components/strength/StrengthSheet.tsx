@@ -55,7 +55,7 @@ function Console({ kg }: { kg: number }) {
             role="radio"
             aria-checked={id === ex}
             onClick={() => setEx(id)}
-            className={`min-h-12 border text-[10px] font-bold uppercase tracking-[0.1em] ${id === ex ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+            className={`min-h-12 border text-[0.625rem] font-bold uppercase tracking-[0.1em] ${id === ex ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
           >
             {EXERCISES[id].label}
           </button>
@@ -69,7 +69,7 @@ function Console({ kg }: { kg: number }) {
       <section className="border-t border-line pt-3">
         <div className="mb-2 flex items-baseline justify-between">
           <h3 className="hud-caption">Hoy · {day.sets} series</h3>
-          <span className={`text-[10px] font-bold uppercase tracking-[0.15em] ${day.valid ? 'text-ok' : 'text-active'}`}>
+          <span className={`text-[0.625rem] font-bold uppercase tracking-[0.15em] ${day.valid ? 'text-ok' : 'text-active'}`}>
             {Math.round(day.eq)}/{STRENGTH_MIN_EQ} eq · +{Math.round(day.kcal)} kcal
           </span>
         </div>
@@ -157,7 +157,7 @@ function PlankTimer({ onDone }: { onDone: (secs: number) => void }) {
             aria-checked={t === target}
             disabled={!!start}
             onClick={() => setTarget(t)}
-            className={`min-h-10 border text-[11px] font-bold tabular-nums ${t === target ? 'border-ink text-ink' : 'border-line text-dim'}`}
+            className={`min-h-10 border text-[0.6875rem] font-bold tabular-nums ${t === target ? 'border-ink text-ink' : 'border-line text-dim'}`}
           >
             {t}s
           </button>
@@ -188,9 +188,9 @@ function Rest({ until, onEnd }: { until: number; onEnd: () => void }) {
   }, [ended, onEnd]);
   return (
     <div className="flex items-center justify-between border border-water-lite bg-water-lite/10 px-3 py-2" role="timer">
-      <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-water-lite">Descanso</span>
+      <span className="text-[0.625rem] font-bold uppercase tracking-[0.2em] text-water-lite">Descanso</span>
       <span className="text-2xl font-black tabular-nums text-water-lite">{fmtDuration(left + 999)}</span>
-      <button type="button" onClick={onEnd} className="min-h-9 border border-line px-2 text-[10px] uppercase tracking-[0.2em] text-dim">
+      <button type="button" onClick={onEnd} className="min-h-9 border border-line px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
         Saltar
       </button>
     </div>
@@ -207,19 +207,19 @@ function Small({ onClick, label }: { onClick: () => void; label: string }) {
 
 function TodaySets({ sets }: { sets: readonly StrengthSet[] }) {
   const [armed, setArmed] = useState<string | null>(null);
-  if (!sets.length) return <p className="text-[10px] uppercase tracking-[0.2em] text-dim">Sin series hoy.</p>;
+  if (!sets.length) return <p className="text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin series hoy.</p>;
   return (
     <ul>
       {[...sets].reverse().map((s) => (
         <li key={s.id} className="flex min-h-11 items-center gap-3 border-b border-line py-1 last:border-b-0">
           <span className="flex-1 text-xs font-bold uppercase tracking-[0.1em]">{EXERCISES[s.ex].label}</span>
           <span className="text-sm font-bold tabular-nums">{EXERCISES[s.ex].mode === 'time' ? fmtDuration(s.amount * 1000) : `${s.amount} reps`}</span>
-          <span className="w-16 text-right text-[10px] tabular-nums text-dim">+{Math.round(s.kcal)} kcal</span>
+          <span className="w-16 text-right text-[0.625rem] tabular-nums text-dim">+{Math.round(s.kcal)} kcal</span>
           <button
             type="button"
             aria-label={armed === s.id ? 'Confirmar borrado' : 'Borrar serie'}
             onClick={() => (armed === s.id ? (deleteSet(s.id), setArmed(null)) : setArmed(s.id))}
-            className={`h-9 min-w-9 border px-2 text-[10px] font-bold uppercase ${armed === s.id ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
+            className={`h-9 min-w-9 border px-2 text-[0.625rem] font-bold uppercase ${armed === s.id ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
           >
             {armed === s.id ? 'Borrar' : '✕'}
           </button>

@@ -32,7 +32,7 @@ export function PhrasesPanel() {
   return (
     <HudFrame label={`Frases propias · ${total}`} accent="line">
       <Segmented full label="Categoría" value={kind} options={KINDS} onChange={(k) => (setKind(k), setErr(null))} />
-      <p className="mt-2 text-[10px] uppercase tracking-[0.12em] text-dim">{KIND_HINT[kind]}</p>
+      <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">{KIND_HINT[kind]}</p>
 
       {mine.length > 0 ? (
         <ul className="mt-2" aria-label={`Mis frases de ${KIND_LABEL[kind].toLowerCase()}`}>
@@ -46,7 +46,7 @@ export function PhrasesPanel() {
           ))}
         </ul>
       ) : (
-        <p className="mt-2 text-[10px] uppercase tracking-[0.12em] text-mute">Sin frases propias en esta categoría.</p>
+        <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-mute">Sin frases propias en esta categoría.</p>
       )}
 
       <form onSubmit={add} className="mt-3">
@@ -61,10 +61,10 @@ export function PhrasesPanel() {
       </div>
 
       <details className="mt-2">
-        <summary className="min-h-11 cursor-pointer py-3 text-[10px] font-bold uppercase tracking-[0.2em] text-dim">Ver las del sistema ({SYSTEM_PHRASES[kind].length})</summary>
+        <summary className="min-h-11 cursor-pointer py-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim">Ver las del sistema ({SYSTEM_PHRASES[kind].length})</summary>
         <ul className="pb-2">
           {SYSTEM_PHRASES[kind].map((p) => (
-            <li key={p} className="py-1 text-[11px] leading-relaxed text-dim">
+            <li key={p} className="py-1 text-[0.6875rem] leading-relaxed text-dim">
               {p}
             </li>
           ))}

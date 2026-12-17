@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
+import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import type { Balance, BalanceBar } from '@/core/chart/balance';
 import { linear } from '@/core/chart/scale';
-import { useWidth } from '@/core/device/useWidth';
 import { int } from '@/core/format/number';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { balanceFor } from '@/state/balance';
@@ -30,23 +30,23 @@ function Verdict({ b }: { b: Balance }) {
         </div>
       </dl>
       {b.verdict === 'underreport' && (
-        <p className="mt-2 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+        <p className="mt-2 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
           ▲ La balanza baja menos de lo que anotás. Estás comiendo más de lo que registrás: pesá todo, anotá todo.
         </p>
       )}
       {b.verdict === 'ahead' && (
-        <p className="mt-2 text-[11px] uppercase leading-relaxed tracking-[0.1em] text-active">
+        <p className="mt-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] text-active">
           ▼ Bajás más que lo teórico: parte es agua y glucógeno. No relajes, se va a emparejar.
         </p>
       )}
       {b.verdict === 'consistent' && (
-        <p className="mt-2 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-ok">✔ Registro honesto: lo anotado coincide con la balanza.</p>
+        <p className="mt-2 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-ok">✔ Registro honesto: lo anotado coincide con la balanza.</p>
       )}
       {b.verdict === null && (
-        <p className="mt-2 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-dim">Hacen falta 10 días anotados y pesajes para comparar.</p>
+        <p className="mt-2 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">Hacen falta 10 días anotados y pesajes para comparar.</p>
       )}
       {b.unloggedDays > 0 && (
-        <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-alert">
+        <p className="mt-1 text-[0.625rem] uppercase tracking-[0.12em] text-alert">
           ✘ {b.unloggedDays} día{b.unloggedDays === 1 ? '' : 's'} sin registro fuera del cálculo
         </p>
       )}
@@ -59,7 +59,7 @@ export function BalanceChart() {
   const d = useDiscipline();
   const today = dayKey();
   const b = useMemo(() => (d ? balanceFor(today, d.src, dayKey(new Date(d.src.profile.startDate))) : null), [d, today]);
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width, k] = useChartWidth<HTMLDivElement>();
   const [table, setTable] = useState(false);
   if (!b) return null;
 
@@ -67,7 +67,7 @@ export function BalanceChart() {
     <HudFrame label={`Balance calórico · ${b.bars.length} días`} accent={b.verdict === 'underreport' || b.overDays > b.loggedDays / 3 ? 'alert' : 'active'}>
       <Verdict b={b} />
       <div className="mb-2 flex items-start justify-between gap-2">
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-[0.15em] text-dim">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
           <li className="flex items-center gap-1.5">
             <span className="inline-block size-2.5 bg-ok" aria-hidden /> ▼ Bajo el límite
           </li>
@@ -85,7 +85,7 @@ export function BalanceChart() {
           type="button"
           aria-pressed={table}
           onClick={() => setTable(!table)}
-          className={`min-h-9 shrink-0 border px-3 text-[10px] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          className={`min-h-9 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
         >
           {table ? 'Gráfico' : 'Tabla'}
         </button>
@@ -93,7 +93,7 @@ export function BalanceChart() {
       {table ? (
         <BalanceTable bars={b.bars} />
       ) : (
-        <div ref={ref} className="relative" style={{ height: H }}>
+        <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot b={b} width={width} />}
         </div>
       )}
@@ -102,6 +102,7 @@ export function BalanceChart() {
 }
 
 function Plot({ b, width }: { b: Balance; width: number }) {
+  const k = useUiScale();
   const n = b.bars.length;
   const slot = (width - M.l - M.r) / Math.max(1, n);
   const bw = Math.max(2, Math.min(16, slot - 2));
@@ -118,8 +119,7 @@ function Plot({ b, width }: { b: Balance; width: number }) {
   return (
     <div className="relative h-full" {...ch.wrapProps}>
       <svg
-        width={width}
-        height={H}
+        {...svgBox(width, H, k)}
         role="group"
         aria-label={`Exceso o margen calórico diario de ${n} días respecto del límite. Flechas para recorrer.`}
         className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
@@ -162,7 +162,7 @@ function Plot({ b, width }: { b: Balance; width: number }) {
         )}
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - M.r)} height={H - M.b} fill="transparent" {...ch.captureProps} />
       </svg>
-      {hb && ch.sel !== null && <Tip bar={hb} x={cx(ch.sel)} width={width} />}
+      {hb && ch.sel !== null && <Tip bar={hb} x={(cx(ch.sel)) * k} width={width * k} />}
     </div>
   );
 }
@@ -177,17 +177,17 @@ function Tip({ bar, x, width }: { bar: BalanceBar; x: number; width: number }) {
         {bar.today ? ' · en curso' : ''}
       </p>
       {bar.excess === null ? (
-        <p className="text-[11px] font-bold uppercase text-alert">✘ Sin registro</p>
+        <p className="text-[0.6875rem] font-bold uppercase text-alert">✘ Sin registro</p>
       ) : (
         <>
           <p className={`text-sm font-bold tabular-nums ${over ? 'text-alert' : 'text-ok'}`}>
             {over ? '▲' : '▼'} {kcal(bar.excess)} kcal
           </p>
-          <p className="text-[10px] tabular-nums text-dim">
+          <p className="text-[0.625rem] tabular-nums text-dim">
             Comido {int(bar.eaten)} · Límite {int(bar.limit)}
             {bar.burned > 0 ? ` + ${int(bar.burned)}` : ''}
           </p>
-          {bar.deficit !== null && <p className="text-[10px] tabular-nums text-dim">Déficit real {int(bar.deficit)} kcal</p>}
+          {bar.deficit !== null && <p className="text-[0.625rem] tabular-nums text-dim">Déficit real {int(bar.deficit)} kcal</p>}
         </>
       )}
     </div>

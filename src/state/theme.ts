@@ -1,4 +1,4 @@
-import { themeOf, themeVars, type ThemeId } from '@/core/theme/themes';
+import { themeOf, themeVars, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { settingsStore } from './settings';
 
 /** Fija las variables del tema en :root (inline: ganan sobre @theme sin depender del orden del CSS). */
@@ -7,12 +7,19 @@ export function applyTheme(id: ThemeId, root: HTMLElement = document.documentEle
   root.dataset.theme = id;
 }
 
-/** Aplica el tema guardado antes del primer render y sigue los cambios. */
+/** Escala: % sobre la letra del navegador (respeta la que eligió el usuario en el sistema). */
+export function applyScale(scale: UiScale, root: HTMLElement = document.documentElement) {
+  root.style.fontSize = scale === 100 ? '' : `${scale}%`;
+}
+
+/** Aplica tema y escala guardados antes del primer render y sigue los cambios. */
 export function startTheme() {
-  let cur = settingsStore.get().theme;
-  applyTheme(cur);
+  let { theme, uiScale } = settingsStore.get();
+  applyTheme(theme);
+  applyScale(uiScale);
   settingsStore.subscribe(() => {
-    const next = settingsStore.get().theme;
-    if (next !== cur) applyTheme((cur = next));
+    const s = settingsStore.get();
+    if (s.theme !== theme) applyTheme((theme = s.theme));
+    if (s.uiScale !== uiScale) applyScale((uiScale = s.uiScale));
   });
 }

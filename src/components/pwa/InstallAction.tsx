@@ -26,8 +26,8 @@ export function InstallAction({ method }: { method: InstallMethod }) {
   return (
     <ol className="flex flex-col gap-1.5">
       {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-2.5 text-[11px] uppercase tracking-[0.1em] text-ink">
-          <span className="flex size-6 shrink-0 items-center justify-center border border-active text-[10px] font-bold text-active">{i + 1}</span>
+        <li key={s} className="flex items-center gap-2.5 text-[0.6875rem] uppercase tracking-[0.1em] text-ink">
+          <span className="flex size-6 shrink-0 items-center justify-center border border-active text-[0.625rem] font-bold text-active">{i + 1}</span>
           {s}
         </li>
       ))}

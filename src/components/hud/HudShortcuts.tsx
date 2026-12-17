@@ -41,7 +41,7 @@ export function HudShortcuts() {
             className={`flex min-h-16 flex-col items-center justify-center border px-1 py-2 ${on ? 'border-active bg-active text-void' : 'border-line bg-panel'}`}
           >
             <span className={`text-lg font-black leading-none tabular-nums ${on ? '' : BIG[a.tone]}`}>{on ? '¿OK?' : a.big}</span>
-            <span className={`mt-1 max-w-full truncate text-[9px] font-semibold uppercase tracking-[0.15em] ${on ? '' : 'text-dim'}`}>{on ? `${a.big} · tocá` : a.label}</span>
+            <span className={`mt-1 max-w-full truncate text-[0.5625rem] font-semibold uppercase tracking-[0.15em] ${on ? '' : 'text-dim'}`}>{on ? `${a.big} · tocá` : a.label}</span>
           </button>
         );
       })}

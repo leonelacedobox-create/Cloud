@@ -29,7 +29,7 @@ export function StrengthCard({ kg }: { kg: number }) {
           );
         })}
       </dl>
-      <div className="mt-3 flex justify-between text-[10px] uppercase tracking-[0.15em]">
+      <div className="mt-3 flex justify-between text-[0.625rem] uppercase tracking-[0.15em]">
         <span className={d.valid ? 'font-bold text-ok' : 'text-dim'}>{d.valid ? '✔ Cuenta como entrenamiento' : `${STRENGTH_MIN_EQ} reps eq. = día entrenado`}</span>
         <span className="tabular-nums text-ink">
           <Tick value={Math.round(d.eq)} format={(v) => String(Math.round(v))} />/{STRENGTH_MIN_EQ}

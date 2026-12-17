@@ -60,13 +60,13 @@
 
 /* ── Tipografía HUD reutilizable ── */
 @utility hud-label {
-  font-size: 9px;
+  font-size: 0.5625rem;
   text-transform: uppercase;
   letter-spacing: 0.25em;
   color: var(--color-dim);
 }
 @utility hud-caption {
-  font-size: 10px;
+  font-size: 0.625rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.3em;
@@ -127,7 +127,7 @@
   textarea {
     user-select: text;
     -webkit-user-select: text;
-    font-size: 16px; /* <16px provoca auto-zoom en iOS al enfocar */
+    font-size: max(16px, 1rem); /* <16px provoca auto-zoom en iOS al enfocar; crece con la escala */
   }
   #root {
     height: 100%;

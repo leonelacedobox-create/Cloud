@@ -3,7 +3,6 @@ import { createRoot } from 'react-dom/client';
 import '@/styles/index.css';
 import { App } from '@/App';
 import { APP_VERSION } from '@/config/app';
-import { lockViewport } from '@/core/device/lockViewport';
 import { isStandalone } from '@/core/device/displayMode';
 import { registerServiceWorker } from '@/core/pwa/register';
 import { requestPersist } from '@/core/storage/persist';
@@ -16,9 +15,9 @@ import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun } from '@/state/run';
 import { startTheme } from '@/state/theme';
+import { startZoomLock } from '@/state/zoomLock';
 import { setTab } from '@/state/ui';
 
-lockViewport();
 startTheme();
 setWriteErrorHandler(() =>
   notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron. Exportá un respaldo y borrá fotos.', ms: 0 }),
@@ -30,6 +29,7 @@ const boot = registerBoot(getLocalStorage(), APP_VERSION);
 // Si el sistema mató la app en plena carrera, se recupera en pausa (manda sobre cualquier atajo).
 if (recoverActiveRun()) setTab('run');
 else consumeShortcut();
+startZoomLock();
 
 // Recarga posterior a importar un respaldo (o a deshacerlo): confirmar qué quedó.
 const done = consumeImported();

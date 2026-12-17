@@ -73,7 +73,7 @@ export function RunScreen() {
           )}
           <PreRunOptions />
           {weak && warm && (
-            <p className="border-l-4 border-alert bg-panel p-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-alert">
+            <p className="border-l-4 border-alert bg-panel p-3 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-alert">
               Señal sin fijar. Si salís ahora, perdés metros. Esperá las barras verdes.
             </p>
           )}
@@ -155,7 +155,7 @@ function LiveLayout() {
         {mapInRun ? (
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />
         ) : (
-          <div className="flex h-full items-center justify-center border border-dashed border-line text-[10px] uppercase tracking-[0.25em] text-mute">
+          <div className="flex h-full items-center justify-center border border-dashed border-line text-[0.625rem] uppercase tracking-[0.25em] text-mute">
             Mapa apagado · ahorro de batería
           </div>
         )}
@@ -163,7 +163,7 @@ function LiveLayout() {
           <button
             type="button"
             onClick={() => setSetting('mapInRun', !mapInRun)}
-            className="border border-line bg-void px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-dim"
+            className="border border-line bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim"
           >
             Mapa {mapInRun ? 'off' : 'on'}
           </button>
@@ -192,7 +192,7 @@ function GpsQualityLine({ q }: { q: number | null }) {
   if (q === null) return null;
   const tone = q >= 90 ? 'text-ok' : q >= 70 ? 'text-active' : 'text-alert';
   return (
-    <p className={`text-center text-[10px] uppercase tracking-[0.2em] ${tone}`}>
+    <p className={`text-center text-[0.625rem] uppercase tracking-[0.2em] ${tone}`}>
       Calidad GPS: {q.toFixed(0)}% lecturas válidas{q < 70 ? ' · distancia poco confiable' : ''}
     </p>
   );
@@ -207,7 +207,7 @@ function SurvivalButton({ on, state }: { on: boolean; state: WakeState }) {
     <button
       type="button"
       onClick={() => setSetting('survival', !on)}
-      className={`border bg-void px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] ${tone}`}
+      className={`border bg-void px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${tone}`}
       aria-pressed={on}
     >
       {on ? WAKE_TEXT[state] : 'Superv. OFF'}
@@ -228,7 +228,7 @@ function Finished() {
       {s.points.length > 1 && <LazyRunMap points={s.points} className="h-72" targetPaceS={s.targetPaceS} />}
       <SplitsTable splits={computeSplits(s.points)} points={s.points} totalMs={s.activeMs} />
       <GpsQualityLine q={gpsQuality(s)} />
-      <p className={`text-center text-[11px] font-bold uppercase tracking-[0.2em] ${saved ? 'text-ok' : 'text-alert'}`}>
+      <p className={`text-center text-[0.6875rem] font-bold uppercase tracking-[0.2em] ${saved ? 'text-ok' : 'text-alert'}`}>
         {saved ? `✔ Guardada · +${Math.round(summarize(s, kg).kcal)} kcal al presupuesto de hoy` : 'Muy corta: no se guardó'}
       </p>
       <Button size="lg" tone="ghost" onClick={discardSession}>

@@ -62,7 +62,7 @@ export function OnboardingScreen() {
   return (
     <div className="flex min-h-full flex-col gap-6 p-4">
       <header className="pt-4">
-        <p className="text-[10px] uppercase tracking-[0.3em] text-alert">// {APP_NAME} · alta de operador</p>
+        <p className="text-[0.625rem] uppercase tracking-[0.3em] text-alert">// {APP_NAME} · alta de operador</p>
         <h1 className="mt-3 text-2xl font-bold uppercase leading-tight tracking-[0.1em]">
           Definí la misión.
           <br />

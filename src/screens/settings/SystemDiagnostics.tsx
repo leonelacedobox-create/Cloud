@@ -93,7 +93,7 @@ export function SystemDiagnostics({ boot }: { boot: BootRecord | null }) {
       </dl>
       {health?.persisted === false && (
         <>
-          <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-alert">
+          <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-alert">
             Bajo presión de espacio el navegador puede borrar tus datos. Instalá la app o pedí protección.
           </p>
           <Button className="mt-2" tone="ghost" onClick={() => void protect()}>

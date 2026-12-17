@@ -53,7 +53,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
         ← Volver
       </Button>
       {held.length > 0 && (
-        <p className="border border-ok px-3 py-2 text-[10px] font-bold uppercase tracking-[0.2em] text-ok">
+        <p className="border border-ok px-3 py-2 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-ok">
           ★ Récord vigente: {held.map((k) => PR_LABEL[k]).join(' · ')}
         </p>
       )}
@@ -61,7 +61,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
       {points.length > 1 ? (
         <LazyRunMap points={points} className="h-80" targetPaceS={run.targetPaceS} />
       ) : (
-        <p className="border border-dashed border-line p-6 text-center text-[10px] uppercase tracking-[0.25em] text-mute">
+        <p className="border border-dashed border-line p-6 text-center text-[0.625rem] uppercase tracking-[0.25em] text-mute">
           {run.source === 'manual' ? 'Registro manual · sin ruta' : 'Sin ruta GPS'}
         </p>
       )}

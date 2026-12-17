@@ -33,7 +33,7 @@ export function IntervalPicker() {
         {INTERVAL_PRESETS.map((p) => {
           const on = p.cfg.workS === c.workS && p.cfg.restS === c.restS && p.cfg.rounds === c.rounds;
           return (
-            <button key={p.label} type="button" onClick={() => setSetting('intervals', p.cfg)} className={`h-11 border text-[11px] font-bold uppercase ${on ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}>
+            <button key={p.label} type="button" onClick={() => setSetting('intervals', p.cfg)} className={`h-11 border text-[0.6875rem] font-bold uppercase ${on ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}>
               {p.label}
             </button>
           );
@@ -44,7 +44,7 @@ export function IntervalPicker() {
         <Stepper label="Caminar" value={c.restS} step={10} min={0} max={600} fmt={sec} onChange={(v) => set({ restS: v })} />
         <Stepper label="Rondas" value={c.rounds} step={1} min={1} max={30} fmt={String} onChange={(v) => set({ rounds: v })} />
       </div>
-      <p className="mt-2 text-right text-[10px] uppercase tracking-[0.2em] text-dim">Total {fmtDuration(intervalTotalMs(c))}</p>
+      <p className="mt-2 text-right text-[0.625rem] uppercase tracking-[0.2em] text-dim">Total {fmtDuration(intervalTotalMs(c))}</p>
     </HudFrame>
   );
 }

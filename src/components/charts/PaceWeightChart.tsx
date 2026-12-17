@@ -1,9 +1,9 @@
 import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { localPoint, svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { paceTicks } from '@/core/chart/paceSeries';
 import { paceWeight, PW_MIN_M, type PWPoint, type PWVerdict } from '@/core/chart/paceWeight';
 import { linear, ticks } from '@/core/chart/scale';
-import { useWidth } from '@/core/device/useWidth';
 import { fmtPace } from '@/core/run/format';
 import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
@@ -17,21 +17,21 @@ const HIT = 36;
 
 function Summary({ v }: { v: PWVerdict }) {
   if (v.kind === 'insufficient')
-    return <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-dim">Faltan {v.need} para medir la relación.</p>;
+    return <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">Faltan {v.need} para medir la relación.</p>;
   if (v.kind === 'weak')
     return (
-      <p className="mb-2 text-[11px] uppercase tracking-[0.12em] text-dim">
+      <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">
         Sin relación clara todavía <span className="text-mute">(r = {v.fit.r.toFixed(2)})</span>
       </p>
     );
   if (v.kind === 'slower')
     return (
-      <p className="mb-2 text-[11px] uppercase leading-relaxed tracking-[0.12em] text-alert">
+      <p className="mb-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-alert">
         ▲ Más liviano, más lento: +{v.sPerKg.toFixed(1)} s/km por kg. Señal de déficit excesivo o fatiga: revisá sueño y proteína.
       </p>
     );
   return (
-    <p className="mb-2 text-[11px] uppercase leading-relaxed tracking-[0.12em] text-dim">
+    <p className="mb-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
       Cada kg menos ≈ <span className="font-bold text-ok">{v.sPerKg.toFixed(1)} s/km más rápido</span>
       {v.atTarget !== null && (
         <>
@@ -39,14 +39,14 @@ function Summary({ v }: { v: PWVerdict }) {
           · En la meta: <span className="font-bold tabular-nums text-ink">{fmtPace(v.atTarget)}/km</span>
         </>
       )}
-      <span className="block text-[9px] text-mute">r = {v.fit.r.toFixed(2)} · n = {v.fit.n} · correlación: entrenar también te hace más rápido</span>
+      <span className="block text-[0.5625rem] text-mute">r = {v.fit.r.toFixed(2)} · n = {v.fit.n} · correlación: entrenar también te hace más rápido</span>
     </p>
   );
 }
 
 /** Dispersión ritmo (Y, arriba = más rápido) vs peso corporal del día de la carrera (X). */
 export function PaceWeightChart({ runs, targetKg, onOpen }: { runs: readonly RunRecord[]; targetKg: number; onOpen: (id: string) => void }) {
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width, k] = useChartWidth<HTMLDivElement>();
   const [table, setTable] = useState(false);
   const pw = useMemo(() => paceWeight(runs, targetKg), [runs, targetKg]);
   const v = pw.verdict;
@@ -54,7 +54,7 @@ export function PaceWeightChart({ runs, targetKg, onOpen }: { runs: readonly Run
   return (
     <HudFrame label="Ritmo vs peso" accent={v.kind === 'faster' ? 'ok' : v.kind === 'slower' ? 'alert' : 'active'}>
       <div className="mb-2 flex items-start justify-between gap-2">
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-[0.15em] text-dim">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
           <li className="flex items-center gap-1.5">
             <LineKey kind="dot" /> Carrera ≥ {PW_MIN_M / 1000} km
           </li>
@@ -68,18 +68,18 @@ export function PaceWeightChart({ runs, targetKg, onOpen }: { runs: readonly Run
           type="button"
           aria-pressed={table}
           onClick={() => setTable(!table)}
-          className={`min-h-9 shrink-0 border px-3 text-[10px] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          className={`min-h-9 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
         >
           {table ? 'Gráfico' : 'Tabla'}
         </button>
       </div>
       <Summary v={v} />
       {pw.points.length === 0 ? (
-        <p className="py-6 text-center text-[10px] uppercase tracking-[0.2em] text-dim">Sin carreras de {PW_MIN_M / 1000} km o más.</p>
+        <p className="py-6 text-center text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin carreras de {PW_MIN_M / 1000} km o más.</p>
       ) : table ? (
         <PWTable points={pw.points} onOpen={onOpen} />
       ) : (
-        <div ref={ref} className="relative" style={{ height: H }}>
+        <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot pw={pw} targetKg={targetKg} width={width} onOpen={onOpen} />}
         </div>
       )}
@@ -88,6 +88,7 @@ export function PaceWeightChart({ runs, targetKg, onOpen }: { runs: readonly Run
 }
 
 function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeight>; targetKg: number; width: number; onOpen: (id: string) => void }) {
+  const k = useUiScale();
   const [sel, setSel] = useState<number | null>(null);
   const keep = useKeepOnBlur(() => setSel(null));
   const clip = useId();
@@ -100,10 +101,9 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
   const last = pts.length - 1;
 
   const onPointer = (e: PointerEvent<SVGRectElement>) => {
-    const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
-    if (!r) return;
-    const px = e.clientX - r.left;
-    const py = e.clientY - r.top;
+    const pt = localPoint(e, k);
+    if (!pt) return;
+    const { x: px, y: py } = pt;
     let best = -1;
     let bd = HIT * HIT;
     pts.forEach((p, i) => {
@@ -127,8 +127,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
   return (
     <div className="relative h-full" {...keep.wrapProps}>
       <svg
-        width={width}
-        height={H}
+        {...svgBox(width, H, k)}
         tabIndex={0}
         role="group"
         aria-label="Ritmo según el peso de cada carrera. Flechas para recorrer en orden de fecha."
@@ -200,7 +199,7 @@ function Plot({ pw, targetKg, width, onOpen }: { pw: ReturnType<typeof paceWeigh
         {hxy && <circle cx={hxy.x} cy={hxy.y} r={7} fill="none" stroke="var(--color-ink)" strokeWidth={2} pointerEvents="none" />}
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - M.r)} height={H - M.b} fill="transparent" onPointerDown={onPointer} onPointerMove={onPointer} />
       </svg>
-      {hp && hxy && <Tip p={hp} x={hxy.x} width={width} onOpen={onOpen} />}
+      {hp && hxy && <Tip p={hp} x={hxy.x * k} width={width * k} onOpen={onOpen} />}
     </div>
   );
 }
@@ -212,12 +211,12 @@ function Tip({ p, x, width, onOpen }: { p: PWPoint; x: number; width: number; on
       <p className="hud-label mb-1">{fmtDay(p.day)}</p>
       <p className="text-sm font-bold tabular-nums text-ink">
         {fmtPace(p.paceS)}
-        <span className="ml-1 text-[9px] font-normal text-dim">/KM</span>
+        <span className="ml-1 text-[0.5625rem] font-normal text-dim">/KM</span>
       </p>
-      <p className="text-[10px] tabular-nums text-dim">
+      <p className="text-[0.625rem] tabular-nums text-dim">
         {p.kg.toFixed(1)} kg · {p.km.toFixed(1)} km
       </p>
-      <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.id)} className="mt-1 text-[9px] font-bold uppercase tracking-[0.15em] text-active">
+      <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => onOpen(p.id)} className="mt-1 text-[0.5625rem] font-bold uppercase tracking-[0.15em] text-active">
         Ver carrera ›
       </button>
     </div>

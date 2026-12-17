@@ -24,7 +24,7 @@ export function WeightProgressBar({ start, current, target }: Props) {
           <Tick value={pct} format={(v) => v.toFixed(1)} unit={0.1} />
           <span className="text-2xl">%</span>
         </span>
-        <span className="text-right text-[10px] uppercase tracking-[0.2em] text-dim">
+        <span className="text-right text-[0.625rem] uppercase tracking-[0.2em] text-dim">
           {regress ? 'Retroceso' : done ? 'Objetivo alcanzado' : 'Completado'}
           <br />
           <span className="text-ink">
@@ -45,7 +45,7 @@ export function WeightProgressBar({ start, current, target }: Props) {
         />
       </div>
 
-      <div className="mt-2 grid grid-cols-3 text-[10px] uppercase tracking-[0.15em]">
+      <div className="mt-2 grid grid-cols-3 text-[0.625rem] uppercase tracking-[0.15em]">
         <span className="text-dim">
           Inicio
           <br />

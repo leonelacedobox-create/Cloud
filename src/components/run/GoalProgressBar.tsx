@@ -27,7 +27,7 @@ export function GoalProgressBar({ goal, distanceM, elapsedMs, kcal }: { goal: Go
 
   return (
     <div className="mt-2">
-      <div className="flex items-baseline justify-between text-[10px] font-bold uppercase tracking-[0.2em]">
+      <div className="flex items-baseline justify-between text-[0.625rem] font-bold uppercase tracking-[0.2em]">
         <span className={p.done ? 'text-ok' : 'text-dim'}>{p.done ? '✔ Meta liquidada' : `Meta ${fmtGoal(goal)}`}</span>
         <span className={p.done ? 'text-ok' : 'text-active'}>{p.done ? `${Math.round(p.fraction * 100)}%` : `Faltan ${fmtRemaining(goal, p.remaining)}`}</span>
       </div>

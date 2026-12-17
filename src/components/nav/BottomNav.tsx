@@ -18,7 +18,7 @@ export function BottomNav({ active, onChange }: Props) {
                 type="button"
                 onClick={() => onChange(id)}
                 aria-current={on ? 'page' : undefined}
-                className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[9px] font-semibold uppercase tracking-[0.15em] transition-colors active:bg-panel ${
+                className={`relative flex h-14 w-full flex-col items-center justify-center gap-1 text-[0.5625rem] font-semibold uppercase tracking-[0.15em] transition-colors active:bg-panel ${
                   on ? 'text-brand' : 'text-dim'
                 }`}
               >

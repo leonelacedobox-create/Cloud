@@ -38,7 +38,7 @@ export function UndoImport() {
       <p className="mt-1 text-xs tabular-nums text-ink">
         {fmtDay(dayKey(d))} {hhmm(d)}
       </p>
-      <p className="text-[10px] uppercase tracking-[0.12em] text-dim">{what}</p>
+      <p className="text-[0.625rem] uppercase tracking-[0.12em] text-dim">{what}</p>
       <HoldButton className="mt-3" tone="active" onConfirm={undo}>
         Mantener para deshacer
       </HoldButton>

@@ -54,13 +54,13 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
   return (
     <div className="flex flex-col gap-5">
       {last && (
-        <div role="status" className="flex items-center justify-between gap-2 border border-ok bg-ok/10 px-3 py-2 text-[11px] font-bold uppercase tracking-[0.1em] text-ok">
+        <div role="status" className="flex items-center justify-between gap-2 border border-ok bg-ok/10 px-3 py-2 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ok">
           <span className="min-w-0 truncate">
             ✔ {last.label} · +{last.kcal} kcal
           </span>
           <button
             type="button"
-            className="min-h-9 shrink-0 border border-ok px-2 text-[10px] tracking-[0.2em]"
+            className="min-h-9 shrink-0 border border-ok px-2 text-[0.625rem] tracking-[0.2em]"
             onClick={() => (removeFood(last.id), setLast(null))}
           >
             Deshacer
@@ -72,7 +72,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
         <div className="mb-2 flex items-center justify-between">
           <h3 className="hud-caption">Atajos · 1 toque</h3>
           {custom.length > 0 && (
-            <button type="button" onClick={() => setEdit((e) => !e)} className="min-h-9 px-2 text-[10px] uppercase tracking-[0.2em] text-dim">
+            <button type="button" onClick={() => setEdit((e) => !e)} className="min-h-9 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">
               {edit ? 'Listo' : 'Editar'}
             </button>
           )}
@@ -90,11 +90,11 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
                   edit && mine ? 'border-alert' : mine ? 'border-active/60' : 'border-line'
                 }`}
               >
-                <span className="w-full truncate text-[11px] font-bold uppercase tracking-[0.08em] text-ink">
+                <span className="w-full truncate text-[0.6875rem] font-bold uppercase tracking-[0.08em] text-ink">
                   {edit && mine ? '✘ ' : recent ? '↺ ' : ''}
                   {s.label}
                 </span>
-                <span className="text-[10px] tabular-nums text-dim">{s.kcal} kcal</span>
+                <span className="text-[0.625rem] tabular-nums text-dim">{s.kcal} kcal</span>
               </button>
             );
           })}
@@ -113,7 +113,7 @@ function FoodConsole({ targets }: { targets: Macros | null }) {
           </div>
         )}
         {log.food.length === 0 ? (
-          <p className="text-[10px] uppercase tracking-[0.2em] text-dim">Sin ingestas registradas.</p>
+          <p className="text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin ingestas registradas.</p>
         ) : (
           <ul>
             {[...log.food].reverse().map((f) => (
@@ -130,10 +130,10 @@ function FoodRow({ f }: { f: FoodEntry }) {
   const [armed, setArmed] = useState(false);
   return (
     <li className="flex min-h-12 items-center gap-3 border-b border-line py-1.5 last:border-b-0">
-      <span className="w-11 shrink-0 text-[10px] tabular-nums text-dim">{hhmm(f.ts)}</span>
+      <span className="w-11 shrink-0 text-[0.625rem] tabular-nums text-dim">{hhmm(f.ts)}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs font-bold uppercase tracking-[0.08em]">{f.label ?? 'Sin nombre'}</span>
-        {macroLine(f) && <span className="block text-[10px] tabular-nums text-dim">{macroLine(f)}</span>}
+        {macroLine(f) && <span className="block text-[0.625rem] tabular-nums text-dim">{macroLine(f)}</span>}
       </span>
       <span className="shrink-0 text-sm font-bold tabular-nums">{f.kcal}</span>
       <button
@@ -141,7 +141,7 @@ function FoodRow({ f }: { f: FoodEntry }) {
         aria-label={armed ? 'Confirmar borrado' : `Borrar ${f.label ?? 'ingesta'}`}
         onClick={() => (armed ? removeFood(f.id) : setArmed(true))}
         onBlur={() => setArmed(false)}
-        className={`flex h-10 min-w-10 shrink-0 items-center justify-center border px-2 text-[10px] font-bold uppercase ${
+        className={`flex h-10 min-w-10 shrink-0 items-center justify-center border px-2 text-[0.625rem] font-bold uppercase ${
           armed ? 'border-alert bg-alert text-void' : 'border-line text-dim'
         }`}
       >
@@ -211,7 +211,7 @@ function ManualForm({ onSaved }: { onSaved: (e: { id: string; label: string; kca
         <Field label="Grasa" inputMode="decimal" placeholder="0" suffix="g" value={f} onChange={(e) => (setF(e.target.value), clear())} />
       </div>
       {fromMacros > 0 && (
-        <p className={`text-[10px] uppercase tracking-[0.15em] ${mismatch ? 'text-alert' : 'text-dim'}`}>
+        <p className={`text-[0.625rem] uppercase tracking-[0.15em] ${mismatch ? 'text-alert' : 'text-dim'}`}>
           Según macros: {Math.round(fromMacros)} kcal{mismatch ? ' · no coincide con lo cargado' : kc === null ? ' · se usará este valor' : ''}
         </p>
       )}

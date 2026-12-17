@@ -40,7 +40,7 @@ export function ChecklistCard() {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold uppercase tracking-[0.15em]">{it.label}</span>
-              <span className={`block text-[10px] uppercase tracking-[0.12em] ${it.done ? 'text-ok' : 'text-dim'}`}>{it.detail}</span>
+              <span className={`block text-[0.625rem] uppercase tracking-[0.12em] ${it.done ? 'text-ok' : 'text-dim'}`}>{it.detail}</span>
             </span>
             {it.id === 'sleep' && (
               <span className="flex gap-1">
@@ -57,7 +57,7 @@ export function ChecklistCard() {
                 type="button"
                 onClick={() => setCheck('steps', !log.checks.steps)}
                 aria-pressed={!!log.checks.steps}
-                className={`h-10 border px-2 text-[9px] font-bold uppercase tracking-[0.1em] ${log.checks.steps ? 'border-ok text-ok' : 'border-line text-dim'}`}
+                className={`h-10 border px-2 text-[0.5625rem] font-bold uppercase tracking-[0.1em] ${log.checks.steps ? 'border-ok text-ok' : 'border-line text-dim'}`}
               >
                 10k pasos
               </button>

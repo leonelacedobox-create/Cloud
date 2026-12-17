@@ -10,11 +10,11 @@ export function StatusBar({ bell = false }: { bell?: boolean }) {
   return (
     <>
       <header className="flex h-10 shrink-0 items-center justify-between border-b border-line px-4">
-        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.25em]">
+        <div className="flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-[0.25em]">
           <span className={`size-1.5 ${online ? 'animate-blink bg-ok' : 'bg-alert'}`} aria-hidden />
           <span>{APP_NAME}</span>
           {!online && (
-            <span className="border border-alert px-1 text-[9px] font-bold tracking-[0.2em] text-alert" role="status">
+            <span className="border border-alert px-1 text-[0.5625rem] font-bold tracking-[0.2em] text-alert" role="status">
               Offline
             </span>
           )}

@@ -46,7 +46,7 @@ function Form({ onDone }: { onDone: () => void }) {
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-1">
         {(['cinta', 'exterior'] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setKind(k)} className={`h-11 border text-[11px] font-bold uppercase tracking-[0.15em] ${kind === k ? 'border-active bg-active text-void' : 'border-line text-dim'}`}>
+          <button key={k} type="button" onClick={() => setKind(k)} className={`h-11 border text-[0.6875rem] font-bold uppercase tracking-[0.15em] ${kind === k ? 'border-active bg-active text-void' : 'border-line text-dim'}`}>
             {k === 'cinta' ? 'Cinta' : 'Exterior sin GPS'}
           </button>
         ))}
@@ -56,10 +56,10 @@ function Form({ onDone }: { onDone: () => void }) {
         <Field label="Tiempo" inputMode="numeric" placeholder="30:00" value={dur} onChange={(e) => (setDur(e.target.value), setErr(null))} />
       </div>
       <Field label="Fecha" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
-      <p className="text-[10px] uppercase tracking-[0.15em] text-dim">
+      <p className="text-[0.625rem] uppercase tracking-[0.15em] text-dim">
         Tiempo: minutos (45), min:seg (45:30) o h:min:seg (1:05:00).{preview && <span className="ml-1 text-active">Ritmo {preview}/km</span>}
       </p>
-      {err && <p className="text-[11px] uppercase tracking-[0.1em] text-alert">{err}</p>}
+      {err && <p className="text-[0.6875rem] uppercase tracking-[0.1em] text-alert">{err}</p>}
       <Button size="lg" onClick={save}>
         Guardar
       </Button>

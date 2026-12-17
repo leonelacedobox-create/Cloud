@@ -30,7 +30,7 @@ interface Props {
 function Bar({ label, value, goal, unit, frac, slow }: { label: string; value: number; goal: number; unit: string; frac: number; slow: boolean }) {
   return (
     <div>
-      <div className="flex justify-between text-[10px] uppercase tracking-[0.15em]">
+      <div className="flex justify-between text-[0.625rem] uppercase tracking-[0.15em]">
         <span className={slow ? 'font-bold text-alert' : frac >= 1 ? 'font-bold text-ok' : 'text-dim'}>
           {frac >= 1 ? '✔ ' : ''}
           {label}
@@ -102,7 +102,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
               <p className={`truncate text-xl font-black uppercase tracking-[0.12em] ${top ? 'text-ok' : 'text-active'}`}>{st.rank.name}</p>
             </div>
           </div>
-          <p className="mt-2 text-[10px] uppercase tracking-[0.1em] text-dim">{st.rank.motto}</p>
+          <p className="mt-2 text-[0.625rem] uppercase tracking-[0.1em] text-dim">{st.rank.motto}</p>
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3">
@@ -126,10 +126,10 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
           </p>
           <Bar label="Kg perdidos" value={lost} goal={st.next.kg} unit="kg" frac={st.progress.kg} slow={st.bottleneck === 'kg'} />
           <Bar label="Km corridos" value={km} goal={st.next.km} unit="km" frac={st.progress.km} slow={st.bottleneck === 'km'} />
-          <p className="text-[9px] uppercase tracking-[0.12em] text-mute">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
+          <p className="text-[0.5625rem] uppercase tracking-[0.12em] text-mute">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
         </div>
       ) : (
-        <p className="mt-3 border-t border-line pt-3 text-[10px] font-bold uppercase tracking-[0.2em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
+        <p className="mt-3 border-t border-line pt-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
       )}
       <Button className="mt-3" tone="ghost" onClick={() => setSharing(true)}>
         Compartir progreso

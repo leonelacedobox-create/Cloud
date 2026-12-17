@@ -60,9 +60,13 @@ src/
   «SIN EXCUSAS.» en las tarjetas compartibles. Entran en el respaldo y se combinan sin duplicar.
 - **Accesos rápidos del HUD** (`src/core/hud/actions.ts`, Ajustes → Accesos rápidos): hasta 4 botones bajo el
   mensaje del sistema (agua, pesaje, correr, antojo o una comida). Las comidas piden doble toque.
-- **Temas** (`src/core/theme/themes.ts`, Ajustes → Tema): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
+- **Temas** (`src/core/theme/themes.ts`, Ajustes → Apariencia): Táctico, Rojo sangre, Verde táctico, Blanco minimal.
   Cambian solo `brand` (navegación, botón primario, selectores, foco) y el tinte de `panel`/`line`; los colores de
   estado no cambian nunca. Un test verifica contraste ≥ 4,5:1 y distancia de color contra verde/rojo/ámbar.
+- **Escala de interfaz** (Ajustes → Apariencia): 100 / 115 / 130 % sobre la letra que eligió el usuario en el
+  sistema. Todo el texto va en `rem`; los gráficos dibujan en px lógicos y el SVG entero se agranda con `viewBox`
+  (`src/components/charts/scaled.ts`), así nada se encima. El zoom con pellizco está permitido salvo durante una
+  carrera (`src/state/zoomLock.ts`), donde un toque accidental no puede mover la pantalla.
 
 ## Versiones
 

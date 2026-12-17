@@ -21,7 +21,7 @@ export function SplitsTable({ splits, points, totalMs }: Props) {
   return (
     <HudFrame label={`Parciales · ${splits.length} km`} accent="line">
       {streak >= 2 && (
-        <p className="mb-3 border-l-4 border-ok bg-void px-3 py-2 text-[11px] font-bold uppercase tracking-[0.12em] text-ok">
+        <p className="mb-3 border-l-4 border-ok bg-void px-3 py-2 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ok">
           Racha: {streak} km seguidos acelerando.
         </p>
       )}
@@ -58,7 +58,7 @@ export function SplitsTable({ splits, points, totalMs }: Props) {
             <tr className="border-t border-line text-dim">
               <td className="py-1.5">{(partial.distM / 1000).toFixed(2)}</td>
               <td className="py-1.5">{fmtPace(partial.durationMs / 1000 / (partial.distM / 1000))}</td>
-              <td className="py-1.5 text-[10px] uppercase tracking-[0.15em]">parcial</td>
+              <td className="py-1.5 text-[0.625rem] uppercase tracking-[0.15em]">parcial</td>
               <td className="py-1.5 text-right">{fmtDuration(partial.durationMs)}</td>
             </tr>
           )}

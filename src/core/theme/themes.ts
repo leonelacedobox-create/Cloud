@@ -25,6 +25,11 @@ export const DEFAULT_THEME: ThemeId = 'tactico';
 export const isThemeId = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
 export const themeOf = (id: ThemeId): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0];
 
+/** Escala de interfaz: tamaño de letra raíz (todo el layout está en rem). */
+export const UI_SCALES = [100, 115, 130] as const;
+export type UiScale = (typeof UI_SCALES)[number];
+export const isUiScale = (v: unknown): v is UiScale => UI_SCALES.includes(v as UiScale);
+
 /** Variables CSS que fija cada tema (las mismas que define @theme en index.css). */
 export const themeVars = (t: Theme): Record<string, string> => ({
   '--color-brand': t.brand,

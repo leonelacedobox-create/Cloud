@@ -22,15 +22,15 @@ function Slot({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <p className={`text-[10px] font-bold uppercase tracking-[0.25em] ${tone === 'active' ? 'text-active' : 'text-dim'}`}>{title}</p>
+      <p className={`text-[0.625rem] font-bold uppercase tracking-[0.25em] ${tone === 'active' ? 'text-active' : 'text-dim'}`}>{title}</p>
       <div className="relative aspect-[3/4] overflow-hidden border border-line bg-void">
         {photo ? (
           <img src={photo.dataUrl} alt={title} className="size-full object-cover" draggable={false} />
         ) : (
-          <div className="flex size-full items-center justify-center text-[10px] uppercase tracking-[0.25em] text-mute">[ Sin foto ]</div>
+          <div className="flex size-full items-center justify-center text-[0.625rem] uppercase tracking-[0.25em] text-mute">[ Sin foto ]</div>
         )}
         {photo && (
-          <div className="absolute inset-x-0 bottom-0 flex justify-between bg-void/80 px-2 py-1 text-[10px] tabular-nums">
+          <div className="absolute inset-x-0 bottom-0 flex justify-between bg-void/80 px-2 py-1 text-[0.625rem] tabular-nums">
             <span className="text-dim">{fmtDay(photo.date)}</span>
             {kg !== null && <span className="font-bold text-ink">{kg.toFixed(1)} KG</span>}
           </div>
@@ -72,7 +72,7 @@ export function ControlPhotos({ entries, startKg }: { entries: readonly WeightEn
           {Math.abs(diff).toFixed(1)} KG
         </p>
       )}
-      <p className="mt-2 text-[10px] uppercase tracking-[0.15em] text-dim">Misma luz, misma pose, misma hora. Sin trampas.</p>
+      <p className="mt-2 text-[0.625rem] uppercase tracking-[0.15em] text-dim">Misma luz, misma pose, misma hora. Sin trampas.</p>
     </HudFrame>
   );
 }

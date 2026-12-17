@@ -53,7 +53,7 @@ function Preview({ spec, filename, title }: { spec: () => CardSpec; filename: st
   return (
     <div className="flex flex-col gap-3">
       <div className="mx-auto aspect-[4/5] w-full max-w-72 border border-line bg-void">
-        {url ? <img src={url} alt="Vista previa de la tarjeta" className="size-full" /> : <p className="flex size-full items-center justify-center text-[10px] uppercase tracking-[0.25em] text-dim">{err ?? 'Generando…'}</p>}
+        {url ? <img src={url} alt="Vista previa de la tarjeta" className="size-full" /> : <p className="flex size-full items-center justify-center text-[0.625rem] uppercase tracking-[0.25em] text-dim">{err ?? 'Generando…'}</p>}
       </div>
       <Button size="lg" onClick={share} className={blob ? '' : 'opacity-50'}>
         Compartir
@@ -61,7 +61,7 @@ function Preview({ spec, filename, title }: { spec: () => CardSpec; filename: st
       <Button tone="ghost" onClick={() => blob && downloadBlob(blob, filename)}>
         Descargar PNG
       </Button>
-      {msg && <p className="text-center text-[10px] font-bold uppercase tracking-[0.2em] text-ok">{msg}</p>}
+      {msg && <p className="text-center text-[0.625rem] font-bold uppercase tracking-[0.2em] text-ok">{msg}</p>}
     </div>
   );
 }

@@ -52,11 +52,11 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
   return (
     <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-void px-4 pb-safe pt-safe" role="dialog" aria-modal="true" aria-label="Protocolo anti-antojo">
       <div className="flex items-center justify-between py-3">
-        <p className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.25em] text-alert">
+        <p className="flex items-center gap-2 text-[0.6875rem] font-black uppercase tracking-[0.25em] text-alert">
           <span className="size-2 animate-blink bg-alert" aria-hidden /> Protocolo anti-antojo
         </p>
         {!done && (
-          <button type="button" onClick={abortCraving} className="min-h-10 px-2 text-[10px] uppercase tracking-[0.2em] text-mute">
+          <button type="button" onClick={abortCraving} className="min-h-10 px-2 text-[0.625rem] uppercase tracking-[0.2em] text-mute">
             Abortar
           </button>
         )}
@@ -96,17 +96,17 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
           <button type="button" onClick={() => (endCraving('gave'), setTab('hud'))} className="min-h-16 border-2 border-alert text-sm font-black uppercase tracking-[0.2em] text-alert">
             ✘ Cedí
           </button>
-          <p className="col-span-2 text-center text-[10px] uppercase tracking-[0.15em] text-dim">Si cediste, registralo en el presupuesto. Sin mentir.</p>
+          <p className="col-span-2 text-center text-[0.625rem] uppercase tracking-[0.15em] text-dim">Si cediste, registralo en el presupuesto. Sin mentir.</p>
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-2 pb-4">
-          <button type="button" onClick={() => (addWater(500), haptic(40))} className="min-h-14 border border-water-lite text-[11px] font-bold uppercase tracking-[0.15em] text-water-lite active:bg-water-lite active:text-void">
+          <button type="button" onClick={() => (addWater(500), haptic(40))} className="min-h-14 border border-water-lite text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-water-lite active:bg-water-lite active:text-void">
             Tomar 500 ml ya
           </button>
-          <button type="button" onClick={() => (endCraving('resisted'), setTab('run'))} className="min-h-14 border border-active text-[11px] font-bold uppercase tracking-[0.15em] text-active">
+          <button type="button" onClick={() => (endCraving('resisted'), setTab('run'))} className="min-h-14 border border-active text-[0.6875rem] font-bold uppercase tracking-[0.15em] text-active">
             Salir a correr
           </button>
-          <button type="button" onClick={() => (endCraving('gave'), setTab('hud'))} className="col-span-2 min-h-11 text-[10px] uppercase tracking-[0.2em] text-mute">
+          <button type="button" onClick={() => (endCraving('gave'), setTab('hud'))} className="col-span-2 min-h-11 text-[0.625rem] uppercase tracking-[0.2em] text-mute">
             Cedí igual (se registra)
           </button>
         </div>
@@ -120,7 +120,7 @@ function Stat({ label, value, sub, alert = false }: { label: string; value: stri
     <div className={`border bg-panel p-2.5 ${alert ? 'border-alert/60' : 'border-line'}`}>
       <dt className="hud-label">{label}</dt>
       <dd className={`text-xl font-bold tabular-nums ${alert ? 'text-alert' : 'text-ink'}`}>{value}</dd>
-      {sub && <dd className="text-[9px] uppercase tracking-[0.12em] text-dim">{sub}</dd>}
+      {sub && <dd className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">{sub}</dd>}
     </div>
   );
 }

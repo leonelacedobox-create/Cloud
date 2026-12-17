@@ -21,10 +21,10 @@ export function Toaster() {
           onClick={() => dismiss(n.id)}
           className={`pointer-events-auto relative w-full overflow-hidden border border-line border-l-4 bg-panel/95 px-3 py-2.5 text-left shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur animate-toast ${EDGE[n.tone]}`}
         >
-          <span className={`block text-[11px] font-black uppercase tracking-[0.15em] ${TITLE[n.tone]}`}>
+          <span className={`block text-[0.6875rem] font-black uppercase tracking-[0.15em] ${TITLE[n.tone]}`}>
             {ICON[n.tone]} {n.title}
           </span>
-          {n.body && <span className="mt-0.5 block text-[10px] uppercase tracking-[0.1em] text-dim">{n.body}</span>}
+          {n.body && <span className="mt-0.5 block text-[0.625rem] uppercase tracking-[0.1em] text-dim">{n.body}</span>}
           {n.ms > 0 && (
             <span className={`absolute bottom-0 left-0 h-0.5 animate-drain ${BAR[n.tone]}`} style={{ animationDuration: `${n.ms}ms` }} aria-hidden />
           )}

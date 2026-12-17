@@ -26,7 +26,7 @@ export function MacroBars({ totals, targets }: { totals: Macros; targets: Macros
             <dt className="hud-label">{label}</dt>
             <dd className={`text-sm font-bold tabular-nums ${txt}`}>
               {Math.round(v)}
-              <span className="text-[10px] font-normal text-dim">/{t} g</span>
+              <span className="text-[0.625rem] font-normal text-dim">/{t} g</span>
             </dd>
             <div className="mt-1 h-1.5 bg-line" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={t} aria-valuenow={Math.round(v)}>
               <div className={`bar-fill h-full ${tone}`} style={{ width: `${pct * 100}%` }} />

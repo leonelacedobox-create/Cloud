@@ -59,10 +59,10 @@ export function HeatmapCard() {
         </div>
       </div>
 
-      <div className="grid gap-[3px]" style={{ gridTemplateColumns: `14px repeat(${WEEKS}, minmax(0, 1fr))` }}>
+      <div className="grid gap-[3px]" style={{ gridTemplateColumns: `0.875rem repeat(${WEEKS}, minmax(0, 1fr))` }}>
         <span />
         {h.weeks.map((_, w) => (
-          <span key={w} className="h-3 overflow-visible whitespace-nowrap text-[8px] leading-3 tracking-[0.1em] text-dim">
+          <span key={w} className="h-3 overflow-visible whitespace-nowrap text-[0.5rem] leading-3 tracking-[0.1em] text-dim">
             {h.months.find((m) => m.col === w)?.label ?? ''}
           </span>
         ))}
@@ -71,7 +71,7 @@ export function HeatmapCard() {
         ))}
       </div>
 
-      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[9px] uppercase tracking-[0.12em] text-dim">
+      <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[0.5625rem] uppercase tracking-[0.12em] text-dim">
         {LEGEND.map((s) => (
           <li key={s} className="flex items-center gap-1.5">
             <span className={`size-2.5 ${CELL[s]}`} /> {STATE_TEXT[s]}
@@ -87,7 +87,7 @@ export function HeatmapCard() {
 function Row({ r, lbl, weeks, sel, onPick }: { r: number; lbl: string; weeks: HeatCell[][]; sel: HeatCell | null; onPick: (c: HeatCell | null) => void }) {
   return (
     <>
-      <span className="flex items-center text-[8px] text-dim">{lbl}</span>
+      <span className="flex items-center text-[0.5rem] text-dim">{lbl}</span>
       {weeks.map((col) => {
         const c = col[r]!;
         const on = sel?.day === c.day;
@@ -108,12 +108,12 @@ function Row({ r, lbl, weeks, sel, onPick }: { r: number; lbl: string; weeks: He
 }
 
 function Detail({ cell }: { cell: HeatCell | null }) {
-  if (!cell) return <p className="mt-3 text-[10px] uppercase tracking-[0.15em] text-mute">Tocá un día para ver el detalle.</p>;
+  if (!cell) return <p className="mt-3 text-[0.625rem] uppercase tracking-[0.15em] text-mute">Tocá un día para ver el detalle.</p>;
   const v = cell.verdict;
   const dow = DOW_LONG[(parseDayKey(cell.day).getDay() + 6) % 7];
   const tone = cell.state.startsWith('ok') ? 'text-ok' : cell.state.startsWith('fail') ? 'text-alert' : cell.state === 'today' ? 'text-active' : 'text-dim';
   return (
-    <div className="mt-3 border-t border-line pt-3 text-[11px] uppercase tracking-[0.1em]" role="status">
+    <div className="mt-3 border-t border-line pt-3 text-[0.6875rem] uppercase tracking-[0.1em]" role="status">
       <p className="flex justify-between">
         <span className="text-ink">
           {dow} {fmtDay(cell.day)}

@@ -24,7 +24,7 @@ export function DebtCard() {
           <Tick value={debt.debtKm} format={(v) => v.toFixed(1)} unit={0.1} />
           <span className="ml-1 text-sm text-dim">KM</span>
         </p>
-        <p className="text-right text-[10px] uppercase tracking-[0.15em] text-dim">
+        <p className="text-right text-[0.625rem] uppercase tracking-[0.15em] text-dim">
           {owed ? (
             <>
               Vence {fmtDay(debt.dueDay).slice(0, 5)}
@@ -37,15 +37,15 @@ export function DebtCard() {
         </p>
       </div>
       {debt.overdueWeeks > 0 && owed && (
-        <p className="mt-3 animate-blink text-[11px] font-black uppercase tracking-[0.2em] text-alert">Moroso · {debt.overdueWeeks} semana(s) vencida(s)</p>
+        <p className="mt-3 animate-blink text-[0.6875rem] font-black uppercase tracking-[0.2em] text-alert">Moroso · {debt.overdueWeeks} semana(s) vencida(s)</p>
       )}
-      {base > 0.05 && <p className="mt-2 text-[10px] uppercase tracking-[0.12em] text-dim">Solo pagan los km por encima de tus {base.toFixed(1)} km diarios obligatorios.</p>}
+      {base > 0.05 && <p className="mt-2 text-[0.625rem] uppercase tracking-[0.12em] text-dim">Solo pagan los km por encima de tus {base.toFixed(1)} km diarios obligatorios.</p>}
       {recent.length > 0 && (
         <ul className="mt-3 border-t border-line pt-2">
           {recent.map((e, i) => {
             const [sign, tone, label] = KIND[e.kind];
             return (
-              <li key={`${e.day}-${e.kind}-${i}`} className="flex justify-between py-1 text-[11px] uppercase tracking-[0.1em]">
+              <li key={`${e.day}-${e.kind}-${i}`} className="flex justify-between py-1 text-[0.6875rem] uppercase tracking-[0.1em]">
                 <span className="text-dim">
                   {fmtDay(e.day).slice(0, 5)} · {label}
                 </span>

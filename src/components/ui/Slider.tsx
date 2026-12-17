@@ -17,7 +17,7 @@ export function Slider({ label, value, min, max, step, onChange, display }: Prop
   return (
     <div className="py-2">
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="text-[10px] font-semibold uppercase tracking-[0.15em] text-dim">
+        <label htmlFor={id} className="text-[0.625rem] font-semibold uppercase tracking-[0.15em] text-dim">
           {label}
         </label>
         <span className={`text-sm font-bold tabular-nums ${value ? 'text-active' : 'text-mute'}`}>{display}</span>

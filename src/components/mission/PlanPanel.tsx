@@ -29,11 +29,11 @@ export function PlanPanel({ plan, currentKg, targetKg, compact = false }: Props)
         />
         <KV k="Clasificación" v={plan.severity.toUpperCase()} tone={TONE_TEXT[tone]} />
       </dl>
-      <p className={`mt-3 text-[11px] uppercase leading-relaxed tracking-[0.1em] ${TONE_TEXT[tone]}`}>
+      <p className={`mt-3 text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] ${TONE_TEXT[tone]}`}>
         {SEVERITY_TEXT[plan.severity]}
       </p>
       {plan.severity === 'irreal' && plan.kgToLose > 0 && (
-        <p className="mt-2 border border-alert p-2 text-[11px] uppercase tracking-[0.1em] text-alert">
+        <p className="mt-2 border border-alert p-2 text-[0.6875rem] uppercase tracking-[0.1em] text-alert">
           Mínimo realista: {minRealisticDays(currentKg, targetKg)} días.
         </p>
       )}

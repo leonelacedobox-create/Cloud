@@ -36,7 +36,7 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
           <Tick value={ml} format={L} unit={250} />
           <span className="ml-1 text-sm text-dim">/ {L(goal)} L</span>
         </p>
-        <p className="text-right text-[10px] uppercase tracking-[0.15em] text-dim">
+        <p className="text-right text-[0.625rem] uppercase tracking-[0.15em] text-dim">
           A esta hora
           <br />
           <span className="text-ink">{L(h.expected)} L</span>
@@ -67,7 +67,7 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
           />
         ))}
       </div>
-      <ul className="mt-2 flex gap-4 text-[9px] uppercase tracking-[0.15em] text-dim">
+      <ul className="mt-2 flex gap-4 text-[0.5625rem] uppercase tracking-[0.15em] text-dim">
         <li className="flex items-center gap-1.5">
           <span className="size-2 bg-water" /> Tomado
         </li>
@@ -77,7 +77,7 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
       </ul>
 
       <p
-        className={`mt-3 text-[10px] font-semibold uppercase tracking-[0.15em] ${
+        className={`mt-3 text-[0.625rem] font-semibold uppercase tracking-[0.15em] ${
           h.status === 'done' ? 'text-ok' : h.status === 'behind' ? 'text-alert' : 'text-dim'
         }`}
       >

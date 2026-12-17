@@ -48,7 +48,7 @@ function Data({ m }: { m: MissionView }) {
         <div className="text-right">
           <p className="hud-label">IMC</p>
           <p className={`text-2xl font-bold tabular-nums ${TONE[cat.tone]}`}>{b.bmi.toFixed(1)}</p>
-          <p className={`text-[9px] uppercase tracking-[0.15em] ${TONE[cat.tone]}`}>{cat.label}</p>
+          <p className={`text-[0.5625rem] uppercase tracking-[0.15em] ${TONE[cat.tone]}`}>{cat.label}</p>
         </div>
       </div>
       <dl>
@@ -58,13 +58,13 @@ function Data({ m }: { m: MissionView }) {
         <KV k="IMC objetivo" v={targetBmi.toFixed(1)} tone={targetBmi < 18.5 ? 'text-alert' : 'text-ok'} />
       </dl>
       {b.exerciseShortfall > 0 && (
-        <p className="mt-3 border border-alert p-2 text-[11px] font-semibold uppercase leading-relaxed tracking-[0.08em] text-alert">
+        <p className="mt-3 border border-alert p-2 text-[0.6875rem] font-semibold uppercase leading-relaxed tracking-[0.08em] text-alert">
           Piso de {b.floor} kcal alcanzado. Faltan {Math.round(b.exerciseShortfall)} kcal/día que solo salen corriendo: ≈{' '}
           {kmDay.toFixed(1)} km diarios obligatorios.
         </p>
       )}
       {targetBmi < 18.5 && (
-        <p className="mt-2 text-[11px] uppercase tracking-[0.08em] text-alert">Objetivo bajo IMC 18.5. Revisalo.</p>
+        <p className="mt-2 text-[0.6875rem] uppercase tracking-[0.08em] text-alert">Objetivo bajo IMC 18.5. Revisalo.</p>
       )}
     </>
   );

@@ -43,20 +43,20 @@ export function FeedbackPanel() {
       <dl className="mt-1">
         <KV k="Vibración en este equipo" v={canVibrate() ? 'SOPORTADA' : 'NO SOPORTADA'} tone={canVibrate() ? 'text-ok' : 'text-dim'} />
       </dl>
-      <p className="mt-3 text-[10px] uppercase tracking-[0.15em] text-dim">Probar</p>
+      <p className="mt-3 text-[0.625rem] uppercase tracking-[0.15em] text-dim">Probar</p>
       <div className="mt-1.5 grid grid-cols-5 gap-1.5">
         {SFX_KINDS.map((k) => (
           <button
             key={k}
             type="button"
             onClick={() => feedback(k, { force: true })}
-            className={`min-h-11 border text-[10px] font-bold uppercase tracking-[0.1em] active:bg-ink active:text-void ${TONE[k]}`}
+            className={`min-h-11 border text-[0.625rem] font-bold uppercase tracking-[0.1em] active:bg-ink active:text-void ${TONE[k]}`}
           >
             {LABEL[k]}
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-mute">
+      <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-mute">
         El pitido y la vibración por km de la carrera se configuran en Correr.
       </p>
     </HudFrame>

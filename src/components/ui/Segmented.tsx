@@ -25,7 +25,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, f
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`${full ? 'min-h-11 flex-1' : 'min-h-9'} px-3 text-[10px] font-bold uppercase tracking-[0.2em] ${on ? 'bg-brand text-void' : 'text-dim active:bg-void'}`}
+            className={`${full ? 'min-h-11 flex-1' : 'min-h-9'} px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${on ? 'bg-brand text-void' : 'text-dim active:bg-void'}`}
           >
             {o.label}
           </button>

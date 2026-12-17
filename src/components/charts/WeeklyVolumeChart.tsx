@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
+import { svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { linear, ticks } from '@/core/chart/scale';
 import { weeklyVolume, type WeekBar } from '@/core/chart/weeklyVolume';
-import { useWidth } from '@/core/device/useWidth';
 import type { RunRecord } from '@/core/run/record';
 import { addDays, daysBetween, dayKey, fmtDay } from '@/core/time/dates';
 import { useCrosshair } from './useCrosshair';
@@ -16,7 +16,7 @@ const short = (k: string) => fmtDay(k).slice(0, 5);
 export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[]; since: string }) {
   const today = dayKey();
   const v = useMemo(() => weeklyVolume(runs, today, since), [runs, today, since]);
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width, k] = useChartWidth<HTMLDivElement>();
   const [table, setTable] = useState(false);
   const cur = v.weeks.at(-1);
   const left = cur ? Math.max(0, cur.target - cur.km) : 0;
@@ -26,7 +26,7 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
     <HudFrame label="Volumen semanal" accent={cur?.met ? 'ok' : 'active'}>
       <div className="mb-2 flex items-start justify-between gap-2">
         {cur && (
-          <p className="text-[11px] uppercase leading-relaxed tracking-[0.12em] text-dim">
+          <p className="text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
             Esta semana: <span className="font-bold tabular-nums text-ink">{cur.km.toFixed(1)}</span> / {cur.target} km
             <span className={`block font-bold ${cur.met ? 'text-ok' : 'text-active'}`}>
               {cur.met ? '✔ Meta cumplida' : `Faltan ${left.toFixed(1)} km en ${daysLeft} día${daysLeft === 1 ? '' : 's'}`}
@@ -37,12 +37,12 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
           type="button"
           aria-pressed={table}
           onClick={() => setTable(!table)}
-          className={`min-h-9 shrink-0 border px-3 text-[10px] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          className={`min-h-9 shrink-0 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
         >
           {table ? 'Gráfico' : 'Tabla'}
         </button>
       </div>
-      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-[0.15em] text-dim">
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
         <li className="flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 bg-active" aria-hidden /> Km corridos
         </li>
@@ -54,7 +54,7 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
       {table ? (
         <WeekTable weeks={v.weeks} />
       ) : (
-        <div ref={ref} className="relative" style={{ height: H }}>
+        <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot v={v} width={width} />}
         </div>
       )}
@@ -63,6 +63,7 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
 }
 
 function Plot({ v, width }: { v: ReturnType<typeof weeklyVolume>; width: number }) {
+  const k = useUiScale();
   const n = v.weeks.length;
   const slot = (width - M.l - M.r) / Math.max(1, n);
   const bw = Math.max(4, Math.min(34, slot - GAP * 2));
@@ -75,8 +76,7 @@ function Plot({ v, width }: { v: ReturnType<typeof weeklyVolume>; width: number 
   return (
     <div className="relative h-full" {...ch.wrapProps}>
       <svg
-        width={width}
-        height={H}
+        {...svgBox(width, H, k)}
         role="group"
         aria-label={`Kilómetros por semana, ${n} semanas. Flechas para recorrer.`}
         className="block touch-pan-y outline-none focus-visible:outline-1 focus-visible:outline-brand"
@@ -118,7 +118,7 @@ function Plot({ v, width }: { v: ReturnType<typeof weeklyVolume>; width: number 
         })}
         <rect x={M.l} y={0} width={Math.max(0, width - M.l - M.r)} height={H - M.b} fill="transparent" {...ch.captureProps} />
       </svg>
-      {hw && ch.sel !== null && <Tip w={hw} x={cx(ch.sel)} width={width} />}
+      {hw && ch.sel !== null && <Tip w={hw} x={(cx(ch.sel)) * k} width={width * k} />}
     </div>
   );
 }
@@ -132,12 +132,12 @@ function Tip({ w, x, width }: { w: WeekBar; x: number; width: number }) {
         {w.current ? ' · en curso' : ''}
       </p>
       <p className="text-sm font-bold tabular-nums text-ink">
-        {w.km.toFixed(1)} <span className="text-[9px] font-normal text-dim">/ {w.target} KM</span>
+        {w.km.toFixed(1)} <span className="text-[0.5625rem] font-normal text-dim">/ {w.target} KM</span>
       </p>
-      <p className="text-[10px] tabular-nums text-dim">
+      <p className="text-[0.625rem] tabular-nums text-dim">
         {w.runs} carrera{w.runs === 1 ? '' : 's'} · {w.kcal} kcal
       </p>
-      {!w.current && <p className={`mt-0.5 text-[10px] font-bold uppercase ${w.met ? 'text-ok' : 'text-alert'}`}>{w.met ? '✔ Cumplida' : '✘ Fallada'}</p>}
+      {!w.current && <p className={`mt-0.5 text-[0.625rem] font-bold uppercase ${w.met ? 'text-ok' : 'text-alert'}`}>{w.met ? '✔ Cumplida' : '✘ Fallada'}</p>}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { nearestIndex } from '@/core/chart/scale';
+import { localPoint, useUiScale } from './scaled';
 
 /**
  * Selección por X compartida por los gráficos: puntero (tap/arrastre) busca el punto más cercano,
@@ -7,6 +8,7 @@ import { nearestIndex } from '@/core/chart/scale';
  */
 export function useCrosshair(xs: readonly number[]) {
   const [sel, setSel] = useState<number | null>(null);
+  const k = useUiScale();
   const valid = sel !== null && sel < xs.length ? sel : null;
   const keep = useKeepOnBlur(() => setSel(null));
 
@@ -15,8 +17,8 @@ export function useCrosshair(xs: readonly number[]) {
     setSel(i < 0 ? null : i);
   };
   const onPointer = (e: PointerEvent<SVGRectElement>) => {
-    const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
-    if (r) choose(e.clientX - r.left);
+    const pt = localPoint(e, k);
+    if (pt) choose(pt.x);
   };
   const onKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
     if (!xs.length) return;

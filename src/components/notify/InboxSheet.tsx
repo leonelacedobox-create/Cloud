@@ -24,7 +24,7 @@ export function InboxSheet({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <Sheet open={open} title="Bitácora de eventos" onClose={close}>
       {groups.length === 0 ? (
-        <p className="py-8 text-center text-[11px] uppercase leading-relaxed tracking-[0.15em] text-dim">
+        <p className="py-8 text-center text-[0.6875rem] uppercase leading-relaxed tracking-[0.15em] text-dim">
           Sin eventos.
           <br />
           Se registran ascensos, rachas, días fallados, deudas y carreras.
@@ -42,22 +42,22 @@ export function InboxSheet({ open, onClose }: { open: boolean; onClose: () => vo
                         {!it.read && <span className="mr-1.5 inline-block size-1.5 translate-y-[-1px] bg-ink align-middle" aria-label="Nuevo" />}
                         {it.title}
                       </p>
-                      <span className="shrink-0 text-[10px] tabular-nums text-mute">{hhmm(it.ts)}</span>
+                      <span className="shrink-0 text-[0.625rem] tabular-nums text-mute">{hhmm(it.ts)}</span>
                     </div>
-                    {it.body && <p className="mt-0.5 text-[11px] leading-snug text-dim">{it.body}</p>}
+                    {it.body && <p className="mt-0.5 text-[0.6875rem] leading-snug text-dim">{it.body}</p>}
                   </li>
                 ))}
               </ul>
             </section>
           ))}
           <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
-            <span className="text-[10px] uppercase tracking-[0.12em] text-mute">
+            <span className="text-[0.625rem] uppercase tracking-[0.12em] text-mute">
               {inbox.length}/{INBOX_MAX} guardados
             </span>
             <button
               type="button"
               onClick={() => (armed ? (clearInbox(), setArmed(false)) : setArmed(true))}
-              className={`min-h-11 border px-3 text-[10px] font-bold uppercase tracking-[0.15em] ${armed ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
+              className={`min-h-11 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.15em] ${armed ? 'border-alert bg-alert text-void' : 'border-line text-dim'}`}
             >
               {armed ? 'Confirmar vaciado' : 'Vaciar'}
             </button>

@@ -33,7 +33,7 @@ export function HudFrame({ label, accent = 'line', className = '', children }: H
       <span className={`pointer-events-none absolute -bottom-px -left-px size-2.5 border-b-2 border-l-2 ${c}`} />
       <span className={`pointer-events-none absolute -bottom-px -right-px size-2.5 border-b-2 border-r-2 ${c}`} />
       {label && (
-        <h2 className={`mb-3 text-[10px] font-semibold uppercase tracking-[0.3em] ${LABEL[accent]}`}>
+        <h2 className={`mb-3 text-[0.625rem] font-semibold uppercase tracking-[0.3em] ${LABEL[accent]}`}>
           // {label}
         </h2>
       )}

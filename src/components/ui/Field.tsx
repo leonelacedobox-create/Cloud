@@ -23,7 +23,7 @@ export function Field({ label, suffix, error, big = false, className = '', ...re
         />
         {suffix && <span className="pl-2 text-xs font-semibold uppercase tracking-[0.2em] text-dim">{suffix}</span>}
       </span>
-      {error && <span className="mt-2 block text-[11px] uppercase tracking-[0.1em] text-alert">{error}</span>}
+      {error && <span className="mt-2 block text-[0.6875rem] uppercase tracking-[0.1em] text-alert">{error}</span>}
     </label>
   );
 }

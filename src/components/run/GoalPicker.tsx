@@ -35,7 +35,7 @@ export function GoalPicker() {
             role="radio"
             aria-checked={mode === m}
             onClick={() => pick(m)}
-            className={`h-11 border text-[11px] font-bold uppercase tracking-[0.12em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
+            className={`h-11 border text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${mode === m ? 'border-active bg-active text-void' : 'border-line text-dim'}`}
           >
             {label}
           </button>
@@ -71,7 +71,7 @@ export function GoalPicker() {
           />
         </>
       ) : (
-        <p className="mt-3 text-[11px] uppercase tracking-[0.1em] text-dim">Sin meta. Sin excusa tampoco: corré hasta que duela.</p>
+        <p className="mt-3 text-[0.6875rem] uppercase tracking-[0.1em] text-dim">Sin meta. Sin excusa tampoco: corré hasta que duela.</p>
       )}
     </HudFrame>
   );

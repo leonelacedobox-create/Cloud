@@ -1,10 +1,10 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { localPoint, svgBox, useChartWidth, useUiScale } from './scaled';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Segmented } from '@/components/ui/Segmented';
 import { linear, nearestIndex, pathOf, ticks } from '@/core/chart/scale';
 import { deviationOn, forecastOf, idealOn, weightSeries, type ChartRange, type Forecast, type SeriesPoint } from '@/core/chart/weightSeries';
 import { predictArrival } from '@/core/mission/predict';
-import { useWidth } from '@/core/device/useWidth';
 import type { TrajectoryInput } from '@/core/mission/trajectory';
 import { dayKey, fmtDay } from '@/core/time/dates';
 import { LineKey } from './LineKey';
@@ -35,7 +35,7 @@ export function WeightChart({ plan, weights }: Props) {
   const [range, setRange] = useState<ChartRange>('mission');
   const [table, setTable] = useState(false);
   const [sel, setSel] = useState<number | null>(null);
-  const [ref, width] = useWidth<HTMLDivElement>();
+  const [ref, width, k] = useChartWidth<HTMLDivElement>();
   const today = dayKey();
   const s = useMemo(() => weightSeries(plan, weights, range, today), [plan, weights, range, today]);
   const fc = useMemo(() => {
@@ -56,12 +56,12 @@ export function WeightChart({ plan, weights }: Props) {
           type="button"
           aria-pressed={table}
           onClick={() => setTable((t) => !t)}
-          className={`min-h-9 border px-3 text-[10px] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
+          className={`min-h-9 border px-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] ${table ? 'border-ink text-ink' : 'border-line text-dim'}`}
         >
           {table ? 'Gráfico' : 'Tabla'}
         </button>
       </div>
-      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] uppercase tracking-[0.15em] text-dim">
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
         <li className="flex items-center gap-1.5">
           <LineKey kind="real" /> Peso real
         </li>
@@ -82,11 +82,11 @@ export function WeightChart({ plan, weights }: Props) {
       {table ? (
         <SeriesTable plan={plan} points={s.real} />
       ) : (
-        <div ref={ref} className="relative" style={{ height: H }}>
+        <div ref={ref} className="relative" style={{ height: H * k }}>
           {width > 0 && <Plot plan={plan} s={s} fc={fc} width={width} sel={sel} setSel={setSel} />}
         </div>
       )}
-      {s.real.length === 0 && <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-dim">Sin pesajes en esta ventana.</p>}
+      {s.real.length === 0 && <p className="mt-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin pesajes en esta ventana.</p>}
     </HudFrame>
   );
 }
@@ -115,6 +115,7 @@ function spread(a: number, b: number, gap: number): [number, number] {
 }
 
 function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
+  const k = useUiScale();
   // Si la serie termina en el borde derecho, las etiquetas van en un margen propio.
   const edge = s.todayI === null;
   const right = edge ? 72 : M.r;
@@ -156,8 +157,8 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
     setSel(i < 0 ? null : i);
   };
   const onMove = (e: PointerEvent<SVGRectElement>) => {
-    const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
-    if (r) choose(e.clientX - r.left);
+    const pt = localPoint(e, k);
+    if (pt) choose(pt.x);
   };
   const onKey = (e: KeyboardEvent<SVGSVGElement>) => {
     if (!xs.length) return;
@@ -177,8 +178,7 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
   return (
     <>
       <svg
-        width={width}
-        height={H}
+        {...svgBox(width, H, k)}
         tabIndex={0}
         role="group"
         aria-label={`Curva de peso del ${fmtDay(s.from)} al ${fmtDay(s.to)}. Flechas para recorrer pesajes.`}
@@ -292,7 +292,7 @@ function Plot({ plan, s, fc, width, sel, setSel }: PlotProps) {
           onPointerLeave={(e) => e.pointerType === 'mouse' && setSel(null)}
         />
       </svg>
-      {hp && hxy && <Tooltip plan={plan} p={hp} x={hxy.x} width={width} />}
+      {hp && hxy && <Tooltip plan={plan} p={hp} x={hxy.x * k} width={width * k} />}
     </>
   );
 }
@@ -312,14 +312,14 @@ function Tooltip({ plan, p, x, width }: { plan: TrajectoryInput; p: SeriesPoint;
       <p className="flex items-center gap-2">
         <LineKey kind="real" width={12} />
         <span className="text-sm font-bold tabular-nums text-ink">{kgTxt(p.kg)}</span>
-        <span className="text-[9px] uppercase tracking-[0.15em] text-dim">Real</span>
+        <span className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">Real</span>
       </p>
       <p className="flex items-center gap-2">
         <LineKey kind="ideal" width={12} />
         <span className="text-sm font-bold tabular-nums text-ink">{kgTxt(idealOn(plan, p.day))}</span>
-        <span className="text-[9px] uppercase tracking-[0.15em] text-dim">Ideal</span>
+        <span className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">Ideal</span>
       </p>
-      <p className={`mt-1 text-[10px] font-bold uppercase tracking-[0.1em] ${behind ? 'text-alert' : ahead ? 'text-ok' : 'text-active'}`}>
+      <p className={`mt-1 text-[0.625rem] font-bold uppercase tracking-[0.1em] ${behind ? 'text-alert' : ahead ? 'text-ok' : 'text-active'}`}>
         {behind ? '▲' : ahead ? '▼' : '■'} {devTxt(dev)} {behind ? 'atrasado' : ahead ? 'adelantado' : 'en curva'}
       </p>
     </div>

@@ -29,7 +29,7 @@ export function MissionStatusCard({ m }: { m: MissionView }) {
 
   return (
     <HudFrame label="Estado de misión" accent={accent}>
-      <div className="mb-5 flex items-center justify-between text-[10px] uppercase tracking-[0.25em]">
+      <div className="mb-5 flex items-center justify-between text-[0.625rem] uppercase tracking-[0.25em]">
         <span className={`font-bold ${accomplished ? 'text-ok' : c.expired ? 'text-alert' : 'text-active'}`}>
           ■ {state}
         </span>
@@ -44,7 +44,7 @@ export function MissionStatusCard({ m }: { m: MissionView }) {
         <span className="pt-1 text-4xl text-mute">:</span>
         <Unit value={pad2(c.minutes)} label="Min" tone={tone} />
       </div>
-      <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-[10px] uppercase tracking-[0.2em]">
+      <div className="mt-5 flex items-center justify-between border-t border-line pt-3 text-[0.625rem] uppercase tracking-[0.2em]">
         <span className="text-dim">Límite</span>
         <span className="text-ink">{fmtDay(m.profile.deadline)} · 23:59</span>
       </div>

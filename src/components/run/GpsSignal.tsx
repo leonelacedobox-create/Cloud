@@ -65,7 +65,7 @@ export function GpsSignal() {
         <KV k="Lecturas" v={g.fixes} />
         <KV k="Última" v={age === null ? '—' : `hace ${age} s`} tone={age !== null && age > 10 ? 'text-alert' : 'text-ink'} />
       </dl>
-      {HELP[g.status] && <p className="mt-3 text-[11px] uppercase leading-relaxed tracking-[0.08em] text-alert">{HELP[g.status]}</p>}
+      {HELP[g.status] && <p className="mt-3 text-[0.6875rem] uppercase leading-relaxed tracking-[0.08em] text-alert">{HELP[g.status]}</p>}
     </HudFrame>
   );
 }

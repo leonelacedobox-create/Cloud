@@ -21,12 +21,12 @@ export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?:
           <li key={r.id} className="border-b border-line last:border-b-0">
             <button type="button" onClick={() => onOpen?.(r.id)} className="flex w-full items-center gap-3 py-3 text-left active:bg-void">
               <span className="w-20 shrink-0">
-                <span className="block text-[11px] tracking-[0.05em] text-dim">{fmtDay(r.date).slice(0, 5)}</span>
-                <span className="block text-[9px] uppercase tracking-[0.2em] text-mute">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
+                <span className="block text-[0.6875rem] tracking-[0.05em] text-dim">{fmtDay(r.date).slice(0, 5)}</span>
+                <span className="block text-[0.5625rem] uppercase tracking-[0.2em] text-mute">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
               </span>
               <span className="flex-1 text-xl font-bold tabular-nums">
                 {fmtKm(r.distanceM)}
-                <span className="ml-1 text-[10px] text-dim">KM</span>
+                <span className="ml-1 text-[0.625rem] text-dim">KM</span>
               </span>
               <span className="w-16 text-right text-xs tabular-nums text-active">{fmtPace(r.avgPaceS)}</span>
               <span className="w-16 text-right text-xs tabular-nums text-dim">{fmtDuration(r.durationMs)}</span>
@@ -35,7 +35,7 @@ export function RunList({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen?:
         ))}
       </ul>
       {rest > 0 && (
-        <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mt-2 min-h-12 w-full border border-line text-[10px] font-bold uppercase tracking-[0.2em] text-dim active:bg-void">
+        <button type="button" onClick={() => setShown((n) => n + PAGE)} className="mt-2 min-h-12 w-full border border-line text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim active:bg-void">
           Ver {Math.min(PAGE, rest)} más · quedan {rest}
         </button>
       )}

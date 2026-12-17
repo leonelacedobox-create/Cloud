@@ -42,7 +42,7 @@ export function PhotoPicker({ onPicked, options, children, capture, tone = 'acti
       <Button tone={tone} disabled={busy} onClick={() => ref.current?.click()}>
         {busy ? 'Procesando…' : children}
       </Button>
-      {err && <p className="mt-2 text-[11px] uppercase text-alert">{err}</p>}
+      {err && <p className="mt-2 text-[0.6875rem] uppercase text-alert">{err}</p>}
     </>
   );
 }

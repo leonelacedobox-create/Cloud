@@ -30,14 +30,14 @@ export function RecordsCard({ onOpen }: { onOpen: (runId: string) => void }) {
             >
               <span className="hud-label">{PR_LABEL[k]}</span>
               <span className={`text-xl font-bold tabular-nums ${p ? 'text-active' : 'text-mute'}`}>{p ? prValue(k, p.value) : '—'}</span>
-              <span className="text-[9px] uppercase tracking-[0.15em] text-dim">{p ? `${fmtDay(p.date)} ›` : 'Sin marca'}</span>
+              <span className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">{p ? `${fmtDay(p.date)} ›` : 'Sin marca'}</span>
             </button>
           );
         })}
         <div className="col-span-2 flex min-h-16 items-center justify-between border border-line bg-void p-2.5">
           <div>
             <p className="hud-label">Mejor semana · pérdida</p>
-            <p className="text-[9px] uppercase tracking-[0.15em] text-dim">{week ? `${fmtDay(week.from)} → ${fmtDay(week.to)}` : 'Pesate cada semana'}</p>
+            <p className="text-[0.5625rem] uppercase tracking-[0.15em] text-dim">{week ? `${fmtDay(week.from)} → ${fmtDay(week.to)}` : 'Pesate cada semana'}</p>
           </div>
           <p className={`text-2xl font-bold tabular-nums ${week ? 'text-ok' : 'text-mute'}`}>{week ? `−${week.kg.toFixed(1)} kg` : '—'}</p>
         </div>

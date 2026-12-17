@@ -1,16 +1,23 @@
 import { HudFrame } from '@/components/hud/HudFrame';
 import { useStore } from '@/core/storage/persisted';
-import { THEMES, type ThemeId } from '@/core/theme/themes';
+import { Segmented } from '@/components/ui/Segmented';
+import { THEMES, UI_SCALES, type ThemeId, type UiScale } from '@/core/theme/themes';
 import { setSetting, settingsStore } from '@/state/settings';
 
 /** Colores de estado: iguales en todos los temas (se muestran para que se vea que no cambian). */
 const STATE = ['var(--color-alert)', 'var(--color-ok)', 'var(--color-active)'];
 
-/** Selector de tema: marca + tinte de paneles. Rojo, verde y ámbar conservan su significado siempre. */
+const SCALES = UI_SCALES.map((v) => ({ value: String(v) as `${UiScale}`, label: `${v}%` }));
+
+/** Tema (marca + tinte de paneles) y escala de interfaz. Rojo, verde y ámbar conservan su significado siempre. */
 export function ThemePanel() {
-  const { theme } = useStore(settingsStore);
+  const { theme, uiScale } = useStore(settingsStore);
   return (
-    <HudFrame label="Tema" accent="line">
+    <HudFrame label="Apariencia" accent="line">
+      <p className="mb-1 hud-label">Escala de interfaz</p>
+      <Segmented full label="Escala de interfaz" value={String(uiScale) as `${UiScale}`} options={SCALES} onChange={(v) => setSetting('uiScale', Number(v) as UiScale)} />
+      <p className="mb-3 mt-1 text-[0.625rem] uppercase tracking-[0.12em] text-dim">Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.</p>
+      <p className="mb-1 hud-label">Tema</p>
       <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
         {THEMES.map((t) => {
           const on = t.id === theme;
@@ -32,10 +39,10 @@ export function ThemePanel() {
                   ))}
                 </span>
               </span>
-              <span className="mt-2 block text-[11px] font-bold uppercase tracking-[0.15em]" style={{ color: on ? t.brand : 'var(--color-ink)' }}>
+              <span className="mt-2 block text-[0.6875rem] font-bold uppercase tracking-[0.15em]" style={{ color: on ? t.brand : 'var(--color-ink)' }}>
                 {t.label}
               </span>
-              <span className="block text-[9px] uppercase tracking-[0.15em] text-dim">{t.hint}</span>
+              <span className="block text-[0.5625rem] uppercase tracking-[0.15em] text-dim">{t.hint}</span>
               {on && (
                 <span className="absolute right-2 top-7 text-xs font-bold" style={{ color: t.brand }} aria-hidden>
                   ✔
@@ -45,7 +52,7 @@ export function ThemePanel() {
           );
         })}
       </div>
-      <p className="mt-3 text-[10px] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
         Cambia la marca y los paneles. Rojo = déficit, verde = meta y ámbar = métrica activa no cambian nunca.
       </p>
     </HudFrame>
