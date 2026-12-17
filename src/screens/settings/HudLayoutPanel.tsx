@@ -34,7 +34,7 @@ export function HudLayoutPanel() {
 
   return (
     <HudFrame label={`Módulos del HUD · ${shown}/${total}`} accent="line">
-      <p className="text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         Mensaje, accesos, estado y progreso quedan siempre arriba. Lo demás, en el orden que quieras.{' '}
         <span className="text-alert">Desvío y deuda se mueven, no se esconden.</span>
       </p>

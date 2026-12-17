@@ -30,23 +30,23 @@ function Verdict({ b }: { b: Balance }) {
         </div>
       </dl>
       {b.verdict === 'underreport' && (
-        <p className="mt-2 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+        <p className="mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
           ▲ La balanza baja menos de lo que anotás. Estás comiendo más de lo que registrás: pesá todo, anotá todo.
         </p>
       )}
       {b.verdict === 'ahead' && (
-        <p className="mt-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] text-active">
+        <p className="mt-2 text-xs uppercase leading-relaxed tracking-[0.1em] text-active">
           ▼ Bajás más que lo teórico: parte es agua y glucógeno. No relajes, se va a emparejar.
         </p>
       )}
       {b.verdict === 'consistent' && (
-        <p className="mt-2 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-ok">✔ Registro honesto: lo anotado coincide con la balanza.</p>
+        <p className="mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-ok">✔ Registro honesto: lo anotado coincide con la balanza.</p>
       )}
       {b.verdict === null && (
-        <p className="mt-2 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">Hacen falta 10 días anotados y pesajes para comparar.</p>
+        <p className="mt-2 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">Hacen falta 10 días anotados y pesajes para comparar.</p>
       )}
       {b.unloggedDays > 0 && (
-        <p className="mt-1 text-[0.625rem] uppercase tracking-[0.12em] text-alert">
+        <p className="mt-1 text-xs uppercase tracking-[0.12em] text-alert">
           ✘ {b.unloggedDays} día{b.unloggedDays === 1 ? '' : 's'} sin registro fuera del cálculo
         </p>
       )}

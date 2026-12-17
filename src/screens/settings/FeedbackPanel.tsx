@@ -56,7 +56,7 @@ export function FeedbackPanel() {
           </button>
         ))}
       </div>
-      <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         El pitido y la vibración por km de la carrera se configuran en Correr.
       </p>
     </HudFrame>

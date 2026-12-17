@@ -24,7 +24,7 @@ export function PredictorCard({ m }: { m: MissionView }) {
       {p.kind === 'insufficient' && (
         <>
           <p className="text-3xl font-black uppercase tracking-[0.05em] text-active">Sin fecha</p>
-          <p className="mt-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] text-dim">
+          <p className="mt-2 text-xs uppercase leading-relaxed tracking-[0.1em] text-dim">
             Pesate al menos {PREDICT_MIN_POINTS} veces en {PREDICT_MIN_SPAN} días distintos de la última semana. Tenés {plural(p.points, 'pesaje')}
             {p.points > 1 ? ` en ${plural(p.span + 1, 'día')}` : ''}.
           </p>
@@ -34,7 +34,7 @@ export function PredictorCard({ m }: { m: MissionView }) {
       {p.kind === 'stalled' && (
         <>
           <p className="text-3xl font-black uppercase tracking-[0.05em] text-alert">Nunca</p>
-          <p className="mt-2 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+          <p className="mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
             Estancado: {kgw(p.rateKgWeek)} en 7 días. Así no llegás. Recortá y corré.
           </p>
         </>
@@ -44,7 +44,7 @@ export function PredictorCard({ m }: { m: MissionView }) {
         <>
           <p className="hud-label">Llegás a {m.profile.targetWeight} kg el</p>
           <p className={`text-4xl font-bold leading-tight tabular-nums ${TXT[tone]}`}>{p.beyond ? '+3 años' : fmtDay(p.date)}</p>
-          <p className={`text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${TXT[tone]}`}>
+          <p className={`text-xs font-bold uppercase tracking-[0.12em] ${TXT[tone]}`}>
             {p.beyond
               ? '▲ A este ritmo no tiene sentido. Cambiá algo hoy.'
               : p.vsDeadline > 0

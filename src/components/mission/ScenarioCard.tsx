@@ -46,7 +46,7 @@ export function ScenarioCard({ m }: { m: MissionView }) {
         ) : (
           <>
             <p className={`text-3xl font-bold tabular-nums ${txt}`}>{fmtDay(r.date)}</p>
-            <p className={`text-[0.6875rem] font-bold uppercase tracking-[0.12em] ${txt}`}>
+            <p className={`text-xs font-bold uppercase tracking-[0.12em] ${txt}`}>
               {r.vsDeadline > 0 ? `▲ ${plural(r.vsDeadline, 'día')} tarde` : r.vsDeadline < 0 ? `▼ ${plural(-r.vsDeadline, 'día')} antes` : '■ Justo en el límite'}
               <span className="font-normal text-dim"> · {(r.slope * 7).toFixed(2)} kg/sem</span>
             </p>
@@ -57,12 +57,12 @@ export function ScenarioCard({ m }: { m: MissionView }) {
       <div className="mt-3 border-t border-line pt-3">
         <p className="hud-label mb-1">Para llegar justo al límite</p>
         {gap ? (
-          <p className="text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] text-ink">
+          <p className="text-xs uppercase leading-relaxed tracking-[0.1em] text-ink">
             −{int(Math.ceil(gap.kcalDay / 10) * 10)} kcal/día <span className="text-dim">ó</span> +{Math.ceil(gap.kmWeek)} km/semana
             <span className="block text-[0.625rem] text-dim">sobre lo que venís haciendo</span>
           </p>
         ) : (
-          <p className="text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-ok">✔ Con el ritmo actual alcanza. Sostenelo.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.1em] text-ok">✔ Con el ritmo actual alcanza. Sostenelo.</p>
         )}
       </div>
       <button type="button" onClick={() => (setOpen(false), setLess(0), setKm(0))} className="mt-3 min-h-11 w-full text-[0.625rem] font-bold uppercase tracking-[0.2em] text-dim">

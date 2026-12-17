@@ -43,7 +43,7 @@ export function HudShortcutsPanel() {
 
   return (
     <HudFrame label={`Accesos rápidos · ${hud.length}/${HUD_MAX}`} accent="line">
-      <p className="text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         Aparecen bajo el mensaje del sistema, en el orden en que los elegís. Las comidas piden doble toque.
       </p>
       <p className="mt-3 hud-label">Acciones</p>

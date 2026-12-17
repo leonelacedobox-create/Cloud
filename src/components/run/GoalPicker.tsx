@@ -71,7 +71,7 @@ export function GoalPicker() {
           />
         </>
       ) : (
-        <p className="mt-3 text-[0.6875rem] uppercase tracking-[0.1em] text-dim">Sin meta. Sin excusa tampoco: corré hasta que duela.</p>
+        <p className="mt-3 text-xs uppercase tracking-[0.1em] text-dim">Sin meta. Sin excusa tampoco: corré hasta que duela.</p>
       )}
     </HudFrame>
   );

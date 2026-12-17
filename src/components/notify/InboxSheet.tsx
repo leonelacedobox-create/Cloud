@@ -24,7 +24,7 @@ export function InboxSheet({ open, onClose }: { open: boolean; onClose: () => vo
   return (
     <Sheet open={open} title="Bitácora de eventos" onClose={close}>
       {groups.length === 0 ? (
-        <p className="py-8 text-center text-[0.6875rem] uppercase leading-relaxed tracking-[0.15em] text-dim">
+        <p className="py-8 text-center text-xs uppercase leading-relaxed tracking-[0.15em] text-dim">
           Sin eventos.
           <br />
           Se registran ascensos, rachas, días fallados, deudas y carreras.
@@ -44,7 +44,7 @@ export function InboxSheet({ open, onClose }: { open: boolean; onClose: () => vo
                       </p>
                       <span className="shrink-0 text-[0.625rem] tabular-nums text-dim">{hhmm(it.ts)}</span>
                     </div>
-                    {it.body && <p className="mt-0.5 text-[0.6875rem] leading-snug text-dim">{it.body}</p>}
+                    {it.body && <p className="mt-0.5 text-xs leading-snug text-dim">{it.body}</p>}
                   </li>
                 ))}
               </ul>

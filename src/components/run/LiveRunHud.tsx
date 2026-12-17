@@ -45,12 +45,12 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         </span>
       </div>
       {recovered && paused && (
-        <p className="mb-2 border border-active p-2 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-active">
+        <p className="mb-2 border border-active p-2 text-xs font-bold uppercase tracking-[0.15em] text-active">
           Carrera recuperada tras un cierre. Tiempo cortado en el último guardado. Reanudá.
         </p>
       )}
       {lostSignal && (
-        <p className="mb-2 animate-blink bg-alert p-2 text-center text-[0.6875rem] font-black uppercase tracking-[0.2em] text-void" role="alert">
+        <p className="mb-2 animate-blink bg-alert p-2 text-center text-xs font-black uppercase tracking-[0.12em] text-void" role="alert">
           ⚠ Señal GPS perdida · la distancia no suma
         </p>
       )}

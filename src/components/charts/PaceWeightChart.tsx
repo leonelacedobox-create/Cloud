@@ -17,21 +17,21 @@ const HIT = 36;
 
 function Summary({ v }: { v: PWVerdict }) {
   if (v.kind === 'insufficient')
-    return <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">Faltan {v.need} para medir la relación.</p>;
+    return <p className="mb-2 text-xs uppercase tracking-[0.12em] text-dim">Faltan {v.need} para medir la relación.</p>;
   if (v.kind === 'weak')
     return (
-      <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">
+      <p className="mb-2 text-xs uppercase tracking-[0.12em] text-dim">
         Sin relación clara todavía <span className="text-dim">(r = {v.fit.r.toFixed(2)})</span>
       </p>
     );
   if (v.kind === 'slower')
     return (
-      <p className="mb-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-alert">
+      <p className="mb-2 text-xs uppercase leading-relaxed tracking-[0.12em] text-alert">
         ▲ Más liviano, más lento: +{v.sPerKg.toFixed(1)} s/km por kg. Señal de déficit excesivo o fatiga: revisá sueño y proteína.
       </p>
     );
   return (
-    <p className="mb-2 text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+    <p className="mb-2 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
       Cada kg menos ≈ <span className="font-bold text-ok">{v.sPerKg.toFixed(1)} s/km más rápido</span>
       {v.atTarget !== null && (
         <>
@@ -75,7 +75,7 @@ export function PaceWeightChart({ runs, targetKg, onOpen }: { runs: readonly Run
       </div>
       <Summary v={v} />
       {pw.points.length === 0 ? (
-        <p className="py-6 text-center text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin carreras de {PW_MIN_M / 1000} km o más.</p>
+        <p className="py-6 text-center text-xs uppercase tracking-[0.12em] text-dim">Sin carreras de {PW_MIN_M / 1000} km o más.</p>
       ) : table ? (
         <PWTable points={pw.points} onOpen={onOpen} />
       ) : (

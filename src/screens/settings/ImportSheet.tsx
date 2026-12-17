@@ -50,7 +50,7 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
         <p className="text-2xl font-black uppercase tracking-[0.05em] text-alert">✕ Archivo rechazado</p>
         <p className="mt-2 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">{ins.error}</p>
         <p className="mt-1 truncate text-[0.625rem] uppercase tracking-[0.15em] text-dim">{ins.fileName}</p>
-        <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">No se tocó nada de lo que hay en este teléfono.</p>
+        <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">No se tocó nada de lo que hay en este teléfono.</p>
         <Button className="mt-4" tone="ghost" onClick={onPickAnother ?? onClose}>
           {onPickAnother ? 'Elegir otro archivo' : 'Cerrar'}
         </Button>
@@ -142,11 +142,11 @@ export function ImportSheet({ ins, onClose, onPickAnother, title = 'Importar res
       {plan.ok ? (
         <>
           {merging ? (
-            <p className="mt-4 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
+            <p className="mt-4 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
               Suma el historial del respaldo al de este teléfono. Perfil, ajustes y avisos quedan como están. Queda una copia para deshacer.
             </p>
           ) : (
-            <p className="mt-4 text-[0.6875rem] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+            <p className="mt-4 text-xs font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
               Reemplaza todo lo que hay en este teléfono (queda una copia para deshacer).
               {lose.length > 0 && ` Perdés ${lose.map((r) => `${now[r.k] - result[r.k]} ${r.label.toLowerCase()}`).join(', ')}.`}
             </p>

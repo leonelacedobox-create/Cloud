@@ -86,7 +86,7 @@ export function WeightChart({ plan, weights }: Props) {
           {width > 0 && <Plot plan={plan} s={s} fc={fc} width={width} sel={sel} setSel={setSel} />}
         </div>
       )}
-      {s.real.length === 0 && <p className="mt-2 text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin pesajes en esta ventana.</p>}
+      {s.real.length === 0 && <p className="mt-2 text-xs uppercase tracking-[0.12em] text-dim">Sin pesajes en esta ventana.</p>}
     </HudFrame>
   );
 }

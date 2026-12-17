@@ -72,7 +72,7 @@ export function ControlPhotos({ entries, startKg }: { entries: readonly WeightEn
           {Math.abs(diff).toFixed(1)} KG
         </p>
       )}
-      <p className="mt-2 text-[0.625rem] uppercase tracking-[0.15em] text-dim">Misma luz, misma pose, misma hora. Sin trampas.</p>
+      <p className="mt-2 text-xs uppercase tracking-[0.15em] text-dim">Misma luz, misma pose, misma hora. Sin trampas.</p>
     </HudFrame>
   );
 }

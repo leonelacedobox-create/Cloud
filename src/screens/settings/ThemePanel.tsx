@@ -16,7 +16,7 @@ export function ThemePanel() {
     <HudFrame label="Apariencia" accent="line">
       <p className="mb-1 hud-label">Escala de interfaz</p>
       <Segmented full label="Escala de interfaz" value={String(uiScale) as `${UiScale}`} options={SCALES} onChange={(v) => setSetting('uiScale', Number(v) as UiScale)} />
-      <p className="mb-3 mt-1 text-[0.625rem] uppercase tracking-[0.12em] text-dim">Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.</p>
+      <p className="mb-3 mt-1 text-xs uppercase tracking-[0.12em] text-dim">Agranda texto y botones. Fuera de una carrera también podés pellizcar para hacer zoom.</p>
       <p className="mb-1 hud-label">Tema</p>
       <div role="radiogroup" aria-label="Tema visual" className="grid grid-cols-2 gap-2">
         {THEMES.map((t) => {
@@ -52,7 +52,7 @@ export function ThemePanel() {
           );
         })}
       </div>
-      <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         Cambia la marca y los paneles. Rojo = déficit, verde = meta y ámbar = métrica activa no cambian nunca.
       </p>
     </HudFrame>

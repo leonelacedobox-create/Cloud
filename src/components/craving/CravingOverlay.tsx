@@ -100,7 +100,7 @@ function Protocol({ start, log }: { start: number; log: ReturnType<typeof cravin
           <button type="button" onClick={() => (endCraving('gave'), setTab('hud'))} className="min-h-16 border-2 border-alert text-sm font-black uppercase tracking-[0.2em] text-alert">
             ✘ Cedí
           </button>
-          <p className="col-span-2 text-center text-[0.625rem] uppercase tracking-[0.15em] text-dim">Si cediste, registralo en el presupuesto. Sin mentir.</p>
+          <p className="col-span-2 text-center text-xs uppercase tracking-[0.15em] text-dim">Si cediste, registralo en el presupuesto. Sin mentir.</p>
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-2 gap-2 pb-4">

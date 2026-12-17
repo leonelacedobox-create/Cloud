@@ -129,7 +129,7 @@ export function OperatorCard({ currentKg, remainingKg, startKg, targetKg, since,
           <p className="text-[0.5625rem] uppercase tracking-[0.12em] text-dim">Recuperar peso te degrada. Se exigen ambas condiciones.</p>
         </div>
       ) : (
-        <p className="mt-3 border-t border-line pt-3 text-[0.625rem] font-bold uppercase tracking-[0.2em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
+        <p className="mt-3 border-t border-line pt-3 text-xs font-bold uppercase tracking-[0.12em] text-ok">Rango máximo alcanzado · {km.toFixed(0)} km</p>
       )}
       <Button className="mt-3" tone="ghost" onClick={() => setSharing(true)}>
         Compartir progreso

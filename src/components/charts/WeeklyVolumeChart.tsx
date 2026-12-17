@@ -26,7 +26,7 @@ export function WeeklyVolumeChart({ runs, since }: { runs: readonly RunRecord[];
     <HudFrame label="Volumen semanal" accent={cur?.met ? 'ok' : 'active'}>
       <div className="mb-2 flex items-start justify-between gap-2">
         {cur && (
-          <p className="text-[0.6875rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+          <p className="text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
             Esta semana: <span className="font-bold tabular-nums text-ink">{cur.km.toFixed(1)}</span> / {cur.target} km
             <span className={`block font-bold ${cur.met ? 'text-ok' : 'text-active'}`}>
               {cur.met ? '✔ Meta cumplida' : `Faltan ${left.toFixed(1)} km en ${daysLeft} día${daysLeft === 1 ? '' : 's'}`}

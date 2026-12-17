@@ -43,7 +43,7 @@ export function AutoCopies() {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="mt-2 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         Una por día, se guardan 3. Sirven si rompés algo; si perdés el teléfono se pierden con él.
       </p>
       {open && <ImportSheet ins={open.inspection} title="Restaurar copia" onClose={() => setOpen(null)} />}

@@ -35,7 +35,7 @@ export function PredictionDrift({ weights, targetKg, deadline, today }: Props) {
     <div className="mt-3 border-t border-line pt-3">
       <p className="hud-label mb-1">Fecha predicha · últimos {DAYS} días</p>
       {drift && (
-        <p className={`mb-1 text-[0.6875rem] font-bold uppercase tracking-[0.1em] ${better ? 'text-ok' : worse ? 'text-alert' : 'text-active'}`}>
+        <p className={`mb-1 text-xs font-bold uppercase tracking-[0.1em] ${better ? 'text-ok' : worse ? 'text-alert' : 'text-active'}`}>
           {better ? '▼ Se adelantó' : worse ? '▲ Se atrasó' : '■ Sin cambios'} {drift.days !== 0 && `${Math.abs(drift.days)} día${Math.abs(drift.days) === 1 ? '' : 's'}`}
           <span className="font-normal text-dim"> desde el {short(drift.from.day)}</span>
         </p>

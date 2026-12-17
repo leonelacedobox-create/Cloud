@@ -70,7 +70,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
         <MacroBars totals={sumMacros(log.food)} targets={targets} />
       </div>
 
-      <p className={`mt-3 text-[0.625rem] uppercase tracking-[0.15em] ${act.runs || act.strength.sets ? 'text-ok' : 'text-alert'}`}>
+      <p className={`mt-3 text-xs uppercase tracking-[0.15em] ${act.runs || act.strength.sets ? 'text-ok' : 'text-alert'}`}>
         {act.runs || act.strength.sets
           ? [
               act.runs ? `Hoy: ${act.km.toFixed(2)} km · ${act.runs} carrera${act.runs > 1 ? 's' : ''}` : 'Hoy: 0 km',
@@ -82,7 +82,7 @@ export function CalorieBudgetBar({ m }: { m: MissionView }) {
           : 'Hoy: 0 km. El presupuesto no se amplía solo.'}
       </p>
       {b.over && (
-        <p className="mt-3 border border-alert p-2 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-alert">
+        <p className="mt-3 border border-alert p-2 text-xs font-semibold uppercase tracking-[0.08em] text-alert">
           Te pasaste {Math.round(-b.remaining)} kcal. Pagalo: {kmToBurn(-b.remaining / 7700, m.currentKg).toFixed(1)} km.
         </p>
       )}

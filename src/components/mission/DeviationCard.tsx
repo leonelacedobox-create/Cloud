@@ -31,7 +31,7 @@ export function DeviationCard({ m }: { m: MissionView }) {
         </span>
         <span className={`text-right text-[0.625rem] font-bold uppercase tracking-[0.2em] ${h.tone}`}>{h.label}</span>
       </div>
-      <p className="mt-3 text-[0.6875rem] uppercase leading-relaxed tracking-[0.1em] text-dim">
+      <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.1em] text-dim">
         {r.status === 'behind' && (
           <>
             Deuda: <b className="text-ink">{int(r.kcal)} kcal</b> ≈ <b className="text-ink">{r.km.toFixed(1)} km</b> de carrera.

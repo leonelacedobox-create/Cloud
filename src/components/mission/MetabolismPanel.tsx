@@ -58,13 +58,13 @@ function Data({ m }: { m: MissionView }) {
         <KV k="IMC objetivo" v={targetBmi.toFixed(1)} tone={targetBmi < 18.5 ? 'text-alert' : 'text-ok'} />
       </dl>
       {b.exerciseShortfall > 0 && (
-        <p className="mt-3 border border-alert p-2 text-[0.6875rem] font-semibold uppercase leading-relaxed tracking-[0.08em] text-alert">
+        <p className="mt-3 border border-alert p-2 text-xs font-semibold uppercase leading-relaxed tracking-[0.08em] text-alert">
           Piso de {b.floor} kcal alcanzado. Faltan {Math.round(b.exerciseShortfall)} kcal/día que solo salen corriendo: ≈{' '}
           {kmDay.toFixed(1)} km diarios obligatorios.
         </p>
       )}
       {targetBmi < 18.5 && (
-        <p className="mt-2 text-[0.6875rem] uppercase tracking-[0.08em] text-alert">Objetivo bajo IMC 18.5. Revisalo.</p>
+        <p className="mt-2 text-xs uppercase tracking-[0.08em] text-alert">Objetivo bajo IMC 18.5. Revisalo.</p>
       )}
     </>
   );

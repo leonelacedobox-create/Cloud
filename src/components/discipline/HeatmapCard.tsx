@@ -108,7 +108,7 @@ function Row({ r, lbl, weeks, sel, onPick }: { r: number; lbl: string; weeks: He
 }
 
 function Detail({ cell }: { cell: HeatCell | null }) {
-  if (!cell) return <p className="mt-3 text-[0.625rem] uppercase tracking-[0.15em] text-dim">Tocá un día para ver el detalle.</p>;
+  if (!cell) return <p className="mt-3 text-xs uppercase tracking-[0.15em] text-dim">Tocá un día para ver el detalle.</p>;
   const v = cell.verdict;
   const dow = DOW_LONG[(parseDayKey(cell.day).getDay() + 6) % 7];
   const tone = cell.state.startsWith('ok') ? 'text-ok' : cell.state.startsWith('fail') ? 'text-alert' : cell.state === 'today' ? 'text-active' : 'text-dim';

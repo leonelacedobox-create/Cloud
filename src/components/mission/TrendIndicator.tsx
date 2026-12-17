@@ -34,11 +34,11 @@ export function TrendIndicator({ points }: { points: readonly Point[] }) {
         </dl>
       </div>
       {dir === 'up' && (
-        <p className="mt-3 border border-alert bg-alert/10 p-2 text-[0.6875rem] font-semibold uppercase tracking-[0.1em] text-alert">
+        <p className="mt-3 border border-alert bg-alert/10 p-2 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
           ⚠ Subiste. Hoy: déficit total y carrera obligatoria.
         </p>
       )}
-      {dir === null && <p className="mt-3 text-[0.625rem] uppercase tracking-[0.2em] text-dim">Necesito 2 pesajes para medir.</p>}
+      {dir === null && <p className="mt-3 text-xs uppercase tracking-[0.12em] text-dim">Necesito 2 pesajes para medir.</p>}
     </HudFrame>
   );
 }

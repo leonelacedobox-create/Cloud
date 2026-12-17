@@ -21,7 +21,7 @@ export function SplitsTable({ splits, points, totalMs }: Props) {
   return (
     <HudFrame label={`Parciales · ${splits.length} km`} accent="line">
       {streak >= 2 && (
-        <p className="mb-3 border-l-4 border-ok bg-void px-3 py-2 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ok">
+        <p className="mb-3 border-l-4 border-ok bg-void px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-ok">
           Racha: {streak} km seguidos acelerando.
         </p>
       )}

@@ -35,14 +35,14 @@ export function StreakCard() {
         </div>
       </div>
       {streak.broken && yesterday && (
-        <p className="mt-3 border border-alert bg-alert/10 p-2 text-[0.6875rem] font-bold uppercase tracking-[0.1em] text-alert">
+        <p className="mt-3 border border-alert bg-alert/10 p-2 text-xs font-bold uppercase tracking-[0.1em] text-alert">
           Racha rota ayer: {yesterday.reasons.map((r) => REASON_TEXT[r]).join(' · ')}. Vuelve a cero.
         </p>
       )}
       <div className="mt-4 flex flex-col gap-2 border-t border-line pt-3">
         <p className="hud-label">Hoy {streak.todayDone ? '· cumplido' : '· pendiente'}</p>
         {t.status === 'void' ? (
-          <p className="text-[0.6875rem] uppercase text-dim">Completá la biometría para que el día se juzgue.</p>
+          <p className="text-xs uppercase text-dim">Completá la biometría para que el día se juzgue.</p>
         ) : (
           <>
             <Mark ok={t.deficitOk} label={t.logged ? `Déficit (${t.eaten}/${t.limit + t.burned} kcal)` : 'Déficit · sin comida registrada'} />

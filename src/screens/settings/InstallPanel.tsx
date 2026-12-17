@@ -14,7 +14,7 @@ export function InstallPanel() {
         <KV k="Estado" v={ok ? 'INSTALADA' : 'EN EL NAVEGADOR'} tone={ok ? 'text-ok' : 'text-active'} />
       </dl>
       <InstallAction method={method} />
-      <p className="mt-3 text-[0.625rem] uppercase leading-relaxed tracking-[0.12em] text-dim">
+      <p className="mt-3 text-xs uppercase leading-relaxed tracking-[0.12em] text-dim">
         Accesos directos (mantené presionado el ícono): {SHORTCUTS.join(' · ')}.
       </p>
     </HudFrame>

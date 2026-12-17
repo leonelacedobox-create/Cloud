@@ -17,7 +17,7 @@ export function ChallengesCard() {
 
   return (
     <HudFrame label={`Desafíos semanales · ${done}/${w.current.length}`} accent={accent}>
-      <p className="mb-3 text-[0.625rem] uppercase tracking-[0.15em] text-dim">
+      <p className="mb-3 text-xs uppercase tracking-[0.15em] text-dim">
         Cierra el domingo · {left === 1 ? 'último día' : `quedan ${left} días`}
       </p>
       <ul className="flex flex-col gap-3">
@@ -40,7 +40,7 @@ export function ChallengesCard() {
       </ul>
       {done === w.current.length && <p className="mt-3 text-center text-xs font-black uppercase tracking-[0.3em] text-ok">Semana dominada</p>}
       {w.previous && prevDone !== null && (
-        <p className={`mt-3 border-t border-line pt-3 text-[0.625rem] font-semibold uppercase tracking-[0.15em] ${prevDone === w.previous.length ? 'text-ok' : 'text-alert'}`}>
+        <p className={`mt-3 border-t border-line pt-3 text-xs font-semibold uppercase tracking-[0.15em] ${prevDone === w.previous.length ? 'text-ok' : 'text-alert'}`}>
           Semana pasada: {prevDone}/{w.previous.length}
           {prevDone < w.previous.length ? ` · fallaste: ${w.previous.filter((c) => !c.done).map((c) => c.title.toLowerCase()).join(' · ')}` : ' · cumplida'}
         </p>

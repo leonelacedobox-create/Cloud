@@ -33,7 +33,7 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
     <HudFrame label="Evolución de ritmo" accent={slower ? 'alert' : faster ? 'ok' : 'active'}>
       <ChartHead label="Ventana del gráfico" value={range} options={RANGES} onChange={setRange} table={table} onTable={setTable} />
       {t && (
-        <p className="mb-2 text-[0.6875rem] uppercase tracking-[0.12em] text-dim">
+        <p className="mb-2 text-xs uppercase tracking-[0.12em] text-dim">
           Media últimas {ROLL_N}: <span className="font-bold tabular-nums text-ink">{fmtPace(t.recentS)}/km</span>
           {t.deltaS !== null && (
             <span className={`ml-2 font-bold ${faster ? 'text-ok' : slower ? 'text-alert' : 'text-active'}`}>
@@ -52,7 +52,7 @@ export function PaceChart({ runs, onOpen }: { runs: readonly RunRecord[]; onOpen
         <li className="ml-auto text-dim">▲ Arriba = más rápido</li>
       </ul>
       {s.points.length === 0 ? (
-        <p className="py-6 text-center text-[0.625rem] uppercase tracking-[0.2em] text-dim">Sin carreras de 1 km o más en la ventana.</p>
+        <p className="py-6 text-center text-xs uppercase tracking-[0.12em] text-dim">Sin carreras de 1 km o más en la ventana.</p>
       ) : table ? (
         <PaceTable points={s.points} onOpen={onOpen} />
       ) : (

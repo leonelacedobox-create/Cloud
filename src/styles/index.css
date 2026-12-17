@@ -65,11 +65,12 @@
   letter-spacing: 0.25em;
   color: var(--color-dim);
 }
+/* rótulo de campo / encabezado de bloque: es lo que se lee para actuar, mínimo 12 px */
 @utility hud-caption {
-  font-size: 0.625rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.2em;
   color: var(--color-dim);
 }
 
