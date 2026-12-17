@@ -6,6 +6,7 @@ import { RecordsCard } from '@/components/records/RecordsCard';
 import { PaceChart } from '@/components/charts/PaceChart';
 import { PaceWeightChart } from '@/components/charts/PaceWeightChart';
 import { WeeklyVolumeChart } from '@/components/charts/WeeklyVolumeChart';
+import { BalanceChart } from '@/components/charts/BalanceChart';
 import { dayKey } from '@/core/time/dates';
 import { profileStore } from '@/state/profile';
 import { useBackClose } from '@/core/device/useBackClose';
@@ -26,6 +27,7 @@ export function HistoryScreen() {
       <RecordsCard onOpen={setOpenId} />
       {profile && <WeeklyVolumeChart runs={runs} since={dayKey(new Date(profile.startDate))} />}
       <PaceChart runs={runs} onOpen={setOpenId} />
+      <BalanceChart />
       {profile && <PaceWeightChart runs={runs} targetKg={profile.targetWeight} onOpen={setOpenId} />}
       <RunList runs={runs} onOpen={setOpenId} />
     </Screen>
