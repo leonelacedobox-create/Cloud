@@ -37,8 +37,8 @@ if (done) {
   const n = (v: number, one: string, many: string) => `${v} ${v === 1 ? one : many}`;
   notify({
     log: true,
-    tone: done.kind === 'import' ? 'ok' : 'active',
-    title: done.kind === 'import' ? 'Respaldo importado' : 'Importación deshecha',
+    tone: done.kind === 'undo' ? 'active' : 'ok',
+    title: done.kind === 'undo' ? 'Importación deshecha' : done.kind === 'merge' ? 'Respaldo combinado' : 'Respaldo importado',
     body: `${n(weights, 'pesaje', 'pesajes')} · ${n(runs, 'carrera', 'carreras')} · ${n(days, 'día', 'días')}`,
   });
 }

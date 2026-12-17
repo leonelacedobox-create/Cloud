@@ -24,6 +24,8 @@ export interface PersistedStoreOptions<T> {
 
 export interface PersistedStore<T> {
   readonly key: string;
+  /** Versión de esquema con la que escribe. */
+  readonly version: number;
   get(): T;
   set(next: T | ((prev: T) => T)): void;
   reset(): void;
@@ -104,6 +106,7 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
 
   const store: PersistedStore<T> = {
     key,
+    version,
     get: () => state,
     set(next) {
       const value = typeof next === 'function' ? (next as (p: T) => T)(state) : next;

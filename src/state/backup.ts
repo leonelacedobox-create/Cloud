@@ -1,23 +1,27 @@
 import { APP_NAME, APP_VERSION, STORAGE_KEYS } from '@/config/app';
 import { buildBackup, type Backup } from '@/core/backup/backup';
+import { mergeById, mergeCravings, mergeDays, mergePhotos, mergeRecord, mergeWeights } from '@/core/backup/merge';
+import type { CravingState } from '@/core/discipline/craving';
+import type { RunRecord } from '@/core/run/record';
+import type { StrengthSet } from '@/core/strength/strength';
 import { applyReplace, countsOf, MAX_BACKUP_BYTES, parseBackup, planImport, type ImportCounts, type ImportPlan, type StoreTarget } from '@/core/backup/restore';
 import { updateAllowed } from '@/core/pwa/update';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { flushAllStores, type PersistedStore } from '@/core/storage/persisted';
 import { vaultDel, vaultGet, vaultPut } from '@/core/storage/vault';
 import { cravingsStore } from './cravings';
-import { daysStore } from './days';
+import { daysStore, type DaysState } from './days';
 import { eventsStore } from './events';
-import { shortcutsStore } from './foods';
+import { shortcutsStore, type Shortcut } from './foods';
 import { ledgerStore } from './ledger';
-import { photosStore } from './photos';
+import { photosStore, type PhotoState } from './photos';
 import { profileStore } from './profile';
 import { runStore } from './run';
 import { runsStore } from './runs';
 import { settingsStore } from './settings';
 import { strengthStore } from './strength';
 import { uiStore } from './ui';
-import { weightsStore } from './weights';
+import { weightsStore, type WeightEntry } from './weights';
 
 /** Todos los stores que entran en un respaldo, explícitos (no depende de qué módulos ya se cargaron). */
 const STORES: Record<string, PersistedStore<unknown>> = {
@@ -37,6 +41,35 @@ const STORES: Record<string, PersistedStore<unknown>> = {
 
 export function importTargets(): StoreTarget[] {
   return Object.entries(STORES).map(([name, s]) => ({ name, key: s.key, validate: (e) => s.validate(e) }));
+}
+
+type Merger = (cur: unknown, inc: unknown) => unknown;
+/** Cómo se combina cada historial. Lo que no está acá (perfil, ajustes, interfaz, avisos) queda el del teléfono. */
+const MERGERS: Record<string, Merger> = {
+  weights: (a, b) => mergeWeights(a as WeightEntry[], b as WeightEntry[]),
+  runs: (a, b) => mergeById(a as RunRecord[], b as RunRecord[], (x, y) => x.startedAt - y.startedAt),
+  days: (a, b) => mergeDays(a as DaysState, b as DaysState),
+  strength: (a, b) => mergeById(a as StrengthSet[], b as StrengthSet[], (x, y) => x.ts - y.ts),
+  foods: (a, b) => mergeById(a as Shortcut[], b as Shortcut[]),
+  cravings: (a, b) => mergeCravings(a as CravingState, b as CravingState),
+  ledger: (a, b) => mergeRecord(a as Record<string, unknown>, b as Record<string, unknown>),
+  photos: (a, b) => mergePhotos(a as PhotoState, b as PhotoState),
+};
+
+/** Combinar solo tiene sentido sobre una misión existente. */
+export const canMerge = () => profileStore.get() !== null;
+
+/** El respaldo que resulta de combinar: historial unido, el resto como está en el teléfono. */
+export function mergedBackup(b: Backup, plan: ImportPlan): { backup: Backup; plan: ImportPlan } {
+  const keys: Record<string, unknown> = {};
+  for (const [name, s] of Object.entries(STORES)) {
+    const inc = plan.entries.find((e) => e.name === name && e.status === 'ok')?.value;
+    const cur = s.get();
+    const m = MERGERS[name];
+    keys[name] = { v: s.version, data: m && inc !== undefined ? m(cur, inc) : cur };
+  }
+  const merged: Backup = { ...b, keys };
+  return { backup: merged, plan: planImport(merged, importTargets(), { requireProfile: false }) };
 }
 
 /** Lo que hay hoy en el teléfono, contado igual que el respaldo. */
@@ -70,7 +103,7 @@ export interface Snapshot {
 }
 
 export type ApplyOutcome = { ok: true } | { ok: false; error: string };
-export type Done = { kind: 'import' | 'undo'; counts: ImportCounts };
+export type Done = { kind: 'import' | 'merge' | 'undo'; counts: ImportCounts };
 
 function replaceAndReload(b: Backup, plan: ImportPlan, done: Done, reload: () => void): ApplyOutcome {
   const storage = getLocalStorage();
@@ -97,7 +130,7 @@ const RUN_BLOCK = { ok: false, error: 'Terminá la carrera antes de importar.' }
  * Antes guarda una copia de lo actual en la bóveda para poder deshacer; si hay una misión
  * en curso y la copia no se puede guardar, no se importa.
  */
-export async function applyBackup(b: Backup, plan: ImportPlan, reload: () => void = reloadPage): Promise<ApplyOutcome> {
+export async function applyBackup(b: Backup, plan: ImportPlan, o: { kind?: 'import' | 'merge'; reload?: () => void } = {}): Promise<ApplyOutcome> {
   if (!updateAllowed(runStore.get().status)) return RUN_BLOCK;
   const storage = getLocalStorage();
   if (!storage) return { ok: false, error: 'Almacenamiento no disponible.' };
@@ -108,7 +141,7 @@ export async function applyBackup(b: Backup, plan: ImportPlan, reload: () => voi
   if (!saved && profileStore.get() !== null) {
     return { ok: false, error: 'No se pudo guardar una copia de lo actual para deshacer. Exportá un respaldo primero.' };
   }
-  return replaceAndReload(b, plan, { kind: 'import', counts: plan.counts }, reload);
+  return replaceAndReload(b, plan, { kind: o.kind ?? 'import', counts: plan.counts }, o.reload ?? reloadPage);
 }
 
 /** Metadatos de la copia previa a la última importación (null si no hay). */
@@ -139,7 +172,7 @@ export function consumeImported(): Done | null {
     if (!raw) return null;
     sessionStorage.removeItem(DONE_KEY);
     const d = JSON.parse(raw) as Partial<Done>;
-    return d && (d.kind === 'import' || d.kind === 'undo') && d.counts ? (d as Done) : null;
+    return d && (d.kind === 'import' || d.kind === 'merge' || d.kind === 'undo') && d.counts ? (d as Done) : null;
   } catch {
     return null;
   }

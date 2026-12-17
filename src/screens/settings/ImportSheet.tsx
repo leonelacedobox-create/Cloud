@@ -1,11 +1,12 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { HoldButton } from '@/components/ui/HoldButton';
 import { Button } from '@/components/ui/Button';
 import { KV } from '@/components/ui/KV';
+import { Segmented } from '@/components/ui/Segmented';
 import { Sheet } from '@/components/ui/Sheet';
 import type { ImportCounts, KeyStatus } from '@/core/backup/restore';
 import { dayKey, daysBetween, fmtDay } from '@/core/time/dates';
-import { applyBackup, currentCounts, type Inspection } from '@/state/backup';
+import { applyBackup, canMerge, currentCounts, mergedBackup, type Inspection } from '@/state/backup';
 
 const ROWS: { k: keyof ImportCounts; label: string }[] = [
   { k: 'weights', label: 'Pesajes' },
@@ -14,6 +15,12 @@ const ROWS: { k: keyof ImportCounts; label: string }[] = [
   { k: 'strength', label: 'Fuerza' },
   { k: 'photos', label: 'Fotos' },
 ];
+
+type Mode = 'merge' | 'replace';
+const MODES = [
+  { value: 'merge', label: 'Combinar' },
+  { value: 'replace', label: 'Reemplazar' },
+] as const;
 
 const MARK: Record<KeyStatus, { icon: string; cls: string; note?: string }> = {
   ok: { icon: '✔', cls: 'text-ok' },
@@ -33,6 +40,9 @@ function exported(iso: string): string {
 /** Vista previa del respaldo elegido y reemplazo total (mantener presionado). */
 export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; onClose: () => void; onPickAnother: () => void }) {
   const [err, setErr] = useState<string | null>(null);
+  // Combinar solo sobre una misión existente y con un respaldo sano.
+  const merged = useMemo(() => (ins.ok && ins.plan.ok && canMerge() ? mergedBackup(ins.backup, ins.plan) : null), [ins]);
+  const [mode, setMode] = useState<Mode>(merged ? 'merge' : 'replace');
 
   if (!ins.ok) {
     return (
@@ -50,7 +60,15 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
 
   const { backup, plan } = ins;
   const now = currentCounts();
-  const lose = ROWS.filter((r) => plan.counts[r.k] < now[r.k]);
+  const merging = mode === 'merge' && merged !== null;
+  const target = merging ? merged : { backup, plan };
+  const result = target.plan.counts;
+  const lose = ROWS.filter((r) => result[r.k] < now[r.k]);
+  const apply = async () => {
+    setErr(null);
+    const r = await applyBackup(target.backup, target.plan, { kind: merging ? 'merge' : 'import' });
+    if (!r.ok) setErr(r.error);
+  };
 
   return (
     <Sheet open title="Importar respaldo" tone={plan.ok ? 'active' : 'alert'} onClose={onClose}>
@@ -60,28 +78,36 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
         <KV k="Versión de la app" v={backup.version ? `v${backup.version}` : '—'} tone="text-dim" />
       </dl>
 
+      {merged && (
+        <div className="mt-3">
+          <Segmented full label="Modo de importación" value={mode} options={MODES} onChange={setMode} />
+        </div>
+      )}
+
       {plan.ok && (
         <table className="mt-3 w-full text-xs tabular-nums">
-          <caption className="sr-only">Datos en el teléfono comparados con el respaldo</caption>
+          <caption className="sr-only">Datos en el teléfono, en el respaldo y lo que queda al {merging ? 'combinar' : 'reemplazar'}</caption>
           <thead>
             <tr className="text-[10px] uppercase tracking-[0.2em] text-dim">
               <th scope="col" className="py-1 text-left font-normal">Dato</th>
               <th scope="col" className="py-1 text-right font-normal">Ahora</th>
               <th scope="col" className="py-1 text-right font-normal">Respaldo</th>
+              <th scope="col" className="py-1 text-right font-normal">Queda</th>
             </tr>
           </thead>
           <tbody>
             {ROWS.map((r) => {
-              const down = plan.counts[r.k] < now[r.k];
+              const down = result[r.k] < now[r.k];
               return (
                 <tr key={r.k} className="border-t border-line">
                   <th scope="row" className="py-1.5 text-left text-[10px] font-normal uppercase tracking-[0.2em] text-dim">
                     {r.label}
                   </th>
                   <td className="py-1.5 text-right text-dim">{now[r.k]}</td>
+                  <td className="py-1.5 text-right text-dim">{plan.counts[r.k]}</td>
                   <td className={`py-1.5 text-right font-bold ${down ? 'text-alert' : 'text-ink'}`}>
                     {down && <span aria-hidden>▼ </span>}
-                    {plan.counts[r.k]}
+                    {result[r.k]}
                   </td>
                 </tr>
               );
@@ -115,19 +141,18 @@ export function ImportSheet({ ins, onClose, onPickAnother }: { ins: Inspection; 
 
       {plan.ok ? (
         <>
-          <p className="mt-4 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
-            Reemplaza todo lo que hay en este teléfono (queda una copia para deshacer).
-            {lose.length > 0 && ` Perdés ${lose.map((r) => `${now[r.k] - plan.counts[r.k]} ${r.label.toLowerCase()}`).join(', ')}.`}
-          </p>
-          <HoldButton
-            className="mt-3"
-            onConfirm={async () => {
-              setErr(null);
-              const r = await applyBackup(backup, plan);
-              if (!r.ok) setErr(r.error);
-            }}
-          >
-            Mantener para reemplazar
+          {merging ? (
+            <p className="mt-4 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-active">
+              Suma el historial del respaldo al de este teléfono. Perfil, ajustes y avisos quedan como están. Queda una copia para deshacer.
+            </p>
+          ) : (
+            <p className="mt-4 text-[11px] font-bold uppercase leading-relaxed tracking-[0.1em] text-alert">
+              Reemplaza todo lo que hay en este teléfono (queda una copia para deshacer).
+              {lose.length > 0 && ` Perdés ${lose.map((r) => `${now[r.k] - result[r.k]} ${r.label.toLowerCase()}`).join(', ')}.`}
+            </p>
+          )}
+          <HoldButton className="mt-3" tone={merging ? 'active' : 'alert'} onConfirm={apply}>
+            {merging ? 'Mantener para combinar' : 'Mantener para reemplazar'}
           </HoldButton>
           {err && <p className="mt-2 text-xs font-bold uppercase tracking-[0.1em] text-alert">✕ {err}</p>}
         </>

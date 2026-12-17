@@ -13,8 +13,42 @@ describe('destinos de importación', () => {
   it('sin almacenamiento no recarga ni promete nada', async () => {
     let reloaded = false;
     const plan = { entries: [], ok: true, blockers: [], warnings: [], counts: { weights: 0, runs: 0, days: 0, strength: 0, photos: 0 } };
-    const r = await applyBackup({ format: 'deficit-os-backup', schema: 1, app: '', version: '', exportedAt: '', keys: {} }, plan, () => (reloaded = true));
+    const r = await applyBackup({ format: 'deficit-os-backup', schema: 1, app: '', version: '', exportedAt: '', keys: {} }, plan, { reload: () => (reloaded = true) });
     expect(r).toEqual({ ok: false, error: 'Almacenamiento no disponible.' });
     expect(reloaded).toBe(false);
+  });
+});
+
+describe('combinar sobre la misión del teléfono', async () => {
+  const { mergedBackup, canMerge } = await import('./backup');
+  const { parseBackup, planImport } = await import('@/core/backup/restore');
+  const { profileStore } = await import('./profile');
+  const { weightsStore } = await import('./weights');
+  const { runsStore } = await import('./runs');
+  it('une historial y deja el perfil del teléfono', () => {
+    const mine = { startWeight: 95, targetWeight: 85, startDate: '2026-11-01T00:00:00.000Z', deadline: '2027-03-01', createdAt: '2026-11-01T00:00:00.000Z' };
+    profileStore.set(mine);
+    weightsStore.set([{ date: '2026-12-10', kg: 92, ts: 10 }, { date: '2026-12-11', kg: 91.8, ts: 11 }]);
+    runsStore.set([]);
+    expect(canMerge()).toBe(true);
+    const other = { ...mine, targetWeight: 80 };
+    const r = parseBackup(
+      JSON.stringify({
+        format: 'deficit-os-backup', schema: 1, app: '', version: '0.0.72', exportedAt: '',
+        keys: {
+          profile: { v: 2, data: other },
+          weights: { v: 1, data: [{ date: '2026-12-01', kg: 94, ts: 1 }, { date: '2026-12-10', kg: 93, ts: 5 }] },
+        },
+      }),
+    );
+    if (!r.ok) throw new Error(r.error);
+    const m = mergedBackup(r.backup, planImport(r.backup, importTargets()));
+    expect(m.plan.ok).toBe(true);
+    expect(m.plan.counts.weights).toBe(3); // 01, 10 (el del teléfono, más nuevo), 11
+    const w = m.plan.entries.find((e) => e.name === 'weights')!.value as { date: string; kg: number }[];
+    expect(w.find((e) => e.date === '2026-12-10')!.kg).toBe(92);
+    expect(m.plan.entries.find((e) => e.name === 'profile')!.value).toEqual(mine);
+    // todo lo combinado sale con la versión de esquema actual de cada store
+    expect((m.backup.keys.profile as { v: number }).v).toBe(profileStore.version);
   });
 });

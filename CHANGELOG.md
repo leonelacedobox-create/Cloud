@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.73 | Combinar respaldo con la misión del teléfono (modo por defecto si hay perfil): pesajes por día con el más nuevo, carreras/fuerza/comidas/atajos por id, días fusionados (agua mayor, marcas de ambos), fotos y veredictos completados; columna «Queda» para comparar combinar vs reemplazar; también deshacible |
 | 0.0.72 | Deshacer importación: copia exacta de lo previo en una bóveda IndexedDB (fuera de la cuota de localStorage), bloque «Copia previa a importar» con mantener para deshacer o descartar; sin copia no se importa sobre una misión en curso |
 | 0.0.71 | Importar respaldo: validación del archivo y de cada clave con el parse/migración de su store, vista previa ahora vs respaldo con pérdidas en rojo, reemplazo total con vuelta atrás si se llena la cuota, recarga con aviso; también desde el alta («Tengo un respaldo») |
 | 0.0.70 | Cierre del bloque predictor: fecha de llegada (verde/ámbar/rojo) en la tarjeta compartible de progreso, tono del predictor unificado en core, auditoría docs/AUDIT-0.0.70.md |
