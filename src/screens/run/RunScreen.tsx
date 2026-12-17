@@ -50,6 +50,9 @@ function PreRunOptions() {
         onChange={(v) => setSetting('autoPause', v)}
       />
       <Toggle label="Mapa en carrera" hint="Apagado ahorra batería" on={st.mapInRun} onChange={(v) => setSetting('mapInRun', v)} />
+      <Toggle label="Voz por km" hint="Kilómetro y ritmo en voz alta" on={st.voice} onChange={(v) => setSetting('voice', v)} />
+      <Toggle label="Pitido por km" on={st.beep} onChange={(v) => setSetting('beep', v)} />
+      <Toggle label="Vibración por km" on={st.vibrate} onChange={(v) => setSetting('vibrate', v)} />
     </HudFrame>
   );
 }

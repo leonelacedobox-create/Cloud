@@ -1,4 +1,8 @@
+import { beep, unlockAudio } from '@/core/audio/beep';
+import { say, vibrate } from '@/core/audio/speech';
+import { kmAnnouncement } from '@/core/run/announce';
 import { detect, newDetector, type Detector } from '@/core/run/autopause';
+import { computeSplits } from '@/core/run/splits';
 import { addFix, finishRun, initialRun, pauseRun, resumeRun, startRun, type RunState } from '@/core/run/engine';
 import type { GeoFix } from '@/core/gps/types';
 import { createStore } from '@/core/store/store';
@@ -20,7 +24,24 @@ function handleFix(f: GeoFix) {
     if (r.action?.type === 'pause') runStore.set((x) => pauseRun(x, r.action!.at, true));
     else if (r.action?.type === 'resume') runStore.set((x) => resumeRun(x, r.action!.at));
   }
+  const before = runStore.get().distanceM;
   runStore.set((x) => addFix(x, f));
+  const after = runStore.get();
+  if (Math.floor(after.distanceM / 1000) > Math.floor(before / 1000)) announceKm(after);
+}
+
+/** Aviso por km: pitido + vibración + voz (según preferencias). */
+function announceKm(s: RunState) {
+  const splits = computeSplits(s.points);
+  const last = splits[splits.length - 1];
+  if (!last) return;
+  const st = settingsStore.get();
+  if (st.beep) beep(1046, 110, 2);
+  if (st.vibrate) vibrate([200, 100, 200]);
+  // Promedio de los km anteriores (para decir si aflojaste).
+  const prev = splits[splits.length - 2];
+  const prevAvg = prev ? prev.atMs / 1000 / prev.km : null;
+  if (st.voice) say(kmAnnouncement(last, prevAvg));
 }
 
 function attach() {
@@ -36,6 +57,7 @@ function detach() {
 }
 
 export function startSession(now = Date.now()) {
+  unlockAudio();
   attach();
   detector = newDetector();
   runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now));

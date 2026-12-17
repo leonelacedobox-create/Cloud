@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.24 | Alertas por km: voz sintética en español (kilómetro + ritmo + aviso si aflojás), pitido táctico WebAudio y vibración, configurables; parciales interpolados por km |
 | 0.0.23 | Auto-pausa opcional: detecta frenado >5 s (<3.2 km/h) y reanuda tras 2 s en movimiento, con corte retroactivo del tiempo; pausa manual prevalece; opciones de sesión pre-carrera |
 | 0.0.22 | Mapa oscuro en vivo (Leaflet + CartoDB Dark Matter, carga diferida) con ruta en verde neón por tramos, seguimiento y botón Centrar; vista de carrera sin scroll y mapa apagable para ahorrar batería |
 | 0.0.21 | Resumen post-carrera: distancia, tiempo activo, ritmo promedio, velocidad máxima sostenida (ventana 10 s), kcal borradas, pausas y veredicto del sistema |

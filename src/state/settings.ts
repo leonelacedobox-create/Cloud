@@ -5,11 +5,17 @@ import { createPersistedStore } from '@/core/storage/persisted';
 export interface Settings {
   mapInRun: boolean;
   autoPause: boolean;
+  voice: boolean;
+  beep: boolean;
+  vibrate: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   mapInRun: true,
   autoPause: false,
+  voice: true,
+  beep: true,
+  vibrate: true,
 };
 
 export const settingsStore = createPersistedStore<Settings>({
