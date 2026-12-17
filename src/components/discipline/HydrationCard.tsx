@@ -5,6 +5,7 @@ import { useStore } from '@/core/storage/persisted';
 import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
 import { addWater, daysStore, getDay } from '@/state/days';
+import { notify } from '@/state/notify';
 import { weightAt, weightsStore } from '@/state/weights';
 
 const L = (ml: number) => (ml / 1000).toFixed(2);
@@ -21,6 +22,10 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
   const cells = Math.max(1, Math.round(goal / WATER_STEP_ML));
   const filled = Math.min(cells, Math.floor(ml / WATER_STEP_ML));
   const due = Math.min(cells, Math.floor(h.expected / WATER_STEP_ML));
+  const add = (d: number) => {
+    addWater(d);
+    if (ml < goal && ml + d >= goal) notify({ key: 'water', tone: 'water', title: 'Objetivo de agua cumplido', body: `${L(ml + d)} L hoy` });
+  };
   const accent = h.status === 'done' ? 'ok' : h.status === 'behind' ? 'alert' : 'active';
 
   return (
@@ -83,10 +88,10 @@ export function HydrationCard({ fallbackKg }: { fallbackKg: number }) {
       </p>
 
       <div className="mt-3 grid grid-cols-[1fr_1fr_auto] gap-2">
-        <button type="button" onClick={() => addWater(250)} className="min-h-12 border border-water text-xs font-bold uppercase tracking-[0.2em] text-water active:bg-water active:text-void">
+        <button type="button" onClick={() => add(250)} className="min-h-12 border border-water text-xs font-bold uppercase tracking-[0.2em] text-water active:bg-water active:text-void">
           +250 ml
         </button>
-        <button type="button" onClick={() => addWater(500)} className="min-h-12 border border-water-lite text-xs font-bold uppercase tracking-[0.2em] text-water-lite active:bg-water-lite active:text-void">
+        <button type="button" onClick={() => add(500)} className="min-h-12 border border-water-lite text-xs font-bold uppercase tracking-[0.2em] text-water-lite active:bg-water-lite active:text-void">
           +500 ml
         </button>
         <button type="button" aria-label="Quitar 250 ml" onClick={() => addWater(-250)} disabled={ml <= 0} className="min-h-12 w-12 border border-line text-base text-dim disabled:opacity-40">

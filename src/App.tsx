@@ -22,6 +22,7 @@ import { runsStore } from '@/state/runs';
 import { strengthStore } from '@/state/strength';
 import { syncLedger } from '@/state/ledger';
 import { CravingOverlay } from '@/components/craving/CravingOverlay';
+import { Toaster } from '@/components/notify/Toaster';
 import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
 
@@ -44,6 +45,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
     return (
       <AppShell top={<StatusBar />}>
         <OnboardingScreen />
+        <Toaster />
       </AppShell>
     );
   }
@@ -62,6 +64,7 @@ export function App({ boot }: { boot: BootRecord | null }) {
       )}
       <WeightEntrySheet open={weighOpen} onClose={() => setWeighOpen(false)} lastKg={currentWeight(profile, weights)} />
       <CravingOverlay />
+      <Toaster />
     </AppShell>
   );
 }

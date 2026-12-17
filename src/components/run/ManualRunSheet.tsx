@@ -8,6 +8,7 @@ import { fmtPace, parseDuration } from '@/core/run/format';
 import { buildManualRecord, validateManual } from '@/core/run/manual';
 import { dayKey } from '@/core/time/dates';
 import { bodyKg } from '@/state/run';
+import { notify } from '@/state/notify';
 import { saveRun } from '@/state/runs';
 
 /** Carga manual: cinta, sin batería o sin GPS. */
@@ -35,7 +36,9 @@ function Form({ onDone }: { onDone: () => void }) {
     const e = validateManual(input);
     if (e) return setErr(e);
     if (date > today) return setErr('No se registran carreras del futuro.');
-    saveRun(buildManualRecord(input, bodyKg(), uid()));
+    const rec = buildManualRecord(input, bodyKg(), uid());
+    saveRun(rec);
+    notify({ tone: 'ok', title: `Carrera registrada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto del ${rec.date.slice(8)}/${rec.date.slice(5, 7)}` });
     onDone();
   };
 

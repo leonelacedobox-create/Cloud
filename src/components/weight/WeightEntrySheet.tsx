@@ -5,6 +5,7 @@ import { Sheet } from '@/components/ui/Sheet';
 import { parseDecimal } from '@/core/format/number';
 import { validateWeight } from '@/core/mission/validate';
 import { dayKey } from '@/core/time/dates';
+import { notify } from '@/state/notify';
 import { logWeight } from '@/state/weights';
 
 interface Props {
@@ -31,7 +32,15 @@ function Form({ onDone, lastKg }: { onDone: () => void; lastKg: number }) {
   const save = () => {
     const e = validateWeight(n);
     if (e) return setErr(e);
-    logWeight(Math.round(n! * 10) / 10, dayKey());
+    const kg = Math.round(n! * 10) / 10;
+    logWeight(kg, dayKey());
+    const d = Math.round((kg - lastKg) * 10) / 10;
+    notify({
+      key: 'weight',
+      tone: d > 0 ? 'alert' : 'ok',
+      title: `Peso registrado · ${kg.toFixed(1)} kg`,
+      body: d === 0 ? 'Sin cambios. Apretá el déficit.' : d > 0 ? `+${d.toFixed(1)} kg. Hoy: déficit total y carrera.` : `−${Math.abs(d).toFixed(1)} kg. Seguí así.`,
+    });
     onDone();
   };
 

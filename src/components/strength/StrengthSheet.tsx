@@ -4,9 +4,10 @@ import { beep, unlockAudio } from '@/core/audio/beep';
 import { vibrate } from '@/core/audio/speech';
 import { fmtDuration } from '@/core/run/format';
 import { useStore } from '@/core/storage/persisted';
-import { EXERCISE_IDS, EXERCISES, REST_S, strengthDay, STRENGTH_MIN_EQ, type Exercise, type StrengthSet } from '@/core/strength/strength';
+import { EXERCISE_IDS, EXERCISES, repEquivalent, REST_S, strengthDay, STRENGTH_MIN_EQ, type Exercise, type StrengthSet } from '@/core/strength/strength';
 import { dayKey } from '@/core/time/dates';
 import { useNow } from '@/core/time/useNow';
+import { notify } from '@/state/notify';
 import { deleteSet, logSet, strengthStore } from '@/state/strength';
 
 interface Props {
@@ -38,6 +39,9 @@ function Console({ kg }: { kg: number }) {
     if (logSet(ex, amount, kg)) {
       vibrate(60);
       setRestUntil(Date.now() + REST_S * 1000);
+      const after = day.eq + repEquivalent(ex, amount);
+      if (day.eq < STRENGTH_MIN_EQ && after >= STRENGTH_MIN_EQ)
+        notify({ tone: 'ok', title: 'Fuerza: día entrenado', body: `${Math.round(after)} reps equivalentes. Cuenta para la racha.` });
     }
   };
 

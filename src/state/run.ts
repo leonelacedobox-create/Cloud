@@ -13,6 +13,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { getLocalStorage } from '@/core/storage/localStore';
 import { profileStore } from './profile';
 import { currentWeight } from './mission';
+import { notify } from './notify';
 import { MIN_SAVE_M, MIN_SAVE_MS, saveRun } from './runs';
 import { weightsStore } from './weights';
 import { acquireGps, onFix } from './gps';
@@ -153,7 +154,11 @@ export function finishSession(now = Date.now()) {
     const rec = buildRecord(s, bodyKg(), uid());
     saveRun(rec);
     savedRunStore.set(rec.id);
-  } else savedRunStore.set(null);
+    notify({ tone: 'ok', title: `Carrera guardada · ${(rec.distanceM / 1000).toFixed(2)} km`, body: `+${Math.round(rec.kcal)} kcal al presupuesto de hoy` });
+  } else {
+    savedRunStore.set(null);
+    notify({ tone: 'alert', title: 'Muy corta: no se guardó', body: `Mínimo ${MIN_SAVE_M} m o ${MIN_SAVE_MS / 1000} s` });
+  }
 }
 
 export function discardSession() {

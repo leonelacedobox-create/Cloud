@@ -6,10 +6,15 @@ import { APP_VERSION } from '@/config/app';
 import { lockViewport } from '@/core/device/lockViewport';
 import { registerBoot } from '@/core/storage/bootRecord';
 import { getLocalStorage } from '@/core/storage/localStore';
+import { setWriteErrorHandler } from '@/core/storage/persisted';
+import { notify } from '@/state/notify';
 import { recoverActiveRun } from '@/state/run';
 import { setTab } from '@/state/ui';
 
 lockViewport();
+setWriteErrorHandler(() =>
+  notify({ key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron. Exportá un respaldo y borrá fotos.', ms: 0 }),
+);
 
 // Fuera de React: un solo registro por carga (StrictMode duplica efectos en dev).
 const boot = registerBoot(getLocalStorage(), APP_VERSION);

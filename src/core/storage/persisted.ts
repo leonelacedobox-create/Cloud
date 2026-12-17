@@ -38,6 +38,12 @@ export interface PersistedStore<T> {
 
 const registry: PersistedStore<unknown>[] = [];
 
+/** Aviso global cuando una escritura falla (cuota llena, modo privado). */
+let onWriteError: ((key: string, e: Error) => void) | null = null;
+export const setWriteErrorHandler = (fn: ((key: string, e: Error) => void) | null) => {
+  onWriteError = fn;
+};
+
 export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): PersistedStore<T> {
   const { key, version, initial, parse } = opts;
   const defer = opts.defer ?? opts.storage === undefined;
@@ -79,6 +85,7 @@ export function createPersistedStore<T>(opts: PersistedStoreOptions<T>): Persist
         error = null;
       } catch (e) {
         error = e instanceof Error ? e : new Error(String(e));
+        onWriteError?.(key, error);
       }
     }
     // Si cambió el estado de error después de notificar, avisar de nuevo.
