@@ -10,6 +10,7 @@ import { StreakCard } from '@/components/discipline/StreakCard';
 import { CalorieBudgetBar } from '@/components/food/CalorieBudgetBar';
 import { Screen } from '@/components/layout/Screen';
 import { DeviationCard } from '@/components/mission/DeviationCard';
+import { PredictorCard } from '@/components/mission/PredictorCard';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
 import { MissionStatusCard } from '@/components/mission/MissionStatusCard';
@@ -35,6 +36,7 @@ export function HudScreen() {
       <InstallCard />
       <WeightProgressBar start={m.profile.startWeight} current={m.currentKg} target={m.profile.targetWeight} />
       <DeviationCard m={m} />
+      {!m.accomplished && <PredictorCard m={m} />}
       {m.profile.bio ? <CalorieBudgetBar m={m} /> : <MetabolismPanel m={m} />}
       <HydrationCard fallbackKg={m.currentKg} />
       <StrengthCard kg={m.currentKg} />

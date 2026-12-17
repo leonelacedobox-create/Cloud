@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.66 | Predictor de fecha real: recta de mínimos cuadrados sobre los pesajes de los últimos 7 días (≥3 pesajes en ≥3 días) → fecha de llegada a la meta, días antes/después del límite, rango optimista/pesimista por error estándar de la pendiente, peso suavizado sin ruido de balanza, ritmo real vs. necesario en kg/sem; estados sin datos, estancado («Nunca»), +3 años y meta alcanzada |
 | 0.0.65 | Historial con dos vistas (Carreras / Análisis, recordada): Análisis en chunk aparte (31 KB) con volumen semanal, balance calórico, ritmo y ritmo vs. peso; corregido bug: el botón «Ver carrera» del tooltip nunca abría (el blur del gráfico desmontaba el tooltip antes del click); 300 carreras a CPU 4×: primera apertura 467 ms, reapertura 140 ms |
 | 0.0.64 | Balance calórico de 30 días: barras divergentes respecto del límite del plan (▼ verde bajo, ▲ rojo excedido, ✕ sin registro, hoy en contorno), kg teóricos según lo anotado vs. kg reales de la balanza con veredicto («estás comiendo más de lo que registrás», agua/glucógeno o registro honesto), días sin registro fuera del cálculo, tooltip con comido/límite/déficit real y tabla |
 | 0.0.63 | Gráfico de volumen semanal en Historial: km por semana (lunes–domingo, desde el inicio de la misión, hasta 12 semanas) contra la meta del desafío de km de cada semana, ✔/✘ por semana cerrada, semana en curso con borde y «faltan X km en N días», promedio de semanas completas, tooltip con carreras y kcal, teclado y tabla |
