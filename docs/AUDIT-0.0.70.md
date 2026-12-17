@@ -25,7 +25,7 @@
 
 ## Verificado
 
-- **Tests**: 76 archivos, 283 casos (núcleo puro: series, regresión, balance, predicción, escenarios, eventos).
+- **Tests**: 76 archivos, 281 casos (núcleo puro: series, regresión, balance, predicción, escenarios, eventos).
 - **Predicción**: fechas sin errores de redondeo (techo con −1e-9) y con pesajes desordenados (la ventana usa
   fechas ordenadas). Estancado (menos de 35 g/semana) → «Nunca». Más de 3 años → «+3 años».
 - **Aviso «Vas tarde»**: tiene histéresis. Se activa con más de 3 días de atraso y se apaga con ≤ 0, así que no
