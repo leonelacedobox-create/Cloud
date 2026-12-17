@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.27 | Ritmo del último kilómetro: ventana móvil de los últimos 1000 m (interpolada entre lecturas) en la fila inferior de la carrera, en rojo si vas más de 10 s/km más lento que tu promedio y en verde si más rápido; la columna de GPS pasa a calidad en % (los conteos quedan en el detalle) para que entren 4 columnas a 320 px |
 | 0.0.26 | Cuenta regresiva de distancia: con meta en km el número grande pasa a mostrar lo que falta, con tiempo y hora de llegada al ritmo actual; avisos de voz, pitido y vibración a 1 km, 500, 200 y 100 m (si caen en un km entero se suman al aviso por km en vez de pisarlo); se apaga en la meta de la sesión |
 | 0.0.25 | Ritmo objetivo en pantalla: en carrera el ritmo actual se pinta verde en objetivo (±5 s) o adelante y rojo si vas lento, con la diferencia en s/km («▼ 12 s lento · apretá»); al elegir el objetivo hay atajos desde tu ritmo habitual (igual, −10 s, −20 s) |
 | 0.0.24 | Tiempo en movimiento vs tiempo total: el informe separa el reloj de pared, el tiempo en movimiento (tramos a más de 2,9 km/h) y el tiempo parado (pausas + semáforos sin pausar), con barra de porcentaje, ritmo en movimiento y aviso si quedaste quieto más del 25 %; se guarda en el historial y en carrera el tiempo muestra el total cuando hubo pausas |

@@ -3,6 +3,8 @@ import { kcalFromTrack } from '@/core/run/calories';
 import { avgPace, elapsedMs } from '@/core/run/engine';
 import { paceDiff, paceVerdict } from '@/core/run/paceTarget';
 import { countdown } from '@/core/run/countdown';
+import { gpsQuality } from '@/core/run/persist';
+import { lastKmTrend, rollingPace } from '@/core/run/lastKm';
 import { useStore } from '@/core/storage/persisted';
 import { settingsStore } from '@/state/settings';
 import { elevation } from '@/core/run/elevation';
@@ -48,6 +50,10 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
   const shown = s.status === 'running' && !lostSignal ? pace : null;
   const pv = paceVerdict(shown, s.targetPaceS);
+  const q = gpsQuality(s);
+  const lastKm = useMemo(() => rollingPace(s.points), [s.points]);
+  const avg = avgPace(s.distanceM, el);
+  const lkTrend = lastKmTrend(lastKm, avg);
   const { countdown: cdOn } = useStore(settingsStore);
   // Llegada: con el ritmo suavizado si hay; si no, con el promedio.
   const cd = cdOn && s.goal?.type === 'distance' ? countdown(s.goal.value, s.distanceM, shown ?? avgPace(s.distanceM, el)) : null;
@@ -112,10 +118,23 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         />
       </div>
       {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
-      <div className="mt-3 grid grid-cols-3 gap-3 border-t border-line pt-2">
-        <Big label="Prom." value={fmtPace(avgPace(s.distanceM, el))} size="text-xl" />
+      <div className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-2">
+        <Big label="Prom." value={fmtPace(avg)} size="text-xl" />
+        <Big
+          label="Últ. km"
+          value={fmtPace(lastKm)}
+          size="text-xl"
+          tone={lkTrend === 'slower' ? 'text-alert' : lkTrend === 'faster' ? 'text-ok' : 'text-ink'}
+          attrs={{ 'data-lastkm': lkTrend ?? 'none', title: 'Ritmo de los últimos 1000 m' }}
+        />
         <Big label="Kcal" value={String(Math.round(kcal))} size="text-xl" tone="text-ok" />
-        <Big label="GPS ok/desc" value={`${s.points.length}/${s.rejected.accuracy + s.rejected.speed + s.rejected.stale}`} size="text-xl" tone="text-dim" />
+        <Big
+          label="GPS ok"
+          value={q === null ? '--' : `${Math.round(q)}%`}
+          size="text-xl"
+          tone={q === null || q >= 90 ? 'text-dim' : q >= 70 ? 'text-active' : 'text-alert'}
+          attrs={{ title: `${s.points.length} lecturas aceptadas, ${s.rejected.accuracy + s.rejected.speed + s.rejected.stale} descartadas` }}
+        />
       </div>
     </section>
   );
