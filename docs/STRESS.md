@@ -60,3 +60,23 @@ calidad de a 0,1 hasta 0,45 y después achica ×0,8 (`fitToBudget`, probado con 
 
 La escena de 8192×4096 se procesa en 369 ms. Un respaldo hecho en Android trae WebP: iOS lo muestra desde la
 versión 14.
+
+## Almacenamiento (0.0.89)
+
+Chromium acepta 5,24 millones de caracteres en localStorage; Safari corta en 5 MB contando 2 bytes por
+carácter. El presupuesto es el más estricto: **5 MiB en UTF-16** (`core/storage/budget.ts`). Ajustes →
+Almacenamiento muestra el uso contra ese tope y qué dato ocupa más. Al cruzar el 60 % avisa en ámbar y al 85 %
+en rojo, una vez por subida (si compactás y vuelve a crecer, avisa de nuevo). Medir cuesta menos de 1 ms con 3,5 MB.
+
+**Compactar** simplifica a 10 m las rutas de más de 180 días (Douglas-Peucker por tramo, `core/run/compact.ts`)
+y marca la carrera con `routeTolM: 10`. Distancia, tiempos, parciales, mejores 1K/5K ya están guardados aparte y
+no cambian. No corre durante una carrera.
+
+| 1000 carreras (s1000) | Antes | Después |
+|---|---|---|
+| Carreras compactadas | — | 820 |
+| `dos:runs` | 1839 KB | 1388 KB (−474 KB) |
+| Uso total | 69 % | 60 % |
+| Km totales / mejor 1K | 8577,346 / 4:20 | iguales |
+
+El detalle de una carrera compactada dibuja la ruta con sus colores de ritmo (verificado en el canvas del mapa).

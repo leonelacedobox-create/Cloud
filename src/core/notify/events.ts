@@ -1,3 +1,4 @@
+import { levelRank, type StorageLevel } from '@/core/storage/budget';
 import type { DayKey } from '@/core/time/dates';
 import type { NoticeTone } from './queue';
 
@@ -20,6 +21,8 @@ export interface EventSnapshot {
   /** semanas vencidas sin exportar respaldo (opcional: fotos viejas no lo tienen) */
   backupWeeks?: number;
   backupNever?: boolean;
+  /** ocupación de localStorage (opcional: fotos viejas no lo tienen) */
+  storageLevel?: StorageLevel;
 }
 
 export interface EventNotice {
@@ -79,6 +82,18 @@ export function diffEvents(prev: EventSnapshot | null, next: EventSnapshot): Eve
       key: 'backup',
     });
   }
+
+  // Al subir de nivel, una sola vez: si baja (compactar, borrar fotos) y vuelve a subir, avisa de nuevo.
+  if (next.storageLevel && levelRank(next.storageLevel) > levelRank(prev.storageLevel))
+    out.push({
+      tone: next.storageLevel === 'full' ? 'alert' : 'active',
+      title: next.storageLevel === 'full' ? 'Almacenamiento casi lleno' : 'Almacenamiento por encima del 60 %',
+      body:
+        next.storageLevel === 'full'
+          ? 'Lo próximo que anotes puede no guardarse. Ajustes → Almacenamiento: compactá rutas viejas y exportá un respaldo.'
+          : 'Todavía hay lugar, pero se achica. Ajustes → Almacenamiento: compactá rutas viejas.',
+      key: 'storage',
+    });
 
   return out;
 }

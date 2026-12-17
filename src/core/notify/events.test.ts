@@ -60,6 +60,19 @@ describe('respaldo vencido', () => {
   });
 });
 
+describe('almacenamiento', () => {
+  it('avisa al subir de nivel, una vez; vuelve a avisar sólo si bajó y subió otra vez', () => {
+    const at = (storageLevel?: EventSnapshot['storageLevel']) => ({ ...base, storageLevel });
+    expect(diffEvents(at(), at('ok'))).toEqual([]);
+    expect(diffEvents(at('ok'), at('warn'))).toEqual([expect.objectContaining({ tone: 'active', key: 'storage', title: 'Almacenamiento por encima del 60 %' })]);
+    expect(diffEvents(at('warn'), at('warn'))).toEqual([]);
+    expect(diffEvents(at('warn'), at('full'))[0]).toMatchObject({ tone: 'alert', title: 'Almacenamiento casi lleno', body: expect.stringContaining('compactá rutas viejas') });
+    expect(diffEvents(at('full'), at('ok'))).toEqual([]);
+    expect(diffEvents(at(), at('full'))[0]!.key).toBe('storage'); // foto vieja sin el campo: cuenta como ok
+    expect(shouldPop({ tone: 'active', key: 'storage' }, true)).toBe(true);
+  });
+});
+
 describe('logros en silencio', () => {
   it('los fallos y la misión cumplida saltan siempre; los logros menores, según la preferencia', () => {
     expect(shouldPop({ tone: 'alert', key: 'closed' }, true)).toBe(true);

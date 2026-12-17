@@ -2,6 +2,7 @@
 
 | Versión | Cambios |
 |---|---|
+| 0.0.89 | Almacenamiento: medidor contra el límite más estricto (5 MB), aviso al 60/85 %, compactar rutas de más de 6 meses (−474 KB con 1000 carreras) |
 | 0.0.88 | Fotos en WebP cuando el navegador lo codifica (menos de la mitad que JPEG) con tope de bytes por foto: baja calidad y después tamaño |
 | 0.0.87 | Prueba de estrés con 1000 carreras GPS y 1000 días (3,5 MB): pesajes paginados de a 30, análisis precargado; generador y medidor en scripts/stress |
 | 0.0.86 | Carga diferida de Peso, Historial, Ajustes, alta y hoja de compartir (paquete principal 468 → 425 kB), precarga en reposo sin parpadeo, offline verificado |

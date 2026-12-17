@@ -8,6 +8,7 @@ import { InstallPanel } from './InstallPanel';
 import { PhrasesPanel } from './PhrasesPanel';
 import { ProfilePanel } from './ProfilePanel';
 import { ThemePanel } from './ThemePanel';
+import { StoragePanel } from './StoragePanel';
 import { SystemDiagnostics } from './SystemDiagnostics';
 
 export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
@@ -21,6 +22,7 @@ export function SettingsScreen({ boot }: { boot: BootRecord | null }) {
       <PhrasesPanel />
       <FeedbackPanel />
       <BackupPanel />
+      <StoragePanel />
       <SystemDiagnostics boot={boot} />
     </Screen>
   );

@@ -20,7 +20,7 @@ import { setTab } from '@/state/ui';
 
 startTheme();
 setWriteErrorHandler(() =>
-  notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron. Exportá un respaldo y borrá fotos.', ms: 0 }),
+  notify({ log: true, key: 'storage', tone: 'alert', title: 'Almacenamiento lleno', body: 'Los últimos cambios no se guardaron. Exportá un respaldo; después liberá lugar en Ajustes → Almacenamiento (compactar rutas viejas, borrar fotos).', ms: 0 }),
 );
 
 // Fuera de React: un solo registro por carga (StrictMode duplica efectos en dev).

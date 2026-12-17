@@ -28,6 +28,8 @@ export interface RunRecord {
   targetPaceS: number | null;
   intervals: IntervalCfg | null;
   note?: string;
+  /** tolerancia (m) con la que se simplificó la ruta si se compactó; sin valor = la original (3 m) */
+  routeTolM?: number;
 }
 
 const FACTORS = [1e5, 1e5, 1] as const;
@@ -133,6 +135,7 @@ export function parseRecord(v: unknown): RunRecord | null {
     intervals: isIntervalCfg(r.intervals) ? r.intervals : null,
   };
   if (typeof r.note === 'string') out.note = r.note;
+  if (num(r.routeTolM)) out.routeTolM = r.routeTolM;
   return out;
 }
 

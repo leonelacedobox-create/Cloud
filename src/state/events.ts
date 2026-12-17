@@ -15,6 +15,7 @@ import { missionStartDay, useDiscipline } from './ledger';
 import { useMission } from './mission';
 import { notify, setInboxSink } from './notify';
 import { settingsStore } from './settings';
+import { storageUsage } from './storage';
 import { uiStore } from './ui';
 
 export type InboxItem = InboxEntry;
@@ -104,7 +105,9 @@ export function useEventWatcher() {
     if (!key) return;
     const t = setTimeout(() => {
       const quiet = settingsStore.get().quietWins;
-      for (const e of applySnapshot(JSON.parse(key) as EventSnapshot)) if (shouldPop(e, quiet)) notify(e);
+      // El nivel de almacenamiento se mide acá (lee todo localStorage) y no en cada render.
+      const next: EventSnapshot = { ...(JSON.parse(key) as EventSnapshot), storageLevel: storageUsage().level };
+      for (const e of applySnapshot(next)) if (shouldPop(e, quiet)) notify(e);
     }, SETTLE_MS);
     return () => clearTimeout(t);
   }, [key]);
