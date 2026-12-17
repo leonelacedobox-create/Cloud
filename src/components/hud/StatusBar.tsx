@@ -14,6 +14,7 @@ export function StatusBar({ bell = false }: { bell?: boolean }) {
           {/* fijo: un parpadeo eterno en todas las pantallas mantenía el teléfono dibujando sin parar */}
           <span className={`size-1.5 ${online ? 'bg-ok' : 'bg-alert'}`} aria-hidden />
           <span>{APP_NAME}</span>
+          <span className="inactive-tag hidden border border-alert px-1 text-[0.5625rem] font-bold tracking-[0.2em] text-alert">Inactivo</span>
           {!online && (
             <span className="border border-alert px-1 text-[0.5625rem] font-bold tracking-[0.2em] text-alert" role="status">
               Offline

@@ -162,6 +162,15 @@ html[data-zone="critical"] #root::after {
   box-shadow: inset 0 0 0 3px var(--color-alert), inset 0 0 28px color-mix(in srgb, var(--color-alert) 35%, transparent);
 }
 
+/* ── Operador inactivo (+48 h sin entrenar): el HUD se apaga a gris; sólo queda a color lo que pide movimiento. ── */
+html[data-inactive] main section:not([data-keep-color]),
+html[data-inactive] main [data-hud-module] {
+  filter: grayscale(1) brightness(0.75);
+}
+html[data-inactive] .inactive-tag {
+  display: inline-block;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

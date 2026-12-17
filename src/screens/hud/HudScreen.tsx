@@ -19,6 +19,8 @@ import { WeighCountdownCard } from '@/components/mission/WeighCountdownCard';
 import { WeekCompareCard } from '@/components/mission/WeekCompareCard';
 import { WeekendShieldBanner } from '@/components/discipline/WeekendShieldBanner';
 import { WhtrCard } from '@/components/body/WhtrCard';
+import { InactiveBanner } from '@/components/discipline/InactiveBanner';
+import { useInactivity } from '@/state/inactivity';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
 import { MessageBanner } from '@/components/mission/MessageBanner';
 import { MetabolismPanel } from '@/components/mission/MetabolismPanel';
@@ -40,6 +42,7 @@ import { StrengthCard } from '@/components/strength/StrengthCard';
 export function HudScreen() {
   const m = useMission();
   const { hudLayout } = useStore(settingsStore);
+  const idle = useInactivity();
   if (!m) return null;
 
   const modules: Record<HudModuleId, () => ReactNode> = {
@@ -75,6 +78,7 @@ export function HudScreen() {
   return (
     <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
+      <InactiveBanner i={idle} />
       <RedZoneBanner m={m} />
       <WeekendShieldBanner />
       <HudShortcuts />
