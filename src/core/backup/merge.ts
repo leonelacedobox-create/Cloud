@@ -33,6 +33,7 @@ interface DayLike {
   waterMl: number;
   sleepH: number | null;
   checks: Record<string, boolean>;
+  note?: string;
 }
 
 /** Un día registrado en los dos: comidas sumadas por id, el agua mayor, el sueño de cualquiera, marcas de ambos. */
@@ -45,6 +46,7 @@ export function mergeDay<D extends DayLike>(a: D, b: D): D {
     waterMl: Math.max(a.waterMl, b.waterMl),
     sleepH: a.sleepH ?? b.sleepH,
     checks,
+    ...((a.note ?? b.note) ? { note: a.note ?? b.note } : {}),
   };
 }
 

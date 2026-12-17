@@ -19,7 +19,12 @@ export interface DayLog {
   sleepH: number | null;
   /** marcas manuales del checklist (pasos/caminata, etc.) */
   checks: Record<string, boolean>;
+  /** excusa del día fallado, escrita por el operador (máx. 140) */
+  note?: string;
 }
+
+/** Largo máximo de una excusa: corta, sin novela. */
+export const EXCUSE_MAX = 140;
 
 export type DaysState = Record<DayKey, DayLog>;
 
@@ -52,6 +57,7 @@ export function parseDays(d: unknown): DaysState | null {
       waterMl: num(r.waterMl) ? r.waterMl : 0,
       sleepH: num(r.sleepH) ? r.sleepH : null,
       checks,
+      ...(typeof r.note === 'string' && r.note.trim() ? { note: r.note.trim().slice(0, EXCUSE_MAX) } : {}),
     };
   }
   return out;
@@ -84,4 +90,10 @@ export const eatenKcal = (d: DayLog) => d.food.reduce((a, f) => a + f.kcal, 0);
 
 export const addWater = (ml: number, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, waterMl: Math.max(0, Math.min(10_000, d.waterMl + ml)) }));
 export const setSleep = (h: number | null, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, sleepH: h === null ? null : Math.max(0, Math.min(16, h)) }));
+export const setNote = (text: string, k: DayKey) =>
+  updateDay(k, (d) => {
+    const t = text.trim().slice(0, EXCUSE_MAX);
+    const { note: _old, ...rest } = d;
+    return t ? { ...rest, note: t } : rest;
+  });
 export const setCheck = (name: string, v: boolean, k: DayKey = dayKey()) => updateDay(k, (d) => ({ ...d, checks: { ...d.checks, [name]: v } }));

@@ -2,6 +2,7 @@ import { BalanceChart } from '@/components/charts/BalanceChart';
 import { PaceChart } from '@/components/charts/PaceChart';
 import { PaceWeightChart } from '@/components/charts/PaceWeightChart';
 import { WeeklyVolumeChart } from '@/components/charts/WeeklyVolumeChart';
+import { ExcuseLogCard } from '@/components/discipline/ExcuseLogCard';
 import type { RunRecord } from '@/core/run/record';
 import { dayKey } from '@/core/time/dates';
 import type { Profile } from '@/state/profile';
@@ -14,6 +15,7 @@ export default function AnalysisView({ runs, profile, onOpen }: { runs: readonly
       <BalanceChart />
       <PaceChart runs={runs} onOpen={onOpen} />
       <PaceWeightChart runs={runs} targetKg={profile.targetWeight} onOpen={onOpen} />
+      <ExcuseLogCard />
     </>
   );
 }

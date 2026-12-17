@@ -19,6 +19,7 @@ import { WeighCountdownCard } from '@/components/mission/WeighCountdownCard';
 import { WeekCompareCard } from '@/components/mission/WeekCompareCard';
 import { WeekendShieldBanner } from '@/components/discipline/WeekendShieldBanner';
 import { WhtrCard } from '@/components/body/WhtrCard';
+import { ExcusePrompt } from '@/components/discipline/ExcusePrompt';
 import { InactiveBanner } from '@/components/discipline/InactiveBanner';
 import { useInactivity } from '@/state/inactivity';
 import { RedZoneBanner } from '@/components/mission/RedZoneBanner';
@@ -79,6 +80,7 @@ export function HudScreen() {
     <Screen title="HUD" aside={<CravingButton />}>
       <MessageBanner msg={m.message} />
       <InactiveBanner i={idle} />
+      <ExcusePrompt />
       <RedZoneBanner m={m} />
       <WeekendShieldBanner />
       <HudShortcuts />
