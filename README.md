@@ -28,6 +28,8 @@ npm test           # tests unitarios (vitest)
 
 **Descargar:** https://github.com/leonelacedobox-create/Cloud/raw/refs/heads/claude/wizardly-carson-nsn2m5/descargas/DEFICIT-OS.apk
 
+**Esta versión con su número (0.0.105):** https://github.com/leonelacedobox-create/Cloud/raw/refs/heads/claude/wizardly-carson-nsn2m5/descargas/DEFICIT-OS-0.0.105.apk
+
 Abrir el link en el celular y tocar el archivo descargado. Android pide permiso para instalar apps de origen
 desconocido una vez. Al iniciar la primera carrera pide la ubicación. Una versión nueva se instala encima y los
 datos quedan (misma firma).
