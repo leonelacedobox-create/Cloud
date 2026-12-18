@@ -3,13 +3,20 @@ package ar.deficitos.app;
 import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.util.Base64;
 import android.view.WindowManager;
@@ -20,6 +27,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -28,15 +36,57 @@ public class DosNative {
 
     static final String FOLDER = "DEFICIT-OS";
 
+    /**
+     * La voz sale como guía de navegación (C2 0.0.106): mientras habla pide el foco de audio «transitorio, se puede
+     * bajar» y Android baja la música de otra app (Spotify, YouTube Music…) sin pausarla; al terminar la devuelve.
+     */
+    private static final AudioAttributes SPEECH = new AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build();
+
     private final Activity activity;
     private TextToSpeech tts;
     private volatile boolean ttsReady = false;
     private String[] pending;
 
+    private final AudioManager audio;
+    private final AudioFocusRequest duckFocus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+        .setAudioAttributes(SPEECH)
+        .build();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final DuckGate gate = new DuckGate(
+        new DuckGate.Main() {
+            @Override
+            public void post(Runnable r) {
+                main.post(r);
+            }
+
+            @Override
+            public void postDelayed(Runnable r, long ms) {
+                main.postDelayed(r, ms);
+            }
+
+            @Override
+            public void remove(Runnable r) {
+                main.removeCallbacks(r);
+            }
+        },
+        this::duck,
+        this::releaseFocus
+    );
+    private final AtomicInteger seq = new AtomicInteger();
+
     DosNative(Activity activity) {
         this.activity = activity;
+        audio = (AudioManager) activity.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
         tts = new TextToSpeech(activity.getApplicationContext(), (status) -> {
             ttsReady = status == TextToSpeech.SUCCESS;
+            TextToSpeech t = tts;
+            if (ttsReady && t != null) {
+                t.setAudioAttributes(SPEECH);
+                t.setOnUtteranceProgressListener(new Progress());
+            }
             String[] p = pending;
             pending = null;
             if (ttsReady && p != null) speakWith(p[0], p[1], Float.parseFloat(p[2]), Float.parseFloat(p[3]), Float.parseFloat(p[4]), p[5]);
@@ -77,7 +127,51 @@ public class DosNative {
         tts.setPitch(pitch > 0 ? pitch : 1f);
         Bundle params = new Bundle();
         params.putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, Math.max(0f, Math.min(1f, volume > 0 ? volume : 1f)));
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "dos");
+        String id = "dos" + seq.incrementAndGet();
+        gate.hold(id, DuckGate.safetyMs(text.length(), rate));
+        if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id) != TextToSpeech.SUCCESS) gate.finished(id);
+    }
+
+    private void duck() {
+        try {
+            if (audio != null) audio.requestAudioFocus(duckFocus);
+        } catch (Exception e) {
+            /* sin foco (llamada en curso, o la app en segundo plano en Android 15+): la voz suena igual, encima */
+        }
+    }
+
+    private void releaseFocus() {
+        try {
+            if (audio != null) audio.abandonAudioFocusRequest(duckFocus);
+        } catch (Exception e) {
+            /* no lo tenía */
+        }
+    }
+
+    private final class Progress extends UtteranceProgressListener {
+        @Override
+        public void onStart(String id) {}
+
+        @Override
+        public void onDone(String id) {
+            gate.finished(id);
+        }
+
+        @Override
+        @Deprecated
+        public void onError(String id) {
+            gate.finished(id);
+        }
+
+        @Override
+        public void onError(String id, int code) {
+            gate.finished(id);
+        }
+
+        @Override
+        public void onStop(String id, boolean interrupted) {
+            gate.finished(id);
+        }
     }
 
     private Voice findVoice(String name) {
@@ -116,6 +210,7 @@ public class DosNative {
     public void stopSpeaking() {
         pending = null;
         if (tts != null && ttsReady) tts.stop();
+        gate.stopped();
     }
 
     @JavascriptInterface
@@ -185,6 +280,7 @@ public class DosNative {
     }
 
     void shutdown() {
+        gate.close();
         if (tts != null) tts.shutdown();
         tts = null;
     }

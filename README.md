@@ -2,7 +2,7 @@
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
-**Estado: C2 · v0.0.105.** La candidata a 1.0.0 sigue siendo la 0.0.99 ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)); en
+**Estado: C2 · v0.0.106.** La candidata a 1.0.0 sigue siendo la 0.0.99 ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)); en
 curso, por orden explícita, el add-on «Protocolo de Evacuación» ([docs/EVACUACION.md](docs/EVACUACION.md)). Hoja de ruta en
 [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md): bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS,
 0.0.21–0.0.40), C (entrenamiento complementario y recuperación, 0.0.41–0.0.60), D (HUD visual, imágenes y
@@ -37,7 +37,10 @@ datos quedan (misma firma).
 Es la misma app web dentro de un WebView (Capacitor, `android/`). Lo que el WebView no trae lo cubre
 `android/app/src/main/assets/dos-native.js`, que se inyecta antes que la app, con `DosNative.java`:
 
-- voz con el TextToSpeech de Android (es-AR si está);
+- voz con el TextToSpeech de Android (es-AR si está). Sale como guía de navegación: mientras habla, Android baja
+  la música de otra app (Spotify, YouTube Music…) sin pausarla y la devuelve 0,4 s después de la última frase
+  (`DuckGate.java`, con sus pruebas en `android/app/src/test`). Si la app está en segundo plano, Android 15 o
+  más nuevo no deja bajar la música: la voz suena igual, encima. En el navegador no se puede: la voz se mezcla;
 - pantalla encendida en carrera (`FLAG_KEEP_SCREEN_ON`);
 - compartir tarjetas y respaldos con la hoja de Android;
 - descargas en *Descargas/DEFICIT-OS*.
@@ -49,6 +52,7 @@ Compilar: Node 24 (lo pide Capacitor), JDK 21 y el SDK de Android 37 (`android/l
 
 ```bash
 npm run android          # build web + cap sync + gradlew assembleRelease
+(cd android && ./gradlew :app:testDebugUnitTest)   # pruebas del lado Android (JUnit)
 node scripts/gen-android-icons.cjs   # íconos desde public/icon-maskable.svg
 ```
 

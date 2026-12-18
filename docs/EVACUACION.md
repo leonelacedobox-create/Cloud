@@ -291,4 +291,4 @@ C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
 La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
-(0.0.105 → `versionCode` 1105, misma firma): se instala encima como actualización, sin perder datos.
+(0.0.106 → `versionCode` 1106, misma firma): se instala encima como actualización, sin perder datos.

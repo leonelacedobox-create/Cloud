@@ -43,6 +43,8 @@ muestra versión, permisos, arranque y trabas.
 
 - [ ] La distancia avanza y coincide (±5 %) con otra app o un recorrido conocido.
 - [ ] **Pantalla bloqueada:** la voz sigue cantando cada km (ritmo y tiempo).
+- [ ] **Con música (APK):** con Spotify u otra app sonando, la música baja mientras habla la voz, no se pausa y
+  vuelve a su volumen al terminar la frase.
 - [ ] **Modo silencio / vibración:** decidí si querés el pitido; anotá si suena o no.
 - [ ] **Vibración por km** (solo Android; iPhone en la web no vibra).
 - [ ] Al entrar en un túnel o bajo techo: a los 20 s avisa «Señal GPS perdida» una vez, y «Señal recuperada» al salir.
