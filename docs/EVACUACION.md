@@ -20,7 +20,7 @@ Modo de carrera con una horda detrás y un helicóptero adelante. Entra como mó
 |---|---|---|---|
 | A | 0.0.100 | Inspección, plan, almacén `dos:evac` con defaults y acceso desde Correr | Hecho |
 | B | 0.0.101 | Motor puro (`engine.ts`), clamp de dt, filtro GPS, enganche a la carrera, simulacro, lectura mínima | Hecho |
-| C | 0.0.102 | HUD de evacuación (`EvacuationHud.tsx`): brecha, distancia al helicóptero, estado crítico, sin radar | Espera OK |
+| C | 0.0.102 | HUD de persecución (`EvacuationHud.tsx`): barra Horda → Vos → Helicóptero, números grandes, tendencia, pulso rojo, bloqueo | Hecho |
 | D | 0.0.103 | Audio (`audioEngine.ts`): pulso de cercanía, pista local .mp3/.ogg, voz con cola y pausa mínima de 12 s | Espera OK |
 | E | 0.0.104 | Cierre (`EvacuationSummary.tsx`): extraído o «BAJA EN COMBATE», km reales al historial, deuda opcional | Espera OK |
 | F | 0.0.105 | Extras: oleadas, puntos de control, Carga Pesada, Sin radar, muestras para el post-mortem, panel de prueba | Espera OK |
@@ -68,7 +68,8 @@ significado de uno existente obliga a `v2` con migración en `parseEvac`.
 
 - Estados: `COUNTDOWN` (10 s para guardar el teléfono; la horda no se mueve y la largada se corre con el operador),
   `ACTIVE`, `CRITICAL` (brecha < 50 m), `EXTRACTED`, `CAUGHT`, `ABORTED`. `IDLE` = ninguna en curso.
-- Brecha: `gap += (v_operador − v_horda × oleada) × dt`, con dt de 5 s como máximo y la brecha en [0, 2 × ventaja].
+- Brecha: `gap += (v_operador − v_horda × oleada) × dt`, con dt de 5 s como máximo y la brecha en [0, 2 × ventaja]
+  (desde el Parche C el piso es el margen de 2 s de horda; ver abajo).
   Un tramo de más de 25 m/s (medido sobre 1 s como mínimo) no suma; en simulacro no hay tope.
 - Extracción: la distancia **real** desde el «ya» llega a la del helicóptero con la brecha > 0.
 - Atrapado: brecha en 0 durante 2 s seguidos (margen por el retraso del GPS).
@@ -95,8 +96,43 @@ su versión compacta durante la evacuación (como en intervalos) para que entre 
 evacuación tras la carrera), `src/screens/run/RunScreen.tsx` (lectura en carrera, resultado en el informe, pantalla
 del simulacro), la hoja de configuración (botón habilitado y simulacro).
 
-**Pendiente para C**: con el teléfono acostado (alto < 480 px) la vista en carrera ya se desbordaba antes del add-on;
-la lectura de la evacuación queda arriba, cortada. El HUD del Parche C se diseña también para ese alto.
+**Pendiente para C** (resuelto abajo): con el teléfono acostado (alto < 480 px) la vista en carrera ya se desbordaba
+antes del add-on.
+
+## Parche C (C2 0.0.102)
+
+**HUD de persecución** (`EvacuationHud.tsx`), arriba de los números de la carrera:
+
+- Barra a escala: la horda (rojo) a la izquierda, vos (verde) en el medio y el helicóptero (ámbar) a la derecha. Lo
+  rojo es la ventaja que le llevás a la horda; lo punteado, lo que falta hasta el helicóptero.
+- Dos números grandes: «Horda» (metros de ventaja; en rojo bajo 100 m) y «Extracción» (km que faltan, en ámbar).
+- Una línea que dice qué hacer: «Ganás X m/s · seguí así», «Ventaja máxima · sostené el ritmo», «Perdés X m/s · te
+  alcanza en m:ss», «Frenado · la horda no espera · te alcanza en m:ss» (bajo 0,5 m/s) y «Pausa táctica · la horda no
+  espera». La pausa es solo la del botón (mantener presionado): no hay auto-pausa.
+- Cuenta regresiva grande con «Guardá el teléfono», de dónde larga la horda y dónde espera el helicóptero.
+- Bajo 50 m: estado «Crítico · la horda encima» con el panel latiendo en rojo (1 s). Con «reducir movimiento» del
+  sistema o de la app, el panel queda en rojo fijo.
+- Bloqueo anti-toque: el de siempre (`runLock`), que se activa solo en el «ya» de una evacuación real (no en el
+  simulacro). Los números siguen a la vista; se desbloquea manteniendo presionado.
+- El lector de pantalla anuncia solo los cambios de estado, no cada número.
+- El aviso de «sin señal» usa el mismo tope de precisión que el filtro de la evacuación (35 m).
+- Al entrar a la vista en carrera, la pantalla vuelve arriba (antes quedaba a la altura de la tarjeta de evacuación).
+
+**Pantallas chicas**: durante una evacuación los números de la carrera van compactos y, en pantallas de 700 px de alto
+o menos, se pliegan la fila de promedios (Prom., Últ. km, Kcal, GPS ok), la comparación con la última carrera, los
+rótulos de la barra y la línea de velocidades. Medido sin desborde en 320 × 568, 360 × 640 y 390 × 844. Con el teléfono
+acostado (844 × 390) o en 320 × 480 la vista se desplaza, como ya pasaba con una carrera normal: la persecución queda
+arriba, a la vista. La carrera sin evacuación no cambia.
+
+**Error encontrado y corregido**: con la brecha topeada en 0, cada lectura nueva del GPS (+2 m) volvía a poner la brecha
+por encima de cero y reiniciaba los 2 s de margen: alguien más lento que la horda podía no ser atrapado nunca. Ahora
+la brecha puede bajar hasta lo que la horda recorre en esos 2 s (negativa por dentro, 0 en pantalla), así que el
+margen se consume de verdad. Prueba nueva: «más lento que la horda con lecturas que llegan tarde: igual te atrapa».
+
+**Tocados**: `src/modules/evacuation/EvacuationHud.tsx` (reescrito), `engine.ts` (tendencia y piso de la brecha),
+`session.ts` (bloqueo en el «ya»), `src/components/run/LiveRunHud.tsx` (dos props opcionales: tope de precisión y
+plegado en pantallas bajas; sin ellas, igual que antes), `src/screens/run/RunScreen.tsx` (pasa las props y vuelve
+arriba al entrar), `src/styles/index.css` (animación `evac-pulse`).
 
 ## Versión
 
@@ -104,4 +140,4 @@ C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
 La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
-(0.0.101 → `versionCode` 1101, misma firma): se instala encima como actualización, sin perder datos.
+(0.0.102 → `versionCode` 1102, misma firma): se instala encima como actualización, sin perder datos.

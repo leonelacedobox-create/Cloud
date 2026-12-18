@@ -58,7 +58,11 @@ const ago = (ms: number) => {
 const VERDICT_TONE = { ahead: 'text-ok', on: 'text-ok', behind: 'text-alert' } as const;
 
 /** Números gigantes para leer al sol y en movimiento. Escalan con el alto de pantalla. */
-export function LiveRunHud({ compact = false }: { compact?: boolean }) {
+/**
+ * `maxAccM`: precisión desde la que la lectura no suma (30 m; 35 m en evacuación).
+ * `lean`: en pantallas bajas se pliega la fila de promedios (en evacuación manda el HUD de persecución).
+ */
+export function LiveRunHud({ compact = false, maxAccM = 30, lean = false }: { compact?: boolean; maxAccM?: number; lean?: boolean }) {
   const s = useReadable(runStore);
   const gps = useReadable(gpsStore);
   const eco = useStore(settingsStore).eco;
@@ -68,7 +72,7 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
   const kg = useMission()?.currentKg ?? 80;
   const kcal = useMemo(() => kcalFromTrack(s.points, kg), [s.points, kg]); // recorre toda la ruta: no en cada tic del reloj
   const recovered = useReadable(recoveredStore);
-  const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > 30 || gps.status === 'denied' || gps.status === 'unavailable');
+  const lostSignal = s.status === 'running' && (!gps.last || now - gps.last.t > 15_000 || gps.last.acc > maxAccM || gps.status === 'denied' || gps.status === 'unavailable');
   const elev = useMemo(() => elevation(s.points), [s.points]);
   // Sólo cambia con cada lectura aceptada, no con el reloj. Sin señal no se muestra un ritmo congelado.
   const pace = useMemo(() => smoothPace(s.points, compact ? SMOOTH_TAU_FAST_MS : SMOOTH_TAU_MS), [s.points, compact]);
@@ -149,8 +153,8 @@ export function LiveRunHud({ compact = false }: { compact?: boolean }) {
         />
       </div>
       {s.targetPaceS !== null && s.distanceM >= 50 && <GhostLine delta={ghostDeltaS(s.distanceM, el, s.targetPaceS)} pace={s.targetPaceS} />}
-      {!s.intervals && <VsLastLine distanceM={s.distanceM} elapsedMs={el} />}
-      <div className="mt-3 grid grid-cols-4 gap-2 border-t border-line pt-2">
+      {!s.intervals && (lean ? <div className="short:hidden"><VsLastLine distanceM={s.distanceM} elapsedMs={el} /></div> : <VsLastLine distanceM={s.distanceM} elapsedMs={el} />)}
+      <div className={`mt-3 grid grid-cols-4 gap-2 border-t border-line pt-2 ${lean ? 'short:hidden' : ''}`}>
         <Big label="Prom." value={fmtSpeed(avg, unit)} size="text-xl" />
         <Big
           label="Últ. km"

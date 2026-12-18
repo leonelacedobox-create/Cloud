@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_EVAC, type EvacConfig } from './config';
-import { abortEvac, COUNTDOWN_MS, evacFilter, isLive, isOver, leftM, parseLive, progressM, startEvac, stepEvac, type EvacLive } from './engine';
+import { abortEvac, catchInS, COUNTDOWN_MS, edgeMps, evacFilter, isLive, isOver, leftM, parseLive, progressM, stalled, startEvac, stepEvac, type EvacLive } from './engine';
 
 const T0 = 1_800_000_000_000;
 const GO = T0 + COUNTDOWN_MS;
@@ -104,15 +104,29 @@ describe('evacuación: estados', () => {
     expect(r.l.phase).toBe('CAUGHT');
     expect(r.t - GO).toBe(50_000);
     expect(r.l.endedAt).toBe(r.t);
-    expect(r.l.gapM).toBe(0);
+    expect(r.l.gapM).toBeLessThanOrEqual(0);
   });
   it('si en el margen se despega, no lo atrapan', () => {
     let { l, m, t } = run(go({ ...cfg, initialLeadMeters: 100 }), GO, 0, 0, 49);
-    expect(l.gapM).toBe(0);
+    expect(l.gapM).toBeLessThanOrEqual(0);
     expect(l.zeroSince).not.toBeNull();
-    ({ l } = run(l, t, m, 4, 5));
+    // 1 s quieto con la horda encima: hay que recuperar esos 2,08 m antes de que venza el margen
+    ({ l } = run(l, t, m, 5, 5));
     expect(l.phase).toBe('CRITICAL');
     expect(l.zeroSince).toBeNull();
+  });
+  it('más lento que la horda con lecturas que llegan tarde: igual te atrapa (el margen no se reinicia con cada lectura)', () => {
+    let l = go({ ...cfg, initialLeadMeters: 100, hordeSpeedKmh: 16 });
+    let m = 0;
+    let i = 0;
+    while (!isOver(l) && i < 200) {
+      i++;
+      l = stepEvac(l, GO + i * 1000 - 5, m); // reloj: la horda avanza 4,44 m
+      m += 2; // la lectura trae 2 m de golpe, 5 ms después
+      l = stepEvac(l, GO + i * 1000, m);
+    }
+    expect(l.phase).toBe('CAUGHT');
+    expect(i).toBeLessThan(45); // 100 m / 2,44 m/s ≈ 41 s + margen
   });
   it('extracción: llega al helicóptero con la brecha > 0', () => {
     const r = run(go({ ...cfg, extractionDistanceKm: 1 }), GO, 0, 3, 600);
@@ -129,6 +143,20 @@ describe('evacuación: estados', () => {
     expect(a.endedAt).toBe(GO + 3000);
     expect(isLive(a)).toBe(false);
     expect(isOver(a)).toBe(true);
+  });
+});
+
+describe('evacuación: lectura para el HUD', () => {
+  it('más lento que la horda: cuánto falta para que te alcance; más rápido: nada', () => {
+    const slow = run(go(), GO, 0, 1, 60).l;
+    expect(stalled(slow)).toBe(false);
+    expect(edgeMps(slow)).toBeCloseTo(1 - 7.5 / 3.6, 1);
+    expect(catchInS(slow)).toBeCloseTo(slow.gapM / (7.5 / 3.6 - slow.speedMps), 6);
+    const fast = run(go(), GO, 0, 3, 60).l;
+    expect(catchInS(fast)).toBeNull();
+    expect(edgeMps(fast)).toBeGreaterThan(0.8);
+    const still = run(go(), GO, 0, 0, 30).l;
+    expect(stalled(still)).toBe(true);
   });
 });
 

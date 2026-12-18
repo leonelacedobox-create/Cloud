@@ -42,6 +42,8 @@
   --animate-flash: flash 700ms ease-out backwards;
   --animate-ring: ring 900ms ease-out backwards;
   --animate-alert-in: alert-in 380ms linear backwards;
+  /* evacuación crítica (horda a menos de 50 m): latido rojo suave, 1 por segundo (sin destellos) */
+  --animate-evac-pulse: evac-pulse 1s ease-in-out infinite;
   @keyframes pop {
     0% { transform: scale(0.4); }
     60% { transform: scale(1.18); }
@@ -78,6 +80,9 @@
   @keyframes ring {
     from { box-shadow: 0 0 0 3px var(--color-ok); }
     to { box-shadow: 0 0 0 0 transparent; }
+  }
+  @keyframes evac-pulse {
+    50% { background-color: color-mix(in srgb, var(--color-alert) 32%, transparent); }
   }
   /* alerta nueva: interferencia breve, dos sacudidas de pocos px */
   @keyframes alert-in {

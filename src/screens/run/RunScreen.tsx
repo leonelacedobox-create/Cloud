@@ -1,5 +1,5 @@
 import { SunButton } from '@/components/ui/SunButton';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ManualRunSheet } from '@/components/run/ManualRunSheet';
 import { Screen } from '@/components/layout/Screen';
 import { LazyRunMap } from '@/components/map/LazyRunMap';
@@ -56,6 +56,7 @@ import { int, pct } from '@/core/format/number';
 import { EvacuationAccess } from '@/modules/evacuation/EvacuationSetupModal';
 import { EvacuationDrill, EvacuationHud, EvacuationResult } from '@/modules/evacuation/EvacuationHud';
 import { useEvacLive } from '@/modules/evacuation/session';
+import { EVAC_ACCURACY_M } from '@/modules/evacuation/engine';
 
 export function RunScreen() {
   const s = useReadable(runStore);
@@ -284,9 +285,14 @@ function LiveLayout() {
   // en evacuación manda la persecución: números de carrera compactos (como en intervalos)
   const evac = useEvacLive();
   const compact = !!s.intervals || (!!evac && !evac.sim);
+  // se llega desde abajo de Correr (la tarjeta de evacuación): la vista en carrera arranca arriba, no a mitad
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    top.current?.closest('main')?.scrollTo({ top: 0 });
+  }, []);
 
   return (
-    <div className="flex h-full flex-col gap-3 p-3 short:gap-2 short:p-2">
+    <div ref={top} className="flex h-full flex-col gap-3 p-3 short:gap-2 short:p-2">
       <EvacuationHud />
       {s.intervals && <LiveIntervals cfg={s.intervals} />}
       {s.test && (
@@ -294,7 +300,7 @@ function LiveLayout() {
           Prueba {TEST_SHORT[s.test]} · a fondo · corta sola
         </p>
       )}
-      <LiveRunHud compact={compact} />
+      <LiveRunHud compact={compact} maxAccM={evac && !evac.sim ? EVAC_ACCURACY_M : undefined} lean={!!evac && !evac.sim} />
       <div className="relative min-h-0 flex-1 short:hidden">
         {mapInRun ? (
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />

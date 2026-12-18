@@ -66,6 +66,9 @@ describe('evacuación con GPS', () => {
     expect(run.runStore.get().status).toBe('running');
     const l0 = store.evacStore.get().live!;
     expect(l0.phase).toBe('ACTIVE');
+    // el «ya» bloquea la pantalla contra toques (se libera manteniendo apretado)
+    const { runLockStore } = await import('@/state/runLock');
+    expect(runLockStore.get()).toBe(true);
     // 3 m/s contra 4,44 m/s: −1,44 m/s → 0 a los ~69 s, atrapado 2 s después
     stride(pos, 3, 120);
     const l = store.evacStore.get().live!;
@@ -137,8 +140,10 @@ describe('simulacro', () => {
     const n = runs.runsStore.get().length;
     expect(session.startDrill()).toBe(true);
     expect(run.runStore.get().status).toBe('idle');
+    vi.advanceTimersByTime(11_000);
+    expect((await import('@/state/runLock')).runLockStore.get()).toBe(false); // el simulacro no bloquea
     session.setDrillKmh(18);
-    vi.advanceTimersByTime(10_000 + 200_000 + 2000);
+    vi.advanceTimersByTime(200_000 + 2000);
     expect(store.evacStore.get().live?.phase).toBe('EXTRACTED');
     expect(runs.runsStore.get().length).toBe(n);
     session.closeEvac();

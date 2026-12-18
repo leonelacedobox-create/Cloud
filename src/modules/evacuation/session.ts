@@ -4,6 +4,7 @@ import { notify } from '@/state/notify';
 import { finishRoutine, routineStore } from '@/state/routine';
 import { finishSession, runStore, setRunAddon, startSession, type RunAddon } from '@/state/run';
 import { hideRoutine } from '@/state/sheets';
+import { lockRun } from '@/state/runLock';
 import { abortEvac, evacFilter, isLive, isOver, leftM, progressM, startEvac, stepEvac, type EvacLive } from './engine';
 import { evacStore, saveEvacLive } from './storageAdapter';
 
@@ -54,6 +55,8 @@ function commit(next: EvacLive | null, force = false) {
     saveEvacLive(next);
     lastSave = now;
   }
+  // el «ya»: bloqueo anti-toque (el teléfono va al bolsillo); se libera manteniendo apretado, como siempre
+  if (next && !next.sim && prev?.phase === 'COUNTDOWN' && next.phase === 'ACTIVE') lockRun();
   if (next && isOver(next) && changed) settle(next);
 }
 

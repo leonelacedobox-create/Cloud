@@ -24,7 +24,7 @@ const GRACE_MS = 2000;
 /** Más rápido que esto no es un humano: el tramo no suma a la brecha (salvo en simulacro). */
 const MAX_PLAYER_MPS = 25;
 /** Precisión máxima aceptada en evacuación, y la de respaldo tras 10 s sin una lectura válida. */
-const EVAC_ACCURACY_M = 35;
+export const EVAC_ACCURACY_M = 35;
 const STALE_ACCURACY_M = 50;
 const STALE_FIX_MS = 10_000;
 /** Constante de tiempo del promedio de la velocidad del operador (s). */
@@ -58,12 +58,24 @@ export interface EvacLive {
 export const isLive = (l: EvacLive | null): l is EvacLive => !!l && (l.phase === 'COUNTDOWN' || l.phase === 'ACTIVE' || l.phase === 'CRITICAL');
 export const isOver = (l: EvacLive | null): l is EvacLive => !!l && (l.phase === 'EXTRACTED' || l.phase === 'CAUGHT' || l.phase === 'ABORTED');
 
-const maxGapM = (c: EvacConfig) => c.initialLeadMeters * 2;
+export const maxGapM = (c: EvacConfig) => c.initialLeadMeters * 2;
 const hordeMps = (l: EvacLive) => (l.cfg.hordeSpeedKmh / 3.6) * l.surge;
+const graceM = (l: EvacLive) => hordeMps(l) * (GRACE_MS / 1000);
 /** Metros reales desde la largada (0 durante la cuenta regresiva). */
 export const progressM = (l: EvacLive) => (l.phase === 'COUNTDOWN' ? 0 : Math.max(0, l.lastM - l.baseM));
 /** Metros que faltan hasta el helicóptero. */
 export const leftM = (l: EvacLive) => Math.max(0, l.cfg.extractionDistanceKm * 1000 - progressM(l));
+
+/** Por debajo de esto el operador está frenado (m/s). */
+const STALL_MPS = 0.5;
+export const stalled = (l: EvacLive) => l.speedMps < STALL_MPS;
+/** Diferencia de velocidad con la horda (m/s): positiva, te despegás; negativa, te alcanza. */
+export const edgeMps = (l: EvacLive) => l.speedMps - hordeMps(l);
+/** Segundos hasta que la horda cierre la brecha a las velocidades de ahora (null: no se acerca). */
+export function catchInS(l: EvacLive): number | null {
+  const closing = -edgeMps(l);
+  return closing > 0.05 ? Math.max(0, l.gapM) / closing : null;
+}
 
 export function startEvac(cfg: EvacConfig, now: number, o: { sim: boolean; distanceM: number }): EvacLive {
   return {
@@ -105,9 +117,11 @@ export function stepEvac(l: EvacLive, now: number, distanceM: number): EvacLive 
   const spike = !l.sim && dM / Math.max(realDt, 1) > MAX_PLAYER_MPS;
   const vp = spike ? 0 : dM / realDt;
   const vh = hordeMps(l);
-  const raw = clamp(l.gapM + (vp - vh) * dt, 0, maxGapM(l.cfg));
-  // restos de coma flotante (1e-14 m) no son ventaja
-  const gapM = raw < 1e-6 ? 0 : raw;
+  // Dentro del margen la brecha puede quedar negativa (la horda encima) hasta lo que la horda cubre en ese margen: si
+  // se cortara en 0, cada lectura que llega tarde con sus metros reiniciaba el margen y nunca te atrapaban.
+  const raw = clamp(l.gapM + (vp - vh) * dt, -graceM(l), maxGapM(l.cfg));
+  // restos de coma flotante (1e-14 m) no son ventaja ni deuda
+  const gapM = Math.abs(raw) < 1e-6 ? 0 : raw;
   const a = dt / (SPEED_TAU_S + dt);
   const next: EvacLive = {
     ...l,
@@ -158,7 +172,7 @@ export function parseLive(d: unknown): EvacLive | null {
     baseM: Math.max(0, l.baseM as number),
     lastT: l.lastT as number,
     lastM: Math.max(0, l.lastM as number),
-    gapM: clamp(l.gapM as number, 0, maxGapM(cfg)),
+    gapM: clamp(l.gapM as number, -maxGapM(cfg), maxGapM(cfg)),
     hordeM: Math.max(0, l.hordeM as number),
     speedMps: clamp(l.speedMps as number, 0, MAX_PLAYER_MPS),
     surge: clamp(l.surge as number, 1, 3),
