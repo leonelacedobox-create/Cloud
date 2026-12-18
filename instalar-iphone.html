@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Instalar Mis Horas en iPhone</title>
+  <meta name="description" content="Guía paso a paso para instalar y activar Mis Horas en un iPhone.">
+  <meta name="theme-color" content="#101826">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    :root {
+      --bg: #101826; --card: #1a2436; --card-2: #223049; --line: #2c3b57;
+      --text: #f1f5fb; --muted: #9aa9c2; --accent: #4f8cff; --in: #2fbf71;
+      --pay: #ffd166; --ios: #0a84ff; --sheet: #2c2c2e; --sheet-line: #3a3a3c;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; }
+    body { max-width: 560px; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 32px); }
+    header { text-align: center; margin-bottom: 22px; }
+    header img { width: 84px; height: 84px; border-radius: 20px; }
+    h1 { margin: 10px 0 6px; font-size: 1.55rem; }
+    header p { margin: 0; color: var(--muted); }
+    .time { display: inline-block; margin-top: 10px; background: var(--card-2);
+      border-radius: 999px; padding: 5px 12px; font-size: .85rem; color: var(--muted); }
+
+    .step { background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 16px; margin-bottom: 14px; }
+    .step-head { display: flex; gap: 12px; align-items: flex-start; }
+    .n { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--accent);
+      color: #fff; font-weight: 800; display: grid; place-items: center; }
+    .step h2 { margin: 3px 0 4px; font-size: 1.1rem; }
+    .step p { margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+    .step p b { color: var(--text); }
+    .note { background: var(--card-2); border-radius: 12px; padding: 10px 12px;
+      font-size: .9rem; color: var(--muted); margin-top: 10px; line-height: 1.4; }
+    .note b { color: var(--pay); }
+
+    /* Dibujos que imitan la pantalla del iPhone */
+    .mock { margin-top: 12px; background: #000; border-radius: 16px; padding: 14px;
+      border: 1px solid #222; }
+    .url { display: flex; align-items: center; gap: 8px; background: #1c1c1e; border-radius: 12px;
+      padding: 10px 12px; font-size: .9rem; color: #ddd; overflow-wrap: anywhere; }
+    .url svg { flex: none; }
+    .toolbar { display: flex; justify-content: space-around; align-items: center;
+      margin-top: 12px; color: var(--ios); }
+    .toolbar span { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; }
+    .toolbar .hl { background: rgba(10, 132, 255, .22); outline: 2px solid var(--ios);
+      animation: glow 1.6s ease-in-out infinite; }
+    @keyframes glow { 50% { outline-color: rgba(10, 132, 255, .25); } }
+    .sheet { background: var(--sheet); border-radius: 14px; overflow: hidden; }
+    .row { display: flex; justify-content: space-between; align-items: center;
+      padding: 13px 14px; border-top: 1px solid var(--sheet-line); color: #f2f2f7; font-size: .95rem; }
+    .row:first-child { border-top: 0; }
+    .row.dim { color: #8e8e93; }
+    .row.hl { background: rgba(10, 132, 255, .22); outline: 2px solid var(--ios); outline-offset: -2px;
+      animation: glow 1.6s ease-in-out infinite; }
+    .addbar { display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 14px; font-size: .95rem; color: var(--ios); border-bottom: 1px solid var(--sheet-line); }
+    .addbar { gap: 6px; }
+    .addbar b { color: #f2f2f7; font-size: .8rem; white-space: nowrap; }
+    .addbar span { white-space: nowrap; font-size: .9rem; }
+    .addbar .go { font-weight: 700; padding: 4px 10px; border-radius: 8px; outline: 2px solid var(--ios);
+      animation: glow 1.6s ease-in-out infinite; }
+    .preview { display: flex; gap: 12px; align-items: center; padding: 14px; }
+    .preview img { width: 54px; height: 54px; border-radius: 13px; }
+    .preview .name { background: #1c1c1e; border-radius: 8px; padding: 8px 10px; flex: 1; }
+    .switch { width: 46px; height: 28px; border-radius: 999px; background: #34c759; position: relative; flex: none; }
+    .switch::after { content: ""; position: absolute; right: 2px; top: 2px; width: 24px; height: 24px;
+      border-radius: 50%; background: #fff; }
+    .home { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; padding: 6px 4px; }
+    .app { text-align: center; font-size: .72rem; color: #ddd; }
+    .app i { display: block; width: 54px; height: 54px; margin: 0 auto 5px; border-radius: 13px; background: #2a2a2e; }
+    .app img { display: block; width: 54px; height: 54px; margin: 0 auto 5px; border-radius: 13px;
+      outline: 2px solid var(--ios); outline-offset: 3px; animation: glow 1.6s ease-in-out infinite; }
+    .code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-weight: 700; letter-spacing: .06em;
+      background: var(--bg); border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px;
+      display: inline-block; color: var(--text); }
+
+    .btn { display: block; width: 100%; margin-top: 10px; padding: 14px; border: 0; border-radius: 12px;
+      background: var(--accent); color: #fff; font: inherit; font-weight: 700; text-align: center;
+      text-decoration: none; cursor: pointer; }
+    .btn.secondary { background: var(--card-2); color: var(--text); }
+
+    .faq { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 6px 16px; }
+    details { border-top: 1px solid var(--line); padding: 12px 0; }
+    details:first-of-type { border-top: 0; }
+    summary { cursor: pointer; font-weight: 650; }
+    details p { color: var(--muted); margin: 8px 0 0; line-height: 1.45; }
+    h3 { margin: 24px 4px 10px; font-size: 1.05rem; }
+    footer { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 22px; }
+
+    /* Modo imagen (para mandar por WhatsApp): sin botones ni preguntas */
+    .img-mode .btn, .img-mode .faq, .img-mode h3, .img-mode footer { display: none; }
+    .img-mode .group { padding: 20px 16px 6px; background: var(--bg); }
+    .img-mode .brand { display: flex; }
+    .brand { display: none; justify-content: center; gap: 8px; align-items: center;
+      color: var(--muted); font-size: .85rem; padding: 0 0 14px; }
+    .brand img { width: 22px; height: 22px; border-radius: 6px; }
+
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="group" id="g1">
+  <header>
+    <img src="apple-touch-icon.png" alt="">
+    <h1>Instalar Mis Horas en iPhone</h1>
+    <p>Seguí estos pasos y en un par de minutos la tenés con su ícono, como cualquier app.</p>
+    <span class="time">⏱ 2 minutos · solo con Safari</span>
+  </header>
+
+  <section class="step">
+    <div class="step-head">
+      <div class="n">1</div>
+      <div>
+        <h2>Abrí el link en Safari</h2>
+        <p>Tiene que ser <b>Safari</b>, el navegador que viene con el iPhone. Desde Chrome o desde adentro de WhatsApp no se puede instalar.</p>
+      </div>
+    </div>
+    <div class="mock">
+      <div class="url">
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#8e8e93" d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9h-2ZM9 7a3 3 0 0 1 6 0v2H9V7Z"/></svg>
+        <span id="appUrl">leonelacedobox-create.github.io/Cloud</span>
+      </div>
+    </div>
+    <a class="btn" id="openApp" href="./">Abrir Mis Horas</a>
+    <button class="btn secondary" id="copyLink" type="button">Copiar link</button>
+    <div class="note"><b>¿Lo abriste desde WhatsApp?</b> Tocá los tres puntos o el ícono de la brújula y elegí <b>“Abrir en Safari”</b>. También podés copiar el link y pegarlo en Safari.</div>
+  </section>
+
+  <section class="step">
+    <div class="step-head">
+      <div class="n">2</div>
+      <div>
+        <h2>Tocá el botón Compartir</h2>
+        <p>Es el cuadrado con una flecha hacia arriba, en la barra de abajo de Safari.</p>
+      </div>
+    </div>
+    <div class="mock">
+      <div class="toolbar" aria-hidden="true">
+        <span><svg width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="M15.4 4.6 14 3.2 5.2 12l8.8 8.8 1.4-1.4L8 12z"/></svg></span>
+        <span><svg width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="m8.6 4.6 1.4-1.4 8.8 8.8-8.8 8.8-1.4-1.4L16 12z"/></svg></span>
+        <span class="hl"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5 7.8 6.7l1.4 1.4L11 6.3V15h2V6.3l1.8 1.8 1.4-1.4L12 2.5ZM5 10v11h14V10h-4v2h2v7H7v-7h2v-2H5Z"/></svg></span>
+        <span><svg width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="M5 4h6v2H7v12h10v-4h2v6H5V4Zm8 0h7v7h-2V7.4l-6.3 6.3-1.4-1.4L16.6 6H13V4Z"/></svg></span>
+        <span><svg width="22" height="22" viewBox="0 0 24 24"><path fill="currentColor" d="M4 4h7v7H4V4Zm2 2v3h3V6H6Zm7-2h7v7h-7V4Zm2 2v3h3V6h-3ZM4 13h7v7H4v-7Zm2 2v3h3v-3H6Zm7-2h7v7h-7v-7Zm2 2v3h3v-3h-3Z"/></svg></span>
+      </div>
+    </div>
+    <div class="note"><b>¿No lo ves?</b> En los iPhone más nuevos, primero tocá el botón <b>•••</b> de abajo a la derecha y después <b>“Compartir”</b>. Si la barra está escondida, tocá abajo de todo en la pantalla para que aparezca.</div>
+  </section>
+
+  </div>
+  <div class="group" id="g2">
+  <div class="brand"><img src="apple-touch-icon.png" alt="">Instalar Mis Horas en iPhone · 2 de 3</div>
+  <section class="step">
+    <div class="step-head">
+      <div class="n">3</div>
+      <div>
+        <h2>Elegí “Agregar a inicio”</h2>
+        <p>Deslizá la lista hacia arriba hasta encontrarlo.</p>
+      </div>
+    </div>
+    <div class="mock">
+      <div class="sheet" aria-hidden="true">
+        <div class="row dim">Copiar <span>⧉</span></div>
+        <div class="row dim">Agregar a favoritos <span>☆</span></div>
+        <div class="row hl">Agregar a inicio <span>⊞</span></div>
+        <div class="row dim">Buscar en la página <span>⌕</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="step">
+    <div class="step-head">
+      <div class="n">4</div>
+      <div>
+        <h2>Tocá “Agregar”</h2>
+        <p>Si aparece la opción <b>“Abrir como app web”</b>, dejala activada. Después tocá <b>Agregar</b>, arriba a la derecha.</p>
+      </div>
+    </div>
+    <div class="mock">
+      <div class="sheet" aria-hidden="true">
+        <div class="addbar"><span>Cancelar</span><b>Agregar a inicio</b><span class="go">Agregar</span></div>
+        <div class="preview"><img src="apple-touch-icon.png" alt=""><div class="name">Mis Horas</div></div>
+        <div class="row">Abrir como app web <span class="switch"></span></div>
+      </div>
+    </div>
+  </section>
+
+  </div>
+  <div class="group" id="g3">
+  <div class="brand"><img src="apple-touch-icon.png" alt="">Instalar Mis Horas en iPhone · 3 de 3</div>
+  <section class="step">
+    <div class="step-head">
+      <div class="n">5</div>
+      <div>
+        <h2>Abrila desde el ícono</h2>
+        <p>Cerrá Safari y buscá <b>Mis Horas</b> en tu pantalla de inicio. De ahora en adelante abrila siempre desde ahí.</p>
+      </div>
+    </div>
+    <div class="mock">
+      <div class="home" aria-hidden="true">
+        <div class="app"><i></i>Fotos</div>
+        <div class="app"><i></i>Cámara</div>
+        <div class="app"><i></i>Notas</div>
+        <div class="app"><img src="apple-touch-icon.png" alt="">Mis Horas</div>
+      </div>
+    </div>
+    <div class="note"><b>Importante:</b> el iPhone guarda por separado lo que hacés en Safari y lo que hacés en el ícono. Activá la app y cargá tus horas <b>siempre desde el ícono</b>.</div>
+  </section>
+
+  <section class="step">
+    <div class="step-head">
+      <div class="n">6</div>
+      <div>
+        <h2>Activala</h2>
+        <p>La primera vez la app te muestra el <b>código de tu celular</b>, por ejemplo <span class="code">6BMKQ-2D9N2</span>.</p>
+        <p>Mandáselo a quien te vendió la app con el botón <b>WhatsApp</b>. Te va a responder con tu <b>código de activación</b>: copiá ese mensaje entero, volvé a Mis Horas y tocá <b>“Pegar código”</b>.</p>
+        <p>¡Listo! Ya podés tocar el micrófono y decir <b>“entré”</b> o <b>“salí”</b>.</p>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <h3>Preguntas frecuentes</h3>
+  <div class="faq">
+    <details>
+      <summary>No me aparece “Agregar a inicio”</summary>
+      <p>Seguro estás en Chrome o dentro de WhatsApp. Copiá el link, abrí <b>Safari</b> y pegalo en la barra de direcciones.</p>
+    </details>
+    <details>
+      <summary>Me dice que el código no corresponde a este celular</summary>
+      <p>Cada código sirve solo para el celular que lo pidió. Fijate de haber mandado el código que aparece en el ícono de Mis Horas, no el que aparece si la abrís desde Safari.</p>
+    </details>
+    <details>
+      <summary>La voz no me entiende</summary>
+      <p>La primera vez el iPhone pide permiso para usar el micrófono: tocá <b>Permitir</b>. La voz necesita internet. Si hay mucho ruido, usá los botones <b>Entré</b> y <b>Salí</b>, que funcionan siempre, incluso sin conexión.</p>
+    </details>
+    <details>
+      <summary>¿Puedo borrar el ícono?</summary>
+      <p>Si borrás el ícono se borran tus horas y la activación. Antes, entrá a Ajustes (el engranaje) y tocá <b>“Guardar copia”</b>. Para volver a usarla vas a necesitar un código nuevo.</p>
+    </details>
+    <details>
+      <summary>¿Ocupa mucho lugar?</summary>
+      <p>No: pesa menos de 1 MB y tus datos quedan guardados solo en tu iPhone.</p>
+    </details>
+  </div>
+
+  <footer>Mis Horas · ¿Usás Android? Pedile el link de descarga a quien te vendió la app.</footer>
+
+  <script>
+    (function () {
+      var appUrl = new URL('./', location.href).href;
+      if (location.hash === '#imagen') {
+        document.body.classList.add('img-mode');
+        appUrl = 'https://leonelacedobox-create.github.io/Cloud/';
+      }
+      document.getElementById('appUrl').textContent = appUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
+      var btn = document.getElementById('copyLink');
+      btn.onclick = function () {
+        var done = function () { btn.textContent = '¡Link copiado!'; setTimeout(function () { btn.textContent = 'Copiar link'; }, 2000); };
+        if (navigator.clipboard) navigator.clipboard.writeText(appUrl).then(done, function () { prompt('Copiá este link:', appUrl); });
+        else prompt('Copiá este link:', appUrl);
+      };
+    })();
+  </script>
+</body>
+</html>
