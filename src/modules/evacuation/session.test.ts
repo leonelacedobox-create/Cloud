@@ -239,6 +239,40 @@ describe('cierre (Parche E): resultado, historial y deuda', () => {
   });
 });
 
+describe('extras con GPS (Parche F)', () => {
+  it('puntos de control: la voz dice las kcal reales; el resultado guarda extras, controles y muestras; sin señal no hay «Frenaste»', async () => {
+    const { session, store, run } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 300, hordeSpeedKmh: 8, extractionDistanceKm: 1, checkpoints: true, heavyLoad: true });
+    spoken.length = 0;
+    session.startEvacuation();
+    const pos = { m: 0 };
+    stride(pos, 0, 11);
+    stride(pos, 3.5, 80); // 3,5 m/s (3,15 con la carga) contra 2,22: el control del 25 % a los ~72 s
+    const cp = spoken.map((x) => x[1]).find((t) => t.startsWith('Punto de control 1 de 3'));
+    expect(cp).toMatch(/^Punto de control 1 de 3\. Señuelo: la horda pierde 50 metros\. Llevás \d+ kilocalorías\.$/);
+    // 20 s sin lecturas (túnel): la horda sigue; quieto no es «Frenaste» porque no hay señal
+    vi.advanceTimersByTime(20_000);
+    expect(spoken.map((x) => x[1])).not.toContain('Frenaste. La horda no espera.');
+    // vuelve la señal con los 70 m del túnel: cuentan para la ventaja (antes se perdían)
+    pos.m += 70;
+    stride(pos, 0, 1);
+    stride(pos, 3.5, 230);
+    const res = store.evacStore.get().log.at(-1)!;
+    expect(res.outcome).toBe('EXTRACTED');
+    expect(res.mods).toEqual(['load', 'cp']);
+    expect(res.cps).toBe(3);
+    expect(res.trace.length).toBeGreaterThan(20);
+    expect(res.trace[0]).toEqual([0, 0, 300, 0, 0]);
+    expect(res.runId).toBe(run.savedRunStore.get());
+    // en las muestras: durante el túnel la ventaja cae; al volver, los 70 m (63 con la carga) la levantan
+    const i = res.trace.findIndex((x, k) => k > 0 && x[1] - res.trace[k - 1]![1] >= 60);
+    expect(i).toBeGreaterThan(0);
+    const [a, b] = [res.trace[i - 1]!, res.trace[i]!];
+    expect(b[2] - a[2]).toBeGreaterThan(63 - (8 / 3.6) * (b[0] - a[0]) - 1);
+    expect(a[2]).toBeLessThan(res.trace[i - 4]![2]);
+  });
+});
+
 describe('simulacro', () => {
   it('sin GPS ni carrera: a 18 km/h se llega a 1 km; nada va al historial; cerrar lo borra del disco', async () => {
     const { session, store, run, runs } = await mods();

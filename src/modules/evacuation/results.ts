@@ -1,6 +1,7 @@
 import type { DayKey } from '@/core/time/dates';
 import { isObj } from './config';
-import { leftM, progressM, type EvacLive } from './engine';
+import { CHECKPOINTS, type EvacConfig } from './config';
+import { leftM, parseTrace, progressM, type EvacLive, type EvacSample } from './engine';
 
 /**
  * Resultados de las evacuaciones con GPS (C2 0.0.104): cómo terminó cada una, cuánto se corrió de verdad y la deuda
@@ -10,6 +11,10 @@ import { leftM, progressM, type EvacLive } from './engine';
 
 export type EvacOutcome = 'EXTRACTED' | 'CAUGHT' | 'ABORTED';
 const OUTCOMES: readonly EvacOutcome[] = ['EXTRACTED', 'CAUGHT', 'ABORTED'];
+
+/** Extras con que se jugó (C2 0.0.105): oleadas, sin radar, carga pesada, extracción caliente, puntos de control. */
+export type EvacMod = 'surge' | 'radar' | 'load' | 'hot' | 'cp';
+const MODS: readonly EvacMod[] = ['surge', 'radar', 'load', 'hot', 'cp'];
 
 export interface EvacResult {
   /** fin de la evacuación (ms); identifica el resultado */
@@ -31,10 +36,22 @@ export interface EvacResult {
   fleeMs: number;
   /** km de deuda anotados (0: ninguno) */
   debtKm: number;
+  // ── C2 0.0.105 (un resultado anterior los toma vacíos) ──
+  mods: EvacMod[];
+  /** puntos de control alcanzados */
+  cps: number;
+  /** frenesíes que se desataron */
+  frenzies: number;
+  /** lo más cerca que llegó la horda (m; null: resultado anterior al dato) */
+  minGapM: number | null;
+  /** muestras para el post-mortem (solo las de los resultados más nuevos; vacío en los demás) */
+  trace: EvacSample[];
 }
 
-/** Tope del registro: los más viejos se descartan (cada uno ocupa ~200 bytes). */
+/** Tope del registro: los más viejos se descartan (cada uno ocupa ~250 bytes sin muestras). */
 export const MAX_LOG = 300;
+/** Cuántos resultados, los más nuevos, guardan sus muestras (cada uno, hasta ~6 KB). */
+export const TRACE_KEEP = 20;
 
 /** Deuda de una baja en combate: lo que faltaba hasta el helicóptero, redondeado hacia arriba a 0,1 km. */
 export const debtFor = (l: EvacLive): number => (l.phase === 'CAUGHT' && l.cfg.debtOnCaught ? Math.max(0.1, Math.ceil(leftM(l) / 100) / 10) : 0);
@@ -54,8 +71,22 @@ export function resultOf(l: EvacLive, day: DayKey, runId: string | null = null):
     gapM: Math.max(0, Math.round(l.gapM)),
     fleeMs: Math.max(0, at - l.goAt),
     debtKm: debtFor(l),
+    mods: modsOf(l.cfg),
+    cps: l.cps,
+    frenzies: l.frenzies,
+    minGapM: l.minGapM,
+    trace: l.trace,
   };
 }
+
+export function modsOf(c: EvacConfig): EvacMod[] {
+  const on: Record<EvacMod, boolean> = { surge: c.surgeEnabled, radar: c.noRadarMode, load: c.heavyLoad, hot: c.hotExtraction, cp: c.checkpoints };
+  return MODS.filter((m) => on[m]);
+}
+
+/** Solo los `TRACE_KEEP` resultados más nuevos conservan sus muestras (el registro está ordenado del más viejo). */
+export const keepTraces = (log: EvacResult[]): EvacResult[] =>
+  log.map((r, i) => (i < log.length - TRACE_KEEP && r.trace.length ? { ...r, trace: [] } : r));
 
 const fin = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -79,17 +110,23 @@ export function parseResult(d: unknown): EvacResult | null {
     fleeMs: Math.min(d.fleeMs as number, 86_400_000),
     // nunca más que la distancia configurada: un respaldo tocado a mano no hunde a nadie en deuda
     debtKm: d.outcome === 'CAUGHT' ? Math.min(d.debtKm as number, d.goalKm as number, 100) : 0,
+    mods: Array.isArray(d.mods) ? MODS.filter((m) => (d.mods as unknown[]).includes(m)) : [],
+    cps: fin(d.cps) ? Math.min(CHECKPOINTS.length, Math.max(0, Math.round(d.cps))) : 0,
+    frenzies: fin(d.frenzies) ? Math.min(1000, Math.max(0, Math.round(d.frenzies))) : 0,
+    minGapM: fin(d.minGapM) ? Math.min(10_000, Math.max(0, Math.round(d.minGapM))) : null,
+    trace: parseTrace(d.trace),
   };
 }
 
 export function parseLog(d: unknown): EvacResult[] {
   if (!Array.isArray(d)) return [];
   const seen = new Set<number>();
-  return d
+  const out = d
     .map(parseResult)
     .filter((r): r is EvacResult => !!r && !seen.has(r.at) && !!seen.add(r.at))
     .sort((a, b) => a.at - b.at)
     .slice(-MAX_LOG);
+  return keepTraces(out);
 }
 
 /** Los resultados que cuentan: los de carreras que siguen en el historial, y los que no llegaron a guardarse. */

@@ -8,7 +8,7 @@ describe('lenguaje de vibración', () => {
     const sig = run.map((e) => resolvePattern(e, {}).join(','));
     expect(new Set(sig).size).toBe(run.length);
     // en una evacuación conviven con los de la carrera libre: cada uno con su ritmo
-    const evac: HapticEvent[] = ['km', 'lap', 'gpsLost', 'evacGo', 'evacNear', 'evacCritical', 'evacCaught', 'evacExtract'];
+    const evac: HapticEvent[] = ['km', 'lap', 'gpsLost', 'evacGo', 'evacNear', 'evacCritical', 'evacCaught', 'evacExtract', 'evacSurge', 'evacCheckpoint'];
     expect(new Set(evac.map((e) => resolvePattern(e, {}).join(','))).size).toBe(evac.length);
   });
   it('reasignar, apagar e intensidad', () => {

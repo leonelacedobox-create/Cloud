@@ -9,8 +9,10 @@ import { dayKey } from '@/core/time/dates';
 import { routeIssuesStore } from '@/state/run';
 import { runsStore } from '@/state/runs';
 import { ChaseBar } from './ChaseBar';
+import { CHECKPOINT_BONUS_M, CHECKPOINTS, LOAD_FACTOR, type EvacConfig } from './config';
 import { isOver, type EvacLive } from './engine';
-import { resultOf, tally, visibleResults, type EvacOutcome, type EvacResult } from './results';
+import { PostMortem } from './PostMortem';
+import { modsOf, resultOf, tally, visibleResults, type EvacMod, type EvacOutcome, type EvacResult } from './results';
 import { useEvacLive } from './session';
 import { evacStore } from './storageAdapter';
 
@@ -18,7 +20,20 @@ import { evacStore } from './storageAdapter';
  * Cierre del Protocolo de Evacuación (C2 0.0.104): extracción completada, BAJA EN COMBATE o abortada, con lo corrido
  * de verdad, el tiempo en fuga, tu ritmo contra el de la horda y la deuda (si la tenías activada). Va arriba del
  * informe de la carrera (que sigue igual), en el detalle de la carrera del historial y al terminar un simulacro.
+ * C2 0.0.105: los extras con que se jugó, puntos de control, frenesíes, lo más cerca que llegó la horda y el gráfico
+ * post-mortem (en el historial, solo de las 20 evacuaciones más nuevas).
  */
+
+const MOD_LABEL: Record<EvacMod, string> = {
+  surge: 'Oleadas',
+  radar: 'Sin radar',
+  load: 'Carga pesada',
+  hot: 'Extracción caliente',
+  cp: 'Puntos de control',
+};
+const modsLabel = (m: readonly EvacMod[]) => m.map((x) => MOD_LABEL[x]).join(' · ');
+/** Extras activados, en una línea («Oleadas · Carga pesada»); vacío si ninguno. */
+export const modsText = (c: EvacConfig) => modsLabel(modsOf(c));
 
 const TITLE: Record<EvacOutcome, string> = { EXTRACTED: 'Extracción completada', CAUGHT: 'Baja en combate', ABORTED: 'Evacuación abortada' };
 const TONE: Record<EvacOutcome, string> = { EXTRACTED: 'text-ok', CAUGHT: 'text-alert', ABORTED: 'text-dim' };
@@ -38,6 +53,9 @@ const paceOf = (r: EvacResult) => (r.km >= 0.01 && r.fleeMs > 0 ? r.fleeMs / 100
 function ClosingCard({ r, l, drill = false, children }: { r: EvacResult; l?: EvacLive; drill?: boolean; children?: ReactNode }) {
   const pace = paceOf(r);
   const horde = 3600 / r.hordeKmh;
+  const load = r.mods.includes('load');
+  // lo que hacía falta para no perder terreno: el ritmo de la horda, o más rápido con carga pesada
+  const need = load ? horde * LOAD_FACTOR : horde;
   return (
     <section
       className={`border border-l-4 border-line bg-panel p-3 ${EDGE[r.outcome]}`}
@@ -55,9 +73,15 @@ function ClosingCard({ r, l, drill = false, children }: { r: EvacResult; l?: Eva
       <dl className="mt-2">
         <KV k={drill ? 'Recorrido simulado' : 'Recorrido real'} v={`${dec(r.km, 2)} de ${dec(r.goalKm)} km`} tone={r.outcome === 'EXTRACTED' ? 'text-ok' : 'text-ink'} />
         <KV k="En fuga" v={fmtDuration(r.fleeMs)} />
-        <KV k="Tu ritmo" v={pace === null ? '—' : `${fmtPace(pace)} /km`} tone={pace !== null && pace <= horde ? 'text-ok' : 'text-alert'} />
+        <KV k="Tu ritmo" v={pace === null ? '—' : `${fmtPace(pace)} /km`} tone={pace !== null && pace <= need ? 'text-ok' : 'text-alert'} />
         <KV k="Horda" v={`${fmtPace(horde)} /km · ${dec(r.hordeKmh)} km/h`} tone="text-active" />
+        {load && <KV k="Con carga, el mínimo" v={`${fmtPace(need)} /km`} tone="text-active" />}
+        {r.minGapM !== null && <KV k="La horda llegó a" v={`${int(r.minGapM)} m`} tone={r.minGapM < 50 ? 'text-alert' : 'text-ink'} />}
+        {r.mods.includes('cp') && <KV k="Puntos de control" v={`${r.cps} de ${CHECKPOINTS.length} · +${int(r.cps * CHECKPOINT_BONUS_M)} m`} tone={r.cps === CHECKPOINTS.length ? 'text-ok' : 'text-ink'} />}
+        {(r.mods.includes('surge') || r.frenzies > 0) && <KV k="Frenesíes" v={String(r.frenzies)} />}
+        {r.mods.length > 0 && <KV k="Extras" v={modsLabel(r.mods)} tone="text-active" />}
       </dl>
+      <PostMortem trace={r.trace} needKmh={3600 / need} outcome={r.outcome} />
       {r.outcome === 'CAUGHT' &&
         !drill &&
         (r.debtKm > 0 ? (
@@ -112,7 +136,12 @@ export function DrillSummary({ l }: { l: EvacLive }) {
 /** En el detalle de una carrera del historial que fue una evacuación. */
 export function EvacuationRunNote({ runId }: { runId: string }) {
   const r = useStore(evacStore).log.find((x) => x.runId === runId);
-  return r ? <ClosingCard r={r} /> : null;
+  if (!r) return null;
+  return (
+    <ClosingCard r={r}>
+      {!r.trace.length && r.minGapM !== null && <Note tone="text-dim">El gráfico se guarda solo en las 20 evacuaciones más nuevas.</Note>}
+    </ClosingCard>
+  );
 }
 
 const TAG: Record<EvacOutcome, { text: string; tone: string }> = {

@@ -23,7 +23,7 @@ Modo de carrera con una horda detrás y un helicóptero adelante. Entra como mó
 | C | 0.0.102 | HUD de persecución (`EvacuationHud.tsx`): barra Horda → Vos → Helicóptero, números grandes, tendencia, pulso rojo, bloqueo | Hecho |
 | D | 0.0.103 | Audio (`audioEngine.ts`): latido y horda por cercanía, pista local .mp3/.ogg, voz con cola y pausa mínima de 12 s, vibración | Hecho |
 | E | 0.0.104 | Cierre (`EvacuationSummary.tsx`): extraído o «BAJA EN COMBATE», km reales al historial, registro, deuda opcional | Hecho |
-| F | 0.0.105 | Extras: oleadas, puntos de control, Carga Pesada, Sin radar, muestras para el post-mortem, panel de prueba | Espera OK |
+| F | 0.0.105 | Extras: oleadas, puntos de control, Carga Pesada, Sin radar, Extracción Caliente, post-mortem, panel de prueba | Hecho |
 
 ## Parche A (C2 0.0.100)
 
@@ -227,10 +227,68 @@ resultados), `src/components/history/RunList.tsx` (etiqueta), `src/components/hi
 `src/screens/run/RunScreen.tsx` (cierre arriba del informe), `session.ts` (anota, enlaza y descarta resultados),
 `storageAdapter.ts` (campo `log`), `ChaseBar.tsx` (la barra, ahora compartida).
 
+## Parche F (C2 0.0.105)
+
+Cada extra tiene su interruptor en la hoja y **viene apagado**: quien no los prende juega exactamente como en el Parche
+E. Los campos nuevos de `dos:evac` (`checkpoints`, `heavyLoad`, `hotExtraction`, `qaPanel` en la configuración; reloj,
+frenesíes, controles y muestras en la evacuación en curso; extras, controles, frenesíes, horda más cerca y muestras en
+cada resultado) entran con su valor por defecto: el formato sigue en `v1` y un respaldo o una evacuación de antes se
+leen igual.
+
+| Extra | Qué hace |
+|---|---|
+| Oleadas | Frenesí: la horda corre un 35 % más rápido durante 40 s. El primero entre 2 y 3 min después del «ya»; los siguientes, entre 2,5 y 4,5 min después del anterior. El orden sale fijo de la hora de largada: recargar la app no lo cambia. Sin aviso previo; al empezar: «¡Frenesí! La horda acelera. Aguantá 40 segundos.» y vibración «la horda acelera». |
+| Puntos de control | Al 25, 50 y 75 % del camino. Cada uno suma 50 m de ventaja (un señuelo; con tope en el doble de la ventaja inicial) y la voz dice las kcal reales hasta ahí: «Punto de control 1 de 3. Señuelo: la horda pierde 50 metros. Llevás 212 kilocalorías.» Vibración propia («Llegada», patrón nuevo). En la barra, una marca ámbar por cada control que falta. |
+| Carga pesada | Contra la horda tu velocidad cuenta al 90 %: hay que correr un 11 % más rápido que ella (a 7,5 km/h, 8,33 km/h o 7:12 /km). Las kcal y los km del historial no cambian (la app no sabe cuánto peso llevás). El HUD muestra la velocidad real y la que cuenta. |
+| Extracción caliente | En el último 20 % del camino (500 m como máximo) la horda corre un 25 % más rápido. Con un frenesí encima no se suman: manda el más fuerte. Tramo rojo antes del helicóptero en la barra; al entrar: «Extracción caliente. Últimos 500 metros: la horda acelera. Dalo todo.» |
+| Sin radar | El HUD no muestra los metros de la horda: «Lejos» (150 m o más), «Cerca» o «Encima» (bajo 50 m). La barra muestra solo tu avance hacia el helicóptero y la tendencia no da números. La voz, el latido y la vibración siguen avisando como siempre. En el cierre se ve todo. |
+
+**Estado en el HUD**: el frenesí reemplaza al estado («Frenesí · 0:32», en rojo) y la extracción caliente también. La
+línea de velocidades suma la de la carga y el control en que vas («control 1/3»). Durante la cuenta regresiva se listan
+los extras activados.
+
+**Post-mortem** (`PostMortem.tsx`): una muestra cada 5 s (tiempo, km recorridos, ventaja, velocidad y si la horda iba
+acelerada o hubo un control). Al pasar de 240 se descarta una de cada dos, salvo las que marcan algo, y el paso se
+duplica: una persecución de 2 h ocupa lo mismo que una de 20 min. En el cierre (y en el detalle de la carrera del
+historial) van dos paneles con el mismo eje de tiempo: arriba la ventaja (franja roja: zona crítica; rombos: controles;
+punto final verde, rojo o gris según cómo terminó), abajo tu velocidad contra la mínima para no perder terreno (línea
+roja punteada). Los tramos con la horda acelerada van rayados en los dos. Tocá o arrastrá para ver cada muestra
+(también con las flechas del teclado); «Tabla» las lista todas. Solo las 20 evacuaciones más nuevas guardan sus
+muestras (cada una pesa hasta ~6 KB); las anteriores conservan el resto del resultado. El cierre suma «La horda llegó
+a» (lo más cerca que estuvo), los controles alcanzados con su bono, los frenesíes y los extras con que se jugó.
+
+**Panel de prueba** (interruptor «Panel de prueba», apagado de fábrica): solo en el simulacro, nunca en una evacuación
+real. Además del deslizador de velocidad de 0 a 18 km/h (que ya estaba): «Forzar frenesí» (40 s a +35 %, con o sin
+«Oleadas»), «Cortar GPS 15 s» (el motor deja de ver tu avance; la horda sigue; al volver la señal llegan todos los
+metros juntos, como con el GPS real) y «Probar voz» (por la misma voz de la app; si «Voz» está apagada en Correr, lo
+dice). Muestra el tiempo de persecución y los frenesíes.
+
+**Sin señal de GPS**: sin lecturas hace más de 15 s (el mismo umbral del aviso de la carrera), la tendencia dice «Sin
+señal GPS · la horda no espera» en lugar de «Frenado», y la voz no dice «Frenaste»: la horda sigue avanzando igual.
+
+**Error encontrado y corregido** (con el corte de GPS del panel de prueba): los metros que trae la primera lectura
+después de un corte (un túnel, el teléfono que se duerme) se tomaban como un salto de más de 25 m/s y no sumaban a la
+ventaja, aunque sí a la distancia: tras 15 s sin señal corriendo a 3 m/s perdías esos 45 m frente a la horda. Ahora el
+salto se mide desde el último avance real, así que esos metros cuentan; un salto de verdad (500 m en 2 s) sigue sin
+contar. La velocidad promedio toma la del corte entero (no marca un pico).
+
+**Corregido también**: con caminos de 2 km o menos, la extracción caliente empezaba justo en el control del 75 % y las
+dos vibraciones se pisaban (por eso es el último 20 % y no el 25 %). En el simulacro a 0 km/h el ritmo («--:--/km») se
+partía por el guion en 320 px: ahora dice «quieto».
+
+**Tocados**: `config.ts` (4 interruptores y las reglas de los extras), `engine.ts` (oleadas, controles, carga, zona
+caliente, muestras, pico medido desde el último avance), `results.ts` (extras, controles, frenesíes, horda más cerca y
+muestras en el resultado; solo los 20 más nuevos guardan muestras), `storageAdapter.ts`, `callouts.ts` (frases nuevas y
+la horda más fuerte en frenesí), `audioEngine.ts` (avisos de los extras, «Probar voz», sin «Frenaste» sin señal),
+`session.ts` (contexto de sonido, corte simulado, frenesí a mano), `ChaseBar.tsx`, `EvacuationHud.tsx` (estado, sin
+radar, panel de prueba), `EvacuationSummary.tsx` (datos nuevos del cierre), `EvacuationSetupModal.tsx` (interruptores),
+`src/core/audio/haptics.ts` (patrón «Llegada» y dos eventos del grupo Carrera: «la horda acelera» y «punto de control»).
+**Creado**: `PostMortem.tsx`.
+
 ## Versión
 
 C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android, (campaña − 1) × 100 + x, la C2 0.0.101
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
 La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
-(0.0.104 → `versionCode` 1104, misma firma): se instala encima como actualización, sin perder datos.
+(0.0.105 → `versionCode` 1105, misma firma): se instala encima como actualización, sin perder datos.

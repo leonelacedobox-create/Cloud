@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { caughtStandingS, DEFAULT_EVAC, extractAtHordeS, hordePaceS, normalizeEvac } from './config';
+import { caughtStandingS, checkpointM, DEFAULT_EVAC, extractAtHordeS, hordePaceS, hotZoneM, minPaceS, needKmh, normalizeEvac } from './config';
 import { evacStore, parseEvac, resetEvacConfig, setEvacConfig } from './storageAdapter';
 
 describe('evacuación: configuración guardada', () => {
@@ -13,6 +13,10 @@ describe('evacuación: configuración guardada', () => {
       noRadarMode: false,
       debtOnCaught: false,
       ambience: true,
+      checkpoints: false,
+      heavyLoad: false,
+      hotExtraction: false,
+      qaPanel: false,
     });
   });
 
@@ -26,6 +30,10 @@ describe('evacuación: configuración guardada', () => {
     // formato de C2 0.0.102 (sin «ambience»): el sonido de la horda arranca prendido; apagado a propósito se respeta
     expect(normalizeEvac({ hordeSpeedKmh: 9 }).ambience).toBe(true);
     expect(normalizeEvac({ ambience: false }).ambience).toBe(false);
+    // formato de C2 0.0.104 (sin los extras del Parche F): todos apagados, la persecución juega igual que antes
+    const old = { extractionDistanceKm: 5, hordeSpeedKmh: 9, initialLeadMeters: 200, surgeEnabled: true, noRadarMode: false, debtOnCaught: true, ambience: false };
+    expect(normalizeEvac(old)).toEqual({ ...old, checkpoints: false, heavyLoad: false, hotExtraction: false, qaPanel: false });
+    expect(normalizeEvac({ checkpoints: true, heavyLoad: 1, hotExtraction: 'sí', qaPanel: true })).toMatchObject({ checkpoints: true, heavyLoad: false, hotExtraction: false, qaPanel: true });
   });
 
   it('números rotos vuelven al defecto; fuera de rango se recortan; se redondea al paso', () => {
@@ -64,5 +72,18 @@ describe('evacuación: configuración guardada', () => {
     expect(hordePaceS(DEFAULT_EVAC)).toBe(480); // 7,5 km/h = 8:00/km
     expect(extractAtHordeS(DEFAULT_EVAC)).toBe(1440); // 3 km a 8:00/km = 24 min
     expect(caughtStandingS(DEFAULT_EVAC)).toBeCloseTo(144); // 300 m a 2,083 m/s
+    expect(minPaceS(DEFAULT_EVAC)).toBe(480);
+  });
+
+  it('extras: carga pesada pide 11 % más de velocidad; zona caliente y puntos de control según el camino', () => {
+    const load = { ...DEFAULT_EVAC, heavyLoad: true };
+    expect(needKmh(load)).toBeCloseTo(7.5 / 0.9, 6); // 8,33 km/h
+    expect(minPaceS(load)).toBeCloseTo(432, 6); // 7:12/km
+    expect(hordePaceS(load)).toBe(480); // la horda no cambia
+    expect(extractAtHordeS(load)).toBeCloseTo(1296, 6);
+    expect(hotZoneM(DEFAULT_EVAC)).toBe(500);
+    expect(hotZoneM({ ...DEFAULT_EVAC, extractionDistanceKm: 1 })).toBe(200);
+    expect(hotZoneM({ ...DEFAULT_EVAC, extractionDistanceKm: 2 })).toBe(400);
+    expect([0, 1, 2].map((i) => checkpointM(DEFAULT_EVAC, i))).toEqual([750, 1500, 2250]);
   });
 });

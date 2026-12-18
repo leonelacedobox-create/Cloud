@@ -3,7 +3,7 @@
  * (corriendo, con el teléfono en el brazo). Los patrones salen de una biblioteca con nombre; cada evento
  * se puede reasignar en Ajustes y la intensidad escala las duraciones.
  */
-export type PatternId = 'off' | 'toque' | 'corto' | 'doble' | 'triple' | 'largo' | 'pulso' | 'escalera' | 'martillo' | 'sirena' | 'victoria';
+export type PatternId = 'off' | 'toque' | 'corto' | 'doble' | 'triple' | 'largo' | 'pulso' | 'escalera' | 'martillo' | 'sirena' | 'victoria' | 'llegada';
 
 export const PATTERNS: Record<Exclude<PatternId, 'off'>, { label: string; ms: readonly number[] }> = {
   toque: { label: 'Toque', ms: [10] },
@@ -16,6 +16,7 @@ export const PATTERNS: Record<Exclude<PatternId, 'off'>, { label: string; ms: re
   martillo: { label: 'Martillo', ms: [400, 100, 400] },
   sirena: { label: 'Sirena', ms: [300, 120, 300, 120, 300, 120, 300] },
   victoria: { label: 'Victoria', ms: [300, 100, 300, 100, 600] },
+  llegada: { label: 'Llegada', ms: [80, 120, 80, 120, 400] },
 };
 export const PATTERN_IDS = ['off', ...Object.keys(PATTERNS)] as PatternId[];
 const isPatternId = (v: unknown): v is PatternId => PATTERN_IDS.includes(v as PatternId);
@@ -40,6 +41,8 @@ export const HAPTIC_EVENTS = [
   { id: 'evacCritical', label: 'Evacuación: crítico', group: 'carrera', def: 'pulso' },
   { id: 'evacCaught', label: 'Evacuación: atrapado', group: 'carrera', def: 'sirena' },
   { id: 'evacExtract', label: 'Evacuación: extracción', group: 'carrera', def: 'victoria' },
+  { id: 'evacSurge', label: 'Evacuación: la horda acelera', group: 'carrera', def: 'escalera' },
+  { id: 'evacCheckpoint', label: 'Evacuación: punto de control', group: 'carrera', def: 'llegada' },
   { id: 'setDone', label: 'Serie hecha', group: 'entreno', def: 'corto' },
   { id: 'setGoal', label: 'Bloque completo', group: 'entreno', def: 'doble' },
   { id: 'routineGo', label: 'Rutina: empezá', group: 'entreno', def: 'doble' },

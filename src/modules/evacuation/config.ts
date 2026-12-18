@@ -30,6 +30,14 @@ export interface EvacConfig {
   debtOnCaught: boolean;
   /** sonido de la horda: latido y horda sintetizada (o la pista local); la voz sigue «Voz» de la carrera (C2 0.0.103) */
   ambience: boolean;
+  /** puntos de control al 25, 50 y 75 % del camino: cada uno aleja a la horda (C2 0.0.105) */
+  checkpoints: boolean;
+  /** carga pesada: contra la horda tu velocidad cuenta al 90 % (C2 0.0.105) */
+  heavyLoad: boolean;
+  /** extracción caliente: en el último tramo la horda acelera (C2 0.0.105) */
+  hotExtraction: boolean;
+  /** panel de prueba en el simulacro: frenesí, corte de GPS y voz a mano (C2 0.0.105) */
+  qaPanel: boolean;
 }
 
 export const DEFAULT_EVAC: EvacConfig = {
@@ -40,6 +48,10 @@ export const DEFAULT_EVAC: EvacConfig = {
   noRadarMode: false,
   debtOnCaught: false,
   ambience: true,
+  checkpoints: false,
+  heavyLoad: false,
+  hotExtraction: false,
+  qaPanel: false,
 };
 
 /** Número dentro del rango y en su paso; cualquier otra cosa vuelve al valor por defecto. */
@@ -63,14 +75,42 @@ export function normalizeEvac(d: unknown): EvacConfig {
     noRadarMode: flag(c.noRadarMode, DEFAULT_EVAC.noRadarMode),
     debtOnCaught: flag(c.debtOnCaught, DEFAULT_EVAC.debtOnCaught),
     ambience: flag(c.ambience, DEFAULT_EVAC.ambience),
+    checkpoints: flag(c.checkpoints, DEFAULT_EVAC.checkpoints),
+    heavyLoad: flag(c.heavyLoad, DEFAULT_EVAC.heavyLoad),
+    hotExtraction: flag(c.hotExtraction, DEFAULT_EVAC.hotExtraction),
+    qaPanel: flag(c.qaPanel, DEFAULT_EVAC.qaPanel),
   };
 }
 
-/** Segundos por km a la velocidad de la horda: el ritmo mínimo para no perder terreno. */
-export const hordePaceS = (c: EvacConfig) => 3600 / c.hordeSpeedKmh;
+// ── Reglas de los extras (C2 0.0.105) ──
 
-/** Segundos hasta el helicóptero corriendo justo al ritmo de la horda (la ventaja ni crece ni se achica). */
-export const extractAtHordeS = (c: EvacConfig) => (c.extractionDistanceKm / c.hordeSpeedKmh) * 3600;
+/** Carga pesada: contra la horda, tu velocidad cuenta al 90 % (las kcal y los km del historial no cambian). */
+export const LOAD_FACTOR = 0.9;
+/** Frenesí (con «Oleadas»): la horda corre un 35 % más rápido durante 40 s. */
+export const FRENZY_X = 1.35;
+export const FRENZY_S = 40;
+/** Extracción caliente: en el último tramo la horda corre un 25 % más rápido (con un frenesí encima, manda el más fuerte). */
+export const HOT_X = 1.25;
+/** Puntos de control: al 25, 50 y 75 % del camino; cada uno suma 50 m de ventaja (un señuelo que distrae a la horda). */
+export const CHECKPOINTS = [0.25, 0.5, 0.75] as const;
+export const CHECKPOINT_BONUS_M = 50;
+
+/** Último tramo de la extracción caliente (m): 500 m, o el último 20 % si el camino es corto (así no cae encima del
+ * punto de control del 75 %). */
+export const hotZoneM = (c: EvacConfig) => Math.min(500, c.extractionDistanceKm * 200);
+/** Distancia (m desde el «ya») del punto de control `i` (0, 1, 2). */
+export const checkpointM = (c: EvacConfig, i: number) => c.extractionDistanceKm * 1000 * (CHECKPOINTS[i] ?? 1);
+
+/** Velocidad real que hace falta para no perder terreno (km/h): la de la horda, o más con carga pesada. */
+export const needKmh = (c: EvacConfig) => c.hordeSpeedKmh / (c.heavyLoad ? LOAD_FACTOR : 1);
+
+/** Segundos por km a la velocidad de la horda. */
+export const hordePaceS = (c: EvacConfig) => 3600 / c.hordeSpeedKmh;
+/** El ritmo mínimo para no perder terreno (s/km): el de la horda, más rápido con carga pesada. */
+export const minPaceS = (c: EvacConfig) => 3600 / needKmh(c);
+
+/** Segundos hasta el helicóptero corriendo justo al ritmo mínimo (la ventaja ni crece ni se achica). */
+export const extractAtHordeS = (c: EvacConfig) => (c.extractionDistanceKm / needKmh(c)) * 3600;
 
 /** Segundos hasta que la horda cierra la ventaja inicial si te quedás quieto. */
 export const caughtStandingS = (c: EvacConfig) => c.initialLeadMeters / (c.hordeSpeedKmh / 3.6);

@@ -107,4 +107,54 @@ describe('audio de la evacuación (simulacro)', () => {
     expect(spoken).toEqual([]);
     expect(buzzed.map((b) => b[1])).toContain('evacGo');
   });
+
+  it('extras: punto de control (sin kcal en simulacro), frenesí a mano y extracción caliente con su frase y su vibración', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    // 1 km: controles a 250, 500 y 750 m; zona caliente en los últimos 200 m
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 1, checkpoints: true, hotExtraction: true });
+    session.startDrill();
+    session.setDrillKmh(12); // 3,33 m/s: el primer control a los ~75 s del «ya»
+    vi.advanceTimersByTime(90_000);
+    const t1 = spoken.find((x) => x[1].startsWith('Punto de control 1'));
+    expect(t1?.[1]).toBe('Punto de control 1 de 3. Señuelo: la horda pierde 50 metros.');
+    expect(buzzed.map((b) => b[1])).toContain('evacCheckpoint');
+    session.drillFrenzy();
+    vi.advanceTimersByTime(13_000);
+    expect(spoken.map((x) => x[1])).toContain('¡Frenesí! La horda acelera. Aguantá 40 segundos.');
+    expect(buzzed.map((b) => b[1])).toContain('evacSurge');
+    vi.advanceTimersByTime(60_000);
+    expect(spoken.map((x) => x[1])).toContain('Fin del frenesí. La horda vuelve a su ritmo.');
+    vi.advanceTimersByTime(200_000);
+    const texts = spoken.map((x) => x[1]);
+    expect(texts).toContain('Punto de control 3 de 3. Señuelo: la horda pierde 50 metros.');
+    expect(texts).toContain('Extracción caliente. Últimos 200 metros: la horda acelera. Dalo todo.');
+    expect(texts.at(-1)).toMatch(/^Extracción completada\./);
+    expect(buzzed.filter((b) => b[1] === 'evacSurge').length).toBe(2);
+    // entre avisos no urgentes, nunca menos de 12 s
+    for (let i = 2; i < spoken.length - 1; i++) expect(spoken[i]![0] - spoken[i - 1]![0]).toBeGreaterThanOrEqual(12_000);
+  });
+
+  it('corte de GPS (panel de prueba): quieto no es frenado; la horda sigue y al volver la señal los metros del corte cuentan', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 5 });
+    session.startDrill();
+    session.setDrillKmh(10);
+    vi.advanceTimersByTime(30_000); // 20 s después del «ya»
+    session.drillGpsLoss(20);
+    vi.advanceTimersByTime(30_000);
+    // 20 s sin avance: el promedio de velocidad cae a cero, pero sin señal no se dice «Frenaste»
+    expect(spoken.map((x) => x[1])).not.toContain('Frenaste. La horda no espera.');
+    vi.advanceTimersByTime(10_000);
+    session.endDrill();
+    const l = store.evacStore.get().live!;
+    expect(l.phase).toBe('ABORTED');
+    const at = (t: number) => l.trace.find((x) => x[0] === t)!;
+    // durante el corte la ventaja baja al ritmo de la horda (2,22 m/s) y tu velocidad cae
+    expect(at(20)[2] - at(35)[2]).toBeGreaterThanOrEqual(Math.floor((8 / 3.6) * 15) - 1);
+    expect(at(35)[3]).toBeLessThan(at(20)[3]);
+    // al volver, los 20 s de metros llegan juntos: al final, como si no hubiera habido corte (60 s a +0,56 m/s)
+    expect(l.gapM).toBeCloseTo(1000 + ((10 - 8) / 3.6) * 60, 0);
+  });
 });

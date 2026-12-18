@@ -2,16 +2,19 @@ import { createStore, useReadable } from '@/core/store/store';
 import { dec, int } from '@/core/format/number';
 import { notify } from '@/state/notify';
 import { finishRoutine, routineStore } from '@/state/routine';
-import { finishSession, routeIssuesStore, runStore, savedRunStore, setRunAddon, startSession, type RunAddon } from '@/state/run';
+import { bodyKg, finishSession, routeIssuesStore, runStore, savedRunStore, setRunAddon, startSession, type RunAddon } from '@/state/run';
+import { gpsStore } from '@/state/gps';
+import { LOST_S } from '@/core/gps/issue';
+import { kcalFromTrack } from '@/core/run/calories';
 import { setExtraDebt } from '@/state/debt';
 import { BLOCKING } from '@/core/run/routeCheck';
 import { dayKey } from '@/core/time/dates';
 import { hideRoutine } from '@/state/sheets';
 import { lockRun } from '@/state/runLock';
-import { abortEvac, evacFilter, isLive, isOver, leftM, progressM, startEvac, stepEvac, type EvacLive } from './engine';
+import { abortEvac, evacFilter, forceFrenzy, isLive, isOver, leftM, progressM, startEvac, stepEvac, type EvacLive } from './engine';
 import { dropEvacResult, evacStore, patchEvacResult, putEvacResult, saveEvacLive } from './storageAdapter';
 import { debtByDay, resultOf, visibleResults, type EvacResult } from './results';
-import { beginEvacSound, queueRunLine, resumeEvacSound, updateEvacSound } from './audioEngine';
+import { beginEvacSound, queueRunLine, resumeEvacSound, updateEvacSound, type SoundCtx } from './audioEngine';
 
 /**
  * Sesión del Protocolo de Evacuación (C2 0.0.101). Con GPS va enganchada a la carrera normal: mismo GPS, misma
@@ -24,17 +27,24 @@ import { beginEvacSound, queueRunLine, resumeEvacSound, updateEvacSound } from '
 const liveStore = createStore<EvacLive | null>(null);
 /** Velocidad del simulacro (km/h). */
 const drillKmhStore = createStore<number>(0);
+/** Sin lecturas del GPS (o el corte simulado del panel de prueba): el HUD no dice «frenado» (C2 0.0.105). */
+const noSignalStore = createStore<boolean>(false);
+/** Hasta cuándo dura el corte de GPS simulado (ms; 0: ninguno). */
+const drillLostStore = createStore<number>(0);
 
 export const useEvacLive = () => useReadable(liveStore);
 export const useDrillKmh = () => useReadable(drillKmhStore);
+export const useEvacNoSignal = () => useReadable(noSignalStore);
+export const useDrillLostUntil = () => useReadable(drillLostStore);
 export const setDrillKmh = (kmh: number) => drillKmhStore.set(Math.min(18, Math.max(0, kmh)));
 
 const TICK_MS = 1000;
 const SAVE_EVERY_MS = 5000;
 let timer: ReturnType<typeof setInterval> | null = null;
 let lastSave = 0;
-/** Distancia del simulacro. */
+/** Distancia del simulacro: la recorrida y la que ve el motor (en un corte de GPS simulado se congela). */
 let drillM = 0;
+let drillSeenM = 0;
 
 const ADDON: RunAddon = {
   filter: (f, s) => evacFilter(s.anchor?.t ?? s.resumedAt ?? f.t, f.t),
@@ -52,13 +62,26 @@ function disarm() {
   timer = null;
 }
 
+/** Sin lecturas hace más de 15 s (lo mismo que el aviso de la carrera) o el GPS bloqueado. */
+function gpsLost(now: number): boolean {
+  const g = gpsStore.get();
+  return g.status === 'denied' || g.status === 'unavailable' || !g.last || now - g.last.t > LOST_S * 1000;
+}
+
+function soundCtx(l: EvacLive | null, now: number): SoundCtx {
+  if (!l || l.sim) return { paused: false, noSignal: !!l && now < drillLostStore.get(), kcal: () => null };
+  return { paused: runStore.get().status === 'paused', noSignal: gpsLost(now), kcal: () => kcalFromTrack(runStore.get().points, bodyKg()) };
+}
+
 function commit(next: EvacLive | null, force = false) {
   const prev = liveStore.get();
   if (next === prev) return;
   liveStore.set(next);
   const now = Date.now();
   const changed = prev?.phase !== next?.phase;
-  updateEvacSound(prev, next, !!next && !next.sim && runStore.get().status === 'paused', now);
+  const ctx = soundCtx(next, now);
+  noSignalStore.set(isLive(next) && next.phase !== 'COUNTDOWN' && ctx.noSignal);
+  updateEvacSound(prev, next, ctx, now);
   if (force || changed || now - lastSave >= SAVE_EVERY_MS) {
     saveEvacLive(next);
     lastSave = now;
@@ -127,7 +150,9 @@ function tick(now = Date.now()) {
   if (!isLive(l)) return disarm();
   if (l.sim) {
     drillM += (drillKmhStore.get() / 3.6) * Math.max(0, (now - l.lastT) / 1000);
-    return commit(stepEvac(l, now, drillM));
+    // corte simulado: el motor no ve avance; al volver la señal llegan todos los metros juntos (como con el GPS real)
+    if (now >= drillLostStore.get()) drillSeenM = drillM;
+    return commit(stepEvac(l, now, drillSeenM));
   }
   const r = runStore.get();
   // la carrera se cortó por fuera (Finalizar, descartar): evacuación abortada
@@ -158,6 +183,8 @@ export function startDrill(now = Date.now()): boolean {
   if (r.status === 'running' || r.status === 'paused' || isLive(liveStore.get())) return false;
   const cfg = evacStore.get().config;
   drillM = 0;
+  drillSeenM = 0;
+  drillLostStore.set(0);
   drillKmhStore.set(cfg.hordeSpeedKmh);
   const live = startEvac(cfg, now, { sim: true, distanceM: 0 });
   beginEvacSound(live, now);
@@ -168,7 +195,24 @@ export function startDrill(now = Date.now()): boolean {
 
 export function endDrill(now = Date.now()) {
   const l = liveStore.get();
+  drillLostStore.set(0);
   if (l?.sim && isLive(l)) commit(abortEvac(l, now));
+}
+
+// ── Panel de prueba del simulacro (C2 0.0.105): solo con «Panel de prueba» prendido, nunca en una evacuación real ──
+
+/** Desata un frenesí ya (40 s a +35 %), con o sin «Oleadas». */
+export function drillFrenzy() {
+  const l = liveStore.get();
+  if (l?.sim && isLive(l)) commit(forceFrenzy(l));
+}
+
+/** Corta el GPS simulado `secs` segundos: la horda sigue y tu avance llega todo junto al volver. */
+export function drillGpsLoss(secs = 15, now = Date.now()) {
+  const l = liveStore.get();
+  if (!l?.sim || !isLive(l) || l.phase === 'COUNTDOWN') return;
+  drillLostStore.set(now + secs * 1000);
+  noSignalStore.set(true);
 }
 
 /** Cierra el resultado (simulacro) o lo olvida al cerrar el informe de la carrera. */
@@ -219,7 +263,7 @@ export function recoverEvac(now = Date.now()) {
     return;
   }
   const done = progressM(l);
-  const back = { ...l, lastT: now, lastM: r.distanceM, baseM: l.phase === 'COUNTDOWN' ? r.distanceM : r.distanceM - done };
+  const back = { ...l, lastT: now, moveT: now, lastM: r.distanceM, baseM: l.phase === 'COUNTDOWN' ? r.distanceM : r.distanceM - done };
   liveStore.set(back);
   resumeEvacSound(back);
   setRunAddon(ADDON);

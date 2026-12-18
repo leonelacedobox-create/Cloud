@@ -2,7 +2,7 @@ import { STORAGE_KEYS } from '@/config/app';
 import { createPersistedStore, useStore } from '@/core/storage/persisted';
 import { DEFAULT_EVAC, isObj, normalizeEvac, type EvacConfig } from './config';
 import { parseLive, type EvacLive } from './engine';
-import { MAX_LOG, parseLog, type EvacResult } from './results';
+import { keepTraces, MAX_LOG, parseLog, type EvacResult } from './results';
 
 export interface EvacState {
   config: EvacConfig;
@@ -49,7 +49,7 @@ export const mergeEvac = (cur: EvacState, inc: EvacState): EvacState => ({ ...cu
 /** Anota un resultado (o lo reemplaza, si ya estaba el de ese mismo final). */
 export function putEvacResult(r: EvacResult): void {
   const cur = evacStore.get();
-  const log = [...cur.log.filter((x) => x.at !== r.at), r].sort((a, b) => a.at - b.at).slice(-MAX_LOG);
+  const log = keepTraces([...cur.log.filter((x) => x.at !== r.at), r].sort((a, b) => a.at - b.at).slice(-MAX_LOG));
   evacStore.set({ ...cur, log });
 }
 

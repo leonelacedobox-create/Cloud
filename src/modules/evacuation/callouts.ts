@@ -97,6 +97,17 @@ export const GO_LINE = '¡Ya! Corré.';
 export const PAUSE_LINE = 'Pausa táctica. La horda no espera.';
 export const STALL_LINE = 'Frenaste. La horda no espera.';
 
+// ── Extras (C2 0.0.105) ──
+export const FRENZY_LINE = '¡Frenesí! La horda acelera. Aguantá 40 segundos.';
+export const FRENZY_END_LINE = 'Fin del frenesí. La horda vuelve a su ritmo.';
+export const TEST_LINE = 'Prueba de voz. Horda a 50 metros. Crítico. Corré.';
+
+/** Punto de control: el señuelo y las kcal reales hasta acá (null: simulacro, sin kcal). */
+export const checkpointLine = (n: number, total: number, kcal: number | null) =>
+  `Punto de control ${n} de ${total}. Señuelo: la horda pierde 50 metros.${kcal !== null && kcal >= 1 ? ` Llevás ${int(kcal)} kilocalorías.` : ''}`;
+
+export const hotLine = (m: number) => `Extracción caliente. Últimos ${int(m)} metros: la horda acelera. Dalo todo.`;
+
 export function finalLine(l: EvacLive): string {
   if (l.phase === 'EXTRACTED') return `Extracción completada. ${dec(progressM(l) / 1000, 2)} kilómetros reales. La horda quedó a ${int(l.gapM)} metros.`;
   if (l.phase === 'CAUGHT') return 'Baja en combate. La horda te alcanzó. Los kilómetros reales cuentan igual.';
@@ -117,14 +128,16 @@ export interface Mix {
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
-export function mixFor(gapM: number, phase: EvacPhase): Mix {
+/** `fast`: la horda acelerada (frenesí o extracción caliente): se oye más fuerte y más nítida. */
+export function mixFor(gapM: number, phase: EvacPhase, fast = false): Mix {
   if (phase !== 'COUNTDOWN' && phase !== 'ACTIVE' && phase !== 'CRITICAL') return { horde: 0, cutoff: 160, bpm: 0, heart: 0 };
   const g = Math.max(0, gapM);
   const p = clamp01(1 - g / 250);
   const h = clamp01(1 - g / 120);
+  const boost = fast ? 1.6 : 1;
   return {
-    horde: Math.round((0.03 + 0.27 * p * p) * 1000) / 1000,
-    cutoff: Math.round(160 + 1600 * p * p),
+    horde: Math.round(Math.min(0.32, (0.03 + 0.27 * p * p) * boost) * 1000) / 1000,
+    cutoff: Math.round(160 + 1600 * p * p + (fast ? 500 : 0)),
     bpm: h > 0 ? Math.round(64 + 86 * h) : 0,
     heart: h > 0 ? Math.round((0.35 + 0.5 * h) * 100) / 100 : 0,
   };

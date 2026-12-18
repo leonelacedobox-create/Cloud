@@ -6,18 +6,24 @@ import { notify } from '@/state/notify';
 import { settingsStore } from '@/state/settings';
 import {
   briefingLine,
+  checkpointLine,
   createVoiceQueue,
   crossMark,
   finalLine,
+  FRENZY_END_LINE,
+  FRENZY_LINE,
   GO_LINE,
+  hotLine,
   markLine,
   mixFor,
   PAUSE_LINE,
   speechMs,
   STALL_LINE,
+  TEST_LINE,
   type Mix,
 } from './callouts';
-import { isLive, stalled, type EvacLive } from './engine';
+import { CHECKPOINTS, hotZoneM } from './config';
+import { inFrenzy, inHotZone, isLive, stalled, type EvacLive } from './engine';
 
 /**
  * Audio de la evacuación (C2 0.0.103). Una sola voz, un solo AudioContext y la misma vibración de la app:
@@ -27,6 +33,8 @@ import { isLive, stalled, type EvacLive } from './engine';
  *   pasa-bajos que se abre a medida que se acerca, y un latido que se acelera bajo 120 m.
  * - Vibración con los patrones de Ajustes (`buzz`, que ya va en try/catch): largada, cercanía, crítico, atrapado y
  *   extracción. Si el sistema corta el audio, en crítico la vibración se repite cada 8 s.
+ * - Extras (C2 0.0.105): frenesí y extracción caliente (frase, vibración «la horda acelera» y la horda más fuerte),
+ *   punto de control (frase con las kcal reales y vibración propia). Sin señal de GPS no se dice «Frenaste».
  * Se desbloquea en el toque de «Iniciar» (gesto del usuario), que además lanza el briefing.
  */
 
@@ -358,8 +366,19 @@ export function queueRunLine(text: string, now = Date.now()) {
   queue.push({ key: 'run', text, prio: 0, at: now, ttl: 25_000 });
 }
 
-/** Cada paso del motor (reloj de 1 s y cada lectura). `paused`: pausa táctica de la carrera. */
-export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, paused: boolean, now = Date.now()) {
+export interface SoundCtx {
+  /** pausa táctica de la carrera */
+  paused: boolean;
+  /** sin lecturas del GPS (o el corte del panel de prueba): quieto no es frenado */
+  noSignal: boolean;
+  /** kcal reales hasta ahora (null: simulacro); se pide solo al llegar a un punto de control */
+  kcal: () => number | null;
+}
+const QUIET: SoundCtx = { paused: false, noSignal: false, kcal: () => null };
+
+/** Cada paso del motor (reloj de 1 s y cada lectura). */
+export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, o: SoundCtx = QUIET, now = Date.now()) {
+  const paused = o.paused;
   if (!next) {
     if (active) {
       active = false;
@@ -410,7 +429,7 @@ export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, pa
       if (!wasPaused) queue.push({ key: 'pause', text: PAUSE_LINE, prio: 1, at: now, ttl: 8000 });
       stallSince = null;
       stallSaid = false;
-    } else if (stalled(next) && now - next.goAt >= 8000) {
+    } else if (!o.noSignal && stalled(next) && now - next.goAt >= 8000) {
       stallSince ??= now;
       if (!stallSaid && now - stallSince >= 4000) {
         queue.push({ key: 'stall', text: STALL_LINE, prio: 1, at: now, ttl: 8000 });
@@ -420,6 +439,7 @@ export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, pa
       stallSince = null;
       stallSaid = false;
     }
+    if (prev && prev.phase !== 'COUNTDOWN') extras(prev, next, o, now);
     // sin sonido (apagado o cortado por el sistema), en crítico la vibración insiste
     if (next.phase === 'CRITICAL' && !audible() && now - lastCritBuzz >= 8000) {
       buzz('evacCritical');
@@ -427,8 +447,31 @@ export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, pa
     }
   }
   wasPaused = paused;
-  if (amb && isLive(next)) applyMix(amb, mixFor(next.gapM, next.phase));
+  if (amb && isLive(next)) applyMix(amb, mixFor(next.gapM, next.phase, next.surge > 1));
   queue.pump(now);
+}
+
+/** Frenesí, extracción caliente y puntos de control: lo que cambió entre dos pasos. */
+function extras(prev: EvacLive, next: EvacLive, o: SoundCtx, now: number) {
+  if (inFrenzy(next) && !inFrenzy(prev)) {
+    queue.push({ key: 'surge', text: FRENZY_LINE, prio: 3, at: now, ttl: 12_000 });
+    buzz('evacSurge');
+  } else if (!inFrenzy(next) && inFrenzy(prev)) queue.push({ key: 'surge', text: FRENZY_END_LINE, prio: 1, at: now, ttl: 10_000 });
+  if (inHotZone(next) && !inHotZone(prev)) {
+    queue.push({ key: 'hot', text: hotLine(hotZoneM(next.cfg)), prio: 3, at: now, ttl: 15_000 });
+    buzz('evacSurge');
+  }
+  if (next.cps > prev.cps) {
+    queue.push({ key: 'cp', text: checkpointLine(next.cps, CHECKPOINTS.length, o.kcal()), prio: 2, at: now, ttl: 15_000 });
+    buzz('evacCheckpoint');
+  }
+}
+
+/** «Probar voz» del panel de prueba: sale ya, por la misma voz (con «Voz» apagada en Correr, no suena). */
+export function testEvacVoice(now = Date.now()) {
+  unlockAudio();
+  if (active) queue.push({ key: 'test', text: TEST_LINE, prio: 3, at: now, ttl: 0, urgent: true });
+  else speakNow(TEST_LINE);
 }
 
 /** «Probar sonido» de la hoja: 4 s de horda a 30 m con latido, una frase y la vibración de crítico. */

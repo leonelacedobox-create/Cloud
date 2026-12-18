@@ -1,6 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_EVAC, type EvacConfig } from './config';
-import { abortEvac, catchInS, COUNTDOWN_MS, edgeMps, evacFilter, isLive, isOver, leftM, parseLive, progressM, stalled, startEvac, stepEvac, type EvacLive } from './engine';
+import {
+  abortEvac,
+  catchInS,
+  COUNTDOWN_MS,
+  edgeMps,
+  evacFilter,
+  forceFrenzy,
+  inFrenzy,
+  inHotZone,
+  isLive,
+  isOver,
+  leftM,
+  parseLive,
+  parseTrace,
+  progressM,
+  SAMPLE_CP,
+  SAMPLE_FAST,
+  stalled,
+  startEvac,
+  stepEvac,
+  type EvacLive,
+} from './engine';
 
 const T0 = 1_800_000_000_000;
 const GO = T0 + COUNTDOWN_MS;
@@ -179,5 +200,142 @@ describe('evacuación: lectura del disco', () => {
     expect(parseLive({ ...l, gapM: NaN })).toBeNull();
     expect(parseLive({ ...l, gapM: 1e9, surge: 50, speedMps: -3 })).toMatchObject({ gapM: 600, surge: 3, speedMps: 0 });
     expect(parseLive({ ...l, cfg: 'x' })?.cfg).toEqual(DEFAULT_EVAC);
+  });
+});
+
+describe('evacuación: extras (Parche F)', () => {
+  const H = 7.5 / 3.6;
+
+  it('oleadas: frenesí de 40 s a +35 % en un orden fijo por evacuación; sin «Oleadas», nunca', () => {
+    const c = { ...cfg, surgeEnabled: true, extractionDistanceKm: 21 };
+    const l0 = go(c);
+    expect(l0.nextFrenzyS).toBeGreaterThanOrEqual(120);
+    expect(l0.nextFrenzyS).toBeLessThanOrEqual(180);
+    expect(go(c).nextFrenzyS).toBe(l0.nextFrenzyS); // misma evacuación (mismo arranque): mismo orden
+    const first = l0.nextFrenzyS!;
+    // a la velocidad de la horda: hasta el frenesí la brecha no se mueve
+    let { l, m, t } = run(l0, GO, 0, H, first);
+    expect(inFrenzy(l)).toBe(true);
+    expect(l.surge).toBe(1.35);
+    expect(l.frenzies).toBe(1);
+    expect(l.gapM).toBeCloseTo(300, 6);
+    ({ l, m, t } = run(l, t, m, H, 40));
+    expect(inFrenzy(l)).toBe(false);
+    expect(l.surge).toBe(1);
+    // 40 s con la horda un 35 % más rápida: 0,35 × 2,083 × 40 ≈ 29 m menos
+    expect(l.gapM).toBeCloseTo(300 - 0.35 * H * 40, 4);
+    expect(l.nextFrenzyS! - l.clockS).toBeGreaterThanOrEqual(150 - 1);
+    expect(l.nextFrenzyS! - l.clockS).toBeLessThanOrEqual(270);
+    // muestras: el borde del frenesí queda marcado
+    expect(l.trace.some((x) => x[4] & SAMPLE_FAST)).toBe(true);
+    const calm = run(go(), GO, 0, H, 600).l;
+    expect(calm.nextFrenzyS).toBeNull();
+    expect(calm.frenzies).toBe(0);
+    expect(calm.gapM).toBeCloseTo(300, 6);
+  });
+
+  it('frenesí a mano (panel de prueba): con o sin «Oleadas», no en la cuenta regresiva ni resuelta', () => {
+    const cd = startEvac(cfg, T0, { sim: true, distanceM: 0 });
+    expect(forceFrenzy(cd)).toBe(cd);
+    const l = forceFrenzy(go(cfg, true));
+    expect(inFrenzy(l)).toBe(true);
+    expect(l.surge).toBe(1.35);
+    expect(l.nextFrenzyS).toBeNull();
+    const after = run(l, GO, 0, H, 41).l;
+    expect(inFrenzy(after)).toBe(false);
+    const done = abortEvac(go(), GO + 1000);
+    expect(forceFrenzy(done)).toBe(done);
+    // con «Oleadas», el programado se corre para no encimarse
+    const sched = go({ ...cfg, surgeEnabled: true });
+    expect(forceFrenzy(sched).nextFrenzyS).toBeGreaterThanOrEqual(100);
+  });
+
+  it('puntos de control al 25, 50 y 75 %: +50 m cada uno (con tope), marcados en las muestras; apagados, nada', () => {
+    const c = { ...cfg, checkpoints: true };
+    let { l, m, t } = run(go(c), GO, 0, H, 359); // 748 m
+    expect(l.cps).toBe(0);
+    ({ l, m, t } = run(l, t, m, H, 2)); // 752 m
+    expect(l.cps).toBe(1);
+    expect(l.gapM).toBeCloseTo(350, 4);
+    expect(l.trace.filter((x) => x[4] & SAMPLE_CP)).toHaveLength(1);
+    ({ l } = run(l, t, m, H, 800));
+    expect(l.cps).toBe(3);
+    expect(l.gapM).toBeCloseTo(450, 4);
+    // un salto que cruza dos de golpe cuenta los dos (simulacro: sin tope de velocidad)
+    const jump = stepEvac(go(c, true), GO + 1000, 1600);
+    expect(jump.cps).toBe(2);
+    // con la ventaja al tope, el bono no pasa del doble de la inicial
+    expect(run(go(c), GO, 0, 6, 200).l.gapM).toBe(600);
+    expect(run(go(), GO, 0, H, 800).l.cps).toBe(0);
+  });
+
+  it('carga pesada: tu velocidad cuenta al 90 %; a la de la horda perdés terreno, a 8,33 km/h lo sostenés', () => {
+    const c = { ...cfg, heavyLoad: true };
+    const same = run(go(c), GO, 0, H, 60).l;
+    expect(same.gapM).toBeCloseTo(300 - 0.1 * H * 60, 6);
+    expect(edgeMps(same)).toBeLessThan(0);
+    expect(same.speedMps).toBeGreaterThan(2); // la velocidad que se muestra es la real
+    const need = run(go(c), GO, 0, H / 0.9, 60).l;
+    expect(need.gapM).toBeCloseTo(300, 6);
+  });
+
+  it('extracción caliente: en los últimos 500 m la horda corre +25 %; con un frenesí encima manda el más fuerte', () => {
+    const c = { ...cfg, hotExtraction: true };
+    let { l, m, t } = run(go(c), GO, 0, 3, 830); // 2490 m: faltan 510
+    expect(inHotZone(l)).toBe(false);
+    expect(l.surge).toBe(1);
+    ({ l, m, t } = run(l, t, m, 3, 5)); // 2505 m
+    expect(inHotZone(l)).toBe(true);
+    expect(l.surge).toBe(1.25);
+    expect(forceFrenzy(l).surge).toBe(1.35);
+    ({ l } = run(l, t, m, 3, 300));
+    expect(l.phase).toBe('EXTRACTED');
+    // sin el interruptor, el último tramo es igual que el resto
+    expect(inHotZone(run(go(), GO, 0, 3, 835).l)).toBe(false);
+  });
+
+  it('corte de GPS: los metros que trae la primera lectura después del corte cuentan para la brecha (sin pico de velocidad)', () => {
+    let { l, m, t } = run(go(), GO, 0, 3, 30);
+    const before = l.gapM;
+    // 15 s sin lecturas: el reloj sigue y la horda avanza
+    for (let i = 1; i <= 15; i++) l = stepEvac(l, t + i * 1000, m);
+    expect(l.gapM).toBeCloseTo(before - H * 15, 6);
+    expect(stalled(l)).toBe(true);
+    // vuelve la señal con los 45 m del corte, 1 s después del último tic
+    l = stepEvac(l, t + 16_000, m + 48);
+    expect(l.gapM).toBeCloseTo(before - H * 16 + 48, 6);
+    expect(l.speedMps).toBeLessThan(3.5); // el promedio toma 48 m en 16 s, no 48 m/s
+    // un salto de verdad (500 m en 2 s) sigue sin contar
+    const tele = stepEvac(stepEvac(l, l.lastT + 1000, l.lastM + 3), l.lastT + 2000, l.lastM + 503);
+    expect(tele.gapM).toBeLessThan(l.gapM + 3);
+  });
+
+  it('muestras cada 5 s para el post-mortem; al llenarse se raleán; la última va siempre; lo más cerca que llegó', () => {
+    let { l, m, t } = run(go({ ...cfg, extractionDistanceKm: 21 }), GO, 0, 1.5, 60);
+    expect(l.trace[0]).toEqual([0, 0, 300, 0, 0]);
+    expect(l.trace.map((x) => x[0])).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]);
+    expect(l.trace[12]!.slice(0, 4)).toEqual([60, 90, Math.round(300 - (H - 1.5) * 60), 54]);
+    ({ l, m, t } = run(l, t, m, H + 0.5, 1500));
+    expect(l.trace.length).toBeLessThanOrEqual(240);
+    expect(l.sampleS).toBe(10);
+    expect(l.minGapM).toBe(Math.round(300 - (H - 1.5) * 60));
+    const more = run(l, t, m, H, 3).l; // 3 s después de la última muestra
+    const end = abortEvac(more, more.lastT + 500);
+    expect(end.trace[end.trace.length - 1]![0]).toBe(Math.round(end.clockS));
+    expect(end.trace.length).toBe(more.trace.length + 1);
+  });
+
+  it('lectura del disco: una evacuación de C2 0.0.104 (sin los campos nuevos) sigue; muestras rotas se descartan', () => {
+    const l = run(go({ ...cfg, checkpoints: true }), GO, 0, 3, 20).l;
+    const old: Record<string, unknown> = { ...l };
+    for (const k of ['clockS', 'frenzyUntil', 'nextFrenzyS', 'frenzies', 'cps', 'minGapM', 'moveT', 'trace', 'sampleS']) delete old[k];
+    expect(parseLive(old)).toMatchObject({ clockS: 0, frenzyUntil: null, nextFrenzyS: null, frenzies: 0, cps: 0, minGapM: l.gapM, moveT: l.lastT, trace: [], sampleS: 5 });
+    expect(parseLive({ ...l, cps: 99, frenzies: -2 })).toMatchObject({ cps: 3, frenzies: 0 });
+    expect(parseTrace([[0, 0, 300, 0, 0], 'x', [5, 1], [3, 1, 1, 1, 0], [10, 20.4, -4, 2000, 7], [15, NaN, 0, 0, 0]])).toEqual([
+      [0, 0, 300, 0, 0],
+      [3, 1, 1, 1, 0],
+      [10, 20, 0, 900, 3],
+    ]);
+    expect(parseTrace('x')).toEqual([]);
   });
 });
