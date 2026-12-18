@@ -9,6 +9,7 @@ import { computeSplits } from '@/core/run/splits';
 import { addFix, elapsedMs, finishRun, initialRun, markLap, pauseRun, resumeRun, startRun, type RunState } from '@/core/run/engine';
 import { BAND_LABEL, COOPER_MS, TEST_GOAL, TEST_SHORT, testDelta, testHistory, testMark, testResult, vo2Band } from '@/core/training/fitnessTest';
 import type { GeoFix } from '@/core/gps/types';
+import type { FilterConfig } from '@/core/gps/filter';
 import { createStore } from '@/core/store/store';
 import { uid } from '@/core/id';
 import { buildRecord } from '@/core/run/record';
@@ -179,22 +180,40 @@ let releaseGps: (() => void) | null = null;
 let unsubFix: (() => void) | null = null;
 let detector: Detector = newDetector();
 
+/**
+ * Add-on que corre sobre la carrera (Protocolo de Evacuación, C2 0.0.101): el mismo GPS y la misma carrera (los km
+ * reales van al historial como siempre), con su propio filtro de lecturas, sin auto-pausa y con aviso después de cada
+ * lectura. Uno a la vez; se suelta al finalizar o descartar la carrera.
+ */
+export interface RunAddon {
+  filter: (f: GeoFix, s: RunState) => FilterConfig;
+  /** la auto-pausa de Ajustes no corre (la horda no espera) */
+  noAutoPause: boolean;
+  afterFix: () => void;
+}
+let addon: RunAddon | null = null;
+/** Para volver a enganchar el add-on a una carrera recuperada tras un cierre. */
+export const setRunAddon = (a: RunAddon | null) => {
+  addon = a;
+};
+
 function handleFix(f: GeoFix) {
   const s = runStore.get();
-  if (settingsStore.get().autoPause && (s.status === 'running' || (s.status === 'paused' && s.autoPaused))) {
+  if (!addon?.noAutoPause && settingsStore.get().autoPause && (s.status === 'running' || (s.status === 'paused' && s.autoPaused))) {
     const r = detect(detector, f, s.status === 'running' ? 'running' : 'auto');
     detector = r.d;
     if (r.action?.type === 'pause') runStore.set((x) => pauseRun(x, r.action!.at, true));
     else if (r.action?.type === 'resume') runStore.set((x) => resumeRun(x, r.action!.at));
   }
   const before = runStore.get().distanceM;
-  runStore.set((x) => addFix(x, f));
+  runStore.set((x) => addFix(x, f, addon?.filter(f, x)));
   const after = runStore.get();
   if (checkTest(Date.now())) return;
   if (Math.floor(after.distanceM / 1000) > Math.floor(before / 1000)) {
     announceKm(after);
     persistActive(true);
   } else persistActive();
+  addon?.afterFix();
 }
 
 /** Aviso por km: pitido + vibración + voz (según preferencias). */
@@ -301,15 +320,18 @@ function announceTest(id: string) {
   if (st.voice) say(`Prueba terminada. ${t.kind === 'km1' ? `Un kilómetro en ${Math.floor(Math.round(t.timeMs / 1000) / 60)} minutos ${Math.round(t.timeMs / 1000) % 60} segundos` : `${t.distanceM} metros en doce minutos`}. ${vs.trim()}`);
 }
 
-export function startSession(now = Date.now()) {
+/** `withAddon`: carrera libre (sin objetivo, intervalos ni prueba) con el add-on enganchado. */
+export function startSession(now = Date.now(), withAddon: RunAddon | null = null) {
   unlockAudio();
+  addon = withAddon;
   pendingReview = false; // una carrera nueva descarta el informe que esperaba decisión
   recoveredStore.set(null);
   attach();
   detector = newDetector();
   const st = settingsStore.get();
-  const meta =
-    st.runMode === 'intervals'
+  const meta = withAddon
+    ? {}
+    : st.runMode === 'intervals'
       ? { intervals: st.intervals }
       : st.runMode === 'test'
         ? { goal: TEST_GOAL[st.testKind], test: st.testKind }
@@ -317,7 +339,7 @@ export function startSession(now = Date.now()) {
   runStore.set((s) => startRun(s.status === 'finished' ? initialRun() : s, now, meta));
   armTest();
   persistActive(true);
-  if (st.runMode === 'test' && st.voice) say(st.testKind === 'km1' ? 'Prueba de un kilómetro. A fondo. Corta sola al llegar.' : 'Prueba de doce minutos. A fondo hasta el final.');
+  if (!withAddon && st.runMode === 'test' && st.voice) say(st.testKind === 'km1' ? 'Prueba de un kilómetro. A fondo. Corta sola al llegar.' : 'Prueba de doce minutos. A fondo hasta el final.');
 }
 
 export function pauseSession(now = Date.now()) {
@@ -404,6 +426,7 @@ export async function rescueUnsavedRuns(): Promise<number> {
  */
 export function finishSession(now = Date.now()) {
   runStore.set((s) => finishRun(s, now));
+  addon = null;
   detach();
   recoveredStore.set(null);
   const s = runStore.get();
@@ -446,6 +469,7 @@ export function forceSaveSession(): string | null {
 
 export function discardSession() {
   routeIssuesStore.set([]);
+  addon = null;
   detach();
   recoveredStore.set(null);
   savedRunStore.set(null);

@@ -20,6 +20,7 @@ import { profileStore } from '@/state/profile';
 import { listenInstall, trackServiceWorker } from '@/state/pwa';
 import { consumeShortcut } from '@/state/shortcuts';
 import { recoverActiveRun, recoverFromVault, rescueUnsavedRuns } from '@/state/run';
+import { recoverEvac } from '@/modules/evacuation/session';
 import { startTheme } from '@/state/theme';
 import { startVoice } from '@/state/voice';
 import { startFocusWatch } from '@/state/focus';
@@ -47,11 +48,17 @@ const prevBootVersion = store ? (readBoot(store)?.version ?? null) : null;
 const boot = registerBoot(store, APP_VERSION);
 
 // Si el sistema mató la app en plena carrera, se recupera en pausa (manda sobre cualquier atajo).
-if (recoverActiveRun()) setTab('run');
-else {
+// La evacuación en curso vuelve con su carrera (o se descarta si la carrera no volvió).
+if (recoverActiveRun()) {
+  setTab('run');
+  recoverEvac();
+} else {
   consumeShortcut();
   // localStorage lleno durante la carrera: la copia quedó en IndexedDB
-  void recoverFromVault().then((ok) => ok && setTab('run'));
+  void recoverFromVault().then((ok) => {
+    if (ok) setTab('run');
+    recoverEvac();
+  });
 }
 // Carreras que no entraron al historial por falta de espacio: pasan solas cuando se puede.
 void rescueUnsavedRuns();

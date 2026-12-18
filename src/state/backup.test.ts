@@ -173,9 +173,9 @@ describe('add-on evacuación en el respaldo (C2 0.0.100)', async () => {
     const plan = planImport({ ...base, keys: { profile, evac: { v: 1, data: { config: { hordeSpeedKmh: 11, noRadarMode: true } } } } }, importTargets());
     const e = plan.entries.find((x) => x.name === 'evac');
     expect(e?.status).toBe('ok');
-    expect(e?.value).toEqual({ config: { ...DEFAULT_EVAC, hordeSpeedKmh: 11, noRadarMode: true } });
-    evacStore.set({ config: DEFAULT_EVAC });
+    expect(e?.value).toEqual({ config: { ...DEFAULT_EVAC, hordeSpeedKmh: 11, noRadarMode: true }, live: null });
+    evacStore.set({ config: DEFAULT_EVAC, live: null });
     const m = mergedBackup({ ...base, keys: { profile, evac: { v: 1, data: { config: { hordeSpeedKmh: 11 } } } } }, plan);
-    expect(m.backup.keys.evac).toEqual({ v: 1, data: { config: DEFAULT_EVAC } });
+    expect(m.backup.keys.evac).toEqual({ v: 1, data: { config: DEFAULT_EVAC, live: null } });
   });
 });

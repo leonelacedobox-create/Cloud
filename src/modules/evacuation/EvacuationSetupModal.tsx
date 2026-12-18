@@ -8,6 +8,9 @@ import { dec, int } from '@/core/format/number';
 import { fmtDuration, fmtPace } from '@/core/run/format';
 import { caughtStandingS, EXTRACT_KM, extractAtHordeS, HORDE_KMH, hordePaceS, LEAD_M, type EvacConfig } from './config';
 import { resetEvacConfig, setEvacConfig, useEvacConfig } from './storageAdapter';
+import { startDrill, startEvacuation } from './session';
+import { useReadable } from '@/core/store/store';
+import { gpsBlocked, gpsStore } from '@/state/gps';
 
 const hordeText = (c: EvacConfig) => `${dec(c.hordeSpeedKmh)} km/h · ${fmtPace(hordePaceS(c))}/km`;
 
@@ -41,6 +44,7 @@ function EvacuationSetupModal({ open, onClose }: { open: boolean; onClose: () =>
 
 function Setup() {
   const c = useEvacConfig();
+  const noGps = gpsBlocked(useReadable(gpsStore).status);
   return (
     <div className="flex flex-col gap-3">
       <p className="text-xs uppercase leading-relaxed tracking-[0.1em] text-dim">
@@ -82,12 +86,21 @@ function Setup() {
         <Toggle label="Sin radar" hint="El HUD oculta la distancia exacta: solo voz y sonido" on={c.noRadarMode} onChange={(v) => setEvacConfig({ noRadarMode: v })} />
         <Toggle label="Deuda si te atrapan" hint="Baja en combate anota km de deuda (los km reales cuentan igual)" on={c.debtOnCaught} onChange={(v) => setEvacConfig({ debtOnCaught: v })} />
       </div>
-      <Button tone="alert" size="lg" disabled aria-describedby="evac-pending">
+      <p className="text-[0.625rem] font-semibold uppercase leading-relaxed tracking-[0.1em] text-dim">
+        Oleadas y Sin radar entran en juego en el Parche F; la deuda, en el E. La auto-pausa no corre: pausar es pausa táctica y
+        la horda sigue avanzando.
+      </p>
+      {noGps && (
+        <p id="evac-no-gps" className="border-l-4 border-alert bg-void p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">
+          Sin GPS no hay persecución: activá la ubicación o probá el simulacro.
+        </p>
+      )}
+      <Button tone="alert" size="lg" disabled={noGps} aria-describedby={noGps ? 'evac-no-gps' : undefined} onClick={() => startEvacuation()}>
         Iniciar evacuación
       </Button>
-      <p id="evac-pending" className="text-center text-[0.625rem] font-bold uppercase tracking-[0.15em] text-dim">
-        Motor de persecución en el próximo parche · la configuración ya queda guardada
-      </p>
+      <Button tone="ghost" onClick={() => startDrill()}>
+        Simulacro (sin GPS ni historial)
+      </Button>
       <Button tone="ghost" onClick={resetEvacConfig}>
         Valores por defecto
       </Button>

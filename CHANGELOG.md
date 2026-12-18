@@ -6,6 +6,7 @@ Cada campaña cuenta de nuevo desde 0.0.1. En la app la versión se muestra con 
 
 | Versión | Cambios |
 |---|---|
+| 0.0.101 | Evacuación · Parche B: motor puro (estados, brecha con dt de 5 s como máximo, crítico bajo 50 m, atrapado tras 2 s en 0, extracción por distancia real), filtro GPS de 35 m (50 m tras 10 s sin lectura válida), enganche a la carrera sin otro GPS ni auto-pausa (la horda no espera, ni en pausa táctica), cierre y guardado solos, recuperación tras cierre de la app, simulacro sin GPS ni historial y lectura mínima en carrera |
 | 0.0.100 | Add-on Protocolo de Evacuación · Parche A: módulo aparte (src/modules/evacuation), almacén propio dos:evac v1 con valores por defecto y topes (entra en respaldos y simulación; un respaldo viejo sin la clave se importa igual), acceso y configuración desde Correr (horda, extracción, ventaja, oleadas, sin radar, deuda); versionCode de Android pasa a (campaña − 1) × 1000 + x |
 | 0.0.99 | Pre-release final hacia 1.0.0: barrido completo de regresión sin hallazgos, notas de la candidata (docs/RELEASE-1.0.0.md) y criterio para pasar a 1.0.0 |
 | 0.0.98 | Revisión final de seguridad y consistencia: respaldo hostil sin cuelgues (ejes y hitos con tope, perfil con valores físicos), borrar todo incluye las copias, enlaces del mapa fuera de la app |

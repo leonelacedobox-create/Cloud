@@ -1,0 +1,159 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_EVAC } from './config';
+
+/**
+ * Integración: GPS simulado → la misma lectura de la carrera normal (un solo watchPosition) → motor → cierre solo.
+ * Los módulos se importan después de armar navigator/document (la sesión se engancha a la app al cargarse).
+ */
+const g = globalThis as Record<string, unknown>;
+const saved = { navigator: g.navigator, window: g.window, document: g.document };
+let watches = 0;
+let deliver: ((p: unknown) => void) | null = null;
+const T0 = 1_800_000_000_000;
+const M_PER_DEG = 111_195;
+
+beforeAll(() => {
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { geolocation: { watchPosition: (ok: (p: unknown) => void) => ((deliver = ok), ++watches), clearWatch: () => {} } },
+  });
+  g.window = { isSecureContext: true, addEventListener: () => {} };
+  g.document = { visibilityState: 'visible', addEventListener: () => {}, removeEventListener: () => {} };
+  vi.useFakeTimers();
+  vi.setSystemTime(T0);
+});
+afterAll(() => {
+  vi.useRealTimers();
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: saved.navigator });
+  g.window = saved.window;
+  g.document = saved.document;
+});
+
+const mods = async () => ({
+  session: await import('./session'),
+  store: await import('./storageAdapter'),
+  run: await import('@/state/run'),
+  runs: await import('@/state/runs'),
+  settings: await import('@/state/settings'),
+});
+
+/** Una lectura por segundo, avanzando `mps` hacia el norte desde `m` metros. */
+function stride(from: { m: number }, mps: number, secs: number, acc = 6) {
+  for (let i = 0; i < secs; i++) {
+    vi.advanceTimersByTime(1000);
+    from.m += mps;
+    deliver!({ coords: { latitude: -34.6 + from.m / M_PER_DEG, longitude: -58.4, accuracy: acc, altitude: null, speed: null }, timestamp: Date.now() });
+  }
+}
+
+afterEach(async () => {
+  const { session, run, store } = await mods();
+  run.discardSession();
+  session.closeEvac();
+  store.resetEvacConfig();
+});
+
+describe('evacuación con GPS', () => {
+  it('quieto en la cuenta regresiva no hay auto-pausa; más lento que la horda te atrapa: carrera cerrada y guardada sola', async () => {
+    const { session, store, run, runs, settings } = await mods();
+    settings.setSetting('autoPause', true);
+    store.setEvacConfig({ initialLeadMeters: 100, hordeSpeedKmh: 16, extractionDistanceKm: 1 });
+    expect(session.startEvacuation()).toBe(true);
+    expect(watches).toBe(1);
+    expect(run.runStore.get()).toMatchObject({ status: 'running', goal: null, intervals: null, targetPaceS: null });
+    const pos = { m: 0 };
+    stride(pos, 0, 12); // cuenta regresiva quieto: la auto-pausa de Ajustes no corre
+    expect(run.runStore.get().status).toBe('running');
+    const l0 = store.evacStore.get().live!;
+    expect(l0.phase).toBe('ACTIVE');
+    // 3 m/s contra 4,44 m/s: −1,44 m/s → 0 a los ~69 s, atrapado 2 s después
+    stride(pos, 3, 120);
+    const l = store.evacStore.get().live!;
+    expect(l.phase).toBe('CAUGHT');
+    const r = run.runStore.get();
+    expect(r.status).toBe('finished');
+    expect(r.distanceM).toBeGreaterThan(180);
+    const saved = runs.runsStore.get().find((x) => x.id === run.savedRunStore.get());
+    expect(saved?.distanceM).toBeCloseTo(r.distanceM, 6);
+    settings.setSetting('autoPause', false);
+  });
+
+  it('filtro: precisión de 33 m entra (35 m en evacuación); 40 m afuera', async () => {
+    const { session, run } = await mods();
+    session.startEvacuation();
+    const pos = { m: 0 };
+    stride(pos, 3, 3);
+    const before = run.runStore.get();
+    stride(pos, 3, 1, 33);
+    expect(run.runStore.get().rejected.accuracy).toBe(before.rejected.accuracy);
+    stride(pos, 3, 1, 40);
+    expect(run.runStore.get().rejected.accuracy).toBe(before.rejected.accuracy + 1);
+  });
+
+  it('Finalizar a mitad: evacuación abortada, la carrera se guarda igual; cerrar el informe la olvida', async () => {
+    const { session, store, run } = await mods();
+    session.startEvacuation();
+    stride({ m: 0 }, 3, 70);
+    run.finishSession();
+    expect(store.evacStore.get().live?.phase).toBe('ABORTED');
+    expect(run.savedRunStore.get()).not.toBeNull();
+    run.discardSession();
+    expect(store.evacStore.get().live).toBeNull();
+  });
+
+  it('la horda avanza sin lecturas (reloj de 1 s) y en pausa táctica', async () => {
+    const { session, store, run } = await mods();
+    session.startEvacuation();
+    stride({ m: 0 }, 0, 11);
+    const g0 = store.evacStore.get().live!.gapM;
+    run.pauseSession();
+    vi.advanceTimersByTime(10_000);
+    // a 7,5 km/h: 20,8 m en 10 s; la copia en disco va cada 5 s
+    expect(g0 - store.evacStore.get().live!.gapM).toBeGreaterThan(15);
+  });
+
+  it('tras un cierre de la app vuelve con la carrera, sin perder lo recorrido ni regalarle tiempo a la horda', async () => {
+    const { session, store, run } = await mods();
+    session.startEvacuation();
+    stride({ m: 0 }, 3, 40);
+    const before = store.evacStore.get().live!;
+    // la app muere (ningún reloj corre) y vuelve a los 5 min; la carrera vuelve de su copia, más vieja (60 m)
+    vi.clearAllTimers();
+    vi.setSystemTime(Date.now() + 300_000);
+    run.runStore.set((s) => ({ ...s, distanceM: 60 }));
+    session.recoverEvac();
+    vi.advanceTimersByTime(1000);
+    const after = store.evacStore.get().live!;
+    expect(after.phase).toBe(before.phase);
+    expect(after.lastM - after.baseM).toBeCloseTo(before.lastM - before.baseM, 6);
+    expect(before.gapM - after.gapM).toBeLessThan(3);
+  });
+});
+
+describe('simulacro', () => {
+  it('sin GPS ni carrera: a 18 km/h se llega a 1 km; nada va al historial; cerrar lo borra del disco', async () => {
+    const { session, store, run, runs } = await mods();
+    store.setEvacConfig({ extractionDistanceKm: 1 });
+    const n = runs.runsStore.get().length;
+    expect(session.startDrill()).toBe(true);
+    expect(run.runStore.get().status).toBe('idle');
+    session.setDrillKmh(18);
+    vi.advanceTimersByTime(10_000 + 200_000 + 2000);
+    expect(store.evacStore.get().live?.phase).toBe('EXTRACTED');
+    expect(runs.runsStore.get().length).toBe(n);
+    session.closeEvac();
+    expect(store.evacStore.get().live).toBeNull();
+  });
+  it('quieto: atrapado; terminar a mano lo aborta', async () => {
+    const { session, store } = await mods();
+    store.setEvacConfig({ ...DEFAULT_EVAC, initialLeadMeters: 100 });
+    session.startDrill();
+    session.setDrillKmh(0);
+    vi.advanceTimersByTime(10_000 + 50_000 + 1000);
+    expect(store.evacStore.get().live?.phase).toBe('CAUGHT');
+    session.closeEvac();
+    session.startDrill();
+    session.endDrill();
+    expect(store.evacStore.get().live?.phase).toBe('ABORTED');
+  });
+});

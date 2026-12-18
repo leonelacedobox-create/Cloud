@@ -1,6 +1,19 @@
 import { STORAGE_KEYS } from '@/config/app';
 import { createPersistedStore, useStore } from '@/core/storage/persisted';
-import { DEFAULT_EVAC, normalizeEvac, parseEvac, type EvacConfig, type EvacState } from './config';
+import { DEFAULT_EVAC, isObj, normalizeEvac, type EvacConfig } from './config';
+import { parseLive, type EvacLive } from './engine';
+
+export interface EvacState {
+  config: EvacConfig;
+  /** evacuación en curso o recién resuelta (null: ninguna). Campo nuevo de C2 0.0.101: sin él, null. */
+  live: EvacLive | null;
+}
+
+/** Lectura del almacén: un objeto (aunque venga incompleto o sin `live`) se repara; otra cosa es dato dañado. */
+export function parseEvac(d: unknown): EvacState | null {
+  if (!isObj(d)) return null;
+  return { config: normalizeEvac(d.config), live: parseLive(d.live) };
+}
 
 /**
  * Almacén propio del add-on (`dos:evac`, sobre `{v, data}` como todos): no toca carreras, pesajes, días ni ajustes.
@@ -10,7 +23,7 @@ import { DEFAULT_EVAC, normalizeEvac, parseEvac, type EvacConfig, type EvacState
 export const evacStore = createPersistedStore<EvacState>({
   key: STORAGE_KEYS.evac,
   version: 1,
-  initial: { config: DEFAULT_EVAC },
+  initial: { config: DEFAULT_EVAC, live: null },
   parse: parseEvac,
 });
 
@@ -23,3 +36,6 @@ export function setEvacConfig(patch: Partial<EvacConfig>): void {
 }
 
 export const resetEvacConfig = (): void => setEvacConfig(DEFAULT_EVAC);
+
+/** Copia en disco de la evacuación en curso (la escribe la sesión cada pocos segundos y en cada cambio de estado). */
+export const saveEvacLive = (live: EvacLive | null): void => evacStore.set({ ...evacStore.get(), live });

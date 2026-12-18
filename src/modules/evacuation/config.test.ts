@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { caughtStandingS, DEFAULT_EVAC, extractAtHordeS, hordePaceS, normalizeEvac, parseEvac } from './config';
-import { evacStore, resetEvacConfig, setEvacConfig } from './storageAdapter';
+import { caughtStandingS, DEFAULT_EVAC, extractAtHordeS, hordePaceS, normalizeEvac } from './config';
+import { evacStore, parseEvac, resetEvacConfig, setEvacConfig } from './storageAdapter';
 
 describe('evacuación: configuración guardada', () => {
   it('sin nada guardado arranca con los valores por defecto', () => {
-    expect(evacStore.get()).toEqual({ config: DEFAULT_EVAC });
+    expect(evacStore.get()).toEqual({ config: DEFAULT_EVAC, live: null });
     expect(DEFAULT_EVAC).toEqual({
       extractionDistanceKm: 3,
       hordeSpeedKmh: 7.5,
@@ -18,8 +18,10 @@ describe('evacuación: configuración guardada', () => {
   it('lo que falta toma el valor por defecto y lo desconocido se descarta (formato viejo o futuro parcial)', () => {
     expect(normalizeEvac({ hordeSpeedKmh: 10, extra: 1 })).toEqual({ ...DEFAULT_EVAC, hordeSpeedKmh: 10 });
     expect(normalizeEvac(undefined)).toEqual(DEFAULT_EVAC);
-    expect(parseEvac({})).toEqual({ config: DEFAULT_EVAC });
-    expect(parseEvac({ config: { noRadarMode: true }, stats: [] })).toEqual({ config: { ...DEFAULT_EVAC, noRadarMode: true } });
+    expect(parseEvac({})).toEqual({ config: DEFAULT_EVAC, live: null });
+    // formato de C2 0.0.100 (sin «live»): se lee igual
+    expect(parseEvac({ config: { noRadarMode: true }, stats: [] })).toEqual({ config: { ...DEFAULT_EVAC, noRadarMode: true }, live: null });
+    expect(parseEvac({ config: {}, live: { phase: 'ROTO' } })).toEqual({ config: DEFAULT_EVAC, live: null });
   });
 
   it('números rotos vuelven al defecto; fuera de rango se recortan; se redondea al paso', () => {

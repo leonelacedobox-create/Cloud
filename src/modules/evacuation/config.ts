@@ -30,10 +30,6 @@ export interface EvacConfig {
   debtOnCaught: boolean;
 }
 
-export interface EvacState {
-  config: EvacConfig;
-}
-
 export const DEFAULT_EVAC: EvacConfig = {
   extractionDistanceKm: EXTRACT_KM.def,
   hordeSpeedKmh: HORDE_KMH.def,
@@ -51,7 +47,7 @@ function inRange(v: unknown, r: Range): number {
 }
 
 const flag = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
-const isObj = (d: unknown): d is Record<string, unknown> => typeof d === 'object' && d !== null && !Array.isArray(d);
+export const isObj = (d: unknown): d is Record<string, unknown> => typeof d === 'object' && d !== null && !Array.isArray(d);
 
 /** Campo por campo: lo que falta o está roto toma el valor por defecto; lo que no se conoce se descarta. */
 export function normalizeEvac(d: unknown): EvacConfig {
@@ -64,12 +60,6 @@ export function normalizeEvac(d: unknown): EvacConfig {
     noRadarMode: flag(c.noRadarMode, DEFAULT_EVAC.noRadarMode),
     debtOnCaught: flag(c.debtOnCaught, DEFAULT_EVAC.debtOnCaught),
   };
-}
-
-/** Lectura del almacén: un objeto (aunque venga incompleto) se repara; otra cosa es dato dañado. */
-export function parseEvac(d: unknown): EvacState | null {
-  if (!isObj(d)) return null;
-  return { config: normalizeEvac(d.config) };
 }
 
 /** Segundos por km a la velocidad de la horda: el ritmo mínimo para no perder terreno. */

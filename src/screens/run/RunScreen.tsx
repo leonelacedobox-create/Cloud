@@ -54,6 +54,8 @@ import { usePainZones } from '@/state/pains';
 import { runBlockedBy } from '@/core/body/pain';
 import { int, pct } from '@/core/format/number';
 import { EvacuationAccess } from '@/modules/evacuation/EvacuationSetupModal';
+import { EvacuationDrill, EvacuationHud, EvacuationResult } from '@/modules/evacuation/EvacuationHud';
+import { useEvacLive } from '@/modules/evacuation/session';
 
 export function RunScreen() {
   const s = useReadable(runStore);
@@ -81,7 +83,9 @@ export function RunScreen() {
   const [manual, setManual] = useState(false);
   const usesGps = runMode !== 'intervals';
   const noGps = usesGps && gpsBlocked(gps.status);
+  const drill = useEvacLive()?.sim ?? false;
   if (s.status === 'running' || s.status === 'paused') return <LiveLayout />;
+  if (drill) return <EvacuationDrill />;
 
   return (
     <Screen title="Correr" aside={<SunButton />}>
@@ -277,16 +281,20 @@ function LiveLayout() {
   const mapInRun = mapSetting && !eco;
   const survival = survSetting && !eco;
   const wake = useWakeLock(survival);
+  // en evacuación manda la persecución: números de carrera compactos (como en intervalos)
+  const evac = useEvacLive();
+  const compact = !!s.intervals || (!!evac && !evac.sim);
 
   return (
     <div className="flex h-full flex-col gap-3 p-3 short:gap-2 short:p-2">
+      <EvacuationHud />
       {s.intervals && <LiveIntervals cfg={s.intervals} />}
       {s.test && (
         <p className="shrink-0 border border-alert py-1 text-center text-[0.625rem] font-bold uppercase tracking-[0.2em] text-alert short:hidden" data-live-test={s.test}>
           Prueba {TEST_SHORT[s.test]} · a fondo · corta sola
         </p>
       )}
-      <LiveRunHud compact={!!s.intervals} />
+      <LiveRunHud compact={compact} />
       <div className="relative min-h-0 flex-1 short:hidden">
         {mapInRun ? (
           <LazyRunMap points={s.points} position={gps.last} live className="h-full" targetPaceS={s.targetPaceS} />
@@ -386,6 +394,7 @@ function Finished() {
   const issues = useReadable(routeIssuesStore);
   return (
     <>
+      <EvacuationResult />
       <RouteWarning />
       <NewRecords list={broken} />
       {savedRec?.test && <TestResultCard run={savedRec} runs={runs} />}
