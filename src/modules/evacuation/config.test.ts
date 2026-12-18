@@ -4,7 +4,7 @@ import { evacStore, parseEvac, resetEvacConfig, setEvacConfig } from './storageA
 
 describe('evacuación: configuración guardada', () => {
   it('sin nada guardado arranca con los valores por defecto', () => {
-    expect(evacStore.get()).toEqual({ config: DEFAULT_EVAC, live: null });
+    expect(evacStore.get()).toEqual({ config: DEFAULT_EVAC, live: null, log: [] });
     expect(DEFAULT_EVAC).toEqual({
       extractionDistanceKm: 3,
       hordeSpeedKmh: 7.5,
@@ -19,10 +19,10 @@ describe('evacuación: configuración guardada', () => {
   it('lo que falta toma el valor por defecto y lo desconocido se descarta (formato viejo o futuro parcial)', () => {
     expect(normalizeEvac({ hordeSpeedKmh: 10, extra: 1 })).toEqual({ ...DEFAULT_EVAC, hordeSpeedKmh: 10 });
     expect(normalizeEvac(undefined)).toEqual(DEFAULT_EVAC);
-    expect(parseEvac({})).toEqual({ config: DEFAULT_EVAC, live: null });
+    expect(parseEvac({})).toEqual({ config: DEFAULT_EVAC, live: null, log: [] });
     // formato de C2 0.0.100 (sin «live»): se lee igual
-    expect(parseEvac({ config: { noRadarMode: true }, stats: [] })).toEqual({ config: { ...DEFAULT_EVAC, noRadarMode: true }, live: null });
-    expect(parseEvac({ config: {}, live: { phase: 'ROTO' } })).toEqual({ config: DEFAULT_EVAC, live: null });
+    expect(parseEvac({ config: { noRadarMode: true }, stats: [] })).toEqual({ config: { ...DEFAULT_EVAC, noRadarMode: true }, live: null, log: [] });
+    expect(parseEvac({ config: {}, live: { phase: 'ROTO' } })).toEqual({ config: DEFAULT_EVAC, live: null, log: [] });
     // formato de C2 0.0.102 (sin «ambience»): el sonido de la horda arranca prendido; apagado a propósito se respeta
     expect(normalizeEvac({ hordeSpeedKmh: 9 }).ambience).toBe(true);
     expect(normalizeEvac({ ambience: false }).ambience).toBe(false);

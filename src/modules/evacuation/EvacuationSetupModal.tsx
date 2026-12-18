@@ -10,6 +10,7 @@ import { caughtStandingS, EXTRACT_KM, extractAtHordeS, HORDE_KMH, hordePaceS, LE
 import { resetEvacConfig, setEvacConfig, useEvacConfig } from './storageAdapter';
 import { startDrill, startEvacuation } from './session';
 import { previewEvacSound } from './audioEngine';
+import { EvacuationTally } from './EvacuationSummary';
 import { useReadable } from '@/core/store/store';
 import { gpsBlocked, gpsStore } from '@/state/gps';
 
@@ -26,6 +27,7 @@ export function EvacuationAccess() {
         Horda a {hordeText(c)} · ventaja {int(c.initialLeadMeters)} m · helicóptero a {dec(c.extractionDistanceKm)} km
       </p>
       {flags && <p className="mt-1 text-[0.625rem] font-bold uppercase tracking-[0.15em] text-active">{flags}</p>}
+      <EvacuationTally />
       <Button tone="ghost" className="mt-3" onClick={() => setOpen(true)} aria-haspopup="dialog">
         Configurar evacuación
       </Button>
@@ -92,8 +94,8 @@ function Setup() {
         Probar sonido (horda a 30 m)
       </Button>
       <p className="text-[0.625rem] font-semibold uppercase leading-relaxed tracking-[0.1em] text-dim">
-        Oleadas y Sin radar entran en juego en el Parche F; la deuda, en el E. La auto-pausa no corre: pausar es pausa táctica y
-        la horda sigue avanzando. Si el teléfono corta el sonido con la pantalla apagada, la vibración sigue avisando; en
+        Oleadas y Sin radar entran en juego en el Parche F. La deuda de una baja es lo que faltaba hasta el helicóptero. La
+        auto-pausa no corre: pausar es pausa táctica y la horda sigue avanzando. Si el teléfono corta el sonido con la pantalla apagada, la vibración sigue avisando; en
         Android sacá la app de la optimización de batería (Ajustes → Apps → DEFICIT//OS → Batería → Sin restricciones).
       </p>
       {noGps && (

@@ -22,7 +22,7 @@ Modo de carrera con una horda detrás y un helicóptero adelante. Entra como mó
 | B | 0.0.101 | Motor puro (`engine.ts`), clamp de dt, filtro GPS, enganche a la carrera, simulacro, lectura mínima | Hecho |
 | C | 0.0.102 | HUD de persecución (`EvacuationHud.tsx`): barra Horda → Vos → Helicóptero, números grandes, tendencia, pulso rojo, bloqueo | Hecho |
 | D | 0.0.103 | Audio (`audioEngine.ts`): latido y horda por cercanía, pista local .mp3/.ogg, voz con cola y pausa mínima de 12 s, vibración | Hecho |
-| E | 0.0.104 | Cierre (`EvacuationSummary.tsx`): extraído o «BAJA EN COMBATE», km reales al historial, deuda opcional | Espera OK |
+| E | 0.0.104 | Cierre (`EvacuationSummary.tsx`): extraído o «BAJA EN COMBATE», km reales al historial, registro, deuda opcional | Hecho |
 | F | 0.0.105 | Extras: oleadas, puntos de control, Carga Pesada, Sin radar, muestras para el post-mortem, panel de prueba | Espera OK |
 
 ## Parche A (C2 0.0.100)
@@ -188,9 +188,49 @@ toque (el navegador lo exige).
 lectura del AudioContext existente), `src/core/audio/haptics.ts` (5 eventos nuevos en el grupo Carrera), `session.ts`
 (llama al audio), la hoja (interruptor, «Probar sonido» y la nota de batería), `config.ts` (campo `ambience`).
 
+## Parche E (C2 0.0.104)
+
+**Pantalla de cierre** (`EvacuationSummary.tsx`), arriba del informe de la carrera (que sigue igual: mapa, parciales,
+kcal, récords):
+
+- «Extracción completada» (verde), «Baja en combate» (rojo) o «Evacuación abortada» (gris), con una línea que dice
+  cómo terminó («La horda te alcanzó a 0,71 km del helicóptero»), la barra final y cuatro datos: recorrido real contra
+  la distancia pedida, tiempo en fuga (del «ya» al final), tu ritmo (verde si le ganaste a la horda) y el de la horda.
+- Si la carrera se guardó: «La carrera ya está en el historial con sus km y kcal reales». Si el filtro la frenó por
+  velocidad de vehículo: espera tu decisión, y si la descartás el resultado tampoco cuenta. Si fue muy corta para el
+  historial, el resultado queda anotado igual.
+- El simulacro termina con el mismo cierre, sin deuda ni historial.
+
+**Historial**: la carrera queda en el historial de siempre, con sus km y kcal reales (eso ya pasaba desde el Parche B).
+Además, en la lista lleva «Evac ✓» (extraído), «Evac ✕» (baja) o «Evac –» (abortada) en lugar de «GPS», y su detalle
+muestra el mismo cierre arriba. En Correr, la tarjeta de evacuación suma el registro: «1 extracción · 1 baja · 16,7 km
+en fuga · 1,3 km de deuda».
+
+**Registro** (`results.ts`): cada evacuación con GPS que termina deja un resultado en `dos:evac` (campo `log`, nuevo y
+opcional: el formato sigue en `v1`; un dato roto se descarta, nunca se inventa deuda; tope de 300). Se anota antes de
+cerrar la carrera y la carrera le pone su id al guardarse. Abortada con «Finalizar»: se anota. Descartada: no. Borrar
+la carrera del historial se lleva su resultado y su deuda (se cuentan solo los de carreras que siguen ahí). Al
+combinar un respaldo, la configuración queda la del teléfono y los resultados se unen sin repetir.
+
+**Deuda si te atrapan** (opcional, apagada de fábrica): una baja en combate anota como deuda lo que faltaba hasta el
+helicóptero, redondeado hacia arriba a 0,1 km (mínimo 0,1). Entra al libro de deuda de la app (`computeDebt`, nuevo
+parámetro opcional `extra`) el mismo día, después de lo que ese día ya pagó: los km de esa carrera siguen pagando lo
+anterior, y desde el día siguiente los km pagan también esta. Genera interés como cualquier deuda. En la tarjeta «KM
+de deuda» aparece como «Baja en combate». La notificación de la baja lo dice.
+
+**Corregido**: descartar la carrera en plena evacuación dejaba la evacuación «abortada» guardada en disco sin informe
+que la mostrara; ahora se borra.
+
+**Tocados**: `src/core/discipline/debt.ts` (castigos del mismo día, tipo `evac`), `src/state/debt.ts`
+(`setExtraDebt`), `src/components/discipline/DebtCard.tsx` (rótulo «Baja en combate»), `src/state/backup.ts` (combinar
+resultados), `src/components/history/RunList.tsx` (etiqueta), `src/components/history/RunDetail.tsx` (cierre arriba),
+`src/screens/run/RunScreen.tsx` (cierre arriba del informe), `session.ts` (anota, enlaza y descarta resultados),
+`storageAdapter.ts` (campo `log`), `ChaseBar.tsx` (la barra, ahora compartida).
+
+## Versión
 
 C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android, (campaña − 1) × 100 + x, la C2 0.0.101
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
 La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
-(0.0.103 → `versionCode` 1103, misma firma): se instala encima como actualización, sin perder datos.
+(0.0.104 → `versionCode` 1104, misma firma): se instala encima como actualización, sin perder datos.

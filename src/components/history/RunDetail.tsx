@@ -24,6 +24,7 @@ import { useStore } from '@/core/storage/persisted';
 import { mottoOf, phrasesStore } from '@/state/phrases';
 import { deleteRun, runsStore } from '@/state/runs';
 import { dec } from '@/core/format/number';
+import { EvacuationRunNote } from '@/modules/evacuation/EvacuationSummary';
 
 /** Carrera pasada: mapa negro con el recorrido, informe y parciales. */
 export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => void }) {
@@ -63,6 +64,7 @@ export function RunDetail({ run, onClose }: { run: RunRecord; onClose: () => voi
           ★ Récord vigente: {held.map((k) => PR_LABEL[k]).join(' · ')}
         </p>
       )}
+      <EvacuationRunNote runId={run.id} />
       <RunSummaryCard sum={recordSummary(run)} />
       {!run.intervals && <RunDebrief run={run} runs={runs} />}
       <RunTagsPicker run={run} />

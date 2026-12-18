@@ -6,6 +6,8 @@ import { fmtDuration, fmtPace } from '@/core/run/format';
 import { useReadable } from '@/core/store/store';
 import { runStore } from '@/state/run';
 import { catchInS, edgeMps, isLive, isOver, leftM, maxGapM, progressM, stalled, type EvacLive, type EvacPhase } from './engine';
+import { ChaseBar } from './ChaseBar';
+import { DrillSummary } from './EvacuationSummary';
 import { closeEvac, endDrill, setDrillKmh, useDrillKmh, useEvacLive } from './session';
 
 /**
@@ -52,33 +54,6 @@ function Metric({ label, value, unit, tone, data }: { label: string; value: stri
         {value}
         <span className="ml-1 text-xs font-bold text-dim">{unit}</span>
       </p>
-    </div>
-  );
-}
-
-/** Horda (rojo) a la izquierda, helicóptero (ámbar) a la derecha y el operador (verde) entre los dos, a escala. */
-function ChaseBar({ l }: { l: EvacLive }) {
-  const gap = Math.max(0, l.gapM);
-  const total = gap + leftM(l);
-  const op = total > 0 ? gap / total : 1;
-  const at = `${(op * 100).toFixed(2)}%`;
-  return (
-    <div className="mt-2 short:mt-1" aria-hidden data-evac-bar={op.toFixed(3)}>
-      <div className="relative h-5 low:h-3">
-        <div className="absolute inset-x-0 top-1/2 border-t-2 border-dashed border-active/50" />
-        <div className="absolute left-0 top-1/2 h-2 -translate-y-1/2 bg-alert/60" style={{ width: at }} />
-        <span className="absolute inset-y-0 left-0 w-1.5 bg-alert" />
-        <span className="absolute inset-y-0 w-2 -translate-x-1/2 border border-void bg-ok" style={{ left: at }} />
-        <span className="absolute inset-y-0 right-0 w-1.5 bg-active" />
-      </div>
-      <div className="relative mt-0.5 flex justify-between text-[0.5625rem] font-bold uppercase tracking-[0.2em] short:hidden">
-        <span className="text-alert">Horda</span>
-        {/* debajo del operador, sin pisar los rótulos de las puntas */}
-        <span className="absolute -translate-x-1/2 text-ok" style={{ left: `${(Math.min(0.6, Math.max(0.26, op)) * 100).toFixed(2)}%` }}>
-          Vos
-        </span>
-        <span className="text-active">Helicóptero</span>
-      </div>
     </div>
   );
 }
@@ -165,13 +140,6 @@ export function EvacuationHud() {
   return <ChaseHud l={l} paused={run.status === 'paused'} />;
 }
 
-/** En el informe de la carrera: cómo terminó la evacuación (la pantalla de cierre completa es el Parche E). */
-export function EvacuationResult() {
-  const l = useEvacLive();
-  if (!l || l.sim || isLive(l)) return null;
-  return <ChaseHud l={l} />;
-}
-
 /** Simulacro: misma física y mismo HUD, sin GPS y sin historial. */
 export function EvacuationDrill() {
   const l = useEvacLive();
@@ -180,7 +148,7 @@ export function EvacuationDrill() {
   return (
     <Screen title="Simulacro">
       <p className="text-xs font-semibold uppercase tracking-[0.1em] text-dim">Evacuación simulada · sin GPS · no suma al historial</p>
-      <ChaseHud l={l} />
+      {isLive(l) ? <ChaseHud l={l} /> : <DrillSummary l={l} />}
       {isLive(l) ? (
         <>
           <Slider label="Tu velocidad simulada" value={kmh} min={0} max={18} step={0.5} display={`${dec(kmh)} km/h · ${fmtPace(kmh > 0 ? 3600 / kmh : null)}/km`} onChange={setDrillKmh} />

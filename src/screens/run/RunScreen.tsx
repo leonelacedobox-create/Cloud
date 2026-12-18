@@ -54,7 +54,8 @@ import { usePainZones } from '@/state/pains';
 import { runBlockedBy } from '@/core/body/pain';
 import { int, pct } from '@/core/format/number';
 import { EvacuationAccess } from '@/modules/evacuation/EvacuationSetupModal';
-import { EvacuationDrill, EvacuationHud, EvacuationResult } from '@/modules/evacuation/EvacuationHud';
+import { EvacuationDrill, EvacuationHud } from '@/modules/evacuation/EvacuationHud';
+import { EvacuationSummary } from '@/modules/evacuation/EvacuationSummary';
 import { useEvacLive } from '@/modules/evacuation/session';
 import { EVAC_ACCURACY_M } from '@/modules/evacuation/engine';
 
@@ -400,7 +401,7 @@ function Finished() {
   const issues = useReadable(routeIssuesStore);
   return (
     <>
-      <EvacuationResult />
+      <EvacuationSummary />
       <RouteWarning />
       <NewRecords list={broken} />
       {savedRec?.test && <TestResultCard run={savedRec} runs={runs} />}

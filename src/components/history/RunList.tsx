@@ -9,6 +9,7 @@ import type { RunRecord } from '@/core/run/record';
 import { fmtDay } from '@/core/time/dates';
 import { dec } from '@/core/format/number';
 import { setTab } from '@/state/ui';
+import { useEvacTags } from '@/modules/evacuation/EvacuationSummary';
 
 /** Filas por página: con cientos de carreras, renderizar todo frena el cambio de pestaña. */
 const PAGE = 25;
@@ -25,6 +26,7 @@ interface Props {
 /** Lista de carreras guardadas, en el orden del filtro, paginada. */
 export function RunList({ runs, onOpen, total = runs.length, onClear }: Props) {
   const unit = useStore(settingsStore).speedUnit;
+  const evac = useEvacTags();
   const [shown, setShown] = useState(PAGE);
   const list = runs.slice(0, shown);
   const rest = Math.max(0, runs.length - shown);
@@ -61,7 +63,9 @@ export function RunList({ runs, onOpen, total = runs.length, onClear }: Props) {
             <button type="button" onClick={() => onOpen?.(r.id)} className="flex w-full items-center gap-3 py-3 text-left active:bg-void">
               <span className="shrink-0 whitespace-nowrap">
                 <span className="block text-[0.6875rem] tracking-[0.05em] text-dim">{fmtDay(r.date).slice(0, 5)}</span>
-                <span className="block text-[0.5625rem] uppercase tracking-[0.2em] text-dim">{r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS'}</span>
+                <span className={`block text-[0.5625rem] uppercase tracking-[0.2em] ${evac.get(r.id)?.tone ?? 'text-dim'}`}>
+                  {evac.get(r.id)?.text ?? (r.source === 'manual' ? 'Manual' : r.intervals ? 'Interv.' : 'GPS')}
+                </span>
               </span>
               <span className="min-w-0 flex-1 whitespace-nowrap text-xl font-bold tabular-nums">
                 {fmtKm(r.distanceM)}

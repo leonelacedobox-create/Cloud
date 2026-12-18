@@ -154,6 +154,91 @@ describe('evacuación con GPS', () => {
   });
 });
 
+describe('cierre (Parche E): resultado, historial y deuda', () => {
+  /** Disciplina mínima para preguntarle la deuda a la app (sin castigos diarios ni mínimo por día). */
+  const debtNow = async () => {
+    const { debtOf } = await import('@/state/debt');
+    const runs = (await import('@/state/runs')).runsStore.get();
+    const d = { ledger: {}, src: { profile: { startDate: '2026-01-01T03:00:00.000Z', startWeight: 90 }, runs, weights: [] } };
+    const { dayKey } = await import('@/core/time/dates');
+    return debtOf(d as never, dayKey());
+  };
+  const clearLog = async () => {
+    const { store } = await mods();
+    store.evacStore.set({ ...store.evacStore.get(), log: [] });
+  };
+
+  it('atrapado con deuda: el resultado queda con su carrera y la deuda entra al libro de la app (un solo «evac»)', async () => {
+    const { session, store, run, runs } = await mods();
+    await clearLog();
+    store.setEvacConfig({ initialLeadMeters: 100, hordeSpeedKmh: 16, extractionDistanceKm: 2, debtOnCaught: true });
+    session.startEvacuation();
+    const pos = { m: 0 };
+    stride(pos, 0, 11);
+    stride(pos, 3, 120);
+    const l = store.evacStore.get().live!;
+    expect(l.phase).toBe('CAUGHT');
+    const id = run.savedRunStore.get();
+    expect(id).not.toBeNull();
+    const log = store.evacStore.get().log;
+    expect(log.length).toBe(1);
+    const r = log[0]!;
+    expect(r).toMatchObject({ outcome: 'CAUGHT', runId: id, at: l.endedAt, goalKm: 2 });
+    // faltaba lo que no corrió hasta los 2 km, redondeado hacia arriba
+    expect(r.debtKm).toBeCloseTo(Math.ceil((2000 - r.km * 1000) / 100) / 10, 6);
+    expect(r.km).toBeGreaterThan(0.18);
+    const debt = await debtNow();
+    expect(debt.events.filter((e) => e.kind === 'evac')).toEqual([{ day: r.day, kind: 'evac', km: r.debtKm }]);
+    expect(debt.debtKm).toBeCloseTo(r.debtKm, 6);
+    // cerrar el informe olvida la evacuación en curso, no el resultado
+    run.discardSession();
+    expect(store.evacStore.get().log.length).toBe(1);
+    // borrar la carrera del historial se lleva también su resultado y su deuda
+    runs.deleteRun(id!);
+    expect((await debtNow()).debtKm).toBe(0);
+  });
+
+  it('extracción: resultado sin deuda; Finalizar a mitad: abortada anotada; descartar la carrera: no se anota', async () => {
+    const { session, store, run } = await mods();
+    await clearLog();
+    store.setEvacConfig({ initialLeadMeters: 300, hordeSpeedKmh: 8, extractionDistanceKm: 1, debtOnCaught: true });
+    session.startEvacuation();
+    const pos = { m: 0 };
+    stride(pos, 0, 11);
+    stride(pos, 5, 210);
+    expect(store.evacStore.get().live?.phase).toBe('EXTRACTED');
+    expect(store.evacStore.get().log.at(-1)).toMatchObject({ outcome: 'EXTRACTED', debtKm: 0, runId: run.savedRunStore.get() });
+    run.discardSession();
+    session.startEvacuation();
+    stride({ m: 0 }, 3, 80);
+    run.finishSession();
+    expect(store.evacStore.get().log.at(-1)).toMatchObject({ outcome: 'ABORTED', debtKm: 0, runId: run.savedRunStore.get() });
+    run.discardSession();
+    const n = store.evacStore.get().log.length;
+    session.startEvacuation();
+    stride({ m: 0 }, 3, 30);
+    run.discardSession();
+    expect(store.evacStore.get().live).toBeNull();
+    expect(store.evacStore.get().log.length).toBe(n);
+  });
+
+  it('ruta frenada por el filtro (vehículo) que se descarta: el resultado y su deuda se van con ella', async () => {
+    const { session, store, run } = await mods();
+    await clearLog();
+    store.setEvacConfig({ initialLeadMeters: 100, hordeSpeedKmh: 16, extractionDistanceKm: 2, debtOnCaught: true });
+    session.startEvacuation();
+    const pos = { m: 0 };
+    stride(pos, 0, 11);
+    stride(pos, 3, 120);
+    expect(store.evacStore.get().log.length).toBe(1);
+    // como lo deja finishSession cuando el filtro frena la ruta: sin guardar y con el problema a la vista
+    run.savedRunStore.set(null);
+    run.routeIssuesStore.set(['vehicle']);
+    run.discardSession();
+    expect(store.evacStore.get().log).toEqual([]);
+  });
+});
+
 describe('simulacro', () => {
   it('sin GPS ni carrera: a 18 km/h se llega a 1 km; nada va al historial; cerrar lo borra del disco', async () => {
     const { session, store, run, runs } = await mods();

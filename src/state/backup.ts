@@ -35,7 +35,7 @@ import { workoutsStore } from './workouts';
 import { caffeineStore } from './caffeine';
 import { painsStore } from './pains';
 import { galleryStore } from './gallery';
-import { evacStore } from '@/modules/evacuation/storageAdapter';
+import { evacStore, mergeEvac, type EvacState } from '@/modules/evacuation/storageAdapter';
 import { thinGallery, type GalleryPhoto } from '@/core/body/gallery';
 import type { PainEntry } from '@/core/body/pain';
 import type { Dose } from '@/core/body/caffeine';
@@ -91,6 +91,7 @@ const MERGERS: Record<string, Merger> = {
   caffeine: (a, b) => mergeById(a as Dose[], b as Dose[], (x, y) => x.ts - y.ts),
   pains: (a, b) => mergeById(a as PainEntry[], b as PainEntry[], (x, y) => x.ts - y.ts),
   // una por día (la más nueva) y el mismo tope que en el teléfono
+  evac: (a, b) => mergeEvac(a as EvacState, b as EvacState),
   gallery: (a, b) => thinGallery(onePerDay(mergeById(a as GalleryPhoto[], b as GalleryPhoto[], (x, y) => x.ts - y.ts))),
 };
 

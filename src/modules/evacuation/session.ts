@@ -2,11 +2,15 @@ import { createStore, useReadable } from '@/core/store/store';
 import { dec, int } from '@/core/format/number';
 import { notify } from '@/state/notify';
 import { finishRoutine, routineStore } from '@/state/routine';
-import { finishSession, runStore, setRunAddon, startSession, type RunAddon } from '@/state/run';
+import { finishSession, routeIssuesStore, runStore, savedRunStore, setRunAddon, startSession, type RunAddon } from '@/state/run';
+import { setExtraDebt } from '@/state/debt';
+import { BLOCKING } from '@/core/run/routeCheck';
+import { dayKey } from '@/core/time/dates';
 import { hideRoutine } from '@/state/sheets';
 import { lockRun } from '@/state/runLock';
 import { abortEvac, evacFilter, isLive, isOver, leftM, progressM, startEvac, stepEvac, type EvacLive } from './engine';
-import { evacStore, saveEvacLive } from './storageAdapter';
+import { dropEvacResult, evacStore, patchEvacResult, putEvacResult, saveEvacLive } from './storageAdapter';
+import { debtByDay, resultOf, visibleResults, type EvacResult } from './results';
 import { beginEvacSound, queueRunLine, resumeEvacSound, updateEvacSound } from './audioEngine';
 
 /**
@@ -64,16 +68,59 @@ function commit(next: EvacLive | null, force = false) {
   if (next && isOver(next) && changed) settle(next);
 }
 
-/** Resuelta: se apaga el reloj; con GPS, la carrera se cierra y se guarda (los km reales van al historial siempre). */
+/**
+ * Resuelta: se apaga el reloj; con GPS se anota el resultado (y la deuda, si corresponde) y la carrera se cierra y se
+ * guarda (los km reales van al historial siempre). Abortada: se anota solo si la carrera se finalizó (descartada, no).
+ */
 function settle(l: EvacLive) {
   disarm();
-  if (l.sim || l.phase === 'ABORTED') return;
+  if (l.sim) return;
+  const end = l.endedAt ?? Date.now();
+  if (l.phase === 'ABORTED') {
+    if (runStore.get().status === 'finished') putEvacResult(resultOf(l, dayKey(new Date(end)), savedRunStore.get()));
+    return;
+  }
+  // antes de cerrar la carrera: la deuda ya está cuando el HUD se redibuja con la carrera nueva
+  const res = resultOf(l, dayKey(new Date(end)));
+  putEvacResult(res);
   const km = dec(progressM(l) / 1000, 2);
+  const debt = res.debtKm > 0 ? ` +${dec(res.debtKm)} km de deuda.` : '';
   if (l.phase === 'EXTRACTED') notify({ log: true, tone: 'ok', title: 'Extracción completada', body: `${km} km reales. La horda quedó a ${int(l.gapM)} m.` });
-  else notify({ log: true, tone: 'alert', title: 'Baja en combate', body: `La horda te alcanzó a ${dec(leftM(l) / 1000, 2)} km del helicóptero. Los km reales quedan en el historial.` });
+  else notify({ log: true, tone: 'alert', title: 'Baja en combate', body: `La horda te alcanzó a ${dec(leftM(l) / 1000, 2)} km del helicóptero. Los km reales quedan en el historial.${debt}` });
   const r = runStore.get();
-  if (r.status === 'running' || r.status === 'paused') finishSession(l.endedAt ?? Date.now());
+  if (r.status === 'running' || r.status === 'paused') finishSession(end);
 }
+
+/** Resultado cuya carrera frenó el filtro (vehículo) y espera «Guardar igual» o descartar. */
+let pendingAt: number | null = null;
+const overReal = () => {
+  const l = liveStore.get();
+  return l && !l.sim && isOver(l) && l.endedAt !== null ? l.endedAt : null;
+};
+
+/** La carrera recién guardada (sola, o con «Guardar igual») le pone su id al resultado. */
+savedRunStore.subscribe(() => {
+  const id = savedRunStore.get();
+  const at = overReal();
+  if (id && at !== null) {
+    patchEvacResult(at, { runId: id });
+    pendingAt = null;
+  }
+});
+routeIssuesStore.subscribe(() => {
+  const at = overReal();
+  if (at !== null && !savedRunStore.get() && routeIssuesStore.get().some((i) => BLOCKING.includes(i))) pendingAt = at;
+});
+
+// Deuda de las bajas en combate, para el libro de deuda de la app: solo de carreras que siguen en el historial (o que
+// no llegaron a guardarse por cortas). Mismo objeto mientras no cambie nada (es la llave del memo de la deuda).
+let debtMemo: { log: readonly EvacResult[]; runs: readonly { id: string }[]; v: Record<string, number> } | null = null;
+setExtraDebt((runs) => {
+  const log = evacStore.get().log;
+  if (debtMemo && debtMemo.log === log && debtMemo.runs === runs) return debtMemo.v;
+  debtMemo = { log, runs, v: debtByDay(visibleResults(log, new Set(runs.map((r) => r.id)))) };
+  return debtMemo.v;
+});
 
 function tick(now = Date.now()) {
   const l = liveStore.get();
@@ -137,8 +184,16 @@ runStore.subscribe(() => {
   const l = liveStore.get();
   if (!l || l.sim) return;
   const s = runStore.get().status;
-  if (isLive(l) && s !== 'running' && s !== 'paused') commit(abortEvac(l, Date.now()));
-  else if (isOver(l) && s === 'idle') commit(null, true);
+  if (isLive(l) && s !== 'running' && s !== 'paused') {
+    commit(abortEvac(l, Date.now()));
+    // descartada (no finalizada): no hay informe que la muestre ni resultado que anotar; no queda nada en disco
+    if (s === 'idle') commit(null, true);
+  } else if (isOver(l) && s === 'idle') {
+    // ruta frenada por el filtro (vehículo) que no se guardó: sin carrera, tampoco cuenta el resultado ni su deuda
+    if (pendingAt !== null) dropEvacResult(pendingAt);
+    pendingAt = null;
+    commit(null, true);
+  }
 });
 
 if (typeof document !== 'undefined') {

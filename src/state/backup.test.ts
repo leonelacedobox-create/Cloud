@@ -169,13 +169,18 @@ describe('add-on evacuación en el respaldo (C2 0.0.100)', async () => {
     expect(plan.entries.find((e) => e.name === 'evac')?.status).toBe('missing');
     expect(plan.warnings.join(' ')).not.toMatch(/desconocidas/);
   });
-  it('un respaldo con «evac» la trae reparada; combinar deja la del teléfono (es una preferencia)', () => {
+  it('un respaldo con «evac» la trae reparada; combinar deja la configuración del teléfono y une los resultados', () => {
     const plan = planImport({ ...base, keys: { profile, evac: { v: 1, data: { config: { hordeSpeedKmh: 11, noRadarMode: true } } } } }, importTargets());
     const e = plan.entries.find((x) => x.name === 'evac');
     expect(e?.status).toBe('ok');
-    expect(e?.value).toEqual({ config: { ...DEFAULT_EVAC, hordeSpeedKmh: 11, noRadarMode: true }, live: null });
-    evacStore.set({ config: DEFAULT_EVAC, live: null });
-    const m = mergedBackup({ ...base, keys: { profile, evac: { v: 1, data: { config: { hordeSpeedKmh: 11 } } } } }, plan);
-    expect(m.backup.keys.evac).toEqual({ v: 1, data: { config: DEFAULT_EVAC, live: null } });
+    expect(e?.value).toEqual({ config: { ...DEFAULT_EVAC, hordeSpeedKmh: 11, noRadarMode: true }, live: null, log: [] });
+    const res = (at: number, outcome: string, debtKm = 0) => ({ at, day: '2026-12-10', runId: `r${at}`, outcome, km: 2, goalKm: 3, hordeKmh: 8, leadM: 300, gapM: 0, fleeMs: 900_000, debtKm });
+    evacStore.set({ config: DEFAULT_EVAC, live: null, log: [res(1, 'EXTRACTED'), res(2, 'CAUGHT', 1)] as never });
+    const inc = { config: { hordeSpeedKmh: 11 }, log: [res(2, 'CAUGHT', 1), res(3, 'CAUGHT', 2)] };
+    const plan2 = planImport({ ...base, keys: { profile, evac: { v: 1, data: inc } } }, importTargets());
+    const m = mergedBackup({ ...base, keys: { profile, evac: { v: 1, data: inc } } }, plan2);
+    const data = (m.backup.keys.evac as { data: { config: unknown; log: { at: number }[] } }).data;
+    expect(data.config).toEqual(DEFAULT_EVAC);
+    expect(data.log.map((r) => r.at)).toEqual([1, 2, 3]);
   });
 });

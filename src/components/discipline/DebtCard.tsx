@@ -6,7 +6,12 @@ import { useDiscipline } from '@/state/ledger';
 import { Tick } from '@/components/ui/Tick';
 import { dec, pct } from '@/core/format/number';
 
-const KIND = { penalty: ['+', 'text-alert', 'Castigo'], payment: ['−', 'text-ok', 'Pagado'], interest: ['+', 'text-alert', 'Interés'] } as const;
+const KIND = {
+  penalty: ['+', 'text-alert', 'Castigo'],
+  payment: ['−', 'text-ok', 'Pagado'],
+  interest: ['+', 'text-alert', 'Interés'],
+  evac: ['+', 'text-alert', 'Baja en combate'],
+} as const;
 
 /** KM de deuda: lo que te pasaste o faltaste, convertido en kilómetros a pagar. */
 export function DebtCard() {
