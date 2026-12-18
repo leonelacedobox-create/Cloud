@@ -5,6 +5,9 @@ function audioCtor(): typeof AudioContext | undefined {
   return window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 }
 
+/** El único AudioContext de la app (null hasta el primer gesto). Lo comparten los pitidos y el ambiente de la evacuación. */
+export const audioContext = (): AudioContext | null => ctx;
+
 /** Debe llamarse en un gesto del usuario (tap) para que iOS/Android permitan audio después. */
 export function unlockAudio(): void {
   try {

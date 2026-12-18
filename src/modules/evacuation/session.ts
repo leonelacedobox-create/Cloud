@@ -7,6 +7,7 @@ import { hideRoutine } from '@/state/sheets';
 import { lockRun } from '@/state/runLock';
 import { abortEvac, evacFilter, isLive, isOver, leftM, progressM, startEvac, stepEvac, type EvacLive } from './engine';
 import { evacStore, saveEvacLive } from './storageAdapter';
+import { beginEvacSound, queueRunLine, resumeEvacSound, updateEvacSound } from './audioEngine';
 
 /**
  * Sesión del Protocolo de Evacuación (C2 0.0.101). Con GPS va enganchada a la carrera normal: mismo GPS, misma
@@ -35,6 +36,8 @@ const ADDON: RunAddon = {
   filter: (f, s) => evacFilter(s.anchor?.t ?? s.resumedAt ?? f.t, f.t),
   noAutoPause: true,
   afterFix: () => tick(),
+  // km, vueltas y señal de la carrera: por la cola de voz de la evacuación (no pisan los avisos de la horda)
+  say: (text) => queueRunLine(text),
 };
 
 function arm() {
@@ -51,6 +54,7 @@ function commit(next: EvacLive | null, force = false) {
   liveStore.set(next);
   const now = Date.now();
   const changed = prev?.phase !== next?.phase;
+  updateEvacSound(prev, next, !!next && !next.sim && runStore.get().status === 'paused', now);
   if (force || changed || now - lastSave >= SAVE_EVERY_MS) {
     saveEvacLive(next);
     lastSave = now;
@@ -94,7 +98,9 @@ export function startEvacuation(now = Date.now()): boolean {
     hideRoutine();
   }
   startSession(now, ADDON);
-  commit(startEvac(evacStore.get().config, now, { sim: false, distanceM: 0 }), true);
+  const live = startEvac(evacStore.get().config, now, { sim: false, distanceM: 0 });
+  beginEvacSound(live, now); // en el mismo toque: el navegador deja sonar el audio y la voz
+  commit(live, true);
   arm();
   return true;
 }
@@ -106,7 +112,9 @@ export function startDrill(now = Date.now()): boolean {
   const cfg = evacStore.get().config;
   drillM = 0;
   drillKmhStore.set(cfg.hordeSpeedKmh);
-  commit(startEvac(cfg, now, { sim: true, distanceM: 0 }), true);
+  const live = startEvac(cfg, now, { sim: true, distanceM: 0 });
+  beginEvacSound(live, now);
+  commit(live, true);
   arm();
   return true;
 }
@@ -156,7 +164,9 @@ export function recoverEvac(now = Date.now()) {
     return;
   }
   const done = progressM(l);
-  liveStore.set({ ...l, lastT: now, lastM: r.distanceM, baseM: l.phase === 'COUNTDOWN' ? r.distanceM : r.distanceM - done });
+  const back = { ...l, lastT: now, lastM: r.distanceM, baseM: l.phase === 'COUNTDOWN' ? r.distanceM : r.distanceM - done };
+  liveStore.set(back);
+  resumeEvacSound(back);
   setRunAddon(ADDON);
   disarm();
   arm();

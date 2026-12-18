@@ -9,6 +9,7 @@ import { fmtDuration, fmtPace } from '@/core/run/format';
 import { caughtStandingS, EXTRACT_KM, extractAtHordeS, HORDE_KMH, hordePaceS, LEAD_M, type EvacConfig } from './config';
 import { resetEvacConfig, setEvacConfig, useEvacConfig } from './storageAdapter';
 import { startDrill, startEvacuation } from './session';
+import { previewEvacSound } from './audioEngine';
 import { useReadable } from '@/core/store/store';
 import { gpsBlocked, gpsStore } from '@/state/gps';
 
@@ -18,7 +19,7 @@ const hordeText = (c: EvacConfig) => `${dec(c.hordeSpeedKmh)} km/h · ${fmtPace(
 export function EvacuationAccess() {
   const c = useEvacConfig();
   const [open, setOpen] = useState(false);
-  const flags = [c.surgeEnabled && 'Oleadas', c.noRadarMode && 'Sin radar', c.debtOnCaught && 'Deuda si caés'].filter(Boolean).join(' · ');
+  const flags = [c.surgeEnabled && 'Oleadas', c.noRadarMode && 'Sin radar', c.debtOnCaught && 'Deuda si caés', !c.ambience && 'Horda muda'].filter(Boolean).join(' · ');
   return (
     <HudFrame label="Protocolo de Evacuación" accent="alert">
       <p className="text-xs font-semibold uppercase tracking-[0.1em] text-ink" data-evac-summary>
@@ -85,10 +86,15 @@ function Setup() {
         <Toggle label="Oleadas" hint="La horda acelera por tramos sin aviso" on={c.surgeEnabled} onChange={(v) => setEvacConfig({ surgeEnabled: v })} />
         <Toggle label="Sin radar" hint="El HUD oculta la distancia exacta: solo voz y sonido" on={c.noRadarMode} onChange={(v) => setEvacConfig({ noRadarMode: v })} />
         <Toggle label="Deuda si te atrapan" hint="Baja en combate anota km de deuda (los km reales cuentan igual)" on={c.debtOnCaught} onChange={(v) => setEvacConfig({ debtOnCaught: v })} />
+        <Toggle label="Sonido de la horda" hint="Latido y horda que se acercan; la voz sigue «Voz» de Correr" on={c.ambience} onChange={(v) => setEvacConfig({ ambience: v })} />
       </div>
+      <Button tone="ghost" onClick={previewEvacSound}>
+        Probar sonido (horda a 30 m)
+      </Button>
       <p className="text-[0.625rem] font-semibold uppercase leading-relaxed tracking-[0.1em] text-dim">
         Oleadas y Sin radar entran en juego en el Parche F; la deuda, en el E. La auto-pausa no corre: pausar es pausa táctica y
-        la horda sigue avanzando.
+        la horda sigue avanzando. Si el teléfono corta el sonido con la pantalla apagada, la vibración sigue avisando; en
+        Android sacá la app de la optimización de batería (Ajustes → Apps → DEFICIT//OS → Batería → Sin restricciones).
       </p>
       {noGps && (
         <p id="evac-no-gps" className="border-l-4 border-alert bg-void p-3 text-xs font-semibold uppercase tracking-[0.1em] text-alert">

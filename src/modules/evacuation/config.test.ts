@@ -12,6 +12,7 @@ describe('evacuación: configuración guardada', () => {
       surgeEnabled: false,
       noRadarMode: false,
       debtOnCaught: false,
+      ambience: true,
     });
   });
 
@@ -22,6 +23,9 @@ describe('evacuación: configuración guardada', () => {
     // formato de C2 0.0.100 (sin «live»): se lee igual
     expect(parseEvac({ config: { noRadarMode: true }, stats: [] })).toEqual({ config: { ...DEFAULT_EVAC, noRadarMode: true }, live: null });
     expect(parseEvac({ config: {}, live: { phase: 'ROTO' } })).toEqual({ config: DEFAULT_EVAC, live: null });
+    // formato de C2 0.0.102 (sin «ambience»): el sonido de la horda arranca prendido; apagado a propósito se respeta
+    expect(normalizeEvac({ hordeSpeedKmh: 9 }).ambience).toBe(true);
+    expect(normalizeEvac({ ambience: false }).ambience).toBe(false);
   });
 
   it('números rotos vuelven al defecto; fuera de rango se recortan; se redondea al paso', () => {
@@ -36,7 +40,7 @@ describe('evacuación: configuración guardada', () => {
       extractionDistanceKm: 4.5,
       initialLeadMeters: 350,
     });
-    expect(normalizeEvac({ surgeEnabled: 'sí', debtOnCaught: 1 })).toEqual(DEFAULT_EVAC);
+    expect(normalizeEvac({ surgeEnabled: 'sí', debtOnCaught: 1, ambience: 'no' })).toEqual(DEFAULT_EVAC);
   });
 
   it('dato que no es objeto: dañado (el respaldo lo marca, no lo pisa callado)', () => {

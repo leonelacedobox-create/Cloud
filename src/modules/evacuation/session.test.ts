@@ -1,6 +1,10 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_EVAC } from './config';
 
+/** Lo que dice la voz de la app (en el APK, el TextToSpeech de Android). */
+const spoken: [number, string][] = [];
+vi.mock('@/core/audio/speech', async (orig) => ({ ...(await orig<typeof import('@/core/audio/speech')>()), say: (t: string) => spoken.push([Date.now(), t]) }));
+
 /**
  * Integración: GPS simulado → la misma lectura de la carrera normal (un solo watchPosition) → motor → cierre solo.
  * Los módulos se importan después de armar navigator/document (la sesión se engancha a la app al cargarse).
@@ -79,6 +83,23 @@ describe('evacuación con GPS', () => {
     const saved = runs.runsStore.get().find((x) => x.id === run.savedRunStore.get());
     expect(saved?.distanceM).toBeCloseTo(r.distanceM, 6);
     settings.setSetting('autoPause', false);
+  });
+
+  it('el km de la carrera pasa por la cola de voz de la evacuación: espera su turno y no pisa un aviso', async () => {
+    const { session, store, run } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 3 });
+    spoken.length = 0;
+    session.startEvacuation();
+    const pos = { m: 0 };
+    stride(pos, 0, 11);
+    stride(pos, 5, 210); // 5 m/s: el km 1 cae a los ~200 s de la largada
+    expect(run.runStore.get().distanceM).toBeGreaterThan(1000);
+    const texts = spoken.map((x) => x[1]);
+    expect(texts[0]).toMatch(/^Protocolo de evacuación\./);
+    expect(texts[1]).toBe('¡Ya! Corré.');
+    expect(texts.some((t) => t.startsWith('Kilómetro 1.'))).toBe(true);
+    // entre dos frases que no son urgentes, 12 s como mínimo (la largada y el final sí cortan)
+    for (let i = 2; i < spoken.length; i++) expect(spoken[i]![0] - spoken[i - 1]![0]).toBeGreaterThanOrEqual(12_000);
   });
 
   it('filtro: precisión de 33 m entra (35 m en evacuación); 40 m afuera', async () => {

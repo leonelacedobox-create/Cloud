@@ -190,8 +190,12 @@ export interface RunAddon {
   /** la auto-pausa de Ajustes no corre (la horda no espera) */
   noAutoPause: boolean;
   afterFix: () => void;
+  /** las frases de la carrera (km, vuelta, señal) pasan por la cola de voz del add-on en vez de pisar sus avisos */
+  say?: (text: string) => void;
 }
 let addon: RunAddon | null = null;
+/** Voz de la carrera: con add-on, por su cola; sin add-on, directo (igual que siempre). */
+const speak = (text: string) => (addon?.say ? addon.say(text) : say(text));
 /** Para volver a enganchar el add-on a una carrera recuperada tras un cierre. */
 export const setRunAddon = (a: RunAddon | null) => {
   addon = a;
@@ -230,7 +234,7 @@ function announceKm(s: RunState) {
   const mark = s.goal?.type === 'distance' ? kmMark(s.goal.value, last.km) : null;
   if (st.voice) {
     const ph = phrasesStore.get();
-    say(kmAnnouncement(last, prevAvg, { slow: poolFor(ph, 'slow'), fast: poolFor(ph, 'fast') }) + (mark !== null ? ` ${markPhrase(mark)}` : ''));
+    speak(kmAnnouncement(last, prevAvg, { slow: poolFor(ph, 'slow'), fast: poolFor(ph, 'fast') }) + (mark !== null ? ` ${markPhrase(mark)}` : ''));
   }
 }
 
@@ -263,9 +267,9 @@ function checkSignal(now = Date.now()): 'lost' | 'back' | null {
   const st = settingsStore.get();
   if (r.event === 'lost') {
     buzz('gpsLost');
-    if (st.voice) say(g.status === 'denied' ? 'Permiso de ubicación quitado. La distancia no suma.' : g.status === 'unavailable' ? 'Ubicación del teléfono apagada. La distancia no suma.' : 'Señal GPS perdida. La distancia no suma.');
+    if (st.voice) speak(g.status === 'denied' ? 'Permiso de ubicación quitado. La distancia no suma.' : g.status === 'unavailable' ? 'Ubicación del teléfono apagada. La distancia no suma.' : 'Señal GPS perdida. La distancia no suma.');
     else if (st.beep) beep(440, 400, 2);
-  } else if (st.voice) say('Señal recuperada.');
+  } else if (st.voice) speak('Señal recuperada.');
   return r.event;
 }
 
@@ -357,7 +361,7 @@ export function lapSession(now = Date.now()): boolean {
   const st = settingsStore.get();
   if (st.beep) beep(1175, 90, 1);
   buzz('lap');
-  if (st.voice) say(lapAnnouncement(row.n, row.ms, row.paceS));
+  if (st.voice) speak(lapAnnouncement(row.n, row.ms, row.paceS));
   return true;
 }
 

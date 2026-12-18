@@ -28,6 +28,8 @@ export interface EvacConfig {
   noRadarMode: boolean;
   /** si te atrapan, se anota deuda de km (los km reales cuentan igual) */
   debtOnCaught: boolean;
+  /** sonido de la horda: latido y horda sintetizada (o la pista local); la voz sigue «Voz» de la carrera (C2 0.0.103) */
+  ambience: boolean;
 }
 
 export const DEFAULT_EVAC: EvacConfig = {
@@ -37,6 +39,7 @@ export const DEFAULT_EVAC: EvacConfig = {
   surgeEnabled: false,
   noRadarMode: false,
   debtOnCaught: false,
+  ambience: true,
 };
 
 /** Número dentro del rango y en su paso; cualquier otra cosa vuelve al valor por defecto. */
@@ -59,6 +62,7 @@ export function normalizeEvac(d: unknown): EvacConfig {
     surgeEnabled: flag(c.surgeEnabled, DEFAULT_EVAC.surgeEnabled),
     noRadarMode: flag(c.noRadarMode, DEFAULT_EVAC.noRadarMode),
     debtOnCaught: flag(c.debtOnCaught, DEFAULT_EVAC.debtOnCaught),
+    ambience: flag(c.ambience, DEFAULT_EVAC.ambience),
   };
 }
 

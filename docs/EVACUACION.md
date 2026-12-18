@@ -21,7 +21,7 @@ Modo de carrera con una horda detrás y un helicóptero adelante. Entra como mó
 | A | 0.0.100 | Inspección, plan, almacén `dos:evac` con defaults y acceso desde Correr | Hecho |
 | B | 0.0.101 | Motor puro (`engine.ts`), clamp de dt, filtro GPS, enganche a la carrera, simulacro, lectura mínima | Hecho |
 | C | 0.0.102 | HUD de persecución (`EvacuationHud.tsx`): barra Horda → Vos → Helicóptero, números grandes, tendencia, pulso rojo, bloqueo | Hecho |
-| D | 0.0.103 | Audio (`audioEngine.ts`): pulso de cercanía, pista local .mp3/.ogg, voz con cola y pausa mínima de 12 s | Espera OK |
+| D | 0.0.103 | Audio (`audioEngine.ts`): latido y horda por cercanía, pista local .mp3/.ogg, voz con cola y pausa mínima de 12 s, vibración | Hecho |
 | E | 0.0.104 | Cierre (`EvacuationSummary.tsx`): extraído o «BAJA EN COMBATE», km reales al historial, deuda opcional | Espera OK |
 | F | 0.0.105 | Extras: oleadas, puntos de control, Carga Pesada, Sin radar, muestras para el post-mortem, panel de prueba | Espera OK |
 
@@ -134,10 +134,63 @@ margen se consume de verdad. Prueba nueva: «más lento que la horda con lectura
 plegado en pantallas bajas; sin ellas, igual que antes), `src/screens/run/RunScreen.tsx` (pasa las props y vuelve
 arriba al entrar), `src/styles/index.css` (animación `evac-pulse`).
 
-## Versión
+## Parche D (C2 0.0.103)
+
+**Voz** (la de la app: `say()`, que en el APK es el TextToSpeech de Android). Todo pasa por una cola
+(`callouts.ts`, `createVoiceQueue`) con **12 s como mínimo entre dos frases**; lo más urgente sale primero y lo que
+venció esperando turno no se dice.
+
+| Cuándo | Qué dice | Turno |
+|---|---|---|
+| Al tocar «Iniciar» (o «Simulacro») | «Protocolo de evacuación. Horda a 300 metros, a 7,5 kilómetros por hora. Helicóptero a 3 kilómetros. Guardá el teléfono.» | Ya (corta) |
+| El «ya» | «¡Ya! Corré.» | Ya |
+| La horda cruza 100 / 50 / 25 / 10 m | «Horda a 100 metros. Apretá el paso.» … «¡Horda a 10 metros! ¡Ahora o nunca!» | Cola, primero |
+| Frenado 4 s seguidos (desde 8 s después del «ya») | «Frenaste. La horda no espera.» | Cola |
+| Pausa táctica | «Pausa táctica. La horda no espera.» | Cola |
+| Km, vuelta y señal GPS de la carrera | Lo de siempre | Cola, última |
+| Extracción / atrapado / abortada | «Extracción completada. 3,01 kilómetros reales…» / «Baja en combate…» / «Evacuación abortada…» | Ya |
+
+- Un umbral se dice una vez al cruzarlo hacia abajo; si la ventaja salta de 120 a 40 m se dice solo «50». Se rearma
+  cuando la ventaja vuelve a abrirse 10 m o 30 % por encima (el ruido del GPS no lo repite).
+- Si dos avisos de la horda caen dentro de los 12 s, se dice el más fresco (el 100 queda reemplazado por el 50).
+- Los km, las vueltas y el aviso de señal de la carrera van por la misma cola (enganche `say` de `RunAddon` en
+  `src/state/run.ts`; sin evacuación, la carrera habla igual que antes).
+- Con «Voz» apagada en Correr no se dice nada; la vibración y el sonido siguen.
+
+**Sonido** (`audioEngine.ts`), en el AudioContext único de la app (el de los pitidos: `audioContext()` en
+`src/core/audio/beep.ts`), que se destraba en el mismo toque de «Iniciar»:
+
+- Horda: ruido grave en bucle y un gruñido de dos sierras desafinadas, por un pasa-bajos que se abre a medida que
+  se acerca (160 Hz a 250 m, 1760 Hz encima) y un volumen que sube (se oye desde 250 m, muy suave). Respira con un
+  trémolo lento.
+- Latido: bajo 120 m, de 64 a 150 latidos por minuto; más fuerte cuanto más cerca.
+- La voz baja el ambiente mientras habla. Cuenta regresiva: pitidos en 3, 2, 1 y uno agudo en el «ya» (siguen
+  «Pitidos» de Correr).
+- Final: atrapado, la horda se abalanza y se apaga en 3 s con un zumbido que cae; extracción, se apaga en 1,5 s con
+  el arpegio de logro.
+- Medido en Chromium con un analizador en la salida: RMS 0,005 con la horda a 150 m, ~0,1 encima, picos hasta 0,79
+  (sin saturar), silencio total al terminar.
+- Pista local: si existe `src/modules/evacuation/sounds/horda.ogg` (o `.mp3`), reemplaza a la horda sintetizada con
+  el mismo filtro y volumen (ver el README de esa carpeta). De fábrica no hay ninguna.
+- «Sonido de la horda» (nuevo en la hoja, prendido por defecto; campo `ambience` en `dos:evac`, sigue en `v1`) apaga
+  latido y horda. «Probar sonido» toca 4 s de horda a 30 m, dice un aviso y vibra.
+
+**Vibración** (patrones de Ajustes → Patrones de vibración, grupo Carrera; siguen «Vibración en carrera» y la
+intensidad; `buzz` ya va en try/catch): largada (martillo), la horda se acerca (triple), crítico (pulso), atrapado
+(sirena), extracción (victoria). Distintos entre sí y de los de km, vuelta y señal.
+
+**Pantalla apagada**: si el ambiente no suena (apagado, o el sistema cortó el audio), en crítico la vibración se repite
+cada 8 s. Si el sistema cortó el audio con la app oculta, al volver avisa una vez cómo sacar la app de la
+optimización de batería. Tras un cierre de la app la evacuación vuelve sin briefing; el ambiente vuelve con el primer
+toque (el navegador lo exige).
+
+**Tocados**: `src/state/run.ts` (enganche `say` opcional del add-on), `src/core/audio/beep.ts` (`audioContext()`,
+lectura del AudioContext existente), `src/core/audio/haptics.ts` (5 eventos nuevos en el grupo Carrera), `session.ts`
+(llama al audio), la hoja (interruptor, «Probar sonido» y la nota de batería), `config.ts` (campo `ambience`).
+
 
 C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android, (campaña − 1) × 100 + x, la C2 0.0.101
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
 La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
-(0.0.102 → `versionCode` 1102, misma firma): se instala encima como actualización, sin perder datos.
+(0.0.103 → `versionCode` 1103, misma firma): se instala encima como actualización, sin perder datos.
