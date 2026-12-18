@@ -103,5 +103,5 @@ la lectura de la evacuación queda arriba, cortada. El HUD del Parche C se dise�
 C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android, (campaña − 1) × 100 + x, la C2 0.0.101
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
-La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` pasa a 0.0.100
-(`versionCode` 1100, misma firma): se instala encima de la 0.0.99 como actualización, sin perder datos.
+La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
+(0.0.101 → `versionCode` 1101, misma firma): se instala encima como actualización, sin perder datos.
