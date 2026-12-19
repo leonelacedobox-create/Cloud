@@ -263,7 +263,8 @@ namespace Retaguardia.Headless
 
         private static IndustryOperator FuelOperator(bool refinery)
         {
-            return new IndustryOperator(IndustryOperator.PlanUpTo(refinery ? 22 : 21))
+            // Desde 0.0.23 la partida con refinería levanta también el taller: sin revisiones propias la flota se avería.
+            return new IndustryOperator(IndustryOperator.PlanUpTo(refinery ? 23 : 21))
             {
                 MagazineThreshold = 0.5, SaveForMagazine = true, UseQueues = true, Recycle = true, Palletize = true, Reform = true,
                 FuelReserve = refinery ? 60 : double.NaN,

@@ -27,7 +27,22 @@
       "buildHours": 4,
       "availableAtStart": true,
       "order": 10,
-      "description": "Vehículo ligero de enlace. Rápido y frugal; sin protección."
+      "description": "Vehículo ligero de enlace. Rápido y frugal; sin protección.",
+      "serviceKm": 1200,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 1
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 2
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 1
+        }
+      ]
     },
     {
       "id": "veh.truck6x6",
@@ -54,7 +69,22 @@
       ],
       "buildHours": 12,
       "order": 20,
-      "description": "Columna vertebral del transporte. Gran carga útil; vulnerable sin escolta."
+      "description": "Columna vertebral del transporte. Gran carga útil; vulnerable sin escolta.",
+      "serviceKm": 1500,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 3
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 4
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 2
+        }
+      ]
     },
     {
       "id": "veh.armored",
@@ -85,7 +115,22 @@
       ],
       "buildHours": 30,
       "order": 30,
-      "description": "Caja blindada contra emboscada. Para rutas de riesgo alto."
+      "description": "Caja blindada contra emboscada. Para rutas de riesgo alto.",
+      "serviceKm": 1200,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 5
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 6
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 2
+        }
+      ]
     },
     {
       "id": "veh.tanker",
@@ -112,7 +157,22 @@
       ],
       "buildHours": 16,
       "order": 40,
-      "description": "Transporte de líquidos a granel: combustible y químicos."
+      "description": "Transporte de líquidos a granel: combustible y químicos.",
+      "serviceKm": 1500,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 3
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 4
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 2
+        }
+      ]
     },
     {
       "id": "veh.helo",
@@ -144,7 +204,22 @@
       ],
       "buildHours": 72,
       "order": 50,
-      "description": "Puente aéreo. Ignora bloqueos terrestres; consumo y desgaste muy elevados."
+      "description": "Puente aéreo. Ignora bloqueos terrestres; consumo y desgaste muy elevados.",
+      "serviceKm": 600,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 12
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 8
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 4
+        }
+      ]
     }
   ]
 }

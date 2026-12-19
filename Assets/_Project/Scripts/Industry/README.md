@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22; taller de fabricación y servicio técnico de grupos y vehículos 0.0.23.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -265,6 +265,40 @@ Transformar materiales en munición y suministros según las recetas del catálo
 - Contadores `ind.fuel.fleet`, `ind.fuel.missed`, `ind.fuel.ration` (telemetría junto con el
   gasóleo quemado). Estado `ind.fuel` (reserva, régimen, AUTO, régimen efectivo, alertas,
   trasvasado, salidas por servicio) y en la huella.
+
+## Taller de fabricación y servicio técnico (`Workshop/`, 0.0.23)
+- **Autorización** `unl.lines.workshop` (refinería de diésel autorizada, 60 repuestos gastados
+  en mantenimiento y 150 000 cartuchos): el taller divisional se traslada al frente y las
+  revisiones de los grupos electrógenos y de los vehículos del parque móvil pasan a Base
+  Central. Sin autorización no se cuenta uso ni se exige material.
+- **Taller de fabricación** (`line.workshop`, estación `Workshop`, 8 kW): MECANIZADO DE
+  REPUESTOS (8 chatarra + 1,2 latón → 2 repuestos en 16 min), RECTIFICADO DE RODAMIENTOS
+  (3 + 0,3 → 6 `cmp.bearing` en 12 min), KITS DE FILTROS (2 chatarra + 1 químicos → 2
+  `cmp.filter` en 15 min) y, tras la reforma de nivel 25 de la PLANTA DE MECANIZADO, REPUESTOS
+  FORJADOS (11 + 1,2 → 3). Rodamientos y filtros solo salen del taller.
+- **Fichas** (`ServiceState`, `ServiceRecord`): una por grupo construible (se da de alta al
+  construirlo, clave del grupo) y una por servicio de flota (vehículo asignado). Intervalo y
+  material en catálogo: `power.json` (`serviceHours`, `serviceMinutes`, `serviceCost`: GE 120 h,
+  30 min, 1 REP + 2 ROD + 1 FLT; GP 150 h, 45 min, el doble) y `vehicles.json` (`serviceKm`,
+  `serviceCost`: 4x4 1200 km, 6x6 1500 km).
+- **Uso**: `ServiceSystem` (Production, orden 7: tras la red y el combustible, antes de plantas
+  y líneas) suma horas de marcha a los grupos que han entregado potencia en el ciclo; los
+  kilómetros los anota `FuelState.Dispatch` en cada salida (`ServiceSystem.Drive`).
+- **Estados**: EN SERVICIO, REVISIÓN PRÓXIMA (90 % del intervalo), REVISIÓN VENCIDA (100 %:
+  consumo de gasóleo ×1,15 en grupos y ×1,2 en vehículos, parte PRIORITARIO), AVERIADO (150 %:
+  parte URGENTE; el grupo sale de la red y el vehículo no sale, cancelando su servicio) y EN
+  REVISIÓN (parada en taller del grupo; los vehículos se revisan entre salidas). Una reparación
+  tras avería cuesta el doble de material y de parada.
+- **Programación AUTO** (por defecto, `SetServiceAutoCommand`): el jefe de taller abre la
+  revisión de cada activo al 90 % si el material está en almacén (si falta, un parte por ciclo de
+  revisión), con un solo grupo en revisión ordinaria a la vez; las reparaciones no esperan
+  turno. `ServiceAssetCommand` ordena una revisión o reparación fuera de programación.
+- **Red**: `ServiceState.Apply` deja en cada `Generator` `OutOfService` y `FuelFactor`;
+  `PowerSystem` no cuenta los grupos parados (`Runnable`) y multiplica su consumo por el factor.
+  `OnRestoreCompleted` reenlaza fichas y grupos al cargar partida.
+- Contadores `ind.service.orders`, `ind.service.done`, `ind.service.overdue`,
+  `ind.service.breakdowns`. Estado `ind.service` (AUTO, totales y por ficha: uso, uso total,
+  revisiones, averías, minutos de taller, reparación, avería y partes emitidos) y en la huella.
 
 ## Telemetría de producción (`Telemetry/`)
 - `ProductionTelemetrySystem` (fase Reporting, orden 20) toma una muestra por minuto de

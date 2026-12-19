@@ -113,6 +113,14 @@ namespace Retaguardia.Data.Definitions
 
         public bool AvailableAtStart { get; internal set; }
 
+        /// <summary>Kilómetros entre revisiones de taller (0 = sin revisión obligatoria).</summary>
+        public double ServiceKm { get; internal set; }
+
+        /// <summary>Material consumido en cada revisión (repuestos, rodamientos, filtros).</summary>
+        public ItemBundle ServiceCost { get; internal set; }
+
+        public bool NeedsService => ServiceKm > 0;
+
         public int Order { get; internal set; }
 
         public string Description { get; internal set; }

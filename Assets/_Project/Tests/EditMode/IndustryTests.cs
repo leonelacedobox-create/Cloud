@@ -71,7 +71,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(Scrap, _manual.Stations[0].Id, "Orden del catálogo.");
             Assert.IsTrue(Station(Scrap).Unlocked);
             Assert.IsFalse(Station(Press556).Unlocked, "El calibre de fusil requiere autorización.");
-            StringAssert.Contains("64 RECETAS", GameCatalog.LoadDefault().Summary());
+            StringAssert.Contains("68 RECETAS", GameCatalog.LoadDefault().Summary());
         }
 
         [Test]

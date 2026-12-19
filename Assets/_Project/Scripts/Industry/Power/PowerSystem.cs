@@ -76,10 +76,10 @@ namespace Retaguardia.Industry.Power
                     continue;
                 }
 
-                if (!g.Enabled) continue;
+                if (!g.Runnable) continue;
                 anyGenerator = true;
                 enabledKw += g.Definition.CapacityKw;
-                litersPerHourAtFull += g.Definition.CapacityKw * g.Definition.FuelPerKwh;
+                litersPerHourAtFull += g.Definition.CapacityKw * g.Definition.FuelPerKwh * g.FuelFactor;
                 if (fuelAvailable) generatorKw += g.Definition.CapacityKw;
             }
 
@@ -316,7 +316,7 @@ namespace Retaguardia.Industry.Power
                 {
                     g.OutputKw = fixedKw > 0 ? fixedServed * g.CapacityKw / fixedKw : 0;
                 }
-                else if (g.Enabled && generatorKw > 0)
+                else if (g.Runnable && generatorKw > 0)
                 {
                     g.OutputKw = genLoad * g.CapacityKw / generatorKw;
                 }
@@ -326,7 +326,7 @@ namespace Retaguardia.Industry.Power
                 }
 
                 g.EnergyKwh += g.OutputKw * hours;
-                double liters = g.OutputKw * hours * g.Definition.FuelPerKwh * factor;
+                double liters = g.OutputKw * hours * g.Definition.FuelPerKwh * factor * g.FuelFactor;
                 g.FuelUsed += liters;
                 burned += liters;
             }

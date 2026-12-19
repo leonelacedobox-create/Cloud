@@ -656,6 +656,130 @@
       ]
     },
     {
+      "id": "plant.workshop",
+      "name": "PLANTA DE MECANIZADO",
+      "line": "line.workshop",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 47,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "BANCADA DE RECTIFICADO",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.workshop.speed",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Rectificadora de bancada para pistas y ejes. Cadencia +10 %."
+        },
+        {
+          "level": 25,
+          "name": "PRENSA DE FORJA",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            }
+          ],
+          "recipes": [
+            "rec.auto.parts.forged"
+          ],
+          "description": "Prensa de estampación en caliente recuperada de la zona industrial. Autoriza los repuestos forjados."
+        },
+        {
+          "level": 50,
+          "name": "CONTROL DIMENSIONAL",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.workshop.yield",
+              "kind": "Percent",
+              "value": 0.1
+            },
+            {
+              "stat": "ind.workshop.wear",
+              "kind": "Multiply",
+              "value": 0.8
+            }
+          ],
+          "description": "Mármol de medición y calibres patrón: menos piezas rechazadas. Rendimiento +10 %, desgaste −20 %."
+        },
+        {
+          "level": 100,
+          "name": "SEGUNDA NAVE DE MECANIZADO",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.workshop.machines",
+              "kind": "Add",
+              "value": 2
+            },
+            {
+              "stat": "ind.workshop.speed",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Segunda nave con tornos paralelos. Dos plazas de máquina más y cadencia +10 %."
+        }
+      ]
+    },
+    {
       "id": "plant.heavy",
       "name": "PLANTA DE CALIBRE PESADO",
       "line": "line.heavy",

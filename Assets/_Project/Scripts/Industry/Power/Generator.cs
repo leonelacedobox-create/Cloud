@@ -42,6 +42,15 @@ namespace Retaguardia.Industry.Power
         /// <summary>Gasóleo quemado en toda la campaña (L).</summary>
         public double FuelUsed { get; internal set; }
 
+        /// <summary>Parado en taller por revisión o avería (0.0.23). Derivado del servicio técnico.</summary>
+        public bool OutOfService { get; internal set; }
+
+        /// <summary>Multiplicador de consumo por revisión vencida (0.0.23). Derivado del servicio técnico.</summary>
+        public double FuelFactor { get; internal set; } = 1;
+
+        /// <summary>En marcha si hay demanda: en servicio por orden del mando y no parado en taller.</summary>
+        public bool Runnable => Enabled && !OutOfService;
+
         /// <summary>Fracción de su capacidad que entrega.</summary>
         public double LoadFraction => CapacityKw > 0 ? OutputKw / CapacityKw : 0;
 

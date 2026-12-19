@@ -10,6 +10,7 @@ using Retaguardia.Economy;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
+using Retaguardia.Industry.Workshop;
 
 namespace Retaguardia.Presentation
 {
@@ -96,6 +97,8 @@ namespace Retaguardia.Presentation
 
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
+            ServiceState service;
+            game.Context.Services.TryGet(out service);
             bool gridUnlocked = unlocks != null && unlocks.IsUnlocked(PowerGridState.GridUnlock);
             Visible = lines.Lines.Count > 0 || gridUnlocked;
             ItemCatalog items = economy.Catalog;
@@ -146,7 +149,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < grid.Generators.Count; i++)
             {
                 if (i == _sources.Count) _sources.Add(new GeneratorCard());
-                Bind(_sources[i], grid.Generators[i], grid);
+                Bind(_sources[i], grid.Generators[i], grid, service);
             }
 
             if (_sources.Count > grid.Generators.Count) _sources.RemoveRange(grid.Generators.Count, _sources.Count - grid.Generators.Count);
@@ -175,23 +178,33 @@ namespace Retaguardia.Presentation
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
         }
 
-        private static void Bind(GeneratorCard c, Generator g, PowerGridState grid)
+        private static void Bind(GeneratorCard c, Generator g, PowerGridState grid, ServiceState service)
         {
-            double fuelPerHour = g.OutputKw * g.Definition.FuelPerKwh;
+            double fuelPerHour = g.OutputKw * g.Definition.FuelPerKwh * g.FuelFactor;
             c.Key = g.Key;
             c.Callsign = g.Callsign;
             c.Name = g.Definition.Name;
             c.Fixed = g.Fixed;
             c.Enabled = g.Enabled;
-            c.Starved = !g.Fixed && g.Enabled && grid.FuelOut;
+            c.Starved = !g.Fixed && g.Runnable && grid.FuelOut;
             c.Load = g.LoadFraction;
             c.LoadText = PowerSystem.Kw(g.CapacityKw) + " · CARGA " + PowerSystem.Kw(g.OutputKw) + " (" + NumberFormatter.FormatPercent(g.LoadFraction) + ")"
                 + (g.Definition.UsesFuel ? " · " + fuelPerHour.ToString("0.0", CultureInfo.InvariantCulture) + " L/H NOMINALES" : string.Empty)
                 + " · ENTREGADO " + NumberFormatter.Format(g.EnergyKwh) + " KWH";
             c.StatusText = g.Fixed ? (g.CapacityKw < g.Definition.CapacityKw - 1e-9 ? "ACOMETIDA FIJA · SUBESTACIÓN SATURADA: CUPO DE " + PowerSystem.Kw(g.CapacityKw) + " DE " + PowerSystem.Kw(g.Definition.CapacityKw) : "ACOMETIDA FIJA · SIN COMBUSTIBLE")
                 : !g.Enabled ? "PARADO POR ORDEN DEL MANDO"
+                : g.OutOfService ? Workshop(g, service)
                 : c.Starved ? "PARADO: SIN GASÓLEO"
                 : g.OutputKw > 1e-9 ? "EN CARGA" : "EN VACÍO · RESERVA";
+        }
+
+        /// <summary>Grupo parado en taller (0.0.23): revisión en curso o avería por falta de revisión.</summary>
+        private static string Workshop(Generator g, ServiceState service)
+        {
+            ServiceRecord r = service != null ? service.Find(g.Key) : null;
+            if (r == null) return "PARADO EN TALLER";
+            return r.InService ? (r.Repair ? "EN REPARACIÓN: " : "EN REVISIÓN: ") + ServiceState.Num(Math.Ceiling(r.Remaining - 1e-9)) + " MIN"
+                : "AVERIADO POR FALTA DE REVISIÓN: FUERA DE SERVICIO";
         }
 
         public static BuildGeneratorCommand Build(GameManager game, string typeId)

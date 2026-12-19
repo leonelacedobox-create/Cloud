@@ -73,6 +73,7 @@ namespace Retaguardia.Presentation
                 case "foundry": family = "FUNDICIÓN"; break;
                 case "refinery": family = "REFINERÍA"; break;
                 case "diesel": family = "DIÉSEL"; break;
+                case "workshop": family = "TALLER"; break;
                 case "heavy": family = "CALIBRE PESADO"; break;
                 case "explosives": family = "EXPLOSIVOS"; break;
                 case "recycling": family = "RECICLAJE"; break;

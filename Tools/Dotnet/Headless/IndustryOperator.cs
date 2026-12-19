@@ -382,6 +382,8 @@ namespace Retaguardia.Headless
 
         private const string DieselLine = "line.diesel";
 
+        private const string WorkshopLine = "line.workshop";
+
         /// <summary>El racionamiento autorizado pide gasóleo: régimen distinto de LIBRE o parque por debajo de la mitad.</summary>
         private bool FuelDemand(GameManager game)
         {
@@ -402,7 +404,7 @@ namespace Retaguardia.Headless
             for (int i = 0; i < plants.Plants.Count; i++)
             {
                 PlantRecord r = plants.Plants[i];
-                if (r.Line.Id == DieselLine) continue;
+                if (r.Line.Id == DieselLine || r.Line.Id == WorkshopLine) continue;
                 if (r.InReform || (r.ReformAvailable && Unlocked(game, r.Line.RequiredUnlock))) return true;
             }
 
@@ -680,6 +682,8 @@ namespace Retaguardia.Headless
                 if (!record.ReformAvailable || !Unlocked(game, record.Line.RequiredUnlock)) continue;
                 // La planta de combustibles solo se reforma si el gasóleo escasea: en su tope no es cuello de botella.
                 if (record.Line.Id == DieselLine && !FuelShort(game)) continue;
+                // El taller trabaja a topes de existencias: no es cuello de botella de la producción.
+                if (record.Line.Id == WorkshopLine) continue;
                 if (due == null || record.Hours > due.Hours) due = record;
             }
 
@@ -1019,7 +1023,7 @@ namespace Retaguardia.Headless
             return true;
         }
 
-        /// <summary>Plan de la fase 2 hasta la versión indicada (0.0.11 prensa, cebadora y empaquetadora; 0.0.12 fundición y refinería; 0.0.13 calibre pesado y encintado; 0.0.14 planta de explosivos, cohetes AT y granadas de 81 mm).</summary>
+        /// <summary>Plan de la fase 2 hasta la versión indicada (0.0.11 prensa, cebadora y empaquetadora; 0.0.12 fundición y refinería; 0.0.13 calibre pesado y encintado; 0.0.14 planta de explosivos, cohetes AT y granadas de 81 mm; 0.0.18 reciclaje; 0.0.22 refinería de diésel; 0.0.23 taller de fabricación).</summary>
         public static List<PlannedLine> PlanUpTo(int version)
         {
             // Desde 0.0.14 el polvorín compartido con la planta de explosivos obliga a topar las cajas
@@ -1084,6 +1088,16 @@ namespace Retaguardia.Headless
                 // Refinería de diésel: una línea bombea crudo hasta su tope y otra lo destila a gasóleo.
                 plan.Add(new PlannedLine(DieselLine, "rec.auto.crude.pump", 300) { OnFuelDemand = true });
                 plan.Add(new PlannedLine(DieselLine, "rec.auto.diesel", 340) { OnFuelDemand = true });
+            }
+
+            if (version >= 23)
+            {
+                // Taller de fabricación: cola de rodamientos y filtros con tope y repuestos detrás.
+                plan.Add(new PlannedLine(WorkshopLine, "rec.auto.bearings", 24, "rec.auto.filters", 12)
+                {
+                    Extra = "rec.auto.parts",
+                    ExtraTarget = 20,
+                });
             }
 
             return plan;

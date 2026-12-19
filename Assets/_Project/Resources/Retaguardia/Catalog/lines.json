@@ -216,6 +216,50 @@
       "description": "Estación de bombeo sobre el oleoducto de la zona industrial y columna de destilación atmosférica. La columna necesita 25 min de marcha para alcanzar temperatura de corte."
     },
     {
+      "id": "line.workshop",
+      "name": "TALLER DE FABRICACIÓN",
+      "abbr": "TLR",
+      "station": "Workshop",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 200
+        },
+        {
+          "item": "res.brass",
+          "amount": 25
+        },
+        {
+          "item": "res.parts",
+          "amount": 5
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.brass",
+          "amount": 16
+        }
+      ],
+      "machineGrowth": 1.6,
+      "maxMachines": 6,
+      "maxInstances": 2,
+      "stats": "ind.workshop",
+      "retoolSeconds": 30,
+      "powerKw": 8,
+      "wearPerCycle": 0.003,
+      "breakdownRate": 0.04,
+      "maintenanceParts": 1,
+      "maintenanceSeconds": 12,
+      "defaultRecipe": "rec.auto.parts",
+      "unlock": "unl.lines.workshop",
+      "order": 47,
+      "description": "Nave de mecanizado con tornos, fresadoras y rectificadora recuperados: repuestos para las líneas, rodamientos y filtros para grupos electrógenos y vehículos."
+    },
+    {
       "id": "line.heavy",
       "name": "LÍNEA DE CALIBRE PESADO",
       "abbr": "PES",

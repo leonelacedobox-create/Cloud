@@ -147,7 +147,7 @@ namespace Retaguardia.Industry.Power
             return false;
         }
 
-        /// <summary>Capacidad nominal de todas las fuentes en servicio (con o sin gasóleo).</summary>
+        /// <summary>Capacidad nominal de todas las fuentes en servicio (con o sin gasóleo; sin las paradas en taller).</summary>
         public double InstalledKw
         {
             get
@@ -155,7 +155,7 @@ namespace Retaguardia.Industry.Power
                 double kw = 0;
                 for (int i = 0; i < _generators.Count; i++)
                 {
-                    if (_generators[i].Enabled) kw += _generators[i].CapacityKw;
+                    if (_generators[i].Runnable) kw += _generators[i].CapacityKw;
                 }
 
                 return kw;

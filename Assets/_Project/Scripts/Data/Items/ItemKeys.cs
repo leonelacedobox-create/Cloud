@@ -35,6 +35,12 @@ namespace Retaguardia.Data.Items
         public const string BeltLinks = "cmp.link";
         public const string EmptyPallet = "cmp.pallet";
 
+        /// <summary>Rodamientos del taller de fabricación (0.0.23): revisiones de grupos y vehículos.</summary>
+        public const string Bearings = "cmp.bearing";
+
+        /// <summary>Kits de filtros del taller de fabricación (0.0.23).</summary>
+        public const string Filters = "cmp.filter";
+
         public const string Ammo9 = "ammo.9mm";
         public const string Ammo556 = "ammo.556";
         public const string Ammo762 = "ammo.762";

@@ -224,9 +224,23 @@ namespace Retaguardia.Industry.Fuel
             EconomyState economy = context.Services.Get<EconomyState>();
             ItemId fuel;
             if (!economy.Catalog.TryGet(ItemKeys.Fuel, out fuel)) return true;
-            double need = LitersFor(d.Definition, context.Modifiers);
-            double have = economy.Base.Get(fuel);
+            // Desde 0.0.23 el vehículo pasa revisiones de Base Central: averiado no sale y con la revisión vencida gasta más.
+            Workshop.ServiceState workshop;
+            Workshop.ServiceRecord vehicle = null;
+            if (context.Services.TryGet(out workshop) && Workshop.ServiceState.IsActive(context)) vehicle = workshop.Find(d.Definition.Id);
             Revision++;
+            if (vehicle != null && !vehicle.Available)
+            {
+                d.Missed++;
+                d.LastMissed = true;
+                Missed++;
+                context.Counters.Increment(ProductionCounters.DutiesMissed);
+                context.Log.Priority(LogChannel.Logistics, Callsign, d.Definition.Name + " CANCELADO: " + d.Definition.Vehicle.Name + " AVERIADO, FUERA DE SERVICIO. " + Consequence(service));
+                return false;
+            }
+
+            double need = LitersFor(d.Definition, context.Modifiers) * (vehicle != null ? vehicle.FuelFactor : 1);
+            double have = economy.Base.Get(fuel);
             if (have + 1e-9 < need)
             {
                 d.Missed++;
@@ -245,6 +259,7 @@ namespace Retaguardia.Industry.Fuel
             d.LastMissed = false;
             FleetFuel += need;
             context.Counters.Add(ProductionCounters.FleetFuel, need);
+            if (vehicle != null) Workshop.ServiceSystem.Drive(context, workshop, vehicle, d.Definition.DistanceKm);
             return true;
         }
 

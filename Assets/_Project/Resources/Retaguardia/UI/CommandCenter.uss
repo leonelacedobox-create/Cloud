@@ -1518,6 +1518,140 @@
     -unity-font-style: bold;
 }
 
+/* Industria: taller y servicio técnico (0.0.23) */
+
+.workshop {
+    margin-bottom: 10px;
+}
+
+.workshop--alert {
+    border-color: var(--c-red);
+}
+
+.workshop__stock {
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.workshop__lines,
+.workshop__demand,
+.workshop__summary,
+.workshop__auto-text {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.workshop__demand--deficit {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.workshop__orders {
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 4px 0;
+}
+
+.workshop__auto {
+    font-size: 10px;
+    margin-right: 6px;
+}
+
+.workshop__auto--on {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.workshop__assets {
+    margin: 6px 0 0 0;
+}
+
+.workshop__asset {
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.workshop__asset-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.workshop__asset-callsign {
+    width: 120px;
+    font-size: 11px;
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.workshop__asset-name {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.workshop__bar {
+    position: relative;
+    height: 5px;
+    background-color: var(--c-line);
+    margin: 2px 0;
+}
+
+.workshop__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.workshop__due-mark {
+    position: absolute;
+    left: 66.6%;
+    top: -2px;
+    height: 9px;
+    border-left-width: 2px;
+    border-color: var(--c-amber);
+}
+
+.workshop__asset--due .workshop__fill {
+    background-color: var(--c-amber);
+}
+
+.workshop__asset--alert .workshop__fill {
+    background-color: var(--c-red);
+}
+
+.workshop__asset-usage,
+.workshop__asset-cost {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.workshop__asset-state {
+    font-size: 11px;
+}
+
+.workshop__asset--due .workshop__asset-state,
+.workshop__asset--service .workshop__asset-state {
+    color: var(--c-amber);
+}
+
+.workshop__asset--alert .workshop__asset-state {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
+.workshop__asset-foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.workshop__service {
+    font-size: 10px;
+}
+
 /* Logística: secciones de depósito (0.0.19) */
 
 .facility__resbar {

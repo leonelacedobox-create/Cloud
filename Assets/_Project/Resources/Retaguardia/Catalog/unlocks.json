@@ -245,6 +245,27 @@
       "description": "Refinería de diésel, reserva de flota y régimen de racionamiento de grupos electrógenos."
     },
     {
+      "id": "unl.lines.workshop",
+      "name": "TALLER DE FABRICACIÓN Y SERVICIO TÉCNICO",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.lines.diesel"
+        },
+        {
+          "counter": "ind.parts.used",
+          "atLeast": 60
+        },
+        {
+          "counter": "prod.rounds",
+          "atLeast": 150000
+        }
+      ],
+      "order": 81,
+      "message": "EL TALLER DIVISIONAL SE TRASLADA AL FRENTE: LAS REVISIONES DE GRUPOS ELECTRÓGENOS Y VEHÍCULOS PASAN A CARGO DE BASE CENTRAL. AUTORIZADO EL TALLER DE FABRICACIÓN DE REPUESTOS Y COMPONENTES MECÁNICOS",
+      "description": "Taller de fabricación de repuestos, rodamientos y filtros; revisiones propias de grupos electrógenos y vehículos."
+    },
+    {
       "id": "unl.recycling",
       "name": "PROGRAMA DE RECUPERACIÓN DE VAINAS",
       "kind": "Feature",

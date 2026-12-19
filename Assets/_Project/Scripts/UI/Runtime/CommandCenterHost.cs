@@ -173,6 +173,11 @@ namespace Retaguardia.UI
                 StepReserve = direction => { FuelModel.StepReserve(Game, direction); _nextSlow = 0f; },
                 SetRegime = (regime, auto) => { FuelModel.SetRegime(Game, regime, auto); _nextSlow = 0f; },
             });
+            var workshop = new WorkshopView(_model.Workshop, _hints, new WorkshopActions
+            {
+                Service = key => { WorkshopModel.Service(Game, key); _nextSlow = 0f; },
+                SetAuto = auto => { WorkshopModel.SetAuto(Game, auto); _nextSlow = 0f; },
+            });
             var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _nextSlow = 0f; });
             var plants = new PlantsView(_model.Plants, _hints, id => { PlantsModel.Reform(Game, id); _nextSlow = 0f; });
             var factory = new FactoryFlowView(_model.Factory, _hints, new FlowActions
@@ -183,7 +188,7 @@ namespace Retaguardia.UI
                 Expand = () => { _model.Factory.ExpandSelected(Game); _nextSlow = 0f; },
                 Maintain = () => { _model.Factory.MaintainSelected(Game); _nextSlow = 0f; },
             });
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, fuel, recycling, plants, factory,
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, fuel, workshop, recycling, plants, factory,
                 () => _model.Factory.Shown, ShowFactory);
             var dock = new DockView(
                 _model.Dock,

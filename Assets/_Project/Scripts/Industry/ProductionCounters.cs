@@ -84,5 +84,17 @@ namespace Retaguardia.Industry
 
         /// <summary>Litros del cupo de gasóleo del Alto Mando recibidos (0.0.22).</summary>
         public const string RationLiters = "ind.fuel.ration";
+
+        /// <summary>Revisiones y reparaciones abiertas por el taller (0.0.23).</summary>
+        public const string ServiceOrders = "ind.service.orders";
+
+        /// <summary>Revisiones y reparaciones terminadas.</summary>
+        public const string ServicesDone = "ind.service.done";
+
+        /// <summary>Activos que han llegado a la revisión vencida.</summary>
+        public const string ServiceOverdue = "ind.service.overdue";
+
+        /// <summary>Averías graves por falta de revisión.</summary>
+        public const string ServiceBreakdowns = "ind.service.breakdowns";
     }
 }

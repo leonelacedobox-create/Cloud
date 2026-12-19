@@ -31,7 +31,23 @@
       "maxInstances": 4,
       "unlock": "unl.power.grid",
       "order": 20,
-      "description": "Motor diésel con alternador sobre bancada. Consume 0,3 L por kWh entregado."
+      "description": "Motor diésel con alternador sobre bancada. Consume 0,3 L por kWh entregado.",
+      "serviceHours": 100,
+      "serviceMinutes": 30,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 1
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 2
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 1
+        }
+      ]
     },
     {
       "id": "gen.diesel.150",
@@ -52,7 +68,23 @@
       "maxInstances": 2,
       "unlock": "unl.power.heavy",
       "order": 30,
-      "description": "Grupo de cogeneración recuperado de la zona industrial. Más eficiente: 0,26 L por kWh."
+      "description": "Grupo de cogeneración recuperado de la zona industrial. Más eficiente: 0,26 L por kWh.",
+      "serviceHours": 120,
+      "serviceMinutes": 45,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 2
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 4
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 2
+        }
+      ]
     }
   ]
 }

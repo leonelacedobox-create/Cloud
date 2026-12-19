@@ -322,6 +322,30 @@
       "description": "Armazón de perfil de acero soldado de 1200 × 800 mm, armado en el muelle con chatarra. Se apilan de diez en diez: diez palés vacíos ocupan una posición."
     },
     {
+      "id": "cmp.bearing",
+      "name": "RODAMIENTOS",
+      "abbr": "ROD",
+      "unit": "u",
+      "category": "Component",
+      "storage": "Crate",
+      "massKg": 0.5,
+      "capacity": 300,
+      "order": 175,
+      "description": "Rodamientos de bolas y casquillos rectificados para alternadores, bombas, cajas de cambio y bujes de vehículo."
+    },
+    {
+      "id": "cmp.filter",
+      "name": "KITS DE FILTROS",
+      "abbr": "FLT",
+      "unit": "u",
+      "category": "Component",
+      "storage": "Crate",
+      "massKg": 1.5,
+      "capacity": 120,
+      "order": 176,
+      "description": "Juego de filtros de aceite, gasóleo y aire con juntas para la revisión de un motor diésel."
+    },
+    {
       "id": "ammo.9mm",
       "name": "CARTUCHOS 9MM",
       "abbr": "C09",

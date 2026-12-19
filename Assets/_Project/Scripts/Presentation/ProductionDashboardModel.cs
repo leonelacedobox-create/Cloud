@@ -114,6 +114,14 @@ namespace Retaguardia.Presentation
         /// <summary>Autonomía baja, reserva comprometida, grupos sin gasóleo o servicio de flota en riesgo.</summary>
         public bool FuelAlert { get; private set; }
 
+        private readonly WorkshopModel _workshop = new WorkshopModel();
+
+        /// <summary>"TALLER: 1 EN REVISIÓN · 1 VENCIDA · 0 AVERIADOS · REP 34 · ROD 120 · FLT 18" (0.0.23); vacío antes del taller.</summary>
+        public string WorkshopText { get; private set; } = string.Empty;
+
+        /// <summary>Revisión vencida, avería o revisiones sin material.</summary>
+        public bool WorkshopAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -198,6 +206,9 @@ namespace Retaguardia.Presentation
                 _fuel.Refresh(game);
                 FuelText = _fuel.Visible ? FuelSummary(_fuel) : string.Empty;
                 FuelAlert = _fuel.Visible && _fuel.Alert;
+                _workshop.Refresh(game);
+                WorkshopText = _workshop.DashboardText(stock);
+                WorkshopAlert = WorkshopText.Length > 0 && _workshop.Alert;
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

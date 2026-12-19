@@ -44,7 +44,18 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Autorización a partir de la cual rige <see cref="RestrictedKw"/>.</summary>
         public string RestrictedBy { get; internal set; }
 
+        /// <summary>Horas de marcha entre revisiones de taller (0 = sin revisión obligatoria).</summary>
+        public double ServiceHours { get; internal set; }
+
+        /// <summary>Minutos de campaña fuera de servicio durante la revisión.</summary>
+        public double ServiceMinutes { get; internal set; }
+
+        /// <summary>Material consumido en cada revisión (repuestos, rodamientos, filtros).</summary>
+        public ItemBundle ServiceCost { get; internal set; }
+
         public bool UsesFuel => FuelPerKwh > 0;
+
+        public bool NeedsService => ServiceHours > 0;
 
         public bool HasRestriction => RestrictedBy != null && RestrictedKw > 0;
     }

@@ -30,6 +30,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   que gaste gasóleo, un viaje que quepa en su depósito y un servicio por tipo. Nueva clase de
   almacén `Fuel` (parque de combustibles: gasóleo y crudo de recuperación `res.crude`) y
   estación `Distillery` (refinería de diésel).
+- Desde 0.0.23 `power.json` admite `serviceHours`, `serviceMinutes` y `serviceCost` (revisión
+  de los grupos construibles por horas de marcha) y `vehicles.json` `serviceKm` y `serviceCost`.
+  El cargador exige material cuando hay intervalo (y viceversa), parada solo con intervalo y
+  ninguna revisión en fuentes fijas. Nuevos componentes `cmp.bearing` (rodamientos) y
+  `cmp.filter` (kits de filtros), estación `Workshop` (taller de fabricación) y claves
+  `ItemKeys.Bearings` / `ItemKeys.Filters`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

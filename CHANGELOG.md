@@ -1,5 +1,62 @@
 # Registro de cambios
 
+## 0.0.23: Taller de fabricación y servicio técnico
+
+- **Autorización TALLER DE FABRICACIÓN Y SERVICIO TÉCNICO** (refinería de diésel autorizada,
+  60 repuestos gastados en mantenimiento y 150 000 cartuchos): el taller divisional se traslada
+  al frente y las revisiones de grupos electrógenos y vehículos pasan a Base Central.
+- **Componentes nuevos**: RODAMIENTOS y KITS DE FILTROS; solo salen del taller de fabricación.
+- **Taller de fabricación** (línea automática, 8 kW, hasta 2 líneas de 6 máquinas):
+  - MECANIZADO DE REPUESTOS: 8 de chatarra + 1,2 de latón → 2 repuestos en 16 min (más barato
+    que el puesto manual);
+  - RECTIFICADO DE RODAMIENTOS: 3 de chatarra + 0,3 de latón → 6 rodamientos en 12 min;
+  - KITS DE FILTROS: 2 de chatarra + 1 L de químicos → 2 kits en 15 min;
+  - REPUESTOS FORJADOS, tras la reforma de nivel 25: 11 + 1,2 → 3 repuestos.
+- **PLANTA DE MECANIZADO** con cuatro hitos:
+  - bancada de rectificado (+10 % de cadencia);
+  - prensa de forja;
+  - control dimensional (+10 % de rendimiento, −20 % de desgaste);
+  - segunda nave (+2 plazas, +10 % de cadencia).
+- **Fichas de taller** por grupo electrógeno y por vehículo del parque móvil:
+  - GE de 60 kW: revisión cada 100 h de marcha, 30 min en taller, 1 repuesto, 2 rodamientos
+    y 1 kit de filtros;
+  - GP de 150 kW: cada 120 h, 45 min, el doble de material;
+  - camioneta 4x4: cada 1200 km; camión 6x6: cada 1500 km; se revisan entre salidas.
+- **Estados de la ficha**:
+  - REVISIÓN PRÓXIMA al 90 % del intervalo;
+  - REVISIÓN VENCIDA al 100 %: +15 % de gasóleo en grupos y +20 % en vehículos;
+  - AVERIADO al 150 %: el grupo sale de la red y el vehículo no sale, de modo que se cancela su
+    servicio (cupo de gasóleo o remesa de vainas);
+  - la reparación tras una avería cuesta el doble de material y de parada.
+- **Programación automática** del JEFE DE TALLER:
+  - abre cada revisión al 90 % si el material está en almacén;
+  - mete en revisión un solo grupo a la vez; las reparaciones no esperan turno;
+  - emite un parte por falta de material.
+  
+  Se pueden ordenar revisiones y reparaciones a mano y suspender la programación.
+- **Panel TALLER Y SERVICIO TÉCNICO** en INDUSTRIA:
+  - existencias de repuestos, rodamientos y filtros, y producción del taller;
+  - demanda de revisiones por día y cobertura en días, con aviso si el taller no la cubre;
+  - ficha por grupo y vehículo: barra de uso hasta la avería, estado, material y orden
+    REVISAR/REPARAR.
+  
+  La red muestra los grupos EN REVISIÓN o AVERIADOS y el panel de producción añade la línea
+  TALLER.
+- **Escenario de 336 h** del plan completo de la fase 2, con taller, frente a un control sin
+  taller:
+  - con taller: 5 revisiones, ninguna avería ni servicio cancelado;
+  - el material gastado (12 rodamientos y 6 kits) coincide exactamente con las fichas;
+  - ningún grupo parado entrega potencia y nunca hay dos grupos en revisión programada a la vez;
+  - el control sufre 2 averías de grupo y 1 de vehículo, y cancela 7 salidas de enlace;
+  - producción del 99,0 % de cartuchos y el 99,7 % de cajas del control en la campaña, y del
+    114 % en la última jornada, con el control averiado;
+  - una partida gemela guardada con un grupo en taller termina con la misma huella;
+  - coste de 21 µs y 28 B por ciclo con 21 líneas; panel de 1 µs y 0 B por refresco.
+- **Operador sin cabeza**:
+  - taller con cola de rodamientos (tope 24), filtros (tope 12) y repuestos (tope 20);
+  - no reforma la planta de mecanizado, que no es cuello de botella;
+  - el escenario de combustible incluye el taller desde esta versión.
+
 ## 0.0.22: Combustible y refinería de diésel
 
 - **Autorización REFINERÍA DE DIÉSEL Y RACIONAMIENTO** (300 L quemados en grupos y 60 000

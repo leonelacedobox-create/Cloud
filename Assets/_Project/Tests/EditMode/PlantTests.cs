@@ -105,8 +105,8 @@ namespace Retaguardia.Tests
         public void CatalogDefinesOnePlantPerLineWithMilestonesAndReformTooling()
         {
             GameCatalog catalog = _game.Context.Services.Get<GameCatalog>();
-            Assert.AreEqual(8, catalog.Plants.Count);
-            StringAssert.Contains("8 PLANTAS, 2 SERVICIOS DE FLOTA", catalog.Summary());
+            Assert.AreEqual(9, catalog.Plants.Count);
+            StringAssert.Contains("9 PLANTAS, 2 SERVICIOS DE FLOTA", catalog.Summary());
             foreach (LineDefinition line in catalog.Lines)
             {
                 Assert.IsNotNull(line.Plant, line.Id);

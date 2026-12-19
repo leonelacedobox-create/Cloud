@@ -22,6 +22,7 @@ namespace Retaguardia.UI
         private readonly Label _lines;
         private readonly Label _power;
         private readonly Label _fuel;
+        private readonly Label _workshop;
         private readonly Label _recycling;
         private readonly Label _dock;
         private readonly Label _factory;
@@ -58,6 +59,7 @@ namespace Retaguardia.UI
             _lines = Ui.Text(string.Empty, "dashboard__line");
             _power = Ui.Text(string.Empty, "dashboard__line");
             _fuel = Ui.Text(string.Empty, "dashboard__line");
+            _workshop = Ui.Text(string.Empty, "dashboard__line");
             _recycling = Ui.Text(string.Empty, "dashboard__line");
             _dock = Ui.Text(string.Empty, "dashboard__line");
             _factory = Ui.Text(string.Empty, "dashboard__line");
@@ -69,6 +71,7 @@ namespace Retaguardia.UI
             body.Add(_lines);
             body.Add(_power);
             body.Add(_fuel);
+            body.Add(_workshop);
             body.Add(_recycling);
             body.Add(_dock);
             body.Add(_factory);
@@ -107,6 +110,9 @@ namespace Retaguardia.UI
             Ui.SetText(_fuel, _model.FuelText);
             _fuel.style.display = string.IsNullOrEmpty(_model.FuelText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_fuel, "dashboard__line--warn", _model.FuelAlert);
+            Ui.SetText(_workshop, _model.WorkshopText);
+            _workshop.style.display = string.IsNullOrEmpty(_model.WorkshopText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Toggle(_workshop, "dashboard__line--warn", _model.WorkshopAlert);
             Ui.SetText(_recycling, _model.RecyclingText);
             _recycling.style.display = string.IsNullOrEmpty(_model.RecyclingText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_recycling, "dashboard__line--warn", _model.RecyclingAlert);

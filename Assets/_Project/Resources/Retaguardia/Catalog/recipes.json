@@ -1765,6 +1765,118 @@
       "shortLabel": "GSL HT",
       "order": 197,
       "description": "Reactor de hidrotratamiento con catalizador regenerado por la refinería química: recupera el residuo pesado como gasóleo."
+    },
+    {
+      "id": "rec.auto.parts",
+      "name": "MECANIZADO DE REPUESTOS",
+      "group": "TALLER DE FABRICACIÓN",
+      "station": "Workshop",
+      "seconds": 16,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 8
+        },
+        {
+          "item": "res.brass",
+          "amount": 1.2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.parts",
+          "amount": 2
+        }
+      ],
+      "speedStat": "ind.workshop.speed",
+      "yieldStat": "ind.workshop.yield",
+      "shortLabel": "REPUESTOS",
+      "order": 200,
+      "description": "Casquillos, ejes, juntas y bulones mecanizados en serie para el mantenimiento de las líneas."
+    },
+    {
+      "id": "rec.auto.bearings",
+      "name": "RECTIFICADO DE RODAMIENTOS",
+      "group": "TALLER DE FABRICACIÓN",
+      "station": "Workshop",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 3
+        },
+        {
+          "item": "res.brass",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.bearing",
+          "amount": 6
+        }
+      ],
+      "speedStat": "ind.workshop.speed",
+      "yieldStat": "ind.workshop.yield",
+      "shortLabel": "RODAMIENTOS",
+      "order": 201,
+      "description": "Pistas y bolas recuperadas, rectificadas y montadas con jaula de latón."
+    },
+    {
+      "id": "rec.auto.filters",
+      "name": "MONTAJE DE KITS DE FILTROS",
+      "group": "TALLER DE FABRICACIÓN",
+      "station": "Workshop",
+      "seconds": 15,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 2
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.filter",
+          "amount": 2
+        }
+      ],
+      "speedStat": "ind.workshop.speed",
+      "yieldStat": "ind.workshop.yield",
+      "shortLabel": "FILTROS",
+      "order": 202,
+      "description": "Carcasas de chapa con papel filtrante impregnado en resina: aceite, gasóleo y aire."
+    },
+    {
+      "id": "rec.auto.parts.forged",
+      "name": "REPUESTOS FORJADOS",
+      "group": "TALLER DE FABRICACIÓN",
+      "station": "Workshop",
+      "seconds": 18,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 11
+        },
+        {
+          "item": "res.brass",
+          "amount": 1.2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.parts",
+          "amount": 3
+        }
+      ],
+      "speedStat": "ind.workshop.speed",
+      "yieldStat": "ind.workshop.yield",
+      "shortLabel": "REP. FG",
+      "order": 203,
+      "description": "Piezas estampadas en caliente y acabadas a máquina: menos latón y menos merma por repuesto."
     }
   ]
 }

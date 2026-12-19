@@ -166,7 +166,7 @@ namespace Retaguardia.Data.Catalog
 
         private static VehicleDefinition ParseVehicle(CatalogReader r, JsonObject o)
         {
-            return new VehicleDefinition
+            var def = new VehicleDefinition
             {
                 Id = CatalogReader.Id(o, "veh."),
                 Name = CatalogReader.Label(o, "name"),
@@ -184,9 +184,17 @@ namespace Retaguardia.Data.Catalog
                 Cost = r.Bundle(o, "cost"),
                 BuildHours = CatalogReader.Number(o, "buildHours", 0, 1000),
                 AvailableAtStart = o.GetBool("availableAtStart", false),
+                ServiceKm = CatalogReader.Number(o, "serviceKm", 0, 100000, 0),
+                ServiceCost = r.Bundle(o, "serviceCost", true),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
+            if (def.NeedsService == def.ServiceCost.IsEmpty)
+            {
+                throw new JsonException(o.Path + ": un intervalo de revisión exige material de revisión, y viceversa.");
+            }
+
+            return def;
         }
 
         private static SectorDefinition ParseSector(JsonObject o)
@@ -486,7 +494,14 @@ namespace Retaguardia.Data.Catalog
                 Description = o.GetString("description", string.Empty),
                 RestrictedKw = CatalogReader.Number(o, "restrictedKw", 0, 100000, 0),
                 RestrictedBy = o.GetString("restrictedBy", null),
+                ServiceHours = CatalogReader.Number(o, "serviceHours", 0, 100000, 0),
+                ServiceMinutes = CatalogReader.Number(o, "serviceMinutes", 0, 1440, 0),
+                ServiceCost = r.Bundle(o, "serviceCost", true),
             };
+            if (def.NeedsService == def.ServiceCost.IsEmpty || (def.ServiceMinutes > 0 && !def.NeedsService) || (def.Fixed && def.NeedsService))
+            {
+                throw new JsonException(o.Path + ": la revisión es de grupos construibles y exige intervalo y material; la parada solo con intervalo.");
+            }
             if ((def.RestrictedKw > 0) != (def.RestrictedBy != null) || (def.HasRestriction && (!def.Fixed || def.RestrictedKw >= def.CapacityKw)))
             {
                 throw new JsonException(o.Path + ": la restricción de capacidad es solo de fuentes fijas, inferior a su capacidad y ligada a una autorización.");
