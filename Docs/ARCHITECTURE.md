@@ -110,6 +110,12 @@ Reglas:
   ordenarlas y montadas en naves de preparación; plazas, naves y surtidor como estadísticas;
   repostaje del Alto Mando hasta la refinería y del depósito propio después; bajas con
   desguace. `FleetState` expone la reserva y liberación de unidades que usarán los convoyes.
+- Centro de convoyes (`Logistics/Convoys`, 0.0.28): depósito de puesto avanzado por sector
+  registrado en `EconomyState`; `ConvoyPlanner` reparte palés (posiciones y masa) y gasóleo
+  (cisternas) y compone las órdenes rápidas; `ConvoySystem` (fase Logistics, orden 6) carga en
+  el muelle, avanza tramo a tramo por el itinerario del `RoutePlanner` con reitinerado y
+  detención por corte, quema gasóleo por unidad según carga y firme, despaletiza en el puesto
+  y regresa con los palés vacíos. Las unidades se reservan y liberan con la API de `FleetState`.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -218,7 +224,9 @@ Reglas:
   de equilibrio y diario), `RouteMapModel` (0.0.26: plano normalizado, rutas con banda de riesgo
   y estado, itinerario por sector con desvío, zapadores y firma de repintado), `FleetModel`
   (0.0.27: plazas, naves, surtidor, repostaje, capacidad lista, unidades, altas en cola con
-  alta estimada y tipos con su motivo de bloqueo),
+  alta estimada y tipos con su motivo de bloqueo), `ConvoyModel` (0.0.28: puestos con itinerario,
+  depósito y motivo de bloqueo del despacho, composición de la próxima orden rápida y convoyes con
+  fase, llegada estimada y avance),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

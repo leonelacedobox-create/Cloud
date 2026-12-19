@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Logistics.Convoys;
+using Retaguardia.Presentation;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>
+    /// Panel CENTRO DE CONVOYES de la pestaña LOGÍSTICA (0.0.28): carga de las órdenes rápidas
+    /// (palés por convoy y litros por cisterna), existencias del muelle y gasóleo disponible;
+    /// puestos avanzados con itinerario, depósito y órdenes PALÉS y CISTERNA; convoyes en marcha con
+    /// fase, avance y llegada estimada.
+    /// </summary>
+    internal sealed class ConvoyView
+    {
+        private readonly ConvoyModel _model;
+        private readonly HintLine _hints;
+        private readonly Action<ConvoySectorRow> _pallets;
+        private readonly Action<ConvoySectorRow> _fuel;
+        private readonly Label _status;
+        private readonly Label _load;
+        private readonly Label _stock;
+        private readonly Label _fuelText;
+        private readonly Label _summary;
+        private readonly Label _convoysHeading;
+        private readonly VisualElement _sectorsHost;
+        private readonly VisualElement _convoysHost;
+        private readonly List<SectorLine> _sectors = new List<SectorLine>();
+        private readonly List<ConvoyLine> _convoys = new List<ConvoyLine>();
+        private int _structure = -1;
+
+        public ConvoyView(ConvoyModel model, HintLine hints, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, Action<int, int> stepLoad)
+        {
+            _model = model;
+            _hints = hints;
+            _pallets = pallets;
+            _fuel = fuel;
+            VisualElement body;
+            Root = Ui.Panel("CENTRO DE CONVOYES", out body, "convoys");
+            _status = Ui.Text(string.Empty, "convoys__status");
+            body.Add(_status);
+
+            VisualElement load = Ui.Box("convoys__load");
+            _load = Ui.Text(string.Empty, "convoys__line");
+            load.Add(_load);
+            VisualElement controls = Ui.Box("actions", "convoys__controls");
+            controls.Add(Ui.Command("−4 PALÉS", () => stepLoad(-4, 0), "convoys__step"));
+            controls.Add(Ui.Command("+4 PALÉS", () => stepLoad(4, 0), "convoys__step"));
+            controls.Add(Ui.Command("−500 L", () => stepLoad(0, -1), "convoys__step"));
+            controls.Add(Ui.Command("+500 L", () => stepLoad(0, 1), "convoys__step"));
+            load.Add(controls);
+            body.Add(load);
+            hints.Attach(load, () => "ORDEN RÁPIDA: EL CENTRO COMPONE EL CONVOY CON LOS VEHÍCULOS LISTOS (DE MÁS A MENOS POSICIONES) Y REPARTE LOS PALÉS DEL MUELLE POR TURNO ENTRE LOS CALIBRES. HASTA "
+                + ConvoyState.MaxPallets + " PALÉS Y " + ConvoyState.MaxLiters.ToString("0") + " L.");
+            _stock = Ui.Text(string.Empty, "convoys__line");
+            body.Add(_stock);
+            _fuelText = Ui.Text(string.Empty, "convoys__line");
+            hints.Attach(_fuelText, () => "LA CISTERNA NUNCA DEJA EL PARQUE DE COMBUSTIBLES POR DEBAJO DE LA RESERVA DEL PARQUE MÓVIL FIJADA POR EL DEPARTAMENTO DE COMBUSTIBLES.");
+            body.Add(_fuelText);
+
+            body.Add(Ui.Text("PUESTOS AVANZADOS", "convoys__heading"));
+            _sectorsHost = Ui.Box("convoys__sectors");
+            body.Add(_sectorsHost);
+            _convoysHeading = Ui.Text("CONVOYES EN MARCHA", "convoys__heading");
+            body.Add(_convoysHeading);
+            _convoysHost = Ui.Box("convoys__list");
+            body.Add(_convoysHost);
+            _summary = Ui.Text(string.Empty, "convoys__summary");
+            body.Add(_summary);
+        }
+
+        public VisualElement Root { get; }
+
+        public void Refresh()
+        {
+            Root.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!_model.Visible) return;
+            Ui.SetText(_status, _model.StatusText);
+            Ui.SetText(_load, _model.LoadText);
+            Ui.SetText(_stock, _model.StockText);
+            Ui.SetText(_fuelText, _model.FuelText);
+            _fuelText.style.display = string.IsNullOrEmpty(_model.FuelText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.SetText(_summary, _model.SummaryText);
+            Ui.Toggle(Root, "convoys--alert", _model.Alert);
+            if (_structure != _model.StructureRevision) Rebuild();
+            bool any = _model.Convoys.Count > 0;
+            _convoysHeading.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+            _convoysHost.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int i = 0; i < _sectors.Count && i < _model.Sectors.Count; i++) _sectors[i].Bind(_model.Sectors[i]);
+            for (int i = 0; i < _convoys.Count && i < _model.Convoys.Count; i++) _convoys[i].Bind(_model.Convoys[i]);
+        }
+
+        private void Rebuild()
+        {
+            _structure = _model.StructureRevision;
+            _sectorsHost.Clear();
+            _sectors.Clear();
+            for (int i = 0; i < _model.Sectors.Count; i++)
+            {
+                int index = i;
+                var line = new SectorLine(() => index < _model.Sectors.Count ? _model.Sectors[index] : null, _pallets, _fuel, _hints);
+                _sectors.Add(line);
+                _sectorsHost.Add(line.Root);
+            }
+
+            _convoysHost.Clear();
+            _convoys.Clear();
+            for (int i = 0; i < _model.Convoys.Count; i++)
+            {
+                var line = new ConvoyLine();
+                _convoys.Add(line);
+                _convoysHost.Add(line.Root);
+            }
+        }
+
+        private sealed class SectorLine
+        {
+            private readonly Label _name;
+            private readonly Label _route;
+            private readonly Label _depot;
+            private readonly Label _block;
+            private readonly Button _pallets;
+            private readonly Button _fuel;
+
+            public SectorLine(Func<ConvoySectorRow> current, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, HintLine hints)
+            {
+                Root = Ui.Box("convoys__sector");
+                VisualElement head = Ui.Box("convoys__sector-head");
+                _name = Ui.Text(string.Empty, "convoys__sector-name");
+                head.Add(_name);
+                _pallets = Ui.Command("PALÉS", () =>
+                {
+                    ConvoySectorRow row = current();
+                    if (row != null && row.CanPallets) pallets(row);
+                }, "convoys__button");
+                _fuel = Ui.Command("CISTERNA", () =>
+                {
+                    ConvoySectorRow row = current();
+                    if (row != null && row.CanFuel) fuel(row);
+                }, "convoys__button");
+                head.Add(_pallets);
+                head.Add(_fuel);
+                Root.Add(head);
+                _route = Ui.Text(string.Empty, "convoys__sector-route");
+                _depot = Ui.Text(string.Empty, "convoys__sector-depot");
+                _block = Ui.Text(string.Empty, "convoys__sector-block");
+                Root.Add(_route);
+                Root.Add(_depot);
+                Root.Add(_block);
+                hints.Attach(_pallets, () =>
+                {
+                    ConvoySectorRow row = current();
+                    if (row == null) return string.Empty;
+                    return row.CanPallets
+                        ? "DESPACHAR CONVOY DE PALÉS A " + row.Name + ": EL PUESTO DESPALETIZA LAS CAJAS EN SU DEPÓSITO Y EL CONVOY REGRESA CON LOS PALÉS VACÍOS."
+                        : "SIN DESPACHO DE PALÉS: " + row.PalletBlock + ".";
+                });
+                hints.Attach(_fuel, () =>
+                {
+                    ConvoySectorRow row = current();
+                    if (row == null) return string.Empty;
+                    return row.CanFuel ? "DESPACHAR CISTERNA DE GASÓLEO A " + row.Name + "." : "SIN DESPACHO DE CISTERNA: " + row.FuelBlock + ".";
+                });
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(ConvoySectorRow row)
+            {
+                Ui.SetText(_name, row.Name);
+                Ui.SetText(_route, row.RouteText);
+                Ui.SetText(_depot, row.DepotText);
+                string block = !row.CanPallets && !row.CanFuel ? row.PalletBlock : string.Empty;
+                Ui.SetText(_block, block);
+                _block.style.display = block.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                _pallets.SetEnabled(row.CanPallets);
+                _fuel.SetEnabled(row.CanFuel);
+                Ui.Toggle(Root, "convoys__sector--isolated", !row.Reachable);
+            }
+        }
+
+        private sealed class ConvoyLine
+        {
+            private readonly Label _title;
+            private readonly Label _phase;
+            private readonly VisualElement _fill;
+            private readonly Label _load;
+            private readonly Label _record;
+
+            public ConvoyLine()
+            {
+                Root = Ui.Box("convoys__convoy");
+                VisualElement head = Ui.Box("convoys__convoy-head");
+                _title = Ui.Text(string.Empty, "convoys__convoy-title");
+                _phase = Ui.Text(string.Empty, "convoys__convoy-phase");
+                head.Add(_title);
+                head.Add(_phase);
+                Root.Add(head);
+                VisualElement bar = Ui.Box("convoys__bar");
+                _fill = Ui.Box("convoys__fill");
+                bar.Add(_fill);
+                Root.Add(bar);
+                _load = Ui.Text(string.Empty, "convoys__convoy-load");
+                _record = Ui.Text(string.Empty, "convoys__convoy-record");
+                Root.Add(_load);
+                Root.Add(_record);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(ConvoyRow row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetText(_phase, row.PhaseText);
+                Ui.SetText(_load, row.LoadText);
+                Ui.SetText(_record, row.RecordText);
+                Ui.SetWidthPercent(_fill, row.Progress);
+                Ui.Toggle(Root, "convoys__convoy--halted", row.Halted);
+                Ui.Toggle(Root, "convoys__convoy--towing", row.Towing);
+                Ui.Toggle(Root, "convoys__convoy--return", row.Phase == ConvoyPhase.Return);
+                Ui.Toggle(Root, "convoys__convoy--static", row.Phase == ConvoyPhase.Loading || row.Phase == ConvoyPhase.Unloading);
+            }
+        }
+    }
+}

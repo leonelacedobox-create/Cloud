@@ -1,8 +1,9 @@
 # Módulo LOGÍSTICA
 
 **Estado:** muelle de expedición y paletización operativos desde 0.0.19; mapa táctico de rutas
-con centro de control desde 0.0.26; parque móvil desde 0.0.27. Convoyes en el resto de la
-fase 3 (0.0.28 – 0.0.40).
+con centro de control desde 0.0.26; parque móvil desde 0.0.27; despacho de convoyes en tiempo
+real a los depósitos de los puestos avanzados desde 0.0.28. Resto de la fase 3 (0.0.29 – 0.0.40)
+en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -111,6 +112,39 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 - Los vehículos de los servicios fijos del parque (enlace y recogida de vainas, 0.0.22–0.0.23)
   siguen como registros de servicio del taller, fuera de la flota de convoyes.
 - Contadores: `log.fleet.acquired`, `log.fleet.decommissioned`, `log.fleet.fuel`.
+
+## Centro de convoyes (`Convoys/`, 0.0.28)
+- `ConvoyState` (`log.convoys`) registra en `EconomyState` un depósito por sector
+  (`loc.<sector>`, PUESTO AVANZADO …) con capacidad de catálogo × 8 para suministros y × 10 para
+  combustible. Guarda los convoyes en marcha (unidades y masa por unidad, carga de ida y de
+  vuelta, fase, nodo, tramo y km del tramo, itinerario, detención, remolque, km, litros, minutos
+  de despacho y llegada, entregas), la carga de las órdenes rápidas y los totales. Al cargar
+  partida descarta convoyes con destino retirado y devuelve al parque las unidades asignadas a
+  convoyes que no se restauraron (`IRestoreFinalizer`).
+- `ConvoyPlanner`: reparto puro y determinista. Palés en vehículos de carga general (una
+  posición y su masa cada uno, por primer hueco); gasóleo solo en cisternas (litros = carga
+  útil, 0.85 kg/L); el resto se rechaza hasta la carga mixta (0.0.29). `ComposePallets` reparte
+  por turno entre los calibres con existencias y elige los vehículos listos de más posiciones,
+  quitando los que sobran; `ComposeFuel` toma las cisternas listas necesarias.
+- Órdenes (`ConvoyCommands`): `DispatchConvoyCommand` (sector, unidades, carga) comprueba
+  centro constituido, destino, unidades listas, únicas y terrestres, existencias, reparto, ruta
+  transitable y autonomía de ida y vuelta × 1.2; retira la carga, reserva las unidades
+  (`CONVOY n`) y lo pone en formación. `QuickConvoyCommand` compone el convoy de palés o la
+  cisterna (sin bajar de la reserva indicada) y lo despacha. `SetConvoyLoadCommand` fija palés
+  por convoy (1–48) y litros por cisterna (500–7000, pasos de 500).
+- `ConvoySystem` (fase Logistics, orden 6, señal CENTRO DE CONVOYES), cada minuto con el centro
+  de control y la dotación del parque:
+  - formación 10 min + carga (2 min por palé del vehículo más cargado o trasiego a 100 L/min);
+  - marcha a la velocidad del vehículo más lento según firme, estado del tramo y `log.speed`;
+    en cada nodo comprueba el tramo siguiente y reitinera si está cortado o cerrado; si se corta
+    el tramo que recorre, se detiene hasta el despeje; sin ruta, queda retenido y reintenta
+    cuando cambia la red;
+  - cada unidad suma km y desgaste según el firme y quema `km × L/100 km × (0.7 + 0.3 × carga)
+    × log.fuel.use` de su depósito; la que lo agota sigue a remolque y el convoy marcha a la mitad;
+  - en el puesto, descarga: despaletiza palés completos que caben (cajas al depósito), trasiega
+    el combustible y carga de vuelta los palés vacíos y lo que no cupo;
+  - de regreso, entrega la carga de vuelta en Base Central y libera las unidades para repostar.
+- Contadores: `log.convoys.dispatched/completed/km/fuel`, `log.delivered.boxes/fuel/pallets`.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

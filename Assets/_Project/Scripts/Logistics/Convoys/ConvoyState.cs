@@ -1,0 +1,554 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Routes;
+
+namespace Retaguardia.Logistics.Convoys
+{
+    /// <summary>Fase de un convoy en marcha.</summary>
+    public enum ConvoyPhase
+    {
+        /// <summary>Formación y carga en el muelle de Base Central.</summary>
+        Loading = 0,
+
+        /// <summary>En tránsito hacia el puesto avanzado.</summary>
+        Outbound = 1,
+
+        /// <summary>Descarga en el puesto avanzado.</summary>
+        Unloading = 2,
+
+        /// <summary>De regreso a Base Central.</summary>
+        Return = 3,
+    }
+
+    /// <summary>Motivo por el que un convoy está detenido.</summary>
+    public enum ConvoyHalt
+    {
+        None = 0,
+
+        /// <summary>El tramo que recorre quedó cortado: espera al despeje.</summary>
+        LegBlocked = 1,
+
+        /// <summary>Sin ruta transitable desde el nodo en que se encuentra.</summary>
+        NoRoute = 2,
+    }
+
+    /// <summary>Línea de carga de un convoy: artículo y cantidad (palés o litros).</summary>
+    public struct ConvoyLoad
+    {
+        public ConvoyLoad(ItemId item, double amount)
+        {
+            Item = item;
+            Amount = amount;
+        }
+
+        public ItemId Item;
+
+        public double Amount;
+    }
+
+    /// <summary>Convoy despachado desde Base Central a un puesto avanzado.</summary>
+    public sealed class Convoy
+    {
+        internal Convoy(int number, SectorDefinition sector, RouteNodeDefinition outpost, int[] serials)
+        {
+            Number = number;
+            Sector = sector;
+            Outpost = outpost;
+            Serials = serials;
+            UnitLoadKg = new double[serials.Length];
+        }
+
+        public int Number { get; }
+
+        public SectorDefinition Sector { get; }
+
+        public RouteNodeDefinition Outpost { get; }
+
+        /// <summary>Registros de las unidades del parque móvil asignadas.</summary>
+        public int[] Serials { get; }
+
+        /// <summary>Masa de carga por unidad (mismo orden que <see cref="Serials"/>).</summary>
+        public double[] UnitLoadKg { get; }
+
+        /// <summary>Carga de ida (palés cargados y litros de combustible).</summary>
+        public List<ConvoyLoad> Cargo { get; } = new List<ConvoyLoad>();
+
+        /// <summary>Carga de vuelta (palés vacíos y lo que no cupo en el puesto).</summary>
+        public List<ConvoyLoad> Backload { get; } = new List<ConvoyLoad>();
+
+        public ConvoyPhase Phase { get; internal set; }
+
+        /// <summary>Minutos restantes de carga o descarga.</summary>
+        public double PhaseMinutes { get; internal set; }
+
+        /// <summary>Marcha del convoy: la del vehículo más lento (km/h).</summary>
+        public double SpeedKmh { get; internal set; }
+
+        /// <summary>Último nodo alcanzado.</summary>
+        public RouteNodeDefinition At { get; internal set; }
+
+        /// <summary>Tramo que recorre (null si está en un nodo).</summary>
+        public RouteEdgeState Leg { get; internal set; }
+
+        /// <summary>Kilómetros recorridos del tramo en curso.</summary>
+        public double LegKm { get; internal set; }
+
+        /// <summary>Tramos previstos desde el nodo o el tramo en curso hasta el destino de la fase.</summary>
+        public List<RouteEdgeState> Path { get; } = new List<RouteEdgeState>();
+
+        public ConvoyHalt Halt { get; internal set; }
+
+        /// <summary>Alguna unidad agotó el depósito: marcha a remolque (mitad de velocidad).</summary>
+        public bool Towing { get; internal set; }
+
+        /// <summary>Kilómetros recorridos por el convoy.</summary>
+        public double Km { get; internal set; }
+
+        /// <summary>Kilómetros de la ida (fijados a la llegada al puesto).</summary>
+        public double OutboundKm { get; internal set; }
+
+        /// <summary>Litros quemados por todas sus unidades.</summary>
+        public double Fuel { get; internal set; }
+
+        /// <summary>Minuto de convoyes del despacho.</summary>
+        public long Dispatched { get; internal set; }
+
+        /// <summary>Minuto de convoyes de la llegada al puesto (−1 si no ha llegado).</summary>
+        public long Arrived { get; internal set; } = -1;
+
+        /// <summary>Cajas entregadas en el puesto.</summary>
+        public double DeliveredBoxes { get; internal set; }
+
+        /// <summary>Litros entregados en el puesto.</summary>
+        public double DeliveredFuel { get; internal set; }
+
+        /// <summary>Destino de la fase en curso: el puesto a la ida, Base Central a la vuelta.</summary>
+        public RouteNodeDefinition Destination(RouteNodeDefinition baseNode) => Phase == ConvoyPhase.Return ? baseNode : Outpost;
+
+        public bool Moving => Phase == ConvoyPhase.Outbound || Phase == ConvoyPhase.Return;
+
+        /// <summary>Kilómetros que faltan hasta el destino de la fase por el itinerario previsto.</summary>
+        public double RemainingKm
+        {
+            get
+            {
+                double km = Leg != null ? Math.Max(0, Leg.Definition.DistanceKm - LegKm) : 0;
+                for (int i = 0; i < Path.Count; i++) km += Path[i].Definition.DistanceKm;
+                return km;
+            }
+        }
+
+        /// <summary>Palés de la carga de ida.</summary>
+        public double Pallets { get; internal set; }
+
+        /// <summary>Litros de combustible de la carga de ida.</summary>
+        public double Liters { get; internal set; }
+
+        /// <summary>Masa de la carga de ida.</summary>
+        public double MassKg { get; internal set; }
+
+        /// <summary>Minutos de carga en el muelle y de descarga en el puesto.</summary>
+        public double HandlingMinutes { get; internal set; }
+
+        public string Label => ConvoyState.ConvoyPrefix + Number;
+    }
+
+    /// <summary>
+    /// Convoyes en marcha (0.0.28) y depósitos de los puestos avanzados: una ubicación de
+    /// existencias por sector que recibe las entregas (cajas despaletizadas y combustible).
+    /// </summary>
+    public sealed class ConvoyState : ISaveParticipant, IStateHashContributor, IRestoreFinalizer
+    {
+        public const string Callsign = "CENTRO DE CONVOYES";
+
+        /// <summary>Minutos de formación de un convoy antes de cargar.</summary>
+        public const double FormMinutes = 10;
+
+        /// <summary>Minutos de carga o descarga por palé y vehículo (los vehículos cargan en paralelo).</summary>
+        public const double PalletMinutes = 2;
+
+        /// <summary>Caudal de trasiego de las cisternas (L/min).</summary>
+        public const double PumpLitersPerMinute = 100;
+
+        /// <summary>Mínimo de minutos de carga o descarga de un convoy.</summary>
+        public const double MinHandlingMinutes = 5;
+
+        /// <summary>Consumo en vacío respecto al de plena carga.</summary>
+        public const double EmptyFuelFactor = 0.7;
+
+        /// <summary>Margen de autonomía exigido para el viaje de ida y vuelta.</summary>
+        public const double RangeMargin = 1.2;
+
+        /// <summary>Velocidad relativa de un convoy con unidades a remolque.</summary>
+        public const double TowSpeed = 0.5;
+
+        /// <summary>Capacidad de los depósitos de puesto: múltiplo de la de catálogo para suministros.</summary>
+        public const double OutpostSupplyFactor = 8;
+
+        /// <summary>Capacidad de los depósitos de puesto: múltiplo de la de catálogo para combustible.</summary>
+        public const double OutpostFuelFactor = 10;
+
+        /// <summary>Convoyes simultáneos como máximo.</summary>
+        public const int MaxConvoys = 12;
+
+        public const int DefaultPallets = 12;
+
+        public const int MaxPallets = 48;
+
+        public const double DefaultLiters = 2000;
+
+        public const double MaxLiters = 7000;
+
+        public const double LitersStep = 500;
+
+        private readonly List<Convoy> _convoys = new List<Convoy>();
+        private readonly Stockpile[] _depots;
+
+        public ConvoyState(GameCatalog catalog, EconomyState economy)
+        {
+            Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+            if (economy == null) throw new ArgumentNullException(nameof(economy));
+            _depots = new Stockpile[catalog.Sectors.Count];
+            for (int s = 0; s < catalog.Sectors.Count; s++)
+            {
+                SectorDefinition sector = catalog.Sectors[s];
+                Stockpile depot;
+                if (!economy.TryGetLocation(LocationOf(sector), out depot)) depot = economy.RegisterLocation(LocationOf(sector), "PUESTO AVANZADO " + sector.Name);
+                for (int i = 0; i < catalog.Items.Count; i++)
+                {
+                    ItemDefinition def = catalog.Items[i];
+                    double factor = def.Category == ItemCategory.Supply ? OutpostSupplyFactor : def.StorageClass == StorageClass.Fuel ? OutpostFuelFactor : 1;
+                    depot.SetCapacity(new ItemId(i), def.BaseCapacity * factor);
+                }
+
+                _depots[s] = depot;
+            }
+        }
+
+        public GameCatalog Catalog { get; }
+
+        public IReadOnlyList<Convoy> Convoys => _convoys;
+
+        /// <summary>Minutos del centro de convoyes desde que se constituyó.</summary>
+        public long Minute { get; internal set; }
+
+        public int NextNumber { get; internal set; } = 1;
+
+        /// <summary>Palés por convoy de la orden rápida de despacho.</summary>
+        public int PalletsPerConvoy { get; internal set; } = DefaultPallets;
+
+        /// <summary>Litros por cisterna de la orden rápida de despacho.</summary>
+        public double LitersPerTanker { get; internal set; } = DefaultLiters;
+
+        public int TotalDispatched { get; internal set; }
+
+        public int TotalCompleted { get; internal set; }
+
+        public double TotalKm { get; internal set; }
+
+        public double TotalFuel { get; internal set; }
+
+        public double TotalBoxes { get; internal set; }
+
+        public double TotalLiters { get; internal set; }
+
+        public double TotalPallets { get; internal set; }
+
+        /// <summary>Se incrementa con cada despacho, llegada o regreso.</summary>
+        public int Revision { get; private set; }
+
+        internal void Touch() => Revision++;
+
+        /// <summary>Identificador de la ubicación del puesto avanzado de un sector.</summary>
+        public static string LocationOf(SectorDefinition sector) => "loc." + sector.Id;
+
+        /// <summary>Depósito del puesto avanzado del sector.</summary>
+        public Stockpile Depot(SectorDefinition sector)
+        {
+            int index = Catalog.Sectors.IndexOf(sector.Id);
+            return index < 0 ? null : _depots[index];
+        }
+
+        public Convoy Find(int number)
+        {
+            for (int i = 0; i < _convoys.Count; i++)
+            {
+                if (_convoys[i].Number == number) return _convoys[i];
+            }
+
+            return null;
+        }
+
+        /// <summary>Convoy al que pertenece la unidad (null si ninguno).</summary>
+        public Convoy Of(int serial)
+        {
+            for (int i = 0; i < _convoys.Count; i++)
+            {
+                if (Array.IndexOf(_convoys[i].Serials, serial) >= 0) return _convoys[i];
+            }
+
+            return null;
+        }
+
+        public int Count(ConvoyPhase phase)
+        {
+            int n = 0;
+            for (int i = 0; i < _convoys.Count; i++)
+            {
+                if (_convoys[i].Phase == phase) n++;
+            }
+
+            return n;
+        }
+
+        public int HaltedCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < _convoys.Count; i++)
+                {
+                    if (_convoys[i].Halt != ConvoyHalt.None) n++;
+                }
+
+                return n;
+            }
+        }
+
+        internal Convoy Open(SectorDefinition sector, RouteNodeDefinition outpost, int[] serials)
+        {
+            var convoy = new Convoy(NextNumber++, sector, outpost, serials) { Dispatched = Minute };
+            _convoys.Add(convoy);
+            TotalDispatched++;
+            Touch();
+            return convoy;
+        }
+
+        internal void Close(Convoy convoy)
+        {
+            if (_convoys.Remove(convoy))
+            {
+                TotalCompleted++;
+                Touch();
+            }
+        }
+
+        public string SaveKey => "log.convoys";
+
+        public JsonObject CaptureState()
+        {
+            var root = new JsonObject();
+            root.Set("minute", Minute);
+            root.Set("next", NextNumber);
+            root.Set("pallets", PalletsPerConvoy);
+            root.Set("liters", LitersPerTanker);
+            root.Set("dispatched", TotalDispatched);
+            root.Set("completed", TotalCompleted);
+            root.Set("km", TotalKm);
+            root.Set("fuel", TotalFuel);
+            root.Set("boxes", TotalBoxes);
+            root.Set("litersDelivered", TotalLiters);
+            root.Set("palletsDelivered", TotalPallets);
+            var list = new JsonArray();
+            ItemCatalog items = Catalog.Items;
+            for (int i = 0; i < _convoys.Count; i++)
+            {
+                Convoy c = _convoys[i];
+                var o = new JsonObject();
+                o.Set("number", c.Number);
+                o.Set("sector", c.Sector.Id);
+                var serials = new JsonArray();
+                for (int k = 0; k < c.Serials.Length; k++)
+                {
+                    serials.Add(new JsonObject().Set("serial", c.Serials[k]).Set("load", c.UnitLoadKg[k]));
+                }
+
+                o.Set("units", serials);
+                o.Set("cargo", Loads(items, c.Cargo));
+                o.Set("backload", Loads(items, c.Backload));
+                o.Set("phase", (int)c.Phase);
+                o.Set("phaseMinutes", c.PhaseMinutes);
+                o.Set("speed", c.SpeedKmh);
+                o.Set("at", c.At != null ? c.At.Id : null);
+                o.Set("leg", c.Leg != null ? c.Leg.Definition.Id : null);
+                o.Set("legKm", c.LegKm);
+                var path = new JsonArray();
+                for (int k = 0; k < c.Path.Count; k++) path.Add(new JsonObject().Set("id", c.Path[k].Definition.Id));
+                o.Set("path", path);
+                o.Set("halt", (int)c.Halt);
+                o.Set("towing", c.Towing);
+                o.Set("km", c.Km);
+                o.Set("outboundKm", c.OutboundKm);
+                o.Set("fuel", c.Fuel);
+                o.Set("dispatchedAt", c.Dispatched);
+                o.Set("arrived", c.Arrived);
+                o.Set("deliveredBoxes", c.DeliveredBoxes);
+                o.Set("deliveredFuel", c.DeliveredFuel);
+                o.Set("palletCount", c.Pallets);
+                o.Set("literCount", c.Liters);
+                o.Set("mass", c.MassKg);
+                o.Set("handling", c.HandlingMinutes);
+                list.Add(o);
+            }
+
+            root.Set("convoys", list);
+            return root;
+        }
+
+        private static JsonArray Loads(ItemCatalog items, List<ConvoyLoad> loads)
+        {
+            var array = new JsonArray();
+            for (int i = 0; i < loads.Count; i++) array.Add(new JsonObject().Set("item", items[loads[i].Item].Id).Set("amount", loads[i].Amount));
+            return array;
+        }
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            Minute = Math.Max(0, state.GetLong("minute", 0));
+            PalletsPerConvoy = Math.Max(1, Math.Min(MaxPallets, state.GetInt("pallets", DefaultPallets)));
+            LitersPerTanker = Math.Max(LitersStep, Math.Min(MaxLiters, Finite(state.GetDouble("liters", DefaultLiters), DefaultLiters)));
+            TotalDispatched = Math.Max(0, state.GetInt("dispatched", 0));
+            TotalCompleted = Math.Max(0, state.GetInt("completed", 0));
+            TotalKm = Math.Max(0, Finite(state.GetDouble("km", 0), 0));
+            TotalFuel = Math.Max(0, Finite(state.GetDouble("fuel", 0), 0));
+            TotalBoxes = Math.Max(0, Finite(state.GetDouble("boxes", 0), 0));
+            TotalLiters = Math.Max(0, Finite(state.GetDouble("litersDelivered", 0), 0));
+            TotalPallets = Math.Max(0, Finite(state.GetDouble("palletsDelivered", 0), 0));
+            _convoys.Clear();
+            RouteNetworkState network;
+            context.Simulation.Services.TryGet(out network);
+            int maxNumber = 0;
+            JsonArray list = state.GetArray("convoys", true);
+            for (int i = 0; i < list.Count; i++)
+            {
+                JsonObject o = list[i].AsObject();
+                SectorDefinition sector;
+                if (network == null || !Catalog.Sectors.TryGet(o.GetString("sector", string.Empty), out sector) || Catalog.OutpostOf(sector) == null)
+                {
+                    context.Warn("CONVOY CON DESTINO RETIRADO DEL MAPA DESCARTADO: " + o.GetString("sector", "?"));
+                    continue;
+                }
+
+                JsonArray units = o.GetArray("units", true);
+                var serials = new int[units.Count];
+                var loads = new double[units.Count];
+                for (int k = 0; k < units.Count; k++)
+                {
+                    JsonObject u = units[k].AsObject();
+                    serials[k] = u.GetInt("serial", 0);
+                    loads[k] = Math.Max(0, Finite(u.GetDouble("load", 0), 0));
+                }
+
+                var c = new Convoy(Math.Max(1, o.GetInt("number", 1)), sector, Catalog.OutpostOf(sector), serials);
+                Array.Copy(loads, c.UnitLoadKg, loads.Length);
+                ReadLoads(o.GetArray("cargo", true), c.Cargo, context);
+                ReadLoads(o.GetArray("backload", true), c.Backload, context);
+                int phase = o.GetInt("phase", 0);
+                c.Phase = phase >= 0 && phase <= (int)ConvoyPhase.Return ? (ConvoyPhase)phase : ConvoyPhase.Loading;
+                c.PhaseMinutes = Math.Max(0, Finite(o.GetDouble("phaseMinutes", 0), 0));
+                c.SpeedKmh = Math.Max(1, Finite(o.GetDouble("speed", 50), 50));
+                RouteNodeDefinition at;
+                c.At = Catalog.RouteNodes.TryGet(o.GetString("at", string.Empty), out at) ? at : Catalog.BaseNode;
+                RouteEdgeState leg = network.Edge(o.GetString("leg", null));
+                if (leg != null && leg.Definition.Touches(c.At))
+                {
+                    c.Leg = leg;
+                    c.LegKm = Math.Max(0, Math.Min(leg.Definition.DistanceKm, Finite(o.GetDouble("legKm", 0), 0)));
+                }
+
+                JsonArray path = o.GetArray("path", true);
+                for (int k = 0; k < path.Count; k++)
+                {
+                    RouteEdgeState e = network.Edge(path[k].AsObject().GetString("id", string.Empty));
+                    if (e != null) c.Path.Add(e);
+                }
+
+                int halt = o.GetInt("halt", 0);
+                c.Halt = halt >= 0 && halt <= (int)ConvoyHalt.NoRoute ? (ConvoyHalt)halt : ConvoyHalt.None;
+                c.Towing = o.GetBool("towing", false);
+                c.Km = Math.Max(0, Finite(o.GetDouble("km", 0), 0));
+                c.OutboundKm = Math.Max(0, Math.Min(c.Km, Finite(o.GetDouble("outboundKm", 0), 0)));
+                c.Fuel = Math.Max(0, Finite(o.GetDouble("fuel", 0), 0));
+                c.Dispatched = Math.Max(0, Math.Min(Minute, o.GetLong("dispatchedAt", 0)));
+                c.Arrived = Math.Max(-1, Math.Min(Minute, o.GetLong("arrived", -1)));
+                c.DeliveredBoxes = Math.Max(0, Finite(o.GetDouble("deliveredBoxes", 0), 0));
+                c.DeliveredFuel = Math.Max(0, Finite(o.GetDouble("deliveredFuel", 0), 0));
+                c.Pallets = Math.Max(0, Finite(o.GetDouble("palletCount", 0), 0));
+                c.Liters = Math.Max(0, Finite(o.GetDouble("literCount", 0), 0));
+                c.MassKg = Math.Max(0, Finite(o.GetDouble("mass", 0), 0));
+                c.HandlingMinutes = Math.Max(MinHandlingMinutes, Finite(o.GetDouble("handling", MinHandlingMinutes), MinHandlingMinutes));
+                maxNumber = Math.Max(maxNumber, c.Number);
+                _convoys.Add(c);
+            }
+
+            NextNumber = Math.Max(maxNumber + 1, Math.Max(1, state.GetInt("next", 1)));
+            Revision++;
+        }
+
+        private void ReadLoads(JsonArray array, List<ConvoyLoad> into, RestoreContext context)
+        {
+            for (int i = 0; i < array.Count; i++)
+            {
+                JsonObject o = array[i].AsObject();
+                ItemId item;
+                string key = o.GetString("item", string.Empty);
+                if (!Catalog.Items.TryGet(key, out item))
+                {
+                    context.Warn("CARGA DE ARTÍCULO RETIRADO DEL CATÁLOGO DESCARTADA: " + key);
+                    continue;
+                }
+
+                double amount = Math.Max(0, Finite(o.GetDouble("amount", 0), 0));
+                if (amount > 0) into.Add(new ConvoyLoad(item, amount));
+            }
+        }
+
+        /// <summary>Devuelve al parque las unidades asignadas a convoyes que no se restauraron.</summary>
+        public void OnRestoreCompleted(RestoreContext context)
+        {
+            FleetState fleet;
+            if (!context.Simulation.Services.TryGet(out fleet)) return;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit unit = fleet.Units[i];
+                if (unit.Status != FleetUnitStatus.Assigned || !unit.Assignment.StartsWith(ConvoyPrefix, StringComparison.Ordinal) || Of(unit.Serial) != null) continue;
+                context.Warn("UNIDAD " + unit.Callsign + " ASIGNADA A UN CONVOY INEXISTENTE: VUELVE AL PARQUE");
+                fleet.Release(unit, false);
+            }
+        }
+
+        /// <summary>Prefijo de la asignación de las unidades en convoy.</summary>
+        public const string ConvoyPrefix = "CONVOY ";
+
+        public void WriteStateHash(StateHasher hasher)
+        {
+            hasher.Add(Minute).Add(NextNumber).Add(PalletsPerConvoy).Add(LitersPerTanker).Add(TotalDispatched).Add(TotalCompleted)
+                .Add(TotalKm).Add(TotalFuel).Add(TotalBoxes).Add(TotalLiters).Add(TotalPallets).Add(_convoys.Count);
+            for (int i = 0; i < _convoys.Count; i++)
+            {
+                Convoy c = _convoys[i];
+                hasher.Add(c.Number).Add(c.Sector.Id).Add(c.Serials.Length);
+                for (int k = 0; k < c.Serials.Length; k++) hasher.Add(c.Serials[k]).Add(c.UnitLoadKg[k]);
+                hasher.Add(c.Cargo.Count);
+                for (int k = 0; k < c.Cargo.Count; k++) hasher.Add(c.Cargo[k].Item.Index).Add(c.Cargo[k].Amount);
+                hasher.Add(c.Backload.Count);
+                for (int k = 0; k < c.Backload.Count; k++) hasher.Add(c.Backload[k].Item.Index).Add(c.Backload[k].Amount);
+                hasher.Add((int)c.Phase).Add(c.PhaseMinutes).Add(c.SpeedKmh).Add(c.At != null ? c.At.Id : string.Empty)
+                    .Add(c.Leg != null ? c.Leg.Definition.Id : string.Empty).Add(c.LegKm).Add(c.Path.Count);
+                for (int k = 0; k < c.Path.Count; k++) hasher.Add(c.Path[k].Definition.Index);
+                hasher.Add((int)c.Halt).Add(c.Towing).Add(c.Km).Add(c.OutboundKm).Add(c.Fuel).Add(c.Dispatched).Add(c.Arrived).Add(c.DeliveredBoxes)
+                    .Add(c.DeliveredFuel).Add(c.Pallets).Add(c.Liters).Add(c.MassKg).Add(c.HandlingMinutes);
+            }
+        }
+
+        private static double Finite(double value, double fallback) => double.IsNaN(value) || double.IsInfinity(value) ? fallback : value;
+    }
+}

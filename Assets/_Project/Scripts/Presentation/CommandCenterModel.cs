@@ -59,6 +59,8 @@ namespace Retaguardia.Presentation
         /// <summary>Parque móvil: unidades, altas y repostaje (0.0.27).</summary>
         public FleetModel Fleet { get; } = new FleetModel();
 
+        public ConvoyModel Convoys { get; } = new ConvoyModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -111,6 +113,7 @@ namespace Retaguardia.Presentation
                     Dock.Refresh(game);
                     Routes.Refresh(game);
                     Fleet.Refresh(game);
+                    Convoys.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:

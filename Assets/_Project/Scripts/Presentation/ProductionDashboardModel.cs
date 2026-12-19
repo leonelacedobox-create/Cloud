@@ -102,6 +102,12 @@ namespace Retaguardia.Presentation
         /// <summary>Ninguna unidad lista o depósito sin gasóleo para repostar.</summary>
         public bool FleetAlert { get; private set; }
 
+        /// <summary>"CONVOYES: 2 EN SERVICIO · 576 CAJAS Y 0 L ENTREGADOS" (0.0.28).</summary>
+        public string ConvoyText { get; private set; } = string.Empty;
+
+        /// <summary>Convoy detenido o a remolque.</summary>
+        public bool ConvoyAlert { get; private set; }
+
         /// <summary>"PLANO: 11 EN SERVICIO · 2 CON AVISO · 3 DETENIDOS · LIMITANTE PRS-1" (0.0.20); vacío sin unidades.</summary>
         public string FactoryText { get; private set; } = string.Empty;
 
@@ -229,6 +235,8 @@ namespace Retaguardia.Presentation
                 RoutesAlert = RoutesText.Length > 0 && RouteMapModel.DashboardAlert(game);
                 FleetText = FleetModel.DashboardText(game);
                 FleetAlert = FleetText.Length > 0 && FleetModel.DashboardAlert(game);
+                ConvoyText = ConvoyModel.DashboardText(game);
+                ConvoyAlert = ConvoyText.Length > 0 && ConvoyModel.DashboardAlert(game);
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;

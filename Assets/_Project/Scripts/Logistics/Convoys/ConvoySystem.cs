@@ -1,0 +1,505 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Routes;
+
+namespace Retaguardia.Logistics.Convoys
+{
+    /// <summary>
+    /// Centro de convoyes (0.0.28). Con el centro de control de rutas constituido y la dotación del
+    /// parque móvil recibida, cada minuto de campaña mueve los convoyes en marcha:
+    /// <list type="number">
+    /// <item>formación y carga en el muelle de Base Central (10 min más 2 min por palé o el trasiego de las cisternas);</item>
+    /// <item>marcha tramo a tramo por el itinerario del centro de control de rutas a la velocidad del
+    /// vehículo más lento según el firme y el estado de cada tramo; en cada nodo comprueba el tramo
+    /// siguiente y reitinera si está cortado; si el tramo que recorre se corta, se detiene hasta el despeje;</item>
+    /// <item>cada vehículo quema gasóleo de su depósito según el recorrido y la carga (70 % en vacío) y
+    /// se desgasta según el firme; el que agota el depósito sigue a remolque y el convoy marcha a la mitad;</item>
+    /// <item>en el puesto avanzado descarga: despaletiza las cajas al depósito del puesto, trasiega el
+    /// combustible y carga de vuelta los palés vacíos y lo que no cupo;</item>
+    /// <item>de regreso en Base Central entrega la carga de vuelta y devuelve las unidades al parque para repostar.</item>
+    /// </list>
+    /// </summary>
+    public sealed class ConvoySystem : SimulationSystemBase
+    {
+        public const string SystemId = "log.convoys";
+
+        private ConvoyState _state;
+        private FleetState _fleet;
+        private RouteNetworkState _network;
+        private EconomyState _economy;
+        private DockState _dock;
+        private int _networkRevision = -1;
+        private readonly List<Convoy> _active = new List<Convoy>(ConvoyState.MaxConvoys);
+
+        public override string Id => SystemId;
+
+        public override string DisplayName => "CENTRO DE CONVOYES";
+
+        public override SimulationPhase Phase => SimulationPhase.Logistics;
+
+        public override int Order => 6;
+
+        protected override string Callsign => ConvoyState.Callsign;
+
+        protected override void OnInitialize()
+        {
+            _state = Context.Services.Get<ConvoyState>();
+            _fleet = Context.Services.Get<FleetState>();
+            _network = Context.Services.Get<RouteNetworkState>();
+            _economy = Context.Services.Get<EconomyState>();
+            Context.Services.TryGet(out _dock);
+        }
+
+        /// <summary>Despacho de convoyes disponible: red de rutas en servicio y dotación del parque recibida.</summary>
+        public static bool IsUnlocked(SimulationContext context, FleetState fleet)
+        {
+            RouteNetworkState network;
+            return fleet != null && fleet.Issued && RouteNetworkSystem.IsUnlocked(context) && context.Services.TryGet(out network) && network.HasNetwork;
+        }
+
+        public override void Tick(in TickContext tick)
+        {
+            if (!_network.HasNetwork) return;
+            if (tick.Tick % Context.Clock.TicksPerSecond != 0) return;
+            if (!IsUnlocked(Context, _fleet)) return;
+            _state.Minute++;
+            bool networkChanged = _networkRevision != _network.Revision;
+            _networkRevision = _network.Revision;
+            if (_state.Convoys.Count == 0) return;
+            _active.Clear();
+            for (int i = 0; i < _state.Convoys.Count; i++) _active.Add(_state.Convoys[i]);
+            double fuelFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsFuelUse));
+            for (int i = 0; i < _active.Count; i++) Step(_active[i], networkChanged, fuelFactor);
+        }
+
+        private void Step(Convoy c, bool networkChanged, double fuelFactor)
+        {
+            switch (c.Phase)
+            {
+                case ConvoyPhase.Loading:
+                    c.PhaseMinutes = Math.Max(0, c.PhaseMinutes - 1);
+                    if (c.PhaseMinutes <= 1e-9) Depart(c, ConvoyPhase.Outbound);
+                    break;
+                case ConvoyPhase.Unloading:
+                    c.PhaseMinutes = Math.Max(0, c.PhaseMinutes - 1);
+                    if (c.PhaseMinutes <= 1e-9)
+                    {
+                        Deliver(c);
+                        Depart(c, ConvoyPhase.Return);
+                    }
+
+                    break;
+                default:
+                    Move(c, networkChanged, fuelFactor);
+                    break;
+            }
+        }
+
+        /// <summary>Sale del muelle o del puesto hacia el destino de la fase por el itinerario vigente.</summary>
+        private void Depart(Convoy c, ConvoyPhase phase)
+        {
+            c.Phase = phase;
+            c.PhaseMinutes = 0;
+            c.At = phase == ConvoyPhase.Return ? c.Outpost : _network.Base;
+            c.Leg = null;
+            c.LegKm = 0;
+            c.Path.Clear();
+            RouteNodeDefinition to = c.Destination(_network.Base);
+            RoutePlan plan = RoutePlanner.Plan(_network, c.At, to, c.SpeedKmh);
+            _state.Touch();
+            if (!plan.Reachable)
+            {
+                c.Halt = ConvoyHalt.NoRoute;
+                Report(LogChannel.Logistics, Precedence.Priority, c.Label + " RETENIDO EN " + c.At.Name + ": SIN RUTA TRANSITABLE HASTA " + to.Name
+                    + ". ESPERA A LA APERTURA DE UNA VÍA");
+                return;
+            }
+
+            c.Halt = ConvoyHalt.None;
+            for (int i = 0; i < plan.Legs.Count; i++) c.Path.Add(plan.Legs[i]);
+            Report(LogChannel.Logistics, Precedence.Routine, c.Label + (phase == ConvoyPhase.Return ? " INICIA EL REGRESO DESDE " : " SALE DE ") + c.At.Name
+                + " HACIA " + to.Name + " POR " + plan.Path + ": " + Km(plan.DistanceKm) + " KM, LLEGADA ESTIMADA EN " + FleetSystem.Hours(EtaMinutes(_network, c)));
+        }
+
+        private void Move(Convoy c, bool networkChanged, double fuelFactor)
+        {
+            RouteNodeDefinition destination = c.Destination(_network.Base);
+            double budget = 1;
+            int guard = 0;
+            while (budget > 1e-9 && guard++ < 64)
+            {
+                if (c.Leg == null)
+                {
+                    if (c.At == destination)
+                    {
+                        Arrive(c);
+                        return;
+                    }
+
+                    if (!NextLeg(c, destination, networkChanged)) return;
+                }
+
+                RouteEdgeState leg = c.Leg;
+                if (leg.Status == RouteStatus.Blocked)
+                {
+                    if (c.Halt != ConvoyHalt.LegBlocked)
+                    {
+                        c.Halt = ConvoyHalt.LegBlocked;
+                        _state.Touch();
+                        Report(LogChannel.Logistics, Precedence.Priority, c.Label + " DETENIDO EN " + leg.Definition.Name + " A " + Km(c.LegKm) + " KM DE "
+                            + c.At.Callsign + ": VÍA CORTADA. ESPERA AL DESPEJE DE LOS ZAPADORES");
+                    }
+
+                    return;
+                }
+
+                if (c.Halt == ConvoyHalt.LegBlocked)
+                {
+                    c.Halt = ConvoyHalt.None;
+                    _state.Touch();
+                    Report(LogChannel.Logistics, Precedence.Routine, c.Label + " REANUDA LA MARCHA POR " + leg.Definition.Name + " TRAS EL DESPEJE");
+                }
+
+                double kmh = _network.SpeedOn(leg, c.SpeedKmh) * (c.Towing ? ConvoyState.TowSpeed : 1);
+                if (kmh <= 1e-9) return;
+                double left = Math.Max(0, leg.Definition.DistanceKm - c.LegKm);
+                double km = Math.Min(left, kmh * budget / 60);
+                Advance(c, leg, km, fuelFactor);
+                budget -= km / kmh * 60;
+                c.LegKm += km;
+                if (c.LegKm + 1e-9 < leg.Definition.DistanceKm) return;
+                c.At = leg.Definition.Other(c.At);
+                c.Leg = null;
+                c.LegKm = 0;
+                _state.Touch();
+            }
+
+            if (c.Leg == null && c.At == destination) Arrive(c);
+        }
+
+        /// <summary>Toma el siguiente tramo del itinerario; reitinera si falta o está cortado.</summary>
+        private bool NextLeg(Convoy c, RouteNodeDefinition destination, bool networkChanged)
+        {
+            RouteEdgeState next = c.Path.Count > 0 ? c.Path[0] : null;
+            bool valid = next != null && next.Passable && next.Definition.Touches(c.At);
+            if (!valid)
+            {
+                if (c.Halt == ConvoyHalt.NoRoute && !networkChanged) return false;
+                RoutePlan plan = RoutePlanner.Plan(_network, c.At, destination, c.SpeedKmh);
+                c.Path.Clear();
+                if (!plan.Reachable)
+                {
+                    if (c.Halt != ConvoyHalt.NoRoute)
+                    {
+                        c.Halt = ConvoyHalt.NoRoute;
+                        _state.Touch();
+                        Report(LogChannel.Logistics, Precedence.Priority, c.Label + " RETENIDO EN " + c.At.Name + ": SIN RUTA TRANSITABLE HASTA "
+                            + destination.Name + ". ESPERA A LA APERTURA DE UNA VÍA");
+                    }
+
+                    return false;
+                }
+
+                for (int i = 0; i < plan.Legs.Count; i++) c.Path.Add(plan.Legs[i]);
+                bool resumed = c.Halt == ConvoyHalt.NoRoute;
+                c.Halt = ConvoyHalt.None;
+                _state.Touch();
+                Report(LogChannel.Logistics, resumed ? Precedence.Routine : Precedence.Priority, c.Label + (resumed ? " REANUDA LA MARCHA" : " CAMBIA DE ITINERARIO")
+                    + " EN " + c.At.Callsign + " POR " + plan.Path + ": " + Km(plan.DistanceKm) + " KM HASTA " + destination.Callsign);
+                next = c.Path[0];
+            }
+
+            c.Path.RemoveAt(0);
+            c.Leg = next;
+            c.LegKm = 0;
+            return true;
+        }
+
+        /// <summary>Kilómetros recorridos por todas las unidades: cuentakilómetros, desgaste y gasóleo.</summary>
+        private void Advance(Convoy c, RouteEdgeState leg, double km, double fuelFactor)
+        {
+            if (km <= 0) return;
+            double wear = RoadClasses.WearFactor(leg.Definition.Road);
+            double burned = 0;
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = _fleet.Unit(c.Serials[k]);
+                if (unit == null) continue;
+                _fleet.Drive(unit, km, wear);
+                VehicleDefinition def = unit.Definition;
+                double load = def.PayloadKg <= 0 ? 0 : Math.Max(0, Math.Min(1, c.UnitLoadKg[k] / (def.Cargo == CargoRestriction.LiquidOnly ? def.PayloadKg * ConvoyPlanner.FuelDensity : def.PayloadKg)));
+                double liters = km * def.FuelPer100Km / 100 * (ConvoyState.EmptyFuelFactor + (1 - ConvoyState.EmptyFuelFactor) * load) * fuelFactor;
+                double used = _fleet.Burn(unit, liters);
+                burned += used;
+                if (used + 1e-9 < liters && !c.Towing)
+                {
+                    c.Towing = true;
+                    _state.Touch();
+                    Report(LogChannel.Logistics, Precedence.Priority, c.Label + ": " + unit.Callsign + " SIN COMBUSTIBLE EN " + leg.Definition.Name
+                        + ". CONTINÚA A REMOLQUE, MARCHA DEL CONVOY REDUCIDA A LA MITAD");
+                }
+            }
+
+            c.Km += km;
+            c.Fuel += burned;
+            _state.TotalKm += km;
+            _state.TotalFuel += burned;
+            Context.Counters.Add(LogisticsCounters.ConvoyKm, km);
+            if (burned > 0) Context.Counters.Add(LogisticsCounters.ConvoyFuel, burned);
+        }
+
+        private void Arrive(Convoy c)
+        {
+            c.Path.Clear();
+            c.Halt = ConvoyHalt.None;
+            _state.Touch();
+            if (c.Phase == ConvoyPhase.Return)
+            {
+                Complete(c);
+                return;
+            }
+
+            c.Phase = ConvoyPhase.Unloading;
+            c.Arrived = _state.Minute;
+            c.OutboundKm = c.Km;
+            c.PhaseMinutes = c.HandlingMinutes;
+            Report(LogChannel.Logistics, Precedence.Routine, c.Label + " EN " + c.Outpost.Name + " (" + c.Sector.Callsign + ") TRAS "
+                + FleetSystem.Hours(_state.Minute - c.Dispatched) + " Y " + Km(c.Km) + " KM. DESCARGA EN " + FleetSystem.Hours(c.PhaseMinutes));
+        }
+
+        /// <summary>Descarga en el puesto: cajas despaletizadas y combustible al depósito; vuelven los palés vacíos y lo que no cupo.</summary>
+        private void Deliver(Convoy c)
+        {
+            Stockpile depot = _state.Depot(c.Sector);
+            ItemCatalog items = _economy.Catalog;
+            c.Backload.Clear();
+            double boxes = 0;
+            double pallets = 0;
+            double liters = 0;
+            double returnedLoaded = 0;
+            var returned = new StringBuilder();
+            for (int i = 0; i < c.Cargo.Count; i++)
+            {
+                ConvoyLoad line = c.Cargo[i];
+                if (_fleet.HasFuelItem && line.Item.Index == _fleet.FuelItem.Index)
+                {
+                    double accepted = depot != null ? depot.Add(line.Item, line.Amount) : 0;
+                    liters += accepted;
+                    AddLoad(c.Backload, line.Item, line.Amount - accepted);
+                    if (line.Amount - accepted > 1e-6) Append(returned, FleetSystem.L(line.Amount - accepted) + " L DE " + items[line.Item].Name);
+                    continue;
+                }
+
+                PalletRule rule = ConvoyPlanner.RuleOf(_dock, line.Item);
+                if (rule == null || depot == null || rule.BoxesPerPallet <= 0)
+                {
+                    AddLoad(c.Backload, line.Item, line.Amount);
+                    returnedLoaded += line.Amount;
+                    Append(returned, Count(line.Amount) + " × " + items[line.Item].Name);
+                    continue;
+                }
+
+                double room = Math.Max(0, depot.Capacity(rule.Box) - depot.Get(rule.Box));
+                double unload = Math.Min(line.Amount, Math.Floor(room / rule.BoxesPerPallet + 1e-9));
+                if (unload > 0)
+                {
+                    double added = depot.Add(rule.Box, unload * rule.BoxesPerPallet);
+                    boxes += added;
+                    pallets += unload;
+                    if (_dock.HasFrames) AddLoad(c.Backload, _dock.EmptyPallet, unload);
+                }
+
+                double back = line.Amount - unload;
+                if (back > 1e-9)
+                {
+                    AddLoad(c.Backload, line.Item, back);
+                    returnedLoaded += back;
+                    Append(returned, Count(back) + " × " + items[line.Item].Name);
+                }
+            }
+
+            c.DeliveredBoxes = boxes;
+            c.DeliveredFuel = liters;
+            _state.TotalBoxes += boxes;
+            _state.TotalLiters += liters;
+            _state.TotalPallets += pallets;
+            if (boxes > 0) Context.Counters.Add(LogisticsCounters.DeliveredBoxes, boxes);
+            if (liters > 0) Context.Counters.Add(LogisticsCounters.DeliveredFuel, liters);
+            if (pallets > 0) Context.Counters.Add(LogisticsCounters.DeliveredPallets, pallets);
+            double backMass = MassOf(items, c.Backload);
+            double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, backMass / c.MassKg)) : 0;
+            for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
+            _state.Touch();
+            var sb = new StringBuilder(c.Label).Append(" DESCARGA EN ").Append(c.Outpost.Name).Append(": ");
+            bool any = false;
+            if (boxes > 0)
+            {
+                sb.Append(Count(boxes)).Append(" CAJAS (").Append(Count(pallets)).Append(pallets == 1 ? " PALÉ)" : " PALÉS)");
+                any = true;
+            }
+
+            if (liters > 0)
+            {
+                if (any) sb.Append(", ");
+                sb.Append(FleetSystem.L(liters)).Append(" L DE COMBUSTIBLE");
+                any = true;
+            }
+
+            if (!any) sb.Append("NADA ENTREGADO");
+            double frames = _dock != null && _dock.HasFrames ? Amount(c.Backload, _dock.EmptyPallet) : 0;
+            if (frames > 0) sb.Append(". CARGA DE VUELTA: ").Append(Count(frames)).Append(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+            bool full = returned.Length > 0;
+            if (full) sb.Append(". DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: ").Append(returned);
+            Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>De regreso en Base Central: entrega la carga de vuelta, devuelve las unidades al parque y cierra el convoy.</summary>
+        private void Complete(Convoy c)
+        {
+            Stockpile stock = _economy.Base;
+            ItemCatalog items = _economy.Catalog;
+            var lost = new StringBuilder();
+            for (int i = 0; i < c.Backload.Count; i++)
+            {
+                ConvoyLoad line = c.Backload[i];
+                double accepted = stock.Add(line.Item, line.Amount);
+                if (line.Amount - accepted > 1e-6) Append(lost, Count(line.Amount - accepted) + " " + items[line.Item].Unit + " DE " + items[line.Item].Name);
+            }
+
+            c.Backload.Clear();
+            int towed = 0;
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = _fleet.Unit(c.Serials[k]);
+                if (unit == null) continue;
+                if (unit.Fuel <= 1e-9) towed++;
+                _fleet.Release(unit, true);
+            }
+
+            _state.Close(c);
+            Context.Counters.Increment(LogisticsCounters.ConvoysCompleted);
+            var sb = new StringBuilder(c.Label).Append(" DE REGRESO EN BASE CENTRAL TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched))
+                .Append(": ").Append(Km(c.Km)).Append(" KM, ").Append(FleetSystem.L(c.Fuel)).Append(" L CONSUMIDOS. ENTREGADO EN ").Append(c.Sector.Callsign).Append(": ");
+            if (c.DeliveredBoxes > 0) sb.Append(Count(c.DeliveredBoxes)).Append(" CAJAS");
+            if (c.DeliveredFuel > 0) sb.Append(c.DeliveredBoxes > 0 ? ", " : string.Empty).Append(FleetSystem.L(c.DeliveredFuel)).Append(" L");
+            if (c.DeliveredBoxes <= 0 && c.DeliveredFuel <= 0) sb.Append("NADA");
+            sb.Append(". UNIDADES AL PARQUE PARA REPOSTAJE");
+            if (towed > 0) sb.Append(" (").Append(towed).Append(" A REMOLQUE)");
+            if (lost.Length > 0) sb.Append(". SIN ESPACIO EN BASE CENTRAL, PERDIDO: ").Append(lost);
+            Report(LogChannel.Logistics, lost.Length > 0 || towed > 0 ? Precedence.Priority : Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>Minutos estimados hasta el destino de la fase en curso (incluye carga o descarga pendiente).</summary>
+        public static double EtaMinutes(RouteNetworkState network, Convoy c)
+        {
+            if (network == null || c == null) return 0;
+            double factor = c.Towing ? ConvoyState.TowSpeed : 1;
+            double minutes = c.Phase == ConvoyPhase.Loading || c.Phase == ConvoyPhase.Unloading ? c.PhaseMinutes : 0;
+            if (c.Phase == ConvoyPhase.Unloading) return minutes;
+            if (c.Leg != null)
+            {
+                double kmh = network.SpeedOn(c.Leg, c.SpeedKmh) * factor;
+                if (kmh > 1e-9) minutes += Math.Max(0, c.Leg.Definition.DistanceKm - c.LegKm) / kmh * 60;
+            }
+
+            for (int i = 0; i < c.Path.Count; i++)
+            {
+                double kmh = network.SpeedOn(c.Path[i], c.SpeedKmh) * factor;
+                if (kmh > 1e-9) minutes += c.Path[i].Definition.DistanceKm / kmh * 60;
+            }
+
+            return minutes;
+        }
+
+        /// <summary>Avance de la fase en curso [0, 1] por kilómetros (por tiempo en carga y descarga).</summary>
+        public static double Progress(Convoy c)
+        {
+            if (c == null) return 0;
+            if (!c.Moving)
+            {
+                double minutes = c.Phase == ConvoyPhase.Loading ? ConvoyState.FormMinutes + c.HandlingMinutes : c.HandlingMinutes;
+                return minutes <= 0 ? 1 : Math.Max(0, Math.Min(1, 1 - c.PhaseMinutes / minutes));
+            }
+
+            double travelled = c.Phase == ConvoyPhase.Return ? Math.Max(0, c.Km - c.OutboundKm) : c.Km;
+            double total = travelled + c.RemainingKm;
+            return total <= 1e-9 ? 0 : Math.Max(0, Math.Min(1, travelled / total));
+        }
+
+        /// <summary>"TTE-01, LIG-02".</summary>
+        public static string UnitsText(FleetState fleet, Convoy c)
+        {
+            var sb = new StringBuilder();
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = fleet != null ? fleet.Unit(c.Serials[k]) : null;
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(unit != null ? unit.Callsign : "#" + c.Serials[k]);
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>"12 PALÉS (3.5 T) · 2000 L DE COMBUSTIBLE".</summary>
+        public static string CargoText(ItemCatalog items, Convoy c)
+        {
+            var sb = new StringBuilder();
+            if (c.Pallets > 0) sb.Append(Count(c.Pallets)).Append(c.Pallets == 1 ? " PALÉ" : " PALÉS");
+            if (c.Liters > 0) sb.Append(sb.Length > 0 ? " · " : string.Empty).Append(FleetSystem.L(c.Liters)).Append(" L DE COMBUSTIBLE");
+            if (sb.Length == 0) sb.Append("SIN CARGA");
+            sb.Append(" (").Append(FleetSystem.Tonnes(c.MassKg)).Append(')');
+            return sb.ToString();
+        }
+
+        /// <summary>Masa de una lista de carga (combustible por densidad, el resto por masa unitaria).</summary>
+        public static double MassOf(ItemCatalog items, List<ConvoyLoad> loads)
+        {
+            double kg = 0;
+            for (int i = 0; i < loads.Count; i++) kg += loads[i].Amount * items[loads[i].Item].UnitMassKg;
+            return kg;
+        }
+
+        private static void AddLoad(List<ConvoyLoad> loads, ItemId item, double amount)
+        {
+            if (amount <= 1e-9) return;
+            for (int i = 0; i < loads.Count; i++)
+            {
+                if (loads[i].Item.Index != item.Index) continue;
+                loads[i] = new ConvoyLoad(item, loads[i].Amount + amount);
+                return;
+            }
+
+            loads.Add(new ConvoyLoad(item, amount));
+        }
+
+        private static double Amount(List<ConvoyLoad> loads, ItemId item)
+        {
+            double n = 0;
+            for (int i = 0; i < loads.Count; i++)
+            {
+                if (loads[i].Item.Index == item.Index) n += loads[i].Amount;
+            }
+
+            return n;
+        }
+
+        private static void Append(StringBuilder sb, string text)
+        {
+            if (sb.Length > 0) sb.Append(", ");
+            sb.Append(text);
+        }
+
+        public static string Km(double km) => Math.Max(0, km).ToString("0", CultureInfo.InvariantCulture);
+
+        public static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
+    }
+}

@@ -1,5 +1,49 @@
 # Registro de cambios
 
+## 0.0.28: Despacho de convoyes en tiempo real
+
+- **CENTRO DE CONVOYES**: entra en servicio con el centro de control de rutas y la dotación del
+  parque móvil. Despacha convoyes de Base Central al puesto avanzado de cualquier sector y los
+  mueve minuto a minuto: carga, marcha, descarga y regreso.
+- **Depósito en cada puesto avanzado** (Puente Norte, Depósito Ferroviario, Hospital Central,
+  Zona Industrial, Aeródromo y Contención Este): recibe las cajas despaletizadas y el
+  combustible. Su capacidad es ocho veces la de Base Central para suministros y diez veces
+  para combustible.
+- **Carga**: cada palé ocupa una posición y su masa en un vehículo de carga general. El
+  gasóleo solo viaja en cisterna. La formación dura 10 min, más 2 min por palé del vehículo más
+  cargado o el trasiego de las cisternas a 100 L/min.
+- **Marcha tramo a tramo** por el itinerario del centro de control de rutas, a la velocidad
+  del vehículo más lento según el firme y el estado de cada tramo.
+  - En cada nodo comprueba el tramo siguiente; si está cortado o cerrado, cambia de itinerario.
+  - Si se corta el tramo que recorre, se detiene hasta que los zapadores lo despejan.
+  - Sin ruta transitable queda retenido y reintenta en cuanto cambia la red.
+- **Consumo real de gasóleo** por vehículo: km × consumo del tipo × (70 % en vacío + 30 % según
+  la carga). Sale del depósito de cada unidad. El vehículo que se queda sin combustible sigue a
+  remolque y el convoy marcha a la mitad. Cada kilómetro desgasta el chasis según el firme.
+- **Entrega automática**: el puesto despaletiza los palés completos que caben en su depósito y
+  recibe el combustible. El convoy regresa con los palés vacíos y con lo que no cupo, que vuelve
+  al muelle. Al llegar a Base Central las unidades vuelven al parque para repostar.
+- **Órdenes**: despacho con unidades y carga a elección; orden rápida PALÉS, que compone el
+  convoy con los camiones y camionetas listos (de más a menos posiciones) y reparte los palés
+  del muelle por turno entre los calibres; orden rápida CISTERNA, que nunca deja el depósito por
+  debajo de la reserva del parque. La carga de las órdenes rápidas es ajustable: palés por
+  convoy y litros por cisterna.
+- **Rechazos** con motivo: centro sin constituir, sin vehículos listos, unidad no lista o
+  aérea, sin carga, existencias insuficientes, la carga no cabe, sin ruta terrestre, autonomía
+  insuficiente para ida y vuelta con margen, demasiados convoyes en marcha (máximo 12).
+- **Radio del CENTRO DE CONVOYES**: formación, salida con itinerario y llegada estimada, cambio
+  de itinerario, detención y reanudación, unidad sin combustible, llegada, descarga y regreso.
+- **Interfaz** (pestaña LOGÍSTICA, panel CENTRO DE CONVOYES):
+  - convoyes en servicio por fase;
+  - carga de la orden rápida, ajustable;
+  - palés en muelle y próximo convoy compuesto;
+  - gasóleo disponible sobre la reserva;
+  - cada puesto avanzado con su itinerario, depósito, convoyes en camino y las órdenes PALÉS y
+    CISTERNA, o el motivo del bloqueo;
+  - cada convoy con fase, tramo, llegada estimada, barra de avance, unidades, carga y recorrido;
+  - línea de convoyes en el tablero del Puesto de Mando.
+- Las partidas guardadas conservan los convoyes en marcha con su posición exacta en el tramo.
+
 ## 0.0.27: Flota vehicular
 
 - **PARQUE MÓVIL**: se constituye con el centro de control de rutas y recibe una sola vez la

@@ -38,5 +38,26 @@ namespace Retaguardia.Logistics
 
         /// <summary>Litros repostados por el parque móvil del depósito de Base Central.</summary>
         public const string FleetFuel = "log.fleet.fuel";
+
+        /// <summary>Convoyes despachados (0.0.28).</summary>
+        public const string ConvoysDispatched = "log.convoys.dispatched";
+
+        /// <summary>Convoyes de regreso en Base Central.</summary>
+        public const string ConvoysCompleted = "log.convoys.completed";
+
+        /// <summary>Kilómetros recorridos por convoyes.</summary>
+        public const string ConvoyKm = "log.convoys.km";
+
+        /// <summary>Litros quemados por las unidades en convoy.</summary>
+        public const string ConvoyFuel = "log.convoys.fuel";
+
+        /// <summary>Cajas entregadas en los puestos avanzados.</summary>
+        public const string DeliveredBoxes = "log.delivered.boxes";
+
+        /// <summary>Litros de combustible entregados en los puestos avanzados.</summary>
+        public const string DeliveredFuel = "log.delivered.fuel";
+
+        /// <summary>Palés despaletizados en los puestos avanzados.</summary>
+        public const string DeliveredPallets = "log.delivered.pallets";
     }
 }

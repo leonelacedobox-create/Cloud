@@ -3248,3 +3248,173 @@
     margin-left: 4px;
     font-size: 10px;
 }
+
+/* 0.0.28: centro de convoyes */
+.convoys {
+    margin-bottom: 10px;
+}
+
+.convoys--alert {
+    border-color: var(--c-amber);
+}
+
+.convoys__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.convoys--alert .convoys__status {
+    color: var(--c-amber);
+}
+
+.convoys__load {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 2px;
+}
+
+.convoys__load .convoys__line {
+    flex-grow: 1;
+    margin-bottom: 0;
+}
+
+.convoys__controls {
+    flex-direction: row;
+    flex-shrink: 0;
+}
+
+.convoys__step {
+    min-width: 64px;
+    margin-left: 4px;
+    font-size: 10px;
+}
+
+.convoys__line {
+    font-size: 11px;
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.convoys__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.convoys__summary {
+    font-size: 11px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-top: 4px;
+}
+
+.convoys__sector,
+.convoys__convoy {
+    padding: 3px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.convoys__sector--isolated {
+    border-color: var(--c-red);
+}
+
+.convoys__sector-head,
+.convoys__convoy-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.convoys__sector-name,
+.convoys__convoy-title {
+    width: 260px;
+    flex-shrink: 0;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+}
+
+.convoys__sector-head .convoys__sector-name {
+    flex-grow: 1;
+}
+
+.convoys__sector-route,
+.convoys__sector-depot {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.convoys__sector-depot {
+    color: var(--c-dim);
+}
+
+.convoys__sector--isolated .convoys__sector-route {
+    color: var(--c-red);
+}
+
+.convoys__sector-block {
+    font-size: 10px;
+    color: var(--c-amber);
+}
+
+.convoys__button {
+    min-width: 80px;
+    margin-left: 4px;
+    font-size: 10px;
+}
+
+.convoys__convoy--static {
+    border-color: var(--c-line-bright);
+}
+
+.convoys__convoy--return {
+    border-color: var(--c-line);
+}
+
+.convoys__convoy--halted,
+.convoys__convoy--towing {
+    border-color: var(--c-amber);
+}
+
+.convoys__convoy-phase {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.convoys__convoy--halted .convoys__convoy-phase {
+    color: var(--c-amber);
+}
+
+.convoys__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.convoys__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.convoys__convoy--halted .convoys__fill,
+.convoys__convoy--towing .convoys__fill {
+    background-color: var(--c-amber);
+}
+
+.convoys__convoy--return .convoys__fill {
+    background-color: var(--c-dim);
+}
+
+.convoys__convoy-load {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.convoys__convoy-record {
+    font-size: 10px;
+    color: var(--c-dim);
+}

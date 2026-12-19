@@ -27,6 +27,7 @@ namespace Retaguardia.UI
         private readonly Label _dock;
         private readonly Label _routes;
         private readonly Label _fleet;
+        private readonly Label _convoys;
         private readonly Label _factory;
         private readonly Label _plants;
         private readonly Label _bottleneck;
@@ -68,6 +69,7 @@ namespace Retaguardia.UI
             _dock = Ui.Text(string.Empty, "dashboard__line");
             _routes = Ui.Text(string.Empty, "dashboard__line");
             _fleet = Ui.Text(string.Empty, "dashboard__line");
+            _convoys = Ui.Text(string.Empty, "dashboard__line");
             _factory = Ui.Text(string.Empty, "dashboard__line");
             _plants = Ui.Text(string.Empty, "dashboard__line");
             _bottleneck = Ui.Text(string.Empty, "dashboard__line");
@@ -84,6 +86,7 @@ namespace Retaguardia.UI
             body.Add(_dock);
             body.Add(_routes);
             body.Add(_fleet);
+            body.Add(_convoys);
             body.Add(_factory);
             body.Add(_plants);
             body.Add(_bottleneck);
@@ -137,6 +140,9 @@ namespace Retaguardia.UI
             Ui.SetText(_fleet, _model.FleetText);
             _fleet.style.display = string.IsNullOrEmpty(_model.FleetText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_fleet, "dashboard__line--warn", _model.FleetAlert);
+            Ui.SetText(_convoys, _model.ConvoyText);
+            _convoys.style.display = string.IsNullOrEmpty(_model.ConvoyText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Toggle(_convoys, "dashboard__line--warn", _model.ConvoyAlert);
             Ui.SetText(_factory, _model.FactoryText);
             _factory.style.display = string.IsNullOrEmpty(_model.FactoryText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_factory, "dashboard__line--warn", _model.FactoryAlert);

@@ -449,7 +449,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(3, _fleet.Queue.Count);
             _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 500); // capacidad de catálogo: la partida cargada la recalcula.
             FleetUnit t = _fleet.Find("TTE-01");
-            _fleet.TryAssign(t, "CONVOY 7");
+            _fleet.TryAssign(t, "RECONOCIMIENTO 7");
             _fleet.Drive(t, 140, 1);
             _fleet.Burn(t, 49);
             FleetUnit l = _fleet.Find("LIG-02");
@@ -470,7 +470,7 @@ namespace Retaguardia.Tests
                 CollectionAssert.AreEqual(_fleet.Units.Select(u => u.Callsign).ToArray(), loaded.Units.Select(u => u.Callsign).ToArray());
                 FleetUnit lt = loaded.Find("TTE-01");
                 Assert.AreEqual(FleetUnitStatus.Assigned, lt.Status);
-                Assert.AreEqual("CONVOY 7", lt.Assignment);
+                Assert.AreEqual("RECONOCIMIENTO 7", lt.Assignment);
                 Assert.AreEqual(140, lt.Odometer, 1e-9);
                 Assert.AreEqual(t.Condition, lt.Condition, 1e-12);
                 Assert.AreEqual(_fleet.Queue.Count, loaded.Queue.Count);
