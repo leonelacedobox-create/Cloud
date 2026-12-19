@@ -113,6 +113,34 @@
       "order": 55,
       "message": "AUTORIZADA LA INSTALACIÓN DE EMPAQUETADORAS AUTOMÁTICAS. EL PERSONAL DE EMBALAJE PASA A RESERVA DE TALLER",
       "description": "Recuento, enfajado y cierre automático de cajas de munición."
+    },
+    {
+      "id": "unl.lines.foundry",
+      "name": "FUNDICIÓN DE METALES",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 10000
+        }
+      ],
+      "order": 60,
+      "message": "ALTO MANDO AUTORIZA LA FUNDICIÓN DE METALES EN BASE CENTRAL. DESGUACE MECANIZADO Y HORNOS DE LATÓN A CARGO DE INGENIEROS",
+      "description": "Hornos de inducción, desguace mecanizado y estampado de chapa."
+    },
+    {
+      "id": "unl.lines.refinery",
+      "name": "REFINERÍA QUÍMICA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 20000
+        }
+      ],
+      "order": 65,
+      "message": "AUTORIZADA LA REFINERÍA QUÍMICA. DESTILACIÓN DE REACTIVOS Y NITRACIÓN EN CONTINUO",
+      "description": "Destilación de reactivos y producción continua de pólvora."
     }
   ]
 }

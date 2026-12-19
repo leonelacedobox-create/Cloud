@@ -113,6 +113,7 @@ namespace Retaguardia.Industry.Lines
                 o.Set("produced", l.Produced);
                 o.Set("stalled", l.StalledSeconds);
                 o.Set("reported", l.StallReported);
+                o.Set("heat", l.Heat);
                 lines.Add(o);
             }
 
@@ -162,6 +163,7 @@ namespace Retaguardia.Industry.Lines
                 line.Produced = Math.Max(0, o.GetDouble("produced", 0));
                 line.StalledSeconds = Math.Max(0, o.GetDouble("stalled", 0));
                 line.StallReported = o.GetBool("reported", false);
+                line.Heat = def.HasHeat ? Math.Max(0, Math.Min(1, o.GetDouble("heat", 0))) : 1;
                 _lines.Add(line);
             }
 
@@ -175,7 +177,7 @@ namespace Retaguardia.Industry.Lines
             {
                 hasher.Add(l.Key).Add(l.Recipe.Id).Add(l.Machines).Add(l.Enabled).Add(l.HasTarget ? l.TargetStock : -1)
                     .Add(l.Running).Add(l.ActiveMachines).Add(l.ProgressSeconds).Add(l.RetoolRemaining)
-                    .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported);
+                    .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported).Add(l.Heat);
             }
         }
     }

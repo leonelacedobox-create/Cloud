@@ -51,6 +51,7 @@ namespace Retaguardia.Industry.Lines
             Machines = 1;
             Enabled = true;
             TargetStock = double.PositiveInfinity;
+            Heat = definition.HasHeat ? 0 : 1;
             Callsign = definition.Abbreviation + "-" + serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
@@ -121,6 +122,15 @@ namespace Retaguardia.Industry.Lines
         }
 
         public bool RecipeUnlocked { get; internal set; } = true;
+
+        /// <summary>Temperatura de hornos o reactores en [0, 1] (1 = régimen; siempre 1 sin calor).</summary>
+        public double Heat { get; internal set; }
+
+        /// <summary>Fracción de cadencia por temperatura: 25% en frío, 100% en régimen.</summary>
+        public double HeatFactor => Definition.HasHeat ? LineDefinition.ColdSpeed + (1 - LineDefinition.ColdSpeed) * Heat : 1;
+
+        /// <summary>Hornos o reactores por debajo de régimen.</summary>
+        public bool WarmingUp => Definition.HasHeat && Heat < 1 - 1e-9;
 
         public double SpeedFactor { get; internal set; } = 1;
 

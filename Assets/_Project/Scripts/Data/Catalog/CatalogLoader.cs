@@ -286,6 +286,8 @@ namespace Retaguardia.Data.Catalog
                 MaxMachines = CatalogReader.Integer(o, "maxMachines", 1, 64),
                 MaxInstances = CatalogReader.Integer(o, "maxInstances", 1, 16),
                 RetoolSeconds = CatalogReader.Number(o, "retoolSeconds", 0, 86400),
+                WarmupSeconds = CatalogReader.Number(o, "warmupSeconds", 0, 86400, 0),
+                CooldownSeconds = CatalogReader.Number(o, "cooldownSeconds", 0, 86400, 0),
                 DefaultRecipe = o.GetString("defaultRecipe"),
                 RequiredUnlock = o.GetString("unlock", null),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
@@ -293,6 +295,7 @@ namespace Retaguardia.Data.Catalog
             };
             if (def.Station == RecipeStation.Manual) throw new JsonException(o.Path + ".station: una línea automática no opera recetas de puesto manual.");
             if (def.BuildCost.IsEmpty || def.MachineCost.IsEmpty) throw new JsonException(o.Path + ": una línea necesita coste de obra y de máquina.");
+            if (def.WarmupSeconds > 0 && def.CooldownSeconds <= 0) throw new JsonException(o.Path + ".cooldownSeconds: una línea con precalentamiento necesita tiempo de enfriamiento.");
             return def;
         }
 

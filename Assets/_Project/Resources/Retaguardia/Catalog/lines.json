@@ -68,6 +68,82 @@
       "unlock": "unl.lines.pack",
       "order": 20,
       "description": "Cinta de recuento, enfajado y cierre de cajas de munición reglamentarias. Libera al personal del empaquetado manual."
+    },
+    {
+      "id": "line.foundry",
+      "name": "FUNDICIÓN DE METALES",
+      "abbr": "FUN",
+      "station": "Foundry",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 260
+        },
+        {
+          "item": "res.brass",
+          "amount": 40
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 200
+        },
+        {
+          "item": "res.brass",
+          "amount": 25
+        }
+      ],
+      "machineGrowth": 1.6,
+      "maxMachines": 6,
+      "maxInstances": 3,
+      "retoolSeconds": 45,
+      "warmupSeconds": 40,
+      "cooldownSeconds": 60,
+      "defaultRecipe": "rec.auto.salvage",
+      "unlock": "unl.lines.foundry",
+      "order": 30,
+      "description": "Nave de hornos de inducción y desguace mecanizado. Los hornos arrancan en frío al 25% de cadencia y alcanzan régimen tras 40 min de marcha; se enfrían si la línea para."
+    },
+    {
+      "id": "line.refinery",
+      "name": "REFINERÍA QUÍMICA",
+      "abbr": "REF",
+      "station": "Refinery",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 220
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 60
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 180
+        },
+        {
+          "item": "res.brass",
+          "amount": 20
+        }
+      ],
+      "machineGrowth": 1.6,
+      "maxMachines": 6,
+      "maxInstances": 3,
+      "retoolSeconds": 60,
+      "warmupSeconds": 30,
+      "cooldownSeconds": 90,
+      "defaultRecipe": "rec.auto.reagents",
+      "unlock": "unl.lines.refinery",
+      "order": 40,
+      "description": "Columnas de destilación y reactores de nitración en continuo. Los reactores necesitan 30 min de marcha para alcanzar temperatura de régimen."
     }
   ]
 }

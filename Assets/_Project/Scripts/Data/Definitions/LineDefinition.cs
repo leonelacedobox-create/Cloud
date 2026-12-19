@@ -38,6 +38,20 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Segundos de simulación para cambiar de utillaje (receta).</summary>
         public double RetoolSeconds { get; internal set; }
 
+        /// <summary>
+        /// Minutos de marcha para que hornos o reactores alcancen régimen (0 = sin calor). En frío
+        /// la línea trabaja al <see cref="ColdSpeed"/> de su cadencia.
+        /// </summary>
+        public double WarmupSeconds { get; internal set; }
+
+        /// <summary>Minutos sin ciclo cargado para enfriarse por completo.</summary>
+        public double CooldownSeconds { get; internal set; }
+
+        /// <summary>Fracción de cadencia con la línea en frío.</summary>
+        public const double ColdSpeed = 0.25;
+
+        public bool HasHeat => WarmupSeconds > 0;
+
         /// <summary>Receta con la que sale de la obra.</summary>
         public string DefaultRecipe { get; internal set; }
 

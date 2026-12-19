@@ -18,7 +18,10 @@ namespace Retaguardia.Data.Definitions
         public const string PressSpeed = "ind.press.speed";
         public const string PressYield = "ind.press.yield";
         public const string PackSpeed = "ind.pack.speed";
-        public const string LineMachineCost = "ind.line.cost";
+        public const string FoundrySpeed = "ind.foundry.speed";
+        public const string FoundryYield = "ind.foundry.yield";
+        public const string RefinerySpeed = "ind.refinery.speed";
+        public const string RefineryYield = "ind.refinery.yield";
         public const string IndustryPowerUse = "ind.power.use";
         public const string IndustryWear = "ind.wear";
         public const string PowerOutput = "power.output";

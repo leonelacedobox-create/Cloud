@@ -52,6 +52,9 @@ namespace Retaguardia.Presentation
 
         public string ExpandText { get; internal set; }
 
+        /// <summary>Temperatura de hornos/reactores; vacío en líneas sin calor.</summary>
+        public string HeatLine { get; internal set; }
+
         public LineStatus Status { get; internal set; }
 
         public bool Enabled { get; internal set; }
@@ -224,7 +227,8 @@ namespace Retaguardia.Presentation
             c.Advancing = line.Running && line.Enabled && line.RetoolRemaining <= 0;
             c.ProgressSeconds = line.ProgressSeconds;
             c.BaseSeconds = r.Seconds;
-            c.SpeedFactor = line.SpeedFactor;
+            c.SpeedFactor = line.SpeedFactor * line.HeatFactor;
+            c.HeatLine = line.Definition.HasHeat ? HeatText(line) : string.Empty;
             c.StatusText = line.Status == LineStatus.Starved
                 ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
                 : StatusText(line);
@@ -250,9 +254,9 @@ namespace Retaguardia.Presentation
             switch (line.Status)
             {
                 case LineStatus.Running:
-                    return "EN MARCHA";
+                    return line.WarmingUp ? "PRECALENTANDO · " + HeatText(line) : "EN MARCHA";
                 case LineStatus.Partial:
-                    return "MARCHA PARCIAL · " + line.Detail;
+                    return "MARCHA PARCIAL · " + line.Detail + (line.WarmingUp ? " · " + HeatText(line) : string.Empty);
                 case LineStatus.Starved:
                     return "SIN MATERIAL · " + line.Detail;
                 case LineStatus.OutputBlocked:
@@ -267,6 +271,13 @@ namespace Retaguardia.Presentation
                 default:
                     return "SIN AUTORIZACIÓN · " + line.Detail;
             }
+        }
+
+        /// <summary>"HORNOS AL 40% · CADENCIA 55%".</summary>
+        public static string HeatText(ProductionLine line)
+        {
+            return (line.Definition.Station == RecipeStation.Refinery ? "REACTORES AL " : "HORNOS AL ") + NumberFormatter.FormatPercent(line.Heat)
+                + " · CADENCIA " + NumberFormatter.FormatPercent(line.HeatFactor);
         }
 
         /// <summary>Lo que falta en almacén para cargar una máquina (cantidades actuales).</summary>

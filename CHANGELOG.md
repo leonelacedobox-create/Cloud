@@ -1,5 +1,31 @@
 # Registro de cambios
 
+## 0.0.12: Fundición de metales y refinería química
+
+- **FUNDICIÓN DE METALES** (`line.foundry`, hasta 3 líneas y 6 máquinas): desguace mecanizado
+  (12 kg de chatarra y 0,4 kg de latón cada 10 min, sin entradas), horno de latón (15 kg de
+  chatarra + 0,5 L de fundente → 6 kg de latón: 40 % frente al 25 % de la fundición manual) y
+  estampado de cajas vacías. Autorizada tras 10 000 cartuchos fabricados.
+- **REFINERÍA QUÍMICA** (`line.refinery`): destilación de reactivos (4 L cada 10 min) y
+  nitración continua (3 L → 1,4 kg de pólvora, casi el triple por litro que a mano).
+  Autorizada tras 20 000 cartuchos.
+- **Hornos y reactores con calor**: salen de obra en frío al 25 % de cadencia, alcanzan
+  régimen tras 40 min (fundición) o 30 min (refinería) de marcha y se enfrían en 60 / 90 min
+  si la línea para por cualquier motivo. La tarjeta muestra PRECALENTANDO, temperatura y
+  cadencia efectiva. Calor guardado y en la huella de determinismo.
+- **Obras de producción**: utillaje de prensa templado (+10 % de cadencia de prensa por
+  nivel), revestimiento refractario (+10 % de cadencia de fundición) y catalizadores de
+  refinería (+8 % de rendimiento).
+- Operador sin cabeza de la fase 2 reutilizable (`IndustryOperator`): plan de obras,
+  ahorro de material para la siguiente obra (para las líneas que lo consumen y pide lo que
+  falta a los puestos manuales), topes, ampliación de la línea del cuello de botella y obras
+  de almacén y producción.
+- Escenario de 72 h frente a un control con solo las líneas de 0.0.11: el tercer día
+  fabrica 52 800 cartuchos frente a 29 400 con 50 ciclos manuales frente a 403; los hornos
+  funden 528 kg de latón frente a 267 kg del puesto manual; guardado a las 36 h idéntico a
+  la partida gemela; 3,6 µs por ciclo con 7 líneas.
+- Verificación: 245 pruebas; simulación sin cabeza 59/59.
+
 ## 0.0.11: Líneas de prensa automáticas 9 mm / 5.56
 
 - **Tipos de línea en el catálogo** (`lines.json`, `LineDefinition`): LÍNEA DE PRENSA

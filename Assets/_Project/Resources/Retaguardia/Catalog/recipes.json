@@ -495,6 +495,116 @@
       "unlock": "unl.press.rifle",
       "order": 135,
       "description": "Peines de 10 en cartones y caja reglamentaria de 840 cartuchos."
+    },
+    {
+      "id": "rec.auto.salvage",
+      "name": "DESGUACE MECANIZADO",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 10,
+      "outputs": [
+        {
+          "item": "res.scrap",
+          "amount": 12
+        },
+        {
+          "item": "res.brass",
+          "amount": 0.4
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "yieldStat": "ind.foundry.yield",
+      "order": 140,
+      "description": "Cizallas y prensas de paquete sobre carcasas de vehículos remolcadas a la base. Chatarra clasificada y latón recuperado de radiadores y valvulería."
+    },
+    {
+      "id": "rec.auto.smelt.brass",
+      "name": "HORNO DE LATÓN",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 15
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.brass",
+          "amount": 6
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "yieldStat": "ind.foundry.yield",
+      "order": 145,
+      "description": "Fusión en horno de inducción con fundente químico. Rinde un 40% de latón frente al 25% de la fundición manual."
+    },
+    {
+      "id": "rec.auto.crate",
+      "name": "ESTAMPADO DE CAJAS",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.crate",
+          "amount": 2
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "order": 150,
+      "description": "Laminado y estampado de chapa para cajas de munición reglamentarias."
+    },
+    {
+      "id": "rec.auto.reagents",
+      "name": "DESTILACIÓN DE REACTIVOS",
+      "group": "REFINERÍA QUÍMICA",
+      "station": "Refinery",
+      "seconds": 10,
+      "outputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 4
+        }
+      ],
+      "speedStat": "ind.refinery.speed",
+      "yieldStat": "ind.refinery.yield",
+      "order": 160,
+      "description": "Destilación fraccionada de disolventes y ácidos recuperados de la zona industrial."
+    },
+    {
+      "id": "rec.auto.powder",
+      "name": "NITRACIÓN CONTINUA",
+      "group": "REFINERÍA QUÍMICA",
+      "station": "Refinery",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.powder",
+          "amount": 1.4
+        }
+      ],
+      "speedStat": "ind.refinery.speed",
+      "yieldStat": "ind.refinery.yield",
+      "order": 165,
+      "description": "Reactor de nitración en continuo y secado de pólvora sin humo. Rinde casi el triple por litro que la nitración manual."
     }
   ]
 }

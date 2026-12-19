@@ -1029,3 +1029,8 @@
 .line-card--held .station__status {
     color: var(--c-dim);
 }
+
+.line-card__heat {
+    font-size: 11px;
+    color: var(--c-amber);
+}

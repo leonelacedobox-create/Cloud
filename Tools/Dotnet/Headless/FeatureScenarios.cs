@@ -30,6 +30,7 @@ namespace Retaguardia.Headless
             RecipeChain(report, seed);
             Phase1Campaign(report, seed);
             AutomaticLines(report, seed);
+            FoundryAndRefinery(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

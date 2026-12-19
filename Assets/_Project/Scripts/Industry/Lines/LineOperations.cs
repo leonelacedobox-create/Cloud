@@ -31,6 +31,7 @@ namespace Retaguardia.Industry.Lines
         public static void Advance(ProductionLine line, SimulationContext context, in TickContext tick)
         {
             RefreshFactors(line, context);
+            UpdateHeat(line, tick.DeltaSeconds);
             if (!line.Enabled)
             {
                 if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
@@ -54,7 +55,7 @@ namespace Retaguardia.Industry.Lines
 
             if (line.Running)
             {
-                line.ProgressSeconds += dt * line.SpeedFactor;
+                line.ProgressSeconds += dt * line.SpeedFactor * line.HeatFactor;
                 if (line.ProgressSeconds + 1e-9 < line.Recipe.Seconds) return;
                 double carry = line.ProgressSeconds - line.Recipe.Seconds;
                 Complete(line, context);
@@ -63,6 +64,20 @@ namespace Retaguardia.Industry.Lines
             }
 
             if (!TryStart(line, context, 0)) Stall(line, context, dt);
+        }
+
+        /// <summary>
+        /// Hornos y reactores: se calientan mientras hay un ciclo cargado en marcha y se enfrían
+        /// en cualquier otra situación (parada, falta de material, tope, cambio de utillaje).
+        /// </summary>
+        private static void UpdateHeat(ProductionLine line, double dt)
+        {
+            LineDefinition def = line.Definition;
+            if (!def.HasHeat) return;
+            bool firing = line.Enabled && line.Running && line.RetoolRemaining <= 0;
+            line.Heat = firing
+                ? Math.Min(1, line.Heat + dt / def.WarmupSeconds)
+                : Math.Max(0, line.Heat - dt / def.CooldownSeconds);
         }
 
         /// <summary>Carga un ciclo con tantas máquinas como permitan material, espacio y tope.</summary>

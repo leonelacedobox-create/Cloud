@@ -186,6 +186,87 @@
       "unlock": "unl.tab.industry",
       "order": 60,
       "description": "Turnos de relevo en los puestos manuales. +5 ciclos de cola por puesto y nivel."
+    },
+    {
+      "id": "upg.press.tooling",
+      "name": "UTILLAJE DE PRENSA TEMPLADO",
+      "category": "Production",
+      "maxLevel": 10,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.brass",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.press.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "unlock": "unl.lines.press",
+      "order": 70,
+      "description": "Matrices y punzones de acero templado en las líneas de prensa. +10% de cadencia por nivel."
+    },
+    {
+      "id": "upg.foundry.refractory",
+      "name": "REVESTIMIENTO REFRACTARIO",
+      "category": "Production",
+      "maxLevel": 10,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 220
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.foundry.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "unlock": "unl.lines.foundry",
+      "order": 80,
+      "description": "Revestimiento de crisoles y cucharas. +10% de cadencia de fundición por nivel."
+    },
+    {
+      "id": "upg.refinery.catalyst",
+      "name": "CATALIZADORES DE REFINERÍA",
+      "category": "Production",
+      "maxLevel": 10,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 40
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.refinery.yield",
+          "kind": "Percent",
+          "value": 0.08
+        }
+      ],
+      "unlock": "unl.lines.refinery",
+      "order": 90,
+      "description": "Lechos catalíticos regenerados en columnas y reactores. +8% de rendimiento de refinería por nivel."
     }
   ]
 }

@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -61,6 +61,19 @@ Transformar materiales en munición y suministros según las recetas del catálo
   `RetoolLineCommand` (devuelve a almacén el ciclo cargado, para la línea el tiempo de montaje
   y anula el tope), `ToggleLineCommand` (el ciclo cargado queda en pausa) y
   `SetLineTargetCommand`.
+- **Fundición de metales y refinería química (0.0.12)**: tipos `line.foundry` (desguace
+  mecanizado sin entradas → 12 kg de chatarra + 0,4 kg de latón; horno de latón 15 kg de
+  chatarra + 0,5 L de fundente → 6 kg, 40 % frente al 25 % manual; estampado de cajas) y
+  `line.refinery` (destilación de reactivos → 4 L; nitración continua 3 L → 1,4 kg de
+  pólvora). Autorizaciones por cartuchos fabricados (10 000 y 20 000).
+- **Calor** (`warmupSeconds`/`cooldownSeconds` en `lines.json`): hornos y reactores salen
+  de obra en frío y trabajan al 25 % de cadencia; se calientan linealmente mientras hay un
+  ciclo cargado en marcha (40 min la fundición, 30 la refinería) y se enfrían en cualquier
+  otra situación (parada, falta, tope, utillaje). La cadencia efectiva es
+  `cadencia × (0,25 + 0,75 × calor)`; un tope que hace alternar marcha y espera cuesta
+  cadencia. El calor se guarda y entra en la huella.
+- Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
+  REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en
   `ind.lines` y en la huella. Contadores `prod.cycles.auto`, `ind.lines.built`,
   `ind.machines`, `ind.retools`, `ind.line.stalls`.

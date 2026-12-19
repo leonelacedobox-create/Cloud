@@ -87,6 +87,8 @@ Reglas:
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
   continuo con N máquinas en paralelo, limitada por material, hueco y tope de existencias;
   sus textos de estado se guardan en caché para no asignar memoria al alternar estados.
+  Desde 0.0.12 los tipos con calor (fundición, refinería) arrancan al 25 % de cadencia y
+  alcanzan régimen tras su tiempo de precalentamiento; el calor es estado guardado.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).
