@@ -1,5 +1,6 @@
 using System.Globalization;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Events;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
@@ -17,6 +18,9 @@ namespace Retaguardia.Simulation.Calendar
     public sealed class CampaignCalendarSystem : SimulationSystemBase, IStateHashContributor, ISaveParticipant
     {
         public const string SystemId = "sim.calendar";
+
+        public const string CounterDays = "cal.days";
+        public const string CounterNights = "cal.nights";
 
         private DayPhase _phase;
         private int _day;
@@ -62,6 +66,7 @@ namespace Retaguardia.Simulation.Calendar
             int day = tick.CampaignTime.Day;
             if (day != _day)
             {
+                Context.Counters.Add(CounterDays, day - _day);
                 _daysCompleted += day - _day;
                 _day = day;
                 Report(LogChannel.Command, Precedence.Routine, string.Format(CultureInfo.InvariantCulture,
@@ -81,9 +86,11 @@ namespace Retaguardia.Simulation.Calendar
             if (previous == DayPhase.Night && phase == DayPhase.Dawn)
             {
                 _nightsEndured++;
+                Context.Counters.Increment(CounterNights);
             }
 
             ReportTransition(phase);
+            Context.Events.Publish(new DayPhaseChanged(phase, day));
         }
 
         public string SaveKey => Id;

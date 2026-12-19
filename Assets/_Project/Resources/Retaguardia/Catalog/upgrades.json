@@ -20,6 +20,7 @@
           "value": 0.25
         }
       ],
+      "unlock": "unl.storage.works",
       "order": 10,
       "description": "Más superficie cercada para chatarra y lingote. +25% de capacidad a granel por nivel."
     },
@@ -46,6 +47,7 @@
           "value": 0.25
         }
       ],
+      "unlock": "unl.storage.works",
       "order": 20,
       "description": "Depósitos soldados para químicos y diésel. +25% de capacidad de líquidos por nivel."
     },
@@ -72,6 +74,7 @@
           "value": 0.25
         }
       ],
+      "unlock": "unl.storage.works",
       "order": 30,
       "description": "Celdas de munición con muros de contención. +25% de capacidad de munición por nivel."
     },
@@ -98,6 +101,7 @@
           "value": 0.25
         }
       ],
+      "unlock": "unl.storage.works",
       "order": 40,
       "description": "Estanterías metálicas para repuestos y componentes. +25% de capacidad de bultos por nivel."
     },
@@ -120,6 +124,7 @@
           "value": 0.15
         }
       ],
+      "unlock": "unl.salvage.crews",
       "order": 50,
       "description": "Herramienta de corte y carretillas. +15% de chatarra por salida manual y nivel."
     },

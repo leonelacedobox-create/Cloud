@@ -5,6 +5,7 @@ using Retaguardia.Core.Logging;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
 
 namespace Retaguardia.Tests
@@ -56,6 +57,8 @@ namespace Retaguardia.Tests
         public void DeniesWhenShortAndReportsShortfall()
         {
             _eco.Base.SetAmount(_scrap, 10);
+            Assert.AreEqual(PurchaseStatus.Locked, Buy("upg.yard.bulk").Status, "Sin 60 kg de chatarra no hay autorización de obras.");
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.storage.works");
             PurchaseUpgradeCommand cmd = Buy("upg.yard.bulk");
             Assert.IsFalse(cmd.Succeeded);
             Assert.AreEqual(PurchaseStatus.InsufficientResources, cmd.Status);
@@ -68,6 +71,8 @@ namespace Retaguardia.Tests
         {
             _eco.Base.SetAmount(_scrap, 500);
             _eco.Base.SetAmount(_eco.Catalog.Require(ItemKeys.Brass), 200);
+            Assert.AreEqual(PurchaseStatus.Locked, Buy("upg.salvage.crews").Status, "Sin 150 kg recibidos no hay cuadrillas.");
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.salvage.crews");
             Assert.AreEqual(PurchaseStatus.RequirementMissing, Buy("upg.manual.press").Status);
             Assert.IsTrue(Buy("upg.salvage.crews").Succeeded);
             Assert.IsTrue(Buy("upg.salvage.crews").Succeeded);

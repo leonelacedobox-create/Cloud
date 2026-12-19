@@ -1,5 +1,6 @@
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Items;
@@ -42,6 +43,7 @@ namespace Retaguardia.Economy
             string text = _reason + " EN " + target.DisplayName + ": " + _bundle.Describe(economy.Catalog);
             if (Wasted > 0)
             {
+                context.Events.Publish(new ResourceWasted(_locationId, _bundle.Count == 1 ? economy.Catalog.KeyOf(_bundle[0].Item) : "*", Wasted, "CAPACIDAD"));
                 text += ". EXCEDENTE PERDIDO POR FALTA DE CAPACIDAD";
                 context.Log.Priority(LogChannel.Logistics, EconomySystem.QuartermasterCallsign, text);
             }

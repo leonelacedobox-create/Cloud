@@ -19,6 +19,7 @@ namespace Retaguardia.Progression.Upgrades
         RequirementMissing = 2,
         InsufficientResources = 3,
         Unknown = 4,
+        Locked = 5,
     }
 
     /// <summary>Resultado de evaluar la compra del siguiente nivel de una mejora.</summary>
@@ -57,10 +58,17 @@ namespace Retaguardia.Progression.Upgrades
 
         private readonly SortedDictionary<string, int> _levels = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
-        public UpgradeState(DefinitionTable<UpgradeDefinition> definitions)
+        public UpgradeState(DefinitionTable<UpgradeDefinition> definitions, Func<string, bool> isUnlocked = null)
         {
             Definitions = Guard.NotNull(definitions, nameof(definitions));
+            IsUnlocked = isUnlocked ?? (_ => true);
         }
+
+        /// <summary>Consulta de autorizaciones (inyectada por el módulo).</summary>
+        public Func<string, bool> IsUnlocked { get; }
+
+        /// <summary>Mejoras visibles en la oferta: autorizadas y no al máximo.</summary>
+        public bool IsOffered(UpgradeDefinition def) => IsUnlocked(def.RequiredUnlock);
 
         public DefinitionTable<UpgradeDefinition> Definitions { get; }
 
@@ -83,6 +91,11 @@ namespace Retaguardia.Progression.Upgrades
             }
 
             int level = GetLevel(upgradeId);
+            if (!IsUnlocked(def.RequiredUnlock))
+            {
+                return new PurchaseCheck(PurchaseStatus.Locked, level, def.CostForNextLevel(level), null, "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO");
+            }
+
             if (level >= def.MaxLevel)
             {
                 return new PurchaseCheck(PurchaseStatus.MaxLevel, level, null, null, "NIVEL MÁXIMO " + def.MaxLevel + " ALCANZADO");

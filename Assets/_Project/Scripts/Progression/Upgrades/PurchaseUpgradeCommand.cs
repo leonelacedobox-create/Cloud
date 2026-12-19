@@ -1,5 +1,6 @@
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data;
@@ -35,6 +36,12 @@ namespace Retaguardia.Progression.Upgrades
             Executed = true;
             UpgradeState upgrades = context.Services.Get<UpgradeState>();
             EconomyState economy = context.Services.Get<EconomyState>();
+            Unlocks.UnlockState unlocks;
+            if (context.Services.TryGet(out unlocks))
+            {
+                unlocks.Sweep(context);
+            }
+
             PurchaseCheck check = upgrades.Evaluate(UpgradeId, economy.Base);
             Status = check.Status;
             UpgradeDefinition def;
@@ -64,6 +71,8 @@ namespace Retaguardia.Progression.Upgrades
             upgrades.Increment(def, context.Modifiers);
             NewLevel = upgrades.GetLevel(def.Id);
             Succeeded = true;
+            context.Counters.Increment("prog.upgrades.bought");
+            context.Events.Publish(new UpgradeCompleted(def.Id, NewLevel));
             context.Log.Routine(channel, EngineerCallsign, "OBRA COMPLETADA: " + def.Name + ", NIVEL " + NewLevel + "/" + def.MaxLevel
                 + ". CONSUMO: " + check.Cost.Describe(economy.Catalog));
         }

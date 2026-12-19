@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Stats;
 using Retaguardia.Core.Timing;
 
 namespace Retaguardia.Core.Systems
@@ -32,6 +34,8 @@ namespace Retaguardia.Core.Systems
             {
                 throw new ArgumentException("La configuración debe estar congelada antes de crear el contexto.", nameof(config));
             }
+
+            Counters = Services.Register(new CampaignCounters());
         }
 
         public GameConfig Config { get; }
@@ -47,6 +51,12 @@ namespace Retaguardia.Core.Systems
 
         /// <summary>Modificadores de estadísticas (mejoras, doctrina, sectores, órdenes).</summary>
         public ModifierRegistry Modifiers { get; } = new ModifierRegistry();
+
+        /// <summary>Bus de eventos de la partida (suscriptores de simulación y búferes de presentación).</summary>
+        public EventBus Events { get; } = new EventBus();
+
+        /// <summary>Contadores de campaña persistentes (también registrados como servicio).</summary>
+        public CampaignCounters Counters { get; }
 
         public ulong Seed => Config.Seed;
 

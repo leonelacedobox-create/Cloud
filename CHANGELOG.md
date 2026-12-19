@@ -1,5 +1,29 @@
 # Registro de cambios
 
+## 0.0.5: Bus de eventos desacoplado y autorizaciones
+
+- **EventBus** en el núcleo (`Core.Events`): eventos struct tipados, sin asignaciones en
+  régimen estable. Suscriptores de simulación síncronos y deterministas (orden de
+  suscripción, protección contra cascadas de más de 16 niveles) y **búferes de
+  presentación** circulares que la UI/audio vacían por cuadro sin ejecutar código dentro
+  del ciclo.
+- **Contratos de eventos compartidos** para que ningún módulo dependa de otro:
+  `ProductionCompleted`, `ShipmentDispatched`, `ShipmentDelivered`, `ShipmentIncident`,
+  `CombatImpact`, `SectorAlert` (VERDE/ÁMBAR/ROJO/CRÍTICO/CAÍDO), `UnlockGranted`,
+  `UpgradeCompleted`, `StorageThresholdCrossed`, `ResourceWasted`, `DayPhaseChanged`.
+- Publicadores operativos: calendario (fases), Intendencia (excedente perdido), obras
+  (mejora completada).
+- **Contadores de campaña** (`CampaignCounters`): persistentes y en la huella de estado
+  (jornadas, noches, obras, autorizaciones); base para estadísticas y condiciones.
+- **Autorizaciones del Alto Mando** (`unlocks.json` + `UnlockState`/`UnlockSystem`):
+  condiciones por existencias, material recibido, contadores, día, nivel de mejora u otra
+  autorización; evaluación determinista cada segundo y antes de cada orden de obra; parte
+  PRIORITARIO al concederse; progreso por condición para la UI. Las mejoras pueden exigir
+  una autorización (estado `Locked`).
+- Autorizaciones iniciales: obras de almacenamiento (60 kg de chatarra en base),
+  cuadrillas de recuperación (150 kg recibidos), guardia nocturna (primera noche).
+- Verificación: 179 pruebas; simulación sin cabeza 21/21 conformes.
+
 ## 0.0.4: Serialización, autoguardado y progreso fuera de línea
 
 - **Instantánea del núcleo** (`Core.Persistence.GameSnapshot`): ciclo, flujos de azar

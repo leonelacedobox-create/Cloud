@@ -17,8 +17,9 @@ namespace Retaguardia.Data.Catalog
         public const string Vehicles = "vehicles";
         public const string Sectors = "sectors";
         public const string Upgrades = "upgrades";
+        public const string Unlocks = "unlocks";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks };
     }
 
     /// <summary>
@@ -54,14 +55,17 @@ namespace Retaguardia.Data.Catalog
             var vehicles = reader.ParseAll(CatalogDocuments.Vehicles, true, o => ParseVehicle(reader, o));
             var sectors = reader.ParseAll(CatalogDocuments.Sectors, true, ParseSector);
             var upgrades = reader.ParseAll(CatalogDocuments.Upgrades, true, o => ParseUpgrade(reader, o));
+            var unlocks = reader.ParseAll(CatalogDocuments.Unlocks, true, o => ParseUnlock(reader, o));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
+            ValidateUnlocks(reader, upgrades, unlocks);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             upgrades.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            unlocks.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -69,6 +73,7 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<VehicleDefinition>(vehicles, "Vehículo"),
                 new DefinitionTable<SectorDefinition>(sectors, "Sector"),
                 new DefinitionTable<UpgradeDefinition>(upgrades, "Mejora"),
+                new DefinitionTable<UnlockDefinition>(unlocks, "Autorización"),
                 source.Description);
         }
 
@@ -188,12 +193,107 @@ namespace Retaguardia.Data.Catalog
                 CostGrowth = CatalogReader.Number(o, "costGrowth", 1, 10),
                 EffectsPerLevel = CatalogReader.Modifiers(o, "effects"),
                 Requires = reqs,
+                RequiredUnlock = o.GetString("unlock", null),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
             if (def.BaseCost.IsEmpty) throw new JsonException(o.Path + ".cost: una mejora debe tener coste.");
             if (def.EffectsPerLevel.Count == 0) throw new JsonException(o.Path + ".effects: una mejora debe tener efectos.");
             return def;
+        }
+
+        private static UnlockDefinition ParseUnlock(CatalogReader r, JsonObject o)
+        {
+            JsonArray array = o.GetArray("conditions", true);
+            var conditions = new List<Condition>(array.Count);
+            for (int i = 0; i < array.Count; i++)
+            {
+                conditions.Add(ParseCondition(r, array[i].AsObject()));
+            }
+
+            return new UnlockDefinition
+            {
+                Id = CatalogReader.Id(o, "unl."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = o.GetEnum("kind", UnlockKind.Feature),
+                Conditions = conditions,
+                Message = o.GetString("message", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        /// <summary>
+        /// Condición con una sola clave de tipo: {"amount": art}, {"received": art}, {"counter": clave},
+        /// {"day": n}, {"upgrade": id, "level": n}, {"unlock": id}; umbral en "atLeast" salvo day/level.
+        /// </summary>
+        public static Condition ParseCondition(CatalogReader r, JsonObject o)
+        {
+            var c = new Condition();
+            if (o.Has("amount") || o.Has("received"))
+            {
+                string field = o.Has("amount") ? "amount" : "received";
+                c.Kind = field == "amount" ? ConditionKind.Amount : ConditionKind.Received;
+                r.Item(o, field);
+                c.Key = o.GetString(field);
+                c.AtLeast = CatalogReader.Number(o, "atLeast", 0, SafeNumber.MaxAmount);
+            }
+            else if (o.Has("counter"))
+            {
+                c.Kind = ConditionKind.Counter;
+                c.Key = o.GetString("counter");
+                if (c.Key.Length == 0 || c.Key.IndexOf(' ') >= 0) throw new JsonException(o.Path + ".counter: clave inválida.");
+                c.AtLeast = CatalogReader.Number(o, "atLeast", 0, SafeNumber.MaxAmount);
+            }
+            else if (o.Has("day"))
+            {
+                c.Kind = ConditionKind.Day;
+                c.Key = "day";
+                c.AtLeast = CatalogReader.Integer(o, "day", 0, 100000);
+            }
+            else if (o.Has("upgrade"))
+            {
+                c.Kind = ConditionKind.UpgradeLevel;
+                c.Key = o.GetString("upgrade");
+                c.AtLeast = CatalogReader.Integer(o, "level", 1, 10000);
+            }
+            else if (o.Has("unlock"))
+            {
+                c.Kind = ConditionKind.Unlock;
+                c.Key = o.GetString("unlock");
+                c.AtLeast = 1;
+            }
+            else
+            {
+                throw new JsonException(o.Path + ": condición sin tipo reconocido (amount, received, counter, day, upgrade, unlock).");
+            }
+
+            return c;
+        }
+
+        private static void ValidateUnlocks(CatalogReader r, List<UpgradeDefinition> upgrades, List<UnlockDefinition> unlocks)
+        {
+            var upgradeIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UpgradeDefinition u in upgrades) upgradeIds.Add(u.Id);
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            foreach (UnlockDefinition u in unlocks)
+            {
+                foreach (Condition c in u.Conditions)
+                {
+                    if (c.Kind == ConditionKind.UpgradeLevel && !upgradeIds.Contains(c.Key)) r.Error("unlocks.json [" + u.Id + "]: mejora desconocida '" + c.Key + "'.");
+                    if (c.Kind == ConditionKind.Unlock && !unlockIds.Contains(c.Key)) r.Error("unlocks.json [" + u.Id + "]: autorización desconocida '" + c.Key + "'.");
+                    if (c.Kind == ConditionKind.Unlock && c.Key == u.Id) r.Error("unlocks.json [" + u.Id + "]: condición sobre sí misma.");
+                }
+            }
+
+            foreach (UpgradeDefinition u in upgrades)
+            {
+                if (u.RequiredUnlock != null && !unlockIds.Contains(u.RequiredUnlock))
+                {
+                    r.Error("upgrades.json [" + u.Id + "]: autorización desconocida '" + u.RequiredUnlock + "'.");
+                }
+            }
         }
 
         private static void CrossValidate(CatalogReader r, ItemCatalog items, List<CaliberDefinition> calibers,

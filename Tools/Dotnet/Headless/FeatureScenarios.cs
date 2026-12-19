@@ -1,10 +1,13 @@
 using System;
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Events;
+using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
 using Retaguardia.SaveSystem;
 
@@ -20,6 +23,7 @@ namespace Retaguardia.Headless
         {
             CatalogAndUpgrades(report, seed);
             SaveAndOffline(report, seed);
+            EventsAndUnlocks(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);
@@ -106,6 +110,34 @@ namespace Retaguardia.Headless
             LoadOutcome corrupt = service.Load(cfg => Program.CreateGameUnstarted(cfg), new GameConfig());
             report.Check("Archivo truncado: rechazado por integridad y apartado", corrupt.Status == LoadStatus.Failed && corrupt.QuarantinedAs != null);
             played.Shutdown();
+        }
+
+        /// <summary>0.0.5: bus de eventos, contadores de campaña y autorizaciones por condiciones.</summary>
+        private static void EventsAndUnlocks(Report report, ulong seed)
+        {
+            GameManager game = Program.CreateGame(seed);
+            EventBuffer<DayPhaseChanged> phases = game.Context.Events.CreateBuffer<DayPhaseChanged>(64);
+            EventBuffer<UnlockGranted> unlocks = game.Context.Events.CreateBuffer<UnlockGranted>(64);
+            game.Start();
+            game.Step(game.Calendar.TicksForCampaignSeconds(CampaignTime.SecondsPerDay));
+            EconomyState eco = game.Context.Services.Get<EconomyState>();
+            game.Enqueue(new GrantItemsCommand(EconomyState.BaseLocationId,
+                ItemBundle.Single(eco.Catalog.Require(ItemKeys.Scrap), 160), "RECUPERACIÓN EN ZONA INDUSTRIAL"));
+            game.Step(20);
+            var granted = new System.Collections.Generic.List<UnlockGranted>();
+            unlocks.Drain(granted);
+            foreach (UnlockGranted g in granted)
+            {
+                Line("  AUTORIZACIÓN: " + g.Name + " (" + g.UnlockId + ")");
+            }
+
+            Line(string.Format(CultureInfo.InvariantCulture, "  EVENTOS PUBLICADOS: {0}; CAMBIOS DE FASE EN COLA: {1}; NOCHES: {2}",
+                game.Context.Events.TotalPublished, phases.Count, game.Context.Counters.Get("cal.nights")));
+            UnlockState state = game.Context.Services.Get<UnlockState>();
+            report.Check("Eventos: 4 cambios de fase por jornada al búfer de presentación", phases.Count == 4);
+            report.Check("Autorizaciones: guardia nocturna, obras y cuadrillas concedidas por condiciones",
+                state.IsUnlocked("unl.night.watch") && state.IsUnlocked("unl.storage.works") && state.IsUnlocked("unl.salvage.crews") && granted.Count == 3);
+            game.Shutdown();
         }
     }
 }

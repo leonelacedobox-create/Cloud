@@ -22,6 +22,7 @@ namespace Retaguardia.Data
             DefinitionTable<VehicleDefinition> vehicles = null,
             DefinitionTable<SectorDefinition> sectors = null,
             DefinitionTable<UpgradeDefinition> upgrades = null,
+            DefinitionTable<UnlockDefinition> unlocks = null,
             string origin = null)
         {
             Items = Guard.NotNull(items, nameof(items));
@@ -29,6 +30,7 @@ namespace Retaguardia.Data
             Vehicles = vehicles ?? DefinitionTable<VehicleDefinition>.Empty("Vehículo");
             Sectors = sectors ?? DefinitionTable<SectorDefinition>.Empty("Sector");
             Upgrades = upgrades ?? DefinitionTable<UpgradeDefinition>.Empty("Mejora");
+            Unlocks = unlocks ?? DefinitionTable<UnlockDefinition>.Empty("Autorización");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -46,6 +48,8 @@ namespace Retaguardia.Data
         public DefinitionTable<SectorDefinition> Sectors { get; }
 
         public DefinitionTable<UpgradeDefinition> Upgrades { get; }
+
+        public DefinitionTable<UnlockDefinition> Unlocks { get; }
 
         /// <summary>Procedencia del catálogo (directorio, Resources o memoria).</summary>
         public string Origin { get; }
@@ -80,7 +84,8 @@ namespace Retaguardia.Data
                 .Append(Calibers.Count).Append(" CALIBRES, ")
                 .Append(Vehicles.Count).Append(" VEHÍCULOS, ")
                 .Append(Sectors.Count).Append(" SECTORES, ")
-                .Append(Upgrades.Count).Append(" MEJORAS");
+                .Append(Upgrades.Count).Append(" MEJORAS, ")
+                .Append(Unlocks.Count).Append(" AUTORIZACIONES");
             return sb.ToString();
         }
     }

@@ -202,6 +202,9 @@ namespace Retaguardia.Data.Definitions
 
         public IReadOnlyList<UpgradeRequirement> Requires { get; internal set; }
 
+        /// <summary>Autorización necesaria para ofertar la mejora (null = siempre disponible).</summary>
+        public string RequiredUnlock { get; internal set; }
+
         public int Order { get; internal set; }
 
         public string Description { get; internal set; }

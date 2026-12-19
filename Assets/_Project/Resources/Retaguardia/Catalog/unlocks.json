@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "unl.base.command",
+      "name": "PUESTO DE MANDO DE RETAGUARDIA",
+      "kind": "Feature",
+      "order": 0,
+      "message": "",
+      "description": "Mando de la base de suministro. Operativo desde el inicio."
+    },
+    {
+      "id": "unl.storage.works",
+      "name": "OBRAS DE ALMACENAMIENTO",
+      "kind": "Upgrade",
+      "conditions": [
+        {
+          "amount": "res.scrap",
+          "atLeast": 60
+        }
+      ],
+      "order": 10,
+      "message": "INTENDENCIA AUTORIZA OBRAS DE AMPLIACIÓN DE ALMACENES. PRIORIDAD: PATIO DE ACOPIO",
+      "description": "Ampliación de patios, tanques, polvorín y pañol."
+    },
+    {
+      "id": "unl.salvage.crews",
+      "name": "CUADRILLAS DE RECUPERACIÓN",
+      "kind": "Upgrade",
+      "conditions": [
+        {
+          "received": "res.scrap",
+          "atLeast": 150
+        }
+      ],
+      "order": 20,
+      "message": "VOLUMEN DE RECUPERACIÓN SUFICIENTE. AUTORIZADA LA DOTACIÓN DE CUADRILLAS",
+      "description": "Herramienta y transporte para equipos de recuperación de chatarra."
+    },
+    {
+      "id": "unl.night.watch",
+      "name": "GUARDIA NOCTURNA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "cal.nights",
+          "atLeast": 1
+        }
+      ],
+      "order": 30,
+      "message": "PRIMERA NOCHE RESISTIDA. TURNO DE GUARDIA NOCTURNA ESTABLECIDO EN BASE CENTRAL",
+      "description": "Rotación de guardia y procedimientos nocturnos."
+    }
+  ]
+}
