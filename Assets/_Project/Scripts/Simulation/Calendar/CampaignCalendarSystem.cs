@@ -1,6 +1,8 @@
 using System.Globalization;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
 
@@ -12,7 +14,7 @@ namespace Retaguardia.Simulation.Calendar
     /// cómputo de jornadas y noches cumplidas. Es la referencia horaria para los módulos
     /// posteriores (riesgo en ruta nocturno, hordas nocturnas, partes diarios).
     /// </summary>
-    public sealed class CampaignCalendarSystem : SimulationSystemBase, IStateHashContributor
+    public sealed class CampaignCalendarSystem : SimulationSystemBase, IStateHashContributor, ISaveParticipant
     {
         public const string SystemId = "sim.calendar";
 
@@ -82,6 +84,28 @@ namespace Retaguardia.Simulation.Calendar
             }
 
             ReportTransition(phase);
+        }
+
+        public string SaveKey => Id;
+
+        public JsonObject CaptureState()
+        {
+            return new JsonObject()
+                .Set("phase", (int)_phase)
+                .Set("day", _day)
+                .Set("daysCompleted", _daysCompleted)
+                .Set("nightsEndured", _nightsEndured)
+                .Set("lastTransitionTick", _lastTransitionTick);
+        }
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            int phase = state.GetInt("phase");
+            _phase = System.Enum.IsDefined(typeof(DayPhase), phase) ? (DayPhase)phase : Context.Calendar.PhaseAt(Context.Clock.CurrentTime);
+            _day = state.GetInt("day");
+            _daysCompleted = state.GetInt("daysCompleted");
+            _nightsEndured = state.GetInt("nightsEndured");
+            _lastTransitionTick = state.GetLong("lastTransitionTick");
         }
 
         public void WriteStateHash(StateHasher hasher)

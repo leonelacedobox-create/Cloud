@@ -7,6 +7,7 @@ using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
+using Retaguardia.SaveSystem;
 using UnityEngine;
 
 namespace Retaguardia.Bootstrap
@@ -40,6 +41,16 @@ namespace Retaguardia.Bootstrap
         [Tooltip("Escribir la transcripción de radio en persistentDataPath/" + TranscriptFolder + ".")]
         [SerializeField] private bool writeTranscript = true;
 
+        [Header("Archivo de campaña")]
+        [Tooltip("Cargar save.json al arrancar (con progreso fuera de línea).")]
+        [SerializeField] private bool loadOnStart = true;
+
+        [Tooltip("Segundos reales entre autoguardados (0 = desactivado).")]
+        [SerializeField] private float autosaveIntervalSeconds = 60f;
+
+        [Tooltip("Horas máximas de ausencia que se simulan al cargar.")]
+        [SerializeField] private float offlineCapHours = 24f;
+
         [Header("Telemetría (solo lectura)")]
         [SerializeField] private string state;
         [SerializeField] private string campaignTime;
@@ -48,16 +59,26 @@ namespace Retaguardia.Bootstrap
         [SerializeField] private long droppedTicks;
         [SerializeField] private float tickCostMs;
         [SerializeField] private string transcriptPath;
+        [SerializeField] private string savePath;
+        [SerializeField] private string lastSave;
 
         private SimSpeed _appliedSpeed;
         private TextWriterLogSink _transcript;
         private UnityConsoleLogSink _consoleSink;
         private bool _faultReported;
+        private GameCatalog _catalog;
+        private SaveGameService _saves;
 
         public static GameManagerHost Instance { get; private set; }
 
         /// <summary>Núcleo en ejecución (null antes de Awake o tras el cierre).</summary>
         public GameManager Game { get; private set; }
+
+        /// <summary>Servicio de archivo de campaña (guardado manual, autoguardado, carga).</summary>
+        public SaveGameService Saves => _saves;
+
+        /// <summary>Resultado de la carga inicial (null si se empezó campaña nueva sin archivo).</summary>
+        public LoadOutcome LastLoad { get; private set; }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -95,10 +116,9 @@ namespace Retaguardia.Bootstrap
             GameConfig config = ResolveConfig();
             config.InitialSpeed = speed;
 
-            GameCatalog catalog;
             try
             {
-                catalog = GameCatalog.Load(new ResourcesCatalogSource());
+                _catalog = GameCatalog.Load(new ResourcesCatalogSource());
             }
             catch (CatalogException ex)
             {
@@ -107,15 +127,73 @@ namespace Retaguardia.Bootstrap
                 return;
             }
 
-            Game = GameComposition.CreateGame(config, null, catalog);
             _consoleSink = new UnityConsoleLogSink(consoleMinimumPrecedence);
-            Game.Log.AddSink(_consoleSink);
-            OpenTranscript();
+            var options = new SaveOptions
+            {
+                AutosaveIntervalSeconds = autosaveIntervalSeconds,
+                OfflineCapHours = offlineCapHours,
+            };
+            var storage = new FileSaveStorage(Path.Combine(Application.persistentDataPath, "Saves"));
+            savePath = storage.PathOf(options.Slot);
+            _saves = new SaveGameService(storage, options);
 
-            Game.Start();
+            if (loadOnStart)
+            {
+                LastLoad = _saves.Load(CreateUnstartedGame, config);
+                if (LastLoad.Game != null)
+                {
+                    Game = LastLoad.Game;
+                }
+                else if (LastLoad.Status == LoadStatus.Failed)
+                {
+                    Debug.LogWarning("[RETAGUARDIA] Archivo de campaña ilegible: " + LastLoad.Error);
+                }
+            }
+
+            if (Game == null)
+            {
+                Game = CreateUnstartedGame(config);
+                Game.Start();
+                if (LastLoad != null && LastLoad.Status == LoadStatus.Failed)
+                {
+                    Game.Log.Immediate(LogChannel.System, SaveGameService.Callsign,
+                        "ARCHIVO DE CAMPAÑA ILEGIBLE. APARTADO COMO " + Path.GetFileName(LastLoad.QuarantinedAs ?? "?") + ". NUEVA CAMPAÑA");
+                }
+            }
+
             _appliedSpeed = Game.Speed;
             speed = _appliedSpeed;
             RefreshTelemetry();
+        }
+
+        /// <summary>Guarda la campaña ahora (orden manual del jugador).</summary>
+        [ContextMenu("Guardar campaña ahora")]
+        public bool SaveNow()
+        {
+            return Game != null && _saves != null && _saves.Save(Game, SaveReason.Manual);
+        }
+
+        /// <summary>Borra el archivo de campaña (la sesión en curso sigue; se volverá a guardar).</summary>
+        [ContextMenu("Borrar archivo de campaña")]
+        public void DeleteSave()
+        {
+            _saves?.DeleteSave();
+        }
+
+        private GameManager CreateUnstartedGame(GameConfig config)
+        {
+            GameManager game = GameComposition.CreateGame(config, null, _catalog);
+            game.Log.AddSink(_consoleSink);
+            if (_transcript == null)
+            {
+                OpenTranscript(game);
+            }
+            else
+            {
+                game.Log.AddSink(_transcript);
+            }
+
+            return game;
         }
 
         private void Update()
@@ -134,6 +212,7 @@ namespace Retaguardia.Bootstrap
             }
 
             Game.Update(Time.unscaledDeltaTime);
+            _saves.Update(Game, Time.unscaledDeltaTime);
 
             // El núcleo puede cambiar la cadencia por sí mismo (p. ej. pausa por falla).
             _appliedSpeed = Game.Speed;
@@ -148,8 +227,22 @@ namespace Retaguardia.Bootstrap
             RefreshTelemetry();
         }
 
+        private void OnApplicationPause(bool paused)
+        {
+            // Móvil y suspensión del sistema: archivar antes de perder el proceso.
+            if (paused && Game != null && Game.State == GameState.Running)
+            {
+                _saves.Save(Game, SaveReason.Suspend);
+            }
+        }
+
         private void OnApplicationQuit()
         {
+            if (Game != null && Game.State == GameState.Running)
+            {
+                _saves.Save(Game, SaveReason.Shutdown);
+            }
+
             ShutdownGame();
         }
 
@@ -168,7 +261,7 @@ namespace Retaguardia.Bootstrap
             return asset != null ? asset.ToConfig() : new GameConfig();
         }
 
-        private void OpenTranscript()
+        private void OpenTranscript(GameManager game)
         {
             if (!writeTranscript)
             {
@@ -182,7 +275,7 @@ namespace Retaguardia.Bootstrap
                 string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture);
                 transcriptPath = Path.Combine(folder, "radio_" + stamp + ".log");
                 _transcript = TextWriterLogSink.OpenTranscript(transcriptPath, "SESIÓN " + stamp);
-                Game.Log.AddSink(_transcript);
+                game.Log.AddSink(_transcript);
             }
             catch (Exception ex)
             {
@@ -241,6 +334,9 @@ namespace Retaguardia.Bootstrap
             tick = Game.Engine.CompletedTicks;
             droppedTicks = Game.Engine.DroppedTicks;
             tickCostMs = (float)Game.Systems.TotalAverageMs;
+            lastSave = _saves != null && _saves.LastSaveUtc.HasValue
+                ? _saves.LastSaveUtc.Value.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture) + " (" + _saves.SaveCount + ")"
+                : "—";
         }
     }
 }

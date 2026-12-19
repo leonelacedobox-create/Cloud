@@ -1,16 +1,23 @@
-# Módulo GUARDADO
+# Módulo ARCHIVO DE CAMPAÑA (`Retaguardia.SaveSystem`)
 
-**Estado:** contrato definido en 0.0.1. Implementación en 0.0.4.
+**Estado:** operativo desde 0.0.4.
 
 ## Responsabilidad
-Serialización del estado de partida (`save.json` versionado), migración entre
-versiones, autoguardado, cálculo de progreso offline y exportación/importación (0.0.83).
+- `save.json` versionado: `{format, schema, gameVersion, savedAtUtc, campaignTime, tick,
+  seed, reason, checksum, game}`. `game` es la instantánea del núcleo
+  (`Core.Persistence.GameSnapshot`): ciclo, flujos de azar, participantes, historial de radio.
+- Integridad: suma FNV-1a de la serialización compacta de `game`. Archivo alterado o
+  truncado → se intenta `save.json.bak`; si también falla, se aparta como
+  `save.corrupt.<fecha>.json` y se inicia campaña nueva sin destruir nada.
+- Escritura atómica (temporal + sustitución) con rotación del respaldo.
+- Migraciones encadenadas por esquema (`SaveMigrator`); una partida de esquema posterior
+  se rechaza.
+- Autoguardado por tiempo real (60 s por defecto), al suspender y al salir.
+- Progreso fuera de línea: el tiempo real ausente se simula a x1 con el mismo motor
+  determinista, con límite (24 h por defecto). Resultado idéntico a haber jugado.
 
-## Reglas de arquitectura
-- Ensamblado `Retaguardia.SaveSystem` en C# puro; el acceso a disco se inyecta desde el host.
-- Guarda el ciclo completado, la semilla y el estado de cada flujo de azar
-  (`SimulationContext.RandomStreams`, `RandomState`) para que cargar y continuar sea
-  determinista.
-- La versión de formato se deriva de `GameVersion`; cada cambio de formato añade una migración.
-- Tras cargar, la huella `GameManager.ComputeStateHash()` debe coincidir con la guardada.
-- El progreso offline se calcula con `GameManager.Step`, nunca extrapolando tasas a mano.
+## Contrato para módulos
+Todo estado persistente implementa `Core.Persistence.ISaveParticipant` (clave estable,
+`CaptureState`/`RestoreState`) y se registra como subsistema o servicio del contexto: el
+núcleo lo descubre solo. Datos retirados del catálogo se omiten con aviso, nunca con
+excepción. Lo derivable (modificadores, capacidades calculadas) se reconstruye, no se guarda.

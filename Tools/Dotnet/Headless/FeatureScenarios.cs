@@ -6,6 +6,7 @@ using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Progression.Upgrades;
+using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Headless
 {
@@ -18,6 +19,7 @@ namespace Retaguardia.Headless
         public static void RunAll(Report report, ulong seed)
         {
             CatalogAndUpgrades(report, seed);
+            SaveAndOffline(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);
@@ -66,12 +68,44 @@ namespace Retaguardia.Headless
             double expectedSpent = 60 + 60 * 1.55;
             Line(string.Format(CultureInfo.InvariantCulture, "  OBRAS: PATIO NIVEL {0}; CHATARRA {1}/{2}; PRENSA: {3}",
                 game.Context.Services.Get<UpgradeState>().GetLevel("upg.yard.bulk"),
-                F(eco.Base.Get(scrap)), F(eco.Base.Capacity(scrap)), denied.Status));
+                F(eco.Base.Get(scrap)), F(eco.Base.Capacity(scrap)), denied.Status == PurchaseStatus.RequirementMissing ? "DENEGADA, REQUISITO PENDIENTE" : denied.Status.ToString().ToUpperInvariant()));
             report.Check("Mejoras: dos niveles pagados y capacidad a granel x1.5",
                 first.Succeeded && second.Succeeded && Math.Abs(eco.Base.Capacity(scrap) - 750) < 1e-9
                 && Math.Abs(eco.Base.Get(scrap) - (340 - expectedSpent)) < 1e-9);
             report.Check("Mejoras: requisito previo bloquea la obra", !denied.Succeeded && denied.Status == PurchaseStatus.RequirementMissing);
             game.Shutdown();
+        }
+
+        /// <summary>0.0.4: archivo de campaña, restauración exacta y progreso fuera de línea.</summary>
+        private static void SaveAndOffline(Report report, ulong seed)
+        {
+            DateTime now = new DateTime(2026, 1, 1, 8, 0, 0, DateTimeKind.Utc);
+            var storage = new MemorySaveStorage();
+            var service = new SaveGameService(storage, new SaveOptions(), () => now);
+
+            GameManager played = Program.CreateGame(seed);
+            played.Start();
+            played.Step(6 * 3600 * 10 / 60);
+            service.Save(played, SaveReason.Manual);
+            storage.TryRead("save", out string text);
+            Line(string.Format(CultureInfo.InvariantCulture, "  ARCHIVO: {0} BYTES, CICLO {1}, {2}",
+                text.Length, played.Engine.CompletedTicks, played.CurrentTime));
+
+            LoadOutcome same = service.Load(cfg => Program.CreateGameUnstarted(cfg), new GameConfig());
+            bool exact = same.Game != null && same.Game.ComputeStateHash() == played.ComputeStateHash();
+            report.Check("Archivo: restauración con huella idéntica", exact);
+
+            now = now.AddHours(8);
+            LoadOutcome later = service.Load(cfg => Program.CreateGameUnstarted(cfg), new GameConfig());
+            played.Step(later.Offline != null ? later.Offline.Ticks : 0);
+            Line("  " + (later.Offline != null ? later.Offline.Summary : "SIN RECUPERACIÓN"));
+            report.Check("Ausencia de 8 h: 288000 ciclos y misma huella que jugar a x1",
+                later.Offline != null && later.Offline.Ticks == 8 * 3600 * 10 && later.Game.ComputeStateHash() == played.ComputeStateHash());
+
+            storage.Overwrite("save", text.Substring(0, text.Length / 2));
+            LoadOutcome corrupt = service.Load(cfg => Program.CreateGameUnstarted(cfg), new GameConfig());
+            report.Check("Archivo truncado: rechazado por integridad y apartado", corrupt.Status == LoadStatus.Failed && corrupt.QuarantinedAs != null);
+            played.Shutdown();
         }
     }
 }

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Modifiers;
@@ -12,7 +14,7 @@ namespace Retaguardia.Economy
     /// Estado económico de la partida: existencias por ubicación. La Base Central existe
     /// siempre; depósitos y sectores registran su ubicación al instalarse sus módulos.
     /// </summary>
-    public sealed class EconomyState : IStateHashContributor
+    public sealed class EconomyState : IStateHashContributor, ISaveParticipant
     {
         public const string BaseLocationId = "loc.base";
 
@@ -101,6 +103,36 @@ namespace Retaguardia.Economy
             }
 
             return total;
+        }
+
+        public string SaveKey => "eco.state";
+
+        public JsonObject CaptureState()
+        {
+            var locations = new JsonArray();
+            for (int i = 0; i < _locations.Count; i++)
+            {
+                locations.Add(_locations[i].CaptureState());
+            }
+
+            return new JsonObject().Set("locations", locations);
+        }
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            foreach (JsonValue value in state.GetArray("locations").Items)
+            {
+                JsonObject location = value.AsObject();
+                string id = location.GetString("id");
+                Stockpile stockpile;
+                if (!TryGetLocation(id, out stockpile))
+                {
+                    context.Warn("UBICACIÓN NO OPERATIVA, EXISTENCIAS DESCARTADAS: " + id);
+                    continue;
+                }
+
+                stockpile.RestoreState(location, context);
+            }
         }
 
         public void WriteStateHash(StateHasher hasher)

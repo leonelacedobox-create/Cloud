@@ -208,6 +208,42 @@ namespace Retaguardia.Core.Logging
             return default;
         }
 
+        /// <summary>
+        /// Restaura partes históricos (carga de partida) conservando sello, secuencia y repeticiones.
+        /// No se envían a los destinos. Los partes deben venir en orden cronológico.
+        /// </summary>
+        public void RestoreHistory(IReadOnlyList<LogEntry> entries)
+        {
+            Guard.NotNull(entries, nameof(entries));
+            for (int i = 0; i < entries.Count; i++)
+            {
+                Append(entries[i]);
+                if (entries[i].Sequence >= _nextSequence)
+                {
+                    _nextSequence = entries[i].Sequence + 1;
+                }
+            }
+        }
+
+        /// <summary>Copia los últimos <paramref name="max"/> partes retenidos, del más antiguo al más reciente.</summary>
+        public List<LogEntry> ExportHistory(int max)
+        {
+            int take = Math.Min(Math.Max(0, max), _count);
+            var list = new List<LogEntry>(take);
+            for (int i = _count - take; i < _count; i++)
+            {
+                list.Add(_buffer[PhysicalIndex(i)]);
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// Umbral mínimo de precedencia para despachar a destinos (consola, transcripción). Por
+        /// debajo, los partes quedan solo en memoria. Se usa al recuperar progreso fuera de línea.
+        /// </summary>
+        public Precedence SinkThreshold { get; set; } = Precedence.Routine;
+
         public int CountMatching(in LogFilter filter)
         {
             int matches = 0;
@@ -283,7 +319,7 @@ namespace Retaguardia.Core.Logging
 
         private void Dispatch(in LogEntry entry)
         {
-            if (_sinks.Count == 0)
+            if (_sinks.Count == 0 || entry.Precedence < SinkThreshold)
             {
                 return;
             }

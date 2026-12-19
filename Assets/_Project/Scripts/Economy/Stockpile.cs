@@ -1,7 +1,9 @@
 using System;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Data.Items;
 
 namespace Retaguardia.Economy
@@ -240,6 +242,58 @@ namespace Retaguardia.Economy
         public void SetAmount(ItemId item, double amount)
         {
             _amount[item.Index] = Math.Min(SafeNumber.SanitizeNonNegative(amount), _capacity[item.Index]);
+            Revision++;
+        }
+
+        /// <summary>
+        /// Estado persistente: por artículo con algún valor no nulo, [cantidad, capacidad,
+        /// entrada, salida, desperdicio]. Las claves son las del catálogo, no índices.
+        /// </summary>
+        public JsonObject CaptureState()
+        {
+            var items = new JsonObject();
+            for (int i = 0; i < _amount.Length; i++)
+            {
+                if (_amount[i] == 0 && _lifetimeIn[i] == 0 && _lifetimeOut[i] == 0 && _lifetimeWasted[i] == 0 && _capacity[i] == 0)
+                {
+                    continue;
+                }
+
+                items.Set(Catalog.KeyOf(new ItemId(i)), new JsonArray()
+                    .Add(_amount[i]).Add(_capacity[i]).Add(_lifetimeIn[i]).Add(_lifetimeOut[i]).Add(_lifetimeWasted[i]));
+            }
+
+            return new JsonObject().Set("id", LocationId).Set("items", items);
+        }
+
+        /// <summary>Restaura desde <see cref="CaptureState"/>. Artículos retirados del catálogo se omiten con aviso.</summary>
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            JsonObject items = state.GetObject("items");
+            for (int i = 0; i < _amount.Length; i++)
+            {
+                _amount[i] = 0;
+                _lifetimeIn[i] = 0;
+                _lifetimeOut[i] = 0;
+                _lifetimeWasted[i] = 0;
+            }
+
+            foreach (string key in items.Keys)
+            {
+                ItemId item;
+                if (!Catalog.TryGet(key, out item))
+                {
+                    context?.Warn("ARTÍCULO RETIRADO DEL CATÁLOGO EN " + DisplayName + ": " + key);
+                    continue;
+                }
+
+                JsonArray v = items.GetArray(key);
+                if (v.Count < 5) throw new JsonException(v.Path + ": se esperaban 5 valores.");
+                _capacity[item.Index] = SafeNumber.SanitizeNonNegative(v[1].AsDouble());
+                _amount[item.Index] = Math.Min(SafeNumber.SanitizeNonNegative(v[0].AsDouble()), _capacity[item.Index]);
+                RestoreLifetime(item, v[2].AsDouble(), v[3].AsDouble(), v[4].AsDouble());
+            }
+
             Revision++;
         }
 

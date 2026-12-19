@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -49,7 +51,7 @@ namespace Retaguardia.Progression.Upgrades
     /// Niveles adquiridos de cada mejora. Cada mejora es una fuente de modificadores
     /// "upg:&lt;id&gt;" cuyo efecto es el efecto por nivel escalado por el nivel actual.
     /// </summary>
-    public sealed class UpgradeState : IStateHashContributor
+    public sealed class UpgradeState : IStateHashContributor, ISaveParticipant
     {
         public const string SourcePrefix = "upg:";
 
@@ -149,6 +151,40 @@ namespace Retaguardia.Progression.Upgrades
         {
             _levels.Clear();
             modifiers.ClearSourcesWithPrefix(SourcePrefix);
+        }
+
+        public string SaveKey => "prog.upgrades";
+
+        public JsonObject CaptureState()
+        {
+            var levels = new JsonObject();
+            foreach (KeyValuePair<string, int> pair in _levels)
+            {
+                levels.Set(pair.Key, pair.Value);
+            }
+
+            return new JsonObject().Set("levels", levels).Set("purchases", TotalPurchases);
+        }
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            _levels.Clear();
+            JsonObject levels = state.GetObject("levels");
+            foreach (string id in levels.Keys)
+            {
+                UpgradeDefinition def;
+                if (!Definitions.TryGet(id, out def))
+                {
+                    context.Warn("MEJORA RETIRADA DEL CATÁLOGO: " + id);
+                    continue;
+                }
+
+                int level = System.Math.Min(System.Math.Max(0, levels.GetInt(id)), def.MaxLevel);
+                if (level > 0) _levels[id] = level;
+            }
+
+            TotalPurchases = state.GetLong("purchases", 0);
+            ApplyAll(context.Simulation.Modifiers);
         }
 
         public void WriteStateHash(StateHasher hasher)

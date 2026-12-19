@@ -9,7 +9,8 @@
         "Retaguardia.Composition",
         "Retaguardia.Data",
         "Retaguardia.Economy",
-        "Retaguardia.Progression"
+        "Retaguardia.Progression",
+        "Retaguardia.SaveSystem"
     ],
     "includePlatforms": [
         "Editor"

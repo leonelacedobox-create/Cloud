@@ -21,13 +21,14 @@ Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
 | Ensamblado | Motor | Carpeta | Depende de |
 |---|---|---|---|
 | `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression |
-| `Retaguardia.Bootstrap` | sí | `Scripts/Bootstrap/Runtime` | Core, Simulation, Composition, Data, Economy, Progression |
+| `Retaguardia.Bootstrap` | sí | `Scripts/Bootstrap/Runtime` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem |
 | `Retaguardia.Core` | no | `Scripts/Core` | — |
 | `Retaguardia.Data` | no | `Scripts/Data` | Core |
 | `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
 | `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
+| `Retaguardia.SaveSystem` | no | `Scripts/SaveSystem` | Core, Data, Economy |
 | `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
-| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression |
+| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem |
 <!-- ASSEMBLIES:END -->
 
 Reglas:

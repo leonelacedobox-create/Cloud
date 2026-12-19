@@ -175,6 +175,18 @@ namespace Retaguardia.Core.Timing
         /// cadencia (incluida la pausa). Uso: simulación sin cabeza, pruebas, avance
         /// manual de un ciclo y recuperación offline.
         /// </summary>
+        /// <summary>
+        /// Restaura el contador de ciclos completados (carga de partida). Descarta la fracción
+        /// pendiente. No permitido durante la ejecución de un ciclo.
+        /// </summary>
+        public void RestoreCompletedTicks(long completedTicks)
+        {
+            ThrowIfReentrant();
+            Guard.NonNegative(completedTicks, nameof(completedTicks));
+            _completedTicks = completedTicks;
+            _pendingTicks = 0;
+        }
+
         public long Step(long ticks)
         {
             ThrowIfReentrant();

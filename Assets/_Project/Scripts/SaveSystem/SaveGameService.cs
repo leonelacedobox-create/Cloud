@@ -1,0 +1,268 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Core;
+using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Persistence;
+
+namespace Retaguardia.SaveSystem
+{
+    /// <summary>Parámetros de archivo y progreso fuera de línea.</summary>
+    public sealed class SaveOptions
+    {
+        public string Slot { get; set; } = "save";
+
+        /// <summary>Intervalo de autoguardado en segundos reales (0 = desactivado).</summary>
+        public double AutosaveIntervalSeconds { get; set; } = 60;
+
+        /// <summary>Máximo de tiempo fuera de línea que se simula al cargar.</summary>
+        public double OfflineCapHours { get; set; } = 24;
+
+        /// <summary>Por debajo de este tiempo de ausencia no se aplica recuperación.</summary>
+        public double OfflineMinimumSeconds { get; set; } = 30;
+
+        /// <summary>Ciclos por bloque durante la recuperación fuera de línea.</summary>
+        public long OfflineChunkTicks { get; set; } = 6000;
+
+        public bool ApplyOfflineProgress { get; set; } = true;
+    }
+
+    public enum SaveReason
+    {
+        Manual = 0,
+        Autosave = 1,
+        Shutdown = 2,
+        Suspend = 3,
+    }
+
+    public enum LoadStatus
+    {
+        NoSave = 0,
+        Loaded = 1,
+        LoadedFromBackup = 2,
+        Failed = 3,
+    }
+
+    public sealed class LoadOutcome
+    {
+        public LoadStatus Status { get; internal set; }
+
+        public GameManager Game { get; internal set; }
+
+        public SaveHeader Header { get; internal set; }
+
+        public OfflineReport Offline { get; internal set; }
+
+        public IReadOnlyList<string> Warnings { get; internal set; } = Array.Empty<string>();
+
+        public IReadOnlyList<string> Migrations { get; internal set; } = Array.Empty<string>();
+
+        public string Error { get; internal set; }
+
+        public string QuarantinedAs { get; internal set; }
+    }
+
+    /// <summary>
+    /// Servicio de archivo de campaña: guardado manual y automático, carga con verificación de
+    /// integridad, respaldo y migración, y aplicación del progreso fuera de línea. Independiente
+    /// del motor: el host de Unity lo alimenta con el tiempo real de cada cuadro.
+    /// </summary>
+    public sealed class SaveGameService
+    {
+        public const string Callsign = "ARCHIVO DE CAMPAÑA";
+
+        private readonly ISaveStorage _storage;
+        private readonly Func<DateTime> _utcNow;
+        private readonly SaveMigrator _migrator;
+        private double _sinceAutosave;
+
+        public SaveGameService(ISaveStorage storage, SaveOptions options = null, Func<DateTime> utcNow = null, SaveMigrator migrator = null)
+        {
+            _storage = Guard.NotNull(storage, nameof(storage));
+            Options = options ?? new SaveOptions();
+            _utcNow = utcNow ?? (() => DateTime.UtcNow);
+            _migrator = migrator ?? new SaveMigrator();
+        }
+
+        public SaveOptions Options { get; }
+
+        public ISaveStorage Storage => _storage;
+
+        public DateTime? LastSaveUtc { get; private set; }
+
+        public int SaveCount { get; private set; }
+
+        public int FailureCount { get; private set; }
+
+        public string LastError { get; private set; }
+
+        public double SecondsUntilAutosave => Options.AutosaveIntervalSeconds <= 0 ? double.PositiveInfinity : Math.Max(0, Options.AutosaveIntervalSeconds - _sinceAutosave);
+
+        public bool HasSave => _storage.Exists(Options.Slot);
+
+        /// <summary>Serializa la partida en el formato de archivo (también para exportación).</summary>
+        public string Serialize(GameManager game, SaveReason reason)
+        {
+            return JsonWriter.Write(SaveDocument.Build(game, _utcNow(), reason.ToString().ToUpperInvariant()), true);
+        }
+
+        /// <summary>Guarda la partida. Devuelve false y registra el fallo sin lanzar excepción.</summary>
+        public bool Save(GameManager game, SaveReason reason)
+        {
+            Guard.NotNull(game, nameof(game));
+            if (game.State != GameState.Running && game.State != GameState.Shutdown)
+            {
+                LastError = "Estado del núcleo no archivable: " + game.State + ".";
+                FailureCount++;
+                return false;
+            }
+
+            try
+            {
+                string text = Serialize(game, reason);
+                _storage.Write(Options.Slot, text);
+                LastSaveUtc = _utcNow();
+                SaveCount++;
+                LastError = null;
+                _sinceAutosave = 0;
+                if (reason == SaveReason.Manual && game.State == GameState.Running)
+                {
+                    game.Log.Routine(LogChannel.System, Callsign, "CAMPAÑA ARCHIVADA: " + game.CurrentTime + ", CICLO " + game.Engine.CompletedTicks);
+                }
+
+                return true;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            {
+                FailureCount++;
+                LastError = ex.Message;
+                if (game.State == GameState.Running)
+                {
+                    game.Log.Priority(LogChannel.System, Callsign, "FALLO DE ARCHIVO (" + reason.ToString().ToUpperInvariant() + "): " + ex.Message);
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>Planificador de autoguardado por tiempo real. Devuelve true si guardó en esta llamada.</summary>
+        public bool Update(GameManager game, double realDeltaSeconds)
+        {
+            if (Options.AutosaveIntervalSeconds <= 0 || game == null || game.State != GameState.Running)
+            {
+                return false;
+            }
+
+            _sinceAutosave += Math.Max(0, realDeltaSeconds);
+            if (_sinceAutosave < Options.AutosaveIntervalSeconds)
+            {
+                return false;
+            }
+
+            _sinceAutosave = 0;
+            return Save(game, SaveReason.Autosave);
+        }
+
+        /// <summary>
+        /// Carga la ranura configurada. <paramref name="factory"/> crea un núcleo SIN arrancar a
+        /// partir de la configuración (con la semilla de la partida); el servicio lo arranca
+        /// restaurando la instantánea y aplica el progreso fuera de línea.
+        /// Si el archivo principal es ilegible se intenta el respaldo; si ambos fallan, el
+        /// archivo se aparta y el resultado es <see cref="LoadStatus.Failed"/> sin núcleo.
+        /// </summary>
+        public LoadOutcome Load(Func<GameConfig, GameManager> factory, GameConfig template)
+        {
+            Guard.NotNull(factory, nameof(factory));
+            Guard.NotNull(template, nameof(template));
+            var outcome = new LoadOutcome();
+            string text;
+            if (!_storage.TryRead(Options.Slot, out text))
+            {
+                outcome.Status = LoadStatus.NoSave;
+                return outcome;
+            }
+
+            string primaryError;
+            if (TryLoadText(text, factory, template, outcome, out primaryError))
+            {
+                outcome.Status = LoadStatus.Loaded;
+                return outcome;
+            }
+
+            string backupError = "sin respaldo";
+            string backup;
+            if (_storage.TryReadBackup(Options.Slot, out backup) && TryLoadText(backup, factory, template, outcome, out backupError))
+            {
+                outcome.Status = LoadStatus.LoadedFromBackup;
+                outcome.Error = primaryError;
+                outcome.Game.Log.Immediate(LogChannel.System, Callsign,
+                    "ARCHIVO PRINCIPAL ILEGIBLE (" + primaryError + "). CAMPAÑA RESTAURADA DESDE RESPALDO DE " + outcome.Header.CampaignTime);
+                return outcome;
+            }
+
+            outcome.Status = LoadStatus.Failed;
+            outcome.Error = primaryError + " / respaldo: " + backupError;
+            outcome.QuarantinedAs = _storage.Quarantine(Options.Slot);
+            return outcome;
+        }
+
+        private bool TryLoadText(string text, Func<GameConfig, GameManager> factory, GameConfig template, LoadOutcome outcome, out string error)
+        {
+            GameManager game = null;
+            try
+            {
+                JsonObject doc = SaveDocument.Parse(text);
+                SaveHeader header = SaveDocument.ReadHeader(doc);
+                List<string> migrations = _migrator.Migrate(doc);
+
+                GameConfig config = template.Clone();
+                config.Seed = header.Seed;
+                game = factory(config);
+                if (game == null) throw new InvalidOperationException("La fábrica no devolvió un núcleo.");
+                RestoreContext restore = game.StartFromSnapshot(doc.GetObject("game"));
+                if (restore == null || game.State != GameState.Running)
+                {
+                    throw new SaveDataException("El núcleo no arrancó tras la restauración (" + game.State + ").");
+                }
+
+                for (int i = 0; i < migrations.Count; i++)
+                {
+                    game.Log.Routine(LogChannel.System, Callsign, "PARTIDA MIGRADA: " + migrations[i]);
+                }
+
+                outcome.Game = game;
+                outcome.Header = header;
+                outcome.Warnings = restore.Warnings;
+                outcome.Migrations = migrations;
+                LastSaveUtc = header.SavedAtUtc;
+                if (Options.ApplyOfflineProgress)
+                {
+                    double elapsed = (_utcNow() - header.SavedAtUtc).TotalSeconds;
+                    if (elapsed < 0)
+                    {
+                        game.Log.Priority(LogChannel.System, Callsign, "RELOJ DEL SISTEMA ANTERIOR AL ÚLTIMO ARCHIVO. SIN RECUPERACIÓN DE AUSENCIA");
+                        elapsed = 0;
+                    }
+
+                    outcome.Offline = OfflineProgress.Run(game, elapsed, Options);
+                }
+
+                error = null;
+                return true;
+            }
+            catch (Exception ex) when (ex is SaveDataException || ex is JsonException || ex is InvalidOperationException || ex is ArgumentException)
+            {
+                if (game != null && game.State != GameState.Shutdown)
+                {
+                    game.Dispose();
+                }
+
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        public bool DeleteSave() => _storage.Delete(Options.Slot);
+    }
+}

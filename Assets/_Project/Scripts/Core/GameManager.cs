@@ -4,7 +4,9 @@ using System.Globalization;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
 
@@ -126,6 +128,23 @@ namespace Retaguardia.Core
         /// </summary>
         public void Start()
         {
+            Begin(null);
+        }
+
+        /// <summary>
+        /// Arranca restaurando una instantánea (<see cref="GameSnapshot.Capture"/>): inicializa los
+        /// subsistemas, restaura ciclo, azar, participantes e historial de radio, y reanuda.
+        /// Lanza <see cref="SaveDataException"/> si la instantánea no es compatible; en ese caso el
+        /// núcleo queda inutilizable y debe crearse uno nuevo.
+        /// </summary>
+        public RestoreContext StartFromSnapshot(JsonObject snapshot)
+        {
+            Guard.NotNull(snapshot, nameof(snapshot));
+            return Begin(snapshot);
+        }
+
+        private RestoreContext Begin(JsonObject snapshot)
+        {
             RequireState(GameState.Created, "iniciar operaciones");
 
             Log.Routine(LogChannel.System, Callsigns.Kernel, GameVersion.Label + ". NÚCLEO DE SIMULACIÓN EN LÍNEA");
@@ -140,7 +159,27 @@ namespace Retaguardia.Core
             catch (SimulationFaultException fault)
             {
                 EnterFault(fault);
-                return;
+                return null;
+            }
+
+            RestoreContext restore = null;
+            if (snapshot != null)
+            {
+                restore = new RestoreContext(Context);
+                try
+                {
+                    GameSnapshot.Restore(this, snapshot, restore);
+                }
+                catch (JsonException ex)
+                {
+                    SetState(GameState.Shutdown);
+                    throw new SaveDataException("Partida guardada ilegible: " + ex.Message, ex);
+                }
+                catch (SaveDataException)
+                {
+                    SetState(GameState.Shutdown);
+                    throw;
+                }
             }
 
             for (int i = 0; i < _scheduler.Systems.Count; i++)
@@ -149,12 +188,27 @@ namespace Retaguardia.Core
             }
 
             CampaignTime now = CurrentTime;
-            Log.Routine(LogChannel.Command, Callsigns.Command, string.Format(CultureInfo.InvariantCulture,
-                "INICIO DE OPERACIONES. {0}, {1}. {2} MÓDULO(S), {3} SUBSISTEMA(S) OPERATIVO(S)",
-                now, Calendar.PhaseAt(now).ToLabel(), _modules.Count, _scheduler.Count));
+            if (snapshot == null)
+            {
+                Log.Routine(LogChannel.Command, Callsigns.Command, string.Format(CultureInfo.InvariantCulture,
+                    "INICIO DE OPERACIONES. {0}, {1}. {2} MÓDULO(S), {3} SUBSISTEMA(S) OPERATIVO(S)",
+                    now, Calendar.PhaseAt(now).ToLabel(), _modules.Count, _scheduler.Count));
+            }
+            else
+            {
+                for (int i = 0; i < restore.Warnings.Count; i++)
+                {
+                    Log.Priority(LogChannel.System, Callsigns.Kernel, "RESTAURACIÓN: " + restore.Warnings[i]);
+                }
+
+                Log.Routine(LogChannel.Command, Callsigns.Command, string.Format(CultureInfo.InvariantCulture,
+                    "REANUDACIÓN DE OPERACIONES. {0}, {1}. CICLO {2}. {3} MÓDULO(S), {4} SUBSISTEMA(S) OPERATIVO(S)",
+                    now, Calendar.PhaseAt(now).ToLabel(), _engine.CompletedTicks, _modules.Count, _scheduler.Count));
+            }
 
             SetState(GameState.Running);
             _engine.SetSpeed(Config.InitialSpeed);
+            return restore;
         }
 
         /// <summary>

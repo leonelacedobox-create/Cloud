@@ -1,4 +1,6 @@
 using System.Globalization;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
 using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
@@ -14,7 +16,7 @@ namespace Retaguardia.Economy
     /// todas las ubicaciones (tasas por segundo) y emite el parte diario de existencias al
     /// amanecer.
     /// </summary>
-    public sealed class EconomySystem : SimulationSystemBase, IStateHashContributor
+    public sealed class EconomySystem : SimulationSystemBase, IStateHashContributor, ISaveParticipant
     {
         public const string SystemId = "eco.ledger";
         public const string QuartermasterCallsign = "INTENDENCIA";
@@ -107,6 +109,24 @@ namespace Retaguardia.Economy
             }
 
             return sb.ToString();
+        }
+
+        public string SaveKey => Id;
+
+        public JsonObject CaptureState()
+        {
+            return new JsonObject()
+                .Set("ticksInSecond", _ticksInSecond)
+                .Set("lastPhase", (int)_lastPhase)
+                .Set("dailyReports", DailyReports);
+        }
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            _ticksInSecond = state.GetInt("ticksInSecond") % System.Math.Max(1, Context.Clock.TicksPerSecond);
+            int phase = state.GetInt("lastPhase");
+            _lastPhase = System.Enum.IsDefined(typeof(DayPhase), phase) ? (DayPhase)phase : Context.Clock.CurrentPhase;
+            DailyReports = state.GetLong("dailyReports");
         }
 
         public void WriteStateHash(StateHasher hasher)

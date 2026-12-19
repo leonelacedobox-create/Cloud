@@ -6,7 +6,9 @@ using System.Text;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
 using Retaguardia.Economy;
@@ -121,7 +123,11 @@ namespace Retaguardia.Headless
 
         internal static GameManager CreateGame(ulong seed)
         {
-            var config = new GameConfig { Seed = seed };
+            return CreateGameUnstarted(new GameConfig { Seed = seed });
+        }
+
+        internal static GameManager CreateGameUnstarted(GameConfig config)
+        {
             return GameComposition.CreateGame(config, new IGameModule[] { new DiagnosticsModule() });
         }
 
@@ -246,7 +252,7 @@ namespace Retaguardia.Headless
         }
     }
 
-    internal sealed class DeterminismProbeSystem : SimulationSystemBase, IStateHashContributor
+    internal sealed class DeterminismProbeSystem : SimulationSystemBase, IStateHashContributor, ISaveParticipant
     {
         private DeterministicRandom _random;
         private double _accumulator;
@@ -270,6 +276,16 @@ namespace Retaguardia.Headless
             {
                 _events++;
             }
+        }
+
+        public string SaveKey => Id;
+
+        public JsonObject CaptureState() => new JsonObject().Set("acc", _accumulator).Set("events", _events);
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            _accumulator = state.GetDouble("acc");
+            _events = state.GetLong("events");
         }
 
         public void WriteStateHash(StateHasher hasher)

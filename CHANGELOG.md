@@ -1,5 +1,31 @@
 # Registro de cambios
 
+## 0.0.4: Serialización, autoguardado y progreso fuera de línea
+
+- **Instantánea del núcleo** (`Core.Persistence.GameSnapshot`): ciclo, flujos de azar
+  (estado xoshiro en hexadecimal), participantes y los últimos 256 partes de radio.
+  `GameManager.StartFromSnapshot` restaura tras inicializar subsistemas y reanuda con
+  parte "REANUDACIÓN DE OPERACIONES".
+- **Contrato `ISaveParticipant`** descubierto automáticamente en subsistemas y servicios:
+  calendario, contabilidad de Intendencia, existencias por ubicación (por clave de
+  artículo, no por índice) y niveles de mejora (los modificadores se reconstruyen).
+- **`save.json` versionado** con esquema, versión de juego, fecha UTC, hora de campaña,
+  semilla, motivo y suma de control FNV-1a. Escritura atómica con respaldo `.bak`.
+- **Recuperación ante corrupción**: archivo truncado o editado → respaldo; si ambos fallan,
+  se aparta como `save.corrupt.*.json` y se inicia campaña nueva con parte INMEDIATO.
+- **Migraciones** encadenadas por esquema; partidas de esquema futuro rechazadas.
+- **Autoguardado** por tiempo real (60 s), al suspender y al salir; guardado manual con
+  parte de radio. El autoguardado no ensucia la consola de radio.
+- **Progreso fuera de línea**: la ausencia se simula a x1 con el motor determinista hasta
+  24 h; parte de ausencia con balance de existencias. Durante la recuperación solo los
+  partes INMEDIATO/FLASH llegan a consola (umbral de destinos en `MilitaryLog`).
+- Host de Unity: carga al arrancar desde `persistentDataPath/Saves/save.json`, autoguardado,
+  menú contextual "Guardar campaña ahora" / "Borrar archivo de campaña".
+- Nuevo ensamblado `Retaguardia.SaveSystem`.
+- Verificación: 171 pruebas (ida y vuelta con huella idéntica y futuro idéntico, ausencia
+  equivalente a juego continuo, límite de ausencia, respaldo, cuarentena, suma de control,
+  migraciones, disco real); simulación sin cabeza 19/19 conformes.
+
 ## 0.0.3: Sistema de datos y catálogos
 
 - **Catálogo JSON como fuente única de verdad** en
