@@ -96,6 +96,12 @@ namespace Retaguardia.Presentation
         /// <summary>Alguna ruta bloqueada o algún sector sin ruta terrestre.</summary>
         public bool RoutesAlert { get; private set; }
 
+        /// <summary>"FLOTA: 3 VEHÍCULOS (2 LIG, 1 TTE) · 3 LISTOS"; vacío sin parque móvil (0.0.27).</summary>
+        public string FleetText { get; private set; } = string.Empty;
+
+        /// <summary>Ninguna unidad lista o depósito sin gasóleo para repostar.</summary>
+        public bool FleetAlert { get; private set; }
+
         /// <summary>"PLANO: 11 EN SERVICIO · 2 CON AVISO · 3 DETENIDOS · LIMITANTE PRS-1" (0.0.20); vacío sin unidades.</summary>
         public string FactoryText { get; private set; } = string.Empty;
 
@@ -221,6 +227,8 @@ namespace Retaguardia.Presentation
                 DockAlert = DockText.Length > 0 && DockModel.DashboardAlert(game);
                 RoutesText = RouteMapModel.DashboardText(game);
                 RoutesAlert = RoutesText.Length > 0 && RouteMapModel.DashboardAlert(game);
+                FleetText = FleetModel.DashboardText(game);
+                FleetAlert = FleetText.Length > 0 && FleetModel.DashboardAlert(game);
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;

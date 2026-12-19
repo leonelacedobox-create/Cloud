@@ -626,6 +626,87 @@
       "unlock": "unl.palletizing",
       "order": 185,
       "description": "Carretillas recuperadas y puestas a punto en taller. +20% de cadencia de muelle por nivel."
+    },
+    {
+      "id": "upg.fleet.yard",
+      "name": "AMPLIACIÓN DEL PARQUE MÓVIL",
+      "category": "Logistics",
+      "maxLevel": 3,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 250
+        },
+        {
+          "item": "res.parts",
+          "amount": 6
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "fleet.capacity",
+          "kind": "Add",
+          "value": 3
+        }
+      ],
+      "unlock": "unl.routes",
+      "order": 190,
+      "description": "Explanada, cercado y gálibo para más vehículos. +3 plazas del parque móvil por nivel."
+    },
+    {
+      "id": "upg.fleet.bays",
+      "name": "NAVE DE PREPARACIÓN ADICIONAL",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 320
+        },
+        {
+          "item": "res.parts",
+          "amount": 16
+        }
+      ],
+      "costGrowth": 1.9,
+      "effects": [
+        {
+          "stat": "fleet.bays",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.routes",
+      "order": 192,
+      "description": "Segunda y tercera nave de montaje: altas de vehículos en paralelo. +1 nave por nivel."
+    },
+    {
+      "id": "upg.fleet.pump",
+      "name": "SURTIDOR DE ALTO CAUDAL",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 120
+        },
+        {
+          "item": "res.parts",
+          "amount": 8
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "fleet.pump",
+          "kind": "Percent",
+          "value": 0.5
+        }
+      ],
+      "unlock": "unl.routes",
+      "order": 194,
+      "description": "Bomba y mangueras recuperadas de una estación de servicio. +50% de caudal de repostaje por nivel."
     }
   ]
 }

@@ -3053,3 +3053,198 @@
     margin-left: 4px;
     font-size: 10px;
 }
+
+/* ---- Parque móvil (0.0.27) ---- */
+
+.fleet {
+    margin-bottom: 10px;
+}
+
+.fleet--alert {
+    border-color: var(--c-amber);
+}
+
+.fleet__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.fleet--alert .fleet__status {
+    color: var(--c-amber);
+}
+
+.fleet__line {
+    font-size: 11px;
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.fleet__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.fleet__attached,
+.fleet__summary {
+    font-size: 11px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-top: 4px;
+}
+
+.fleet__unit,
+.fleet__type {
+    padding: 3px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.fleet__unit--ready {
+    border-color: var(--c-green);
+}
+
+.fleet__unit--refueling {
+    border-color: var(--c-amber);
+}
+
+.fleet__unit--assigned {
+    border-color: var(--c-line-bright);
+}
+
+.fleet__unit--unserviceable {
+    border-color: var(--c-red);
+}
+
+.fleet__unit--unserviceable .fleet__unit-status {
+    color: var(--c-red);
+}
+
+.fleet__unit-head,
+.fleet__unit-foot,
+.fleet__type-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.fleet__unit-callsign {
+    width: 70px;
+    flex-shrink: 0;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+}
+
+.fleet__unit-type {
+    width: 200px;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.fleet__unit-status {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.fleet__unit--refueling .fleet__unit-status {
+    color: var(--c-amber);
+}
+
+.fleet__bar {
+    width: 120px;
+    height: 4px;
+    flex-shrink: 0;
+    margin-right: 10px;
+    background-color: var(--c-bg);
+}
+
+.fleet__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.fleet__unit--refueling .fleet__fill,
+.fleet__order--waiting .fleet__fill {
+    background-color: var(--c-amber);
+}
+
+.fleet__unit-fuel {
+    width: 300px;
+    flex-shrink: 0;
+    font-size: 10px;
+}
+
+.fleet__unit-record {
+    flex-grow: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.fleet__order {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.fleet__order--waiting {
+    border-color: var(--c-line);
+}
+
+.fleet__order-name {
+    width: 230px;
+    flex-shrink: 0;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+}
+
+.fleet__order-text {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.fleet__type--locked {
+    opacity: 0.6;
+}
+
+.fleet__type-name {
+    width: 270px;
+    flex-shrink: 0;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+}
+
+.fleet__type-count {
+    flex-grow: 1;
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.fleet__type-spec,
+.fleet__type-cost {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.fleet__type-cost {
+    color: var(--c-dim);
+}
+
+.fleet__type-block {
+    font-size: 10px;
+    color: var(--c-amber);
+}
+
+.fleet__button {
+    min-width: 80px;
+    margin-left: 4px;
+    font-size: 10px;
+}

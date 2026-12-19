@@ -1,7 +1,8 @@
 # Módulo LOGÍSTICA
 
 **Estado:** muelle de expedición y paletización operativos desde 0.0.19; mapa táctico de rutas
-con centro de control desde 0.0.26. Flota y convoyes en el resto de la fase 3 (0.0.27 – 0.0.40).
+con centro de control desde 0.0.26; parque móvil desde 0.0.27. Convoyes en el resto de la
+fase 3 (0.0.28 – 0.0.40).
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -80,6 +81,36 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   retira la prioridad) y `SetRouteCriterionCommand`. Sin autorización: `Locked`.
 - Contadores: `log.routes.blocks`, `log.routes.cleared`, `log.routes.damage`,
   `log.routes.sightings`, `log.routes.isolations`.
+
+## Parque móvil (`Fleet/`, 0.0.27)
+- Catálogo (`vehicles.json`): cada tipo declara `code` (tres letras: LIG, TTE, BLD, CIS, HEL;
+  da el indicativo de cada unidad, `TTE-02`), `issue` (unidades de la dotación inicial: 2 LIG
+  y 1 TTE) y, si no está disponible desde el inicio, `unlock`: camión blindado con
+  `unl.fleet.armored` (5 bloqueos de ruta tras el centro de control), cisterna con la
+  refinería de diésel, helicóptero con `unl.fleet.air` (blindados y 250 palés). El cargador
+  exige códigos únicos, autorización si y solo si el tipo no está disponible al inicio,
+  dotación solo de tipos disponibles y al menos una unidad de dotación.
+- `FleetState` (`log.fleet`): unidades con registro único, indicativo, situación (EN BASE,
+  ASIGNADA a una misión, EN TALLER desde 0.0.35), cuentakilómetros, chasis [0, 1], litros en
+  depósito y salidas; cola de altas con minutos de montaje; plazas (`fleet.capacity`, 6 de
+  serie), naves (`fleet.bays`, 1), caudal del surtidor (`fleet.pump`, 20 L/min); totales.
+  - Lista para salir: en base, chasis ≥ 25 % y depósito ≥ 50 %.
+  - API para misiones (convoyes desde 0.0.28): `Available(tipo)` (la lista con más depósito,
+    luego mejor chasis, luego registro más antiguo), `TryAssign`, `Burn` (litros), `Drive`
+    (km × desgaste por 100 km × factor de firme), `Release` y `Remove`.
+  - Desguace: mitad del coste × estado del chasis. Cancelar un alta devuelve la parte no montada.
+- `FleetSystem` (fase Logistics, orden 7, señal JEFE DEL PARQUE MÓVIL), con `unl.routes`,
+  cada minuto: dotación inicial una sola vez con depósitos llenos; plazas, naves y surtidor;
+  las naves montan las altas por orden de llegada (aviso al empezar las que esperaron) y dan
+  de alta cada vehículo con depósito vacío; el surtidor reposta primero los depósitos más
+  bajos, del Alto Mando hasta `unl.lines.diesel` y después del depósito propio de Base
+  Central (aviso único de depósito seco y de reanudación); cada 6 h, PARTE DE FLOTA.
+- Órdenes (`FleetCommands`): `OrderVehicleCommand` (autorización del tipo, plaza libre, cola
+  de 6 y material), `CancelVehicleOrderCommand`, `DecommissionVehicleCommand` (solo en base;
+  con depósito propio, el gasóleo del depósito vuelve a Base Central).
+- Los vehículos de los servicios fijos del parque (enlace y recogida de vainas, 0.0.22–0.0.23)
+  siguen como registros de servicio del taller, fuera de la flota de convoyes.
+- Contadores: `log.fleet.acquired`, `log.fleet.decommissioned`, `log.fleet.fuel`.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

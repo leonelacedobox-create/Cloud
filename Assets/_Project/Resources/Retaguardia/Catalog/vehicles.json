@@ -4,6 +4,7 @@
     {
       "id": "veh.pickup",
       "name": "CAMIONETA 4X4",
+      "code": "LIG",
       "role": "Light",
       "payloadKg": 800,
       "slots": 4,
@@ -25,7 +26,6 @@
         }
       ],
       "buildHours": 4,
-      "availableAtStart": true,
       "order": 10,
       "description": "Vehículo ligero de enlace. Rápido y frugal; sin protección.",
       "serviceKm": 1200,
@@ -42,11 +42,14 @@
           "item": "cmp.filter",
           "amount": 1
         }
-      ]
+      ],
+      "availableAtStart": true,
+      "issue": 2
     },
     {
       "id": "veh.truck6x6",
       "name": "CAMIÓN 6X6",
+      "code": "TTE",
       "role": "Medium",
       "payloadKg": 5000,
       "slots": 12,
@@ -84,11 +87,14 @@
           "item": "cmp.filter",
           "amount": 2
         }
-      ]
+      ],
+      "availableAtStart": true,
+      "issue": 1
     },
     {
       "id": "veh.armored",
       "name": "CAMIÓN BLINDADO",
+      "code": "BLD",
       "role": "Armored",
       "payloadKg": 3000,
       "slots": 8,
@@ -130,11 +136,15 @@
           "item": "cmp.filter",
           "amount": 2
         }
-      ]
+      ],
+      "availableAtStart": false,
+      "issue": 0,
+      "unlock": "unl.fleet.armored"
     },
     {
       "id": "veh.tanker",
       "name": "CISTERNA DE COMBUSTIBLE",
+      "code": "CIS",
       "role": "Tanker",
       "payloadKg": 7000,
       "slots": 1,
@@ -172,11 +182,15 @@
           "item": "cmp.filter",
           "amount": 2
         }
-      ]
+      ],
+      "availableAtStart": false,
+      "issue": 0,
+      "unlock": "unl.lines.diesel"
     },
     {
       "id": "veh.helo",
       "name": "HELICÓPTERO DE CARGA",
+      "code": "HEL",
       "role": "Air",
       "payloadKg": 2500,
       "slots": 6,
@@ -219,7 +233,10 @@
           "item": "cmp.filter",
           "amount": 4
         }
-      ]
+      ],
+      "availableAtStart": false,
+      "issue": 0,
+      "unlock": "unl.fleet.air"
     }
   ]
 }

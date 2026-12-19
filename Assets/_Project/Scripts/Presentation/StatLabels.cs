@@ -45,6 +45,9 @@ namespace Retaguardia.Presentation
                 case "log.fuel.use": return "CONSUMO DE FLOTA";
                 case "log.air.fuel.use": return "CONSUMO AÉREO";
                 case "fleet.wear": return "DESGASTE DE FLOTA";
+                case "fleet.capacity": return "PLAZAS DEL PARQUE MÓVIL";
+                case "fleet.bays": return "NAVES DE PREPARACIÓN";
+                case "fleet.pump": return "CAUDAL DEL SURTIDOR";
                 case "combat.threat": return "PRESIÓN ENEMIGA";
                 case "combat.damage": return "EFICACIA DE FUEGO";
                 case "combat.ammo.use": return "CONSUMO DE MUNICIÓN";

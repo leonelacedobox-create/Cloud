@@ -105,6 +105,11 @@ Reglas:
   incidencias con el flujo `log.routes`, despeja, repara, detecta puestos aislados y emite el
   parte de 6 h; `RoutePlanner` elige itinerario por tiempo y riesgo logarítmico aditivo
   (Dijkstra determinista) según el criterio del mando. Es la base de los convoyes (0.0.28).
+- Parque móvil (`Logistics/Fleet`, 0.0.27): unidades con indicativo de tipo, cuentakilómetros,
+  chasis y depósito; dotación inicial al constituirse el centro de control; altas pagadas al
+  ordenarlas y montadas en naves de preparación; plazas, naves y surtidor como estadísticas;
+  repostaje del Alto Mando hasta la refinería y del depósito propio después; bajas con
+  desguace. `FleetState` expone la reserva y liberación de unidades que usarán los convoyes.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -211,7 +216,9 @@ Reglas:
   tablero reciben el mismo diagnóstico), `DirectorateModel` (0.0.25: competencias delegadas,
   cobertura, acopio en curso con su plazo y líneas paradas, encargo del mando, próxima obra, topes
   de equilibrio y diario), `RouteMapModel` (0.0.26: plano normalizado, rutas con banda de riesgo
-  y estado, itinerario por sector con desvío, zapadores y firma de repintado),
+  y estado, itinerario por sector con desvío, zapadores y firma de repintado), `FleetModel`
+  (0.0.27: plazas, naves, surtidor, repostaje, capacidad lista, unidades, altas en cola con
+  alta estimada y tipos con su motivo de bloqueo),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

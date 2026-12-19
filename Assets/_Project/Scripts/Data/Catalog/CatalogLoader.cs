@@ -81,6 +81,7 @@ namespace Retaguardia.Data.Catalog
             ValidateGenerators(reader, itemCatalog, unlocks, generators);
             ValidatePlants(reader, lines, plants);
             ValidateDuties(reader, unlocks, duties);
+            ValidateFleet(reader, unlocks, vehicles);
             RouteCatalogValidator.Validate(reader, sectors, nodes, routes);
             reader.ThrowIfErrors();
 
@@ -232,6 +233,7 @@ namespace Retaguardia.Data.Catalog
             {
                 Id = CatalogReader.Id(o, "veh."),
                 Name = CatalogReader.Label(o, "name"),
+                Code = CatalogReader.Label(o, "code"),
                 Role = o.GetEnum<VehicleRole>("role"),
                 PayloadKg = CatalogReader.Number(o, "payloadKg", 1, 100000),
                 CargoSlots = CatalogReader.Integer(o, "slots", 1, 100),
@@ -246,11 +248,28 @@ namespace Retaguardia.Data.Catalog
                 Cost = r.Bundle(o, "cost"),
                 BuildHours = CatalogReader.Number(o, "buildHours", 0, 1000),
                 AvailableAtStart = o.GetBool("availableAtStart", false),
+                Issue = CatalogReader.Integer(o, "issue", 0, 10, 0),
+                Unlock = o.GetString("unlock", string.Empty),
                 ServiceKm = CatalogReader.Number(o, "serviceKm", 0, 100000, 0),
                 ServiceCost = r.Bundle(o, "serviceCost", true),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
+            if (def.Code.Length != 3 || !IsUpperAscii(def.Code))
+            {
+                throw new JsonException(o.Path + ".code: el código de tipo son tres letras mayúsculas.");
+            }
+
+            if (def.AvailableAtStart == (def.Unlock.Length > 0))
+            {
+                throw new JsonException(o.Path + ": un tipo sin disponibilidad inicial exige autorización (unlock), y viceversa.");
+            }
+
+            if (def.Issue > 0 && !def.AvailableAtStart)
+            {
+                throw new JsonException(o.Path + ".issue: solo se reciben como dotación inicial tipos disponibles desde el inicio.");
+            }
+
             if (def.NeedsService == def.ServiceCost.IsEmpty)
             {
                 throw new JsonException(o.Path + ": un intervalo de revisión exige material de revisión, y viceversa.");
@@ -821,6 +840,34 @@ namespace Retaguardia.Data.Catalog
             }
 
             return c;
+        }
+
+        /// <summary>Parque móvil (0.0.27): códigos de tipo únicos, autorizaciones existentes y dotación inicial.</summary>
+        private static void ValidateFleet(CatalogReader r, List<UnlockDefinition> unlocks, List<VehicleDefinition> vehicles)
+        {
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            var codes = new HashSet<string>(StringComparer.Ordinal);
+            int issue = 0;
+            foreach (VehicleDefinition v in vehicles)
+            {
+                string where = "vehicles.json [" + v.Id + "]: ";
+                if (!codes.Add(v.Code)) r.Error(where + "código de tipo duplicado '" + v.Code + "'.");
+                if (v.Unlock.Length > 0 && !unlockIds.Contains(v.Unlock)) r.Error(where + "autorización desconocida '" + v.Unlock + "'.");
+                issue += v.Issue;
+            }
+
+            if (vehicles.Count > 0 && issue == 0) r.Error("vehicles.json: el parque móvil no recibe dotación inicial.");
+        }
+
+        private static bool IsUpperAscii(string text)
+        {
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < 'A' || text[i] > 'Z') return false;
+            }
+
+            return true;
         }
 
         private static void ValidateUnlocks(CatalogReader r, List<UpgradeDefinition> upgrades, List<UnlockDefinition> unlocks)

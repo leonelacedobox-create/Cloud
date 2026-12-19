@@ -80,6 +80,9 @@ namespace Retaguardia.Data.Definitions
 
         public string Name { get; internal set; }
 
+        /// <summary>Código de tipo para el indicativo de cada unidad (tres letras: LIG, TTE…; 0.0.27).</summary>
+        public string Code { get; internal set; }
+
         public VehicleRole Role { get; internal set; }
 
         public double PayloadKg { get; internal set; }
@@ -111,7 +114,14 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Horas de campaña de montaje en taller.</summary>
         public double BuildHours { get; internal set; }
 
+        /// <summary>Se puede dar de alta en el parque móvil sin autorización propia del tipo.</summary>
         public bool AvailableAtStart { get; internal set; }
+
+        /// <summary>Unidades que recibe el parque móvil como dotación inicial al constituirse (0.0.27).</summary>
+        public int Issue { get; internal set; }
+
+        /// <summary>Autorización que habilita el alta del tipo (vacía si <see cref="AvailableAtStart"/>; 0.0.27).</summary>
+        public string Unlock { get; internal set; }
 
         /// <summary>Kilómetros entre revisiones de taller (0 = sin revisión obligatoria).</summary>
         public double ServiceKm { get; internal set; }

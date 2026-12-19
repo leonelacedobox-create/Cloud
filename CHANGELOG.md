@@ -1,5 +1,44 @@
 # Registro de cambios
 
+## 0.0.27: Flota vehicular
+
+- **PARQUE MÓVIL**: se constituye con el centro de control de rutas y recibe una sola vez la
+  dotación inicial con los depósitos llenos: dos CAMIONETA 4X4 (LIG-01, LIG-02) y un CAMIÓN
+  6X6 (TTE-01). Cada unidad lleva indicativo propio del tipo y nunca se reutiliza.
+- **Cinco tipos de vehículo**, cada uno con su código: CAMIONETA 4X4 (LIG), CAMIÓN 6X6 (TTE),
+  CAMIÓN BLINDADO (BLD), CISTERNA DE COMBUSTIBLE (CIS) y HELICÓPTERO DE CARGA (HEL).
+  - LIG y TTE se pueden dar de alta desde el principio.
+  - Cisterna: con la refinería de diésel.
+  - Camiones blindados: nueva autorización tras 5 bloqueos de ruta.
+  - Helicóptero de carga: nueva autorización tras los blindados y 250 palés expedidos.
+- **Ficha de cada unidad**: situación (EN BASE, EN SERVICIO, EN TALLER), cuentakilómetros,
+  estado del chasis (lo merma el desgaste por kilómetro según el firme), litros en depósito,
+  autonomía y salidas. Sale si está en base con el chasis por encima del 25 % y al menos medio
+  depósito.
+- **Altas**: el material se entrega al ordenar el alta y el vehículo se monta en una nave de
+  preparación (de 4 h la camioneta a 72 h el helicóptero). Llega con el depósito vacío.
+  - Las altas ocupan plaza del parque mientras se montan.
+  - Hasta 6 altas en cola, por orden de llegada.
+  - Cancelar un alta devuelve el material aún no montado.
+- **Plazas, naves y surtidor**: 6 plazas, 1 nave de preparación y un surtidor de 20 L/min de
+  serie. Mejoras nuevas: AMPLIACIÓN DEL PARQUE MÓVIL (+3 plazas por nivel), NAVE DE
+  PREPARACIÓN ADICIONAL (+1 nave) y SURTIDOR DE ALTO CAUDAL (+50 % de caudal).
+- **Repostaje**: el surtidor atiende primero a los depósitos más bajos. Hasta la refinería de
+  diésel abastece el Alto Mando; después, el depósito de Base Central, con aviso único si se
+  queda sin gasóleo y aviso al reanudarse.
+- **Bajas**: el desguace recupera la mitad del coste según el estado del chasis, y el gasóleo
+  del depósito vuelve a Base Central.
+- **PARTE DE FLOTA** cada 6 h: unidades por tipo, listas, repostando, en servicio, altas en
+  preparación, capacidad de carga lista, plazas y gasóleo repostado.
+- **Interfaz** (pestaña LOGÍSTICA, panel PARQUE MÓVIL):
+  - unidades con barra de depósito, autonomía, kilómetros, chasis y BAJA;
+  - altas en preparación con avance, tiempo restante o alta estimada, y CANCELAR;
+  - tipos de vehículo con ficha, coste, montaje y ALTA, o el motivo por el que no se puede;
+  - línea de flota en el tablero del Puesto de Mando;
+  - el muelle de expedición indica cuántos camiones y camionetas hay listos.
+- Los vehículos de los servicios fijos (enlace con el Alto Mando y recogida de vainas) siguen
+  adscritos a esos servicios, fuera de la flota de convoyes.
+
 ## 0.0.26: Mapa táctico de rutas
 
 - **MAPA TÁCTICO DE RUTAS**: Base Central, tres depósitos intermedios (NORTE, ESTE, SUR) y un

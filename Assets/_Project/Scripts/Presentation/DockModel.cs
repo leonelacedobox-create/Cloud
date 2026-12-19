@@ -7,6 +7,7 @@ using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics.Fleet;
 
 namespace Retaguardia.Presentation
 {
@@ -275,7 +276,24 @@ namespace Retaguardia.Presentation
             string text = string.Empty;
             if (medium != null) text = medium.Name + " ×" + manifest.LoadsFor(medium) + " (" + manifest.PalletsPerVehicle(medium) + " PALÉS POR VEHÍCULO)";
             if (light != null) text += (text.Length > 0 ? " O " : string.Empty) + light.Name + " ×" + manifest.LoadsFor(light) + " (" + manifest.PalletsPerVehicle(light) + " PALÉS POR VEHÍCULO)";
-            return text.Length > 0 ? "EXPEDICIÓN: " + text : string.Empty;
+            if (text.Length == 0) return string.Empty;
+            FleetState fleet;
+            if (game.Context.Services.TryGet(out fleet) && fleet.Issued && FleetSystem.IsUnlocked(game.Context))
+            {
+                int mediumReady = 0, lightReady = 0;
+                for (int i = 0; i < fleet.Units.Count; i++)
+                {
+                    FleetUnit u = fleet.Units[i];
+                    if (!u.Ready) continue;
+                    if (u.Definition == medium) mediumReady++;
+                    if (u.Definition == light) lightReady++;
+                }
+
+                text += " · LISTOS EN PARQUE: " + (medium != null ? mediumReady + " " + medium.Code : string.Empty)
+                    + (medium != null && light != null ? ", " : string.Empty) + (light != null ? lightReady + " " + light.Code : string.Empty);
+            }
+
+            return "EXPEDICIÓN: " + text;
         }
 
         private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);

@@ -43,6 +43,11 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   el origen, un puesto por sector con su indicativo, tramos sin repetir, plano coherente con
   las distancias, red conexa y ruta mínima a cada puesto igual a `distanceKm` del sector.
   Prefijos `node.` y `rt.`; nueva estadística `log.engineers`.
+- Desde 0.0.27 `vehicles.json` añade `code` (tres letras mayúsculas, único: indicativo de
+  unidad), `issue` (dotación inicial del parque móvil) y `unlock` (autorización del alta del
+  tipo, obligatoria si y solo si `availableAtStart` es falso; la dotación solo admite tipos
+  disponibles desde el inicio). Nuevas estadísticas `fleet.capacity`, `fleet.bays` y
+  `fleet.pump`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

@@ -68,6 +68,15 @@ namespace Retaguardia.Data.Definitions
         public const string AirliftFuelUse = "log.air.fuel.use";
         public const string FleetWear = "fleet.wear";
 
+        /// <summary>Plazas del parque móvil: vehículos en servicio más altas en preparación (base 6; 0.0.27).</summary>
+        public const string FleetCapacity = "fleet.capacity";
+
+        /// <summary>Naves de preparación que montan altas de vehículos en paralelo (base 1; 0.0.27).</summary>
+        public const string FleetBays = "fleet.bays";
+
+        /// <summary>Caudal del surtidor de repostaje del parque móvil (0.0.27).</summary>
+        public const string FleetPump = "fleet.pump";
+
         /// <summary>Consumo de gasóleo del parque móvil por kilómetro (0.0.22).</summary>
         public const string FleetFuel = "fleet.fuel";
         public const string CombatThreat = "combat.threat";

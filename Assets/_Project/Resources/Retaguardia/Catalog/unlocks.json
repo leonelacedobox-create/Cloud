@@ -319,6 +319,40 @@
       "order": 83,
       "message": "SE CONSTITUYE EL CENTRO DE CONTROL DE RUTAS. LA RED VIARIA DEL PERÍMETRO QUEDA BAJO VIGILANCIA: ESTADO, RIESGO Y TIEMPOS DE TRÁNSITO A CADA SECTOR",
       "description": "Mapa táctico de rutas: Base Central, depósitos intermedios y puestos avanzados. Bloqueos, firmes dañados, actividad hostil, zapadores y criterio de ruta."
+    },
+    {
+      "id": "unl.fleet.armored",
+      "name": "CAMIONES BLINDADOS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.routes.blocks",
+          "atLeast": 5
+        }
+      ],
+      "order": 84,
+      "message": "LOS CORTES EN LA RED VIARIA DEL PERÍMETRO OBLIGAN A PROTEGER LA CARGA. AUTORIZADA LA INCORPORACIÓN DE CAMIONES BLINDADOS AL PARQUE MÓVIL",
+      "description": "Alta de camiones blindados en el parque móvil: menos carga, más protección frente a emboscada."
+    },
+    {
+      "id": "unl.fleet.air",
+      "name": "HELICÓPTERO DE CARGA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.fleet.armored"
+        },
+        {
+          "counter": "log.pallets",
+          "atLeast": 250
+        }
+      ],
+      "order": 85,
+      "message": "EL ALTO MANDO CEDE UN HELICÓPTERO DE CARGA SIN TRIPULACIÓN ASIGNADA. AUTORIZADO SU MONTAJE Y ALTA EN EL PARQUE MÓVIL DE BASE CENTRAL",
+      "description": "Alta de helicópteros de carga: entrega rápida sin depender de la red viaria, con consumo muy elevado."
     }
   ]
 }
