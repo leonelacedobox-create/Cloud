@@ -18,12 +18,17 @@ namespace Retaguardia.Industry.Diagnostics
     /// </summary>
     public sealed class ApplyRemedyCommand : ISimCommand
     {
-        public ApplyRemedyCommand(string lineKey)
+        /// <param name="issuer">Indicativo de quien da la orden (null: el mando a través de la OFICINA TÉCNICA).</param>
+        public ApplyRemedyCommand(string lineKey, string issuer = null)
         {
             LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+            Issuer = issuer;
         }
 
         public string LineKey { get; }
+
+        /// <summary>Indicativo de quien da la orden (0.0.25: la DIRECCIÓN DE PRODUCCIÓN por delegación).</summary>
+        public string Issuer { get; }
 
         public string Name => "ORDEN DERIVADA DEL DIAGNÓSTICO";
 
@@ -67,7 +72,7 @@ namespace Retaguardia.Industry.Diagnostics
                 return;
             }
 
-            context.Log.Routine(LogChannel.Industry, DiagnosticsState.Callsign, d.Line.Callsign + ": SE EJECUTA LA RECOMENDACIÓN DEL DIAGNÓSTICO: " + text);
+            context.Log.Routine(LogChannel.Industry, Issuer ?? DiagnosticsState.Callsign, d.Line.Callsign + (Issuer != null ? ": ORDEN POR DELEGACIÓN DEL MANDO: " : ": SE EJECUTA LA RECOMENDACIÓN DEL DIAGNÓSTICO: ") + text);
             switch (d.Remedy)
             {
                 case RemedyKind.Expand:
@@ -140,6 +145,21 @@ namespace Retaguardia.Industry.Diagnostics
                     var generator = new BuildGeneratorCommand(d.RemedyGenerator.Id);
                     generator.Execute(context, tick);
                     Status = generator.Status;
+                    break;
+                }
+
+                case RemedyKind.StorageWork:
+                {
+                    IUpgradeWorks works;
+                    if (d.RemedyUpgrade == null || !context.Services.TryGet(out works))
+                    {
+                        Status = LineOrderStatus.Invalid;
+                        break;
+                    }
+
+                    WorksOrderResult result = works.Order(context, tick, d.RemedyUpgrade.Id);
+                    Status = result == WorksOrderResult.Done ? LineOrderStatus.Done
+                        : result == WorksOrderResult.InsufficientResources ? LineOrderStatus.InsufficientResources : LineOrderStatus.Invalid;
                     break;
                 }
 

@@ -10,6 +10,7 @@ using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
 using Retaguardia.Presentation;
+using Retaguardia.Progression.Upgrades;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
 
@@ -227,34 +228,42 @@ namespace Retaguardia.Tests
         }
 
         [Test]
-        public void ExpansionThatDoesNotFitTheDepotIsNotRecommended()
+        public void ExpansionThatDoesNotFitTheDepotRecommendsTheStorageWork()
         {
             // PRN-3 ceba 8 000 FUL/H con cuatro máquinas; las prensas piden 10 500. La quinta máquina
-            // cuesta 521 de chatarra y el depósito admite 500: ni ampliar ni construir (tres prensas).
+            // cuesta 521 de chatarra y el depósito admite 500: la orden es la obra del patio de acopio.
             ProductionLine rifle = Build(Press, Press556, 3);
             ProductionLine pistol = Build(Press, null, 3);
             ProductionLine primer = Build(Press, "rec.auto.primer", 4);
             _primer = false;
             Minutes(120);
             int braked = 0;
+            string brakedKey = null;
             foreach (ProductionLine p in new[] { rifle, pistol })
             {
                 LineDiagnosis d = _diag.Of(p);
                 if (d.Brake != LineBrake.Material) continue;
                 braked++;
+                brakedKey = p.Key;
                 Assert.AreEqual(Item(ItemKeys.Primer), d.BrakeItem);
                 Assert.AreEqual(RootCause.Capacity, d.Root);
                 Assert.AreSame(primer, d.RootLine);
-                Assert.AreEqual(RemedyKind.None, d.Remedy, "La siguiente máquina no se podría pagar nunca.");
+                Assert.AreEqual(RemedyKind.StorageWork, d.Remedy, "La siguiente máquina no cabe en depósito.");
+                Assert.IsTrue(d.Executable);
                 Assert.AreEqual(Item(ItemKeys.Scrap), d.RemedyItem);
-                Assert.AreEqual("AMPLIAR EL DEPÓSITO DE CHATARRA: LA OBRA NO CABE EN ALMACÉN", DiagnosisText.Remedy(d, _eco.Catalog));
+                Assert.AreEqual("upg.yard.bulk", d.RemedyUpgrade.Id);
+                Assert.AreEqual("OBRA DE ALMACÉN: PATIO DE ACOPIO AMPLIADO (NIVEL 1) PARA QUE QUEPA LA OBRA DE CHATARRA", DiagnosisText.Remedy(d, _eco.Catalog));
             }
 
             Assert.Greater(braked, 0);
             Assert.IsTrue(_diag.Of(primer).Constraint);
 
-            // Con el almacén de chatarra ampliado la cuarta máquina vuelve a ser la orden.
-            _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 1000);
+            // La obra se ordena desde el diagnóstico y la quinta máquina vuelve a ser la orden.
+            var order = Run(new ApplyRemedyCommand(brakedKey));
+            Assert.AreEqual(LineOrderStatus.Done, order.Status);
+            Assert.AreEqual(RemedyKind.StorageWork, order.Remedy);
+            Assert.AreEqual(1, _game.Context.Services.Get<UpgradeState>().GetLevel("upg.yard.bulk"));
+            Assert.GreaterOrEqual(_eco.Base.Capacity(Item(ItemKeys.Scrap)), 521);
             Minutes(1);
             foreach (ProductionLine p in new[] { rifle, pistol })
             {
@@ -262,8 +271,8 @@ namespace Retaguardia.Tests
                 if (d.Brake != LineBrake.Material) continue;
                 Assert.AreEqual(RemedyKind.Expand, d.Remedy);
                 Assert.AreSame(primer, d.RemedyLine);
-                Assert.AreEqual(Math.Ceiling(_diag.Shortfall(Item(ItemKeys.Primer)) / 2000 - 1e-9), d.RemedyAmount, "Máquinas de 2 000 FUL/H que cubren lo que falta.");
-                Assert.That(d.RemedyAmount, Is.InRange(1, 2));
+                Assert.GreaterOrEqual(Math.Ceiling(_diag.Shortfall(Item(ItemKeys.Primer)) / 2000 - 1e-9), 2, "Hacen falta dos máquinas de 2 000 FUL/H.");
+                Assert.AreEqual(1, d.RemedyAmount, "Con 625 de patio cabe la quinta (521) y no la sexta (808).");
             }
         }
 

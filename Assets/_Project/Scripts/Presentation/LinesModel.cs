@@ -11,6 +11,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Diagnostics;
+using Retaguardia.Industry.Directorate;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Plants;
 using Retaguardia.Industry.Power;
@@ -195,6 +196,12 @@ namespace Retaguardia.Presentation
         public string Description { get; internal set; }
 
         public bool CanBuild { get; internal set; }
+
+        /// <summary>Sin material para construirla, la obra se puede encargar a la dirección de producción (obras delegadas).</summary>
+        public bool CanCommission { get; internal set; }
+
+        /// <summary>Es el encargo pendiente de la dirección.</summary>
+        public bool Commissioned { get; internal set; }
     }
 
     /// <summary>
@@ -242,6 +249,9 @@ namespace Retaguardia.Presentation
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
 
+            DirectorateState directorate;
+            game.Context.Services.TryGet(out directorate);
+            bool works = directorate != null && DirectorateState.IsActive(game.Context) && directorate.IsDelegated(Delegation.Works);
             bool anyUnlocked = false;
             int b = 0;
             foreach (LineDefinition def in lines.Definitions)
@@ -258,9 +268,12 @@ namespace Retaguardia.Presentation
                 bool room = built < def.MaxInstances;
                 bool affordable = stock.CanAfford(def.BuildCost);
                 o.CanBuild = unlocked && room && affordable;
+                o.Commissioned = works && directorate.CommissionType == def.Id;
+                o.CanCommission = unlocked && room && !affordable && works && !o.Commissioned;
                 o.StatusText = !unlocked ? "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
                     : !room ? "NAVE COMPLETA · " + built + "/" + def.MaxInstances + " LÍNEAS"
-                    : built + "/" + def.MaxInstances + " LÍNEAS" + (affordable ? string.Empty : " · RECURSOS INSUFICIENTES");
+                    : built + "/" + def.MaxInstances + " LÍNEAS" + (o.Commissioned ? " · ENCARGADA A LA DIRECCIÓN DE PRODUCCIÓN"
+                        : affordable ? string.Empty : o.CanCommission ? " · RECURSOS INSUFICIENTES: SE PUEDE ENCARGAR A LA DIRECCIÓN" : " · RECURSOS INSUFICIENTES");
             }
 
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
@@ -344,7 +357,8 @@ namespace Retaguardia.Presentation
             c.TargetText = line.HasQueue
                 ? (line.HasTarget ? "TOPE PERMANENTE " + LineTargets.Format(line.TargetStock) : "SIN TOPE PERMANENTE") + " · RIGE AL AGOTAR LA COLA"
                 : line.HasTarget
-                    ? "TOPE " + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(basis.Outputs[0].Item) + 1e-9))
+                    ? (line.DirectedTarget ? "TOPE DE EQUILIBRIO " : "TOPE ") + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(basis.Outputs[0].Item) + 1e-9))
+                      + (line.DirectedTarget ? " · LO FIJA LA DIRECCIÓN DE PRODUCCIÓN" : string.Empty)
                     : "SIN TOPE DE EXISTENCIAS";
             c.CanExpand = line.CanExpand && economy.Base.CanAfford(line.Definition.CostForMachine(line.Machines));
             c.ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "LÍNEA AL MÁXIMO DE MÁQUINAS";

@@ -5,6 +5,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Systems;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -51,8 +52,9 @@ namespace Retaguardia.Progression.Upgrades
     /// <summary>
     /// Niveles adquiridos de cada mejora. Cada mejora es una fuente de modificadores
     /// "upg:&lt;id&gt;" cuyo efecto es el efecto por nivel escalado por el nivel actual.
+    /// Atiende las obras que piden otros módulos (<see cref="IUpgradeWorks"/>, 0.0.25).
     /// </summary>
-    public sealed class UpgradeState : IStateHashContributor, ISaveParticipant
+    public sealed class UpgradeState : IStateHashContributor, ISaveParticipant, IUpgradeWorks
     {
         public const string SourcePrefix = "upg:";
 
@@ -80,6 +82,29 @@ namespace Retaguardia.Progression.Upgrades
         {
             int level;
             return upgradeId != null && _levels.TryGetValue(upgradeId, out level) ? level : 0;
+        }
+
+        int IUpgradeWorks.LevelOf(string upgradeId) => GetLevel(upgradeId);
+
+        /// <summary>Autorizada, por debajo de su nivel máximo y con sus requisitos cumplidos (sin mirar existencias).</summary>
+        public bool CanOrder(string upgradeId)
+        {
+            UpgradeDefinition def;
+            if (!Definitions.TryGet(upgradeId, out def) || !IsUnlocked(def.RequiredUnlock) || GetLevel(upgradeId) >= def.MaxLevel) return false;
+            for (int i = 0; i < def.Requires.Count; i++)
+            {
+                if (GetLevel(def.Requires[i].UpgradeId) < def.Requires[i].Level) return false;
+            }
+
+            return true;
+        }
+
+        public WorksOrderResult Order(SimulationContext context, in TickContext tick, string upgradeId)
+        {
+            var purchase = new PurchaseUpgradeCommand(upgradeId);
+            purchase.Execute(context, tick);
+            if (purchase.Succeeded) return WorksOrderResult.Done;
+            return purchase.Status == PurchaseStatus.InsufficientResources ? WorksOrderResult.InsufficientResources : WorksOrderResult.Refused;
         }
 
         public PurchaseCheck Evaluate(string upgradeId, Stockpile wallet)

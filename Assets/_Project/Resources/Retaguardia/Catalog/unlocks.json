@@ -199,6 +199,20 @@
       "description": "Colada de cuerpos de granada, carga de granadas de 81 mm y su embalaje."
     },
     {
+      "id": "unl.directorate",
+      "name": "DIRECCIÓN DE PRODUCCIÓN",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 25000
+        }
+      ],
+      "order": 66,
+      "message": "ALTO MANDO CONSTITUYE LA DIRECCIÓN DE PRODUCCIÓN DE BASE CENTRAL. EL MANDO PUEDE DELEGAR EN ELLA LAS ÓRDENES DEL DIAGNÓSTICO, LAS OBRAS CON ACOPIO DE MATERIAL Y EL EQUILIBRIO DE EXISTENCIAS",
+      "description": "Jefatura de producción con delegación del mando: órdenes derivadas del diagnóstico, obras del cuello de botella principal con acopio y topes de equilibrio de los productos intermedios."
+    },
+    {
       "id": "unl.power.grid",
       "name": "RED ELÉCTRICA DE RETAGUARDIA",
       "kind": "Feature",

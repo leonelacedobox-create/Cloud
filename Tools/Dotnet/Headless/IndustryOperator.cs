@@ -5,6 +5,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Directorate;
 using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
@@ -224,8 +225,29 @@ namespace Retaguardia.Headless
         /// <summary>Máquinas añadidas a la refinería de diésel.</summary>
         public int RefineryExpansions { get; private set; }
 
+        /// <summary>
+        /// Modo delegado (0.0.25): con la dirección de producción constituida el operador le delega
+        /// órdenes del diagnóstico, obras con acopio y equilibrio de existencias, le traspasa los topes
+        /// de los productos intermedios y deja de ampliar líneas, levantar grupos y fijar prioridades.
+        /// Conserva lo que no se delega: obras del plan, reformas, mejoras, polvorín, topes de cajas
+        /// cerradas, colas, remesas, muelle, gasóleo, repuestos y puestos manuales.
+        /// </summary>
+        public bool Delegate { get; set; }
+
+        /// <summary>Minuto (decisión del operador) en que delegó en la dirección de producción; −1 si aún no.</summary>
+        public int DelegatedAt { get; private set; } = -1;
+
+        /// <summary>Topes de línea fijados o retirados por el operador.</summary>
+        public int TargetOrders { get; private set; }
+
+        /// <summary>Decisiones del operador que la dirección asume en modo delegado (ampliaciones, grupos, prioridades y topes).</summary>
+        public int ManagedDecisions => Expansions + RefineryExpansions + Generators + PriorityOrders + TargetOrders;
+
+        private int _decisions;
+
         public void Decide(GameManager game)
         {
+            _decisions++;
             EconomyState eco = game.Context.Services.Get<EconomyState>();
             ManualProductionState manual = game.Context.Services.Get<ManualProductionState>();
             LineState lines = game.Context.Services.Get<LineState>();
@@ -252,8 +274,9 @@ namespace Retaguardia.Headless
             FuelPolicy(game);
             if (MaintenancePolicy >= 0) Policies(game, lines);
             if (ManageMaintenance) Parts(game, eco, lines, manual);
+            bool delegated = Delegate && Directorate(game);
             ItemBundle powerSaving, storageSaving;
-            if (Power(game, eco, lines, manual, out powerSaving)) return;
+            if (Power(game, eco, lines, manual, delegated, out powerSaving)) return;
             if (StorageWork(game, eco, out storageSaving)) return;
             ItemBundle saving = null;
             if (storageSaving != null)
@@ -268,11 +291,11 @@ namespace Retaguardia.Headless
                 PowerSavingMinutes++;
                 saving = powerSaving;
             }
-            else if (BuildNext(game, lines, b, out saving))
+            else if (BuildNext(game, lines, b, delegated, out saving))
             {
                 return;
             }
-            else if (saving == null && Reform && OrderReform(game, eco, out saving))
+            else if (saving == null && !_commissioned && Reform && OrderReform(game, eco, out saving))
             {
                 // Tras las obras del plan y antes que ampliaciones y mejoras; si no alcanza, se ahorra para ella.
                 return;
@@ -291,11 +314,11 @@ namespace Retaguardia.Headless
             // El ahorro para líneas consumidoras dura como mucho 6 h de campaña seguidas.
             Ration(game, lines, eco, _savingMinutes <= 360 ? saving : null);
             if (Reform) Tooling(game, lines);
-            SetTargets(game, lines);
+            SetTargets(game, lines, delegated);
             Alternate(game, lines, b);
             if (saving != null) return;
-            if (Expand(game, eco, lines, manual)) return;
-            if (ExpandRefinery(game, eco, lines)) return;
+            if (!delegated && Expand(game, eco, lines, manual)) return;
+            if (!delegated && ExpandRefinery(game, eco, lines)) return;
             if (BuyUpgrade(game, eco, scrap)) return;
             if (hasPack) return;
 
@@ -475,7 +498,29 @@ namespace Retaguardia.Headless
         /// reserva en barra BAJA; con la red autorizada, cuadro de deslastre, un grupo por cada
         /// tramo de carga instalada que supere la capacidad y trasvase de gasóleo por debajo del 60 %.
         /// </summary>
-        private bool Power(GameManager game, EconomyState eco, LineState lines, ManualProductionState manual, out ItemBundle saving)
+        /// <summary>
+        /// Con la dirección autorizada, le delega las tres competencias (una vez); devuelve si ya
+        /// las ejerce. Retirar la delegación desde la interfaz devuelve al operador el control.
+        /// </summary>
+        private bool Directorate(GameManager game)
+        {
+            DirectorateState dir;
+            if (!game.Context.Services.TryGet(out dir) || !Unlocked(game, DirectorateState.Unlock)) return false;
+            if (DelegatedAt < 0)
+            {
+                DelegatedAt = _decisions;
+                foreach (Delegation d in new[] { Delegation.Orders, Delegation.Works, Delegation.Balance })
+                {
+                    if (!dir.IsDelegated(d)) game.Enqueue(new SetDelegationCommand(d, true));
+                }
+
+                return true;
+            }
+
+            return dir.IsDelegated(Delegation.Works) && dir.IsDelegated(Delegation.Balance);
+        }
+
+        private bool Power(GameManager game, EconomyState eco, LineState lines, ManualProductionState manual, bool delegated, out ItemBundle saving)
         {
             saving = null;
             PowerGridState grid;
@@ -492,6 +537,8 @@ namespace Retaguardia.Headless
                 ProductionLine l = lines.Lines[i];
                 double kw = l.Machines * l.Definition.PowerKw;
                 potential += kw;
+                // Delegado: las prioridades de la barra las fija la dirección con las órdenes del diagnóstico.
+                if (delegated) continue;
                 PowerPriority want = PowerPriority.Normal;
                 if ((l.Definition.Id == "line.press" || l.Definition.Id == DieselLine) && high + kw <= fixedKw) want = PowerPriority.High;
                 else if (l.Recipe.Id == "rec.auto.salvage" || l.Recipe.Id == "rec.auto.reagents" || l.Definition.Id == "line.pack" || l.Definition.Id == RecyclingLine) want = PowerPriority.Low;
@@ -521,6 +568,8 @@ namespace Retaguardia.Headless
                 return true;
             }
 
+            // Delegado: los grupos los levanta la dirección cuando la potencia es el cuello de botella.
+            if (delegated) return false;
             // Simultaneidad del 80 %: no todas las líneas cargan ciclo a la vez.
             double deficit = 0.8 * potential - grid.InstalledKw;
             if (deficit <= 0) return false;
@@ -603,9 +652,19 @@ namespace Retaguardia.Headless
         /// su coste en <paramref name="saving"/>: el operador ahorra (para las líneas que consumen
         /// lo que falta y no compra otras obras) hasta poder pagarla.
         /// </summary>
-        private bool BuildNext(GameManager game, LineState lines, Stockpile b, out ItemBundle saving)
+        /// <summary>Siguiente obra del plan y por qué espera (vacío si el plan está completo).</summary>
+        public string PendingBuild { get; private set; } = string.Empty;
+
+        /// <summary>Obras del plan encargadas a la dirección de producción (con las obras delegadas).</summary>
+        public int Commissions { get; private set; }
+
+        private bool _commissioned;
+
+        private bool BuildNext(GameManager game, LineState lines, Stockpile b, bool delegated, out ItemBundle saving)
         {
             saving = null;
+            _commissioned = false;
+            PendingBuild = string.Empty;
             var seen = new Dictionary<string, int>();
             foreach (PlannedLine p in _plan)
             {
@@ -619,14 +678,33 @@ namespace Retaguardia.Headless
                 LineDefinition def = lines.Definitions.Require(p.Type);
                 IUnlockQuery unlocks;
                 game.Context.Services.TryGet(out unlocks);
-                if (def.RequiredUnlock != null && (unlocks == null || !unlocks.IsUnlocked(def.RequiredUnlock))) return false;
+                if (def.RequiredUnlock != null && (unlocks == null || !unlocks.IsUnlocked(def.RequiredUnlock)))
+                {
+                    PendingBuild = p.Type + " " + p.Recipe + ": SIN AUTORIZAR";
+                    return false;
+                }
+
                 RecipeDefinition recipe;
                 // Una obra cuyo utillaje espera autorización no bloquea las siguientes del plan.
                 if (p.Recipe != null && lines.Recipes.TryGet(p.Recipe, out recipe) && recipe.RequiredUnlock != null
                     && (unlocks == null || !unlocks.IsUnlocked(recipe.RequiredUnlock))) continue;
                 if (!b.CanAfford(def.BuildCost))
                 {
+                    // Con las obras delegadas, la obra se encarga a la dirección, que acopia y la levanta.
+                    DirectorateState dir;
+                    if (delegated && game.Context.Services.TryGet(out dir) && dir.IsDelegated(Delegation.Works))
+                    {
+                        _commissioned = true;
+                        PendingBuild = p.Type + " " + p.Recipe + ": ENCARGADA A LA DIRECCIÓN";
+                        if (dir.CommissionType == p.Type && dir.CommissionRecipe == p.Recipe) return false;
+                        var order = new CommissionBuildCommand(p.Type, p.Recipe);
+                        game.Enqueue(order);
+                        Commissions++;
+                        return false;
+                    }
+
                     saving = def.BuildCost;
+                    PendingBuild = p.Type + " " + p.Recipe + ": SIN MATERIAL";
                     return false;
                 }
 
@@ -764,9 +842,10 @@ namespace Retaguardia.Headless
             return true;
         }
 
-        private void SetTargets(GameManager game, LineState lines)
+        private void SetTargets(GameManager game, LineState lines, bool delegated)
         {
-            Stockpile b = game.Context.Services.Get<EconomyState>().Base;
+            EconomyState economy = game.Context.Services.Get<EconomyState>();
+            Stockpile b = economy.Base;
             var seen = new Dictionary<string, int>();
             _capsActive = false;
             foreach (PlannedLine p in _plan)
@@ -799,11 +878,25 @@ namespace Retaguardia.Headless
                     continue;
                 }
 
+                if (delegated && Intermediate(economy, line))
+                {
+                    // Los topes de los productos intermedios pasan a la dirección: se retira el del mando.
+                    if (line.HasTarget && !line.DirectedTarget)
+                    {
+                        game.Enqueue(new SetLineTargetCommand(line.Key, -1));
+                        TargetOrders++;
+                    }
+
+                    continue;
+                }
+
                 bool primary = line.Recipe.Id == p.Recipe || line.Recipe.Id == Preferred(game, p.Recipe);
                 double target = primary ? p.Target : line.Recipe.Id == p.Alternate ? p.AlternateTarget : double.PositiveInfinity;
                 if (p.TargetFraction > 0 && primary) target = Math.Floor(p.TargetFraction * b.Capacity(line.Recipe.Outputs[0].Item));
                 if (double.IsPositiveInfinity(target)) continue;
-                if (!line.TargetStock.Equals(target)) game.Enqueue(new SetLineTargetCommand(line.Key, target));
+                if (line.TargetStock.Equals(target)) continue;
+                game.Enqueue(new SetLineTargetCommand(line.Key, target));
+                TargetOrders++;
             }
         }
 
@@ -856,6 +949,14 @@ namespace Retaguardia.Headless
         private bool UsesRecovered(GameManager game, PlannedLine p) => Recycle && p.Recovered != null && Unlocked(game, RecyclingState.Unlock);
 
         private const string RecyclingLine = "line.recycling";
+
+        /// <summary>Producto intermedio que equilibra la dirección: receta con entradas cuya salida no es combustible ni de taller.</summary>
+        private static bool Intermediate(EconomyState eco, ProductionLine line)
+        {
+            if (line.Recipe.Inputs.Count == 0 || line.Recipe.Outputs.Count == 0) return false;
+            string key = eco.Catalog.KeyOf(line.Recipe.Outputs[0].Item);
+            return key != ItemKeys.Fuel && key != ItemKeys.SpareParts && key != ItemKeys.Bearings && key != ItemKeys.Filters;
+        }
 
         private static QueueOrderCommand Order(ProductionLine line, string recipe, double target)
         {

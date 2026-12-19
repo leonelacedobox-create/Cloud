@@ -1,0 +1,470 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry.Diagnostics;
+using Retaguardia.Industry.Directorate;
+using Retaguardia.Industry.Lines;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Competencia delegable con su estado.</summary>
+    public sealed class DelegationRow
+    {
+        public Delegation Delegation { get; internal set; }
+
+        /// <summary>"ÓRDENES DEL DIAGNÓSTICO".</summary>
+        public string Name { get; internal set; } = string.Empty;
+
+        public bool On { get; internal set; }
+
+        /// <summary>"DELEGADA" / "EN EL MANDO".</summary>
+        public string StateText { get; internal set; } = string.Empty;
+
+        /// <summary>"RETIRAR" / "DELEGAR".</summary>
+        public string ActionText { get; internal set; } = string.Empty;
+
+        /// <summary>Alcance de la competencia.</summary>
+        public string Description { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Línea con tope de equilibrio.</summary>
+    public sealed class BalanceRow
+    {
+        public string Key { get; internal set; }
+
+        public string Callsign { get; internal set; } = string.Empty;
+
+        /// <summary>"LATÓN".</summary>
+        public string ItemName { get; internal set; } = string.Empty;
+
+        /// <summary>"TOPE 42 KG · 2,1 H DE CONSUMO".</summary>
+        public string TargetText { get; internal set; } = string.Empty;
+
+        /// <summary>"EXISTENCIAS 30 KG (71 % DEL TOPE)".</summary>
+        public string StockText { get; internal set; } = string.Empty;
+
+        /// <summary>"FABRICACIÓN 45/H · CONSUMO 20/H".</summary>
+        public string FlowText { get; internal set; } = string.Empty;
+
+        /// <summary>Existencias sobre el tope (0–1).</summary>
+        public double Fill { get; internal set; }
+
+        /// <summary>Cobertura elevada sobre la base por frenar a un consumidor.</summary>
+        public bool Raised { get; internal set; }
+    }
+
+    /// <summary>Anotación del diario.</summary>
+    public sealed class JournalRow
+    {
+        /// <summary>"HACE 42 MIN".</summary>
+        public string AgeText { get; internal set; } = string.Empty;
+
+        public string Text { get; internal set; } = string.Empty;
+
+        public DirectorateEntryKind Kind { get; internal set; }
+
+        /// <summary>Clase visual: "order", "work", "acopio", "balance", "refused".</summary>
+        public string Style { get; internal set; } = "order";
+    }
+
+    /// <summary>
+    /// DIRECCIÓN DE PRODUCCIÓN (0.0.25) en la pestaña INDUSTRIA: competencias delegadas con su
+    /// orden de delegar o retirar, cobertura de los topes de equilibrio, acopio en curso con lo
+    /// reunido y las líneas paradas, estado de la próxima obra, líneas con tope de equilibrio y
+    /// diario de órdenes. Los textos solo se recomponen cuando cambia lo que muestran.
+    /// </summary>
+    public sealed class DirectorateModel
+    {
+        /// <summary>Anotaciones del diario que se muestran.</summary>
+        public const int MaxJournal = 8;
+
+        private static readonly Delegation[] All = { Delegation.Orders, Delegation.Works, Delegation.Balance };
+
+        private readonly DelegationRow[] _delegations = new DelegationRow[3];
+        private readonly List<BalanceRow> _balance = new List<BalanceRow>();
+        private readonly List<JournalRow> _journal = new List<JournalRow>();
+        private readonly double[] _signature = new double[24];
+        private int _slot;
+        private bool _signed;
+        private bool _changed;
+
+        public DirectorateModel()
+        {
+            for (int i = 0; i < All.Length; i++) _delegations[i] = new DelegationRow { Delegation = All[i], Name = DelegationName(All[i]), Description = Describe(All[i]) };
+        }
+
+        /// <summary>La dirección está constituida (autorización del Alto Mando).</summary>
+        public bool Visible { get; private set; }
+
+        /// <summary>"DIRECCIÓN DE PRODUCCIÓN: 3 COMPETENCIAS DELEGADAS · 12 ÓRDENES · 4 OBRAS · 2 ACOPIOS · 9 TOPES".</summary>
+        public string SummaryText { get; private set; } = string.Empty;
+
+        public IReadOnlyList<DelegationRow> Delegations => _delegations;
+
+        public double CoverageHours { get; private set; }
+
+        /// <summary>"COBERTURA DE EQUILIBRIO: 2 H DEL CONSUMO NOMINAL · 1 ARTÍCULO ELEVADO".</summary>
+        public string CoverageText { get; private set; } = string.Empty;
+
+        public bool AcopioActive { get; private set; }
+
+        /// <summary>"ACOPIO PARA AMPLIAR FUN-1 EN 1 MÁQUINA: LAT 12/25 · CHA 200/200 · 34 DE 120 MIN".</summary>
+        public string AcopioText { get; private set; } = string.Empty;
+
+        /// <summary>"PARADAS HASTA REUNIRLO: PRN-1, PRN-2".</summary>
+        public string PausedText { get; private set; } = string.Empty;
+
+        /// <summary>Material reunido sobre el coste (0–1, la peor partida).</summary>
+        public double AcopioProgress { get; private set; }
+
+        /// <summary>"PRÓXIMA OBRA: AMPLIAR FUN-1 EN 1 MÁQUINA · CUELLO DE BOTELLA SOSTENIDO 22 DE 30 MIN".</summary>
+        public string WorksText { get; private set; } = string.Empty;
+
+        /// <summary>Hay un encargo de obra del mando pendiente.</summary>
+        public bool CommissionActive { get; private set; }
+
+        /// <summary>"ENCARGO DEL MANDO: CONSTRUIR … · RECIBIDO HACE 2 H · EN ACOPIO".</summary>
+        public string CommissionText { get; private set; } = string.Empty;
+
+        public IReadOnlyList<BalanceRow> Balance => _balance;
+
+        public IReadOnlyList<JournalRow> Journal => _journal;
+
+        /// <summary>"DIRECCIÓN: ÓRDENES · OBRAS · EQUILIBRIO · 12 ÓRDENES · 4 OBRAS · ACOPIO PARA AMPLIAR FUN-1 (61 %)" para el cuadro de mando.</summary>
+        public string DashboardText { get; private set; } = string.Empty;
+
+        public void Refresh(GameManager game)
+        {
+            DirectorateState state;
+            DiagnosticsState diag;
+            EconomyState economy;
+            LineState lines;
+            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out diag)
+                || !game.Context.Services.TryGet(out economy) || !game.Context.Services.TryGet(out lines) || !DirectorateState.IsActive(game.Context))
+            {
+                Visible = false;
+                _signed = false;
+                DashboardText = string.Empty;
+                return;
+            }
+
+            Visible = true;
+            Stockpile stock = economy.Base;
+            ResourceBrake primary = diag.Primary;
+            _changed = !_signed;
+            _slot = 0;
+            Sig(state.Revision);
+            Sig(state.Minute / 5);
+            Sig(lines.Revision);
+            Sig(primary != null ? primary.Key : -1);
+            Sig(primary != null && primary.Worst != null ? (int)primary.Worst.Remedy * 1000 + primary.Worst.Line.Serial : -1);
+            Sig(Math.Min(DirectorateState.SustainMinutes, diag.SustainedMinutes(primary)));
+            if (state.AcopioActive && state.AcopioCost != null)
+            {
+                for (int i = 0; i < state.AcopioCost.Count && _slot < _signature.Length - 1; i++) Sig(Math.Floor(stock.Get(state.AcopioCost[i].Item)));
+            }
+
+            for (int i = 0; i < lines.Lines.Count && _slot < _signature.Length - 1; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (l.DirectedTarget && l.HasTarget) Sig(Math.Floor(stock.Get(l.Recipe.Outputs[0].Item) / Math.Max(1e-9, l.TargetStock) * 20));
+            }
+
+            _signed = true;
+            if (!_changed) return;
+            Compose(state, diag, economy, lines, primary);
+        }
+
+        private void Compose(DirectorateState state, DiagnosticsState diag, EconomyState economy, LineState lines, ResourceBrake primary)
+        {
+            ItemCatalog catalog = economy.Catalog;
+            Stockpile stock = economy.Base;
+            int delegated = 0;
+            var names = new StringBuilder();
+            for (int i = 0; i < _delegations.Length; i++)
+            {
+                DelegationRow row = _delegations[i];
+                row.On = state.IsDelegated(row.Delegation);
+                row.StateText = row.On ? "DELEGADA" : "EN EL MANDO";
+                row.ActionText = row.On ? "RETIRAR" : "DELEGAR";
+                if (!row.On) continue;
+                delegated++;
+                if (names.Length > 0) names.Append(" · ");
+                names.Append(ShortName(row.Delegation));
+            }
+
+            SummaryText = delegated == 0
+                ? "DIRECCIÓN DE PRODUCCIÓN: SIN COMPETENCIAS DELEGADAS. EL MANDO DA TODAS LAS ÓRDENES"
+                : "DIRECCIÓN DE PRODUCCIÓN: " + Count(delegated, "COMPETENCIA DELEGADA", "COMPETENCIAS DELEGADAS") + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES")
+                  + " · " + Count(state.WorksDone, "OBRA", "OBRAS") + " · " + Count(state.Acopios, "ACOPIO", "ACOPIOS") + " · " + Count(state.TargetsSet, "AJUSTE DE TOPE", "AJUSTES DE TOPE")
+                  + (state.WorksDeferred > 0 ? " · " + Count(state.WorksDeferred, "OBRA APLAZADA", "OBRAS APLAZADAS") : string.Empty)
+                  + (state.CommissionsBuilt > 0 ? " · " + Count(state.CommissionsBuilt, "ENCARGO LEVANTADO", "ENCARGOS LEVANTADOS") : string.Empty);
+            CoverageHours = state.CoverageHours;
+            int raised = state.RaisedCount;
+            CoverageText = "COBERTURA DE EQUILIBRIO: " + Hours(state.CoverageHours) + " DEL CONSUMO NOMINAL"
+                + (raised > 0 ? " · " + Count(raised, "ARTÍCULO ELEVADO", "ARTÍCULOS ELEVADOS") + " POR FRENAR A SUS CONSUMIDORES" : string.Empty);
+
+            // Acopio en curso.
+            AcopioActive = state.AcopioActive;
+            AcopioProgress = 0;
+            if (AcopioActive)
+            {
+                var cost = new StringBuilder();
+                double worst = 1;
+                if (state.AcopioCost != null)
+                {
+                    for (int i = 0; i < state.AcopioCost.Count; i++)
+                    {
+                        ItemAmount a = state.AcopioCost[i];
+                        double have = stock.Get(a.Item);
+                        worst = Math.Min(worst, a.Amount > 1e-9 ? Math.Min(1, have / a.Amount) : 1);
+                        if (cost.Length > 0) cost.Append(" · ");
+                        cost.Append(catalog[a.Item].Abbreviation).Append(' ').Append(Num(Math.Min(have, a.Amount))).Append('/').Append(Num(a.Amount));
+                    }
+                }
+
+                AcopioProgress = worst;
+                AcopioText = "ACOPIO PARA " + state.AcopioText + (cost.Length > 0 ? ": " + cost : string.Empty) + " · " + (state.Minute - state.AcopioSince) + " DE "
+                             + state.AcopioMinutesAllowed + " MIN";
+                var paused = new StringBuilder();
+                for (int i = 0; i < state.Paused.Count; i++)
+                {
+                    ProductionLine l;
+                    if (!lines.TryGet(state.Paused[i], out l)) continue;
+                    if (paused.Length > 0) paused.Append(", ");
+                    paused.Append(l.Callsign);
+                }
+
+                PausedText = paused.Length > 0 ? "PARADAS HASTA REUNIRLO: " + paused : "SIN LÍNEAS PARADAS: SE ESPERA A LA FABRICACIÓN";
+            }
+            else
+            {
+                AcopioText = string.Empty;
+                PausedText = string.Empty;
+            }
+
+            // Encargo del mando.
+            CommissionActive = state.HasCommission;
+            if (CommissionActive)
+            {
+                LineDefinition def;
+                RecipeDefinition recipe = null;
+                string what = state.CommissionType;
+                if (lines.Definitions.TryGet(state.CommissionType, out def))
+                {
+                    if (state.CommissionRecipe != null) lines.Recipes.TryGet(state.CommissionRecipe, out recipe);
+                    what = DirectorateState.CommissionText(def, recipe);
+                }
+
+                string status = state.AcopioCommission ? "EN ACOPIO"
+                    : state.AcopioActive ? "A LA ESPERA DEL ACOPIO EN CURSO"
+                    : def != null && stock.CanAfford(def.BuildCost) ? "MATERIAL REUNIDO: SE LEVANTA EN LA PRÓXIMA OBRA"
+                    : "SIN MATERIAL: ACOPIO EN LA PRÓXIMA OBRA";
+                CommissionText = "ENCARGO DEL MANDO: " + what + " · RECIBIDO " + Age(state.Minute - state.CommissionSince) + " · " + status;
+            }
+            else
+            {
+                CommissionText = "SIN ENCARGOS DEL MANDO";
+            }
+
+            // Próxima obra.
+            if (!state.IsDelegated(Delegation.Works))
+            {
+                WorksText = "OBRAS EN EL MANDO: LA DIRECCIÓN NO ORDENA AMPLIACIONES NI CONSTRUCCIONES";
+            }
+            else if (AcopioActive)
+            {
+                WorksText = "OBRAS: ACOPIO EN CURSO";
+            }
+            else if (CommissionActive)
+            {
+                WorksText = "PRÓXIMA OBRA: ENCARGO DEL MANDO · OBRAS PROPIAS EN ESPERA";
+            }
+            else if (primary == null || primary.Worst == null)
+            {
+                WorksText = "OBRAS: SIN CUELLO DE BOTELLA PRINCIPAL";
+            }
+            else if (!LineDiagnosis.IsWork(primary.Worst.Remedy))
+            {
+                WorksText = "OBRAS: EL CUELLO DE BOTELLA PRINCIPAL NO SE RESUELVE CON OBRA (" + DiagnosisText.Remedy(primary.Worst, catalog) + ")";
+            }
+            else
+            {
+                int sustained = diag.SustainedMinutes(primary);
+                long wait = DirectorateState.WorkIntervalMinutes - (state.Minute - state.LastWorkMinute);
+                WorksText = "PRÓXIMA OBRA: " + DiagnosisText.Remedy(primary.Worst, catalog)
+                            + (sustained < DirectorateState.SustainMinutes ? " · CUELLO DE BOTELLA SOSTENIDO " + sustained + " DE " + DirectorateState.SustainMinutes + " MIN" : string.Empty)
+                            + (wait > 0 ? " · INTERVALO ENTRE OBRAS: " + wait + " MIN" : string.Empty);
+            }
+
+            // Líneas con tope de equilibrio.
+            int n = 0;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (!l.DirectedTarget || !l.HasTarget) continue;
+                if (n == _balance.Count) _balance.Add(new BalanceRow());
+                BalanceRow row = _balance[n++];
+                ItemId item = l.Recipe.Outputs[0].Item;
+                double demand = diag.Demand(item), have = stock.Get(item);
+                string unit = Unit(catalog, item);
+                row.Key = l.Key;
+                row.Callsign = l.Callsign;
+                row.ItemName = catalog[item].Name;
+                row.Fill = Math.Min(1, have / Math.Max(1e-9, l.TargetStock));
+                row.Raised = state.CoverageOf(item) > state.CoverageHours + 1e-9;
+                row.TargetText = "TOPE " + Num(l.TargetStock) + unit + (demand > 1e-9 ? " · " + (l.TargetStock / demand).ToString("0.0", CultureInfo.InvariantCulture) + " H DE CONSUMO" : string.Empty)
+                                 + (row.Raised ? " · COBERTURA ELEVADA A " + Hours(state.CoverageOf(item)) : string.Empty);
+                row.StockText = "EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(row.Fill * 100).ToString(CultureInfo.InvariantCulture) + "% DEL TOPE)";
+                row.FlowText = "FABRICACIÓN " + Num(diag.Supply(item)) + "/H · CONSUMO " + Num(demand) + "/H";
+            }
+
+            if (_balance.Count > n) _balance.RemoveRange(n, _balance.Count - n);
+
+            // Diario, de lo más reciente a lo más antiguo.
+            IReadOnlyList<DirectorateEntry> entries = state.Journal;
+            int shown = Math.Min(MaxJournal, entries.Count);
+            for (int i = 0; i < shown; i++)
+            {
+                if (i == _journal.Count) _journal.Add(new JournalRow());
+                DirectorateEntry e = entries[entries.Count - 1 - i];
+                JournalRow row = _journal[i];
+                row.Kind = e.Kind;
+                row.Text = e.Text;
+                row.AgeText = Age(state.Minute - e.Minute);
+                row.Style = StyleOf(e.Kind);
+            }
+
+            if (_journal.Count > shown) _journal.RemoveRange(shown, _journal.Count - shown);
+
+            DashboardText = delegated == 0
+                ? "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS"
+                : "DIRECCIÓN: " + names + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES") + " · " + Count(state.WorksDone, "OBRA", "OBRAS")
+                  + (AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(AcopioProgress * 100).ToString(CultureInfo.InvariantCulture) + "%)" : string.Empty);
+        }
+
+        private void Sig(double value)
+        {
+            if (!_signature[_slot].Equals(value))
+            {
+                _signature[_slot] = value;
+                _changed = true;
+            }
+
+            _slot++;
+        }
+
+        public static string DelegationName(Delegation d)
+        {
+            switch (d)
+            {
+                case Delegation.Orders: return "ÓRDENES DEL DIAGNÓSTICO";
+                case Delegation.Works: return "OBRAS Y ACOPIOS";
+                default: return "EQUILIBRIO DE EXISTENCIAS";
+            }
+        }
+
+        private static string Hours(double hours) => hours.ToString("0.#", CultureInfo.InvariantCulture) + " H";
+
+        private static string ShortName(Delegation d) => d == Delegation.Orders ? "ÓRDENES" : d == Delegation.Works ? "OBRAS" : "EQUILIBRIO";
+
+        private static string Describe(Delegation d)
+        {
+            switch (d)
+            {
+                case Delegation.Orders:
+                    return "UTILLAJE, MANTENIMIENTO, PRIORIDAD ELÉCTRICA Y DE LLENADO DE LOS RECURSOS QUE FRENAN UN CUARTO DE LÍNEA. NO PONE EN MARCHA LO QUE PARÓ EL MANDO NI TOCA SUS TOPES.";
+                case Delegation.Works:
+                    return "LA OBRA DEL CUELLO DE BOTELLA PRINCIPAL SOSTENIDO MEDIA HORA, UNA POR HORA COMO MUCHO. SI FALTA MATERIAL, ACOPIO: PARA HASTA 2 H LAS LÍNEAS QUE LO GASTAN SIN FABRICARLO.";
+                default:
+                    return "TOPE DE LAS LÍNEAS QUE TRANSFORMAN PRODUCTOS INTERMEDIOS: HORAS DE COBERTURA DEL CONSUMO NOMINAL, ENTRE DOS CICLOS Y EL 90 % DEL DEPÓSITO. LA MATERIA PRIMA SE ACOPIA HASTA LLENAR.";
+            }
+        }
+
+        private static string StyleOf(DirectorateEntryKind kind)
+        {
+            switch (kind)
+            {
+                case DirectorateEntryKind.Work: return "work";
+                case DirectorateEntryKind.Acopio: return "acopio";
+                case DirectorateEntryKind.Balance:
+                case DirectorateEntryKind.Coverage: return "balance";
+                case DirectorateEntryKind.Refused: return "refused";
+                case DirectorateEntryKind.Commission: return "work";
+                default: return "order";
+            }
+        }
+
+        private static string Age(long minutes)
+        {
+            if (minutes <= 0) return "AHORA";
+            if (minutes < 60) return "HACE " + minutes + " MIN";
+            return "HACE " + (minutes / 60) + " H " + (minutes % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        private static string Unit(ItemCatalog catalog, ItemId item)
+        {
+            string unit = catalog[item].Unit;
+            return string.IsNullOrEmpty(unit) ? string.Empty : " " + unit;
+        }
+
+        private static string Count(int n, string one, string many) => n.ToString(CultureInfo.InvariantCulture) + " " + (n == 1 ? one : many);
+
+        private static string Num(double v)
+        {
+            if (Math.Abs(v) >= 100) return Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
+            return v.ToString(Math.Abs(v - Math.Round(v)) < 0.05 ? "0" : "0.0", CultureInfo.InvariantCulture);
+        }
+
+        // ---- Órdenes del mando ----
+
+        public static SetDelegationCommand SetDelegation(GameManager game, Delegation delegation, bool enabled)
+        {
+            if (game == null || game.State != GameState.Running) return null;
+            var cmd = new SetDelegationCommand(delegation, enabled);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Siguiente cobertura de la escala 1 → 2 → 4 → 8 → 1 H.</summary>
+        public static SetCoverageCommand CycleCoverage(GameManager game, double current)
+        {
+            if (game == null || game.State != GameState.Running) return null;
+            double[] steps = DirectorateState.CoverageSteps;
+            int i = Array.IndexOf(steps, current);
+            var cmd = new SetCoverageCommand(steps[(i + 1) % steps.Length]);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Encarga a la dirección la línea del tipo con su utillaje de serie.</summary>
+        public static CommissionBuildCommand Commission(GameManager game, string typeId)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(typeId)) return null;
+            var cmd = new CommissionBuildCommand(typeId);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static CancelCommissionCommand CancelCommission(GameManager game)
+        {
+            if (game == null || game.State != GameState.Running) return null;
+            var cmd = new CancelCommissionCommand();
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static CancelAcopioCommand CancelAcopio(GameManager game)
+        {
+            if (game == null || game.State != GameState.Running) return null;
+            var cmd = new CancelAcopioCommand();
+            game.Enqueue(cmd);
+            return cmd;
+        }
+    }
+}

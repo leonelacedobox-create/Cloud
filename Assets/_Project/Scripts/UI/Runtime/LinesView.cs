@@ -11,6 +11,9 @@ namespace Retaguardia.UI
     internal sealed class LineActions
     {
         public Action<string> Build;
+
+        /// <summary>Encarga la línea a la dirección de producción (0.0.25).</summary>
+        public Action<string> Commission;
         public Action<string> Expand;
         public Action<string, string> Retool;
         public Action<string> Toggle;
@@ -70,7 +73,7 @@ namespace Retaguardia.UI
             while (_buildButtons.Count < options.Count)
             {
                 int index = _buildButtons.Count;
-                var bb = new BuildButton(() => index < _model.BuildOptions.Count ? _model.BuildOptions[index].TypeId : null, _actions.Build);
+                var bb = new BuildButton(() => index < _model.BuildOptions.Count ? _model.BuildOptions[index] : null, _actions.Build, _actions.Commission);
                 _buildButtons.Add(bb);
                 _buildHost.Add(bb.Root);
                 _hints.Attach(bb.Root, () => index < _model.BuildOptions.Count ? _model.BuildOptions[index].Name + ": " + _model.BuildOptions[index].Description : string.Empty);
@@ -112,13 +115,15 @@ namespace Retaguardia.UI
             private readonly Button _button;
             private readonly Label _status;
 
-            public BuildButton(Func<string> typeId, Action<string> build)
+            public BuildButton(Func<LineBuildOption> option, Action<string> build, Action<string> commission)
             {
                 Root = Ui.Box("lines__option");
                 _button = Ui.Command(string.Empty, () =>
                 {
-                    string id = typeId();
-                    if (id != null) build(id);
+                    LineBuildOption o = option();
+                    if (o == null) return;
+                    if (o.CanBuild) build(o.TypeId);
+                    else if (o.CanCommission && commission != null) commission(o.TypeId);
                 }, "lines__build-button");
                 _status = Ui.Text(string.Empty, "lines__option-status");
                 Root.Add(_button);
@@ -129,8 +134,8 @@ namespace Retaguardia.UI
 
             public void Bind(LineBuildOption o)
             {
-                _button.text = "CONSTRUIR " + o.Name + " · " + o.CostText;
-                _button.SetEnabled(o.CanBuild);
+                _button.text = (o.CanBuild || !o.CanCommission ? "CONSTRUIR " : "ENCARGAR A LA DIRECCIÓN: ") + o.Name + " · " + o.CostText;
+                _button.SetEnabled(o.CanBuild || o.CanCommission);
                 Ui.SetText(_status, o.StatusText);
             }
         }

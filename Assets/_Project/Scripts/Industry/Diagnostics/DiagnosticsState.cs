@@ -91,6 +91,9 @@ namespace Retaguardia.Industry.Diagnostics
 
         internal int CandidateKey = -1;
         internal int CandidateMinutes;
+
+        /// <summary>Minutos seguidos que el recurso lleva como cuello de botella principal (0 si no lo es).</summary>
+        public int SustainedMinutes(ResourceBrake resource) => resource != null && resource.Key == CandidateKey ? CandidateMinutes : 0;
         internal int ClearMinutes;
 
         // Balance por artículo del último análisis (por hora de campaña, capacidad nominal).

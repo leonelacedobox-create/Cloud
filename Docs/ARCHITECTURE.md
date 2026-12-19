@@ -143,6 +143,17 @@ Reglas:
   analiza causa raíz y recomendación sin asignaciones. Las recomendaciones con orden directa se
   ejecutan con `ApplyRemedyCommand`, que reutiliza las órdenes de líneas, red e Intendencia
   dentro del mismo ciclo; el análisis se recalcula al cargar, así que no se guarda.
+  Desde 0.0.25 la dirección de producción (`Industry/Directorate`) es el sistema de orden 22,
+  tras el diagnóstico: con competencias delegadas por el mando ejecuta las órdenes sin obra del
+  diagnóstico, ordena la obra del cuello de botella principal (con el grupo electrógeno delante
+  si la red no la soporta y un acopio con plazo según el ritmo de suministro, paradas de los
+  consumidores y cuadrillas manuales), levanta las líneas que el mando le encarga sin material
+  (antes que sus obras propias) y fija topes de equilibrio por horas de consumo. El diagnóstico
+  sigue la cadena del gasóleo cuando el racionamiento frena líneas (ampliar o construir la
+  refinería de diésel, prioridad ALTA para la destilación y el bombeo). Las obras
+  de almacén se piden a Progresión por la interfaz de Core `IUpgradeWorks`. Sigue en marcha
+  fuera de línea. Con ella cierra la fase 2: el escenario sin cabeza `Phase2Campaign` juega 168 h
+  con reinicios desde disco y una ausencia de 30 h gobernada por la dirección.
   Desde 0.0.21 las plantas (`Industry/Plants`) son un sistema de orden 8 (tras la red, antes
   de las líneas): suman horas-máquina por ciclo completado, anuncian los hitos 10/25/50/100 y
   avanzan las reformas que ordena el mando. Mientras dura una, las líneas de su tipo quedan en
@@ -189,7 +200,9 @@ Reglas:
   `DiagnosticsModel` (0.0.24: utilización media, cuello de botella principal con su orden, parte
   vigente, recursos que frenan con su balance y fila por línea con el reparto de capacidad en
   cinco tramos, freno, causa raíz y recomendación; las fichas de línea, el plano de fábrica y el
-  tablero reciben el mismo diagnóstico), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  tablero reciben el mismo diagnóstico), `DirectorateModel` (0.0.25: competencias delegadas,
+  cobertura, acopio en curso con su plazo y líneas paradas, encargo del mando, próxima obra, topes
+  de equilibrio y diario), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

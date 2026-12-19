@@ -147,6 +147,7 @@ namespace Retaguardia.UI
             var lineActions = new LineActions
             {
                 Build = id => { LinesModel.Build(Game, id); _nextSlow = 0f; },
+                Commission = id => { DirectorateModel.Commission(Game, id); _nextSlow = 0f; },
                 Expand = key => { LinesModel.Expand(Game, key); _nextSlow = 0f; },
                 Retool = (key, recipe) => { LinesModel.Retool(Game, key, recipe); _nextSlow = 0f; },
                 Toggle = key => { LinesModel.Toggle(Game, key); _nextSlow = 0f; },
@@ -189,8 +190,15 @@ namespace Retaguardia.UI
                 Maintain = () => { _model.Factory.MaintainSelected(Game); _nextSlow = 0f; },
             });
             var diagnostics = new DiagnosticsView(_model.Diagnostics, _hints, key => { DiagnosticsModel.Apply(Game, key); _nextSlow = 0f; });
+            var directorate = new DirectorateView(_model.Directorate, _hints, new DirectorateActions
+            {
+                SetDelegation = (d, on) => { DirectorateModel.SetDelegation(Game, d, on); _nextSlow = 0f; },
+                CycleCoverage = () => { DirectorateModel.CycleCoverage(Game, _model.Directorate.CoverageHours); _nextSlow = 0f; },
+                CancelAcopio = () => { DirectorateModel.CancelAcopio(Game); _nextSlow = 0f; },
+                CancelCommission = () => { DirectorateModel.CancelCommission(Game); _nextSlow = 0f; },
+            });
             _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, fuel, workshop, recycling, plants, factory,
-                () => _model.Factory.Shown, ShowFactory, diagnostics);
+                () => _model.Factory.Shown, ShowFactory, diagnostics, directorate);
             var dock = new DockView(
                 _model.Dock,
                 _hints,

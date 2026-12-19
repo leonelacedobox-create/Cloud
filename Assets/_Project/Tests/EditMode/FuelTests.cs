@@ -7,6 +7,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
 using Retaguardia.Industry;
+using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
@@ -512,6 +513,50 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             StringAssert.StartsWith("COMBUSTIBLE: RÉGIMEN RACIONADO (AUTOMÁTICO) · AUTONOMÍA DE GRUPOS 6.0 H", dashboard.FuelText);
             Assert.IsFalse(dashboard.FuelAlert);
+        }
+
+        [Test]
+        public void RationingRecommendsTheDieselChainAndItsProtectedPriority()
+        {
+            // 0.0.25: el corte por racionamiento se resuelve con la obra que repone el gasóleo.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock);
+            DiagnosticsState diag = _game.Context.Services.Get<DiagnosticsState>();
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetFuelRegimeCommand(FuelRegime.Rationed)).Status);
+            Seconds(90);
+            LineDiagnosis d = diag.Of(b);
+            Assert.AreEqual(LineBrake.Power, d.Brake);
+            Assert.AreEqual(RootCause.Power, d.Root);
+            Assert.AreEqual(PowerCut.Rationed, d.RootCut);
+            Assert.AreEqual(RemedyKind.Build, d.Remedy, "Sin refinería de diésel: construirla con el utillaje que da gasóleo.");
+            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE DESTILACIÓN DE GASÓLEO", DiagnosisText.Remedy(d, _eco.Catalog));
+            Funds();
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ApplyRemedyCommand(b.Key)).Status);
+            Assert.AreEqual(1, _lines.CountOf("line.diesel"));
+            ProductionLine dsl = _lines.Lines[_lines.Lines.Count - 1];
+            Assert.AreEqual("rec.auto.diesel", dsl.Recipe.Id);
+
+            // En MÍNIMO la destilación (NORMAL) se queda sin grupos: la orden es su barra protegida.
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetFuelRegimeCommand(FuelRegime.Minimum)).Status);
+            SetAmount(ItemKeys.Crude, 100);
+            Seconds(120);
+            Assert.AreEqual(PowerCut.Rationed, dsl.Cut);
+            d = diag.Of(b);
+            Assert.AreEqual(RemedyKind.Priority, d.Remedy);
+            Assert.AreSame(dsl, d.RemedyLine);
+            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA " + dsl.Callsign, DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ApplyRemedyCommand(b.Key)).Status);
+            Assert.AreEqual(PowerPriority.High, dsl.Priority);
+
+            // Con barra ALTA destila hasta agotar el crudo: la obra sigue la cadena hasta el bombeo.
+            SetAmount(ItemKeys.Crude, 0);
+            Seconds(180);
+            Assert.IsTrue(dsl.Powered);
+            Assert.AreEqual(LineBrake.Material, diag.Of(dsl).Brake);
+            d = diag.Of(b);
+            Assert.AreEqual(RemedyKind.Build, d.Remedy);
+            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE BOMBEO DE CRUDO DE RECUPERACIÓN", DiagnosisText.Remedy(d, _eco.Catalog));
         }
     }
 }

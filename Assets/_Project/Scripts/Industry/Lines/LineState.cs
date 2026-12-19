@@ -105,6 +105,7 @@ namespace Retaguardia.Industry.Lines
                 o.Set("machines", l.Machines);
                 o.Set("enabled", l.Enabled);
                 o.Set("target", l.HasTarget ? l.TargetStock : -1);
+                if (l.DirectedTarget) o.Set("directed", l.HasTarget ? l.TargetStock : -1);
                 o.Set("running", l.Running);
                 o.Set("active", l.ActiveMachines);
                 o.Set("progress", l.ProgressSeconds);
@@ -191,6 +192,7 @@ namespace Retaguardia.Industry.Lines
                 line.Enabled = o.GetBool("enabled", true);
                 double target = o.GetDouble("target", -1);
                 line.TargetStock = target >= 0 ? target : double.PositiveInfinity;
+                if (o.Has("directed")) line.DirectedTargetValue = line.TargetStock;
                 if (recipeOk)
                 {
                     line.Running = o.GetBool("running", false);
@@ -282,7 +284,7 @@ namespace Retaguardia.Industry.Lines
             hasher.Add(_lines.Count);
             foreach (ProductionLine l in _lines)
             {
-                hasher.Add(l.Key).Add(l.Recipe.Id).Add(l.Machines).Add(l.Enabled).Add(l.HasTarget ? l.TargetStock : -1)
+                hasher.Add(l.Key).Add(l.Recipe.Id).Add(l.Machines).Add(l.Enabled).Add(l.HasTarget ? l.TargetStock : -1).Add(l.DirectedTarget)
                     .Add(l.Running).Add(l.ActiveMachines).Add(l.ProgressSeconds).Add(l.RetoolRemaining)
                     .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported).Add(l.Heat)
                     .Add(l.MachineCycles).Add(l.Rejected).Add(l.RejectCarry).Add(l.Spilled)

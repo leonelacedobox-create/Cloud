@@ -1,5 +1,66 @@
 # Registro de cambios
 
+## 0.0.25: Cierre de la fase 2: dirección de producción
+
+- **DIRECCIÓN DE PRODUCCIÓN**: el Alto Mando la constituye a los 25 000 cartuchos. El mando le
+  delega o retira tres competencias, cada una por separado:
+  - ÓRDENES DEL DIAGNÓSTICO: reequipar, mantenimiento preventivo, prioridad eléctrica y
+    prioridad de llenado de los tres recursos que más frenan; nunca pone en marcha lo que paró
+    el mando; una hora entre órdenes iguales (seis por reequipamiento).
+  - OBRAS Y ACOPIOS: una obra por hora (ampliar, construir, grupo electrógeno u obra de
+    almacén) cuando el cuello de botella principal se sostiene 30 minutos.
+  - EQUILIBRIO DE EXISTENCIAS: topes de los productos intermedios según su consumo.
+  
+  Sigue trabajando fuera de línea: durante la ausencia la fábrica la gobierna la dirección.
+- **La red, por delante de la carga**: si las líneas en servicio, a plena marcha, piden más de
+  la potencia instalada, la dirección levanta el grupo que cubre el déficit sin esperar al
+  apagón. Una ampliación que la red no soportaría va precedida de su grupo.
+- **Acopios**:
+  - El plazo se calcula según el ritmo al que llega el material: lo que fabrican las líneas y
+    las cuadrillas, menos lo que gastan las líneas que siguen en marcha. Va de 2 a 6 h.
+  - Durante el acopio la dirección para las líneas que gastan lo que falta sin fabricarlo y
+    abre los topes de quien lo fabrica.
+  - Pone a trabajar los puestos manuales que lo producen sin gastar nada de lo que falta.
+  - Ejecuta la obra en cuanto hay material.
+  - Si el material no se puede reunir en 6 h, la obra se aplaza (OBRA APLAZADA) sin parar
+    ninguna línea.
+- **Encargos del mando**: con las obras delegadas, una línea nueva que no se puede pagar se
+  encarga a la dirección (botón ENCARGAR A LA DIRECCIÓN en LÍNEAS AUTOMÁTICAS). El encargo va
+  antes que las obras propias: la dirección acopia el material con un plazo de hasta 12 h, levanta
+  antes el grupo electrógeno si la red no soporta la línea y la construye en cuanto puede. Se
+  retira desde el panel; uno nuevo sustituye al pendiente.
+- **La cadena del gasóleo en el diagnóstico**: cuando el racionamiento deja líneas sin energía,
+  la recomendación ya no es solo "reponer gasóleo". Ahora es la obra que lo repone: ampliar o
+  construir la refinería de diésel (destilación y, después, el bombeo de crudo) o dar prioridad
+  ALTA a la refinería que el propio racionamiento deja sin grupos.
+- **Topes de equilibrio**: cubren 2 h del consumo nominal por defecto (1, 2, 4 u 8 h a
+  elegir), con estos límites:
+  - al menos dos ciclos de la línea;
+  - nunca por debajo de lo que pide la línea nueva más cara que el mando puede construir;
+  - como máximo el 90 % del depósito;
+  - en el polvorín, sin superar el 60 % de llenado, umbral de riesgo de accidente.
+  
+  Si un tope frena a un consumidor, la cobertura de ese artículo se dobla (hasta 16 h) y vuelve
+  a bajar tras 24 h sin frenar. Un tope que fija el mando prevalece; al quitarlo, la dirección
+  vuelve a gestionar la línea.
+- **Obra de almacén en el diagnóstico**: si una ampliación no cabe en el depósito del material
+  que pide, la recomendación es ampliar ese almacén; se ejecuta desde el panel o por la
+  dirección.
+- **Interfaz**: panel DIRECCIÓN DE PRODUCCIÓN en INDUSTRIA con:
+  - competencias con DELEGAR / RETIRAR y la cobertura;
+  - acopio en curso con barra, plazo, líneas paradas y ANULAR ACOPIO;
+  - encargo del mando con su estado y RETIRAR ENCARGO;
+  - próxima obra, topes de equilibrio y diario.
+  
+  Las fichas de línea indican el tope que fija la dirección y el tablero lleva la línea
+  DIRECCIÓN.
+- **Campaña integral de la fase 2** (168 h sin cabeza): plan industrial completo con el mando
+  delegando en la dirección, comparado con el operador que lo decide todo. Incluye:
+  - auditoría por minuto de existencias, reparto del diagnóstico, potencia, máquinas, topes y
+    acopios;
+  - reinicios desde disco cada 24 h y una ausencia de 30 h, ambos idénticos a la partida gemela;
+  - medición de producción, coste por ciclo y tamaño del archivo.
+
 ## 0.0.24: Diagnóstico automático de cuellos de botella
 
 - **Límite de carga por línea**: cada línea registra qué limitó su última carga (falta de

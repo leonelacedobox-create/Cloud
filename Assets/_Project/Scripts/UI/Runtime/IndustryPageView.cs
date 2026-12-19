@@ -31,6 +31,7 @@ namespace Retaguardia.UI
         private readonly FuelView _fuel;
         private readonly WorkshopView _workshop;
         private readonly DiagnosticsView _diagnostics;
+        private readonly DirectorateView _directorate;
         private readonly RecyclingView _recycling;
         private readonly PlantsView _plants;
         private readonly FactoryFlowView _factory;
@@ -40,7 +41,7 @@ namespace Retaguardia.UI
 
         public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines,
             PowerView power, FuelView fuel, WorkshopView workshop, RecyclingView recycling, PlantsView plants, FactoryFlowView factory, Func<bool> factoryShown, Action<bool> showFactory,
-            DiagnosticsView diagnostics)
+            DiagnosticsView diagnostics, DirectorateView directorate)
         {
             _model = model;
             _hints = hints;
@@ -52,6 +53,7 @@ namespace Retaguardia.UI
             _fuel = fuel;
             _workshop = workshop;
             _diagnostics = diagnostics;
+            _directorate = directorate;
             _recycling = recycling;
             _plants = plants;
             _factory = factory;
@@ -75,6 +77,7 @@ namespace Retaguardia.UI
             Root.Add(flowScroll);
             _flowScroll = flowScroll;
             _scroll.Add(diagnostics.Root);
+            _scroll.Add(directorate.Root);
             _scroll.Add(power.Root);
             _scroll.Add(fuel.Root);
             _scroll.Add(workshop.Root);
@@ -102,6 +105,7 @@ namespace Retaguardia.UI
             }
 
             _diagnostics.Refresh();
+            _directorate.Refresh();
             _power.Refresh();
             _fuel.Refresh();
             _workshop.Refresh();

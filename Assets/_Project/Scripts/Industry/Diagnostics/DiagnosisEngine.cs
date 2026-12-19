@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Systems;
+using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -243,7 +245,7 @@ namespace Retaguardia.Industry.Diagnostics
                 case LineBrake.Power:
                     SetRoot(target, RootCause.Power, subject);
                     target.RootCut = subject.LastCut;
-                    PowerRemedy(context, lines, target, line, subject.LastCut);
+                    PowerRemedy(state, context, lines, graph, target, line, subject.LastCut);
                     return;
                 case LineBrake.Repair:
                 case LineBrake.Maintenance:
@@ -486,15 +488,68 @@ namespace Retaguardia.Industry.Diagnostics
             }
 
             target.RemedyItem = blocking;
+            if (blocking.IsValid) StorageWork(context, stock, target, blocking);
+        }
+
+        // Clave de capacidad de cada clase de almacén ("storage.cap.bulk"), sin asignar en el análisis.
+        private static readonly string[] StorageStats = BuildStorageStats();
+
+        private static string[] BuildStorageStats()
+        {
+            Array values = Enum.GetValues(typeof(StorageClass));
+            int max = 0;
+            foreach (object v in values) max = Math.Max(max, (int)v);
+            var stats = new string[max + 1];
+            foreach (object v in values) stats[(int)v] = StatKeys.StorageCapacity((StorageClass)v);
+            return stats;
+        }
+
+        /// <summary>
+        /// La ampliación no cabe en el depósito de <paramref name="item"/>: la primera obra de almacén
+        /// autorizada que eleva la capacidad de su clase y cuyo siguiente nivel cabe a su vez en depósito.
+        /// </summary>
+        private static void StorageWork(SimulationContext context, Stockpile stock, LineDiagnosis target, ItemId item)
+        {
+            IUpgradeWorks works;
+            GameCatalog catalog;
+            if (!context.Services.TryGet(out works) || !context.Services.TryGet(out catalog)) return;
+            int cls = (int)stock.Catalog[item].StorageClass;
+            string stat = cls >= 0 && cls < StorageStats.Length ? StorageStats[cls] : null;
+            if (stat == null) return;
+            DefinitionTable<UpgradeDefinition> upgrades = catalog.Upgrades;
+            for (int i = 0; i < upgrades.Count; i++)
+            {
+                UpgradeDefinition def = upgrades[i];
+                if (def.Category != UpgradeCategory.Storage || !Raises(def, stat) || !works.CanOrder(def.Id)) continue;
+                int level = works.LevelOf(def.Id);
+                if (Oversized(stock, def.BaseCost, Math.Pow(def.CostGrowth, level)).IsValid) continue;
+                SetRemedy(target, RemedyKind.StorageWork, null);
+                target.RemedyUpgrade = def;
+                target.RemedyAmount = level + 1;
+                return;
+            }
+        }
+
+        private static bool Raises(UpgradeDefinition def, string stat)
+        {
+            for (int i = 0; i < def.EffectsPerLevel.Count; i++)
+            {
+                StatModifier m = def.EffectsPerLevel[i];
+                if (m.Value > 0 && string.Equals(m.Stat, stat, StringComparison.Ordinal)) return true;
+            }
+
+            return false;
         }
 
         /// <summary>
         /// Línea sin energía: con la demanda a plena carga por encima de la red, un grupo electrógeno
         /// (red autorizada, bancada libre, obra que cabe en depósito y gasóleo en base o en
         /// fabricación); si no, prioridad ALTA cuando la barra protegida la sostiene (o en deslastre);
+        /// con el gasóleo racionado o los grupos secos, la obra que repone su fabricación (0.0.25);
         /// si no, ampliar generación sin orden directa.
         /// </summary>
-        private static void PowerRemedy(SimulationContext context, LineState lines, LineDiagnosis target, ProductionLine line, PowerCut cut)
+        private static void PowerRemedy(DiagnosticsState state, SimulationContext context, LineState lines, RecipeGraph graph,
+            LineDiagnosis target, ProductionLine line, PowerCut cut)
         {
             PowerGridState grid;
             context.Services.TryGet(out grid);
@@ -526,11 +581,95 @@ namespace Retaguardia.Industry.Diagnostics
                 return;
             }
 
+            if (FuelShort(context, cut) && FuelWork(state, context, lines, graph, target)) return;
             SetRemedy(target, RemedyKind.Generation, null);
         }
 
+        /// <summary>Corte por gasóleo: régimen de racionamiento, o grupos sin capacidad con el depósito de gasóleo vacío.</summary>
+        private static bool FuelShort(SimulationContext context, PowerCut cut)
+        {
+            if (cut == PowerCut.Rationed) return true;
+            if (cut != PowerCut.NoCapacity) return false;
+            EconomyState economy = context.Services.Get<EconomyState>();
+            ItemId fuel;
+            return economy.Catalog.TryGet(ItemKeys.Fuel, out fuel) && economy.Base.Get(fuel) <= 1e-9;
+        }
+
+        /// <summary>
+        /// Obra que repone el gasóleo. Se sigue la cadena desde el gasóleo: el proveedor principal que
+        /// trabaja sin freno crece una máquina (u otra línea igual); el que espera un material lleva al
+        /// proveedor de ese material (el crudo de la destilación); el que se queda sin energía por el
+        /// racionamiento o el deslastre pasa a prioridad ALTA; sin proveedor se construye la línea del
+        /// utillaje automático autorizado. Proveedor frenado por otra causa: sin obra (su propio
+        /// diagnóstico lo explica).
+        /// </summary>
+        private static bool FuelWork(DiagnosticsState state, SimulationContext context, LineState lines, RecipeGraph graph, LineDiagnosis target)
+        {
+            EconomyState economy = context.Services.Get<EconomyState>();
+            ItemId item;
+            if (!economy.Catalog.TryGet(ItemKeys.Fuel, out item)) return false;
+            IReadOnlyList<LineDiagnosis> list = state.Lines;
+            for (int depth = 0; depth < MaxDepth; depth++)
+            {
+                LineDiagnosis biggest = null;
+                double best = 0;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    double rate = OutRate(list[i].Line, item);
+                    if (rate <= best + 1e-12) continue;
+                    best = rate;
+                    biggest = list[i];
+                }
+
+                if (biggest == null) return BuildFor(context, lines, graph, target, item);
+                if (biggest.Brake == LineBrake.Material && biggest.BrakeItem.IsValid && biggest.BrakeItem.Index != item.Index)
+                {
+                    item = biggest.BrakeItem;
+                    continue;
+                }
+
+                // Cadena del gasóleo cortada por el propio racionamiento: a la barra protegida.
+                if (biggest.Brake == LineBrake.Power && biggest.Line.Priority != PowerPriority.High
+                    && (biggest.LastCut == PowerCut.Rationed || biggest.LastCut == PowerCut.Shed || biggest.LastCut == PowerCut.NoCapacity))
+                {
+                    SetRemedy(target, RemedyKind.Priority, biggest.Line);
+                    return true;
+                }
+
+                if (biggest.Brake != LineBrake.None) return false;
+                Grow(context, lines, target, biggest.Line, 1);
+                if (target.Remedy != RemedyKind.None) return true;
+                target.RemedyItem = ItemId.None;
+                return false;
+            }
+
+            return false;
+        }
+
+        /// <summary>Construir la primera línea autorizada con bancada libre y obra que cabe en depósito que fabrique <paramref name="item"/> con utillaje automático.</summary>
+        private static bool BuildFor(SimulationContext context, LineState lines, RecipeGraph graph, LineDiagnosis target, ItemId item)
+        {
+            if (graph == null) return false;
+            Stockpile stock = context.Services.Get<EconomyState>().Base;
+            IReadOnlyList<RecipeDefinition> producers = graph.ProducersOf(item);
+            for (int i = 0; i < producers.Count; i++)
+            {
+                RecipeDefinition r = producers[i];
+                if (r.Station == RecipeStation.Manual || r.Station == RecipeStation.Dock || !LineOrders.IsAvailable(context, r)) continue;
+                LineDefinition type = TypeFor(lines, r.Station);
+                if (type == null || !LineOrders.IsUnlocked(context, type.RequiredUnlock) || lines.CountOf(type.Id) >= type.MaxInstances) continue;
+                if (Oversized(stock, type.BuildCost, 1).IsValid) continue;
+                SetRemedy(target, RemedyKind.Build, null);
+                target.RemedyType = type;
+                target.RemedyRecipe = r;
+                return true;
+            }
+
+            return false;
+        }
+
         /// <summary>El grupo construible más pequeño que cubre el déficit (o el mayor si ninguno lo cubre).</summary>
-        private static GeneratorDefinition GeneratorFor(SimulationContext context, PowerGridState grid, LineState lines, double deficit)
+        internal static GeneratorDefinition GeneratorFor(SimulationContext context, PowerGridState grid, LineState lines, double deficit)
         {
             EconomyState economy = context.Services.Get<EconomyState>();
             ItemId fuel;

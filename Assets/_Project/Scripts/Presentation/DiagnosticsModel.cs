@@ -301,7 +301,7 @@ namespace Retaguardia.Presentation
             Sig(d.RemedyLine != null ? d.RemedyLine.Serial * 1000 + d.RemedyLine.Definition.Order : -1);
             Sig(d.RemedyAmount * 4096 + d.RemedyItem.Index + 1);
             Sig(d.RemedyRecipe != null ? d.RemedyRecipe.Order : -1);
-            Sig(d.RemedyType != null ? d.RemedyType.Order : d.RemedyGenerator != null ? 100000 + d.RemedyGenerator.Order : -1);
+            Sig(d.RemedyType != null ? d.RemedyType.Order : d.RemedyGenerator != null ? 100000 + d.RemedyGenerator.Order : d.RemedyUpgrade != null ? 200000 + d.RemedyUpgrade.Order : -1);
             Sig(line.Recipe.Order);
             Sig(d.Minutes > 0 ? 1 : 0);
             Sig(SegmentSignature(d));

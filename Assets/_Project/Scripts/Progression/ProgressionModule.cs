@@ -18,7 +18,8 @@ namespace Retaguardia.Progression
             GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
             UnlockState unlocks = game.Context.Services.Register(new UnlockState(catalog.Unlocks));
             game.Context.Services.Alias<IUnlockQuery>(unlocks);
-            game.Context.Services.Register(new UpgradeState(catalog.Upgrades, unlocks.IsUnlocked));
+            UpgradeState upgrades = game.Context.Services.Register(new UpgradeState(catalog.Upgrades, unlocks.IsUnlocked));
+            game.Context.Services.Alias<IUpgradeWorks>(upgrades);
             game.RegisterSystem(new UnlockSystem());
         }
     }

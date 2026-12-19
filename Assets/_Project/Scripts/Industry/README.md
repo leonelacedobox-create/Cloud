@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22; taller de fabricación y servicio técnico de grupos y vehículos 0.0.23; diagnóstico automático de cuellos de botella 0.0.24.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22; taller de fabricación y servicio técnico de grupos y vehículos 0.0.23; diagnóstico automático de cuellos de botella 0.0.24; dirección de producción con competencias delegadas 0.0.25 (cierre de la fase 2).
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -340,9 +340,68 @@ Transformar materiales en munición y suministros según las recetas del catálo
   máquinas, `BuildLineCommand`, `RetoolLineCommand`, `ToggleLineCommand`, `SetLineTargetCommand`,
   `MaintainLineCommand`, `SetLinePriorityCommand`, `BuildGeneratorCommand`,
   `SetFillPriorityCommand`); sin orden directa responde sin cambios con el motivo por radio.
+- **Obra de almacén** (0.0.25): si la ampliación o la obra no cabe en el depósito del material
+  que pide, la recomendación es la obra de almacén (`RemedyKind.StorageWork`) que eleva la
+  capacidad de su clase (`storage.cap.<clase>`), ordenable por la interfaz de Core
+  `IUpgradeWorks` (la implementa `UpgradeState`; Industria no referencia Progresión).
+- **Obra del gasóleo** (0.0.25): una línea sin energía por el racionamiento (o con los grupos
+  secos y el gasóleo agotado) ya no se queda en "reponer gasóleo": se sigue la cadena desde el
+  gasóleo. El proveedor principal que trabaja sin freno se amplía (u otra línea igual); el que
+  espera un material lleva al proveedor de ese material (el crudo de la destilación); el que se
+  queda sin energía por el propio racionamiento recibe PRIORIDAD ELÉCTRICA ALTA; sin proveedor,
+  CONSTRUIR la refinería de diésel con el utillaje autorizado que da el artículo.
 - Contadores `ind.diag.alerts`, `ind.diag.resolved`, `ind.diag.remedies`. Estado
   `ind.diagnostics` (medias, acumuladores del minuto en curso, partes y candidatos por línea con
   clave y utillaje; se reenlaza por clave al cargar) y en la huella. El análisis es derivado.
+
+## Dirección de producción (`Directorate/`, 0.0.25)
+- **Autorización y delegación**: el Alto Mando constituye la DIRECCIÓN DE PRODUCCIÓN a los
+  25 000 cartuchos (`unl.directorate`). El mando le delega o retira tres competencias
+  (`SetDelegationCommand`): ÓRDENES DEL DIAGNÓSTICO, OBRAS Y ACOPIOS y EQUILIBRIO DE EXISTENCIAS.
+  Retirar el equilibrio quita sus topes; retirar las obras cierra el acopio en curso y anula el
+  encargo pendiente.
+- **Sistema** (`DirectorateSystem`, fase Reporting, orden 22, tras el diagnóstico): cada minuto
+  de campaña atiende el acopio; cada 10 minutos fija topes, da órdenes y ordena la obra. Sigue
+  en marcha fuera de línea: la ausencia la gobierna la dirección.
+- **Órdenes**: de los tres primeros recursos que cuestan un cuarto de línea, ejecuta las
+  recomendaciones sin obra (reequipar si la línea pasa la mitad del tiempo frenada,
+  mantenimiento, prioridad eléctrica y prioridad de llenado; nunca pone en marcha lo que paró el
+  mando) con `ApplyRemedyCommand` firmada por la dirección; espera de 60 min por orden (6 h por
+  reequipamiento; la prioridad de llenado cuenta por artículo).
+- **Obras**: una por hora. Primero la red por delante de la carga: si las líneas en servicio, a
+  plena marcha, piden más de la potencia instalada (obras del mando, ampliaciones), levanta el
+  grupo que cubre el déficit sin esperar al apagón. Si no, con el cuello de botella principal
+  sostenido 30 minutos, su obra: ampliar, construir, grupo electrógeno u obra de almacén; si
+  esa obra dejaría la carga por encima de la potencia instalada, antes el grupo (`PowerFirst`
+  cuenta ambos casos). Sin material abre un **acopio**: estima las horas
+  para reunir lo que falta al ritmo nominal de quien lo fabrica (líneas y cuadrillas manuales,
+  menos lo que gastan las líneas que siguen en marcha). Si pasa de 6 h con un 25 % de margen, la
+  obra se aplaza sin parar nada (OBRA APLAZADA, sin repetir la nota). Si no, fija un plazo de
+  2 a 6 h, para las líneas que gastan lo que falta sin fabricarlo, abre los topes de equilibrio
+  de quien lo fabrica, mantiene en cola los puestos manuales que lo producen sin gastar nada que
+  falte y ejecuta la obra en cuanto hay material; vencido el plazo, lo abandona. Las líneas
+  paradas vuelven a la marcha si siguen paradas. Dos horas entre acopios.
+- **Encargo del mando** (`CommissionBuildCommand`, `CancelCommissionCommand`): con las obras
+  delegadas, el mando encarga una línea nueva (tipo y utillaje autorizados, bancada libre) que no
+  puede pagar; en LÍNEAS AUTOMÁTICAS el botón de obra pasa a ENCARGAR A LA DIRECCIÓN. El encargo
+  va antes que las obras propias, que esperan mientras esté pendiente: se levanta en cuanto hay
+  material, precedido de su grupo si la red no lo soporta; sin material abre un acopio con plazo
+  de hasta 12 h. Un encargo nuevo sustituye al pendiente; si deja de proceder (autorización,
+  nave completa, utillaje) se anula con nota en el diario.
+- **Equilibrio**: cada línea sin cola ni tope del mando cuya receta transforma un intermedio
+  (con entradas; fuera combustible y material de taller) recibe un tope de equilibrio
+  (`ProductionLine.DirectedTargetValue`): las horas de cobertura (1, 2, 4 u 8; 2 por defecto)
+  del consumo nominal, al menos dos ciclos de todas sus máquinas y la reserva de obra (lo que
+  pide del artículo la línea nueva más cara que el mando puede construir), en cargas completas,
+  hasta el 90 % del depósito y, en el polvorín, sin llevarlo por encima del umbral de riesgo de
+  accidente (60 %). Cambios por debajo del 10 % se ignoran. Si el tope frena a un consumidor, la
+  cobertura del artículo se dobla (hasta 16 h, una vez por hora) y baja a la mitad tras 24 h sin
+  frenar. Cualquier tope que fije el mando es suyo; al quitarlo vuelve a la dirección.
+- **Diario** de 16 anotaciones; contadores `ind.dir.orders`, `ind.dir.works`, `ind.dir.acopios`,
+  `ind.dir.targets`. Estado `ind.directorate` (delegaciones, cobertura, minutos, acopio con su
+  plazo, líneas paradas y si es el del encargo, encargo del mando, coberturas elevadas, esperas
+  de órdenes, diario y contadores) y en la huella; el coste del acopio es derivado y se rehace al
+  cargar.
 
 ## Telemetría de producción (`Telemetry/`)
 - `ProductionTelemetrySystem` (fase Reporting, orden 20) toma una muestra por minuto de

@@ -87,6 +87,9 @@ namespace Retaguardia.Industry.Diagnostics
 
         /// <summary>Construir un grupo electrógeno que cubra la demanda que supera la red.</summary>
         Generator = 12,
+
+        /// <summary>Obra de almacén (0.0.25): la ampliación no cabe en el depósito de uno de sus materiales.</summary>
+        StorageWork = 13,
     }
 
     public enum DiagnosisSeverity : byte
@@ -209,7 +212,10 @@ namespace Retaguardia.Industry.Diagnostics
         /// <summary>Grupo electrógeno a construir (<see cref="RemedyKind.Generator"/>).</summary>
         public GeneratorDefinition RemedyGenerator { get; internal set; }
 
-        /// <summary>Máquinas a instalar o nuevo tope.</summary>
+        /// <summary>Obra de almacén a ordenar (<see cref="RemedyKind.StorageWork"/>).</summary>
+        public UpgradeDefinition RemedyUpgrade { get; internal set; }
+
+        /// <summary>Máquinas a instalar, nuevo tope o nivel de la obra de almacén.</summary>
         public double RemedyAmount { get; internal set; }
 
         /// <summary>
@@ -227,7 +233,10 @@ namespace Retaguardia.Industry.Diagnostics
         /// <summary>La recomendación tiene orden directa.</summary>
         public bool Executable => IsExecutable(Remedy);
 
-        public static bool IsExecutable(RemedyKind kind) => (kind >= RemedyKind.Expand && kind <= RemedyKind.Priority) || kind == RemedyKind.FillPriority || kind == RemedyKind.Generator;
+        public static bool IsExecutable(RemedyKind kind) => (kind >= RemedyKind.Expand && kind <= RemedyKind.Priority) || kind >= RemedyKind.FillPriority;
+
+        /// <summary>Recomendaciones que cuestan material de obra (ampliación, línea, grupo, almacén).</summary>
+        public static bool IsWork(RemedyKind kind) => kind == RemedyKind.Expand || kind == RemedyKind.Build || kind == RemedyKind.Generator || kind == RemedyKind.StorageWork;
 
         internal void ClearAnalysis()
         {
@@ -257,6 +266,7 @@ namespace Retaguardia.Industry.Diagnostics
             RemedyType = null;
             RemedyRecipe = null;
             RemedyGenerator = null;
+            RemedyUpgrade = null;
             RemedyAmount = 0;
             RemedyItem = ItemId.None;
         }

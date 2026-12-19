@@ -119,6 +119,15 @@ namespace Retaguardia.Industry.Lines
 
         public bool HasTarget => !double.IsPositiveInfinity(TargetStock);
 
+        /// <summary>
+        /// Tope fijado por la dirección de producción (0.0.25, topes de equilibrio); NaN si ninguno.
+        /// Cualquier otra orden que cambie el tope (mando, utillaje, diagnóstico) lo devuelve al mando.
+        /// </summary>
+        public double DirectedTargetValue { get; internal set; } = double.NaN;
+
+        /// <summary>El tope vigente es el de equilibrio de la dirección de producción (o lo ha abierto ella durante un acopio).</summary>
+        public bool DirectedTarget => !double.IsNaN(DirectedTargetValue) && TargetStock.Equals(DirectedTargetValue);
+
         /// <summary>Hay un ciclo cargado (en curso o en pausa por orden de parada).</summary>
         public bool Running { get; internal set; }
 

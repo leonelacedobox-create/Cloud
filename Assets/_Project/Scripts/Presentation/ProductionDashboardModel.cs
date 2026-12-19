@@ -130,6 +130,14 @@ namespace Retaguardia.Presentation
         /// <summary>Hay un cuello de botella principal en las líneas.</summary>
         public bool DiagnosisAlert { get; private set; }
 
+        private readonly DirectorateModel _directorate = new DirectorateModel();
+
+        /// <summary>"DIRECCIÓN: ÓRDENES · OBRAS · EQUILIBRIO · 12 ÓRDENES · 4 OBRAS" (0.0.25); vacío antes de constituirse.</summary>
+        public string DirectorateText { get; private set; } = string.Empty;
+
+        /// <summary>Acopio en curso: hay líneas paradas por la dirección.</summary>
+        public bool DirectorateAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -220,6 +228,9 @@ namespace Retaguardia.Presentation
                 _diagnostics.Refresh(game);
                 DiagnosisText = _diagnostics.Visible ? _diagnostics.DashboardText : string.Empty;
                 DiagnosisAlert = DiagnosisText.Length > 0 && _diagnostics.PrimaryAlert;
+                _directorate.Refresh(game);
+                DirectorateText = _directorate.Visible ? _directorate.DashboardText : string.Empty;
+                DirectorateAlert = DirectorateText.Length > 0 && _directorate.AcopioActive;
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

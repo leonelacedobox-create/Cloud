@@ -29,6 +29,7 @@ namespace Retaguardia.UI
         private readonly Label _plants;
         private readonly Label _bottleneck;
         private readonly Label _diagnosis;
+        private readonly Label _directorate;
         private readonly Label _storage;
         private readonly Label _chains;
 
@@ -67,6 +68,7 @@ namespace Retaguardia.UI
             _plants = Ui.Text(string.Empty, "dashboard__line");
             _bottleneck = Ui.Text(string.Empty, "dashboard__line");
             _diagnosis = Ui.Text(string.Empty, "dashboard__line");
+            _directorate = Ui.Text(string.Empty, "dashboard__line");
             _storage = Ui.Text(string.Empty, "dashboard__line");
             _chains = Ui.Text(string.Empty, "dashboard__line");
             body.Add(_stations);
@@ -80,6 +82,7 @@ namespace Retaguardia.UI
             body.Add(_plants);
             body.Add(_bottleneck);
             body.Add(_diagnosis);
+            body.Add(_directorate);
             body.Add(_storage);
             body.Add(_chains);
         }
@@ -133,6 +136,9 @@ namespace Retaguardia.UI
             Ui.SetText(_diagnosis, _model.DiagnosisText);
             _diagnosis.style.display = string.IsNullOrEmpty(_model.DiagnosisText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_diagnosis, "dashboard__line--warn", _model.DiagnosisAlert);
+            Ui.SetText(_directorate, _model.DirectorateText);
+            _directorate.style.display = string.IsNullOrEmpty(_model.DirectorateText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Toggle(_directorate, "dashboard__line--warn", _model.DirectorateAlert);
             Ui.SetText(_storage, _model.StorageText);
             Ui.Toggle(_storage, "dashboard__line--warn", _model.StorageAlert);
             Ui.SetText(_chains, _model.ChainsText);

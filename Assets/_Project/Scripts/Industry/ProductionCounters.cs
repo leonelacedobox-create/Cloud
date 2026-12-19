@@ -105,5 +105,17 @@ namespace Retaguardia.Industry
 
         /// <summary>Recomendaciones del diagnóstico ejecutadas por orden del mando.</summary>
         public const string DiagnosisRemedies = "ind.diag.remedies";
+
+        /// <summary>Órdenes sin obra dadas por la dirección de producción por delegación (0.0.25).</summary>
+        public const string DirectorateOrders = "ind.dir.orders";
+
+        /// <summary>Obras ordenadas por la dirección de producción (con o sin acopio).</summary>
+        public const string DirectorateWorks = "ind.dir.works";
+
+        /// <summary>Acopios de material abiertos por la dirección de producción.</summary>
+        public const string DirectorateAcopios = "ind.dir.acopios";
+
+        /// <summary>Topes de equilibrio fijados o reajustados por la dirección de producción.</summary>
+        public const string DirectorateTargets = "ind.dir.targets";
     }
 }

@@ -45,6 +45,9 @@ namespace Retaguardia.Presentation
         /// <summary>Diagnóstico de cuellos de botella (0.0.24).</summary>
         public DiagnosticsModel Diagnostics { get; } = new DiagnosticsModel();
 
+        /// <summary>Dirección de producción con competencias delegadas (0.0.25).</summary>
+        public DirectorateModel Directorate { get; } = new DirectorateModel();
+
         /// <summary>Plantas de producción: niveles, hitos y reformas (0.0.21).</summary>
         public PlantsModel Plants { get; } = new PlantsModel();
 
@@ -89,6 +92,7 @@ namespace Retaguardia.Presentation
                     }
 
                     Diagnostics.Refresh(game);
+                    Directorate.Refresh(game);
                     Power.Refresh(game);
                     Fuel.Refresh(game);
                     Workshop.Refresh(game);

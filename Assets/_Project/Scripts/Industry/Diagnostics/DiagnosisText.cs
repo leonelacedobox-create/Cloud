@@ -210,6 +210,10 @@ namespace Retaguardia.Industry.Diagnostics
                     return "SIN ORDEN NECESARIA: SITUACIÓN TRANSITORIA";
                 case RemedyKind.Generator:
                     return d.RemedyGenerator != null ? "CONSTRUIR " + d.RemedyGenerator.Name : "CONSTRUIR GRUPO ELECTRÓGENO";
+                case RemedyKind.StorageWork:
+                    return d.RemedyUpgrade != null
+                        ? "OBRA DE ALMACÉN: " + d.RemedyUpgrade.Name + " (NIVEL " + (int)d.RemedyAmount + ")" + (d.RemedyItem.IsValid && catalog != null ? " PARA QUE QUEPA LA OBRA DE " + catalog[d.RemedyItem].Name : string.Empty)
+                        : "OBRA DE ALMACÉN";
                 case RemedyKind.FillPriority:
                     return "PRIORIDAD DE LLENADO ALTA PARA " + (d.RootItem.IsValid && catalog != null ? catalog[d.RootItem].Name : "LA SALIDA") + " EN " + (d.RootPlace ?? "SU DEPÓSITO");
                 default:
