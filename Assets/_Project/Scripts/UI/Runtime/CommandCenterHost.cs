@@ -170,7 +170,14 @@ namespace Retaguardia.UI
             var power = new PowerView(_model.Power, _hints, powerActions);
             var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _nextSlow = 0f; });
             _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, recycling);
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit);
+            var dock = new DockView(
+                _model.Dock,
+                _hints,
+                () => { DockModel.ToggleActive(Game); _nextSlow = 0f; },
+                direction => { DockModel.StepEmptyTarget(Game, direction); _nextSlow = 0f; },
+                row => { DockModel.ToggleRule(Game, row); _nextSlow = 0f; },
+                (row, direction) => { DockModel.StepReserve(Game, row, direction); _nextSlow = 0f; });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -359,6 +366,12 @@ namespace Retaguardia.UI
         private void StepLimit(StoredItemRow row, int direction)
         {
             WarehouseModel.SetLimit(Game, row.ItemKey, WarehouseModel.SteppedLimit(row, direction));
+            _nextSlow = 0f;
+        }
+
+        private void StepSection(StoredItemRow row, int direction)
+        {
+            WarehouseModel.SetSection(Game, row.ItemKey, WarehouseModel.SteppedSection(row, direction));
             _nextSlow = 0f;
         }
 

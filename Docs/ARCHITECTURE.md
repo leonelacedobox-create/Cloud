@@ -11,7 +11,7 @@
         │
  Composición (C# puro)   Composition                       único punto que conoce todos los módulos
         │
- Módulos de juego        Simulation · Economy · Progression · Industry · (Logistics, Combat...)
+ Módulos de juego        Simulation · Economy · Progression · Industry · Logistics · (Combat...)
         │
  Datos (C# puro + JSON)  Data                              catálogo validado, definiciones inmutables
         │
@@ -24,18 +24,19 @@ Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
 <!-- ASSEMBLIES:BEGIN -->
 | Ensamblado | Motor | Carpeta | Depende de |
 |---|---|---|---|
-| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression, Industry |
+| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression, Industry, Logistics |
 | `Retaguardia.Bootstrap` | sí | `Scripts/Bootstrap/Runtime` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem |
 | `Retaguardia.Core` | no | `Scripts/Core` | — |
 | `Retaguardia.Data` | no | `Scripts/Data` | Core |
 | `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
 | `Retaguardia.Industry` | no | `Scripts/Industry` | Core, Data, Economy |
-| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry |
+| `Retaguardia.Logistics` | no | `Scripts/Logistics` | Core, Data, Economy |
+| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry, Logistics |
 | `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
 | `Retaguardia.SaveSystem` | no | `Scripts/SaveSystem` | Core, Data, Economy |
 | `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
-| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap, Industry |
-| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation, Industry |
+| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap, Industry, Logistics |
+| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation, Industry, Logistics |
 <!-- ASSEMBLIES:END -->
 
 Reglas:
@@ -49,6 +50,10 @@ Reglas:
 - Cada `.asmdef` tiene un `.csproj` espejo en `Tools/Dotnet`: el mismo código se compila,
   prueba y ejecuta sin Unity. Si las dependencias de un `.csproj` y su `.asmdef` difieren,
   es un error.
+  Como en Unity, las referencias **no son transitivas** (`DisableTransitiveProjectReferences`):
+  un ensamblado que usa un tipo de otro necesita la referencia directa. Los ensamblados con
+  motor (Bootstrap, UI) se compilan con `Tools/unity_layer.py` contra `UnityEngine.Modules`,
+  con proyectos generados desde su `.asmdef` (paso 5 de `Tools/verify.sh`).
 
 ## 2. Datos de diseño (catálogo JSON)
 
@@ -82,6 +87,16 @@ Reglas:
   huella: se recalcula tras cargar). `StorageMonitorSystem` (fase Reporting, 1/s) emite
   avisos con histéresis al 80 % (libera al 75 %) y al 100 % (libera al 97 %) por artículo y
   por depósito, y publica `StorageThresholdCrossed`.
+  Desde 0.0.19 un depósito admite **secciones**: fracciones reservadas de su capacidad por
+  artículo (pasos del 5 %, como mucho el 90 % en total). El resto es zona común, regida por
+  las prioridades de llenado; lo que un artículo excede de su sección ocupa zona común. Sin
+  secciones el hueco se calcula exactamente igual que antes. Las secciones se guardan y
+  entran en la huella; la zona común tiene su propio aviso por depósito.
+- Muelle de expedición (`Logistics/Dock`, 0.0.19): depósito medido en posiciones de palé y
+  recetas de puesto `Dock` que solo operan los equipos de muelle (`DockSystem`, fase
+  Logistics, orden 10). Saca cajas cerradas del polvorín y las entrega como palés de carga
+  (`plt.*`, categoría `Cargo`); `DockManifest` traduce lo que hay en muelle a viajes por
+  vehículo para los convoyes de la fase 3.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -134,7 +149,8 @@ Reglas:
   nuevos, filtros, alerta pendiente), `TabsModel` (pestañas habilitadas por autorizaciones),
   `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `PlannerModel` (lista de materiales y
   órdenes de cadena), `LinesModel` (obras de línea, utillaje, máquinas, topes),
-  `WarehouseModel` (árbol de depósitos con prioridad y límite), `RecyclingModel` (remesas, patio de acopio y vainas servidas), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  `WarehouseModel` (árbol de depósitos con prioridad y límite), `RecyclingModel` (remesas, patio de acopio y vainas servidas), `DockModel` (muelle, equipos,
+  reglas de paletizado y manifiesto por vehículo), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

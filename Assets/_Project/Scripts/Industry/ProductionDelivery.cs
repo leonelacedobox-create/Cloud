@@ -91,8 +91,9 @@ namespace Retaguardia.Industry
                 case RoomLimit.StockLimit:
                     return "LÍMITE DE STOCK ALCANZADO EN " + name;
                 case RoomLimit.Facility:
-                    return stock.Layout.FacilityOf(item).Name + " SIN ESPACIO PARA " + name
-                        + " (PRIORIDAD " + stock.Layout.PriorityOf(item).ToLabel() + ")";
+                    Facility f = stock.Layout.FacilityOf(item);
+                    string where = !f.HasSections ? f.Name : f.SectionOf(item) > 0 ? "SECCIÓN Y ZONA COMÚN DE " + f.Name : "ZONA COMÚN DE " + f.Name;
+                    return where + " SIN ESPACIO PARA " + name + " (PRIORIDAD " + stock.Layout.PriorityOf(item).ToLabel() + ")";
                 default:
                     return "ALMACÉN LLENO PARA " + name;
             }

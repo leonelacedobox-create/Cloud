@@ -10,6 +10,7 @@ using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
 using Retaguardia.Industry.Planning;
+using Retaguardia.Logistics.Dock;
 using Retaguardia.Progression.Upgrades;
 
 namespace Retaguardia.Headless
@@ -144,10 +145,28 @@ namespace Retaguardia.Headless
         /// <summary>Órdenes de aceptar o suspender remesas dadas.</summary>
         public int RemesaOrders { get; private set; }
 
+        /// <summary>
+        /// Muelle de expedición (0.0.19): paletiza las cajas cerradas y amplía el muelle por encima
+        /// del 75 %. Sin él, el operador suspende el paletizado en cuanto llega la autorización
+        /// (escenarios anteriores intactos).
+        /// </summary>
+        public bool Palletize { get; set; }
+
+        /// <summary>Secciones de depósito que el operador fija al arrancar (clave de artículo → fracción).</summary>
+        public Dictionary<string, double> Sections { get; } = new Dictionary<string, double>(StringComparer.Ordinal);
+
+        /// <summary>Órdenes de muelle y de sección dadas.</summary>
+        public int DockOrders { get; private set; }
+
+        private bool _sectionsSet;
+
         /// <summary>Órdenes de fabricación puestas en cola por el operador.</summary>
         public int QueueOrders { get; private set; }
 
         private readonly HashSet<string> _capPaused = new HashSet<string>();
+
+        /// <summary>Líneas de empaquetado paradas por el tope dinámico de llenado del polvorín.</summary>
+        public int CapPaused => _capPaused.Count;
 
         /// <summary>Grupos electrógenos instalados por el operador.</summary>
         public int Generators { get; private set; }
@@ -189,6 +208,7 @@ namespace Retaguardia.Headless
             if (lines.Lines.Count > 0 && !Produces(lines, "rec.auto.primer")) Keep(game, manual, "rec.manual.primer", 2);
 
             Remesas(game);
+            Dock(game);
             if (MaintenancePolicy >= 0) Policies(game, lines);
             if (ManageMaintenance) Parts(game, eco, lines, manual);
             ItemBundle powerSaving, storageSaving;
@@ -270,6 +290,25 @@ namespace Retaguardia.Headless
             if (state.Accepting == accept) return;
             game.Enqueue(new SetCasingReturnCommand(accept));
             RemesaOrders++;
+        }
+
+        /// <summary>Muelle: paletizado según <see cref="Palletize"/> y secciones de depósito una vez.</summary>
+        private void Dock(GameManager game)
+        {
+            if (!_sectionsSet)
+            {
+                _sectionsSet = true;
+                foreach (KeyValuePair<string, double> s in Sections)
+                {
+                    game.Enqueue(new Economy.Storage.SetStorageSectionCommand("loc.base", s.Key, s.Value));
+                    DockOrders++;
+                }
+            }
+
+            DockState state;
+            if (!game.Context.Services.TryGet(out state) || !Unlocked(game, DockState.Unlock) || state.Active == Palletize) return;
+            game.Enqueue(new SetDockActiveCommand(Palletize));
+            DockOrders++;
         }
 
         private void Policies(GameManager game, LineState lines)
@@ -413,6 +452,13 @@ namespace Retaguardia.Headless
             }
 
             if (b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Scrap)).Fill > 0.85 && TryBuy(game, eco, "upg.yard.bulk", 100))
+            {
+                StorageWorks++;
+                return true;
+            }
+
+            ItemId pallet;
+            if (Palletize && eco.Catalog.TryGet(ItemKeys.Pallet9, out pallet) && b.Layout.FacilityOf(pallet).Fill > 0.75 && TryBuy(game, eco, "upg.storage.dock", 100))
             {
                 StorageWorks++;
                 return true;

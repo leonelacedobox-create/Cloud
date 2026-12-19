@@ -518,6 +518,87 @@
       "unlock": "unl.recycling",
       "order": 175,
       "description": "Oficial de enlace en los puestos de mando de sector: la recogida de vainas se organiza por turno. +25% por remesa y nivel."
+    },
+    {
+      "id": "upg.storage.dock",
+      "name": "AMPLIACIÓN DEL MUELLE",
+      "category": "Storage",
+      "maxLevel": 8,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 120
+        },
+        {
+          "item": "res.parts",
+          "amount": 4
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "storage.cap.dock",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "unlock": "unl.palletizing",
+      "order": 45,
+      "description": "Andén ampliado con cubierta de chapa. +25% de posiciones de palé por nivel."
+    },
+    {
+      "id": "upg.dock.crew",
+      "name": "SEGUNDO EQUIPO DE MUELLE",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 160
+        },
+        {
+          "item": "res.parts",
+          "amount": 6
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "log.dock.crews",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.palletizing",
+      "order": 180,
+      "description": "Turno adicional de estibadores en el muelle. +1 equipo de carga por nivel."
+    },
+    {
+      "id": "upg.dock.forklift",
+      "name": "CARRETILLAS ELEVADORAS",
+      "category": "Logistics",
+      "maxLevel": 3,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 140
+        },
+        {
+          "item": "res.parts",
+          "amount": 8
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "log.dock.speed",
+          "kind": "Percent",
+          "value": 0.2
+        }
+      ],
+      "unlock": "unl.palletizing",
+      "order": 185,
+      "description": "Carretillas recuperadas y puestas a punto en taller. +20% de cadencia de muelle por nivel."
     }
   ]
 }

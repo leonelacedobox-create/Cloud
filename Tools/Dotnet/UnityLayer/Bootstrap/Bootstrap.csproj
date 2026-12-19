@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Generado por Tools/unity_layer.py desde Assets/_Project/Scripts/Bootstrap/Runtime/Retaguardia.Bootstrap.asmdef. No editar. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Retaguardia.Bootstrap</AssemblyName>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../../Assets/_Project/Scripts/Bootstrap/Runtime/**/*.cs" />
+    <PackageReference Include="UnityEngine.Modules" Version="2021.3.33" />
+    <ProjectReference Include="../../Core/Retaguardia.Core.csproj" />
+    <ProjectReference Include="../../Simulation/Retaguardia.Simulation.csproj" />
+    <ProjectReference Include="../../Composition/Retaguardia.Composition.csproj" />
+    <ProjectReference Include="../../Data/Retaguardia.Data.csproj" />
+    <ProjectReference Include="../../Economy/Retaguardia.Economy.csproj" />
+    <ProjectReference Include="../../Progression/Retaguardia.Progression.csproj" />
+    <ProjectReference Include="../../SaveSystem/Retaguardia.SaveSystem.csproj" />
+  </ItemGroup>
+</Project>

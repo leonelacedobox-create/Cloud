@@ -30,6 +30,7 @@ namespace Retaguardia.Data.Items
         public const string MortarBody = "cmp.mortar.body";
         public const string EmptyCrate = "cmp.crate";
         public const string BeltLinks = "cmp.link";
+        public const string EmptyPallet = "cmp.pallet";
 
         public const string Ammo9 = "ammo.9mm";
         public const string Ammo556 = "ammo.556";
@@ -44,6 +45,13 @@ namespace Retaguardia.Data.Items
         public const string Box127 = "box.127";
         public const string BoxAT = "box.at";
         public const string BoxMortar = "box.mortar";
+
+        public const string Pallet9 = "plt.9mm";
+        public const string Pallet556 = "plt.556";
+        public const string Pallet762 = "plt.762";
+        public const string Pallet127 = "plt.127";
+        public const string PalletAT = "plt.at";
+        public const string PalletMortar = "plt.mortar";
 
         /// <summary>Claves que la lógica exige al catálogo.</summary>
         public static readonly string[] Required =

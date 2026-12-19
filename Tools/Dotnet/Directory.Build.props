@@ -12,6 +12,8 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
+    <!-- Como en Unity: las referencias entre ensamblados no son transitivas. -->
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <ProjectScripts>$(MSBuildThisFileDirectory)../../Assets/_Project/Scripts/</ProjectScripts>
     <ProjectTests>$(MSBuildThisFileDirectory)../../Assets/_Project/Tests/</ProjectTests>

@@ -8,7 +8,9 @@ namespace Retaguardia.UI
     /// <summary>
     /// Pestaña LOGÍSTICA (0.0.8): árbol de depósitos de Base Central. Cada depósito muestra su
     /// ocupación compartida y sus artículos con prioridad de llenado (ciclo NORMAL → ALTA → BAJA)
-    /// y límite de stock ajustable en pasos del 10 % de la cubeta.
+    /// y límite de stock ajustable en pasos del 10 % de la cubeta. Desde 0.0.19 encabeza la
+    /// pestaña el MUELLE DE EXPEDICIÓN y cada artículo admite una SECCIÓN de su depósito en
+    /// pasos del 5 %.
     /// </summary>
     internal sealed class LogisticsPageView
     {
@@ -17,6 +19,8 @@ namespace Retaguardia.UI
         private readonly Action<StoredItemRow> _cyclePriority;
         private readonly Action<StoredItemRow, int> _stepLimit;
         private readonly Action<StoredItemRow> _clearLimit;
+        private readonly Action<StoredItemRow, int> _stepSection;
+        private readonly DockView _dock;
         private readonly Label _summary;
         private readonly ScrollView _scroll;
         private readonly List<FacilityBlock> _blocks = new List<FacilityBlock>();
@@ -27,24 +31,30 @@ namespace Retaguardia.UI
             HintLine hints,
             Action<StoredItemRow> cyclePriority,
             Action<StoredItemRow, int> stepLimit,
-            Action<StoredItemRow> clearLimit)
+            Action<StoredItemRow> clearLimit,
+            Action<StoredItemRow, int> stepSection,
+            DockView dock)
         {
             _model = model;
             _hints = hints;
             _cyclePriority = cyclePriority;
             _stepLimit = stepLimit;
             _clearLimit = clearLimit;
+            _stepSection = stepSection;
+            _dock = dock;
             Root = Ui.Box("logistics");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
+            _scroll.Add(_dock.Root);
         }
 
         public VisualElement Root { get; }
 
         public void Refresh()
         {
+            _dock.Refresh();
             Ui.SetText(_summary, _model.SummaryText);
             if (_structure != _model.StructureRevision) Rebuild();
             IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
@@ -55,12 +65,13 @@ namespace Retaguardia.UI
         {
             _structure = _model.StructureRevision;
             _scroll.Clear();
+            _scroll.Add(_dock.Root);
             _blocks.Clear();
             IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
             for (int f = 0; f < facilities.Count; f++)
             {
                 int facilityIndex = f;
-                var block = new FacilityBlock(facilities[f], _hints, () => Facility(facilityIndex), _cyclePriority, _stepLimit, _clearLimit);
+                var block = new FacilityBlock(facilities[f], _hints, () => Facility(facilityIndex), _cyclePriority, _stepLimit, _clearLimit, _stepSection);
                 _blocks.Add(block);
                 _scroll.Add(block.Root);
             }
@@ -79,7 +90,9 @@ namespace Retaguardia.UI
         {
             private readonly Label _fillText;
             private readonly Label _status;
+            private readonly Label _sections;
             private readonly VisualElement _fill;
+            private readonly VisualElement _reserved;
             private readonly List<ItemLine> _lines = new List<ItemLine>();
 
             public FacilityBlock(
@@ -88,7 +101,8 @@ namespace Retaguardia.UI
                 Func<FacilityPanel> current,
                 Action<StoredItemRow> cyclePriority,
                 Action<StoredItemRow, int> stepLimit,
-                Action<StoredItemRow> clearLimit)
+                Action<StoredItemRow> clearLimit,
+                Action<StoredItemRow, int> stepSection)
             {
                 VisualElement body;
                 Root = Ui.Panel(panel.Name + " (" + panel.Abbreviation + ")", out body, "facility");
@@ -108,6 +122,13 @@ namespace Retaguardia.UI
                 _fill = Ui.Box("facility__barfill");
                 bar.Add(_fill);
                 body.Add(bar);
+                VisualElement reserved = Ui.Box("facility__resbar");
+                reserved.style.display = panel.Unlimited ? DisplayStyle.None : DisplayStyle.Flex;
+                _reserved = Ui.Box("facility__resfill");
+                reserved.Add(_reserved);
+                body.Add(reserved);
+                _sections = Ui.Text(string.Empty, "facility__sections");
+                body.Add(_sections);
                 for (int i = 0; i < panel.Items.Count; i++)
                 {
                     int itemIndex = i;
@@ -116,7 +137,7 @@ namespace Retaguardia.UI
                         FacilityPanel p = current();
                         return p != null && itemIndex < p.Items.Count ? p.Items[itemIndex] : null;
                     };
-                    var line = new ItemLine(row, cyclePriority, stepLimit, clearLimit);
+                    var line = new ItemLine(row, cyclePriority, stepLimit, clearLimit, stepSection, hints);
                     hints.Attach(line.Root, () =>
                     {
                         StoredItemRow r = row();
@@ -134,6 +155,11 @@ namespace Retaguardia.UI
                 Ui.SetText(_fillText, panel.FillText);
                 Ui.SetText(_status, panel.StatusText);
                 Ui.SetWidthPercent(_fill, panel.Fill);
+                Ui.SetWidthPercent(_reserved, panel.Reserved);
+                Ui.SetText(_sections, panel.SectionsText);
+                _sections.style.display = string.IsNullOrEmpty(panel.SectionsText) ? DisplayStyle.None : DisplayStyle.Flex;
+                Ui.Toggle(_sections, "facility__sections--warn", panel.CommonState == FillState.Warning);
+                Ui.Toggle(_sections, "facility__sections--full", panel.CommonState == FillState.Full);
                 SetFillState(Root, panel.State);
                 for (int i = 0; i < _lines.Count && i < panel.Items.Count; i++) _lines[i].Bind(panel.Items[i]);
             }
@@ -149,12 +175,17 @@ namespace Retaguardia.UI
             private readonly Button _priority;
             private readonly Label _limit;
             private readonly Button _clear;
+            private readonly Label _section;
+            private readonly VisualElement _sectionControls;
+            private readonly VisualElement _sectionFill;
 
             public ItemLine(
                 Func<StoredItemRow> row,
                 Action<StoredItemRow> cyclePriority,
                 Action<StoredItemRow, int> stepLimit,
-                Action<StoredItemRow> clearLimit)
+                Action<StoredItemRow> clearLimit,
+                Action<StoredItemRow, int> stepSection,
+                HintLine hints)
             {
                 Root = Ui.Box("stored");
                 VisualElement left = Ui.Box("stored__main");
@@ -192,6 +223,27 @@ namespace Retaguardia.UI
                 }, "stored__step"));
                 _clear = Ui.Command("SIN LÍMITE", () => Invoke(row, clearLimit));
                 controls.Add(_clear);
+                _sectionControls = Ui.Box("stored__section");
+                _sectionControls.Add(Ui.Command("−", () =>
+                {
+                    StoredItemRow r = row();
+                    if (r != null) stepSection(r, -1);
+                }, "stored__step"));
+                VisualElement sectionInfo = Ui.Box("stored__section-info");
+                _section = Ui.Text(string.Empty, "stored__section-text");
+                sectionInfo.Add(_section);
+                VisualElement sectionBar = Ui.Box("stored__section-bar");
+                _sectionFill = Ui.Box("stored__section-fill");
+                sectionBar.Add(_sectionFill);
+                sectionInfo.Add(sectionBar);
+                _sectionControls.Add(sectionInfo);
+                _sectionControls.Add(Ui.Command("+", () =>
+                {
+                    StoredItemRow r = row();
+                    if (r != null) stepSection(r, +1);
+                }, "stored__step"));
+                hints.Attach(_sectionControls, () => "SECCIÓN: PARTE DEL DEPÓSITO RESERVADA A ESTE ARTÍCULO (PASOS DEL 5%, HASTA EL 90% ENTRE TODAS). LO QUE OCUPA DENTRO NO COMPITE CON LA ZONA COMÚN.");
+                controls.Add(_sectionControls);
                 Root.Add(controls);
             }
 
@@ -213,6 +265,10 @@ namespace Retaguardia.UI
                 Ui.Toggle(_priority, "stored__priority--low", row.Priority == Economy.Storage.FillPriority.Low);
                 Ui.SetText(_limit, row.LimitText);
                 _clear.SetEnabled(row.HasLimit);
+                _sectionControls.style.display = row.CanSection ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.SetText(_section, row.SectionText);
+                Ui.SetWidthPercent(_sectionFill, row.SectionFill);
+                Ui.Toggle(_sectionControls, "stored__section--set", row.Section > 0);
             }
 
             private static void Invoke(Func<StoredItemRow> row, Action<StoredItemRow> action)

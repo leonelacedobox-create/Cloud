@@ -46,6 +46,17 @@
       "description": "Estanterías para vainas, puntas, cuerpos de granada, cajas vacías y repuestos."
     },
     {
+      "id": "fac.base.dock",
+      "name": "MUELLE DE EXPEDICIÓN",
+      "abbr": "MUE",
+      "location": "loc.base",
+      "storage": "Dock",
+      "measure": "Positions",
+      "capacity": 16,
+      "order": 45,
+      "description": "Andén cubierto de carga de convoyes, fuera del recinto del polvorín. Capacidad en posiciones de palé; los palés vacíos se apilan de diez en diez."
+    },
+    {
       "id": "fac.base.archive",
       "name": "ARCHIVO DE OPERACIONES",
       "abbr": "ARC",

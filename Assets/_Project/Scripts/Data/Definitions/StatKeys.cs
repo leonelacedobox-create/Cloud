@@ -43,6 +43,11 @@ namespace Retaguardia.Data.Definitions
         public const string RecyclingReturn = "ind.recycling.return";
         public const string PowerOutput = "power.output";
         public const string PowerFuelUse = "power.fuel.use";
+        /// <summary>Equipos de carga del muelle de expedición (base 1, 0.0.19).</summary>
+        public const string DockCrews = "log.dock.crews";
+
+        /// <summary>Cadencia del muelle de expedición (armado y paletizado, 0.0.19).</summary>
+        public const string DockSpeed = "log.dock.speed";
         public const string LogisticsRisk = "log.risk";
         public const string LogisticsSpeed = "log.speed";
         public const string LogisticsPayload = "log.payload";

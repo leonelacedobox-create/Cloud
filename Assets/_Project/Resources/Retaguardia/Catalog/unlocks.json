@@ -239,6 +239,20 @@
       "order": 72,
       "message": "ALTO MANDO ORGANIZA LA RECOGIDA DE VAINAS SERVIDAS EN EL FRENTE. REMESAS CADA 8 H AL PATIO DE ACOPIO. AUTORIZADA LA LÍNEA DE RECICLAJE DE VAINAS",
       "description": "Remesas de vainas servidas del frente, línea de reciclaje, recalibrado manual y prensas con vaina recuperada."
+    },
+    {
+      "id": "unl.palletizing",
+      "name": "PALETIZACIÓN DE CARGAS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.boxes",
+          "atLeast": 100
+        }
+      ],
+      "order": 82,
+      "message": "INTENDENCIA HABILITA EL MUELLE DE EXPEDICIÓN. LAS CAJAS CERRADAS SE PALETIZAN FUERA DEL POLVORÍN PARA CARGA DE CONVOY",
+      "description": "Muelle de expedición con equipo de carga: armado de palés, paletizado de cajas cerradas y manifiesto de carga para convoy."
     }
   ]
 }

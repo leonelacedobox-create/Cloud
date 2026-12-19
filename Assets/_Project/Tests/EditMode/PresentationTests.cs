@@ -305,7 +305,7 @@ namespace Retaguardia.Tests
             _model.RefreshSlow(_game, null, null);
 
             WarehouseModel w = _model.Warehouses;
-            Assert.AreEqual(5, w.Facilities.Count);
+            Assert.AreEqual(6, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19).");
             FacilityPanel yard = w.Facilities[0];
             Assert.AreEqual("PATIO DE ACOPIO", yard.Name);
             Assert.AreEqual("70 / 600 KG (12%)", yard.FillText, "60 kg chatarra + 10 kg latón.");

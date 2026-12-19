@@ -9,7 +9,8 @@
         "Retaguardia.SaveSystem",
         "Retaguardia.Presentation",
         "Retaguardia.Bootstrap",
-        "Retaguardia.Industry"
+        "Retaguardia.Industry",
+        "Retaguardia.Logistics"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

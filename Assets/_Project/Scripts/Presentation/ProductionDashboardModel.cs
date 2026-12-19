@@ -84,6 +84,12 @@ namespace Retaguardia.Presentation
         /// <summary>La última remesa perdió vainas por falta de espacio.</summary>
         public bool RecyclingAlert { get; private set; }
 
+        /// <summary>"MUELLE: 7 PALÉS (2.3 T) · 7.4/16 POS. · PALETIZANDO"; vacío sin autorización (0.0.19).</summary>
+        public string DockText { get; private set; } = string.Empty;
+
+        /// <summary>Muelle sin posiciones libres o sin palés vacíos.</summary>
+        public bool DockAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -145,6 +151,8 @@ namespace Retaguardia.Presentation
                 game.Context.Services.TryGet(out grid);
                 PowerSummary(grid, lines, economy);
                 RecyclingSummary(game, economy);
+                DockText = DockModel.DashboardText(game);
+                DockAlert = DockText.Length > 0 && DockModel.DashboardAlert(game);
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

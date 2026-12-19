@@ -6,6 +6,8 @@
     <AssemblyName>Retaguardia.Headless</AssemblyName>
     <RootNamespace>Retaguardia.Headless</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Herramienta, no espejo de un .asmdef: ve todo el grafo de ensamblados. -->
+    <DisableTransitiveProjectReferences>false</DisableTransitiveProjectReferences>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />

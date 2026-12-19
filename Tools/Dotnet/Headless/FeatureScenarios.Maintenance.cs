@@ -152,13 +152,28 @@ namespace Retaguardia.Headless
         private static double Requisition(GameManager game)
         {
             EconomyState eco = game.Context.Services.Get<EconomyState>();
+            Logistics.Dock.DockState dock;
+            game.Context.Services.TryGet(out dock);
             double taken = 0;
             for (int i = 0; i < eco.Catalog.Count; i++)
             {
                 ItemDefinition item = eco.Catalog[i];
-                if (item.Category != ItemCategory.Supply) continue;
                 ItemId id = eco.Catalog.Require(item.Id);
-                taken += eco.Base.Get(id);
+                if (item.Category == ItemCategory.Supply)
+                {
+                    taken += eco.Base.Get(id);
+                }
+                else if (item.Category == ItemCategory.Cargo && dock != null)
+                {
+                    // Desde 0.0.19 el convoy carga también los palés del muelle (cuentan sus cajas).
+                    Logistics.Dock.PalletRule rule = dock.RuleForPallet(id);
+                    taken += eco.Base.Get(id) * (rule != null ? rule.BoxesPerPallet : 0);
+                }
+                else
+                {
+                    continue;
+                }
+
                 eco.Base.SetAmount(id, 0);
             }
 

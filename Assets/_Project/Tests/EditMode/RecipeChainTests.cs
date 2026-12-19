@@ -50,7 +50,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(2, Graph.TierOf(Id("cmp.primer")));
             Assert.AreEqual(3, Graph.TierOf(Id(ItemKeys.Ammo9)));
             Assert.AreEqual(4, Graph.TierOf(Id(ItemKeys.Box9)));
-            Assert.AreEqual(5, Graph.MaxTier, "Cajas AT: explosivo → ojiva → cohete → caja.");
+            Assert.AreEqual(6, Graph.MaxTier, "Palés AT: explosivo → ojiva → cohete → caja → palé.");
 
             IReadOnlyList<Data.Definitions.RecipeDefinition> brass = Graph.ProducersOf(Id(ItemKeys.Brass));
             Assert.AreEqual("rec.manual.smelt.brass", brass[0].Id, "Primero la receta cuyo producto principal es el latón.");
@@ -263,7 +263,7 @@ namespace Retaguardia.Tests
         [Test]
         public void CatalogSummaryCountsTheChain()
         {
-            StringAssert.Contains("48 RECETAS", GameCatalog.LoadDefault().Summary());
+            StringAssert.Contains("55 RECETAS", GameCatalog.LoadDefault().Summary());
         }
 
         private void AssertStep(ProductionPlan plan, string key, string recipe, int cycles, int depth)

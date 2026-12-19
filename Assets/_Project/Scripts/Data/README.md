@@ -12,8 +12,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   Se eligió JSON frente a ScriptableObjects porque el catálogo debe cargarse igual en
   Unity, en pruebas y en la simulación sin cabeza, ser legible en revisiones de código y
   validarse sin Editor. Unity lo lee como `TextAsset` vía `Resources`.
-- Claves estables con prefijo de familia (`res.`, `cmp.`, `ammo.`, `box.`, `cal.`, `veh.`,
-  `sec.`, `upg.`). La lógica solo referencia claves de `ItemKeys` y `StatKeys`.
+- Claves estables con prefijo de familia (`res.`, `cmp.`, `ammo.`, `box.`, `plt.`, `prov.`,
+  `cal.`, `veh.`, `sec.`, `upg.`). La lógica solo referencia claves de `ItemKeys` y `StatKeys`.
+- Desde 0.0.19 cada artículo declara las posiciones de palé que ocupa (`positions`, 1 por
+  defecto) para depósitos medidos en posiciones (muelle de expedición). Los palés de carga
+  (`plt.*`, categoría `Cargo`) solo salen de recetas de muelle que montan una sola clase de
+  caja cerrada sobre un palé vacío; el cargador rechaza líneas con puesto `Dock`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

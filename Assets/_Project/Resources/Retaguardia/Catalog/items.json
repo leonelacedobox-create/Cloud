@@ -295,6 +295,19 @@
       "description": "Eslabones desintegrables de acero estampado para cintas de ametralladora 7.62 y 12.7."
     },
     {
+      "id": "cmp.pallet",
+      "name": "PALÉS VACÍOS",
+      "abbr": "PLV",
+      "unit": "u",
+      "category": "Component",
+      "storage": "Dock",
+      "massKg": 12,
+      "capacity": 80,
+      "positions": 0.1,
+      "order": 170,
+      "description": "Armazón de perfil de acero soldado de 1200 × 800 mm, armado en el muelle con chatarra. Se apilan de diez en diez: diez palés vacíos ocupan una posición."
+    },
+    {
       "id": "ammo.9mm",
       "name": "CARTUCHOS 9MM",
       "abbr": "C09",
@@ -440,6 +453,78 @@
       "capacity": 30,
       "order": 305,
       "description": "Caja de suministro: 4 unidades de MRT. Unidad de transporte y consumo del frente."
+    },
+    {
+      "id": "plt.9mm",
+      "name": "PALÉS 9MM",
+      "abbr": "P09",
+      "unit": "u",
+      "category": "Cargo",
+      "storage": "Dock",
+      "massKg": 336.0,
+      "capacity": 24,
+      "order": 400,
+      "description": "24 cajas cerradas de 9 mm flejadas y retractiladas sobre palé de acero (336 kg). Unidad de carga de convoy: una posición de muelle o de caja de camión."
+    },
+    {
+      "id": "plt.556",
+      "name": "PALÉS 5.56MM",
+      "abbr": "P55",
+      "unit": "u",
+      "category": "Cargo",
+      "storage": "Dock",
+      "massKg": 289.92,
+      "capacity": 24,
+      "order": 401,
+      "description": "24 cajas cerradas de 5.56 mm flejadas y retractiladas sobre palé de acero (289.92 kg). Unidad de carga de convoy: una posición de muelle o de caja de camión."
+    },
+    {
+      "id": "plt.762",
+      "name": "PALÉS 7.62MM",
+      "abbr": "P76",
+      "unit": "u",
+      "category": "Cargo",
+      "storage": "Dock",
+      "massKg": 288.0,
+      "capacity": 24,
+      "order": 402,
+      "description": "24 cajas cerradas de 7.62 mm en cinta flejadas y retractiladas sobre palé de acero (288 kg). Unidad de carga de convoy: una posición de muelle o de caja de camión."
+    },
+    {
+      "id": "plt.127",
+      "name": "PALÉS 12.7MM",
+      "abbr": "P12",
+      "unit": "u",
+      "category": "Cargo",
+      "storage": "Dock",
+      "massKg": 324.0,
+      "capacity": 24,
+      "order": 403,
+      "description": "24 cajas cerradas de 12.7 mm en cinta flejadas y retractiladas sobre palé de acero (324 kg). Unidad de carga de convoy: una posición de muelle o de caja de camión."
+    },
+    {
+      "id": "plt.at",
+      "name": "PALÉS COHETES AT",
+      "abbr": "PAT",
+      "unit": "u",
+      "category": "Cargo",
+      "storage": "Dock",
+      "massKg": 278.4,
+      "capacity": 24,
+      "order": 404,
+      "description": "24 cajas cerradas de cohetes AT flejadas y retractiladas sobre palé de acero (278.4 kg). Unidad de carga de convoy: una posición de muelle o de caja de camión."
+    },
+    {
+      "id": "plt.mortar",
+      "name": "PALÉS MORTERO 81MM",
+      "abbr": "PMO",
+      "unit": "u",
+      "category": "Cargo",
+      "storage": "Dock",
+      "massKg": 341.4,
+      "capacity": 24,
+      "order": 405,
+      "description": "18 cajas cerradas de granadas de mortero 81 mm flejadas y retractiladas sobre palé de acero (341.4 kg). Unidad de carga de convoy: una posición de muelle o de caja de camión."
     }
   ]
 }

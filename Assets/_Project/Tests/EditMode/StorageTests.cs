@@ -51,11 +51,11 @@ namespace Retaguardia.Tests
         }
 
         [Test]
-        public void BaseCentralTreeHasFiveFacilities()
+        public void BaseCentralTreeHasSixFacilities()
         {
             Assert.IsNotNull(_layout);
             CollectionAssert.AreEqual(
-                new[] { "fac.base.yard", "fac.base.tanks", "fac.base.magazine", "fac.base.store", "fac.base.archive" },
+                new[] { "fac.base.yard", "fac.base.tanks", "fac.base.magazine", "fac.base.store", "fac.base.dock", "fac.base.archive" },
                 _layout.Facilities.Select(f => f.Id).ToArray());
             Assert.AreSame(Facility("fac.base.yard"), _layout.FacilityOf(Id(ItemKeys.Scrap)));
             Assert.AreSame(Facility("fac.base.magazine"), _layout.FacilityOf(Id(ItemKeys.Box9)));

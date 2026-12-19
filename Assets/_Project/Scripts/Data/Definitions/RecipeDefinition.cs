@@ -21,7 +21,7 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Planta de explosivos (0.0.14).</summary>
         Explosives = 4,
 
-        /// <summary>Embalaje y paletizado (0.0.19).</summary>
+        /// <summary>Embalaje en cajas cerradas (0.0.11).</summary>
         Packing = 5,
 
         /// <summary>Taller de repuestos (0.0.23).</summary>
@@ -32,6 +32,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Reciclaje de vainas servidas (0.0.18).</summary>
         Recycling = 8,
+
+        /// <summary>
+        /// Muelle de expedición (0.0.19): armado de palés y paletizado de cajas. Lo operan los
+        /// equipos de muelle de Logística, no una línea automática.
+        /// </summary>
+        Dock = 9,
     }
 
     /// <summary>

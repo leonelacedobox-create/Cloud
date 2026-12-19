@@ -22,8 +22,9 @@ namespace Retaguardia.Economy.Storage
     }
 
     /// <summary>
-    /// Estado del almacenamiento: árboles de depósitos por ubicación, prioridades de llenado
-    /// (decisión del mando, persistente) y niveles de alerta vigentes por depósito y artículo.
+    /// Estado del almacenamiento: árboles de depósitos por ubicación, prioridades de llenado y
+    /// secciones de depósito (decisiones del mando, persistentes) y niveles de alerta vigentes
+    /// por depósito, zona común y artículo.
     /// </summary>
     public sealed class StorageState : ISaveParticipant, IStateHashContributor
     {
@@ -130,9 +131,25 @@ namespace Retaguardia.Economy.Storage
                 priorities.Set(layout.Stock.LocationId, custom);
             }
 
+            var sections = new JsonObject();
+            foreach (StorageLayout layout in _layouts)
+            {
+                var reserved = new JsonObject();
+                foreach (Facility f in layout.Facilities)
+                {
+                    foreach (ItemId item in f.Items)
+                    {
+                        double fraction = f.SectionOf(item);
+                        if (fraction > 0) reserved.Set(layout.Stock.Catalog.KeyOf(item), fraction);
+                    }
+                }
+
+                if (reserved.Count > 0) sections.Set(layout.Stock.LocationId, reserved);
+            }
+
             var alerts = new JsonObject();
             foreach (KeyValuePair<string, FillAlert> pair in _alerts) alerts.Set(pair.Key, (int)pair.Value);
-            return new JsonObject().Set("priorities", priorities).Set("alerts", alerts);
+            return new JsonObject().Set("priorities", priorities).Set("sections", sections).Set("alerts", alerts);
         }
 
         public void RestoreState(JsonObject state, RestoreContext context)
@@ -167,6 +184,44 @@ namespace Retaguardia.Economy.Storage
                 }
             }
 
+            foreach (StorageLayout layout in _layouts)
+            {
+                foreach (Facility f in layout.Facilities)
+                {
+                    foreach (ItemId item in f.Items) f.SetSection(item, 0);
+                }
+            }
+
+            // Partidas anteriores a 0.0.19: sin secciones.
+            JsonObject sections = state.Has("sections") ? state.GetObject("sections") : new JsonObject();
+            foreach (string locationId in sections.Keys)
+            {
+                StorageLayout layout = LayoutOf(locationId);
+                if (layout == null)
+                {
+                    context.Warn("SECCIONES DE UBICACIÓN SIN DEPÓSITOS DESCARTADAS: " + locationId);
+                    continue;
+                }
+
+                JsonObject reserved = sections.GetObject(locationId);
+                foreach (string key in reserved.Keys)
+                {
+                    ItemId item;
+                    Facility f;
+                    if (!layout.Stock.Catalog.TryGet(key, out item) || (f = layout.FacilityOf(item)) == null || f.Unlimited)
+                    {
+                        context.Warn("SECCIÓN DE ARTÍCULO RETIRADO O SIN DEPÓSITO DESCARTADA: " + key);
+                        continue;
+                    }
+
+                    double fraction = reserved.GetDouble(key, 0);
+                    if (double.IsNaN(fraction) || fraction <= 0) continue;
+                    double granted = Math.Min(fraction, f.MaxSectionFor(item));
+                    if (granted < fraction - 1e-9) context.Warn("SECCIÓN DE " + key + " RECORTADA AL " + (granted * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "%");
+                    f.SetSection(item, granted);
+                }
+            }
+
             _alerts.Clear();
             JsonObject alerts = state.GetObject("alerts");
             foreach (string key in alerts.Keys)
@@ -183,6 +238,12 @@ namespace Retaguardia.Economy.Storage
                 hasher.Add(layout.Stock.LocationId);
                 ItemCatalog catalog = layout.Stock.Catalog;
                 for (int i = 0; i < catalog.Count; i++) hasher.Add((int)layout.PriorityOf(new ItemId(i)));
+                foreach (Facility f in layout.Facilities)
+                {
+                    if (!f.HasSections) continue;
+                    hasher.Add(f.Id);
+                    foreach (ItemId item in f.Items) hasher.Add(f.SectionOf(item));
+                }
             }
 
             foreach (KeyValuePair<string, FillAlert> pair in _alerts) hasher.Add(pair.Key).Add((int)pair.Value);

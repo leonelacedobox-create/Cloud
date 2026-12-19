@@ -17,6 +17,9 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Sin límite compartido (solo el límite por artículo).</summary>
         Unlimited = 3,
+
+        /// <summary>Posiciones de palé (<see cref="Items.ItemDefinition.Positions"/> por unidad, 0.0.19).</summary>
+        Positions = 4,
     }
 
     /// <summary>
@@ -55,6 +58,7 @@ namespace Retaguardia.Data.Definitions
                     case StorageMeasure.Mass: return "KG";
                     case StorageMeasure.Volume: return "L";
                     case StorageMeasure.Units: return "U";
+                    case StorageMeasure.Positions: return "POS";
                     default: return string.Empty;
                 }
             }
@@ -68,6 +72,7 @@ namespace Retaguardia.Data.Definitions
                 case StorageMeasure.Mass: return item.UnitMassKg;
                 case StorageMeasure.Volume:
                 case StorageMeasure.Units: return 1;
+                case StorageMeasure.Positions: return item.Positions;
                 default: return 0;
             }
         }

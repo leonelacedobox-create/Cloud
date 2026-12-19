@@ -1,5 +1,50 @@
 # Registro de cambios
 
+## 0.0.19: Almacenes fraccionados y paletización
+
+- **Secciones de depósito**: cada depósito puede reservar una fracción de su capacidad para
+  un artículo, en pasos del 5 %. Entre todas las secciones se reserva como mucho el 90 %; el
+  resto es zona común y se rige por las prioridades de llenado. Un artículo con sección
+  dispone del hueco que le quede en su sección y de lo que su prioridad le permita en la zona
+  común; lo que excede su sección ocupa zona común. Sin secciones el hueco se calcula igual
+  que antes.
+- Partes y avisos de la zona común (80 % y completa, con histéresis). El motivo de bloqueo de
+  puestos y líneas distingue SECCIÓN COMPLETA Y ZONA COMÚN de ZONA COMÚN SIN ESPACIO. Las
+  secciones se guardan, cargan en partidas anteriores sin ellas y entran en la huella.
+- **Muelle de expedición** (autorización con 100 cajas cerradas producidas): depósito nuevo
+  medido en posiciones de palé (16 de serie). Los equipos de muelle arman palés vacíos con
+  12 kg de chatarra y paletizan 24 cajas cerradas por palé (18 de mortero). Primero va el
+  calibre con más masa sobrante por encima de su reserva suelta. Con el muelle lleno, el
+  equipo retiene el palé y lo entrega en cuanto se libera una posición.
+- Órdenes de muelle: SUSPENDER/REANUDAR PALETIZADO, PALETIZAR/RETENER por calibre, reserva
+  suelta por calibre en medios palés y objetivo de palés vacíos. Partes de primer palé por
+  calibre, muelle sin posiciones (PRIORITARIO), sin palés vacíos ni chatarra, reanudación y
+  un parte de muelle cada 6 h.
+- Obras: AMPLIACIÓN DEL MUELLE (+25 % de posiciones por nivel), SEGUNDO EQUIPO DE MUELLE
+  (hasta 3 equipos) y CARRETILLAS ELEVADORAS (+20 % de cadencia por nivel).
+- **Manifiesto de carga**: palés, toneladas, posiciones y cajas listas en muelle. Calcula los
+  viajes por vehículo según plazas y carga útil y queda listo para los convoyes de la fase 3.
+- Ensamblado nuevo `Retaguardia.Logistics` (C# puro). El catálogo admite palés de carga
+  (`plt.*`, categoría `Cargo`), posiciones por artículo y recetas de muelle. El cargador
+  rechaza paletizados con más de una clase de caja, palés fuera del muelle y líneas con
+  puesto de muelle.
+- Interfaz: panel MUELLE DE EXPEDICIÓN en LOGÍSTICA (estado, posiciones, carga lista y
+  vehículos, equipos, palés vacíos, reglas por calibre). Los depósitos muestran la barra de
+  secciones, la zona común y SECCIÓN −/+ por artículo. Línea MUELLE en el panel de
+  producción.
+- Verificación: las referencias entre ensamblados dejan de ser transitivas, como en Unity, y
+  `Tools/unity_layer.py` compila Bootstrap y UI contra UnityEngine con las referencias exactas
+  de su `.asmdef` (paso 5 de `verify.sh`). Detectó que UI necesitaba la referencia a
+  Logistics.
+- Escenario de 120 h con un convoy del Alto Mando cada 24 h frente a un control con las
+  cajas esperando en el polvorín: salen 276 cajas frente a 254 (+8,7 %) y 165 446 cartuchos
+  (+4,4 %). El polvorín queda al 29 % de media frente al 33 % y hay 686 minutos de
+  empaquetado parado por llenado frente a 1263 (−46 %). El guardado a las 90 h es idéntico
+  y el coste es de 11,6 µs y 35,1 B por ciclo.
+- Ejercicio de secciones sobre el polvorín con la zona común colmada: sin sección la línea de
+  7.62 no entrega ninguna caja en 6 h; con una sección del 15 % sigue entregando, con aviso de
+  zona común y motivo de bloqueo exacto.
+
 ## 0.0.18: Reciclaje de vainas
 
 - **Programa de recuperación de vainas** (autorización con 40 000 cartuchos producidos): el

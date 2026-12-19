@@ -12,7 +12,8 @@
         "Retaguardia.Progression",
         "Retaguardia.SaveSystem",
         "Retaguardia.Presentation",
-        "Retaguardia.Industry"
+        "Retaguardia.Industry",
+        "Retaguardia.Logistics"
     ],
     "includePlatforms": [
         "Editor"

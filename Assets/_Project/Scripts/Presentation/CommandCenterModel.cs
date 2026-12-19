@@ -36,6 +36,8 @@ namespace Retaguardia.Presentation
 
         public RecyclingModel Recycling { get; } = new RecyclingModel();
 
+        public DockModel Dock { get; } = new DockModel();
+
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
 
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
@@ -72,6 +74,7 @@ namespace Retaguardia.Presentation
                     Planner.Refresh(game);
                     break;
                 case CommandTab.Logistics:
+                    Dock.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:

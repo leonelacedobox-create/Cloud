@@ -16,6 +16,7 @@ namespace Retaguardia.Economy.Storage
         private string[] _itemKeys;
         private readonly List<Facility> _facilities = new List<Facility>();
         private readonly Facility[] _facilityOf;
+        private readonly int[] _slotOf;
         private readonly double[] _measureOf;
         private readonly FillPriority[] _priority;
 
@@ -24,6 +25,7 @@ namespace Retaguardia.Economy.Storage
             Stock = stock;
             ItemCatalog catalog = stock.Catalog;
             _facilityOf = new Facility[catalog.Count];
+            _slotOf = new int[catalog.Count];
             _measureOf = new double[catalog.Count];
             _priority = new FillPriority[catalog.Count];
             foreach (FacilityDefinition def in definitions)
@@ -36,6 +38,7 @@ namespace Retaguardia.Economy.Storage
                     ItemDefinition item = catalog[i];
                     if (item.StorageClass != def.StorageClass || _facilityOf[i] != null) continue;
                     double measure = def.MeasureOf(item);
+                    _slotOf[i] = facility.Items.Count;
                     facility.AddItem(new ItemId(i), measure);
                     _facilityOf[i] = facility;
                     _measureOf[i] = measure;
@@ -86,13 +89,40 @@ namespace Retaguardia.Economy.Storage
             _priority[item.Index] = priority;
         }
 
-        /// <summary>Unidades del artículo que caben aún en su depósito según su prioridad.</summary>
+        /// <summary>Unidades del artículo que caben aún en su depósito según su sección y su prioridad.</summary>
         public double Room(ItemId item)
         {
             Facility f = _facilityOf[item.Index];
             double measure = _measureOf[item.Index];
             if (f == null || f.Unlimited || measure <= 0) return double.PositiveInfinity;
-            return f.RoomFor(_priority[item.Index]) / measure;
+            return f.RoomForSlot(_slotOf[item.Index], _priority[item.Index]) / measure;
+        }
+
+        /// <summary>Fracción de su depósito reservada al artículo (0 sin sección).</summary>
+        public double SectionOf(ItemId item)
+        {
+            Facility f = _facilityOf[item.Index];
+            return f == null ? 0 : f.SectionOf(item);
+        }
+
+        internal void SetSection(ItemId item, double fraction)
+        {
+            Facility f = _facilityOf[item.Index];
+            if (f != null) f.SetSection(item, fraction);
+        }
+
+        /// <summary>
+        /// Por qué el depósito no admite más del artículo (sin hueco en el depósito): zona común
+        /// llena o, si tiene sección, sección y zona común completas.
+        /// </summary>
+        public string FacilityBlockText(ItemId item)
+        {
+            Facility f = _facilityOf[item.Index];
+            if (f == null) return string.Empty;
+            string priority = _priority[item.Index].ToLabel();
+            if (!f.HasSections) return f.Name + " SIN ESPACIO PARA PRIORIDAD " + priority;
+            if (f.SectionOf(item) > 0) return "SECCIÓN COMPLETA Y ZONA COMÚN DE " + f.Name + " SIN ESPACIO PARA PRIORIDAD " + priority;
+            return "ZONA COMÚN DE " + f.Name + " SIN ESPACIO PARA PRIORIDAD " + priority;
         }
     }
 }

@@ -1383,3 +1383,228 @@
 .recycling__toggle {
     font-size: 10px;
 }
+
+/* Logística: secciones de depósito (0.0.19) */
+
+.facility__resbar {
+    height: 3px;
+    margin-top: -6px;
+    margin-bottom: 6px;
+    background-color: var(--c-bg);
+}
+
+.facility__resfill {
+    height: 100%;
+    background-color: var(--c-dim);
+}
+
+.facility__sections {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin-bottom: 6px;
+}
+
+.facility__sections--warn {
+    color: var(--c-amber);
+}
+
+.facility__sections--full {
+    color: var(--c-red);
+}
+
+.stored__section {
+    flex-direction: row;
+    align-items: center;
+    margin-left: 8px;
+}
+
+.stored__section-info {
+    width: 150px;
+}
+
+.stored__section-text {
+    font-size: 11px;
+    color: var(--c-dim);
+    -unity-text-align: middle-center;
+}
+
+.stored__section--set .stored__section-text {
+    color: var(--c-amber);
+}
+
+.stored__section-bar {
+    height: 2px;
+    margin: 2px 8px 0 8px;
+    background-color: var(--c-bg);
+}
+
+.stored__section-fill {
+    height: 100%;
+    background-color: var(--c-amber);
+}
+
+/* Logística: muelle de expedición (0.0.19) */
+
+.dock {
+    margin-bottom: 10px;
+}
+
+.dock--alert {
+    border-color: var(--c-amber);
+}
+
+.dock__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+}
+
+.dock--alert .dock__status {
+    color: var(--c-amber);
+}
+
+.dock--suspended .dock__status {
+    color: var(--c-dim);
+}
+
+.dock__bar {
+    height: 10px;
+    margin-bottom: 4px;
+    background-color: var(--c-bg);
+    border-width: 1px;
+    border-color: var(--c-line);
+}
+
+.dock__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.dock--full .dock__fill {
+    background-color: var(--c-red);
+}
+
+.dock__positions,
+.dock__manifest,
+.dock__vehicles,
+.dock__summary {
+    font-size: 11px;
+}
+
+.dock__vehicles,
+.dock__summary {
+    color: var(--c-dim);
+}
+
+.dock__crews {
+    margin: 6px 0;
+}
+
+.dock__crew {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.dock__crew--idle {
+    border-color: var(--c-line);
+}
+
+.dock__crew--holding {
+    border-color: var(--c-red);
+}
+
+.dock__crew-name {
+    width: 90px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.dock__crew-bar {
+    width: 120px;
+    height: 4px;
+    margin-right: 10px;
+    background-color: var(--c-bg);
+}
+
+.dock__crew-fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.dock__crew-text {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.dock__crew--holding .dock__crew-text {
+    color: var(--c-red);
+}
+
+.dock__empty {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.dock__empty-text {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.dock__rule {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.dock__rule--ready {
+    border-color: var(--c-green);
+}
+
+.dock__rule--off {
+    border-color: var(--c-amber);
+}
+
+.dock__rule-main {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.dock__rule-name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.dock__rule-stock {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.dock__rule-controls {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-top: 0;
+}
+
+.dock__rule-toggle {
+    width: 110px;
+}
+
+.dock__rule--off .dock__rule-toggle {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+.dock__rule-reserve {
+    width: 260px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}

@@ -3,6 +3,7 @@ using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
+using Retaguardia.Logistics;
 using Retaguardia.Progression;
 using Retaguardia.Simulation;
 
@@ -24,6 +25,7 @@ namespace Retaguardia.Composition
                 new EconomyModule(catalog),
                 new ProgressionModule(),
                 new IndustryModule(),
+                new LogisticsModule(),
             };
         }
 

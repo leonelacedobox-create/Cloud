@@ -114,15 +114,16 @@ namespace Retaguardia.Data.Catalog
                 o.GetBool("persistsOnRegroup", false),
                 o.GetBool("topBar", false),
                 CatalogReader.Integer(o, "order", -100000, 100000),
-                o.GetString("description", string.Empty));
+                o.GetString("description", string.Empty),
+                CatalogReader.Number(o, "positions", 0.01, 100, 1));
         }
 
         private static string FirstSegment(string id)
         {
             int dot = id.IndexOf('.');
-            if (dot <= 0) throw new JsonException("id '" + id + "': se requiere prefijo de familia (res., cmp., ammo., box.).");
+            if (dot <= 0) throw new JsonException("id '" + id + "': se requiere prefijo de familia (res., cmp., ammo., box., plt.).");
             string prefix = id.Substring(0, dot + 1);
-            if (prefix != "res." && prefix != "cmp." && prefix != "ammo." && prefix != "box." && prefix != "prov.")
+            if (prefix != "res." && prefix != "cmp." && prefix != "ammo." && prefix != "box." && prefix != "plt." && prefix != "prov.")
             {
                 throw new JsonException("id '" + id + "': prefijo de familia desconocido '" + prefix + "'.");
             }
@@ -311,6 +312,7 @@ namespace Retaguardia.Data.Catalog
                 Description = o.GetString("description", string.Empty),
             };
             if (def.Station == RecipeStation.Manual) throw new JsonException(o.Path + ".station: una línea automática no opera recetas de puesto manual.");
+            if (def.Station == RecipeStation.Dock) throw new JsonException(o.Path + ".station: el muelle de expedición lo operan los equipos de muelle, no una línea.");
             if (def.BuildCost.IsEmpty || def.MachineCost.IsEmpty) throw new JsonException(o.Path + ": una línea necesita coste de obra y de máquina.");
             if (def.WarmupSeconds > 0 && def.CooldownSeconds <= 0) throw new JsonException(o.Path + ".cooldownSeconds: una línea con precalentamiento necesita tiempo de enfriamiento.");
             if (def.IncidentRate > 0 && def.SafetyHoldSeconds <= 0) throw new JsonException(o.Path + ".safetyHoldSeconds: una línea con riesgo de accidente necesita parada de seguridad.");
@@ -394,7 +396,7 @@ namespace Retaguardia.Data.Catalog
 
             foreach (RecipeDefinition recipe in recipes)
             {
-                if (recipe.Station != RecipeStation.Manual && !stations.Contains(recipe.Station))
+                if (recipe.Station != RecipeStation.Manual && recipe.Station != RecipeStation.Dock && !stations.Contains(recipe.Station))
                 {
                     r.Error("recipes.json [" + recipe.Id + "]: ningún tipo de línea opera el puesto " + recipe.Station + ".");
                 }
@@ -458,6 +460,8 @@ namespace Retaguardia.Data.Catalog
                     if (items[rec.Outputs[i].Item].Category == ItemCategory.Salvage) r.Error(where + "el material recuperado solo llega del frente; ninguna receta lo produce.");
                 }
 
+                ValidateDockRecipe(r, items, rec, where);
+
                 CheckDistinct(r, where + "entradas", rec.Inputs);
                 CheckDistinct(r, where + "salidas", rec.Outputs);
                 for (int i = 0; i < rec.Outputs.Count; i++)
@@ -487,6 +491,35 @@ namespace Retaguardia.Data.Catalog
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Muelle de expedición: la carga paletizada solo sale del muelle, y un paletizado lleva
+        /// una sola clase de caja sobre un palé vacío (un palé por receta, sin subproductos).
+        /// </summary>
+        private static void ValidateDockRecipe(CatalogReader r, ItemCatalog items, RecipeDefinition rec, string where)
+        {
+            bool cargo = false;
+            for (int i = 0; i < rec.Outputs.Count; i++)
+            {
+                if (items[rec.Outputs[i].Item].Category == ItemCategory.Cargo) cargo = true;
+            }
+
+            if (cargo && rec.Station != RecipeStation.Dock) r.Error(where + "la carga paletizada solo sale del muelle de expedición.");
+            if (rec.Station != RecipeStation.Dock) return;
+            if (rec.Outputs.Count != 1) r.Error(where + "una receta de muelle entrega un único artículo.");
+            if (items[rec.Outputs[0].Item].StorageClass != StorageClass.Dock) r.Error(where + "una receta de muelle entrega en el propio muelle.");
+            if (!cargo) return;
+            int boxes = 0, pallets = 0;
+            for (int i = 0; i < rec.Inputs.Count; i++)
+            {
+                ItemDefinition input = items[rec.Inputs[i].Item];
+                if (input.Category == ItemCategory.Supply) boxes++;
+                else if (input.StorageClass == StorageClass.Dock && rec.Inputs[i].Amount == 1) pallets++;
+                else r.Error(where + "un paletizado solo admite cajas cerradas y un palé vacío ('" + input.Id + "').");
+            }
+
+            if (boxes != 1 || pallets != 1 || rec.Outputs[0].Amount != 1) r.Error(where + "un paletizado monta una sola clase de caja sobre un palé vacío y entrega un palé.");
         }
 
         private static void CheckDistinct(CatalogReader r, string where, ItemBundle bundle)

@@ -57,9 +57,26 @@ namespace Retaguardia.Economy.Storage
                     FillAlert before = _state.AlertOf(key);
                     double fill = f.Fill;
                     FillAlert after = StorageState.Next(before, fill);
-                    if (after == before) continue;
-                    _state.SetAlert(key, after);
-                    if (report) ReportFacility(f, before, after, fill);
+                    if (after != before)
+                    {
+                        _state.SetAlert(key, after);
+                        if (report) ReportFacility(f, before, after, fill);
+                    }
+
+                    // Zona común (0.0.19): solo se vigila con secciones; al suprimirlas se limpia sin parte.
+                    string common = f.CommonAlertKey;
+                    FillAlert commonBefore = _state.AlertOf(common);
+                    if (!f.HasSections)
+                    {
+                        if (commonBefore != FillAlert.Clear) _state.SetAlert(common, FillAlert.Clear);
+                        continue;
+                    }
+
+                    double commonFill = f.CommonFill;
+                    FillAlert commonAfter = StorageState.Next(commonBefore, commonFill);
+                    if (commonAfter == commonBefore) continue;
+                    _state.SetAlert(common, commonAfter);
+                    if (report) ReportCommon(f, commonBefore, commonAfter, commonFill);
                 }
 
                 Stockpile stock = layout.Stock;
@@ -96,6 +113,24 @@ namespace Retaguardia.Economy.Storage
             else if (after == FillAlert.Clear)
             {
                 Report(LogChannel.Logistics, Precedence.Routine, f.Name + " POR DEBAJO DEL 75% " + amounts + ". ENTRADAS NORMALIZADAS");
+            }
+        }
+
+        private void ReportCommon(Facility f, FillAlert before, FillAlert after, double fill)
+        {
+            bool rising = after > before;
+            string amounts = "(" + NumberFormatter.Format(f.CommonUsed) + "/" + NumberFormatter.Format(f.CommonCapacity) + " " + f.Definition.MeasureUnit + ")";
+            if (after == FillAlert.Full)
+            {
+                Report(LogChannel.Logistics, Precedence.Priority, "ZONA COMÚN DE " + f.Name + " COMPLETA " + amounts + ". LOS ARTÍCULOS SIN SECCIÓN SOLO ADMITEN SALIDAS");
+            }
+            else if (after == FillAlert.Warning && rising)
+            {
+                Report(LogChannel.Logistics, Precedence.Routine, "ZONA COMÚN DE " + f.Name + " AL " + Percent(fill) + " " + amounts);
+            }
+            else if (after == FillAlert.Clear)
+            {
+                Report(LogChannel.Logistics, Precedence.Routine, "ZONA COMÚN DE " + f.Name + " POR DEBAJO DEL 75% " + amounts + ". ENTRADAS NORMALIZADAS");
             }
         }
 

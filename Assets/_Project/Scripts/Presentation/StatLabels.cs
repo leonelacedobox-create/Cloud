@@ -17,6 +17,9 @@ namespace Retaguardia.Presentation
                 case "storage.cap.munitions": return "CAPACIDAD DE POLVORÍN";
                 case "storage.cap.crate": return "CAPACIDAD DE PAÑOL";
                 case "storage.cap.archive": return "CAPACIDAD DE ARCHIVO";
+                case "storage.cap.dock": return "POSICIONES DE MUELLE";
+                case "log.dock.crews": return "EQUIPOS DE MUELLE";
+                case "log.dock.speed": return "CADENCIA DE MUELLE";
                 case "manual.scrap.yield": return "RENDIMIENTO DE RECUPERACIÓN";
                 case "manual.speed": return "CADENCIA MANUAL";
                 case "manual.press.yield": return "RENDIMIENTO DE PRENSA MANUAL";

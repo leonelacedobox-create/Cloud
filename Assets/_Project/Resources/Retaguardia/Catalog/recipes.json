@@ -1311,6 +1311,198 @@
       "unlock": "unl.press.127",
       "order": 176,
       "description": "Vaina de 12.7 recalibrada: la línea solo monta punta perforante, fulminante y carga."
+    },
+    {
+      "id": "rec.dock.pallet",
+      "name": "ARMADO DE PALÉ",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 15,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ VACÍO",
+      "order": 400,
+      "description": "Corte y soldadura de perfil recuperado en armazón de palé. 12 kg de chatarra por palé."
+    },
+    {
+      "id": "rec.dock.palletize.9mm",
+      "name": "PALETIZADO 9MM",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "box.9mm",
+          "amount": 24
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plt.9mm",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ 9MM",
+      "order": 410,
+      "description": "Apilado de 24 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
+    },
+    {
+      "id": "rec.dock.palletize.556",
+      "name": "PALETIZADO 5.56MM",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "box.556",
+          "amount": 24
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plt.556",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ 5.56MM",
+      "order": 411,
+      "description": "Apilado de 24 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
+    },
+    {
+      "id": "rec.dock.palletize.762",
+      "name": "PALETIZADO 7.62MM",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "box.762",
+          "amount": 24
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plt.762",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ 7.62MM",
+      "order": 412,
+      "description": "Apilado de 24 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
+    },
+    {
+      "id": "rec.dock.palletize.127",
+      "name": "PALETIZADO 12.7MM",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "box.127",
+          "amount": 24
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plt.127",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ 12.7MM",
+      "order": 413,
+      "description": "Apilado de 24 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
+    },
+    {
+      "id": "rec.dock.palletize.at",
+      "name": "PALETIZADO COHETES AT",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "box.at",
+          "amount": 24
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plt.at",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ COHETES AT",
+      "order": 414,
+      "description": "Apilado de 24 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
+    },
+    {
+      "id": "rec.dock.palletize.mortar",
+      "name": "PALETIZADO MORTERO 81MM",
+      "group": "MUELLE",
+      "station": "Dock",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "box.mortar",
+          "amount": 18
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "plt.mortar",
+          "amount": 1
+        }
+      ],
+      "speedStat": "log.dock.speed",
+      "unlock": "unl.palletizing",
+      "short": "PALÉ MORTERO 81MM",
+      "order": 415,
+      "description": "Apilado de 18 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
     }
   ]
 }

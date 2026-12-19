@@ -19,6 +19,9 @@ namespace Retaguardia.Data.Items
 
         /// <summary>Material recuperado del frente para reciclaje (vainas servidas, 0.0.18).</summary>
         Salvage = 9,
+
+        /// <summary>Carga paletizada lista para convoy (0.0.19): solo sale del muelle de expedición.</summary>
+        Cargo = 10,
     }
 
     /// <summary>Tipo de almacenamiento que exige el artículo (0.0.8: almacenes por clase).</summary>
@@ -29,6 +32,9 @@ namespace Retaguardia.Data.Items
         Crate = 2,
         Munitions = 3,
         Archive = 4,
+
+        /// <summary>Andén de carga: palés vacíos y palés cargados (0.0.19).</summary>
+        Dock = 5,
     }
 
     /// <summary>
@@ -40,7 +46,7 @@ namespace Retaguardia.Data.Items
     {
         public ItemDefinition(string id, string name, string abbreviation, string unit, ItemCategory category,
             StorageClass storageClass, double unitMassKg, double baseCapacity, double initialAmount,
-            bool persistsOnRegroup, bool showInTopBar, int displayOrder, string description)
+            bool persistsOnRegroup, bool showInTopBar, int displayOrder, string description, double positions = 1)
         {
             Id = Guard.NotNullOrWhiteSpace(id, nameof(id));
             Name = Guard.NotNullOrWhiteSpace(name, nameof(name));
@@ -58,6 +64,8 @@ namespace Retaguardia.Data.Items
             ShowInTopBar = showInTopBar;
             DisplayOrder = displayOrder;
             Description = description ?? string.Empty;
+            if (positions <= 0 || double.IsNaN(positions) || double.IsInfinity(positions)) throw new ArgumentOutOfRangeException(nameof(positions));
+            Positions = positions;
         }
 
         public string Id { get; }
@@ -91,6 +99,12 @@ namespace Retaguardia.Data.Items
         public int DisplayOrder { get; }
 
         public string Description { get; }
+
+        /// <summary>
+        /// Posiciones de palé que ocupa una unidad en un depósito medido por posiciones (0.0.19):
+        /// 1 para un palé cargado, 0.1 para un palé vacío (se apilan de diez en diez).
+        /// </summary>
+        public double Positions { get; }
 
         public override string ToString()
         {
