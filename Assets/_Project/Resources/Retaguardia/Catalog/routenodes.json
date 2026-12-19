@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "node.base",
+      "name": "BASE CENTRAL",
+      "callsign": "BC",
+      "kind": "Base",
+      "x": 0,
+      "y": 0,
+      "order": 0,
+      "description": "Puesto de mando de retaguardia, fábricas y muelle de expedición. Origen de todo convoy."
+    },
+    {
+      "id": "node.depot_north",
+      "name": "DEPÓSITO INTERMEDIO NORTE",
+      "callsign": "DIN",
+      "kind": "Depot",
+      "x": 0,
+      "y": 9,
+      "order": 10,
+      "description": "Nudo de la nacional norte. Reparte el tráfico hacia el puente y la playa de vías."
+    },
+    {
+      "id": "node.depot_east",
+      "name": "DEPÓSITO INTERMEDIO ESTE",
+      "callsign": "DIE",
+      "kind": "Depot",
+      "x": 12,
+      "y": 3,
+      "order": 20,
+      "description": "Cruce de la autovía del este con la carretera industrial. Puerta de los sectores orientales."
+    },
+    {
+      "id": "node.depot_south",
+      "name": "DEPÓSITO INTERMEDIO SUR",
+      "callsign": "DIS",
+      "kind": "Depot",
+      "x": -5,
+      "y": -18,
+      "order": 30,
+      "description": "Área de servicio de la nacional sur, a mitad de camino del aeródromo."
+    },
+    {
+      "id": "node.outpost_pn",
+      "name": "PUESTO AVANZADO PUENTE NORTE",
+      "callsign": "PN",
+      "kind": "Outpost",
+      "sector": "sec.north_bridge",
+      "x": -2,
+      "y": 16,
+      "order": 40,
+      "description": "Punto de entrega del sector Puente Norte, en la cabeza sur del puente."
+    },
+    {
+      "id": "node.outpost_df",
+      "name": "PUESTO AVANZADO DEPÓSITO FERROVIARIO",
+      "callsign": "DF",
+      "kind": "Outpost",
+      "sector": "sec.rail_depot",
+      "x": 11,
+      "y": 19,
+      "order": 50,
+      "description": "Punto de entrega del sector Depósito Ferroviario, junto a la playa de vías."
+    },
+    {
+      "id": "node.outpost_hc",
+      "name": "PUESTO AVANZADO HOSPITAL CENTRAL",
+      "callsign": "HC",
+      "kind": "Outpost",
+      "sector": "sec.central_hospital",
+      "x": 26,
+      "y": 10,
+      "order": 60,
+      "description": "Punto de entrega del sector Hospital Central, en el aparcamiento de urgencias."
+    },
+    {
+      "id": "node.outpost_zi",
+      "name": "PUESTO AVANZADO ZONA INDUSTRIAL",
+      "callsign": "ZI",
+      "kind": "Outpost",
+      "sector": "sec.industrial_zone",
+      "x": 30,
+      "y": -12,
+      "order": 70,
+      "description": "Punto de entrega del sector Zona Industrial, en la nave de la antigua cooperativa."
+    },
+    {
+      "id": "node.outpost_ad",
+      "name": "PUESTO AVANZADO AERÓDROMO",
+      "callsign": "AD",
+      "kind": "Outpost",
+      "sector": "sec.airfield",
+      "x": -14,
+      "y": -46,
+      "order": 80,
+      "description": "Punto de entrega del sector Aeródromo, en la plataforma de carga."
+    },
+    {
+      "id": "node.outpost_ce",
+      "name": "PUESTO AVANZADO CONTENCIÓN ESTE",
+      "callsign": "CE",
+      "kind": "Outpost",
+      "sector": "sec.east_containment",
+      "x": 52,
+      "y": -4,
+      "order": 90,
+      "description": "Punto de entrega del sector Contención Este, tras la segunda línea de barreras."
+    }
+  ]
+}

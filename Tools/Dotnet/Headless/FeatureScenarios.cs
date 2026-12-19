@@ -47,6 +47,7 @@ namespace Retaguardia.Headless
                 (nameof(Workshop), Workshop),
                 (nameof(Diagnostics), Diagnostics),
                 (nameof(Phase2Campaign), Phase2Campaign),
+                (nameof(RouteNetwork), RouteNetwork),
             };
             foreach (var s in scenarios)
             {

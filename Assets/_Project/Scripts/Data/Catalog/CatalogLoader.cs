@@ -24,8 +24,10 @@ namespace Retaguardia.Data.Catalog
         public const string Power = "power";
         public const string Plants = "plants";
         public const string MotorPool = "motorpool";
+        public const string RouteNodes = "routenodes";
+        public const string Routes = "routes";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes };
     }
 
     /// <summary>
@@ -68,6 +70,8 @@ namespace Retaguardia.Data.Catalog
             var generators = reader.ParseAll(CatalogDocuments.Power, true, o => ParseGenerator(reader, o));
             var plants = reader.ParseAll(CatalogDocuments.Plants, true, o => ParsePlant(reader, o, lines, recipes));
             var duties = reader.ParseAll(CatalogDocuments.MotorPool, true, o => ParseDuty(o, vehicles));
+            var nodes = reader.ParseAll(CatalogDocuments.RouteNodes, true, o => ParseRouteNode(o, sectors));
+            var routes = reader.ParseAll(CatalogDocuments.Routes, true, o => ParseRoute(o, nodes));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -77,6 +81,7 @@ namespace Retaguardia.Data.Catalog
             ValidateGenerators(reader, itemCatalog, unlocks, generators);
             ValidatePlants(reader, lines, plants);
             ValidateDuties(reader, unlocks, duties);
+            RouteCatalogValidator.Validate(reader, sectors, nodes, routes);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -90,6 +95,10 @@ namespace Retaguardia.Data.Catalog
             generators.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             plants.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             duties.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            nodes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            routes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
+            for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
 
             return new GameCatalog(
                 itemCatalog,
@@ -104,7 +113,60 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<LineDefinition>(lines, "Línea"),
                 new DefinitionTable<GeneratorDefinition>(generators, "Fuente de energía"),
                 new DefinitionTable<PlantDefinition>(plants, "Planta"),
-                new DefinitionTable<MotorPoolDutyDefinition>(duties, "Servicio de flota"));
+                new DefinitionTable<MotorPoolDutyDefinition>(duties, "Servicio de flota"),
+                new DefinitionTable<RouteNodeDefinition>(nodes, "Nodo de ruta"),
+                new DefinitionTable<RouteDefinition>(routes, "Ruta"));
+        }
+
+        private static RouteNodeDefinition ParseRouteNode(JsonObject o, List<SectorDefinition> sectors)
+        {
+            var def = new RouteNodeDefinition
+            {
+                Id = CatalogReader.Id(o, "node."),
+                Name = CatalogReader.Label(o, "name"),
+                Callsign = CatalogReader.Label(o, "callsign"),
+                Kind = o.GetEnum<RouteNodeKind>("kind"),
+                X = CatalogReader.Number(o, "x", -1000, 1000),
+                Y = CatalogReader.Number(o, "y", -1000, 1000),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (o.Has("sector"))
+            {
+                string sectorId = o.GetString("sector");
+                def.Sector = sectors.Find(s => s.Id == sectorId);
+                if (def.Sector == null) throw new JsonException(o.Path + ".sector: sector desconocido '" + sectorId + "'.");
+            }
+
+            if ((def.Kind == RouteNodeKind.Outpost) != (def.Sector != null))
+            {
+                throw new JsonException(o.Path + ": un puesto avanzado sirve a un sector, y solo un puesto avanzado declara sector.");
+            }
+
+            return def;
+        }
+
+        private static RouteDefinition ParseRoute(JsonObject o, List<RouteNodeDefinition> nodes)
+        {
+            string fromId = o.GetString("from");
+            string toId = o.GetString("to");
+            RouteNodeDefinition from = nodes.Find(n => n.Id == fromId);
+            RouteNodeDefinition to = nodes.Find(n => n.Id == toId);
+            if (from == null) throw new JsonException(o.Path + ".from: nodo desconocido '" + fromId + "'.");
+            if (to == null) throw new JsonException(o.Path + ".to: nodo desconocido '" + toId + "'.");
+            if (from == to) throw new JsonException(o.Path + ": la ruta une un nodo consigo mismo.");
+            return new RouteDefinition
+            {
+                Id = CatalogReader.Id(o, "rt."),
+                Name = CatalogReader.Label(o, "name"),
+                From = from,
+                To = to,
+                DistanceKm = CatalogReader.Number(o, "distanceKm", 0.5, 2000),
+                Road = o.GetEnum<RoadClass>("road"),
+                BaseRisk = CatalogReader.Number(o, "risk", 0, 0.5),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static ItemDefinition ParseItem(JsonObject o)

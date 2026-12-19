@@ -60,6 +60,9 @@ namespace Retaguardia.Data.Definitions
         public const string DockSpeed = "log.dock.speed";
         public const string LogisticsRisk = "log.risk";
         public const string LogisticsSpeed = "log.speed";
+
+        /// <summary>Secciones de zapadores que despejan bloqueos de ruta (base 1; 0.0.26).</summary>
+        public const string LogisticsEngineers = "log.engineers";
         public const string LogisticsPayload = "log.payload";
         public const string LogisticsFuelUse = "log.fuel.use";
         public const string AirliftFuelUse = "log.air.fuel.use";

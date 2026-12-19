@@ -1,7 +1,7 @@
 # Módulo LOGÍSTICA
 
-**Estado:** muelle de expedición y paletización operativos desde 0.0.19. Red de rutas, flota
-y convoyes en la fase 3 (0.0.26 – 0.0.40).
+**Estado:** muelle de expedición y paletización operativos desde 0.0.19; mapa táctico de rutas
+con centro de control desde 0.0.26. Flota y convoyes en el resto de la fase 3 (0.0.27 – 0.0.40).
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -44,6 +44,43 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 - Estado guardado en `log.dock` (activo, objetivo de vacíos, estado, temporizador de parte,
   equipos con receta, avance y retención, reglas con reserva y palés montados) y en la huella.
 
+## Mapa táctico de rutas (`Routes/`, 0.0.26)
+- Catálogo (`routenodes.json`, `routes.json`): Base Central (`node.base`, origen del plano),
+  tres depósitos intermedios (DIN, DIE, DIS) y un puesto avanzado por sector con su indicativo;
+  17 rutas de doble sentido con distancia por carretera, clase de vía (`Highway` ×1,0 de
+  velocidad, `Road` ×0,8, `Track` ×0,55; desgaste ×0,5 / ×1 / ×2) y riesgo base por tránsito.
+  El cargador exige una sola base, un puesto por sector, indicativos únicos, tramos sin
+  repetir, línea recta en el plano no mayor que la carretera, red conexa y **ruta mínima a
+  cada puesto igual a `distanceKm` del sector** (sectors.json no puede contradecir la red).
+- `RouteNetworkState` (`log.routes`): por ruta, estado físico (ABIERTA, FIRME DAÑADO,
+  BLOQUEADA), cierre por el mando, actividad hostil [0, 1], reparación o despeje pendiente,
+  causa y si trabajan zapadores; por puesto, aislamiento; criterio de ruta, prioridad de
+  despeje, secciones de zapadores (`log.engineers`, 1 de serie), fase del día y factores
+  `log.risk`/`log.speed` de la última evaluación; parciales de 6 h y totales.
+  - Riesgo por tránsito = riesgo base × amenaza del sector más expuesto que toca × fase
+    (día 1,0, amanecer 1,2, crepúsculo 1,4, noche 1,7) × (1 + 2 × actividad) × `log.risk`
+    (× 1,3 con firme dañado), tope 0,95.
+  - Velocidad = marcha del vehículo × clase de vía × `log.speed` (× 0,6 con firme dañado).
+- `RoutePlanner`: Dijkstra sobre rutas transitables (ni bloqueadas ni cerradas). Coste de un
+  tramo = horas + peso × (−ln(1 − riesgo)), así el riesgo acumulado 1 − Π(1 − r) es aditivo.
+  Pesos: RÁPIDA 0, EQUILIBRADA 6 h, SEGURA 200 h. Desempates por índice: determinista.
+  `RoutePlan` da nodos, tramos, km, horas y riesgo acumulado; `Connected` comprueba alcance.
+  Vehículo de referencia de los tiempos: el terrestre de carga general con más carga útil.
+- `RouteNetworkSystem` (fase Logistics, orden 5, señal CONTROL DE RUTAS), con la
+  autorización `unl.routes` (sigue a `unl.palletizing`), cada minuto: zapadores sobre los
+  bloqueos (primero el priorizado, luego el más antiguo), cuadrilla de vías sobre los firmes
+  dañados; cada 10 minutos, tres tiradas fijas por ruta en el flujo `log.routes`:
+  avistamiento (+0,25 de actividad; la actividad remite con constante de 6 h y avisa al pasar
+  de 0,5), bloqueo (3–9 h de zapadores) y daño del firme (8–20 h de reparación); tras cada
+  cambio de topología comprueba puestos sin ruta terrestre (aviso inmediato y aviso de
+  restablecimiento con el itinerario); cada 6 h, PARTE DE RUTAS.
+- `RouteIncidents`: avistamiento, bloqueo y daño con su parte y contadores; lo usa el sistema
+  y lo usarán los convoyes (0.0.28 – 0.0.30).
+- Órdenes (`RouteCommands`): `SetRouteClosedCommand`, `PrioritizeClearingCommand` (null
+  retira la prioridad) y `SetRouteCriterionCommand`. Sin autorización: `Locked`.
+- Contadores: `log.routes.blocks`, `log.routes.cleared`, `log.routes.damage`,
+  `log.routes.sightings`, `log.routes.isolations`.
+
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
   artículo. La suma de secciones no supera el 90 %: siempre queda un 10 % de zona común.
@@ -61,7 +98,8 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 - Ensamblado `Retaguardia.Logistics` en C# puro (`noEngineReferences: true`), dependiente de
   Core, Data y Economy. Nunca de Industry, UI ni Unity.
 - Sus subsistemas se ejecutan en la fase `SimulationPhase.Logistics`.
-- Riesgo en ruta, emboscadas y averías solo con `SimulationContext.GetRandomStream("log.*")`.
+- Riesgo en ruta, emboscadas y averías solo con `SimulationContext.GetRandomStream("log.*")`
+  (`log.routes` para las incidencias de la red).
 - Comunica cambios por el EventBus (`ProductionCompleted` para cada palé) y emite partes en la
   red `LogChannel.Logistics`.
 - Se instala mediante `LogisticsModule`, registrado en `GameComposition` tras la industria.

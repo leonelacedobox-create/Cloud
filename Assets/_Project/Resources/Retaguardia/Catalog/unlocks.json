@@ -306,6 +306,19 @@
       "order": 82,
       "message": "INTENDENCIA HABILITA EL MUELLE DE EXPEDICIÓN. LAS CAJAS CERRADAS SE PALETIZAN FUERA DEL POLVORÍN PARA CARGA DE CONVOY",
       "description": "Muelle de expedición con equipo de carga: armado de palés, paletizado de cajas cerradas y manifiesto de carga para convoy."
+    },
+    {
+      "id": "unl.routes",
+      "name": "CENTRO DE CONTROL DE RUTAS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.palletizing"
+        }
+      ],
+      "order": 83,
+      "message": "SE CONSTITUYE EL CENTRO DE CONTROL DE RUTAS. LA RED VIARIA DEL PERÍMETRO QUEDA BAJO VIGILANCIA: ESTADO, RIESGO Y TIEMPOS DE TRÁNSITO A CADA SECTOR",
+      "description": "Mapa táctico de rutas: Base Central, depósitos intermedios y puestos avanzados. Bloqueos, firmes dañados, actividad hostil, zapadores y criterio de ruta."
     }
   ]
 }

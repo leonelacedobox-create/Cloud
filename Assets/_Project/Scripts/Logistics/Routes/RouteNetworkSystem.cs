@@ -1,0 +1,302 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data.Definitions;
+
+namespace Retaguardia.Logistics.Routes
+{
+    /// <summary>
+    /// Centro de control de rutas (0.0.26). Con su autorización, cada minuto de campaña:
+    /// <list type="number">
+    /// <item>fija las condiciones de la red (fase del día, log.risk, log.speed, secciones de zapadores);</item>
+    /// <item>las secciones de zapadores trabajan en los bloqueos (primero el priorizado por el mando,
+    /// después el más antiguo) y la cuadrilla de vías repara los firmes dañados;</item>
+    /// <item>cada 10 minutos evalúa por ruta, con un flujo de azar propio, avistamientos (suben la
+    /// actividad hostil, que decae con el tiempo), bloqueos y daños del firme, más probables cuanto
+    /// mayor es el riesgo base, la amenaza del sector, la oscuridad y la actividad;</item>
+    /// <item>si cambió la topología transitable, comprueba qué puestos avanzados quedan sin ruta
+    /// terrestre desde Base Central;</item>
+    /// <item>cada 6 h emite el PARTE DE RUTAS.</item>
+    /// </list>
+    /// </summary>
+    public sealed class RouteNetworkSystem : SimulationSystemBase
+    {
+        public const string SystemId = "log.routes";
+
+        public const string ControlCallsign = "CONTROL DE RUTAS";
+
+        /// <summary>Flujo de azar de las incidencias en ruta.</summary>
+        public const string RandomStream = "log.routes";
+
+        private RouteNetworkState _state;
+        private VehicleDefinition _reference;
+        private readonly List<RouteEdgeState> _assigned = new List<RouteEdgeState>(RouteNetworkState.MaxEngineers);
+        private int _checkedRevision = -1;
+
+        public override string Id => SystemId;
+
+        public override string DisplayName => "CENTRO DE CONTROL DE RUTAS";
+
+        public override SimulationPhase Phase => SimulationPhase.Logistics;
+
+        public override int Order => 5;
+
+        protected override string Callsign => ControlCallsign;
+
+        protected override void OnInitialize()
+        {
+            _state = Context.Services.Get<RouteNetworkState>();
+            _reference = RoutePlanner.ReferenceVehicle(_state.Catalog.Vehicles);
+        }
+
+        public static bool IsUnlocked(SimulationContext context)
+        {
+            IUnlockQuery unlocks;
+            return context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(RouteNetworkState.Unlock);
+        }
+
+        /// <summary>Marcha de referencia del mapa (km/h): vehículo de referencia o 50 km/h.</summary>
+        public static double ReferenceSpeed(RouteNetworkState state)
+        {
+            VehicleDefinition v = RoutePlanner.ReferenceVehicle(state.Catalog.Vehicles);
+            return v != null ? v.SpeedKmh : 50;
+        }
+
+        public override void Tick(in TickContext tick)
+        {
+            if (!_state.HasNetwork) return;
+            if (tick.Tick % Context.Clock.TicksPerSecond != 0) return;
+            if (!IsUnlocked(Context)) return;
+            if (!_state.Announced)
+            {
+                _state.Announced = true;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Routine, "CENTRO DE CONTROL DE RUTAS EN SERVICIO: " + _state.Edges.Count + " RUTAS Y "
+                    + _state.Outposts.Count + " PUESTOS AVANZADOS BAJO VIGILANCIA. CRITERIO DE RUTA " + RoutePlanner.Label(_state.Criterion));
+            }
+
+            _state.Minute++;
+            _state.Phase = tick.DayPhase;
+            _state.RiskFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsRisk));
+            _state.SpeedFactor = Math.Max(0.05, Context.Modifiers.Factor(StatKeys.LogisticsSpeed));
+            _state.Engineers = Math.Max(1, Math.Min(RouteNetworkState.MaxEngineers, (int)Math.Round(Context.Modifiers.Apply(StatKeys.LogisticsEngineers, 1))));
+            Engineers();
+            Repairs();
+            if (_state.Minute % RouteNetworkState.EventMinutes == 0) Incidents();
+            if (_checkedRevision != _state.Revision)
+            {
+                _checkedRevision = _state.Revision;
+                Isolation();
+            }
+
+            if (_state.Minute % RouteNetworkState.ReportMinutes == 0) PeriodicReport();
+        }
+
+        private void Engineers()
+        {
+            RouteEdgeState priority = _state.ClearingPriority;
+            if (priority != null && priority.Status != RouteStatus.Blocked) _state.ClearingPriority = priority = null;
+            int free = _state.Engineers;
+            List<RouteEdgeState> assigned = _assigned;
+            assigned.Clear();
+            if (priority != null)
+            {
+                assigned.Add(priority);
+                free--;
+            }
+
+            while (free > 0)
+            {
+                RouteEdgeState next = null;
+                for (int i = 0; i < _state.Edges.Count; i++)
+                {
+                    RouteEdgeState e = _state.Edges[i];
+                    if (e.Status != RouteStatus.Blocked || assigned.Contains(e)) continue;
+                    if (next == null || e.Since < next.Since) next = e;
+                }
+
+                if (next == null) break;
+                assigned.Add(next);
+                free--;
+            }
+
+            for (int i = 0; i < _state.Edges.Count; i++)
+            {
+                RouteEdgeState e = _state.Edges[i];
+                bool working = assigned.Contains(e);
+                if (working && !e.Clearing && _state.Minute - e.Since > 1)
+                {
+                    Report(LogChannel.Logistics, Precedence.Routine, "SECCIÓN DE ZAPADORES PASA A " + Label(e) + ": RESTAN " + Hours(e.ClearMinutes) + " DE DESPEJE");
+                }
+
+                e.Clearing = working;
+                if (!working) continue;
+                e.ClearMinutes -= 1;
+                if (e.ClearMinutes > 1e-9) continue;
+                long blockedMinutes = _state.Minute - e.Since;
+                e.Status = RouteStatus.Open;
+                e.Since = _state.Minute;
+                e.ClearMinutes = 0;
+                e.ClearTotal = 0;
+                e.Cause = 0;
+                e.Clearing = false;
+                if (_state.ClearingPriority == e) _state.ClearingPriority = null;
+                _state.PeriodCleared++;
+                _state.TotalCleared++;
+                _state.Touch();
+                Context.Counters.Increment(LogisticsCounters.RouteCleared);
+                Report(LogChannel.Logistics, Precedence.Routine, "ZAPADORES DESPEJAN " + Label(e) + " TRAS " + Hours(blockedMinutes) + " DE CORTE. "
+                    + (e.Closed ? "LA RUTA SIGUE CERRADA POR EL MANDO" : "TRÁFICO RESTABLECIDO"));
+            }
+        }
+
+        private void Repairs()
+        {
+            for (int i = 0; i < _state.Edges.Count; i++)
+            {
+                RouteEdgeState e = _state.Edges[i];
+                if (e.Status != RouteStatus.Degraded) continue;
+                e.RepairMinutes -= 1;
+                if (e.RepairMinutes > 1e-9) continue;
+                e.Status = RouteStatus.Open;
+                e.Since = _state.Minute;
+                e.RepairMinutes = 0;
+                e.Cause = 0;
+                _state.PeriodRepaired++;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Routine, "CUADRILLA DE VÍAS REPARA EL FIRME DE " + Label(e) + ". CIRCULACIÓN NORMAL");
+            }
+        }
+
+        private void Incidents()
+        {
+            DeterministicRandom rng = Context.GetRandomStream(RandomStream);
+            double decay = Math.Exp(-RouteNetworkState.EventMinutes / RouteNetworkState.ActivityDecayMinutes);
+            double phase = RouteNetworkState.PhaseRisk(_state.Phase);
+            for (int i = 0; i < _state.Edges.Count; i++)
+            {
+                RouteEdgeState e = _state.Edges[i];
+                RouteDefinition d = e.Definition;
+                e.Activity *= decay;
+                if (e.Activity < 1e-6) e.Activity = 0;
+                if (e.Alerted && e.Activity < RouteNetworkState.ActivityCalm) e.Alerted = false;
+
+                // Tres tiradas fijas por ruta y evaluación: el flujo no depende del estado.
+                double sighting = rng.NextDouble();
+                double block = rng.NextDouble();
+                double damage = rng.NextDouble();
+                double exposure = d.BaseRisk / RouteNetworkState.ReferenceRisk * d.SectorThreat * phase;
+                if (sighting < RouteNetworkState.SightingChance * exposure)
+                {
+                    RouteIncidents.Sighting(Context, _state, e, RouteNetworkState.SightingActivity);
+                }
+
+                double blockChance = RouteNetworkState.BlockChance * exposure * (1 + RouteNetworkState.ActivityRiskWeight * e.Activity)
+                    * (e.Status == RouteStatus.Degraded ? RouteNetworkState.DegradedBlockFactor : 1);
+                if (e.Status != RouteStatus.Blocked && block < blockChance)
+                {
+                    double work = Math.Round(rng.Range(RouteNetworkState.MinClearMinutes, RouteNetworkState.MaxClearMinutes) / 10.0) * 10.0;
+                    RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.BlockCauses.Length));
+                }
+                else if (e.Status == RouteStatus.Open && damage < RouteNetworkState.DegradeChance * RoadClasses.WearFactor(d.Road) * (1 + e.Activity))
+                {
+                    double repair = Math.Round(rng.Range(RouteNetworkState.MinRepairMinutes, RouteNetworkState.MaxRepairMinutes) / 10.0) * 10.0;
+                    RouteIncidents.Degrade(Context, _state, e, repair, rng.NextInt(RouteNetworkState.DamageCauses.Length));
+                }
+            }
+        }
+
+        private void Isolation()
+        {
+            for (int i = 0; i < _state.Outposts.Count; i++)
+            {
+                OutpostLink link = _state.Outposts[i];
+                bool connected = RoutePlanner.Connected(_state, _state.Base, link.Node);
+                if (!connected && !link.Isolated)
+                {
+                    link.Isolated = true;
+                    link.IsolatedSince = _state.Minute;
+                    Context.Counters.Increment(LogisticsCounters.RouteIsolations);
+                    Report(LogChannel.Logistics, Precedence.Immediate, "SECTOR " + link.Node.Sector.Name + " (" + link.Node.Callsign
+                        + ") SIN RUTA TERRESTRE DESDE BASE CENTRAL. TODAS SUS RUTAS CORTADAS O CERRADAS");
+                }
+                else if (connected && link.Isolated)
+                {
+                    long minutes = _state.Minute - link.IsolatedSince;
+                    link.Isolated = false;
+                    link.IsolatedSince = 0;
+                    RoutePlan plan = RoutePlanner.Plan(_state, _state.Base, link.Node, Speed);
+                    Report(LogChannel.Logistics, Precedence.Priority, "RUTA TERRESTRE A " + link.Node.Sector.Name + " RESTABLECIDA TRAS " + Hours(minutes)
+                        + ": " + plan.Path + ", " + Km(plan.DistanceKm));
+                }
+            }
+        }
+
+        private double Speed => _reference != null ? _reference.SpeedKmh : 50;
+
+        private void PeriodicReport()
+        {
+            var sb = new StringBuilder("PARTE DE RUTAS: ");
+            sb.Append(_state.Count(RouteStatus.Open)).Append(" ABIERTAS, ")
+                .Append(_state.Count(RouteStatus.Degraded)).Append(" DEGRADADAS, ")
+                .Append(_state.Count(RouteStatus.Blocked)).Append(" BLOQUEADAS");
+            int closed = _state.ClosedCount;
+            if (closed > 0) sb.Append(", ").Append(closed).Append(" CERRADAS POR EL MANDO");
+            sb.Append(". EN 6 H: ").Append(_state.PeriodBlocks).Append(" BLOQUEOS, ").Append(_state.PeriodCleared).Append(" DESPEJES, ")
+                .Append(_state.PeriodDamage).Append(" DAÑOS EN FIRME, ").Append(_state.PeriodSightings).Append(" AVISTAMIENTOS");
+            RoutePlan worst = null;
+            var isolated = new StringBuilder();
+            for (int i = 0; i < _state.Outposts.Count; i++)
+            {
+                OutpostLink link = _state.Outposts[i];
+                if (link.Isolated)
+                {
+                    if (isolated.Length > 0) isolated.Append(", ");
+                    isolated.Append(link.Node.Callsign);
+                    continue;
+                }
+
+                RoutePlan plan = RoutePlanner.Plan(_state, _state.Base, link.Node, Speed);
+                if (plan.Reachable && (worst == null || plan.Risk > worst.Risk)) worst = plan;
+            }
+
+            if (worst != null)
+            {
+                sb.Append(". MAYOR RIESGO: ").Append(worst.To.Callsign).Append(' ').Append(Percent(worst.Risk)).Append(" POR ").Append(worst.Path);
+            }
+
+            if (isolated.Length > 0) sb.Append(". SIN RUTA TERRESTRE: ").Append(isolated);
+            sb.Append(". CRITERIO ").Append(RoutePlanner.Label(_state.Criterion));
+            bool alarm = isolated.Length > 0 || _state.Count(RouteStatus.Blocked) > 0;
+            Report(LogChannel.Logistics, alarm ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            _state.PeriodBlocks = 0;
+            _state.PeriodCleared = 0;
+            _state.PeriodDamage = 0;
+            _state.PeriodRepaired = 0;
+            _state.PeriodSightings = 0;
+        }
+
+        /// <summary>"NACIONAL NORTE (BC–DIN)".</summary>
+        public static string Label(RouteEdgeState e) => Label(e.Definition);
+
+        public static string Label(RouteDefinition d) => d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ")";
+
+        /// <summary>"3 H 20 MIN" a partir de minutos.</summary>
+        public static string Hours(double minutes)
+        {
+            long total = (long)Math.Round(Math.Max(0, minutes));
+            long h = total / 60;
+            long m = total % 60;
+            if (h == 0) return m + " MIN";
+            return m == 0 ? h + " H" : h + " H " + m + " MIN";
+        }
+
+        public static string Percent(double fraction) => (fraction * 100).ToString("0.#", CultureInfo.InvariantCulture) + " %";
+
+        public static string Km(double km) => km.ToString("0.#", CultureInfo.InvariantCulture) + " KM";
+    }
+}

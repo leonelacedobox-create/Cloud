@@ -90,6 +90,12 @@ namespace Retaguardia.Presentation
         /// <summary>Muelle sin posiciones libres o sin palés vacíos.</summary>
         public bool DockAlert { get; private set; }
 
+        /// <summary>"RUTAS: 16/17 TRANSITABLES · 1 BLOQUEO · CRITERIO EQUILIBRADA"; vacío sin centro de control (0.0.26).</summary>
+        public string RoutesText { get; private set; } = string.Empty;
+
+        /// <summary>Alguna ruta bloqueada o algún sector sin ruta terrestre.</summary>
+        public bool RoutesAlert { get; private set; }
+
         /// <summary>"PLANO: 11 EN SERVICIO · 2 CON AVISO · 3 DETENIDOS · LIMITANTE PRS-1" (0.0.20); vacío sin unidades.</summary>
         public string FactoryText { get; private set; } = string.Empty;
 
@@ -213,6 +219,8 @@ namespace Retaguardia.Presentation
                 RecyclingSummary(game, economy);
                 DockText = DockModel.DashboardText(game);
                 DockAlert = DockText.Length > 0 && DockModel.DashboardAlert(game);
+                RoutesText = RouteMapModel.DashboardText(game);
+                RoutesAlert = RoutesText.Length > 0 && RouteMapModel.DashboardAlert(game);
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;

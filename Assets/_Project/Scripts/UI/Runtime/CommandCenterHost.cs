@@ -206,7 +206,13 @@ namespace Retaguardia.UI
                 direction => { DockModel.StepEmptyTarget(Game, direction); _nextSlow = 0f; },
                 row => { DockModel.ToggleRule(Game, row); _nextSlow = 0f; },
                 (row, direction) => { DockModel.StepReserve(Game, row, direction); _nextSlow = 0f; });
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock);
+            var routes = new RouteMapView(
+                _model.Routes,
+                _hints,
+                edge => { RouteMapModel.ToggleClosed(Game, edge); _nextSlow = 0f; },
+                edge => { RouteMapModel.Prioritize(Game, edge); _nextSlow = 0f; },
+                criterion => { RouteMapModel.SetCriterion(Game, criterion); _nextSlow = 0f; });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");

@@ -13,7 +13,7 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   Unity, en pruebas y en la simulación sin cabeza, ser legible en revisiones de código y
   validarse sin Editor. Unity lo lee como `TextAsset` vía `Resources`.
 - Claves estables con prefijo de familia (`res.`, `cmp.`, `ammo.`, `box.`, `plt.`, `prov.`,
-  `cal.`, `veh.`, `sec.`, `upg.`). La lógica solo referencia claves de `ItemKeys` y `StatKeys`.
+  `cal.`, `veh.`, `sec.`, `upg.`, `node.`, `rt.`). La lógica solo referencia claves de `ItemKeys` y `StatKeys`.
 - Desde 0.0.19 cada artículo declara las posiciones de palé que ocupa (`positions`, 1 por
   defecto) para depósitos medidos en posiciones (muelle de expedición). Los palés de carga
   (`plt.*`, categoría `Cargo`) solo salen de recetas de muelle que montan una sola clase de
@@ -36,6 +36,13 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   ninguna revisión en fuentes fijas. Nuevos componentes `cmp.bearing` (rodamientos) y
   `cmp.filter` (kits de filtros), estación `Workshop` (taller de fabricación) y claves
   `ItemKeys.Bearings` / `ItemKeys.Filters`.
+- Desde 0.0.26 `routenodes.json` (`RouteNodeDefinition`: indicativo, función `Base`/`Depot`/
+  `Outpost`, sector servido, coordenadas en km respecto a Base Central) y `routes.json`
+  (`RouteDefinition`: extremos, km por carretera, clase de vía `Highway`/`Road`/`Track` y
+  riesgo base por tránsito) forman el mapa táctico. `RouteCatalogValidator` exige una base en
+  el origen, un puesto por sector con su indicativo, tramos sin repetir, plano coherente con
+  las distancias, red conexa y ruta mínima a cada puesto igual a `distanceKm` del sector.
+  Prefijos `node.` y `rt.`; nueva estadística `log.engineers`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

@@ -29,7 +29,9 @@ namespace Retaguardia.Data
             DefinitionTable<LineDefinition> lines = null,
             DefinitionTable<GeneratorDefinition> generators = null,
             DefinitionTable<PlantDefinition> plants = null,
-            DefinitionTable<MotorPoolDutyDefinition> motorPool = null)
+            DefinitionTable<MotorPoolDutyDefinition> motorPool = null,
+            DefinitionTable<RouteNodeDefinition> routeNodes = null,
+            DefinitionTable<RouteDefinition> routes = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -43,6 +45,8 @@ namespace Retaguardia.Data
             Generators = generators ?? DefinitionTable<GeneratorDefinition>.Empty("Fuente de energía");
             Plants = plants ?? DefinitionTable<PlantDefinition>.Empty("Planta");
             MotorPool = motorPool ?? DefinitionTable<MotorPoolDutyDefinition>.Empty("Servicio de flota");
+            RouteNodes = routeNodes ?? DefinitionTable<RouteNodeDefinition>.Empty("Nodo de ruta");
+            Routes = routes ?? DefinitionTable<RouteDefinition>.Empty("Ruta");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -79,6 +83,37 @@ namespace Retaguardia.Data
 
         /// <summary>Servicios periódicos del parque móvil de Base Central (0.0.22).</summary>
         public DefinitionTable<MotorPoolDutyDefinition> MotorPool { get; }
+
+        /// <summary>Nodos del mapa táctico de rutas: Base Central, depósitos intermedios y puestos avanzados (0.0.26).</summary>
+        public DefinitionTable<RouteNodeDefinition> RouteNodes { get; }
+
+        /// <summary>Rutas (tramos de doble sentido) del mapa táctico (0.0.26).</summary>
+        public DefinitionTable<RouteDefinition> Routes { get; }
+
+        /// <summary>Nodo de Base Central (null si el catálogo no tiene red de rutas).</summary>
+        public RouteNodeDefinition BaseNode
+        {
+            get
+            {
+                foreach (RouteNodeDefinition n in RouteNodes)
+                {
+                    if (n.Kind == RouteNodeKind.Base) return n;
+                }
+
+                return null;
+            }
+        }
+
+        /// <summary>Puesto avanzado que sirve al sector (null si no tiene).</summary>
+        public RouteNodeDefinition OutpostOf(SectorDefinition sector)
+        {
+            foreach (RouteNodeDefinition n in RouteNodes)
+            {
+                if (n.Sector == sector) return n;
+            }
+
+            return null;
+        }
 
         /// <summary>Planta de un tipo de línea (null si no tiene).</summary>
         public PlantDefinition PlantOf(LineDefinition line) => line != null ? line.Plant : null;
@@ -123,7 +158,9 @@ namespace Retaguardia.Data
                 .Append(Lines.Count).Append(" TIPOS DE LÍNEA, ")
                 .Append(Generators.Count).Append(" FUENTES DE ENERGÍA, ")
                 .Append(Plants.Count).Append(" PLANTAS, ")
-                .Append(MotorPool.Count).Append(" SERVICIOS DE FLOTA");
+                .Append(MotorPool.Count).Append(" SERVICIOS DE FLOTA, ")
+                .Append(RouteNodes.Count).Append(" NODOS DE RUTA, ")
+                .Append(Routes.Count).Append(" RUTAS");
             return sb.ToString();
         }
     }

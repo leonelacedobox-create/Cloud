@@ -58,7 +58,7 @@ Reglas:
 ## 2. Datos de diseño (catálogo JSON)
 
 - Fuente única de verdad: `Assets/_Project/Resources/Retaguardia/Catalog/*.json`
-  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`, `lines`). Cada documento es
+  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`, `lines`, `power`, `plants`, `motorpool`, `routenodes`, `routes`). Cada documento es
   `{"schema": 1, "entries": [...]}`. No hay listas paralelas en código: la lógica solo
   conoce claves estables (`ItemKeys`, `StatKeys`).
 - `CatalogLoader` construye `GameCatalog` (inmutable) y **acumula todos los errores** de
@@ -97,6 +97,14 @@ Reglas:
   Logistics, orden 10). Saca cajas cerradas del polvorín y las entrega como palés de carga
   (`plt.*`, categoría `Cargo`); `DockManifest` traduce lo que hay en muelle a viajes por
   vehículo para los convoyes de la fase 3.
+- Mapa táctico de rutas (`Logistics/Routes`, 0.0.26): nodos (Base Central, depósitos
+  intermedios, puestos avanzados de sector) y rutas con km, clase de vía y riesgo base, del
+  catálogo y validados contra las distancias de los sectores. `RouteNetworkState` guarda el
+  estado de cada ruta (abierta, firme dañado, bloqueada; cerrada por el mando), la actividad
+  hostil y el trabajo de zapadores; `RouteNetworkSystem` (fase Logistics, orden 5) genera
+  incidencias con el flujo `log.routes`, despeja, repara, detecta puestos aislados y emite el
+  parte de 6 h; `RoutePlanner` elige itinerario por tiempo y riesgo logarítmico aditivo
+  (Dijkstra determinista) según el criterio del mando. Es la base de los convoyes (0.0.28).
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -202,7 +210,9 @@ Reglas:
   cinco tramos, freno, causa raíz y recomendación; las fichas de línea, el plano de fábrica y el
   tablero reciben el mismo diagnóstico), `DirectorateModel` (0.0.25: competencias delegadas,
   cobertura, acopio en curso con su plazo y líneas paradas, encargo del mando, próxima obra, topes
-  de equilibrio y diario), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  de equilibrio y diario), `RouteMapModel` (0.0.26: plano normalizado, rutas con banda de riesgo
+  y estado, itinerario por sector con desvío, zapadores y firma de repintado),
+  `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

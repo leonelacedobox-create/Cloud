@@ -14,5 +14,20 @@ namespace Retaguardia.Logistics
 
         /// <summary>Segundos de equipo de muelle con un palé terminado a la espera de posición libre.</summary>
         public const string HeldSeconds = "log.dock.held";
+
+        /// <summary>Bloqueos de ruta producidos (0.0.26).</summary>
+        public const string RouteBlocks = "log.routes.blocks";
+
+        /// <summary>Bloqueos despejados por zapadores.</summary>
+        public const string RouteCleared = "log.routes.cleared";
+
+        /// <summary>Daños de firme producidos.</summary>
+        public const string RouteDamage = "log.routes.damage";
+
+        /// <summary>Avistamientos de actividad hostil en ruta.</summary>
+        public const string RouteSightings = "log.routes.sightings";
+
+        /// <summary>Veces que un puesto avanzado quedó sin ruta terrestre desde Base Central.</summary>
+        public const string RouteIsolations = "log.routes.isolations";
     }
 }

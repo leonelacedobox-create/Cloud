@@ -10,7 +10,7 @@ namespace Retaguardia.UI
     /// ocupación compartida y sus artículos con prioridad de llenado (ciclo NORMAL → ALTA → BAJA)
     /// y límite de stock ajustable en pasos del 10 % de la cubeta. Desde 0.0.19 encabeza la
     /// pestaña el MUELLE DE EXPEDICIÓN y cada artículo admite una SECCIÓN de su depósito en
-    /// pasos del 5 %.
+    /// pasos del 5 %. Desde 0.0.26 le sigue el MAPA TÁCTICO DE RUTAS.
     /// </summary>
     internal sealed class LogisticsPageView
     {
@@ -21,6 +21,7 @@ namespace Retaguardia.UI
         private readonly Action<StoredItemRow> _clearLimit;
         private readonly Action<StoredItemRow, int> _stepSection;
         private readonly DockView _dock;
+        private readonly RouteMapView _routes;
         private readonly Label _summary;
         private readonly ScrollView _scroll;
         private readonly List<FacilityBlock> _blocks = new List<FacilityBlock>();
@@ -33,7 +34,8 @@ namespace Retaguardia.UI
             Action<StoredItemRow, int> stepLimit,
             Action<StoredItemRow> clearLimit,
             Action<StoredItemRow, int> stepSection,
-            DockView dock)
+            DockView dock,
+            RouteMapView routes)
         {
             _model = model;
             _hints = hints;
@@ -42,12 +44,14 @@ namespace Retaguardia.UI
             _clearLimit = clearLimit;
             _stepSection = stepSection;
             _dock = dock;
+            _routes = routes;
             Root = Ui.Box("logistics");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
             _scroll.Add(_dock.Root);
+            _scroll.Add(_routes.Root);
         }
 
         public VisualElement Root { get; }
@@ -55,6 +59,7 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             _dock.Refresh();
+            _routes.Refresh();
             Ui.SetText(_summary, _model.SummaryText);
             if (_structure != _model.StructureRevision) Rebuild();
             IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
@@ -66,6 +71,7 @@ namespace Retaguardia.UI
             _structure = _model.StructureRevision;
             _scroll.Clear();
             _scroll.Add(_dock.Root);
+            _scroll.Add(_routes.Root);
             _blocks.Clear();
             IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
             for (int f = 0; f < facilities.Count; f++)

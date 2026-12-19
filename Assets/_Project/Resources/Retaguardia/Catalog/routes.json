@@ -1,0 +1,192 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rt.n1",
+      "name": "NACIONAL NORTE",
+      "from": "node.base",
+      "to": "node.depot_north",
+      "distanceKm": 10,
+      "road": "Highway",
+      "risk": 0.02,
+      "order": 10,
+      "description": "Autovía de dos carriles con mediana. Tráfico de retaguardia vigilado."
+    },
+    {
+      "id": "rt.bridge",
+      "name": "ACCESO AL PUENTE",
+      "from": "node.depot_north",
+      "to": "node.outpost_pn",
+      "distanceKm": 8,
+      "road": "Road",
+      "risk": 0.03,
+      "order": 20,
+      "description": "Carretera comarcal hasta la cabeza del puente."
+    },
+    {
+      "id": "rt.station",
+      "name": "CARRETERA DE LA ESTACIÓN",
+      "from": "node.depot_north",
+      "to": "node.outpost_df",
+      "distanceKm": 16,
+      "road": "Road",
+      "risk": 0.04,
+      "order": 30,
+      "description": "Carretera entre naves agrícolas hasta la playa de vías."
+    },
+    {
+      "id": "rt.canal",
+      "name": "CAMINO DEL CANAL",
+      "from": "node.base",
+      "to": "node.outpost_pn",
+      "distanceKm": 21,
+      "road": "Track",
+      "risk": 0.05,
+      "order": 40,
+      "description": "Pista de servicio del canal. Alternativa lenta al puente."
+    },
+    {
+      "id": "rt.riverside",
+      "name": "RIBERA DEL RÍO",
+      "from": "node.outpost_pn",
+      "to": "node.outpost_df",
+      "distanceKm": 15,
+      "road": "Track",
+      "risk": 0.06,
+      "order": 50,
+      "description": "Pista de ribera entre el puente y la playa de vías, con vegetación cerrada."
+    },
+    {
+      "id": "rt.a3",
+      "name": "AUTOVÍA DEL ESTE",
+      "from": "node.base",
+      "to": "node.depot_east",
+      "distanceKm": 15,
+      "road": "Highway",
+      "risk": 0.02,
+      "order": 60,
+      "description": "Autovía principal hacia los sectores orientales."
+    },
+    {
+      "id": "rt.hospital",
+      "name": "AVENIDA DEL HOSPITAL",
+      "from": "node.depot_east",
+      "to": "node.outpost_hc",
+      "distanceKm": 17,
+      "road": "Road",
+      "risk": 0.06,
+      "order": 70,
+      "description": "Avenida urbana con edificios a ambos lados. Mala visibilidad lateral."
+    },
+    {
+      "id": "rt.rail_bypass",
+      "name": "VARIANTE FERROVIARIA",
+      "from": "node.depot_east",
+      "to": "node.outpost_df",
+      "distanceKm": 17,
+      "road": "Road",
+      "risk": 0.04,
+      "order": 80,
+      "description": "Variante paralela a la vía. Alternativa al nudo norte."
+    },
+    {
+      "id": "rt.industrial",
+      "name": "CARRETERA INDUSTRIAL",
+      "from": "node.depot_east",
+      "to": "node.outpost_zi",
+      "distanceKm": 26,
+      "road": "Highway",
+      "risk": 0.03,
+      "order": 90,
+      "description": "Desdoblamiento de acceso a los polígonos."
+    },
+    {
+      "id": "rt.ring",
+      "name": "RONDA URBANA",
+      "from": "node.outpost_hc",
+      "to": "node.outpost_zi",
+      "distanceKm": 24,
+      "road": "Road",
+      "risk": 0.07,
+      "order": 100,
+      "description": "Ronda de circunvalación entre el hospital y los polígonos, con pasos inferiores."
+    },
+    {
+      "id": "rt.containment",
+      "name": "CARRETERA DE CONTENCIÓN",
+      "from": "node.outpost_zi",
+      "to": "node.outpost_ce",
+      "distanceKm": 27,
+      "road": "Road",
+      "risk": 0.07,
+      "order": 110,
+      "description": "Única carretera asfaltada hasta las barreras del este."
+    },
+    {
+      "id": "rt.landfill",
+      "name": "CAMINO DEL VERTEDERO",
+      "from": "node.outpost_hc",
+      "to": "node.outpost_ce",
+      "distanceKm": 38,
+      "road": "Track",
+      "risk": 0.09,
+      "order": 120,
+      "description": "Pista de tierra por el vertedero comarcal. Zona de paso de infectados."
+    },
+    {
+      "id": "rt.rail_service",
+      "name": "VÍA DE SERVICIO FERROVIARIA",
+      "from": "node.outpost_df",
+      "to": "node.outpost_ce",
+      "distanceKm": 50,
+      "road": "Track",
+      "risk": 0.08,
+      "order": 130,
+      "description": "Camino de servicio junto al tendido. Largo y sin apoyo en ruta."
+    },
+    {
+      "id": "rt.n2",
+      "name": "NACIONAL SUR",
+      "from": "node.base",
+      "to": "node.depot_south",
+      "distanceKm": 22,
+      "road": "Highway",
+      "risk": 0.02,
+      "order": 140,
+      "description": "Autovía hacia el sur, con buena visibilidad."
+    },
+    {
+      "id": "rt.airfield",
+      "name": "ACCESO AL AERÓDROMO",
+      "from": "node.depot_south",
+      "to": "node.outpost_ad",
+      "distanceKm": 33,
+      "road": "Road",
+      "risk": 0.04,
+      "order": 150,
+      "description": "Carretera de acceso al aeródromo entre campos abiertos."
+    },
+    {
+      "id": "rt.south_ring",
+      "name": "CIRCUNVALACIÓN SUR",
+      "from": "node.depot_south",
+      "to": "node.outpost_zi",
+      "distanceKm": 38,
+      "road": "Road",
+      "risk": 0.05,
+      "order": 160,
+      "description": "Circunvalación entre la nacional sur y los polígonos."
+    },
+    {
+      "id": "rt.salt_flats",
+      "name": "PISTA DE LAS SALINAS",
+      "from": "node.base",
+      "to": "node.outpost_ad",
+      "distanceKm": 60,
+      "road": "Track",
+      "risk": 0.07,
+      "order": 170,
+      "description": "Pista de las salinas. Ruta de reserva al aeródromo, lenta y expuesta."
+    }
+  ]
+}

@@ -1,5 +1,45 @@
 # Registro de cambios
 
+## 0.0.26: Mapa táctico de rutas
+
+- **MAPA TÁCTICO DE RUTAS**: Base Central, tres depósitos intermedios (NORTE, ESTE, SUR) y un
+  puesto avanzado por sector, unidos por 17 rutas de doble sentido. Cada ruta tiene:
+  - distancia por carretera;
+  - clase de vía: autovía, carretera o pista, que fija la velocidad y el desgaste del firme;
+  - riesgo base por tránsito.
+
+  La ruta más corta a cada puesto coincide con la distancia del sector, y el catálogo rechaza
+  cualquier red que la contradiga.
+- **CENTRO DE CONTROL DE RUTAS**: se constituye con la paletización de cargas. Cada ruta está
+  ABIERTA, con FIRME DAÑADO (circulación al 60 % y más expuesta) o BLOQUEADA, y el mando puede
+  además cerrarla al tráfico.
+  - Avistamientos: suben la actividad hostil, que remite en unas 6 h. Se avisa cuando pasa de
+    la mitad.
+  - Bloqueos: vehículos abandonados, concentraciones de infectados, derrumbes. Los despejan los
+    zapadores en 3–9 h.
+  - Daños del firme: los repara la cuadrilla de vías en 8–20 h.
+
+  Las incidencias son más frecuentes en rutas de riesgo alto, cerca de sectores con más
+  amenaza y de noche.
+- **Riesgo e itinerarios**: el riesgo de una ruta sube con la amenaza del sector, la
+  oscuridad (×1,7 de noche) y la actividad hostil. Para cada sector se elige el itinerario según
+  el criterio del mando, que se cambia desde el mapa:
+  - RÁPIDA: el menor tiempo;
+  - SEGURA: el menor riesgo acumulado;
+  - EQUILIBRADA: pondera las dos cosas.
+- **Zapadores**: una sección despeja un bloqueo a la vez, empezando por el más antiguo. El mando
+  puede ordenar que despeje otro antes.
+- **Aislamiento**: si un sector se queda sin ruta terrestre desde Base Central, aviso inmediato.
+  Cuando vuelve a haber ruta, aviso de restablecimiento con el itinerario.
+- **PARTE DE RUTAS** cada 6 h: rutas abiertas, degradadas, bloqueadas y cerradas; incidencias
+  del periodo; sector más expuesto y sectores sin ruta.
+- **Interfaz** (pestaña LOGÍSTICA):
+  - plano con las rutas coloreadas por riesgo (trazo grueso para los itinerarios en uso,
+    discontinuo para firme dañado, bloqueo o cierre) y los nodos por indicativo;
+  - itinerario a cada sector con distancia, tiempo para el CAMIÓN 6X6, riesgo y desvío;
+  - lista de rutas con CERRAR / REABRIR y PRIORIZAR DESPEJE;
+  - línea de rutas en el tablero del Puesto de Mando.
+
 ## 0.0.25: Cierre de la fase 2: dirección de producción
 
 - **DIRECCIÓN DE PRODUCCIÓN**: el Alto Mando la constituye a los 25 000 cartuchos. El mando le

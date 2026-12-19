@@ -53,6 +53,9 @@ namespace Retaguardia.Presentation
 
         public DockModel Dock { get; } = new DockModel();
 
+        /// <summary>Mapa táctico de rutas del perímetro (0.0.26).</summary>
+        public RouteMapModel Routes { get; } = new RouteMapModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -103,6 +106,7 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Logistics:
                     Dock.Refresh(game);
+                    Routes.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:
