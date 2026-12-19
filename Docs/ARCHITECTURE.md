@@ -116,6 +116,11 @@ Reglas:
   el muelle, avanza tramo a tramo por el itinerario del `RoutePlanner` con reitinerado y
   detención por corte, quema gasóleo por unidad según carga y firme, despaletiza en el puesto
   y regresa con los palés vacíos. Las unidades se reservan y liberan con la API de `FleetState`.
+- Capacidad y peso de carga (0.0.29): embalajes de convoy en `cargo.json` (palé, cajas sueltas,
+  repuestos, gasóleo a granel o en bidones); `ConvoyPlanner.Allocate` reparte cualquier carga
+  mixta por vehículo respetando carga útil, posiciones (un artículo por posición) y tara, con el
+  motivo exacto si no cabe; manifiesto de carga guardado en `ConvoyState` y orden de manifiesto
+  que compone el menor convoy de la flota lista que lo lleva.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -226,7 +231,8 @@ Reglas:
   (0.0.27: plazas, naves, surtidor, repostaje, capacidad lista, unidades, altas en cola con
   alta estimada y tipos con su motivo de bloqueo), `ConvoyModel` (0.0.28: puestos con itinerario,
   depósito y motivo de bloqueo del despacho, composición de la próxima orden rápida y convoyes con
-  fase, llegada estimada y avance),
+  fase, llegada estimada y avance; 0.0.29: editor del manifiesto, encaje en la flota y reparto por
+  vehículo),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

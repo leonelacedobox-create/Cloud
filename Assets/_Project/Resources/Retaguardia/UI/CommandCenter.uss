@@ -3418,3 +3418,135 @@
     font-size: 10px;
     color: var(--c-dim);
 }
+
+/* 0.0.29 · Manifiesto de carga mixta */
+.manifest {
+    margin: 4px 0 2px 0;
+}
+
+.manifest__head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.manifest__text {
+    flex-grow: 1;
+    font-size: 11px;
+    white-space: normal;
+}
+
+.manifest__row {
+    flex-direction: row;
+    align-items: center;
+    padding: 1px 6px;
+    margin-bottom: 1px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.manifest__row--on {
+    border-color: var(--c-green);
+}
+
+.manifest__row--short {
+    border-color: var(--c-amber);
+}
+
+.manifest__name {
+    width: 200px;
+    flex-shrink: 0;
+    font-size: 10px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.manifest__amount {
+    flex-grow: 1;
+    font-size: 10px;
+}
+
+.manifest__row--short .manifest__amount {
+    color: var(--c-amber);
+}
+
+.manifest__stock {
+    width: 110px;
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.manifest__button {
+    min-width: 32px;
+    margin-left: 3px;
+    font-size: 10px;
+}
+
+.manifest__fit {
+    font-size: 11px;
+    white-space: normal;
+    margin: 3px 0 2px 0;
+}
+
+.manifest__fit--ready {
+    color: var(--c-green);
+}
+
+.manifest__fit--alert {
+    color: var(--c-amber);
+}
+
+.manifest__unit {
+    padding: 2px 6px;
+    margin-bottom: 1px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line-bright);
+}
+
+.manifest__unit--tanker {
+    border-color: var(--c-dim);
+}
+
+.manifest__unit--full {
+    border-color: var(--c-green);
+}
+
+.manifest__unit-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.manifest__unit-title {
+    width: 260px;
+    flex-shrink: 0;
+    font-size: 10px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.manifest__unit-fill {
+    flex-grow: 1;
+    font-size: 10px;
+}
+
+.manifest__bar {
+    height: 3px;
+    margin: 1px 0;
+    background-color: var(--c-bg);
+}
+
+.manifest__bar-mass {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.manifest__bar-positions {
+    height: 100%;
+    background-color: var(--c-line-bright);
+}
+
+.manifest__unit-load {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}

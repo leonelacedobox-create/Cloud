@@ -130,6 +130,15 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Litros entregados en el puesto.</summary>
         public double DeliveredFuel { get; internal set; }
 
+        /// <summary>Lotes de repuestos entregados en el puesto avanzado.</summary>
+        public double DeliveredParts { get; internal set; }
+
+        /// <summary>Tara de los embalajes (bidones) que viaja con el convoy y vuelve vacía.</summary>
+        public double TareKg { get; internal set; }
+
+        /// <summary>Posiciones de carga ocupadas a la salida.</summary>
+        public int Positions { get; internal set; }
+
         /// <summary>Destino de la fase en curso: el puesto a la ida, Base Central a la vuelta.</summary>
         public RouteNodeDefinition Destination(RouteNodeDefinition baseNode) => Phase == ConvoyPhase.Return ? baseNode : Outpost;
 
@@ -196,6 +205,9 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Capacidad de los depósitos de puesto: múltiplo de la de catálogo para combustible.</summary>
         public const double OutpostFuelFactor = 10;
 
+        /// <summary>Capacidad de los depósitos de puesto para repuestos (0.0.29): talleres y fortificaciones del frente.</summary>
+        public const double OutpostPartsFactor = 4;
+
         /// <summary>Convoyes simultáneos como máximo.</summary>
         public const int MaxConvoys = 12;
 
@@ -208,6 +220,12 @@ namespace Retaguardia.Logistics.Convoys
         public const double MaxLiters = 7000;
 
         public const double LitersStep = 500;
+
+        /// <summary>Líneas máximas del manifiesto de carga.</summary>
+        public const int MaxManifestLines = 8;
+
+        /// <summary>Cantidad máxima por línea del manifiesto.</summary>
+        public const double MaxManifestAmount = 100000;
 
         private readonly List<Convoy> _convoys = new List<Convoy>();
         private readonly Stockpile[] _depots;
@@ -225,7 +243,8 @@ namespace Retaguardia.Logistics.Convoys
                 for (int i = 0; i < catalog.Items.Count; i++)
                 {
                     ItemDefinition def = catalog.Items[i];
-                    double factor = def.Category == ItemCategory.Supply ? OutpostSupplyFactor : def.StorageClass == StorageClass.Fuel ? OutpostFuelFactor : 1;
+                    double factor = def.Category == ItemCategory.Supply ? OutpostSupplyFactor : def.StorageClass == StorageClass.Fuel ? OutpostFuelFactor
+                        : def.Category == ItemCategory.Parts ? OutpostPartsFactor : 1;
                     depot.SetCapacity(new ItemId(i), def.BaseCapacity * factor);
                 }
 
@@ -261,6 +280,47 @@ namespace Retaguardia.Logistics.Convoys
         public double TotalLiters { get; internal set; }
 
         public double TotalPallets { get; internal set; }
+
+        public double TotalParts { get; internal set; }
+
+        /// <summary>Masa entregada en los puestos avanzados (kg).</summary>
+        public double TotalKg { get; internal set; }
+
+        /// <summary>
+        /// Manifiesto de carga del mando (0.0.29): plantilla de carga mixta por artículo que despacha
+        /// la orden de manifiesto con los vehículos listos que hagan falta.
+        /// </summary>
+        public List<ConvoyLoad> Manifest { get; } = new List<ConvoyLoad>();
+
+        /// <summary>Cantidad de un artículo en el manifiesto.</summary>
+        public double ManifestAmount(ItemId item)
+        {
+            for (int i = 0; i < Manifest.Count; i++)
+            {
+                if (Manifest[i].Item.Index == item.Index) return Manifest[i].Amount;
+            }
+
+            return 0;
+        }
+
+        /// <summary>Fija la cantidad de un artículo (0 retira la línea). Devuelve false si no hay hueco para una línea nueva.</summary>
+        internal bool SetManifest(ItemId item, double amount)
+        {
+            for (int i = 0; i < Manifest.Count; i++)
+            {
+                if (Manifest[i].Item.Index != item.Index) continue;
+                if (amount <= 0) Manifest.RemoveAt(i);
+                else Manifest[i] = new ConvoyLoad(item, amount);
+                Touch();
+                return true;
+            }
+
+            if (amount <= 0) return true;
+            if (Manifest.Count >= MaxManifestLines) return false;
+            Manifest.Add(new ConvoyLoad(item, amount));
+            Touch();
+            return true;
+        }
 
         /// <summary>Se incrementa con cada despacho, llegada o regreso.</summary>
         public int Revision { get; private set; }
@@ -357,8 +417,11 @@ namespace Retaguardia.Logistics.Convoys
             root.Set("boxes", TotalBoxes);
             root.Set("litersDelivered", TotalLiters);
             root.Set("palletsDelivered", TotalPallets);
-            var list = new JsonArray();
+            root.Set("partsDelivered", TotalParts);
+            root.Set("kgDelivered", TotalKg);
             ItemCatalog items = Catalog.Items;
+            root.Set("manifest", Loads(items, Manifest));
+            var list = new JsonArray();
             for (int i = 0; i < _convoys.Count; i++)
             {
                 Convoy c = _convoys[i];
@@ -392,6 +455,9 @@ namespace Retaguardia.Logistics.Convoys
                 o.Set("arrived", c.Arrived);
                 o.Set("deliveredBoxes", c.DeliveredBoxes);
                 o.Set("deliveredFuel", c.DeliveredFuel);
+                o.Set("deliveredParts", c.DeliveredParts);
+                o.Set("tare", c.TareKg);
+                o.Set("positions", c.Positions);
                 o.Set("palletCount", c.Pallets);
                 o.Set("literCount", c.Liters);
                 o.Set("mass", c.MassKg);
@@ -422,6 +488,21 @@ namespace Retaguardia.Logistics.Convoys
             TotalBoxes = Math.Max(0, Finite(state.GetDouble("boxes", 0), 0));
             TotalLiters = Math.Max(0, Finite(state.GetDouble("litersDelivered", 0), 0));
             TotalPallets = Math.Max(0, Finite(state.GetDouble("palletsDelivered", 0), 0));
+            TotalParts = Math.Max(0, Finite(state.GetDouble("partsDelivered", 0), 0));
+            TotalKg = Math.Max(0, Finite(state.GetDouble("kgDelivered", 0), 0));
+            Manifest.Clear();
+            var manifest = new List<ConvoyLoad>();
+            ReadLoads(state.GetArray("manifest", true), manifest, context);
+            for (int i = 0; i < manifest.Count; i++)
+            {
+                if (Catalog.CargoOf(manifest[i].Item) == null)
+                {
+                    context.Warn("LÍNEA DE MANIFIESTO SIN EMBALAJE DE CONVOY DESCARTADA: " + Catalog.Items[manifest[i].Item].Name);
+                    continue;
+                }
+
+                if (Manifest.Count < MaxManifestLines && ManifestAmount(manifest[i].Item) <= 0) Manifest.Add(new ConvoyLoad(manifest[i].Item, Math.Min(MaxManifestAmount, manifest[i].Amount)));
+            }
             _convoys.Clear();
             RouteNetworkState network;
             context.Simulation.Services.TryGet(out network);
@@ -481,6 +562,9 @@ namespace Retaguardia.Logistics.Convoys
                 c.Arrived = Math.Max(-1, Math.Min(Minute, o.GetLong("arrived", -1)));
                 c.DeliveredBoxes = Math.Max(0, Finite(o.GetDouble("deliveredBoxes", 0), 0));
                 c.DeliveredFuel = Math.Max(0, Finite(o.GetDouble("deliveredFuel", 0), 0));
+                c.DeliveredParts = Math.Max(0, Finite(o.GetDouble("deliveredParts", 0), 0));
+                c.TareKg = Math.Max(0, Finite(o.GetDouble("tare", 0), 0));
+                c.Positions = Math.Max(0, o.GetInt("positions", 0));
                 c.Pallets = Math.Max(0, Finite(o.GetDouble("palletCount", 0), 0));
                 c.Liters = Math.Max(0, Finite(o.GetDouble("literCount", 0), 0));
                 c.MassKg = Math.Max(0, Finite(o.GetDouble("mass", 0), 0));
@@ -531,7 +615,9 @@ namespace Retaguardia.Logistics.Convoys
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(Minute).Add(NextNumber).Add(PalletsPerConvoy).Add(LitersPerTanker).Add(TotalDispatched).Add(TotalCompleted)
-                .Add(TotalKm).Add(TotalFuel).Add(TotalBoxes).Add(TotalLiters).Add(TotalPallets).Add(_convoys.Count);
+                .Add(TotalKm).Add(TotalFuel).Add(TotalBoxes).Add(TotalLiters).Add(TotalPallets).Add(TotalParts).Add(TotalKg).Add(Manifest.Count);
+            for (int i = 0; i < Manifest.Count; i++) hasher.Add(Manifest[i].Item.Index).Add(Manifest[i].Amount);
+            hasher.Add(_convoys.Count);
             for (int i = 0; i < _convoys.Count; i++)
             {
                 Convoy c = _convoys[i];
@@ -545,7 +631,7 @@ namespace Retaguardia.Logistics.Convoys
                     .Add(c.Leg != null ? c.Leg.Definition.Id : string.Empty).Add(c.LegKm).Add(c.Path.Count);
                 for (int k = 0; k < c.Path.Count; k++) hasher.Add(c.Path[k].Definition.Index);
                 hasher.Add((int)c.Halt).Add(c.Towing).Add(c.Km).Add(c.OutboundKm).Add(c.Fuel).Add(c.Dispatched).Add(c.Arrived).Add(c.DeliveredBoxes)
-                    .Add(c.DeliveredFuel).Add(c.Pallets).Add(c.Liters).Add(c.MassKg).Add(c.HandlingMinutes);
+                    .Add(c.DeliveredFuel).Add(c.Pallets).Add(c.Liters).Add(c.MassKg).Add(c.HandlingMinutes).Add(c.DeliveredParts).Add(c.TareKg).Add(c.Positions);
             }
         }
 

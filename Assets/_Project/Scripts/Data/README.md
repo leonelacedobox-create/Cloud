@@ -48,6 +48,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   tipo, obligatoria si y solo si `availableAtStart` es falso; la dotación solo admite tipos
   disponibles desde el inicio). Nuevas estadísticas `fleet.capacity`, `fleet.bays` y
   `fleet.pump`.
+- Desde 0.0.29 `cargo.json` (`CargoDefinition`, prefijo `crg.`) define los embalajes de
+  convoy por artículo (`item`) o por categoría (`category`), nunca ambos: unidades por posición,
+  minutos por unidad, tara por unidad, paso de las órdenes, `liquid` (admite cisterna a granel) y
+  unidad de los textos de mando (`unit`, `unitOne`). El cargador exige una regla por artículo y
+  por categoría, categorías con artículos, carga líquida solo por artículo de parque de
+  combustibles o líquido, y posiciones y paso enteros en las cargas por unidades.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

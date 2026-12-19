@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -280,70 +281,101 @@ namespace Retaguardia.Logistics.Convoys
         private void Deliver(Convoy c)
         {
             Stockpile depot = _state.Depot(c.Sector);
-            ItemCatalog items = _economy.Catalog;
+            GameCatalog catalog = _state.Catalog;
+            ItemCatalog items = catalog.Items;
             c.Backload.Clear();
             double boxes = 0;
+            double palletBoxes = 0;
             double pallets = 0;
             double liters = 0;
-            double returnedLoaded = 0;
+            double parts = 0;
             var returned = new StringBuilder();
+            var other = new StringBuilder();
             for (int i = 0; i < c.Cargo.Count; i++)
             {
                 ConvoyLoad line = c.Cargo[i];
-                if (_fleet.HasFuelItem && line.Item.Index == _fleet.FuelItem.Index)
-                {
-                    double accepted = depot != null ? depot.Add(line.Item, line.Amount) : 0;
-                    liters += accepted;
-                    AddLoad(c.Backload, line.Item, line.Amount - accepted);
-                    if (line.Amount - accepted > 1e-6) Append(returned, FleetSystem.L(line.Amount - accepted) + " L DE " + items[line.Item].Name);
-                    continue;
-                }
-
                 PalletRule rule = ConvoyPlanner.RuleOf(_dock, line.Item);
-                if (rule == null || depot == null || rule.BoxesPerPallet <= 0)
+                if (rule != null && depot != null && rule.BoxesPerPallet > 0)
                 {
-                    AddLoad(c.Backload, line.Item, line.Amount);
-                    returnedLoaded += line.Amount;
-                    Append(returned, Count(line.Amount) + " × " + items[line.Item].Name);
+                    double room = Math.Max(0, depot.Capacity(rule.Box) - depot.Get(rule.Box));
+                    double unload = Math.Min(line.Amount, Math.Floor(room / rule.BoxesPerPallet + 1e-9));
+                    if (unload > 0)
+                    {
+                        double added = depot.Add(rule.Box, unload * rule.BoxesPerPallet);
+                        boxes += added;
+                        palletBoxes += added;
+                        pallets += unload;
+                        if (_dock.HasFrames) AddLoad(c.Backload, _dock.EmptyPallet, unload);
+                    }
+
+                    double back = line.Amount - unload;
+                    if (back > 1e-9)
+                    {
+                        AddLoad(c.Backload, line.Item, back);
+                        Append(returned, ConvoyPlanner.AmountText(catalog, line.Item, back));
+                    }
+
                     continue;
                 }
 
-                double room = Math.Max(0, depot.Capacity(rule.Box) - depot.Get(rule.Box));
-                double unload = Math.Min(line.Amount, Math.Floor(room / rule.BoxesPerPallet + 1e-9));
-                if (unload > 0)
+                CargoDefinition packing = catalog.CargoOf(line.Item);
+                double put = 0;
+                if (depot != null)
                 {
-                    double added = depot.Add(rule.Box, unload * rule.BoxesPerPallet);
-                    boxes += added;
-                    pallets += unload;
-                    if (_dock.HasFrames) AddLoad(c.Backload, _dock.EmptyPallet, unload);
+                    double space = Math.Max(0, depot.Capacity(line.Item) - depot.Get(line.Item));
+                    put = Math.Min(line.Amount, space);
+                    if (packing == null || packing.Discrete) put = Math.Floor(put + 1e-9);
+                    put = put > 0 ? depot.Add(line.Item, put) : 0;
                 }
 
-                double back = line.Amount - unload;
-                if (back > 1e-9)
+                if (put > 1e-9)
                 {
-                    AddLoad(c.Backload, line.Item, back);
-                    returnedLoaded += back;
-                    Append(returned, Count(back) + " × " + items[line.Item].Name);
+                    ItemDefinition def = items[line.Item];
+                    if (packing != null && packing.Liquid) liters += put;
+                    else if (def.Category == ItemCategory.Supply) boxes += put;
+                    else if (def.Category == ItemCategory.Parts) parts += put;
+                    if (packing == null || !packing.Liquid) Append(other, ConvoyPlanner.AmountText(catalog, line.Item, put));
+                }
+
+                if (line.Amount - put > 1e-6)
+                {
+                    AddLoad(c.Backload, line.Item, line.Amount - put);
+                    Append(returned, ConvoyPlanner.AmountText(catalog, line.Item, line.Amount - put));
                 }
             }
 
             c.DeliveredBoxes = boxes;
             c.DeliveredFuel = liters;
+            c.DeliveredParts = parts;
+            double backMass = MassOf(items, c.Backload);
+            double deliveredKg = Math.Max(0, MassOf(items, c.Cargo) - backMass);
             _state.TotalBoxes += boxes;
             _state.TotalLiters += liters;
             _state.TotalPallets += pallets;
+            _state.TotalParts += parts;
+            _state.TotalKg += deliveredKg;
             if (boxes > 0) Context.Counters.Add(LogisticsCounters.DeliveredBoxes, boxes);
             if (liters > 0) Context.Counters.Add(LogisticsCounters.DeliveredFuel, liters);
             if (pallets > 0) Context.Counters.Add(LogisticsCounters.DeliveredPallets, pallets);
-            double backMass = MassOf(items, c.Backload);
-            double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, backMass / c.MassKg)) : 0;
+            if (parts > 0) Context.Counters.Add(LogisticsCounters.DeliveredParts, parts);
+            if (deliveredKg > 0) Context.Counters.Add(LogisticsCounters.DeliveredKg, deliveredKg);
+
+            // Vuelve lo no entregado, los palés vacíos y la tara de los bidones.
+            double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, (backMass + c.TareKg) / c.MassKg)) : 0;
             for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
             _state.Touch();
             var sb = new StringBuilder(c.Label).Append(" DESCARGA EN ").Append(c.Outpost.Name).Append(": ");
             bool any = false;
-            if (boxes > 0)
+            if (palletBoxes > 0)
             {
-                sb.Append(Count(boxes)).Append(" CAJAS (").Append(Count(pallets)).Append(pallets == 1 ? " PALÉ)" : " PALÉS)");
+                sb.Append(Count(palletBoxes)).Append(" CAJAS (").Append(Count(pallets)).Append(pallets == 1 ? " PALÉ)" : " PALÉS)");
+                any = true;
+            }
+
+            if (other.Length > 0)
+            {
+                if (any) sb.Append(", ");
+                sb.Append(other);
                 any = true;
             }
 
@@ -356,7 +388,14 @@ namespace Retaguardia.Logistics.Convoys
 
             if (!any) sb.Append("NADA ENTREGADO");
             double frames = _dock != null && _dock.HasFrames ? Amount(c.Backload, _dock.EmptyPallet) : 0;
-            if (frames > 0) sb.Append(". CARGA DE VUELTA: ").Append(Count(frames)).Append(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+            bool cans = c.TareKg > 1e-9;
+            if (frames > 0 || cans)
+            {
+                sb.Append(". CARGA DE VUELTA: ");
+                if (frames > 0) sb.Append(Count(frames)).Append(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+                if (cans) sb.Append(frames > 0 ? ", " : string.Empty).Append("BIDONES VACÍOS");
+            }
+
             bool full = returned.Length > 0;
             if (full) sb.Append(". DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: ").Append(returned);
             Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb.ToString());
@@ -389,9 +428,11 @@ namespace Retaguardia.Logistics.Convoys
             Context.Counters.Increment(LogisticsCounters.ConvoysCompleted);
             var sb = new StringBuilder(c.Label).Append(" DE REGRESO EN BASE CENTRAL TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched))
                 .Append(": ").Append(Km(c.Km)).Append(" KM, ").Append(FleetSystem.L(c.Fuel)).Append(" L CONSUMIDOS. ENTREGADO EN ").Append(c.Sector.Callsign).Append(": ");
+            int parts0 = sb.Length;
             if (c.DeliveredBoxes > 0) sb.Append(Count(c.DeliveredBoxes)).Append(" CAJAS");
-            if (c.DeliveredFuel > 0) sb.Append(c.DeliveredBoxes > 0 ? ", " : string.Empty).Append(FleetSystem.L(c.DeliveredFuel)).Append(" L");
-            if (c.DeliveredBoxes <= 0 && c.DeliveredFuel <= 0) sb.Append("NADA");
+            if (c.DeliveredParts > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(Count(c.DeliveredParts)).Append(" LOTES DE REPUESTOS");
+            if (c.DeliveredFuel > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(FleetSystem.L(c.DeliveredFuel)).Append(" L");
+            if (sb.Length == parts0) sb.Append("NADA");
             sb.Append(". UNIDADES AL PARQUE PARA REPOSTAJE");
             if (towed > 0) sb.Append(" (").Append(towed).Append(" A REMOLQUE)");
             if (lost.Length > 0) sb.Append(". SIN ESPACIO EN BASE CENTRAL, PERDIDO: ").Append(lost);
@@ -449,12 +490,26 @@ namespace Retaguardia.Logistics.Convoys
             return sb.ToString();
         }
 
-        /// <summary>"12 PALÉS (3.5 T) · 2000 L DE COMBUSTIBLE".</summary>
-        public static string CargoText(ItemCatalog items, Convoy c)
+        /// <summary>"12 PALÉS · 40 CAJAS · 2000 L DE COMBUSTIBLE (8.4 T)": la carga agrupada por embalaje.</summary>
+        public static string CargoText(GameCatalog catalog, Convoy c)
         {
             var sb = new StringBuilder();
-            if (c.Pallets > 0) sb.Append(Count(c.Pallets)).Append(c.Pallets == 1 ? " PALÉ" : " PALÉS");
-            if (c.Liters > 0) sb.Append(sb.Length > 0 ? " · " : string.Empty).Append(FleetSystem.L(c.Liters)).Append(" L DE COMBUSTIBLE");
+            if (catalog != null)
+            {
+                foreach (CargoDefinition rule in catalog.Cargo)
+                {
+                    double n = 0;
+                    for (int i = 0; i < c.Cargo.Count; i++)
+                    {
+                        if (catalog.CargoOf(c.Cargo[i].Item) == rule) n += c.Cargo[i].Amount;
+                    }
+
+                    if (n <= 1e-9) continue;
+                    if (sb.Length > 0) sb.Append(" · ");
+                    sb.Append(Count(n)).Append(' ').Append(rule.UnitFor(n));
+                }
+            }
+
             if (sb.Length == 0) sb.Append("SIN CARGA");
             sb.Append(" (").Append(FleetSystem.Tonnes(c.MassKg)).Append(')');
             return sb.ToString();

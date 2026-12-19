@@ -31,7 +31,8 @@ namespace Retaguardia.Data
             DefinitionTable<PlantDefinition> plants = null,
             DefinitionTable<MotorPoolDutyDefinition> motorPool = null,
             DefinitionTable<RouteNodeDefinition> routeNodes = null,
-            DefinitionTable<RouteDefinition> routes = null)
+            DefinitionTable<RouteDefinition> routes = null,
+            DefinitionTable<CargoDefinition> cargo = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -47,13 +48,29 @@ namespace Retaguardia.Data
             MotorPool = motorPool ?? DefinitionTable<MotorPoolDutyDefinition>.Empty("Servicio de flota");
             RouteNodes = routeNodes ?? DefinitionTable<RouteNodeDefinition>.Empty("Nodo de ruta");
             Routes = routes ?? DefinitionTable<RouteDefinition>.Empty("Ruta");
+            Cargo = cargo ?? DefinitionTable<CargoDefinition>.Empty("Embalaje de carga");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
                 _caliberByBox[caliber.BoxItem.Index] = caliber;
                 _caliberByRound[caliber.RoundItem.Index] = caliber;
             }
+
+            _cargoByItem = new CargoDefinition[Items.Count];
+            for (int i = 0; i < Items.Count; i++)
+            {
+                ItemDefinition item = Items[i];
+                ItemId id = new ItemId(i);
+                foreach (CargoDefinition rule in Cargo)
+                {
+                    if (!rule.Matches(id, item)) continue;
+                    // La regla de artículo prevalece sobre la de categoría.
+                    if (_cargoByItem[i] == null || (rule.HasItem && !_cargoByItem[i].HasItem)) _cargoByItem[i] = rule;
+                }
+            }
         }
+
+        private readonly CargoDefinition[] _cargoByItem;
 
         public ItemCatalog Items { get; }
 
@@ -89,6 +106,15 @@ namespace Retaguardia.Data
 
         /// <summary>Rutas (tramos de doble sentido) del mapa táctico (0.0.26).</summary>
         public DefinitionTable<RouteDefinition> Routes { get; }
+
+        /// <summary>Embalajes de carga de convoy: posiciones, masa con tara y minutos por unidad (0.0.29).</summary>
+        public DefinitionTable<CargoDefinition> Cargo { get; }
+
+        /// <summary>Embalaje con que viaja el artículo en convoy (null: no se transporta).</summary>
+        public CargoDefinition CargoOf(ItemId item)
+        {
+            return item.Index >= 0 && item.Index < _cargoByItem.Length ? _cargoByItem[item.Index] : null;
+        }
 
         /// <summary>Nodo de Base Central (null si el catálogo no tiene red de rutas).</summary>
         public RouteNodeDefinition BaseNode
@@ -160,7 +186,8 @@ namespace Retaguardia.Data
                 .Append(Plants.Count).Append(" PLANTAS, ")
                 .Append(MotorPool.Count).Append(" SERVICIOS DE FLOTA, ")
                 .Append(RouteNodes.Count).Append(" NODOS DE RUTA, ")
-                .Append(Routes.Count).Append(" RUTAS");
+                .Append(Routes.Count).Append(" RUTAS, ")
+                .Append(Cargo.Count).Append(" EMBALAJES DE CARGA");
             return sb.ToString();
         }
     }

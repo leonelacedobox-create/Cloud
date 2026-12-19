@@ -54,6 +54,12 @@ namespace Retaguardia.Logistics.Convoys
         NoChange = 11,
 
         Done = 12,
+
+        /// <summary>Artículo sin embalaje de convoy (0.0.29).</summary>
+        NotCargo = 13,
+
+        /// <summary>Manifiesto sin líneas libres.</summary>
+        ManifestFull = 14,
     }
 
     /// <summary>Texto de mando de los resultados de las órdenes de convoy.</summary>
@@ -75,6 +81,8 @@ namespace Retaguardia.Logistics.Convoys
                 case ConvoyOrderResult.TooMany: return "DEMASIADOS CONVOYES EN MARCHA";
                 case ConvoyOrderResult.NoChange: return "SIN CAMBIOS";
                 case ConvoyOrderResult.Done: return "CUMPLIDA";
+                case ConvoyOrderResult.NotCargo: return "ARTÍCULO NO TRANSPORTABLE EN CONVOY";
+                case ConvoyOrderResult.ManifestFull: return "MANIFIESTO COMPLETO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -108,6 +116,9 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Número del convoy despachado (0 si se rechazó).</summary>
         public int Number { get; private set; }
+
+        /// <summary>Motivo detallado si la carga no cabe ("CARGA ÚTIL AGOTADA: NO CABEN 800 L DE COMBUSTIBLE").</summary>
+        public string Detail { get; private set; } = string.Empty;
 
         public void Execute(SimulationContext context, in TickContext tick)
         {
@@ -152,6 +163,12 @@ namespace Retaguardia.Logistics.Convoys
                 double amount = _cargo[i].Amount;
                 if (double.IsNaN(amount) || double.IsInfinity(amount) || amount < 0) return ConvoyOrderResult.Invalid;
                 if (amount <= 0) continue;
+                if (state.Catalog.CargoOf(item) == null)
+                {
+                    Detail = "SIN EMBALAJE DE CONVOY: " + items[item].Name;
+                    return ConvoyOrderResult.NotCargo;
+                }
+
                 bool merged = false;
                 for (int k = 0; k < loads.Count; k++)
                 {
@@ -170,10 +187,12 @@ namespace Retaguardia.Logistics.Convoys
                 if (!stock.Has(loads[i].Item, loads[i].Amount)) return ConvoyOrderResult.NoStock;
             }
 
-            DockState dock;
-            context.Services.TryGet(out dock);
-            LoadPlan plan = ConvoyPlanner.Allocate(items, dock, units, loads, fleet.FuelItem, fleet.HasFuelItem);
-            if (!plan.Fits) return ConvoyOrderResult.NoLift;
+            LoadPlan plan = ConvoyPlanner.Allocate(state.Catalog, units, loads);
+            if (!plan.Fits)
+            {
+                Detail = ConvoyPlanner.ShortfallText(state.Catalog, plan, loads);
+                return plan.Shortfall == CargoShortfall.NotCargo ? ConvoyOrderResult.NotCargo : plan.Shortfall == CargoShortfall.Fractional ? ConvoyOrderResult.Invalid : ConvoyOrderResult.NoLift;
+            }
             double speed = double.PositiveInfinity;
             for (int i = 0; i < units.Count; i++) speed = Math.Min(speed, units[i].Definition.SpeedKmh);
             RoutePlan route = RoutePlanner.Plan(network, network.Base, outpost, speed);
@@ -198,6 +217,8 @@ namespace Retaguardia.Logistics.Convoys
             convoy.Pallets = plan.Pallets;
             convoy.Liters = plan.Liters;
             convoy.MassKg = plan.MassKg;
+            convoy.TareKg = plan.TareKg;
+            convoy.Positions = plan.Positions;
             convoy.SpeedKmh = speed;
             convoy.HandlingMinutes = Math.Max(ConvoyState.MinHandlingMinutes, plan.HandlingMinutes);
             convoy.Phase = ConvoyPhase.Loading;
@@ -207,7 +228,7 @@ namespace Retaguardia.Logistics.Convoys
             Number = convoy.Number;
             context.Counters.Increment(LogisticsCounters.ConvoysDispatched);
             context.Log.Routine(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " EN FORMACIÓN PARA " + sector.Name + " (" + sector.Callsign + "): "
-                + ConvoySystem.UnitsText(fleet, convoy) + " · " + ConvoySystem.CargoText(items, convoy) + " · SALIDA EN " + FleetSystem.Hours(convoy.PhaseMinutes)
+                + ConvoySystem.UnitsText(fleet, convoy) + " · " + ConvoySystem.CargoText(state.Catalog, convoy) + " · SALIDA EN " + FleetSystem.Hours(convoy.PhaseMinutes)
                 + " POR " + route.Path + ", " + route.DistanceKm.ToString("0", CultureInfo.InvariantCulture) + " KM");
             return ConvoyOrderResult.Done;
         }
@@ -301,7 +322,7 @@ namespace Retaguardia.Logistics.Convoys
 
                 DockState dock;
                 context.Services.TryGet(out dock);
-                if (ConvoyPlanner.ComposePallets(fleet, stock, dock, state.PalletsPerConvoy, serials, cargo) <= 0)
+                if (ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, serials, cargo) <= 0)
                 {
                     Result = ConvoyOrderResult.NoStock;
                     return;
@@ -366,6 +387,165 @@ namespace Retaguardia.Logistics.Convoys
             state.LitersPerTanker = liters;
             state.Touch();
             Result = ConvoyOrderResult.Done;
+        }
+    }
+
+    /// <summary>
+    /// Fija la cantidad de un artículo en el manifiesto de carga (0 retira la línea). Solo artículos
+    /// con embalaje de convoy; las unidades enteras se redondean y el máximo por línea es
+    /// <see cref="ConvoyState.MaxManifestAmount"/>.
+    /// </summary>
+    public sealed class SetManifestLineCommand : ISimCommand
+    {
+        public SetManifestLineCommand(string item, double amount)
+        {
+            Item = item;
+            Amount = amount;
+        }
+
+        public string Item { get; }
+
+        public double Amount { get; }
+
+        public string Name => "LÍNEA DE MANIFIESTO";
+
+        public ConvoyOrderResult Result { get; private set; }
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ConvoyState state;
+            ItemId item;
+            if (!context.Services.TryGet(out state) || string.IsNullOrEmpty(Item) || !state.Catalog.Items.TryGet(Item, out item)
+                || double.IsNaN(Amount) || double.IsInfinity(Amount) || Amount < 0)
+            {
+                Result = ConvoyOrderResult.Invalid;
+                return;
+            }
+
+            CargoDefinition rule = state.Catalog.CargoOf(item);
+            if (rule == null)
+            {
+                Result = ConvoyOrderResult.NotCargo;
+                return;
+            }
+
+            double amount = Math.Min(ConvoyState.MaxManifestAmount, rule.Discrete ? Math.Round(Amount) : Math.Round(Amount * 10) / 10);
+            if (Math.Abs(amount - state.ManifestAmount(item)) < 1e-9)
+            {
+                Result = ConvoyOrderResult.NoChange;
+                return;
+            }
+
+            Result = state.SetManifest(item, amount) ? ConvoyOrderResult.Done : ConvoyOrderResult.ManifestFull;
+        }
+    }
+
+    /// <summary>Vacía el manifiesto de carga.</summary>
+    public sealed class ClearManifestCommand : ISimCommand
+    {
+        public string Name => "MANIFIESTO EN BLANCO";
+
+        public ConvoyOrderResult Result { get; private set; }
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ConvoyState state;
+            if (!context.Services.TryGet(out state))
+            {
+                Result = ConvoyOrderResult.Invalid;
+                return;
+            }
+
+            if (state.Manifest.Count == 0)
+            {
+                Result = ConvoyOrderResult.NoChange;
+                return;
+            }
+
+            state.Manifest.Clear();
+            state.Touch();
+            Result = ConvoyOrderResult.Done;
+        }
+    }
+
+    /// <summary>
+    /// Despacha el manifiesto de carga al puesto avanzado de un sector: exige existencias de todas
+    /// las líneas, compone los vehículos listos que hagan falta (cisternas para el líquido y de
+    /// carga general de más a menos posiciones, sin sobrantes) y despacha el convoy.
+    /// </summary>
+    public sealed class ManifestConvoyCommand : ISimCommand
+    {
+        public ManifestConvoyCommand(string sectorId)
+        {
+            SectorId = sectorId;
+        }
+
+        public string SectorId { get; }
+
+        public string Name => "DESPACHO DE MANIFIESTO";
+
+        public ConvoyOrderResult Result { get; private set; }
+
+        public int Number { get; private set; }
+
+        public string Detail { get; private set; } = string.Empty;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ConvoyState state;
+            FleetState fleet;
+            EconomyState economy;
+            if (!context.Services.TryGet(out state) || !context.Services.TryGet(out fleet) || !context.Services.TryGet(out economy))
+            {
+                Result = ConvoyOrderResult.Invalid;
+                return;
+            }
+
+            if (!ConvoySystem.IsUnlocked(context, fleet))
+            {
+                Result = ConvoyOrderResult.Locked;
+                return;
+            }
+
+            if (state.Manifest.Count == 0)
+            {
+                Result = ConvoyOrderResult.NoCargo;
+                return;
+            }
+
+            Stockpile stock = economy.Base;
+            for (int i = 0; i < state.Manifest.Count; i++)
+            {
+                if (stock.Has(state.Manifest[i].Item, state.Manifest[i].Amount)) continue;
+                Detail = "FALTAN " + ConvoyPlanner.AmountText(state.Catalog, state.Manifest[i].Item, state.Manifest[i].Amount - stock.Get(state.Manifest[i].Item));
+                Result = ConvoyOrderResult.NoStock;
+                return;
+            }
+
+            var units = new List<FleetUnit>();
+            LoadPlan plan = ConvoyPlanner.ComposeManifest(state.Catalog, fleet, state.Manifest, units);
+            if (plan == null)
+            {
+                Result = ConvoyOrderResult.NoUnits;
+                return;
+            }
+
+            if (!plan.Fits)
+            {
+                Detail = ConvoyPlanner.ShortfallText(state.Catalog, plan, state.Manifest);
+                Result = plan.Shortfall == CargoShortfall.NotCargo ? ConvoyOrderResult.NotCargo : ConvoyOrderResult.NoLift;
+                return;
+            }
+
+            var serials = new int[units.Count];
+            for (int i = 0; i < units.Count; i++) serials[i] = units[i].Serial;
+            var lines = new (string, double)[state.Manifest.Count];
+            for (int i = 0; i < lines.Length; i++) lines[i] = (economy.Catalog.KeyOf(state.Manifest[i].Item), state.Manifest[i].Amount);
+            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines);
+            dispatch.Execute(context, tick);
+            Result = dispatch.Result;
+            Number = dispatch.Number;
+            Detail = dispatch.Detail;
         }
     }
 }

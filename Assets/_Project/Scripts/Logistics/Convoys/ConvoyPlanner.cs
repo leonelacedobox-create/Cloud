@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -8,24 +9,59 @@ using Retaguardia.Logistics.Fleet;
 
 namespace Retaguardia.Logistics.Convoys
 {
-    /// <summary>Reparto de la carga de un convoy entre sus vehículos.</summary>
+    /// <summary>Motivo por el que una carga no cabe en los vehículos del convoy.</summary>
+    public enum CargoShortfall
+    {
+        None = 0,
+
+        /// <summary>El artículo no tiene embalaje de convoy.</summary>
+        NotCargo = 1,
+
+        /// <summary>Cantidad fraccionaria de un artículo por unidades enteras.</summary>
+        Fractional = 2,
+
+        /// <summary>Ningún vehículo del convoy admite el artículo.</summary>
+        NoVehicle = 3,
+
+        /// <summary>Carga útil agotada.</summary>
+        Weight = 4,
+
+        /// <summary>Posiciones de carga agotadas.</summary>
+        Positions = 5,
+    }
+
+    /// <summary>Reparto de la carga de un convoy entre sus vehículos (por vehículo y línea de carga).</summary>
     public sealed class LoadPlan
     {
-        internal LoadPlan(int units)
+        private readonly double[] _amounts;
+
+        internal LoadPlan(int units, int lines)
         {
+            Units = units;
+            Lines = lines;
+            _amounts = new double[units * Math.Max(1, lines)];
             LoadKg = new double[units];
-            PalletsOn = new int[units];
+            PositionsOn = new int[units];
             LitersOn = new double[units];
+            HandlingOn = new double[units];
+            ShortLine = -1;
         }
 
-        /// <summary>Masa cargada por vehículo.</summary>
+        public int Units { get; }
+
+        public int Lines { get; }
+
+        /// <summary>Masa cargada por vehículo (con la tara de los embalajes).</summary>
         public double[] LoadKg { get; }
 
-        /// <summary>Palés por vehículo.</summary>
-        public int[] PalletsOn { get; }
+        /// <summary>Posiciones de carga ocupadas por vehículo (las cisternas no usan posiciones).</summary>
+        public int[] PositionsOn { get; }
 
-        /// <summary>Litros por cisterna.</summary>
+        /// <summary>Litros a granel por cisterna.</summary>
         public double[] LitersOn { get; }
+
+        /// <summary>Minutos de carga (o descarga) por vehículo.</summary>
+        public double[] HandlingOn { get; }
 
         public bool Fits { get; internal set; }
 
@@ -35,26 +71,51 @@ namespace Retaguardia.Logistics.Convoys
 
         public double MassKg { get; internal set; }
 
-        /// <summary>Minutos de carga (o descarga) del vehículo más cargado: cargan en paralelo.</summary>
+        /// <summary>Tara de los embalajes (bidones) que vuelve con el convoy.</summary>
+        public double TareKg { get; internal set; }
+
+        public int Positions { get; internal set; }
+
+        public CargoShortfall Shortfall { get; internal set; }
+
+        /// <summary>Línea de carga que no cupo (−1 si cabe todo).</summary>
+        public int ShortLine { get; internal set; }
+
+        /// <summary>Cantidad de la línea que no cupo.</summary>
+        public double ShortAmount { get; internal set; }
+
+        /// <summary>Cantidad de la línea <paramref name="line"/> en el vehículo <paramref name="unit"/>.</summary>
+        public double AmountOn(int unit, int line) => _amounts[unit * Lines + line];
+
+        internal void AddAmount(int unit, int line, double amount) => _amounts[unit * Lines + line] += amount;
+
+        /// <summary>Minutos de carga (o descarga) del vehículo más lento: cargan en paralelo.</summary>
         public double HandlingMinutes
         {
             get
             {
                 double max = 0;
-                for (int i = 0; i < PalletsOn.Length; i++)
-                {
-                    max = Math.Max(max, Math.Max(PalletsOn[i] * ConvoyState.PalletMinutes, LitersOn[i] / ConvoyState.PumpLitersPerMinute));
-                }
-
+                for (int i = 0; i < HandlingOn.Length; i++) max = Math.Max(max, HandlingOn[i]);
                 return Math.Ceiling(max - 1e-9);
             }
+        }
+
+        internal void Short(CargoShortfall reason, int line, double amount)
+        {
+            Fits = false;
+            if (Shortfall != CargoShortfall.None) return;
+            Shortfall = reason;
+            ShortLine = line;
+            ShortAmount = amount;
         }
     }
 
     /// <summary>
-    /// Carga de convoyes (0.0.28): reparte palés (una posición y su masa cada uno) entre los
-    /// vehículos de carga general y combustible entre las cisternas, y compone convoyes para las
-    /// órdenes rápidas de despacho con la flota lista. Cálculo puro y determinista.
+    /// Carga de convoyes (0.0.28, carga mixta 0.0.29): reparte cada línea de carga según su embalaje
+    /// del catálogo entre los vehículos del convoy por primer hueco, respetando la carga útil y las
+    /// posiciones de cada vehículo (una posición lleva un solo artículo). Los líquidos van primero a
+    /// las cisternas a granel y lo que sobre, embalado en vehículos de carga general. Compone además
+    /// los convoyes de las órdenes rápidas y de manifiesto con la flota lista. Cálculo puro y determinista.
     /// </summary>
     public static class ConvoyPlanner
     {
@@ -64,73 +125,146 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Regla de paletizado del palé (null si el artículo no es un palé cargado).</summary>
         public static PalletRule RuleOf(DockState dock, ItemId item) => dock?.RuleForPallet(item);
 
+        /// <summary>El vehículo admite carga embalada (carga general terrestre).</summary>
+        public static bool CarriesPacked(VehicleDefinition def) => def.Cargo == CargoRestriction.General && !def.Airborne;
+
+        /// <summary>El vehículo admite líquidos a granel.</summary>
+        public static bool CarriesBulk(VehicleDefinition def) => def.Cargo == CargoRestriction.LiquidOnly && !def.Airborne;
+
         /// <summary>
-        /// Reparte la carga entre los vehículos por primer hueco: palés en vehículos de carga
-        /// general (posiciones y carga útil), combustible en cisternas (litros = carga útil). Otros
-        /// artículos no se admiten hasta la carga mixta (0.0.29).
+        /// Reparte la carga entre los vehículos. Primero los líquidos a granel en cisternas (litros =
+        /// carga útil); después cada línea, en orden, por primer hueco en los vehículos de carga
+        /// general: tantas unidades como admitan las posiciones libres (las de la propia línea ya
+        /// empezadas cuentan) y la carga útil restante con la tara del embalaje. Si algo no cabe,
+        /// el plan registra la primera línea afectada, la cantidad y el motivo.
         /// </summary>
-        public static LoadPlan Allocate(ItemCatalog items, DockState dock, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo, ItemId fuel, bool hasFuel)
+        public static LoadPlan Allocate(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo)
         {
-            var plan = new LoadPlan(units.Count);
+            var plan = new LoadPlan(units.Count, cargo.Count);
             plan.Fits = true;
-            for (int c = 0; c < cargo.Count && plan.Fits; c++)
+            ItemCatalog items = catalog.Items;
+            var left = new double[cargo.Count];
+            for (int c = 0; c < cargo.Count; c++)
             {
                 ConvoyLoad line = cargo[c];
-                if (hasFuel && line.Item.Index == fuel.Index)
+                CargoDefinition rule = catalog.CargoOf(line.Item);
+                if (rule == null)
                 {
-                    double left = line.Amount;
-                    for (int u = 0; u < units.Count && left > 1e-9; u++)
-                    {
-                        VehicleDefinition def = units[u].Definition;
-                        if (def.Cargo != CargoRestriction.LiquidOnly) continue;
-                        double room = def.PayloadKg - plan.LitersOn[u];
-                        if (room <= 1e-9) continue;
-                        double put = Math.Min(room, left);
-                        plan.LitersOn[u] += put;
-                        plan.LoadKg[u] += put * FuelDensity;
-                        left -= put;
-                    }
-
-                    plan.Liters += line.Amount - Math.Max(0, left);
-                    plan.MassKg += (line.Amount - Math.Max(0, left)) * FuelDensity;
-                    if (left > 1e-9) plan.Fits = false;
-                    continue;
+                    plan.Short(CargoShortfall.NotCargo, c, line.Amount);
+                    return plan;
                 }
 
-                PalletRule rule = RuleOf(dock, line.Item);
-                if (rule == null || Math.Abs(line.Amount - Math.Round(line.Amount)) > 1e-9)
+                if (rule.Discrete && Math.Abs(line.Amount - Math.Round(line.Amount)) > 1e-9)
                 {
-                    plan.Fits = false;
-                    break;
+                    plan.Short(CargoShortfall.Fractional, c, line.Amount);
+                    return plan;
                 }
 
+                left[c] = line.Amount;
+                if (!rule.Liquid) continue;
                 double mass = items[line.Item].UnitMassKg;
-                int count = (int)Math.Round(line.Amount);
-                for (int p = 0; p < count; p++)
+                for (int u = 0; u < units.Count && left[c] > 1e-9; u++)
                 {
-                    bool placed = false;
-                    for (int u = 0; u < units.Count; u++)
-                    {
-                        VehicleDefinition def = units[u].Definition;
-                        if (def.Cargo != CargoRestriction.General || def.Airborne) continue;
-                        if (plan.PalletsOn[u] >= def.CargoSlots || plan.LoadKg[u] + mass > def.PayloadKg + 1e-9) continue;
-                        plan.PalletsOn[u]++;
-                        plan.LoadKg[u] += mass;
-                        plan.Pallets++;
-                        plan.MassKg += mass;
-                        placed = true;
-                        break;
-                    }
-
-                    if (!placed)
-                    {
-                        plan.Fits = false;
-                        break;
-                    }
+                    VehicleDefinition def = units[u].Definition;
+                    if (!CarriesBulk(def)) continue;
+                    double room = def.PayloadKg - plan.LitersOn[u];
+                    if (room <= 1e-9) continue;
+                    double put = Math.Min(room, left[c]);
+                    plan.LitersOn[u] += put;
+                    plan.AddAmount(u, c, put);
+                    plan.LoadKg[u] += put * mass;
+                    plan.HandlingOn[u] += put / ConvoyState.PumpLitersPerMinute;
+                    left[c] -= put;
                 }
             }
 
+            for (int c = 0; c < cargo.Count; c++)
+            {
+                if (left[c] <= 1e-9) continue;
+                ItemId item = cargo[c].Item;
+                CargoDefinition rule = catalog.CargoOf(item);
+                double unitKg = items[item].UnitMassKg + rule.TareKgPerUnit;
+                bool eligible = false;
+                double freeKg = 0;
+                for (int u = 0; u < units.Count && left[c] > 1e-9; u++)
+                {
+                    VehicleDefinition def = units[u].Definition;
+                    if (!CarriesPacked(def)) continue;
+                    eligible = true;
+                    double have = plan.AmountOn(u, c);
+                    int others = plan.PositionsOn[u] - rule.PositionsFor(have);
+                    double byPositions = Math.Max(0, def.CargoSlots - others) * rule.PerPosition;
+                    double byWeight = unitKg > 1e-12 ? have + Math.Max(0, def.PayloadKg - plan.LoadKg[u]) / unitKg : double.PositiveInfinity;
+                    double cap = Math.Min(byPositions, byWeight);
+                    if (rule.Discrete) cap = Math.Floor(cap + 1e-9);
+                    double put = Math.Min(left[c], cap - have);
+                    if (put <= 1e-9) continue;
+                    plan.AddAmount(u, c, put);
+                    plan.PositionsOn[u] = others + rule.PositionsFor(have + put);
+                    plan.LoadKg[u] += put * unitKg;
+                    plan.HandlingOn[u] += put * rule.MinutesPerUnit;
+                    plan.TareKg += put * rule.TareKgPerUnit;
+                    left[c] -= put;
+                }
+
+                if (left[c] <= 1e-9) continue;
+                if (!eligible)
+                {
+                    plan.Short(CargoShortfall.NoVehicle, c, left[c]);
+                    continue;
+                }
+
+                for (int u = 0; u < units.Count; u++)
+                {
+                    if (CarriesPacked(units[u].Definition)) freeKg += Math.Max(0, units[u].Definition.PayloadKg - plan.LoadKg[u]);
+                }
+
+                plan.Short(freeKg + 1e-9 < left[c] * unitKg ? CargoShortfall.Weight : CargoShortfall.Positions, c, left[c]);
+            }
+
+            for (int u = 0; u < units.Count; u++)
+            {
+                plan.MassKg += plan.LoadKg[u];
+                plan.Positions += plan.PositionsOn[u];
+            }
+
+            for (int c = 0; c < cargo.Count; c++)
+            {
+                double placed = cargo[c].Amount - Math.Max(0, left[c]);
+                CargoDefinition rule = catalog.CargoOf(cargo[c].Item);
+                if (rule.Liquid) plan.Liters += placed;
+                else if (items[cargo[c].Item].Category == ItemCategory.Cargo) plan.Pallets += placed;
+            }
+
             return plan;
+        }
+
+        /// <summary>
+        /// Texto del motivo por el que no cabe la carga: "EXCESO DE PESO: NO CABEN 1200 L DE COMBUSTIBLE".
+        /// </summary>
+        public static string ShortfallText(GameCatalog catalog, LoadPlan plan, IReadOnlyList<ConvoyLoad> cargo)
+        {
+            if (plan == null || plan.Fits || plan.ShortLine < 0 || plan.ShortLine >= cargo.Count) return string.Empty;
+            ConvoyLoad line = cargo[plan.ShortLine];
+            string what = AmountText(catalog, line.Item, plan.ShortAmount);
+            switch (plan.Shortfall)
+            {
+                case CargoShortfall.NotCargo: return "SIN EMBALAJE DE CONVOY: " + catalog.Items[line.Item].Name;
+                case CargoShortfall.Fractional: return "CANTIDAD NO ENTERA: " + catalog.Items[line.Item].Name;
+                case CargoShortfall.NoVehicle: return "SIN VEHÍCULO ADECUADO PARA " + what;
+                case CargoShortfall.Weight: return "CARGA ÚTIL AGOTADA: NO CABEN " + what;
+                default: return "POSICIONES DE CARGA AGOTADAS: NO CABEN " + what;
+            }
+        }
+
+        /// <summary>"3 PALÉS 7.62MM" / "40 CAJAS 9MM" / "800 L DE COMBUSTIBLE" según el embalaje.</summary>
+        public static string AmountText(GameCatalog catalog, ItemId item, double amount)
+        {
+            CargoDefinition rule = catalog.CargoOf(item);
+            string n = ConvoySystem.Count(amount);
+            if (rule == null) return n + " × " + catalog.Items[item].Name;
+            if (rule.HasItem) return n + " " + rule.UnitFor(amount);
+            return n + " " + catalog.Items[item].Name;
         }
 
         /// <summary>
@@ -139,16 +273,16 @@ namespace Retaguardia.Logistics.Convoys
         /// más a menos posiciones) que hagan falta. Si la flota lista no basta, lleva lo que quepa.
         /// Devuelve los palés compuestos (0 sin carga o sin vehículos).
         /// </summary>
-        public static int ComposePallets(FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo)
+        public static int ComposePallets(GameCatalog catalog, FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo)
         {
             serials.Clear();
             cargo.Clear();
-            if (fleet == null || stock == null || dock == null || wanted <= 0) return 0;
+            if (catalog == null || fleet == null || stock == null || dock == null || wanted <= 0) return 0;
             var candidates = new List<FleetUnit>();
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (u.Ready && !u.Definition.Airborne && u.Definition.Cargo == CargoRestriction.General) candidates.Add(u);
+                if (u.Ready && CarriesPacked(u.Definition)) candidates.Add(u);
             }
 
             candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
@@ -164,7 +298,6 @@ namespace Retaguardia.Logistics.Convoys
 
             int target = Math.Min(wanted, Math.Min(total, lift));
             var units = new List<FleetUnit>();
-            ItemId none = default(ItemId);
             for (; target > 0; target--)
             {
                 var take = new int[dock.Rules.Count];
@@ -193,17 +326,17 @@ namespace Retaguardia.Logistics.Convoys
                 for (int i = 0; i < candidates.Count; i++)
                 {
                     units.Add(candidates[i]);
-                    if (Allocate(stock.Catalog, dock, units, cargo, none, false).Fits) break;
+                    if (Allocate(catalog, units, cargo).Fits) break;
                 }
 
-                if (Allocate(stock.Catalog, dock, units, cargo, none, false).Fits)
+                if (Allocate(catalog, units, cargo).Fits)
                 {
                     // Sobra un vehículo si sin él también cabe (empezando por el último añadido).
                     for (int i = units.Count - 1; i >= 0 && units.Count > 1; i--)
                     {
                         FleetUnit removed = units[i];
                         units.RemoveAt(i);
-                        if (!Allocate(stock.Catalog, dock, units, cargo, none, false).Fits) units.Insert(i, removed);
+                        if (!Allocate(catalog, units, cargo).Fits) units.Insert(i, removed);
                     }
 
                     for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
@@ -214,6 +347,88 @@ namespace Retaguardia.Logistics.Convoys
             cargo.Clear();
             return 0;
         }
+
+        /// <summary>
+        /// Compone los vehículos de un convoy de manifiesto con la flota lista: si basta un vehículo,
+        /// el menor que lo lleve todo; si no, cisternas primero si hay carga líquida y luego los de
+        /// carga general de más a menos posiciones, añadiendo hasta que todo cabe y retirando después
+        /// los que sobran (empezando por el último). Devuelve el reparto con toda la flota candidata
+        /// si no cabe ni así (o null sin vehículos adecuados).
+        /// </summary>
+        public static LoadPlan ComposeManifest(GameCatalog catalog, FleetState fleet, IReadOnlyList<ConvoyLoad> cargo, List<FleetUnit> units)
+        {
+            units.Clear();
+            if (catalog == null || fleet == null || cargo == null || cargo.Count == 0) return null;
+            bool liquid = false;
+            for (int c = 0; c < cargo.Count; c++)
+            {
+                CargoDefinition rule = catalog.CargoOf(cargo[c].Item);
+                if (rule != null && rule.Liquid) liquid = true;
+            }
+
+            var candidates = new List<FleetUnit>();
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (!u.Ready) continue;
+                if (CarriesPacked(u.Definition) || (liquid && CarriesBulk(u.Definition))) candidates.Add(u);
+            }
+
+            if (candidates.Count == 0) return null;
+            candidates.Sort((a, b) =>
+            {
+                bool ta = CarriesBulk(a.Definition);
+                bool tb = CarriesBulk(b.Definition);
+                if (ta != tb) return ta ? -1 : 1;
+                if (a.Definition.CargoSlots != b.Definition.CargoSlots) return b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots);
+                if (Math.Abs(a.Definition.PayloadKg - b.Definition.PayloadKg) > 1e-9) return b.Definition.PayloadKg.CompareTo(a.Definition.PayloadKg);
+                return a.Serial.CompareTo(b.Serial);
+            });
+            // Si basta un vehículo, el más pequeño que lo lleve todo.
+            FleetUnit single = null;
+            LoadPlan plan = null;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                FleetUnit u = candidates[i];
+                if (single != null && Capacity(u.Definition) >= Capacity(single.Definition)) continue;
+                units.Clear();
+                units.Add(u);
+                LoadPlan one = Allocate(catalog, units, cargo);
+                if (one.Shortfall == CargoShortfall.NotCargo || one.Shortfall == CargoShortfall.Fractional) return one;
+                if (!one.Fits) continue;
+                single = u;
+                plan = one;
+            }
+
+            units.Clear();
+            if (single != null)
+            {
+                units.Add(single);
+                return plan;
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                units.Add(candidates[i]);
+                plan = Allocate(catalog, units, cargo);
+                if (plan.Fits || plan.Shortfall == CargoShortfall.NotCargo || plan.Shortfall == CargoShortfall.Fractional) break;
+            }
+
+            if (!plan.Fits) return plan;
+            for (int i = units.Count - 1; i >= 0 && units.Count > 1; i--)
+            {
+                FleetUnit removed = units[i];
+                units.RemoveAt(i);
+                LoadPlan without = Allocate(catalog, units, cargo);
+                if (without.Fits) plan = without;
+                else units.Insert(i, removed);
+            }
+
+            return plan;
+        }
+
+        /// <summary>Orden de tamaño de un vehículo para elegir el menor que basta: carga útil y posiciones.</summary>
+        private static double Capacity(VehicleDefinition def) => def.PayloadKg * 1000 + def.CargoSlots;
 
         /// <summary>
         /// Compone un convoy de cisternas listas para llevar hasta <paramref name="liters"/> litros

@@ -379,7 +379,7 @@ namespace Retaguardia.Headless
             {
                 ("DESTINO INEXISTENTE", Dispatch(game, "sec.none", new[] { serial }, (ItemKeys.Pallet9, 1)), ConvoyOrderResult.Invalid),
                 ("SIN CARGA", Dispatch(game, "sec.north_bridge", new[] { serial }), ready != null ? ConvoyOrderResult.NoCargo : ConvoyOrderResult.UnitNotReady),
-                ("CHATARRA EN CONVOY", Dispatch(game, "sec.north_bridge", new[] { serial }, (ItemKeys.Scrap, 1)), ready != null ? ConvoyOrderResult.NoLift : ConvoyOrderResult.UnitNotReady),
+                ("CHATARRA EN CONVOY", Dispatch(game, "sec.north_bridge", new[] { serial }, (ItemKeys.Scrap, 1)), ready != null ? ConvoyOrderResult.NotCargo : ConvoyOrderResult.UnitNotReady),
                 ("PALÉS SIN EXISTENCIAS", Dispatch(game, "sec.north_bridge", new[] { serial }, (ItemKeys.Pallet9, stock + 5)), ready != null ? ConvoyOrderResult.NoStock : ConvoyOrderResult.UnitNotReady),
             };
             if (busy != null) results.Add(("UNIDAD EN CONVOY", Dispatch(game, "sec.north_bridge", new[] { busy.Serial }, (ItemKeys.Pallet9, 1)), ConvoyOrderResult.UnitNotReady));

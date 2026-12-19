@@ -1,5 +1,43 @@
 # Registro de cambios
 
+## 0.0.29: Capacidad y peso de carga
+
+- **Embalajes de convoy** (nuevo catálogo `cargo.json`): cada artículo transportable viaja con su
+  embalaje.
+  - Palé cargado: 1 por posición, 2 min por palé con carretilla.
+  - Cajas sueltas: 20 por posición (el palé lleva 24), 15 s por caja estibada a mano.
+  - Repuestos: 50 lotes por posición.
+  - Gasóleo: a granel en cisterna o, sin ella, en bidones de 20 L en carga general: 600 L por
+    posición y 0.2 kg de tara por litro.
+  - Lo que no tiene embalaje (chatarra, cartuchos sueltos, componentes) no viaja en convoy.
+- **Límite de peso y de posiciones por vehículo**: cada posición lleva un solo artículo, y cada
+  vehículo admite lo que permitan sus posiciones libres y su carga útil restante, con la tara.
+  Los líquidos llenan primero las cisternas y el resto va en bidones.
+- **Motivo exacto cuando la carga no cabe**: «CARGA ÚTIL AGOTADA: NO CABEN 8 PALÉS 7.62MM»,
+  «POSICIONES DE CARGA AGOTADAS», «SIN VEHÍCULO ADECUADO».
+- **Carga y descarga** en paralelo por vehículo: manda el más lento.
+- **Masa de regreso**: tras descargar, cada vehículo vuelve con los palés vacíos, los bidones
+  vacíos y lo no entregado. Esa masa fija su consumo de vuelta.
+- **Manifiesto de carga** del mando: hasta 8 líneas con cualquier mezcla de calibres en palés o
+  cajas sueltas, repuestos y combustible. Se guarda con la partida.
+  - La orden MANIFIESTO a un puesto exige existencias de todas las líneas.
+  - Compone con la flota lista el menor vehículo que lo lleva todo. Si no basta uno, usa
+    cisternas y camiones de más a menos posiciones, sin vehículos sobrantes.
+  - El manifiesto queda como plantilla para el siguiente convoy.
+- **Entrega mixta en el puesto avanzado**:
+  - Los palés se despaletizan.
+  - Las cajas sueltas y los repuestos van al depósito por unidades enteras.
+  - El combustible se trasiega.
+  - Los depósitos de puesto admiten repuestos (cuatro veces la capacidad de Base Central).
+- **Contadores nuevos**: repuestos entregados y masa entregada.
+- **Rechazos nuevos**: «ARTÍCULO NO TRANSPORTABLE EN CONVOY» y «MANIFIESTO COMPLETO».
+- **Interfaz**: panel MANIFIESTO DE CARGA dentro del CENTRO DE CONVOYES.
+  - Totales del manifiesto: líneas, masa, posiciones y minutos de carga.
+  - Una fila por artículo con existencias: −/+ por paso de embalaje y TODO.
+  - Encaje en la flota lista o el motivo por el que no sale.
+  - Reparto por vehículo con barras de carga útil y de posiciones.
+  - Orden MANIFIESTO por puesto avanzado.
+
 ## 0.0.28: Despacho de convoyes en tiempo real
 
 - **CENTRO DE CONVOYES**: entra en servicio con el centro de control de rutas y la dotación del

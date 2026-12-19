@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "crg.pallet",
+      "name": "CARGA PALETIZADA",
+      "category": "Cargo",
+      "perPosition": 1,
+      "minutesPerUnit": 2,
+      "unit": "PALÉS",
+      "unitOne": "PALÉ",
+      "step": 1,
+      "order": 10,
+      "description": "Palé cargado del muelle de expedición: una posición de carga por palé, carga y descarga con carretilla en 2 minutos. En el puesto avanzado se despaletiza y el palé vacío vuelve a Base Central."
+    },
+    {
+      "id": "crg.box",
+      "name": "CAJAS SUELTAS",
+      "category": "Supply",
+      "perPosition": 20,
+      "minutesPerUnit": 0.25,
+      "unit": "CAJAS",
+      "unitOne": "CAJA",
+      "step": 10,
+      "order": 20,
+      "description": "Cajas de munición estibadas a mano: 20 cajas por posición frente a las 24 del palé y 15 segundos de estiba por caja. Útil para completar un vehículo o servir calibres sin palé completo."
+    },
+    {
+      "id": "crg.parts",
+      "name": "REPUESTOS",
+      "item": "res.parts",
+      "perPosition": 50,
+      "minutesPerUnit": 0.05,
+      "unit": "LOTES DE REPUESTOS",
+      "unitOne": "LOTE DE REPUESTOS",
+      "step": 10,
+      "order": 30,
+      "description": "Lotes de repuestos en contenedor: 50 lotes por posición. Abastecen los talleres y fortificaciones de los puestos avanzados."
+    },
+    {
+      "id": "crg.fuel",
+      "name": "COMBUSTIBLE",
+      "item": "res.fuel",
+      "liquid": true,
+      "perPosition": 600,
+      "minutesPerUnit": 0.02,
+      "tareKgPerUnit": 0.2,
+      "unit": "L DE COMBUSTIBLE",
+      "unitOne": "L DE COMBUSTIBLE",
+      "step": 100,
+      "order": 40,
+      "description": "Gasóleo a granel en cisterna (carga útil en litros, trasiego a 100 L/min) o en bidones de 20 L en vehículos de carga general: 600 L por posición, 0.2 kg de tara por litro y 1.2 segundos por litro. Los bidones vacíos vuelven con el convoy."
+    }
+  ]
+}

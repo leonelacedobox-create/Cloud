@@ -59,5 +59,11 @@ namespace Retaguardia.Logistics
 
         /// <summary>Palés despaletizados en los puestos avanzados.</summary>
         public const string DeliveredPallets = "log.delivered.pallets";
+
+        /// <summary>Lotes de repuestos entregados en los puestos avanzados (0.0.29).</summary>
+        public const string DeliveredParts = "log.delivered.parts";
+
+        /// <summary>Masa entregada en los puestos avanzados, en kg (0.0.29).</summary>
+        public const string DeliveredKg = "log.delivered.kg";
     }
 }

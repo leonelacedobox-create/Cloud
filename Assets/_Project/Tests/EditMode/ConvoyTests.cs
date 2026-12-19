@@ -228,10 +228,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyOrderResult.NoStock, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { truck.Serial }, Cargo(("plt.762", 11)))).Result);
             Assert.AreEqual(ConvoyOrderResult.NoLift, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { pickup.Serial }, Cargo(("plt.762", 3)))).Result,
                 "Tres palés de 288 kg superan los 800 kg de la camioneta.");
-            Assert.AreEqual(ConvoyOrderResult.NoLift, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { truck.Serial }, Cargo(("res.scrap", 10)))).Result,
-                "Sin carga mixta hasta la 0.0.29.");
-            Assert.AreEqual(ConvoyOrderResult.NoLift, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { truck.Serial }, Cargo((ItemKeys.Fuel, 10)))).Result,
-                "El combustible solo viaja en cisterna.");
+            Assert.AreEqual(ConvoyOrderResult.NotCargo, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { truck.Serial }, Cargo(("res.scrap", 10)))).Result,
+                "La chatarra no tiene embalaje de convoy.");
+            Assert.AreEqual(ConvoyOrderResult.Invalid, Run(new DispatchConvoyCommand("sec.north_bridge", new[] { truck.Serial }, Cargo(("plt.762", 1.5)))).Result,
+                "Los palés van enteros.");
             Assert.AreEqual(0, _convoys.Convoys.Count);
             Assert.AreEqual(10, Amount("plt.762"));
 
@@ -316,7 +316,7 @@ namespace Retaguardia.Tests
             Until(() => c.Phase == ConvoyPhase.Return, 200, "Descarga.");
             Assert.AreEqual(depot.Capacity(box) - 5, depot.Get(box), 1e-9, "Solo palés completos que caben.");
             Assert.AreEqual(2, c.Backload.Where(l => l.Item.Index == Item("plt.762").Index).Sum(l => l.Amount), 1e-9);
-            Assert.IsTrue(Logged("DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: 2 ×"));
+            Assert.IsTrue(Logged("DEPÓSITO DEL PUESTO LLENO, REGRESA SIN DESCARGAR: 2 PALÉS 7.62MM"));
             Until(() => _convoys.Convoys.Count == 0, 200, "Regreso.");
             Assert.AreEqual(2, Amount("plt.762"), 1e-9, "Los palés vuelven al muelle.");
             Assert.AreEqual(2, Amount(ItemKeys.EmptyPallet), 1e-9);

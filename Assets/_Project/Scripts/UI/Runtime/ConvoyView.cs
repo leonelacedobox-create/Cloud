@@ -10,7 +10,8 @@ namespace Retaguardia.UI
     /// Panel CENTRO DE CONVOYES de la pestaña LOGÍSTICA (0.0.28): carga de las órdenes rápidas
     /// (palés por convoy y litros por cisterna), existencias del muelle y gasóleo disponible;
     /// puestos avanzados con itinerario, depósito y órdenes PALÉS y CISTERNA; convoyes en marcha con
-    /// fase, avance y llegada estimada.
+    /// fase, avance y llegada estimada. Desde la 0.0.29, manifiesto de carga mixta y orden
+    /// MANIFIESTO por puesto.
     /// </summary>
     internal sealed class ConvoyView
     {
@@ -18,6 +19,8 @@ namespace Retaguardia.UI
         private readonly HintLine _hints;
         private readonly Action<ConvoySectorRow> _pallets;
         private readonly Action<ConvoySectorRow> _fuel;
+        private readonly Action<ConvoySectorRow> _manifest;
+        private readonly ManifestView _manifestView;
         private readonly Label _status;
         private readonly Label _load;
         private readonly Label _stock;
@@ -30,12 +33,14 @@ namespace Retaguardia.UI
         private readonly List<ConvoyLine> _convoys = new List<ConvoyLine>();
         private int _structure = -1;
 
-        public ConvoyView(ConvoyModel model, HintLine hints, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, Action<int, int> stepLoad)
+        public ConvoyView(ConvoyModel model, HintLine hints, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, Action<int, int> stepLoad,
+            Action<ConvoySectorRow> manifest, Action<ManifestRow, int> stepManifest, Action<ManifestRow> manifestAll, Action clearManifest)
         {
             _model = model;
             _hints = hints;
             _pallets = pallets;
             _fuel = fuel;
+            _manifest = manifest;
             VisualElement body;
             Root = Ui.Panel("CENTRO DE CONVOYES", out body, "convoys");
             _status = Ui.Text(string.Empty, "convoys__status");
@@ -58,6 +63,8 @@ namespace Retaguardia.UI
             _fuelText = Ui.Text(string.Empty, "convoys__line");
             hints.Attach(_fuelText, () => "LA CISTERNA NUNCA DEJA EL PARQUE DE COMBUSTIBLES POR DEBAJO DE LA RESERVA DEL PARQUE MÓVIL FIJADA POR EL DEPARTAMENTO DE COMBUSTIBLES.");
             body.Add(_fuelText);
+            _manifestView = new ManifestView(model, hints, stepManifest, manifestAll, clearManifest);
+            body.Add(_manifestView.Root);
 
             body.Add(Ui.Text("PUESTOS AVANZADOS", "convoys__heading"));
             _sectorsHost = Ui.Box("convoys__sectors");
@@ -83,6 +90,7 @@ namespace Retaguardia.UI
             _fuelText.style.display = string.IsNullOrEmpty(_model.FuelText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.SetText(_summary, _model.SummaryText);
             Ui.Toggle(Root, "convoys--alert", _model.Alert);
+            _manifestView.Refresh();
             if (_structure != _model.StructureRevision) Rebuild();
             bool any = _model.Convoys.Count > 0;
             _convoysHeading.style.display = any ? DisplayStyle.Flex : DisplayStyle.None;
@@ -99,7 +107,7 @@ namespace Retaguardia.UI
             for (int i = 0; i < _model.Sectors.Count; i++)
             {
                 int index = i;
-                var line = new SectorLine(() => index < _model.Sectors.Count ? _model.Sectors[index] : null, _pallets, _fuel, _hints);
+                var line = new SectorLine(() => index < _model.Sectors.Count ? _model.Sectors[index] : null, _pallets, _fuel, _manifest, _hints);
                 _sectors.Add(line);
                 _sectorsHost.Add(line.Root);
             }
@@ -122,8 +130,9 @@ namespace Retaguardia.UI
             private readonly Label _block;
             private readonly Button _pallets;
             private readonly Button _fuel;
+            private readonly Button _manifest;
 
-            public SectorLine(Func<ConvoySectorRow> current, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, HintLine hints)
+            public SectorLine(Func<ConvoySectorRow> current, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, Action<ConvoySectorRow> manifest, HintLine hints)
             {
                 Root = Ui.Box("convoys__sector");
                 VisualElement head = Ui.Box("convoys__sector-head");
@@ -139,8 +148,14 @@ namespace Retaguardia.UI
                     ConvoySectorRow row = current();
                     if (row != null && row.CanFuel) fuel(row);
                 }, "convoys__button");
+                _manifest = Ui.Command("MANIFIESTO", () =>
+                {
+                    ConvoySectorRow row = current();
+                    if (row != null && row.CanManifest) manifest(row);
+                }, "convoys__button");
                 head.Add(_pallets);
                 head.Add(_fuel);
+                head.Add(_manifest);
                 Root.Add(head);
                 _route = Ui.Text(string.Empty, "convoys__sector-route");
                 _depot = Ui.Text(string.Empty, "convoys__sector-depot");
@@ -162,6 +177,14 @@ namespace Retaguardia.UI
                     if (row == null) return string.Empty;
                     return row.CanFuel ? "DESPACHAR CISTERNA DE GASÓLEO A " + row.Name + "." : "SIN DESPACHO DE CISTERNA: " + row.FuelBlock + ".";
                 });
+                hints.Attach(_manifest, () =>
+                {
+                    ConvoySectorRow row = current();
+                    if (row == null) return string.Empty;
+                    return row.CanManifest
+                        ? "DESPACHAR EL MANIFIESTO DE CARGA A " + row.Name + " CON LOS VEHÍCULOS LISTOS DEL REPARTO."
+                        : "SIN DESPACHO DE MANIFIESTO: " + row.ManifestBlock + ".";
+                });
             }
 
             public VisualElement Root { get; }
@@ -171,11 +194,12 @@ namespace Retaguardia.UI
                 Ui.SetText(_name, row.Name);
                 Ui.SetText(_route, row.RouteText);
                 Ui.SetText(_depot, row.DepotText);
-                string block = !row.CanPallets && !row.CanFuel ? row.PalletBlock : string.Empty;
+                string block = !row.CanPallets && !row.CanFuel && !row.CanManifest ? row.PalletBlock : string.Empty;
                 Ui.SetText(_block, block);
                 _block.style.display = block.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
                 _pallets.SetEnabled(row.CanPallets);
                 _fuel.SetEnabled(row.CanFuel);
+                _manifest.SetEnabled(row.CanManifest);
                 Ui.Toggle(Root, "convoys__sector--isolated", !row.Reachable);
             }
         }

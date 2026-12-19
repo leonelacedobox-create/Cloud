@@ -26,8 +26,9 @@ namespace Retaguardia.Data.Catalog
         public const string MotorPool = "motorpool";
         public const string RouteNodes = "routenodes";
         public const string Routes = "routes";
+        public const string Cargo = "cargo";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo };
     }
 
     /// <summary>
@@ -72,6 +73,7 @@ namespace Retaguardia.Data.Catalog
             var duties = reader.ParseAll(CatalogDocuments.MotorPool, true, o => ParseDuty(o, vehicles));
             var nodes = reader.ParseAll(CatalogDocuments.RouteNodes, true, o => ParseRouteNode(o, sectors));
             var routes = reader.ParseAll(CatalogDocuments.Routes, true, o => ParseRoute(o, nodes));
+            var cargo = reader.ParseAll(CatalogDocuments.Cargo, true, o => ParseCargo(reader, o));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -83,6 +85,7 @@ namespace Retaguardia.Data.Catalog
             ValidateDuties(reader, unlocks, duties);
             ValidateFleet(reader, unlocks, vehicles);
             RouteCatalogValidator.Validate(reader, sectors, nodes, routes);
+            ValidateCargo(reader, itemCatalog, cargo);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -98,6 +101,7 @@ namespace Retaguardia.Data.Catalog
             duties.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             nodes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             routes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            cargo.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
 
@@ -116,7 +120,76 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<PlantDefinition>(plants, "Planta"),
                 new DefinitionTable<MotorPoolDutyDefinition>(duties, "Servicio de flota"),
                 new DefinitionTable<RouteNodeDefinition>(nodes, "Nodo de ruta"),
-                new DefinitionTable<RouteDefinition>(routes, "Ruta"));
+                new DefinitionTable<RouteDefinition>(routes, "Ruta"),
+                new DefinitionTable<CargoDefinition>(cargo, "Embalaje de carga"));
+        }
+
+        private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
+        {
+            bool hasItem = o.Has("item");
+            if (hasItem == o.Has("category"))
+            {
+                throw new JsonException(o.Path + ": un embalaje se aplica a un artículo (item) o a una categoría (category), no a ambos.");
+            }
+
+            var def = new CargoDefinition
+            {
+                Id = CatalogReader.Id(o, "crg."),
+                Name = CatalogReader.Label(o, "name"),
+                HasItem = hasItem,
+                Item = hasItem ? r.Item(o, "item") : default(ItemId),
+                Category = hasItem ? default(ItemCategory) : o.GetEnum<ItemCategory>("category"),
+                PerPosition = CatalogReader.Number(o, "perPosition", 0.001, 1000000),
+                MinutesPerUnit = CatalogReader.Number(o, "minutesPerUnit", 0, 1000),
+                TareKgPerUnit = CatalogReader.Number(o, "tareKgPerUnit", 0, 100000, 0),
+                Step = CatalogReader.Number(o, "step", 0.001, 1000000),
+                Liquid = o.GetBool("liquid", false),
+                Unit = CatalogReader.Label(o, "unit"),
+                UnitOne = CatalogReader.Label(o, "unitOne"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (def.Liquid && !def.HasItem)
+            {
+                throw new JsonException(o.Path + ".liquid: la carga líquida se define por artículo.");
+            }
+
+            if (def.Discrete && (Math.Abs(def.PerPosition - Math.Round(def.PerPosition)) > 1e-9 || Math.Abs(def.Step - Math.Round(def.Step)) > 1e-9))
+            {
+                throw new JsonException(o.Path + ": una carga por unidades enteras exige posiciones y paso enteros.");
+            }
+
+            return def;
+        }
+
+        /// <summary>
+        /// Embalajes de carga: como mucho una regla por artículo y una por categoría; la carga líquida
+        /// solo para artículos de parque de combustibles o líquidos; las categorías con regla tienen artículos.
+        /// </summary>
+        private static void ValidateCargo(CatalogReader r, ItemCatalog items, List<CargoDefinition> cargo)
+        {
+            var itemRules = new HashSet<int>();
+            var categories = new HashSet<ItemCategory>();
+            foreach (CargoDefinition c in cargo)
+            {
+                string where = "cargo.json [" + c.Id + "]: ";
+                if (c.HasItem)
+                {
+                    if (!itemRules.Add(c.Item.Index)) r.Error(where + "el artículo '" + items.KeyOf(c.Item) + "' ya tiene embalaje.");
+                    StorageClass storage = items[c.Item].StorageClass;
+                    if (c.Liquid && storage != StorageClass.Fuel && storage != StorageClass.Liquid)
+                    {
+                        r.Error(where + "la carga líquida exige un artículo de parque de combustibles o líquido.");
+                    }
+
+                    continue;
+                }
+
+                if (!categories.Add(c.Category)) r.Error(where + "la categoría " + c.Category + " ya tiene embalaje.");
+                bool any = false;
+                for (int i = 0; i < items.Count && !any; i++) any = items[i].Category == c.Category;
+                if (!any) r.Error(where + "la categoría " + c.Category + " no tiene artículos.");
+            }
         }
 
         private static RouteNodeDefinition ParseRouteNode(JsonObject o, List<SectorDefinition> sectors)

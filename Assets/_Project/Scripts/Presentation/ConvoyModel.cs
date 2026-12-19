@@ -39,6 +39,63 @@ namespace Retaguardia.Presentation
         public string PalletBlock { get; internal set; } = string.Empty;
 
         public string FuelBlock { get; internal set; } = string.Empty;
+
+        public bool CanManifest { get; internal set; }
+
+        /// <summary>Motivo por el que no sale el manifiesto (vacío si sale).</summary>
+        public string ManifestBlock { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Artículo transportable en el editor del manifiesto de carga (0.0.29).</summary>
+    public sealed class ManifestRow
+    {
+        /// <summary>Clave del artículo.</summary>
+        public string Item { get; internal set; } = string.Empty;
+
+        /// <summary>"CAJAS 7.62MM".</summary>
+        public string Name { get; internal set; } = string.Empty;
+
+        /// <summary>"CAJAS SUELTAS · 20 POR POSICIÓN · 15 S/U".</summary>
+        public string PackingText { get; internal set; } = string.Empty;
+
+        public double Amount { get; internal set; }
+
+        public double Stock { get; internal set; }
+
+        /// <summary>Paso de los botones ± (palé 1, cajas 10, repuestos 10, gasóleo 100 L).</summary>
+        public double Step { get; internal set; }
+
+        /// <summary>"40 CAJAS 9MM · 540 KG · 2 POS" o "—".</summary>
+        public string AmountText { get; internal set; } = string.Empty;
+
+        /// <summary>"EN BASE: 120".</summary>
+        public string StockText { get; internal set; } = string.Empty;
+
+        public bool InManifest { get; internal set; }
+
+        /// <summary>La línea pide más de lo que hay en Base Central.</summary>
+        public bool Short { get; internal set; }
+    }
+
+    /// <summary>Vehículo del reparto del manifiesto de carga.</summary>
+    public sealed class ManifestUnitRow
+    {
+        /// <summary>"TTE-01 · CAMIÓN 6X6".</summary>
+        public string Title { get; internal set; } = string.Empty;
+
+        /// <summary>"3 PALÉS 7.62MM · 40 CAJAS 9MM".</summary>
+        public string LoadText { get; internal set; } = string.Empty;
+
+        /// <summary>"4.8 / 5 T · 11/12 POS · 22 MIN" o "1500 / 7000 L · 15 MIN".</summary>
+        public string FillText { get; internal set; } = string.Empty;
+
+        /// <summary>Carga útil usada [0, 1].</summary>
+        public double Mass { get; internal set; }
+
+        /// <summary>Posiciones usadas [0, 1] (litros sobre capacidad en cisternas).</summary>
+        public double Positions { get; internal set; }
+
+        public bool Tanker { get; internal set; }
     }
 
     /// <summary>Convoy en marcha.</summary>
@@ -83,6 +140,13 @@ namespace Retaguardia.Presentation
         private int _planRevision = -1;
         private RouteCriterion _planCriterion;
         private int _shape = -1;
+        private readonly List<ManifestRow> _manifest = new List<ManifestRow>();
+        private readonly List<ManifestUnitRow> _manifestUnits = new List<ManifestUnitRow>();
+        private readonly List<FleetUnit> _units = new List<FleetUnit>();
+        private List<ItemId> _cargoItems;
+        private GameCatalog _cargoCatalog;
+        private (int State, long Stock, int Fleet, long Ready) _manifestKey = (-1, -1, -1, -1);
+        private string _manifestBlock = string.Empty;
 
         public bool Visible { get; private set; }
 
@@ -114,6 +178,27 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<ConvoyRow> Convoys => _convoys;
 
+        /// <summary>Artículos transportables con existencias o en el manifiesto.</summary>
+        public IReadOnlyList<ManifestRow> Manifest => _manifest;
+
+        /// <summary>Reparto del manifiesto entre los vehículos listos que lo llevarían.</summary>
+        public IReadOnlyList<ManifestUnitRow> ManifestUnits => _manifestUnits;
+
+        /// <summary>"MANIFIESTO: 3 LÍNEAS · 4.2 T · 14 POSICIONES · CARGA EN 25 MIN" o "MANIFIESTO EN BLANCO".</summary>
+        public string ManifestText { get; private set; } = string.Empty;
+
+        /// <summary>"CABE EN 2 VEHÍCULOS LISTOS: TTE-01, TTE-02" o el motivo por el que no sale.</summary>
+        public string ManifestFitText { get; private set; } = string.Empty;
+
+        /// <summary>El manifiesto sale con la flota lista y las existencias del momento.</summary>
+        public bool ManifestReady { get; private set; }
+
+        /// <summary>El manifiesto tiene líneas pero no sale (falta carga o no cabe).</summary>
+        public bool ManifestAlert { get; private set; }
+
+        /// <summary>Líneas del manifiesto.</summary>
+        public int ManifestLines { get; private set; }
+
         /// <summary>Cambia cuando cambia el número de filas (la vista reconstruye sus líneas).</summary>
         public int StructureRevision { get; private set; }
 
@@ -141,7 +226,7 @@ namespace Retaguardia.Presentation
             Stockpile stock = economy.Base;
 
             // Composición de la próxima orden rápida (igual para todos los destinos).
-            int pallets = ConvoyPlanner.ComposePallets(fleet, stock, dock, state.PalletsPerConvoy, _serials, _cargo);
+            int pallets = ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, _serials, _cargo);
             string palletPreview = pallets > 0 ? pallets + (pallets == 1 ? " PALÉ EN " : " PALÉS EN ") + Callsigns(fleet, _serials) : string.Empty;
             bool generalReady = AnyReady(fleet, CargoRestriction.General);
             double available = fleet.HasFuelItem ? Math.Max(0, stock.Get(fleet.FuelItem) - KeepLiters) : 0;
@@ -165,9 +250,10 @@ namespace Retaguardia.Presentation
                 : string.Empty;
 
             BindPlans(network, state);
-            BindSectors(state, items, dock, fleet, full, pallets, generalReady, liters, tankerReady, tankerOwned);
-            BindConvoys(state, fleet, network, items);
-            int shape = _sectors.Count * 100 + _convoys.Count;
+            string manifestBlock = BindManifest(state, fleet, stock);
+            BindSectors(state, items, dock, fleet, full, pallets, generalReady, liters, tankerReady, tankerOwned, manifestBlock);
+            BindConvoys(state, fleet, network);
+            int shape = ((_sectors.Count * 31 + _convoys.Count) * 31 + _manifest.Count) * 31 + _manifestUnits.Count;
             if (shape != _shape)
             {
                 _shape = shape;
@@ -182,7 +268,8 @@ namespace Retaguardia.Presentation
             StatusText = "CENTRO DE CONVOYES: " + state.Convoys.Count + "/" + ConvoyState.MaxConvoys + " EN SERVICIO · " + state.Count(ConvoyPhase.Loading)
                 + " CARGANDO · " + moving + " EN RUTA · " + state.Count(ConvoyPhase.Unloading) + " DESCARGANDO" + (halted > 0 ? " · " + halted + " DETENIDOS" : string.Empty);
             SummaryText = "EN CAMPAÑA: " + state.TotalDispatched + " DESPACHADOS · " + state.TotalCompleted + " DE REGRESO · " + F0(state.TotalBoxes)
-                + " CAJAS Y " + F0(state.TotalLiters) + " L ENTREGADOS · " + F0(state.TotalKm) + " KM · " + F0(state.TotalFuel) + " L CONSUMIDOS EN RUTA";
+                + " CAJAS, " + F0(state.TotalLiters) + " L Y " + F0(state.TotalParts) + " LOTES DE REPUESTOS ENTREGADOS (" + FleetSystem.Tonnes(state.TotalKg) + ") · "
+                + F0(state.TotalKm) + " KM · " + F0(state.TotalFuel) + " L CONSUMIDOS EN RUTA";
         }
 
         private void BindPlans(RouteNetworkState network, ConvoyState state)
@@ -205,8 +292,175 @@ namespace Retaguardia.Presentation
             }
         }
 
+        /// <summary>
+        /// Editor y reparto del manifiesto: filas de los artículos transportables con existencias o
+        /// en el manifiesto, totales de masa, posiciones y tiempo de carga, y composición con la
+        /// flota lista. Devuelve el motivo por el que no sale (vacío si sale).
+        /// </summary>
+        private string BindManifest(ConvoyState state, FleetState fleet, Stockpile stock)
+        {
+            GameCatalog catalog = state.Catalog;
+            ItemCatalog items = catalog.Items;
+            if (_cargoItems == null || _cargoCatalog != catalog)
+            {
+                _cargoCatalog = catalog;
+                _cargoItems = new List<ItemId>();
+                foreach (CargoDefinition rule in catalog.Cargo)
+                {
+                    for (int i = 0; i < items.DisplayOrder.Count; i++)
+                    {
+                        ItemId id = items.DisplayOrder[i];
+                        if (catalog.CargoOf(id) == rule) _cargoItems.Add(id);
+                    }
+                }
+            }
+
+            int n = 0;
+            string shortText = string.Empty;
+            for (int i = 0; i < _cargoItems.Count; i++)
+            {
+                ItemId id = _cargoItems[i];
+                double amount = state.ManifestAmount(id);
+                double have = stock.Get(id);
+                if (amount <= 0 && have < 1) continue;
+                CargoDefinition rule = catalog.CargoOf(id);
+                if (_manifest.Count <= n) _manifest.Add(new ManifestRow());
+                ManifestRow row = _manifest[n++];
+                ItemDefinition def = items[id];
+                row.Item = def.Id;
+                row.Name = def.Name;
+                row.Amount = amount;
+                row.Stock = have;
+                row.Step = rule.Step;
+                row.InManifest = amount > 0;
+                row.Short = amount > have + 1e-9;
+                row.StockText = "EN BASE: " + F0(Math.Floor(have + 1e-9));
+                row.PackingText = rule.Name + " · " + (rule.Liquid ? "CISTERNA O " : string.Empty) + F0(rule.PerPosition) + " POR POSICIÓN"
+                    + (rule.TareKgPerUnit > 0 ? " · TARA " + rule.TareKgPerUnit.ToString("0.##", CultureInfo.InvariantCulture) + " KG/U" : string.Empty);
+                row.AmountText = amount > 0
+                    ? ConvoyPlanner.AmountText(catalog, id, amount) + " · " + FleetSystem.Tonnes(amount * (def.UnitMassKg + rule.TareKgPerUnit)) + " · " + rule.PositionsFor(amount) + " POS"
+                    : "—";
+                if (row.Short && shortText.Length == 0) shortText = "FALTAN " + ConvoyPlanner.AmountText(catalog, id, amount - have);
+            }
+
+            if (_manifest.Count > n) _manifest.RemoveRange(n, _manifest.Count - n);
+            ManifestLines = state.Manifest.Count;
+
+            // La composición solo se rehace si cambian el manifiesto, las existencias o la flota lista.
+            long ready = 0;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                if (fleet.Units[i].Ready) ready = ready * 31 + fleet.Units[i].Serial;
+            }
+
+            var key = (state.Revision, stock.Revision, fleet.Revision, ready);
+            if (key == _manifestKey) return _manifestBlock;
+            _manifestKey = key;
+            _manifestBlock = ComposeManifest(state, fleet, catalog, items, shortText);
+            return _manifestBlock;
+        }
+
+        private string ComposeManifest(ConvoyState state, FleetState fleet, GameCatalog catalog, ItemCatalog items, string shortText)
+        {
+            _manifestUnits.Clear();
+            ManifestReady = false;
+            ManifestAlert = false;
+            if (state.Manifest.Count == 0)
+            {
+                ManifestText = "MANIFIESTO EN BLANCO: AÑADA CARGA CON LOS BOTONES DE CADA ARTÍCULO";
+                ManifestFitText = string.Empty;
+                return "MANIFIESTO EN BLANCO";
+            }
+
+            LoadPlan plan = ConvoyPlanner.ComposeManifest(catalog, fleet, state.Manifest, _units);
+            double kg = 0;
+            int positions = 0;
+            for (int i = 0; i < state.Manifest.Count; i++)
+            {
+                CargoDefinition rule = catalog.CargoOf(state.Manifest[i].Item);
+                if (rule == null) continue;
+                kg += state.Manifest[i].Amount * (items[state.Manifest[i].Item].UnitMassKg + rule.TareKgPerUnit);
+                positions += rule.PositionsFor(state.Manifest[i].Amount);
+            }
+
+            ManifestText = "MANIFIESTO: " + state.Manifest.Count + (state.Manifest.Count == 1 ? " LÍNEA · " : " LÍNEAS · ") + FleetSystem.Tonnes(kg) + " · "
+                + positions + " POSICIONES EMBALADO"
+                + (plan != null && plan.Fits ? " · CARGA EN " + FleetSystem.Hours(Math.Max(ConvoyState.MinHandlingMinutes, plan.HandlingMinutes)) : string.Empty);
+            string block;
+            if (plan == null)
+            {
+                block = "SIN VEHÍCULOS DE CARGA LISTOS";
+                ManifestFitText = block;
+            }
+            else if (!plan.Fits)
+            {
+                block = "LA CARGA NO CABE EN LA FLOTA LISTA";
+                ManifestFitText = block + ": " + ConvoyPlanner.ShortfallText(catalog, plan, state.Manifest);
+            }
+            else
+            {
+                ManifestFitText = "CABE EN " + _units.Count + (_units.Count == 1 ? " VEHÍCULO LISTO: " : " VEHÍCULOS LISTOS: ") + Names(_units);
+                block = shortText;
+                if (shortText.Length > 0) ManifestFitText += " · " + shortText + " EN BASE CENTRAL";
+            }
+
+            if (plan != null) BindUnits(catalog, state.Manifest, plan);
+            ManifestReady = block.Length == 0;
+            ManifestAlert = !ManifestReady;
+            return block;
+        }
+
+        private void BindUnits(GameCatalog catalog, IReadOnlyList<ConvoyLoad> manifest, LoadPlan plan)
+        {
+            for (int u = 0; u < _units.Count && u < plan.Units; u++)
+            {
+                VehicleDefinition def = _units[u].Definition;
+                var row = new ManifestUnitRow();
+                bool tanker = ConvoyPlanner.CarriesBulk(def);
+                row.Tanker = tanker;
+                row.Title = _units[u].Callsign + " · " + def.Name;
+                var load = new StringBuilder();
+                for (int c = 0; c < manifest.Count; c++)
+                {
+                    double a = plan.AmountOn(u, c);
+                    if (a <= 1e-9) continue;
+                    if (load.Length > 0) load.Append(" · ");
+                    load.Append(ConvoyPlanner.AmountText(catalog, manifest[c].Item, a));
+                }
+
+                row.LoadText = load.Length > 0 ? load.ToString() : "SIN CARGA";
+                string minutes = FleetSystem.Hours(plan.HandlingOn[u]);
+                if (tanker)
+                {
+                    row.Mass = def.PayloadKg > 0 ? Math.Min(1, plan.LitersOn[u] / def.PayloadKg) : 0;
+                    row.Positions = row.Mass;
+                    row.FillText = FleetSystem.L(plan.LitersOn[u]) + " / " + FleetSystem.L(def.PayloadKg) + " L A GRANEL · " + minutes;
+                }
+                else
+                {
+                    row.Mass = def.PayloadKg > 0 ? Math.Min(1, plan.LoadKg[u] / def.PayloadKg) : 0;
+                    row.Positions = def.CargoSlots > 0 ? Math.Min(1, plan.PositionsOn[u] / (double)def.CargoSlots) : 0;
+                    row.FillText = FleetSystem.Tonnes(plan.LoadKg[u]) + " / " + FleetSystem.Tonnes(def.PayloadKg) + " · " + plan.PositionsOn[u] + "/" + def.CargoSlots + " POS · " + minutes;
+                }
+
+                _manifestUnits.Add(row);
+            }
+        }
+
+        private static string Names(List<FleetUnit> units)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(units[i].Callsign);
+            }
+
+            return sb.ToString();
+        }
+
         private void BindSectors(ConvoyState state, ItemCatalog items, DockState dock, FleetState fleet, bool full, int pallets, bool generalReady,
-            double liters, bool tankerReady, bool tankerOwned)
+            double liters, bool tankerReady, bool tankerOwned, string manifestBlock)
         {
             int n = state.Catalog.Sectors.Count;
             while (_sectors.Count < n) _sectors.Add(new ConvoySectorRow());
@@ -230,6 +484,8 @@ namespace Retaguardia.Presentation
                     : !tankerOwned ? "SIN CISTERNAS EN EL PARQUE"
                     : !tankerReady ? "SIN CISTERNAS LISTAS"
                     : liters <= 0 ? "GASÓLEO POR DEBAJO DE LA RESERVA" : string.Empty;
+                row.ManifestBlock = common.Length > 0 ? common : manifestBlock;
+                row.CanManifest = row.ManifestBlock.Length == 0;
                 row.CanPallets = row.PalletBlock.Length == 0;
                 row.CanFuel = row.FuelBlock.Length == 0;
             }
@@ -247,6 +503,8 @@ namespace Retaguardia.Presentation
 
             sb.Append(F0(boxes)).Append(" CAJAS");
             if (depot != null && fleet.HasFuelItem) sb.Append(" · ").Append(FleetSystem.L(depot.Get(fleet.FuelItem))).Append(" L");
+            ItemId parts;
+            if (depot != null && items.TryGet(ItemKeys.SpareParts, out parts) && depot.Get(parts) >= 1) sb.Append(" · ").Append(F0(depot.Get(parts))).Append(" LOTES DE REPUESTOS");
             int coming = 0;
             for (int i = 0; i < state.Convoys.Count; i++)
             {
@@ -258,7 +516,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        private void BindConvoys(ConvoyState state, FleetState fleet, RouteNetworkState network, ItemCatalog items)
+        private void BindConvoys(ConvoyState state, FleetState fleet, RouteNetworkState network)
         {
             int n = state.Convoys.Count;
             while (_convoys.Count < n) _convoys.Add(new ConvoyRow());
@@ -274,7 +532,7 @@ namespace Retaguardia.Presentation
                 row.Towing = c.Towing;
                 row.Progress = ConvoySystem.Progress(c);
                 row.PhaseText = PhaseOf(network, c);
-                row.LoadText = ConvoySystem.UnitsText(fleet, c) + " · " + ConvoySystem.CargoText(items, c);
+                row.LoadText = ConvoySystem.UnitsText(fleet, c) + " · " + ConvoySystem.CargoText(state.Catalog, c);
                 row.RecordText = F0(c.Km) + " KM · " + FleetSystem.L(c.Fuel) + " L · " + FleetSystem.Hours(state.Minute - c.Dispatched) + " DESDE EL DESPACHO";
             }
         }
@@ -370,6 +628,41 @@ namespace Retaguardia.Presentation
         {
             if (game == null || model == null || game.State != GameState.Running) return null;
             var cmd = new SetConvoyLoadCommand(model.PalletsPerConvoy + pallets, model.LitersPerTanker + steps * ConvoyState.LitersStep);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Suma (o resta) <paramref name="steps"/> pasos de la fila al manifiesto.</summary>
+        public static SetManifestLineCommand StepManifest(GameManager game, ManifestRow row, int steps)
+        {
+            if (game == null || row == null || game.State != GameState.Running) return null;
+            var cmd = new SetManifestLineCommand(row.Item, Math.Max(0, row.Amount + steps * row.Step));
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Pone en el manifiesto todas las existencias del artículo de la fila.</summary>
+        public static SetManifestLineCommand ManifestAll(GameManager game, ManifestRow row)
+        {
+            if (game == null || row == null || game.State != GameState.Running) return null;
+            var cmd = new SetManifestLineCommand(row.Item, Math.Floor(row.Stock + 1e-9));
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static ClearManifestCommand ClearManifest(GameManager game)
+        {
+            if (game == null || game.State != GameState.Running) return null;
+            var cmd = new ClearManifestCommand();
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Despacha el manifiesto al puesto de la fila.</summary>
+        public static ManifestConvoyCommand DispatchManifest(GameManager game, ConvoySectorRow sector)
+        {
+            if (game == null || sector == null || game.State != GameState.Running) return null;
+            var cmd = new ManifestConvoyCommand(sector.SectorId);
             game.Enqueue(cmd);
             return cmd;
         }

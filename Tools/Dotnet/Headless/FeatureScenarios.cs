@@ -50,6 +50,7 @@ namespace Retaguardia.Headless
                 (nameof(RouteNetwork), RouteNetwork),
                 (nameof(Fleet), Fleet),
                 (nameof(Convoys), Convoys),
+                (nameof(CargoMix), CargoMix),
             };
             foreach (var s in scenarios)
             {

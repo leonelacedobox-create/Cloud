@@ -2,8 +2,9 @@
 
 **Estado:** muelle de expedición y paletización operativos desde 0.0.19; mapa táctico de rutas
 con centro de control desde 0.0.26; parque móvil desde 0.0.27; despacho de convoyes en tiempo
-real a los depósitos de los puestos avanzados desde 0.0.28. Resto de la fase 3 (0.0.29 – 0.0.40)
-en curso.
+real a los depósitos de los puestos avanzados desde 0.0.28; capacidad y peso de carga con
+embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29. Resto de la fase 3
+(0.0.30 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -115,17 +116,16 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 
 ## Centro de convoyes (`Convoys/`, 0.0.28)
 - `ConvoyState` (`log.convoys`) registra en `EconomyState` un depósito por sector
-  (`loc.<sector>`, PUESTO AVANZADO …) con capacidad de catálogo × 8 para suministros y × 10 para
-  combustible. Guarda los convoyes en marcha (unidades y masa por unidad, carga de ida y de
+  (`loc.<sector>`, PUESTO AVANZADO …) con capacidad de catálogo × 8 para suministros, × 10 para
+  combustible y × 4 para repuestos (0.0.29). Guarda los convoyes en marcha (unidades y masa por unidad, carga de ida y de
   vuelta, fase, nodo, tramo y km del tramo, itinerario, detención, remolque, km, litros, minutos
   de despacho y llegada, entregas), la carga de las órdenes rápidas y los totales. Al cargar
   partida descarta convoyes con destino retirado y devuelve al parque las unidades asignadas a
   convoyes que no se restauraron (`IRestoreFinalizer`).
-- `ConvoyPlanner`: reparto puro y determinista. Palés en vehículos de carga general (una
-  posición y su masa cada uno, por primer hueco); gasóleo solo en cisternas (litros = carga
-  útil, 0.85 kg/L); el resto se rechaza hasta la carga mixta (0.0.29). `ComposePallets` reparte
-  por turno entre los calibres con existencias y elige los vehículos listos de más posiciones,
-  quitando los que sobran; `ComposeFuel` toma las cisternas listas necesarias.
+- `ConvoyPlanner`: reparto puro y determinista (ver «Capacidad y peso de carga»).
+  `ComposePallets` reparte por turno entre los calibres con existencias y elige los vehículos
+  listos de más posiciones, quitando los que sobran; `ComposeFuel` toma las cisternas listas
+  necesarias; `ComposeManifest` compone el convoy de manifiesto.
 - Órdenes (`ConvoyCommands`): `DispatchConvoyCommand` (sector, unidades, carga) comprueba
   centro constituido, destino, unidades listas, únicas y terrestres, existencias, reparto, ruta
   transitable y autonomía de ida y vuelta × 1.2; retira la carga, reserva las unidades
@@ -141,10 +141,39 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
     cuando cambia la red;
   - cada unidad suma km y desgaste según el firme y quema `km × L/100 km × (0.7 + 0.3 × carga)
     × log.fuel.use` de su depósito; la que lo agota sigue a remolque y el convoy marcha a la mitad;
-  - en el puesto, descarga: despaletiza palés completos que caben (cajas al depósito), trasiega
-    el combustible y carga de vuelta los palés vacíos y lo que no cupo;
+  - en el puesto, descarga: despaletiza palés completos que caben (cajas al depósito), descarga
+    las cajas sueltas y los repuestos (unidades enteras) y trasiega el combustible; carga de
+    vuelta los palés vacíos, los bidones vacíos (su tara) y lo que no cupo;
   - de regreso, entrega la carga de vuelta en Base Central y libera las unidades para repostar.
-- Contadores: `log.convoys.dispatched/completed/km/fuel`, `log.delivered.boxes/fuel/pallets`.
+- Contadores: `log.convoys.dispatched/completed/km/fuel`, `log.delivered.boxes/fuel/pallets`
+  y, desde 0.0.29, `log.delivered.parts` y `log.delivered.kg`.
+
+## Capacidad y peso de carga (`Convoys/`, 0.0.29)
+- Embalajes de catálogo (`cargo.json`, `GameCatalog.Cargo`, `CargoOf(artículo)`; la regla de
+  artículo prevalece sobre la de categoría): CARGA PALETIZADA (categoría `Cargo`, 1 palé por
+  posición, 2 min/palé), CAJAS SUELTAS (categoría `Supply`, 20 por posición, 15 s/caja),
+  REPUESTOS (`res.parts`, 50 lotes por posición, 3 s/lote) y COMBUSTIBLE (`res.fuel`, líquido:
+  a granel en cisterna o en bidones de 20 L en carga general, 600 L por posición, tara 0.2 kg/L,
+  1.2 s/L). Un artículo sin embalaje (chatarra, cartuchos sueltos, componentes) no viaja en
+  convoy: `ConvoyOrderResult.NotCargo`.
+- `ConvoyPlanner.Allocate(catálogo, unidades, carga)`: primero los líquidos a granel en las
+  cisternas (litros = carga útil, trasiego a 100 L/min); después cada línea, en orden, por primer
+  hueco en los vehículos de carga general: cada posición lleva un solo artículo (las posiciones
+  ya empezadas de la línea se completan), y cada vehículo admite tantas unidades como permitan
+  sus posiciones libres y su carga útil restante con la tara. `LoadPlan` da por vehículo masa,
+  posiciones, litros a granel, minutos de carga y cantidad de cada línea; si algo no cabe, la
+  primera línea afectada, la cantidad y el motivo (`CargoShortfall`: sin embalaje, cantidad no
+  entera, sin vehículo adecuado, carga útil o posiciones agotadas) con su texto de mando.
+- Carga y descarga en paralelo por vehículo: manda el más lento. La masa del convoy incluye la
+  tara; tras la descarga la carga de cada unidad queda en lo que vuelve (palés vacíos, bidones y
+  lo no entregado), que fija su consumo de regreso.
+- Manifiesto de carga (`ConvoyState.Manifest`, guardado): plantilla de carga mixta del mando,
+  hasta 8 líneas y 100 000 unidades por línea. `SetManifestLineCommand` (0 retira la línea;
+  unidades enteras redondeadas, líquidos a la décima), `ClearManifestCommand` y
+  `ManifestConvoyCommand(sector)`: exige existencias de todas las líneas (detalle «FALTAN …»),
+  compone con la flota lista el menor vehículo que lo lleve todo o, si no basta uno, cisternas
+  primero y vehículos de carga general de más a menos posiciones, quitando los que sobran, y lo
+  despacha. El manifiesto queda como plantilla para el siguiente convoy.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
