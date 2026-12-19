@@ -35,6 +35,28 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Líneas de este tipo que admite Base Central.</summary>
         public int MaxInstances { get; internal set; }
 
+        /// <summary>
+        /// Prefijo de las estadísticas propias del tipo ("ind.press"): cadencia (.speed),
+        /// rendimiento (.yield), consumo eléctrico (.power), desgaste (.wear) y plazas de
+        /// máquina adicionales (.machines). Las reformas de planta solo actúan sobre ellas.
+        /// </summary>
+        public string StatPrefix { get; internal set; }
+
+        /// <summary>Factor sobre los kW por máquina (reformas de planta, 0.0.21).</summary>
+        public string PowerStat { get; internal set; }
+
+        /// <summary>Factor sobre el desgaste por ciclo (reformas de planta, 0.0.21).</summary>
+        public string WearStat { get; internal set; }
+
+        /// <summary>Plazas de máquina sobre <see cref="MaxMachines"/> (suma; reformas de planta, 0.0.21).</summary>
+        public string MachinesStat { get; internal set; }
+
+        /// <summary>Plazas de máquina adicionales que admite cualquier línea por encima del catálogo.</summary>
+        public const int MaxExtraMachines = 4;
+
+        /// <summary>Planta del tipo de línea (niveles, hitos y reformas; null sin plants.json).</summary>
+        public PlantDefinition Plant { get; internal set; }
+
         /// <summary>Segundos de simulación para cambiar de utillaje (receta).</summary>
         public double RetoolSeconds { get; internal set; }
 

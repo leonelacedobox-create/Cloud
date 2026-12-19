@@ -69,5 +69,11 @@ namespace Retaguardia.Industry
 
         /// <summary>Kilos de latón recuperados (vaina recalibrada o fundida) que no salen de fundición.</summary>
         public const string BrassRecovered = "ind.recycling.brass";
+
+        /// <summary>Hitos de planta alcanzados (0.0.21).</summary>
+        public const string PlantMilestones = "ind.plant.milestones";
+
+        /// <summary>Reformas de planta concluidas (0.0.21).</summary>
+        public const string PlantReforms = "ind.plant.reforms";
     }
 }

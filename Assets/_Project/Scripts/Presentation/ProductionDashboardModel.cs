@@ -98,6 +98,14 @@ namespace Retaguardia.Presentation
 
         private readonly FactoryFlowModel _factory = new FactoryFlowModel();
 
+        private readonly PlantsModel _plants = new PlantsModel();
+
+        /// <summary>"PLANTAS: NIVEL MEDIO 12 · REFORMAS DISPONIBLES 2 · EN REFORMA 1" (0.0.21); vacío sin plantas visibles.</summary>
+        public string PlantsText { get; private set; } = string.Empty;
+
+        /// <summary>Hay un hito alcanzado sin reformar.</summary>
+        public bool PlantsAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -164,6 +172,9 @@ namespace Retaguardia.Presentation
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;
+                _plants.Refresh(game);
+                PlantsText = _plants.Visible ? _plants.SummaryText : string.Empty;
+                PlantsAlert = _plants.DueCount > 0;
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)
@@ -338,7 +349,7 @@ namespace Retaguardia.Presentation
 
                 if (l.IsProducing) producing++;
                 else if (l.Status == LineStatus.AtTarget) held++;
-                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling || l.Status == LineStatus.SafetyHold || l.Status == LineStatus.Maintenance) off++;
+                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling || l.Status == LineStatus.SafetyHold || l.Status == LineStatus.Maintenance || l.Status == LineStatus.Refit) off++;
                 else if (l.Status == LineStatus.NoPower) unpowered++;
                 else if (l.Status == LineStatus.Broken) broken++;
                 else stalled++;

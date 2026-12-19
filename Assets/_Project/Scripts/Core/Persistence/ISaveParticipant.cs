@@ -25,6 +25,16 @@ namespace Retaguardia.Core.Persistence
         void RestoreState(JsonObject state, RestoreContext context);
     }
 
+    /// <summary>
+    /// Subsistema o servicio con estado derivado (factores, banderas en caché) que depende de
+    /// varios participantes. Se invoca una vez restaurados todos, antes del primer ciclo, para
+    /// que la partida cargada arranque con el mismo estado derivado que la original.
+    /// </summary>
+    public interface IRestoreFinalizer
+    {
+        void OnRestoreCompleted(RestoreContext context);
+    }
+
     /// <summary>Contexto de restauración: avisos no fatales y acceso a la simulación.</summary>
     public sealed class RestoreContext
     {

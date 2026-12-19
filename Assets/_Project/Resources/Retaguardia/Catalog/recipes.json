@@ -426,6 +426,42 @@
       "description": "Latón y chatarra entran en bruto: la línea embute vainas, conforma puntas y monta el cartucho. Requiere pistones y pólvora del exterior."
     },
     {
+      "id": "rec.auto.press.9mm.lean",
+      "name": "PRENSA AUTOMÁTICA 9MM · BAJA MERMA",
+      "short": "9MM BM",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 0.85
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.45
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.08
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.9mm",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "yieldStat": "ind.press.yield",
+      "order": 111,
+      "description": "Alimentador de doble carril: el fleje de latón se recorta a cota y el retal vuelve a la tolva. Un 15% menos de latón y un 19% menos de chatarra por cartucho."
+    },
+    {
       "id": "rec.auto.press.556",
       "name": "PRENSA AUTOMÁTICA 5.56",
       "group": "LÍNEAS DE PRENSA",
@@ -460,6 +496,42 @@
       "unlock": "unl.press.rifle",
       "order": 115,
       "description": "Utillaje de calibre de fusil. Vaina embotellada de mayor consumo de latón y carga de pólvora cuádruple."
+    },
+    {
+      "id": "rec.auto.press.556.lean",
+      "name": "PRENSA AUTOMÁTICA 5.56 · BAJA MERMA",
+      "short": "5.56 BM",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 2.0
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.8
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.32
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.556",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "yieldStat": "ind.press.yield",
+      "order": 117,
+      "description": "Embutición de vaina de fusil con recorte mínimo. Un 17% menos de latón y un 18% menos de chatarra por cartucho."
     },
     {
       "id": "rec.auto.primer",
@@ -589,6 +661,34 @@
       "description": "Fusión en horno de inducción con fundente químico. Rinde un 40% de latón frente al 25% de la fundición manual."
     },
     {
+      "id": "rec.auto.smelt.brass.flux",
+      "name": "HORNO DE LATÓN · FUNDENTE SALINO",
+      "short": "LATÓN FS",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 9,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 13
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.brass",
+          "amount": 6
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "yieldStat": "ind.foundry.yield",
+      "order": 146,
+      "description": "Cubierta de fundente salino sobre el baño: menos escoria y menos pérdida de cinc. Rinde el mismo latón con un 13% menos de chatarra y un 40% menos de reactivo, a un ciclo algo más largo."
+    },
+    {
       "id": "rec.auto.crate",
       "name": "ESTAMPADO DE CAJAS",
       "group": "FUNDICIÓN DE METALES",
@@ -651,6 +751,30 @@
       "description": "Reactor de nitración en continuo y secado de pólvora sin humo. Rinde casi el triple por litro que la nitración manual."
     },
     {
+      "id": "rec.auto.powder.double",
+      "name": "NITRACIÓN · PÓLVORA DE DOBLE BASE",
+      "short": "POL. DB",
+      "group": "REFINERÍA QUÍMICA",
+      "station": "Refinery",
+      "seconds": 14,
+      "inputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 2.5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.powder",
+          "amount": 1.4
+        }
+      ],
+      "speedStat": "ind.refinery.speed",
+      "yieldStat": "ind.refinery.yield",
+      "order": 166,
+      "description": "Nitrocelulosa gelatinizada con nitroglicerina: más energía por kilo de reactivo. Un 17% menos de químicos por kilo de pólvora, con un ciclo más largo."
+    },
+    {
       "id": "rec.auto.link",
       "name": "ESTAMPADO DE ESLABONES",
       "group": "FUNDICIÓN DE METALES",
@@ -706,6 +830,42 @@
       "yieldStat": "ind.heavy.yield",
       "order": 170,
       "description": "Vaina de 51 mm embutida en cuatro pasos, punta con núcleo de plomo y camisa. Banco de pruebas por lotes."
+    },
+    {
+      "id": "rec.auto.press.762.lean",
+      "name": "PRENSA PESADA 7.62 · BAJA MERMA",
+      "short": "7.62 BM",
+      "group": "LÍNEAS DE CALIBRE PESADO",
+      "station": "HeavyPress",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 1.2
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.1
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 100
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.762",
+          "amount": 100
+        }
+      ],
+      "speedStat": "ind.heavy.speed",
+      "yieldStat": "ind.heavy.yield",
+      "order": 171,
+      "description": "Embutición profunda en cinco pasos con recocido intermedio. Un 14% menos de latón y un 21% menos de chatarra por cartucho."
     },
     {
       "id": "rec.auto.press.127",
@@ -830,6 +990,34 @@
       "yieldStat": "ind.explosives.yield",
       "order": 180,
       "description": "Nitración y fusión de trinitrotolueno en calderas de vapor. 2 kg de explosivo por máquina y ciclo."
+    },
+    {
+      "id": "rec.auto.tnt.cast",
+      "name": "TNT · FUNDIDO CONTINUO",
+      "short": "TNT FC",
+      "group": "PLANTA DE EXPLOSIVOS",
+      "station": "Explosives",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 2.0
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.explosive",
+          "amount": 2
+        }
+      ],
+      "speedStat": "ind.explosives.speed",
+      "yieldStat": "ind.explosives.yield",
+      "order": 181,
+      "description": "Nitración en continuo y colada en caldera de vapor: menos ácido residual. Un 17% menos de químicos y un 25% menos de pólvora por kilo de TNT."
     },
     {
       "id": "rec.auto.warhead",
@@ -1078,6 +1266,7 @@
           "amount": 360
         }
       ],
+      "speedStat": "ind.recycling.speed",
       "yieldStat": "ind.recycling.yield",
       "order": 230,
       "description": "Tambor de lavado, secadero, recalibrado de cuello y recorte a cota. Se descarta un 10% de vainas rajadas o fatigadas."
@@ -1105,6 +1294,7 @@
           "amount": 180
         }
       ],
+      "speedStat": "ind.recycling.speed",
       "yieldStat": "ind.recycling.yield",
       "order": 231,
       "description": "Recalibrado completo de vaina de 51 mm con recocido de cuello. Se descarta un 10% de vainas rajadas o fatigadas."
@@ -1132,6 +1322,7 @@
           "amount": 36
         }
       ],
+      "speedStat": "ind.recycling.speed",
       "yieldStat": "ind.recycling.yield",
       "order": 232,
       "description": "Vaina de 12.7 inspeccionada una a una, recocida y recalibrada en prensa hidráulica."

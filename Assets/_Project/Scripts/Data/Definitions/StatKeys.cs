@@ -36,6 +36,16 @@ namespace Retaguardia.Data.Definitions
         public const string MaintenanceTime = "ind.maintenance.time";
         public const string BreakdownRisk = "ind.breakdown";
 
+        /// <summary>Cadencia de las líneas de reciclaje de vainas (reformas de planta, 0.0.21).</summary>
+        public const string RecyclingSpeed = "ind.recycling.speed";
+
+        /// <summary>Sufijos de las estadísticas propias de un tipo de línea (prefijo en lines.json, 0.0.21).</summary>
+        public const string LineSpeedSuffix = ".speed";
+        public const string LineYieldSuffix = ".yield";
+        public const string LinePowerSuffix = ".power";
+        public const string LineWearSuffix = ".wear";
+        public const string LineMachinesSuffix = ".machines";
+
         /// <summary>Rendimiento del recalibrado de vainas servidas (0.0.18).</summary>
         public const string RecyclingYield = "ind.recycling.yield";
 

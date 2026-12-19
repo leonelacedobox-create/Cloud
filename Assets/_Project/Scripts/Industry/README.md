@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -197,6 +197,35 @@ Transformar materiales en munición y suministros según las recetas del catálo
   `ind.machines`, `ind.retools`, `ind.line.stalls`.
 - `ProductionDelivery` es la entrega común de puestos y líneas (existencias, eventos, merma y
   contadores de cartuchos/cajas/chatarra). `BottleneckAnalysis` incluye las líneas detenidas.
+
+## Plantas de producción (`Plants/`, 0.0.21)
+- Una planta por tipo de línea (`plants.json`): PRENSADO, EMPAQUETADO, FUNDICIÓN, QUÍMICA,
+  CALIBRE PESADO, EXPLOSIVOS, RECICLAJE. Todas las líneas del tipo suman a su planta.
+- **Nivel 1–100 por horas-máquina**: cada ciclo completado suma máquinas cargadas × minutos de
+  receta. Tramo de nivel = `baseHours` × `growth`^(n−2) (2 h y ×1,055 en el catálogo:
+  nivel 10 ≈ 22,5 h, 25 ≈ 95 h, 50 ≈ 466 h, 100 ≈ 7.250 h). `PlantDefinition.LevelFor` busca
+  por bisección en la tabla de umbrales precalculada; `Accrue` no asigna memoria salvo al subir.
+- **Hitos 10/25/50/100**: al cruzarlos, parte PRIORITARIO de `JEFE DE PLANTA` una sola vez
+  (REFORMA DISPONIBLE, minutos de obra, contador `ind.plant.milestones`). La reforma la ordena
+  el mando (`PlantReformCommand`): exige autorización del tipo de línea, ninguna obra en curso,
+  nivel alcanzado y recursos (chatarra, latón, repuestos y, en química, explosivos y reciclaje,
+  reactivos); se paga entera o se deniega sin pago parcial. Las reformas van en orden de hito.
+- **Obra**: las líneas del tipo quedan en estado REFORMA (`LineStatus.Refit`) durante 30/60/
+  120/240 min: ciclo cargado congelado, sin carga eléctrica, hornos enfriándose. El taller
+  (mantenimiento, reparación, investigación de accidente) sigue trabajando. Al concluir, parte
+  PRIORITARIO, contador `ind.plant.reforms` y la línea vuelve a su estado de marcha.
+- **Efectos acumulados** como fuente de modificadores `plant:<línea>` sobre estadísticas del
+  prefijo de la línea (`lines.json` → `stats`): `.speed` (cadencia), `.yield`, `.power`
+  (`ProductionLine.PowerFactor`, kW por máquina), `.wear` (desgaste por ciclo), `.machines`
+  (plazas extra, `MaxMachines` = catálogo + extra, como mucho 4), `.reject`, `.risk`.
+- **Utillaje por reforma**: recetas con `RequiredPlant`/`RequiredPlantLevel` (9MM BM, 5.56 BM,
+  7.62 BM de baja merma, LATÓN FS con fundente, POL. DB de doble base, TNT FC por fundido
+  continuo). `LineOrders.IsAvailable` combina autorización y reforma; las denegaciones dicen
+  PENDIENTE DE REFORMA <NOMBRE> (<PLANTA> NIVEL n).
+- `PlantSystem` (fase Production, orden 8: después de la red, antes que las líneas) avanza
+  las obras. Estado `ind.plants` (horas, nivel reformado, obra y minutos restantes, último
+  hito anunciado) y en la huella; al cargar se reconstruyen las fuentes de modificadores y
+  `LineSystem` (`IRestoreFinalizer`) recalcula los factores derivados antes del primer ciclo.
 
 ## Telemetría de producción (`Telemetry/`)
 - `ProductionTelemetrySystem` (fase Reporting, orden 20) toma una muestra por minuto de

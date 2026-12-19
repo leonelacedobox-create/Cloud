@@ -55,8 +55,9 @@ namespace Retaguardia.Tests
             IReadOnlyList<Data.Definitions.RecipeDefinition> brass = Graph.ProducersOf(Id(ItemKeys.Brass));
             Assert.AreEqual("rec.manual.smelt.brass", brass[0].Id, "Primero la receta cuyo producto principal es el latón.");
             Assert.AreEqual("rec.auto.smelt.brass", brass[1].Id, "Después el horno de la fundición (mismo producto principal, orden posterior).");
-            Assert.AreEqual("rec.auto.melt.spent", brass[2].Id, "La fundición de vainas servidas (0.0.18) también da latón como producto principal.");
-            Assert.AreEqual("rec.manual.scrap", brass[3].Id, "Después las que lo dan como subproducto.");
+            Assert.AreEqual("rec.auto.smelt.brass.flux", brass[2].Id, "El horno con fundente salino de la reforma de fundición (0.0.21).");
+            Assert.AreEqual("rec.auto.melt.spent", brass[3].Id, "La fundición de vainas servidas (0.0.18) también da latón como producto principal.");
+            Assert.AreEqual("rec.manual.scrap", brass[4].Id, "Después las que lo dan como subproducto.");
             CollectionAssert.IsSubsetOf(new[] { "rec.manual.casing.light", "rec.manual.primer" },
                 Graph.ConsumersOf(Id(ItemKeys.Brass)).Select(r => r.Id).ToArray());
             Assert.IsFalse(Graph.ItemsByTier.Any(Graph.IsCyclic));
@@ -263,7 +264,7 @@ namespace Retaguardia.Tests
         [Test]
         public void CatalogSummaryCountsTheChain()
         {
-            StringAssert.Contains("55 RECETAS", GameCatalog.LoadDefault().Summary());
+            StringAssert.Contains("61 RECETAS", GameCatalog.LoadDefault().Summary());
         }
 
         private void AssertStep(ProductionPlan plan, string key, string recipe, int cycles, int depth)

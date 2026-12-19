@@ -228,7 +228,7 @@ namespace Retaguardia.Industry.Lines
             e.Stock = have;
             if (e.Mode == QueueMode.Lot && e.Delivered + 1e-9 >= e.Amount) return QueueEntryState.Done;
             if (e.Mode == QueueMode.Stock && have + 1e-9 >= e.Amount) return QueueEntryState.Covered;
-            if (!LineOrders.IsUnlocked(context, r.RequiredUnlock)) return QueueEntryState.Locked;
+            if (!LineOrders.IsAvailable(context, r)) return QueueEntryState.Locked;
             if (stock.Free(primary) <= 1e-9) return QueueEntryState.Blocked;
             double loads = current ? 1 : ReadyCycles(line, e) * line.Machines;
             for (int i = 0; i < r.Inputs.Count; i++)

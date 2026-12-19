@@ -24,6 +24,7 @@ namespace Retaguardia.UI
         private readonly Label _recycling;
         private readonly Label _dock;
         private readonly Label _factory;
+        private readonly Label _plants;
         private readonly Label _bottleneck;
         private readonly Label _storage;
         private readonly Label _chains;
@@ -58,6 +59,7 @@ namespace Retaguardia.UI
             _recycling = Ui.Text(string.Empty, "dashboard__line");
             _dock = Ui.Text(string.Empty, "dashboard__line");
             _factory = Ui.Text(string.Empty, "dashboard__line");
+            _plants = Ui.Text(string.Empty, "dashboard__line");
             _bottleneck = Ui.Text(string.Empty, "dashboard__line");
             _storage = Ui.Text(string.Empty, "dashboard__line");
             _chains = Ui.Text(string.Empty, "dashboard__line");
@@ -67,6 +69,7 @@ namespace Retaguardia.UI
             body.Add(_recycling);
             body.Add(_dock);
             body.Add(_factory);
+            body.Add(_plants);
             body.Add(_bottleneck);
             body.Add(_storage);
             body.Add(_chains);
@@ -107,6 +110,9 @@ namespace Retaguardia.UI
             Ui.SetText(_factory, _model.FactoryText);
             _factory.style.display = string.IsNullOrEmpty(_model.FactoryText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_factory, "dashboard__line--warn", _model.FactoryAlert);
+            Ui.SetText(_plants, _model.PlantsText);
+            _plants.style.display = string.IsNullOrEmpty(_model.PlantsText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Toggle(_plants, "dashboard__line--warn", _model.PlantsAlert);
             Ui.SetText(_bottleneck, _model.BottleneckText);
             Ui.Toggle(_bottleneck, "dashboard__line--warn", _model.HasBottleneck);
             Ui.SetText(_storage, _model.StorageText);

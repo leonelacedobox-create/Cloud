@@ -22,8 +22,9 @@ namespace Retaguardia.Data.Catalog
         public const string Storage = "storage";
         public const string Lines = "lines";
         public const string Power = "power";
+        public const string Plants = "plants";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants };
     }
 
     /// <summary>
@@ -64,6 +65,7 @@ namespace Retaguardia.Data.Catalog
             var facilities = reader.ParseAll(CatalogDocuments.Storage, true, ParseFacility);
             var lines = reader.ParseAll(CatalogDocuments.Lines, true, o => ParseLine(reader, o));
             var generators = reader.ParseAll(CatalogDocuments.Power, true, o => ParseGenerator(reader, o));
+            var plants = reader.ParseAll(CatalogDocuments.Plants, true, o => ParsePlant(reader, o, lines, recipes));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -71,6 +73,7 @@ namespace Retaguardia.Data.Catalog
             ValidateFacilities(reader, itemCatalog, facilities);
             ValidateLines(reader, unlocks, recipes, lines);
             ValidateGenerators(reader, itemCatalog, unlocks, generators);
+            ValidatePlants(reader, lines, plants);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -82,6 +85,7 @@ namespace Retaguardia.Data.Catalog
             facilities.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             lines.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             generators.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            plants.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -94,7 +98,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<FacilityDefinition>(facilities, "Depósito"),
                 source.Description,
                 new DefinitionTable<LineDefinition>(lines, "Línea"),
-                new DefinitionTable<GeneratorDefinition>(generators, "Fuente de energía"));
+                new DefinitionTable<GeneratorDefinition>(generators, "Fuente de energía"),
+                new DefinitionTable<PlantDefinition>(plants, "Planta"));
         }
 
         private static ItemDefinition ParseItem(JsonObject o)
@@ -295,6 +300,7 @@ namespace Retaguardia.Data.Catalog
                 MachineGrowth = CatalogReader.Number(o, "machineGrowth", 1, 10),
                 MaxMachines = CatalogReader.Integer(o, "maxMachines", 1, 64),
                 MaxInstances = CatalogReader.Integer(o, "maxInstances", 1, 16),
+                StatPrefix = o.GetString("stats"),
                 RetoolSeconds = CatalogReader.Number(o, "retoolSeconds", 0, 86400),
                 WarmupSeconds = CatalogReader.Number(o, "warmupSeconds", 0, 86400, 0),
                 CooldownSeconds = CatalogReader.Number(o, "cooldownSeconds", 0, 86400, 0),
@@ -322,7 +328,101 @@ namespace Retaguardia.Data.Catalog
             }
 
             if (def.BreakdownRate > 0 && !def.HasWear) throw new JsonException(o.Path + ".breakdownRate: sin desgaste no hay averías.");
+            if (!def.StatPrefix.StartsWith("ind.", StringComparison.Ordinal) || !StatKeys.IsKnown(def.StatPrefix + StatKeys.LineSpeedSuffix))
+            {
+                throw new JsonException(o.Path + ".stats: prefijo de estadísticas inválido '" + def.StatPrefix + "' (familia ind.).");
+            }
+
+            def.PowerStat = def.StatPrefix + StatKeys.LinePowerSuffix;
+            def.WearStat = def.StatPrefix + StatKeys.LineWearSuffix;
+            def.MachinesStat = def.StatPrefix + StatKeys.LineMachinesSuffix;
             return def;
+        }
+
+        /// <summary>
+        /// Planta de un tipo de línea: curva de nivel y hitos con coste, minutos de reforma, efectos
+        /// sobre las estadísticas propias del tipo y utillajes que autoriza.
+        /// </summary>
+        private static PlantDefinition ParsePlant(CatalogReader r, JsonObject o, List<LineDefinition> lines, List<RecipeDefinition> recipes)
+        {
+            string lineId = o.GetString("line");
+            LineDefinition line = lines.Find(x => x.Id == lineId);
+            if (line == null) throw new JsonException(o.Path + ".line: tipo de línea desconocido '" + lineId + "'.");
+            var def = new PlantDefinition
+            {
+                Id = CatalogReader.Id(o, "plant."),
+                Name = CatalogReader.Label(o, "name"),
+                Line = line,
+                BaseHours = CatalogReader.Number(o, "baseHours", 0.1, 1000),
+                Growth = CatalogReader.Number(o, "growth", 1, 1.5),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            JsonArray array = o.GetArray("milestones");
+            var milestones = new List<PlantMilestone>(array.Count);
+            int previous = 1;
+            for (int i = 0; i < array.Count; i++)
+            {
+                JsonObject m = array[i].AsObject();
+                var milestone = new PlantMilestone
+                {
+                    Level = CatalogReader.Integer(m, "level", 2, PlantDefinition.MaxLevel),
+                    Name = CatalogReader.Label(m, "name"),
+                    Minutes = CatalogReader.Number(m, "minutes", 0, 10000),
+                    Cost = r.Bundle(m, "cost"),
+                    Effects = CatalogReader.Modifiers(m, "effects"),
+                    Description = m.GetString("description", string.Empty),
+                };
+                if (milestone.Level <= previous) throw new JsonException(m.Path + ".level: los hitos van en orden creciente de nivel.");
+                previous = milestone.Level;
+                if (milestone.Cost.IsEmpty) throw new JsonException(m.Path + ".cost: una reforma tiene coste.");
+                for (int k = 0; k < milestone.Effects.Count; k++)
+                {
+                    string stat = milestone.Effects[k].Stat;
+                    if (!stat.StartsWith(line.StatPrefix + ".", StringComparison.Ordinal) || !StatKeys.IsKnown(stat))
+                    {
+                        throw new JsonException(m.Path + ".effects: la reforma solo actúa sobre estadísticas de su línea (" + line.StatPrefix + ".*), no '" + stat + "'.");
+                    }
+                }
+
+                JsonArray ids = m.GetArray("recipes", true);
+                var unlocked = new List<RecipeDefinition>(ids.Count);
+                for (int k = 0; k < ids.Count; k++)
+                {
+                    string id = ids[k].AsString();
+                    RecipeDefinition recipe = recipes.Find(x => x.Id == id);
+                    if (recipe == null) throw new JsonException(m.Path + ".recipes: receta desconocida '" + id + "'.");
+                    if (recipe.Station != line.Station) throw new JsonException(m.Path + ".recipes: '" + id + "' es de otro puesto.");
+                    if (recipe.RequiredPlant != null) throw new JsonException(m.Path + ".recipes: '" + id + "' ya la autoriza otra reforma.");
+                    if (recipe.Id == line.DefaultRecipe) throw new JsonException(m.Path + ".recipes: la receta por defecto no depende de reforma.");
+                    recipe.RequiredPlant = def;
+                    recipe.RequiredPlantLevel = milestone.Level;
+                    unlocked.Add(recipe);
+                }
+
+                milestone.Recipes = unlocked;
+                if (milestone.Effects.Count == 0 && unlocked.Count == 0) throw new JsonException(m.Path + ": una reforma necesita efectos o utillajes.");
+                milestones.Add(milestone);
+            }
+
+            if (milestones.Count == 0) throw new JsonException(o.Path + ".milestones: una planta necesita hitos.");
+            def.Milestones = milestones;
+            return def;
+        }
+
+        /// <summary>Una planta por tipo de línea, todas las líneas con planta.</summary>
+        private static void ValidatePlants(CatalogReader r, List<LineDefinition> lines, List<PlantDefinition> plants)
+        {
+            foreach (PlantDefinition plant in plants)
+            {
+                if (plant.Line.Plant != null && plant.Line.Plant != plant) r.Error("plants.json [" + plant.Id + "]: la línea " + plant.Line.Id + " ya tiene planta.");
+                else plant.Line.Plant = plant;
+            }
+
+            foreach (LineDefinition line in lines)
+            {
+                if (line.Plant == null) r.Error("plants.json: el tipo de línea " + line.Id + " no tiene planta.");
+            }
         }
 
         private static GeneratorDefinition ParseGenerator(CatalogReader r, JsonObject o)

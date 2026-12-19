@@ -36,6 +36,9 @@ namespace Retaguardia.Presentation
 
         public RecyclingModel Recycling { get; } = new RecyclingModel();
 
+        /// <summary>Plantas de producción: niveles, hitos y reformas (0.0.21).</summary>
+        public PlantsModel Plants { get; } = new PlantsModel();
+
         public DockModel Dock { get; } = new DockModel();
 
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
@@ -79,6 +82,7 @@ namespace Retaguardia.Presentation
                     Power.Refresh(game);
                     Recycling.Refresh(game);
                     Lines.Refresh(game);
+                    Plants.Refresh(game);
                     Planner.Refresh(game);
                     break;
                 case CommandTab.Logistics:

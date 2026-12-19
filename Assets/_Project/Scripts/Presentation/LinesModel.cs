@@ -11,6 +11,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Lines;
+using Retaguardia.Industry.Plants;
 using Retaguardia.Industry.Power;
 
 namespace Retaguardia.Presentation
@@ -74,6 +75,11 @@ namespace Retaguardia.Presentation
         public string RecipeName { get; internal set; }
 
         public string MachinesText { get; internal set; }
+
+        /// <summary>"PLANTA NV 12", "PLANTA NV 25 · REFORMA DISPONIBLE", "PLANTA NV 25 · EN REFORMA" (0.0.21).</summary>
+        public string PlantText { get; internal set; } = string.Empty;
+
+        internal long PlantKey = -1;
 
         public string InputText { get; internal set; }
 
@@ -183,6 +189,7 @@ namespace Retaguardia.Presentation
         private readonly List<LineCard> _cards = new List<LineCard>();
         private readonly List<LineBuildOption> _build = new List<LineBuildOption>();
         private readonly List<RecipeDefinition> _recipes = new List<RecipeDefinition>();
+        private PlantState _plants;
 
         public IReadOnlyList<LineCard> Cards => _cards;
 
@@ -210,6 +217,7 @@ namespace Retaguardia.Presentation
 
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
+            game.Context.Services.TryGet(out _plants);
             Revision = lines.Revision;
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
@@ -238,7 +246,7 @@ namespace Retaguardia.Presentation
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
 
             Visible = anyUnlocked || lines.Lines.Count > 0;
-            int producing = 0, stalled = 0, held = 0, unpowered = 0, broken = 0, service = 0;
+            int producing = 0, stalled = 0, held = 0, unpowered = 0, broken = 0, service = 0, refit = 0;
             for (int i = 0; i < lines.Lines.Count; i++)
             {
                 if (i == _cards.Count) _cards.Add(new LineCard());
@@ -250,6 +258,7 @@ namespace Retaguardia.Presentation
                 else if (line.Status == LineStatus.NoPower) unpowered++;
                 else if (line.Status == LineStatus.Broken) broken++;
                 else if (line.Status == LineStatus.Maintenance) service++;
+                else if (line.Status == LineStatus.Refit) refit++;
             }
 
             if (_cards.Count > lines.Lines.Count) _cards.RemoveRange(lines.Lines.Count, _cards.Count - lines.Lines.Count);
@@ -260,6 +269,7 @@ namespace Retaguardia.Presentation
                     + (unpowered > 0 ? " · SIN ENERGÍA " + unpowered : string.Empty)
                     + (broken > 0 ? " · AVERIADAS " + broken : string.Empty)
                     + (service > 0 ? " · EN MANTENIMIENTO " + service : string.Empty)
+                    + (refit > 0 ? " · EN REFORMA " + refit : string.Empty)
                     + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture)
                     + Incidents(game);
             Interpolate(game);
@@ -301,7 +311,9 @@ namespace Retaguardia.Presentation
             c.RecipeName = r.Name;
             c.Status = line.Status;
             c.Enabled = line.Enabled;
-            c.MachinesText = "MÁQUINAS " + line.Machines + "/" + line.Definition.MaxMachines;
+            c.MachinesText = "MÁQUINAS " + line.Machines + "/" + line.MaxMachines;
+            PlantRecord plant = _plants != null ? _plants.Of(line.Definition) : null;
+            BindPlant(c, plant);
             c.InputText = r.Inputs.IsEmpty ? "SIN CONSUMO" : r.Inputs.Scale(line.Machines).Describe(items);
             c.OutputText = r.Outputs.Scale(line.YieldFactor * line.Machines).Describe(items);
             c.RateText = "CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " " + primary.Name + "/H · CICLO "
@@ -318,10 +330,11 @@ namespace Retaguardia.Presentation
             c.ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "LÍNEA AL MÁXIMO DE MÁQUINAS";
             c.CompletedSerial = line.CyclesCompleted;
             c.Progress = line.Status == LineStatus.Retooling ? line.RetoolProgress
+                : line.Status == LineStatus.Refit && plant != null ? plant.ReformProgress
                 : line.Status == LineStatus.SafetyHold ? line.SafetyProgress
                 : line.InService ? line.ServiceProgress
                 : line.Progress;
-            c.Advancing = line.Running && line.Enabled && line.RetoolRemaining <= 0;
+            c.Advancing = line.Running && line.Enabled && line.RetoolRemaining <= 0 && !line.Refitting;
             c.ProgressSeconds = line.ProgressSeconds;
             c.BaseSeconds = r.Seconds;
             c.SpeedFactor = line.SpeedFactor * line.HeatFactor * line.WearFactor;
@@ -342,6 +355,9 @@ namespace Retaguardia.Presentation
                 : "MANTENIMIENTO · " + line.PartsForService.ToString(CultureInfo.InvariantCulture) + " REPUESTOS";
             c.StatusText = line.Status == LineStatus.Starved
                 ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
+                : line.Status == LineStatus.Refit && plant != null && plant.Reforming != null
+                    ? "EN REFORMA · " + plant.Reforming.Name + " · " + NumberFormatter.FormatPercent(plant.ReformProgress) + " · "
+                        + Math.Ceiling(plant.ReformRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN"
                 : StatusText(line);
 
             lines.RecipesFor(line.Definition, _recipes);
@@ -354,13 +370,32 @@ namespace Retaguardia.Presentation
                 t.RecipeId = option.Id;
                 t.Label = ShortLabel(option, items);
                 t.Current = ReferenceEquals(option, line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : r);
-                t.Unlocked = option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock));
+                t.Unlocked = (option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock)))
+                    && (option.RequiredPlant == null || (_plants != null && _plants.IsAvailable(option)));
                 t.Available = !t.Current && t.Unlocked;
                 t.Step = QueueStep(option);
             }
 
             if (tooling.Count > _recipes.Count) tooling.RemoveRange(_recipes.Count, tooling.Count - _recipes.Count);
             BindQueue(c, line, items);
+        }
+
+        /// <summary>Nivel de la planta de la línea; el texto solo se recompone si cambia nivel o reforma.</summary>
+        private static void BindPlant(LineCard c, PlantRecord plant)
+        {
+            if (plant == null)
+            {
+                c.PlantText = string.Empty;
+                c.PlantKey = -1;
+                return;
+            }
+
+            int mode = plant.InReform ? 2 : plant.ReformAvailable ? 1 : 0;
+            long key = plant.Level * 10L + mode;
+            if (key == c.PlantKey) return;
+            c.PlantKey = key;
+            c.PlantText = "PLANTA NV " + plant.Level.ToString(CultureInfo.InvariantCulture)
+                + (mode == 2 ? " · EN REFORMA" : mode == 1 ? " · REFORMA DISPONIBLE" : string.Empty);
         }
 
         /// <summary>Escalón de cantidad de una orden de cola: cinco ciclos de una máquina.</summary>
@@ -480,7 +515,7 @@ namespace Retaguardia.Presentation
         /// <summary>"RED: 12 KW EN CARGA · 24 KW INSTALADOS · PRIORIDAD NORMAL".</summary>
         public static string PowerText(ProductionLine line)
         {
-            return "RED: " + PowerSystem.Kw(line.Powered ? line.LoadKw : 0) + " EN CARGA · " + PowerSystem.Kw(line.Machines * line.Definition.PowerKw)
+            return "RED: " + PowerSystem.Kw(line.Powered ? line.LoadKw : 0) + " EN CARGA · " + PowerSystem.Kw(line.Machines * line.KwPerMachine)
                 + " INSTALADOS · PRIORIDAD " + SetLinePriorityCommand.Label(line.Priority);
         }
 
@@ -536,7 +571,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Etiqueta corta de utillaje: el artículo principal que produce ("9MM", "FULMINANTES", "CAJAS 5.56").</summary>
-        private static string ShortLabel(RecipeDefinition r, ItemCatalog items)
+        internal static string ShortLabel(RecipeDefinition r, ItemCatalog items)
         {
             if (r.ShortLabel != null) return r.ShortLabel;
             ItemDefinition def = items[r.Outputs[0].Item];

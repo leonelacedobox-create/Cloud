@@ -140,6 +140,7 @@ namespace Retaguardia.UI
             private readonly LineActions _actions;
             private readonly Label _name;
             private readonly Label _machines;
+            private readonly Label _plant;
             private readonly Label _recipe;
             private readonly Label _inputs;
             private readonly Label _outputs;
@@ -177,7 +178,9 @@ namespace Retaguardia.UI
                 VisualElement head = Ui.Box("station__head");
                 _name = Ui.Text(string.Empty, "station__name");
                 _machines = Ui.Text(string.Empty, "station__queue");
+                _plant = Ui.Text(string.Empty, "station__queue", "line-card__plant");
                 head.Add(_name);
+                head.Add(_plant);
                 head.Add(_machines);
                 Root.Add(head);
                 _recipe = Ui.Text(string.Empty, "line-card__recipe");
@@ -266,6 +269,8 @@ namespace Retaguardia.UI
             {
                 Ui.SetText(_name, c.Callsign + " · " + c.TypeName);
                 Ui.SetText(_machines, c.MachinesText);
+                Ui.SetText(_plant, c.PlantText);
+                Ui.Toggle(_plant, "line-card__plant--due", c.PlantText.Length > 0 && c.PlantText.IndexOf("REFORMA", System.StringComparison.Ordinal) >= 0);
                 Ui.SetText(_recipe, c.RecipeName);
                 Ui.SetText(_inputs, "ENTRADA/CICLO: " + c.InputText);
                 Ui.SetText(_outputs, "SALIDA/CICLO: " + c.OutputText);
@@ -331,7 +336,7 @@ namespace Retaguardia.UI
                 Ui.Toggle(Root, "station--running", c.Status == LineStatus.Running || c.Status == LineStatus.Partial);
                 Ui.Toggle(Root, "station--blocked", c.Status == LineStatus.Starved || c.Status == LineStatus.OutputBlocked || c.Status == LineStatus.Locked
                     || c.Status == LineStatus.NoPower || c.Status == LineStatus.Broken);
-                Ui.Toggle(Root, "line-card--held", c.Status == LineStatus.AtTarget || c.Status == LineStatus.Retooling || c.Status == LineStatus.Maintenance);
+                Ui.Toggle(Root, "line-card--held", c.Status == LineStatus.AtTarget || c.Status == LineStatus.Retooling || c.Status == LineStatus.Maintenance || c.Status == LineStatus.Refit);
                 Ui.Toggle(Root, "station--locked", c.Status == LineStatus.Off);
                 BindBar(c);
             }

@@ -169,6 +169,7 @@ namespace Retaguardia.UI
             };
             var power = new PowerView(_model.Power, _hints, powerActions);
             var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _nextSlow = 0f; });
+            var plants = new PlantsView(_model.Plants, _hints, id => { PlantsModel.Reform(Game, id); _nextSlow = 0f; });
             var factory = new FactoryFlowView(_model.Factory, _hints, new FlowActions
             {
                 Select = id => { _model.Factory.Select(id); _nextSlow = 0f; },
@@ -177,7 +178,7 @@ namespace Retaguardia.UI
                 Expand = () => { _model.Factory.ExpandSelected(Game); _nextSlow = 0f; },
                 Maintain = () => { _model.Factory.MaintainSelected(Game); _nextSlow = 0f; },
             });
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, recycling, factory,
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, recycling, plants, factory,
                 () => _model.Factory.Shown, ShowFactory);
             var dock = new DockView(
                 _model.Dock,

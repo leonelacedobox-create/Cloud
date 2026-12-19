@@ -27,7 +27,8 @@ namespace Retaguardia.Data
             DefinitionTable<FacilityDefinition> facilities = null,
             string origin = null,
             DefinitionTable<LineDefinition> lines = null,
-            DefinitionTable<GeneratorDefinition> generators = null)
+            DefinitionTable<GeneratorDefinition> generators = null,
+            DefinitionTable<PlantDefinition> plants = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -39,6 +40,7 @@ namespace Retaguardia.Data
             Facilities = facilities ?? DefinitionTable<FacilityDefinition>.Empty("Depósito");
             Lines = lines ?? DefinitionTable<LineDefinition>.Empty("Línea");
             Generators = generators ?? DefinitionTable<GeneratorDefinition>.Empty("Fuente de energía");
+            Plants = plants ?? DefinitionTable<PlantDefinition>.Empty("Planta");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -69,6 +71,12 @@ namespace Retaguardia.Data
 
         /// <summary>Fuentes de la red eléctrica de retaguardia (0.0.15).</summary>
         public DefinitionTable<GeneratorDefinition> Generators { get; }
+
+        /// <summary>Plantas de producción por tipo de línea: niveles, hitos y reformas (0.0.21).</summary>
+        public DefinitionTable<PlantDefinition> Plants { get; }
+
+        /// <summary>Planta de un tipo de línea (null si no tiene).</summary>
+        public PlantDefinition PlantOf(LineDefinition line) => line != null ? line.Plant : null;
 
         /// <summary>Procedencia del catálogo (directorio, Resources o memoria).</summary>
         public string Origin { get; }
@@ -108,7 +116,8 @@ namespace Retaguardia.Data
                 .Append(Recipes.Count).Append(" RECETAS, ")
                 .Append(Facilities.Count).Append(" DEPÓSITOS, ")
                 .Append(Lines.Count).Append(" TIPOS DE LÍNEA, ")
-                .Append(Generators.Count).Append(" FUENTES DE ENERGÍA");
+                .Append(Generators.Count).Append(" FUENTES DE ENERGÍA, ")
+                .Append(Plants.Count).Append(" PLANTAS");
             return sb.ToString();
         }
     }

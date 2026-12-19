@@ -24,9 +24,15 @@ namespace Retaguardia.Industry.Lines
             line.SpeedFactor = r.SpeedStat != null ? context.Modifiers.Factor(r.SpeedStat) : 1;
             line.YieldFactor = r.YieldStat != null ? context.Modifiers.Factor(r.YieldStat) : 1;
             IUnlockQuery unlocks;
-            line.RecipeUnlocked = r.RequiredUnlock == null
-                || (context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(r.RequiredUnlock));
+            Plants.PlantState plants;
+            bool hasPlants = context.Services.TryGet(out plants);
+            line.RecipeUnlocked = (r.RequiredUnlock == null || (context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(r.RequiredUnlock)))
+                && (r.RequiredPlant == null || (hasPlants && plants.IsAvailable(r)));
             LineDefinition def = line.Definition;
+            line.Refitting = hasPlants && plants.IsReforming(def);
+            line.PowerFactor = context.Modifiers.Factor(def.PowerStat);
+            double extra = context.Modifiers.Apply(def.MachinesStat, 0);
+            line.ExtraMachines = extra >= 1 ? Math.Min(LineDefinition.MaxExtraMachines, (int)Math.Floor(extra + 1e-9)) : 0;
             line.BreakdownRisk = def.BreakdownRate > 0
                 ? Math.Max(0, Math.Min(1, def.BreakdownRate * context.Modifiers.Factor(StatKeys.BreakdownRisk) * LineDefinition.BreakdownCurve(line.Wear)))
                 : 0;
@@ -89,6 +95,21 @@ namespace Retaguardia.Industry.Lines
                 dt = 0;
             }
 
+            if (line.Refitting)
+            {
+                // Reforma de planta: el ciclo cargado queda congelado hasta que concluya la obra.
+                if (!line.Enabled)
+                {
+                    if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
+                }
+                else if (NeedsText(line, LineStatus.Refit, 0))
+                {
+                    SetText(line, "REFORMA DE PLANTA EN CURSO");
+                }
+
+                return;
+            }
+
             if (!line.Enabled)
             {
                 if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
@@ -118,6 +139,7 @@ namespace Retaguardia.Industry.Lines
 
             if (line.Running)
             {
+                if (!line.IsProducing) MarkRunning(line);
                 line.ProgressSeconds += dt * line.SpeedFactor * line.HeatFactor * line.WearFactor;
                 if (line.ProgressSeconds + 1e-9 < line.Recipe.Seconds) return;
                 double carry = line.ProgressSeconds - line.Recipe.Seconds;
@@ -147,7 +169,7 @@ namespace Retaguardia.Industry.Lines
         {
             LineDefinition def = line.Definition;
             if (!def.HasHeat) return;
-            bool firing = line.Enabled && line.Running && line.RetoolRemaining <= 0 && line.Powered;
+            bool firing = line.Enabled && line.Running && line.RetoolRemaining <= 0 && line.Powered && !line.Refitting;
             line.Heat = firing
                 ? Math.Min(1, line.Heat + dt / def.WarmupSeconds)
                 : Math.Max(0, line.Heat - dt / def.CooldownSeconds);
@@ -234,6 +256,14 @@ namespace Retaguardia.Industry.Lines
 
             line.StallReported = false;
             line.StalledSeconds = 0;
+            MarkRunning(line);
+            return true;
+        }
+
+        /// <summary>Estado de marcha según las máquinas cargadas; también al volver de un corte o de una reforma con el ciclo congelado.</summary>
+        private static void MarkRunning(ProductionLine line)
+        {
+            int n = line.ActiveMachines;
             LineStatus running = n < line.Machines ? LineStatus.Partial : LineStatus.Running;
             if (NeedsText(line, running, n * 1000L + line.Machines))
             {
@@ -241,8 +271,6 @@ namespace Retaguardia.Industry.Lines
                     ? n.ToString(CultureInfo.InvariantCulture) + "/" + line.Machines.ToString(CultureInfo.InvariantCulture) + " MÁQUINAS CARGADAS"
                     : string.Empty);
             }
-
-            return true;
         }
 
         private static void Complete(ProductionLine line, SimulationContext context)
@@ -379,8 +407,10 @@ namespace Retaguardia.Industry.Lines
         private static void Finish(ProductionLine line, SimulationContext context)
         {
             LineDefinition def = line.Definition;
-            if (def.HasWear) line.Wear = Math.Min(1, line.Wear + def.WearPerCycle * context.Modifiers.Factor(StatKeys.IndustryWear));
+            if (def.HasWear) line.Wear = Math.Min(1, line.Wear + def.WearPerCycle * context.Modifiers.Factor(StatKeys.IndustryWear) * context.Modifiers.Factor(def.WearStat));
             line.MachineCycles += line.ActiveMachines;
+            Plants.PlantState plants;
+            if (context.Services.TryGet(out plants)) plants.Accrue(def, line.ActiveMachines * line.Recipe.Seconds, context);
             line.Running = false;
             line.ActiveMachines = 0;
             line.ProgressSeconds = 0;
@@ -417,7 +447,7 @@ namespace Retaguardia.Industry.Lines
             {
                 line.Machines--;
                 context.Counters.Increment(ProductionCounters.MachinesLost);
-                machine = ". MÁQUINA DESTRUIDA, QUEDAN " + line.Machines.ToString(CultureInfo.InvariantCulture) + "/" + line.Definition.MaxMachines.ToString(CultureInfo.InvariantCulture);
+                machine = ". MÁQUINA DESTRUIDA, QUEDAN " + line.Machines.ToString(CultureInfo.InvariantCulture) + "/" + line.MaxMachines.ToString(CultureInfo.InvariantCulture);
             }
 
             context.Log.Flash(LogChannel.Industry, Callsign, "ACCIDENTE EN " + line.Callsign + " (" + r.Name + "): DEFLAGRACIÓN DURANTE EL CICLO. LOTE PERDIDO: "

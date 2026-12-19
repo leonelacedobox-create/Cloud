@@ -97,7 +97,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(19, third.AmountOf(_eco.Catalog.Require(ItemKeys.Brass)), 1e-9);
             var recipes = new List<RecipeDefinition>();
             _lines.RecipesFor(press, recipes);
-            CollectionAssert.AreEqual(new[] { Auto9, "rec.auto.press.9mm.rc", Auto556, "rec.auto.press.556.rc", AutoPrimer }, recipes.ConvertAll(r => r.Id));
+            CollectionAssert.AreEqual(new[] { Auto9, "rec.auto.press.9mm.lean", "rec.auto.press.9mm.rc", Auto556, "rec.auto.press.556.rc", "rec.auto.press.556.lean", AutoPrimer },
+                recipes.ConvertAll(r => r.Id), "Las de baja merma las autoriza la reforma de la planta de prensado (0.0.21).");
             StringAssert.Contains("7 TIPOS DE LÍNEA", catalog.Summary());
         }
 
@@ -434,14 +435,16 @@ namespace Retaguardia.Tests
             Assert.AreEqual("MÁQUINAS 1/8", card.MachinesText);
             Assert.AreEqual("EN MARCHA", card.StatusText);
             StringAssert.StartsWith("CAPACIDAD 2.00 k CARTUCHOS 9MM/H · CICLO 6.0 MIN", card.RateText);
-            Assert.AreEqual(5, card.Tooling.Count);
+            Assert.AreEqual(7, card.Tooling.Count);
             Assert.IsTrue(card.Tooling[0].Current);
             Assert.AreEqual("9MM", card.Tooling[0].Label);
-            Assert.AreEqual("9MM VR", card.Tooling[1].Label);
-            Assert.IsFalse(card.Tooling[1].Available, "Vaina recuperada sin programa de reciclaje.");
-            Assert.IsFalse(card.Tooling[2].Available, "5.56 sin autorización de fusil.");
-            Assert.IsTrue(card.Tooling[4].Available);
-            Assert.AreEqual("FULMINANTES", card.Tooling[4].Label);
+            Assert.AreEqual("9MM BM", card.Tooling[1].Label);
+            Assert.IsFalse(card.Tooling[1].Available, "Baja merma sin la reforma del nivel 25 de la planta.");
+            Assert.AreEqual("9MM VR", card.Tooling[2].Label);
+            Assert.IsFalse(card.Tooling[2].Available, "Vaina recuperada sin programa de reciclaje.");
+            Assert.IsFalse(card.Tooling[3].Available, "5.56 sin autorización de fusil.");
+            Assert.IsTrue(card.Tooling[6].Available);
+            Assert.AreEqual("FULMINANTES", card.Tooling[6].Label);
             Assert.AreEqual("SIN TOPE DE EXISTENCIAS", card.TargetText);
             StringAssert.StartsWith("+ MÁQUINA · ", card.ExpandText);
 
@@ -475,7 +478,7 @@ namespace Retaguardia.Tests
             _game.Step(1);
             model.Refresh(_game);
             StringAssert.StartsWith("CAMBIO DE UTILLAJE · ", model.Cards[0].StatusText);
-            Assert.IsTrue(model.Cards[0].Tooling[4].Current);
+            Assert.IsTrue(model.Cards[0].Tooling[6].Current);
         }
 
         [Test]

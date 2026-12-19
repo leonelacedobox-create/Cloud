@@ -1,0 +1,922 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "plant.press",
+      "name": "PLANTA DE PRENSADO",
+      "line": "line.press",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 10,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "MATRICES DE CARBURO",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.press.speed",
+              "kind": "Percent",
+              "value": 0.15
+            }
+          ],
+          "description": "Punzones y matrices de metal duro: menos rebaba, menos ajustes y más golpes por minuto. Cadencia de prensa +15%."
+        },
+        {
+          "level": 25,
+          "name": "ALIMENTADOR DE DOBLE CARRIL",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            }
+          ],
+          "effects": [],
+          "recipes": [
+            "rec.auto.press.9mm.lean",
+            "rec.auto.press.556.lean"
+          ],
+          "description": "Alimentación de fleje en dos carriles con recorte a cota. Autoriza los utillajes de baja merma de 9 mm y 5.56."
+        },
+        {
+          "level": 50,
+          "name": "SEGUNDA BANCADA",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.press.machines",
+              "kind": "Add",
+              "value": 2
+            },
+            {
+              "stat": "ind.press.power",
+              "kind": "Multiply",
+              "value": 0.85
+            }
+          ],
+          "description": "Bancada gemela con accionamiento de volante compartido. Dos plazas de máquina más por línea y un 15% menos de consumo eléctrico."
+        },
+        {
+          "level": 100,
+          "name": "PRENSA TRANSFER",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.press.speed",
+              "kind": "Percent",
+              "value": 0.25
+            },
+            {
+              "stat": "ind.press.wear",
+              "kind": "Multiply",
+              "value": 0.7
+            }
+          ],
+          "description": "Transferencia automática entre estaciones sin parada de carro. Cadencia +25% y un 30% menos de desgaste por ciclo."
+        }
+      ],
+      "description": "Líneas de prensa automática de calibre ligero y de fusil, y cebadora."
+    },
+    {
+      "id": "plant.pack",
+      "name": "PLANTA DE EMPAQUETADO",
+      "line": "line.pack",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 20,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "CINTA DE RECUENTO PONDERAL",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.pack.speed",
+              "kind": "Percent",
+              "value": 0.15
+            }
+          ],
+          "description": "Recuento por pesada en lugar de por bandeja. Cadencia de empaquetado +15%."
+        },
+        {
+          "level": 25,
+          "name": "ESTACIÓN DE ENFAJADO DOBLE",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.pack.machines",
+              "kind": "Add",
+              "value": 2
+            }
+          ],
+          "description": "Segunda mesa de enfajado y cierre en paralelo. Dos plazas de máquina más por línea."
+        },
+        {
+          "level": 50,
+          "name": "ACCIONAMIENTOS NEUMÁTICOS",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.pack.power",
+              "kind": "Multiply",
+              "value": 0.75
+            },
+            {
+              "stat": "ind.pack.wear",
+              "kind": "Multiply",
+              "value": 0.7
+            }
+          ],
+          "description": "Cilindros neumáticos en lugar de levas: un 25% menos de consumo eléctrico y un 30% menos de desgaste por ciclo."
+        },
+        {
+          "level": 100,
+          "name": "LÍNEA DE CIERRE CONTINUO",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.pack.speed",
+              "kind": "Percent",
+              "value": 0.3
+            }
+          ],
+          "description": "Cierre, flejado y marcado sin detener la cinta. Cadencia de empaquetado +30%."
+        }
+      ],
+      "description": "Empaquetadoras y encintadoras de cajas cerradas de todos los calibres."
+    },
+    {
+      "id": "plant.foundry",
+      "name": "PLANTA DE FUNDICIÓN",
+      "line": "line.foundry",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 30,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "QUEMADORES REGENERATIVOS",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.foundry.speed",
+              "kind": "Percent",
+              "value": 0.1
+            },
+            {
+              "stat": "ind.foundry.power",
+              "kind": "Multiply",
+              "value": 0.85
+            }
+          ],
+          "description": "Los humos precalientan el aire de combustión. Cadencia de fundición +10% y un 15% menos de consumo eléctrico."
+        },
+        {
+          "level": 25,
+          "name": "FUSIÓN CON FUNDENTE SALINO",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            }
+          ],
+          "effects": [],
+          "recipes": [
+            "rec.auto.smelt.brass.flux"
+          ],
+          "description": "Baño cubierto con fundente salino: menos escoria y menos pérdida de cinc. Autoriza el horno de latón con fundente."
+        },
+        {
+          "level": 50,
+          "name": "CRISOLES DE GRAFITO",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.foundry.yield",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Crisoles de grafito arcilloso con colada por el fondo. Rendimiento de fundición +10%."
+        },
+        {
+          "level": 100,
+          "name": "SEGUNDO HORNO DE INDUCCIÓN",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.foundry.machines",
+              "kind": "Add",
+              "value": 2
+            },
+            {
+              "stat": "ind.foundry.speed",
+              "kind": "Percent",
+              "value": 0.2
+            }
+          ],
+          "description": "Horno de inducción de media frecuencia junto al de arco. Dos plazas de máquina más por línea y cadencia +20%."
+        }
+      ],
+      "description": "Desguace mecanizado, hornos de latón, estampado de cajas, eslabones y cuerpos de granada."
+    },
+    {
+      "id": "plant.refinery",
+      "name": "PLANTA QUÍMICA",
+      "line": "line.refinery",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 40,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "REACTORES ENCAMISADOS",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 15
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.refinery.speed",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Camisa de refrigeración en los reactores: se trabaja más cerca del límite térmico. Cadencia de refinería +10%."
+        },
+        {
+          "level": 25,
+          "name": "PÓLVORA DE DOBLE BASE",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 30
+            }
+          ],
+          "effects": [],
+          "recipes": [
+            "rec.auto.powder.double"
+          ],
+          "description": "Nitrocelulosa gelatinizada con nitroglicerina. Autoriza la nitración de pólvora de doble base."
+        },
+        {
+          "level": 50,
+          "name": "RECUPERACIÓN DE DISOLVENTES",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 45
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.refinery.power",
+              "kind": "Multiply",
+              "value": 0.8
+            },
+            {
+              "stat": "ind.refinery.wear",
+              "kind": "Multiply",
+              "value": 0.75
+            }
+          ],
+          "description": "Condensadores de recuperación de éter y alcohol. Un 20% menos de consumo eléctrico y un 25% menos de desgaste por ciclo."
+        },
+        {
+          "level": 100,
+          "name": "COLUMNA DE DESTILACIÓN CONTINUA",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 60
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.refinery.yield",
+              "kind": "Percent",
+              "value": 0.15
+            }
+          ],
+          "description": "Destilación fraccionada en continuo. Rendimiento de refinería +15%."
+        }
+      ],
+      "description": "Destilación de reactivos y nitración de pólvora."
+    },
+    {
+      "id": "plant.heavy",
+      "name": "PLANTA DE CALIBRE PESADO",
+      "line": "line.heavy",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 50,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "UTILLAJE DE EMBUTICIÓN PROFUNDA",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.heavy.speed",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Matrices escalonadas para vaina de 7.62 y 12.7. Cadencia de calibre pesado +10%."
+        },
+        {
+          "level": 25,
+          "name": "BANCO DE PRUEBAS CALIBRADO",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.heavy.reject",
+              "kind": "Multiply",
+              "value": 0.7
+            }
+          ],
+          "description": "Calibres pasa/no pasa y cronógrafo en el banco de pruebas. Un 30% menos de cartuchos rechazados."
+        },
+        {
+          "level": 50,
+          "name": "PRENSADO 7.62 DE BAJA MERMA",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            }
+          ],
+          "effects": [],
+          "recipes": [
+            "rec.auto.press.762.lean"
+          ],
+          "description": "Embutición en cinco pasos con recocido intermedio. Autoriza el utillaje de baja merma de 7.62."
+        },
+        {
+          "level": 100,
+          "name": "TERCERA BANCADA PESADA",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.heavy.machines",
+              "kind": "Add",
+              "value": 2
+            },
+            {
+              "stat": "ind.heavy.speed",
+              "kind": "Percent",
+              "value": 0.2
+            }
+          ],
+          "description": "Bancada adicional de 400 t. Dos plazas de máquina más por línea y cadencia +20%."
+        }
+      ],
+      "description": "Prensas pesadas de 7.62 y 12.7 con banco de pruebas."
+    },
+    {
+      "id": "plant.explosives",
+      "name": "PLANTA DE EXPLOSIVOS",
+      "line": "line.explosives",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 60,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "PROTOCOLO DE MANIPULACIÓN",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 15
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.explosives.risk",
+              "kind": "Multiply",
+              "value": 0.8
+            }
+          ],
+          "description": "Útiles antichispa, puesta a tierra y cupos por cabina. Un 20% menos de riesgo de accidente."
+        },
+        {
+          "level": 25,
+          "name": "TNT POR FUNDIDO CONTINUO",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 30
+            }
+          ],
+          "effects": [],
+          "recipes": [
+            "rec.auto.tnt.cast"
+          ],
+          "description": "Nitración en continuo y colada en caldera de vapor. Autoriza el TNT de fundido continuo."
+        },
+        {
+          "level": 50,
+          "name": "MEZCLADORAS BLINDADAS",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 45
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.explosives.speed",
+              "kind": "Percent",
+              "value": 0.15
+            },
+            {
+              "stat": "ind.explosives.risk",
+              "kind": "Multiply",
+              "value": 0.8
+            }
+          ],
+          "description": "Mezcladoras en celdas con muro de expansión. Cadencia +15% y un 20% menos de riesgo de accidente."
+        },
+        {
+          "level": 100,
+          "name": "CÁMARA DE CARGA ADICIONAL",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 60
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.explosives.machines",
+              "kind": "Add",
+              "value": 1
+            },
+            {
+              "stat": "ind.explosives.yield",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Cámara de carga separada por traversa. Una plaza de máquina más por línea y rendimiento +10%."
+        }
+      ],
+      "description": "TNT, ojivas y propulsores AT, ensamblaje de cohetes y carga de granadas de mortero."
+    },
+    {
+      "id": "plant.recycling",
+      "name": "PLANTA DE RECICLAJE",
+      "line": "line.recycling",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 70,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "TAMBORES DE LAVADO EN CASCADA",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 8
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.recycling.speed",
+              "kind": "Percent",
+              "value": 0.15
+            }
+          ],
+          "description": "Lavado en tres tambores con agua recirculada. Cadencia de recalibrado +15%."
+        },
+        {
+          "level": 25,
+          "name": "SECADERO POR INFRARROJOS",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 15
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.recycling.power",
+              "kind": "Multiply",
+              "value": 0.75
+            },
+            {
+              "stat": "ind.recycling.wear",
+              "kind": "Multiply",
+              "value": 0.75
+            }
+          ],
+          "description": "Secado por radiación en lugar de aire caliente. Un 25% menos de consumo eléctrico y un 25% menos de desgaste por ciclo."
+        },
+        {
+          "level": 50,
+          "name": "SEGUNDA LÍNEA DE RECALIBRADO",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 22
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.recycling.machines",
+              "kind": "Add",
+              "value": 2
+            }
+          ],
+          "description": "Recalibradoras gemelas sobre la misma cinta. Dos plazas de máquina más por línea."
+        },
+        {
+          "level": 100,
+          "name": "CALIBRADORAS AUTOMÁTICAS",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 30
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.recycling.speed",
+              "kind": "Percent",
+              "value": 0.25
+            }
+          ],
+          "description": "Control dimensional de cuello y longitud sin intervención. Cadencia de recalibrado +25%."
+        }
+      ],
+      "description": "Lavado, secado y recalibrado de vainas servidas del frente."
+    }
+  ]
+}

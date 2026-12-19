@@ -40,6 +40,9 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>Averiada: en reparación o esperando repuestos.</summary>
         Broken = 11,
+
+        /// <summary>Parada por reforma de su planta (0.0.21).</summary>
+        Refit = 12,
     }
 
     /// <summary>Prioridad eléctrica: decide qué líneas se cortan primero ante una sobrecarga.</summary>
@@ -168,7 +171,22 @@ namespace Retaguardia.Industry.Lines
         /// Potencia que pide la línea a la red: máquinas cargadas × kW con un ciclo en curso (en
         /// marcha o congelado por corte), salvo parada, cambio de utillaje o investigación.
         /// </summary>
-        public double LoadKw => Enabled && Running && RetoolRemaining <= 0 && SafetyRemaining <= 0 ? ActiveMachines * Definition.PowerKw : 0;
+        public double LoadKw => Enabled && Running && RetoolRemaining <= 0 && SafetyRemaining <= 0 && !Refitting ? ActiveMachines * KwPerMachine : 0;
+
+        /// <summary>Potencia por máquina con las reformas de planta vigentes.</summary>
+        public double KwPerMachine => Definition.PowerKw * PowerFactor;
+
+        /// <summary>Factor de consumo eléctrico de las reformas de planta (1 sin reformas).</summary>
+        public double PowerFactor { get; internal set; } = 1;
+
+        /// <summary>Plazas de máquina sobre el catálogo que conceden las reformas de planta.</summary>
+        public int ExtraMachines { get; internal set; }
+
+        /// <summary>Máquinas que admite la línea: catálogo más reformas de planta.</summary>
+        public int MaxMachines => Definition.MaxMachines + ExtraMachines;
+
+        /// <summary>La planta de la línea está en reforma: no carga, no avanza y no pide potencia.</summary>
+        public bool Refitting { get; internal set; }
 
         /// <summary>Avance de la investigación de seguridad en [0, 1].</summary>
         public double SafetyProgress => Definition.SafetyHoldSeconds > 0 ? 1 - Math.Min(1, SafetyRemaining / Definition.SafetyHoldSeconds) : 1;
@@ -238,9 +256,12 @@ namespace Retaguardia.Industry.Lines
         internal long StatusCode = -1;
 
         /// <summary>Último texto compuesto por estado y su código (caché sin basura al alternar estados).</summary>
-        internal readonly string[] Texts = new string[12];
+        internal readonly string[] Texts = new string[StatusCount];
 
-        internal readonly long[] TextCodes = new long[12];
+        internal readonly long[] TextCodes = new long[StatusCount];
+
+        /// <summary>Estados de línea (tamaño de las cachés de texto por estado).</summary>
+        internal const int StatusCount = 13;
 
         /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
         internal void ResetText()
@@ -278,7 +299,7 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Capacidad nominal en unidades de salida principal por hora de campaña (60 s de simulación).</summary>
         public double NominalPerHour => SpeedFactor > 0 ? OutputPerCycle * 60.0 / EffectiveCycleSeconds : 0;
 
-        public bool CanExpand => Machines < Definition.MaxMachines;
+        public bool CanExpand => Machines < MaxMachines;
 
         public bool IsProducing => Status == LineStatus.Running || Status == LineStatus.Partial;
 

@@ -18,6 +18,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   defecto) para depósitos medidos en posiciones (muelle de expedición). Los palés de carga
   (`plt.*`, categoría `Cargo`) solo salen de recetas de muelle que montan una sola clase de
   caja cerrada sobre un palé vacío; el cargador rechaza líneas con puesto `Dock`.
+- Desde 0.0.21 cada tipo de línea declara su prefijo de estadísticas (`stats`, p. ej.
+  `ind.press`) y `plants.json` define una planta por tipo con curva de nivel (`baseHours`,
+  `growth`) e hitos ascendentes (nivel, nombre, minutos de obra, coste, efectos y recetas).
+  El cargador exige una planta por tipo de línea, efectos solo sobre estadísticas del prefijo
+  de su línea y recetas de la misma estación que no sean la de serie ni estén ya ligadas a
+  otra reforma; marca esas recetas con `RequiredPlant` y `RequiredPlantLevel`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

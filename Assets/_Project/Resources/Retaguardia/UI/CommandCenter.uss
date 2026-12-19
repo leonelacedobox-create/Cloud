@@ -1911,3 +1911,192 @@
 .flow-mat--dim {
     opacity: 0.35;
 }
+
+/* Industria: plantas de producción, niveles y reformas (0.0.21) */
+
+.plants {
+    margin-bottom: 10px;
+}
+
+.plants--due {
+    border-color: var(--c-amber);
+}
+
+.plants__summary {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin-bottom: 4px;
+}
+
+.plants__cards {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.plant {
+    width: 420px;
+    margin: 0 8px 8px 0;
+    padding: 6px 8px;
+    background-color: var(--c-panel-2);
+    border-width: 1px;
+    border-color: var(--c-line);
+}
+
+.plant--due {
+    border-color: var(--c-amber);
+}
+
+.plant--reform {
+    border-color: var(--c-line-bright);
+    background-color: var(--c-panel-3);
+}
+
+.plant__head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.plant__title {
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.plant__level {
+    font-size: 12px;
+    color: var(--c-green);
+    -unity-font-style: bold;
+}
+
+.plant__bar {
+    height: 5px;
+    background-color: var(--c-line);
+    margin: 3px 0 2px 0;
+}
+
+.plant__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.plant__fill--reform {
+    background-color: var(--c-amber);
+}
+
+.plant__progress,
+.plant__applied {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.plant__track {
+    position: relative;
+    height: 3px;
+    margin: 10px 0 16px 0;
+    background-color: var(--c-line);
+}
+
+.plant__track-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background-color: var(--c-line-bright);
+}
+
+.plant__mark {
+    position: absolute;
+    top: -4px;
+    width: 9px;
+    height: 11px;
+    margin-left: -4px;
+    background-color: var(--c-panel);
+    border-width: 1px;
+    border-color: var(--c-line-bright);
+}
+
+.plant__mark-label {
+    position: absolute;
+    top: 11px;
+    left: -10px;
+    width: 40px;
+    font-size: 9px;
+    color: var(--c-dim);
+}
+
+.plant__mark--reached {
+    background-color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.plant__mark--reform {
+    background-color: var(--c-panel-3);
+    border-color: var(--c-amber);
+}
+
+.plant__mark--done {
+    background-color: var(--c-green);
+    border-color: var(--c-green);
+}
+
+.plant__mark--reached .plant__mark-label,
+.plant__mark--reform .plant__mark-label {
+    color: var(--c-amber);
+}
+
+.plant__mark--done .plant__mark-label {
+    color: var(--c-green);
+}
+
+.plant__reform {
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top-width: 1px;
+    border-color: var(--c-line);
+}
+
+.plant__reform-title {
+    font-size: 11px;
+    -unity-font-style: bold;
+}
+
+.plant__effects {
+    font-size: 10px;
+    color: var(--c-green);
+}
+
+.plant__cost {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.plant__actions {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 3px;
+}
+
+.plant__status {
+    flex-shrink: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.plant--due .plant__status {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.plant__order {
+    font-size: 10px;
+}
+
+.line-card__plant {
+    margin-right: 8px;
+    color: var(--c-dim);
+}
+
+.line-card__plant--due {
+    color: var(--c-amber);
+}

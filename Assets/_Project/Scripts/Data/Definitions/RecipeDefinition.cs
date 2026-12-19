@@ -72,6 +72,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Autorización que habilita la receta. Null = disponible desde el inicio.</summary>
         public string RequiredUnlock { get; internal set; }
 
+        /// <summary>Planta cuya reforma autoriza el utillaje (0.0.21). Null = no depende de reforma.</summary>
+        public PlantDefinition RequiredPlant { get; internal set; }
+
+        /// <summary>Nivel del hito de <see cref="RequiredPlant"/> cuya reforma autoriza el utillaje.</summary>
+        public int RequiredPlantLevel { get; internal set; }
+
         /// <summary>Rótulo corto opcional para el selector de utillaje (por defecto, el artículo de salida).</summary>
         public string ShortLabel { get; internal set; }
 

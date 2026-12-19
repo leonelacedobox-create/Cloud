@@ -185,7 +185,7 @@ namespace Retaguardia.Industry.Lines
                 }
 
                 var line = new ProductionLine(def, Math.Max(1, o.GetInt("serial", i + 1)), recipe);
-                line.Machines = Math.Max(1, Math.Min(def.MaxMachines, o.GetInt("machines", 1)));
+                line.Machines = Math.Max(1, Math.Min(def.MaxMachines + LineDefinition.MaxExtraMachines, o.GetInt("machines", 1)));
                 line.Enabled = o.GetBool("enabled", true);
                 double target = o.GetDouble("target", -1);
                 line.TargetStock = target >= 0 ? target : double.PositiveInfinity;

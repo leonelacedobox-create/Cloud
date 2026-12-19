@@ -126,6 +126,18 @@ namespace Retaguardia.Core.Persistence
                 if (!seen.Contains(key)) context.Warn("DATOS SIN DESTINATARIO DESCARTADOS: " + key);
             }
 
+            IReadOnlyList<ISimulationSystem> systems = game.Systems.Systems;
+            for (int i = 0; i < systems.Count; i++)
+            {
+                if (systems[i] is IRestoreFinalizer f) f.OnRestoreCompleted(context);
+            }
+
+            IReadOnlyList<object> services = game.Context.Services.All;
+            for (int i = 0; i < services.Count; i++)
+            {
+                if (services[i] is IRestoreFinalizer f) f.OnRestoreCompleted(context);
+            }
+
             var history = new List<LogEntry>();
             foreach (JsonValue v in root.GetArray("log", true).Items)
             {

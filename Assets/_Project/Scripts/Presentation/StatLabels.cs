@@ -49,8 +49,66 @@ namespace Retaguardia.Presentation
                 case "personnel.recovery": return "RECUPERACIÓN DE BAJAS";
                 case "eco.salvage.yield": return "RENDIMIENTO DE SALVAMENTO";
                 case "research.speed": return "VELOCIDAD DE ESTUDIO";
-                default: return stat.ToUpperInvariant();
+                default: return LineStatName(stat) ?? stat.ToUpperInvariant();
             }
+        }
+
+        /// <summary>
+        /// Estadísticas propias de un tipo de línea ("ind.press.speed" → "CADENCIA DE PRENSA");
+        /// null si no lo es.
+        /// </summary>
+        private static string LineStatName(string stat)
+        {
+            if (!stat.StartsWith("ind.", System.StringComparison.Ordinal)) return null;
+            int dot = stat.IndexOf('.', 4);
+            if (dot < 0) return null;
+            string family;
+            switch (stat.Substring(4, dot - 4))
+            {
+                case "press": family = "PRENSA"; break;
+                case "pack": family = "EMPAQUETADO"; break;
+                case "foundry": family = "FUNDICIÓN"; break;
+                case "refinery": family = "REFINERÍA"; break;
+                case "heavy": family = "CALIBRE PESADO"; break;
+                case "explosives": family = "EXPLOSIVOS"; break;
+                case "recycling": family = "RECICLAJE"; break;
+                default: return null;
+            }
+
+            switch (stat.Substring(dot + 1))
+            {
+                case "speed": return "CADENCIA DE " + family;
+                case "yield": return "RENDIMIENTO DE " + family;
+                case "power": return "CONSUMO ELÉCTRICO DE " + family;
+                case "wear": return "DESGASTE DE " + family;
+                case "machines": return "PLAZAS DE MÁQUINA DE " + family;
+                case "reject": return "RECHAZO EN BANCO DE " + family;
+                case "risk": return "RIESGO DE ACCIDENTE DE " + family;
+                default: return null;
+            }
+        }
+
+        /// <summary>
+        /// Efecto en lenguaje de mando con el cambio neto: "CADENCIA DE PRENSA +15%",
+        /// "CONSUMO ELÉCTRICO DE PRENSA −15%", "PLAZAS DE MÁQUINA DE PRENSA +2".
+        /// </summary>
+        public static string DescribeEffect(StatModifier m)
+        {
+            string name = NameOf(m.Stat);
+            switch (m.Kind)
+            {
+                case ModifierKind.Add:
+                    return name + " " + (m.Value >= 0 ? "+" : "−") + System.Math.Abs(m.Value).ToString("0.##", CultureInfo.InvariantCulture);
+                case ModifierKind.Percent:
+                    return name + " " + Signed(m.Value);
+                default:
+                    return name + " " + Signed(m.Value - 1);
+            }
+        }
+
+        private static string Signed(double fraction)
+        {
+            return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
         }
 
         public static string Describe(StatModifier m)

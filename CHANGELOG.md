@@ -1,5 +1,58 @@
 # Registro de cambios
 
+## 0.0.21: Mejoras de planta por hitos
+
+- **Plantas de producción**: una por tipo de línea (prensado, empaquetado, fundición, química,
+  calibre pesado, explosivos, reciclaje), definidas en `plants.json`. Todas las líneas de un
+  tipo suman horas-máquina a su planta en cada ciclo completado (máquinas cargadas × minutos
+  de receta).
+- **Nivel 1–100** con curva geométrica (2 h el primer tramo, ×1,055 por nivel):
+  - nivel 10 ≈ 22,5 h-máquina;
+  - nivel 25 ≈ 95 h;
+  - nivel 50 ≈ 466 h;
+  - nivel 100 ≈ 7.250 h.
+- **Hitos 10/25/50/100**: al cruzar cada uno, el JEFE DE PLANTA emite un parte prioritario
+  una sola vez (REFORMA DISPONIBLE, con los minutos de parada).
+- **Reforma por orden del mando** (ORDENAR REFORMA):
+  - Requisitos: tipo de línea autorizado, ninguna obra en curso, nivel alcanzado y recursos
+    (chatarra, latón y repuestos, más reactivos en química, explosivos y reciclaje). Se paga
+    entera o se deniega con el motivo.
+  - Las reformas van en orden de hito.
+  - Durante 30/60/120/240 min, todas las líneas del tipo quedan EN REFORMA: el ciclo se
+    congela, no hay carga eléctrica y los hornos se enfrían. El taller sigue con
+    mantenimientos y reparaciones.
+- **Efectos acumulados** por planta (modificadores `plant:<línea>`):
+  - cadencia, rendimiento, consumo eléctrico por máquina, desgaste por ciclo, rechazo en
+    banco y riesgo de accidente;
+  - plazas de máquina extra (segunda bancada, hasta +4 sobre el máximo del catálogo).
+- **Utillaje autorizado por reforma**: 9MM BM y 5.56 BM (baja merma), 7.62 BM, LATÓN FS
+  (fundente), POL. DB (doble base) y TNT FC (fundido continuo). Antes de la reforma, el
+  cambio de utillaje y la cola se deniegan con PENDIENTE DE REFORMA <NOMBRE> (<PLANTA>
+  NIVEL n).
+- **Panel PLANTAS DE PRODUCCIÓN** en INDUSTRIA:
+  - por planta: nivel con barra y horas-máquina, y pista 1–100 con marcas de hito
+    (alcanzado, en obra, concluido);
+  - efectos vigentes;
+  - bloque de reforma con efectos, coste, minutos de parada, estado de la orden y barra de
+    obra.
+- Etiqueta de planta en la cabecera de cada tarjeta de línea (PLANTA NV n · REFORMA
+  DISPONIBLE · EN REFORMA) y línea PLANTAS en el panel de producción.
+- **Correcciones**:
+  - Una línea con el ciclo cargado vuelve a EN MARCHA en cuanto termina un corte de energía,
+    una parada por orden o una reforma. Antes conservaba el estado anterior hasta acabar el
+    ciclo.
+  - Nuevo contrato `IRestoreFinalizer`: al cargar, las líneas recalculan sus factores
+    derivados antes de que la red eléctrica los lea en el primer ciclo.
+- **Escenario de 144 h** del plan completo de la fase 2 con un jefe de plantas, comparado
+  con un control sin reformas:
+  - 11 hitos anunciados una vez y 11 reformas concluidas en orden;
+  - 0 líneas en marcha o con carga durante una obra;
+  - modificadores vigentes iguales a la suma de las reformas concluidas;
+  - 22.000 cartuchos 9MM BM;
+  - +5,8 % de cartuchos y +1,6 % de cajas requisadas sobre el control;
+  - una partida gemela guardada a mitad de reforma termina con la misma huella;
+  - coste de 23 µs y 38 B por ciclo con 18 líneas; panel de 7 µs y 0 B por refresco.
+
 ## 0.0.20: Interfaz de fábrica completa
 
 - **Plano de fábrica** en INDUSTRIA (modo PLANO DE FÁBRICA, atajo P). Cada línea automática

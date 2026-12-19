@@ -29,13 +29,14 @@ namespace Retaguardia.UI
         private readonly LinesView _lines;
         private readonly PowerView _power;
         private readonly RecyclingView _recycling;
+        private readonly PlantsView _plants;
         private readonly FactoryFlowView _factory;
         private readonly Func<bool> _factoryShown;
         private readonly Button _linesMode;
         private readonly Button _planMode;
 
         public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines,
-            PowerView power, RecyclingView recycling, FactoryFlowView factory, Func<bool> factoryShown, Action<bool> showFactory)
+            PowerView power, RecyclingView recycling, PlantsView plants, FactoryFlowView factory, Func<bool> factoryShown, Action<bool> showFactory)
         {
             _model = model;
             _hints = hints;
@@ -45,6 +46,7 @@ namespace Retaguardia.UI
             _lines = lines;
             _power = power;
             _recycling = recycling;
+            _plants = plants;
             _factory = factory;
             _factoryShown = factoryShown;
             Root = Ui.Box("industry");
@@ -67,6 +69,7 @@ namespace Retaguardia.UI
             _flowScroll = flowScroll;
             _scroll.Add(power.Root);
             _scroll.Add(lines.Root);
+            _scroll.Add(plants.Root);
             _scroll.Add(recycling.Root);
             _scroll.Add(planner.Root);
         }
@@ -91,6 +94,7 @@ namespace Retaguardia.UI
             _power.Refresh();
             _recycling.Refresh();
             _lines.Refresh();
+            _plants.Refresh();
             _planner.Refresh();
             IReadOnlyList<StationRow> rows = _model.Rows;
             while (_cards.Count < rows.Count)

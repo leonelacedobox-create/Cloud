@@ -7,6 +7,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Plants;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
 using Retaguardia.Industry.Planning;
@@ -152,6 +153,22 @@ namespace Retaguardia.Headless
         /// </summary>
         public bool Palletize { get; set; }
 
+        /// <summary>
+        /// Jefe de plantas (0.0.21): ordena la reforma pendiente de cada planta en cuanto alcanza su
+        /// nivel y puede pagarla dejando 120 kg de chatarra de margen, de una en una, y monta en las
+        /// líneas del plan el utillaje que autorizan las reformas. Sin él, ninguna reforma (escenarios
+        /// anteriores intactos).
+        /// </summary>
+        public bool Reform { get; set; }
+
+        /// <summary>Reformas de planta ordenadas.</summary>
+        public int ReformOrders { get; private set; }
+
+        /// <summary>Colas rehechas o líneas reequipadas con utillaje autorizado por reforma.</summary>
+        public int ToolingSwaps { get; private set; }
+
+        private int _reformedSum;
+
         /// <summary>Secciones de depósito que el operador fija al arrancar (clave de artículo → fracción).</summary>
         public Dictionary<string, double> Sections { get; } = new Dictionary<string, double>(StringComparer.Ordinal);
 
@@ -231,6 +248,11 @@ namespace Retaguardia.Headless
             {
                 return;
             }
+            else if (saving == null && Reform && OrderReform(game, eco, out saving))
+            {
+                // Tras las obras del plan y antes que ampliaciones y mejoras; si no alcanza, se ahorra para ella.
+                return;
+            }
 
             _savingMinutes = saving != null ? _savingMinutes + 1 : 0;
 
@@ -244,6 +266,7 @@ namespace Retaguardia.Headless
 
             // El ahorro para líneas consumidoras dura como mucho 6 h de campaña seguidas.
             Ration(game, lines, eco, _savingMinutes <= 360 ? saving : null);
+            if (Reform) Tooling(game, lines);
             SetTargets(game, lines);
             Alternate(game, lines, b);
             if (saving != null) return;
@@ -533,6 +556,100 @@ namespace Retaguardia.Headless
             }
         }
 
+        /// <summary>
+        /// Reformas tras las obras del plan, antes que ampliaciones y mejoras: una a la vez; la de la
+        /// planta con más horas-máquina va primero y, si no se puede pagar, se espera a ella.
+        /// </summary>
+        private bool OrderReform(GameManager game, EconomyState eco, out ItemBundle saving)
+        {
+            saving = null;
+            PlantState plants = game.Context.Services.Get<PlantState>();
+            PlantRecord due = null;
+            for (int i = 0; i < plants.Plants.Count; i++)
+            {
+                PlantRecord record = plants.Plants[i];
+                if (record.InReform) return false;
+                if (!record.ReformAvailable || !Unlocked(game, record.Line.RequiredUnlock)) continue;
+                if (due == null || record.Hours > due.Hours) due = record;
+            }
+
+            if (due == null) return false;
+            if (PlantReformCommand.Check(game.Context, due.Definition.Id, false) != ReformOrderStatus.Done)
+            {
+                saving = due.PendingMilestone.Cost;
+                return false;
+            }
+
+            game.Enqueue(new PlantReformCommand(due.Definition.Id));
+            ReformOrders++;
+            return true;
+        }
+
+        /// <summary>
+        /// Utillaje autorizado por reforma: al concluir una, las colas que contienen un utillaje con
+        /// sustituto se vacían para rehacerse con él y las líneas sin cola se reequipan.
+        /// </summary>
+        private void Tooling(GameManager game, LineState lines)
+        {
+            PlantState plants = game.Context.Services.Get<PlantState>();
+            int sum = 0;
+            for (int i = 0; i < plants.Plants.Count; i++) sum += plants.Plants[i].ReformedLevel;
+            if (sum == _reformedSum) return;
+            _reformedSum = sum;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (l.HasQueue)
+                {
+                    foreach (QueueEntry e in l.Queue)
+                    {
+                        if (Preferred(game, e.Recipe.Id) == e.Recipe.Id) continue;
+                        game.Enqueue(new ClearQueueCommand(l.Key));
+                        ToolingSwaps++;
+                        break;
+                    }
+
+                    continue;
+                }
+
+                string better = Preferred(game, l.Recipe.Id);
+                if (better == l.Recipe.Id || l.Status == LineStatus.Retooling) continue;
+                game.Enqueue(new RetoolLineCommand(l.Key, better));
+                ToolingSwaps++;
+            }
+        }
+
+        /// <summary>
+        /// Con <see cref="Reform"/>: el utillaje autorizado por reforma que sustituye a uno base
+        /// (misma estación, mismo producto, mismos materiales en otra proporción).
+        /// </summary>
+        private string Preferred(GameManager game, string recipeId)
+        {
+            if (!Reform || recipeId == null) return recipeId;
+            LineState lines = game.Context.Services.Get<LineState>();
+            PlantState plants = game.Context.Services.Get<PlantState>();
+            RecipeDefinition r;
+            if (!lines.Recipes.TryGet(recipeId, out r) || r.RequiredPlant != null) return recipeId;
+            foreach (RecipeDefinition alt in lines.Recipes)
+            {
+                if (alt.RequiredPlant == null || alt.Station != r.Station || alt.Outputs[0].Item != r.Outputs[0].Item || !plants.IsAvailable(alt)) continue;
+                if (SameMaterials(alt.Inputs, r.Inputs)) return alt.Id;
+            }
+
+            return recipeId;
+        }
+
+        private static bool SameMaterials(ItemBundle a, ItemBundle b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+            {
+                if (b.AmountOf(a[i].Item) <= 0) return false;
+            }
+
+            return true;
+        }
+
         private void SetTargets(GameManager game, LineState lines)
         {
             Stockpile b = game.Context.Services.Get<EconomyState>().Base;
@@ -568,8 +685,9 @@ namespace Retaguardia.Headless
                     continue;
                 }
 
-                double target = line.Recipe.Id == p.Recipe ? p.Target : line.Recipe.Id == p.Alternate ? p.AlternateTarget : double.PositiveInfinity;
-                if (p.TargetFraction > 0 && line.Recipe.Id == p.Recipe) target = Math.Floor(p.TargetFraction * b.Capacity(line.Recipe.Outputs[0].Item));
+                bool primary = line.Recipe.Id == p.Recipe || line.Recipe.Id == Preferred(game, p.Recipe);
+                double target = primary ? p.Target : line.Recipe.Id == p.Alternate ? p.AlternateTarget : double.PositiveInfinity;
+                if (p.TargetFraction > 0 && primary) target = Math.Floor(p.TargetFraction * b.Capacity(line.Recipe.Outputs[0].Item));
                 if (double.IsPositiveInfinity(target)) continue;
                 if (!line.TargetStock.Equals(target)) game.Enqueue(new SetLineTargetCommand(line.Key, target));
             }
@@ -587,21 +705,21 @@ namespace Retaguardia.Headless
             {
                 if (UsesRecovered(game, p))
                 {
-                    game.Enqueue(Order(line, p.Recovered, p.Target));
+                    game.Enqueue(Order(line, Preferred(game, p.Recovered), p.Target));
                     QueueOrders++;
                 }
 
-                game.Enqueue(Order(line, p.Recipe, p.Target));
+                game.Enqueue(Order(line, Preferred(game, p.Recipe), p.Target));
                 QueueOrders++;
                 if (p.Alternate != null)
                 {
-                    game.Enqueue(Order(line, p.Alternate, p.AlternateTarget));
+                    game.Enqueue(Order(line, Preferred(game, p.Alternate), p.AlternateTarget));
                     QueueOrders++;
                 }
 
                 if (p.Extra != null)
                 {
-                    game.Enqueue(Order(line, p.Extra, p.ExtraTarget));
+                    game.Enqueue(Order(line, Preferred(game, p.Extra), p.ExtraTarget));
                     QueueOrders++;
                 }
             }
@@ -741,11 +859,16 @@ namespace Retaguardia.Headless
             return null;
         }
 
+        /// <summary>Alguna línea lleva el utillaje, o el que lo sustituye tras una reforma (mismo producto y estación).</summary>
         public static bool Produces(LineState lines, string recipeId)
         {
+            RecipeDefinition r;
+            lines.Recipes.TryGet(recipeId, out r);
             for (int i = 0; i < lines.Lines.Count; i++)
             {
-                if (lines.Lines[i].Recipe.Id == recipeId) return true;
+                RecipeDefinition l = lines.Lines[i].Recipe;
+                if (l.Id == recipeId) return true;
+                if (r != null && l.RequiredPlant != null && l.Station == r.Station && l.Outputs[0].Item == r.Outputs[0].Item) return true;
             }
 
             return false;

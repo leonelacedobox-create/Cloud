@@ -121,9 +121,9 @@ namespace Retaguardia.Industry.Lines
             if (line.QueueActive >= at) line.QueueActive++;
             state.Touch();
             Status = LineOrderStatus.Done;
-            bool locked = !LineOrders.IsUnlocked(context, recipe.RequiredUnlock);
+            bool locked = !LineOrders.IsAvailable(context, recipe);
             context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": ORDEN DE FABRICACIÓN EN COLA (" + QueueOrders.Position(at, q.Count) + "): "
-                + QueueOrders.Describe(context, entry) + (locked ? ". UTILLAJE PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO" : string.Empty));
+                + QueueOrders.Describe(context, entry) + (locked ? ". UTILLAJE " + LineOrders.LockedText(context, recipe) : string.Empty));
         }
     }
 

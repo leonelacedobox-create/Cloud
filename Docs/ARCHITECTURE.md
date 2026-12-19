@@ -125,6 +125,13 @@ Reglas:
   mismo sistema de líneas (sin sistema propio): las órdenes y su avance se guardan; la
   situación de cada orden se recalcula en el despacho, así que una partida cargada despacha
   igual que la original.
+  Desde 0.0.21 las plantas (`Industry/Plants`) son un sistema de orden 8 (tras la red, antes
+  de las líneas): suman horas-máquina por ciclo completado, anuncian los hitos 10/25/50/100 y
+  avanzan las reformas que ordena el mando. Mientras dura una, las líneas de su tipo quedan en
+  REFORMA con el ciclo congelado y sin carga eléctrica; al concluir, sus efectos entran como
+  fuente de modificadores `plant:<línea>` sobre el prefijo de estadísticas de la línea y
+  autorizan utillaje nuevo. Solo se guardan horas, nivel reformado, obra en curso e hito
+  anunciado; nivel, fuentes de modificadores y factores de línea se reconstruyen al cargar.
   Desde 0.0.18 el reciclaje de vainas (`Industry/Recycling`) es un sistema de orden 3 (antes
   de la red y de las líneas): entrega las remesas del frente por `ProductionDelivery` como
   cualquier producción. El material recuperado (categoría `Salvage`) solo entra por remesas
@@ -133,7 +140,7 @@ Reglas:
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).
 - `ModifierRegistry` (`SimulationContext.Modifiers`): modificadores por fuente
-  (`upg:<id>`, `sec:<id>`, doctrina, órdenes). Valor = (base + Σadd) × (1 + Σpct) × Πmul.
+  (`upg:<id>`, `plant:<línea>`, `sec:<id>`, doctrina, órdenes). Valor = (base + Σadd) × (1 + Σpct) × Πmul.
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
 
 ## 3. Presentación (Puesto de Mando)
@@ -155,7 +162,8 @@ Reglas:
   cadena, flujos por material con semáforo verde/ámbar/rojo/gris, balance de materiales de la
   última hora, línea LIMITANTE, filtro de cadena por caja y ficha de inspección con órdenes;
   revisión estructural para que la vista solo rehaga el árbol cuando cambian nodos o flujos),
-  `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  `PlantsModel` (0.0.21: nivel y avance por planta, pista de hitos, efectos vigentes y bloque
+  de reforma con estado de la orden), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por
@@ -238,7 +246,10 @@ subsistema y estado de cada flujo de azar. Las pruebas y la simulación sin cabe
 comparan la huella de una partida en tiempo real irregular contra la de un avance directo.
 
 Estado derivado (telemetría de producción, capacidad de depósitos, planes) no se guarda ni
-entra en la huella: se recalcula desde el estado guardado.
+entra en la huella: se recalcula desde el estado guardado. Si un estado derivado depende de
+varios participantes y otro sistema lo lee antes de recalcularse en el primer ciclo, su dueño
+implementa `IRestoreFinalizer`: la instantánea lo invoca una vez restaurados todos (0.0.21:
+`LineSystem` recalcula reforma, consumo y plazas de cada línea antes de que la red los lea).
 
 **Coste y memoria por ciclo.** Con `GameConfig.ProfileSystems` el planificador mide la
 duración de cada subsistema y, si la herramienta fija `SystemScheduler.AllocationProbe`

@@ -1,0 +1,402 @@
+using System.Linq;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry;
+using Retaguardia.Industry.Lines;
+using Retaguardia.Industry.Plants;
+using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Tests
+{
+    /// <summary>Plantas de producción con niveles por horas-máquina y reformas en los hitos 10/25/50/100 (0.0.21).</summary>
+    public sealed class PlantTests
+    {
+        private const string Press = "line.press";
+        private const string PressPlant = "plant.press";
+
+        private GameManager _game;
+        private EconomyState _eco;
+        private LineState _lines;
+        private PlantState _plants;
+        private int _tps;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = GameComposition.CreateGame(TestGames.Config());
+            _game.Start();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _lines = _game.Context.Services.Get<LineState>();
+            _plants = _game.Context.Services.Get<PlantState>();
+            _tps = _game.Config.TicksPerSecond;
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private void SetAmount(string key, double amount) => _eco.Base.SetAmount(_eco.Catalog.Require(key), amount);
+
+        private double Amount(string key) => _eco.Base.Get(_eco.Catalog.Require(key));
+
+        private void Seconds(double seconds) => _game.Step((long)System.Math.Round(seconds * _tps));
+
+        private T Run<T>(T cmd) where T : Core.Commands.ISimCommand
+        {
+            _game.Enqueue(cmd);
+            _game.Step(1);
+            return cmd;
+        }
+
+        private PlantRecord PressRecord
+        {
+            get
+            {
+                PlantRecord record;
+                Assert.IsTrue(_plants.TryGet(PressPlant, out record));
+                return record;
+            }
+        }
+
+        /// <summary>Material de prensa holgado y lo justo para pagar cualquier reforma de nivel 50 o inferior.</summary>
+        private void Stock()
+        {
+            SetAmount(ItemKeys.Brass, 150);
+            SetAmount(ItemKeys.Scrap, 500);
+            SetAmount("cmp.primer", 20000);
+            SetAmount(ItemKeys.Powder, 20);
+            SetAmount(ItemKeys.SpareParts, 60);
+        }
+
+        private ProductionLine BuildPress()
+        {
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.lines.press");
+            Stock();
+            BuildLineCommand cmd = Run(new BuildLineCommand(Press));
+            Assert.AreEqual(LineOrderStatus.Done, cmd.Status);
+            ProductionLine line;
+            Assert.IsTrue(_lines.TryGet(cmd.LineKey, out line));
+            return line;
+        }
+
+        private void SetLevel(int level) => _plants.SetHours(PressPlant, PressRecord.Definition.HoursForLevel(level) + 0.01);
+
+        /// <summary>Ordena y deja concluir la reforma pendiente de la planta de prensado.</summary>
+        private void Reform()
+        {
+            PlantMilestone m = PressRecord.PendingMilestone;
+            Stock();
+            PlantReformCommand cmd = Run(new PlantReformCommand(Press));
+            Assert.AreEqual(ReformOrderStatus.Done, cmd.Status, m.Name);
+            Seconds(m.Minutes + 1);
+            Assert.AreEqual(m.Level, PressRecord.ReformedLevel);
+        }
+
+        [Test]
+        public void CatalogDefinesOnePlantPerLineWithMilestonesAndReformTooling()
+        {
+            GameCatalog catalog = _game.Context.Services.Get<GameCatalog>();
+            Assert.AreEqual(7, catalog.Plants.Count);
+            StringAssert.Contains("7 PLANTAS", catalog.Summary());
+            foreach (LineDefinition line in catalog.Lines)
+            {
+                Assert.IsNotNull(line.Plant, line.Id);
+                Assert.AreSame(line, line.Plant.Line);
+                CollectionAssert.AreEqual(PlantDefinition.MilestoneLevels, line.Plant.Milestones.Select(m => m.Level).ToArray(), line.Id);
+                Assert.AreEqual(line.StatPrefix + ".power", line.PowerStat);
+                foreach (PlantMilestone m in line.Plant.Milestones)
+                {
+                    Assert.IsFalse(m.Cost.IsEmpty);
+                    Assert.IsTrue(m.Effects.Count > 0 || m.Recipes.Count > 0, m.Name);
+                    Assert.IsTrue(m.Effects.All(e => e.Stat.StartsWith(line.StatPrefix + ".")), m.Name);
+                }
+            }
+
+            RecipeDefinition lean = catalog.Recipes.Require("rec.auto.press.9mm.lean");
+            Assert.AreSame(catalog.Plants.Require(PressPlant), lean.RequiredPlant);
+            Assert.AreEqual(25, lean.RequiredPlantLevel);
+            Assert.AreEqual(50, catalog.Recipes.Require("rec.auto.press.762.lean").RequiredPlantLevel);
+            Assert.AreEqual("ind.recycling.speed", catalog.Recipes.Require("rec.auto.recondition.light").SpeedStat);
+            ItemCatalog items = catalog.Items;
+            double brassBase = catalog.Recipes.Require("rec.auto.press.9mm").Inputs.AmountOf(items.Require(ItemKeys.Brass));
+            Assert.Less(lean.Inputs.AmountOf(items.Require(ItemKeys.Brass)), brassBase, "La baja merma ahorra latón.");
+        }
+
+        [Test]
+        public void CatalogRejectsReformsOutsideTheirLineOrStation()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Plants));
+            JsonArray entries = doc.GetArray("entries");
+            var press = (JsonObject)entries[0];
+            var first = (JsonObject)press.GetArray("milestones")[0];
+            first.GetArray("effects").Add(new JsonObject().Set("stat", "ind.foundry.speed").Set("kind", "Percent").Set("value", 0.5));
+            var foundry = (JsonObject)((JsonObject)entries[2]).GetArray("milestones")[1];
+            foundry.GetArray("recipes").Add("rec.auto.tnt.cast");
+            var refinery = (JsonObject)((JsonObject)entries[3]).GetArray("milestones")[2];
+            refinery.Set("level", 5);
+            ((JsonObject)entries[1]).Set("line", "line.press");
+            src.Set(CatalogDocuments.Plants, JsonWriter.Write(doc));
+            var ex = Assert.Throws<CatalogException>(() => CatalogLoader.Load(src));
+            StringAssert.Contains("ind.foundry.speed", ex.Message);
+            StringAssert.Contains("rec.auto.tnt.cast", ex.Message);
+            StringAssert.Contains("orden creciente", ex.Message);
+            StringAssert.Contains("line.pack no tiene planta", ex.Message);
+        }
+
+        [Test]
+        public void LevelCurveGrowsGeometricallyToLevelHundred()
+        {
+            PlantDefinition def = PressRecord.Definition;
+            Assert.AreEqual(1, def.LevelFor(0));
+            Assert.AreEqual(22.51, def.HoursForLevel(10), 0.01, "2 h el primer tramo, ×1.055 cada nivel.");
+            Assert.AreEqual(95.2, def.HoursForLevel(25), 0.2);
+            Assert.AreEqual(465.6, def.HoursForLevel(50), 1);
+            Assert.AreEqual(7252.5, def.HoursForLevel(100), 1);
+            for (int level = 2; level <= PlantDefinition.MaxLevel; level++)
+            {
+                Assert.Greater(def.HoursForLevel(level), def.HoursForLevel(level - 1));
+                Assert.AreEqual(level, def.LevelFor(def.HoursForLevel(level)));
+                Assert.AreEqual(level - 1, def.LevelFor(def.HoursForLevel(level) - 1e-3));
+            }
+
+            Assert.AreEqual(100, def.LevelFor(1e9));
+        }
+
+        [Test]
+        public void CompletedCyclesAccrueMachineHoursAndAnnounceTheMilestoneOnce()
+        {
+            ProductionLine line = BuildPress();
+            _plants.SetHours(PressPlant, PressRecord.Definition.HoursForLevel(10) - 0.05);
+            Assert.AreEqual(9, PressRecord.Level);
+            double before = PressRecord.Hours;
+            long cycles = line.MachineCycles;
+            Seconds(7);
+            Assert.AreEqual(cycles + 1, line.MachineCycles);
+            Assert.AreEqual(before + 0.1, PressRecord.Hours, 1e-9, "Un ciclo de una máquina de 6 min suma 0.1 h-máquina.");
+            Assert.AreEqual(10, PressRecord.Level);
+            Assert.IsTrue(PressRecord.ReformAvailable);
+            Assert.IsTrue(_game.Log.FindLatestContaining("PLANTA DE PRENSADO ALCANZA NIVEL 10").IsValid);
+            StringAssert.Contains("REFORMA DISPONIBLE: MATRICES DE CARBURO", _game.Log.FindLatestContaining("ALCANZA NIVEL 10").Message);
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.PlantMilestones));
+            Stock();
+            Seconds(30);
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.PlantMilestones), "Cada hito se anuncia una sola vez.");
+        }
+
+        [Test]
+        public void ReformIsDeniedBelowItsLevelWithoutResourcesOrWhileInProgress()
+        {
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.lines.press");
+            Assert.AreEqual(ReformOrderStatus.NotReached, Run(new PlantReformCommand(Press)).Status);
+            StringAssert.Contains("REQUIERE NIVEL 10", _game.Log.FindLatestContaining("REFORMA DENEGADA").Message);
+            SetLevel(10);
+            SetAmount(ItemKeys.Scrap, 100);
+            Assert.AreEqual(ReformOrderStatus.InsufficientResources, Run(new PlantReformCommand(PressPlant)).Status);
+            StringAssert.Contains("FALTAN", _game.Log.FindLatestContaining("OBRA DENEGADA: REFORMA MATRICES DE CARBURO").Message);
+            Assert.AreEqual(100, Amount(ItemKeys.Scrap), 1e-9, "Sin pago parcial.");
+            Stock();
+            Assert.AreEqual(ReformOrderStatus.Done, Run(new PlantReformCommand(PressPlant)).Status);
+            Assert.AreEqual(500 - 120, Amount(ItemKeys.Scrap), 1e-9);
+            Assert.AreEqual(60 - 3, Amount(ItemKeys.SpareParts), 1e-9);
+            Assert.AreEqual(ReformOrderStatus.InProgress, Run(new PlantReformCommand(PressPlant)).Status);
+            Seconds(31);
+            Assert.AreEqual(ReformOrderStatus.NotReached, Run(new PlantReformCommand(PressPlant)).Status, "La de nivel 25 espera su nivel.");
+            Assert.AreEqual(ReformOrderStatus.Invalid, Run(new PlantReformCommand("plant.inexistente")).Status);
+        }
+
+        [Test]
+        public void ReformStopsThePlantLinesFreezesTheCycleAndAppliesItsEffects()
+        {
+            ProductionLine line = BuildPress();
+            SetLevel(10);
+            Seconds(3);
+            Assert.AreEqual(LineStatus.Running, line.Status);
+            Assert.AreEqual(1, line.SpeedFactor, 1e-9);
+            Stock();
+            Run(new PlantReformCommand(Press));
+            _game.Step(1);
+            Assert.AreEqual(LineStatus.Refit, line.Status);
+            Assert.IsTrue(line.Refitting);
+            Assert.AreEqual(0, line.LoadKw, 1e-12, "Sin demanda eléctrica durante la reforma.");
+            double frozen = line.ProgressSeconds;
+            long cycles = line.CyclesCompleted;
+            Seconds(20);
+            Assert.AreEqual(frozen, line.ProgressSeconds, 1e-12, "El ciclo cargado queda congelado.");
+            Assert.AreEqual(cycles, line.CyclesCompleted);
+            Seconds(11);
+            Assert.IsFalse(PressRecord.InReform);
+            Assert.AreEqual(LineStatus.Running, line.Status);
+            Assert.AreEqual(1.15, line.SpeedFactor, 1e-9, "MATRICES DE CARBURO: cadencia de prensa +15%.");
+            Assert.AreEqual(1.15, _game.Context.Modifiers.Factor("ind.press.speed"), 1e-9);
+            Assert.IsTrue(_game.Log.FindLatestContaining("REFORMA MATRICES DE CARBURO CONCLUIDA").IsValid);
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.PlantReforms));
+            Stock();
+            Seconds(12);
+            Assert.Greater(line.CyclesCompleted, cycles);
+        }
+
+        [Test]
+        public void ReformsAuthorizeAlternateToolingThenMachinePlacesAndLowerPower()
+        {
+            ProductionLine line = BuildPress();
+            SetLevel(50);
+            Reform();
+            RetoolLineCommand denied = Run(new RetoolLineCommand(line.Key, "rec.auto.press.9mm.lean"));
+            Assert.AreEqual(LineOrderStatus.Locked, denied.Status);
+            StringAssert.Contains("PENDIENTE DE REFORMA ALIMENTADOR DE DOBLE CARRIL", _game.Log.FindLatestContaining("CAMBIO DE UTILLAJE DENEGADO").Message);
+            Reform();
+            Assert.IsTrue(_plants.IsAvailable(_lines.Recipes.Require("rec.auto.press.556.lean")));
+            Assert.AreEqual(LineOrderStatus.Done, Run(new RetoolLineCommand(line.Key, "rec.auto.press.9mm.lean")).Status);
+            Assert.AreEqual(8, line.MaxMachines);
+            Reform();
+            _game.Step(1);
+            Assert.AreEqual(10, line.MaxMachines, "SEGUNDA BANCADA: dos plazas de máquina más.");
+            Assert.AreEqual(0.85, line.PowerFactor, 1e-9);
+            Assert.AreEqual(6 * 0.85, line.KwPerMachine, 1e-9);
+            Assert.AreEqual(100, PressRecord.PendingMilestone.Level);
+            Assert.AreEqual(ReformOrderStatus.NotReached, PlantReformCommand.Check(_game.Context, Press, false));
+        }
+
+        [Test]
+        public void PlantWearStatScalesWearPerCycle()
+        {
+            ProductionLine line = BuildPress();
+            Seconds(7);
+            double perCycle = line.Wear / line.CyclesCompleted;
+            _game.Context.Modifiers.SetSource("test.plant.wear", new[] { new StatModifier("ind.press.wear", ModifierKind.Multiply, 0.5) });
+            double wear = line.Wear;
+            long cycles = line.CyclesCompleted;
+            Stock();
+            Seconds(12);
+            Assert.AreEqual(perCycle * 0.5, (line.Wear - wear) / (line.CyclesCompleted - cycles), 1e-9);
+        }
+
+        [Test]
+        public void PlantStateSurvivesSaveAndLoadInTheMiddleOfAReform()
+        {
+            BuildPress();
+            SetLevel(25);
+            Reform();
+            Stock();
+            Run(new PlantReformCommand(Press));
+            Seconds(20);
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                PlantRecord restored;
+                Assert.IsTrue(load.Game.Context.Services.Get<PlantState>().TryGet(Press, out restored));
+                Assert.AreEqual(PressRecord.Hours, restored.Hours, 1e-12);
+                Assert.AreEqual(25, restored.Level);
+                Assert.AreEqual(10, restored.ReformedLevel);
+                Assert.AreEqual(25, restored.Reforming.Level);
+                Assert.AreEqual(PressRecord.ReformRemaining, restored.ReformRemaining, 1e-9);
+                Assert.AreEqual(1.15, load.Game.Context.Modifiers.Factor("ind.press.speed"), 1e-9, "Las reformas concluidas se reaplican al cargar.");
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+                Seconds(60);
+                load.Game.Step(60 * _tps);
+                Assert.AreEqual(25, restored.ReformedLevel);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash(), "La reforma concluye igual en las dos partidas.");
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        [Test]
+        public void HoursChangeTheStateHash()
+        {
+            BuildPress();
+            ulong before = _game.ComputeStateHash();
+            _plants.SetHours(PressPlant, 3);
+            Assert.AreNotEqual(before, _game.ComputeStateHash());
+        }
+
+        [Test]
+        public void PlantsModelShowsLevelTrackReformCardAndDashboardAlert()
+        {
+            var model = new PlantsModel();
+            model.Refresh(_game);
+            Assert.IsFalse(model.Visible, "Sin tipos de línea autorizados no hay plantas que mostrar.");
+            ProductionLine line = BuildPress();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            PlantCard card = model.Cards[0];
+            Assert.AreEqual("PRN", card.Code);
+            Assert.AreEqual("PLANTA DE PRENSADO", card.Title);
+            Assert.AreEqual("NIVEL 1", card.LevelText);
+            Assert.AreEqual(4, card.Marks.Count);
+            Assert.IsTrue(card.Marks.All(m => m.Mark == MilestoneMark.Pending));
+            Assert.AreEqual("REFORMA NV 10 · MATRICES DE CARBURO", card.ReformTitle);
+            Assert.AreEqual("CADENCIA DE PRENSA +15%", card.ReformEffects);
+            StringAssert.StartsWith("REQUIERE NIVEL 10 · FALTAN 23.0 H-MÁQUINA", card.ReformStatus);
+            StringAssert.Contains("30 MIN CON LAS LÍNEAS PRN PARADAS", card.ReformCost);
+            Assert.AreEqual("SIN REFORMAS", card.AppliedText);
+            StringAssert.Contains("1 LÍNEA, 1 MÁQUINA", card.ProgressText);
+            Assert.IsFalse(card.CanReform);
+
+            SetLevel(10);
+            model.Refresh(_game);
+            Assert.AreEqual("NIVEL 10", card.LevelText);
+            Assert.AreEqual(MilestoneMark.Reached, card.Marks[0].Mark);
+            Assert.IsTrue(card.ReformDue);
+            Assert.IsTrue(card.CanReform);
+            StringAssert.StartsWith("DISPONIBLE", card.ReformStatus);
+            StringAssert.Contains("REFORMAS DISPONIBLES 1", model.SummaryText);
+            var lines = new LinesModel();
+            lines.Refresh(_game);
+            Assert.AreEqual("PLANTA NV 10 · REFORMA DISPONIBLE", lines.Cards[0].PlantText);
+            var dashboard = new ProductionDashboardModel();
+            dashboard.Refresh(_game);
+            Assert.IsTrue(dashboard.PlantsAlert);
+            StringAssert.StartsWith("PLANTAS 1 · NIVEL MEDIO 10", dashboard.PlantsText);
+
+            SetAmount(ItemKeys.SpareParts, 0);
+            model.Refresh(_game);
+            Assert.IsFalse(card.CanReform);
+            StringAssert.StartsWith("RECURSOS INSUFICIENTES · FALTAN 3", card.ReformStatus);
+
+            Stock();
+            PlantsModel.Reform(_game, card.PlantId);
+            Seconds(10);
+            model.Refresh(_game);
+            lines.Refresh(_game);
+            Assert.IsTrue(card.InReform);
+            Assert.AreEqual(MilestoneMark.Reforming, card.Marks[0].Mark);
+            StringAssert.StartsWith("EN CURSO ", card.ReformStatus);
+            StringAssert.StartsWith("EN REFORMA · MATRICES DE CARBURO", lines.Cards[0].StatusText);
+            Assert.AreEqual(LineStatus.Refit, line.Status);
+
+            Seconds(25);
+            model.Refresh(_game);
+            Assert.AreEqual(MilestoneMark.Done, card.Marks[0].Mark);
+            Assert.AreEqual("VIGENTE: CADENCIA DE PRENSA +15%", card.AppliedText);
+            Assert.AreEqual("REFORMA NV 25 · ALIMENTADOR DE DOBLE CARRIL", card.ReformTitle);
+            Assert.AreEqual("UTILLAJE 9MM BM, 5.56 BM", card.ReformEffects);
+            Assert.IsFalse(card.ReformDue);
+        }
+
+        [Test]
+        public void EffectsReadAsNetChangesInCommandLanguage()
+        {
+            Assert.AreEqual("CONSUMO ELÉCTRICO DE PRENSA −15%", StatLabels.DescribeEffect(new StatModifier("ind.press.power", ModifierKind.Multiply, 0.85)));
+            Assert.AreEqual("PLAZAS DE MÁQUINA DE PRENSA +2", StatLabels.DescribeEffect(new StatModifier("ind.press.machines", ModifierKind.Add, 2)));
+            Assert.AreEqual("RECHAZO EN BANCO DE CALIBRE PESADO −30%", StatLabels.DescribeEffect(new StatModifier("ind.heavy.reject", ModifierKind.Multiply, 0.7)));
+            Assert.AreEqual("RENDIMIENTO DE RECALIBRADO +5%", StatLabels.DescribeEffect(new StatModifier("ind.recycling.yield", ModifierKind.Percent, 0.05)));
+            Assert.AreEqual("CADENCIA DE RECICLAJE +15%", StatLabels.DescribeEffect(new StatModifier("ind.recycling.speed", ModifierKind.Percent, 0.15)));
+        }
+    }
+}

@@ -32,6 +32,24 @@ namespace Retaguardia.Industry.Lines
             return context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(unlockId);
         }
 
+        /// <summary>Utillaje autorizado por el Alto Mando y, si depende de una reforma de planta, reformado (0.0.21).</summary>
+        public static bool IsAvailable(SimulationContext context, RecipeDefinition recipe)
+        {
+            if (!IsUnlocked(context, recipe.RequiredUnlock)) return false;
+            if (recipe.RequiredPlant == null) return true;
+            Plants.PlantState plants;
+            return context.Services.TryGet(out plants) && plants.IsAvailable(recipe);
+        }
+
+        /// <summary>Motivo por el que un utillaje no está disponible.</summary>
+        public static string LockedText(SimulationContext context, RecipeDefinition recipe)
+        {
+            if (!IsUnlocked(context, recipe.RequiredUnlock) || recipe.RequiredPlant == null) return "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO";
+            PlantMilestone m = recipe.RequiredPlant.MilestoneAt(recipe.RequiredPlantLevel);
+            return "PENDIENTE DE REFORMA " + (m != null ? m.Name : string.Empty) + " (" + recipe.RequiredPlant.Name + " NIVEL "
+                + recipe.RequiredPlantLevel.ToString(System.Globalization.CultureInfo.InvariantCulture) + ")";
+        }
+
         public static bool Find(SimulationContext context, string key, string action, out ProductionLine line)
         {
             if (context.Services.Get<LineState>().TryGet(key, out line)) return true;
@@ -104,7 +122,7 @@ namespace Retaguardia.Industry.Lines
 
             RecipeDefinition recipe;
             string recipeId = RecipeId ?? def.DefaultRecipe;
-            if (!state.Recipes.TryGet(recipeId, out recipe) || recipe.Station != def.Station || !LineOrders.IsUnlocked(context, recipe.RequiredUnlock))
+            if (!state.Recipes.TryGet(recipeId, out recipe) || recipe.Station != def.Station || !LineOrders.IsAvailable(context, recipe))
             {
                 recipe = state.Recipes.Require(def.DefaultRecipe);
             }
@@ -153,7 +171,7 @@ namespace Retaguardia.Industry.Lines
             {
                 Status = LineOrderStatus.LimitReached;
                 context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, "AMPLIACIÓN DENEGADA: " + line.Callsign + " AL MÁXIMO DE "
-                    + line.Definition.MaxMachines + " MÁQUINAS");
+                    + line.MaxMachines + " MÁQUINAS");
                 return;
             }
 
@@ -168,7 +186,7 @@ namespace Retaguardia.Industry.Lines
             context.Services.Get<LineState>().Touch();
             Status = LineOrderStatus.Done;
             context.Counters.Increment(ProductionCounters.MachinesInstalled);
-            context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, line.Callsign + ": MÁQUINA " + line.Machines + "/" + line.Definition.MaxMachines
+            context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, line.Callsign + ": MÁQUINA " + line.Machines + "/" + line.MaxMachines
                 + " INSTALADA. CONSUMO: " + LineOrders.Describe(context, cost));
         }
     }
@@ -208,10 +226,10 @@ namespace Retaguardia.Industry.Lines
                 return;
             }
 
-            if (!LineOrders.IsUnlocked(context, recipe.RequiredUnlock))
+            if (!LineOrders.IsAvailable(context, recipe))
             {
                 Status = LineOrderStatus.Locked;
-                context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, "CAMBIO DE UTILLAJE DENEGADO: " + recipe.Name + ". PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO");
+                context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, "CAMBIO DE UTILLAJE DENEGADO: " + recipe.Name + ". " + LineOrders.LockedText(context, recipe));
                 return;
             }
 

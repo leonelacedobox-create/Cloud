@@ -728,7 +728,7 @@ namespace Retaguardia.Presentation
             n.TextLoad = loadPct;
             n.TextWear = wearPct;
             n.TextMissing = missing;
-            n.MetricText = line.Machines + "/" + line.Definition.MaxMachines + " MÁQ. · " + NumberFormatter.Format(line.NominalPerHour) + "/H · CARGA "
+            n.MetricText = line.Machines + "/" + line.MaxMachines + " MÁQ. · " + NumberFormatter.Format(line.NominalPerHour) + "/H · CARGA "
                 + (loadPct >= 0 ? NumberFormatter.FormatPercent(load) : "—");
             string text;
             switch (line.Status)
@@ -744,6 +744,9 @@ namespace Retaguardia.Presentation
                     break;
                 case LineStatus.Maintenance:
                     text = "MANTENIMIENTO";
+                    break;
+                case LineStatus.Refit:
+                    text = "REFORMA DE PLANTA";
                     break;
                 case LineStatus.Starved:
                     text = "SIN MATERIAL · " + MissingAbbreviations(line.Recipe.Inputs, stock, items);
@@ -784,6 +787,7 @@ namespace Retaguardia.Presentation
                 case LineStatus.Partial:
                 case LineStatus.Retooling:
                 case LineStatus.Maintenance:
+                case LineStatus.Refit:
                     return FlowState.Warning;
                 case LineStatus.Starved:
                 case LineStatus.OutputBlocked:
@@ -1223,7 +1227,7 @@ namespace Retaguardia.Presentation
                     ProductionLine line = lines.Lines[n.Slot];
                     InspectTitle = line.Callsign + " · " + line.Definition.Name + " · " + items[n.Primary].Name;
                     Add("ESTADO: " + LinesModel.StatusText(line), n.State);
-                    Add("MÁQUINAS " + line.Machines + "/" + line.Definition.MaxMachines + " · CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " "
+                    Add("MÁQUINAS " + line.Machines + "/" + line.MaxMachines + " · CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " "
                         + items[n.Primary].Name + "/H · ENTREGADO " + NumberFormatter.Format(line.Produced), FlowState.Idle);
                     if (telemetry != null && telemetry.LineSamples(n.Slot) >= 2)
                     {

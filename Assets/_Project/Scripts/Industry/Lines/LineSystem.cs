@@ -1,9 +1,10 @@
+using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
 
 namespace Retaguardia.Industry.Lines
 {
     /// <summary>Subsistema de líneas automáticas: carga ciclos, entrega producción e informa de detenciones.</summary>
-    public sealed class LineSystem : SimulationSystemBase
+    public sealed class LineSystem : SimulationSystemBase, IRestoreFinalizer
     {
         public const string SystemId = "ind.lines.ops";
 
@@ -23,6 +24,18 @@ namespace Retaguardia.Industry.Lines
         protected override void OnInitialize()
         {
             _state = Context.Services.Get<LineState>();
+            for (int i = 0; i < _state.Lines.Count; i++)
+            {
+                LineOperations.RefreshFactors(_state.Lines[i], Context);
+            }
+        }
+
+        /// <summary>
+        /// Factores derivados (reforma de planta, consumo, plazas extra) tras cargar: la red
+        /// eléctrica los lee antes que este subsistema en el primer ciclo.
+        /// </summary>
+        public void OnRestoreCompleted(RestoreContext context)
+        {
             for (int i = 0; i < _state.Lines.Count; i++)
             {
                 LineOperations.RefreshFactors(_state.Lines[i], Context);
