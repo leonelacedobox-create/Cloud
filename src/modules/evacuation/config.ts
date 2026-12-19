@@ -1,3 +1,5 @@
+import { isStoryChoice, type StoryChoice } from './story';
+
 /**
  * Protocolo de Evacuación (add-on, C2 0.0.100): configuración de la persecución.
  * La horda sale detrás del operador a velocidad fija; el helicóptero espera adelante. Acá solo vive el formato
@@ -38,7 +40,17 @@ export interface EvacConfig {
   hotExtraction: boolean;
   /** panel de prueba en el simulacro: frenesí, corte de GPS y voz a mano (C2 0.0.105) */
   qaPanel: boolean;
+  // ── Voz de la base (C2 0.0.107) ──
+  /** parte de situación cada tantos minutos: distancia a la horda, lo ganado o perdido y lo que falta (0: no) */
+  reportEveryMin: number;
+  /** apoyo: frases de aliento y técnica cada 2 a 4 min, según cómo venís */
+  support: boolean;
+  /** historia por la radio: una fija, «auto» (rotan) u «off»; la evacuación en curso guarda la que tocó */
+  story: StoryChoice;
 }
+
+/** Cada cuántos minutos el parte de situación (0: apagado). */
+export const REPORT_MIN = [0, 1, 2, 3, 5, 10] as const;
 
 export const DEFAULT_EVAC: EvacConfig = {
   extractionDistanceKm: EXTRACT_KM.def,
@@ -52,6 +64,9 @@ export const DEFAULT_EVAC: EvacConfig = {
   heavyLoad: false,
   hotExtraction: false,
   qaPanel: false,
+  reportEveryMin: 3,
+  support: true,
+  story: 'auto',
 };
 
 /** Número dentro del rango y en su paso; cualquier otra cosa vuelve al valor por defecto. */
@@ -79,6 +94,9 @@ export function normalizeEvac(d: unknown): EvacConfig {
     heavyLoad: flag(c.heavyLoad, DEFAULT_EVAC.heavyLoad),
     hotExtraction: flag(c.hotExtraction, DEFAULT_EVAC.hotExtraction),
     qaPanel: flag(c.qaPanel, DEFAULT_EVAC.qaPanel),
+    reportEveryMin: (REPORT_MIN as readonly unknown[]).includes(c.reportEveryMin) ? (c.reportEveryMin as number) : DEFAULT_EVAC.reportEveryMin,
+    support: flag(c.support, DEFAULT_EVAC.support),
+    story: isStoryChoice(c.story) ? c.story : DEFAULT_EVAC.story,
   };
 }
 

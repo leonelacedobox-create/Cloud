@@ -134,7 +134,7 @@ export function catchInS(l: EvacLive): number | null {
 }
 
 /** Número fijo entre 0 y 1 para la evacuación (`seed`) y el turno `n`: el orden de las oleadas no cambia al recargar. */
-function rand(seed: number, n: number): number {
+export function rand(seed: number, n: number): number {
   let t = (Math.floor(seed) ^ Math.imul(n + 1, 0x9e3779b1)) >>> 0;
   t = Math.imul(t ^ (t >>> 15), t | 1);
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);

@@ -114,6 +114,9 @@ describe('evacuación: mezcla y frases', () => {
       'Protocolo de evacuación. Horda a 300 metros, a 7,5 kilómetros por hora. Helicóptero a 3 kilómetros. Guardá el teléfono.',
     );
     expect(briefingLine(DEFAULT_EVAC, true)).toMatch(/^Simulacro de evacuación\./);
+    // 1 km en singular (C2 0.0.107); 1,5 km en plural
+    expect(briefingLine({ ...DEFAULT_EVAC, extractionDistanceKm: 1 }, true)).toContain('Helicóptero a 1 kilómetro. Guardá');
+    expect(briefingLine({ ...DEFAULT_EVAC, extractionDistanceKm: 1.5 }, true)).toContain('Helicóptero a 1,5 kilómetros. Guardá');
     expect(markLine(50)).toBe('Horda a 50 metros. Crítico. Corré.');
     const l = startEvac(DEFAULT_EVAC, 0, { sim: false, distanceM: 0 });
     expect(finalLine({ ...l, phase: 'EXTRACTED', baseM: 0, lastM: 3010, gapM: 120 })).toBe('Extracción completada. 3,01 kilómetros reales. La horda quedó a 120 metros.');

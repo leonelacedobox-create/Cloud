@@ -24,6 +24,7 @@ Modo de carrera con una horda detrás y un helicóptero adelante. Entra como mó
 | D | 0.0.103 | Audio (`audioEngine.ts`): latido y horda por cercanía, pista local .mp3/.ogg, voz con cola y pausa mínima de 12 s, vibración | Hecho |
 | E | 0.0.104 | Cierre (`EvacuationSummary.tsx`): extraído o «BAJA EN COMBATE», km reales al historial, registro, deuda opcional | Hecho |
 | F | 0.0.105 | Extras: oleadas, puntos de control, Carga Pesada, Sin radar, Extracción Caliente, post-mortem, panel de prueba | Hecho |
+| G | 0.0.107 | Voz de la base: parte de situación cada N min, apoyo según cómo venís, tres historias por la radio, variantes | Hecho |
 
 ## Parche A (C2 0.0.100)
 
@@ -285,10 +286,48 @@ radar, panel de prueba), `EvacuationSummary.tsx` (datos nuevos del cierre), `Eva
 `src/core/audio/haptics.ts` (patrón «Llegada» y dos eventos del grupo Carrera: «la horda acelera» y «punto de control»).
 **Creado**: `PostMortem.tsx`.
 
+## Parche G (C2 0.0.107) · Voz de la base
+
+Pedido: más humanidad en la voz, apoyo cada tanto, la distancia de la horda cada 3 minutos (o el tiempo que se elija) y
+una historia. Todo pasa por la **misma cola de voz** del Parche D (12 s entre frases, lo urgente primero, lo vencido se
+descarta), así que nada pisa un aviso de la horda. Se escucha con «Voz» prendida en Correr. A diferencia de los extras
+del Parche F, esto **viene prendido**: es lo que se pidió. Se apaga en la hoja, sección «Voz de la base».
+
+| Qué | Cómo |
+|---|---|
+| Parte de situación | Cada 3 min de persecución por defecto (No, 1, 2, 3, 5 o 10). «Minuto 6. Horda a 333 metros: te descontaron 17. Faltan 2,2 kilómetros.» Compara con el parte anterior (el primero, con la ventaja inicial): «les sacaste», «te descontaron», «sin cambios», o «la tenés a raya» con la ventaja en su tope. Sin radar, la horda va en palabras (lejos, cerca, encima) que rotan, nunca en metros. Sale también en peligro (es información), pero no en el tramo final (los últimos 300 m como mucho), donde ya hablan el empujón o la extracción caliente. |
+| Apoyo | Cada 2 a 4 min (el primero entre 75 y 135 s del «ya»), según cómo venís contra la horda: ganando, perdiendo o parejo (más o menos de 0,7 km/h, con la carga si la hay). Cada tercero, las kcal reales (no en el simulacro); cada cuarto, un consejo de técnica (si no venís perdiendo). 8 frases por estado y 8 consejos, barajados por evacuación: todas antes de repetir y nunca la misma dos veces seguidas. Solo sale con la radio callada 25 s, nada esperando y fuera de peligro (no en crítico, frenesí, extracción caliente, pausa ni sin señal); si no, prueba 20 s después. |
+| Alivio y empujón | Al salir de la zona crítica, una frase de alivio. Al 92 % del camino (300 m como mucho), sin extracción caliente: «Faltan 240 metros. Ya se escucha el rotor. Todo lo que te quede.» Van con «Apoyo». |
+| Historia | Tres, cada una con su voz: «La muestra» (Vera, desde la base: llevás la última muestra de la vacuna), «Último vuelo» (Ortega, el piloto) y «Radio Faro» (un locutor transmite tu huida en vivo). Presentación a los 20 s del «ya», seis capítulos al 12, 35, 45, 60, 70 y 85 % del camino (lejos de los controles del 25, 50 y 75 %) y un final distinto si llegás o si te atrapan, pegado a la frase de cierre. En crítico o en pleno frenesí la historia espera y después cuenta el último capítulo alcanzado; si un corte de GPS cruza varios de golpe, solo el último. «Rotan» (de fábrica): una distinta en cada evacuación anotada. La evacuación en curso guarda la elegida, así que al recuperar la app sigue la misma y no repite capítulos. |
+| Variantes | Los umbrales de la horda (100, 50, 25 y 10 m), «Pausa táctica», «Frenaste» y el fin del frenesí tienen tres versiones que rotan; la primera es la de siempre y el número va siempre. |
+
+**En la hoja**: «Parte de situación · cada cuántos minutos», «Apoyo de la base», «Historia por la radio» y «Escuchar la
+radio» (la presentación de la historia que toca, o un parte de ejemplo sin historia; suena aunque «Voz» esté apagada).
+**En la cuenta regresiva**: la historia junto a los extras («Historia: La muestra»).
+
+**Formato**: tres campos nuevos en la configuración de `dos:evac` (`reportEveryMin`, `support`, `story`) con su valor
+por defecto; lo que no es una opción válida vuelve al defecto. El formato sigue en `v1`. Una evacuación en curso
+guardada por la 0.0.106 (con «auto» sin resolver) toma una historia fija por su hora de largada.
+
+**Probado** en una corrida simulada de 3 km (una frase cada 40 a 60 s, ninguna pisada), 2 km sin radar con todos los
+extras, una caída y 10 km con parte cada 5 min. Lo que se corrigió al escucharlas: el parte sin radar repetía la misma
+frase (ahora rotan las palabras), un capítulo caía en pleno frenesí (ahora espera), con extracción caliente el último
+capítulo no se contaba nunca (el tramo caliente ya no lo frena), «ritmo parejo» salía yendo a 7 km/h contra 8 (el
+umbral pasó de 1,1 a 0,7 km/h), en 10 km el apoyo se repetía (más frases y los consejos), la ventaja en su tope decía
+«sin cambios» (ahora «la tenés a raya») y había un parte de más a 70 m del final. Además, el briefing decía «a 1
+kilómetros»: ahora «a 1 kilómetro».
+
+**Creados**: `story.ts` (las tres historias, la rotación y los capítulos), `companion.ts` (parte, apoyo, consejos,
+alivio, empujón y la rotación sin repetir), con sus pruebas. **Tocados**: `config.ts` (tres campos),
+`callouts.ts` (variantes, «lejos / cerca / encima» compartido con el HUD, «1 kilómetro»), `audioEngine.ts` (la voz de
+la base en cada paso, al recuperar la app y «Escuchar la radio»), `session.ts` (la historia de «Rotan» al largar),
+`engine.ts` (exporta el número fijo por evacuación), `EvacuationSetupModal.tsx` (sección nueva), `EvacuationHud.tsx`
+(historia en la cuenta regresiva).
+
 ## Versión
 
 C2 pasa de 0.0.99 a 0.0.100. Con la fórmula anterior del versionCode de Android, (campaña − 1) × 100 + x, la C2 0.0.101
 (201) habría chocado con la C3 0.0.1. Desde 0.0.100 es (campaña − 1) × 1000 + x: C2 0.0.100 → 1100, mayor que el 199
 de la 0.0.99 instalada, así que el APK nuevo se instala encima sin borrar datos. La pantalla muestra «C2 · v0.0.100».
 La candidata a 1.0.0 sigue siendo la 0.0.99 (commit 209e998). `descargas/DEFICIT-OS.apk` sigue al último parche
-(0.0.106 → `versionCode` 1106, misma firma): se instala encima como actualización, sin perder datos.
+(0.0.107 → `versionCode` 1107, misma firma): se instala encima como actualización, sin perder datos.

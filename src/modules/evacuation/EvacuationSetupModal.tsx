@@ -2,19 +2,25 @@ import { useState } from 'react';
 import { HudFrame } from '@/components/hud/HudFrame';
 import { Button } from '@/components/ui/Button';
 import { Sheet } from '@/components/ui/Sheet';
+import { Segmented } from '@/components/ui/Segmented';
 import { Slider } from '@/components/ui/Slider';
 import { Toggle } from '@/components/ui/Toggle';
 import { dec, int } from '@/core/format/number';
 import { fmtDuration, fmtPace } from '@/core/run/format';
-import { caughtStandingS, EXTRACT_KM, extractAtHordeS, HORDE_KMH, hordePaceS, hotZoneM, LEAD_M, minPaceS, type EvacConfig } from './config';
-import { resetEvacConfig, setEvacConfig, useEvacConfig } from './storageAdapter';
+import { caughtStandingS, EXTRACT_KM, extractAtHordeS, HORDE_KMH, hordePaceS, hotZoneM, LEAD_M, minPaceS, REPORT_MIN, type EvacConfig } from './config';
+import { STORY_CHOICES, storyTitle, type StoryChoice } from './story';
+import { evacStore, resetEvacConfig, setEvacConfig, useEvacConfig } from './storageAdapter';
 import { startDrill, startEvacuation } from './session';
-import { previewEvacSound } from './audioEngine';
+import { previewBaseVoice, previewEvacSound } from './audioEngine';
 import { EvacuationTally, modsText } from './EvacuationSummary';
 import { useReadable } from '@/core/store/store';
 import { gpsBlocked, gpsStore } from '@/state/gps';
 
 const hordeText = (c: EvacConfig) => `${dec(c.hordeSpeedKmh)} km/h · ${fmtPace(hordePaceS(c))}/km`;
+
+/** Voz de la base (C2 0.0.107): cada cuántos minutos el parte y qué historia cuenta la radio. */
+const REPORT_OPTS = REPORT_MIN.map((m) => ({ value: String(m), label: m === 0 ? 'No' : String(m) }));
+const STORY_OPTS = STORY_CHOICES.map((v) => ({ value: v, label: storyTitle(v) }));
 
 /** Acceso desde Correr: resumen de la configuración guardada y la hoja para cambiarla. No toca la carrera normal. */
 export function EvacuationAccess() {
@@ -42,6 +48,41 @@ function EvacuationSetupModal({ open, onClose }: { open: boolean; onClose: () =>
     <Sheet open={open} onClose={onClose} title="Protocolo de Evacuación" tone="alert">
       {open && <Setup />}
     </Sheet>
+  );
+}
+
+/** Voz de la base: parte de situación, apoyo e historia por la radio. Todo sale por «Voz» de Correr. */
+function VoiceOfBase({ c }: { c: EvacConfig }) {
+  return (
+    <section className="flex flex-col gap-2 border-t border-line pt-3" aria-labelledby="evac-voice-title" data-evac-voice>
+      <h3 id="evac-voice-title" className="text-xs font-black uppercase tracking-[0.2em] text-active">
+        Voz de la base
+      </h3>
+      <div>
+        <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-[0.15em] text-dim">
+          Parte de situación · cada cuántos minutos
+        </p>
+        <Segmented
+          full
+          label="Parte de situación: cada cuántos minutos"
+          value={String(c.reportEveryMin)}
+          options={REPORT_OPTS}
+          onChange={(v) => setEvacConfig({ reportEveryMin: Number(v) })}
+        />
+        <p className="mt-1 text-[0.625rem] uppercase tracking-[0.1em] text-dim">A cuánto está la horda, cuánto le sacaste o te descontó y cuánto falta</p>
+      </div>
+      <Toggle label="Apoyo de la base" hint="Aliento y técnica cada 2 a 4 min, según si ganás o perdés terreno. Nunca encima de un aviso" on={c.support} onChange={(v) => setEvacConfig({ support: v })} />
+      <div>
+        <p className="mb-1 text-[0.625rem] font-semibold uppercase tracking-[0.15em] text-dim">Historia por la radio</p>
+        <Segmented full label="Historia por la radio" value={c.story} options={STORY_OPTS} onChange={(story: StoryChoice) => setEvacConfig({ story })} />
+        <p className="mt-1 text-[0.625rem] uppercase leading-relaxed tracking-[0.1em] text-dim">
+          Te la cuentan mientras avanzás, con un final si llegás y otro si te atrapan. «Rotan»: una distinta en cada evacuación. Todo se escucha con «Voz» prendida en Correr.
+        </p>
+      </div>
+      <Button tone="ghost" onClick={() => previewBaseVoice(c, evacStore.get().log.length)}>
+        Escuchar la radio
+      </Button>
+    </section>
   );
 }
 
@@ -99,6 +140,7 @@ function Setup() {
         <Toggle label="Sonido de la horda" hint="Latido y horda que se acercan; la voz sigue «Voz» de Correr" on={c.ambience} onChange={(v) => setEvacConfig({ ambience: v })} />
         <Toggle label="Panel de prueba" hint="En el simulacro: forzar frenesí, cortar el GPS y probar la voz" on={c.qaPanel} onChange={(v) => setEvacConfig({ qaPanel: v })} />
       </div>
+      <VoiceOfBase c={c} />
       <Button tone="ghost" onClick={previewEvacSound}>
         Probar sonido (horda a 30 m)
       </Button>

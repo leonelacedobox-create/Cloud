@@ -15,6 +15,7 @@ import { abortEvac, evacFilter, forceFrenzy, isLive, isOver, leftM, progressM, s
 import { dropEvacResult, evacStore, patchEvacResult, putEvacResult, saveEvacLive } from './storageAdapter';
 import { debtByDay, resultOf, visibleResults, type EvacResult } from './results';
 import { beginEvacSound, queueRunLine, resumeEvacSound, updateEvacSound, type SoundCtx } from './audioEngine';
+import { resolveStory } from './story';
 
 /**
  * Sesión del Protocolo de Evacuación (C2 0.0.101). Con GPS va enganchada a la carrera normal: mismo GPS, misma
@@ -170,7 +171,8 @@ export function startEvacuation(now = Date.now()): boolean {
     hideRoutine();
   }
   startSession(now, ADDON);
-  const live = startEvac(evacStore.get().config, now, { sim: false, distanceM: 0 });
+  // la historia: «Rotan» pasa a la que sigue (una por evacuación anotada) y queda fija en esta evacuación
+  const live = startEvac(resolveStory(evacStore.get().config, evacStore.get().log.length), now, { sim: false, distanceM: 0 });
   beginEvacSound(live, now); // en el mismo toque: el navegador deja sonar el audio y la voz
   commit(live, true);
   arm();
@@ -181,7 +183,7 @@ export function startEvacuation(now = Date.now()): boolean {
 export function startDrill(now = Date.now()): boolean {
   const r = runStore.get();
   if (r.status === 'running' || r.status === 'paused' || isLive(liveStore.get())) return false;
-  const cfg = evacStore.get().config;
+  const cfg = resolveStory(evacStore.get().config, Math.floor(now / 1000));
   drillM = 0;
   drillSeenM = 0;
   drillLostStore.set(0);

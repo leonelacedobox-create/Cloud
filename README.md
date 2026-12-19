@@ -2,7 +2,7 @@
 
 PWA mobile-first para pérdida de peso agresiva y running con GPS.
 
-**Estado: C2 · v0.0.106.** La candidata a 1.0.0 sigue siendo la 0.0.99 ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)); en
+**Estado: C2 · v0.0.107.** La candidata a 1.0.0 sigue siendo la 0.0.99 ([docs/RELEASE-1.0.0.md](docs/RELEASE-1.0.0.md)); en
 curso, por orden explícita, el add-on «Protocolo de Evacuación» ([docs/EVACUACION.md](docs/EVACUACION.md)). Hoja de ruta en
 [docs/ROADMAP-C2.md](docs/ROADMAP-C2.md): bloques A (presión y penalizaciones, 0.0.1–0.0.20), B (telemetría GPS,
 0.0.21–0.0.40), C (entrenamiento complementario y recuperación, 0.0.41–0.0.60), D (HUD visual, imágenes y

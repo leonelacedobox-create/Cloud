@@ -17,6 +17,9 @@ describe('evacuación: configuración guardada', () => {
       heavyLoad: false,
       hotExtraction: false,
       qaPanel: false,
+      reportEveryMin: 3,
+      support: true,
+      story: 'auto',
     });
   });
 
@@ -32,8 +35,22 @@ describe('evacuación: configuración guardada', () => {
     expect(normalizeEvac({ ambience: false }).ambience).toBe(false);
     // formato de C2 0.0.104 (sin los extras del Parche F): todos apagados, la persecución juega igual que antes
     const old = { extractionDistanceKm: 5, hordeSpeedKmh: 9, initialLeadMeters: 200, surgeEnabled: true, noRadarMode: false, debtOnCaught: true, ambience: false };
-    expect(normalizeEvac(old)).toEqual({ ...old, checkpoints: false, heavyLoad: false, hotExtraction: false, qaPanel: false });
+    expect(normalizeEvac(old)).toEqual({ ...old, checkpoints: false, heavyLoad: false, hotExtraction: false, qaPanel: false, reportEveryMin: 3, support: true, story: 'auto' });
     expect(normalizeEvac({ checkpoints: true, heavyLoad: 1, hotExtraction: 'sí', qaPanel: true })).toMatchObject({ checkpoints: true, heavyLoad: false, hotExtraction: false, qaPanel: true });
+  });
+
+  it('voz de la base (C2 0.0.107): lo guardado por la 0.0.106 toma parte cada 3 min, apoyo e historias que rotan', () => {
+    const v106 = { ...DEFAULT_EVAC } as Record<string, unknown>;
+    delete v106.reportEveryMin;
+    delete v106.support;
+    delete v106.story;
+    expect(normalizeEvac(v106)).toEqual(DEFAULT_EVAC);
+    // lo elegido se respeta; lo que no es una opción vuelve al defecto
+    expect(normalizeEvac({ reportEveryMin: 5, support: false, story: 'faro' })).toMatchObject({ reportEveryMin: 5, support: false, story: 'faro' });
+    expect(normalizeEvac({ reportEveryMin: 0, story: 'off' })).toMatchObject({ reportEveryMin: 0, story: 'off' });
+    for (const reportEveryMin of [4, -1, '3', 2.5, NaN, null]) expect(normalizeEvac({ reportEveryMin }).reportEveryMin).toBe(3);
+    for (const story of ['otra', 1, null, 'AUTO']) expect(normalizeEvac({ story }).story).toBe('auto');
+    expect(normalizeEvac({ support: 'no' }).support).toBe(true);
   });
 
   it('números rotos vuelven al defecto; fuera de rango se recortan; se redondea al paso', () => {

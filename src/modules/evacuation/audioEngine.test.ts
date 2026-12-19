@@ -1,4 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { pushLine, RECOVER_LINES, SUPPORT, TIPS } from './companion';
+import { STORIES } from './story';
 
 /**
  * Audio de la evacuación de punta a punta con el simulacro: qué se dice, cuándo y con qué vibración. La voz, los
@@ -30,6 +32,9 @@ afterEach(async () => {
   buzzed.length = 0;
   beeps.length = 0;
 });
+
+const texts = () => spoken.map((x) => x[1]);
+const count = (t: string) => texts().filter((x) => x === t).length;
 
 const mods = async () => ({
   session: await import('./session'),
@@ -156,5 +161,173 @@ describe('audio de la evacuación (simulacro)', () => {
     expect(at(35)[3]).toBeLessThan(at(20)[3]);
     // al volver, los 20 s de metros llegan juntos: al final, como si no hubiera habido corte (60 s a +0,56 m/s)
     expect(l.gapM).toBeCloseTo(1000 + ((10 - 8) / 3.6) * 60, 0);
+  });
+});
+
+describe('voz de la base (C2 0.0.107)', () => {
+  const SUPPORTS = new Set<string>([...SUPPORT.gaining, ...SUPPORT.losing, ...SUPPORT.steady, ...TIPS]);
+
+  it('parte de situación cada 3 min por defecto (también con «Rotan»); cada minuto si se elige; apagado, ninguno', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 5 });
+    session.startDrill();
+    session.setDrillKmh(10);
+    vi.advanceTimersByTime(10_000 + 7 * 60_000);
+    const parts = spoken.filter((x) => x[1].startsWith('Minuto '));
+    expect(parts.map((x) => x[1].split('.')[0])).toEqual(['Minuto 3', 'Minuto 6']);
+    // a los 3 min del «ya» (con la espera de la cola, como mucho 12 s), con la ventaja ganada contra la inicial
+    expect(parts[0]![0]).toBeGreaterThanOrEqual(190_000);
+    expect(parts[0]![0]).toBeLessThanOrEqual(202_000);
+    expect(parts[0]![1]).toMatch(/^Minuto 3\. Horda a 1\.\d{3} metros: les sacaste \d+\. Faltan 4,\d kilómetros\.$/);
+    session.endDrill();
+    session.closeEvac();
+    spoken.length = 0;
+    store.setEvacConfig({ reportEveryMin: 1 });
+    session.startDrill();
+    vi.advanceTimersByTime(10_000 + 3 * 60_000 + 15_000);
+    expect(texts().filter((x) => x.startsWith('Minuto ')).map((x) => x.split('.')[0])).toEqual(['Minuto 1', 'Minuto 2', 'Minuto 3']);
+    session.endDrill();
+    session.closeEvac();
+    spoken.length = 0;
+    store.setEvacConfig({ reportEveryMin: 0, story: 'off', support: false });
+    session.startDrill();
+    vi.advanceTimersByTime(10_000 + 7 * 60_000);
+    // todo apagado: solo el briefing y el «ya» (la ventaja no cambia: la horda va a la par)
+    expect(texts().slice(0, 2)).toEqual([expect.stringMatching(/^Simulacro de evacuación/), '¡Ya! Corré.']);
+    expect(texts().length).toBe(2);
+  });
+
+  it('historia: presentación a los 20 s del «ya», cada capítulo una vez y en orden, y su final al llegar', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    const s = STORIES.vuelo;
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 1, story: 'vuelo', support: false });
+    session.startDrill();
+    session.setDrillKmh(14);
+    vi.advanceTimersByTime(10_000 + 6 * 60_000);
+    const intro = spoken.find((x) => x[1] === s.intro);
+    expect(intro?.[0]).toBe(30_000);
+    const told = texts().filter((x) => s.beats.some(([, b]) => b === x));
+    expect(told).toEqual(s.beats.map(([, b]) => b));
+    // en el tramo final (últimos 80 m de 1 km) no hay parte: solo el empujón
+    expect(texts().filter((x) => x.startsWith('Minuto ')).every((x) => !/Faltan [1-8]0 metros/.test(x))).toBe(true);
+    expect(texts().at(-1)).toMatch(/^Extracción completada\. 1,00 kilómetros reales\. La horda quedó a [\d.]+ metros\. /);
+    expect(texts().at(-1)!.endsWith(` ${s.extracted}`)).toBe(true);
+  });
+
+  it('la historia espera el peligro: en pleno frenesí no se cuenta, y sale cuando termina', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 5, story: 'faro', support: false, reportEveryMin: 0 });
+    session.startDrill();
+    vi.advanceTimersByTime(25_000); // 15 s del «ya»
+    session.drillFrenzy();
+    vi.advanceTimersByTime(60_000);
+    const frenzyEnd = spoken.findIndex((x) => x[1].includes('frenesí') && !x[1].startsWith('¡Frenesí!'));
+    const intro = spoken.findIndex((x) => x[1] === STORIES.faro.intro);
+    expect(frenzyEnd).toBeGreaterThan(0);
+    expect(intro).toBeGreaterThan(frenzyEnd);
+  });
+
+  it('final de la historia según cómo terminó: atrapado lleva el suyo', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 100, hordeSpeedKmh: 16, extractionDistanceKm: 5, story: 'muestra' });
+    session.startDrill();
+    session.setDrillKmh(0);
+    vi.advanceTimersByTime(60_000);
+    expect(texts().at(-1)).toBe(`Baja en combate. La horda te alcanzó. Los kilómetros reales cuentan igual. ${STORIES.muestra.caught}`);
+  });
+
+  it('apoyo: sale solo con la radio callada 25 s y nada esperando; apagado, no hay apoyo ni alivio ni empujón', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 5 });
+    session.startDrill();
+    session.setDrillKmh(9);
+    vi.advanceTimersByTime(10_000 + 12 * 60_000);
+    const idx = spoken.map((x, i) => (SUPPORTS.has(x[1]) ? i : -1)).filter((i) => i > 0);
+    expect(idx.length).toBeGreaterThanOrEqual(3);
+    for (const i of idx) expect(spoken[i]![0] - spoken[i - 1]![0]).toBeGreaterThanOrEqual(25_000);
+    // ninguna frase de apoyo repetida en 12 minutos
+    const said = idx.map((i) => spoken[i]![1]);
+    expect(new Set(said).size).toBe(said.length);
+    session.endDrill();
+    session.closeEvac();
+    spoken.length = 0;
+    store.setEvacConfig({ support: false, extractionDistanceKm: 1 });
+    session.startDrill();
+    session.setDrillKmh(14);
+    vi.advanceTimersByTime(10_000 + 5 * 60_000);
+    const pushes = [pushLine(80, 0), pushLine(80, 1)];
+    expect(texts().some((x) => SUPPORTS.has(x) || pushes.includes(x) || (RECOVER_LINES as readonly string[]).includes(x))).toBe(false);
+    expect(texts().at(-1)).toMatch(/^Extracción completada\./);
+  });
+
+  it('saliste del crítico: una frase de alivio; y el último empujón sin extracción caliente (con ella, no)', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 100, hordeSpeedKmh: 8, extractionDistanceKm: 1, story: 'off', reportEveryMin: 0 });
+    session.startDrill();
+    session.setDrillKmh(0);
+    vi.advanceTimersByTime(10_000 + 26_000); // 100 − 2,22 × 26 ≈ 42 m: crítico
+    expect(store.evacStore.get().live?.phase ?? 'CRITICAL').toBe('CRITICAL');
+    session.setDrillKmh(18);
+    vi.advanceTimersByTime(30_000);
+    expect(texts().some((x) => (RECOVER_LINES as readonly string[]).includes(x))).toBe(true);
+    vi.advanceTimersByTime(5 * 60_000);
+    expect(texts()).toContain('Faltan 80 metros. Ya se escucha el rotor. Todo lo que te quede.');
+    expect(texts().at(-1)).toMatch(/^Extracción completada\./);
+    session.closeEvac();
+    spoken.length = 0;
+    store.setEvacConfig({ initialLeadMeters: 1000, hotExtraction: true });
+    session.startDrill();
+    session.setDrillKmh(14);
+    vi.advanceTimersByTime(10_000 + 5 * 60_000);
+    expect(texts()).toContain('Extracción caliente. Últimos 200 metros: la horda acelera. Dalo todo.');
+    expect(texts().some((x) => x === pushLine(80, 0) || x === pushLine(80, 1))).toBe(false);
+  });
+
+  it('variantes: el mismo umbral dicho dos veces no suena igual', async () => {
+    vi.setSystemTime(T0);
+    const { session, store } = await mods();
+    store.setEvacConfig({ initialLeadMeters: 200, hordeSpeedKmh: 8, extractionDistanceKm: 5, story: 'off', reportEveryMin: 0, support: false });
+    session.startDrill();
+    session.setDrillKmh(0);
+    vi.advanceTimersByTime(10_000 + 50_000); // 200 − 2,22 × 50 ≈ 89 m: cruzó 100
+    session.setDrillKmh(18); // vuelve a abrirse pasando 130 m (se rearma)
+    vi.advanceTimersByTime(40_000);
+    session.setDrillKmh(0);
+    vi.advanceTimersByTime(60_000);
+    const hundred = texts().filter((x) => /^(Horda a 100|Cien metros)/.test(x));
+    expect(hundred).toEqual(['Horda a 100 metros. Apretá el paso.', 'Cien metros. Ya los escucho desde acá. Apretá.']);
+  });
+
+  it('«Escuchar la radio»: la presentación de la historia que toca, o un parte de ejemplo si no hay historia', async () => {
+    vi.setSystemTime(T0);
+    const { audio, store, settings } = await mods();
+    const { DEFAULT_EVAC } = await import('./config');
+    settings.setSetting('voice', false); // es una prueba: suena igual
+    audio.previewBaseVoice({ ...DEFAULT_EVAC, story: 'faro' }, 0);
+    audio.previewBaseVoice({ ...DEFAULT_EVAC, story: 'auto' }, 1); // «Rotan» con una evacuación anotada: la segunda
+    audio.previewBaseVoice({ ...DEFAULT_EVAC, story: 'off', noRadarMode: true }, 0);
+    expect(texts()).toEqual([STORIES.faro.intro, STORIES.vuelo.intro, 'Minuto 3. La horda está lejos y se está quedando. Faltan 2,4 kilómetros.']);
+    expect(store.evacStore.get().live).toBeNull();
+  });
+
+  it('al recuperar la app la historia sigue donde iba: ningún capítulo se repite', async () => {
+    vi.setSystemTime(T0);
+    const { session, store, audio } = await mods();
+    const s = STORIES.muestra;
+    store.setEvacConfig({ initialLeadMeters: 1000, hordeSpeedKmh: 8, extractionDistanceKm: 1, story: 'muestra', support: false });
+    session.startDrill();
+    session.setDrillKmh(14);
+    vi.advanceTimersByTime(10_000 + 140_000); // ~545 m: van la presentación y tres capítulos
+    expect(texts()).toContain(s.beats[2]![1]);
+    audio.resumeEvacSound(store.evacStore.get().live!); // lo mismo que al reabrir la app (guardado de hace ≤ 5 s)
+    vi.advanceTimersByTime(4 * 60_000);
+    for (const t of [s.intro, ...s.beats.map(([, b]) => b)]) expect(count(t)).toBe(1);
+    expect(texts().at(-1)).toContain(s.extracted);
   });
 });

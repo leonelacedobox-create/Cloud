@@ -45,6 +45,8 @@ muestra versión, permisos, arranque y trabas.
 - [ ] **Pantalla bloqueada:** la voz sigue cantando cada km (ritmo y tiempo).
 - [ ] **Con música (APK):** con Spotify u otra app sonando, la música baja mientras habla la voz, no se pausa y
   vuelve a su volumen al terminar la frase.
+- [ ] **Evacuación con voz de la base:** con la pantalla bloqueada se escuchan el parte cada 3 min, la historia y el
+  apoyo, y ninguno tapa un aviso de la horda («Horda a 50 metros» sale enseguida).
 - [ ] **Modo silencio / vibración:** decidí si querés el pitido; anotá si suena o no.
 - [ ] **Vibración por km** (solo Android; iPhone en la web no vibra).
 - [ ] Al entrar en un túnel o bajo techo: a los 20 s avisa «Señal GPS perdida» una vez, y «Señal recuperada» al salir.

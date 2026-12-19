@@ -10,7 +10,7 @@ import { progressM, type EvacLive, type EvacPhase } from './engine';
 /** Pausa mínima entre dos frases (las urgentes, la largada y el final, no esperan). */
 export const VOICE_GAP_MS = 12_000;
 /** Distancias de la horda que se anuncian al cruzarlas hacia abajo. */
-export const GAP_MARKS = [100, 50, 25, 10] as const;
+const GAP_MARKS = [100, 50, 25, 10] as const;
 /** Un umbral ya dicho se rearma cuando la ventaja vuelve a abrirse: 10 m o 30 % por encima. */
 const rearmAt = (m: number) => m + Math.max(10, m * 0.3);
 
@@ -58,6 +58,10 @@ export function createVoiceQueue(speak: (text: string) => void, gapMs = VOICE_GA
     get pending() {
       return q.length;
     },
+    /** cuándo salió la última frase (ms) */
+    get lastAt() {
+      return lastAt;
+    },
     reset() {
       q = [];
       lastAt = -Infinity;
@@ -77,29 +81,43 @@ export function crossMark(said: readonly number[], gapM: number): { mark: number
   return { mark, said: [...new Set([...keep, ...GAP_MARKS.filter((m) => m >= mark)])] };
 }
 
-const MARK_LINE: Record<(typeof GAP_MARKS)[number], string> = {
-  100: 'Horda a 100 metros. Apretá el paso.',
-  50: 'Horda a 50 metros. Crítico. Corré.',
-  25: 'Horda a 25 metros. Te respiran en la nuca.',
-  10: '¡Horda a 10 metros! ¡Ahora o nunca!',
+/** Cada umbral con sus variantes (C2 0.0.107): la primera es la de siempre y rotan en orden; el número va siempre. */
+const MARK_LINES: Record<(typeof GAP_MARKS)[number], readonly string[]> = {
+  100: ['Horda a 100 metros. Apretá el paso.', 'Cien metros. Ya los escucho desde acá. Apretá.', 'Horda a 100 metros. No es momento de mirar atrás.'],
+  50: ['Horda a 50 metros. Crítico. Corré.', '50 metros. Zona crítica. ¡Corré ya!', 'Crítico: horda a 50 metros. ¡Movete!'],
+  25: ['Horda a 25 metros. Te respiran en la nuca.', '25 metros. Los tenés encima. ¡Más rápido!', 'Horda a 25 metros. ¡No te dejes alcanzar!'],
+  10: ['¡Horda a 10 metros! ¡Ahora o nunca!', '¡10 metros! ¡Todo lo que tengas!', '¡Horda a 10 metros! ¡Corré por tu vida!'],
 };
-export const markLine = (m: number) => MARK_LINE[m as (typeof GAP_MARKS)[number]] ?? `Horda a ${int(m)} metros.`;
+/** El aviso del umbral `m`; `n`: cuántas veces ya se dijo ese umbral en esta evacuación. */
+export const markLine = (m: number, n = 0) => {
+  const list = MARK_LINES[m as (typeof GAP_MARKS)[number]];
+  return list ? list[n % list.length]! : `Horda a ${int(m)} metros.`;
+};
+
+/** Sin radar: la horda en palabras (las mismas que el HUD). */
+const RADAR_CLOSE_M = 50;
+const RADAR_NEAR_M = 150;
+export const radarWord = (gapM: number) => (gapM < RADAR_CLOSE_M ? 'encima' : gapM < RADAR_NEAR_M ? 'cerca' : 'lejos');
 
 /** Número para la voz: «3», no «3,0» (que se lee «tres coma cero»). */
-const spoken = (n: number) => dec(n).replace(/,0$/, '');
+export const spoken = (n: number) => dec(n).replace(/,0$/, '');
 
 /** Al tocar «Iniciar»: corto, entra en los 10 s de la cuenta regresiva. */
 export const briefingLine = (c: EvacConfig, sim: boolean) =>
   `${sim ? 'Simulacro de evacuación' : 'Protocolo de evacuación'}. Horda a ${int(c.initialLeadMeters)} metros, a ${spoken(c.hordeSpeedKmh)} kilómetros por hora. ` +
-  `Helicóptero a ${spoken(c.extractionDistanceKm)} kilómetros. Guardá el teléfono.`;
+  `Helicóptero a ${spoken(c.extractionDistanceKm)} ${c.extractionDistanceKm === 1 ? 'kilómetro' : 'kilómetros'}. Guardá el teléfono.`;
 
 export const GO_LINE = '¡Ya! Corré.';
-export const PAUSE_LINE = 'Pausa táctica. La horda no espera.';
-export const STALL_LINE = 'Frenaste. La horda no espera.';
+const PAUSE_LINE = 'Pausa táctica. La horda no espera.';
+const STALL_LINE = 'Frenaste. La horda no espera.';
+/** Variantes (C2 0.0.107): la primera es la de siempre. */
+export const PAUSE_LINES = [PAUSE_LINE, 'Pausa táctica. Ellos siguen caminando.', 'Pausa táctica. Cada segundo quieto es un metro menos.'] as const;
+export const STALL_LINES = [STALL_LINE, 'Estás quieto. Ellos no. Arrancá.', 'Te frenaste. Se escuchan más cerca. Movete.'] as const;
 
 // ── Extras (C2 0.0.105) ──
 export const FRENZY_LINE = '¡Frenesí! La horda acelera. Aguantá 40 segundos.';
-export const FRENZY_END_LINE = 'Fin del frenesí. La horda vuelve a su ritmo.';
+const FRENZY_END_LINE = 'Fin del frenesí. La horda vuelve a su ritmo.';
+export const FRENZY_END_LINES = [FRENZY_END_LINE, 'Se terminó el frenesí. Lo aguantaste. Ahora recuperá.', 'Fin del frenesí. Bien bancado. La horda afloja.'] as const;
 export const TEST_LINE = 'Prueba de voz. Horda a 50 metros. Crítico. Corré.';
 
 /** Punto de control: el señuelo y las kcal reales hasta acá (null: simulacro, sin kcal). */

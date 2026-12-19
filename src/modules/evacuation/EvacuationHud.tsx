@@ -12,6 +12,8 @@ import { ChaseBar } from './ChaseBar';
 import { DrillSummary, modsText } from './EvacuationSummary';
 import { closeEvac, drillFrenzy, drillGpsLoss, endDrill, setDrillKmh, useDrillKmh, useDrillLostUntil, useEvacLive, useEvacNoSignal } from './session';
 import { testEvacVoice } from './audioEngine';
+import { radarWord } from './callouts';
+import { storyOf } from './story';
 
 /**
  * HUD de persecución (C2 0.0.102): barra Horda → Operador → Helicóptero, brecha y extracción en grande, tendencia
@@ -68,9 +70,8 @@ function Metric({ label, value, unit, tone, data, size = BIG }: { label: string;
 
 /** Sin radar: la distancia a la horda en palabras. */
 function band(gapM: number): { text: string; tone: string } {
-  if (gapM < 50) return { text: 'Encima', tone: 'text-alert' };
-  if (gapM < 150) return { text: 'Cerca', tone: 'text-alert' };
-  return { text: 'Lejos', tone: 'text-ink' };
+  const w = radarWord(gapM);
+  return { text: w.charAt(0).toUpperCase() + w.slice(1), tone: w === 'lejos' ? 'text-ink' : 'text-alert' };
 }
 
 /** Estado: el de siempre, o lo que la horda está haciendo ahora (frenesí, extracción caliente). */
@@ -115,7 +116,9 @@ function ChaseHud({ l, paused = false, noSignal = false }: { l: EvacLive; paused
   const secs = Math.max(0, Math.ceil((l.goAt - l.lastT) / 1000));
   const radar = !l.cfg.noRadarMode;
   const fast = isLive(l) && l.surge > 1;
-  const mods = modsText(l.cfg);
+  const story = storyOf(l.cfg, l.startedAt);
+  // «Historia: La muestra» no se parte entre renglones (espacios duros)
+  const mods = [modsText(l.cfg), story && `Historia: ${story.title}`.replace(/ /g, '\u00a0')].filter(Boolean).join(' · ');
   const gap = band(l.gapM);
   return (
     <section

@@ -10,20 +10,22 @@ import {
   createVoiceQueue,
   crossMark,
   finalLine,
-  FRENZY_END_LINE,
+  FRENZY_END_LINES,
   FRENZY_LINE,
   GO_LINE,
   hotLine,
   markLine,
   mixFor,
-  PAUSE_LINE,
+  PAUSE_LINES,
   speechMs,
-  STALL_LINE,
+  STALL_LINES,
   TEST_LINE,
   type Mix,
 } from './callouts';
-import { CHECKPOINTS, hotZoneM } from './config';
-import { inFrenzy, inHotZone, isLive, stalled, type EvacLive } from './engine';
+import { moodOf, pushLine, pushM, RECOVER_LINES, reportLine, SUPPORT_QUIET_MS, SUPPORT_RETRY_S, supportAfterS, supportLine, variant } from './companion';
+import { CHECKPOINTS, hotZoneM, type EvacConfig } from './config';
+import { inFrenzy, inHotZone, isLive, leftM, maxGapM, progressM, stalled, type EvacLive } from './engine';
+import { beatAt, nextBeat, resolveStory, STORY_INTRO_S, storyEnd, storyOf, type Story } from './story';
 
 /**
  * Audio de la evacuación (C2 0.0.103). Una sola voz, un solo AudioContext y la misma vibración de la app:
@@ -35,6 +37,8 @@ import { inFrenzy, inHotZone, isLive, stalled, type EvacLive } from './engine';
  *   extracción. Si el sistema corta el audio, en crítico la vibración se repite cada 8 s.
  * - Extras (C2 0.0.105): frenesí y extracción caliente (frase, vibración «la horda acelera» y la horda más fuerte),
  *   punto de control (frase con las kcal reales y vibración propia). Sin señal de GPS no se dice «Frenaste».
+ * - Voz de la base (C2 0.0.107): parte de situación cada tantos minutos, apoyo según cómo venís (solo con la radio en
+ *   silencio y fuera de peligro), la historia por la radio con su final, y variantes de los avisos.
  * Se desbloquea en el toque de «Iniciar» (gesto del usuario), que además lanza el briefing.
  */
 
@@ -76,6 +80,24 @@ let cutNoticed = false;
 let current: EvacLive | null = null;
 let listening = false;
 let watchedCtx: AudioContext | null = null;
+// ── Voz de la base (C2 0.0.107) ──
+let story: Story | null = null;
+/** próximo capítulo de la historia y si ya salió la presentación */
+let storyNext = 0;
+let introSaid = false;
+/** ventaja del parte anterior (null tras recuperar la app: el próximo parte no compara) */
+let prevReportGap: number | null = null;
+/** cuándo (segundos de persecución) toca el próximo apoyo */
+let nextSupportS = 0;
+let supportN = 0;
+let pushSaid = false;
+/** cuántas veces salió cada cosa: para rotar las variantes */
+let n: Record<string, number> = {};
+const turn = (k: string) => {
+  const v = n[k] ?? 0;
+  n[k] = v + 1;
+  return v;
+};
 
 function speakNow(text: string) {
   if (!settingsStore.get().voice) return;
@@ -339,7 +361,17 @@ function resetState(l: EvacLive) {
   lastCritBuzz = 0;
   cut = false;
   cutNoticed = false;
+  story = storyOf(l.cfg, l.startedAt);
+  storyNext = 0;
+  introSaid = false;
+  prevReportGap = l.cfg.initialLeadMeters;
+  supportN = 0;
+  nextSupportS = supportAfterS(l.startedAt, 0);
+  pushSaid = false;
+  n = {};
 }
+
+const pctOf = (l: EvacLive) => progressM(l) / (l.cfg.extractionDistanceKm * 1000);
 
 /** En el toque de «Iniciar» (o del simulacro): destraba el audio, arranca el ambiente y dice el briefing. */
 export function beginEvacSound(l: EvacLive, now = Date.now()) {
@@ -357,6 +389,12 @@ export function resumeEvacSound(l: EvacLive) {
   resetState(l);
   said = crossMark([], l.gapM).said;
   wasPaused = true;
+  // la historia sigue donde iba, el próximo parte no compara y el apoyo espera un minuto
+  if (story) storyNext = nextBeat(story, pctOf(l));
+  introSaid = l.clockS >= STORY_INTRO_S;
+  prevReportGap = null;
+  nextSupportS = l.clockS + 60;
+  pushSaid = leftM(l) <= pushM(l.cfg.extractionDistanceKm);
   listen();
   if (wantAmbience && audioContext()?.state === 'running') startAmbience(l);
 }
@@ -401,7 +439,8 @@ export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, o:
     sting(next);
     if (next.phase === 'EXTRACTED') buzz('evacExtract');
     else if (next.phase === 'CAUGHT') buzz('evacCaught');
-    queue.push({ key: 'end', text: finalLine(next), prio: 3, at: now, ttl: 0, urgent: true });
+    const epilogue = story ? storyEnd(story, next.phase) : null;
+    queue.push({ key: 'end', text: epilogue ? `${finalLine(next)} ${epilogue}` : finalLine(next), prio: 3, at: now, ttl: 0, urgent: true });
     return;
   }
   if (next.phase === 'COUNTDOWN') {
@@ -422,24 +461,27 @@ export function updateEvacSound(prev: EvacLive | null, next: EvacLive | null, o:
     const m = crossMark(said, next.gapM);
     said = m.said;
     if (m.mark !== null) {
-      queue.push({ key: 'gap', text: markLine(m.mark), prio: 2, at: now, ttl: 10_000 });
+      queue.push({ key: 'gap', text: markLine(m.mark, turn(`mark${m.mark}`)), prio: 2, at: now, ttl: 10_000 });
       if (!critNow) buzz('evacNear');
     }
     if (paused) {
-      if (!wasPaused) queue.push({ key: 'pause', text: PAUSE_LINE, prio: 1, at: now, ttl: 8000 });
+      if (!wasPaused) queue.push({ key: 'pause', text: variant(PAUSE_LINES, turn('pause')), prio: 1, at: now, ttl: 8000 });
       stallSince = null;
       stallSaid = false;
     } else if (!o.noSignal && stalled(next) && now - next.goAt >= 8000) {
       stallSince ??= now;
       if (!stallSaid && now - stallSince >= 4000) {
-        queue.push({ key: 'stall', text: STALL_LINE, prio: 1, at: now, ttl: 8000 });
+        queue.push({ key: 'stall', text: variant(STALL_LINES, turn('stall')), prio: 1, at: now, ttl: 8000 });
         stallSaid = true;
       }
     } else {
       stallSince = null;
       stallSaid = false;
     }
-    if (prev && prev.phase !== 'COUNTDOWN') extras(prev, next, o, now);
+    if (prev && prev.phase !== 'COUNTDOWN') {
+      extras(prev, next, o, now);
+      companion(prev, next, o, now);
+    }
     // sin sonido (apagado o cortado por el sistema), en crítico la vibración insiste
     if (next.phase === 'CRITICAL' && !audible() && now - lastCritBuzz >= 8000) {
       buzz('evacCritical');
@@ -456,7 +498,7 @@ function extras(prev: EvacLive, next: EvacLive, o: SoundCtx, now: number) {
   if (inFrenzy(next) && !inFrenzy(prev)) {
     queue.push({ key: 'surge', text: FRENZY_LINE, prio: 3, at: now, ttl: 12_000 });
     buzz('evacSurge');
-  } else if (!inFrenzy(next) && inFrenzy(prev)) queue.push({ key: 'surge', text: FRENZY_END_LINE, prio: 1, at: now, ttl: 10_000 });
+  } else if (!inFrenzy(next) && inFrenzy(prev)) queue.push({ key: 'surge', text: variant(FRENZY_END_LINES, turn('frenzyEnd')), prio: 1, at: now, ttl: 10_000 });
   if (inHotZone(next) && !inHotZone(prev)) {
     queue.push({ key: 'hot', text: hotLine(hotZoneM(next.cfg)), prio: 3, at: now, ttl: 15_000 });
     buzz('evacSurge');
@@ -465,6 +507,55 @@ function extras(prev: EvacLive, next: EvacLive, o: SoundCtx, now: number) {
     queue.push({ key: 'cp', text: checkpointLine(next.cps, CHECKPOINTS.length, o.kcal()), prio: 2, at: now, ttl: 15_000 });
     buzz('evacCheckpoint');
   }
+}
+
+/**
+ * Voz de la base: parte de situación, historia y apoyo. El parte sale también en peligro (es información), menos en
+ * el tramo final.
+ * La historia espera a que pase el peligro (crítico o frenesí) y después cuenta el último capítulo alcanzado. El
+ * apoyo no espera: sale solo con la radio callada 25 s, nada pendiente y fuera de peligro (tampoco en la extracción
+ * caliente, en pausa ni sin señal); si no, lo intenta 20 s después.
+ */
+function companion(prev: EvacLive, next: EvacLive, o: SoundCtx, now: number) {
+  const c = next.cfg;
+  const period = c.reportEveryMin * 60;
+  // en el tramo final (los últimos 300 m como mucho) el parte sobra: ya hablan el empujón o la extracción caliente
+  const finalStretch = leftM(next) <= pushM(c.extractionDistanceKm);
+  if (period > 0 && !finalStretch && Math.floor(next.clockS / period) > Math.floor(prev.clockS / period)) {
+    const minute = (Math.floor(next.clockS / period) * period) / 60;
+    const text = reportLine({ minute, gapM: next.gapM, prevGapM: prevReportGap, leftM: leftM(next), radar: !c.noRadarMode, maxGapM: maxGapM(c), n: turn('report') });
+    queue.push({ key: 'report', text, prio: 1, at: now, ttl: 45_000 });
+    prevReportGap = next.gapM;
+  }
+  // la historia espera a que pase el peligro (en crítico o en pleno frenesí nadie cuenta anécdotas); el tramo de la
+  // extracción caliente no la frena: ahí va su capítulo final
+  const calm = next.phase === 'ACTIVE' && !inFrenzy(next);
+  if (story && calm) {
+    if (!introSaid && next.clockS >= STORY_INTRO_S) {
+      introSaid = true;
+      queue.push({ key: 'story0', text: story.intro, prio: 1, at: now, ttl: 120_000 });
+    }
+    const b = beatAt(story, storyNext, pctOf(next));
+    storyNext = b.next;
+    if (b.text) queue.push({ key: `story${b.next}`, text: b.text, prio: 1, at: now, ttl: 120_000 });
+  }
+  if (!c.support) return;
+  if (prev.phase === 'CRITICAL' && next.phase === 'ACTIVE') queue.push({ key: 'recover', text: variant(RECOVER_LINES, turn('recover')), prio: 1, at: now, ttl: 15_000 });
+  const pm = pushM(c.extractionDistanceKm);
+  if (!pushSaid && !c.hotExtraction && leftM(next) <= pm) {
+    pushSaid = true;
+    queue.push({ key: 'push', text: pushLine(pm, turn('push')), prio: 2, at: now, ttl: 20_000 });
+  }
+  if (next.clockS < nextSupportS) return;
+  const risky = !calm || inHotZone(next) || o.paused || o.noSignal;
+  if (risky || queue.pending > 0 || now - queue.lastAt < SUPPORT_QUIET_MS) {
+    nextSupportS = next.clockS + SUPPORT_RETRY_S;
+    return;
+  }
+  const kcal = supportN % 3 === 2 ? o.kcal() : null;
+  queue.push({ key: 'support', text: supportLine(supportN, moodOf(next), kcal, next.startedAt, turn), prio: 0, at: now, ttl: 20_000 });
+  supportN++;
+  nextSupportS = next.clockS + supportAfterS(next.startedAt, supportN);
 }
 
 /** «Probar voz» del panel de prueba: sale ya, por la misma voz (con «Voz» apagada en Correr, no suena). */
@@ -489,4 +580,19 @@ export function previewEvacSound() {
     setTimeout(() => !active && stopAmbience(1), 4000);
   }
   say(line);
+}
+
+/**
+ * «Escuchar la radio» de la hoja: la presentación de la historia que toca (`logged`: evacuaciones anotadas, para «Rotan»),
+ * o, sin historia, un parte de ejemplo con la configuración elegida. Sale aunque «Voz» esté apagada: es una prueba.
+ */
+export function previewBaseVoice(c: EvacConfig, logged: number, now = Date.now()) {
+  unlockAudio();
+  if (active) return;
+  const s = storyOf(resolveStory(c, logged), now);
+  const lead = c.initialLeadMeters;
+  say(
+    s?.intro ??
+      reportLine({ minute: c.reportEveryMin || 3, gapM: lead + 40, prevGapM: lead, leftM: c.extractionDistanceKm * 800, radar: !c.noRadarMode, maxGapM: lead * 2 }),
+  );
 }
