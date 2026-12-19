@@ -56,6 +56,9 @@ namespace Retaguardia.Industry.Manual
         /// <summary>Detalle del bloqueo ("FALTA 0.4 KG LATÓN").</summary>
         public string BlockDetail { get; internal set; } = string.Empty;
 
+        /// <summary>Clave del motivo de detención (qué falta, no cuánto): evita partes repetidos.</summary>
+        internal string BlockKey = string.Empty;
+
         public bool Unlocked { get; internal set; }
 
         /// <summary>Ciclos completados en toda la campaña.</summary>

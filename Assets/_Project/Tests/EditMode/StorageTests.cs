@@ -61,7 +61,7 @@ namespace Retaguardia.Tests
             Assert.AreSame(Facility("fac.base.magazine"), _layout.FacilityOf(Id(ItemKeys.Box9)));
             Assert.AreEqual(50, Facility("fac.base.yard").Used, 1e-9, "40 kg chatarra + 10 kg latón.");
             Assert.AreEqual(80, Facility("fac.base.tanks").Used, 1e-9, "Litros, no kilos: 20 L químicos + 60 L combustible.");
-            Assert.AreEqual(5 + 4 * 13.5 + 6 * 11.58 + 3 * 11.5, Facility("fac.base.magazine").Used, 1e-9);
+            Assert.AreEqual(5 + 400 * 0.0004 + 4 * 13.5 + 6 * 11.58 + 3 * 11.5, Facility("fac.base.magazine").Used, 1e-9, "Incluye 400 fulminantes.");
             Assert.IsTrue(Facility("fac.base.archive").Unlimited);
             Assert.AreEqual(FillPriority.High, _layout.PriorityOf(Id(ItemKeys.Box9)), "Cajas cerradas: prioridad alta por defecto.");
             Assert.AreEqual(FillPriority.Normal, _layout.PriorityOf(Id(ItemKeys.Powder)));
@@ -75,7 +75,7 @@ namespace Retaguardia.Tests
             b.SetAmount(Id(ItemKeys.Ammo762), 15000);
             Facility magazine = Facility("fac.base.magazine");
             double used = magazine.Used;
-            Assert.AreEqual(162.98 + 460 + 375, used, 1e-9);
+            Assert.AreEqual(163.14 + 460 + 375, used, 1e-9);
 
             double accepted = b.Add(Id(ItemKeys.Ammo9), 30000);
             Assert.AreEqual((1200 * 0.95 - used) / 0.012, accepted, 1e-6, "Prioridad normal: hasta el 95% del polvorín.");

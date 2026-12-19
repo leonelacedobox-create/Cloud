@@ -8,5 +8,6 @@ namespace Retaguardia.Industry
         public const string Boxes = "prod.boxes";
         public const string ScrapCollected = "prod.scrap.collected";
         public const string Wasted = "prod.wasted";
+        public const string PlansOrdered = "prod.plans";
     }
 }

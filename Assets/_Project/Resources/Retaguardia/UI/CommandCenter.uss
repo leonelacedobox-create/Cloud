@@ -761,3 +761,116 @@
     font-size: 11px;
     -unity-text-align: middle-center;
 }
+
+/* Industria: planificador de cadena */
+
+.planner {
+    margin-bottom: 10px;
+}
+
+.planner__targets {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.planner__target {
+    margin: 0 6px 6px 0;
+    font-size: 11px;
+}
+
+.planner__target--selected {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+.planner__controls {
+    align-items: center;
+    margin-top: 2px;
+}
+
+.planner__title {
+    flex-grow: 1;
+    margin-left: 12px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.planner__summary {
+    font-size: 12px;
+    color: var(--c-dim);
+    margin-top: 6px;
+}
+
+.planner__status {
+    font-size: 12px;
+    color: var(--c-green);
+    margin-bottom: 6px;
+}
+
+.planner__status--bad {
+    color: var(--c-red);
+}
+
+.plan-row {
+    flex-direction: row;
+    padding: 2px 6px;
+    border-left-width: 2px;
+    border-color: var(--c-line);
+    margin-bottom: 1px;
+    background-color: var(--c-panel-2);
+}
+
+.plan-row__name {
+    width: 300px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.plan-row__need {
+    width: 460px;
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.plan-row__action {
+    flex-grow: 1;
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.plan-row--produce {
+    border-color: var(--c-green);
+}
+
+.plan-row--produce .plan-row__action {
+    color: var(--c-text);
+}
+
+.plan-row--missing {
+    border-color: var(--c-red);
+}
+
+.plan-row--missing .plan-row__action {
+    color: var(--c-red);
+}
+
+.planner__chains {
+    margin-top: 6px;
+}
+
+.chain {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-amber);
+}
+
+.chain__main {
+    flex-grow: 1;
+    margin-right: 10px;
+}
+
+.chain__text {
+    font-size: 12px;
+}

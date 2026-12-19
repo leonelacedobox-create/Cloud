@@ -121,7 +121,8 @@
       "massKg": 0.005,
       "capacity": 20000,
       "order": 110,
-      "description": "Vainas de latón para 9 mm y 5.56 mm."
+      "description": "Vainas de latón para 9 mm y 5.56 mm.",
+      "initial": 300
     },
     {
       "id": "cmp.casing.rifle",
@@ -157,7 +158,8 @@
       "massKg": 0.008,
       "capacity": 20000,
       "order": 120,
-      "description": "Proyectiles encamisados para 9 mm y 5.56 mm."
+      "description": "Proyectiles encamisados para 9 mm y 5.56 mm.",
+      "initial": 300
     },
     {
       "id": "cmp.bullet.rifle",
@@ -193,7 +195,8 @@
       "massKg": 0.0004,
       "capacity": 40000,
       "order": 130,
-      "description": "Cápsulas iniciadoras. Sensibles al impacto."
+      "description": "Cápsulas iniciadoras. Sensibles al impacto.",
+      "initial": 400
     },
     {
       "id": "cmp.warhead",

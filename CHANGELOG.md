@@ -1,5 +1,35 @@
 # Registro de cambios
 
+## 0.0.9: Motor de recetas y transformación
+
+- **Cadena completa en el catálogo** (14 recetas manuales): materia prima (recolección de
+  chatarra, requisa de reactivos) → refinado (fundición manual de latón 12 kg → 3 kg,
+  nitración de pólvora 1,5 L → 0,5 kg) → subcomponentes (vainas, puntas y fulminantes de
+  calibre ligero y de fusil, cajas vacías) → calibre (las prensas 9 mm y 5.56 mm ensamblan
+  100 cartuchos desde 100 vainas + 100 puntas + 100 fulminantes + carga de pólvora) → caja
+  de suministro (1000 × 9 mm, 840 × 5.56 mm). Base Central arranca con 300 vainas, 300 puntas
+  y 400 fulminantes de calibre ligero.
+- **Grafo de recetas** (`RecipeGraph`): productores/consumidores por artículo, escalón de la
+  cadena, detección de ciclos (reciclado futuro).
+- **Calculadora de lista de materiales** (`ProductionPlanner`): ciclos completos exactos por
+  fase, existencias descontadas, sobrantes por redondeo, subproductos acreditados, plazo
+  máximo por camino crítico y faltas sin medios.
+- **Órdenes de cadena** (`PlanOrderCommand`): un pedido abre una orden en el libro de cadenas
+  (máx. 8, guardado) y despacha a cada puesto sus ciclos, de la materia prima al producto; lo
+  que no cabe en las colas espera turno y lo despacha `ChainDispatchSystem` al liberarse
+  hueco. Los planes descuentan lo ya comprometido en cola y en espera. Cadena inviable (fase
+  sin autorización): no se ordena nada y se informa con precedencia prioritaria. Anulación de
+  lo que espera turno con `ChainCancelCommand`.
+- Puestos manuales: el parte de detención por falta de material se emite al cambiar lo que
+  falta, no a cada entrega parcial.
+- **Planificador de cadena** en la pestaña INDUSTRIA: selector de producto (de caja a
+  refinado, solo lo autorizado), cantidad ×1/×5/×10 ciclos, lista de materiales sangrada por
+  escalón (NECESARIO · EN BASE · FABRICAR, puesto, ciclos, minutos, sobrante), estado
+  VIABLE/INVIABLE, ORDENAR CADENA y órdenes abiertas con progreso y ANULAR ESPERA.
+- Verificación: 215 pruebas; simulación sin cabeza 41/41 (24 h de planificador: 13 cadenas,
+  13 cajas 9 mm, balance de todos los artículos con desviación 1,3e-13; operador de 8 h: 5
+  cajas y prensa 5.56 autorizada en el minuto 174).
+
 ## 0.0.8: Almacenes y contenedores
 
 - **Árbol de depósitos en el catálogo** (`storage.json`, `FacilityDefinition`): Base Central

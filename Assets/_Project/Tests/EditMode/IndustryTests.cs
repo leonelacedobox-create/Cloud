@@ -65,13 +65,13 @@ namespace Retaguardia.Tests
         private void Seconds(double seconds) => _game.Step((long)System.Math.Round(seconds * _tps));
 
         [Test]
-        public void CatalogDefinesSixManualStations()
+        public void CatalogDefinesTheManualTransformationChain()
         {
-            Assert.AreEqual(6, _manual.Stations.Count);
+            Assert.AreEqual(14, _manual.Stations.Count, "Recuperación, fundición/química, subcomponentes, prensas y empaquetado.");
             Assert.AreEqual(Scrap, _manual.Stations[0].Id, "Orden del catálogo.");
             Assert.IsTrue(Station(Scrap).Unlocked);
             Assert.IsFalse(Station(Press556).Unlocked, "El calibre de fusil requiere autorización.");
-            StringAssert.Contains("6 RECETAS", GameCatalog.LoadDefault().Summary());
+            StringAssert.Contains("14 RECETAS", GameCatalog.LoadDefault().Summary());
         }
 
         [Test]
@@ -105,8 +105,9 @@ namespace Retaguardia.Tests
         public void PressConsumesAtStartAndDeliversAtEnd()
         {
             Order(Press9, 1);
-            Assert.AreEqual(9.6, Amount(ItemKeys.Brass), 1e-9, "Entradas retiradas al empezar.");
-            Assert.AreEqual(39.2, Amount(ItemKeys.Scrap), 1e-9);
+            Assert.AreEqual(200, Amount("cmp.casing.light"), 1e-9, "Entradas retiradas al empezar.");
+            Assert.AreEqual(200, Amount("cmp.bullet.light"), 1e-9);
+            Assert.AreEqual(300, Amount("cmp.primer"), 1e-9);
             Assert.AreEqual(4.96, Amount(ItemKeys.Powder), 1e-9);
             Assert.AreEqual(0, Amount(ItemKeys.Ammo9));
             Seconds(7.8);
@@ -128,7 +129,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(BlockReason.MissingInputs, s.Block);
             StringAssert.Contains("PÓLVORA", s.BlockDetail);
             Assert.IsTrue(_game.Log.FindLatestContaining("PRENSA MANUAL 9MM DETENIDO: FALTA").IsValid);
-            Assert.AreEqual(10, Amount(ItemKeys.Brass), 1e-9, "Detenido no consume nada.");
+            Assert.AreEqual(300, Amount("cmp.casing.light"), 1e-9, "Detenido no consume nada.");
 
             SetAmount(ItemKeys.Powder, 1);
             Seconds(0.1);
@@ -206,6 +207,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(OrderStatus.Locked, Order(Press556, 1).Status);
             Seconds(1);
             Assert.IsTrue(_game.Log.FindLatestContaining("AUTORIZACIÓN CONCEDIDA: PRENSA DE CALIBRE DE FUSIL").IsValid);
+            SetAmount("cmp.casing.rifle", 100);
+            SetAmount("cmp.bullet.rifle", 100);
             Assert.AreEqual(OrderStatus.Accepted, Order(Press556, 1).Status);
             Seconds(10);
             Assert.AreEqual(100, Amount(ItemKeys.Ammo556), 1e-9);
@@ -276,7 +279,7 @@ namespace Retaguardia.Tests
             src.Set(CatalogDocuments.Recipes, JsonWriter.Write(doc));
             var ex = Assert.Throws<CatalogException>(() => CatalogLoader.Load(src));
             Assert.AreEqual(3, ex.Errors.Count, "Prensa y caja crean masa; la caja además lleva 900 cartuchos. " + ex.Message);
-            StringAssert.Contains("crea masa (6 kg de salida con 1.24 kg de entrada)", ex.Message);
+            StringAssert.Contains("crea masa (6 kg de salida con 1.38 kg de entrada)", ex.Message);
             StringAssert.Contains("exactamente 1000 cartuchos", ex.Message);
         }
     }

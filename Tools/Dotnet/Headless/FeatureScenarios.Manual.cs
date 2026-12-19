@@ -5,6 +5,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Planning;
 using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Headless
@@ -12,10 +13,10 @@ namespace Retaguardia.Headless
     internal static partial class FeatureScenarios
     {
         /// <summary>
-        /// 0.0.7: un operador disciplinado mantiene los puestos manuales con órdenes cada
-        /// minuto de campaña durante 8 h: recolección continua, cajas vacías bajo demanda,
-        /// prensa 9 mm mientras haya latón y empaquetado al completar 1000 cartuchos.
-        /// Se comprueba la cadena completa y la continuidad exacta tras guardar a mitad.
+        /// 0.0.7 (operador actualizado en 0.0.9): un operador disciplinado revisa los puestos
+        /// manuales cada minuto de campaña durante 8 h: recolección continua y cajas pedidas
+        /// por el planificador de cadena. Se comprueba la cadena completa y la continuidad
+        /// exacta tras guardar a mitad.
         /// </summary>
         private static void ManualProduction(Report report, ulong seed)
         {
@@ -57,7 +58,7 @@ namespace Retaguardia.Headless
                 F(eco.Base.Get(eco.Catalog.Require(ItemKeys.Powder)))));
 
             report.Check("Producción manual: cadena chatarra → cartuchos → cajas (≥ 3 cajas en 8 h)", boxes >= 3);
-            report.Check("Producción manual: prensa 5.56 autorizada tras 2 cajas", rifleAt > 0 && manual.Stations[3].CyclesCompleted > 0);
+            report.Check("Producción manual: prensa 5.56 autorizada tras 2 cajas", rifleAt > 0 && Station(manual, "rec.manual.press.556").CyclesCompleted > 0);
             report.Check("Producción manual: sin pérdidas por almacén lleno", game.Context.Counters.Get(ProductionCounters.Wasted) <= 0);
             report.Check("Producción manual: continuidad exacta tras guardar a mitad de ciclo",
                 twin != null && twin.ComputeStateHash() == game.ComputeStateHash());
@@ -65,21 +66,38 @@ namespace Retaguardia.Headless
             game.Dispose();
         }
 
-        /// <summary>Política del operador: devuelve cuántas órdenes emitió.</summary>
+        /// <summary>
+        /// Política del operador (0.0.9): mantiene la recolección y pide cadenas completas por
+        /// el planificador. Encadena la siguiente caja en cuanto quedan libres los puestos de
+        /// subcomponentes, para que trabajen mientras la prensa termina la anterior.
+        /// </summary>
         private static int Operate(GameManager game)
         {
             EconomyState eco = game.Context.Services.Get<EconomyState>();
             ManualProductionState manual = game.Context.Services.Get<ManualProductionState>();
             Stockpile b = eco.Base;
             int orders = 0;
-            orders += Keep(game, manual, "rec.manual.scrap", b.FillRatio(eco.Catalog.Require(ItemKeys.Scrap)) < 0.7 ? 10 : 0);
-            orders += Keep(game, manual, "rec.manual.crate", b.Get(eco.Catalog.Require(ItemKeys.EmptyCrate)) < 2 ? 2 : 0);
-            bool rifle = Unlocked(game, "unl.press.rifle");
-            orders += Keep(game, manual, "rec.manual.press.9mm", b.Get(eco.Catalog.Require(ItemKeys.Brass)) >= 2 ? 3 : 0);
-            orders += Keep(game, manual, "rec.manual.press.556", rifle && b.Get(eco.Catalog.Require(ItemKeys.Brass)) >= 4 ? 1 : 0);
-            orders += Keep(game, manual, "rec.manual.pack.9mm", b.Get(eco.Catalog.Require(ItemKeys.Ammo9)) >= 1000 ? 1 : 0);
-            orders += Keep(game, manual, "rec.manual.pack.556", rifle && b.Get(eco.Catalog.Require(ItemKeys.Ammo556)) >= 840 ? 1 : 0);
+            orders += Keep(game, manual, "rec.manual.scrap", b.FillRatio(eco.Catalog.Require(ItemKeys.Scrap)) < 0.5 ? 4 : 0);
+            orders += Chain(game, manual, ItemKeys.Box9, "rec.manual.casing.light", "rec.manual.bullet.light", "rec.manual.primer");
+            if (Unlocked(game, "unl.press.rifle"))
+            {
+                orders += Chain(game, manual, ItemKeys.Box556, "rec.manual.casing.rifle", "rec.manual.bullet.rifle", "rec.manual.primer");
+            }
+
             return orders;
+        }
+
+        /// <summary>Pide una caja por el planificador si los puestos de cabecera de su cadena están libres.</summary>
+        private static int Chain(GameManager game, ManualProductionState manual, string box, params string[] feeders)
+        {
+            foreach (string id in feeders)
+            {
+                ManualStation s;
+                if (manual.TryGet(id, out s) && s.Pending > 0) return 0;
+            }
+
+            game.Enqueue(new PlanOrderCommand(box, 1));
+            return 1;
         }
 
         private static int Keep(GameManager game, ManualProductionState manual, string id, int target)
@@ -88,6 +106,13 @@ namespace Retaguardia.Headless
             if (target <= 0 || !manual.TryGet(id, out s) || s.Pending >= target) return 0;
             game.Enqueue(new ManualOrderCommand(id, target - s.Pending));
             return 1;
+        }
+
+        private static ManualStation Station(ManualProductionState manual, string id)
+        {
+            ManualStation s;
+            manual.TryGet(id, out s);
+            return s;
         }
 
         private static bool Unlocked(GameManager game, string id)

@@ -24,9 +24,70 @@
       "description": "Una dotación recorre el perímetro con carretilla: chapa, perfiles y vainas servidas abandonadas."
     },
     {
+      "id": "rec.manual.reagents",
+      "name": "REQUISA DE REACTIVOS",
+      "group": "RECUPERACIÓN",
+      "station": "Manual",
+      "seconds": 12,
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 2
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 15,
+      "description": "Registro de naves y almacenes abandonados del polígono: disolventes, ácidos y nitratos en bidones de 2 L."
+    },
+    {
+      "id": "rec.manual.smelt.brass",
+      "name": "FUNDICIÓN MANUAL DE LATÓN",
+      "group": "FUNDICIÓN Y QUÍMICA",
+      "station": "Manual",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 12
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.brass",
+          "amount": 3
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 30,
+      "description": "Crisol de grafito y soplete. Se separan 3 kg de aleación de cobre por cada 12 kg de chatarra; la escoria se desecha."
+    },
+    {
+      "id": "rec.manual.powder",
+      "name": "NITRACIÓN DE PÓLVORA",
+      "group": "FUNDICIÓN Y QUÍMICA",
+      "station": "Manual",
+      "seconds": 20,
+      "inputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 1.5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.powder",
+          "amount": 0.5
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 35,
+      "description": "Nitración en baño frío, lavado y secado en bandeja. Proceso lento por norma de seguridad: 0,5 kg por tanda."
+    },
+    {
       "id": "rec.manual.crate",
       "name": "ARMADO DE CAJAS VACÍAS",
-      "group": "ENSAMBLAJE",
+      "group": "SUBCOMPONENTES",
       "station": "Manual",
       "seconds": 5,
       "inputs": [
@@ -42,23 +103,143 @@
         }
       ],
       "speedStat": "manual.speed",
-      "order": 20,
+      "order": 40,
       "description": "Corte, plegado y junta de estanqueidad. 2 kg de chapa por caja de 1,5 kg."
     },
     {
-      "id": "rec.manual.press.9mm",
-      "name": "PRENSA MANUAL 9MM",
-      "group": "PRENSA",
+      "id": "rec.manual.casing.light",
+      "name": "EMBUTIDO DE VAINAS LIGERAS",
+      "group": "SUBCOMPONENTES",
       "station": "Manual",
       "seconds": 8,
       "inputs": [
         {
           "item": "res.brass",
-          "amount": 0.4
-        },
+          "amount": 0.5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.casing.light",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 45,
+      "description": "Embutición en tres pasos y recorte a cota de vainas de calibre ligero. 5 g de latón por vaina."
+    },
+    {
+      "id": "rec.manual.bullet.light",
+      "name": "COLADO DE PUNTAS LIGERAS",
+      "group": "SUBCOMPONENTES",
+      "station": "Manual",
+      "seconds": 8,
+      "inputs": [
         {
           "item": "res.scrap",
-          "amount": 0.8
+          "amount": 0.9
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.bullet.light",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 50,
+      "description": "Núcleo de plomo recuperado en coquilla de 8 g y camisa de acero. 10 % de merma en mazarota."
+    },
+    {
+      "id": "rec.manual.primer",
+      "name": "CARGA DE FULMINANTES",
+      "group": "SUBCOMPONENTES",
+      "station": "Manual",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 0.03
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.03
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.primer",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 55,
+      "description": "Cazoletas estampadas y carga iniciadora en húmedo. Manipulación individual con pinza."
+    },
+    {
+      "id": "rec.manual.casing.rifle",
+      "name": "EMBUTIDO DE VAINAS DE FUSIL",
+      "group": "SUBCOMPONENTES",
+      "station": "Manual",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 1.2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.casing.rifle",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "unlock": "unl.press.rifle",
+      "order": 60,
+      "description": "Vaina de cuello botella para 5.56 mm. Recocido intermedio obligatorio."
+    },
+    {
+      "id": "rec.manual.bullet.rifle",
+      "name": "COLADO DE PUNTAS DE FUSIL",
+      "group": "SUBCOMPONENTES",
+      "station": "Manual",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 1.1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.bullet.rifle",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "unlock": "unl.press.rifle",
+      "order": 65,
+      "description": "Punta encamisada de fusil con núcleo de acero dulce."
+    },
+    {
+      "id": "rec.manual.press.9mm",
+      "name": "PRENSA MANUAL 9MM",
+      "group": "ENSAMBLAJE DE CARTUCHOS",
+      "station": "Manual",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "cmp.casing.light",
+          "amount": 100
+        },
+        {
+          "item": "cmp.bullet.light",
+          "amount": 100
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 100
         },
         {
           "item": "res.powder",
@@ -73,23 +254,27 @@
       ],
       "speedStat": "manual.speed",
       "yieldStat": "manual.press.yield",
-      "order": 30,
-      "description": "Recarga de banco: vaina, núcleo de plomo recuperado y carga de pólvora. 100 cartuchos por ciclo."
+      "order": 70,
+      "description": "Prensa de palanca de cinco estaciones: cebado, carga de 0,4 g, asiento de punta y engarce. 100 cartuchos por ciclo."
     },
     {
       "id": "rec.manual.press.556",
       "name": "PRENSA MANUAL 5.56MM",
-      "group": "PRENSA",
+      "group": "ENSAMBLAJE DE CARTUCHOS",
       "station": "Manual",
       "seconds": 10,
       "inputs": [
         {
-          "item": "res.brass",
-          "amount": 0.6
+          "item": "cmp.casing.rifle",
+          "amount": 100
         },
         {
-          "item": "res.scrap",
-          "amount": 0.45
+          "item": "cmp.bullet.rifle",
+          "amount": 100
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 100
         },
         {
           "item": "res.powder",
@@ -105,8 +290,8 @@
       "speedStat": "manual.speed",
       "yieldStat": "manual.press.yield",
       "unlock": "unl.press.rifle",
-      "order": 40,
-      "description": "Matriz de calibre de fusil. Más pólvora por cartucho: vigilar el polvorín."
+      "order": 75,
+      "description": "Matriz de fusil con carga de 1,6 g. Calibrado de cuello y control de cota de cada cartucho."
     },
     {
       "id": "rec.manual.pack.9mm",
@@ -131,8 +316,8 @@
         }
       ],
       "speedStat": "manual.speed",
-      "order": 50,
-      "description": "1000 cartuchos en caja estanca, precintada y marcada. Unidad de envío al frente."
+      "order": 80,
+      "description": "Caja metálica estanca de 1000 cartuchos 9 mm, precintada y rotulada para el frente."
     },
     {
       "id": "rec.manual.pack.556",
@@ -158,8 +343,8 @@
       ],
       "speedStat": "manual.speed",
       "unlock": "unl.press.rifle",
-      "order": 60,
-      "description": "840 cartuchos en peines y caja estanca. Unidad de envío al frente."
+      "order": 85,
+      "description": "Caja de 840 cartuchos 5.56 mm en peines de 30, precintada para el frente."
     }
   ]
 }

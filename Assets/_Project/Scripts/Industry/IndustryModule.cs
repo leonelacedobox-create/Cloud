@@ -1,10 +1,11 @@
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Planning;
 
 namespace Retaguardia.Industry
 {
-    /// <summary>Industria de retaguardia: puestos manuales (0.0.7); líneas automáticas en la fase 2.</summary>
+    /// <summary>Industria de retaguardia: puestos manuales (0.0.7), planificación de cadena (0.0.9); líneas automáticas en la fase 2.</summary>
     public sealed class IndustryModule : IGameModule
     {
         public const string ModuleName = "INDUSTRIA";
@@ -14,7 +15,12 @@ namespace Retaguardia.Industry
         public void Install(GameManager game)
         {
             GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
-            game.Context.Services.Register(new ManualProductionState(catalog.Recipes));
+            var manual = new ManualProductionState(catalog.Recipes);
+            game.Context.Services.Register(manual);
+            var book = new ChainOrderBook();
+            game.Context.Services.Register(book);
+            game.Context.Services.Register(new ProductionPlanning(new RecipeGraph(catalog.Items, catalog.Recipes), manual, book));
+            game.RegisterSystem(new ChainDispatchSystem());
             game.RegisterSystem(new ManualProductionSystem());
         }
     }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
@@ -73,6 +74,7 @@ namespace Retaguardia.Industry.Manual
             s.Queued = 0;
             s.Block = BlockReason.None;
             s.BlockDetail = string.Empty;
+            s.BlockKey = string.Empty;
             if (dropped > 0)
             {
                 context.Log.Routine(LogChannel.Industry, Callsign, s.Recipe.Name + ": " + dropped + " CICLO(S) EN COLA ANULADOS"
@@ -117,7 +119,8 @@ namespace Retaguardia.Industry.Manual
             RecipeDefinition r = s.Recipe;
             if (!stock.CanAfford(r.Inputs))
             {
-                SetBlock(s, context, BlockReason.MissingInputs, "FALTA " + Shortfall(stock, r.Inputs).Describe(economy.Catalog));
+                ItemBundle missing = Shortfall(stock, r.Inputs);
+                SetBlock(s, context, BlockReason.MissingInputs, "FALTA " + missing.Describe(economy.Catalog), MissingKey(missing));
                 return;
             }
 
@@ -134,6 +137,7 @@ namespace Retaguardia.Industry.Manual
             s.ProgressSeconds = carry;
             s.Block = BlockReason.None;
             s.BlockDetail = string.Empty;
+            s.BlockKey = string.Empty;
         }
 
         private static void Complete(ManualStation s, SimulationContext context, long tick)
@@ -187,16 +191,26 @@ namespace Retaguardia.Industry.Manual
             System.Array.Clear(s.BatchOutput, 0, s.BatchOutput.Length);
         }
 
-        private static void SetBlock(ManualStation s, SimulationContext context, BlockReason reason, string detail)
+        private static void SetBlock(ManualStation s, SimulationContext context, BlockReason reason, string detail, string key = null)
         {
-            bool changed = s.Block != reason || s.BlockDetail != detail;
+            // Se informa al cambiar el motivo o lo que falta, no cada vez que varía la cantidad.
+            key = key ?? detail;
+            bool changed = s.Block != reason || s.BlockKey != key;
             s.Block = reason;
             s.BlockDetail = detail;
+            s.BlockKey = key;
             if (changed)
             {
                 context.Log.Routine(LogChannel.Industry, Callsign, s.Recipe.Name + " DETENIDO: " + detail + ". "
                     + s.Queued.ToString(CultureInfo.InvariantCulture) + " CICLO(S) EN ESPERA");
             }
+        }
+
+        private static string MissingKey(ItemBundle missing)
+        {
+            var sb = new StringBuilder("FALTA");
+            for (int i = 0; i < missing.Count; i++) sb.Append(' ').Append(missing[i].Item.Index.ToString(CultureInfo.InvariantCulture));
+            return sb.ToString();
         }
 
         private static ItemBundle Shortfall(Stockpile stock, ItemBundle inputs)

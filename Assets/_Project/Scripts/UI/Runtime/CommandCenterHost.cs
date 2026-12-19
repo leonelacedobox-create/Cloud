@@ -143,7 +143,8 @@ namespace Retaguardia.UI
 
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase);
             _archivePage = new ArchivePageView(_model.Archive, SaveNow);
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual);
+            var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner);
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
@@ -291,6 +292,30 @@ namespace Retaguardia.UI
         private void CancelManual(string recipeId)
         {
             IndustryPanelModel.Cancel(Game, recipeId);
+            _nextSlow = 0f;
+        }
+
+        private void SelectPlanTarget(string itemKey)
+        {
+            _model.Planner.Select(itemKey);
+            _nextSlow = 0f;
+        }
+
+        private void SetPlanMultiplier(int multiplier)
+        {
+            _model.Planner.SetMultiplier(multiplier);
+            _nextSlow = 0f;
+        }
+
+        private void OrderPlan()
+        {
+            PlannerModel.Order(Game, _model.Planner.SelectedKey, _model.Planner.Amount);
+            _nextSlow = 0f;
+        }
+
+        private void CancelChain(int serial)
+        {
+            PlannerModel.CancelChain(Game, serial);
             _nextSlow = 0f;
         }
 

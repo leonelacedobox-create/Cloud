@@ -244,7 +244,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_model.Tabs.Select(CommandTab.Industry));
             _model.RefreshSlow(_game, null, null);
             IndustryPanelModel industry = _model.Industry;
-            Assert.AreEqual(6, industry.Rows.Count);
+            Assert.AreEqual(14, industry.Rows.Count);
             StationRow scrap = industry.Rows[0];
             Assert.AreEqual("RECUPERACIÓN", scrap.Group);
             Assert.AreEqual("SIN CONSUMO", scrap.InputText);

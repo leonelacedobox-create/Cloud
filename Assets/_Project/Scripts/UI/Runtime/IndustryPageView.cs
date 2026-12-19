@@ -24,17 +24,21 @@ namespace Retaguardia.UI
         private readonly Dictionary<string, VisualElement> _groups = new Dictionary<string, VisualElement>(StringComparer.Ordinal);
         private readonly List<StationCard> _cards = new List<StationCard>();
 
-        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel)
+        private readonly PlannerView _planner;
+
+        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner)
         {
             _model = model;
             _hints = hints;
             _order = order;
             _cancel = cancel;
+            _planner = planner;
             Root = Ui.Box("industry");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
+            _scroll.Add(planner.Root);
         }
 
         public VisualElement Root { get; }
@@ -43,6 +47,7 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             Ui.SetText(_summary, _model.SummaryText);
+            _planner.Refresh();
             IReadOnlyList<StationRow> rows = _model.Rows;
             while (_cards.Count < rows.Count)
             {

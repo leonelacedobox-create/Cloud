@@ -79,6 +79,7 @@ namespace Retaguardia.Industry.Manual
                 s.CyclesCompleted = 0;
                 s.BatchCycles = 0;
                 s.Block = BlockReason.None;
+                s.BlockKey = string.Empty;
                 Array.Clear(s.BatchOutput, 0, s.BatchOutput.Length);
             }
 

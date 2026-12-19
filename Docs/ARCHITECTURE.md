@@ -66,7 +66,11 @@ Reglas:
   escritor determinista): sin dependencias externas, reutilizado por las partidas guardadas.
 - Recetas (`recipes.json`, 0.0.7): entradas y salidas exactas por ciclo, puesto, duración y
   estadísticas de cadencia/rendimiento. La carga rechaza recetas que crean masa y cajas de
-  calibre que no llevan exactamente su dotación de cartuchos.
+  calibre que no llevan exactamente su dotación de cartuchos. Desde 0.0.9 forman la cadena
+  materia prima → refinado → subcomponente → calibre → caja; `RecipeGraph` la deriva del
+  catálogo y `ProductionPlanner` calcula listas de materiales en ciclos completos. La
+  simulación sin cabeza audita 24 h de cadena: Δexistencias + merma = Σ ciclos × (salida −
+  entrada) para cada artículo, con desviación < 1e-6.
 - Depósitos (`storage.json`, 0.0.8): árbol ubicación → depósito → artículo. Cada depósito
   agrupa una clase de almacenamiento con capacidad compartida en kg, L o unidades
   (`storage.cap.<clase>` la modifica). La carga exige un depósito de Base Central por clase
@@ -96,8 +100,8 @@ Reglas:
 - **Modelos de vista en C# puro** (`Scripts/Presentation`): `TopBarModel` (indicadores con
   umbrales 80 %/100 %), `ClockModel`, `RadioConsoleModel` (reconstrucción solo con partes
   nuevos, filtros, alerta pendiente), `TabsModel` (pestañas habilitadas por autorizaciones),
-  `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `WarehouseModel` (árbol de
-  depósitos con prioridad y límite). Todo texto, umbral y estado visual se decide aquí y se
+  `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `PlannerModel` (lista de materiales y
+  órdenes de cadena), `WarehouseModel` (árbol de depósitos con prioridad y límite). Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por
