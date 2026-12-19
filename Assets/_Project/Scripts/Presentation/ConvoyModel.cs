@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -41,6 +42,15 @@ namespace Retaguardia.Presentation
         public string FuelBlock { get; internal set; } = string.Empty;
 
         public bool CanManifest { get; internal set; }
+
+        /// <summary>"RIESGO DE CONTACTO 18 % IDA Y VUELTA · NOCHE" (0.0.30; vacío sin ruta).</summary>
+        public string RiskText { get; internal set; } = string.Empty;
+
+        /// <summary>Probabilidad de al menos un contacto en ida y vuelta por el itinerario vigente.</summary>
+        public double Risk { get; internal set; }
+
+        /// <summary>Riesgo alto: un convoy sin escolta tiene más de una posibilidad entre cuatro de ser emboscado.</summary>
+        public bool RiskHigh { get; internal set; }
 
         /// <summary>Motivo por el que no sale el manifiesto (vacío si sale).</summary>
         public string ManifestBlock { get; internal set; } = string.Empty;
@@ -122,6 +132,20 @@ namespace Retaguardia.Presentation
         public bool Halted { get; internal set; }
 
         public bool Towing { get; internal set; }
+
+        /// <summary>"ESCOLTA: BLD-01 · RIESGO RESTANTE 6 %" o "SIN ESCOLTA · RIESGO RESTANTE 6 %" (0.0.30).</summary>
+        public string RiskText { get; internal set; } = string.Empty;
+
+        /// <summary>"1 EMBOSCADA, 1 AVERÍA, 640 KG PERDIDOS" (vacío sin incidencias).</summary>
+        public string IncidentText { get; internal set; } = string.Empty;
+
+        public bool Escorted { get; internal set; }
+
+        /// <summary>Detenido por contacto con infectados.</summary>
+        public bool Contact { get; internal set; }
+
+        /// <summary>Sufrió alguna emboscada o avería en el viaje.</summary>
+        public bool Hit { get; internal set; }
     }
 
     /// <summary>
@@ -166,6 +190,14 @@ namespace Retaguardia.Presentation
         public string FuelText { get; private set; } = string.Empty;
 
         public string SummaryText { get; private set; } = string.Empty;
+
+        /// <summary>"INCIDENCIAS EN RUTA: 3 EMBOSCADAS (1 RECHAZADA POR LA ESCOLTA) · 2 AVERÍAS · 1.2 T DE CARGA PERDIDA" (0.0.30).</summary>
+        public string IncidentText { get; private set; } = string.Empty;
+
+        /// <summary>Blindado listo para escoltar o aviso de que los convoyes salen sin escolta (0.0.30).</summary>
+        public string EscortText { get; private set; } = string.Empty;
+
+        public bool EscortReady { get; private set; }
 
         public int PalletsPerConvoy { get; private set; }
 
@@ -252,6 +284,7 @@ namespace Retaguardia.Presentation
             BindPlans(network, state);
             string manifestBlock = BindManifest(state, fleet, stock);
             BindSectors(state, items, dock, fleet, full, pallets, generalReady, liters, tankerReady, tankerOwned, manifestBlock);
+            BindRisk(network);
             BindConvoys(state, fleet, network);
             int shape = ((_sectors.Count * 31 + _convoys.Count) * 31 + _manifest.Count) * 31 + _manifestUnits.Count;
             if (shape != _shape)
@@ -265,11 +298,92 @@ namespace Retaguardia.Presentation
             bool towing = false;
             for (int i = 0; i < state.Convoys.Count; i++) towing |= state.Convoys[i].Towing;
             Alert = halted > 0 || towing;
+            FleetUnit escort = ReadyEscort(fleet);
+            EscortText = escort != null
+                ? "ESCOLTA: " + escort.Callsign + " LISTO. UN BLINDADO EN EL CONVOY RECHAZA LAS EMBOSCADAS SIN PÉRDIDA DE CARGA"
+                : "SIN BLINDADOS LISTOS: LOS CONVOYES SALEN SIN ESCOLTA Y PIERDEN CARGA SI SON EMBOSCADOS";
+            EscortReady = escort != null;
             StatusText = "CENTRO DE CONVOYES: " + state.Convoys.Count + "/" + ConvoyState.MaxConvoys + " EN SERVICIO · " + state.Count(ConvoyPhase.Loading)
                 + " CARGANDO · " + moving + " EN RUTA · " + state.Count(ConvoyPhase.Unloading) + " DESCARGANDO" + (halted > 0 ? " · " + halted + " DETENIDOS" : string.Empty);
             SummaryText = "EN CAMPAÑA: " + state.TotalDispatched + " DESPACHADOS · " + state.TotalCompleted + " DE REGRESO · " + F0(state.TotalBoxes)
                 + " CAJAS, " + F0(state.TotalLiters) + " L Y " + F0(state.TotalParts) + " LOTES DE REPUESTOS ENTREGADOS (" + FleetSystem.Tonnes(state.TotalKg) + ") · "
                 + F0(state.TotalKm) + " KM · " + F0(state.TotalFuel) + " L CONSUMIDOS EN RUTA";
+            IncidentText = IncidentsOf(state);
+        }
+
+        /// <summary>"3 EMBOSCADAS (1 RECHAZADA POR LA ESCOLTA) · 2 AVERÍAS · 1.2 T DE CARGA PERDIDA · 4 LOTES DE REPUESTOS EN REPARACIONES".</summary>
+        public static string IncidentsOf(ConvoyState state)
+        {
+            if (state == null || state.TotalAmbushes == 0 && state.TotalBreakdowns == 0) return "SIN INCIDENCIAS EN RUTA";
+            var sb = new StringBuilder("INCIDENCIAS EN RUTA: ").Append(state.TotalAmbushes).Append(state.TotalAmbushes == 1 ? " EMBOSCADA" : " EMBOSCADAS");
+            if (state.TotalRepelled > 0) sb.Append(" (").Append(state.TotalRepelled).Append(state.TotalRepelled == 1 ? " RECHAZADA" : " RECHAZADAS").Append(" POR LA ESCOLTA)");
+            sb.Append(" · ").Append(state.TotalBreakdowns).Append(state.TotalBreakdowns == 1 ? " AVERÍA" : " AVERÍAS");
+            if (state.TotalLostKg > 1e-6) sb.Append(" · ").Append(FleetSystem.Tonnes(state.TotalLostKg)).Append(" DE CARGA PERDIDA");
+            if (state.TotalPartsUsed > 1e-6) sb.Append(" · ").Append(F0(state.TotalPartsUsed)).Append(" LOTES DE REPUESTOS EN REPARACIONES");
+            return sb.ToString();
+        }
+
+        /// <summary>Riesgo de contacto de ida y vuelta por el itinerario de cada puesto con la fase del día y la actividad hostil actuales.</summary>
+        private void BindRisk(RouteNetworkState network)
+        {
+            string phase = network.Phase.ToLabel();
+            for (int s = 0; s < _sectors.Count && s < _plans.Length; s++)
+            {
+                ConvoySectorRow row = _sectors[s];
+                RoutePlan plan = _plans[s];
+                if (plan == null || !plan.Reachable)
+                {
+                    row.Risk = 0;
+                    row.RiskHigh = false;
+                    row.RiskText = string.Empty;
+                    continue;
+                }
+
+                row.Risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(network, plan.Legs));
+                row.RiskHigh = row.Risk >= HighRisk;
+                row.RiskText = "RIESGO DE CONTACTO " + RouteNetworkSystem.Percent(row.Risk) + " IDA Y VUELTA · " + phase
+                    + (row.RiskHigh ? " · ESCOLTA RECOMENDADA" : string.Empty);
+            }
+        }
+
+        /// <summary>
+        /// Probabilidad de algún contacto en lo que le queda al convoy: el resto del tramo y del
+        /// itinerario en marcha (más la vuelta por el itinerario del puesto si aún no ha regresado).
+        /// </summary>
+        private double RemainingRisk(ConvoyState state, RouteNetworkState network, Convoy c)
+        {
+            int s = state.Catalog.Sectors.IndexOf(c.Sector.Id);
+            RoutePlan plan = s >= 0 && s < _plans.Length ? _plans[s] : null;
+            double back = plan != null && plan.Reachable ? ConvoyHazards.PathRisk(network, plan.Legs) : 0;
+            if (c.Phase == ConvoyPhase.Loading) return ConvoyHazards.RoundTrip(back);
+            if (c.Phase == ConvoyPhase.Unloading) return back;
+            double clear = 1;
+            if (c.Leg != null && c.Leg.Definition.DistanceKm > 0)
+            {
+                double left = Math.Max(0, c.Leg.Definition.DistanceKm - c.LegKm);
+                clear *= 1 - ConvoyHazards.ContactChance(network.Risk(c.Leg), c.Leg.Definition.DistanceKm, left);
+            }
+
+            for (int i = 0; i < c.Path.Count; i++) clear *= 1 - network.Risk(c.Path[i]);
+            if (c.Phase == ConvoyPhase.Outbound) clear *= 1 - back;
+            return Math.Max(0, Math.Min(1, 1 - clear));
+        }
+
+        /// <summary>Riesgo de ida y vuelta a partir del cual se recomienda escolta.</summary>
+        public const double HighRisk = 0.25;
+
+        /// <summary>Unidad blindada lista que puede escoltar un convoy (la de más blindaje), o null.</summary>
+        private static FleetUnit ReadyEscort(FleetState fleet)
+        {
+            FleetUnit best = null;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (!u.Ready || u.Definition.Airborne || !ConvoyHazards.Escorted(u.Definition.Armor)) continue;
+                if (best == null || u.Definition.Armor > best.Definition.Armor) best = u;
+            }
+
+            return best;
         }
 
         private void BindPlans(RouteNetworkState network, ConvoyState state)
@@ -400,6 +514,13 @@ namespace Retaguardia.Presentation
             else
             {
                 ManifestFitText = "CABE EN " + _units.Count + (_units.Count == 1 ? " VEHÍCULO LISTO: " : " VEHÍCULOS LISTOS: ") + Names(_units);
+                FleetUnit guard = null;
+                for (int u = 0; u < _units.Count; u++)
+                {
+                    if (ConvoyHazards.Escorted(_units[u].Definition.Armor) && (guard == null || _units[u].Definition.Armor > guard.Definition.Armor)) guard = _units[u];
+                }
+
+                ManifestFitText += guard != null ? " · ESCOLTA: " + guard.Callsign : " · SIN ESCOLTA";
                 block = shortText;
                 if (shortText.Length > 0) ManifestFitText += " · " + shortText + " EN BASE CENTRAL";
             }
@@ -534,6 +655,12 @@ namespace Retaguardia.Presentation
                 row.PhaseText = PhaseOf(network, c);
                 row.LoadText = ConvoySystem.UnitsText(fleet, c) + " · " + ConvoySystem.CargoText(state.Catalog, c);
                 row.RecordText = F0(c.Km) + " KM · " + FleetSystem.L(c.Fuel) + " L · " + FleetSystem.Hours(state.Minute - c.Dispatched) + " DESDE EL DESPACHO";
+                FleetUnit escort = ConvoyHazards.Escort(fleet, c.Serials);
+                row.Escorted = escort != null;
+                row.Contact = c.Halt == ConvoyHalt.Contact;
+                row.Hit = c.Ambushes > 0 || c.Breakdowns > 0;
+                row.IncidentText = ConvoySystem.IncidentsText(c);
+                row.RiskText = (escort != null ? "ESCOLTA: " + escort.Callsign : "SIN ESCOLTA") + " · RIESGO RESTANTE " + RouteNetworkSystem.Percent(RemainingRisk(state, network, c));
             }
         }
 
@@ -553,6 +680,10 @@ namespace Retaguardia.Presentation
             string verb = c.Phase == ConvoyPhase.Return ? "REGRESO A " : "EN RUTA A ";
             if (c.Halt == ConvoyHalt.NoRoute) return "RETENIDO EN " + c.At.Callsign + ": SIN RUTA HASTA " + to;
             if (c.Halt == ConvoyHalt.LegBlocked && c.Leg != null) return "DETENIDO EN " + c.Leg.Definition.Name + ": VÍA CORTADA";
+            string where = c.Leg != null ? c.Leg.Definition.Name : c.At.Callsign;
+            if (c.Halt == ConvoyHalt.Contact) return "CONTACTO EN " + where + ": REAGRUPANDO · REANUDA EN " + FleetSystem.Hours(c.HaltMinutes);
+            if (c.Halt == ConvoyHalt.Repair) return "AVERÍA EN " + where + ": REPARACIÓN EN RUTA · REANUDA EN " + FleetSystem.Hours(c.HaltMinutes)
+                + (c.Towing ? " · A REMOLQUE" : string.Empty);
             var sb = new StringBuilder(verb).Append(to);
             if (c.Leg != null)
             {

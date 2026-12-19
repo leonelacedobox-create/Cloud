@@ -27,9 +27,10 @@ namespace Retaguardia.Logistics.Convoys
     /// <item>en el puesto avanzado descarga: despaletiza las cajas al depósito del puesto, trasiega el
     /// combustible y carga de vuelta los palés vacíos y lo que no cupo;</item>
     /// <item>de regreso en Base Central entrega la carga de vuelta y devuelve las unidades al parque para repostar.</item>
+    /// <item>riesgo en ruta (0.0.30): emboscadas y averías mientras marcha (ver ConvoySystem.Hazards.cs).</item>
     /// </list>
     /// </summary>
-    public sealed class ConvoySystem : SimulationSystemBase
+    public sealed partial class ConvoySystem : SimulationSystemBase
     {
         public const string SystemId = "log.convoys";
 
@@ -79,6 +80,8 @@ namespace Retaguardia.Logistics.Convoys
             _active.Clear();
             for (int i = 0; i < _state.Convoys.Count; i++) _active.Add(_state.Convoys[i]);
             double fuelFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsFuelUse));
+            _wearFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.FleetWear));
+            _breakdownFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsBreakdown));
             for (int i = 0; i < _active.Count; i++) Step(_active[i], networkChanged, fuelFactor);
         }
 
@@ -133,6 +136,7 @@ namespace Retaguardia.Logistics.Convoys
 
         private void Move(Convoy c, bool networkChanged, double fuelFactor)
         {
+            if (Hold(c)) return;
             RouteNodeDefinition destination = c.Destination(_network.Base);
             double budget = 1;
             int guard = 0;
@@ -177,11 +181,13 @@ namespace Retaguardia.Logistics.Convoys
                 Advance(c, leg, km, fuelFactor);
                 budget -= km / kmh * 60;
                 c.LegKm += km;
+                bool stopped = Hazards(c, leg, km);
                 if (c.LegKm + 1e-9 < leg.Definition.DistanceKm) return;
                 c.At = leg.Definition.Other(c.At);
                 c.Leg = null;
                 c.LegKm = 0;
                 _state.Touch();
+                if (stopped) return;
             }
 
             if (c.Leg == null && c.At == destination) Arrive(c);
@@ -229,7 +235,7 @@ namespace Retaguardia.Logistics.Convoys
         private void Advance(Convoy c, RouteEdgeState leg, double km, double fuelFactor)
         {
             if (km <= 0) return;
-            double wear = RoadClasses.WearFactor(leg.Definition.Road);
+            double wear = RoadClasses.WearFactor(leg.Definition.Road) * _wearFactor;
             double burned = 0;
             for (int k = 0; k < c.Serials.Length; k++)
             {
@@ -237,7 +243,7 @@ namespace Retaguardia.Logistics.Convoys
                 if (unit == null) continue;
                 _fleet.Drive(unit, km, wear);
                 VehicleDefinition def = unit.Definition;
-                double load = def.PayloadKg <= 0 ? 0 : Math.Max(0, Math.Min(1, c.UnitLoadKg[k] / (def.Cargo == CargoRestriction.LiquidOnly ? def.PayloadKg * ConvoyPlanner.FuelDensity : def.PayloadKg)));
+                double load = LoadFraction(def, c.UnitLoadKg[k]);
                 double liters = km * def.FuelPer100Km / 100 * (ConvoyState.EmptyFuelFactor + (1 - ConvoyState.EmptyFuelFactor) * load) * fuelFactor;
                 double used = _fleet.Burn(unit, liters);
                 burned += used;
@@ -420,7 +426,7 @@ namespace Retaguardia.Logistics.Convoys
             {
                 FleetUnit unit = _fleet.Unit(c.Serials[k]);
                 if (unit == null) continue;
-                if (unit.Fuel <= 1e-9) towed++;
+                if (unit.Fuel <= 1e-9 || unit.Unserviceable) towed++;
                 _fleet.Release(unit, true);
             }
 
@@ -435,8 +441,10 @@ namespace Retaguardia.Logistics.Convoys
             if (sb.Length == parts0) sb.Append("NADA");
             sb.Append(". UNIDADES AL PARQUE PARA REPOSTAJE");
             if (towed > 0) sb.Append(" (").Append(towed).Append(" A REMOLQUE)");
+            string incidents = IncidentsText(c);
+            if (incidents.Length > 0) sb.Append(". INCIDENCIAS EN RUTA: ").Append(incidents);
             if (lost.Length > 0) sb.Append(". SIN ESPACIO EN BASE CENTRAL, PERDIDO: ").Append(lost);
-            Report(LogChannel.Logistics, lost.Length > 0 || towed > 0 ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            Report(LogChannel.Logistics, lost.Length > 0 || towed > 0 || c.LostKg > 1e-6 ? Precedence.Priority : Precedence.Routine, sb.ToString());
         }
 
         /// <summary>Minutos estimados hasta el destino de la fase en curso (incluye carga o descarga pendiente).</summary>
@@ -446,6 +454,7 @@ namespace Retaguardia.Logistics.Convoys
             double factor = c.Towing ? ConvoyState.TowSpeed : 1;
             double minutes = c.Phase == ConvoyPhase.Loading || c.Phase == ConvoyPhase.Unloading ? c.PhaseMinutes : 0;
             if (c.Phase == ConvoyPhase.Unloading) return minutes;
+            if (c.Holding) minutes += c.HaltMinutes;
             if (c.Leg != null)
             {
                 double kmh = network.SpeedOn(c.Leg, c.SpeedKmh) * factor;

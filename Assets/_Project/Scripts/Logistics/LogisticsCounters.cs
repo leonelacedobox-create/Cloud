@@ -65,5 +65,14 @@ namespace Retaguardia.Logistics
 
         /// <summary>Masa entregada en los puestos avanzados, en kg (0.0.29).</summary>
         public const string DeliveredKg = "log.delivered.kg";
+
+        /// <summary>Emboscadas sufridas por los convoyes (0.0.30).</summary>
+        public const string ConvoyAmbushes = "log.convoys.ambushes";
+
+        /// <summary>Averías mecánicas de las unidades en convoy (0.0.30).</summary>
+        public const string ConvoyBreakdowns = "log.convoys.breakdowns";
+
+        /// <summary>Masa de carga perdida en emboscadas, en kg (0.0.30).</summary>
+        public const string ConvoyLostKg = "log.convoys.lost.kg";
     }
 }

@@ -11,7 +11,8 @@ namespace Retaguardia.UI
     /// (palés por convoy y litros por cisterna), existencias del muelle y gasóleo disponible;
     /// puestos avanzados con itinerario, depósito y órdenes PALÉS y CISTERNA; convoyes en marcha con
     /// fase, avance y llegada estimada. Desde la 0.0.29, manifiesto de carga mixta y orden
-    /// MANIFIESTO por puesto.
+    /// MANIFIESTO por puesto. Desde la 0.0.30, riesgo de contacto por itinerario, escolta disponible
+    /// e incidencias en ruta (emboscadas, averías y carga perdida).
     /// </summary>
     internal sealed class ConvoyView
     {
@@ -26,6 +27,8 @@ namespace Retaguardia.UI
         private readonly Label _stock;
         private readonly Label _fuelText;
         private readonly Label _summary;
+        private readonly Label _escort;
+        private readonly Label _incidents;
         private readonly Label _convoysHeading;
         private readonly VisualElement _sectorsHost;
         private readonly VisualElement _convoysHost;
@@ -67,6 +70,11 @@ namespace Retaguardia.UI
             body.Add(_manifestView.Root);
 
             body.Add(Ui.Text("PUESTOS AVANZADOS", "convoys__heading"));
+            _escort = Ui.Text(string.Empty, "convoys__escort");
+            hints.Attach(_escort, () => "EMBOSCADA SIN ESCOLTA: EL CONVOY PIERDE ENTRE EL " + (ConvoyHazards.MinLoss * 100).ToString("0") + " Y EL "
+                + (ConvoyHazards.MaxLoss * 100).ToString("0") + " % DE CADA LÍNEA DE CARGA (MENOS SU BLINDAJE) Y LOS VEHÍCULOS CALCINADOS PUEDEN CORTAR LA VÍA. "
+                + "UN BLINDADO EN EL CONVOY LO ESCOLTA: SIN PÉRDIDA DE CARGA Y CON LA MITAD DE DETENCIÓN Y DE DAÑOS.");
+            body.Add(_escort);
             _sectorsHost = Ui.Box("convoys__sectors");
             body.Add(_sectorsHost);
             _convoysHeading = Ui.Text("CONVOYES EN MARCHA", "convoys__heading");
@@ -75,6 +83,11 @@ namespace Retaguardia.UI
             body.Add(_convoysHost);
             _summary = Ui.Text(string.Empty, "convoys__summary");
             body.Add(_summary);
+            _incidents = Ui.Text(string.Empty, "convoys__incidents");
+            hints.Attach(_incidents, () => "AVERÍAS: SEGÚN EL FIRME, EL ESTADO DEL CHASIS Y LA CARGA. SE REPARAN EN RUTA EN "
+                + ConvoyHazards.MinRepairMinutes.ToString("0") + "–" + ConvoyHazards.MaxRepairMinutes.ToString("0") + " MIN, A LA MITAD SI LA CARGA LLEVA "
+                + ConvoyHazards.RepairParts.ToString("0") + " LOTES DE REPUESTOS. UNA AVERÍA GRAVE DEJA LA UNIDAD A REMOLQUE.");
+            body.Add(_incidents);
         }
 
         public VisualElement Root { get; }
@@ -89,6 +102,9 @@ namespace Retaguardia.UI
             Ui.SetText(_fuelText, _model.FuelText);
             _fuelText.style.display = string.IsNullOrEmpty(_model.FuelText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.SetText(_summary, _model.SummaryText);
+            Ui.SetText(_escort, _model.EscortText);
+            Ui.Toggle(_escort, "convoys__escort--none", !_model.EscortReady);
+            Ui.SetText(_incidents, _model.IncidentText);
             Ui.Toggle(Root, "convoys--alert", _model.Alert);
             _manifestView.Refresh();
             if (_structure != _model.StructureRevision) Rebuild();
@@ -128,6 +144,7 @@ namespace Retaguardia.UI
             private readonly Label _route;
             private readonly Label _depot;
             private readonly Label _block;
+            private readonly Label _risk;
             private readonly Button _pallets;
             private readonly Button _fuel;
             private readonly Button _manifest;
@@ -160,7 +177,9 @@ namespace Retaguardia.UI
                 _route = Ui.Text(string.Empty, "convoys__sector-route");
                 _depot = Ui.Text(string.Empty, "convoys__sector-depot");
                 _block = Ui.Text(string.Empty, "convoys__sector-block");
+                _risk = Ui.Text(string.Empty, "convoys__sector-risk");
                 Root.Add(_route);
+                Root.Add(_risk);
                 Root.Add(_depot);
                 Root.Add(_block);
                 hints.Attach(_pallets, () =>
@@ -194,6 +213,9 @@ namespace Retaguardia.UI
                 Ui.SetText(_name, row.Name);
                 Ui.SetText(_route, row.RouteText);
                 Ui.SetText(_depot, row.DepotText);
+                Ui.SetText(_risk, row.RiskText);
+                _risk.style.display = row.RiskText.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
+                Ui.Toggle(_risk, "convoys__sector-risk--high", row.RiskHigh);
                 string block = !row.CanPallets && !row.CanFuel && !row.CanManifest ? row.PalletBlock : string.Empty;
                 Ui.SetText(_block, block);
                 _block.style.display = block.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
@@ -211,6 +233,8 @@ namespace Retaguardia.UI
             private readonly VisualElement _fill;
             private readonly Label _load;
             private readonly Label _record;
+            private readonly Label _risk;
+            private readonly Label _incidents;
 
             public ConvoyLine()
             {
@@ -227,7 +251,11 @@ namespace Retaguardia.UI
                 Root.Add(bar);
                 _load = Ui.Text(string.Empty, "convoys__convoy-load");
                 _record = Ui.Text(string.Empty, "convoys__convoy-record");
+                _risk = Ui.Text(string.Empty, "convoys__convoy-risk");
+                _incidents = Ui.Text(string.Empty, "convoys__convoy-incidents");
                 Root.Add(_load);
+                Root.Add(_risk);
+                Root.Add(_incidents);
                 Root.Add(_record);
             }
 
@@ -239,7 +267,12 @@ namespace Retaguardia.UI
                 Ui.SetText(_phase, row.PhaseText);
                 Ui.SetText(_load, row.LoadText);
                 Ui.SetText(_record, row.RecordText);
+                Ui.SetText(_risk, row.RiskText);
+                Ui.Toggle(_risk, "convoys__convoy-risk--escorted", row.Escorted);
+                Ui.SetText(_incidents, row.IncidentText);
+                _incidents.style.display = row.IncidentText.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
                 Ui.SetWidthPercent(_fill, row.Progress);
+                Ui.Toggle(Root, "convoys__convoy--contact", row.Contact);
                 Ui.Toggle(Root, "convoys__convoy--halted", row.Halted);
                 Ui.Toggle(Root, "convoys__convoy--towing", row.Towing);
                 Ui.Toggle(Root, "convoys__convoy--return", row.Phase == ConvoyPhase.Return);

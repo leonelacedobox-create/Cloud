@@ -121,6 +121,15 @@ Reglas:
   mixta por vehículo respetando carga útil, posiciones (un artículo por posición) y tara, con el
   motivo exacto si no cabe; manifiesto de carga guardado en `ConvoyState` y orden de manifiesto
   que compone el menor convoy de la flota lista que lo lleva.
+- Riesgo en ruta (0.0.30): `ConvoyHazards` (fórmulas puras) y `ConvoySystem.Hazards.cs` con
+  flujo de azar propio `log.convoys.risk`. El riesgo por tránsito de cada tramo se reparte por
+  kilómetro:
+  - Emboscada: detención, daño de chasis según blindaje y actividad hostil en el tramo. Sin
+    escolta (unidad blindada en el convoy), además, pérdida parcial de cada línea de la carga y
+    posible corte de la vía por vehículos calcinados.
+  - Averías según firme, chasis y carga, reparadas en ruta (a la mitad con repuestos a bordo);
+    las graves dejan la unidad a remolque.
+  - Totales, pérdidas por artículo y detenciones se guardan y entran en la huella.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -232,7 +241,8 @@ Reglas:
   alta estimada y tipos con su motivo de bloqueo), `ConvoyModel` (0.0.28: puestos con itinerario,
   depósito y motivo de bloqueo del despacho, composición de la próxima orden rápida y convoyes con
   fase, llegada estimada y avance; 0.0.29: editor del manifiesto, encaje en la flota y reparto por
-  vehículo),
+  vehículo; 0.0.30: riesgo de contacto de ida y vuelta por itinerario y fase, escolta lista,
+  riesgo restante e incidencias por convoy y resumen de emboscadas, averías y pérdidas),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

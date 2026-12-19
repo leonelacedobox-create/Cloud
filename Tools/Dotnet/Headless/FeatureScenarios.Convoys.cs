@@ -183,11 +183,14 @@ namespace Retaguardia.Headless
                 onRoad += loads.Where(l => dock.RuleForPallet(l.Item) != null).Sum(l => l.Amount);
             }
 
+            // Desde 0.0.30 las emboscadas sin escolta pueden destruir parte de la carga.
+            double lostPallets = final.Lost.Where(l => dock.RuleForPallet(l.Item) != null).Sum(l => l.Amount);
             int palletConvoys = main.Done - main.FuelDone;
-            Line("PALÉS: " + F(built) + " MONTADOS = " + F(final.TotalPallets) + " ENTREGADOS + " + F(onDock) + " EN MUELLE + " + F(onRoad) + " EN RUTA · "
+            Line("PALÉS: " + F(built) + " MONTADOS = " + F(final.TotalPallets) + " ENTREGADOS + " + F(onDock) + " EN MUELLE + " + F(onRoad) + " EN RUTA + "
+                + F(lostPallets) + " PERDIDOS EN EMBOSCADAS · "
                 + palletConvoys + " CONVOYES DE PALÉS · " + main.FuelDone + " CISTERNAS");
-            report.Check("CONVOYES: cadena real fábrica → paletizado → convoy → puesto; cada palé montado está entregado, en muelle o en ruta",
-                palletConvoys >= 3 && final.TotalPallets >= 3 && suppliedSectors >= 2 && Math.Abs(built - final.TotalPallets - onDock - onRoad) < 1e-6
+            report.Check("CONVOYES: cadena real fábrica → paletizado → convoy → puesto; cada palé montado está entregado, en muelle, en ruta o perdido en emboscada",
+                palletConvoys >= 3 && final.TotalPallets >= 3 && suppliedSectors >= 2 && Math.Abs(built - final.TotalPallets - onDock - onRoad - lostPallets) < 1e-6
                 && Math.Abs(final.TotalBoxes - dock.Rules.First().BoxesPerPallet * final.TotalPallets) < 1e-6 && final.TotalDispatched >= 20);
             report.Check("CONVOYES: depósitos y contadores coherentes con lo entregado; palés vacíos de regreso",
                 Math.Abs(depotBoxes - final.TotalBoxes) < 1e-6 && Math.Abs(depotFuel - final.TotalLiters) < 1e-6

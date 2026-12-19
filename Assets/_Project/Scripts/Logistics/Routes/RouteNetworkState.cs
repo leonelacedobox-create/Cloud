@@ -176,7 +176,11 @@ namespace Retaguardia.Logistics.Routes
             "DERRUMBE DE ESTRUCTURA SOBRE LA VÍA",
             "BARRICADA CIVIL ABANDONADA",
             "ARRASTRE DE ESCOMBROS EN PASO INFERIOR",
+            "VEHÍCULOS CALCINADOS DE UN CONVOY EMBOSCADO",
         };
+
+        /// <summary>Causa de bloqueo por los restos de un convoy emboscado (0.0.30).</summary>
+        public const int WreckCause = 5;
 
         /// <summary>Causas de daño del firme para los partes de radio.</summary>
         public static readonly string[] DamageCauses =

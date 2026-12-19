@@ -1,5 +1,42 @@
 # Registro de cambios
 
+## 0.0.30: Riesgo en ruta
+
+- **Emboscadas de infectados** en cada tramo según su riesgo de catálogo, la fase del día, la
+  actividad hostil y el estado del firme. El riesgo de un tránsito se reparte por kilómetro.
+  - El convoy emboscado se detiene de 10 a 40 min para reagrupar.
+  - Sus vehículos sufren daño de chasis según su blindaje.
+  - La actividad hostil del tramo sube.
+  - Parte de radio INMEDIATO: «CONTACTO: CONVOY 3 EMBOSCADO EN … SIN ESCOLTA. PERDIDOS: …».
+- **Pérdida parcial de carga sin escolta**: cada línea de lo que viaja, a la ida o a la vuelta,
+  pierde entre el 10 y el 35 %, menos el blindaje del convoy. Los bidones se pierden con su
+  gasóleo. La masa, el reparto por vehículo y el consumo siguen a la carga que queda.
+- **Escolta**: un vehículo blindado en el convoy (camión BLD) rechaza el ataque sin pérdida de
+  carga, con la mitad de detención y de daños. Las escoltas armadas dedicadas llegan en la
+  0.0.31.
+- **Vía cortada por vehículos calcinados**: un 15 % de las emboscadas sin escolta bloquean el
+  tramo de 3 a 6 h de zapadores. Los convoyes siguientes reitineran.
+- **Averías mecánicas** por vehículo, según el firme (pista el doble que carretera, autovía la
+  mitad), el desgaste del chasis y la carga.
+  - Reparación en ruta de 20 a 60 min.
+  - Con 2 lotes de repuestos en la carga, se consumen y la reparación tarda la mitad.
+  - Una de cada diez es grave: chasis −15 % y el convoy sigue a remolque a media marcha.
+- **Conservación verificada**: lo cargado es lo entregado, más lo perdido, más los repuestos
+  gastados.
+- **Guardado**: detenciones, incidencias y pérdidas por convoy y de campaña se guardan con la
+  partida. El azar de ruta tiene flujo propio, así que la gemela cargada es idéntica.
+- **Contadores nuevos**: emboscadas, averías y kg perdidos.
+- **Modificador nuevo**: «AVERÍAS EN RUTA». El desgaste de flota ya afecta al chasis en marcha.
+- **Interfaz** del CENTRO DE CONVOYES:
+  - Por puesto: riesgo de contacto de ida y vuelta según la fase del día, con ESCOLTA
+    RECOMENDADA por encima del 25 %.
+  - Blindado listo para escoltar, o aviso de que los convoyes salen sin escolta.
+  - Por convoy: escolta, riesgo restante, detención por contacto (en rojo) o por reparación, e
+    incidencias del viaje.
+  - Resumen de campaña: emboscadas, rechazadas, averías, carga perdida y repuestos gastados.
+  - El manifiesto indica si el reparto lleva escolta.
+- **Correcciones**: «1 PALÉ 7.62MM» y «1 CAJA 9MM» en singular en los textos de carga.
+
 ## 0.0.29: Capacidad y peso de carga
 
 - **Embalajes de convoy** (nuevo catálogo `cargo.json`): cada artículo transportable viaja con su

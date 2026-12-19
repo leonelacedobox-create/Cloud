@@ -54,6 +54,8 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   unidad de los textos de mando (`unit`, `unitOne`). El cargador exige una regla por artículo y
   por categoría, categorías con artículos, carga líquida solo por artículo de parque de
   combustibles o líquido, y posiciones y paso enteros en las cargas por unidades.
+- Desde 0.0.30 `StatKeys.LogisticsBreakdown` (`log.breakdown`, AVERÍAS EN RUTA) escala la
+  probabilidad de avería de los convoyes; `fleet.wear` multiplica el desgaste de chasis en marcha.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

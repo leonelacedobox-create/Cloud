@@ -264,7 +264,10 @@ namespace Retaguardia.Logistics.Convoys
             string n = ConvoySystem.Count(amount);
             if (rule == null) return n + " × " + catalog.Items[item].Name;
             if (rule.HasItem) return n + " " + rule.UnitFor(amount);
-            return n + " " + catalog.Items[item].Name;
+            string name = catalog.Items[item].Name;
+            // Una sola unidad: "1 PALÉ 7.62MM" en lugar de "1 PALÉS 7.62MM".
+            if (n == "1" && rule.Unit.Length > 0 && name.StartsWith(rule.Unit + " ", StringComparison.Ordinal)) name = rule.UnitOne + name.Substring(rule.Unit.Length);
+            return n + " " + name;
         }
 
         /// <summary>

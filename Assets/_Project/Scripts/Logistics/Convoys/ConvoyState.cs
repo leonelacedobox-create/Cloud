@@ -38,6 +38,12 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Sin ruta transitable desde el nodo en que se encuentra.</summary>
         NoRoute = 2,
+
+        /// <summary>Contacto con infectados (0.0.30): se repliega y reagrupa durante <see cref="Convoy.HaltMinutes"/>.</summary>
+        Contact = 3,
+
+        /// <summary>Avería mecánica (0.0.30): reparación en ruta durante <see cref="Convoy.HaltMinutes"/>.</summary>
+        Repair = 4,
     }
 
     /// <summary>Línea de carga de un convoy: artículo y cantidad (palés o litros).</summary>
@@ -139,6 +145,33 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Posiciones de carga ocupadas a la salida.</summary>
         public int Positions { get; internal set; }
 
+        /// <summary>Minutos que faltan para reanudar la marcha tras un contacto o una avería (0.0.30).</summary>
+        public double HaltMinutes { get; internal set; }
+
+        /// <summary>Minutos totales de la detención en curso por contacto o avería.</summary>
+        public double HaltTotal { get; internal set; }
+
+        /// <summary>Emboscadas sufridas por el convoy.</summary>
+        public int Ambushes { get; internal set; }
+
+        /// <summary>Averías sufridas por sus unidades.</summary>
+        public int Breakdowns { get; internal set; }
+
+        /// <summary>Masa de carga perdida en emboscadas (kg).</summary>
+        public double LostKg { get; internal set; }
+
+        /// <summary>Carga perdida en emboscadas, por artículo.</summary>
+        public List<ConvoyLoad> Lost { get; } = new List<ConvoyLoad>();
+
+        /// <summary>Lotes de repuestos de la carga consumidos en reparaciones en ruta.</summary>
+        public double PartsUsed { get; internal set; }
+
+        /// <summary>Lista de carga que viaja en la fase en curso: la de ida hasta la descarga, la de vuelta después.</summary>
+        public List<ConvoyLoad> Aboard => Phase == ConvoyPhase.Return ? Backload : Cargo;
+
+        /// <summary>Detenido por contacto o avería con cuenta atrás.</summary>
+        public bool Holding => Halt == ConvoyHalt.Contact || Halt == ConvoyHalt.Repair;
+
         /// <summary>Destino de la fase en curso: el puesto a la ida, Base Central a la vuelta.</summary>
         public RouteNodeDefinition Destination(RouteNodeDefinition baseNode) => Phase == ConvoyPhase.Return ? baseNode : Outpost;
 
@@ -227,6 +260,9 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Cantidad máxima por línea del manifiesto.</summary>
         public const double MaxManifestAmount = 100000;
 
+        /// <summary>Tope de una detención por contacto o avería (minutos).</summary>
+        public const double MaxHaltMinutes = 240;
+
         private readonly List<Convoy> _convoys = new List<Convoy>();
         private readonly Stockpile[] _depots;
 
@@ -285,6 +321,50 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Masa entregada en los puestos avanzados (kg).</summary>
         public double TotalKg { get; internal set; }
+
+        /// <summary>Emboscadas sufridas por los convoyes (0.0.30).</summary>
+        public int TotalAmbushes { get; internal set; }
+
+        /// <summary>Emboscadas rechazadas por la escolta sin pérdida de carga.</summary>
+        public int TotalRepelled { get; internal set; }
+
+        /// <summary>Averías mecánicas en ruta.</summary>
+        public int TotalBreakdowns { get; internal set; }
+
+        /// <summary>Masa de carga perdida en emboscadas (kg).</summary>
+        public double TotalLostKg { get; internal set; }
+
+        /// <summary>Lotes de repuestos de la carga consumidos en reparaciones en ruta.</summary>
+        public double TotalPartsUsed { get; internal set; }
+
+        /// <summary>Carga perdida en emboscadas en toda la campaña, por artículo.</summary>
+        public List<ConvoyLoad> Lost { get; } = new List<ConvoyLoad>();
+
+        /// <summary>Cantidad perdida de un artículo en la campaña.</summary>
+        public double LostAmount(ItemId item)
+        {
+            double n = 0;
+            for (int i = 0; i < Lost.Count; i++)
+            {
+                if (Lost[i].Item.Index == item.Index) n += Lost[i].Amount;
+            }
+
+            return n;
+        }
+
+        /// <summary>Suma una cantidad a una lista de carga agrupada por artículo.</summary>
+        internal static void AddTo(List<ConvoyLoad> loads, ItemId item, double amount)
+        {
+            if (amount <= 1e-9) return;
+            for (int i = 0; i < loads.Count; i++)
+            {
+                if (loads[i].Item.Index != item.Index) continue;
+                loads[i] = new ConvoyLoad(item, loads[i].Amount + amount);
+                return;
+            }
+
+            loads.Add(new ConvoyLoad(item, amount));
+        }
 
         /// <summary>
         /// Manifiesto de carga del mando (0.0.29): plantilla de carga mixta por artículo que despacha
@@ -419,7 +499,13 @@ namespace Retaguardia.Logistics.Convoys
             root.Set("palletsDelivered", TotalPallets);
             root.Set("partsDelivered", TotalParts);
             root.Set("kgDelivered", TotalKg);
+            root.Set("ambushes", TotalAmbushes);
+            root.Set("repelled", TotalRepelled);
+            root.Set("breakdowns", TotalBreakdowns);
+            root.Set("lostKg", TotalLostKg);
+            root.Set("partsUsed", TotalPartsUsed);
             ItemCatalog items = Catalog.Items;
+            root.Set("lost", Loads(items, Lost));
             root.Set("manifest", Loads(items, Manifest));
             var list = new JsonArray();
             for (int i = 0; i < _convoys.Count; i++)
@@ -458,6 +544,13 @@ namespace Retaguardia.Logistics.Convoys
                 o.Set("deliveredParts", c.DeliveredParts);
                 o.Set("tare", c.TareKg);
                 o.Set("positions", c.Positions);
+                o.Set("haltMinutes", c.HaltMinutes);
+                o.Set("haltTotal", c.HaltTotal);
+                o.Set("ambushes", c.Ambushes);
+                o.Set("breakdowns", c.Breakdowns);
+                o.Set("lostKg", c.LostKg);
+                o.Set("lost", Loads(items, c.Lost));
+                o.Set("partsUsed", c.PartsUsed);
                 o.Set("palletCount", c.Pallets);
                 o.Set("literCount", c.Liters);
                 o.Set("mass", c.MassKg);
@@ -490,6 +583,13 @@ namespace Retaguardia.Logistics.Convoys
             TotalPallets = Math.Max(0, Finite(state.GetDouble("palletsDelivered", 0), 0));
             TotalParts = Math.Max(0, Finite(state.GetDouble("partsDelivered", 0), 0));
             TotalKg = Math.Max(0, Finite(state.GetDouble("kgDelivered", 0), 0));
+            TotalAmbushes = Math.Max(0, state.GetInt("ambushes", 0));
+            TotalRepelled = Math.Max(0, Math.Min(TotalAmbushes, state.GetInt("repelled", 0)));
+            TotalBreakdowns = Math.Max(0, state.GetInt("breakdowns", 0));
+            TotalLostKg = Math.Max(0, Finite(state.GetDouble("lostKg", 0), 0));
+            TotalPartsUsed = Math.Max(0, Finite(state.GetDouble("partsUsed", 0), 0));
+            Lost.Clear();
+            ReadLoads(state.GetArray("lost", true), Lost, context);
             Manifest.Clear();
             var manifest = new List<ConvoyLoad>();
             ReadLoads(state.GetArray("manifest", true), manifest, context);
@@ -553,7 +653,16 @@ namespace Retaguardia.Logistics.Convoys
                 }
 
                 int halt = o.GetInt("halt", 0);
-                c.Halt = halt >= 0 && halt <= (int)ConvoyHalt.NoRoute ? (ConvoyHalt)halt : ConvoyHalt.None;
+                c.Halt = halt >= 0 && halt <= (int)ConvoyHalt.Repair ? (ConvoyHalt)halt : ConvoyHalt.None;
+                c.HaltTotal = Math.Max(0, Math.Min(MaxHaltMinutes, Finite(o.GetDouble("haltTotal", 0), 0)));
+                c.HaltMinutes = Math.Max(0, Math.Min(c.HaltTotal, Finite(o.GetDouble("haltMinutes", 0), 0)));
+                if (c.Holding && c.HaltMinutes <= 1e-9) c.HaltMinutes = c.HaltTotal = 1;
+                if (!c.Holding) c.HaltMinutes = c.HaltTotal = 0;
+                c.Ambushes = Math.Max(0, o.GetInt("ambushes", 0));
+                c.Breakdowns = Math.Max(0, o.GetInt("breakdowns", 0));
+                c.LostKg = Math.Max(0, Finite(o.GetDouble("lostKg", 0), 0));
+                ReadLoads(o.GetArray("lost", true), c.Lost, context);
+                c.PartsUsed = Math.Max(0, Finite(o.GetDouble("partsUsed", 0), 0));
                 c.Towing = o.GetBool("towing", false);
                 c.Km = Math.Max(0, Finite(o.GetDouble("km", 0), 0));
                 c.OutboundKm = Math.Max(0, Math.Min(c.Km, Finite(o.GetDouble("outboundKm", 0), 0)));
@@ -615,7 +724,9 @@ namespace Retaguardia.Logistics.Convoys
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(Minute).Add(NextNumber).Add(PalletsPerConvoy).Add(LitersPerTanker).Add(TotalDispatched).Add(TotalCompleted)
-                .Add(TotalKm).Add(TotalFuel).Add(TotalBoxes).Add(TotalLiters).Add(TotalPallets).Add(TotalParts).Add(TotalKg).Add(Manifest.Count);
+                .Add(TotalKm).Add(TotalFuel).Add(TotalBoxes).Add(TotalLiters).Add(TotalPallets).Add(TotalParts).Add(TotalKg).Add(Manifest.Count)
+                .Add(TotalAmbushes).Add(TotalRepelled).Add(TotalBreakdowns).Add(TotalLostKg).Add(TotalPartsUsed).Add(Lost.Count);
+            for (int i = 0; i < Lost.Count; i++) hasher.Add(Lost[i].Item.Index).Add(Lost[i].Amount);
             for (int i = 0; i < Manifest.Count; i++) hasher.Add(Manifest[i].Item.Index).Add(Manifest[i].Amount);
             hasher.Add(_convoys.Count);
             for (int i = 0; i < _convoys.Count; i++)
@@ -631,7 +742,9 @@ namespace Retaguardia.Logistics.Convoys
                     .Add(c.Leg != null ? c.Leg.Definition.Id : string.Empty).Add(c.LegKm).Add(c.Path.Count);
                 for (int k = 0; k < c.Path.Count; k++) hasher.Add(c.Path[k].Definition.Index);
                 hasher.Add((int)c.Halt).Add(c.Towing).Add(c.Km).Add(c.OutboundKm).Add(c.Fuel).Add(c.Dispatched).Add(c.Arrived).Add(c.DeliveredBoxes)
-                    .Add(c.DeliveredFuel).Add(c.Pallets).Add(c.Liters).Add(c.MassKg).Add(c.HandlingMinutes).Add(c.DeliveredParts).Add(c.TareKg).Add(c.Positions);
+                    .Add(c.DeliveredFuel).Add(c.Pallets).Add(c.Liters).Add(c.MassKg).Add(c.HandlingMinutes).Add(c.DeliveredParts).Add(c.TareKg).Add(c.Positions)
+                    .Add(c.HaltMinutes).Add(c.HaltTotal).Add(c.Ambushes).Add(c.Breakdowns).Add(c.LostKg).Add(c.PartsUsed).Add(c.Lost.Count);
+                for (int k = 0; k < c.Lost.Count; k++) hasher.Add(c.Lost[k].Item.Index).Add(c.Lost[k].Amount);
             }
         }
 

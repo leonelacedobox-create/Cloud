@@ -175,6 +175,46 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   primero y vehículos de carga general de más a menos posiciones, quitando los que sobran, y lo
   despacha. El manifiesto queda como plantilla para el siguiente convoy.
 
+## Riesgo en ruta (`Convoys/ConvoyHazards.cs`, `ConvoySystem.Hazards.cs`, 0.0.30)
+- Flujo de azar propio `log.convoys.risk`. Cada minuto de marcha, tras avanzar `km` por un tramo:
+  - **Contacto**: probabilidad `1 − (1 − riesgo)^(km / km del tramo)`, con el riesgo por
+    tránsito de `RouteNetworkState.Risk` (fase del día, actividad hostil, firme dañado y
+    `log.risk`). Recorrer el tramo a trozos da la misma probabilidad que un tránsito completo.
+  - **Avería**, por unidad: `1 − exp(−0.0012 × firme × (1 + 3·(1 − condición)) ×
+    (0.7 + 0.3·carga) × log.breakdown × km)`; el firme pesa 0.5 en autovía, 1 en carretera y 2
+    en pista.
+  - Un suceso por minuto como máximo: el convoy queda detenido (`ConvoyHalt.Contact` o
+    `ConvoyHalt.Repair`, con `HaltMinutes` y `HaltTotal`) y no avanza hasta cumplir la detención.
+- **Escolta**: una unidad con blindaje ≥ 0.4 en el convoy (hoy el camión blindado BLD). La
+  protección es el blindaje máximo del convoy.
+- **Emboscada**:
+  - Detención de 10 a 40 min para reagrupar (la mitad con escolta).
+  - Sin escolta, cada línea de la carga que viaja (la de ida o la de vuelta) pierde
+    U(10 %, 35 %) × (1 − protección). Las unidades enteras se redondean al azar sin sesgo y
+    los litros a la décima. Los bidones se pierden con su combustible.
+  - La masa de ida, el reparto por unidad, los palés y los litros siguen a la carga.
+  - Daño de chasis por unidad U(2 %, 8 %) × (1 − blindaje), la mitad con escolta. La unidad que
+    baja de la condición mínima queda inutilizada y el convoy sigue a remolque.
+  - Actividad hostil +0.5 en el tramo (`RouteIncidents.Sighting`).
+  - Sin escolta, un 15 % de las veces los vehículos calcinados cortan la vía entre 3 y 6 h de
+    zapadores (`RouteIncidents.Block`, causa `WreckCause`).
+  - Parte INMEDIATO «CONTACTO: CONVOY n EMBOSCADO EN … SIN ESCOLTA. PERDIDOS: …».
+- **Avería**:
+  - Reparación en ruta de 20 a 60 min. Si la carga lleva 2 lotes de repuestos, se consumen y la
+    reparación dura la mitad.
+  - Un 10 % son graves: chasis −15 % y el convoy sigue a remolque a la mitad de marcha.
+  - Parte PRIORITARIO «CONVOY n: AVERÍA EN LIG-01 (FALLO DE TRANSMISIÓN) EN …».
+- **Totales guardados** en `ConvoyState`: emboscadas, rechazadas por la escolta, averías, kg
+  perdidos, repuestos gastados y carga perdida por artículo (`Lost`, `LostAmount`). Cada convoy
+  guarda lo mismo, más su detención en curso.
+- **Contadores**: `log.convoys.ambushes`, `log.convoys.breakdowns`, `log.convoys.lost.kg`.
+- **Modificadores**: `log.breakdown` (nuevo, averías en ruta); `fleet.wear` multiplica ya el
+  desgaste de chasis en marcha.
+- **Conservación**: lo cargado es lo que llega al puesto, más lo perdido, más los repuestos
+  gastados en reparaciones.
+- `ConvoyHazards.PathRisk` y `RoundTrip` dan el riesgo de contacto de un itinerario y de su ida y
+  vuelta para el panel.
+
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
   artículo. La suma de secciones no supera el 90 %: siempre queda un 10 % de zona común.

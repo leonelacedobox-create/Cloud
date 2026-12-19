@@ -175,7 +175,7 @@ namespace Retaguardia.Tests
             Assert.IsFalse(plan.Fits);
             Assert.AreEqual(CargoShortfall.Weight, plan.Shortfall);
             Assert.AreEqual(1, plan.ShortAmount, 1e-9);
-            Assert.AreEqual("CARGA ÚTIL AGOTADA: NO CABEN 1 CAJAS 9MM", ConvoyPlanner.ShortfallText(_catalog, plan, loads));
+            Assert.AreEqual("CARGA ÚTIL AGOTADA: NO CABEN 1 CAJA 9MM", ConvoyPlanner.ShortfallText(_catalog, plan, loads));
 
             // Camión: 12 palés llenan las 12 posiciones con 1.5 t libres.
             loads = Loads(Load("plt.762", 12), Load("box.762", 1));
@@ -420,7 +420,7 @@ namespace Retaguardia.Tests
             pallets = model.Manifest.Single(r => r.Item == "plt.762");
             Assert.AreEqual("2 PALÉS 7.62MM · 576 KG · 2 POS", pallets.AmountText);
             Assert.AreEqual("MANIFIESTO: 1 LÍNEA · 576 KG · 2 POSICIONES EMBALADO · CARGA EN 5 MIN", model.ManifestText);
-            Assert.AreEqual("CABE EN 1 VEHÍCULO LISTO: LIG-01", model.ManifestFitText);
+            Assert.AreEqual("CABE EN 1 VEHÍCULO LISTO: LIG-01 · SIN ESCOLTA", model.ManifestFitText);
             Assert.IsTrue(model.ManifestReady);
             Assert.AreEqual(1, model.ManifestUnits.Count);
             Assert.AreEqual("576 KG / 800 KG · 2/4 POS · 4 MIN", model.ManifestUnits[0].FillText);
@@ -433,7 +433,7 @@ namespace Retaguardia.Tests
             _game.Step(1);
             model.Refresh(_game);
             Assert.AreEqual(30, _convoys.ManifestAmount(Item("box.9mm")), 1e-9);
-            Assert.AreEqual("CABE EN 1 VEHÍCULO LISTO: TTE-01", model.ManifestFitText, "981 kg no caben en la camioneta.");
+            Assert.AreEqual("CABE EN 1 VEHÍCULO LISTO: TTE-01 · SIN ESCOLTA", model.ManifestFitText, "981 kg no caben en la camioneta.");
             StringAssert.Contains("2 PALÉS 7.62MM · 30 CAJAS 9MM", model.ManifestUnits[0].LoadText);
 
             ConvoyModel.StepManifest(_game, model.Manifest.Single(r => r.Item == "box.9mm"), 1);

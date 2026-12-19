@@ -61,6 +61,9 @@ namespace Retaguardia.Data.Definitions
         public const string LogisticsRisk = "log.risk";
         public const string LogisticsSpeed = "log.speed";
 
+        /// <summary>Probabilidad de avería mecánica de las unidades en ruta (0.0.30).</summary>
+        public const string LogisticsBreakdown = "log.breakdown";
+
         /// <summary>Secciones de zapadores que despejan bloqueos de ruta (base 1; 0.0.26).</summary>
         public const string LogisticsEngineers = "log.engineers";
         public const string LogisticsPayload = "log.payload";

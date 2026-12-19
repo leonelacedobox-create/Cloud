@@ -414,6 +414,19 @@ namespace Retaguardia.Logistics.Fleet
             unit.Condition = Math.Max(0, unit.Condition - wear);
         }
 
+        /// <summary>
+        /// Daño de chasis por contacto o avería grave en ruta (0.0.30). Devuelve la condición
+        /// perdida realmente.
+        /// </summary>
+        internal double Damage(FleetUnit unit, double amount)
+        {
+            if (unit == null || !(amount > 0) || double.IsInfinity(amount)) return 0;
+            double before = unit.Condition;
+            unit.Condition = Math.Max(0, unit.Condition - amount);
+            Touch();
+            return before - unit.Condition;
+        }
+
         /// <summary>Devuelve la unidad al parque al terminar su misión.</summary>
         public bool Release(FleetUnit unit, bool completed)
         {

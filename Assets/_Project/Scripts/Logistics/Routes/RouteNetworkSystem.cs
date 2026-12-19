@@ -200,7 +200,7 @@ namespace Retaguardia.Logistics.Routes
                 if (e.Status != RouteStatus.Blocked && block < blockChance)
                 {
                     double work = Math.Round(rng.Range(RouteNetworkState.MinClearMinutes, RouteNetworkState.MaxClearMinutes) / 10.0) * 10.0;
-                    RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.BlockCauses.Length));
+                    RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.WreckCause));
                 }
                 else if (e.Status == RouteStatus.Open && damage < RouteNetworkState.DegradeChance * RoadClasses.WearFactor(d.Road) * (1 + e.Activity))
                 {

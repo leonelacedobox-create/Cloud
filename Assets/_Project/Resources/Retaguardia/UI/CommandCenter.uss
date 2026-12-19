@@ -3550,3 +3550,56 @@
     color: var(--c-dim);
     white-space: normal;
 }
+
+/* 0.0.30 · riesgo en ruta: contacto por itinerario, escolta e incidencias */
+.convoys__sector-risk {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.convoys__sector-risk--high {
+    color: var(--c-amber);
+}
+
+.convoys__escort {
+    font-size: 10px;
+    white-space: normal;
+    margin: 2px 0;
+}
+
+.convoys__escort--none {
+    color: var(--c-amber);
+}
+
+.convoys__convoy-risk {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.convoys__convoy-risk--escorted {
+    color: var(--c-green);
+}
+
+.convoys__convoy-incidents {
+    font-size: 10px;
+    color: var(--c-amber);
+    white-space: normal;
+}
+
+.convoys__convoy--contact {
+    border-color: var(--c-red);
+}
+
+.convoys__convoy--contact .convoys__convoy-phase {
+    color: var(--c-red);
+}
+
+.convoys__convoy--contact .convoys__fill {
+    background-color: var(--c-red);
+}
+
+.convoys__incidents {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
