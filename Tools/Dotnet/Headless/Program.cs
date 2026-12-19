@@ -128,7 +128,9 @@ namespace Retaguardia.Headless
 
         internal static GameManager CreateGameUnstarted(GameConfig config)
         {
-            return GameComposition.CreateGame(config, new IGameModule[] { new DiagnosticsModule() });
+            GameManager game = GameComposition.CreateGame(config, new IGameModule[] { new DiagnosticsModule() });
+            game.Systems.AllocationProbe = GC.GetAllocatedBytesForCurrentThread;
+            return game;
         }
 
         private static ulong RunDirect(ulong seed, long ticks)
@@ -176,8 +178,8 @@ namespace Retaguardia.Headless
             {
                 SystemTiming timing = game.Systems.GetTiming(i);
                 Console.WriteLine(string.Format(CultureInfo.InvariantCulture,
-                    "   COSTE {0,-22} MEDIA {1,8:0.0000} MS  MÁX {2,8:0.0000} MS  MUESTRAS {3}",
-                    timing.Id, timing.AverageMs, timing.MaxMs, timing.Samples));
+                    "   COSTE {0,-22} MEDIA {1,8:0.0000} MS  MÁX {2,8:0.0000} MS  MUESTRAS {3}  ASIGNADO {4,7:0.0} B/CICLO",
+                    timing.Id, timing.AverageMs, timing.MaxMs, timing.Samples, timing.Samples > 0 ? timing.AllocatedBytes / (double)timing.Samples : 0));
             }
         }
 

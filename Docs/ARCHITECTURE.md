@@ -182,6 +182,16 @@ Normas obligatorias para todo subsistema:
 subsistema y estado de cada flujo de azar. Las pruebas y la simulación sin cabeza
 comparan la huella de una partida en tiempo real irregular contra la de un avance directo.
 
+Estado derivado (telemetría de producción, capacidad de depósitos, planes) no se guarda ni
+entra en la huella: se recalcula desde el estado guardado.
+
+**Coste y memoria por ciclo.** Con `GameConfig.ProfileSystems` el planificador mide la
+duración de cada subsistema y, si la herramienta fija `SystemScheduler.AllocationProbe`
+(la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
+Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
+precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo.
+
 ## 8. Registro militar de radio (`MilitaryLog`)
 
 - Memoria circular acotada (1024 partes por defecto) con estadísticas por red y precedencia.

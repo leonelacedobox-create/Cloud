@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Retaguardia.UI
 {
-    /// <summary>Pestaña MANDO: situación, autorizaciones con avance y obras de ingenieros.</summary>
+    /// <summary>Pestaña MANDO: situación, panel de producción, autorizaciones con avance y obras de ingenieros.</summary>
     internal sealed class CommandPageView
     {
         private readonly CommandPanelModel _model;
@@ -19,9 +19,12 @@ namespace Retaguardia.UI
         private readonly List<UnlockRowView> _unlockRows = new List<UnlockRowView>();
         private readonly List<UpgradeRowView> _upgradeRows = new List<UpgradeRowView>();
 
-        public CommandPageView(CommandPanelModel model, HintLine hints, Action<string> purchase)
+        private readonly DashboardView _dashboard;
+
+        public CommandPageView(CommandPanelModel model, HintLine hints, Action<string> purchase, DashboardView dashboard)
         {
             _model = model;
+            _dashboard = dashboard;
             _hints = hints;
             _purchase = purchase;
             Root = Ui.Box("page-columns");
@@ -31,6 +34,7 @@ namespace Retaguardia.UI
             left.Add(Ui.Panel("SITUACIÓN", out body));
             _situation = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_situation);
+            left.Add(dashboard.Root);
             left.Add(Ui.Panel("AUTORIZACIONES DEL ALTO MANDO", out _unlockList, "panel--grow"));
             Root.Add(left);
 
@@ -50,6 +54,7 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             Ui.SetText(_situation, _model.SituationText);
+            _dashboard.Refresh();
 
             IReadOnlyList<UnlockRow> unlocks = _model.Unlocks;
             while (_unlockRows.Count < unlocks.Count)

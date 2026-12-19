@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry;
+using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Telemetry;
+using Retaguardia.Presentation;
+
+namespace Retaguardia.Tests
+{
+    /// <summary>0.0.10: telemetría de producción, diagnóstico de cuellos de botella y panel de producción.</summary>
+    public sealed class DashboardTests
+    {
+        private GameManager _game;
+        private EconomyState _eco;
+        private ManualProductionState _manual;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = GameComposition.CreateGame(TestGames.Config());
+            _game.Start();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _manual = _game.Context.Services.Get<ManualProductionState>();
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private ItemId Id(string key) => _eco.Catalog.Require(key);
+
+        private void Seconds(double s) => _game.Step((long)System.Math.Round(s * _game.Config.TicksPerSecond));
+
+        [Test]
+        public void TelemetryGivesHourlyRatesAndExtrapolatesShortWindows()
+        {
+            ProductionTelemetry t = _game.Context.Services.Get<ProductionTelemetry>();
+            _game.Enqueue(new ManualOrderCommand("rec.manual.scrap", 10));
+            Seconds(30);
+            Assert.AreEqual(30, t.WindowMinutes);
+            Assert.AreEqual(80, t.CounterPerHour(ProductionCounters.ScrapCollected), 1e-9, "5 ciclos de 8 kg en 30 min → 80 kg/h.");
+            Seconds(30);
+            Assert.AreEqual(60, t.WindowMinutes);
+            Assert.AreEqual(80, t.CounterPerHour(ProductionCounters.ScrapCollected), 1e-9);
+            Assert.AreEqual(80, t.InflowPerHour(Id(ItemKeys.Scrap)), 1e-9);
+            Assert.AreEqual(2.5, t.InflowPerHour(Id(ItemKeys.Brass)), 1e-9, "Vainas recuperadas.");
+            Assert.AreEqual(0, t.CounterPerHour(ProductionCounters.Rounds));
+            Seconds(60);
+            Assert.AreEqual(60, t.WindowMinutes, "La ventana no crece más de una hora.");
+            Assert.AreEqual(0, t.CounterPerHour(ProductionCounters.ScrapCollected), 1e-9, "Sin órdenes en la última hora.");
+        }
+
+        [Test]
+        public void BottleneckPointsAtTheMissingSubcomponentAndFullStorage()
+        {
+            _eco.Base.SetAmount(Id("cmp.primer"), 0);
+            _game.Enqueue(new ManualOrderCommand("rec.manual.press.9mm", 2));
+            _eco.Base.SetAmount(Id(ItemKeys.Scrap), 500);
+            _game.Enqueue(new ManualOrderCommand("rec.manual.scrap", 1));
+            Seconds(1);
+            var results = new List<Bottleneck>();
+            BottleneckAnalysis.Analyze(_manual, _eco.Base, _game.Context.Services.Get<ProductionPlanning>().Graph, results);
+            Assert.AreEqual(2, results.Count);
+            Bottleneck primer = results.Single(b => b.Shortage);
+            Assert.AreEqual(Id("cmp.primer").Index, primer.Item.Index);
+            Assert.AreEqual(100, primer.Missing, 1e-9);
+            Bottleneck scrap = results.Single(b => !b.Shortage);
+            Assert.AreEqual(Id(ItemKeys.Scrap).Index, scrap.Item.Index);
+            Assert.AreEqual(Id(ItemKeys.Scrap).Index, results[0].Item.Index, "A igualdad de puestos, primero el escalón más bajo.");
+        }
+
+        [Test]
+        public void DashboardShowsRatesSupplyBottleneckStorageAndChains()
+        {
+            var model = new CommandCenterModel();
+            model.RefreshSlow(_game, null, null);
+            ProductionDashboardModel d = model.Dashboard;
+            Assert.AreEqual(4, d.Kpis.Count);
+            Assert.AreEqual("0", d.Kpis[0].ValueText);
+            Assert.AreEqual(6, d.Supply.Count, "Una celda por calibre del catálogo.");
+            SupplyRow nine = d.Supply[0];
+            Assert.AreEqual("9MM", nine.Label);
+            Assert.AreEqual("4", nine.StockText);
+            Assert.IsTrue(nine.CanOrder);
+            Assert.IsFalse(d.Supply.Single(s => s.BoxKey == "box.762").CanOrder, "Sin línea de 7.62 no hay orden rápida.");
+            Assert.AreEqual("CAJAS LISTAS PARA EXPEDICIÓN: 13 · 158 KG", d.ReadinessText);
+            Assert.AreEqual("SIN CUELLOS DE BOTELLA", d.BottleneckText);
+            Assert.AreEqual("ALMACENES SIN ALERTAS", d.StorageText);
+            Assert.AreEqual("SIN CADENAS ABIERTAS", d.ChainsText);
+            StringAssert.StartsWith("PUESTOS: 0 EN CURSO · 0 DETENIDOS · ", d.StationsText);
+
+            Assert.IsNotNull(ProductionDashboardModel.OrderBox(_game, nine.BoxKey));
+            _eco.Base.SetAmount(Id(ItemKeys.Powder), 0);
+            Seconds(10);
+            model.RefreshSlow(_game, null, null);
+            StringAssert.StartsWith("CUELLO DE BOTELLA: PÓLVORA · FALTAN 0.04 KG PÓLVORA · DETIENE 1 PUESTO", d.BottleneckText);
+            Assert.IsTrue(d.HasBottleneck);
+            StringAssert.Contains("EN CURSO", d.StationsText);
+            Assert.Greater(d.Kpis[3].Value, 0, "Ciclos por hora.");
+
+            _eco.Base.SetAmount(Id(ItemKeys.Scrap), 500);
+            Seconds(1);
+            model.RefreshSlow(_game, null, null);
+            Assert.IsTrue(d.StorageAlert);
+            StringAssert.StartsWith("ALMACENES: PATIO DE ACOPIO AL 8", d.StorageText);
+        }
+    }
+}

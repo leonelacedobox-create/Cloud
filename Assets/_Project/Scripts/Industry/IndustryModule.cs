@@ -2,6 +2,7 @@ using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Telemetry;
 
 namespace Retaguardia.Industry
 {
@@ -20,8 +21,10 @@ namespace Retaguardia.Industry
             var book = new ChainOrderBook();
             game.Context.Services.Register(book);
             game.Context.Services.Register(new ProductionPlanning(new RecipeGraph(catalog.Items, catalog.Recipes), manual, book));
+            game.Context.Services.Register(new ProductionTelemetry(game.Context.Services.Get<Economy.EconomyState>().Base));
             game.RegisterSystem(new ChainDispatchSystem());
             game.RegisterSystem(new ManualProductionSystem());
+            game.RegisterSystem(new ProductionTelemetrySystem());
         }
     }
 }

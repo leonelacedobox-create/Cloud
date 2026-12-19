@@ -874,3 +874,80 @@
 .chain__text {
     font-size: 12px;
 }
+
+/* Mando: panel de producción */
+
+.kpis {
+    flex-direction: row;
+}
+
+.kpi {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 6px;
+    padding: 4px 6px;
+    background-color: var(--c-panel-2);
+    border-top-width: 2px;
+    border-color: var(--c-green);
+}
+
+.kpi__value {
+    font-size: 20px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.kpi__label {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.dashboard__note {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin: 2px 0 6px 0;
+}
+
+.dashboard__line {
+    font-size: 12px;
+    margin-top: 2px;
+    white-space: normal;
+}
+
+.dashboard__line--warn {
+    color: var(--c-amber);
+}
+
+.supply {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 4px 0 6px 0;
+}
+
+.supply__cell {
+    width: 96px;
+    margin: 0 6px 6px 0;
+    padding: 4px;
+    background-color: var(--c-panel-2);
+    border-width: 1px;
+    border-color: var(--c-line);
+    align-items: center;
+}
+
+.supply__cell--empty {
+    border-color: var(--c-red);
+}
+
+.supply__label {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.supply__stock {
+    font-size: 18px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.supply__order {
+    font-size: 10px;
+    margin-left: 0;
+}

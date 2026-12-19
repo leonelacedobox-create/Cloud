@@ -1,5 +1,29 @@
 # Registro de cambios
 
+## 0.0.10: Integración de la fase 1
+
+- **Panel de producción** en la pestaña MANDO (`ProductionDashboardModel`): cartuchos, cajas,
+  chatarra y ciclos por hora de campaña (ventana móvil de 60 min, extrapolada al arrancar);
+  cajas listas para expedición por calibre con su peso y orden rápida **+1 CAJA** por el
+  planificador de cadena; puestos en curso, detenidos y en espera; cuello de botella
+  principal (lo que falta y a cuántos puestos detiene, o qué salida no tiene hueco);
+  alertas de almacén; cadenas abiertas y ciclos en espera de turno.
+- **Telemetría de producción** (`ProductionTelemetry`, una muestra por minuto de campaña en
+  un anillo de una hora, sin asignaciones; estado derivado, no se guarda).
+- **Diagnóstico básico de cuellos de botella** (`BottleneckAnalysis`): agrega los puestos
+  detenidos por artículo y prioriza la causa aguas arriba.
+- **Simulación estable en segundo plano**: guardado al perder el foco (máx. uno cada 30 s)
+  además de suspensión y cierre; la simulación sigue con la ventana en segundo plano.
+- **Memoria por ciclo**: sonda de asignaciones por subsistema en el planificador (diagnóstico
+  sin cabeza). La vigilancia de almacenes dejaba 229 B por ciclo (claves de alerta
+  concatenadas y enumeradores); ahora 0 B. Simulación completa: ≈2 µs y ≈0 B por ciclo.
+- **Escenario integral de la fase 1** (sin cabeza): 72 h de campaña jugadas solo con las
+  acciones de los modelos de interfaz, autoguardado a disco, tres reinicios del proceso
+  desde disco idénticos a una partida de control, ausencia de 30 min reales con progreso
+  fuera de línea, coste por ciclo, memoria y tamaño del archivo.
+- Verificación: 218 pruebas; simulación sin cabeza 45/45 (fase 1: 58 cajas en 72 h, 25
+  obras, archivo de 73 KB, 1,9 µs y 0,1 B por ciclo).
+
 ## 0.0.9: Motor de recetas y transformación
 
 - **Cadena completa en el catálogo** (14 recetas manuales): materia prima (recolección de

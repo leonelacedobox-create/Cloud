@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
@@ -42,10 +43,15 @@ namespace Retaguardia.Economy.Storage
         /// <summary>Evalúa todos los niveles; sin informar, solo los sincroniza (inicio de campaña).</summary>
         public void Scan(bool report)
         {
-            foreach (StorageLayout layout in _state.Layouts)
+            // Bucles por índice: sin enumeradores en montículo (se ejecuta cada segundo).
+            IReadOnlyList<StorageLayout> layouts = _state.Layouts;
+            for (int l = 0; l < layouts.Count; l++)
             {
-                foreach (Facility f in layout.Facilities)
+                StorageLayout layout = layouts[l];
+                IReadOnlyList<Facility> facilities = layout.Facilities;
+                for (int fi = 0; fi < facilities.Count; fi++)
                 {
+                    Facility f = facilities[fi];
                     if (f.Unlimited) continue;
                     string key = StorageState.FacilityKey(f);
                     FillAlert before = _state.AlertOf(key);

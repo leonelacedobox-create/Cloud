@@ -30,6 +30,8 @@ namespace Retaguardia.Presentation
 
         public PlannerModel Planner { get; } = new PlannerModel();
 
+        public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
+
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
         public void RefreshFast(GameManager game)
         {
@@ -50,6 +52,7 @@ namespace Retaguardia.Presentation
             {
                 case CommandTab.Command:
                     Command.Refresh(game);
+                    Dashboard.Refresh(game);
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);

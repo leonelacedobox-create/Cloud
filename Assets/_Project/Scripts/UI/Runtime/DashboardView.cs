@@ -1,0 +1,116 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Presentation;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>
+    /// PANEL DE PRODUCCIÓN en MANDO: indicadores de ritmo, cajas listas por calibre con orden
+    /// rápida de una caja, estado de puestos, cuello de botella, almacenes y cadenas.
+    /// </summary>
+    internal sealed class DashboardView
+    {
+        private readonly ProductionDashboardModel _model;
+        private readonly Action<string> _orderBox;
+        private readonly List<Label> _kpiValues = new List<Label>();
+        private readonly Label _window;
+        private readonly VisualElement _supplyHost;
+        private readonly List<SupplyCell> _supply = new List<SupplyCell>();
+        private readonly Label _readiness;
+        private readonly Label _stations;
+        private readonly Label _bottleneck;
+        private readonly Label _storage;
+        private readonly Label _chains;
+
+        public DashboardView(ProductionDashboardModel model, Action<string> orderBox)
+        {
+            _model = model;
+            _orderBox = orderBox;
+            VisualElement body;
+            Root = Ui.Panel("PANEL DE PRODUCCIÓN", out body, "dashboard");
+            VisualElement kpis = Ui.Box("kpis");
+            foreach (KpiTile tile in model.Kpis)
+            {
+                VisualElement cell = Ui.Box("kpi");
+                Label value = Ui.Text("0", "kpi__value");
+                cell.Add(value);
+                cell.Add(Ui.Text(tile.Label + " " + tile.UnitText, "kpi__label"));
+                _kpiValues.Add(value);
+                kpis.Add(cell);
+            }
+
+            body.Add(kpis);
+            _window = Ui.Text(string.Empty, "dashboard__note");
+            body.Add(_window);
+            _readiness = Ui.Text(string.Empty, "dashboard__line");
+            body.Add(_readiness);
+            _supplyHost = Ui.Box("supply");
+            body.Add(_supplyHost);
+            _stations = Ui.Text(string.Empty, "dashboard__line");
+            _bottleneck = Ui.Text(string.Empty, "dashboard__line");
+            _storage = Ui.Text(string.Empty, "dashboard__line");
+            _chains = Ui.Text(string.Empty, "dashboard__line");
+            body.Add(_stations);
+            body.Add(_bottleneck);
+            body.Add(_storage);
+            body.Add(_chains);
+        }
+
+        public VisualElement Root { get; }
+
+        public void Refresh()
+        {
+            for (int i = 0; i < _kpiValues.Count && i < _model.Kpis.Count; i++) Ui.SetText(_kpiValues[i], _model.Kpis[i].ValueText);
+            Ui.SetText(_window, _model.WindowText);
+            Ui.SetText(_readiness, _model.ReadinessText);
+            IReadOnlyList<SupplyRow> supply = _model.Supply;
+            while (_supply.Count < supply.Count)
+            {
+                int index = _supply.Count;
+                var cell = new SupplyCell(() =>
+                {
+                    if (index < _model.Supply.Count) _orderBox(_model.Supply[index].BoxKey);
+                });
+                _supply.Add(cell);
+                _supplyHost.Add(cell.Root);
+            }
+
+            for (int i = 0; i < _supply.Count && i < supply.Count; i++) _supply[i].Bind(supply[i]);
+            Ui.SetText(_stations, _model.StationsText);
+            Ui.SetText(_bottleneck, _model.BottleneckText);
+            Ui.Toggle(_bottleneck, "dashboard__line--warn", _model.HasBottleneck);
+            Ui.SetText(_storage, _model.StorageText);
+            Ui.Toggle(_storage, "dashboard__line--warn", _model.StorageAlert);
+            Ui.SetText(_chains, _model.ChainsText);
+        }
+
+        private sealed class SupplyCell
+        {
+            private readonly Label _label;
+            private readonly Label _stock;
+            private readonly Button _order;
+
+            public SupplyCell(Action order)
+            {
+                Root = Ui.Box("supply__cell");
+                _label = Ui.Text(string.Empty, "supply__label");
+                _stock = Ui.Text(string.Empty, "supply__stock");
+                _order = Ui.Command("+1 CAJA", order, "supply__order");
+                Root.Add(_label);
+                Root.Add(_stock);
+                Root.Add(_order);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(SupplyRow row)
+            {
+                Ui.SetText(_label, row.Label);
+                Ui.SetText(_stock, row.StockText);
+                _order.SetEnabled(row.CanOrder);
+                Ui.Toggle(Root, "supply__cell--empty", row.Stock <= 0);
+            }
+        }
+    }
+}

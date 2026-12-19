@@ -106,9 +106,10 @@ namespace Retaguardia.Economy.Storage
             return FillAlert.Clear;
         }
 
-        public static string FacilityKey(Facility f) => f.Stock.LocationId + "/" + f.Id;
+        public static string FacilityKey(Facility f) => f.AlertKey;
 
-        public static string ItemKey(Stockpile stock, ItemId item) => stock.LocationId + "/" + stock.Catalog.KeyOf(item);
+        public static string ItemKey(Stockpile stock, ItemId item)
+            => stock.Layout != null ? stock.Layout.ItemAlertKey(item) : stock.LocationId + "/" + stock.Catalog.KeyOf(item);
 
         public string SaveKey => "eco.storage";
 

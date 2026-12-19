@@ -1,0 +1,219 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Economy.Storage;
+using Retaguardia.Industry;
+using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Telemetry;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Indicador numérico del panel de producción.</summary>
+    public sealed class KpiTile
+    {
+        public string Label { get; internal set; }
+
+        public string ValueText { get; internal set; }
+
+        public string UnitText { get; internal set; }
+
+        public double Value { get; internal set; }
+    }
+
+    /// <summary>Caja de un calibre: existencias listas para expedición y orden rápida.</summary>
+    public sealed class SupplyRow
+    {
+        public string BoxKey { get; internal set; }
+
+        public string Label { get; internal set; }
+
+        public string StockText { get; internal set; }
+
+        public double Stock { get; internal set; }
+
+        public bool CanOrder { get; internal set; }
+    }
+
+    /// <summary>
+    /// PANEL DE PRODUCCIÓN (0.0.10) en la pestaña MANDO: ritmos de la última hora de campaña,
+    /// cajas listas por calibre con orden rápida de cadena, estado de los puestos, cuello de
+    /// botella principal, alertas de almacén y cadenas abiertas.
+    /// </summary>
+    public sealed class ProductionDashboardModel
+    {
+        private readonly List<KpiTile> _kpis = new List<KpiTile>
+        {
+            new KpiTile { Label = "CARTUCHOS", UnitText = "/H" },
+            new KpiTile { Label = "CAJAS CERRADAS", UnitText = "/H" },
+            new KpiTile { Label = "CHATARRA", UnitText = "KG/H" },
+            new KpiTile { Label = "CICLOS DE PUESTO", UnitText = "/H" },
+        };
+
+        private readonly List<SupplyRow> _supply = new List<SupplyRow>();
+        private readonly List<Bottleneck> _bottlenecks = new List<Bottleneck>();
+        private readonly StringBuilder _sb = new StringBuilder();
+
+        public IReadOnlyList<KpiTile> Kpis => _kpis;
+
+        public IReadOnlyList<SupplyRow> Supply => _supply;
+
+        public string WindowText { get; private set; } = string.Empty;
+
+        public string StationsText { get; private set; } = string.Empty;
+
+        public string BottleneckText { get; private set; } = string.Empty;
+
+        /// <summary>Hay un cuello de botella activo (la vista lo resalta).</summary>
+        public bool HasBottleneck { get; private set; }
+
+        public string StorageText { get; private set; } = string.Empty;
+
+        public bool StorageAlert { get; private set; }
+
+        public string ChainsText { get; private set; } = string.Empty;
+
+        public string ReadinessText { get; private set; } = string.Empty;
+
+        public void Refresh(GameManager game)
+        {
+            EconomyState economy;
+            if (!game.Context.Services.TryGet(out economy)) return;
+            ItemCatalog items = economy.Catalog;
+            Stockpile stock = economy.Base;
+
+            ProductionTelemetry telemetry;
+            if (game.Context.Services.TryGet(out telemetry))
+            {
+                SetKpi(0, telemetry.CounterPerHour(ProductionCounters.Rounds));
+                SetKpi(1, telemetry.CounterPerHour(ProductionCounters.Boxes));
+                SetKpi(2, telemetry.CounterPerHour(ProductionCounters.ScrapCollected));
+                SetKpi(3, telemetry.CounterPerHour(ProductionCounters.ManualCycles));
+                WindowText = telemetry.WindowMinutes >= 60
+                    ? "RITMO DE LA ÚLTIMA HORA DE CAMPAÑA"
+                    : "RITMO EXTRAPOLADO DE " + telemetry.WindowMinutes + " MIN DE CAMPAÑA";
+            }
+
+            RefreshSupply(game, items, stock);
+
+            ManualProductionState manual;
+            if (game.Context.Services.TryGet(out manual))
+            {
+                int running = 0, blocked = 0, idle = 0;
+                foreach (ManualStation s in manual.Stations)
+                {
+                    switch (s.Status)
+                    {
+                        case StationStatus.Running: running++; break;
+                        case StationStatus.Blocked: blocked++; break;
+                        case StationStatus.Idle: idle++; break;
+                    }
+                }
+
+                StationsText = "PUESTOS: " + running + " EN CURSO · " + blocked + " DETENIDOS · " + idle + " EN ESPERA DE ÓRDENES";
+                ProductionPlanning planning;
+                game.Context.Services.TryGet(out planning);
+                BottleneckAnalysis.Analyze(manual, stock, planning != null ? planning.Graph : null, _bottlenecks);
+                HasBottleneck = _bottlenecks.Count > 0;
+                if (!HasBottleneck)
+                {
+                    BottleneckText = "SIN CUELLOS DE BOTELLA";
+                }
+                else
+                {
+                    Bottleneck b = _bottlenecks[0];
+                    ItemDefinition def = items[b.Item];
+                    BottleneckText = "CUELLO DE BOTELLA: " + def.Name
+                        + (b.Shortage ? " · FALTAN " + ItemBundle.Single(b.Item, b.Missing).Describe(items) : " · SIN HUECO EN ALMACÉN")
+                        + " · DETIENE " + b.Stations + (b.Stations == 1 ? " PUESTO" : " PUESTOS");
+                }
+            }
+
+            RefreshStorage(game);
+
+            ChainOrderBook book;
+            if (game.Context.Services.TryGet(out book))
+            {
+                int backlog = 0;
+                foreach (ChainOrder order in book.Orders) backlog += order.Backlog;
+                ChainsText = book.Orders.Count == 0
+                    ? "SIN CADENAS ABIERTAS"
+                    : "CADENAS ABIERTAS " + book.Orders.Count + " · " + backlog + " CICLOS EN ESPERA DE TURNO";
+            }
+        }
+
+        /// <summary>Orden rápida: una caja del calibre por el planificador de cadena.</summary>
+        public static PlanOrderCommand OrderBox(GameManager game, string boxKey) => PlannerModel.Order(game, boxKey, 1);
+
+        private void SetKpi(int index, double perHour)
+        {
+            KpiTile tile = _kpis[index];
+            tile.Value = perHour;
+            tile.ValueText = perHour < 1000 ? perHour.ToString(perHour < 10 ? "0.#" : "0", CultureInfo.InvariantCulture)
+                : NumberFormatter.Format(perHour, NotationStyle.SiPrefix);
+        }
+
+        private void RefreshSupply(GameManager game, ItemCatalog items, Stockpile stock)
+        {
+            GameCatalog catalog;
+            ProductionPlanning planning;
+            game.Context.Services.TryGet(out catalog);
+            game.Context.Services.TryGet(out planning);
+            if (catalog == null) return;
+            while (_supply.Count < catalog.Calibers.Count) _supply.Add(new SupplyRow());
+            double kg = 0, boxes = 0;
+            int index = 0;
+            foreach (CaliberDefinition c in catalog.Calibers)
+            {
+                ItemId box = c.BoxItem;
+                SupplyRow row = _supply[index++];
+                double amount = stock.Get(box);
+                row.BoxKey = items.KeyOf(box);
+                row.Label = c.ShortName;
+                row.Stock = amount;
+                row.StockText = amount.ToString("0", CultureInfo.InvariantCulture);
+                RecipeDefinition recipe = null;
+                row.CanOrder = planning != null && game.State == GameState.Running && planning.PerCycle(game.Context, box, out recipe) > 0;
+                kg += amount * items[box].UnitMassKg;
+                boxes += amount;
+            }
+
+            ReadinessText = "CAJAS LISTAS PARA EXPEDICIÓN: " + boxes.ToString("0", CultureInfo.InvariantCulture)
+                + " · " + kg.ToString("0", CultureInfo.InvariantCulture) + " KG";
+        }
+
+        private void RefreshStorage(GameManager game)
+        {
+            StorageState storage;
+            if (!game.Context.Services.TryGet(out storage))
+            {
+                StorageText = string.Empty;
+                StorageAlert = false;
+                return;
+            }
+
+            _sb.Clear();
+            StorageAlert = false;
+            foreach (StorageLayout layout in storage.Layouts)
+            {
+                foreach (Facility f in layout.Facilities)
+                {
+                    FillAlert alert = storage.AlertOf(StorageState.FacilityKey(f));
+                    if (alert == FillAlert.Clear) continue;
+                    StorageAlert = true;
+                    if (_sb.Length > 0) _sb.Append(" · ");
+                    _sb.Append(f.Name).Append(alert == FillAlert.Full ? " COMPLETO" : " AL ")
+                       .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + "%");
+                }
+            }
+
+            StorageText = StorageAlert ? "ALMACENES: " + _sb : "ALMACENES SIN ALERTAS";
+        }
+    }
+}

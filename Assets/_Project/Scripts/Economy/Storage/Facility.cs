@@ -19,6 +19,7 @@ namespace Retaguardia.Economy.Storage
         private readonly string _capacityStat;
         private long _capacityRevision = -1;
         private double _capacity;
+        private string _alertKey;
 
         internal Facility(FacilityDefinition definition, Stockpile stock, ModifierRegistry modifiers)
         {
@@ -36,6 +37,9 @@ namespace Retaguardia.Economy.Storage
         public string Name => Definition.Name;
 
         public Stockpile Stock { get; }
+
+        /// <summary>Clave de alerta "ubicación/depósito" calculada una vez (sin asignaciones por ciclo).</summary>
+        public string AlertKey => _alertKey ?? (_alertKey = Stock.LocationId + "/" + Definition.Id);
 
         public IReadOnlyList<ItemId> Items => _items;
 

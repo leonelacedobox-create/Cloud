@@ -28,6 +28,7 @@ namespace Retaguardia.Headless
             ManualProduction(report, seed);
             Storage(report, seed);
             RecipeChain(report, seed);
+            Phase1Campaign(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

@@ -13,6 +13,7 @@ namespace Retaguardia.Economy.Storage
     /// </summary>
     public sealed class StorageLayout
     {
+        private string[] _itemKeys;
         private readonly List<Facility> _facilities = new List<Facility>();
         private readonly Facility[] _facilityOf;
         private readonly double[] _measureOf;
@@ -45,6 +46,13 @@ namespace Retaguardia.Economy.Storage
         }
 
         public Stockpile Stock { get; }
+
+        /// <summary>Clave de alerta "ubicación/artículo" calculada una vez por artículo.</summary>
+        public string ItemAlertKey(ItemId item)
+        {
+            if (_itemKeys == null) _itemKeys = new string[Stock.Catalog.Count];
+            return _itemKeys[item.Index] ?? (_itemKeys[item.Index] = Stock.LocationId + "/" + Stock.Catalog.KeyOf(item));
+        }
 
         public IReadOnlyList<Facility> Facilities => _facilities;
 

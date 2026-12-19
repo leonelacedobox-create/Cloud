@@ -13,6 +13,9 @@ namespace Retaguardia.Core.Systems
         public double AverageMs;
         public double MaxMs;
         public long Samples;
+
+        /// <summary>Memoria asignada acumulada (bytes) si hay sonda de asignaciones.</summary>
+        public long AllocatedBytes;
     }
 
     /// <summary>
@@ -27,6 +30,13 @@ namespace Retaguardia.Core.Systems
         private readonly List<ISimulationSystem> _systems = new List<ISimulationSystem>();
         private readonly Dictionary<string, ISimulationSystem> _byId = new Dictionary<string, ISimulationSystem>(StringComparer.Ordinal);
         private SystemTiming[] _timings = new SystemTiming[0];
+
+        /// <summary>
+        /// Sonda opcional de memoria asignada en el hilo de simulación (bytes acumulados). La
+        /// fija la herramienta de diagnóstico (p. ej. <c>GC.GetAllocatedBytesForCurrentThread</c>);
+        /// el núcleo no depende de ninguna API de motor o plataforma para ello.
+        /// </summary>
+        public Func<long> AllocationProbe { get; set; }
         private bool _initialized;
         private bool _shutdown;
 
@@ -103,10 +113,12 @@ namespace Retaguardia.Core.Systems
             }
 
             bool profiling = ProfilingEnabled;
+            Func<long> probe = profiling ? AllocationProbe : null;
             for (int i = 0; i < _systems.Count; i++)
             {
                 ISimulationSystem system = _systems[i];
                 long start = profiling ? Stopwatch.GetTimestamp() : 0;
+                long allocStart = probe != null ? probe() : 0;
                 try
                 {
                     system.Tick(tick);
@@ -123,6 +135,7 @@ namespace Retaguardia.Core.Systems
                 if (profiling)
                 {
                     RecordTiming(i, Stopwatch.GetTimestamp() - start);
+                    if (probe != null) _timings[i].AllocatedBytes += probe() - allocStart;
                 }
             }
         }

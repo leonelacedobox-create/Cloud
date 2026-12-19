@@ -141,7 +141,7 @@ namespace Retaguardia.UI
             layer.Add(body);
             layer.Add(_radio.Root);
 
-            _commandPage = new CommandPageView(_model.Command, _hints, Purchase);
+            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox));
             _archivePage = new ArchivePageView(_model.Archive, SaveNow);
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner);
@@ -310,6 +310,12 @@ namespace Retaguardia.UI
         private void OrderPlan()
         {
             PlannerModel.Order(Game, _model.Planner.SelectedKey, _model.Planner.Amount);
+            _nextSlow = 0f;
+        }
+
+        private void OrderBox(string boxKey)
+        {
+            ProductionDashboardModel.OrderBox(Game, boxKey);
             _nextSlow = 0f;
         }
 

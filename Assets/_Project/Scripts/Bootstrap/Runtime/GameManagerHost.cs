@@ -58,6 +58,8 @@ namespace Retaguardia.Bootstrap
         [SerializeField] private long tick;
         [SerializeField] private long droppedTicks;
         [SerializeField] private float tickCostMs;
+
+        private float _lastFocusSave = -1000f;
         [SerializeField] private string transcriptPath;
         [SerializeField] private string savePath;
         [SerializeField] private string lastSave;
@@ -232,6 +234,17 @@ namespace Retaguardia.Bootstrap
             // Móvil y suspensión del sistema: archivar antes de perder el proceso.
             if (paused && Game != null && Game.State == GameState.Running)
             {
+                _saves.Save(Game, SaveReason.Suspend);
+            }
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            // Escritorio: al perder el foco se archiva (como mucho una vez cada 30 s reales).
+            // La simulación sigue en segundo plano (runInBackground).
+            if (!focused && Game != null && Game.State == GameState.Running && Time.unscaledTime - _lastFocusSave > 30f)
+            {
+                _lastFocusSave = Time.unscaledTime;
                 _saves.Save(Game, SaveReason.Suspend);
             }
         }
