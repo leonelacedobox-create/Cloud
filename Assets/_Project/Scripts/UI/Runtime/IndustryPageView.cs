@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Industry.Manual;
+using Retaguardia.Presentation;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>
+    /// Pestaña INDUSTRIA: puestos manuales agrupados (recuperación, ensamblaje, prensa,
+    /// empaquetado) con barra de ciclo fluida, cola y órdenes ×1/×5/×10. Cada entrega
+    /// produce un destello breve en la tarjeta.
+    /// </summary>
+    internal sealed class IndustryPageView
+    {
+        private const long FlashMs = 350;
+
+        private readonly IndustryPanelModel _model;
+        private readonly HintLine _hints;
+        private readonly Action<string, int> _order;
+        private readonly Action<string> _cancel;
+        private readonly Label _summary;
+        private readonly ScrollView _scroll;
+        private readonly Dictionary<string, VisualElement> _groups = new Dictionary<string, VisualElement>(StringComparer.Ordinal);
+        private readonly List<StationCard> _cards = new List<StationCard>();
+
+        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel)
+        {
+            _model = model;
+            _hints = hints;
+            _order = order;
+            _cancel = cancel;
+            Root = Ui.Box("industry");
+            _summary = Ui.Text(string.Empty, "industry__summary");
+            Root.Add(_summary);
+            _scroll = Ui.Scroll("list");
+            Root.Add(_scroll);
+        }
+
+        public VisualElement Root { get; }
+
+        /// <summary>Refresco lento: estructura, textos y estados.</summary>
+        public void Refresh()
+        {
+            Ui.SetText(_summary, _model.SummaryText);
+            IReadOnlyList<StationRow> rows = _model.Rows;
+            while (_cards.Count < rows.Count)
+            {
+                int index = _cards.Count;
+                StationRow row = rows[index];
+                var card = new StationCard(() => index < _model.Rows.Count ? _model.Rows[index].Id : null, _order, _cancel);
+                _cards.Add(card);
+                GroupFor(row.Group).Add(card.Root);
+                _hints.Attach(card.Root, () => index < _model.Rows.Count ? _model.Rows[index].Name + ": " + _model.Rows[index].Description : string.Empty);
+            }
+
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                bool visible = i < rows.Count;
+                _cards[i].Root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                if (visible) _cards[i].Bind(rows[i]);
+            }
+        }
+
+        /// <summary>Refresco por cuadro: solo barras de ciclo.</summary>
+        public void RefreshBars()
+        {
+            IReadOnlyList<StationRow> rows = _model.Rows;
+            for (int i = 0; i < _cards.Count && i < rows.Count; i++) _cards[i].BindBar(rows[i]);
+        }
+
+        private VisualElement GroupFor(string group)
+        {
+            VisualElement body;
+            if (_groups.TryGetValue(group ?? string.Empty, out body)) return body;
+            VisualElement panel = Ui.Panel(group ?? "PUESTOS", out body);
+            body.AddToClassList("station-grid");
+            _scroll.Add(panel);
+            _groups.Add(group ?? string.Empty, body);
+            return body;
+        }
+
+        private sealed class StationCard
+        {
+            private readonly Label _name;
+            private readonly Label _status;
+            private readonly Label _inputs;
+            private readonly Label _outputs;
+            private readonly Label _cycle;
+            private readonly Label _queue;
+            private readonly VisualElement _fill;
+            private readonly List<Button> _orderButtons = new List<Button>();
+            private readonly Button _cancelButton;
+            private long _seenSerial = -1;
+
+            public StationCard(Func<string> id, Action<string, int> order, Action<string> cancel)
+            {
+                Root = Ui.Box("station");
+                VisualElement head = Ui.Box("station__head");
+                _name = Ui.Text(string.Empty, "station__name");
+                _queue = Ui.Text(string.Empty, "station__queue");
+                head.Add(_name);
+                head.Add(_queue);
+                Root.Add(head);
+                _inputs = Ui.Text(string.Empty, "station__io");
+                _outputs = Ui.Text(string.Empty, "station__io", "station__io--out");
+                Root.Add(_inputs);
+                Root.Add(_outputs);
+                VisualElement bar = Ui.Box("station__bar");
+                _fill = Ui.Box("station__fill");
+                bar.Add(_fill);
+                Root.Add(bar);
+                VisualElement foot = Ui.Box("station__foot");
+                _status = Ui.Text(string.Empty, "station__status");
+                _cycle = Ui.Text(string.Empty, "station__cycle");
+                foot.Add(_status);
+                foot.Add(_cycle);
+                Root.Add(foot);
+                VisualElement actions = Ui.Box("actions");
+                foreach (int size in IndustryPanelModel.OrderSizes)
+                {
+                    int cycles = size;
+                    Button b = Ui.Command("×" + size, () =>
+                    {
+                        string target = id();
+                        if (target != null) order(target, cycles);
+                    });
+                    if (_orderButtons.Count == 0) b.style.marginLeft = 0;
+                    _orderButtons.Add(b);
+                    actions.Add(b);
+                }
+
+                _cancelButton = Ui.Command("ANULAR COLA", () =>
+                {
+                    string target = id();
+                    if (target != null) cancel(target);
+                });
+                actions.Add(_cancelButton);
+                Root.Add(actions);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(StationRow row)
+            {
+                Ui.SetText(_name, row.Name);
+                Ui.SetText(_queue, row.QueueText);
+                Ui.SetText(_inputs, "ENTRADA: " + row.InputText);
+                Ui.SetText(_outputs, "SALIDA: " + row.OutputText);
+                Ui.SetText(_status, row.StatusText);
+                Ui.SetText(_cycle, row.CycleText);
+                for (int i = 0; i < _orderButtons.Count; i++) _orderButtons[i].SetEnabled(row.CanOrder);
+                _cancelButton.SetEnabled(row.CanCancel);
+                Ui.Toggle(Root, "station--running", row.Status == StationStatus.Running);
+                Ui.Toggle(Root, "station--blocked", row.Status == StationStatus.Blocked);
+                Ui.Toggle(Root, "station--locked", row.Status == StationStatus.Locked);
+                BindBar(row);
+            }
+
+            public void BindBar(StationRow row)
+            {
+                Ui.SetWidthPercent(_fill, row.DisplayProgress);
+                if (_seenSerial >= 0 && row.CompletedSerial != _seenSerial)
+                {
+                    Root.AddToClassList("station--flash");
+                    Root.schedule.Execute(() => Root.RemoveFromClassList("station--flash")).StartingIn(FlashMs);
+                }
+
+                _seenSerial = row.CompletedSerial;
+            }
+        }
+    }
+}

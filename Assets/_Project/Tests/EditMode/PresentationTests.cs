@@ -6,6 +6,7 @@ using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Manual;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
@@ -164,9 +165,11 @@ namespace Retaguardia.Tests
             _model.RefreshSlow(_game, null, null);
             CommandPanelModel panel = _model.Command;
             StringAssert.StartsWith("D+0 06:00", panel.SituationText);
-            Assert.AreEqual(1, panel.Upgrades.Count, "Sin autorización de obras solo se oferta la prensa (sin requisito de autorización).");
-            Assert.AreEqual(PurchaseStatus.RequirementMissing, panel.Upgrades[0].Status);
-            Assert.IsFalse(panel.Upgrades[0].CanPurchase);
+            CollectionAssert.AreEquivalent(new[] { "upg.manual.press", "upg.work.shifts" }, panel.Upgrades.Select(u => u.Id).ToArray(),
+                "Sin autorización de obras solo se ofertan las obras de taller.");
+            UpgradeRow press = panel.Upgrades.Single(u => u.Id == "upg.manual.press");
+            Assert.AreEqual(PurchaseStatus.RequirementMissing, press.Status);
+            Assert.IsFalse(press.CanPurchase);
             UnlockRow works = panel.Unlocks.Single(u => u.Id == "unl.storage.works");
             Assert.IsFalse(works.Granted);
             Assert.AreEqual(40.0 / 60.0, works.Progress, 1e-9, "40 de 60 kg de chatarra.");
@@ -179,7 +182,7 @@ namespace Retaguardia.Tests
             _game.Step(_game.Config.TicksPerSecond);
             _model.RefreshSlow(_game, null, null);
             Assert.IsTrue(panel.Unlocks.Single(u => u.Id == "unl.storage.works").Granted);
-            Assert.AreEqual(5, panel.Upgrades.Count, "Cuatro obras de almacenamiento ofertadas tras la autorización.");
+            Assert.AreEqual(6, panel.Upgrades.Count, "Cuatro obras de almacenamiento ofertadas tras la autorización.");
             UpgradeRow yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
             Assert.IsTrue(yard.CanPurchase);
             Assert.AreEqual("DISPONIBLE", yard.StatusText);
@@ -232,6 +235,62 @@ namespace Retaguardia.Tests
             _model.Archive.Refresh(_game, saves, null);
             Assert.IsFalse(_model.Archive.CanSave, "Sin núcleo en marcha no se archiva.");
         }
+
+        [Test]
+        public void IndustryTabListsStationsWithCycleBarsAndOrders()
+        {
+            _model.RefreshSlow(_game, null, null);
+            Assert.IsTrue(_model.Tabs.Get(CommandTab.Industry).Available, "Puestos de producción autorizados desde el inicio.");
+            Assert.IsTrue(_model.Tabs.Select(CommandTab.Industry));
+            _model.RefreshSlow(_game, null, null);
+            IndustryPanelModel industry = _model.Industry;
+            Assert.AreEqual(6, industry.Rows.Count);
+            StationRow scrap = industry.Rows[0];
+            Assert.AreEqual("RECUPERACIÓN", scrap.Group);
+            Assert.AreEqual("SIN CONSUMO", scrap.InputText);
+            Assert.AreEqual("EN ESPERA DE ÓRDENES", scrap.StatusText);
+            Assert.AreEqual("COLA 0/10", scrap.QueueText);
+            Assert.AreEqual("CICLO 6.0 S", scrap.CycleText);
+            Assert.IsTrue(scrap.CanOrder);
+            StationRow rifle = industry.Rows.Single(r => r.Id == "rec.manual.press.556");
+            Assert.AreEqual(StationStatus.Locked, rifle.Status);
+            Assert.IsFalse(rifle.CanOrder);
+
+            Assert.IsNotNull(IndustryPanelModel.Order(_game, scrap.Id, 5));
+            _game.Step(30); // La orden se ejecuta al inicio del primer ciclo y el puesto ya trabaja en él.
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(StationStatus.Running, scrap.Status);
+            Assert.AreEqual("COLA 5/10", scrap.QueueText);
+            Assert.AreEqual(0.5, scrap.Progress, 1e-9, "30 ciclos de 0,1 s sobre 6 s.");
+            StringAssert.StartsWith("EN CURSO · FALTAN 3.0 S", scrap.StatusText);
+            Assert.IsTrue(scrap.CanCancel);
+
+            _game.Update(0.05);
+            _model.RefreshFast(_game);
+            Assert.Greater(scrap.DisplayProgress, scrap.Progress, "La barra se interpola dentro del ciclo pendiente.");
+            Assert.Less(scrap.DisplayProgress, scrap.Progress + 1.0 / 60 + 1e-9);
+
+            ClockModel.TogglePause(_game);
+            _model.RefreshFast(_game);
+            Assert.AreEqual(scrap.Progress, scrap.DisplayProgress, 1e-12, "En pausa no se interpola.");
+            ClockModel.TogglePause(_game);
+
+            long serial = scrap.CompletedSerial;
+            _game.Step(40);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(serial + 1, scrap.CompletedSerial, "Cada entrega cambia el serial (destello en la vista).");
+            StringAssert.Contains("CHATARRA RECUPERADA 8 KG", industry.SummaryText);
+
+            SetPowder(0);
+            IndustryPanelModel.Order(_game, "rec.manual.press.9mm", 1);
+            _game.Step(1);
+            _model.RefreshSlow(_game, null, null);
+            StationRow press = industry.Rows.Single(r => r.Id == "rec.manual.press.9mm");
+            Assert.AreEqual(StationStatus.Blocked, press.Status);
+            StringAssert.StartsWith("DETENIDO · FALTA", press.StatusText);
+        }
+
+        private void SetPowder(double amount) => _eco.Base.SetAmount(_eco.Catalog.Require(ItemKeys.Powder), amount);
 
         private string Value(string key) => _model.Archive.Rows.Single(r => r.Key == key).Value;
     }

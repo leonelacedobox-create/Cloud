@@ -6,7 +6,8 @@
         "Retaguardia.Data",
         "Retaguardia.Simulation",
         "Retaguardia.Economy",
-        "Retaguardia.Progression"
+        "Retaguardia.Progression",
+        "Retaguardia.Industry"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

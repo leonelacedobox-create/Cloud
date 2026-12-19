@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.SaveSystem", "S
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Presentation", "Presentation\Retaguardia.Presentation.csproj", "{E659CF90-D4B9-4525-BBD0-B533E0F601EA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Industry", "Industry\Retaguardia.Industry.csproj", "{3EA4BBED-2A4F-409D-B4EB-309A925736FF}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -72,5 +74,9 @@ Global
 		{E659CF90-D4B9-4525-BBD0-B533E0F601EA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E659CF90-D4B9-4525-BBD0-B533E0F601EA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E659CF90-D4B9-4525-BBD0-B533E0F601EA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3EA4BBED-2A4F-409D-B4EB-309A925736FF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3EA4BBED-2A4F-409D-B4EB-309A925736FF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3EA4BBED-2A4F-409D-B4EB-309A925736FF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3EA4BBED-2A4F-409D-B4EB-309A925736FF}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

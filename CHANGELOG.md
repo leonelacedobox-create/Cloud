@@ -1,5 +1,31 @@
 # Registro de cambios
 
+## 0.0.7: Producción manual
+
+- **Recetas en el catálogo** (`recipes.json`, `RecipeDefinition`): entradas y salidas
+  exactas por ciclo, puesto, duración, estadística de cadencia y de rendimiento,
+  autorización requerida. Validación al cargar: ninguna receta con entradas crea masa; una
+  caja de calibre lleva exactamente su dotación (1000 × 9 mm, 840 × 5.56 mm...).
+- **Módulo INDUSTRIA** (`Retaguardia.Industry`, C# puro) con seis **puestos manuales**:
+  recolección de chatarra (8 kg + 0,25 kg de vainas por salida de 6 s), armado de cajas
+  vacías, prensa manual 9 mm y 5.56 mm (100 cartuchos por ciclo), empaquetado 9 mm y 5.56 mm.
+- Mecánica de puesto: cola de ciclos (10 por puesto, ampliable), entradas retiradas al
+  empezar y salidas entregadas al completar, detención con el detalle de lo que falta o
+  por almacén lleno y reanudación automática, anulación de cola, partes de radio por lote.
+  Cadencia (`manual.speed`) y rendimiento (`manual.scrap.yield`, `manual.press.yield`) por
+  modificadores. Eventos `ProductionCompleted`/`ResourceWasted`; contadores de cartuchos,
+  cajas, chatarra recuperada y ciclos; estado guardado y en la huella de determinismo.
+- **Pestaña INDUSTRIA** en el Puesto de Mando: tarjetas por grupo con entrada/salida, barra
+  de ciclo interpolada a la tasa de cuadro, estado (EN CURSO / DETENIDO / SIN AUTORIZACIÓN),
+  cola, órdenes ×1/×5/×10 y ANULAR COLA, destello en cada entrega.
+- Progresión: pestaña INDUSTRIA autorizada desde el inicio; **prensa de calibre de fusil**
+  autorizada al cerrar 2 cajas; nueva obra **RELEVOS DE DOTACIÓN** (+5 ciclos de cola por nivel).
+- Núcleo: `ServiceRegistry.Alias<T>()` y contrato `IUnlockQuery` para consultar
+  autorizaciones sin depender de Progresión.
+- Verificación: 198 pruebas; simulación sin cabeza 32/32 (8 h de taller con operador
+  automático: 5100 cartuchos, 4 cajas, prensa 5.56 autorizada en el minuto 166, huella
+  idéntica tras guardar a mitad de ciclo).
+
 ## 0.0.6: Puesto de Mando (interfaz base)
 
 - **Modelos de vista en C# puro** (`Retaguardia.Presentation`, sin motor): barra de

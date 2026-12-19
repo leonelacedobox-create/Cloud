@@ -37,6 +37,7 @@ namespace Retaguardia.UI
         private RadioConsoleView _radio;
         private CommandPageView _commandPage;
         private ArchivePageView _archivePage;
+        private IndustryPageView _industryPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -141,6 +142,7 @@ namespace Retaguardia.UI
 
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase);
             _archivePage = new ArchivePageView(_model.Archive, SaveNow);
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -206,6 +208,7 @@ namespace Retaguardia.UI
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
             _radio.Refresh();
+            if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
 
             if (Time.unscaledTime >= _nextSlow)
             {
@@ -234,6 +237,9 @@ namespace Retaguardia.UI
                 case CommandTab.Archive:
                     _pageHost.Add(_archivePage.Root);
                     break;
+                case CommandTab.Industry:
+                    _pageHost.Add(_industryPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -251,6 +257,9 @@ namespace Retaguardia.UI
                 case CommandTab.Archive:
                     _archivePage.Refresh();
                     break;
+                case CommandTab.Industry:
+                    _industryPage.Refresh();
+                    break;
             }
         }
 
@@ -262,6 +271,18 @@ namespace Retaguardia.UI
         private void Purchase(string upgradeId)
         {
             CommandPanelModel.Purchase(Game, upgradeId);
+            _nextSlow = 0f;
+        }
+
+        private void OrderManual(string recipeId, int cycles)
+        {
+            IndustryPanelModel.Order(Game, recipeId, cycles);
+            _nextSlow = 0f;
+        }
+
+        private void CancelManual(string recipeId)
+        {
+            IndustryPanelModel.Cancel(Game, recipeId);
             _nextSlow = 0f;
         }
 

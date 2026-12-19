@@ -8,7 +8,8 @@
         "Retaguardia.Progression",
         "Retaguardia.SaveSystem",
         "Retaguardia.Presentation",
-        "Retaguardia.Bootstrap"
+        "Retaguardia.Bootstrap",
+        "Retaguardia.Industry"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

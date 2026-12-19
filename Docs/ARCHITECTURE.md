@@ -11,7 +11,7 @@
         │
  Composición (C# puro)   Composition                       único punto que conoce todos los módulos
         │
- Módulos de juego        Simulation · Economy · Progression · (Industry, Logistics, Combat...)
+ Módulos de juego        Simulation · Economy · Progression · Industry · (Logistics, Combat...)
         │
  Datos (C# puro + JSON)  Data                              catálogo validado, definiciones inmutables
         │
@@ -24,17 +24,18 @@ Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
 <!-- ASSEMBLIES:BEGIN -->
 | Ensamblado | Motor | Carpeta | Depende de |
 |---|---|---|---|
-| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression |
+| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression, Industry |
 | `Retaguardia.Bootstrap` | sí | `Scripts/Bootstrap/Runtime` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem |
 | `Retaguardia.Core` | no | `Scripts/Core` | — |
 | `Retaguardia.Data` | no | `Scripts/Data` | Core |
 | `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
-| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem |
+| `Retaguardia.Industry` | no | `Scripts/Industry` | Core, Data, Economy |
+| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry |
 | `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
 | `Retaguardia.SaveSystem` | no | `Scripts/SaveSystem` | Core, Data, Economy |
 | `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
-| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap |
-| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation |
+| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap, Industry |
+| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation, Industry |
 <!-- ASSEMBLIES:END -->
 
 Reglas:
@@ -52,7 +53,7 @@ Reglas:
 ## 2. Datos de diseño (catálogo JSON)
 
 - Fuente única de verdad: `Assets/_Project/Resources/Retaguardia/Catalog/*.json`
-  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`). Cada documento es
+  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`). Cada documento es
   `{"schema": 1, "entries": [...]}`. No hay listas paralelas en código: la lógica solo
   conoce claves estables (`ItemKeys`, `StatKeys`).
 - `CatalogLoader` construye `GameCatalog` (inmutable) y **acumula todos los errores** de
@@ -63,6 +64,12 @@ Reglas:
   (pruebas de validación y catálogos modificados).
 - JSON propio en `Core.Json` (lector estricto con límites de profundidad/tamaño y
   escritor determinista): sin dependencias externas, reutilizado por las partidas guardadas.
+- Recetas (`recipes.json`, 0.0.7): entradas y salidas exactas por ciclo, puesto, duración y
+  estadísticas de cadencia/rendimiento. La carga rechaza recetas que crean masa y cajas de
+  calibre que no llevan exactamente su dotación de cartuchos.
+- Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
+  estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
+  guardado ni en la huella).
 - `ModifierRegistry` (`SimulationContext.Modifiers`): modificadores por fuente
   (`upg:<id>`, `sec:<id>`, doctrina, órdenes). Valor = (base + Σadd) × (1 + Σpct) × Πmul.
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.

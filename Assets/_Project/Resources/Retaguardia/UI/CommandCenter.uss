@@ -487,3 +487,115 @@
 .standby {
     background-color: var(--c-bg);
 }
+
+/* Industria: puestos manuales */
+
+.industry {
+    flex-grow: 1;
+}
+
+.industry__summary {
+    font-size: 12px;
+    color: var(--c-dim);
+    margin-bottom: 8px;
+}
+
+.station-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.station {
+    width: 380px;
+    margin: 0 10px 10px 0;
+    padding: 8px 10px;
+    background-color: var(--c-panel-2);
+    border-width: 1px;
+    border-color: var(--c-line);
+    transition-duration: 0.25s;
+}
+
+.station__head {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.station__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.station__queue {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.station__io {
+    font-size: 11px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.station__io--out {
+    color: var(--c-text);
+}
+
+.station__bar {
+    height: 8px;
+    margin: 6px 0 4px 0;
+    background-color: var(--c-bg);
+    border-width: 1px;
+    border-color: var(--c-line);
+}
+
+.station__fill {
+    height: 100%;
+    background-color: var(--c-dim);
+}
+
+.station__foot {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.station__status {
+    font-size: 11px;
+    flex-shrink: 1;
+    white-space: normal;
+}
+
+.station__cycle {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin-left: 6px;
+}
+
+.station--running {
+    border-color: var(--c-line-bright);
+}
+
+.station--running .station__fill {
+    background-color: var(--c-green);
+}
+
+.station--running .station__status {
+    color: var(--c-green);
+}
+
+.station--blocked {
+    border-color: var(--c-amber);
+}
+
+.station--blocked .station__status {
+    color: var(--c-amber);
+}
+
+.station--locked .station__name,
+.station--locked .station__status {
+    color: var(--c-dim);
+}
+
+.station--flash {
+    background-color: var(--c-panel-3);
+    border-color: var(--c-green);
+}

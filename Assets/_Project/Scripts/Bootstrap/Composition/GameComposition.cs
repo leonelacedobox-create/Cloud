@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
+using Retaguardia.Industry;
 using Retaguardia.Progression;
 using Retaguardia.Simulation;
 
@@ -22,6 +23,7 @@ namespace Retaguardia.Composition
                 new SimulationModule(),
                 new EconomyModule(catalog),
                 new ProgressionModule(),
+                new IndustryModule(),
             };
         }
 

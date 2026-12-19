@@ -159,6 +159,33 @@
       ],
       "order": 60,
       "description": "Palancas y matrices endurecidas. +10% de cadencia en puestos manuales por nivel."
+    },
+    {
+      "id": "upg.work.shifts",
+      "name": "RELEVOS DE DOTACIÓN",
+      "category": "Production",
+      "maxLevel": 5,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 40
+        },
+        {
+          "item": "res.parts",
+          "amount": 2
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "manual.queue",
+          "kind": "Add",
+          "value": 5
+        }
+      ],
+      "unlock": "unl.tab.industry",
+      "order": 60,
+      "description": "Turnos de relevo en los puestos manuales. +5 ciclos de cola por puesto y nivel."
     }
   ]
 }

@@ -20,6 +20,7 @@ namespace Retaguardia.Presentation
                 case "manual.scrap.yield": return "RENDIMIENTO DE RECUPERACIÓN";
                 case "manual.speed": return "CADENCIA MANUAL";
                 case "manual.press.yield": return "RENDIMIENTO DE PRENSA MANUAL";
+                case "manual.queue": return "COLA DE PUESTO MANUAL";
                 case "ind.speed": return "CADENCIA INDUSTRIAL";
                 case "ind.power.use": return "CONSUMO ELÉCTRICO";
                 case "ind.wear": return "DESGASTE DE MAQUINARIA";
@@ -66,6 +67,9 @@ namespace Retaguardia.Presentation
                 case "cal.nights": return "NOCHES RESISTIDAS";
                 case "prog.upgrades.bought": return "OBRAS COMPLETADAS";
                 case "prog.unlocks": return "AUTORIZACIONES CONCEDIDAS";
+                case "prod.boxes": return "CAJAS CERRADAS";
+                case "prod.rounds": return "CARTUCHOS FABRICADOS";
+                case "prod.cycles.manual": return "CICLOS MANUALES";
                 default: return key.ToUpperInvariant();
             }
         }

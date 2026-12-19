@@ -32,6 +32,27 @@ namespace Retaguardia.Core.Systems
             return service;
         }
 
+        /// <summary>
+        /// Publica un servicio ya registrado bajo otro tipo (normalmente un contrato de Core).
+        /// No duplica el servicio en <see cref="All"/>: no se guarda ni se resume dos veces.
+        /// </summary>
+        public TAlias Alias<TAlias>(TAlias service) where TAlias : class
+        {
+            Guard.NotNull(service, nameof(service));
+            if (!_ordered.Contains(service))
+            {
+                throw new InvalidOperationException("El alias " + typeof(TAlias).Name + " exige un servicio ya registrado.");
+            }
+
+            if (_services.ContainsKey(typeof(TAlias)))
+            {
+                throw new InvalidOperationException("Servicio ya registrado: " + typeof(TAlias).Name + ".");
+            }
+
+            _services.Add(typeof(TAlias), service);
+            return service;
+        }
+
         public T Get<T>() where T : class
         {
             object service;

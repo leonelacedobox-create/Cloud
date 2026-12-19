@@ -1,0 +1,69 @@
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Items;
+
+namespace Retaguardia.Data.Definitions
+{
+    /// <summary>Puesto o planta que ejecuta una receta.</summary>
+    public enum RecipeStation
+    {
+        /// <summary>Puesto manual de la base: lo opera la dotación por órdenes del jugador.</summary>
+        Manual = 0,
+
+        /// <summary>Líneas de prensa automáticas (0.0.11).</summary>
+        Press = 1,
+
+        /// <summary>Fundición de metales (0.0.12).</summary>
+        Foundry = 2,
+
+        /// <summary>Refinería química (0.0.12).</summary>
+        Refinery = 3,
+
+        /// <summary>Planta de explosivos (0.0.14).</summary>
+        Explosives = 4,
+
+        /// <summary>Embalaje y paletizado (0.0.19).</summary>
+        Packing = 5,
+
+        /// <summary>Taller de repuestos (0.0.23).</summary>
+        Workshop = 6,
+    }
+
+    /// <summary>
+    /// Transformación de artículos: consume <see cref="Inputs"/> al empezar el ciclo y entrega
+    /// <see cref="Outputs"/> al completarlo. Los ratios son exactos y se validan al cargar
+    /// (conservación de masa, cajas con la dotación exacta de su calibre).
+    /// </summary>
+    public sealed class RecipeDefinition : IDefinition
+    {
+        public string Id { get; internal set; }
+
+        public string Name { get; internal set; }
+
+        /// <summary>Agrupación para la interfaz: RECUPERACIÓN, ENSAMBLAJE, PRENSA, EMPAQUETADO...</summary>
+        public string Group { get; internal set; }
+
+        public RecipeStation Station { get; internal set; }
+
+        /// <summary>Duración base del ciclo en segundos de simulación (1 s = 1 min de campaña).</summary>
+        public double Seconds { get; internal set; }
+
+        public ItemBundle Inputs { get; internal set; }
+
+        public ItemBundle Outputs { get; internal set; }
+
+        /// <summary>Estadística que acelera el ciclo (porcentaje sobre la cadencia). Null = ninguna.</summary>
+        public string SpeedStat { get; internal set; }
+
+        /// <summary>Estadística que multiplica las salidas. Null = ninguna.</summary>
+        public string YieldStat { get; internal set; }
+
+        /// <summary>Autorización que habilita la receta. Null = disponible desde el inicio.</summary>
+        public string RequiredUnlock { get; internal set; }
+
+        public int Order { get; internal set; }
+
+        public string Description { get; internal set; }
+
+        public override string ToString() => Id;
+    }
+}

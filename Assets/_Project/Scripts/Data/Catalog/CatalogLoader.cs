@@ -18,8 +18,9 @@ namespace Retaguardia.Data.Catalog
         public const string Sectors = "sectors";
         public const string Upgrades = "upgrades";
         public const string Unlocks = "unlocks";
+        public const string Recipes = "recipes";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes };
     }
 
     /// <summary>
@@ -56,9 +57,11 @@ namespace Retaguardia.Data.Catalog
             var sectors = reader.ParseAll(CatalogDocuments.Sectors, true, ParseSector);
             var upgrades = reader.ParseAll(CatalogDocuments.Upgrades, true, o => ParseUpgrade(reader, o));
             var unlocks = reader.ParseAll(CatalogDocuments.Unlocks, true, o => ParseUnlock(reader, o));
+            var recipes = reader.ParseAll(CatalogDocuments.Recipes, true, o => ParseRecipe(reader, o));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
+            ValidateRecipes(reader, itemCatalog, calibers, unlocks, recipes);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -66,6 +69,7 @@ namespace Retaguardia.Data.Catalog
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             upgrades.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             unlocks.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            recipes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -74,6 +78,7 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<SectorDefinition>(sectors, "Sector"),
                 new DefinitionTable<UpgradeDefinition>(upgrades, "Mejora"),
                 new DefinitionTable<UnlockDefinition>(unlocks, "Autorización"),
+                new DefinitionTable<RecipeDefinition>(recipes, "Receta"),
                 source.Description);
         }
 
@@ -200,6 +205,84 @@ namespace Retaguardia.Data.Catalog
             if (def.BaseCost.IsEmpty) throw new JsonException(o.Path + ".cost: una mejora debe tener coste.");
             if (def.EffectsPerLevel.Count == 0) throw new JsonException(o.Path + ".effects: una mejora debe tener efectos.");
             return def;
+        }
+
+        private static RecipeDefinition ParseRecipe(CatalogReader r, JsonObject o)
+        {
+            var def = new RecipeDefinition
+            {
+                Id = CatalogReader.Id(o, "rec."),
+                Name = CatalogReader.Label(o, "name"),
+                Group = CatalogReader.Label(o, "group"),
+                Station = o.GetEnum<RecipeStation>("station"),
+                Seconds = CatalogReader.Number(o, "seconds", 0.5, 86400),
+                Inputs = r.Bundle(o, "inputs", true),
+                Outputs = r.Bundle(o, "outputs"),
+                SpeedStat = o.GetString("speedStat", null),
+                YieldStat = o.GetString("yieldStat", null),
+                RequiredUnlock = o.GetString("unlock", null),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (def.Outputs.IsEmpty) throw new JsonException(o.Path + ".outputs: una receta debe producir algo.");
+            if (def.SpeedStat != null && !StatKeys.IsKnown(def.SpeedStat)) throw new JsonException(o.Path + ".speedStat: estadística desconocida '" + def.SpeedStat + "'.");
+            if (def.YieldStat != null && !StatKeys.IsKnown(def.YieldStat)) throw new JsonException(o.Path + ".yieldStat: estadística desconocida '" + def.YieldStat + "'.");
+            return def;
+        }
+
+        /// <summary>
+        /// Ratios exactos: ninguna receta con entradas crea masa; una caja de calibre exige
+        /// exactamente su dotación de cartuchos; sin artículos repetidos; autorizaciones existentes.
+        /// </summary>
+        private static void ValidateRecipes(CatalogReader r, ItemCatalog items, List<CaliberDefinition> calibers,
+            List<UnlockDefinition> unlocks, List<RecipeDefinition> recipes)
+        {
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            foreach (RecipeDefinition rec in recipes)
+            {
+                string where = "recipes.json [" + rec.Id + "]: ";
+                if (rec.RequiredUnlock != null && !unlockIds.Contains(rec.RequiredUnlock)) r.Error(where + "autorización desconocida '" + rec.RequiredUnlock + "'.");
+                CheckDistinct(r, where + "entradas", rec.Inputs);
+                CheckDistinct(r, where + "salidas", rec.Outputs);
+                for (int i = 0; i < rec.Outputs.Count; i++)
+                {
+                    if (rec.Inputs.AmountOf(rec.Outputs[i].Item) > 0) r.Error(where + "el artículo '" + items.KeyOf(rec.Outputs[i].Item) + "' es entrada y salida a la vez.");
+                }
+
+                if (!rec.Inputs.IsEmpty)
+                {
+                    double inMass = rec.Inputs.TotalMassKg(items);
+                    double outMass = rec.Outputs.TotalMassKg(items);
+                    if (outMass > inMass * (1 + 1e-9) + 1e-12)
+                    {
+                        r.Error(where + "crea masa (" + outMass.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + " kg de salida con "
+                            + inMass.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) + " kg de entrada).");
+                    }
+                }
+
+                foreach (CaliberDefinition c in calibers)
+                {
+                    double boxes = rec.Outputs.AmountOf(c.BoxItem);
+                    if (boxes <= 0) continue;
+                    double rounds = rec.Inputs.AmountOf(c.RoundItem);
+                    if (Math.Abs(rounds - boxes * c.RoundsPerBox) > 1e-9)
+                    {
+                        r.Error(where + "una caja de " + c.ShortName + " lleva exactamente " + c.RoundsPerBox + " cartuchos; la receta usa " + rounds + " para " + boxes + " caja(s).");
+                    }
+                }
+            }
+        }
+
+        private static void CheckDistinct(CatalogReader r, string where, ItemBundle bundle)
+        {
+            for (int i = 0; i < bundle.Count; i++)
+            {
+                for (int j = i + 1; j < bundle.Count; j++)
+                {
+                    if (bundle[i].Item.Index == bundle[j].Item.Index) r.Error(where + ": artículo repetido.");
+                }
+            }
         }
 
         private static UnlockDefinition ParseUnlock(CatalogReader r, JsonObject o)

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Espejo de Assets/_Project/Scripts/Industry/Retaguardia.Industry.asmdef. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Retaguardia.Industry</AssemblyName>
+    <RootNamespace>Retaguardia.Industry</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProjectScripts)Industry/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Retaguardia.Core.csproj" />
+    <ProjectReference Include="../Data/Retaguardia.Data.csproj" />
+    <ProjectReference Include="../Economy/Retaguardia.Economy.csproj" />
+  </ItemGroup>
+</Project>

@@ -27,5 +27,6 @@
     <ProjectReference Include="../Progression/Retaguardia.Progression.csproj" />
     <ProjectReference Include="../SaveSystem/Retaguardia.SaveSystem.csproj" />
     <ProjectReference Include="../Presentation/Retaguardia.Presentation.csproj" />
+    <ProjectReference Include="../Industry/Retaguardia.Industry.csproj" />
   </ItemGroup>
 </Project>

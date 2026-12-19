@@ -20,7 +20,7 @@ namespace Retaguardia.Progression.Unlocks
     /// ejecutan el subsistema de autorizaciones cada segundo y las órdenes que dependen de
     /// una autorización antes de validarse.
     /// </summary>
-    public sealed class UnlockState : ISaveParticipant, IStateHashContributor
+    public sealed class UnlockState : ISaveParticipant, IStateHashContributor, IUnlockQuery
     {
         public const string Callsign = "ALTO MANDO";
 

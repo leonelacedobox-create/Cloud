@@ -10,6 +10,14 @@
       "description": "Mando de la base de suministro. Operativo desde el inicio."
     },
     {
+      "id": "unl.tab.industry",
+      "name": "PUESTOS DE PRODUCCIÓN",
+      "kind": "Feature",
+      "order": 1,
+      "message": "",
+      "description": "Sección INDUSTRIA: puestos manuales y, en fases posteriores, líneas automáticas."
+    },
+    {
       "id": "unl.storage.works",
       "name": "OBRAS DE ALMACENAMIENTO",
       "kind": "Upgrade",
@@ -50,6 +58,20 @@
       "order": 30,
       "message": "PRIMERA NOCHE RESISTIDA. TURNO DE GUARDIA NOCTURNA ESTABLECIDO EN BASE CENTRAL",
       "description": "Rotación de guardia y procedimientos nocturnos."
+    },
+    {
+      "id": "unl.press.rifle",
+      "name": "PRENSA DE CALIBRE DE FUSIL",
+      "kind": "Recipe",
+      "conditions": [
+        {
+          "counter": "prod.boxes",
+          "atLeast": 2
+        }
+      ],
+      "order": 40,
+      "message": "DOS CAJAS CERRADAS EN BASE. AUTORIZADA LA PRENSA MANUAL DE 5.56MM Y SU EMPAQUETADO",
+      "description": "Matriz y útiles para cartucho de fusil 5.56x45mm."
     }
   ]
 }

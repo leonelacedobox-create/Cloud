@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rec.manual.scrap",
+      "name": "RECOLECCIÓN DE CHATARRA",
+      "group": "RECUPERACIÓN",
+      "station": "Manual",
+      "seconds": 6,
+      "inputs": [],
+      "outputs": [
+        {
+          "item": "res.scrap",
+          "amount": 8
+        },
+        {
+          "item": "res.brass",
+          "amount": 0.25
+        }
+      ],
+      "speedStat": "manual.speed",
+      "yieldStat": "manual.scrap.yield",
+      "order": 10,
+      "description": "Una dotación recorre el perímetro con carretilla: chapa, perfiles y vainas servidas abandonadas."
+    },
+    {
+      "id": "rec.manual.crate",
+      "name": "ARMADO DE CAJAS VACÍAS",
+      "group": "ENSAMBLAJE",
+      "station": "Manual",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 20,
+      "description": "Corte, plegado y junta de estanqueidad. 2 kg de chapa por caja de 1,5 kg."
+    },
+    {
+      "id": "rec.manual.press.9mm",
+      "name": "PRENSA MANUAL 9MM",
+      "group": "PRENSA",
+      "station": "Manual",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 0.4
+        },
+        {
+          "item": "res.scrap",
+          "amount": 0.8
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.04
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.9mm",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "yieldStat": "manual.press.yield",
+      "order": 30,
+      "description": "Recarga de banco: vaina, núcleo de plomo recuperado y carga de pólvora. 100 cartuchos por ciclo."
+    },
+    {
+      "id": "rec.manual.press.556",
+      "name": "PRENSA MANUAL 5.56MM",
+      "group": "PRENSA",
+      "station": "Manual",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 0.6
+        },
+        {
+          "item": "res.scrap",
+          "amount": 0.45
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.16
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.556",
+          "amount": 100
+        }
+      ],
+      "speedStat": "manual.speed",
+      "yieldStat": "manual.press.yield",
+      "unlock": "unl.press.rifle",
+      "order": 40,
+      "description": "Matriz de calibre de fusil. Más pólvora por cartucho: vigilar el polvorín."
+    },
+    {
+      "id": "rec.manual.pack.9mm",
+      "name": "EMPAQUETADO 9MM",
+      "group": "EMPAQUETADO",
+      "station": "Manual",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "ammo.9mm",
+          "amount": 1000
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.9mm",
+          "amount": 1
+        }
+      ],
+      "speedStat": "manual.speed",
+      "order": 50,
+      "description": "1000 cartuchos en caja estanca, precintada y marcada. Unidad de envío al frente."
+    },
+    {
+      "id": "rec.manual.pack.556",
+      "name": "EMPAQUETADO 5.56MM",
+      "group": "EMPAQUETADO",
+      "station": "Manual",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "ammo.556",
+          "amount": 840
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.556",
+          "amount": 1
+        }
+      ],
+      "speedStat": "manual.speed",
+      "unlock": "unl.press.rifle",
+      "order": 60,
+      "description": "840 cartuchos en peines y caja estanca. Unidad de envío al frente."
+    }
+  ]
+}

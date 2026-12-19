@@ -24,11 +24,14 @@ namespace Retaguardia.Presentation
 
         public ArchiveModel Archive { get; } = new ArchiveModel();
 
+        public IndustryPanelModel Industry { get; } = new IndustryPanelModel();
+
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
         public void RefreshFast(GameManager game)
         {
             Clock.Refresh(game);
             Radio.Refresh(game.Log);
+            if (Tabs.Selected == CommandTab.Industry) Industry.Interpolate(game);
         }
 
         /// <summary>Refresco de baja frecuencia (≈10 Hz): barra de recursos, pestañas y la página activa.</summary>
@@ -43,6 +46,9 @@ namespace Retaguardia.Presentation
             {
                 case CommandTab.Command:
                     Command.Refresh(game);
+                    break;
+                case CommandTab.Industry:
+                    Industry.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);
