@@ -230,7 +230,20 @@ namespace Retaguardia.UI
                 () => { ConvoyModel.ClearManifest(Game); _nextSlow = 0f; },
                 () => { ConvoyModel.CyclePolicy(Game, _model.Convoys); _nextSlow = 0f; },
                 step => { ConvoyModel.StepEscorts(Game, _model.Convoys, step); _nextSlow = 0f; });
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys);
+            var depots = new DepotView(
+                _model.Depots,
+                _hints,
+                new DepotActions
+                {
+                    Build = row => { DepotModel.Build(Game, row); _nextSlow = 0f; },
+                    SupplyPallets = row => { DepotModel.SupplyPallets(Game, row); _nextSlow = 0f; },
+                    SupplyFuel = row => { DepotModel.SupplyFuel(Game, row); _nextSlow = 0f; },
+                    Station = (row, kind) => { DepotModel.Station(Game, row, kind); _nextSlow = 0f; },
+                    Withdraw = (row, kind) => { DepotModel.Withdraw(Game, row, kind); _nextSlow = 0f; },
+                    DispatchPallets = (row, outpost) => { DepotModel.DispatchPallets(Game, row, outpost); _nextSlow = 0f; },
+                    DispatchFuel = (row, outpost) => { DepotModel.DispatchFuel(Game, row, outpost); _nextSlow = 0f; },
+                });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");

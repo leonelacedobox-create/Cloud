@@ -274,9 +274,11 @@ namespace Retaguardia.Logistics.Convoys
         /// Compone un convoy de palés: hasta <paramref name="wanted"/> palés del muelle repartidos
         /// por turno entre los tipos con existencias, y los vehículos de carga general listos (de
         /// más a menos posiciones) que hagan falta. Si la flota lista no basta, lleva lo que quepa.
-        /// Devuelve los palés compuestos (0 sin carga o sin vehículos).
+        /// Devuelve los palés compuestos (0 sin carga o sin vehículos). Solo vehículos con su parque en
+        /// <paramref name="home"/> (Base Central con null; 0.0.32).
         /// </summary>
-        public static int ComposePallets(GameCatalog catalog, FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo)
+        public static int ComposePallets(GameCatalog catalog, FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo,
+            RouteNodeDefinition home = null)
         {
             serials.Clear();
             cargo.Clear();
@@ -285,7 +287,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (u.Ready && CarriesPacked(u.Definition)) candidates.Add(u);
+                if (u.Ready && u.StationedAt(home) && CarriesPacked(u.Definition)) candidates.Add(u);
             }
 
             candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
@@ -356,9 +358,10 @@ namespace Retaguardia.Logistics.Convoys
         /// el menor que lo lleve todo; si no, cisternas primero si hay carga líquida y luego los de
         /// carga general de más a menos posiciones, añadiendo hasta que todo cabe y retirando después
         /// los que sobran (empezando por el último). Devuelve el reparto con toda la flota candidata
-        /// si no cabe ni así (o null sin vehículos adecuados).
+        /// si no cabe ni así (o null sin vehículos adecuados). Solo vehículos con su parque en
+        /// <paramref name="home"/> (Base Central con null; 0.0.32).
         /// </summary>
-        public static LoadPlan ComposeManifest(GameCatalog catalog, FleetState fleet, IReadOnlyList<ConvoyLoad> cargo, List<FleetUnit> units)
+        public static LoadPlan ComposeManifest(GameCatalog catalog, FleetState fleet, IReadOnlyList<ConvoyLoad> cargo, List<FleetUnit> units, RouteNodeDefinition home = null)
         {
             units.Clear();
             if (catalog == null || fleet == null || cargo == null || cargo.Count == 0) return null;
@@ -373,7 +376,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (!u.Ready) continue;
+                if (!u.Ready || !u.StationedAt(home)) continue;
                 if (CarriesPacked(u.Definition) || (liquid && CarriesBulk(u.Definition))) candidates.Add(u);
             }
 
@@ -435,9 +438,11 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>
         /// Compone un convoy de cisternas listas para llevar hasta <paramref name="liters"/> litros
-        /// (limitados por las existencias y la capacidad de las cisternas). Devuelve los litros.
+        /// (limitados por las existencias y la capacidad de las cisternas). Devuelve los litros. Solo
+        /// cisternas con su parque en <paramref name="home"/> (Base Central con null; 0.0.32).
         /// </summary>
-        public static double ComposeFuel(FleetState fleet, double available, ItemId fuel, double liters, List<int> serials, List<ConvoyLoad> cargo)
+        public static double ComposeFuel(FleetState fleet, double available, ItemId fuel, double liters, List<int> serials, List<ConvoyLoad> cargo,
+            RouteNodeDefinition home = null)
         {
             serials.Clear();
             cargo.Clear();
@@ -447,7 +452,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < fleet.Units.Count && room < want; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (!u.Ready || u.Definition.Cargo != CargoRestriction.LiquidOnly) continue;
+                if (!u.Ready || !u.StationedAt(home) || u.Definition.Cargo != CargoRestriction.LiquidOnly) continue;
                 serials.Add(u.Serial);
                 room += u.Definition.PayloadKg;
             }

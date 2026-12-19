@@ -167,7 +167,7 @@ namespace Retaguardia.Logistics.Fleet
         {
             FleetUnit unit = state.Unit(Serial);
             if (unit == null) return FleetOrderResult.Invalid;
-            if (unit.Status != FleetUnitStatus.InBase) return FleetOrderResult.NotInBase;
+            if (unit.Status != FleetUnitStatus.InBase || unit.Stationed) return FleetOrderResult.NotInBase;
             ItemBundle salvage = FleetState.Salvage(unit);
             economy.Base.AddAll(salvage);
             string drained = string.Empty;

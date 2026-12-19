@@ -355,6 +355,23 @@
       "description": "Alta de vehículos de escolta: sin carga, con ametralladora y dotación de cajas de 7.62 mm. El centro de convoyes los agrega a los convoyes de riesgo según la política de escolta."
     },
     {
+      "id": "unl.depots",
+      "name": "DEPÓSITOS AVANZADOS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.convoys.dispatched",
+          "atLeast": 10
+        }
+      ],
+      "order": 87,
+      "message": "LA LONGITUD DE LAS LÍNEAS DE SUMINISTRO RETRASA LAS ENTREGAS AL FRENTE. AUTORIZADA LA HABILITACIÓN DE DEPÓSITOS AVANZADOS EN LOS NUDOS INTERMEDIOS DE LA RED VIARIA",
+      "description": "Obra de depósitos avanzados en los depósitos intermedios: transbordo de palés y gasóleo, vehículos destacados que reponen allí y convoyes cortos a los puestos avanzados."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

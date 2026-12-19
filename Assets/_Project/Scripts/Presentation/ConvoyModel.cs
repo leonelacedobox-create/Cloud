@@ -462,14 +462,28 @@ namespace Retaguardia.Presentation
 
         /// <summary>
         /// Probabilidad de algún contacto en lo que le queda al convoy: el resto del tramo y del
-        /// itinerario en marcha (más la vuelta por el itinerario del puesto si aún no ha regresado).
+        /// itinerario en marcha (más la vuelta por el itinerario del puesto si aún no ha regresado). Un
+        /// traslado no regresa; un convoy de depósito avanzado vuelve por el itinerario a su origen.
         /// </summary>
         private double RemainingRisk(ConvoyState state, RouteNetworkState network, Convoy c)
         {
-            int s = state.Catalog.Sectors.IndexOf(c.Sector.Id);
-            RoutePlan plan = s >= 0 && s < _plans.Length ? _plans[s] : null;
+            RoutePlan plan;
+            if (c.Relocate)
+            {
+                plan = null;
+            }
+            else if (c.Origin.Kind == RouteNodeKind.Base && c.Sector != null)
+            {
+                int s = state.Catalog.Sectors.IndexOf(c.Sector.Id);
+                plan = s >= 0 && s < _plans.Length ? _plans[s] : null;
+            }
+            else
+            {
+                plan = RoutePlanner.Plan(network, c.Target, c.Origin, c.SpeedKmh);
+            }
+
             double back = plan != null && plan.Reachable ? ConvoyHazards.PathRisk(network, plan.Legs) : 0;
-            if (c.Phase == ConvoyPhase.Loading) return ConvoyHazards.RoundTrip(back);
+            if (c.Phase == ConvoyPhase.Loading) return c.Relocate ? ConvoyHazards.PathRisk(network, c.Path) : ConvoyHazards.RoundTrip(back);
             if (c.Phase == ConvoyPhase.Unloading) return back;
             double clear = 1;
             if (c.Leg != null && c.Leg.Definition.DistanceKm > 0)
@@ -745,7 +759,7 @@ namespace Retaguardia.Presentation
                 Convoy c = state.Convoys[i];
                 ConvoyRow row = _convoys[i];
                 row.Number = c.Number;
-                row.Title = c.Label + " · " + c.Sector.Callsign;
+                row.Title = TitleOf(c);
                 row.Phase = c.Phase;
                 row.Halted = c.Halt != ConvoyHalt.None;
                 row.Towing = c.Towing;
@@ -771,17 +785,24 @@ namespace Retaguardia.Presentation
             }
         }
 
+        /// <summary>"CONVOY 3 · PN", "CONVOY 4 · DIE › ZI", "CONVOY 5 · TRASLADO A DIN" (0.0.32).</summary>
+        public static string TitleOf(Convoy c)
+        {
+            if (c.Relocate) return c.Label + " · " + (c.Target.Kind == RouteNodeKind.Base ? "REPLIEGUE A " : "TRASLADO A ") + c.Target.Callsign;
+            return c.Label + " · " + (c.Origin.Kind == RouteNodeKind.Base ? string.Empty : c.Origin.Callsign + " › ") + c.Target.Callsign;
+        }
+
         /// <summary>Texto de fase de un convoy con su llegada estimada o el motivo de la detención.</summary>
         public static string PhaseOf(RouteNetworkState network, Convoy c)
         {
             string eta = FleetSystem.Hours(ConvoySystem.EtaMinutes(network, c));
-            string to = c.Destination(network.Base).Callsign;
+            string to = c.Destination.Callsign;
             switch (c.Phase)
             {
                 case ConvoyPhase.Loading:
-                    return "CARGANDO EN EL MUELLE · SALIDA EN " + eta;
+                    return (c.Origin.Kind == RouteNodeKind.Base ? "CARGANDO EN EL MUELLE" : "CARGANDO EN " + c.Origin.Callsign) + " · SALIDA EN " + eta;
                 case ConvoyPhase.Unloading:
-                    return "DESCARGANDO EN " + c.Outpost.Callsign + " · " + eta;
+                    return (c.Relocate ? "RELEVO DE UNIDADES EN " : c.Transfer ? "TRANSBORDO EN " : "DESCARGANDO EN ") + c.Target.Callsign + " · " + eta;
             }
 
             string verb = c.Phase == ConvoyPhase.Return ? "REGRESO A " : "EN RUTA A ";
@@ -814,7 +835,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (u.Ready && !u.Definition.Airborne && u.Definition.Cargo == cargo) return true;
+                if (u.Ready && !u.Stationed && !u.Definition.Airborne && u.Definition.Cargo == cargo) return true;
             }
 
             return false;

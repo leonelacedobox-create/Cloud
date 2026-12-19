@@ -8,6 +8,7 @@ using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Routes;
@@ -28,6 +29,10 @@ namespace Retaguardia.Logistics.Convoys
     /// combustible y carga de vuelta los palés vacíos y lo que no cupo;</item>
     /// <item>de regreso en Base Central entrega la carga de vuelta y devuelve las unidades al parque para repostar.</item>
     /// <item>riesgo en ruta (0.0.30): emboscadas y averías mientras marcha (ver ConvoySystem.Hazards.cs).</item>
+    /// <item>depósitos avanzados (0.0.32): un convoy sale de Base Central o de un depósito avanzado y
+    /// regresa a su origen; hacia un depósito o Base Central almacena la carga sin desembalar
+    /// (transbordo) y el tronco recoge los palés vacíos del depósito; un convoy de traslado deja
+    /// sus unidades destacadas en el destino y no regresa.</item>
     /// </list>
     /// </summary>
     public sealed partial class ConvoySystem : SimulationSystemBase
@@ -39,6 +44,7 @@ namespace Retaguardia.Logistics.Convoys
         private RouteNetworkState _network;
         private EconomyState _economy;
         private DockState _dock;
+        private DepotState _depots;
         private int _networkRevision = -1;
         private readonly List<Convoy> _active = new List<Convoy>(ConvoyState.MaxConvoys);
 
@@ -59,6 +65,7 @@ namespace Retaguardia.Logistics.Convoys
             _network = Context.Services.Get<RouteNetworkState>();
             _economy = Context.Services.Get<EconomyState>();
             Context.Services.TryGet(out _dock);
+            Context.Services.TryGet(out _depots);
         }
 
         /// <summary>Despacho de convoyes disponible: red de rutas en servicio y dotación del parque recibida.</summary>
@@ -98,7 +105,14 @@ namespace Retaguardia.Logistics.Convoys
                     c.PhaseMinutes = Math.Max(0, c.PhaseMinutes - 1);
                     if (c.PhaseMinutes <= 1e-9)
                     {
-                        Deliver(c);
+                        if (c.Relocate)
+                        {
+                            Settle(c);
+                            break;
+                        }
+
+                        if (c.Transfer) Transfer(c);
+                        else Deliver(c);
                         Depart(c, ConvoyPhase.Return);
                     }
 
@@ -109,16 +123,16 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>Sale del muelle o del puesto hacia el destino de la fase por el itinerario vigente.</summary>
+        /// <summary>Sale del origen o del destino hacia el nodo de la fase por el itinerario vigente.</summary>
         private void Depart(Convoy c, ConvoyPhase phase)
         {
             c.Phase = phase;
             c.PhaseMinutes = 0;
-            c.At = phase == ConvoyPhase.Return ? c.Outpost : _network.Base;
+            c.At = phase == ConvoyPhase.Return ? c.Target : c.Origin;
             c.Leg = null;
             c.LegKm = 0;
             c.Path.Clear();
-            RouteNodeDefinition to = c.Destination(_network.Base);
+            RouteNodeDefinition to = c.Destination;
             RoutePlan plan = RoutePlanner.Plan(_network, c.At, to, c.SpeedKmh);
             _state.Touch();
             if (!plan.Reachable)
@@ -138,7 +152,7 @@ namespace Retaguardia.Logistics.Convoys
         private void Move(Convoy c, bool networkChanged, double fuelFactor)
         {
             if (Hold(c)) return;
-            RouteNodeDefinition destination = c.Destination(_network.Base);
+            RouteNodeDefinition destination = c.Destination;
             double budget = 1;
             int guard = 0;
             while (budget > 1e-9 && guard++ < 64)
@@ -280,8 +294,9 @@ namespace Retaguardia.Logistics.Convoys
             c.Arrived = _state.Minute;
             c.OutboundKm = c.Km;
             c.PhaseMinutes = c.HandlingMinutes;
-            Report(LogChannel.Logistics, Precedence.Routine, c.Label + " EN " + c.Outpost.Name + " (" + c.Sector.Callsign + ") TRAS "
-                + FleetSystem.Hours(_state.Minute - c.Dispatched) + " Y " + Km(c.Km) + " KM. DESCARGA EN " + FleetSystem.Hours(c.PhaseMinutes));
+            Report(LogChannel.Logistics, Precedence.Routine, c.Label + " EN " + PlaceName(c.Target) + " (" + c.Target.Callsign + ") TRAS "
+                + FleetSystem.Hours(_state.Minute - c.Dispatched) + " Y " + Km(c.Km) + " KM. " + (c.Relocate ? "RELEVO DE UNIDADES EN " : "DESCARGA EN ")
+                + FleetSystem.Hours(c.PhaseMinutes));
         }
 
         /// <summary>Descarga en el puesto: cajas despaletizadas y combustible al depósito; vuelven los palés vacíos y lo que no cupo.</summary>
@@ -371,7 +386,7 @@ namespace Retaguardia.Logistics.Convoys
             double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, (backMass + c.TareKg) / c.MassKg)) : 0;
             for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
             _state.Touch();
-            var sb = new StringBuilder(c.Label).Append(" DESCARGA EN ").Append(c.Outpost.Name).Append(": ");
+            var sb = new StringBuilder(c.Label).Append(" DESCARGA EN ").Append(c.Target.Name).Append(": ");
             bool any = false;
             if (palletBoxes > 0)
             {
@@ -408,10 +423,157 @@ namespace Retaguardia.Logistics.Convoys
             Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb.ToString());
         }
 
-        /// <summary>De regreso en Base Central: entrega la carga de vuelta, devuelve las unidades al parque y cierra el convoy.</summary>
+        /// <summary>
+        /// Transbordo (0.0.32): en un depósito avanzado o en Base Central la carga se almacena sin
+        /// desembalar (palés, cajas, repuestos y gasóleo) hasta la capacidad; lo que no cabe vuelve.
+        /// Un tronco de Base Central recoge en el depósito los palés vacíos para el muelle, hasta
+        /// <see cref="ConvoyState.FramesPerPosition"/> por posición de carga de sus vehículos.
+        /// </summary>
+        private void Transfer(Convoy c)
+        {
+            Stockpile stock = StockAt(c.Target);
+            GameCatalog catalog = _state.Catalog;
+            ItemCatalog items = catalog.Items;
+            c.Backload.Clear();
+            double pallets = 0;
+            double boxes = 0;
+            double liters = 0;
+            double parts = 0;
+            var stored = new StringBuilder();
+            var returned = new StringBuilder();
+            for (int i = 0; i < c.Cargo.Count; i++)
+            {
+                ConvoyLoad line = c.Cargo[i];
+                CargoDefinition packing = catalog.CargoOf(line.Item);
+                double put = 0;
+                if (stock != null)
+                {
+                    put = Math.Min(line.Amount, Math.Max(0, stock.Capacity(line.Item) - stock.Get(line.Item)));
+                    if (packing == null || packing.Discrete) put = Math.Floor(put + 1e-9);
+                    put = put > 0 ? stock.Add(line.Item, put) : 0;
+                }
+
+                if (put > 1e-9)
+                {
+                    ItemDefinition def = items[line.Item];
+                    if (def.Category == ItemCategory.Cargo) pallets += put;
+                    else if (packing != null && packing.Liquid) liters += put;
+                    else if (def.Category == ItemCategory.Supply) boxes += put;
+                    else if (def.Category == ItemCategory.Parts) parts += put;
+                    Append(stored, ConvoyPlanner.AmountText(catalog, line.Item, put));
+                }
+
+                if (line.Amount - put > 1e-6)
+                {
+                    AddLoad(c.Backload, line.Item, line.Amount - put);
+                    Append(returned, ConvoyPlanner.AmountText(catalog, line.Item, line.Amount - put));
+                }
+            }
+
+            c.DeliveredPallets = pallets;
+            c.DeliveredBoxes = boxes;
+            c.DeliveredFuel = liters;
+            c.DeliveredParts = parts;
+            double storedKg = Math.Max(0, MassOf(items, c.Cargo) - MassOf(items, c.Backload));
+            ForwardDepot depot = _depots != null ? _depots.At(c.Target) : null;
+            if (depot != null)
+            {
+                depot.ReceivedKg += storedKg;
+                depot.ConvoysIn++;
+                _depots.Touch();
+                if (storedKg > 0) Context.Counters.Add(LogisticsCounters.DepotReceivedKg, storedKg);
+            }
+
+            double frames = 0;
+            if (depot != null && stock != null && _dock != null && _dock.HasFrames && c.Origin.Kind == RouteNodeKind.Base)
+            {
+                int slots = 0;
+                for (int k = 0; k < c.Serials.Length; k++)
+                {
+                    FleetUnit unit = _fleet.Unit(c.Serials[k]);
+                    if (unit != null && ConvoyPlanner.CarriesPacked(unit.Definition)) slots += unit.Definition.CargoSlots;
+                }
+
+                frames = Math.Min(Math.Floor(slots * ConvoyState.FramesPerPosition), Math.Floor(stock.Get(_dock.EmptyPallet) + 1e-9));
+                if (frames > 0)
+                {
+                    frames = stock.Remove(_dock.EmptyPallet, frames);
+                    AddLoad(c.Backload, _dock.EmptyPallet, frames);
+                }
+            }
+
+            double ratio = c.MassKg > 1e-9 ? Math.Max(0, Math.Min(1, (MassOf(items, c.Backload) + c.TareKg) / c.MassKg)) : 0;
+            for (int k = 0; k < c.UnitLoadKg.Length; k++) c.UnitLoadKg[k] *= ratio;
+            _state.Touch();
+            var sb = new StringBuilder(c.Label).Append(" TRANSBORDA EN ").Append(PlaceName(c.Target)).Append(": ");
+            sb.Append(stored.Length > 0 ? stored.ToString() : "NADA ALMACENADO");
+            bool cans = c.TareKg > 1e-9;
+            if (frames > 0 || cans)
+            {
+                sb.Append(". CARGA DE VUELTA: ");
+                if (frames > 0) sb.Append(Count(frames)).Append(frames == 1 ? " PALÉ VACÍO" : " PALÉS VACÍOS");
+                if (cans) sb.Append(frames > 0 ? ", " : string.Empty).Append("BIDONES VACÍOS");
+            }
+
+            bool full = returned.Length > 0;
+            if (full) sb.Append(". DEPÓSITO LLENO, REGRESA SIN DESCARGAR: ").Append(returned);
+            Report(LogChannel.Logistics, full ? Precedence.Priority : Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>
+        /// Traslado (0.0.32): las unidades quedan con su parque en el destino (destacadas en el
+        /// depósito avanzado o replegadas en Base Central) y el convoy se cierra sin regresar.
+        /// </summary>
+        private void Settle(Convoy c)
+        {
+            bool withdraw = c.Target.Kind == RouteNodeKind.Base;
+            var units = new StringBuilder();
+            int moved = 0;
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = _fleet.Unit(c.Serials[k]);
+                if (unit == null) continue;
+                _fleet.Station(unit, c.Target);
+                _fleet.Release(unit, true);
+                Append(units, unit.Callsign);
+                moved++;
+            }
+
+            _state.Close(c);
+            Context.Counters.Increment(LogisticsCounters.ConvoysCompleted);
+            if (moved > 0) Context.Counters.Add(withdraw ? LogisticsCounters.UnitsWithdrawn : LogisticsCounters.UnitsStationed, moved);
+            var sb = new StringBuilder(c.Label).Append(" CUMPLE EL TRASLADO TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched)).Append(" Y ")
+                .Append(Km(c.Km)).Append(" KM: ").Append(units.Length > 0 ? units.ToString() : "SIN UNIDADES");
+            if (withdraw)
+            {
+                sb.Append(moved == 1 ? " REPLEGADO EN BASE CENTRAL" : " REPLEGADOS EN BASE CENTRAL");
+            }
+            else
+            {
+                ForwardDepot depot = _depots != null ? _depots.At(c.Target) : null;
+                sb.Append(moved == 1 ? " DESTACADO EN " : " DESTACADOS EN ").Append(PlaceName(c.Target)).Append(" (").Append(c.Target.Callsign).Append(')');
+                if (depot != null) sb.Append(". GUARNICIÓN ").Append(_fleet.StationedCount(c.Target)).Append('/').Append(depot.Definition.Garrison);
+            }
+
+            sb.Append(". REPOSTAN EN SU NUEVO PARQUE");
+            string incidents = IncidentsText(c);
+            if (incidents.Length > 0) sb.Append(". INCIDENCIAS EN RUTA: ").Append(incidents);
+            Report(LogChannel.Logistics, c.Ambushes > 0 || c.Breakdowns > 0 ? Precedence.Priority : Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>Existencias del nudo: Base Central o un depósito avanzado operativo (null otro).</summary>
+        private Stockpile StockAt(RouteNodeDefinition node)
+        {
+            if (_depots != null) return _depots.StockAt(node);
+            return node == null || node.Kind == RouteNodeKind.Base ? _economy.Base : null;
+        }
+
+        private string PlaceName(RouteNodeDefinition node) => _depots != null ? _depots.PlaceName(node) : node.Name;
+
+        /// <summary>De regreso en su origen: entrega la carga de vuelta, devuelve las unidades a su parque y cierra el convoy.</summary>
         private void Complete(Convoy c)
         {
-            Stockpile stock = _economy.Base;
+            Stockpile stock = StockAt(c.Origin) ?? _economy.Base;
             ItemCatalog items = _economy.Catalog;
             var lost = new StringBuilder();
             for (int i = 0; i < c.Backload.Count; i++)
@@ -433,18 +595,21 @@ namespace Retaguardia.Logistics.Convoys
 
             _state.Close(c);
             Context.Counters.Increment(LogisticsCounters.ConvoysCompleted);
-            var sb = new StringBuilder(c.Label).Append(" DE REGRESO EN BASE CENTRAL TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched))
-                .Append(": ").Append(Km(c.Km)).Append(" KM, ").Append(FleetSystem.L(c.Fuel)).Append(" L CONSUMIDOS. ENTREGADO EN ").Append(c.Sector.Callsign).Append(": ");
+            bool home = c.Origin.Kind == RouteNodeKind.Base;
+            var sb = new StringBuilder(c.Label).Append(" DE REGRESO EN ").Append(PlaceName(c.Origin)).Append(" TRAS ").Append(FleetSystem.Hours(_state.Minute - c.Dispatched))
+                .Append(": ").Append(Km(c.Km)).Append(" KM, ").Append(FleetSystem.L(c.Fuel)).Append(" L CONSUMIDOS. ").Append(c.Transfer ? "TRANSBORDADO EN " : "ENTREGADO EN ")
+                .Append(c.Target.Callsign).Append(": ");
             int parts0 = sb.Length;
-            if (c.DeliveredBoxes > 0) sb.Append(Count(c.DeliveredBoxes)).Append(" CAJAS");
+            if (c.DeliveredPallets > 0) sb.Append(Count(c.DeliveredPallets)).Append(c.DeliveredPallets == 1 ? " PALÉ" : " PALÉS");
+            if (c.DeliveredBoxes > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(Count(c.DeliveredBoxes)).Append(" CAJAS");
             if (c.DeliveredParts > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(Count(c.DeliveredParts)).Append(" LOTES DE REPUESTOS");
             if (c.DeliveredFuel > 0) sb.Append(sb.Length > parts0 ? ", " : string.Empty).Append(FleetSystem.L(c.DeliveredFuel)).Append(" L");
             if (sb.Length == parts0) sb.Append("NADA");
-            sb.Append(". UNIDADES AL PARQUE PARA REPOSTAJE");
+            sb.Append(home ? ". UNIDADES AL PARQUE PARA REPOSTAJE" : ". UNIDADES AL DEPÓSITO AVANZADO PARA REPOSTAJE");
             if (towed > 0) sb.Append(" (").Append(towed).Append(" A REMOLQUE)");
             string incidents = IncidentsText(c);
             if (incidents.Length > 0) sb.Append(". INCIDENCIAS EN RUTA: ").Append(incidents);
-            if (lost.Length > 0) sb.Append(". SIN ESPACIO EN BASE CENTRAL, PERDIDO: ").Append(lost);
+            if (lost.Length > 0) sb.Append(". SIN ESPACIO EN ").Append(home ? "BASE CENTRAL" : PlaceName(c.Origin)).Append(", PERDIDO: ").Append(lost);
             Report(LogChannel.Logistics, lost.Length > 0 || towed > 0 || c.LostKg > 1e-6 ? Precedence.Priority : Precedence.Routine, sb.ToString());
         }
 

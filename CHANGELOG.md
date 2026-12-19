@@ -1,5 +1,41 @@
 # Registro de cambios
 
+## 0.0.32: Depósitos avanzados y nodos de transbordo
+
+- **Tres depósitos avanzados** en los nudos de la red viaria, con la autorización DEPÓSITOS
+  AVANZADOS (tras 10 convoyes despachados):
+  - NORTE (DIN): sirve a PN y DF; guarnición 4, surtidor 15 L/min; 700 chatarra y 50 repuestos,
+    18 h de obra.
+  - ESTE (DIE): sirve a HC, DF y ZI; guarnición 6, surtidor 20 L/min; 24 h.
+  - SUR (DIS): sirve a AD y ZI; guarnición 4, surtidor 15 L/min; 20 h.
+  - Cada uno tiene existencias propias (hasta 72–96 palés por tipo y 6000–8000 L de gasóleo) y
+    da parte de radio al quedar operativo.
+- **Convoyes entre nudos**: un convoy sale de Base Central o de un depósito operativo y va a un
+  puesto avanzado o a un depósito.
+  - **Tronco de transbordo** (Base Central → depósito): la carga se almacena tal cual y, a la
+    vuelta, el tronco recoge los palés vacíos que el depósito ha acumulado.
+  - **Convoy corto** (depósito → puesto): sale solo con las existencias y los vehículos del
+    depósito y regresa a él con los palés vacíos.
+  - **Destacar y replegar**: traslado sin carga de una unidad lista a la guarnición del depósito
+    o de vuelta a Base Central, sin superar la guarnición.
+- **Guarnición destacada**: repostan con el surtidor y el gasóleo del depósito y las escoltas
+  remunicionan de sus cajas. Aviso PRIORITARIO de depósito sin gasóleo o sin munición, con parte
+  de reanudación. Parte de depósitos avanzados cada 6 h.
+- **Guardado**: obra, existencias, registro, parque de cada unidad y convoyes con origen y
+  destino. Las partidas anteriores cargan sus convoyes con origen Base Central.
+- **Contadores nuevos**: obras terminadas, gasóleo repostado, carga recibida y expedida, unidades
+  destacadas y replegadas.
+- **Interfaz**:
+  - Panel DEPÓSITOS AVANZADOS en LOGÍSTICA: obra con coste, plazo y barra; existencias,
+    guarnición y registro.
+  - Órdenes ABASTECER DESDE BC (PALÉS, CISTERNA), DESTACAR y REPLEGAR por clase (CARGA, CISTERNA,
+    ESCOLTA) y PALÉS / CISTERNA a cada puesto servido, con itinerario, riesgo y motivo de bloqueo.
+  - Los convoyes muestran su origen («CONVOY 12 · DIN › PN», TRASLADO A DIN) y el parque móvil la
+    unidad destacada («LISTO EN DIN»). Línea de depósitos en el tablero del puesto de mando.
+- **Verificado en flujo real**: con la misma semilla y la misma flota, los convoyes cortos desde
+  DIN llegan a PN y DF con 17.6 min de marcha media frente a 36.5 min del suministro directo, y
+  pierden 2.8 t en ruta frente a 4.7 t.
+
 ## 0.0.31: Escoltas armadas para convoyes
 
 - **Vehículo de escolta (ESC)** nuevo en el parque móvil: todoterreno armado sin carga, 80 km/h,

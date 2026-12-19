@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "dep.north",
+      "name": "DEPÓSITO AVANZADO NORTE",
+      "node": "node.depot_north",
+      "palletFactor": 3,
+      "supplyFactor": 2,
+      "fuelFactor": 15,
+      "partsFactor": 2,
+      "garrison": 4,
+      "pumpRate": 15,
+      "cost": [
+        { "item": "res.scrap", "amount": 700 },
+        { "item": "res.parts", "amount": 50 }
+      ],
+      "buildHours": 18,
+      "unlock": "unl.depots",
+      "order": 10,
+      "description": "Nudo de la nacional norte a 10 km de Base Central. Transbordo hacia el puente (PN, 8 km) y la playa de vías (DF, 16 km): el tronco va por autovía y los vehículos destacados hacen el último tramo."
+    },
+    {
+      "id": "dep.east",
+      "name": "DEPÓSITO AVANZADO ESTE",
+      "node": "node.depot_east",
+      "palletFactor": 4,
+      "supplyFactor": 2,
+      "fuelFactor": 20,
+      "partsFactor": 3,
+      "garrison": 6,
+      "pumpRate": 20,
+      "cost": [
+        { "item": "res.scrap", "amount": 900 },
+        { "item": "res.parts", "amount": 70 }
+      ],
+      "buildHours": 24,
+      "unlock": "unl.depots",
+      "order": 20,
+      "description": "Nudo de la A-3 a 15 km de Base Central. Sirve al hospital (HC, 17 km), a la playa de vías (DF, 17 km) y a la zona industrial (ZI, 26 km). La mayor guarnición del perímetro."
+    },
+    {
+      "id": "dep.south",
+      "name": "DEPÓSITO AVANZADO SUR",
+      "node": "node.depot_south",
+      "palletFactor": 3,
+      "supplyFactor": 2,
+      "fuelFactor": 15,
+      "partsFactor": 2,
+      "garrison": 4,
+      "pumpRate": 15,
+      "cost": [
+        { "item": "res.scrap", "amount": 700 },
+        { "item": "res.parts", "amount": 50 }
+      ],
+      "buildHours": 20,
+      "unlock": "unl.depots",
+      "order": 30,
+      "description": "Nudo de la nacional sur a 22 km de Base Central. Adelanta la intendencia hacia el aeródromo (AD, 33 km) y la zona industrial por la ronda sur (ZI, 38 km)."
+    }
+  ]
+}

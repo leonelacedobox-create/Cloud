@@ -3647,3 +3647,179 @@
 .fleet__unit-ammo-row--low .fleet__unit-ammo {
     color: var(--c-amber);
 }
+
+/* 0.0.32: depósitos avanzados */
+.depots {
+    margin-bottom: 10px;
+}
+
+.depots--alert {
+    border-color: var(--c-amber);
+}
+
+.depots__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.depots--alert .depots__status {
+    color: var(--c-amber);
+}
+
+.depots__line {
+    font-size: 11px;
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.depots__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.depots__summary {
+    font-size: 11px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-top: 4px;
+}
+
+.depots__depot {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.depots__depot--building {
+    border-color: var(--c-amber);
+}
+
+.depots__depot--operational {
+    border-color: var(--c-green);
+}
+
+.depots__depot--alert {
+    border-color: var(--c-red);
+}
+
+.depots__head,
+.depots__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.depots__name {
+    width: 250px;
+    flex-shrink: 0;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+}
+
+.depots__place {
+    width: 220px;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.depots__state {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.depots__depot--building .depots__state {
+    color: var(--c-amber);
+}
+
+.depots__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.depots__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.depots__depot--building .depots__fill {
+    background-color: var(--c-amber);
+}
+
+.depots__spec,
+.depots__cost,
+.depots__record {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.depots__cost {
+    flex-grow: 1;
+}
+
+.depots__record {
+    color: var(--c-dim);
+}
+
+.depots__label {
+    width: 150px;
+    flex-shrink: 0;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.depots__block {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-amber);
+}
+
+.depots__alert {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-red);
+    white-space: normal;
+}
+
+.depots__outpost {
+    padding: 2px 6px;
+    margin: 2px 0 2px 8px;
+    border-left-width: 1px;
+    border-color: var(--c-line);
+}
+
+.depots__outpost-name {
+    width: 220px;
+    flex-shrink: 0;
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.depots__outpost-route {
+    flex-grow: 1;
+    font-size: 10px;
+}
+
+.depots__outpost-risk,
+.depots__outpost-stock {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.depots__outpost-risk--high {
+    color: var(--c-amber);
+}
+
+.depots__button {
+    min-width: 80px;
+    margin-left: 4px;
+    font-size: 10px;
+}

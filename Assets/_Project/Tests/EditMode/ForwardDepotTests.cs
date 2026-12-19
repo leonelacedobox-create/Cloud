@@ -1,0 +1,568 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Persistence;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Logistics;
+using Retaguardia.Logistics.Convoys;
+using Retaguardia.Logistics.Depots;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Routes;
+using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Tests
+{
+    /// <summary>0.0.32: depósitos avanzados y nodos de transbordo (obra, tronco, guarnición destacada, convoyes cortos).</summary>
+    public sealed class ForwardDepotTests
+    {
+        private const string Plt = "plt.762";
+        private const string Box = "box.762";
+        private const string Pn = "sec.north_bridge";
+        private const string Din = "node.depot_north";
+
+        private GameManager _game;
+        private ConvoyState _convoys;
+        private FleetState _fleet;
+        private DepotState _depots;
+        private EconomyState _eco;
+        private GameCatalog _catalog;
+        private int _tps;
+
+        [SetUp]
+        public void SetUp() => Create(null);
+
+        private void Create(GameCatalog catalog)
+        {
+            _game = GameComposition.CreateGame(TestGames.Config(), null, catalog);
+            _game.Start();
+            _convoys = _game.Context.Services.Get<ConvoyState>();
+            _fleet = _game.Context.Services.Get<FleetState>();
+            _depots = _game.Context.Services.Get<DepotState>();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _catalog = _game.Context.Services.Get<GameCatalog>();
+            _tps = _game.Config.TicksPerSecond;
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private void Grant(string unlock) => _game.Context.Services.Get<UnlockState>().GrantSilently(unlock);
+
+        private void Form()
+        {
+            Grant(RouteNetworkState.Unlock);
+            Minutes(1);
+            Assert.IsTrue(_fleet.Issued);
+        }
+
+        private void Minutes(int minutes) => _game.Step((long)minutes * _tps);
+
+        private T Run<T>(T cmd) where T : Core.Commands.ISimCommand
+        {
+            _game.Enqueue(cmd);
+            _game.Step(1);
+            return cmd;
+        }
+
+        private ItemId Item(string key) => _eco.Catalog.Require(key);
+
+        private void SetStock(Stockpile stock, string key, double amount)
+        {
+            ItemId item = Item(key);
+            if (stock.Capacity(item) < amount) stock.SetCapacity(item, amount);
+            stock.SetAmount(item, amount);
+        }
+
+        private void SetStock(string key, double amount) => SetStock(_eco.Base, key, amount);
+
+        private ForwardDepot North => _depots.Find(Din);
+
+        private FleetUnit Unit(string callsign) => _fleet.Find(callsign);
+
+        private LogEntry Latest(string text) => _game.Log.FindLatestContaining(text);
+
+        private void Until(Func<bool> condition, int maxMinutes, string what)
+        {
+            for (int i = 0; i < maxMinutes; i++)
+            {
+                if (condition()) return;
+                Minutes(1);
+            }
+
+            Assert.IsTrue(condition(), what);
+        }
+
+        /// <summary>Red y parque constituidos, autorización de depósitos y obra de DIN terminada.</summary>
+        private ForwardDepot BuildNorth()
+        {
+            Form();
+            Grant(DepotState.Unlock);
+            SetStock(ItemKeys.Scrap, 700);
+            SetStock(ItemKeys.SpareParts, 50);
+            Assert.AreEqual(DepotOrderResult.Done, Run(new BuildDepotCommand("dep.north")).Result);
+            Until(() => North.Operational, 19 * 60, "Depósito avanzado norte operativo.");
+            return North;
+        }
+
+        /// <summary>Destaca la unidad en DIN y espera a que llegue.</summary>
+        private void Station(FleetUnit unit)
+        {
+            StationUnitCommand cmd = Run(new StationUnitCommand(Din, StationKind.Cargo, unit.Serial));
+            Assert.AreEqual(ConvoyOrderResult.Done, cmd.Result, cmd.Detail);
+            Until(() => unit.Stationed && unit.Status == FleetUnitStatus.InBase, 240, "Unidad destacada en DIN.");
+        }
+
+        private static InMemoryCatalogSource ProjectCopy() => new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+
+        private static InMemoryCatalogSource ChangeDepot(InMemoryCatalogSource src, string id, Action<JsonObject> change)
+        {
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Depots));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var o = (JsonObject)entries[i];
+                if (o.GetString("id") == id) change(o);
+            }
+
+            src.Set(CatalogDocuments.Depots, JsonWriter.Write(doc));
+            return src;
+        }
+
+        private static string Rejects(string id, Action<JsonObject> change)
+        {
+            var ex = Assert.Throws<CatalogException>(() => GameCatalog.Load(ChangeDepot(ProjectCopy(), id, change)));
+            return ex.Message;
+        }
+
+        [Test]
+        public void Catalog_ThreeDepotsOnDepotNodes_WithUnlockAndServedOutposts()
+        {
+            Assert.AreEqual(3, _catalog.Depots.Count);
+            Assert.IsTrue(_catalog.Depots.All(d => d.Node.Kind == RouteNodeKind.Depot && d.Unlock == DepotState.Unlock && !d.Cost.IsEmpty));
+            CollectionAssert.AreEqual(new[] { "DIN", "DIE", "DIS" }, _catalog.Depots.Select(d => d.Node.Callsign).ToArray());
+            Assert.AreEqual("PN, DF", DepotState.ServedText(_catalog, _catalog.Depots[0].Node));
+            Assert.AreEqual("HC, DF, ZI", DepotState.ServedText(_catalog, _catalog.Depots[1].Node));
+            Assert.AreEqual("AD, ZI", DepotState.ServedText(_catalog, _catalog.Depots[2].Node));
+            Assert.AreSame(_catalog.Depots[1], _catalog.DepotAt(_catalog.RouteNodes.Require("node.depot_east")));
+            Assert.IsTrue(_catalog.Unlocks.Contains(DepotState.Unlock));
+            StringAssert.Contains("3 DEPÓSITOS AVANZADOS", _catalog.Summary());
+
+            // Capacidad: palés y gasóleo por el factor del depósito; lo que no es carga de convoy, nada.
+            Stockpile stock = North.Stock;
+            Assert.AreEqual(24 * 3, stock.Capacity(Item(Plt)), 1e-9);
+            Assert.AreEqual(400 * 15, stock.Capacity(Item(ItemKeys.Fuel)), 1e-9);
+            Assert.AreEqual(60 * 2, stock.Capacity(Item(Box)), 1e-9);
+            Assert.AreEqual(0, stock.Capacity(Item(ItemKeys.Scrap)), 1e-9);
+            Assert.AreEqual(0, stock.Capacity(Item(ItemKeys.Crude)), 1e-9);
+        }
+
+        [Test]
+        public void Catalog_RejectsBadDepots()
+        {
+            StringAssert.Contains("tipo depósito", Rejects("dep.north", o => o.Set("node", "node.outpost_pn")));
+            StringAssert.Contains("ya tiene depósito avanzado", Rejects("dep.east", o => o.Set("node", Din)));
+            StringAssert.Contains("autorización desconocida", Rejects("dep.south", o => o.Set("unlock", "unl.nope")));
+            StringAssert.Contains("exige material", Rejects("dep.north", o => o.Set("cost", new JsonArray())));
+            StringAssert.Contains("gasóleo", Rejects("dep.north", o => o.Set("fuelFactor", 0)));
+        }
+
+        [Test]
+        public void Build_NeedsUnlockAndMaterial_TakesItsTime_AndGoesOperational()
+        {
+            Form();
+            Assert.AreEqual(DepotOrderResult.Locked, Run(new BuildDepotCommand("dep.north")).Result);
+            Grant(DepotState.Unlock);
+            SetStock(ItemKeys.Scrap, 600);
+            SetStock(ItemKeys.SpareParts, 50);
+            BuildDepotCommand poor = Run(new BuildDepotCommand("DIN"));
+            Assert.AreEqual(DepotOrderResult.NoMaterial, poor.Result);
+            StringAssert.Contains("FALTAN 100 CHATARRA", poor.Detail);
+            Assert.AreEqual(DepotOrderResult.Invalid, Run(new BuildDepotCommand("dep.nope")).Result);
+
+            SetStock(ItemKeys.Scrap, 750);
+            Assert.AreEqual(DepotOrderResult.Done, Run(new BuildDepotCommand(Din)).Result);
+            Assert.AreEqual(50, _eco.Base.Get(Item(ItemKeys.Scrap)), 1e-9);
+            Assert.AreEqual(0, _eco.Base.Get(Item(ItemKeys.SpareParts)), 1e-9);
+            Assert.AreEqual(DepotStatus.Building, North.Status);
+            Assert.AreEqual(DepotOrderResult.AlreadyBuilt, Run(new BuildDepotCommand("dep.north")).Result);
+            StringAssert.Contains("OBRA ORDENADA: DEPÓSITO AVANZADO NORTE EN DIN", Latest("OBRA ORDENADA").Message);
+
+            // Sin depósito operativo no salen ni llegan convoyes de depósito.
+            SetStock(Plt, 4);
+            Assert.AreEqual(ConvoyOrderResult.DepotNotReady, Run(new QuickConvoyCommand(Din, ConvoyKind.Pallets)).Result);
+            Assert.AreEqual(ConvoyOrderResult.DepotNotReady, Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din)).Result);
+
+            Minutes(9 * 60);
+            Assert.AreEqual(0.5, North.Progress, 0.02);
+            Until(() => North.Operational, 10 * 60, "Obra terminada.");
+            Assert.AreEqual(1, _depots.TotalBuilt);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.DepotsBuilt), 1e-9);
+            LogEntry done = Latest("OPERATIVO EN DIN");
+            Assert.AreEqual(Precedence.Priority, done.Precedence);
+            StringAssert.Contains("GUARNICIÓN 4 VEHÍCULOS", done.Message);
+            StringAssert.Contains("72 PALÉS POR TIPO, 6000 L DE GASÓLEO", done.Message);
+            StringAssert.Contains("SIRVE A PN, DF", done.Message);
+            Assert.AreEqual("DEPÓSITO AVANZADO NORTE", _depots.PlaceName(North.Node));
+        }
+
+        [Test]
+        public void Trunk_StoresPalletsAsIs_AndBringsEmptyFramesBack()
+        {
+            ForwardDepot din = BuildNorth();
+            SetStock(Plt, 12);
+            SetStock(din.Stock, ItemKeys.EmptyPallet, 30);
+            double framesAtBase = _eco.Base.Get(Item(ItemKeys.EmptyPallet));
+            QuickConvoyCommand trunk = Run(new QuickConvoyCommand(Din, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, trunk.Result, trunk.Detail);
+            Convoy c = _convoys.Find(trunk.Number);
+            Assert.AreEqual(_catalog.BaseNode, c.Origin);
+            Assert.AreEqual(din.Node, c.Target);
+            Assert.IsNull(c.Sector);
+            Assert.IsTrue(c.Transfer);
+            StringAssert.Contains("EN FORMACIÓN PARA DEPÓSITO AVANZADO NORTE (DIN)", Latest(c.Label + " EN FORMACIÓN").Message);
+            Assert.AreEqual(0, _eco.Base.Get(Item(Plt)), 1e-9);
+
+            Until(() => c.Phase == ConvoyPhase.Return, 180, "Tronco descargado en DIN.");
+            Assert.AreEqual(12, din.Stock.Get(Item(Plt)), 1e-9, "Los palés se almacenan sin despaletizar.");
+            Assert.AreEqual(0, din.Stock.Get(Item(Box)), 1e-9);
+            Assert.AreEqual(1, din.ConvoysIn);
+            Assert.AreEqual(12 * 288, din.ReceivedKg, 1e-6);
+            Assert.AreEqual(0, din.Stock.Get(Item(ItemKeys.EmptyPallet)), 1e-9, "El tronco recoge los palés vacíos.");
+            StringAssert.Contains("TRANSBORDA EN DEPÓSITO AVANZADO NORTE: 12 PALÉS 7.62MM. CARGA DE VUELTA: 30 PALÉS VACÍOS", Latest(c.Label + " TRANSBORDA").Message);
+            Assert.AreEqual(0, _convoys.TotalBoxes, 1e-9, "Un transbordo no cuenta como entrega en el frente.");
+
+            Until(() => _convoys.Find(c.Number) == null, 180, "Tronco de regreso.");
+            Assert.AreEqual(framesAtBase + 30, _eco.Base.Get(Item(ItemKeys.EmptyPallet)), 1e-9);
+            LogEntry back = Latest(c.Label + " DE REGRESO EN BASE CENTRAL");
+            StringAssert.Contains("TRANSBORDADO EN DIN: 12 PALÉS", back.Message);
+            StringAssert.Contains("UNIDADES AL PARQUE PARA REPOSTAJE", back.Message);
+            Assert.AreEqual(12 * 288, _game.Context.Counters.Get(LogisticsCounters.DepotReceivedKg), 1e-6);
+        }
+
+        [Test]
+        public void Station_MovesUnitToDepot_AndDepotConvoysUseOnlyItsGarrisonAndStock()
+        {
+            ForwardDepot din = BuildNorth();
+            FleetUnit tte = Unit("TTE-01");
+            StationUnitCommand order = Run(new StationUnitCommand(Din, StationKind.Cargo));
+            Assert.AreEqual(ConvoyOrderResult.Done, order.Result, order.Detail);
+            Assert.AreEqual(tte.Serial, order.Serial, "Destaca el vehículo de carga de más capacidad.");
+            Convoy move = _convoys.Find(order.Number);
+            Assert.IsTrue(move.Relocate);
+            Assert.AreEqual(0, move.Cargo.Count);
+            StringAssert.Contains("PARA DESTACAR EN DEPÓSITO AVANZADO NORTE (DIN): TTE-01 · SIN CARGA", Latest(move.Label + " EN FORMACIÓN").Message);
+            Until(() => _convoys.Find(move.Number) == null, 120, "Traslado cumplido.");
+            Assert.AreSame(din.Node, tte.Home);
+            Assert.AreEqual(FleetUnitStatus.InBase, tte.Status);
+            Assert.AreEqual(1, _fleet.StationedCount(din.Node));
+            StringAssert.Contains("TTE-01 DESTACADO EN DEPÓSITO AVANZADO NORTE (DIN). GUARNICIÓN 1/4", Latest(move.Label + " CUMPLE EL TRASLADO").Message);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.UnitsStationed), 1e-9);
+            Assert.AreEqual(FleetOrderResult.NotInBase, Run(new DecommissionVehicleCommand(tte.Serial)).Result, "No se da de baja fuera de Base Central.");
+
+            // Desde Base Central ya no se puede usar; desde DIN sí, con las existencias de DIN.
+            SetStock(Plt, 8);
+            DispatchConvoyCommand wrong = Run(new DispatchConvoyCommand(Pn, new[] { tte.Serial }, new[] { (Plt, 4.0) }));
+            Assert.AreEqual(ConvoyOrderResult.UnitNotReady, wrong.Result);
+            Assert.AreEqual("TTE-01 DESTACADO EN DIN", wrong.Detail);
+            Assert.AreEqual(ConvoyOrderResult.NoStock, Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din)).Result);
+            SetStock(din.Stock, Plt, 10);
+            Until(() => tte.Ready, 60, "TTE-01 repuesto en DIN.");
+            QuickConvoyCommand local = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din));
+            Assert.AreEqual(ConvoyOrderResult.Done, local.Result, local.Detail);
+            Convoy c = _convoys.Find(local.Number);
+            CollectionAssert.AreEqual(new[] { tte.Serial }, c.Serials, "Solo la guarnición de DIN.");
+            Assert.AreSame(din.Node, c.Origin);
+            Assert.AreEqual(8, _eco.Base.Get(Item(Plt)), 1e-9, "Base Central no aporta carga.");
+            Assert.AreEqual(0, din.Stock.Get(Item(Plt)), 1e-9);
+            Assert.AreEqual(1, din.ConvoysOut);
+            Assert.AreEqual(10 * 288, din.ShippedKg, 1e-6);
+            StringAssert.Contains("EN FORMACIÓN EN DIN PARA", Latest(c.Label + " EN FORMACIÓN").Message);
+            Assert.AreEqual("CONVOY " + c.Number + " · DIN › PN", Presentation.ConvoyModel.TitleOf(c));
+            Assert.AreEqual(8, c.Path.Sum(e => e.Definition.DistanceKm), 1e-9, "DIN–PN por el puente: 8 km.");
+
+            Until(() => c.Phase == ConvoyPhase.Return, 120, "Descarga en PN.");
+            Assert.AreEqual(240, _convoys.Depot(_catalog.Sectors.Require(Pn)).Get(Item(Box)), 1e-9, "En el puesto se despaletiza: 10 × 24 cajas.");
+            Until(() => _convoys.Find(c.Number) == null, 120, "Regreso a DIN.");
+            Assert.AreEqual(10, din.Stock.Get(Item(ItemKeys.EmptyPallet)), 1e-9, "Los palés vacíos vuelven al depósito de origen.");
+            StringAssert.Contains(c.Label + " DE REGRESO EN DEPÓSITO AVANZADO NORTE", Latest(c.Label + " DE REGRESO").Message);
+            StringAssert.Contains("UNIDADES AL DEPÓSITO AVANZADO PARA REPOSTAJE", Latest(c.Label + " DE REGRESO").Message);
+            Assert.AreSame(din.Node, tte.Home);
+
+            // Repliegue: vuelve a Base Central y deja de estar destacado.
+            Until(() => tte.Ready, 60, "TTE-01 repuesto en DIN.");
+            WithdrawUnitCommand withdraw = Run(new WithdrawUnitCommand(Din, StationKind.Cargo));
+            Assert.AreEqual(ConvoyOrderResult.Done, withdraw.Result, withdraw.Detail);
+            Until(() => !tte.Stationed && tte.Status == FleetUnitStatus.InBase, 120, "Replegado.");
+            StringAssert.Contains("TTE-01 REPLEGADO EN BASE CENTRAL", Latest("CUMPLE EL TRASLADO").Message);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.UnitsWithdrawn), 1e-9);
+        }
+
+        [Test]
+        public void Relocation_Rules_GarrisonNodesAndCargo()
+        {
+            GameCatalog small = GameCatalog.Load(ChangeDepot(ProjectCopy(), "dep.north", o => o.Set("garrison", 1)));
+            _game.Dispose();
+            Create(small);
+            ForwardDepot din = BuildNorth();
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new StationUnitCommand(Din, StationKind.Cargo)).Result);
+            StationUnitCommand full = Run(new StationUnitCommand(Din, StationKind.Cargo));
+            Assert.AreEqual(ConvoyOrderResult.GarrisonFull, full.Result, "El traslado en marcha ocupa su plaza.");
+            Assert.AreEqual("GUARNICIÓN 1/1 EN DIN", full.Detail);
+            Assert.AreEqual(ConvoyOrderResult.NoUnits, Run(new StationUnitCommand(Din, StationKind.Tanker)).Result);
+            Assert.AreEqual(ConvoyOrderResult.DepotNotReady, Run(new StationUnitCommand("dep.east", StationKind.Cargo)).Result);
+            FleetUnit lig = Unit("LIG-01");
+            Assert.AreEqual(ConvoyOrderResult.WrongNode, Run(new DispatchConvoyCommand(null, Pn, new[] { lig.Serial }, null, false, true)).Result, "No se destaca en un puesto.");
+            Assert.AreEqual(ConvoyOrderResult.WrongNode, Run(new DispatchConvoyCommand(Pn, Din, new[] { lig.Serial }, new[] { (Plt, 1.0) }, false, false)).Result, "No se sale de un puesto.");
+            Assert.AreEqual(ConvoyOrderResult.WrongNode, Run(new DispatchConvoyCommand(null, "node.base", new[] { lig.Serial }, new[] { (Plt, 1.0) }, false, false)).Result);
+            SetStock(Plt, 2);
+            DispatchConvoyCommand laden = Run(new DispatchConvoyCommand(null, "dep.north", new[] { lig.Serial }, new[] { (Plt, 1.0) }, false, true));
+            Assert.AreEqual(ConvoyOrderResult.Invalid, laden.Result);
+            Assert.AreEqual("EL TRASLADO DE UNIDADES VA SIN CARGA", laden.Detail);
+            Assert.AreEqual(din.Node, ConvoyNodes.Resolve(_catalog, "DIN", false));
+            Assert.AreEqual(_catalog.BaseNode, ConvoyNodes.Resolve(_catalog, null, true));
+        }
+
+        [Test]
+        public void Garrison_RefuelsFromDepotFuel_AndAlertsWhenDry()
+        {
+            ForwardDepot din = BuildNorth();
+            FleetUnit lig = Unit("LIG-01");
+            SetStock(din.Stock, ItemKeys.Fuel, 100);
+            Station(lig);
+            Until(() => lig.FuelDeficit <= 1e-9, 5, "Repostado al llegar.");
+            Assert.IsNull(Latest("SIN GASÓLEO PARA LA GUARNICIÓN").Message);
+            double baseFuel = _eco.Base.Get(Item(ItemKeys.Fuel));
+            double pumped = din.FuelPumped;
+            _fleet.Burn(lig, lig.Fuel - 10);
+            SetStock(din.Stock, ItemKeys.Fuel, 0);
+            Minutes(2);
+            Assert.AreEqual(10, lig.Fuel, 1e-9, "Sin gasóleo en el depósito no reposta.");
+            Assert.IsFalse(lig.Ready);
+            LogEntry dry = Latest("SIN GASÓLEO PARA LA GUARNICIÓN");
+            StringAssert.Contains("DEPÓSITO AVANZADO NORTE (DIN) SIN GASÓLEO PARA LA GUARNICIÓN: 1 VEHÍCULO CON DEPÓSITO INCOMPLETO, FALTAN 70 L", dry.Message);
+            Assert.IsTrue(din.DryAlerted);
+
+            SetStock(din.Stock, ItemKeys.Fuel, 500);
+            Minutes(1);
+            Assert.AreEqual(25, lig.Fuel, 1e-9, "Surtidor del depósito: 15 L/min.");
+            Assert.AreEqual(485, din.Stock.Get(Item(ItemKeys.Fuel)), 1e-9);
+            Assert.IsFalse(din.DryAlerted);
+            StringAssert.Contains("SE REANUDA EL REPOSTAJE DE LA GUARNICIÓN EN DEPÓSITO AVANZADO NORTE (DIN)", Latest("SE REANUDA EL REPOSTAJE DE LA GUARNICIÓN").Message);
+            Until(() => lig.FuelDeficit <= 1e-9, 10, "Depósito lleno.");
+            Assert.AreEqual(pumped + 70, din.FuelPumped, 1e-9);
+            Assert.AreEqual(baseFuel, _eco.Base.Get(Item(ItemKeys.Fuel)), 1e-9, "Base Central no reposta a la guarnición.");
+            Assert.AreEqual(pumped + 70, _game.Context.Counters.Get(LogisticsCounters.DepotFuel), 1e-9);
+        }
+
+        [Test]
+        public void StationedEscort_RearmsFromDepot_AndEscortsDepotConvoys()
+        {
+            ForwardDepot din = BuildNorth();
+            Grant("unl.fleet.escort");
+            SetStock(ItemKeys.Scrap, 700);
+            SetStock(ItemKeys.Brass, 60);
+            SetStock(ItemKeys.SpareParts, 30);
+            SetStock(Box, 4);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.escort")).Result);
+            Until(() => Unit("ESC-01") != null, 11 * 60, "Escolta de alta.");
+            FleetUnit esc = Unit("ESC-01");
+            Until(() => esc.Ready && esc.FuelDeficit <= 1e-9, 120, "Escolta lista con media dotación y el depósito lleno.");
+            Assert.AreEqual(4, esc.Ammo, 1e-9);
+            SetStock(din.Stock, Box, 0);
+            SetStock(din.Stock, ItemKeys.Fuel, 500);
+            StationUnitCommand move = Run(new StationUnitCommand(Din, StationKind.Escort));
+            Assert.AreEqual(ConvoyOrderResult.Done, move.Result, move.Detail);
+            Assert.AreEqual(esc.Serial, move.Serial);
+            Until(() => esc.Stationed && esc.Status == FleetUnitStatus.InBase, 120, "Escolta destacada.");
+            Station(Unit("TTE-01"));
+
+            // Rearme con cajas del depósito, no de Base Central.
+            double loaded = _fleet.AmmoLoaded;
+            Minutes(1);
+            Assert.AreEqual(4, esc.Ammo, 1e-9);
+            StringAssert.Contains("SIN MUNICIÓN PARA LAS ESCOLTAS DESTACADAS: FALTAN CAJAS 7.62MM PARA ESC-01 (4/8)", Latest("SIN MUNICIÓN PARA LAS ESCOLTAS").Message);
+            Assert.IsTrue(din.AmmoAlerted);
+            SetStock(Box, 50);
+            SetStock(din.Stock, Box, 10);
+            Until(() => esc.Ammo >= esc.Loadout, 10, "Dotación completa en DIN.");
+            Assert.AreEqual(6, din.Stock.Get(Item(Box)), 1e-9);
+            Assert.AreEqual(50, _eco.Base.Get(Item(Box)), 1e-9);
+            Assert.AreEqual(4, din.AmmoLoaded, 1e-9);
+            Assert.AreEqual(loaded + 4, _fleet.AmmoLoaded, 1e-9);
+            Assert.IsFalse(din.AmmoAlerted);
+            StringAssert.Contains("SE REANUDA EL REARME DE LAS ESCOLTAS EN DEPÓSITO AVANZADO NORTE (DIN)", Latest("SE REANUDA EL REARME").Message);
+
+            // La política Siempre toma la escolta del depósito de origen.
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Always, 1)).Result);
+            SetStock(din.Stock, Plt, 4);
+            Until(() => Unit("TTE-01").Ready && esc.Ready, 60, "Guarnición lista.");
+            QuickConvoyCommand local = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din));
+            Assert.AreEqual(ConvoyOrderResult.Done, local.Result, local.Detail);
+            Assert.AreEqual(1, local.AddedEscorts);
+            CollectionAssert.Contains(_convoys.Find(local.Number).Serials, esc.Serial);
+        }
+
+        [Test]
+        public void Model_ShowsWorksGarrisonOrdersAndBlocks_AndDrivesTheCommands()
+        {
+            var model = new DepotModel();
+            Form();
+            model.Refresh(_game);
+            Assert.IsFalse(model.Visible, "Sin autorización no hay panel.");
+            Assert.AreEqual(string.Empty, DepotModel.DashboardText(_game));
+
+            Grant(DepotState.Unlock);
+            SetStock(ItemKeys.Scrap, 0);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            Assert.AreEqual(3, model.Depots.Count);
+            DepotRow row = model.Depots[0];
+            Assert.AreEqual("dep.north", row.Id);
+            Assert.AreEqual(DepotStatus.Planned, row.Status);
+            StringAssert.StartsWith("PREVISTO", row.StatusText);
+            StringAssert.Contains("SIRVE A PN, DF", row.ServedText);
+            StringAssert.StartsWith("DESDE BASE CENTRAL: BC › DIN · 10 KM", row.RouteText);
+            Assert.IsFalse(row.CanBuild);
+            StringAssert.Contains("FALTAN 700 CHATARRA", row.BuildBlock);
+            StringAssert.Contains("DEPÓSITO NO OPERATIVO", row.StationBlock(StationKind.Cargo));
+            Assert.IsFalse(row.CanSupplyPallets);
+            Assert.AreEqual(2, row.Outposts.Count);
+            Assert.AreEqual(Pn, row.Outposts[0].SectorId);
+            StringAssert.StartsWith("DIN › PN · 8 KM", row.Outposts[0].RouteText);
+            StringAssert.Contains("DEPÓSITO NO OPERATIVO", row.Outposts[0].PalletBlock);
+            int structure = model.StructureRevision;
+
+            SetStock(ItemKeys.Scrap, 700);
+            SetStock(ItemKeys.SpareParts, 50);
+            model.Refresh(_game);
+            Assert.IsTrue(row.CanBuild, row.BuildBlock);
+            BuildDepotCommand build = DepotModel.Build(_game, row);
+            _game.Step(1);
+            Assert.AreEqual(DepotOrderResult.Done, build.Result);
+            Minutes(60);
+            model.Refresh(_game);
+            Assert.AreEqual(DepotStatus.Building, row.Status);
+            StringAssert.StartsWith("EN OBRA ", row.StatusText);
+            Assert.That(row.Progress, Is.GreaterThan(0).And.LessThan(1));
+            Assert.AreEqual("OBRA EN CURSO", row.BuildBlock);
+            StringAssert.Contains("OBRA EN DIN", DepotModel.DashboardText(_game));
+
+            Until(() => North.Operational, 19 * 60, "Depósito avanzado norte operativo.");
+            model.Refresh(_game);
+            Assert.AreEqual(structure, model.StructureRevision, "Las filas no cambian al terminar la obra.");
+            Assert.IsTrue(row.Operational);
+            StringAssert.StartsWith("OPERATIVO", row.StatusText);
+            StringAssert.StartsWith("EXISTENCIAS: ", row.StockText);
+            StringAssert.StartsWith("GUARNICIÓN 0/4: SIN VEHÍCULOS", row.GarrisonText);
+            Assert.IsTrue(row.CanStation(StationKind.Cargo), row.StationBlock(StationKind.Cargo));
+            Assert.AreEqual("SIN ESCOLTA LISTO EN BASE CENTRAL", row.StationBlock(StationKind.Escort));
+            Assert.AreEqual("SIN VEHÍCULO DE CARGA LISTO EN DIN", row.WithdrawBlock(StationKind.Cargo));
+            Assert.AreEqual("SIN PALÉS EN EL MUELLE", row.SupplyPalletsBlock);
+            Assert.AreEqual("SIN VEHÍCULOS DE CARGA LISTOS EN DIN", row.Outposts[0].PalletBlock);
+            StringAssert.Contains("1/3 OPERATIVO (DIN)", DepotModel.DashboardText(_game));
+
+            // Destaca el camión (la unidad de carga de más capacidad) y abastece el depósito por tronco.
+            StationUnitCommand station = DepotModel.Station(_game, row, StationKind.Cargo);
+            _game.Step(1);
+            Assert.AreEqual(ConvoyOrderResult.Done, station.Result, station.Detail);
+            Assert.AreEqual(Unit("TTE-01").Serial, station.Serial);
+            SetStock(Plt, 4);
+            model.Refresh(_game);
+            Assert.IsTrue(row.CanSupplyPallets, row.SupplyPalletsBlock);
+            StringAssert.Contains("1 EN TRASLADO", row.GarrisonText);
+            QuickConvoyCommand trunk = DepotModel.SupplyPallets(_game, row);
+            _game.Step(1);
+            Assert.AreEqual(ConvoyOrderResult.Done, trunk.Result, trunk.Detail);
+            Assert.IsTrue(_convoys.Find(trunk.Number).Transfer);
+
+            Until(() => Unit("TTE-01").Stationed && North.Stock.Get(Item(Plt)) >= 4, 240, "Camión destacado y palés transbordados en DIN.");
+            Minutes(1);
+            model.Refresh(_game);
+            StringAssert.Contains("1 TTE", row.GarrisonText);
+            Assert.AreEqual(Unit("TTE-01").TankLiters, row.KeepLiters, 1e-9, "Reserva: el depósito completo de la guarnición.");
+            Assert.IsTrue(row.Alert, "Guarnición sin gasóleo en el depósito.");
+            StringAssert.Contains("SIN GASÓLEO PARA LA GUARNICIÓN", row.AlertText);
+            Assert.IsTrue(DepotModel.DashboardAlert(_game));
+            StringAssert.Contains("DIN SIN GASÓLEO", DepotModel.DashboardText(_game));
+            Assert.IsTrue(row.CanWithdraw(StationKind.Cargo), row.WithdrawBlock(StationKind.Cargo));
+            Assert.IsTrue(row.Outposts[0].CanPallets, row.Outposts[0].PalletBlock);
+            StringAssert.Contains("SIN CISTERNAS LISTAS EN DIN", row.Outposts[0].FuelBlock);
+            StringAssert.StartsWith("DEPÓSITO DEL PUESTO: ", row.Outposts[0].StockText);
+            StringAssert.Contains("RIESGO DE CONTACTO", row.Outposts[0].RiskText);
+
+            QuickConvoyCommand local = DepotModel.DispatchPallets(_game, row, row.Outposts[0]);
+            _game.Step(1);
+            Assert.AreEqual(ConvoyOrderResult.Done, local.Result, local.Detail);
+            Convoy c = _convoys.Find(local.Number);
+            Assert.AreEqual(Din, c.Origin.Id);
+            CollectionAssert.AreEqual(new[] { Unit("TTE-01").Serial }, c.Serials);
+            model.Refresh(_game);
+            StringAssert.Contains("EXPEDIDO", row.RecordText);
+            StringAssert.Contains("1 VEHÍCULO DESTACADO", model.StatusText);
+            StringAssert.StartsWith("EN CAMPAÑA: 1 OBRA TERMINADA", model.SummaryText);
+        }
+
+        [Test]
+        public void SaveLoad_PreservesWorksStockGarrisonAndDepotConvoys()
+        {
+            ForwardDepot din = BuildNorth();
+            SetStock(ItemKeys.Scrap, 900);
+            SetStock(ItemKeys.SpareParts, 70);
+            Assert.AreEqual(DepotOrderResult.Done, Run(new BuildDepotCommand("dep.east")).Result);
+            Station(Unit("TTE-01"));
+            SetStock(din.Stock, Plt, 6);
+            SetStock(din.Stock, ItemKeys.Fuel, 900);
+            Until(() => Unit("TTE-01").Ready, 60, "TTE-01 listo en DIN.");
+            QuickConvoyCommand local = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets, 0, Din));
+            Assert.AreEqual(ConvoyOrderResult.Done, local.Result);
+            SetStock(Plt, 2);
+            QuickConvoyCommand trunk = Run(new QuickConvoyCommand(Din, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, trunk.Result, trunk.Detail);
+            CollectionAssert.AreEqual(new[] { Unit("LIG-01").Serial }, _convoys.Find(trunk.Number).Serials);
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new StationUnitCommand(Din, StationKind.Cargo, Unit("LIG-02").Serial)).Result);
+            Minutes(20);
+
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                DepotState depots = load.Game.Context.Services.Get<DepotState>();
+                ConvoyState convoys = load.Game.Context.Services.Get<ConvoyState>();
+                FleetState fleet = load.Game.Context.Services.Get<FleetState>();
+                Assert.AreEqual(DepotStatus.Operational, depots.Find(Din).Status);
+                Assert.AreEqual(DepotStatus.Building, depots.Find("dep.east").Status);
+                Assert.AreEqual(_depots.Find("dep.east").Remaining, depots.Find("dep.east").Remaining, 1e-9);
+                Assert.AreEqual(din.Stock.Get(Item(ItemKeys.Fuel)), depots.Find(Din).Stock.Get(Item(ItemKeys.Fuel)), 1e-9);
+                Assert.AreEqual(din.ShippedKg, depots.Find(Din).ShippedKg, 1e-9);
+                Assert.AreSame(depots.Find(Din).Node, fleet.Find("TTE-01").Home);
+                Assert.IsNull(fleet.Find("LIG-01").Home);
+                Convoy c = convoys.Find(local.Number);
+                Assert.AreEqual(Din, c.Origin.Id);
+                Assert.AreEqual("node.outpost_pn", c.Target.Id);
+                Convoy t = convoys.Find(trunk.Number);
+                Assert.IsTrue(t.Transfer);
+                Assert.IsTrue(convoys.Convoys.Any(x => x.Relocate && x.Target.Id == Din));
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+                Minutes(1);
+                load.Game.Step(_tps);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash(), "Misma evolución tras la carga.");
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+    }
+}

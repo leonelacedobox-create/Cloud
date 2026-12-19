@@ -32,7 +32,8 @@ namespace Retaguardia.Data
             DefinitionTable<MotorPoolDutyDefinition> motorPool = null,
             DefinitionTable<RouteNodeDefinition> routeNodes = null,
             DefinitionTable<RouteDefinition> routes = null,
-            DefinitionTable<CargoDefinition> cargo = null)
+            DefinitionTable<CargoDefinition> cargo = null,
+            DefinitionTable<DepotDefinition> depots = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -49,6 +50,7 @@ namespace Retaguardia.Data
             RouteNodes = routeNodes ?? DefinitionTable<RouteNodeDefinition>.Empty("Nodo de ruta");
             Routes = routes ?? DefinitionTable<RouteDefinition>.Empty("Ruta");
             Cargo = cargo ?? DefinitionTable<CargoDefinition>.Empty("Embalaje de carga");
+            Depots = depots ?? DefinitionTable<DepotDefinition>.Empty("Depósito avanzado");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -109,6 +111,21 @@ namespace Retaguardia.Data
 
         /// <summary>Embalajes de carga de convoy: posiciones, masa con tara y minutos por unidad (0.0.29).</summary>
         public DefinitionTable<CargoDefinition> Cargo { get; }
+
+        /// <summary>Depósitos avanzados que se pueden levantar en los depósitos intermedios (0.0.32).</summary>
+        public DefinitionTable<DepotDefinition> Depots { get; }
+
+        /// <summary>Depósito avanzado del nodo (null si el nodo no admite).</summary>
+        public DepotDefinition DepotAt(RouteNodeDefinition node)
+        {
+            if (node == null) return null;
+            foreach (DepotDefinition d in Depots)
+            {
+                if (d.Node == node) return d;
+            }
+
+            return null;
+        }
 
         /// <summary>Embalaje con que viaja el artículo en convoy (null: no se transporta).</summary>
         public CargoDefinition CargoOf(ItemId item)
@@ -187,7 +204,8 @@ namespace Retaguardia.Data
                 .Append(MotorPool.Count).Append(" SERVICIOS DE FLOTA, ")
                 .Append(RouteNodes.Count).Append(" NODOS DE RUTA, ")
                 .Append(Routes.Count).Append(" RUTAS, ")
-                .Append(Cargo.Count).Append(" EMBALAJES DE CARGA");
+                .Append(Cargo.Count).Append(" EMBALAJES DE CARGA, ")
+                .Append(Depots.Count).Append(" DEPÓSITOS AVANZADOS");
             return sb.ToString();
         }
     }

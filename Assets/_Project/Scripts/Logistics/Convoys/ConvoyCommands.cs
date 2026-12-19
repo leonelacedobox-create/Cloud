@@ -9,6 +9,7 @@ using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Routes;
@@ -60,6 +61,15 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Manifiesto sin líneas libres.</summary>
         ManifestFull = 14,
+
+        /// <summary>Origen o destino no admitido para la orden (0.0.32): salida desde un puesto, mismo nudo, traslado a un puesto.</summary>
+        WrongNode = 15,
+
+        /// <summary>El depósito avanzado de destino no tiene plazas de guarnición libres.</summary>
+        GarrisonFull = 16,
+
+        /// <summary>El depósito avanzado de origen o destino no está operativo.</summary>
+        DepotNotReady = 17,
     }
 
     /// <summary>Texto de mando de los resultados de las órdenes de convoy.</summary>
@@ -83,39 +93,64 @@ namespace Retaguardia.Logistics.Convoys
                 case ConvoyOrderResult.Done: return "CUMPLIDA";
                 case ConvoyOrderResult.NotCargo: return "ARTÍCULO NO TRANSPORTABLE EN CONVOY";
                 case ConvoyOrderResult.ManifestFull: return "MANIFIESTO COMPLETO";
+                case ConvoyOrderResult.WrongNode: return "ORIGEN O DESTINO NO ADMITIDO";
+                case ConvoyOrderResult.GarrisonFull: return "GUARNICIÓN COMPLETA";
+                case ConvoyOrderResult.DepotNotReady: return "DEPÓSITO AVANZADO NO OPERATIVO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
     }
 
     /// <summary>
-    /// Despacha un convoy de Base Central al puesto avanzado de un sector con las unidades y la
-    /// carga indicadas. Comprueba unidades listas, existencias, reparto de la carga, ruta
-    /// transitable y autonomía de ida y vuelta con margen; retira la carga del muelle o del
-    /// parque de combustibles y reserva las unidades. Con <see cref="AutoEscort"/> (0.0.31) añade
-    /// las escoltas que pida la política del centro según el riesgo del itinerario.
+    /// Despacha un convoy con las unidades y la carga indicadas desde Base Central o un depósito
+    /// avanzado operativo (0.0.32) a un puesto avanzado, a un depósito avanzado operativo
+    /// (transbordo) o a Base Central. Comprueba unidades listas con su parque en el origen,
+    /// existencias del origen, reparto de la carga, ruta transitable y autonomía de ida y vuelta
+    /// con margen (solo ida en un traslado); retira la carga y reserva las unidades. Con
+    /// <see cref="AutoEscort"/> (0.0.31) añade las escoltas del origen que pida la política del
+    /// centro según el riesgo del itinerario. Un traslado (<see cref="Relocate"/>) va sin carga a
+    /// un depósito avanzado con guarnición libre o a Base Central y deja allí sus unidades.
     /// </summary>
     public sealed class DispatchConvoyCommand : ISimCommand
     {
         private readonly int[] _serials;
         private readonly (string Item, double Amount)[] _cargo;
 
+        /// <summary>Convoy de Base Central al puesto avanzado del sector.</summary>
         public DispatchConvoyCommand(string sectorId, IReadOnlyList<int> serials, IReadOnlyList<(string Item, double Amount)> cargo, bool autoEscort = false)
+            : this(null, sectorId, serials, cargo, autoEscort, false)
+        {
+        }
+
+        /// <summary>
+        /// Convoy entre nudos: <paramref name="origin"/> vacío es Base Central; los nudos admiten
+        /// clave de nodo, de sector, de depósito avanzado o indicativo.
+        /// </summary>
+        public DispatchConvoyCommand(string origin, string target, IReadOnlyList<int> serials, IReadOnlyList<(string Item, double Amount)> cargo, bool autoEscort, bool relocate)
         {
             AutoEscort = autoEscort;
-            SectorId = sectorId;
+            Relocate = relocate;
+            Origin = origin;
+            SectorId = target;
             _serials = new int[serials != null ? serials.Count : 0];
             for (int i = 0; i < _serials.Length; i++) _serials[i] = serials[i];
             _cargo = new (string, double)[cargo != null ? cargo.Count : 0];
             for (int i = 0; i < _cargo.Length; i++) _cargo[i] = cargo[i];
         }
 
+        /// <summary>Destino: sector, nodo, depósito avanzado o indicativo.</summary>
         public string SectorId { get; }
+
+        /// <summary>Origen (vacío: Base Central).</summary>
+        public string Origin { get; }
 
         /// <summary>Aplica la política de escolta automática del centro de convoyes.</summary>
         public bool AutoEscort { get; }
 
-        public string Name => "DESPACHO DE CONVOY";
+        /// <summary>Traslado de unidades: quedan destacadas (o replegadas) en el destino.</summary>
+        public bool Relocate { get; }
+
+        public string Name => Relocate ? "TRASLADO DE UNIDADES" : "DESPACHO DE CONVOY";
 
         public ConvoyOrderResult Result { get; private set; }
 
@@ -128,7 +163,7 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Escoltas añadidas por la política automática.</summary>
         public int AddedEscorts { get; private set; }
 
-        /// <summary>Riesgo de contacto de ida y vuelta del itinerario en el despacho.</summary>
+        /// <summary>Riesgo de contacto del itinerario en el despacho (ida y vuelta; solo ida en un traslado).</summary>
         public double Risk { get; private set; }
 
         public void Execute(SimulationContext context, in TickContext tick)
@@ -149,10 +184,16 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             if (!ConvoySystem.IsUnlocked(context, fleet)) return ConvoyOrderResult.Locked;
-            SectorDefinition sector;
-            if (string.IsNullOrEmpty(SectorId) || !state.Catalog.Sectors.TryGet(SectorId, out sector)) return ConvoyOrderResult.Invalid;
-            RouteNodeDefinition outpost = state.Catalog.OutpostOf(sector);
-            if (outpost == null) return ConvoyOrderResult.Invalid;
+            DepotState depots;
+            context.Services.TryGet(out depots);
+            GameCatalog catalog = state.Catalog;
+            RouteNodeDefinition origin = ConvoyNodes.Resolve(catalog, Origin, true);
+            RouteNodeDefinition target = ConvoyNodes.Resolve(catalog, SectorId, false);
+            if (origin == null || target == null) return ConvoyOrderResult.Invalid;
+            if (origin == target || origin.Kind == RouteNodeKind.Outpost || (Relocate && target.Kind == RouteNodeKind.Outpost)) return ConvoyOrderResult.WrongNode;
+            if (!ConvoyNodes.Open(depots, origin) || !ConvoyNodes.Open(depots, target)) return ConvoyOrderResult.DepotNotReady;
+            Stockpile stock = ConvoyNodes.StockAt(depots, economy, origin);
+            if (stock == null) return ConvoyOrderResult.DepotNotReady;
             if (state.Convoys.Count >= ConvoyState.MaxConvoys) return ConvoyOrderResult.TooMany;
             if (_serials.Length == 0) return ConvoyOrderResult.NoUnits;
             var units = new List<FleetUnit>(_serials.Length);
@@ -162,6 +203,12 @@ namespace Retaguardia.Logistics.Convoys
                 if (u == null || units.Contains(u)) return ConvoyOrderResult.Invalid;
                 if (u.Definition.Airborne) return ConvoyOrderResult.Airborne;
                 if (!u.Ready) return ConvoyOrderResult.UnitNotReady;
+                if (!u.StationedAt(origin))
+                {
+                    Detail = u.Callsign + (u.Stationed ? " DESTACADO EN " + u.Home.Callsign : " EN BASE CENTRAL");
+                    return ConvoyOrderResult.UnitNotReady;
+                }
+
                 units.Add(u);
             }
 
@@ -174,7 +221,7 @@ namespace Retaguardia.Logistics.Convoys
                 double amount = _cargo[i].Amount;
                 if (double.IsNaN(amount) || double.IsInfinity(amount) || amount < 0) return ConvoyOrderResult.Invalid;
                 if (amount <= 0) continue;
-                if (state.Catalog.CargoOf(item) == null)
+                if (catalog.CargoOf(item) == null)
                 {
                     Detail = "SIN EMBALAJE DE CONVOY: " + items[item].Name;
                     return ConvoyOrderResult.NotCargo;
@@ -191,32 +238,58 @@ namespace Retaguardia.Logistics.Convoys
                 if (!merged) loads.Add(new ConvoyLoad(item, amount));
             }
 
-            if (loads.Count == 0) return ConvoyOrderResult.NoCargo;
-            Stockpile stock = economy.Base;
+            if (Relocate)
+            {
+                if (loads.Count > 0)
+                {
+                    Detail = "EL TRASLADO DE UNIDADES VA SIN CARGA";
+                    return ConvoyOrderResult.Invalid;
+                }
+
+                ForwardDepot garrison = depots != null ? depots.At(target) : null;
+                if (garrison != null)
+                {
+                    int incoming = ConvoyNodes.Incoming(state, target);
+                    int stationed = fleet.StationedCount(target);
+                    if (stationed + incoming + units.Count > garrison.Definition.Garrison)
+                    {
+                        Detail = "GUARNICIÓN " + (stationed + incoming) + "/" + garrison.Definition.Garrison + " EN " + target.Callsign;
+                        return ConvoyOrderResult.GarrisonFull;
+                    }
+                }
+            }
+            else if (loads.Count == 0)
+            {
+                return ConvoyOrderResult.NoCargo;
+            }
+
             for (int i = 0; i < loads.Count; i++)
             {
                 if (!stock.Has(loads[i].Item, loads[i].Amount)) return ConvoyOrderResult.NoStock;
             }
 
-            LoadPlan plan = ConvoyPlanner.Allocate(state.Catalog, units, loads);
+            LoadPlan plan = ConvoyPlanner.Allocate(catalog, units, loads);
             if (!plan.Fits)
             {
-                Detail = ConvoyPlanner.ShortfallText(state.Catalog, plan, loads);
+                Detail = ConvoyPlanner.ShortfallText(catalog, plan, loads);
                 return plan.Shortfall == CargoShortfall.NotCargo ? ConvoyOrderResult.NotCargo : plan.Shortfall == CargoShortfall.Fractional ? ConvoyOrderResult.Invalid : ConvoyOrderResult.NoLift;
             }
+
+            double legs = Relocate ? 1 : 2;
             double speed = double.PositiveInfinity;
             for (int i = 0; i < units.Count; i++) speed = Math.Min(speed, units[i].Definition.SpeedKmh);
-            RoutePlan route = RoutePlanner.Plan(network, network.Base, outpost, speed);
+            RoutePlan route = RoutePlanner.Plan(network, origin, target, speed);
             if (!route.Reachable) return ConvoyOrderResult.NoRoute;
-            double need = route.DistanceKm * 2 * ConvoyState.RangeMargin;
+            double need = route.DistanceKm * legs * ConvoyState.RangeMargin;
             for (int i = 0; i < units.Count; i++)
             {
                 if (units[i].RangeKm < need) return ConvoyOrderResult.NoRange;
             }
 
-            Risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(network, route.Legs));
+            double oneWay = ConvoyHazards.PathRisk(network, route.Legs);
+            Risk = Relocate ? oneWay : ConvoyHazards.RoundTrip(oneWay);
             string escortNote = null;
-            if (AutoEscort && (state.EscortPolicy == EscortPolicy.Always || (state.EscortPolicy == EscortPolicy.HighRisk && ConvoyHazards.HighRiskTrip(Risk))))
+            if (AutoEscort && !Relocate && (state.EscortPolicy == EscortPolicy.Always || (state.EscortPolicy == EscortPolicy.HighRisk && ConvoyHazards.HighRiskTrip(Risk))))
             {
                 int have = 0;
                 for (int i = 0; i < units.Count; i++)
@@ -227,7 +300,7 @@ namespace Retaguardia.Logistics.Convoys
                 int want = state.EscortsPerConvoy - have;
                 if (want > 0)
                 {
-                    List<FleetUnit> ready = ConvoyHazards.ReadyEscorts(fleet, need, Math.Max(0, context.Modifiers.Factor(StatKeys.EscortFirepower)));
+                    List<FleetUnit> ready = ConvoyHazards.ReadyEscorts(fleet, need, Math.Max(0, context.Modifiers.Factor(StatKeys.EscortFirepower)), origin);
                     var picked = new List<FleetUnit>();
                     for (int i = 0; i < ready.Count && picked.Count < want; i++)
                     {
@@ -239,8 +312,8 @@ namespace Retaguardia.Logistics.Convoys
                     if (picked.Count > 0 && slowest < speed - 1e-9)
                     {
                         // Una escolta más lenta marca la marcha: se replanea y se comprueba la autonomía.
-                        RoutePlan slow = RoutePlanner.Plan(network, network.Base, outpost, slowest);
-                        double slowNeed = slow.DistanceKm * 2 * ConvoyState.RangeMargin;
+                        RoutePlan slow = RoutePlanner.Plan(network, origin, target, slowest);
+                        double slowNeed = slow.DistanceKm * legs * ConvoyState.RangeMargin;
                         bool ok = slow.Reachable;
                         for (int i = 0; i < units.Count && ok; i++) ok = units[i].RangeKm >= slowNeed;
                         for (int i = 0; i < picked.Count && ok; i++) ok = picked[i].RangeKm >= slowNeed;
@@ -260,7 +333,7 @@ namespace Retaguardia.Logistics.Convoys
                     if (picked.Count < want)
                     {
                         escortNote = picked.Count == 0 && have == 0
-                            ? "SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA (RIESGO " + FleetSystem.Percent(Risk) + ")"
+                            ? "SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA EN " + origin.Callsign + " (RIESGO " + FleetSystem.Percent(Risk) + ")"
                             : "ESCOLTA INCOMPLETA: " + (have + picked.Count) + " DE " + state.EscortsPerConvoy + " (RIESGO " + FleetSystem.Percent(Risk) + ")";
                     }
                 }
@@ -269,7 +342,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < loads.Count; i++) stock.Remove(loads[i].Item, loads[i].Amount);
             var serials = new int[units.Count];
             for (int i = 0; i < units.Count; i++) serials[i] = units[i].Serial;
-            Convoy convoy = state.Open(sector, outpost, serials);
+            Convoy convoy = state.Open(origin, target, serials, Relocate);
             for (int i = 0; i < units.Count; i++)
             {
                 fleet.TryAssign(units[i], convoy.Label);
@@ -286,15 +359,84 @@ namespace Retaguardia.Logistics.Convoys
             convoy.HandlingMinutes = Math.Max(ConvoyState.MinHandlingMinutes, plan.HandlingMinutes);
             convoy.Phase = ConvoyPhase.Loading;
             convoy.PhaseMinutes = ConvoyState.FormMinutes + convoy.HandlingMinutes;
-            convoy.At = network.Base;
+            convoy.At = origin;
             for (int i = 0; i < route.Legs.Count; i++) convoy.Path.Add(route.Legs[i]);
             Number = convoy.Number;
             context.Counters.Increment(LogisticsCounters.ConvoysDispatched);
-            context.Log.Routine(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " EN FORMACIÓN PARA " + sector.Name + " (" + sector.Callsign + "): "
-                + ConvoySystem.UnitsText(fleet, convoy) + " · " + ConvoySystem.CargoText(state.Catalog, convoy) + " · SALIDA EN " + FleetSystem.Hours(convoy.PhaseMinutes)
+            ForwardDepot from = depots != null ? depots.At(origin) : null;
+            if (from != null)
+            {
+                double kg = Math.Max(0, plan.MassKg - plan.TareKg);
+                from.ShippedKg += kg;
+                from.ConvoysOut++;
+                depots.Touch();
+                if (kg > 0) context.Counters.Add(LogisticsCounters.DepotShippedKg, kg);
+            }
+
+            string place = target.Sector != null ? target.Sector.Name : depots != null ? depots.PlaceName(target) : target.Name;
+            string head = convoy.Label + " EN FORMACIÓN" + (origin.Kind == RouteNodeKind.Base ? string.Empty : " EN " + origin.Callsign)
+                + (Relocate ? (target.Kind == RouteNodeKind.Base ? " PARA REPLEGAR EN " : " PARA DESTACAR EN ") : " PARA ") + place + " (" + target.Callsign + "): ";
+            context.Log.Routine(LogChannel.Logistics, ConvoyState.Callsign, head + ConvoySystem.UnitsText(fleet, convoy) + " · "
+                + (Relocate ? "SIN CARGA" : ConvoySystem.CargoText(catalog, convoy)) + " · SALIDA EN " + FleetSystem.Hours(convoy.PhaseMinutes)
                 + " POR " + route.Path + ", " + route.DistanceKm.ToString("0", CultureInfo.InvariantCulture) + " KM" + ConvoySystem.EscortText(fleet, convoy));
-            if (escortNote != null) context.Log.Priority(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " A " + sector.Callsign + ": " + escortNote);
+            if (escortNote != null) context.Log.Priority(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " A " + target.Callsign + ": " + escortNote);
             return ConvoyOrderResult.Done;
+        }
+    }
+
+    /// <summary>Resolución de nudos de las órdenes de convoy (0.0.32).</summary>
+    public static class ConvoyNodes
+    {
+        /// <summary>
+        /// Nudo de una clave de nodo ("node.depot_north"), de sector ("sec.north_bridge"), de
+        /// depósito avanzado ("dep.north") o de un indicativo ("DIN"). Vacío: Base Central si
+        /// <paramref name="emptyIsBase"/>, null si no.
+        /// </summary>
+        public static RouteNodeDefinition Resolve(GameCatalog catalog, string key, bool emptyIsBase)
+        {
+            if (catalog == null) return null;
+            if (string.IsNullOrEmpty(key)) return emptyIsBase ? catalog.BaseNode : null;
+            RouteNodeDefinition node;
+            if (catalog.RouteNodes.TryGet(key, out node)) return node;
+            SectorDefinition sector;
+            if (catalog.Sectors.TryGet(key, out sector)) return catalog.OutpostOf(sector);
+            DepotDefinition depot;
+            if (catalog.Depots.TryGet(key, out depot)) return depot.Node;
+            foreach (RouteNodeDefinition n in catalog.RouteNodes)
+            {
+                if (n.Callsign == key) return n;
+            }
+
+            return null;
+        }
+
+        /// <summary>El nudo admite convoyes: Base Central, un puesto avanzado o un depósito avanzado operativo.</summary>
+        public static bool Open(DepotState depots, RouteNodeDefinition node)
+        {
+            if (node == null) return false;
+            if (node.Kind != RouteNodeKind.Depot) return true;
+            ForwardDepot depot = depots != null ? depots.At(node) : null;
+            return depot != null && depot.Operational;
+        }
+
+        /// <summary>Existencias del nudo de salida: Base Central o un depósito avanzado operativo.</summary>
+        public static Stockpile StockAt(DepotState depots, EconomyState economy, RouteNodeDefinition node)
+        {
+            if (depots != null) return depots.StockAt(node);
+            return node == null || node.Kind == RouteNodeKind.Base ? economy.Base : null;
+        }
+
+        /// <summary>Unidades en traslado hacia el nudo.</summary>
+        public static int Incoming(ConvoyState state, RouteNodeDefinition node)
+        {
+            int n = 0;
+            for (int i = 0; i < state.Convoys.Count; i++)
+            {
+                Convoy c = state.Convoys[i];
+                if (c.Relocate && c.Target == node) n += c.Serials.Length;
+            }
+
+            return n;
         }
     }
 
@@ -311,18 +453,25 @@ namespace Retaguardia.Logistics.Convoys
     /// <summary>
     /// Orden rápida de despacho: compone el convoy con la flota lista y las existencias del momento
     /// (palés del muelle repartidos por tipo hasta la carga fijada, o gasóleo hasta los litros por
-    /// cisterna sin bajar de la reserva indicada) y lo despacha al puesto avanzado del sector.
+    /// cisterna sin bajar de la reserva indicada) y lo despacha al puesto avanzado del sector. Desde
+    /// un depósito avanzado (0.0.32) compone con sus existencias y sus vehículos destacados; el
+    /// destino puede ser también un depósito avanzado (tronco de transbordo).
     /// </summary>
     public sealed class QuickConvoyCommand : ISimCommand
     {
-        public QuickConvoyCommand(string sectorId, ConvoyKind kind, double keepLiters = 0)
+        public QuickConvoyCommand(string sectorId, ConvoyKind kind, double keepLiters = 0, string origin = null)
         {
             SectorId = sectorId;
             Kind = kind;
             KeepLiters = keepLiters;
+            Origin = origin;
         }
 
+        /// <summary>Destino: sector, nodo, depósito avanzado o indicativo.</summary>
         public string SectorId { get; }
+
+        /// <summary>Origen (vacío: Base Central).</summary>
+        public string Origin { get; }
 
         public ConvoyKind Kind { get; }
 
@@ -355,9 +504,24 @@ namespace Retaguardia.Logistics.Convoys
                 return;
             }
 
+            DepotState depots;
+            context.Services.TryGet(out depots);
+            RouteNodeDefinition origin = ConvoyNodes.Resolve(state.Catalog, Origin, true);
+            if (origin == null)
+            {
+                Result = ConvoyOrderResult.Invalid;
+                return;
+            }
+
+            Stockpile stock = ConvoyNodes.StockAt(depots, economy, origin);
+            if (stock == null)
+            {
+                Result = origin.Kind == RouteNodeKind.Depot ? ConvoyOrderResult.DepotNotReady : ConvoyOrderResult.WrongNode;
+                return;
+            }
+
             var serials = new List<int>();
             var cargo = new List<ConvoyLoad>();
-            Stockpile stock = economy.Base;
             if (Kind == ConvoyKind.Fuel)
             {
                 if (!fleet.HasFuelItem)
@@ -366,14 +530,14 @@ namespace Retaguardia.Logistics.Convoys
                     return;
                 }
 
-                if (!AnyReady(fleet, CargoRestriction.LiquidOnly))
+                if (!AnyReady(fleet, CargoRestriction.LiquidOnly, origin))
                 {
                     Result = ConvoyOrderResult.NoUnits;
                     return;
                 }
 
                 double keep = double.IsNaN(KeepLiters) ? 0 : Math.Max(0, KeepLiters);
-                if (ConvoyPlanner.ComposeFuel(fleet, stock.Get(fleet.FuelItem) - keep, fleet.FuelItem, state.LitersPerTanker, serials, cargo) <= 0)
+                if (ConvoyPlanner.ComposeFuel(fleet, stock.Get(fleet.FuelItem) - keep, fleet.FuelItem, state.LitersPerTanker, serials, cargo, origin) <= 0)
                 {
                     Result = ConvoyOrderResult.NoStock;
                     return;
@@ -381,7 +545,7 @@ namespace Retaguardia.Logistics.Convoys
             }
             else
             {
-                if (!AnyReady(fleet, CargoRestriction.General))
+                if (!AnyReady(fleet, CargoRestriction.General, origin))
                 {
                     Result = ConvoyOrderResult.NoUnits;
                     return;
@@ -389,7 +553,7 @@ namespace Retaguardia.Logistics.Convoys
 
                 DockState dock;
                 context.Services.TryGet(out dock);
-                if (ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, serials, cargo) <= 0)
+                if (ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, serials, cargo, origin) <= 0)
                 {
                     Result = ConvoyOrderResult.NoStock;
                     return;
@@ -398,19 +562,23 @@ namespace Retaguardia.Logistics.Convoys
 
             var lines = new (string, double)[cargo.Count];
             for (int i = 0; i < cargo.Count; i++) lines[i] = (economy.Catalog.KeyOf(cargo[i].Item), cargo[i].Amount);
-            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines, true);
+            var dispatch = new DispatchConvoyCommand(Origin, SectorId, serials, lines, true, false);
             dispatch.Execute(context, tick);
             Result = dispatch.Result;
             Number = dispatch.Number;
             AddedEscorts = dispatch.AddedEscorts;
+            Detail = dispatch.Detail;
         }
 
-        private static bool AnyReady(FleetState fleet, CargoRestriction cargo)
+        /// <summary>Motivo detallado del rechazo del despacho.</summary>
+        public string Detail { get; private set; } = string.Empty;
+
+        private static bool AnyReady(FleetState fleet, CargoRestriction cargo, RouteNodeDefinition home)
         {
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (u.Ready && !u.Definition.Airborne && u.Definition.Cargo == cargo) return true;
+                if (u.Ready && u.StationedAt(home) && !u.Definition.Airborne && u.Definition.Cargo == cargo) return true;
             }
 
             return false;
@@ -539,16 +707,22 @@ namespace Retaguardia.Logistics.Convoys
     /// <summary>
     /// Despacha el manifiesto de carga al puesto avanzado de un sector: exige existencias de todas
     /// las líneas, compone los vehículos listos que hagan falta (cisternas para el líquido y de
-    /// carga general de más a menos posiciones, sin sobrantes) y despacha el convoy.
+    /// carga general de más a menos posiciones, sin sobrantes) y despacha el convoy. Desde un
+    /// depósito avanzado (0.0.32) con sus existencias y sus vehículos destacados.
     /// </summary>
     public sealed class ManifestConvoyCommand : ISimCommand
     {
-        public ManifestConvoyCommand(string sectorId)
+        public ManifestConvoyCommand(string sectorId, string origin = null)
         {
             SectorId = sectorId;
+            Origin = origin;
         }
 
+        /// <summary>Destino: sector, nodo, depósito avanzado o indicativo.</summary>
         public string SectorId { get; }
+
+        /// <summary>Origen (vacío: Base Central).</summary>
+        public string Origin { get; }
 
         public string Name => "DESPACHO DE MANIFIESTO";
 
@@ -584,7 +758,16 @@ namespace Retaguardia.Logistics.Convoys
                 return;
             }
 
-            Stockpile stock = economy.Base;
+            DepotState depots;
+            context.Services.TryGet(out depots);
+            RouteNodeDefinition origin = ConvoyNodes.Resolve(state.Catalog, Origin, true);
+            Stockpile stock = origin != null ? ConvoyNodes.StockAt(depots, economy, origin) : null;
+            if (stock == null)
+            {
+                Result = origin == null ? ConvoyOrderResult.Invalid : origin.Kind == RouteNodeKind.Depot ? ConvoyOrderResult.DepotNotReady : ConvoyOrderResult.WrongNode;
+                return;
+            }
+
             for (int i = 0; i < state.Manifest.Count; i++)
             {
                 if (stock.Has(state.Manifest[i].Item, state.Manifest[i].Amount)) continue;
@@ -594,7 +777,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             var units = new List<FleetUnit>();
-            LoadPlan plan = ConvoyPlanner.ComposeManifest(state.Catalog, fleet, state.Manifest, units);
+            LoadPlan plan = ConvoyPlanner.ComposeManifest(state.Catalog, fleet, state.Manifest, units, origin);
             if (plan == null)
             {
                 Result = ConvoyOrderResult.NoUnits;
@@ -612,7 +795,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < units.Count; i++) serials[i] = units[i].Serial;
             var lines = new (string, double)[state.Manifest.Count];
             for (int i = 0; i < lines.Length; i++) lines[i] = (economy.Catalog.KeyOf(state.Manifest[i].Item), state.Manifest[i].Amount);
-            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines, true);
+            var dispatch = new DispatchConvoyCommand(Origin, SectorId, serials, lines, true, false);
             dispatch.Execute(context, tick);
             Result = dispatch.Result;
             Number = dispatch.Number;

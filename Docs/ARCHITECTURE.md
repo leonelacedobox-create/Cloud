@@ -135,6 +135,11 @@ Reglas:
   potencia frente a la intensidad del ataque (rechazado sin pérdida, contenido con pérdida
   escalada); política de escolta automática guardada en `ConvoyState` que agrega escoltas a las
   órdenes rápidas y por manifiesto según el riesgo de ida y vuelta.
+- Depósitos avanzados (0.0.32): `DepotState`/`DepotSystem` con ubicación económica propia por
+  depósito, obra con plazo, surtidor y rearme de la guarnición destacada. Los convoyes van entre
+  nudos (origen Base Central o depósito; destino puesto o depósito): tronco de transbordo que
+  almacena la carga tal cual y recoge los palés vacíos, convoy corto con las existencias y la
+  guarnición del depósito y traslado de unidades sin carga que cambia su parque.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -249,7 +254,9 @@ Reglas:
   vehículo; 0.0.30: riesgo de contacto de ida y vuelta por itinerario y fase, escolta lista,
   riesgo restante e incidencias por convoy y resumen de emboscadas, averías y pérdidas; 0.0.31:
   política de escolta, escoltas listas con su dotación, cobertura por puesto y balance de
-  combates; `FleetModel` añade la dotación de munición por unidad),
+  combates; `FleetModel` añade la dotación de munición por unidad), `DepotModel` (0.0.32: obra,
+  existencias, guarnición y registro por depósito, abastecimiento, destacamento y repliegue con su
+  motivo de bloqueo y convoyes cortos a los puestos servidos),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

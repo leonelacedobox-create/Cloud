@@ -62,6 +62,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   carga en los de carga `None`, rol `Escort` si y solo si es de escolta sin carga, y ninguna
   aeronave con armamento de escolta. Nueva estadística `StatKeys.EscortFirepower`
   (`log.escort.fire`, POTENCIA DE FUEGO DE ESCOLTA) y autorización `unl.fleet.escort`.
+- Desde 0.0.32 `depots.json` (`DepotDefinition`, prefijo `dep.`) define los depósitos
+  avanzados: nudo (`node`, de tipo depósito y con un solo depósito), factores de capacidad
+  (`palletFactor`, `supplyFactor`, `fuelFactor`, `partsFactor`), guarnición, surtidor, material
+  (`cost`), plazo (`buildHours`), autorización y orden. El cargador exige material, capacidad de
+  gasóleo y de palés o cajas y una autorización conocida. `GameCatalog.DepotAt(nudo)` y la
+  autorización `unl.depots`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

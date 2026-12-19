@@ -27,8 +27,9 @@ namespace Retaguardia.Data.Catalog
         public const string RouteNodes = "routenodes";
         public const string Routes = "routes";
         public const string Cargo = "cargo";
+        public const string Depots = "depots";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots };
     }
 
     /// <summary>
@@ -74,6 +75,7 @@ namespace Retaguardia.Data.Catalog
             var nodes = reader.ParseAll(CatalogDocuments.RouteNodes, true, o => ParseRouteNode(o, sectors));
             var routes = reader.ParseAll(CatalogDocuments.Routes, true, o => ParseRoute(o, nodes));
             var cargo = reader.ParseAll(CatalogDocuments.Cargo, true, o => ParseCargo(reader, o));
+            var depots = reader.ParseAll(CatalogDocuments.Depots, true, o => ParseDepot(reader, o, nodes));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -86,6 +88,7 @@ namespace Retaguardia.Data.Catalog
             ValidateFleet(reader, unlocks, vehicles);
             RouteCatalogValidator.Validate(reader, sectors, nodes, routes);
             ValidateCargo(reader, itemCatalog, cargo);
+            ValidateDepots(reader, unlocks, depots);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -102,6 +105,7 @@ namespace Retaguardia.Data.Catalog
             nodes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             routes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             cargo.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            depots.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
 
@@ -121,7 +125,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<MotorPoolDutyDefinition>(duties, "Servicio de flota"),
                 new DefinitionTable<RouteNodeDefinition>(nodes, "Nodo de ruta"),
                 new DefinitionTable<RouteDefinition>(routes, "Ruta"),
-                new DefinitionTable<CargoDefinition>(cargo, "Embalaje de carga"));
+                new DefinitionTable<CargoDefinition>(cargo, "Embalaje de carga"),
+                new DefinitionTable<DepotDefinition>(depots, "Depósito avanzado"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -218,6 +223,51 @@ namespace Retaguardia.Data.Catalog
             }
 
             return def;
+        }
+
+        private static DepotDefinition ParseDepot(CatalogReader r, JsonObject o, List<RouteNodeDefinition> nodes)
+        {
+            string nodeId = o.GetString("node");
+            RouteNodeDefinition node = nodes.Find(n => n.Id == nodeId);
+            if (node == null) throw new JsonException(o.Path + ".node: nodo desconocido '" + nodeId + "'.");
+            if (node.Kind != RouteNodeKind.Depot) throw new JsonException(o.Path + ".node: un depósito avanzado se levanta en un nodo de tipo depósito ('" + nodeId + "' es " + node.Kind + ").");
+            return new DepotDefinition
+            {
+                Id = CatalogReader.Id(o, "dep."),
+                Name = CatalogReader.Label(o, "name"),
+                Node = node,
+                PalletFactor = CatalogReader.Number(o, "palletFactor", 0, 100),
+                SupplyFactor = CatalogReader.Number(o, "supplyFactor", 0, 100),
+                FuelFactor = CatalogReader.Number(o, "fuelFactor", 0, 100),
+                PartsFactor = CatalogReader.Number(o, "partsFactor", 0, 100),
+                Garrison = CatalogReader.Integer(o, "garrison", 1, 24),
+                PumpRate = CatalogReader.Number(o, "pumpRate", 1, 1000),
+                Cost = r.Bundle(o, "cost"),
+                BuildHours = CatalogReader.Number(o, "buildHours", 0.5, 1000),
+                Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        /// <summary>
+        /// Depósitos avanzados: uno por nodo, autorización existente, guardan gasóleo y algo de
+        /// carga de convoy (palés o cajas) y la obra cuesta material.
+        /// </summary>
+        private static void ValidateDepots(CatalogReader r, List<UnlockDefinition> unlocks, List<DepotDefinition> depots)
+        {
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            var nodes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DepotDefinition d in depots)
+            {
+                string where = "depots.json [" + d.Id + "]: ";
+                if (!nodes.Add(d.Node.Id)) r.Error(where + "el nodo '" + d.Node.Id + "' ya tiene depósito avanzado.");
+                if (d.Unlock.Length > 0 && !unlockIds.Contains(d.Unlock)) r.Error(where + "autorización desconocida '" + d.Unlock + "'.");
+                if (d.Cost.IsEmpty) r.Error(where + "la obra exige material.");
+                if (d.FuelFactor <= 0) r.Error(where + "sin capacidad de gasóleo la guarnición no puede repostar.");
+                if (d.PalletFactor <= 0 && d.SupplyFactor <= 0) r.Error(where + "sin capacidad de palés ni de cajas no hay transbordo de suministros.");
+            }
         }
 
         private static RouteDefinition ParseRoute(JsonObject o, List<RouteNodeDefinition> nodes)

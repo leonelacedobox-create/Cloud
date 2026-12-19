@@ -64,6 +64,21 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Minuto de parque del alta.</summary>
         public long Since { get; internal set; }
 
+        /// <summary>
+        /// Depósito avanzado donde está destacada (0.0.32): null en el parque de Base Central. Una
+        /// unidad destacada sale, repone combustible y dotación y vuelve a su depósito.
+        /// </summary>
+        public RouteNodeDefinition Home { get; internal set; }
+
+        /// <summary>Destacada en un depósito avanzado.</summary>
+        public bool Stationed => Home != null;
+
+        /// <summary>
+        /// Tiene su parque en el nodo: Base Central (null o nodo de tipo base) si no está destacada,
+        /// o el depósito avanzado donde lo está.
+        /// </summary>
+        public bool StationedAt(RouteNodeDefinition node) => node == null || node.Kind == RouteNodeKind.Base ? Home == null : Home == node;
+
         /// <summary>Cajas de munición a bordo de la dotación de escolta (0.0.31; 0 sin armamento).</summary>
         public double Ammo { get; internal set; }
 
@@ -385,6 +400,43 @@ namespace Retaguardia.Logistics.Fleet
             return best;
         }
 
+        /// <summary>Unidades con su parque en el nodo (Base Central con null), en servicio o no.</summary>
+        public int StationedCount(RouteNodeDefinition node)
+        {
+            int n = 0;
+            for (int i = 0; i < _units.Count; i++)
+            {
+                if (_units[i].StationedAt(node)) n++;
+            }
+
+            return n;
+        }
+
+        /// <summary>Unidades destacadas en depósitos avanzados.</summary>
+        public int StationedTotal
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < _units.Count; i++)
+                {
+                    if (_units[i].Stationed) n++;
+                }
+
+                return n;
+            }
+        }
+
+        /// <summary>Cambia el parque de la unidad (0.0.32): un depósito avanzado o Base Central (null o nodo base).</summary>
+        internal void Station(FleetUnit unit, RouteNodeDefinition node)
+        {
+            if (unit == null) return;
+            RouteNodeDefinition home = node == null || node.Kind == RouteNodeKind.Base ? null : node;
+            if (unit.Home == home) return;
+            unit.Home = home;
+            Touch();
+        }
+
         /// <summary>Carga útil (kg) y posiciones de las unidades terrestres listas.</summary>
         public void ReadyLift(out double payloadKg, out int slots)
         {
@@ -583,6 +635,7 @@ namespace Retaguardia.Logistics.Fleet
                 o.Set("trips", u.Trips);
                 o.Set("since", u.Since);
                 if (u.Definition.Escort != null) o.Set("ammo", u.Ammo);
+                if (u.Home != null) o.Set("home", u.Home.Id);
                 units.Add(o);
             }
 
@@ -666,6 +719,14 @@ namespace Retaguardia.Logistics.Fleet
                 unit.Ammo = def.Escort != null ? Math.Max(0, Math.Min(def.Escort.Loadout, Finite(o.GetDouble("ammo", 0), 0))) : 0;
                 unit.Assignment = unit.Status == FleetUnitStatus.Assigned ? o.GetString("assignment", "SERVICIO") : string.Empty;
                 if (unit.Status == FleetUnitStatus.Assigned && string.IsNullOrEmpty(unit.Assignment)) unit.Assignment = "SERVICIO";
+                string home = o.GetString("home", string.Empty);
+                if (home.Length > 0)
+                {
+                    RouteNodeDefinition node;
+                    if (Catalog.RouteNodes.TryGet(home, out node) && node.Kind == RouteNodeKind.Depot && Catalog.DepotAt(node) != null) unit.Home = node;
+                    else context.Warn("UNIDAD " + unit.Callsign + " DESTACADA EN UN DEPÓSITO RETIRADO DEL MAPA: VUELVE A BASE CENTRAL");
+                }
+
                 maxSerial = Math.Max(maxSerial, serial);
                 _units.Add(unit);
             }
@@ -713,7 +774,7 @@ namespace Retaguardia.Logistics.Fleet
             {
                 FleetUnit u = _units[i];
                 hasher.Add(u.Serial).Add(u.Definition.Id).Add(u.Number).Add((int)u.Status).Add(u.Assignment).Add(u.Odometer)
-                    .Add(u.Condition).Add(u.Fuel).Add(u.Trips).Add(u.Since).Add(u.Ammo);
+                    .Add(u.Condition).Add(u.Fuel).Add(u.Trips).Add(u.Since).Add(u.Ammo).Add(u.Home != null ? u.Home.Id : string.Empty);
             }
 
             for (int i = 0; i < _queue.Count; i++)

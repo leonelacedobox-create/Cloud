@@ -281,16 +281,17 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>
         /// Escoltas listas para salir en convoy: unidades terrestres solo de escolta, listas, armadas y
         /// con autonomía para <paramref name="minRangeKm"/>, ordenadas por potencia de fuego nominal,
-        /// dotación y número.
+        /// dotación y número. Solo las que tienen su parque en <paramref name="home"/> (Base Central con
+        /// null; 0.0.32).
         /// </summary>
-        public static List<FleetUnit> ReadyEscorts(FleetState fleet, double minRangeKm, double factor = 1)
+        public static List<FleetUnit> ReadyEscorts(FleetState fleet, double minRangeKm, double factor = 1, RouteNodeDefinition home = null)
         {
             var list = new List<FleetUnit>();
             if (fleet == null) return list;
             for (int i = 0; i < fleet.Units.Count; i++)
             {
                 FleetUnit u = fleet.Units[i];
-                if (!u.Ready || u.Definition.Airborne || !u.Definition.EscortOnly || !u.Armed || u.RangeKm + 1e-9 < minRangeKm) continue;
+                if (!u.Ready || !u.StationedAt(home) || u.Definition.Airborne || !u.Definition.EscortOnly || !u.Armed || u.RangeKm + 1e-9 < minRangeKm) continue;
                 list.Add(u);
             }
 

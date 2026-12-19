@@ -60,23 +60,40 @@ namespace Retaguardia.Logistics.Convoys
         public double Amount;
     }
 
-    /// <summary>Convoy despachado desde Base Central a un puesto avanzado.</summary>
+    /// <summary>
+    /// Convoy despachado desde Base Central o un depósito avanzado (0.0.32) a un puesto avanzado,
+    /// a un depósito avanzado (tronco de transbordo) o de vuelta a Base Central. Un convoy de
+    /// traslado (<see cref="Relocate"/>) destaca o repliega sus unidades y no regresa.
+    /// </summary>
     public sealed class Convoy
     {
-        internal Convoy(int number, SectorDefinition sector, RouteNodeDefinition outpost, int[] serials)
+        internal Convoy(int number, RouteNodeDefinition origin, RouteNodeDefinition target, int[] serials, bool relocate)
         {
             Number = number;
-            Sector = sector;
-            Outpost = outpost;
+            Origin = origin;
+            Target = target;
+            Sector = target.Sector;
             Serials = serials;
+            Relocate = relocate;
             UnitLoadKg = new double[serials.Length];
         }
 
         public int Number { get; }
 
+        /// <summary>Nodo de salida y de regreso: Base Central o un depósito avanzado.</summary>
+        public RouteNodeDefinition Origin { get; }
+
+        /// <summary>Nodo de destino: un puesto avanzado, un depósito avanzado o Base Central.</summary>
+        public RouteNodeDefinition Target { get; }
+
+        /// <summary>Sector servido (null si el destino no es un puesto avanzado).</summary>
         public SectorDefinition Sector { get; }
 
-        public RouteNodeDefinition Outpost { get; }
+        /// <summary>Traslado de unidades (0.0.32): quedan en el destino con su nuevo parque y el convoy no regresa.</summary>
+        public bool Relocate { get; }
+
+        /// <summary>El destino es un depósito avanzado o Base Central: la carga se almacena sin desembalar.</summary>
+        public bool Transfer => Sector == null;
 
         /// <summary>Registros de las unidades del parque móvil asignadas.</summary>
         public int[] Serials { get; }
@@ -133,6 +150,9 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Cajas entregadas en el puesto.</summary>
         public double DeliveredBoxes { get; internal set; }
 
+        /// <summary>Palés cargados almacenados en el destino de un transbordo (0.0.32).</summary>
+        public double DeliveredPallets { get; internal set; }
+
         /// <summary>Litros entregados en el puesto.</summary>
         public double DeliveredFuel { get; internal set; }
 
@@ -175,8 +195,8 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Detenido por contacto o avería con cuenta atrás.</summary>
         public bool Holding => Halt == ConvoyHalt.Contact || Halt == ConvoyHalt.Repair;
 
-        /// <summary>Destino de la fase en curso: el puesto a la ida, Base Central a la vuelta.</summary>
-        public RouteNodeDefinition Destination(RouteNodeDefinition baseNode) => Phase == ConvoyPhase.Return ? baseNode : Outpost;
+        /// <summary>Destino de la fase en curso: el de la orden a la ida, el nodo de salida a la vuelta.</summary>
+        public RouteNodeDefinition Destination => Phase == ConvoyPhase.Return ? Origin : Target;
 
         public bool Moving => Phase == ConvoyPhase.Outbound || Phase == ConvoyPhase.Return;
 
@@ -270,6 +290,9 @@ namespace Retaguardia.Logistics.Convoys
         public const int DefaultEscorts = 1;
 
         public const int MaxEscorts = 3;
+
+        /// <summary>Palés vacíos apilados por posición de carga que recoge un tronco en el depósito avanzado (0.0.32).</summary>
+        public const double FramesPerPosition = 10;
 
         private readonly List<Convoy> _convoys = new List<Convoy>();
         private readonly Stockpile[] _depots;
@@ -498,9 +521,9 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        internal Convoy Open(SectorDefinition sector, RouteNodeDefinition outpost, int[] serials)
+        internal Convoy Open(RouteNodeDefinition origin, RouteNodeDefinition target, int[] serials, bool relocate)
         {
-            var convoy = new Convoy(NextNumber++, sector, outpost, serials) { Dispatched = Minute };
+            var convoy = new Convoy(NextNumber++, origin, target, serials, relocate) { Dispatched = Minute };
             _convoys.Add(convoy);
             TotalDispatched++;
             Touch();
@@ -553,7 +576,10 @@ namespace Retaguardia.Logistics.Convoys
                 Convoy c = _convoys[i];
                 var o = new JsonObject();
                 o.Set("number", c.Number);
-                o.Set("sector", c.Sector.Id);
+                o.Set("origin", c.Origin.Id);
+                o.Set("target", c.Target.Id);
+                if (c.Sector != null) o.Set("sector", c.Sector.Id);
+                o.Set("relocate", c.Relocate);
                 var serials = new JsonArray();
                 for (int k = 0; k < c.Serials.Length; k++)
                 {
@@ -582,6 +608,7 @@ namespace Retaguardia.Logistics.Convoys
                 o.Set("deliveredBoxes", c.DeliveredBoxes);
                 o.Set("deliveredFuel", c.DeliveredFuel);
                 o.Set("deliveredParts", c.DeliveredParts);
+                o.Set("deliveredPallets", c.DeliveredPallets);
                 o.Set("tare", c.TareKg);
                 o.Set("positions", c.Positions);
                 o.Set("haltMinutes", c.HaltMinutes);
@@ -659,10 +686,20 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < list.Count; i++)
             {
                 JsonObject o = list[i].AsObject();
+                RouteNodeDefinition target = null;
+                RouteNodeDefinition origin = null;
                 SectorDefinition sector;
-                if (network == null || !Catalog.Sectors.TryGet(o.GetString("sector", string.Empty), out sector) || Catalog.OutpostOf(sector) == null)
+                if (!Catalog.RouteNodes.TryGet(o.GetString("target", string.Empty), out target) && Catalog.Sectors.TryGet(o.GetString("sector", string.Empty), out sector))
                 {
-                    context.Warn("CONVOY CON DESTINO RETIRADO DEL MAPA DESCARTADO: " + o.GetString("sector", "?"));
+                    target = Catalog.OutpostOf(sector);
+                }
+
+                string originId = o.GetString("origin", string.Empty);
+                if (originId.Length == 0) origin = Catalog.BaseNode;
+                else Catalog.RouteNodes.TryGet(originId, out origin);
+                if (network == null || target == null || origin == null || origin == target || origin.Kind == RouteNodeKind.Outpost)
+                {
+                    context.Warn("CONVOY CON DESTINO RETIRADO DEL MAPA DESCARTADO: " + o.GetString("target", o.GetString("sector", "?")));
                     continue;
                 }
 
@@ -676,7 +713,7 @@ namespace Retaguardia.Logistics.Convoys
                     loads[k] = Math.Max(0, Finite(u.GetDouble("load", 0), 0));
                 }
 
-                var c = new Convoy(Math.Max(1, o.GetInt("number", 1)), sector, Catalog.OutpostOf(sector), serials);
+                var c = new Convoy(Math.Max(1, o.GetInt("number", 1)), origin, target, serials, o.GetBool("relocate", false) && target.Kind != RouteNodeKind.Outpost);
                 Array.Copy(loads, c.UnitLoadKg, loads.Length);
                 ReadLoads(o.GetArray("cargo", true), c.Cargo, context);
                 ReadLoads(o.GetArray("backload", true), c.Backload, context);
@@ -685,7 +722,7 @@ namespace Retaguardia.Logistics.Convoys
                 c.PhaseMinutes = Math.Max(0, Finite(o.GetDouble("phaseMinutes", 0), 0));
                 c.SpeedKmh = Math.Max(1, Finite(o.GetDouble("speed", 50), 50));
                 RouteNodeDefinition at;
-                c.At = Catalog.RouteNodes.TryGet(o.GetString("at", string.Empty), out at) ? at : Catalog.BaseNode;
+                c.At = Catalog.RouteNodes.TryGet(o.GetString("at", string.Empty), out at) ? at : origin;
                 RouteEdgeState leg = network.Edge(o.GetString("leg", null));
                 if (leg != null && leg.Definition.Touches(c.At))
                 {
@@ -721,6 +758,7 @@ namespace Retaguardia.Logistics.Convoys
                 c.DeliveredBoxes = Math.Max(0, Finite(o.GetDouble("deliveredBoxes", 0), 0));
                 c.DeliveredFuel = Math.Max(0, Finite(o.GetDouble("deliveredFuel", 0), 0));
                 c.DeliveredParts = Math.Max(0, Finite(o.GetDouble("deliveredParts", 0), 0));
+                c.DeliveredPallets = Math.Max(0, Finite(o.GetDouble("deliveredPallets", 0), 0));
                 c.TareKg = Math.Max(0, Finite(o.GetDouble("tare", 0), 0));
                 c.Positions = Math.Max(0, o.GetInt("positions", 0));
                 c.Pallets = Math.Max(0, Finite(o.GetDouble("palletCount", 0), 0));
@@ -783,7 +821,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < _convoys.Count; i++)
             {
                 Convoy c = _convoys[i];
-                hasher.Add(c.Number).Add(c.Sector.Id).Add(c.Serials.Length);
+                hasher.Add(c.Number).Add(c.Origin.Id).Add(c.Target.Id).Add(c.Relocate).Add(c.DeliveredPallets).Add(c.Serials.Length);
                 for (int k = 0; k < c.Serials.Length; k++) hasher.Add(c.Serials[k]).Add(c.UnitLoadKg[k]);
                 hasher.Add(c.Cargo.Count);
                 for (int k = 0; k < c.Cargo.Count; k++) hasher.Add(c.Cargo[k].Item.Index).Add(c.Cargo[k].Amount);

@@ -86,5 +86,23 @@ namespace Retaguardia.Logistics
 
         /// <summary>Emboscadas contenidas por la escolta con pérdida reducida (0.0.31).</summary>
         public const string EscortContained = "log.escort.contained";
+
+        /// <summary>Depósitos avanzados puestos en servicio (0.0.32).</summary>
+        public const string DepotsBuilt = "log.depots.built";
+
+        /// <summary>Litros repostados a las guarniciones de los depósitos avanzados.</summary>
+        public const string DepotFuel = "log.depots.fuel";
+
+        /// <summary>Carga recibida por tronco en los depósitos avanzados (kg).</summary>
+        public const string DepotReceivedKg = "log.depots.received.kg";
+
+        /// <summary>Carga despachada desde los depósitos avanzados (kg).</summary>
+        public const string DepotShippedKg = "log.depots.shipped.kg";
+
+        /// <summary>Unidades destacadas en depósitos avanzados por traslado.</summary>
+        public const string UnitsStationed = "log.depots.stationed";
+
+        /// <summary>Unidades replegadas a Base Central desde los depósitos avanzados.</summary>
+        public const string UnitsWithdrawn = "log.depots.withdrawn";
     }
 }

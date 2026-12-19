@@ -53,6 +53,7 @@ namespace Retaguardia.Headless
                 (nameof(CargoMix), CargoMix),
                 (nameof(RouteRisk), RouteRisk),
                 (nameof(Escorts), Escorts),
+                (nameof(ForwardDepots), ForwardDepots),
             };
             foreach (var s in scenarios)
             {

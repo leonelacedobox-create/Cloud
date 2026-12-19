@@ -21,6 +21,7 @@ namespace Retaguardia.Logistics.Fleet
     /// <item>el surtidor reposta a las unidades del parque, primero las de depósito más bajo: del
     /// Alto Mando hasta la autorización de la refinería de diésel, después del depósito propio;</item>
     /// <item>el armero completa la dotación de munición de las escoltas con cajas de Base Central (0.0.31);</item>
+    /// <item>las unidades destacadas en depósitos avanzados reponen allí (DepotSystem, 0.0.32);</item>
     /// <item>cada 6 h emite el PARTE DE FLOTA.</item>
     /// </list>
     /// </summary>
@@ -171,7 +172,7 @@ namespace Retaguardia.Logistics.Fleet
             for (int i = 0; i < _state.Units.Count; i++)
             {
                 FleetUnit u = _state.Units[i];
-                if (u.Refueling) pending.Add(u);
+                if (u.Refueling && !u.Stationed) pending.Add(u);
             }
 
             if (pending.Count == 0)
@@ -251,7 +252,7 @@ namespace Retaguardia.Logistics.Fleet
             for (int i = 0; i < _state.Units.Count; i++)
             {
                 FleetUnit u = _state.Units[i];
-                if (u.Definition.Escort == null || !u.Rearming) continue;
+                if (u.Definition.Escort == null || !u.Rearming || u.Stationed) continue;
                 ItemId ammo = u.Definition.Escort.Ammo;
                 double want = Math.Min(Math.Floor(u.AmmoDeficit + 1e-9), FleetState.RearmBoxesPerMinute);
                 double have = Math.Floor(stock.Get(ammo) + 1e-9);
@@ -305,6 +306,8 @@ namespace Retaguardia.Logistics.Fleet
                 .Append(_state.Count(FleetUnitStatus.Assigned)).Append(" EN SERVICIO");
             int workshop = _state.Count(FleetUnitStatus.Workshop);
             if (workshop > 0) sb.Append(", ").Append(workshop).Append(" EN TALLER");
+            int stationed = _state.StationedTotal;
+            if (stationed > 0) sb.Append(", ").Append(stationed).Append(" DESTACADOS EN DEPÓSITOS AVANZADOS");
             if (_state.Queue.Count > 0)
             {
                 FleetOrder next = _state.Queue[0];

@@ -254,6 +254,44 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   `log.escort.contained`.
 - **Conservación**: las cajas cargadas en el parque están a bordo o se gastaron en combate.
 
+## Depósitos avanzados y nodos de transbordo (`Depots/`, 0.0.32)
+- **Catálogo** (`depots.json`): un depósito por nudo de tipo depósito, con factores de capacidad
+  sobre la capacidad base de cada artículo (palés, cajas de suministro, gasóleo, repuestos),
+  guarnición máxima, surtidor (L/min), material y plazo de obra y autorización `unl.depots`
+  (DEPÓSITOS AVANZADOS: centro de rutas y 10 convoyes despachados).
+  - DEPÓSITO AVANZADO NORTE (DIN): sirve a PN y DF; guarnición 4, surtidor 15 L/min, 18 h de obra.
+  - DEPÓSITO AVANZADO ESTE (DIE): sirve a HC, DF y ZI; guarnición 6, surtidor 20 L/min, 24 h.
+  - DEPÓSITO AVANZADO SUR (DIS): sirve a AD y ZI; guarnición 4, surtidor 15 L/min, 20 h.
+- **Estado** (`DepotState`, `log.depots`): cada depósito tiene su ubicación económica
+  `loc.dep.*` con capacidades por factor, estado PREVISTO → EN OBRA → OPERATIVO, plazo restante y
+  registro (recibido, expedido, convoyes de entrada y salida, gasóleo repostado, cajas a las
+  escoltas). `StockAt(nudo)` da las existencias de Base Central o del depósito operativo.
+- **Obra** (`BuildDepotCommand`): con la autorización y el material en Base Central lo retira y
+  arranca el plazo; `DepotSystem` cuenta los minutos y da el parte PRIORITARIO de depósito
+  operativo con guarnición, surtidor, capacidad y puestos servidos.
+- **Convoyes entre nudos** (`DispatchConvoyCommand(origen, destino, …)`): el origen puede ser
+  Base Central o un depósito operativo; el destino, un puesto avanzado o un depósito.
+  - Desde un depósito solo salen sus unidades destacadas y sus existencias.
+  - TRONCO (Base Central → depósito): almacena la carga tal cual (los palés no se desembalan) y,
+    a la vuelta, recoge hasta 10 palés vacíos por posición de carga de los que el depósito acumula.
+  - CONVOY CORTO (depósito → puesto): entrega como el convoy de 0.0.28 y regresa al depósito con
+    los palés vacíos y lo que no cupo.
+  - TRASLADO (`StationUnitCommand`, DESTACAR; `WithdrawUnitCommand`, REPLEGAR): unidad lista sin
+    carga, solo ida; al llegar cambia de parque. Se respeta la guarnición contando las unidades
+    en traslado.
+- **Guarnición**: las unidades destacadas (`FleetUnit.Home`) repostan con el surtidor del
+  depósito y de su gasóleo (escalado como el del parque) y las escoltas remunicionan de sus
+  cajas; avisos PRIORITARIOS de depósito sin gasóleo o sin munición con parte de reanudación.
+  Una unidad destacada no se da de baja; si su depósito deja de estar en el mapa o en servicio
+  al cargar la partida, vuelve a Base Central con aviso.
+- **Partes**: cada 6 h, PARTE DE DEPÓSITOS AVANZADOS con existencias, guarnición y convoyes de
+  depósito en marcha; los convoyes nombran su origen («CONVOY 12 EN FORMACIÓN EN DIN PARA …»,
+  «… TRANSBORDA EN DEPÓSITO AVANZADO NORTE: …», «… CUMPLE EL TRASLADO …»).
+- **Contadores**: `log.depots.built`, `log.depots.fuel`, `log.depots.received.kg`,
+  `log.depots.shipped.kg`, `log.depots.stationed`, `log.depots.withdrawn`.
+- **Guardado**: obra, existencias, registro, parque de cada unidad y convoyes con origen, destino
+  y traslado; las partidas anteriores cargan sus convoyes con origen Base Central.
+
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
   artículo. La suma de secciones no supera el 90 %: siempre queda un 10 % de zona común.

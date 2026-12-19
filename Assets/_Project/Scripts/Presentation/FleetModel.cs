@@ -56,6 +56,12 @@ namespace Retaguardia.Presentation
 
         public bool CanDecommission { get; internal set; }
 
+        /// <summary>Destacada en un depósito avanzado (0.0.32).</summary>
+        public bool Stationed { get; internal set; }
+
+        /// <summary>"DESTACADO EN DIN" / "PARQUE DE BASE CENTRAL".</summary>
+        public string HomeText { get; internal set; } = string.Empty;
+
         /// <summary>"EL DESGUACE RECUPERA: …".</summary>
         public string SalvageText { get; internal set; } = string.Empty;
     }
@@ -226,7 +232,9 @@ namespace Retaguardia.Presentation
                     ? "DOTACIÓN " + F0(Math.Floor(u.Ammo + 1e-9)) + "/" + u.Loadout + " " + state.Catalog.Items[escort.Ammo].Name + " · POTENCIA DE FUEGO "
                         + escort.Firepower.ToString("0.0", CultureInfo.InvariantCulture)
                     : string.Empty;
-                row.CanDecommission = u.Status == FleetUnitStatus.InBase;
+                row.CanDecommission = u.Status == FleetUnitStatus.InBase && !u.Stationed;
+                row.Stationed = u.Stationed;
+                row.HomeText = u.Stationed ? "DESTACADO EN " + u.Home.Callsign : "PARQUE DE BASE CENTRAL";
                 row.SalvageText = "EL DESGUACE RECUPERA: " + FleetState.Salvage(u).Describe(state.Catalog.Items);
             }
         }
@@ -239,9 +247,10 @@ namespace Retaguardia.Presentation
                 case FleetUnitStatus.Workshop: return "EN TALLER";
             }
 
-            if (u.Unserviceable) return "EN BASE · CHASIS FUERA DE SERVICIO";
-            if (!u.Refueling && !u.Rearming) return u.Ready ? "LISTO" : "EN BASE";
-            var sb = new StringBuilder(u.Ready ? "LISTO · " : string.Empty);
+            string at = u.Stationed ? "EN " + u.Home.Callsign : "EN BASE";
+            if (u.Unserviceable) return at + " · CHASIS FUERA DE SERVICIO";
+            if (!u.Refueling && !u.Rearming) return u.Ready ? (u.Stationed ? "LISTO EN " + u.Home.Callsign : "LISTO") : at;
+            var sb = new StringBuilder(u.Ready ? (u.Stationed ? "LISTO EN " + u.Home.Callsign + " · " : "LISTO · ") : u.Stationed ? at + " · " : string.Empty);
             if (u.Refueling) sb.Append("REPOSTANDO ").Append(FleetSystem.Percent(u.FuelFraction));
             if (u.Rearming) sb.Append(u.Refueling ? " · " : string.Empty).Append("REMUNICIONANDO ").Append(ConvoyModel.AmmoOf(u));
             return sb.ToString();

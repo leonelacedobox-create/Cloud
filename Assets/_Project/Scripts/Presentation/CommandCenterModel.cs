@@ -61,6 +61,9 @@ namespace Retaguardia.Presentation
 
         public ConvoyModel Convoys { get; } = new ConvoyModel();
 
+        /// <summary>Depósitos avanzados y nodos de transbordo (0.0.32).</summary>
+        public DepotModel Depots { get; } = new DepotModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -114,6 +117,7 @@ namespace Retaguardia.Presentation
                     Routes.Refresh(game);
                     Fleet.Refresh(game);
                     Convoys.Refresh(game);
+                    Depots.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:
