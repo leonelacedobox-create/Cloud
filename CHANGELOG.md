@@ -1,5 +1,37 @@
 # Registro de cambios
 
+## 0.0.15: Red eléctrica de retaguardia
+
+- **Red eléctrica**: cada línea consume potencia por máquina mientras tiene ciclo en curso
+  (prensa 6 kW, empaquetado 3, fundición 15, refinería 10, pesada 10, explosivos 8). La
+  ACOMETIDA DE RED CIVIL da 80 kW sin combustible; a los 30 000 cartuchos la subestación se
+  satura, la acometida queda restringida a 45 kW y el Alto Mando autoriza grupos diésel.
+- **Grupos electrógenos** (`power.json`): GRUPO ELECTRÓGENO 60 KW (0,3 L/kWh, 4 plazas) y
+  GRUPO ELECTRÓGENO PESADO 150 KW (0,26 L/kWh, 2 plazas, tras 60 000 cartuchos), con orden
+  ARRANCAR/PARAR. Consumen gasóleo según la carga que entregan (la acometida cubre primero);
+  sin gasóleo paran y se informa en FLASH.
+- **Sobrecarga y apagón**: una demanda por encima de la capacidad durante 3 min abre el
+  DISYUNTOR GENERAL (FLASH): 10 min de apagón en las líneas sin prioridad ALTA, que conservan
+  el ciclo congelado (estado SIN ENERGÍA). La barra ALTA sigue en servicio si cabe.
+- **Prioridad eléctrica por línea** (BAJA/NORMAL/ALTA, guardada) y CUADRO DE DESLASTRE
+  AUTOMÁTICO: ante una sobrecarga desconecta líneas BAJA y después NORMAL en lugar de abrir
+  el disyuntor, con parte al activarse y al concluir.
+- **Gasóleo**: cupo del Alto Mando de 60 L cada 8 h (lo que no cabe se pierde y se informa),
+  puesto manual TRASVASE DE COMBUSTIBLE (5 L en 15 min) y obra INYECTORES REVISADOS (−8 % de
+  consumo por nivel).
+- Interfaz: panel RED ELÉCTRICA DE RETAGUARDIA en INDUSTRIA (demanda/capacidad, disyuntor,
+  gasóleo con autonomía y próximo cupo, fuentes con carga y estado, obras de grupo), línea de
+  red y botones de prioridad en cada tarjeta, y línea RED en el panel de producción.
+- Operador sin cabeza: jefe de red (prensas en barra ALTA, materia prima en BAJA, cuadro de
+  deslastre, grupos según la carga instalada, trasvase por debajo del 60 % de gasóleo) y, en
+  los escenarios de explosivos y red, prioridad de la obra de polvorín en zona de riesgo.
+- Escenario de 120 h: red autorizada en el minuto 2197, primer grupo en el 2349; con jefe de
+  red 0 disparos y prensas siempre alimentadas, frente a 317 disparos y 3161 min de apagón sin
+  gestionar; 74 526 cartuchos frente a 58 081. Robo de gasóleo a las 112 h: 15 min de
+  deslastre sin abrir el disyuntor y reposición en 15 min. 206 L quemados, 10 cupos;
+  guardado a las 90 h idéntico a la partida gemela; 7,0 µs por ciclo con 17 líneas.
+- Verificación: 275 pruebas; simulación sin cabeza 85/85.
+
 ## 0.0.14: Planta de explosivos, cohetes AT y granadas de mortero
 
 - **PLANTA DE EXPLOSIVOS** (`line.explosives`, puesto `Explosives`, hasta 4 líneas y 4

@@ -20,6 +20,7 @@ namespace Retaguardia.UI
         private readonly Label _readiness;
         private readonly Label _stations;
         private readonly Label _lines;
+        private readonly Label _power;
         private readonly Label _bottleneck;
         private readonly Label _storage;
         private readonly Label _chains;
@@ -50,11 +51,13 @@ namespace Retaguardia.UI
             body.Add(_supplyHost);
             _stations = Ui.Text(string.Empty, "dashboard__line");
             _lines = Ui.Text(string.Empty, "dashboard__line");
+            _power = Ui.Text(string.Empty, "dashboard__line");
             _bottleneck = Ui.Text(string.Empty, "dashboard__line");
             _storage = Ui.Text(string.Empty, "dashboard__line");
             _chains = Ui.Text(string.Empty, "dashboard__line");
             body.Add(_stations);
             body.Add(_lines);
+            body.Add(_power);
             body.Add(_bottleneck);
             body.Add(_storage);
             body.Add(_chains);
@@ -83,6 +86,9 @@ namespace Retaguardia.UI
             Ui.SetText(_stations, _model.StationsText);
             Ui.SetText(_lines, _model.LinesText);
             _lines.style.display = string.IsNullOrEmpty(_model.LinesText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.SetText(_power, _model.PowerText);
+            _power.style.display = string.IsNullOrEmpty(_model.PowerText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Toggle(_power, "dashboard__line--warn", _model.PowerAlert);
             Ui.SetText(_bottleneck, _model.BottleneckText);
             Ui.Toggle(_bottleneck, "dashboard__line--warn", _model.HasBottleneck);
             Ui.SetText(_storage, _model.StorageText);

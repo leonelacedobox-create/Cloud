@@ -2,6 +2,8 @@ using System;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Events;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
@@ -19,6 +21,8 @@ namespace Retaguardia.Headless
         /// AT/81 mm, embalaje y colada de cuerpos de granada) frente al plan de 0.0.13. Mide la
         /// autorización y la obra, cohetes y granadas embalados, los accidentes (contabilidad de
         /// lotes perdidos y paradas de seguridad), la continuidad tras guardar a las 84 h y el coste.
+        /// Desde 0.0.15 el operador prioriza el polvorín en zona de riesgo y la dotación de planta
+        /// trabaja con riesgo ×3 para que la auditoría de accidentes no dependa de un solo suceso.
         /// </summary>
         private static void ExplosivesPlant(Report report, ulong seed)
         {
@@ -29,9 +33,13 @@ namespace Retaguardia.Headless
             GameManager control = Program.CreateGame(seed);
             control.Start();
             // El jefe de planta mantiene el polvorín por debajo del umbral de riesgo: amplía desde el 50 %.
-            var ops = new IndustryOperator(IndustryOperator.PlanUpTo(14)) { MagazineThreshold = 0.5 };
-            var twinOps = new IndustryOperator(IndustryOperator.PlanUpTo(14)) { MagazineThreshold = 0.5 };
+            var ops = new IndustryOperator(IndustryOperator.PlanUpTo(14)) { MagazineThreshold = 0.5, SaveForMagazine = true };
+            var twinOps = new IndustryOperator(IndustryOperator.PlanUpTo(14)) { MagazineThreshold = 0.5, SaveForMagazine = true };
             var controlOps = new IndustryOperator(IndustryOperator.PlanUpTo(13));
+            // Dotación de planta sin instrucción previa (riesgo ×3): garantiza accidentes que auditar en 120 h.
+            var crew = new[] { new StatModifier(StatKeys.ExplosivesRisk, ModifierKind.Multiply, 3) };
+            game.Context.Modifiers.SetSource("scenario.crew", crew);
+            twin.Context.Modifiers.SetSource("scenario.crew", crew);
             int tps = game.Config.TicksPerSecond;
             int unlockMinute = -1, plantMinute = -1, firstAtMinute = -1, mortarMinute = -1, holdMinutes = 0;
             bool reloadMatches = false, idleDuringHold = true;
@@ -85,6 +93,8 @@ namespace Retaguardia.Headless
                     var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
                     saves.Save(twin, SaveReason.Manual);
                     LoadOutcome load = saves.Load(cfg => Program.CreateGameUnstarted(cfg), twin.Config);
+                    // Las condiciones del escenario no forman parte de la partida guardada: se reponen al cargar.
+                    if (load.Game != null) load.Game.Context.Modifiers.SetSource("scenario.crew", crew);
                     reloadMatches = load.Status == LoadStatus.Loaded && load.Game.ComputeStateHash() == twin.ComputeStateHash();
                     twin.Dispose();
                     twin = load.Game;

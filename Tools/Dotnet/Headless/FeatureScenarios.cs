@@ -33,6 +33,7 @@ namespace Retaguardia.Headless
             FoundryAndRefinery(report, seed);
             HeavyLines(report, seed);
             ExplosivesPlant(report, seed);
+            PowerGrid(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

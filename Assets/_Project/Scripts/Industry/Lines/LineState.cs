@@ -121,6 +121,7 @@ namespace Retaguardia.Industry.Lines
                 o.Set("lost", l.Lost);
                 o.Set("incidents", l.Incidents);
                 o.Set("safety", l.SafetyRemaining);
+                o.Set("priority", (int)l.Priority);
                 lines.Add(o);
             }
 
@@ -178,6 +179,8 @@ namespace Retaguardia.Industry.Lines
                 line.Lost = Math.Max(0, o.GetDouble("lost", 0));
                 line.Incidents = Math.Max(0, o.GetInt("incidents", 0));
                 line.SafetyRemaining = Math.Max(0, Math.Min(def.SafetyHoldSeconds, o.GetDouble("safety", 0)));
+                int priority = o.GetInt("priority", (int)PowerPriority.Normal);
+                line.Priority = priority < (int)PowerPriority.Low || priority > (int)PowerPriority.High ? PowerPriority.Normal : (PowerPriority)priority;
                 _lines.Add(line);
             }
 
@@ -193,7 +196,7 @@ namespace Retaguardia.Industry.Lines
                     .Add(l.Running).Add(l.ActiveMachines).Add(l.ProgressSeconds).Add(l.RetoolRemaining)
                     .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported).Add(l.Heat)
                     .Add(l.MachineCycles).Add(l.Rejected).Add(l.RejectCarry).Add(l.Spilled)
-                    .Add(l.Lost).Add(l.Incidents).Add(l.SafetyRemaining);
+                    .Add(l.Lost).Add(l.Incidents).Add(l.SafetyRemaining).Add((int)l.Priority);
             }
         }
     }

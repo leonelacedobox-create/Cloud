@@ -41,6 +41,23 @@
       "description": "Registro de naves y almacenes abandonados del polígono: disolventes, ácidos y nitratos en bidones de 2 L."
     },
     {
+      "id": "rec.manual.fuel",
+      "name": "TRASVASE DE COMBUSTIBLE",
+      "group": "RECUPERACIÓN",
+      "station": "Manual",
+      "seconds": 15,
+      "outputs": [
+        {
+          "item": "res.fuel",
+          "amount": 5
+        }
+      ],
+      "speedStat": "manual.speed",
+      "unlock": "unl.power.grid",
+      "order": 20,
+      "description": "Cuadrilla con bomba manual y bidones: trasvasa gasóleo de vehículos abandonados en el perímetro."
+    },
+    {
       "id": "rec.manual.smelt.brass",
       "name": "FUNDICIÓN MANUAL DE LATÓN",
       "group": "FUNDICIÓN Y QUÍMICA",

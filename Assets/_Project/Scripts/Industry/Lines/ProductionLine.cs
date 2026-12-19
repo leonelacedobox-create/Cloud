@@ -31,6 +31,32 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>Parada de seguridad tras un accidente: investigación en curso.</summary>
         SafetyHold = 8,
+
+        /// <summary>Sin energía: apagón, deslastre por sobrecarga o grupos sin combustible.</summary>
+        NoPower = 9,
+    }
+
+    /// <summary>Prioridad eléctrica: decide qué líneas se cortan primero ante una sobrecarga.</summary>
+    public enum PowerPriority
+    {
+        Low = 0,
+        Normal = 1,
+        High = 2,
+    }
+
+    /// <summary>Motivo de un corte de energía en una línea.</summary>
+    public enum PowerCut
+    {
+        None = 0,
+
+        /// <summary>Disyuntor general abierto por sobrecarga: solo la barra de prioridad ALTA queda en servicio.</summary>
+        Blackout = 1,
+
+        /// <summary>Desconectada por el cuadro de deslastre automático.</summary>
+        Shed = 2,
+
+        /// <summary>Capacidad insuficiente para la barra prioritaria (grupos sin combustible o parados).</summary>
+        NoCapacity = 3,
     }
 
     /// <summary>
@@ -122,6 +148,21 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Multiplicador vigente del riesgo por saturación del polvorín.</summary>
         public double HazardFactor { get; internal set; } = 1;
 
+        /// <summary>Prioridad eléctrica fijada por el mando (guardada).</summary>
+        public PowerPriority Priority { get; internal set; } = PowerPriority.Normal;
+
+        /// <summary>La red alimenta la línea en este ciclo (lo decide la red antes que las líneas).</summary>
+        public bool Powered { get; internal set; } = true;
+
+        /// <summary>Motivo del corte vigente.</summary>
+        public PowerCut Cut { get; internal set; }
+
+        /// <summary>
+        /// Potencia que pide la línea a la red: máquinas cargadas × kW con un ciclo en curso (en
+        /// marcha o congelado por corte), salvo parada, cambio de utillaje o investigación.
+        /// </summary>
+        public double LoadKw => Enabled && Running && RetoolRemaining <= 0 && SafetyRemaining <= 0 ? ActiveMachines * Definition.PowerKw : 0;
+
         /// <summary>Avance de la investigación de seguridad en [0, 1].</summary>
         public double SafetyProgress => Definition.SafetyHoldSeconds > 0 ? 1 - Math.Min(1, SafetyRemaining / Definition.SafetyHoldSeconds) : 1;
 
@@ -146,9 +187,9 @@ namespace Retaguardia.Industry.Lines
         internal long StatusCode = -1;
 
         /// <summary>Último texto compuesto por estado y su código (caché sin basura al alternar estados).</summary>
-        internal readonly string[] Texts = new string[9];
+        internal readonly string[] Texts = new string[10];
 
-        internal readonly long[] TextCodes = new long[9];
+        internal readonly long[] TextCodes = new long[10];
 
         /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
         internal void ResetText()

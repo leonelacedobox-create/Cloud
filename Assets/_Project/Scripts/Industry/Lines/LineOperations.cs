@@ -83,6 +83,13 @@ namespace Retaguardia.Industry.Lines
                 dt = 0;
             }
 
+            if (!line.Powered)
+            {
+                // El ciclo cargado queda congelado; no se carga otro ni se informa como detención.
+                if (NeedsText(line, LineStatus.NoPower, (long)line.Cut)) SetText(line, CutText(line.Cut));
+                return;
+            }
+
             if (line.Running)
             {
                 line.ProgressSeconds += dt * line.SpeedFactor * line.HeatFactor;
@@ -110,7 +117,7 @@ namespace Retaguardia.Industry.Lines
         {
             LineDefinition def = line.Definition;
             if (!def.HasHeat) return;
-            bool firing = line.Enabled && line.Running && line.RetoolRemaining <= 0;
+            bool firing = line.Enabled && line.Running && line.RetoolRemaining <= 0 && line.Powered;
             line.Heat = firing
                 ? Math.Min(1, line.Heat + dt / def.WarmupSeconds)
                 : Math.Max(0, line.Heat - dt / def.CooldownSeconds);
@@ -270,6 +277,19 @@ namespace Retaguardia.Industry.Lines
                 + ItemBundle.Single(primary.Item, lost).Describe(economy.Catalog) + machine + ". PARADA DE SEGURIDAD "
                 + line.Definition.SafetyHoldSeconds.ToString("0", CultureInfo.InvariantCulture) + " MIN");
             return true;
+        }
+
+        public static string CutText(PowerCut cut)
+        {
+            switch (cut)
+            {
+                case PowerCut.Blackout:
+                    return "APAGÓN: DISYUNTOR GENERAL ABIERTO";
+                case PowerCut.Shed:
+                    return "DESLASTRADA POR SOBRECARGA";
+                default:
+                    return "RED SIN CAPACIDAD PARA LA BARRA PRIORITARIA";
+            }
         }
 
         /// <summary>Flujo aleatorio de los accidentes de planta (guardado con la partida).</summary>

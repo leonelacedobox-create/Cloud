@@ -356,6 +356,60 @@
       "unlock": "unl.lines.explosives",
       "order": 120,
       "description": "Calderas de fusión con agitación continua. +10% de cadencia de la planta de explosivos por nivel."
+    },
+    {
+      "id": "upg.power.shedding",
+      "name": "CUADRO DE DESLASTRE AUTOMÁTICO",
+      "category": "Production",
+      "maxLevel": 1,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 220
+        },
+        {
+          "item": "res.brass",
+          "amount": 40
+        }
+      ],
+      "costGrowth": 1,
+      "effects": [
+        {
+          "stat": "ind.power.shedding",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.power.grid",
+      "order": 130,
+      "description": "Relés de mínima frecuencia por circuito: ante una sobrecarga desconecta líneas de prioridad baja y normal en lugar de abrir el disyuntor general."
+    },
+    {
+      "id": "upg.power.injectors",
+      "name": "INYECTORES REVISADOS",
+      "category": "Production",
+      "maxLevel": 5,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 160
+        },
+        {
+          "item": "res.brass",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.power.fuel",
+          "kind": "Percent",
+          "value": -0.08
+        }
+      ],
+      "unlock": "unl.power.grid",
+      "order": 140,
+      "description": "Calibrado de bombas e inyectores de los grupos electrógenos. −8% de consumo de gasóleo por nivel."
     }
   ]
 }

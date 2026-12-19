@@ -3,11 +3,12 @@ using Retaguardia.Data;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Telemetry;
 
 namespace Retaguardia.Industry
 {
-    /// <summary>Industria de retaguardia: puestos manuales (0.0.7), planificación de cadena (0.0.9), líneas automáticas (0.0.11).</summary>
+    /// <summary>Industria de retaguardia: puestos manuales (0.0.7), planificación de cadena (0.0.9), líneas automáticas (0.0.11), red eléctrica de retaguardia (0.0.15).</summary>
     public sealed class IndustryModule : IGameModule
     {
         public const string ModuleName = "INDUSTRIA";
@@ -22,10 +23,12 @@ namespace Retaguardia.Industry
             var book = new ChainOrderBook();
             game.Context.Services.Register(book);
             game.Context.Services.Register(new LineState(catalog.Lines, catalog.Recipes));
+            game.Context.Services.Register(new PowerGridState(catalog.Generators));
             game.Context.Services.Register(new ProductionPlanning(new RecipeGraph(catalog.Items, catalog.Recipes), manual, book));
             game.Context.Services.Register(new ProductionTelemetry(game.Context.Services.Get<Economy.EconomyState>().Base));
             game.RegisterSystem(new ChainDispatchSystem());
             game.RegisterSystem(new ManualProductionSystem());
+            game.RegisterSystem(new PowerSystem());
             game.RegisterSystem(new LineSystem());
             game.RegisterSystem(new ProductionTelemetrySystem());
         }

@@ -197,6 +197,34 @@
       "order": 85,
       "message": "AUTORIZADA LA CARGA DE GRANADAS DE 81MM. LAS BATERÍAS DE MORTERO PASAN A SUMINISTRO DE BASE CENTRAL",
       "description": "Colada de cuerpos de granada, carga de granadas de 81 mm y su embalaje."
+    },
+    {
+      "id": "unl.power.grid",
+      "name": "RED ELÉCTRICA DE RETAGUARDIA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 30000
+        }
+      ],
+      "order": 68,
+      "message": "RED CIVIL SATURADA. ALTO MANDO AUTORIZA GRUPOS ELECTRÓGENOS DIÉSEL Y ASIGNA CUPO DE COMBUSTIBLE A BASE CENTRAL",
+      "description": "La acometida civil queda restringida a 45 kW. Grupos electrógenos diésel, cupo de 60 L de gasóleo cada 8 h y trasvase manual."
+    },
+    {
+      "id": "unl.power.heavy",
+      "name": "GRUPO ELECTRÓGENO PESADO",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 60000
+        }
+      ],
+      "order": 78,
+      "message": "EQUIPO DE RECUPERACIÓN LOCALIZA GRUPO DE COGENERACIÓN EN ZONA INDUSTRIAL. AUTORIZADO SU TRASLADO A BASE CENTRAL",
+      "description": "Grupo electrógeno pesado de 150 kW."
     }
   ]
 }

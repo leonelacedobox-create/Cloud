@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "gen.civil",
+      "name": "ACOMETIDA DE RED CIVIL",
+      "abbr": "RC",
+      "capacityKw": 80,
+      "fixed": true,
+      "restrictedKw": 45,
+      "restrictedBy": "unl.power.grid",
+      "order": 10,
+      "description": "Toma de la subestación municipal, sin consumo de combustible: 80 kW hasta que la red civil se satura; después, cupo restringido de 45 kW."
+    },
+    {
+      "id": "gen.diesel.60",
+      "name": "GRUPO ELECTRÓGENO 60 KW",
+      "abbr": "GE",
+      "capacityKw": 60,
+      "fuelPerKwh": 0.3,
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 300
+        },
+        {
+          "item": "res.brass",
+          "amount": 40
+        }
+      ],
+      "maxInstances": 4,
+      "unlock": "unl.power.grid",
+      "order": 20,
+      "description": "Motor diésel con alternador sobre bancada. Consume 0,3 L por kWh entregado."
+    },
+    {
+      "id": "gen.diesel.150",
+      "name": "GRUPO ELECTRÓGENO PESADO 150 KW",
+      "abbr": "GP",
+      "capacityKw": 150,
+      "fuelPerKwh": 0.26,
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 460
+        },
+        {
+          "item": "res.brass",
+          "amount": 90
+        }
+      ],
+      "maxInstances": 2,
+      "unlock": "unl.power.heavy",
+      "order": 30,
+      "description": "Grupo de cogeneración recuperado de la zona industrial. Más eficiente: 0,26 L por kWh."
+    }
+  ]
+}

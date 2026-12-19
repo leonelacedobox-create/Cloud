@@ -11,6 +11,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Lines;
+using Retaguardia.Industry.Power;
 
 namespace Retaguardia.Presentation
 {
@@ -61,6 +62,14 @@ namespace Retaguardia.Presentation
 
         /// <summary>Riesgo de accidente, polvorín e incidentes; vacío en líneas sin riesgo.</summary>
         public string SafetyLine { get; internal set; }
+
+        /// <summary>"RED: 12 KW · PRIORIDAD NORMAL"; vacío en líneas sin consumo eléctrico.</summary>
+        public string PowerLine { get; internal set; }
+
+        public PowerPriority Priority { get; internal set; }
+
+        /// <summary>Hay un corte de energía en la línea.</summary>
+        public bool PowerCut { get; internal set; }
 
         public LineStatus Status { get; internal set; }
 
@@ -168,7 +177,7 @@ namespace Retaguardia.Presentation
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
 
             Visible = anyUnlocked || lines.Lines.Count > 0;
-            int producing = 0, stalled = 0, held = 0;
+            int producing = 0, stalled = 0, held = 0, unpowered = 0;
             for (int i = 0; i < lines.Lines.Count; i++)
             {
                 if (i == _cards.Count) _cards.Add(new LineCard());
@@ -177,6 +186,7 @@ namespace Retaguardia.Presentation
                 if (line.IsProducing) producing++;
                 else if (line.Status == LineStatus.Starved || line.Status == LineStatus.OutputBlocked || line.Status == LineStatus.Locked) stalled++;
                 else if (line.Status == LineStatus.AtTarget) held++;
+                else if (line.Status == LineStatus.NoPower) unpowered++;
             }
 
             if (_cards.Count > lines.Lines.Count) _cards.RemoveRange(lines.Lines.Count, _cards.Count - lines.Lines.Count);
@@ -184,6 +194,7 @@ namespace Retaguardia.Presentation
                 ? "SIN LÍNEAS CONSTRUIDAS · LA OBRA INCLUYE LA PRIMERA MÁQUINA"
                 : "LÍNEAS " + lines.Lines.Count + " · MÁQUINAS " + lines.TotalMachines + " · EN MARCHA " + producing
                     + " · DETENIDAS " + stalled + " · EN TOPE " + held
+                    + (unpowered > 0 ? " · SIN ENERGÍA " + unpowered : string.Empty)
                     + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture)
                     + Incidents(game);
             Interpolate(game);
@@ -248,6 +259,9 @@ namespace Retaguardia.Presentation
             c.HeatLine = line.Definition.HasHeat ? HeatText(line) : string.Empty;
             c.QualityLine = line.Definition.RejectRate > 0 ? QualityText(line, modifiers) : string.Empty;
             c.SafetyLine = line.Definition.HasHazard ? SafetyText(line) : string.Empty;
+            c.Priority = line.Priority;
+            c.PowerCut = !line.Powered;
+            c.PowerLine = line.Definition.PowerKw > 0 ? PowerText(line) : string.Empty;
             c.StatusText = line.Status == LineStatus.Starved
                 ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
                 : StatusText(line);
@@ -287,6 +301,8 @@ namespace Retaguardia.Presentation
                         + Math.Ceiling(line.RetoolRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
                 case LineStatus.Off:
                     return line.Running ? "PARADA POR ORDEN · CICLO CARGADO EN PAUSA" : "PARADA POR ORDEN DEL MANDO";
+                case LineStatus.NoPower:
+                    return "SIN ENERGÍA · " + line.Detail + (line.Running ? " · CICLO CONGELADO" : string.Empty);
                 case LineStatus.SafetyHold:
                     return "PARADA DE SEGURIDAD · " + line.Detail + " · "
                         + Math.Ceiling(line.SafetyRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
@@ -311,6 +327,13 @@ namespace Retaguardia.Presentation
                 + (line.Incidents == 0 ? "SIN ACCIDENTES"
                     : line.Incidents.ToString(CultureInfo.InvariantCulture) + (line.Incidents == 1 ? " ACCIDENTE" : " ACCIDENTES")
                       + " · PERDIDO " + NumberFormatter.Format(line.Lost));
+        }
+
+        /// <summary>"RED: 12 KW EN CARGA · 24 KW INSTALADOS · PRIORIDAD NORMAL".</summary>
+        public static string PowerText(ProductionLine line)
+        {
+            return "RED: " + PowerSystem.Kw(line.Powered ? line.LoadKw : 0) + " EN CARGA · " + PowerSystem.Kw(line.Machines * line.Definition.PowerKw)
+                + " INSTALADOS · PRIORIDAD " + SetLinePriorityCommand.Label(line.Priority);
         }
 
         /// <summary>"HORNOS AL 40% · CADENCIA 55%".</summary>
@@ -382,6 +405,14 @@ namespace Retaguardia.Presentation
             if (game == null || game.State != GameState.Running || !TryFind(game, key, out line) || !game.Context.Services.TryGet(out economy)) return null;
             double stock = economy.Base.Get(line.Recipe.Outputs[0].Item);
             var cmd = new SetLineTargetCommand(key, LineTargets.Step(line.TargetStock, line.Recipe.Outputs[0].Amount, stock, direction));
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static SetLinePriorityCommand SetPriority(GameManager game, string key, PowerPriority priority)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new SetLinePriorityCommand(key, priority);
             game.Enqueue(cmd);
             return cmd;
         }

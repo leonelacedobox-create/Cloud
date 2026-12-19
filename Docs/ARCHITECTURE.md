@@ -96,6 +96,11 @@ Reglas:
   un flujo de `SimulationContext.GetRandomStream` (estado guardado en la instantánea), solo se
   consume en líneas con riesgo y el riesgo depende del llenado del polvorín; un accidente
   abre una parada de seguridad que es estado guardado.
+  Desde 0.0.15 la red eléctrica (`Industry/Power`) es un sistema de orden 5 que se ejecuta
+  antes de las líneas en el mismo ciclo: marca qué líneas quedan alimentadas (dato derivado,
+  no guardado) y las líneas sin energía congelan su ciclo. Solo se guardan los hechos
+  (grupos, energía y gasóleo acumulados, disyuntor, temporizadores, prioridades por línea);
+  capacidad, demanda y deslastre se recalculan en el primer ciclo tras cargar.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).

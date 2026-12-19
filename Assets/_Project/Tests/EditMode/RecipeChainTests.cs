@@ -262,7 +262,7 @@ namespace Retaguardia.Tests
         [Test]
         public void CatalogSummaryCountsTheChain()
         {
-            StringAssert.Contains("37 RECETAS", GameCatalog.LoadDefault().Summary());
+            StringAssert.Contains("38 RECETAS", GameCatalog.LoadDefault().Summary());
         }
 
         private void AssertStep(ProductionPlan plan, string key, string recipe, int cycles, int depth)

@@ -72,6 +72,9 @@ namespace Retaguardia.Data.Definitions
 
         public bool HasHazard => IncidentRate > 0;
 
+        /// <summary>Potencia que demanda cada máquina con un ciclo en marcha (kW).</summary>
+        public double PowerKw { get; internal set; }
+
         /// <summary>Llenado del polvorín a partir del cual crece el riesgo.</summary>
         public const double HazardFillThreshold = 0.6;
 

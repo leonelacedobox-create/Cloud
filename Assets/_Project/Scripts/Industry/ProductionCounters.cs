@@ -24,5 +24,17 @@ namespace Retaguardia.Industry
 
         /// <summary>Máquinas destruidas en accidentes.</summary>
         public const string MachinesLost = "ind.machines.lost";
+
+        /// <summary>Grupos electrógenos instalados.</summary>
+        public const string GeneratorsBuilt = "ind.generators";
+
+        /// <summary>Aperturas del disyuntor general por sobrecarga.</summary>
+        public const string PowerTrips = "ind.power.trips";
+
+        /// <summary>Litros de gasóleo quemados por los grupos.</summary>
+        public const string FuelBurned = "ind.power.fuel.burned";
+
+        /// <summary>Cupos de combustible del Alto Mando recibidos.</summary>
+        public const string FuelRations = "ind.power.rations";
     }
 }

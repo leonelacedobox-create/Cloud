@@ -12,6 +12,7 @@ using Retaguardia.Industry;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Telemetry;
 
 namespace Retaguardia.Presentation
@@ -68,6 +69,12 @@ namespace Retaguardia.Presentation
         public string WindowText { get; private set; } = string.Empty;
 
         public string StationsText { get; private set; } = string.Empty;
+
+        /// <summary>"RED: 74/140 KW · DISYUNTOR CERRADO · GASÓLEO 210 L (16.9 H)"; vacío sin líneas.</summary>
+        public string PowerText { get; private set; } = string.Empty;
+
+        /// <summary>Apagón, sobrecarga, deslastre o grupos sin gasóleo.</summary>
+        public bool PowerAlert { get; private set; }
 
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
@@ -126,6 +133,9 @@ namespace Retaguardia.Presentation
                 LineState lines;
                 game.Context.Services.TryGet(out lines);
                 LinesText = LinesSummary(lines);
+                PowerGridState grid;
+                game.Context.Services.TryGet(out grid);
+                PowerSummary(grid, lines, economy);
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)
@@ -223,22 +233,50 @@ namespace Retaguardia.Presentation
             StorageText = StorageAlert ? "ALMACENES: " + _sb : "ALMACENES SIN ALERTAS";
         }
 
+        private void PowerSummary(PowerGridState grid, LineState lines, EconomyState economy)
+        {
+            if (grid == null || lines == null || lines.Lines.Count == 0)
+            {
+                PowerText = string.Empty;
+                PowerAlert = false;
+                return;
+            }
+
+            PowerAlert = grid.Tripped || grid.Overloaded || grid.ShedLines > 0 || grid.FuelOut;
+            string state = grid.Tripped ? "APAGÓN · DISYUNTOR ABIERTO"
+                : grid.ShedLines > 0 ? "DESLASTRE · " + grid.ShedLines + " LÍNEA(S) DESCONECTADA(S)"
+                : grid.Overloaded ? "SOBRECARGA"
+                : "DISYUNTOR CERRADO";
+            ItemId fuel;
+            string fuelText = string.Empty;
+            if (economy.Catalog.TryGet(ItemKeys.Fuel, out fuel))
+            {
+                double liters = economy.Base.Get(fuel);
+                fuelText = " · GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L"
+                    + (grid.FuelPerHour > 1e-9 ? " (" + (liters / grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H)" : string.Empty);
+            }
+
+            PowerText = "RED: " + grid.DemandKw.ToString("0", CultureInfo.InvariantCulture) + "/" + PowerSystem.Kw(grid.CapacityKw) + " · " + state + fuelText;
+        }
+
         /// <summary>"LÍNEAS: 2 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 5 MÁQUINAS"; vacío sin líneas.</summary>
         private static string LinesSummary(LineState lines)
         {
             if (lines == null || lines.Lines.Count == 0) return string.Empty;
-            int producing = 0, stalled = 0, held = 0, off = 0;
+            int producing = 0, stalled = 0, held = 0, off = 0, unpowered = 0;
             for (int i = 0; i < lines.Lines.Count; i++)
             {
                 ProductionLine l = lines.Lines[i];
                 if (l.IsProducing) producing++;
                 else if (l.Status == LineStatus.AtTarget) held++;
                 else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling || l.Status == LineStatus.SafetyHold) off++;
+                else if (l.Status == LineStatus.NoPower) unpowered++;
                 else stalled++;
             }
 
             return "LÍNEAS: " + producing + " EN MARCHA · " + stalled + (stalled == 1 ? " DETENIDA" : " DETENIDAS") + " · " + held + " EN TOPE"
-                + (off > 0 ? " · " + off + " FUERA DE SERVICIO" : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS";
+                + (off > 0 ? " · " + off + " FUERA DE SERVICIO" : string.Empty)
+                + (unpowered > 0 ? " · " + unpowered + " SIN ENERGÍA" : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS";
         }
     }
 }

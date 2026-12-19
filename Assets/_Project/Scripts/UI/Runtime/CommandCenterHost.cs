@@ -152,9 +152,16 @@ namespace Retaguardia.UI
                 Toggle = key => { LinesModel.Toggle(Game, key); _nextSlow = 0f; },
                 StepTarget = (key, dir) => { LinesModel.StepTarget(Game, key, dir); _nextSlow = 0f; },
                 ClearTarget = key => { LinesModel.ClearTarget(Game, key); _nextSlow = 0f; },
+                SetPriority = (key, priority) => { LinesModel.SetPriority(Game, key, priority); _nextSlow = 0f; },
             };
             var lines = new LinesView(_model.Lines, _hints, lineActions);
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines);
+            var powerActions = new PowerActions
+            {
+                Build = id => { PowerModel.Build(Game, id); _nextSlow = 0f; },
+                Toggle = key => { PowerModel.Toggle(Game, key); _nextSlow = 0f; },
+            };
+            var power = new PowerView(_model.Power, _hints, powerActions);
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power);
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

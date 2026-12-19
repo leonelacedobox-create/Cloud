@@ -102,6 +102,27 @@ Transformar materiales en munición y suministros según las recetas del catálo
   `SafetyHold`, guardado). Contadores `ind.incidents` y `ind.machines.lost`. Para toda línea:
   `entregado + rechazado + merma + perdido = lote`. Obras PROTOCOLO DE SEGURIDAD DE PLANTA
   (−20 % de riesgo por nivel) y MEZCLADORAS DE FUSIÓN (+10 % de cadencia).
+- **Red eléctrica de retaguardia (0.0.15, `Power/`)**: cada tipo de línea declara `powerKw`
+  por máquina (`lines.json`: prensa 6, empaquetado 3, fundición 15, refinería 10, pesada 10,
+  explosivos 8); una línea carga la red solo con ciclo en curso (`ProductionLine.LoadKw`).
+  Fuentes en `power.json` (`GeneratorDefinition`): ACOMETIDA DE RED CIVIL fija de 80 kW,
+  restringida a 45 kW al concederse `unl.power.grid` (30 000 cartuchos: subestación
+  saturada), GRUPO ELECTRÓGENO 60 KW (0,3 L/kWh, 4 plazas) y PESADO 150 KW (0,26 L/kWh,
+  2 plazas, `unl.power.heavy` a los 60 000). `PowerSystem` (Production, orden 5: antes que las
+  líneas) suma capacidad (acometida + grupos en servicio con gasóleo) y demanda, y decide qué
+  líneas quedan alimentadas: una sobrecarga sostenida 3 min abre el DISYUNTOR GENERAL (FLASH,
+  contador `ind.power.trips`) y deja 10 min de APAGÓN a las líneas sin prioridad ALTA; la
+  barra ALTA sigue en servicio si cabe en la capacidad. Con el CUADRO DE DESLASTRE AUTOMÁTICO
+  (`ind.power.shedding`) la sobrecarga desconecta líneas BAJA y después NORMAL (de la última
+  construida a la primera) sin abrir el disyuntor. Una línea sin energía conserva su ciclo
+  congelado (estado `NoPower`, motivo `PowerCut`). La acometida cubre la carga primero y el
+  resto se reparte entre grupos según su capacidad; el gasóleo quemado (`ind.power.fuel.burned`,
+  INYECTORES REVISADOS −8 % por nivel) sale de `res.fuel`. Sin gasóleo los grupos paran
+  (FLASH). Cupo del Alto Mando: 60 L cada 8 h; puesto manual TRASVASE DE COMBUSTIBLE (5 L en
+  15 min). Órdenes `BuildGeneratorCommand`, `ToggleGeneratorCommand`,
+  `SetLinePriorityCommand` (ALTA/NORMAL/BAJA, guardada por línea). Estado `ind.power`
+  (grupos, energía y gasóleo por fuente, disyuntor, sobrecarga, cupo, deslastre, restricción
+  civil) en la huella; capacidad, demanda y alimentación son derivadas.
 - Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
   REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en

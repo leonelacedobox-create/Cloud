@@ -28,6 +28,9 @@ namespace Retaguardia.Data.Definitions
         public const string ExplosivesSpeed = "ind.explosives.speed";
         public const string ExplosivesYield = "ind.explosives.yield";
         public const string ExplosivesRisk = "ind.explosives.risk";
+        public const string PowerFuel = "ind.power.fuel";
+        public const string PowerShedding = "ind.power.shedding";
+        public const string PowerRation = "ind.power.ration";
         public const string IndustryPowerUse = "ind.power.use";
         public const string IndustryWear = "ind.wear";
         public const string PowerOutput = "power.output";

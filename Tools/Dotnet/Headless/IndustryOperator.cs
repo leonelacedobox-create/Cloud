@@ -7,6 +7,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Planning;
 using Retaguardia.Progression.Upgrades;
 
@@ -61,6 +62,7 @@ namespace Retaguardia.Headless
         private readonly int _maxMachines;
         private readonly HashSet<string> _paused = new HashSet<string>();
         private int _savingMinutes;
+        private bool _capsActive;
 
         public IndustryOperator(IEnumerable<PlannedLine> plan, int maxMachines = 4)
         {
@@ -91,6 +93,30 @@ namespace Retaguardia.Headless
         /// <summary>Obras de producción que el operador compra (si están autorizadas).</summary>
         public string[] ProductionUpgrades { get; set; } = { "upg.press.tooling", "upg.foundry.refractory", "upg.refinery.catalyst", "upg.heavy.proof", "upg.explosives.safety" };
 
+        /// <summary>
+        /// Jefe de red: prioridades eléctricas, cuadro de deslastre, grupos según la carga instalada
+        /// y gasóleo en reserva. Sin él la red queda como la deja la obra (control de 0.0.15).
+        /// </summary>
+        public bool ManagePower { get; set; } = true;
+
+        /// <summary>Grupos electrógenos instalados por el operador.</summary>
+        public int Generators { get; private set; }
+
+        /// <summary>Órdenes de prioridad eléctrica dadas.</summary>
+        public int PriorityOrders { get; private set; }
+
+        /// <summary>
+        /// Con el polvorín por encima del 60 % (riesgo de accidente creciente) su ampliación pasa
+        /// delante de cualquier obra. Desde 0.0.15: los escenarios anteriores conservan su operador.
+        /// </summary>
+        public bool SaveForMagazine { get; set; }
+
+        /// <summary>Minutos ahorrando para ampliar el polvorín en zona de riesgo.</summary>
+        public int StorageSavingMinutes { get; private set; }
+
+        /// <summary>Minutos en que la obra de un grupo pendiente detuvo el resto de obras.</summary>
+        public int PowerSavingMinutes { get; private set; }
+
         public void Decide(GameManager game)
         {
             EconomyState eco = game.Context.Services.Get<EconomyState>();
@@ -112,9 +138,27 @@ namespace Retaguardia.Headless
             if (hasPack && crates < 6 && scrap >= 10) Keep(game, manual, "rec.manual.crate", 3);
             if (lines.Lines.Count > 0 && !Produces(lines, "rec.auto.primer")) Keep(game, manual, "rec.manual.primer", 2);
 
-            if (StorageWork(game, eco)) return;
-            ItemBundle saving;
-            if (BuildNext(game, lines, b, out saving)) return;
+            ItemBundle powerSaving, storageSaving;
+            if (Power(game, eco, lines, manual, out powerSaving)) return;
+            if (StorageWork(game, eco, out storageSaving)) return;
+            ItemBundle saving = null;
+            if (storageSaving != null)
+            {
+                // Polvorín en zona de riesgo de accidente: su ampliación va antes que cualquier obra.
+                StorageSavingMinutes++;
+                saving = storageSaving;
+            }
+            else if (powerSaving != null)
+            {
+                // Sin capacidad para la carga instalada no se levantan más obras hasta pagar el grupo.
+                PowerSavingMinutes++;
+                saving = powerSaving;
+            }
+            else if (BuildNext(game, lines, b, out saving))
+            {
+                return;
+            }
+
             _savingMinutes = saving != null ? _savingMinutes + 1 : 0;
             if (saving != null)
             {
@@ -145,12 +189,98 @@ namespace Retaguardia.Headless
             game.Enqueue(new PlanOrderCommand(ItemKeys.Box9, 1));
         }
 
-        private bool StorageWork(GameManager game, EconomyState eco)
+        /// <summary>
+        /// Red eléctrica: prensas en barra ALTA (si caben en la acometida), materia prima con
+        /// reserva en barra BAJA; con la red autorizada, cuadro de deslastre, un grupo por cada
+        /// tramo de carga instalada que supere la capacidad y trasvase de gasóleo por debajo del 60 %.
+        /// </summary>
+        private bool Power(GameManager game, EconomyState eco, LineState lines, ManualProductionState manual, out ItemBundle saving)
         {
-            Stockpile b = eco.Base;
-            if (b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Box9)).Fill > MagazineThreshold)
+            saving = null;
+            PowerGridState grid;
+            if (!ManagePower || !game.Context.Services.TryGet(out grid)) return false;
+            double fixedKw = 0;
+            for (int i = 0; i < grid.Generators.Count; i++)
             {
-                if (TryBuy(game, eco, "upg.magazine", 150))
+                if (grid.Generators[i].Fixed) fixedKw += grid.Generators[i].Definition.CapacityKw;
+            }
+
+            double potential = 0, high = 0;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                double kw = l.Machines * l.Definition.PowerKw;
+                potential += kw;
+                PowerPriority want = PowerPriority.Normal;
+                if (l.Definition.Id == "line.press" && high + kw <= fixedKw) want = PowerPriority.High;
+                else if (l.Recipe.Id == "rec.auto.salvage" || l.Recipe.Id == "rec.auto.reagents" || l.Definition.Id == "line.pack") want = PowerPriority.Low;
+                if (want == PowerPriority.High) high += kw;
+                if (l.Priority == want) continue;
+                game.Enqueue(new SetLinePriorityCommand(l.Key, want));
+                PriorityOrders++;
+            }
+
+            if (!Unlocked(game, PowerGridState.GridUnlock)) return false;
+
+            double fuelFill = Get(eco, ItemKeys.Fuel) / eco.Base.Capacity(eco.Catalog.Require(ItemKeys.Fuel));
+            if (fuelFill < 0.6) Keep(game, manual, "rec.manual.fuel", 2);
+
+            // El cuadro de deslastre y los inyectores solo se pagan cuando la red los necesita.
+            if (potential > fixedKw && TryBuy(game, eco, "upg.power.shedding", 100))
+            {
+                Upgrades++;
+                return true;
+            }
+
+            if (grid.FuelPerHour > 8 && fuelFill < 0.4 && TryBuy(game, eco, "upg.power.injectors", 250))
+            {
+                Upgrades++;
+                return true;
+            }
+
+            // Simultaneidad del 80 %: no todas las líneas cargan ciclo a la vez.
+            double deficit = 0.8 * potential - grid.InstalledKw;
+            if (deficit <= 0) return false;
+            // El grupo más barato que cubre el déficit; si ninguno basta, el de más potencia.
+            GeneratorDefinition pick = null;
+            ItemId scrapId = eco.Catalog.Require(ItemKeys.Scrap);
+            foreach (GeneratorDefinition def in grid.Definitions)
+            {
+                if (def.Fixed || !Unlocked(game, def.RequiredUnlock) || grid.CountOf(def.Id) >= def.MaxInstances) continue;
+                if (pick == null) pick = def;
+                else if (def.CapacityKw >= deficit && (pick.CapacityKw < deficit || def.BuildCost.AmountOf(scrapId) < pick.BuildCost.AmountOf(scrapId))) pick = def;
+                else if (pick.CapacityKw < deficit && def.CapacityKw > pick.CapacityKw) pick = def;
+            }
+
+            if (pick == null) return false;
+            if (!eco.Base.CanAfford(pick.BuildCost))
+            {
+                saving = pick.BuildCost;
+                return false;
+            }
+
+            game.Enqueue(new BuildGeneratorCommand(pick.Id));
+            Generators++;
+            return true;
+        }
+
+        /// <summary>
+        /// Obras de almacén. Con el polvorín en zona de riesgo (por encima del 60 %) la ampliación
+        /// se paga sin margen y, si no hay material, se devuelve su coste en <paramref name="saving"/>
+        /// para que el operador ahorre antes que cualquier otra obra.
+        /// </summary>
+        private bool StorageWork(GameManager game, EconomyState eco, out ItemBundle saving)
+        {
+            saving = null;
+            Stockpile b = eco.Base;
+            // Con cajas topadas por llenado, la obra de polvorín se adelanta por debajo del nivel que las libera:
+            // si no, el polvorín queda entre ambos umbrales y la producción se detiene.
+            double threshold = _capsActive ? Math.Min(MagazineThreshold, BoxCapFill - 0.12) : MagazineThreshold;
+            double magazineFill = b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Box9)).Fill;
+            bool hazard = SaveForMagazine && magazineFill > LineDefinition.HazardFillThreshold;
+            if (magazineFill > threshold)
+            {
+                if (TryBuy(game, eco, "upg.magazine", hazard ? 0 : 150))
                 {
                     StorageWorks++;
                     return true;
@@ -159,11 +289,14 @@ namespace Retaguardia.Headless
                 // Si la obra de polvorín no cabe en el patio, primero se amplía el patio.
                 PurchaseCheck magazine = game.Context.Services.Get<UpgradeState>().Evaluate("upg.magazine", b);
                 ItemId scrapId = eco.Catalog.Require(ItemKeys.Scrap);
-                if (magazine.Cost != null && magazine.Cost.AmountOf(scrapId) + 150 > 0.9 * b.EffectiveCapacity(scrapId) && TryBuy(game, eco, "upg.yard.bulk", 100))
+                bool overYard = magazine.Cost != null && magazine.Cost.AmountOf(scrapId) + 150 > 0.9 * b.EffectiveCapacity(scrapId);
+                if (overYard && TryBuy(game, eco, "upg.yard.bulk", 100))
                 {
                     StorageWorks++;
                     return true;
                 }
+
+                if (hazard && magazine.Status == PurchaseStatus.InsufficientResources && !overYard) saving = magazine.Cost;
             }
 
             if (b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Scrap)).Fill > 0.85 && TryBuy(game, eco, "upg.yard.bulk", 100))
@@ -244,6 +377,7 @@ namespace Retaguardia.Headless
         {
             Stockpile b = game.Context.Services.Get<EconomyState>().Base;
             var seen = new Dictionary<string, int>();
+            _capsActive = false;
             foreach (PlannedLine p in _plan)
             {
                 int n;
@@ -253,6 +387,7 @@ namespace Retaguardia.Headless
                 if (line == null || line.Status == LineStatus.Retooling) continue;
                 if (p.DynamicCap)
                 {
+                    if (line.HasTarget) _capsActive = true;
                     double fill = MagazineFill(game);
                     if (fill >= BoxCapFill && !line.HasTarget)
                     {

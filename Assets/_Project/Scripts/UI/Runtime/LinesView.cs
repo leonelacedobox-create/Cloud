@@ -15,6 +15,7 @@ namespace Retaguardia.UI
         public Action<string> Toggle;
         public Action<string, int> StepTarget;
         public Action<string> ClearTarget;
+        public Action<string, PowerPriority> SetPriority;
     }
 
     /// <summary>
@@ -140,6 +141,9 @@ namespace Retaguardia.UI
             private readonly Label _heat;
             private readonly Label _quality;
             private readonly Label _safety;
+            private readonly Label _power;
+            private readonly VisualElement _priorityRow;
+            private readonly Button[] _priority = new Button[3];
             private readonly Label _target;
             private readonly VisualElement _fill;
             private readonly VisualElement _tooling;
@@ -183,6 +187,19 @@ namespace Retaguardia.UI
                 Root.Add(_quality);
                 _safety = Ui.Text(string.Empty, "station__cycle", "line-card__safety");
                 Root.Add(_safety);
+                _power = Ui.Text(string.Empty, "station__cycle", "line-card__power");
+                Root.Add(_power);
+                _priorityRow = Ui.Box("actions", "line-card__priority");
+                _priorityRow.Add(Ui.Text("PRIORIDAD", "line-card__label"));
+                for (int p = 0; p < _priority.Length; p++)
+                {
+                    PowerPriority level = (PowerPriority)p;
+                    _priority[p] = Ui.Command(level == PowerPriority.High ? "ALTA" : level == PowerPriority.Low ? "BAJA" : "NORMAL",
+                        () => Do(k => _actions.SetPriority(k, level)));
+                    _priorityRow.Add(_priority[p]);
+                }
+
+                Root.Add(_priorityRow);
 
                 _tooling = Ui.Box("actions", "line-card__tooling");
                 _tooling.Add(Ui.Text("UTILLAJE", "line-card__label"));
@@ -233,6 +250,12 @@ namespace Retaguardia.UI
                 Ui.SetText(_safety, c.SafetyLine);
                 _safety.style.display = string.IsNullOrEmpty(c.SafetyLine) ? DisplayStyle.None : DisplayStyle.Flex;
                 _safety.EnableInClassList("line-card__safety--alert", c.Status == LineStatus.SafetyHold);
+                bool powered = !string.IsNullOrEmpty(c.PowerLine);
+                Ui.SetText(_power, c.PowerLine);
+                _power.style.display = powered ? DisplayStyle.Flex : DisplayStyle.None;
+                _power.EnableInClassList("line-card__power--cut", c.PowerCut);
+                _priorityRow.style.display = powered ? DisplayStyle.Flex : DisplayStyle.None;
+                for (int p = 0; p < _priority.Length; p++) Ui.Toggle(_priority[p], "cc-button--selected", (int)c.Priority == p);
                 Ui.SetText(_target, c.TargetText);
                 _targetClear.SetEnabled(c.HasTarget);
                 _toggle.text = c.Enabled ? "PARAR LÍNEA" : "PONER EN MARCHA";
@@ -266,7 +289,8 @@ namespace Retaguardia.UI
                 }
 
                 Ui.Toggle(Root, "station--running", c.Status == LineStatus.Running || c.Status == LineStatus.Partial);
-                Ui.Toggle(Root, "station--blocked", c.Status == LineStatus.Starved || c.Status == LineStatus.OutputBlocked || c.Status == LineStatus.Locked);
+                Ui.Toggle(Root, "station--blocked", c.Status == LineStatus.Starved || c.Status == LineStatus.OutputBlocked || c.Status == LineStatus.Locked
+                    || c.Status == LineStatus.NoPower);
                 Ui.Toggle(Root, "line-card--held", c.Status == LineStatus.AtTarget || c.Status == LineStatus.Retooling);
                 Ui.Toggle(Root, "station--locked", c.Status == LineStatus.Off);
                 BindBar(c);

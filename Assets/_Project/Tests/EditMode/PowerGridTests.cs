@@ -1,0 +1,484 @@
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry;
+using Retaguardia.Industry.Lines;
+using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Power;
+using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.Progression.Upgrades;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Tests
+{
+    public sealed class PowerGridTests
+    {
+        private GameManager _game;
+        private EconomyState _eco;
+        private LineState _lines;
+        private PowerGridState _grid;
+        private int _tps;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = GameComposition.CreateGame(TestGames.Config());
+            _game.Start();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _lines = _game.Context.Services.Get<LineState>();
+            _grid = _game.Context.Services.Get<PowerGridState>();
+            _tps = _game.Config.TicksPerSecond;
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private double Amount(string key) => _eco.Base.Get(_eco.Catalog.Require(key));
+
+        private void SetAmount(string key, double amount) => _eco.Base.SetAmount(_eco.Catalog.Require(key), amount);
+
+        /// <summary>Avanza en tramos cortos vaciando la chatarra del desguace para que las líneas no topen.</summary>
+        private void Seconds(double seconds)
+        {
+            long ticks = (long)System.Math.Round(seconds * _tps);
+            while (ticks > 0)
+            {
+                long step = System.Math.Min(ticks, 20);
+                SetAmount(ItemKeys.Scrap, 0);
+                _game.Step(step);
+                ticks -= step;
+            }
+        }
+
+        private T Run<T>(T cmd) where T : Core.Commands.ISimCommand
+        {
+            _game.Enqueue(cmd);
+            _game.Step(1);
+            return cmd;
+        }
+
+        private void Grant(params string[] ids)
+        {
+            UnlockState u = _game.Context.Services.Get<UnlockState>();
+            foreach (string id in ids) u.GrantSilently(id);
+        }
+
+        private void Funds()
+        {
+            SetAmount(ItemKeys.Scrap, 500);
+            SetAmount(ItemKeys.Brass, 200);
+            SetAmount(ItemKeys.Chemicals, 200);
+        }
+
+        private ProductionLine Build(string type, int machines = 1)
+        {
+            Funds();
+            BuildLineCommand cmd = Run(new BuildLineCommand(type));
+            Assert.AreEqual(LineOrderStatus.Done, cmd.Status, type);
+            ProductionLine line;
+            _lines.TryGet(cmd.LineKey, out line);
+            for (int i = 1; i < machines; i++)
+            {
+                Funds();
+                Assert.AreEqual(LineOrderStatus.Done, Run(new ExpandLineCommand(line.Key)).Status);
+            }
+
+            return line;
+        }
+
+        /// <summary>Dos fundiciones de desguace (sin insumos, carga continua): 45 + 30 = 75 KW sobre la acometida de 80.</summary>
+        private void BaseLoad(out ProductionLine a, out ProductionLine b)
+        {
+            Grant("unl.lines.foundry", "unl.lines.refinery");
+            a = Build("line.foundry", 3);
+            b = Build("line.foundry", 2);
+            Seconds(25);
+            Assert.AreEqual(75, _grid.DemandKw, 1e-9, "Las ampliaciones entran en el ciclo siguiente.");
+            Assert.IsFalse(_grid.Overloaded);
+        }
+
+        private ProductionLine Refinery()
+        {
+            Funds();
+            BuildLineCommand cmd = Run(new BuildLineCommand("line.refinery"));
+            Assert.AreEqual(LineOrderStatus.Done, cmd.Status);
+            ProductionLine line;
+            _lines.TryGet(cmd.LineKey, out line);
+            return line;
+        }
+
+        private void Priority(ProductionLine line, PowerPriority priority)
+        {
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetLinePriorityCommand(line.Key, priority)).Status);
+        }
+
+        private bool Logged(string text) => _game.Log.FindLatestContaining(text).IsValid;
+
+        [Test]
+        public void CatalogDefinesCivilFeedGeneratorsAndLineLoads()
+        {
+            GameCatalog catalog = _game.Context.Services.Get<GameCatalog>();
+            Assert.AreEqual(3, catalog.Generators.Count);
+            GeneratorDefinition civil = catalog.Generators.Require("gen.civil");
+            Assert.IsTrue(civil.Fixed);
+            Assert.IsFalse(civil.UsesFuel);
+            Assert.AreEqual(80, civil.CapacityKw, 1e-12);
+            Assert.AreEqual(45, civil.RestrictedKw, 1e-12);
+            Assert.AreEqual("unl.power.grid", civil.RestrictedBy);
+            GeneratorDefinition ge = catalog.Generators.Require("gen.diesel.60");
+            Assert.AreEqual(60, ge.CapacityKw, 1e-12);
+            Assert.AreEqual(0.3, ge.FuelPerKwh, 1e-12);
+            Assert.AreEqual(4, ge.MaxInstances);
+            Assert.AreEqual("unl.power.grid", ge.RequiredUnlock);
+            Assert.AreEqual("unl.power.heavy", catalog.Generators.Require("gen.diesel.150").RequiredUnlock);
+            Assert.AreEqual(6, catalog.Lines.Require("line.press").PowerKw, 1e-12);
+            Assert.AreEqual(15, catalog.Lines.Require("line.foundry").PowerKw, 1e-12);
+            Assert.AreEqual(8, catalog.Lines.Require("line.explosives").PowerKw, 1e-12);
+            Assert.AreEqual("unl.power.grid", catalog.Recipes.Require("rec.manual.fuel").RequiredUnlock);
+            StringAssert.Contains("3 FUENTES DE ENERGÍA", catalog.Summary());
+            Assert.AreEqual(StatKeys.PowerShedding, catalog.Upgrades.Require("upg.power.shedding").EffectsPerLevel[0].Stat);
+
+            Assert.AreEqual(1, _grid.Generators.Count, "La acometida está desde el primer minuto.");
+            Assert.AreEqual("RC", _grid.Generators[0].Callsign);
+            Assert.AreEqual(80, _grid.InstalledKw, 1e-12);
+        }
+
+        [Test]
+        public void CatalogRejectsFixedSourceThatBurnsFuel()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Power));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (entries[i].AsObject().GetString("id", string.Empty) == "gen.civil") entries[i].AsObject().Set("fuelPerKwh", 0.3);
+            }
+
+            src.Set(CatalogDocuments.Power, JsonWriter.Write(doc));
+            CatalogException ex = Assert.Throws<CatalogException>(() => GameCatalog.Load(src));
+            StringAssert.Contains("una fuente fija no consume combustible", ex.Message);
+        }
+
+        [Test]
+        public void CivilFeedCarriesSmallDemandWithoutFuel()
+        {
+            Grant("unl.lines.foundry");
+            ProductionLine line = Build("line.foundry");
+            double fuel = Amount(ItemKeys.Fuel);
+            Seconds(30);
+            Assert.AreEqual(15, _grid.DemandKw, 1e-9);
+            Assert.AreEqual(80, _grid.CapacityKw, 1e-9);
+            Assert.AreEqual(15, _grid.ServedKw, 1e-9);
+            Assert.AreEqual(15, _grid.Generators[0].OutputKw, 1e-9);
+            Assert.IsTrue(line.Powered);
+            Assert.AreEqual(PowerCut.None, line.Cut);
+            Assert.AreEqual(15 * 30 / 60.0, _grid.Generators[0].EnergyKwh, 0.3, "La acometida registra la energía entregada.");
+            Assert.AreEqual(fuel, Amount(ItemKeys.Fuel), 1e-12, "La red civil no consume gasóleo.");
+            Assert.AreEqual(0, _grid.FuelPerHour, 1e-12);
+        }
+
+        [Test]
+        public void SustainedOverloadTripsBreakerAndFreezesLines()
+        {
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            ProductionLine r = Refinery();
+            Assert.IsTrue(r.Running, "La refinería carga su primer ciclo en el minuto de la obra.");
+
+            _game.Step(29);
+            Assert.AreEqual(85, _grid.DemandKw, 1e-9);
+            Assert.IsTrue(_grid.Overloaded);
+            Assert.IsFalse(_grid.Tripped, "2,9 minutos de sobrecarga: el disyuntor aguanta.");
+            Assert.IsTrue(a.Powered);
+            _game.Step(1);
+            Assert.IsTrue(_grid.Tripped, "3 minutos sostenidos abren el disyuntor.");
+            Assert.AreEqual(1, _grid.Trips);
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.PowerTrips), 1e-9);
+            Assert.IsTrue(Logged("SOBRECARGA EN RED DE RETAGUARDIA: DEMANDA 85 KW SOBRE 80 KW. DISYUNTOR GENERAL ABIERTO. APAGÓN DE 10 MIN EN LÍNEAS SIN PRIORIDAD ALTA"));
+            Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("SOBRECARGA EN RED").Precedence);
+
+            _game.Step(1);
+            Assert.AreEqual(LineStatus.NoPower, a.Status);
+            Assert.AreEqual(PowerCut.Blackout, a.Cut);
+            Assert.AreEqual("APAGÓN: DISYUNTOR GENERAL ABIERTO", a.Detail);
+            Assert.AreEqual(0, _grid.ServedKw, 1e-12);
+            double progress = a.ProgressSeconds;
+            double produced = a.Produced;
+            _game.Step(50);
+            Assert.AreEqual(progress, a.ProgressSeconds, 1e-12, "El ciclo queda congelado durante el apagón.");
+            Assert.AreEqual(produced, a.Produced, 1e-12);
+            Assert.IsTrue(a.Running, "Conserva el lote cargado.");
+
+            _game.Step(49);
+            Assert.IsFalse(_grid.Tripped, "Diez minutos de apagón y rearme.");
+            Assert.IsTrue(Logged("DISYUNTOR GENERAL REARMADO. RED DE RETAGUARDIA RESTABLECIDA"));
+            Assert.IsTrue(a.Powered);
+            _game.Step(31);
+            Assert.AreEqual(2, _grid.Trips, "Con la misma demanda vuelve a disparar: hay que reducir carga o instalar grupos.");
+        }
+
+        [Test]
+        public void HighPriorityBarKeepsRunningDuringBlackout()
+        {
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            ProductionLine r = Refinery();
+            Priority(r, PowerPriority.High);
+            Assert.AreEqual(LineOrderStatus.NoChange, Run(new SetLinePriorityCommand(r.Key, PowerPriority.High)).Status);
+            Assert.AreEqual(LineOrderStatus.Invalid, Run(new SetLinePriorityCommand("line.none#9", PowerPriority.High)).Status);
+            Assert.IsTrue(Logged("REF-1: PRIORIDAD ELÉCTRICA ALTA"));
+            Seconds(3.5);
+            Assert.IsTrue(_grid.Tripped);
+            Assert.IsTrue(r.Powered, "La barra prioritaria cabe en la acometida y sigue en servicio.");
+            Assert.AreEqual(LineStatus.Running, r.Status);
+            Assert.IsFalse(a.Powered);
+            Assert.IsFalse(b.Powered);
+            Assert.AreEqual(10, _grid.HighDemandKw, 1e-9);
+            Assert.AreEqual(10, _grid.ServedKw, 1e-9);
+            Assert.AreEqual(2, _grid.UnpoweredLines);
+            double progress = r.ProgressSeconds;
+            _game.Step(5);
+            Assert.Greater(r.ProgressSeconds, progress);
+        }
+
+        [Test]
+        public void SheddingDisconnectsLowThenNormalWithoutTripping()
+        {
+            // Cuadro de deslastre instalado sin autorizar aún la red diésel: la acometida sigue en 80 KW.
+            _game.Context.Modifiers.SetSource("test.shedding", new[] { new StatModifier(StatKeys.PowerShedding, ModifierKind.Add, 1) });
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Assert.IsTrue(_grid.SheddingInstalled);
+            ProductionLine r = Refinery();
+            Priority(r, PowerPriority.Low);
+            Seconds(1);
+            Assert.AreEqual(PowerCut.Shed, r.Cut);
+            Assert.AreEqual(LineStatus.NoPower, r.Status);
+            Assert.AreEqual("DESLASTRADA POR SOBRECARGA", r.Detail);
+            Assert.AreEqual(1, _grid.ShedLines);
+            Assert.AreEqual(75, _grid.ServedKw, 1e-9);
+            Assert.IsTrue(Logged("DESLASTRE AUTOMÁTICO: DEMANDA 85 KW SOBRE 80 KW. DESCONECTADAS: REF-1"));
+            Seconds(20);
+            Assert.AreEqual(0, _grid.Trips, "El cuadro de deslastre evita el disyuntor general.");
+            Assert.IsTrue(a.Powered && b.Powered);
+
+            Priority(r, PowerPriority.High);
+            Seconds(1);
+            Assert.IsTrue(r.Powered);
+            Assert.AreEqual(PowerCut.Shed, b.Cut, "Sin barra baja, cae la última línea normal construida.");
+            Assert.IsTrue(a.Powered);
+            Assert.AreEqual(55, _grid.ServedKw, 1e-9);
+
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleLineCommand(b.Key, false)).Status);
+            Seconds(4);
+            Assert.IsFalse(Logged("DESLASTRE CONCLUIDO"));
+            Seconds(1.5);
+            Assert.IsTrue(Logged("DESLASTRE CONCLUIDO: CARGA RESTABLECIDA EN TODAS LAS LÍNEAS"));
+            Assert.AreEqual(0, _grid.ShedLines);
+        }
+
+        [Test]
+        public void GeneratorsNeedAuthorizationAndBurnFuelForTheirShare()
+        {
+            Funds();
+            Assert.AreEqual(LineOrderStatus.Locked, Run(new BuildGeneratorCommand("gen.diesel.60")).Status);
+            Grant("unl.power.grid");
+            Funds();
+            BuildGeneratorCommand cmd = Run(new BuildGeneratorCommand("gen.diesel.60"));
+            Assert.AreEqual(LineOrderStatus.Done, cmd.Status);
+            Assert.AreEqual("gen.diesel.60#1", cmd.GeneratorKey);
+            Assert.AreEqual(200, Amount(ItemKeys.Scrap), 1e-9);
+            Assert.AreEqual(160, Amount(ItemKeys.Brass), 1e-9);
+            Assert.IsTrue(Logged("GE-1 INSTALADO"));
+            Generator ge;
+            Assert.IsTrue(_grid.TryGet("gen.diesel.60#1", out ge));
+            Assert.AreEqual("GE-1", ge.Callsign);
+            Assert.AreEqual(105, _grid.InstalledKw, 1e-9, "Con la red diésel autorizada la acometida civil queda en 45 KW.");
+            Assert.IsTrue(_grid.CivilRestricted);
+            Assert.IsTrue(Logged("SUBESTACIÓN MUNICIPAL SATURADA: ACOMETIDA DE RED CIVIL RESTRINGIDA A 45 KW"));
+
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Refinery();
+            SetAmount(ItemKeys.Fuel, 100);
+            double used = ge.FuelUsed;
+            Seconds(60);
+            Assert.AreEqual(105, _grid.CapacityKw, 1e-9);
+            Assert.AreEqual(0, _grid.Trips);
+            Assert.AreEqual(45, _grid.Generators[0].OutputKw, 1e-9);
+            Assert.AreEqual(40, ge.OutputKw, 1e-9, "La acometida cubre 45 KW; el grupo, el resto.");
+            Assert.AreEqual(12, _grid.FuelPerHour, 1e-9, "40 KW × 0,3 L/KWH.");
+            Assert.AreEqual(100 - 12, Amount(ItemKeys.Fuel), 1e-6);
+            Assert.AreEqual(12, ge.FuelUsed - used, 1e-6);
+
+            Funds();
+            Assert.IsTrue(Run(new PurchaseUpgradeCommand("upg.power.injectors")).Succeeded);
+            Seconds(1);
+            Assert.AreEqual(12 * 0.92, _grid.FuelPerHour, 1e-9, "Inyectores revisados: −8 % por nivel.");
+
+            var power = new PowerModel();
+            power.Refresh(_game);
+            Assert.AreEqual("ACOMETIDA FIJA · SUBESTACIÓN SATURADA: CUPO DE 45 KW DE 80 KW", power.Sources[0].StatusText);
+            Assert.AreEqual("EN CARGA", power.Sources[1].StatusText);
+
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleGeneratorCommand(ge.Key, false)).Status);
+            Assert.AreEqual(LineOrderStatus.NoChange, Run(new ToggleGeneratorCommand(ge.Key, false)).Status);
+            Assert.AreEqual(45, _grid.CapacityKw, 1e-9, "Grupo parado por orden: sale de la red.");
+        }
+
+        [Test]
+        public void RunningOutOfFuelDropsGeneratorsAndTripsTheGrid()
+        {
+            Grant("unl.power.grid");
+            Funds();
+            Run(new BuildGeneratorCommand("gen.diesel.60"));
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Refinery();
+            SetAmount(ItemKeys.Fuel, 0.001);
+            Seconds(1);
+            Assert.IsTrue(_grid.FuelOut);
+            Assert.IsTrue(Logged("GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL"));
+            Assert.AreEqual(45, _grid.CapacityKw, 1e-9);
+            Seconds(3);
+            Assert.IsTrue(_grid.Tripped);
+
+            var power = new PowerModel();
+            power.Refresh(_game);
+            Assert.IsTrue(power.Alert);
+            Assert.IsTrue(power.Sources[1].Starved);
+            Assert.AreEqual("PARADO: SIN GASÓLEO", power.Sources[1].StatusText);
+            StringAssert.StartsWith("SIN GASÓLEO: GRUPOS PARADOS", power.FuelText);
+
+            SetAmount(ItemKeys.Fuel, 50);
+            Seconds(0.2);
+            Assert.IsFalse(_grid.FuelOut);
+            Assert.IsTrue(Logged("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO"));
+            Assert.AreEqual(105, _grid.CapacityKw, 1e-9);
+        }
+
+        [Test]
+        public void HighCommandDeliversFuelQuotaEveryEightHours()
+        {
+            SetAmount(ItemKeys.Fuel, 0);
+            _game.Step(5000);
+            Assert.AreEqual(0, Amount(ItemKeys.Fuel), 1e-12, "Sin red autorizada no hay cupo.");
+
+            Grant("unl.power.grid");
+            _game.Step(4799);
+            Assert.AreEqual(0, Amount(ItemKeys.Fuel), 1e-12);
+            _game.Step(1);
+            Assert.AreEqual(60, Amount(ItemKeys.Fuel), 1e-9);
+            Assert.AreEqual(1, _game.Context.Counters.Get(ProductionCounters.FuelRations), 1e-9);
+            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 60 L"));
+
+            SetAmount(ItemKeys.Fuel, 360);
+            _game.Step(4800);
+            Assert.AreEqual(400, Amount(ItemKeys.Fuel), 1e-9);
+            Assert.IsTrue(Logged("CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: 40 L. 20 L PERDIDOS: TANQUES LLENOS"));
+        }
+
+        [Test]
+        public void FuelTransferCrewRequiresGridAuthorization()
+        {
+            var order = new ManualOrderCommand("rec.manual.fuel", 1);
+            Run(order);
+            Assert.AreEqual(OrderStatus.Locked, order.Status);
+
+            Grant("unl.power.grid");
+            SetAmount(ItemKeys.Fuel, 0);
+            order = new ManualOrderCommand("rec.manual.fuel", 1);
+            Run(order);
+            Assert.AreEqual(OrderStatus.Accepted, order.Status);
+            _game.Step(15 * _tps);
+            Assert.AreEqual(5, Amount(ItemKeys.Fuel), 1e-9);
+        }
+
+        [Test]
+        public void BlackoutSurvivesSaveLoadWithIdenticalHash()
+        {
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            ProductionLine r = Refinery();
+            Priority(r, PowerPriority.High);
+            Seconds(5);
+            Assert.IsTrue(_grid.Tripped);
+
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                PowerGridState grid = load.Game.Context.Services.Get<PowerGridState>();
+                Assert.IsTrue(grid.Tripped);
+                Assert.AreEqual(_grid.TripRemaining, grid.TripRemaining, 1e-12);
+                Assert.AreEqual(_grid.Trips, grid.Trips);
+                Assert.AreEqual(PowerPriority.High, load.Game.Context.Services.Get<LineState>().Lines[2].Priority);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+                for (int i = 0; i < 30; i++)
+                {
+                    SetAmount(ItemKeys.Scrap, 0);
+                    load.Game.Context.Services.Get<EconomyState>().Base.SetAmount(_eco.Catalog.Require(ItemKeys.Scrap), 0);
+                    _game.Step(20);
+                    load.Game.Step(20);
+                }
+
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash(), "Disyuntor, apagón y prioridades se guardan con la partida.");
+                Assert.AreEqual(_grid.Trips, grid.Trips);
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        [Test]
+        public void ModelsReportGridStateAndCutLines()
+        {
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Refinery();
+            _game.Step(10);
+
+            var power = new PowerModel();
+            power.Refresh(_game);
+            Assert.IsTrue(power.Visible);
+            Assert.IsTrue(power.Alert);
+            StringAssert.StartsWith("DEMANDA 85 KW · CAPACIDAD 80 KW", power.SummaryText);
+            StringAssert.StartsWith("SOBRECARGA · DISYUNTOR ABRE EN 2.0 MIN", power.BreakerText);
+            Assert.AreEqual(1, power.Sources.Count);
+            Assert.AreEqual("ACOMETIDA FIJA · SIN COMBUSTIBLE", power.Sources[0].StatusText);
+            Assert.AreEqual(2, power.BuildOptions.Count);
+            Assert.IsFalse(power.BuildOptions[0].CanBuild);
+            Assert.AreEqual("PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO", power.BuildOptions[0].StatusText);
+
+            Seconds(3);
+            power.Refresh(_game);
+            StringAssert.StartsWith("DISYUNTOR GENERAL ABIERTO", power.BreakerText);
+            var lines = new LinesModel();
+            lines.Refresh(_game);
+            LineCard card = lines.Cards[0];
+            Assert.AreEqual(LineStatus.NoPower, card.Status);
+            StringAssert.StartsWith("SIN ENERGÍA", card.StatusText);
+            Assert.IsTrue(card.PowerCut);
+            StringAssert.Contains("PRIORIDAD NORMAL", card.PowerLine);
+            StringAssert.Contains("SIN ENERGÍA 3", lines.SummaryText);
+
+            var dashboard = new ProductionDashboardModel();
+            dashboard.Refresh(_game);
+            Assert.IsTrue(dashboard.PowerAlert);
+            StringAssert.Contains("APAGÓN · DISYUNTOR ABIERTO", dashboard.PowerText);
+            StringAssert.Contains("3 SIN ENERGÍA", dashboard.LinesText);
+        }
+    }
+}

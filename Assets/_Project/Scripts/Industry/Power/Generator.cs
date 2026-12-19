@@ -1,0 +1,50 @@
+using System.Globalization;
+using Retaguardia.Data.Definitions;
+
+namespace Retaguardia.Industry.Power
+{
+    /// <summary>Fuente instalada en la red de retaguardia: acometida fija o grupo electrógeno.</summary>
+    public sealed class Generator
+    {
+        internal Generator(GeneratorDefinition definition, int serial)
+        {
+            Definition = definition;
+            Serial = serial;
+            Enabled = true;
+            CapacityKw = definition.CapacityKw;
+            Callsign = definition.Fixed ? definition.Abbreviation : definition.Abbreviation + "-" + serial.ToString(CultureInfo.InvariantCulture);
+        }
+
+        public GeneratorDefinition Definition { get; }
+
+        public int Serial { get; }
+
+        /// <summary>Clave persistente ("gen.diesel.60#1").</summary>
+        public string Key => Definition.Id + "#" + Serial.ToString(CultureInfo.InvariantCulture);
+
+        /// <summary>Indicativo ("GE-1"; la acometida usa su abreviatura).</summary>
+        public string Callsign { get; }
+
+        public bool Fixed => Definition.Fixed;
+
+        /// <summary>En servicio por orden del mando (la acometida siempre lo está).</summary>
+        public bool Enabled { get; internal set; }
+
+        /// <summary>Capacidad vigente (kW): la nominal o la restringida de la acometida. Derivada.</summary>
+        public double CapacityKw { get; internal set; }
+
+        /// <summary>Potencia que entrega en el ciclo en curso (kW).</summary>
+        public double OutputKw { get; internal set; }
+
+        /// <summary>Energía entregada en toda la campaña (kWh; una hora = 60 s de simulación).</summary>
+        public double EnergyKwh { get; internal set; }
+
+        /// <summary>Gasóleo quemado en toda la campaña (L).</summary>
+        public double FuelUsed { get; internal set; }
+
+        /// <summary>Fracción de su capacidad que entrega.</summary>
+        public double LoadFraction => CapacityKw > 0 ? OutputKw / CapacityKw : 0;
+
+        public override string ToString() => Callsign;
+    }
+}

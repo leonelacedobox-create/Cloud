@@ -32,6 +32,8 @@ namespace Retaguardia.Presentation
 
         public LinesModel Lines { get; } = new LinesModel();
 
+        public PowerModel Power { get; } = new PowerModel();
+
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
 
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
@@ -62,6 +64,7 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);
+                    Power.Refresh(game);
                     Lines.Refresh(game);
                     Planner.Refresh(game);
                     break;

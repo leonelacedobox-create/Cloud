@@ -1044,3 +1044,105 @@
     color: var(--c-red);
     -unity-font-style: bold;
 }
+
+.line-card__power {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.line-card__power--cut {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
+.line-card__priority {
+    align-items: center;
+    margin-top: 4px;
+}
+
+/* Industria: red eléctrica de retaguardia (0.0.15) */
+
+.power {
+    margin-bottom: 10px;
+}
+
+.power--alert {
+    border-color: var(--c-red);
+}
+
+.power__summary {
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.power__bar,
+.power__source-bar {
+    height: 6px;
+    background-color: var(--c-line);
+    margin: 2px 0 4px 0;
+}
+
+.power__fill,
+.power__source-fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.power__fill--over {
+    background-color: var(--c-red);
+}
+
+.power__breaker,
+.power__fuel {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.power--alert .power__breaker {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
+.power__sources {
+    margin: 6px 0;
+}
+
+.power__source {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.power__source-name {
+    width: 260px;
+    font-size: 11px;
+    color: var(--c-amber);
+}
+
+.power__source-bar {
+    width: 80px;
+    margin: 0 8px;
+}
+
+.power__source-load {
+    width: 120px;
+    font-size: 11px;
+}
+
+.power__source-status {
+    flex-grow: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.power__source-status--alert {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
+.power__source-toggle {
+    font-size: 10px;
+}

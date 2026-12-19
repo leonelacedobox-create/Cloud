@@ -21,8 +21,9 @@ namespace Retaguardia.Data.Catalog
         public const string Recipes = "recipes";
         public const string Storage = "storage";
         public const string Lines = "lines";
+        public const string Power = "power";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power };
     }
 
     /// <summary>
@@ -62,12 +63,14 @@ namespace Retaguardia.Data.Catalog
             var recipes = reader.ParseAll(CatalogDocuments.Recipes, true, o => ParseRecipe(reader, o));
             var facilities = reader.ParseAll(CatalogDocuments.Storage, true, ParseFacility);
             var lines = reader.ParseAll(CatalogDocuments.Lines, true, o => ParseLine(reader, o));
+            var generators = reader.ParseAll(CatalogDocuments.Power, true, o => ParseGenerator(reader, o));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
             ValidateRecipes(reader, itemCatalog, calibers, unlocks, recipes);
             ValidateFacilities(reader, itemCatalog, facilities);
             ValidateLines(reader, unlocks, recipes, lines);
+            ValidateGenerators(reader, itemCatalog, unlocks, generators);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -78,6 +81,7 @@ namespace Retaguardia.Data.Catalog
             recipes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             facilities.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             lines.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            generators.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -89,7 +93,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RecipeDefinition>(recipes, "Receta"),
                 new DefinitionTable<FacilityDefinition>(facilities, "Depósito"),
                 source.Description,
-                new DefinitionTable<LineDefinition>(lines, "Línea"));
+                new DefinitionTable<LineDefinition>(lines, "Línea"),
+                new DefinitionTable<GeneratorDefinition>(generators, "Fuente de energía"));
         }
 
         private static ItemDefinition ParseItem(JsonObject o)
@@ -291,6 +296,7 @@ namespace Retaguardia.Data.Catalog
                 RejectRate = CatalogReader.Number(o, "rejectRate", 0, 0.5, 0),
                 IncidentRate = CatalogReader.Number(o, "incidentRate", 0, 0.1, 0),
                 SafetyHoldSeconds = CatalogReader.Number(o, "safetyHoldSeconds", 0, 86400, 0),
+                PowerKw = CatalogReader.Number(o, "powerKw", 0, 10000, 0),
                 DefaultRecipe = o.GetString("defaultRecipe"),
                 RequiredUnlock = o.GetString("unlock", null),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
@@ -301,6 +307,58 @@ namespace Retaguardia.Data.Catalog
             if (def.WarmupSeconds > 0 && def.CooldownSeconds <= 0) throw new JsonException(o.Path + ".cooldownSeconds: una línea con precalentamiento necesita tiempo de enfriamiento.");
             if (def.IncidentRate > 0 && def.SafetyHoldSeconds <= 0) throw new JsonException(o.Path + ".safetyHoldSeconds: una línea con riesgo de accidente necesita parada de seguridad.");
             return def;
+        }
+
+        private static GeneratorDefinition ParseGenerator(CatalogReader r, JsonObject o)
+        {
+            var def = new GeneratorDefinition
+            {
+                Id = CatalogReader.Id(o, "gen."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                CapacityKw = CatalogReader.Number(o, "capacityKw", 1, 100000),
+                FuelPerKwh = CatalogReader.Number(o, "fuelPerKwh", 0, 10, 0),
+                Fixed = o.GetBool("fixed", false),
+                BuildCost = r.Bundle(o, "buildCost", true),
+                MaxInstances = CatalogReader.Integer(o, "maxInstances", 0, 16, 0),
+                RequiredUnlock = o.GetString("unlock", null),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+                RestrictedKw = CatalogReader.Number(o, "restrictedKw", 0, 100000, 0),
+                RestrictedBy = o.GetString("restrictedBy", null),
+            };
+            if ((def.RestrictedKw > 0) != (def.RestrictedBy != null) || (def.HasRestriction && (!def.Fixed || def.RestrictedKw >= def.CapacityKw)))
+            {
+                throw new JsonException(o.Path + ": la restricción de capacidad es solo de fuentes fijas, inferior a su capacidad y ligada a una autorización.");
+            }
+
+            if (def.Fixed && (def.UsesFuel || !def.BuildCost.IsEmpty || def.MaxInstances > 0))
+            {
+                throw new JsonException(o.Path + ": una fuente fija no consume combustible ni se construye.");
+            }
+
+            if (!def.Fixed && (def.BuildCost.IsEmpty || def.MaxInstances < 1 || !def.UsesFuel))
+            {
+                throw new JsonException(o.Path + ": un grupo construible necesita coste de obra, plazas y consumo de combustible.");
+            }
+
+            return def;
+        }
+
+        /// <summary>Autorizaciones existentes y artículo de combustible en el catálogo si algún grupo lo consume.</summary>
+        private static void ValidateGenerators(CatalogReader r, ItemCatalog items, List<UnlockDefinition> unlocks, List<GeneratorDefinition> generators)
+        {
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            ItemId fuel;
+            bool hasFuel = items.TryGet(ItemKeys.Fuel, out fuel);
+            foreach (GeneratorDefinition g in generators)
+            {
+                string where = "power.json [" + g.Id + "]: ";
+                if (g.RequiredUnlock != null && !unlockIds.Contains(g.RequiredUnlock)) r.Error(where + "autorización desconocida '" + g.RequiredUnlock + "'.");
+                if (g.RestrictedBy != null && !unlockIds.Contains(g.RestrictedBy)) r.Error(where + "restricción ligada a autorización desconocida '" + g.RestrictedBy + "'.");
+                if (g.UsesFuel && !hasFuel) r.Error(where + "consume combustible y el catálogo no define '" + ItemKeys.Fuel + "'.");
+            }
         }
 
         /// <summary>Cada línea tiene una receta por defecto de su puesto y autorizaciones existentes; no hay puestos sin línea.</summary>

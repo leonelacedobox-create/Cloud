@@ -26,7 +26,8 @@ namespace Retaguardia.Data
             DefinitionTable<RecipeDefinition> recipes = null,
             DefinitionTable<FacilityDefinition> facilities = null,
             string origin = null,
-            DefinitionTable<LineDefinition> lines = null)
+            DefinitionTable<LineDefinition> lines = null,
+            DefinitionTable<GeneratorDefinition> generators = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -37,6 +38,7 @@ namespace Retaguardia.Data
             Recipes = recipes ?? DefinitionTable<RecipeDefinition>.Empty("Receta");
             Facilities = facilities ?? DefinitionTable<FacilityDefinition>.Empty("Depósito");
             Lines = lines ?? DefinitionTable<LineDefinition>.Empty("Línea");
+            Generators = generators ?? DefinitionTable<GeneratorDefinition>.Empty("Fuente de energía");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -64,6 +66,9 @@ namespace Retaguardia.Data
 
         /// <summary>Tipos de línea de producción automática (0.0.11).</summary>
         public DefinitionTable<LineDefinition> Lines { get; }
+
+        /// <summary>Fuentes de la red eléctrica de retaguardia (0.0.15).</summary>
+        public DefinitionTable<GeneratorDefinition> Generators { get; }
 
         /// <summary>Procedencia del catálogo (directorio, Resources o memoria).</summary>
         public string Origin { get; }
@@ -102,7 +107,8 @@ namespace Retaguardia.Data
                 .Append(Unlocks.Count).Append(" AUTORIZACIONES, ")
                 .Append(Recipes.Count).Append(" RECETAS, ")
                 .Append(Facilities.Count).Append(" DEPÓSITOS, ")
-                .Append(Lines.Count).Append(" TIPOS DE LÍNEA");
+                .Append(Lines.Count).Append(" TIPOS DE LÍNEA, ")
+                .Append(Generators.Count).Append(" FUENTES DE ENERGÍA");
             return sb.ToString();
         }
     }

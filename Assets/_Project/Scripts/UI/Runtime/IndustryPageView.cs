@@ -26,8 +26,10 @@ namespace Retaguardia.UI
 
         private readonly PlannerView _planner;
         private readonly LinesView _lines;
+        private readonly PowerView _power;
 
-        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines)
+        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines,
+            PowerView power)
         {
             _model = model;
             _hints = hints;
@@ -35,11 +37,13 @@ namespace Retaguardia.UI
             _cancel = cancel;
             _planner = planner;
             _lines = lines;
+            _power = power;
             Root = Ui.Box("industry");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
+            _scroll.Add(power.Root);
             _scroll.Add(lines.Root);
             _scroll.Add(planner.Root);
         }
@@ -50,6 +54,7 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             Ui.SetText(_summary, _model.SummaryText);
+            _power.Refresh();
             _lines.Refresh();
             _planner.Refresh();
             IReadOnlyList<StationRow> rows = _model.Rows;
