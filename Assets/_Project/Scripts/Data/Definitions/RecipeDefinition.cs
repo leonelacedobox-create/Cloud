@@ -29,6 +29,9 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Líneas de calibre pesado 7.62 / 12.7 (0.0.13).</summary>
         HeavyPress = 7,
+
+        /// <summary>Reciclaje de vainas servidas (0.0.18).</summary>
+        Recycling = 8,
     }
 
     /// <summary>
@@ -62,6 +65,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Autorización que habilita la receta. Null = disponible desde el inicio.</summary>
         public string RequiredUnlock { get; internal set; }
+
+        /// <summary>Rótulo corto opcional para el selector de utillaje (por defecto, el artículo de salida).</summary>
+        public string ShortLabel { get; internal set; }
+
+        /// <summary>Consume material recuperado del frente (reciclaje, 0.0.18). Derivado al cargar el catálogo.</summary>
+        public bool UsesSalvage { get; internal set; }
 
         public int Order { get; internal set; }
 

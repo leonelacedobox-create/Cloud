@@ -1,5 +1,37 @@
 # Registro de cambios
 
+## 0.0.18: Reciclaje de vainas
+
+- **Programa de recuperación de vainas** (autorización con 40 000 cartuchos producidos): el
+  frente devuelve cada 8 h una remesa de vainas servidas por calibre (`calibers.json`:
+  9 mm → 6000 vainas ligeras; 5.56 y 7.62 → 3000 de fusil; 12.7 → 150 pesadas). La recogida
+  crece un 2,5 % por remesa hasta ×1,50. Las vainas van al depósito a granel; lo que no cabe
+  se pierde con parte PRIORITARIO.
+- **Suspender / aceptar remesas**: Base Central puede suspender la recepción; la remesa queda
+  retenida en el frente (ni llega ni se pierde) y el plazo de 8 h se reinicia.
+- **Línea de reciclaje de vainas** (RCV, 5 kW): recalibra vaina ligera, de fusil o pesada con
+  reactivo y descarta un 10 % rajada. Puesto manual de recalibrado de vaina ligera. La
+  fundición admite vaina servida como chatarra de latón.
+- **Utillaje con vaina recuperada** en prensas (9MM VR, 5.56 VR, 7.62 VR, 12.7 VR): el
+  cartucho sale sin latón nuevo. El banco de pruebas del calibre pesado devuelve las vainas
+  de los rechazos al patio y solo funde la diferencia.
+- Obras: CLASIFICACIÓN ÓPTICA DE VAINAS (+5 % de rendimiento por nivel) y ENLACE CON EL
+  FRENTE (+25 % de vainas por remesa y nivel).
+- Colas: un material que la receta montada también consume solo exige una carga para que
+  otra orden tome la línea (antes se exigía la reserva entera y la orden nunca quedaba lista).
+- Catálogo: etiqueta corta opcional por receta para el utillaje; el cargador rechaza
+  subproductos que desplacen al producto principal y recetas que produzcan material
+  recuperado.
+- Interfaz: panel PROGRAMA DE RECUPERACIÓN DE VAINAS en INDUSTRIA (próxima remesa, patio de
+  acopio, vainas por tipo, SUSPENDER/ACEPTAR REMESAS) y línea RECICLAJE en el panel de
+  producción.
+- Escenario de 120 h frente a un control con remesas suspendidas: 9 remesas recibidas sin
+  pérdidas, 73 800 vainas recalibradas, 71 609 cartuchos con vaina recuperada y 608 kg de
+  latón recuperado. Salen 171 750 cartuchos (+2,9 %) con 1206 kg de latón fundido frente a
+  1716 (−30 %). El coste es de 287 cajas requisadas frente a 299 (−4 %): la línea, el patio
+  ocupado y los cambios de utillaje restan chatarra recogida (−7,5 %). Guardado a las 90 h
+  idéntico; 14,2 µs y 18,6 B por ciclo.
+
 ## 0.0.17: Colas de fabricación inteligentes
 
 - **Cola de fabricación por línea** (hasta 6 órdenes por prioridad) con tres modalidades:

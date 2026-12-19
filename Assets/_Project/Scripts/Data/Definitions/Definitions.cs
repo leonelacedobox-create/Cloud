@@ -34,6 +34,14 @@ namespace Retaguardia.Data.Definitions
 
         public int RoundsPerBox { get; internal set; }
 
+        /// <summary>Vaina servida que deja cada disparo (0.0.18); sin valor en munición sin vaina recuperable.</summary>
+        public ItemId SpentItem { get; internal set; }
+
+        public bool HasSpent { get; internal set; }
+
+        /// <summary>Vainas servidas por remesa de 8 h del frente (base, antes de intensidad y obras).</summary>
+        public double Remesa { get; internal set; }
+
         /// <summary>Daño medio por disparo efectivo contra un infectado estándar (1 = abate uno).</summary>
         public double DamagePerRound { get; internal set; }
 

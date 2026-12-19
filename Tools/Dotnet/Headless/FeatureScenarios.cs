@@ -39,6 +39,7 @@ namespace Retaguardia.Headless
                 (nameof(PowerGrid), PowerGrid),
                 (nameof(Maintenance), Maintenance),
                 (nameof(ProductionQueues), ProductionQueues),
+                (nameof(CasingRecycling), CasingRecycling),
             };
             foreach (var s in scenarios)
             {

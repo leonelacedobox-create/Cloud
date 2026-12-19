@@ -263,6 +263,7 @@ namespace Retaguardia.Industry.Lines
                 double amount = output.Amount * line.YieldFactor * line.ActiveMachines;
                 if (i == 0 && line.Definition.RejectRate > 0) amount -= Reject(line, context, economy, catalog, output.Item, amount);
                 double accepted = ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item, amount, false);
+                Recycling.RecyclingLedger.Delivered(context, economy, r, output.Item, accepted);
                 if (i != 0) continue;
                 line.Produced += accepted;
                 QueueEntry entry = line.ActiveEntry;
@@ -455,8 +456,8 @@ namespace Retaguardia.Industry.Lines
             line.RejectCarry = Math.Max(0, line.RejectCarry - whole);
             line.Rejected += whole;
             context.Counters.Add(ProductionCounters.Rejected, whole);
-            double scrap = whole * economy.Catalog[item].UnitMassKg * LineDefinition.RejectRecovery;
-            ProductionDelivery.Deliver(context, economy, catalog, line.Recipe.Id, economy.Catalog.Require(ItemKeys.Scrap), scrap, false);
+            double scrap = Recycling.RecyclingLedger.Rejected(context, economy, catalog, line.Recipe.Id, item, whole, LineDefinition.RejectRecovery);
+            if (scrap > 1e-12) ProductionDelivery.Deliver(context, economy, catalog, line.Recipe.Id, economy.Catalog.Require(ItemKeys.Scrap), scrap, false);
             return whole;
         }
 

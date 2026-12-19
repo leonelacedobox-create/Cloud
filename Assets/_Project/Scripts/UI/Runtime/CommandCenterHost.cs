@@ -168,7 +168,8 @@ namespace Retaguardia.UI
                 Toggle = key => { PowerModel.Toggle(Game, key); _nextSlow = 0f; },
             };
             var power = new PowerView(_model.Power, _hints, powerActions);
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power);
+            var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _nextSlow = 0f; });
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, recycling);
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

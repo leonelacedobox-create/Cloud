@@ -538,6 +538,7 @@ namespace Retaguardia.Presentation
         /// <summary>Etiqueta corta de utillaje: el artículo principal que produce ("9MM", "FULMINANTES", "CAJAS 5.56").</summary>
         private static string ShortLabel(RecipeDefinition r, ItemCatalog items)
         {
+            if (r.ShortLabel != null) return r.ShortLabel;
             ItemDefinition def = items[r.Outputs[0].Item];
             string name = def.Name;
             return name.StartsWith("CARTUCHOS ", StringComparison.Ordinal) ? name.Substring(10) : name;

@@ -51,5 +51,23 @@ namespace Retaguardia.Industry
 
         /// <summary>Lotes de fabricación cumplidos.</summary>
         public const string QueueLots = "ind.queue.lots";
+
+        /// <summary>Remesas de vainas servidas recibidas del frente.</summary>
+        public const string Remesas = "ind.recycling.remesas";
+
+        /// <summary>Remesas retenidas en el frente por orden de Base Central.</summary>
+        public const string RemesasWithheld = "ind.recycling.withheld";
+
+        /// <summary>Vainas servidas que entraron en el patio de acopio (remesas y rechazos de banco).</summary>
+        public const string SpentReceived = "ind.recycling.received";
+
+        /// <summary>Vainas servidas perdidas por falta de espacio.</summary>
+        public const string SpentLost = "ind.recycling.lost";
+
+        /// <summary>Vainas recalibradas devueltas a la cadena.</summary>
+        public const string Reconditioned = "ind.recycling.reconditioned";
+
+        /// <summary>Kilos de latón recuperados (vaina recalibrada o fundida) que no salen de fundición.</summary>
+        public const string BrassRecovered = "ind.recycling.brass";
     }
 }

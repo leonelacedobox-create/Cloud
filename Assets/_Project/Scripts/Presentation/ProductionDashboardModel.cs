@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Systems;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -13,6 +14,7 @@ using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
 using Retaguardia.Industry.Power;
+using Retaguardia.Industry.Recycling;
 using Retaguardia.Industry.Telemetry;
 
 namespace Retaguardia.Presentation
@@ -76,6 +78,12 @@ namespace Retaguardia.Presentation
         /// <summary>Apagón, sobrecarga, deslastre o grupos sin gasóleo.</summary>
         public bool PowerAlert { get; private set; }
 
+        /// <summary>"RECICLAJE: PRÓXIMA REMESA EN 3 H 20 MIN · VSL 4200 · VSF 1200 · VSP 80"; vacío sin programa.</summary>
+        public string RecyclingText { get; private set; } = string.Empty;
+
+        /// <summary>La última remesa perdió vainas por falta de espacio.</summary>
+        public bool RecyclingAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -136,6 +144,7 @@ namespace Retaguardia.Presentation
                 PowerGridState grid;
                 game.Context.Services.TryGet(out grid);
                 PowerSummary(grid, lines, economy);
+                RecyclingSummary(game, economy);
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)
@@ -231,6 +240,33 @@ namespace Retaguardia.Presentation
             }
 
             StorageText = StorageAlert ? "ALMACENES: " + _sb : "ALMACENES SIN ALERTAS";
+        }
+
+        private void RecyclingSummary(GameManager game, EconomyState economy)
+        {
+            RecyclingState state;
+            IUnlockQuery unlocks;
+            if (!game.Context.Services.TryGet(out state) || state.SpentCount == 0 || !game.Context.Services.TryGet(out unlocks)
+                || !unlocks.IsUnlocked(RecyclingState.Unlock))
+            {
+                RecyclingText = string.Empty;
+                RecyclingAlert = false;
+                return;
+            }
+
+            _sb.Clear();
+            _sb.Append("RECICLAJE: ").Append(state.Accepting ? "PRÓXIMA REMESA EN " : "REMESAS SUSPENDIDAS · ")
+               .Append(state.Accepting ? SetCasingReturnCommand.Minutes(state.NextRemesaIn) : "EL FRENTE RETIENE LA RECOGIDA");
+            bool lost = false;
+            for (int i = 0; i < state.SpentCount; i++)
+            {
+                ItemId item = state.SpentItem(i);
+                _sb.Append(" · ").Append(economy.Catalog[item].Abbreviation).Append(' ').Append(CasingReturnSystem.Count(economy.Base.Get(item)));
+                lost |= state.LastLost(i) > 1e-9;
+            }
+
+            RecyclingText = _sb.ToString();
+            RecyclingAlert = lost;
         }
 
         private void PowerSummary(PowerGridState grid, LineState lines, EconomyState economy)

@@ -216,7 +216,10 @@ namespace Retaguardia.Industry.Lines
             }
         }
 
-        /// <summary>Situación de una orden: la vigente basta con material para una máquina; otra exige cargas completas.</summary>
+        /// <summary>
+        /// Situación de una orden: la vigente basta con material para una máquina; otra exige cargas
+        /// completas de lo que el utillaje montado no consume (lo compartido no cambia con el cambio).
+        /// </summary>
         private static QueueEntryState Evaluate(ProductionLine line, QueueEntry e, bool current, SimulationContext context, Stockpile stock)
         {
             RecipeDefinition r = e.Recipe;
@@ -230,7 +233,10 @@ namespace Retaguardia.Industry.Lines
             double loads = current ? 1 : ReadyCycles(line, e) * line.Machines;
             for (int i = 0; i < r.Inputs.Count; i++)
             {
-                if (stock.Get(r.Inputs[i].Item) + 1e-9 < r.Inputs[i].Amount * loads) return QueueEntryState.Starved;
+                // Las entradas que el utillaje montado ya consume no justifican ni impiden el cambio: basta una carga.
+                ItemId input = r.Inputs[i].Item;
+                double need = current || line.Recipe.Inputs.AmountOf(input) > 0 ? 1 : loads;
+                if (stock.Get(input) + 1e-9 < r.Inputs[i].Amount * need) return QueueEntryState.Starved;
             }
 
             if (!current && e.Mode == QueueMode.Stock && have + 1e-9 >= e.Amount * StockRearm) return QueueEntryState.Standby;

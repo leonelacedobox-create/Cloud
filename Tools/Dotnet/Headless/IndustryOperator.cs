@@ -8,6 +8,7 @@ using Retaguardia.Economy;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Power;
+using Retaguardia.Industry.Recycling;
 using Retaguardia.Industry.Planning;
 using Retaguardia.Progression.Upgrades;
 
@@ -45,6 +46,17 @@ namespace Retaguardia.Headless
 
         /// <summary>Tope como fracción de la capacidad del artículo (0 = usar <see cref="Target"/>).</summary>
         public double TargetFraction { get; set; }
+
+        /// <summary>
+        /// Utillaje con vaina recuperada (0.0.18): con reciclaje, la línea trabaja con cola
+        /// [recuperada, principal], ambas con el tope principal.
+        /// </summary>
+        public string Recovered { get; set; }
+
+        /// <summary>Tercera orden de la cola (0.0.18: recalibrado de vaina pesada).</summary>
+        public string Extra { get; set; }
+
+        public double ExtraTarget { get; set; } = double.PositiveInfinity;
     }
 
     /// <summary>
@@ -121,6 +133,17 @@ namespace Retaguardia.Headless
         /// </summary>
         public bool UseQueues { get; set; }
 
+        /// <summary>
+        /// Programa de recuperación de vainas (0.0.18): acepta remesas, levanta la línea de
+        /// reciclaje del plan y monta colas con vaina recuperada. Sin él, el operador suspende
+        /// las remesas en cuanto llega la autorización (escenarios anteriores intactos).
+        /// </summary>
+        public bool Recycle { get; set; }
+
+
+        /// <summary>Órdenes de aceptar o suspender remesas dadas.</summary>
+        public int RemesaOrders { get; private set; }
+
         /// <summary>Órdenes de fabricación puestas en cola por el operador.</summary>
         public int QueueOrders { get; private set; }
 
@@ -165,6 +188,7 @@ namespace Retaguardia.Headless
             if (hasPack && crates < 6 && scrap >= 10) Keep(game, manual, "rec.manual.crate", 3);
             if (lines.Lines.Count > 0 && !Produces(lines, "rec.auto.primer")) Keep(game, manual, "rec.manual.primer", 2);
 
+            Remesas(game);
             if (MaintenancePolicy >= 0) Policies(game, lines);
             if (ManageMaintenance) Parts(game, eco, lines, manual);
             ItemBundle powerSaving, storageSaving;
@@ -189,6 +213,7 @@ namespace Retaguardia.Headless
             }
 
             _savingMinutes = saving != null ? _savingMinutes + 1 : 0;
+
             if (saving != null)
             {
                 // Lo que falta para la obra se pide a los puestos manuales.
@@ -216,6 +241,35 @@ namespace Retaguardia.Headless
             }
 
             game.Enqueue(new PlanOrderCommand(ItemKeys.Box9, 1));
+        }
+
+        /// <summary>
+        /// Remesas de vainas: sin reciclaje, suspendidas; con reciclaje, aceptadas mientras el patio
+        /// de acopio tiene sitio (se suspenden con un tipo de vaina por encima del 60 % de su depósito
+        /// o el patio por encima del 85 %, y se reanudan por debajo del 30 % y del 70 %).
+        /// </summary>
+        private void Remesas(GameManager game)
+        {
+            RecyclingState state;
+            if (!game.Context.Services.TryGet(out state) || !Unlocked(game, RecyclingState.Unlock)) return;
+            bool accept = Recycle;
+            if (Recycle)
+            {
+                Stockpile b = game.Context.Services.Get<EconomyState>().Base;
+                double spentFill = 0, yardFill = 0;
+                for (int i = 0; i < state.SpentCount; i++)
+                {
+                    ItemId item = state.SpentItem(i);
+                    spentFill = Math.Max(spentFill, b.FillRatio(item));
+                    yardFill = Math.Max(yardFill, b.Layout.FacilityOf(item).Fill);
+                }
+
+                accept = state.Accepting ? spentFill < 0.6 && yardFill < 0.85 : spentFill < 0.3 && yardFill < 0.7;
+            }
+
+            if (state.Accepting == accept) return;
+            game.Enqueue(new SetCasingReturnCommand(accept));
+            RemesaOrders++;
         }
 
         private void Policies(GameManager game, LineState lines)
@@ -272,7 +326,7 @@ namespace Retaguardia.Headless
                 potential += kw;
                 PowerPriority want = PowerPriority.Normal;
                 if (l.Definition.Id == "line.press" && high + kw <= fixedKw) want = PowerPriority.High;
-                else if (l.Recipe.Id == "rec.auto.salvage" || l.Recipe.Id == "rec.auto.reagents" || l.Definition.Id == "line.pack") want = PowerPriority.Low;
+                else if (l.Recipe.Id == "rec.auto.salvage" || l.Recipe.Id == "rec.auto.reagents" || l.Definition.Id == "line.pack" || l.Definition.Id == RecyclingLine) want = PowerPriority.Low;
                 if (want == PowerPriority.High) high += kw;
                 if (l.Priority == want) continue;
                 game.Enqueue(new SetLinePriorityCommand(l.Key, want));
@@ -382,6 +436,7 @@ namespace Retaguardia.Headless
                 seen.TryGetValue(p.Type, out n);
                 seen[p.Type] = n + 1;
                 if (lines.CountOf(p.Type) > n) continue;
+                if (p.Type == RecyclingLine && !Recycle) continue;
                 LineDefinition def = lines.Definitions.Require(p.Type);
                 IUnlockQuery unlocks;
                 game.Context.Services.TryGet(out unlocks);
@@ -444,7 +499,7 @@ namespace Retaguardia.Headless
                 seen[p.Type] = n + 1;
                 ProductionLine line = Nth(lines, p.Type, n);
                 if (line == null) continue;
-                if (UseQueues && p.Alternate != null)
+                if (UseQueues && (p.Alternate != null || UsesRecovered(game, p)))
                 {
                     Queue(game, line, p, b);
                     continue;
@@ -484,9 +539,25 @@ namespace Retaguardia.Headless
         {
             if (!line.HasQueue)
             {
+                if (UsesRecovered(game, p))
+                {
+                    game.Enqueue(Order(line, p.Recovered, p.Target));
+                    QueueOrders++;
+                }
+
                 game.Enqueue(Order(line, p.Recipe, p.Target));
-                game.Enqueue(Order(line, p.Alternate, p.AlternateTarget));
-                QueueOrders += 2;
+                QueueOrders++;
+                if (p.Alternate != null)
+                {
+                    game.Enqueue(Order(line, p.Alternate, p.AlternateTarget));
+                    QueueOrders++;
+                }
+
+                if (p.Extra != null)
+                {
+                    game.Enqueue(Order(line, p.Extra, p.ExtraTarget));
+                    QueueOrders++;
+                }
             }
 
             if (!p.DynamicCap) return;
@@ -503,6 +574,10 @@ namespace Retaguardia.Headless
 
             if (_capPaused.Contains(line.Key)) _capsActive = true;
         }
+
+        private bool UsesRecovered(GameManager game, PlannedLine p) => Recycle && p.Recovered != null && Unlocked(game, RecyclingState.Unlock);
+
+        private const string RecyclingLine = "line.recycling";
 
         private static QueueOrderCommand Order(ProductionLine line, string recipe, double target)
         {
@@ -688,6 +763,26 @@ namespace Retaguardia.Headless
                 plan.Add(new PlannedLine("line.explosives", "rec.auto.at", 12, "rec.auto.mortar", 16));
                 plan.Add(new PlannedLine("line.pack", "rec.auto.pack.at", 10, "rec.auto.pack.mortar", 8));
                 plan.Add(new PlannedLine("line.foundry", "rec.auto.mortar.body", 12));
+            }
+
+            if (version >= 18)
+            {
+                // Reciclaje (solo con Recycle): prensas con vaina recuperada en cabeza de cola y línea de recalibrado.
+                plan[0].Recovered = "rec.auto.press.9mm.rc";
+                foreach (PlannedLine p in plan)
+                {
+                    if (p.Recipe == "rec.auto.press.762") p.Recovered = "rec.auto.press.762.rc";
+                    if (p.Recipe == "rec.auto.press.127") p.Recovered = "rec.auto.press.127.rc";
+                }
+
+                // Tras el calibre pesado: la autorización (40 000 cartuchos) llega antes que la de explosivos y la
+                // línea debe estar en marcha antes de la primera remesa, o las vainas llenan el patio de acopio.
+                int at = plan.FindIndex(p => p.Recipe == "rec.auto.press.127");
+                plan.Insert(at < 0 ? plan.Count : at + 1, new PlannedLine(RecyclingLine, "rec.auto.recondition.light", 8000, "rec.auto.recondition.rifle", 4000)
+                {
+                    Extra = "rec.auto.recondition.heavy",
+                    ExtraTarget = 600,
+                });
             }
 
             return plan;

@@ -134,6 +134,33 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ByproductCannotDisplaceTheMainOutputOrSalvageBeProduced()
+        {
+            InMemoryCatalogSource src = ProjectCopy();
+            JsonObject recipes = JsonReader.ParseObject(src.Get(CatalogDocuments.Recipes));
+            JsonArray entries = recipes.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var r = (JsonObject)entries[i];
+                if (r.GetString("id") == "rec.auto.recondition.light")
+                {
+                    // La chatarra figura antes que las vainas en items.json: pasaría a ser la salida principal.
+                    r.GetArray("outputs").Add(new JsonObject().Set("item", "res.scrap").Set("amount", 0.1));
+                }
+                else if (r.GetString("id") == "rec.auto.salvage")
+                {
+                    r.GetArray("outputs").Add(new JsonObject().Set("item", "res.spent.light").Set("amount", 10));
+                }
+            }
+
+            src.Set(CatalogDocuments.Recipes, JsonWriter.Write(recipes));
+            var ex = Assert.Throws<CatalogException>(() => CatalogLoader.Load(src));
+            StringAssert.Contains("producto principal 'cmp.casing.light'", ex.Message);
+            StringAssert.Contains("rec.auto.salvage", ex.Message);
+            StringAssert.Contains("ninguna receta lo produce", ex.Message);
+        }
+
+        [Test]
         public void DetectsRequirementCyclesAndMissingDocuments()
         {
             InMemoryCatalogSource src = ProjectCopy();

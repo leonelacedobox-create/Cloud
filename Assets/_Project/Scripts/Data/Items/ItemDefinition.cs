@@ -16,6 +16,9 @@ namespace Retaguardia.Data.Items
         Parts = 6,
         Provision = 7,
         Strategic = 8,
+
+        /// <summary>Material recuperado del frente para reciclaje (vainas servidas, 0.0.18).</summary>
+        Salvage = 9,
     }
 
     /// <summary>Tipo de almacenamiento que exige el artículo (0.0.8: almacenes por clase).</summary>

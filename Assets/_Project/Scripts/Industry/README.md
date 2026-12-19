@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -149,7 +149,8 @@ Transformar materiales en munición y suministros según las recetas del catálo
   reserva, cubierta, cumplida, sin material, sin espacio, sin autorización) y hace vigente la
   primera lista. La vigente basta con material para una máquina; una orden no vigente exige
   material para amortizar el cambio (`ReadyCycles`: el mayor de 3 ciclos y 2 × montaje/ciclo,
-  sin pasar de lo que falta al lote) y, si es de existencias, que estas hayan caído bajo el
+  sin pasar de lo que falta al lote; desde 0.0.18 un material que la receta montada también
+  consume solo exige una carga, porque se lo disputan y nunca acumularía la reserva) y, si es de existencias, que estas hayan caído bajo el
   rearme del 80 %. Una orden anterior lista toma la línea (PRIORIDAD); la vigente sin material,
   sin espacio o sin autorización cede tras 10 min de espera (antes del parte de detención de
   20 min); la de existencias cubierta cede a la siguiente atendible. Con todo cubierto la línea
@@ -164,6 +165,31 @@ Transformar materiales en munición y suministros según las recetas del catálo
   `ClearQueueCommand`. Contadores `ind.queue.switches` e `ind.queue.lots`. Órdenes, entregado
   de lotes, orden vigente, utillaje permanente y contadores por línea son estado guardado y en
   la huella; la situación de cada orden es derivada.
+- **Reciclaje de vainas servidas (0.0.18, `Recycling/`)**: con la autorización PROGRAMA DE
+  RECUPERACIÓN DE VAINAS (40 000 cartuchos producidos) el frente devuelve cada 8 h una REMESA
+  de vainas servidas (`CasingReturnSystem`, fase Production, orden 3): por calibre con
+  `spentItem` y `remesa` en `calibers.json` (9 mm → VSL 6000; 5.56 y 7.62 → VSF 2000 + 1000;
+  12.7 → VSP 150; AT y mortero no devuelven), sumadas por artículo recuperado. La recogida
+  crece un 2,5 % por remesa (tope ×1,50) y ENLACE CON EL FRENTE (`ind.recycling.return`) la
+  amplía un 25 % por nivel. Las vainas entran por `ProductionDelivery` en el depósito a granel
+  (categoría `Salvage`, ninguna receta las produce: lo comprueba el cargador); lo que no cabe se
+  pierde con parte PRIORITARIO. `SetCasingReturnCommand` suspende o reanuda la recepción: la
+  remesa suspendida queda RETENIDA EN EL FRENTE (no llega ni se pierde) y el plazo se reinicia.
+  La LÍNEA DE RECICLAJE DE VAINAS (`line.recycling`, estación `Recycling`, 5 kW, desgaste
+  0,004) recalibra vaina ligera, de fusil o pesada (descarta un 10 % rajado; CLASIFICACIÓN
+  ÓPTICA DE VAINAS `ind.recycling.yield` +5 % por nivel) y el puesto manual RECALIBRADO DE
+  VAINA LIGERA hace lo mismo a mano. La fundición admite la vaina ligera como chatarra de
+  latón (400 → 1,8 kg). Las prensas tienen utillaje con VAINA RECUPERADA (9MM VR, 5.56 VR,
+  7.62 VR, 12.7 VR): el cartucho sale de vaina recalibrada, fulminante, pólvora y punta, sin
+  latón nuevo. El banco de pruebas del calibre pesado, con el programa autorizado y aceptando
+  remesas, devuelve las vainas de los cartuchos rechazados al patio y solo funde la diferencia
+  de masa. `RecyclingLedger` cuenta vainas recalibradas y latón recuperado. Contadores
+  `ind.recycling.remesas`, `.withheld`, `.received`, `.lost`, `.reconditioned`, `.brass`.
+  Recepción, plazo, remesas recibidas y retenidas y última remesa por artículo son estado
+  guardado (`ind.recycling`) y en la huella.
+- El cargador exige que el producto principal declarado de una receta siga siendo
+  `Outputs[0]` tras ordenar por índice de artículo: un subproducto de índice menor lo
+  desplazaría (y con él topes, colas y etiquetas).
 - Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
   REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en

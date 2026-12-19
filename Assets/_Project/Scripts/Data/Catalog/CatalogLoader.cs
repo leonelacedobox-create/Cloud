@@ -132,8 +132,12 @@ namespace Retaguardia.Data.Catalog
 
         private static CaliberDefinition ParseCaliber(CatalogReader r, JsonObject o)
         {
+            bool spent = o.Has("spentItem");
             return new CaliberDefinition
             {
+                SpentItem = spent ? r.Item(o, "spentItem") : default(ItemId),
+                HasSpent = spent,
+                Remesa = spent ? CatalogReader.Number(o, "remesa", 0, 1e6, 0) : 0,
                 Id = CatalogReader.Id(o, "cal."),
                 Name = CatalogReader.Label(o, "name"),
                 ShortName = CatalogReader.Label(o, "short"),
@@ -411,10 +415,20 @@ namespace Retaguardia.Data.Catalog
                 SpeedStat = o.GetString("speedStat", null),
                 YieldStat = o.GetString("yieldStat", null),
                 RequiredUnlock = o.GetString("unlock", null),
+                ShortLabel = o.Has("short") ? CatalogReader.Label(o, "short") : null,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
             if (def.Outputs.IsEmpty) throw new JsonException(o.Path + ".outputs: una receta debe producir algo.");
+            // El producto principal (topes, colas, rótulos) es la primera salida del lote, que se ordena por
+            // artículo: la primera salida declarada debe seguir siéndolo y los subproductos ir detrás.
+            JsonObject first = o.GetArray("outputs")[0].AsObject();
+            if (def.Outputs[0].Item.Index != r.Item(first, "item").Index)
+            {
+                throw new JsonException(o.Path + ".outputs: el producto principal '" + first.GetString("item") + "' figura en items.json detrás de un subproducto; "
+                    + "el subproducto pasaría a ser la salida principal. Retire el subproducto o reordene el catálogo de artículos.");
+            }
+
             if (def.SpeedStat != null && !StatKeys.IsKnown(def.SpeedStat)) throw new JsonException(o.Path + ".speedStat: estadística desconocida '" + def.SpeedStat + "'.");
             if (def.YieldStat != null && !StatKeys.IsKnown(def.YieldStat)) throw new JsonException(o.Path + ".yieldStat: estadística desconocida '" + def.YieldStat + "'.");
             return def;
@@ -433,6 +447,17 @@ namespace Retaguardia.Data.Catalog
             {
                 string where = "recipes.json [" + rec.Id + "]: ";
                 if (rec.RequiredUnlock != null && !unlockIds.Contains(rec.RequiredUnlock)) r.Error(where + "autorización desconocida '" + rec.RequiredUnlock + "'.");
+                rec.UsesSalvage = false;
+                for (int i = 0; i < rec.Inputs.Count; i++)
+                {
+                    if (items[rec.Inputs[i].Item].Category == ItemCategory.Salvage) rec.UsesSalvage = true;
+                }
+
+                for (int i = 0; i < rec.Outputs.Count; i++)
+                {
+                    if (items[rec.Outputs[i].Item].Category == ItemCategory.Salvage) r.Error(where + "el material recuperado solo llega del frente; ninguna receta lo produce.");
+                }
+
                 CheckDistinct(r, where + "entradas", rec.Inputs);
                 CheckDistinct(r, where + "salidas", rec.Outputs);
                 for (int i = 0; i < rec.Outputs.Count; i++)
@@ -579,6 +604,8 @@ namespace Retaguardia.Data.Catalog
                 ItemDefinition box = items[c.BoxItem];
                 if (round.Category != ItemCategory.Ammunition) r.Error("calibers.json [" + c.Id + "]: roundItem '" + round.Id + "' no es munición.");
                 if (box.Category != ItemCategory.Supply) r.Error("calibers.json [" + c.Id + "]: boxItem '" + box.Id + "' no es caja de suministro.");
+                if (c.HasSpent && items[c.SpentItem].Category != ItemCategory.Salvage) r.Error("calibers.json [" + c.Id + "]: spentItem '" + items[c.SpentItem].Id + "' no es material recuperado.");
+                if (c.HasSpent && items[c.SpentItem].UnitMassKg > round.UnitMassKg + 1e-12) r.Error("calibers.json [" + c.Id + "]: la vaina servida pesa más que el cartucho.");
                 if (!boxes.Add(c.BoxItem.Index)) r.Error("calibers.json [" + c.Id + "]: caja '" + box.Id + "' compartida con otro calibre.");
                 double contents = c.RoundsPerBox * round.UnitMassKg;
                 if (box.UnitMassKg + 1e-9 < contents)

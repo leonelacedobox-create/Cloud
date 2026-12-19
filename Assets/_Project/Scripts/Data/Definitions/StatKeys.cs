@@ -35,6 +35,12 @@ namespace Retaguardia.Data.Definitions
         public const string IndustryWear = "ind.wear";
         public const string MaintenanceTime = "ind.maintenance.time";
         public const string BreakdownRisk = "ind.breakdown";
+
+        /// <summary>Rendimiento del recalibrado de vainas servidas (0.0.18).</summary>
+        public const string RecyclingYield = "ind.recycling.yield";
+
+        /// <summary>Vainas servidas por remesa del frente (0.0.18).</summary>
+        public const string RecyclingReturn = "ind.recycling.return";
         public const string PowerOutput = "power.output";
         public const string PowerFuelUse = "power.fuel.use";
         public const string LogisticsRisk = "log.risk";

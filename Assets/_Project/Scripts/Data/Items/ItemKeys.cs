@@ -18,6 +18,9 @@ namespace Retaguardia.Data.Items
         public const string CasingLight = "cmp.casing.light";
         public const string CasingRifle = "cmp.casing.rifle";
         public const string CasingHeavy = "cmp.casing.heavy";
+        public const string SpentLight = "res.spent.light";
+        public const string SpentRifle = "res.spent.rifle";
+        public const string SpentHeavy = "res.spent.heavy";
         public const string BulletLight = "cmp.bullet.light";
         public const string BulletRifle = "cmp.bullet.rifle";
         public const string BulletHeavy = "cmp.bullet.heavy";

@@ -149,6 +149,42 @@
       "description": "Vainas de latón para 12.7 mm."
     },
     {
+      "id": "res.spent.light",
+      "name": "VAINAS SERVIDAS CAL. LIGERO",
+      "abbr": "VSL",
+      "unit": "",
+      "category": "Salvage",
+      "storage": "Bulk",
+      "massKg": 0.005,
+      "capacity": 20000,
+      "order": 113,
+      "description": "Vainas disparadas de 9 mm y 5.56 mm recogidas en el frente. Sin clasificar, sucias y con deformaciones: exigen recalibrado antes de volver a la prensa."
+    },
+    {
+      "id": "res.spent.rifle",
+      "name": "VAINAS SERVIDAS CAL. FUSIL",
+      "abbr": "VSF",
+      "unit": "",
+      "category": "Salvage",
+      "storage": "Bulk",
+      "massKg": 0.012,
+      "capacity": 10000,
+      "order": 114,
+      "description": "Vainas disparadas de 7.62 mm de ametralladoras de posición, recogidas a pie de asentamiento."
+    },
+    {
+      "id": "res.spent.heavy",
+      "name": "VAINAS SERVIDAS CAL. PESADO",
+      "abbr": "VSP",
+      "unit": "",
+      "category": "Salvage",
+      "storage": "Bulk",
+      "massKg": 0.06,
+      "capacity": 1000,
+      "order": 115,
+      "description": "Vainas disparadas de 12.7 mm de ametralladoras pesadas. Latón grueso: el recalibrado es rentable."
+    },
+    {
       "id": "cmp.bullet.light",
       "name": "PUNTAS CAL. LIGERO",
       "abbr": "PCL",

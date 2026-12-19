@@ -225,6 +225,20 @@
       "order": 78,
       "message": "EQUIPO DE RECUPERACIÓN LOCALIZA GRUPO DE COGENERACIÓN EN ZONA INDUSTRIAL. AUTORIZADO SU TRASLADO A BASE CENTRAL",
       "description": "Grupo electrógeno pesado de 150 kW."
+    },
+    {
+      "id": "unl.recycling",
+      "name": "PROGRAMA DE RECUPERACIÓN DE VAINAS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 40000
+        }
+      ],
+      "order": 72,
+      "message": "ALTO MANDO ORGANIZA LA RECOGIDA DE VAINAS SERVIDAS EN EL FRENTE. REMESAS CADA 8 H AL PATIO DE ACOPIO. AUTORIZADA LA LÍNEA DE RECICLAJE DE VAINAS",
+      "description": "Remesas de vainas servidas del frente, línea de reciclaje, recalibrado manual y prensas con vaina recuperada."
     }
   ]
 }

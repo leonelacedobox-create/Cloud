@@ -110,6 +110,10 @@ Reglas:
   mismo sistema de líneas (sin sistema propio): las órdenes y su avance se guardan; la
   situación de cada orden se recalcula en el despacho, así que una partida cargada despacha
   igual que la original.
+  Desde 0.0.18 el reciclaje de vainas (`Industry/Recycling`) es un sistema de orden 3 (antes
+  de la red y de las líneas): entrega las remesas del frente por `ProductionDelivery` como
+  cualquier producción. El material recuperado (categoría `Salvage`) solo entra por remesas
+  o por el banco de pruebas: el cargador rechaza recetas que lo produzcan.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).
@@ -130,7 +134,7 @@ Reglas:
   nuevos, filtros, alerta pendiente), `TabsModel` (pestañas habilitadas por autorizaciones),
   `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `PlannerModel` (lista de materiales y
   órdenes de cadena), `LinesModel` (obras de línea, utillaje, máquinas, topes),
-  `WarehouseModel` (árbol de depósitos con prioridad y límite), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  `WarehouseModel` (árbol de depósitos con prioridad y límite), `RecyclingModel` (remesas, patio de acopio y vainas servidas), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

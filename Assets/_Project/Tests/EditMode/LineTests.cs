@@ -86,7 +86,7 @@ namespace Retaguardia.Tests
         public void CatalogDefinesPressAndPackLinesWithGrowingMachineCost()
         {
             GameCatalog catalog = _game.Context.Services.Get<GameCatalog>();
-            Assert.AreEqual(6, catalog.Lines.Count, "Prensa, empaquetadora, fundición, refinería, calibre pesado y explosivos.");
+            Assert.AreEqual(7, catalog.Lines.Count, "Prensa, empaquetadora, fundición, refinería, calibre pesado, explosivos y reciclaje de vainas.");
             LineDefinition press = catalog.Lines.Require(PressType);
             Assert.AreEqual(RecipeStation.Press, press.Station);
             Assert.AreEqual(Auto9, press.DefaultRecipe);
@@ -97,8 +97,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(19, third.AmountOf(_eco.Catalog.Require(ItemKeys.Brass)), 1e-9);
             var recipes = new List<RecipeDefinition>();
             _lines.RecipesFor(press, recipes);
-            CollectionAssert.AreEqual(new[] { Auto9, Auto556, AutoPrimer }, recipes.ConvertAll(r => r.Id));
-            StringAssert.Contains("6 TIPOS DE LÍNEA", catalog.Summary());
+            CollectionAssert.AreEqual(new[] { Auto9, "rec.auto.press.9mm.rc", Auto556, "rec.auto.press.556.rc", AutoPrimer }, recipes.ConvertAll(r => r.Id));
+            StringAssert.Contains("7 TIPOS DE LÍNEA", catalog.Summary());
         }
 
         [Test]
@@ -417,7 +417,7 @@ namespace Retaguardia.Tests
             Stock();
             model.Refresh(_game);
             Assert.IsTrue(model.Visible);
-            Assert.AreEqual(6, model.BuildOptions.Count);
+            Assert.AreEqual(7, model.BuildOptions.Count);
             Assert.IsTrue(model.BuildOptions[0].CanBuild);
             Assert.AreEqual("0/3 LÍNEAS", model.BuildOptions[0].StatusText);
             Assert.IsFalse(model.BuildOptions[1].CanBuild);
@@ -434,12 +434,14 @@ namespace Retaguardia.Tests
             Assert.AreEqual("MÁQUINAS 1/8", card.MachinesText);
             Assert.AreEqual("EN MARCHA", card.StatusText);
             StringAssert.StartsWith("CAPACIDAD 2.00 k CARTUCHOS 9MM/H · CICLO 6.0 MIN", card.RateText);
-            Assert.AreEqual(3, card.Tooling.Count);
+            Assert.AreEqual(5, card.Tooling.Count);
             Assert.IsTrue(card.Tooling[0].Current);
             Assert.AreEqual("9MM", card.Tooling[0].Label);
-            Assert.IsFalse(card.Tooling[1].Available, "5.56 sin autorización de fusil.");
-            Assert.IsTrue(card.Tooling[2].Available);
-            Assert.AreEqual("FULMINANTES", card.Tooling[2].Label);
+            Assert.AreEqual("9MM VR", card.Tooling[1].Label);
+            Assert.IsFalse(card.Tooling[1].Available, "Vaina recuperada sin programa de reciclaje.");
+            Assert.IsFalse(card.Tooling[2].Available, "5.56 sin autorización de fusil.");
+            Assert.IsTrue(card.Tooling[4].Available);
+            Assert.AreEqual("FULMINANTES", card.Tooling[4].Label);
             Assert.AreEqual("SIN TOPE DE EXISTENCIAS", card.TargetText);
             StringAssert.StartsWith("+ MÁQUINA · ", card.ExpandText);
 
@@ -473,7 +475,7 @@ namespace Retaguardia.Tests
             _game.Step(1);
             model.Refresh(_game);
             StringAssert.StartsWith("CAMBIO DE UTILLAJE · ", model.Cards[0].StatusText);
-            Assert.IsTrue(model.Cards[0].Tooling[2].Current);
+            Assert.IsTrue(model.Cards[0].Tooling[4].Current);
         }
 
         [Test]

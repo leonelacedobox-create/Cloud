@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Retaguardia.UI
 {
     /// <summary>
-    /// Pestaña INDUSTRIA: líneas automáticas, planificador de cadena y puestos manuales agrupados (recuperación, ensamblaje, prensa,
+    /// Pestaña INDUSTRIA: red eléctrica, líneas automáticas, reciclaje de vainas, planificador de cadena y puestos manuales agrupados (recuperación, ensamblaje, prensa,
     /// empaquetado) con barra de ciclo fluida, cola y órdenes ×1/×5/×10. Cada entrega
     /// produce un destello breve en la tarjeta.
     /// </summary>
@@ -27,9 +27,10 @@ namespace Retaguardia.UI
         private readonly PlannerView _planner;
         private readonly LinesView _lines;
         private readonly PowerView _power;
+        private readonly RecyclingView _recycling;
 
         public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines,
-            PowerView power)
+            PowerView power, RecyclingView recycling)
         {
             _model = model;
             _hints = hints;
@@ -38,6 +39,7 @@ namespace Retaguardia.UI
             _planner = planner;
             _lines = lines;
             _power = power;
+            _recycling = recycling;
             Root = Ui.Box("industry");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
@@ -45,6 +47,7 @@ namespace Retaguardia.UI
             Root.Add(_scroll);
             _scroll.Add(power.Root);
             _scroll.Add(lines.Root);
+            _scroll.Add(recycling.Root);
             _scroll.Add(planner.Root);
         }
 
@@ -55,6 +58,7 @@ namespace Retaguardia.UI
         {
             Ui.SetText(_summary, _model.SummaryText);
             _power.Refresh();
+            _recycling.Refresh();
             _lines.Refresh();
             _planner.Refresh();
             IReadOnlyList<StationRow> rows = _model.Rows;

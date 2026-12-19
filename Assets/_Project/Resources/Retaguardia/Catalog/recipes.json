@@ -1027,6 +1027,290 @@
       "unlock": "unl.ordnance.mortar",
       "order": 140,
       "description": "Cuatro granadas de 81 mm en contenedores individuales dentro de caja de suministro."
+    },
+    {
+      "id": "rec.manual.recondition.light",
+      "name": "RECALIBRADO MANUAL DE VAINAS",
+      "group": "RECICLAJE",
+      "station": "Manual",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.spent.light",
+          "amount": 100
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.02
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.casing.light",
+          "amount": 88
+        }
+      ],
+      "speedStat": "manual.speed",
+      "unlock": "unl.recycling",
+      "order": 90,
+      "description": "Clasificación a mano, lavado en baño ácido y recalibrado en matriz de banco. Se descartan las vainas rajadas o con el culote deformado."
+    },
+    {
+      "id": "rec.auto.recondition.light",
+      "name": "RECALIBRADO DE VAINAS CAL. LIGERO",
+      "short": "VAINA LIGERA",
+      "group": "LÍNEAS DE RECICLAJE",
+      "station": "Recycling",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.spent.light",
+          "amount": 400
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.casing.light",
+          "amount": 360
+        }
+      ],
+      "yieldStat": "ind.recycling.yield",
+      "order": 230,
+      "description": "Tambor de lavado, secadero, recalibrado de cuello y recorte a cota. Se descarta un 10% de vainas rajadas o fatigadas."
+    },
+    {
+      "id": "rec.auto.recondition.rifle",
+      "name": "RECALIBRADO DE VAINAS CAL. FUSIL",
+      "short": "VAINA DE FUSIL",
+      "group": "LÍNEAS DE RECICLAJE",
+      "station": "Recycling",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.spent.rifle",
+          "amount": 200
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.casing.rifle",
+          "amount": 180
+        }
+      ],
+      "yieldStat": "ind.recycling.yield",
+      "order": 231,
+      "description": "Recalibrado completo de vaina de 51 mm con recocido de cuello. Se descarta un 10% de vainas rajadas o fatigadas."
+    },
+    {
+      "id": "rec.auto.recondition.heavy",
+      "name": "RECALIBRADO DE VAINAS CAL. PESADO",
+      "short": "VAINA PESADA",
+      "group": "LÍNEAS DE RECICLAJE",
+      "station": "Recycling",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.spent.heavy",
+          "amount": 40
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.casing.heavy",
+          "amount": 36
+        }
+      ],
+      "yieldStat": "ind.recycling.yield",
+      "order": 232,
+      "description": "Vaina de 12.7 inspeccionada una a una, recocida y recalibrada en prensa hidráulica."
+    },
+    {
+      "id": "rec.auto.melt.spent",
+      "name": "FUNDICIÓN DE VAINAS SERVIDAS",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.spent.light",
+          "amount": 400
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.brass",
+          "amount": 1.8
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "yieldStat": "ind.foundry.yield",
+      "unlock": "unl.recycling",
+      "order": 148,
+      "description": "Las vainas que no merecen recalibrado van al horno: latón de ley con un 90% de rendimiento, muy por encima del desguace."
+    },
+    {
+      "id": "rec.auto.press.9mm.rc",
+      "name": "PRENSA AUTOMÁTICA 9MM · VAINA RECUPERADA",
+      "short": "9MM VR",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "cmp.casing.light",
+          "amount": 200
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.6
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.08
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.9mm",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "yieldStat": "ind.press.yield",
+      "unlock": "unl.recycling",
+      "order": 112,
+      "description": "La línea salta el embutido de vaina: carga vainas recalibradas y solo conforma puntas. Ahorra todo el latón del cartucho."
+    },
+    {
+      "id": "rec.auto.press.556.rc",
+      "name": "PRENSA AUTOMÁTICA 5.56 · VAINA RECUPERADA",
+      "short": "5.56 VR",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "cmp.casing.rifle",
+          "amount": 200
+        },
+        {
+          "item": "res.scrap",
+          "amount": 2.0
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.32
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.556",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "yieldStat": "ind.press.yield",
+      "unlock": "unl.recycling",
+      "order": 116,
+      "description": "La línea salta el embutido de vaina: carga vainas recalibradas y solo conforma puntas. Ahorra todo el latón del cartucho."
+    },
+    {
+      "id": "rec.auto.press.762.rc",
+      "name": "PRENSA PESADA 7.62 · VAINA RECUPERADA",
+      "short": "7.62 VR",
+      "group": "LÍNEAS DE CALIBRE PESADO",
+      "station": "HeavyPress",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "cmp.casing.rifle",
+          "amount": 100
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.2
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 100
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.762",
+          "amount": 100
+        }
+      ],
+      "speedStat": "ind.heavy.speed",
+      "yieldStat": "ind.heavy.yield",
+      "unlock": "unl.recycling",
+      "order": 172,
+      "description": "Vaina de 51 mm recalibrada en lugar de embutida en cuatro pasos. Sin consumo de latón; el banco de pruebas se mantiene."
+    },
+    {
+      "id": "rec.auto.press.127.rc",
+      "name": "PRENSA PESADA 12.7 · VAINA RECUPERADA",
+      "short": "12.7 VR",
+      "group": "LÍNEAS DE CALIBRE PESADO",
+      "station": "HeavyPress",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "cmp.casing.heavy",
+          "amount": 20
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.0
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 20
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.127",
+          "amount": 20
+        }
+      ],
+      "speedStat": "ind.heavy.speed",
+      "yieldStat": "ind.heavy.yield",
+      "unlock": "unl.press.127",
+      "order": 176,
+      "description": "Vaina de 12.7 recalibrada: la línea solo monta punta perforante, fulminante y carga."
     }
   ]
 }

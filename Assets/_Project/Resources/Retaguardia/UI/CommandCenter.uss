@@ -1279,3 +1279,107 @@
     flex-grow: 1;
     font-size: 11px;
 }
+
+/* Industria: programa de recuperación de vainas (0.0.18) */
+
+.recycling {
+    margin-bottom: 10px;
+}
+
+.recycling--alert {
+    border-color: var(--c-red);
+}
+
+.recycling__next {
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.recycling--suspended .recycling__next {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.recycling__summary,
+.recycling__yard,
+.recycling__yield {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.recycling__bar,
+.recycling__row-bar {
+    height: 6px;
+    background-color: var(--c-line);
+    margin: 2px 0 4px 0;
+}
+
+.recycling__bar {
+    position: relative;
+}
+
+.recycling__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background-color: var(--c-line-bright);
+}
+
+.recycling__fill--spent {
+    background-color: var(--c-amber);
+}
+
+.recycling__rows {
+    margin: 6px 0;
+}
+
+.recycling__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.recycling__row-name {
+    width: 260px;
+    font-size: 11px;
+    color: var(--c-amber);
+}
+
+.recycling__row-bar {
+    width: 80px;
+    margin: 0 8px;
+}
+
+.recycling__row-fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.recycling__row-stock {
+    width: 140px;
+    font-size: 11px;
+}
+
+.recycling__row-flow {
+    flex-grow: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.recycling__row--alert .recycling__row-flow,
+.recycling__row--alert .recycling__row-stock {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
+.recycling__row--alert .recycling__row-fill {
+    background-color: var(--c-red);
+}
+
+.recycling__toggle {
+    font-size: 10px;
+}

@@ -249,6 +249,45 @@
       "unlock": "unl.lines.explosives",
       "order": 60,
       "description": "Naves de fusión, carga y ensamblaje separadas por merlones. Cada ciclo de máquina tiene riesgo de accidente: lote perdido, máquina destruida si hay más de una y parada de seguridad de 45 min. El polvorín saturado multiplica el riesgo."
+    },
+    {
+      "id": "line.recycling",
+      "name": "LÍNEA DE RECICLAJE DE VAINAS",
+      "abbr": "RCV",
+      "station": "Recycling",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 260
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.brass",
+          "amount": 14
+        }
+      ],
+      "machineGrowth": 1.55,
+      "maxMachines": 6,
+      "maxInstances": 2,
+      "retoolSeconds": 20,
+      "powerKw": 5,
+      "wearPerCycle": 0.004,
+      "breakdownRate": 0.04,
+      "maintenanceParts": 1,
+      "maintenanceSeconds": 12,
+      "defaultRecipe": "rec.auto.recondition.light",
+      "unlock": "unl.recycling",
+      "order": 70,
+      "description": "Tambor de lavado, secadero y prensas de recalibrado para vainas servidas del frente. Devuelve vainas a cota para las prensas de vaina recuperada."
     }
   ]
 }

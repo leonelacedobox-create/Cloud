@@ -26,6 +26,8 @@ namespace Retaguardia.Presentation
                 case "ind.wear": return "DESGASTE DE MAQUINARIA";
                 case "ind.maintenance.time": return "TIEMPO DE MANTENIMIENTO";
                 case "ind.breakdown": return "RIESGO DE AVERÍA";
+                case "ind.recycling.yield": return "RENDIMIENTO DE RECALIBRADO";
+                case "ind.recycling.return": return "VAINAS POR REMESA";
                 case "ind.power.fuel": return "CONSUMO DE GASÓLEO";
                 case "ind.power.shedding": return "DESLASTRE AUTOMÁTICO";
                 case "power.output": return "POTENCIA DE GENERACIÓN";

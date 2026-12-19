@@ -464,6 +464,60 @@
       "unlock": "unl.lines.press",
       "order": 160,
       "description": "Banco de ajuste, polipastos y utillaje de desmontaje junto a las líneas. −15% del tiempo de mantenimiento y reparación por nivel."
+    },
+    {
+      "id": "upg.recycling.sorting",
+      "name": "MESA DE CLASIFICACIÓN DE VAINAS",
+      "category": "Production",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 160
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.recycling.yield",
+          "kind": "Percent",
+          "value": 0.05
+        }
+      ],
+      "unlock": "unl.recycling",
+      "order": 170,
+      "description": "Clasificación por lote y calibre antes del tambor: menos descarte en el recalibrado. +5% de vainas recuperadas por nivel."
+    },
+    {
+      "id": "upg.recycling.liaison",
+      "name": "ENLACE CON INTENDENCIA DEL FRENTE",
+      "category": "Production",
+      "maxLevel": 3,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 120
+        },
+        {
+          "item": "res.brass",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "ind.recycling.return",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "unlock": "unl.recycling",
+      "order": 175,
+      "description": "Oficial de enlace en los puestos de mando de sector: la recogida de vainas se organiza por turno. +25% por remesa y nivel."
     }
   ]
 }
