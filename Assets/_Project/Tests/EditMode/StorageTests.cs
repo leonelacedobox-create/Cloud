@@ -51,16 +51,18 @@ namespace Retaguardia.Tests
         }
 
         [Test]
-        public void BaseCentralTreeHasSixFacilities()
+        public void BaseCentralTreeHasSevenFacilities()
         {
             Assert.IsNotNull(_layout);
             CollectionAssert.AreEqual(
-                new[] { "fac.base.yard", "fac.base.tanks", "fac.base.magazine", "fac.base.store", "fac.base.dock", "fac.base.archive" },
+                new[] { "fac.base.yard", "fac.base.tanks", "fac.base.fuel", "fac.base.magazine", "fac.base.store", "fac.base.dock", "fac.base.archive" },
                 _layout.Facilities.Select(f => f.Id).ToArray());
             Assert.AreSame(Facility("fac.base.yard"), _layout.FacilityOf(Id(ItemKeys.Scrap)));
             Assert.AreSame(Facility("fac.base.magazine"), _layout.FacilityOf(Id(ItemKeys.Box9)));
             Assert.AreEqual(50, Facility("fac.base.yard").Used, 1e-9, "40 kg chatarra + 10 kg latón.");
-            Assert.AreEqual(80, Facility("fac.base.tanks").Used, 1e-9, "Litros, no kilos: 20 L químicos + 60 L combustible.");
+            Assert.AreEqual(20, Facility("fac.base.tanks").Used, 1e-9, "Litros, no kilos: 20 L químicos.");
+            Assert.AreEqual(60, Facility("fac.base.fuel").Used, 1e-9, "Parque de combustibles (0.0.22): 60 L de gasóleo.");
+            Assert.AreSame(Facility("fac.base.fuel"), _layout.FacilityOf(Id(ItemKeys.Crude)));
             Assert.AreEqual(5 + 400 * 0.0004 + 4 * 13.5 + 6 * 11.58 + 3 * 11.5, Facility("fac.base.magazine").Used, 1e-9, "Incluye 400 fulminantes.");
             Assert.IsTrue(Facility("fac.base.archive").Unlimited);
             Assert.AreEqual(FillPriority.High, _layout.PriorityOf(Id(ItemKeys.Box9)), "Cajas cerradas: prioridad alta por defecto.");

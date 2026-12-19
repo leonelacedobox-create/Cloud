@@ -227,6 +227,24 @@
       "description": "Grupo electrógeno pesado de 150 kW."
     },
     {
+      "id": "unl.lines.diesel",
+      "name": "REFINERÍA DE DIÉSEL Y RACIONAMIENTO",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "ind.power.fuel.burned",
+          "atLeast": 300
+        },
+        {
+          "counter": "prod.rounds",
+          "atLeast": 60000
+        }
+      ],
+      "order": 79,
+      "message": "ALTO MANDO SUSPENDE EL GASÓLEO DEL PARQUE MÓVIL DE BASE CENTRAL Y REDUCE A LA MITAD EL CUPO DE LOS GRUPOS: EL FRENTE SE QUEDA EL COMBUSTIBLE. ENLACES Y RECOGIDAS SE ABASTECEN DEL DEPÓSITO PROPIO. AUTORIZADA LA REFINERÍA DE DIÉSEL Y EL RACIONAMIENTO DE COMBUSTIBLE",
+      "description": "Refinería de diésel, reserva de flota y régimen de racionamiento de grupos electrógenos."
+    },
+    {
       "id": "unl.recycling",
       "name": "PROGRAMA DE RECUPERACIÓN DE VAINAS",
       "kind": "Feature",

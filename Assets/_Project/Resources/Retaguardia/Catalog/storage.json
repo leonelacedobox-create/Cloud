@@ -21,7 +21,18 @@
       "measure": "Volume",
       "capacity": 600,
       "order": 20,
-      "description": "Depósitos enterrados de reactivos y combustible. Capacidad compartida en litros."
+      "description": "Depósitos enterrados de reactivos químicos. Capacidad compartida en litros."
+    },
+    {
+      "id": "fac.base.fuel",
+      "name": "PARQUE DE COMBUSTIBLES",
+      "abbr": "PCB",
+      "location": "loc.base",
+      "storage": "Fuel",
+      "measure": "Volume",
+      "capacity": 800,
+      "order": 25,
+      "description": "Cubetos con cisternas enterradas para crudo de recuperación y gasóleo, separados del resto de líquidos. Capacidad compartida en litros."
     },
     {
       "id": "fac.base.magazine",

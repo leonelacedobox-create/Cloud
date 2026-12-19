@@ -6,6 +6,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 
 namespace Retaguardia.Industry.Power
@@ -28,6 +29,7 @@ namespace Retaguardia.Industry.Power
         private EconomyState _economy;
         private ItemId _fuel;
         private bool _hasFuel;
+        private FuelState _fuelState;
 
         public override string Id => SystemId;
 
@@ -46,16 +48,19 @@ namespace Retaguardia.Industry.Power
             _lines = Context.Services.Get<LineState>();
             _economy = Context.Services.Get<EconomyState>();
             _hasFuel = _economy.Catalog.TryGet(ItemKeys.Fuel, out _fuel);
+            Context.Services.TryGet(out _fuelState);
         }
 
         public override void Tick(in TickContext tick)
         {
             double dt = tick.DeltaSeconds;
             Stockpile stock = _economy.Base;
-            bool fuelAvailable = _hasFuel && stock.Get(_fuel) > 1e-9;
+            double floor = _fuelState != null ? _fuelState.GeneratorFloor(Context) : 0;
+            _grid.FuelFloor = floor;
+            bool fuelAvailable = _hasFuel && stock.Get(_fuel) > floor + 1e-9;
             _grid.SheddingInstalled = Context.Modifiers.Apply(StatKeys.PowerShedding, 0) >= 1 - 1e-9;
 
-            double capacity = 0, fixedKw = 0, generatorKw = 0;
+            double capacity = 0, fixedKw = 0, generatorKw = 0, enabledKw = 0, litersPerHourAtFull = 0;
             bool anyGenerator = false;
             for (int i = 0; i < _grid.Generators.Count; i++)
             {
@@ -73,11 +78,13 @@ namespace Retaguardia.Industry.Power
 
                 if (!g.Enabled) continue;
                 anyGenerator = true;
+                enabledKw += g.Definition.CapacityKw;
+                litersPerHourAtFull += g.Definition.CapacityKw * g.Definition.FuelPerKwh;
                 if (fuelAvailable) generatorKw += g.Definition.CapacityKw;
             }
 
             capacity = fixedKw + generatorKw;
-            FuelTransitions(anyGenerator, fuelAvailable);
+            FuelTransitions(anyGenerator, fuelAvailable, floor);
             Breaker(dt);
 
             double demand = 0, high = 0;
@@ -90,6 +97,15 @@ namespace Retaguardia.Industry.Power
                 l.Powered = true;
                 l.Cut = PowerCut.None;
             }
+
+            // Consumo sin racionar al reparto de la demanda (base de la autonomía) y racionamiento.
+            double genWanted = enabledKw > 0 ? Math.Min(enabledKw, Math.Max(0, demand - fixedKw)) : 0;
+            _grid.ProjectedFuelPerHour = genWanted > 0 ? genWanted / enabledKw * litersPerHourAtFull * Context.Modifiers.Factor(StatKeys.PowerFuel) : 0;
+            int rationed = 0;
+            FuelRegime regime = _fuelState != null ? _fuelState.Effective : FuelRegime.Free;
+            if (regime != FuelRegime.Free && generatorKw > 0 && demand > fixedKw + 1e-9) demand = Ration(regime, demand, fixedKw, out rationed);
+            _grid.RationedLines = rationed;
+            _grid.RationRegime = regime;
 
             double served = demand;
             int shed = 0;
@@ -134,7 +150,7 @@ namespace Retaguardia.Industry.Power
             _grid.ShedLines = shed;
             _grid.UnpoweredLines = unpowered;
             _grid.ServedKw = Math.Min(served, capacity);
-            Burn(_grid.ServedKw, fixedKw, generatorKw, dt);
+            Burn(_grid.ServedKw, fixedKw, generatorKw, dt, floor);
             Ration(dt);
         }
 
@@ -154,12 +170,14 @@ namespace Retaguardia.Industry.Power
             }
         }
 
-        private void FuelTransitions(bool anyGenerator, bool fuelAvailable)
+        private void FuelTransitions(bool anyGenerator, bool fuelAvailable, double floor)
         {
             if (anyGenerator && !fuelAvailable && !_grid.FuelOut)
             {
                 _grid.FuelOut = true;
-                Context.Log.Flash(LogChannel.Industry, GridCallsign, "GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL");
+                Context.Log.Flash(LogChannel.Industry, GridCallsign, floor > 0 && _economy.Base.Get(_fuel) > 1e-9
+                    ? "GRUPOS ELECTRÓGENOS PARADOS: GASÓLEO EN RESERVA DE FLOTA (" + Liters(floor) + "). LA RED QUEDA CON LA ACOMETIDA CIVIL"
+                    : "GRUPOS ELECTRÓGENOS PARADOS: SIN GASÓLEO EN BASE CENTRAL. LA RED QUEDA CON LA ACOMETIDA CIVIL");
             }
             else if (fuelAvailable && _grid.FuelOut)
             {
@@ -192,6 +210,33 @@ namespace Retaguardia.Industry.Power
             }
 
             return highFits ? high : 0;
+        }
+
+        /// <summary>
+        /// Racionamiento (0.0.22): las líneas de las prioridades que el régimen deja sin grupos se
+        /// desconectan (BAJA y, en MÍNIMO, NORMAL; de la última construida a la primera) hasta que
+        /// lo que queda cabe en la acometida civil.
+        /// </summary>
+        private double Ration(FuelRegime regime, double demand, double fixedKw, out int rationed)
+        {
+            rationed = 0;
+            int last = regime == FuelRegime.Minimum ? (int)PowerPriority.Normal : (int)PowerPriority.Low;
+            for (int p = (int)PowerPriority.Low; p <= last && demand > fixedKw + 1e-9; p++)
+            {
+                for (int i = _lines.Lines.Count - 1; i >= 0 && demand > fixedKw + 1e-9; i--)
+                {
+                    ProductionLine l = _lines.Lines[i];
+                    if ((int)l.Priority != p || !l.Powered) continue;
+                    double load = l.LoadKw;
+                    if (load <= 0) continue;
+                    l.Powered = false;
+                    l.Cut = PowerCut.Rationed;
+                    demand -= load;
+                    rationed++;
+                }
+            }
+
+            return demand;
         }
 
         /// <summary>Desconecta primero BAJA y después NORMAL, de la última línea construida a la primera.</summary>
@@ -257,7 +302,7 @@ namespace Retaguardia.Industry.Power
         }
 
         /// <summary>La acometida cubre primero; el resto se reparte entre los grupos según su capacidad.</summary>
-        private void Burn(double served, double fixedKw, double generatorKw, double dt)
+        private void Burn(double served, double fixedKw, double generatorKw, double dt, double floor)
         {
             double fixedServed = Math.Min(served, fixedKw);
             double genLoad = served - fixedServed;
@@ -289,7 +334,7 @@ namespace Retaguardia.Industry.Power
             _grid.FuelPerHour = dt > 0 ? burned / hours : 0;
             if (burned <= 0 || !_hasFuel) return;
             Stockpile stock = _economy.Base;
-            stock.Remove(_fuel, Math.Min(burned, stock.Get(_fuel)));
+            stock.Remove(_fuel, Math.Min(burned, Math.Max(0, stock.Get(_fuel) - floor)));
             Context.Counters.Add(ProductionCounters.FuelBurned, burned);
         }
 
@@ -299,10 +344,15 @@ namespace Retaguardia.Industry.Power
             _grid.RationSeconds += dt;
             if (_grid.RationSeconds + 1e-9 < PowerGridState.RationIntervalSeconds) return;
             _grid.RationSeconds = Math.Max(0, _grid.RationSeconds - PowerGridState.RationIntervalSeconds);
-            double liters = PowerGridState.RationLiters * Context.Modifiers.Factor(StatKeys.PowerRation);
+            // Desde 0.0.22 el cupo lo recoge la camioneta de enlace con gasóleo del depósito propio.
+            double trip = 0;
+            if (_fuelState != null && !_fuelState.Dispatch(DutyService.Ration, Context, out trip)) return;
+            double liters = PowerGridState.RationLiters * Context.Modifiers.Factor(StatKeys.PowerRation) * (FuelState.IsActive(Context) ? FuelState.QuotaFactor : 1);
             double accepted = ProductionDelivery.Deliver(Context, _economy, null, "ration.fuel", _fuel, liters, false);
             Context.Counters.Increment(ProductionCounters.FuelRations);
+            Context.Counters.Add(ProductionCounters.RationLiters, accepted);
             Context.Log.Routine(LogChannel.Logistics, GridCallsign, "CUPO DE GASÓLEO DEL ALTO MANDO RECIBIDO: " + Liters(accepted)
+                + (trip > 0 ? " (ENLACE: " + Liters(trip) + ")" : string.Empty)
                 + (liters - accepted > 1e-6 ? ". " + Liters(liters - accepted) + " PERDIDOS: TANQUES LLENOS" : string.Empty));
         }
 

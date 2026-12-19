@@ -70,18 +70,32 @@
       "description": "Carga de alto explosivo para ojivas AT y granadas de mortero."
     },
     {
+      "id": "res.crude",
+      "name": "CRUDO DE RECUPERACIÓN",
+      "abbr": "CRD",
+      "unit": "L",
+      "category": "Raw",
+      "storage": "Fuel",
+      "massKg": 0.88,
+      "capacity": 400,
+      "initial": 0,
+      "topBar": false,
+      "order": 48,
+      "description": "Crudo y gasóleo contaminado bombeado de los tanques y oleoductos abandonados de la zona industrial. Materia prima de la refinería de diésel."
+    },
+    {
       "id": "res.fuel",
       "name": "COMBUSTIBLE",
       "abbr": "CMB",
       "unit": "L",
       "category": "Fuel",
-      "storage": "Liquid",
+      "storage": "Fuel",
       "massKg": 0.85,
       "capacity": 400,
       "initial": 60,
       "topBar": true,
       "order": 50,
-      "description": "Diésel para generadores y flota."
+      "description": "Gasóleo para grupos electrógenos y parque móvil. Cupo del Alto Mando, trasvase de vehículos abandonados y refinería de diésel."
     },
     {
       "id": "res.parts",

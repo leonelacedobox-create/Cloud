@@ -157,6 +157,7 @@ namespace Retaguardia.Industry.Manual
                 ItemAmount output = r.Outputs[i];
                 double accepted = ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item, output.Amount * s.YieldFactor, true);
                 Recycling.RecyclingLedger.Delivered(context, economy, r, output.Item, accepted);
+                Fuel.FuelState.Siphon(context, output.Item, accepted);
                 s.BatchOutput[i] += accepted;
             }
 

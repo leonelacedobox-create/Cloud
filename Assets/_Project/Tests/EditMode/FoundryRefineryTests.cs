@@ -78,7 +78,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(catalog.Upgrades.Contains("upg.press.tooling"));
             Assert.IsTrue(catalog.Upgrades.Contains("upg.foundry.refractory"));
             Assert.IsTrue(catalog.Upgrades.Contains("upg.refinery.catalyst"));
-            StringAssert.Contains("61 RECETAS", catalog.Summary());
+            StringAssert.Contains("64 RECETAS", catalog.Summary());
         }
 
         [Test]

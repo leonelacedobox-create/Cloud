@@ -7,6 +7,7 @@ using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 
 namespace Retaguardia.Industry.Recycling
@@ -57,6 +58,16 @@ namespace Retaguardia.Industry.Recycling
                 _state.Withheld++;
                 Context.Counters.Increment(ProductionCounters.RemesasWithheld);
                 Context.Log.Routine(LogChannel.Logistics, RecoveryCallsign, "REMESA DE VAINAS SERVIDAS RETENIDA EN EL FRENTE POR ORDEN DE BASE CENTRAL");
+                return;
+            }
+
+            // Desde 0.0.22 el camión de recogida sale con gasóleo del depósito propio.
+            FuelState fuel;
+            double trip;
+            if (Context.Services.TryGet(out fuel) && !fuel.Dispatch(DutyService.Casings, Context, out trip))
+            {
+                _state.Withheld++;
+                Context.Counters.Increment(ProductionCounters.RemesasWithheld);
                 return;
             }
 

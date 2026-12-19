@@ -27,6 +27,9 @@ namespace Retaguardia.Industry.Telemetry
             ProductionCounters.ScrapCollected,
             ProductionCounters.ManualCycles,
             ProductionCounters.Wasted,
+            ProductionCounters.FuelBurned,
+            ProductionCounters.FleetFuel,
+            ProductionCounters.RationLiters,
         };
 
         private readonly Stockpile _stock;
@@ -55,6 +58,9 @@ namespace Retaguardia.Industry.Telemetry
 
         /// <summary>Muestras disponibles (como máximo <see cref="Window"/>).</summary>
         public int Samples { get; private set; }
+
+        /// <summary>Ciclo de la muestra más reciente (−1 sin muestras): firma de refresco de los paneles.</summary>
+        public long LastTick => _head >= 0 && Samples > 0 ? _ticks[_head] : -1;
 
         /// <summary>Minutos de campaña que cubre la ventana actual.</summary>
         public int WindowMinutes => Samples > 0 ? Samples - 1 : 0;

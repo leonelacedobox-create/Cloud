@@ -464,6 +464,8 @@ namespace Retaguardia.Industry.Lines
                     return "APAGÓN: DISYUNTOR GENERAL ABIERTO";
                 case PowerCut.Shed:
                     return "DESLASTRADA POR SOBRECARGA";
+                case PowerCut.Rationed:
+                    return "RACIONAMIENTO DE GASÓLEO: SIN GRUPOS PARA SU PRIORIDAD";
                 default:
                     return "RED SIN CAPACIDAD PARA LA BARRA PRIORITARIA";
             }

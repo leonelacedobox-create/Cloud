@@ -21,7 +21,8 @@ namespace Retaguardia.Headless
         private const int PlantHours = 144;
 
         /// <summary>
-        /// 0.0.21: 144 h del plan completo de la fase 2 (colas, reciclaje, muelle) con convoy de
+        /// 0.0.21: 144 h del plan completo de la fase 2 (colas, reciclaje, muelle; desde 0.0.22 con
+        /// refinería de diésel a demanda de gasóleo) con convoy de
         /// requisa horario. La partida con jefe de plantas ordena cada reforma en cuanto la planta
         /// alcanza su hito y puede pagarla, de una en una, y monta el utillaje que autorizan; el
         /// control opera igual sin reformar. Cada minuto audita que las líneas de una planta en
@@ -230,7 +231,8 @@ namespace Retaguardia.Headless
             report.Check("PLANTAS: el utillaje autorizado por reforma entra en producción", ops.ToolingSwaps > 0 && gatedOutput > 0);
             report.Check("PLANTAS: con reformas, al menos la producción del control (cartuchos y cajas requisadas)",
                 rounds >= controlRounds && boxes >= controlBoxes);
-            report.Check("PLANTAS: panel y tablero muestran niveles y reformas", model.Visible && model.Cards.Count == plants.Plants.Count(r => r.Hours > 0 || lines.Lines.Any(l => l.Definition == r.Line))
+            report.Check("PLANTAS: panel y tablero muestran niveles y reformas", model.Visible && model.Cards.Count == plants.Plants.Count(r => r.Hours > 0 || lines.Lines.Any(l => l.Definition == r.Line)
+                    || game.Context.Services.Get<Progression.Unlocks.UnlockState>().IsUnlocked(r.Line.RequiredUnlock))
                 && dashboard.PlantsText.StartsWith("PLANTAS ", StringComparison.Ordinal));
             report.Check("PLANTAS: gemela guardada a mitad de reforma idéntica a la partida al cierre",
                 twinSavedAt > 0 && reloadMatches && twin.ComputeStateHash() == game.ComputeStateHash());
@@ -243,9 +245,11 @@ namespace Retaguardia.Headless
 
         private static IndustryOperator PlantOperator(bool reform)
         {
-            return new IndustryOperator(IndustryOperator.PlanUpTo(19))
+            // Desde 0.0.22 el plan completo incluye la refinería de diésel a demanda de gasóleo.
+            return new IndustryOperator(IndustryOperator.PlanUpTo(22))
             {
                 MagazineThreshold = 0.5, SaveForMagazine = true, UseQueues = true, Recycle = true, Palletize = true, Reform = reform,
+                FuelReserve = 60,
             };
         }
 

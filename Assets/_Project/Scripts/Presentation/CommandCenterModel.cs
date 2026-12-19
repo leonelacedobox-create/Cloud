@@ -36,6 +36,9 @@ namespace Retaguardia.Presentation
 
         public RecyclingModel Recycling { get; } = new RecyclingModel();
 
+        /// <summary>Combustible y racionamiento (0.0.22).</summary>
+        public FuelModel Fuel { get; } = new FuelModel();
+
         /// <summary>Plantas de producción: niveles, hitos y reformas (0.0.21).</summary>
         public PlantsModel Plants { get; } = new PlantsModel();
 
@@ -80,6 +83,7 @@ namespace Retaguardia.Presentation
                     }
 
                     Power.Refresh(game);
+                    Fuel.Refresh(game);
                     Recycling.Refresh(game);
                     Lines.Refresh(game);
                     Plants.Refresh(game);

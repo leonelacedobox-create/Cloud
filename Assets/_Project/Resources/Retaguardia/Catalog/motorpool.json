@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "duty.liaison",
+      "name": "ENLACE CON EL ALTO MANDO",
+      "vehicle": "veh.pickup",
+      "distanceKm": 120,
+      "service": "Ration",
+      "unlock": "unl.lines.diesel",
+      "order": 10,
+      "description": "Camioneta de enlace al cuartel general cada 8 h: recoge el cupo de gasóleo y la valija. Sin gasóleo para el viaje, el cupo no se recoge."
+    },
+    {
+      "id": "duty.casings",
+      "name": "RECOGIDA DE VAINAS EN EL FRENTE",
+      "vehicle": "veh.truck6x6",
+      "distanceKm": 80,
+      "service": "Casings",
+      "unlock": "unl.lines.diesel",
+      "order": 20,
+      "description": "Camión 6x6 a los puestos del frente con cada remesa de vainas servidas. Sin gasóleo para el viaje, la remesa queda retenida en el frente."
+    }
+  ]
+}

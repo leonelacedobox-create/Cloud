@@ -35,6 +35,9 @@ namespace Retaguardia.Data.Items
 
         /// <summary>Andén de carga: palés vacíos y palés cargados (0.0.19).</summary>
         Dock = 5,
+
+        /// <summary>Parque de combustibles: crudo de recuperación y gasóleo (0.0.22).</summary>
+        Fuel = 6,
     }
 
     /// <summary>

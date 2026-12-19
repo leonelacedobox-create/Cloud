@@ -66,6 +66,9 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>Capacidad insuficiente para la barra prioritaria (grupos sin combustible o parados).</summary>
         NoCapacity = 3,
+
+        /// <summary>Régimen de racionamiento de gasóleo: los grupos no alimentan su prioridad (0.0.22).</summary>
+        Rationed = 4,
     }
 
     /// <summary>

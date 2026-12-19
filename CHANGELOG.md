@@ -1,5 +1,69 @@
 # Registro de cambios
 
+## 0.0.22: Combustible y refinería de diésel
+
+- **Autorización REFINERÍA DE DIÉSEL Y RACIONAMIENTO** (300 L quemados en grupos y 60 000
+  cartuchos):
+  - el Alto Mando reduce a la mitad el cupo de los grupos (30 L cada 8 h);
+  - el parque móvil de Base Central pasa a gastar del depósito propio.
+- **Parque de combustibles** (800 L, nueva clase de almacén) para gasóleo y crudo de
+  recuperación; obra CUBETOS DE COMBUSTIBLE (+25 % por nivel).
+- **Refinería de diésel** (línea automática, 9 kW por máquina):
+  - BOMBEO: 6 L de crudo cada 15 min;
+  - GASÓLEO: 8 L de crudo → 6,4 L;
+  - GSL HT con hidrotratamiento, tras la reforma de nivel 25: 8 L + 0,4 de químicos → 8,6 L.
+- **PLANTA DE COMBUSTIBLES** con cuatro hitos:
+  - separadores (+10 % de cadencia);
+  - reactor de hidrotratamiento;
+  - recuperación de calor (−20 % de consumo eléctrico, −25 % de desgaste);
+  - segundo tren de destilación (+2 plazas, +10 % de rendimiento).
+- **Perímetro agotable**:
+  - el trasvase manual cuenta lo recuperado desde el inicio de la campaña;
+  - rinde al 100 % hasta 600 L y cae hasta el 20 % a los 1200 L;
+  - el JEFE DE COMBUSTIBLES emite partes al 75, 50 y 25 % y al agotarse.
+- **Reserva de flota** (40 L por defecto, órdenes de ±20 L): los grupos electrógenos no queman
+  por debajo de la reserva y paran con el parte "GASÓLEO EN RESERVA DE FLOTA".
+- **Régimen de los grupos**:
+  - LIBRE;
+  - RACIONADO: sin grupos para las líneas de prioridad BAJA;
+  - MÍNIMO: grupos solo para prioridad ALTA.
+  
+  Las líneas excluidas se desconectan de la última construida a la primera, hasta que la
+  carga cabe en la acometida civil.
+- **Modo AUTO** del JEFE DE COMBUSTIBLES:
+  - la autonomía se mide sobre la reserva, al consumo sin racionar;
+  - RACIONADO bajo 8 h (se levanta sobre 16 h), MÍNIMO bajo 3 h (se levanta sobre 6 h);
+  - un escalón por ciclo;
+  - alertas de autonomía baja y de reserva comprometida.
+- **Parque móvil**:
+  - ENLACE CON EL ALTO MANDO (camioneta 4x4, 120 km, 16,8 L) recoge el cupo de gasóleo;
+  - RECOGIDA DE VAINAS (camión 6x6, 80 km, 28 L) trae cada remesa;
+  - sin gasóleo para el viaje, la salida se cancela: el cupo no se recoge o la remesa queda
+    retenida en el frente.
+- **Panel COMBUSTIBLE Y RACIONAMIENTO** en INDUSTRIA:
+  - parque de combustibles con marca de reserva y balance de la última hora;
+  - autonomía, régimen y reserva, con las órdenes AUTO, LIBRE, RACIONADO, MÍNIMO y RESERVA ±20 L;
+  - refinería, perímetro y una fila por servicio de flota.
+  
+  El panel de producción añade la línea COMBUSTIBLE.
+- **Escenario de 336 h** del plan completo de la fase 2, con refinería a demanda, frente a un
+  control sin refinería:
+  - el control agota el perímetro (20 % de rendimiento), raciona 19.600 línea-min y baja a
+    3,2 h de autonomía;
+  - con refinería se racionan 2.600 línea-min, no se cancela ningún servicio y el depósito
+    cierra con 340 L;
+  - producción del 98,9 % de cartuchos y el 99,8 % de cajas del control;
+  - balance de masa del crudo cerrado;
+  - ninguna quema por debajo de la reserva;
+  - ninguna línea racionada fuera de su régimen ni con carga;
+  - una partida gemela guardada con la refinería en servicio termina con la misma huella;
+  - coste de 20 µs y 25 B por ciclo con 20 líneas; panel de 1 µs y 0 B por refresco.
+- **Operador sin cabeza**:
+  - refinería a demanda de gasóleo y detrás de las reformas pendientes;
+  - trasvase manual solo de emergencia con refinería;
+  - recogida manual de chatarra mientras el desguace está averiado: corrige un bloqueo por
+    falta de repuestos.
+
 ## 0.0.21: Mejoras de planta por hitos
 
 - **Plantas de producción**: una por tipo de línea (prensado, empaquetado, fundición, química,

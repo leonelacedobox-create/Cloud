@@ -170,6 +170,52 @@
       "description": "Columnas de destilación y reactores de nitración en continuo. Los reactores necesitan 30 min de marcha para alcanzar temperatura de régimen."
     },
     {
+      "id": "line.diesel",
+      "name": "REFINERÍA DE DIÉSEL",
+      "abbr": "DSL",
+      "station": "Distillery",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 180
+        },
+        {
+          "item": "res.brass",
+          "amount": 20
+        },
+        {
+          "item": "res.parts",
+          "amount": 4
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 140
+        },
+        {
+          "item": "res.brass",
+          "amount": 14
+        }
+      ],
+      "machineGrowth": 1.6,
+      "maxMachines": 6,
+      "maxInstances": 2,
+      "stats": "ind.diesel",
+      "retoolSeconds": 45,
+      "powerKw": 9,
+      "wearPerCycle": 0.004,
+      "breakdownRate": 0.05,
+      "maintenanceParts": 2,
+      "maintenanceSeconds": 15,
+      "warmupSeconds": 25,
+      "cooldownSeconds": 80,
+      "defaultRecipe": "rec.auto.crude.pump",
+      "unlock": "unl.lines.diesel",
+      "order": 45,
+      "description": "Estación de bombeo sobre el oleoducto de la zona industrial y columna de destilación atmosférica. La columna necesita 25 min de marcha para alcanzar temperatura de corte."
+    },
+    {
       "id": "line.heavy",
       "name": "LÍNEA DE CALIBRE PESADO",
       "abbr": "PES",

@@ -1384,6 +1384,140 @@
     font-size: 10px;
 }
 
+/* Industria: combustible y racionamiento (0.0.22) */
+
+.fuel {
+    margin-bottom: 10px;
+}
+
+.fuel--alert {
+    border-color: var(--c-red);
+}
+
+.fuel__stock {
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.fuel__bar {
+    position: relative;
+    height: 6px;
+    background-color: var(--c-line);
+    margin: 2px 0 4px 0;
+}
+
+.fuel__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    background-color: var(--c-amber);
+}
+
+.fuel__reserve-mark {
+    position: absolute;
+    left: 0;
+    top: -2px;
+    height: 10px;
+    border-right-width: 2px;
+    border-color: var(--c-red);
+}
+
+.fuel__balance,
+.fuel__autonomy,
+.fuel__reserve,
+.fuel__refinery,
+.fuel__perimeter {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.fuel__perimeter--low {
+    color: var(--c-amber);
+}
+
+.fuel__balance--draining {
+    color: var(--c-amber);
+}
+
+.fuel__regime {
+    font-size: 11px;
+    margin: 2px 0;
+}
+
+.fuel--rationed .fuel__regime {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.fuel--alert .fuel__autonomy,
+.fuel--alert .fuel__reserve {
+    color: var(--c-red);
+}
+
+.fuel__orders {
+    flex-wrap: wrap;
+    margin: 4px 0;
+}
+
+.fuel__regime-button,
+.fuel__reserve-button {
+    font-size: 10px;
+}
+
+.fuel__regime-button--on {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.fuel__regime-button--current {
+    border-color: var(--c-line-bright);
+    color: var(--c-text);
+}
+
+.fuel__duties {
+    margin: 6px 0 0 0;
+}
+
+.fuel__duty {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.fuel__duty-name {
+    width: 260px;
+    font-size: 11px;
+    color: var(--c-amber);
+}
+
+.fuel__duty-vehicle {
+    width: 260px;
+    font-size: 11px;
+}
+
+.fuel__duty-next {
+    flex-grow: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.fuel__duty-stats {
+    width: 100%;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.fuel__duty--alert .fuel__duty-next,
+.fuel__duty--alert .fuel__duty-stats {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
 /* Logística: secciones de depósito (0.0.19) */
 
 .facility__resbar {

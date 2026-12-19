@@ -182,7 +182,7 @@ namespace Retaguardia.Tests
             _game.Step(_game.Config.TicksPerSecond);
             _model.RefreshSlow(_game, null, null);
             Assert.IsTrue(panel.Unlocks.Single(u => u.Id == "unl.storage.works").Granted);
-            Assert.AreEqual(6, panel.Upgrades.Count, "Cuatro obras de almacenamiento ofertadas tras la autorización.");
+            Assert.AreEqual(7, panel.Upgrades.Count, "Cinco obras de almacenamiento ofertadas tras la autorización.");
             UpgradeRow yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
             Assert.IsTrue(yard.CanPurchase);
             Assert.AreEqual("DISPONIBLE", yard.StatusText);
@@ -305,7 +305,7 @@ namespace Retaguardia.Tests
             _model.RefreshSlow(_game, null, null);
 
             WarehouseModel w = _model.Warehouses;
-            Assert.AreEqual(6, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19).");
+            Assert.AreEqual(7, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19) y el parque de combustibles (0.0.22).");
             FacilityPanel yard = w.Facilities[0];
             Assert.AreEqual("PATIO DE ACOPIO", yard.Name);
             Assert.AreEqual("70 / 600 KG (12%)", yard.FillText, "60 kg chatarra + 10 kg latón.");

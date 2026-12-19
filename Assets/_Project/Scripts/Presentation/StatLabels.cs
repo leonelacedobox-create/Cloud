@@ -14,6 +14,9 @@ namespace Retaguardia.Presentation
             {
                 case "storage.cap.bulk": return "CAPACIDAD A GRANEL";
                 case "storage.cap.liquid": return "CAPACIDAD DE LÍQUIDOS";
+                case "storage.cap.fuel": return "CAPACIDAD DEL PARQUE DE COMBUSTIBLES";
+                case "fleet.fuel": return "CONSUMO DE GASÓLEO DE LA FLOTA";
+                case "manual.fuel.yield": return "RENDIMIENTO DEL TRASVASE DE COMBUSTIBLE";
                 case "storage.cap.munitions": return "CAPACIDAD DE POLVORÍN";
                 case "storage.cap.crate": return "CAPACIDAD DE PAÑOL";
                 case "storage.cap.archive": return "CAPACIDAD DE ARCHIVO";
@@ -69,6 +72,7 @@ namespace Retaguardia.Presentation
                 case "pack": family = "EMPAQUETADO"; break;
                 case "foundry": family = "FUNDICIÓN"; break;
                 case "refinery": family = "REFINERÍA"; break;
+                case "diesel": family = "DIÉSEL"; break;
                 case "heavy": family = "CALIBRE PESADO"; break;
                 case "explosives": family = "EXPLOSIVOS"; break;
                 case "recycling": family = "RECICLAJE"; break;

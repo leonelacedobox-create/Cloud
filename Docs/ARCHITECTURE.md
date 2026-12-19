@@ -125,6 +125,12 @@ Reglas:
   mismo sistema de líneas (sin sistema propio): las órdenes y su avance se guardan; la
   situación de cada orden se recalcula en el despacho, así que una partida cargada despacha
   igual que la original.
+  Desde 0.0.22 el combustible (`Industry/Fuel`) es un sistema de orden 6, tras la red (5):
+  la red reparte la carga con el régimen vigente (racionando prioridades BAJA o NORMAL) y
+  publica el consumo sin racionar; `FuelSystem` calcula con él la autonomía sobre la reserva de
+  flota y, en AUTO, decide el régimen del ciclo siguiente con histéresis. Las salidas del parque
+  móvil se despachan desde los sistemas que entregan su servicio (cupo de gasóleo en la red,
+  remesas de vainas en el retorno de vainas) a través de `FuelState.Dispatch`.
   Desde 0.0.21 las plantas (`Industry/Plants`) son un sistema de orden 8 (tras la red, antes
   de las líneas): suman horas-máquina por ciclo completado, anuncian los hitos 10/25/50/100 y
   avanzan las reformas que ordena el mando. Mientras dura una, las líneas de su tipo quedan en
@@ -163,7 +169,9 @@ Reglas:
   última hora, línea LIMITANTE, filtro de cadena por caja y ficha de inspección con órdenes;
   revisión estructural para que la vista solo rehaga el árbol cuando cambian nodos o flujos),
   `PlantsModel` (0.0.21: nivel y avance por planta, pista de hitos, efectos vigentes y bloque
-  de reforma con estado de la orden), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  de reforma con estado de la orden), `FuelModel` (0.0.22: parque de combustibles con marca de
+  reserva, balance de la última hora, autonomía, régimen, refinería, perímetro y servicios del
+  parque móvil; firma de refresco para no rehacer textos sin cambios), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

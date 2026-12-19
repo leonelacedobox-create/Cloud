@@ -12,6 +12,9 @@ namespace Retaguardia.Data.Items
         public const string Powder = "res.powder";
         public const string Explosive = "res.explosive";
         public const string Fuel = "res.fuel";
+
+        /// <summary>Crudo de recuperación, materia prima de la refinería de diésel (0.0.22).</summary>
+        public const string Crude = "res.crude";
         public const string SpareParts = "res.parts";
         public const string Dossiers = "res.dossiers";
 

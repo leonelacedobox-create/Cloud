@@ -5,6 +5,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Plants;
@@ -59,6 +60,13 @@ namespace Retaguardia.Headless
         public string Extra { get; set; }
 
         public double ExtraTarget { get; set; } = double.PositiveInfinity;
+
+        /// <summary>
+        /// Obra a demanda de combustible (0.0.22): se levanta solo cuando el racionamiento autorizado
+        /// pide gasóleo (régimen distinto de LIBRE o parque por debajo de la mitad); hasta entonces
+        /// no detiene el resto del plan ni las reformas.
+        /// </summary>
+        public bool OnFuelDemand { get; set; }
     }
 
     /// <summary>
@@ -203,6 +211,19 @@ namespace Retaguardia.Headless
         /// <summary>Minutos en que la obra de un grupo pendiente detuvo el resto de obras.</summary>
         public int PowerSavingMinutes { get; private set; }
 
+        /// <summary>
+        /// Reserva de flota que el operador ordena con el racionamiento autorizado (0.0.22); NaN deja
+        /// la reserva por defecto. Con refinería en el plan, además, la refinería entra en la barra
+        /// prioritaria si cabe en la acometida y se amplía según el balance de crudo y gasóleo.
+        /// </summary>
+        public double FuelReserve { get; set; } = double.NaN;
+
+        /// <summary>Órdenes de combustible dadas (reserva y régimen).</summary>
+        public int FuelOrders { get; private set; }
+
+        /// <summary>Máquinas añadidas a la refinería de diésel.</summary>
+        public int RefineryExpansions { get; private set; }
+
         public void Decide(GameManager game)
         {
             EconomyState eco = game.Context.Services.Get<EconomyState>();
@@ -217,6 +238,8 @@ namespace Retaguardia.Headless
 
             // Materia prima a mano mientras ninguna línea la cubra.
             if (b.FillRatio(eco.Catalog.Require(ItemKeys.Scrap)) < 0.85 && !Produces(lines, "rec.auto.salvage")) Keep(game, manual, "rec.manual.scrap", 3);
+            // Desguace averiado sin chatarra para sus repuestos: recogida manual hasta repararlo.
+            else if (scrap < 24 && SalvageBroken(lines)) Keep(game, manual, "rec.manual.scrap", 2);
             if (brass < 120 && scrap >= 24 && !Produces(lines, "rec.auto.smelt.brass")) Keep(game, manual, "rec.manual.smelt.brass", 2);
             if (chem < 40 && !Produces(lines, "rec.auto.reagents")) Keep(game, manual, "rec.manual.reagents", 2);
             if (powder < 10 && chem >= 3 && !Produces(lines, "rec.auto.powder")) Keep(game, manual, "rec.manual.powder", 2);
@@ -226,6 +249,7 @@ namespace Retaguardia.Headless
 
             Remesas(game);
             Dock(game);
+            FuelPolicy(game);
             if (MaintenancePolicy >= 0) Policies(game, lines);
             if (ManageMaintenance) Parts(game, eco, lines, manual);
             ItemBundle powerSaving, storageSaving;
@@ -271,6 +295,7 @@ namespace Retaguardia.Headless
             Alternate(game, lines, b);
             if (saving != null) return;
             if (Expand(game, eco, lines, manual)) return;
+            if (ExpandRefinery(game, eco, lines)) return;
             if (BuyUpgrade(game, eco, scrap)) return;
             if (hasPack) return;
 
@@ -313,6 +338,85 @@ namespace Retaguardia.Headless
             if (state.Accepting == accept) return;
             game.Enqueue(new SetCasingReturnCommand(accept));
             RemesaOrders++;
+        }
+
+        /// <summary>Reserva de flota ordenada una vez autorizado el racionamiento.</summary>
+        private void FuelPolicy(GameManager game)
+        {
+            FuelState state;
+            if (double.IsNaN(FuelReserve) || !game.Context.Services.TryGet(out state) || !FuelState.IsActive(game.Context)) return;
+            // La reserva ampliada se fija con la refinería en servicio: antes restaría autonomía a los grupos.
+            if (game.Context.Services.Get<LineState>().CountOf(DieselLine) < 2) return;
+            if (Math.Abs(state.FleetReserve - FuelReserve) < 1e-9) return;
+            game.Enqueue(new SetFleetReserveCommand(FuelReserve));
+            FuelOrders++;
+        }
+
+        /// <summary>
+        /// Refinería de diésel: amplía el bombeo cuando la destilación espera crudo y la columna
+        /// cuando hay crudo de sobra y el gasóleo está por debajo de la mitad de su tope.
+        /// </summary>
+        private bool ExpandRefinery(GameManager game, EconomyState eco, LineState lines)
+        {
+            ProductionLine pump = null, still = null;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (l.Definition.Id != DieselLine) continue;
+                if (l.Recipe.Inputs.Count == 0) pump = l;
+                else still = l;
+            }
+
+            if (pump == null || still == null) return false;
+            double crude = Get(eco, ItemKeys.Crude), fuel = Get(eco, ItemKeys.Fuel);
+            ProductionLine pick = null;
+            if (still.Status == LineStatus.Starved && crude < 0.25 * pump.TargetStock) pick = pump;
+            else if (fuel < 0.5 * still.TargetStock && crude >= 0.5 * pump.TargetStock) pick = still;
+            if (pick == null || !pick.CanExpand || pick.Machines >= _maxMachines) return false;
+            ItemBundle cost = pick.Definition.CostForMachine(pick.Machines);
+            if (!eco.Base.CanAfford(cost) || Get(eco, ItemKeys.Scrap) < cost.AmountOf(eco.Catalog.Require(ItemKeys.Scrap)) + 120) return false;
+            game.Enqueue(new ExpandLineCommand(pick.Key));
+            RefineryExpansions++;
+            return true;
+        }
+
+        private const string DieselLine = "line.diesel";
+
+        /// <summary>El racionamiento autorizado pide gasóleo: régimen distinto de LIBRE o parque por debajo de la mitad.</summary>
+        private bool FuelDemand(GameManager game)
+        {
+            FuelState state;
+            if (!game.Context.Services.TryGet(out state) || !FuelState.IsActive(game.Context)) return false;
+            if (state.Effective != FuelRegime.Free) _fuelDemand = true;
+            EconomyState eco = game.Context.Services.Get<EconomyState>();
+            ItemId fuel = eco.Catalog.Require(ItemKeys.Fuel);
+            if (eco.Base.Get(fuel) < 0.5 * eco.Base.Capacity(fuel)) _fuelDemand = true;
+            return _fuelDemand;
+        }
+
+        private bool _fuelDemand;
+
+        private static bool ReformPending(GameManager game)
+        {
+            PlantState plants = game.Context.Services.Get<PlantState>();
+            for (int i = 0; i < plants.Plants.Count; i++)
+            {
+                PlantRecord r = plants.Plants[i];
+                if (r.Line.Id == DieselLine) continue;
+                if (r.InReform || (r.ReformAvailable && Unlocked(game, r.Line.RequiredUnlock))) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Gasóleo por debajo del 40 % del parque o grupos en régimen distinto de LIBRE.</summary>
+        private static bool FuelShort(GameManager game)
+        {
+            FuelState state;
+            if (game.Context.Services.TryGet(out state) && state.Effective != FuelRegime.Free) return true;
+            EconomyState eco = game.Context.Services.Get<EconomyState>();
+            ItemId fuel = eco.Catalog.Require(ItemKeys.Fuel);
+            return eco.Base.Get(fuel) < 0.4 * eco.Base.Capacity(fuel);
         }
 
         /// <summary>Muelle: paletizado según <see cref="Palletize"/> y secciones de depósito una vez.</summary>
@@ -387,7 +491,7 @@ namespace Retaguardia.Headless
                 double kw = l.Machines * l.Definition.PowerKw;
                 potential += kw;
                 PowerPriority want = PowerPriority.Normal;
-                if (l.Definition.Id == "line.press" && high + kw <= fixedKw) want = PowerPriority.High;
+                if ((l.Definition.Id == "line.press" || l.Definition.Id == DieselLine) && high + kw <= fixedKw) want = PowerPriority.High;
                 else if (l.Recipe.Id == "rec.auto.salvage" || l.Recipe.Id == "rec.auto.reagents" || l.Definition.Id == "line.pack" || l.Definition.Id == RecyclingLine) want = PowerPriority.Low;
                 if (want == PowerPriority.High) high += kw;
                 if (l.Priority == want) continue;
@@ -398,7 +502,9 @@ namespace Retaguardia.Headless
             if (!Unlocked(game, PowerGridState.GridUnlock)) return false;
 
             double fuelFill = Get(eco, ItemKeys.Fuel) / eco.Base.Capacity(eco.Catalog.Require(ItemKeys.Fuel));
-            if (fuelFill < 0.6) Keep(game, manual, "rec.manual.fuel", 2);
+            // Con refinería en servicio el trasvase manual queda para emergencias y libera cuadrillas.
+            bool refinery = lines.CountOf(DieselLine) >= 2;
+            if (fuelFill < (refinery ? 0.25 : 0.6)) Keep(game, manual, "rec.manual.fuel", 2);
 
             // El cuadro de deslastre y los inyectores solo se pagan cuando la red los necesita.
             if (potential > fixedKw && TryBuy(game, eco, "upg.power.shedding", 100))
@@ -506,6 +612,8 @@ namespace Retaguardia.Headless
                 seen[p.Type] = n + 1;
                 if (lines.CountOf(p.Type) > n) continue;
                 if (p.Type == RecyclingLine && !Recycle) continue;
+                // A demanda de gasóleo y detrás de las reformas pendientes, que rinden antes.
+                if (p.OnFuelDemand && (!FuelDemand(game) || (Reform && ReformPending(game)))) continue;
                 LineDefinition def = lines.Definitions.Require(p.Type);
                 IUnlockQuery unlocks;
                 game.Context.Services.TryGet(out unlocks);
@@ -570,6 +678,8 @@ namespace Retaguardia.Headless
                 PlantRecord record = plants.Plants[i];
                 if (record.InReform) return false;
                 if (!record.ReformAvailable || !Unlocked(game, record.Line.RequiredUnlock)) continue;
+                // La planta de combustibles solo se reforma si el gasóleo escasea: en su tope no es cuello de botella.
+                if (record.Line.Id == DieselLine && !FuelShort(game)) continue;
                 if (due == null || record.Hours > due.Hours) due = record;
             }
 
@@ -860,6 +970,21 @@ namespace Retaguardia.Headless
         }
 
         /// <summary>Alguna línea lleva el utillaje, o el que lo sustituye tras una reforma (mismo producto y estación).</summary>
+        /// <summary>Hay líneas de desguace y todas están averiadas.</summary>
+        private static bool SalvageBroken(LineState lines)
+        {
+            bool any = false;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (l.Recipe.Id != "rec.auto.salvage") continue;
+                if (l.Status != LineStatus.Broken) return false;
+                any = true;
+            }
+
+            return any;
+        }
+
         public static bool Produces(LineState lines, string recipeId)
         {
             RecipeDefinition r;
@@ -952,6 +1077,13 @@ namespace Retaguardia.Headless
                     Extra = "rec.auto.recondition.heavy",
                     ExtraTarget = 600,
                 });
+            }
+
+            if (version >= 22)
+            {
+                // Refinería de diésel: una línea bombea crudo hasta su tope y otra lo destila a gasóleo.
+                plan.Add(new PlannedLine(DieselLine, "rec.auto.crude.pump", 300) { OnFuelDemand = true });
+                plan.Add(new PlannedLine(DieselLine, "rec.auto.diesel", 340) { OnFuelDemand = true });
             }
 
             return plan;

@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -226,6 +226,45 @@ Transformar materiales en munición y suministros según las recetas del catálo
   las obras. Estado `ind.plants` (horas, nivel reformado, obra y minutos restantes, último
   hito anunciado) y en la huella; al cargar se reconstruyen las fuentes de modificadores y
   `LineSystem` (`IRestoreFinalizer`) recalcula los factores derivados antes del primer ciclo.
+
+## Combustible y racionamiento (`Fuel/`, 0.0.22)
+- **Autorización** `unl.lines.diesel` (300 L quemados en grupos y 60 000 cartuchos): el Alto
+  Mando reduce el cupo de los grupos a la mitad (`FuelState.QuotaFactor`: 30 L cada 8 h) y el
+  parque móvil pasa a gastar del depósito propio. Sin autorización no cambia nada: reserva 0,
+  régimen LIBRE, flota del Alto Mando.
+- **Parque de combustibles** (`fac.base.fuel`, 800 L, clase de almacén `Fuel`): gasóleo y
+  crudo de recuperación. **Refinería de diésel** (`line.diesel`, estación `Distillery`): BOMBEO
+  (sin entradas → 6 L de crudo cada 15 min), GASÓLEO (8 L de crudo → 6,4 L) y, tras la reforma
+  de nivel 25 de la PLANTA DE COMBUSTIBLES, GSL HT con hidrotratamiento (8 L + 0,4 químicos →
+  8,6 L). Las fracciones ligeras se queman en la columna: la receta pierde masa, no la crea.
+- **Perímetro**: lo que trasvasan las cuadrillas (`rec.manual.fuel`) se cuenta en
+  `FuelState.Siphoned` (desde el inicio de la campaña, autorizado o no). Rendimiento pleno hasta
+  600 L, cae linealmente hasta el 20 % a los 1200 L en escalones de 5 puntos (`PerimeterFactor`),
+  como fuente `fuel:perimeter` sobre `manual.fuel.yield`; partes RUTINA al 75/50/25 % y
+  PRIORITARIO al agotarse. Las entregas manuales avisan a `FuelState.Siphon` desde
+  `ManualOperations`; al cargar partida la fuente se reconstruye en `RestoreState`.
+- **Reserva de flota** (40 L por defecto, `SetFleetReserveCommand` en pasos de 20 L hasta la
+  capacidad): los grupos no queman por debajo (`GeneratorFloor`; `PowerSystem.Burn` retira
+  como mucho existencias − reserva y los grupos paran con el parte "GASÓLEO EN RESERVA DE
+  FLOTA"). Las salidas de la flota sí pueden tirar de ella.
+- **Régimen de los grupos** (`SetFuelRegimeCommand`): LIBRE, RACIONADO (grupos solo para
+  prioridad NORMAL y ALTA) o MÍNIMO (solo ALTA). `PowerSystem.Ration` desconecta las líneas de
+  las prioridades excluidas, de la última construida a la primera, hasta que lo que queda cabe
+  en la acometida civil (`PowerCut.Rationed`, "RACIONAMIENTO DE GASÓLEO: SIN GRUPOS PARA SU
+  PRIORIDAD"). Solo actúa con grupos en servicio y demanda por encima de la acometida.
+- **AUTO** (por defecto): `FuelSystem` (Production, orden 6, tras la red) calcula la autonomía
+  = (existencias − reserva) / consumo sin racionar (`PowerGridState.ProjectedFuelPerHour`, el
+  reparto de la demanda del ciclo antes de racionar) y decide con histéresis, un escalón por
+  ciclo (`Decide`): RACIONADO bajo 8 h (sale sobre 16 h), MÍNIMO bajo 3 h (vuelve sobre 6 h).
+  Alertas: autonomía baja (< 4 h, se rearma sobre 8 h) y reserva comprometida.
+- **Parque móvil** (`motorpool.json`, `MotorPoolDutyDefinition`): ENLACE CON EL ALTO MANDO
+  (camioneta 4x4, 120 km, 16,8 L) recoge el cupo de gasóleo; RECOGIDA DE VAINAS EN EL FRENTE
+  (camión 6x6, 80 km, 28 L) trae cada remesa. Con autorización, `FuelState.Dispatch` saca el
+  gasóleo del viaje o cancela la salida (parte PRIORITARIO, contador `ind.fuel.missed`): el cupo
+  no se recoge o la remesa queda retenida. Litros por salida × `fleet.fuel`.
+- Contadores `ind.fuel.fleet`, `ind.fuel.missed`, `ind.fuel.ration` (telemetría junto con el
+  gasóleo quemado). Estado `ind.fuel` (reserva, régimen, AUTO, régimen efectivo, alertas,
+  trasvasado, salidas por servicio) y en la huella.
 
 ## Telemetría de producción (`Telemetry/`)
 - `ProductionTelemetrySystem` (fase Reporting, orden 20) toma una muestra por minuto de

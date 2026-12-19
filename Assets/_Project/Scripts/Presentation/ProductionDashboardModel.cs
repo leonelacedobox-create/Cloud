@@ -106,6 +106,14 @@ namespace Retaguardia.Presentation
         /// <summary>Hay un hito alcanzado sin reformar.</summary>
         public bool PlantsAlert { get; private set; }
 
+        private readonly FuelModel _fuel = new FuelModel();
+
+        /// <summary>"COMBUSTIBLE: RÉGIMEN … · AUTONOMÍA … · RESERVA …" (0.0.22); vacío sin combustible gestionado.</summary>
+        public string FuelText { get; private set; } = string.Empty;
+
+        /// <summary>Autonomía baja, reserva comprometida, grupos sin gasóleo o servicio de flota en riesgo.</summary>
+        public bool FuelAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -121,6 +129,18 @@ namespace Retaguardia.Presentation
         public string ChainsText { get; private set; } = string.Empty;
 
         public string ReadinessText { get; private set; } = string.Empty;
+
+        private static string FuelSummary(FuelModel fuel)
+        {
+            int missed = 0;
+            for (int i = 0; i < fuel.Duties.Count; i++)
+            {
+                if (fuel.Duties[i].Alert) missed++;
+            }
+
+            return "COMBUSTIBLE: " + fuel.RegimeText.Split('·')[0].Trim() + " · " + fuel.AutonomyText.Split('·')[0].Trim()
+                + (missed > 0 ? " · " + missed + (missed == 1 ? " SERVICIO DE FLOTA EN RIESGO" : " SERVICIOS DE FLOTA EN RIESGO") : string.Empty);
+        }
 
         public void Refresh(GameManager game)
         {
@@ -175,6 +195,9 @@ namespace Retaguardia.Presentation
                 _plants.Refresh(game);
                 PlantsText = _plants.Visible ? _plants.SummaryText : string.Empty;
                 PlantsAlert = _plants.DueCount > 0;
+                _fuel.Refresh(game);
+                FuelText = _fuel.Visible ? FuelSummary(_fuel) : string.Empty;
+                FuelAlert = _fuel.Visible && _fuel.Alert;
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

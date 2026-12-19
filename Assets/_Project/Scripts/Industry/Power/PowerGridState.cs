@@ -95,6 +95,21 @@ namespace Retaguardia.Industry.Power
         /// <summary>Consumo instantáneo de gasóleo en litros por hora de campaña.</summary>
         public double FuelPerHour { get; internal set; }
 
+        /// <summary>
+        /// Consumo de gasóleo que tendrían los grupos en servicio sin racionamiento, al reparto de la
+        /// demanda del ciclo (derivado, 0.0.22): base de la autonomía del jefe de combustibles.
+        /// </summary>
+        public double ProjectedFuelPerHour { get; internal set; }
+
+        /// <summary>Líneas sin grupos por el régimen de racionamiento en este ciclo (0.0.22).</summary>
+        public int RationedLines { get; internal set; }
+
+        /// <summary>Régimen de combustible con el que se repartió la carga en el último ciclo (derivado).</summary>
+        public Fuel.FuelRegime RationRegime { get; internal set; }
+
+        /// <summary>Litros por debajo de los cuales los grupos no queman (reserva de flota vigente).</summary>
+        public double FuelFloor { get; internal set; }
+
         /// <summary>Líneas deslastradas en este ciclo.</summary>
         public int ShedLines { get; internal set; }
 

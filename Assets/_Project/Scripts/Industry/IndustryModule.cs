@@ -1,5 +1,6 @@
 using Retaguardia.Core;
 using Retaguardia.Data;
+using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
@@ -28,12 +29,14 @@ namespace Retaguardia.Industry
             game.Context.Services.Register(new PowerGridState(catalog.Generators));
             game.Context.Services.Register(new RecyclingState(catalog));
             game.Context.Services.Register(new PlantState(catalog.Plants));
+            game.Context.Services.Register(new FuelState(catalog.MotorPool));
             game.Context.Services.Register(new ProductionPlanning(new RecipeGraph(catalog.Items, catalog.Recipes), manual, book));
             game.Context.Services.Register(new ProductionTelemetry(game.Context.Services.Get<Economy.EconomyState>().Base));
             game.RegisterSystem(new ChainDispatchSystem());
             game.RegisterSystem(new ManualProductionSystem());
             game.RegisterSystem(new CasingReturnSystem());
             game.RegisterSystem(new PowerSystem());
+            game.RegisterSystem(new FuelSystem());
             game.RegisterSystem(new PlantSystem());
             game.RegisterSystem(new LineSystem());
             game.RegisterSystem(new ProductionTelemetrySystem());

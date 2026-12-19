@@ -38,6 +38,9 @@ namespace Retaguardia.Data.Definitions
         /// equipos de muelle de Logística, no una línea automática.
         /// </summary>
         Dock = 9,
+
+        /// <summary>Refinería de diésel: bombeo de crudo y destilación de gasóleo (0.0.22).</summary>
+        Distillery = 10,
     }
 
     /// <summary>

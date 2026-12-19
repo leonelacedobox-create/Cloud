@@ -23,8 +23,9 @@ namespace Retaguardia.Data.Catalog
         public const string Lines = "lines";
         public const string Power = "power";
         public const string Plants = "plants";
+        public const string MotorPool = "motorpool";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool };
     }
 
     /// <summary>
@@ -66,6 +67,7 @@ namespace Retaguardia.Data.Catalog
             var lines = reader.ParseAll(CatalogDocuments.Lines, true, o => ParseLine(reader, o));
             var generators = reader.ParseAll(CatalogDocuments.Power, true, o => ParseGenerator(reader, o));
             var plants = reader.ParseAll(CatalogDocuments.Plants, true, o => ParsePlant(reader, o, lines, recipes));
+            var duties = reader.ParseAll(CatalogDocuments.MotorPool, true, o => ParseDuty(o, vehicles));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -74,6 +76,7 @@ namespace Retaguardia.Data.Catalog
             ValidateLines(reader, unlocks, recipes, lines);
             ValidateGenerators(reader, itemCatalog, unlocks, generators);
             ValidatePlants(reader, lines, plants);
+            ValidateDuties(reader, unlocks, duties);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -86,6 +89,7 @@ namespace Retaguardia.Data.Catalog
             lines.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             generators.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             plants.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            duties.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -99,7 +103,8 @@ namespace Retaguardia.Data.Catalog
                 source.Description,
                 new DefinitionTable<LineDefinition>(lines, "Línea"),
                 new DefinitionTable<GeneratorDefinition>(generators, "Fuente de energía"),
-                new DefinitionTable<PlantDefinition>(plants, "Planta"));
+                new DefinitionTable<PlantDefinition>(plants, "Planta"),
+                new DefinitionTable<MotorPoolDutyDefinition>(duties, "Servicio de flota"));
         }
 
         private static ItemDefinition ParseItem(JsonObject o)
@@ -422,6 +427,45 @@ namespace Retaguardia.Data.Catalog
             foreach (LineDefinition line in lines)
             {
                 if (line.Plant == null) r.Error("plants.json: el tipo de línea " + line.Id + " no tiene planta.");
+            }
+        }
+
+        private static MotorPoolDutyDefinition ParseDuty(JsonObject o, List<VehicleDefinition> vehicles)
+        {
+            string vehicleId = o.GetString("vehicle");
+            VehicleDefinition vehicle = vehicles.Find(v => v.Id == vehicleId);
+            if (vehicle == null) throw new JsonException(o.Path + ".vehicle: vehículo desconocido '" + vehicleId + "'.");
+            if (vehicle.FuelPer100Km <= 0) throw new JsonException(o.Path + ".vehicle: el vehículo de un servicio de flota consume gasóleo.");
+            var def = new MotorPoolDutyDefinition
+            {
+                Id = CatalogReader.Id(o, "duty."),
+                Name = CatalogReader.Label(o, "name"),
+                Vehicle = vehicle,
+                DistanceKm = CatalogReader.Number(o, "distanceKm", 1, 2000),
+                Service = o.GetEnum<DutyService>("service"),
+                RequiredUnlock = o.GetString("unlock"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (def.Liters > vehicle.TankLiters + 1e-9)
+            {
+                throw new JsonException(o.Path + ".distanceKm: la salida gasta más que el depósito del vehículo (" + vehicle.TankLiters + " L).");
+            }
+
+            return def;
+        }
+
+        /// <summary>Un servicio por tipo y autorizaciones existentes.</summary>
+        private static void ValidateDuties(CatalogReader r, List<UnlockDefinition> unlocks, List<MotorPoolDutyDefinition> duties)
+        {
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            var services = new HashSet<DutyService>();
+            foreach (MotorPoolDutyDefinition d in duties)
+            {
+                string where = "motorpool.json [" + d.Id + "]: ";
+                if (!unlockIds.Contains(d.RequiredUnlock)) r.Error(where + "autorización desconocida '" + d.RequiredUnlock + "'.");
+                if (!services.Add(d.Service)) r.Error(where + "el servicio " + d.Service + " ya tiene salida asignada.");
             }
         }
 

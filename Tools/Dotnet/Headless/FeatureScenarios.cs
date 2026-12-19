@@ -43,6 +43,7 @@ namespace Retaguardia.Headless
                 (nameof(Palletizing), Palletizing),
                 (nameof(FactoryPlan), FactoryPlan),
                 (nameof(Plants), Plants),
+                (nameof(Fuel), Fuel),
             };
             foreach (var s in scenarios)
             {

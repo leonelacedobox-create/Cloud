@@ -53,9 +53,10 @@
         }
       ],
       "speedStat": "manual.speed",
+      "yieldStat": "manual.fuel.yield",
       "unlock": "unl.power.grid",
       "order": 20,
-      "description": "Cuadrilla con bomba manual y bidones: trasvasa gasóleo de vehículos abandonados en el perímetro."
+      "description": "Cuadrilla con bomba manual y bidones: trasvasa gasóleo de vehículos abandonados en el perímetro. El perímetro se agota: a partir de 600 L trasvasados el rendimiento cae hasta el 20 % a los 1200 L."
     },
     {
       "id": "rec.manual.parts",
@@ -1694,6 +1695,76 @@
       "short": "PALÉ MORTERO 81MM",
       "order": 415,
       "description": "Apilado de 18 cajas cerradas sobre palé, flejado y retractilado. Saca la carga del polvorín al muelle de expedición."
+    },
+    {
+      "id": "rec.auto.crude.pump",
+      "name": "BOMBEO DE CRUDO DE RECUPERACIÓN",
+      "group": "REFINERÍA DE DIÉSEL",
+      "station": "Distillery",
+      "seconds": 15,
+      "outputs": [
+        {
+          "item": "res.crude",
+          "amount": 6
+        }
+      ],
+      "speedStat": "ind.diesel.speed",
+      "yieldStat": "ind.diesel.yield",
+      "shortLabel": "BOMBEO",
+      "order": 195,
+      "description": "Bombas de achique sobre los tanques y el oleoducto abandonados de la zona industrial. Crudo con agua y sedimento, apto para destilar."
+    },
+    {
+      "id": "rec.auto.diesel",
+      "name": "DESTILACIÓN DE GASÓLEO",
+      "group": "REFINERÍA DE DIÉSEL",
+      "station": "Distillery",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.crude",
+          "amount": 8
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.fuel",
+          "amount": 6.4
+        }
+      ],
+      "speedStat": "ind.diesel.speed",
+      "yieldStat": "ind.diesel.yield",
+      "shortLabel": "GASÓLEO",
+      "order": 196,
+      "description": "Columna atmosférica: corte de gasóleo de automoción. Las fracciones ligeras y el residuo se queman en la propia columna."
+    },
+    {
+      "id": "rec.auto.diesel.hydro",
+      "name": "HIDROTRATAMIENTO DE GASÓLEO",
+      "group": "REFINERÍA DE DIÉSEL",
+      "station": "Distillery",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.crude",
+          "amount": 8
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.fuel",
+          "amount": 8.6
+        }
+      ],
+      "speedStat": "ind.diesel.speed",
+      "yieldStat": "ind.diesel.yield",
+      "shortLabel": "GSL HT",
+      "order": 197,
+      "description": "Reactor de hidrotratamiento con catalizador regenerado por la refinería química: recupera el residuo pesado como gasóleo."
     }
   ]
 }

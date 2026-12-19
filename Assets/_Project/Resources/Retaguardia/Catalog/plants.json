@@ -516,6 +516,146 @@
       "description": "Destilación de reactivos y nitración de pólvora."
     },
     {
+      "id": "plant.diesel",
+      "name": "PLANTA DE COMBUSTIBLES",
+      "line": "line.diesel",
+      "baseHours": 2.0,
+      "growth": 1.055,
+      "order": 45,
+      "milestones": [
+        {
+          "level": 10,
+          "name": "SEPARADORES DE AGUA Y SEDIMENTO",
+          "minutes": 30,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            },
+            {
+              "item": "res.brass",
+              "amount": 15
+            },
+            {
+              "item": "res.parts",
+              "amount": 3
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 15
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.diesel.speed",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Decantadores en cabeza de bombeo: menos paradas de la columna por agua arrastrada. Cadencia +10 %."
+        },
+        {
+          "level": 25,
+          "name": "REACTOR DE HIDROTRATAMIENTO",
+          "minutes": 60,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 220
+            },
+            {
+              "item": "res.brass",
+              "amount": 30
+            },
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 30
+            }
+          ],
+          "recipes": [
+            "rec.auto.diesel.hydro"
+          ],
+          "description": "Reactor recuperado de la refinería de la zona industrial. Autoriza el hidrotratamiento: más gasóleo por litro de crudo."
+        },
+        {
+          "level": 50,
+          "name": "RECUPERACIÓN DE CALOR EN COLUMNA",
+          "minutes": 120,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 340
+            },
+            {
+              "item": "res.brass",
+              "amount": 55
+            },
+            {
+              "item": "res.parts",
+              "amount": 12
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 45
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.diesel.power",
+              "kind": "Multiply",
+              "value": 0.8
+            },
+            {
+              "stat": "ind.diesel.wear",
+              "kind": "Multiply",
+              "value": 0.75
+            }
+          ],
+          "description": "Intercambiadores de carga y fondo de columna. Consumo eléctrico −20 %, desgaste −25 %."
+        },
+        {
+          "level": 100,
+          "name": "SEGUNDO TREN DE DESTILACIÓN",
+          "minutes": 240,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 480
+            },
+            {
+              "item": "res.brass",
+              "amount": 90
+            },
+            {
+              "item": "res.parts",
+              "amount": 24
+            },
+            {
+              "item": "res.chemicals",
+              "amount": 60
+            }
+          ],
+          "effects": [
+            {
+              "stat": "ind.diesel.machines",
+              "kind": "Add",
+              "value": 2
+            },
+            {
+              "stat": "ind.diesel.yield",
+              "kind": "Percent",
+              "value": 0.1
+            }
+          ],
+          "description": "Segunda columna en paralelo con bombeo dedicado. Dos plazas de máquina más y rendimiento +10 %."
+        }
+      ]
+    },
+    {
       "id": "plant.heavy",
       "name": "PLANTA DE CALIBRE PESADO",
       "line": "line.heavy",

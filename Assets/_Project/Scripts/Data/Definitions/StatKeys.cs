@@ -64,6 +64,9 @@ namespace Retaguardia.Data.Definitions
         public const string LogisticsFuelUse = "log.fuel.use";
         public const string AirliftFuelUse = "log.air.fuel.use";
         public const string FleetWear = "fleet.wear";
+
+        /// <summary>Consumo de gasóleo del parque móvil por kilómetro (0.0.22).</summary>
+        public const string FleetFuel = "fleet.fuel";
         public const string CombatThreat = "combat.threat";
         public const string CombatDamage = "combat.damage";
         public const string CombatAmmoUse = "combat.ammo.use";

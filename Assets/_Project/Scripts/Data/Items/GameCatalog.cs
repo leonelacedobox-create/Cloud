@@ -28,7 +28,8 @@ namespace Retaguardia.Data
             string origin = null,
             DefinitionTable<LineDefinition> lines = null,
             DefinitionTable<GeneratorDefinition> generators = null,
-            DefinitionTable<PlantDefinition> plants = null)
+            DefinitionTable<PlantDefinition> plants = null,
+            DefinitionTable<MotorPoolDutyDefinition> motorPool = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -41,6 +42,7 @@ namespace Retaguardia.Data
             Lines = lines ?? DefinitionTable<LineDefinition>.Empty("Línea");
             Generators = generators ?? DefinitionTable<GeneratorDefinition>.Empty("Fuente de energía");
             Plants = plants ?? DefinitionTable<PlantDefinition>.Empty("Planta");
+            MotorPool = motorPool ?? DefinitionTable<MotorPoolDutyDefinition>.Empty("Servicio de flota");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -74,6 +76,9 @@ namespace Retaguardia.Data
 
         /// <summary>Plantas de producción por tipo de línea: niveles, hitos y reformas (0.0.21).</summary>
         public DefinitionTable<PlantDefinition> Plants { get; }
+
+        /// <summary>Servicios periódicos del parque móvil de Base Central (0.0.22).</summary>
+        public DefinitionTable<MotorPoolDutyDefinition> MotorPool { get; }
 
         /// <summary>Planta de un tipo de línea (null si no tiene).</summary>
         public PlantDefinition PlantOf(LineDefinition line) => line != null ? line.Plant : null;
@@ -117,7 +122,8 @@ namespace Retaguardia.Data
                 .Append(Facilities.Count).Append(" DEPÓSITOS, ")
                 .Append(Lines.Count).Append(" TIPOS DE LÍNEA, ")
                 .Append(Generators.Count).Append(" FUENTES DE ENERGÍA, ")
-                .Append(Plants.Count).Append(" PLANTAS");
+                .Append(Plants.Count).Append(" PLANTAS, ")
+                .Append(MotorPool.Count).Append(" SERVICIOS DE FLOTA");
             return sb.ToString();
         }
     }

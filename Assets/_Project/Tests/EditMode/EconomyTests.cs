@@ -83,12 +83,12 @@ namespace Retaguardia.Tests
         public void ProjectCatalogResolvesKeysAndDisplayOrder()
         {
             ItemCatalog items = GameCatalog.LoadDefault().Items;
-            Assert.AreEqual(42, items.Count);
+            Assert.AreEqual(43, items.Count);
             ItemId scrap = items.Require(ItemKeys.Scrap);
             Assert.AreEqual("CHATARRA", items[scrap].Name);
             Assert.AreEqual(ItemKeys.Scrap, items.KeyOf(scrap));
             Assert.AreEqual(ItemKeys.Scrap, items[items.DisplayOrder[0]].Id);
-            Assert.AreEqual(ItemKeys.Dossiers, items[items.DisplayOrder[7]].Id);
+            Assert.AreEqual(ItemKeys.Dossiers, items[items.DisplayOrder[8]].Id, "Con el crudo de recuperación (0.0.22).");
             Assert.AreEqual(ItemKeys.PalletMortar, items[items.DisplayOrder[items.Count - 1]].Id);
             Assert.IsFalse(items.TryGet("res.unobtainium", out ItemId missing));
             Assert.IsFalse(missing.IsValid);

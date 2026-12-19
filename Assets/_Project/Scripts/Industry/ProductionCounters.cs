@@ -75,5 +75,14 @@ namespace Retaguardia.Industry
 
         /// <summary>Reformas de planta concluidas (0.0.21).</summary>
         public const string PlantReforms = "ind.plant.reforms";
+
+        /// <summary>Litros de gasóleo consumidos por el parque móvil (0.0.22).</summary>
+        public const string FleetFuel = "ind.fuel.fleet";
+
+        /// <summary>Salidas del parque móvil canceladas por falta de gasóleo (0.0.22).</summary>
+        public const string DutiesMissed = "ind.fuel.missed";
+
+        /// <summary>Litros del cupo de gasóleo del Alto Mando recibidos (0.0.22).</summary>
+        public const string RationLiters = "ind.fuel.ration";
     }
 }

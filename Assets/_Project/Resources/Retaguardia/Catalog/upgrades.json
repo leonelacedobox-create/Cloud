@@ -49,7 +49,34 @@
       ],
       "unlock": "unl.storage.works",
       "order": 20,
-      "description": "Depósitos soldados para químicos y diésel. +25% de capacidad de líquidos por nivel."
+      "description": "Depósitos soldados para reactivos químicos. +25% de capacidad de líquidos por nivel."
+    },
+    {
+      "id": "upg.tanks.fuel",
+      "name": "CUBETOS DE COMBUSTIBLE",
+      "category": "Storage",
+      "maxLevel": 16,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 70
+        },
+        {
+          "item": "res.parts",
+          "amount": 2
+        }
+      ],
+      "costGrowth": 1.5,
+      "effects": [
+        {
+          "stat": "storage.cap.fuel",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "unlock": "unl.storage.works",
+      "order": 21,
+      "description": "Cisternas recuperadas enterradas en cubeto estanco para crudo y gasóleo. +25% de capacidad del parque de combustibles por nivel."
     },
     {
       "id": "upg.magazine",
