@@ -32,6 +32,7 @@ namespace Retaguardia.Headless
             AutomaticLines(report, seed);
             FoundryAndRefinery(report, seed);
             HeavyLines(report, seed);
+            ExplosivesPlant(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

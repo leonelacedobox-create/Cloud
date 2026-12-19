@@ -1034,3 +1034,13 @@
     font-size: 11px;
     color: var(--c-amber);
 }
+
+.line-card__safety {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.line-card__safety--alert {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}

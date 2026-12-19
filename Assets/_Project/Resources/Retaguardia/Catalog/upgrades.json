@@ -298,6 +298,64 @@
       "unlock": "unl.lines.heavy",
       "order": 100,
       "description": "Calibres de control y cronógrafo en cada línea pesada. −15% de rechazo en banco por nivel."
+    },
+    {
+      "id": "upg.explosives.safety",
+      "name": "PROTOCOLO DE SEGURIDAD DE PLANTA",
+      "category": "Production",
+      "maxLevel": 4,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 240
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "ind.explosives.risk",
+          "kind": "Percent",
+          "value": -0.2
+        }
+      ],
+      "unlock": "unl.lines.explosives",
+      "order": 110,
+      "description": "Merlones, puestas a tierra y procedimientos de dos operarios. −20% de riesgo de accidente por nivel."
+    },
+    {
+      "id": "upg.explosives.mixers",
+      "name": "MEZCLADORAS DE FUSIÓN",
+      "category": "Production",
+      "maxLevel": 10,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 260
+        },
+        {
+          "item": "res.brass",
+          "amount": 40
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.explosives.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "unlock": "unl.lines.explosives",
+      "order": 120,
+      "description": "Calderas de fusión con agitación continua. +10% de cadencia de la planta de explosivos por nivel."
     }
   ]
 }

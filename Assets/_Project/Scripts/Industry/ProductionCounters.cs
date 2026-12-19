@@ -15,5 +15,14 @@ namespace Retaguardia.Industry
         public const string LineRetools = "ind.retools";
         public const string LineStalls = "ind.line.stalls";
         public const string Rejected = "prod.rejected";
+
+        /// <summary>Cohetes AT y granadas de mortero fabricados (autoriza la carga de 81 mm).</summary>
+        public const string Ordnance = "prod.ordnance";
+
+        /// <summary>Accidentes en líneas con riesgo.</summary>
+        public const string Incidents = "ind.incidents";
+
+        /// <summary>Máquinas destruidas en accidentes.</summary>
+        public const string MachinesLost = "ind.machines.lost";
     }
 }

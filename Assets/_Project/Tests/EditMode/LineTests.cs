@@ -86,7 +86,7 @@ namespace Retaguardia.Tests
         public void CatalogDefinesPressAndPackLinesWithGrowingMachineCost()
         {
             GameCatalog catalog = _game.Context.Services.Get<GameCatalog>();
-            Assert.AreEqual(5, catalog.Lines.Count, "Prensa, empaquetadora, fundición, refinería y calibre pesado.");
+            Assert.AreEqual(6, catalog.Lines.Count, "Prensa, empaquetadora, fundición, refinería, calibre pesado y explosivos.");
             LineDefinition press = catalog.Lines.Require(PressType);
             Assert.AreEqual(RecipeStation.Press, press.Station);
             Assert.AreEqual(Auto9, press.DefaultRecipe);
@@ -98,7 +98,7 @@ namespace Retaguardia.Tests
             var recipes = new List<RecipeDefinition>();
             _lines.RecipesFor(press, recipes);
             CollectionAssert.AreEqual(new[] { Auto9, Auto556, AutoPrimer }, recipes.ConvertAll(r => r.Id));
-            StringAssert.Contains("5 TIPOS DE LÍNEA", catalog.Summary());
+            StringAssert.Contains("6 TIPOS DE LÍNEA", catalog.Summary());
         }
 
         [Test]
@@ -417,7 +417,7 @@ namespace Retaguardia.Tests
             Stock();
             model.Refresh(_game);
             Assert.IsTrue(model.Visible);
-            Assert.AreEqual(5, model.BuildOptions.Count);
+            Assert.AreEqual(6, model.BuildOptions.Count);
             Assert.IsTrue(model.BuildOptions[0].CanBuild);
             Assert.AreEqual("0/3 LÍNEAS", model.BuildOptions[0].StatusText);
             Assert.IsFalse(model.BuildOptions[1].CanBuild);

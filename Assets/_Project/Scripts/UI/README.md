@@ -14,7 +14,7 @@ columna de pestañas, páginas de sección y consola de radio inferior.
 | `TabStripView` | MANDO, INDUSTRIA, LOGÍSTICA, FRENTE, DOCTRINA, ARCHIVO; bloqueadas inertes con motivo. |
 | `CommandPageView` | Situación, autorizaciones con avance y obras con orden AUTORIZAR OBRA. |
 | `IndustryPageView` | Puestos manuales por grupo: barra de ciclo interpolada, cola, órdenes ×1/×5/×10 y anulación. |
-| `LinesView` | LÍNEAS AUTOMÁTICAS dentro de INDUSTRIA: obras CONSTRUIR con coste y plazas, tarjeta por línea con barra de ciclo, entrada/salida por ciclo, capacidad por hora, utillaje (cambio con un botón por receta), tope −/+/SIN TOPE, PARAR/PONER EN MARCHA y + MÁQUINA con coste. |
+| `LinesView` | LÍNEAS AUTOMÁTICAS dentro de INDUSTRIA: obras CONSTRUIR con coste y plazas, tarjeta por línea con barra de ciclo, entrada/salida por ciclo, capacidad por hora, utillaje (cambio con un botón por receta), tope −/+/SIN TOPE, PARAR/PONER EN MARCHA y + MÁQUINA con coste. Líneas de calor, banco de pruebas y seguridad (riesgo, polvorín y accidentes; en rojo durante la parada de seguridad). |
 | `PlannerView` | Planificador de cadena dentro de INDUSTRIA: producto, cantidad ×1/×5/×10, lista de materiales sangrada por escalón, ORDENAR CADENA y órdenes abiertas con ANULAR ESPERA. |
 | `LogisticsPageView` | Depósitos de Base Central con ocupación compartida y estado; por artículo, existencias/techo real, ritmo, prioridad de llenado (ciclo NORMAL → ALTA → BAJA) y límite de stock en pasos del 10 %. |
 | `ArchivePageView` | Estado del archivo de campaña, último arranque, parte de ausencia y GUARDAR AHORA. |

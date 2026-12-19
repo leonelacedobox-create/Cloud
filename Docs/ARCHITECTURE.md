@@ -92,6 +92,10 @@ Reglas:
   Desde 0.0.13 un tipo puede tener tasa de rechazo (banco de pruebas del calibre pesado):
   rechazo en unidades enteras con arrastre fraccionario guardado, y cada línea cuenta
   entregado, rechazado y merma para que el lote cuadre exacto.
+  Desde 0.0.14 un tipo puede tener riesgo de accidente (planta de explosivos): la tirada usa
+  un flujo de `SimulationContext.GetRandomStream` (estado guardado en la instantánea), solo se
+  consume en líneas con riesgo y el riesgo depende del llenado del polvorín; un accidente
+  abre una parada de seguridad que es estado guardado.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).

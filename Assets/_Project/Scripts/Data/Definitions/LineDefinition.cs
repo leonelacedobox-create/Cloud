@@ -61,6 +61,32 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Chatarra recuperada por kg de producto rechazado.</summary>
         public const double RejectRecovery = 0.8;
 
+        /// <summary>
+        /// Probabilidad de accidente por máquina y ciclo completado (0 = sin riesgo). La modifica
+        /// "ind.explosives.risk" y la multiplica la saturación del polvorín.
+        /// </summary>
+        public double IncidentRate { get; internal set; }
+
+        /// <summary>Segundos de parada de seguridad (investigación) tras un accidente.</summary>
+        public double SafetyHoldSeconds { get; internal set; }
+
+        public bool HasHazard => IncidentRate > 0;
+
+        /// <summary>Llenado del polvorín a partir del cual crece el riesgo.</summary>
+        public const double HazardFillThreshold = 0.6;
+
+        /// <summary>Multiplicador de riesgo adicional con el polvorín lleno (lineal desde el umbral).</summary>
+        public const double HazardFullBonus = 1.5;
+
+        /// <summary>Multiplicador de riesgo por llenado del polvorín: 1 hasta el 60 %, 2,5 al 100 %.</summary>
+        public static double HazardFactor(double magazineFill)
+        {
+            double over = (magazineFill - HazardFillThreshold) / (1 - HazardFillThreshold);
+            if (over < 0) over = 0;
+            if (over > 1) over = 1;
+            return 1 + HazardFullBonus * over;
+        }
+
         /// <summary>Receta con la que sale de la obra.</summary>
         public string DefaultRecipe { get; internal set; }
 

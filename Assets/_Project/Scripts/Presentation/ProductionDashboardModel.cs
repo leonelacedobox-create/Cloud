@@ -233,7 +233,7 @@ namespace Retaguardia.Presentation
                 ProductionLine l = lines.Lines[i];
                 if (l.IsProducing) producing++;
                 else if (l.Status == LineStatus.AtTarget) held++;
-                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling) off++;
+                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling || l.Status == LineStatus.SafetyHold) off++;
                 else stalled++;
             }
 

@@ -28,6 +28,9 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>Utillaje montado sin autorización del Alto Mando.</summary>
         Locked = 7,
+
+        /// <summary>Parada de seguridad tras un accidente: investigación en curso.</summary>
+        SafetyHold = 8,
     }
 
     /// <summary>
@@ -104,6 +107,24 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Salida principal perdida al entregar con el almacén lleno (merma).</summary>
         public double Spilled { get; internal set; }
 
+        /// <summary>Salida principal perdida en accidentes (lote destruido).</summary>
+        public double Lost { get; internal set; }
+
+        /// <summary>Accidentes sufridos por la línea en toda la campaña.</summary>
+        public int Incidents { get; internal set; }
+
+        /// <summary>Segundos de parada de seguridad pendientes tras un accidente.</summary>
+        public double SafetyRemaining { get; internal set; }
+
+        /// <summary>Riesgo vigente de accidente por máquina y ciclo (catálogo × obras × polvorín).</summary>
+        public double IncidentRisk { get; internal set; }
+
+        /// <summary>Multiplicador vigente del riesgo por saturación del polvorín.</summary>
+        public double HazardFactor { get; internal set; } = 1;
+
+        /// <summary>Avance de la investigación de seguridad en [0, 1].</summary>
+        public double SafetyProgress => Definition.SafetyHoldSeconds > 0 ? 1 - Math.Min(1, SafetyRemaining / Definition.SafetyHoldSeconds) : 1;
+
         /// <summary>Fracción de rechazo arrastrada al lote siguiente (menos de una unidad).</summary>
         public double RejectCarry { get; internal set; }
 
@@ -125,9 +146,9 @@ namespace Retaguardia.Industry.Lines
         internal long StatusCode = -1;
 
         /// <summary>Último texto compuesto por estado y su código (caché sin basura al alternar estados).</summary>
-        internal readonly string[] Texts = new string[8];
+        internal readonly string[] Texts = new string[9];
 
-        internal readonly long[] TextCodes = new long[8];
+        internal readonly long[] TextCodes = new long[9];
 
         /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
         internal void ResetText()

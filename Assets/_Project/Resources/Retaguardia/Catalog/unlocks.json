@@ -169,6 +169,34 @@
       "order": 75,
       "message": "AUTORIZADO EL UTILLAJE DE 12.7. LAS AMETRALLADORAS PESADAS DEL FRENTE PASAN A SUMINISTRO DE BASE CENTRAL",
       "description": "Utillaje de 12.7 para las líneas de calibre pesado."
+    },
+    {
+      "id": "unl.lines.explosives",
+      "name": "PLANTA DE EXPLOSIVOS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 50000
+        }
+      ],
+      "order": 80,
+      "message": "ALTO MANDO AUTORIZA LA PLANTA DE EXPLOSIVOS. PRIORIDAD: COHETES AT PARA CONTENCIÓN DE MASAS ACORAZADAS",
+      "description": "Fusión de TNT, carga de ojivas, tubos propulsores y ensamblaje de cohetes AT."
+    },
+    {
+      "id": "unl.ordnance.mortar",
+      "name": "GRANADAS DE MORTERO 81MM",
+      "kind": "Recipe",
+      "conditions": [
+        {
+          "counter": "prod.ordnance",
+          "atLeast": 30
+        }
+      ],
+      "order": 85,
+      "message": "AUTORIZADA LA CARGA DE GRANADAS DE 81MM. LAS BATERÍAS DE MORTERO PASAN A SUMINISTRO DE BASE CENTRAL",
+      "description": "Colada de cuerpos de granada, carga de granadas de 81 mm y su embalaje."
     }
   ]
 }

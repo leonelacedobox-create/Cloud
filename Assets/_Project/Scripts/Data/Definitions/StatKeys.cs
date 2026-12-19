@@ -25,6 +25,9 @@ namespace Retaguardia.Data.Definitions
         public const string HeavySpeed = "ind.heavy.speed";
         public const string HeavyYield = "ind.heavy.yield";
         public const string HeavyReject = "ind.heavy.reject";
+        public const string ExplosivesSpeed = "ind.explosives.speed";
+        public const string ExplosivesYield = "ind.explosives.yield";
+        public const string ExplosivesRisk = "ind.explosives.risk";
         public const string IndustryPowerUse = "ind.power.use";
         public const string IndustryWear = "ind.wear";
         public const string PowerOutput = "power.output";

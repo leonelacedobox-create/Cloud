@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
@@ -14,12 +15,14 @@ namespace Retaguardia.Headless
     /// <summary>Obra de línea prevista por el operador: tipo, utillaje y tope de su salida principal.</summary>
     internal sealed class PlannedLine
     {
-        public PlannedLine(string type, string recipe, double target = double.PositiveInfinity, string alternate = null)
+        public PlannedLine(string type, string recipe, double target = double.PositiveInfinity, string alternate = null,
+            double alternateTarget = double.PositiveInfinity)
         {
             Type = type;
             Recipe = recipe;
             Target = target;
             Alternate = alternate;
+            AlternateTarget = alternateTarget;
         }
 
         public string Type { get; }
@@ -30,6 +33,17 @@ namespace Retaguardia.Headless
 
         /// <summary>Utillaje alternativo: el operador cambia a él cuando el principal se queda sin material y el alternativo tiene para varios ciclos.</summary>
         public string Alternate { get; }
+
+        public double AlternateTarget { get; }
+
+        /// <summary>
+        /// Tope dinámico de cajas cerradas: sin tope mientras el polvorín está por debajo del umbral
+        /// de riesgo; al alcanzarlo, la línea se topa en sus existencias (y no alterna a producir más).
+        /// </summary>
+        public bool DynamicCap { get; set; }
+
+        /// <summary>Tope como fracción de la capacidad del artículo (0 = usar <see cref="Target"/>).</summary>
+        public double TargetFraction { get; set; }
     }
 
     /// <summary>
@@ -68,8 +82,14 @@ namespace Retaguardia.Headless
         /// <summary>Cambios de utillaje ordenados para alternar productos en una misma línea.</summary>
         public int Retools { get; private set; }
 
+        /// <summary>Llenado del polvorín a partir del cual se amplía (0.75 en las fases sin explosivos).</summary>
+        public double MagazineThreshold { get; set; } = 0.75;
+
+        /// <summary>Llenado del polvorín al que se topan las cajas con tope dinámico (umbral de riesgo de la planta).</summary>
+        public double BoxCapFill { get; set; } = LineDefinition.HazardFillThreshold - 0.05;
+
         /// <summary>Obras de producción que el operador compra (si están autorizadas).</summary>
-        public string[] ProductionUpgrades { get; set; } = { "upg.press.tooling", "upg.foundry.refractory", "upg.refinery.catalyst", "upg.heavy.proof" };
+        public string[] ProductionUpgrades { get; set; } = { "upg.press.tooling", "upg.foundry.refractory", "upg.refinery.catalyst", "upg.heavy.proof", "upg.explosives.safety" };
 
         public void Decide(GameManager game)
         {
@@ -128,10 +148,22 @@ namespace Retaguardia.Headless
         private bool StorageWork(GameManager game, EconomyState eco)
         {
             Stockpile b = eco.Base;
-            if (b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Box9)).Fill > 0.75 && TryBuy(game, eco, "upg.magazine", 150))
+            if (b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Box9)).Fill > MagazineThreshold)
             {
-                StorageWorks++;
-                return true;
+                if (TryBuy(game, eco, "upg.magazine", 150))
+                {
+                    StorageWorks++;
+                    return true;
+                }
+
+                // Si la obra de polvorín no cabe en el patio, primero se amplía el patio.
+                PurchaseCheck magazine = game.Context.Services.Get<UpgradeState>().Evaluate("upg.magazine", b);
+                ItemId scrapId = eco.Catalog.Require(ItemKeys.Scrap);
+                if (magazine.Cost != null && magazine.Cost.AmountOf(scrapId) + 150 > 0.9 * b.EffectiveCapacity(scrapId) && TryBuy(game, eco, "upg.yard.bulk", 100))
+                {
+                    StorageWorks++;
+                    return true;
+                }
             }
 
             if (b.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Scrap)).Fill > 0.85 && TryBuy(game, eco, "upg.yard.bulk", 100))
@@ -163,8 +195,9 @@ namespace Retaguardia.Headless
                 game.Context.Services.TryGet(out unlocks);
                 if (def.RequiredUnlock != null && (unlocks == null || !unlocks.IsUnlocked(def.RequiredUnlock))) return false;
                 RecipeDefinition recipe;
+                // Una obra cuyo utillaje espera autorización no bloquea las siguientes del plan.
                 if (p.Recipe != null && lines.Recipes.TryGet(p.Recipe, out recipe) && recipe.RequiredUnlock != null
-                    && (unlocks == null || !unlocks.IsUnlocked(recipe.RequiredUnlock))) return false;
+                    && (unlocks == null || !unlocks.IsUnlocked(recipe.RequiredUnlock))) continue;
                 if (!b.CanAfford(def.BuildCost))
                 {
                     saving = def.BuildCost;
@@ -209,6 +242,7 @@ namespace Retaguardia.Headless
 
         private void SetTargets(GameManager game, LineState lines)
         {
+            Stockpile b = game.Context.Services.Get<EconomyState>().Base;
             var seen = new Dictionary<string, int>();
             foreach (PlannedLine p in _plan)
             {
@@ -216,14 +250,33 @@ namespace Retaguardia.Headless
                 seen.TryGetValue(p.Type, out n);
                 seen[p.Type] = n + 1;
                 ProductionLine line = Nth(lines, p.Type, n);
-                if (line == null || double.IsPositiveInfinity(p.Target) || line.Recipe.Id != p.Recipe || line.Status == LineStatus.Retooling) continue;
-                if (!line.TargetStock.Equals(p.Target)) game.Enqueue(new SetLineTargetCommand(line.Key, p.Target));
+                if (line == null || line.Status == LineStatus.Retooling) continue;
+                if (p.DynamicCap)
+                {
+                    double fill = MagazineFill(game);
+                    if (fill >= BoxCapFill && !line.HasTarget)
+                    {
+                        game.Enqueue(new SetLineTargetCommand(line.Key, Math.Max(1, Math.Floor(b.Get(line.Recipe.Outputs[0].Item) + 1e-9))));
+                    }
+                    else if (fill < BoxCapFill - 0.1 && line.HasTarget)
+                    {
+                        game.Enqueue(new SetLineTargetCommand(line.Key, -1));
+                    }
+
+                    continue;
+                }
+
+                double target = line.Recipe.Id == p.Recipe ? p.Target : line.Recipe.Id == p.Alternate ? p.AlternateTarget : double.PositiveInfinity;
+                if (p.TargetFraction > 0 && line.Recipe.Id == p.Recipe) target = Math.Floor(p.TargetFraction * b.Capacity(line.Recipe.Outputs[0].Item));
+                if (double.IsPositiveInfinity(target)) continue;
+                if (!line.TargetStock.Equals(target)) game.Enqueue(new SetLineTargetCommand(line.Key, target));
             }
         }
 
         /// <summary>
         /// Alterna el utillaje de las líneas con alternativa prevista: cambia cuando el producto
-        /// actual no tiene material para un ciclo y el otro lo tiene para tres.
+        /// actual no tiene material para un ciclo (o está en su tope) y el otro tiene material para
+        /// tres ciclos y está por debajo de su tope.
         /// </summary>
         private void Alternate(GameManager game, LineState lines, Stockpile b)
         {
@@ -235,14 +288,24 @@ namespace Retaguardia.Headless
                 seen[p.Type] = n + 1;
                 if (p.Alternate == null) continue;
                 ProductionLine line = Nth(lines, p.Type, n);
-                if (line == null || line.Status != LineStatus.Starved || line.Running) continue;
-                string other = line.Recipe.Id == p.Recipe ? p.Alternate : p.Recipe;
+                if (line == null || line.Running || (line.Status != LineStatus.Starved && line.Status != LineStatus.AtTarget)) continue;
+                bool onPrimary = line.Recipe.Id == p.Recipe;
+                string other = onPrimary ? p.Alternate : p.Recipe;
+                double otherTarget = onPrimary ? p.AlternateTarget : p.Target;
+                if (p.DynamicCap && MagazineFill(game) >= BoxCapFill) continue;
                 RecipeDefinition next;
                 if (!lines.Recipes.TryGet(other, out next) || !Unlocked(game, next.RequiredUnlock)) continue;
                 if (!Has(b, next.Inputs, 3 * line.Machines)) continue;
+                if (b.Get(next.Outputs[0].Item) + next.Outputs[0].Amount * line.Machines > otherTarget) continue;
                 game.Enqueue(new RetoolLineCommand(line.Key, other));
                 Retools++;
             }
+        }
+
+        private static double MagazineFill(GameManager game)
+        {
+            EconomyState eco = game.Context.Services.Get<EconomyState>();
+            return eco.Base.Layout.FacilityOf(eco.Catalog.Require(ItemKeys.Explosive)).Fill;
         }
 
         private static bool Has(Stockpile b, ItemBundle inputs, double multiplier)
@@ -353,18 +416,23 @@ namespace Retaguardia.Headless
             return true;
         }
 
-        /// <summary>Plan de la fase 2 hasta la versión indicada (0.0.11 prensa, cebadora y empaquetadora; 0.0.12 fundición y refinería; 0.0.13 calibre pesado y encintado).</summary>
+        /// <summary>Plan de la fase 2 hasta la versión indicada (0.0.11 prensa, cebadora y empaquetadora; 0.0.12 fundición y refinería; 0.0.13 calibre pesado y encintado; 0.0.14 planta de explosivos, cohetes AT y granadas de 81 mm).</summary>
         public static List<PlannedLine> PlanUpTo(int version)
         {
+            // Desde 0.0.14 el polvorín compartido con la planta de explosivos obliga a topar las cajas
+            // cerradas por llenado (no hay convoyes que las retiren hasta la fase 3): el riesgo de
+            // accidente crece por encima del 60 %.
+            bool capBoxes = version >= 14;
             var plan = new List<PlannedLine>
             {
                 new PlannedLine("line.press", "rec.auto.press.9mm", 5000),
                 new PlannedLine("line.press", "rec.auto.primer", 6000),
-                new PlannedLine("line.pack", "rec.auto.pack.9mm"),
+                new PlannedLine("line.pack", "rec.auto.pack.9mm") { DynamicCap = capBoxes },
             };
             if (version >= 12)
             {
-                plan.Add(new PlannedLine("line.foundry", "rec.auto.salvage", 400));
+                // Desde 0.0.14 el desguace llena el patio: las obras de polvorín de nivel alto superan los 400 kg.
+                plan.Add(new PlannedLine("line.foundry", "rec.auto.salvage", 400) { TargetFraction = capBoxes ? 0.95 : 0 });
                 plan.Add(new PlannedLine("line.refinery", "rec.auto.reagents", 200));
                 plan.Add(new PlannedLine("line.foundry", "rec.auto.smelt.brass", 160));
                 plan.Add(new PlannedLine("line.refinery", "rec.auto.powder", 90));
@@ -374,8 +442,18 @@ namespace Retaguardia.Headless
             {
                 plan.Add(new PlannedLine("line.foundry", "rec.auto.link", 3000));
                 plan.Add(new PlannedLine("line.heavy", "rec.auto.press.762", 3000));
-                plan.Add(new PlannedLine("line.pack", "rec.auto.pack.762", double.PositiveInfinity, "rec.auto.pack.127"));
+                plan.Add(new PlannedLine("line.pack", "rec.auto.pack.762", double.PositiveInfinity, "rec.auto.pack.127") { DynamicCap = capBoxes });
                 plan.Add(new PlannedLine("line.heavy", "rec.auto.press.127", 600));
+            }
+
+            if (version >= 14)
+            {
+                plan.Add(new PlannedLine("line.explosives", "rec.auto.tnt", 30));
+                plan.Add(new PlannedLine("line.explosives", "rec.auto.warhead", 9));
+                plan.Add(new PlannedLine("line.explosives", "rec.auto.rocket.motor", 9));
+                plan.Add(new PlannedLine("line.explosives", "rec.auto.at", 12, "rec.auto.mortar", 16));
+                plan.Add(new PlannedLine("line.pack", "rec.auto.pack.at", 10, "rec.auto.pack.mortar", 8));
+                plan.Add(new PlannedLine("line.foundry", "rec.auto.mortar.body", 12));
             }
 
             return plan;

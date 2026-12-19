@@ -118,6 +118,9 @@ namespace Retaguardia.Industry.Lines
                 o.Set("rejected", l.Rejected);
                 o.Set("rejectCarry", l.RejectCarry);
                 o.Set("spilled", l.Spilled);
+                o.Set("lost", l.Lost);
+                o.Set("incidents", l.Incidents);
+                o.Set("safety", l.SafetyRemaining);
                 lines.Add(o);
             }
 
@@ -172,6 +175,9 @@ namespace Retaguardia.Industry.Lines
                 line.Rejected = Math.Max(0, o.GetDouble("rejected", 0));
                 line.RejectCarry = Math.Max(0, Math.Min(1, o.GetDouble("rejectCarry", 0)));
                 line.Spilled = Math.Max(0, o.GetDouble("spilled", 0));
+                line.Lost = Math.Max(0, o.GetDouble("lost", 0));
+                line.Incidents = Math.Max(0, o.GetInt("incidents", 0));
+                line.SafetyRemaining = Math.Max(0, Math.Min(def.SafetyHoldSeconds, o.GetDouble("safety", 0)));
                 _lines.Add(line);
             }
 
@@ -186,7 +192,8 @@ namespace Retaguardia.Industry.Lines
                 hasher.Add(l.Key).Add(l.Recipe.Id).Add(l.Machines).Add(l.Enabled).Add(l.HasTarget ? l.TargetStock : -1)
                     .Add(l.Running).Add(l.ActiveMachines).Add(l.ProgressSeconds).Add(l.RetoolRemaining)
                     .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported).Add(l.Heat)
-                    .Add(l.MachineCycles).Add(l.Rejected).Add(l.RejectCarry).Add(l.Spilled);
+                    .Add(l.MachineCycles).Add(l.Rejected).Add(l.RejectCarry).Add(l.Spilled)
+                    .Add(l.Lost).Add(l.Incidents).Add(l.SafetyRemaining);
             }
         }
     }

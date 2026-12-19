@@ -86,6 +86,22 @@ Transformar materiales en munición y suministros según las recetas del catálo
 - **Merma por línea** (`ProductionLine.Spilled`): salida principal perdida al entregar con
   el almacén lleno. Para toda línea se cumple `entregado + rechazado + merma = lote`
   (máquinas × salida × rendimiento); la tarjeta muestra la merma junto a lo entregado.
+- **Planta de explosivos (0.0.14)**: tipo `line.explosives` (puesto `Explosives`, 4 líneas,
+  4 máquinas, utillaje 30 min; autorizada a los 50 000 cartuchos). Fusión de TNT (2,4 L de
+  químicos + 0,4 kg de pólvora → 2 kg), carga de ojivas AT, tubos propulsores, ensamblaje de
+  cohetes AT (ojiva + motor) y carga de granadas de 81 mm (cuerpo + 0,9 kg de TNT + 0,8 kg de
+  pólvora + cebo; autorización `unl.ordnance.mortar` tras 30 cohetes o granadas, contador
+  `prod.ordnance`). La fundición cuela cuerpos de granada; la empaquetadora embala 3 cohetes o
+  4 granadas por caja. Empaquetadoras hasta 3 líneas y fundiciones hasta 4.
+- **Riesgo de accidente** (`incidentRate`, `safetyHoldSeconds` en `lines.json`): al completar
+  cada ciclo, probabilidad `1 − (1 − riesgo)^máquinas` con riesgo = tasa ×
+  `factor(ind.explosives.risk)` × factor de polvorín (×1 hasta el 60 % de llenado, ×2,5
+  lleno). La tirada sale del flujo determinista `ind.lines.incidents` (guardado con la
+  partida). Un accidente destruye el lote (`ProductionLine.Lost`), una máquina si hay más de
+  una, informa en FLASH y abre una PARADA DE SEGURIDAD de 45 min sin cargas (estado
+  `SafetyHold`, guardado). Contadores `ind.incidents` y `ind.machines.lost`. Para toda línea:
+  `entregado + rechazado + merma + perdido = lote`. Obras PROTOCOLO DE SEGURIDAD DE PLANTA
+  (−20 % de riesgo por nivel) y MEZCLADORAS DE FUSIÓN (+10 % de cadencia).
 - Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
   REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en

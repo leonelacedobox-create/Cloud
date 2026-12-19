@@ -759,6 +759,230 @@
       "unlock": "unl.press.127",
       "order": 138,
       "description": "Cinta de 100 cartuchos de 12.7 en caja de munición pesada."
+    },
+    {
+      "id": "rec.auto.tnt",
+      "name": "FUSIÓN DE TNT",
+      "group": "PLANTA DE EXPLOSIVOS",
+      "station": "Explosives",
+      "seconds": 12,
+      "inputs": [
+        {
+          "item": "res.chemicals",
+          "amount": 2.4
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "res.explosive",
+          "amount": 2
+        }
+      ],
+      "speedStat": "ind.explosives.speed",
+      "yieldStat": "ind.explosives.yield",
+      "order": 180,
+      "description": "Nitración y fusión de trinitrotolueno en calderas de vapor. 2 kg de explosivo por máquina y ciclo."
+    },
+    {
+      "id": "rec.auto.warhead",
+      "name": "CARGA DE OJIVAS AT",
+      "group": "PLANTA DE EXPLOSIVOS",
+      "station": "Explosives",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.explosive",
+          "amount": 0.9
+        },
+        {
+          "item": "res.brass",
+          "amount": 0.3
+        },
+        {
+          "item": "res.scrap",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.warhead",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.explosives.speed",
+      "order": 182,
+      "description": "Cono de cobre embutido y carga hueca colada en cuerpo de acero. Una ojiva por máquina y ciclo."
+    },
+    {
+      "id": "rec.auto.rocket.motor",
+      "name": "TUBOS PROPULSORES",
+      "group": "PLANTA DE EXPLOSIVOS",
+      "station": "Explosives",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.powder",
+          "amount": 0.6
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.4
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.rocket.motor",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.explosives.speed",
+      "order": 184,
+      "description": "Tubo de acero con grano propulsor de pólvora prensada para cohete de 84 mm."
+    },
+    {
+      "id": "rec.auto.at",
+      "name": "ENSAMBLAJE DE COHETES AT",
+      "group": "PLANTA DE EXPLOSIVOS",
+      "station": "Explosives",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "cmp.warhead",
+          "amount": 1
+        },
+        {
+          "item": "cmp.rocket.motor",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.at",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.explosives.speed",
+      "order": 186,
+      "description": "Acoplamiento de ojiva y motor, espoleta de impacto y precinto. Un cohete AT por máquina y ciclo."
+    },
+    {
+      "id": "rec.auto.mortar",
+      "name": "CARGA DE GRANADAS 81MM",
+      "group": "PLANTA DE EXPLOSIVOS",
+      "station": "Explosives",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "cmp.mortar.body",
+          "amount": 1
+        },
+        {
+          "item": "res.explosive",
+          "amount": 0.9
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.8
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.mortar",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.explosives.speed",
+      "unlock": "unl.ordnance.mortar",
+      "order": 188,
+      "description": "Colada de explosivo en cuerpo de granada, cargas de proyección y cebo. Una granada por máquina y ciclo."
+    },
+    {
+      "id": "rec.auto.mortar.body",
+      "name": "COLADA DE CUERPOS DE GRANADA",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 2.4
+        },
+        {
+          "item": "res.brass",
+          "amount": 0.2
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.mortar.body",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "unlock": "unl.ordnance.mortar",
+      "order": 157,
+      "description": "Cuerpo de acero fundido con aletas de estabilización para granada de 81 mm."
+    },
+    {
+      "id": "rec.auto.pack.at",
+      "name": "EMBALAJE COHETES AT",
+      "group": "EMPAQUETADO AUTOMÁTICO",
+      "station": "Packing",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "ammo.at",
+          "amount": 3
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.at",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.pack.speed",
+      "order": 139,
+      "description": "Tres cohetes AT calzados en caja estanca con desecante."
+    },
+    {
+      "id": "rec.auto.pack.mortar",
+      "name": "EMBALAJE GRANADAS 81MM",
+      "group": "EMPAQUETADO AUTOMÁTICO",
+      "station": "Packing",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "ammo.mortar",
+          "amount": 4
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.mortar",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.pack.speed",
+      "unlock": "unl.ordnance.mortar",
+      "order": 140,
+      "description": "Cuatro granadas de 81 mm en contenedores individuales dentro de caja de suministro."
     }
   ]
 }

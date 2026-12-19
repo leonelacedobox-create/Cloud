@@ -35,7 +35,11 @@ namespace Retaguardia.Industry
 
             CaliberDefinition caliber;
             if (catalog != null && catalog.TryGetCaliberForBox(item, out caliber)) context.Counters.Add(ProductionCounters.Boxes, accepted);
-            else if (catalog != null && catalog.TryGetCaliberForRound(item, out caliber)) context.Counters.Add(ProductionCounters.Rounds, accepted);
+            else if (catalog != null && catalog.TryGetCaliberForRound(item, out caliber))
+            {
+                context.Counters.Add(ProductionCounters.Rounds, accepted);
+                if (caliber.WeaponClass == WeaponClass.AntiTank || caliber.WeaponClass == WeaponClass.Mortar) context.Counters.Add(ProductionCounters.Ordnance, accepted);
+            }
             else if (key == ItemKeys.Scrap) context.Counters.Add(ProductionCounters.ScrapCollected, accepted);
             return accepted;
         }

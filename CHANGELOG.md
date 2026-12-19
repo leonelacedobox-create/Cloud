@@ -1,5 +1,33 @@
 # Registro de cambios
 
+## 0.0.14: Planta de explosivos, cohetes AT y granadas de mortero
+
+- **PLANTA DE EXPLOSIVOS** (`line.explosives`, puesto `Explosives`, hasta 4 líneas y 4
+  máquinas, cambio de utillaje 30 min), autorizada tras 50 000 cartuchos: fusión de TNT
+  (2,4 L de químicos + 0,4 kg de pólvora → 2 kg), carga de ojivas AT, tubos propulsores y
+  ensamblaje de cohetes AT de 84 mm (ojiva + motor).
+- **Granadas de mortero 81 mm**: autorizadas tras 30 cohetes o granadas fabricados
+  (contador `prod.ordnance`). La fundición cuela cuerpos de granada y la planta los carga con
+  TNT, cargas de proyección y cebo. Embalaje automático: 3 cohetes o 4 granadas por caja.
+  Empaquetadoras ampliadas a 3 líneas y fundiciones a 4.
+- **Riesgo de accidente**: cada ciclo de máquina tiene un 0,4 % de riesgo, multiplicado por la
+  saturación del polvorín (×1 hasta el 60 %, ×2,5 lleno). Un accidente destruye el lote y una
+  máquina si la línea tiene más de una, se informa en FLASH y abre una PARADA DE SEGURIDAD de
+  45 min sin cargas. La tirada es determinista (flujo guardado con la partida). La tarjeta
+  muestra riesgo vigente, factor de polvorín, accidentes y lotes perdidos; el resumen y el
+  tablero cuentan las paradas como fuera de servicio.
+- **Obras**: PROTOCOLO DE SEGURIDAD DE PLANTA (−20 % de riesgo por nivel) y MEZCLADORAS DE
+  FUSIÓN (+10 % de cadencia de la planta).
+- Contabilidad de línea completa: entregado + rechazado + merma + perdido = lote.
+- Operador sin cabeza: plan de 0.0.14, alternancia por tope, topes dinámicos de cajas según
+  el llenado del polvorín, ampliación del patio cuando la obra de polvorín no cabe en él, y
+  las obras con utillaje pendiente de autorización ya no bloquean el resto del plan.
+- Escenario de 120 h: planta autorizada en el minuto 3590 y construida en el 3729, primer
+  cohete en el 4467, granadas de 81 mm autorizadas en el 4684; 10 cajas de cohetes y 8 de
+  granadas; 1 accidente con su parada de seguridad y el lote cuadrado; polvorín al 69 %;
+  guardado a las 84 h idéntico a la partida gemela; 6,4 µs por ciclo con 16 líneas.
+- Verificación: 263 pruebas; simulación sin cabeza 76/76.
+
 ## 0.0.13: Líneas pesadas 7.62 / 12.7
 
 - **LÍNEA DE CALIBRE PESADO** (`line.heavy`, puesto nuevo `HeavyPress`, hasta 2 líneas y 6

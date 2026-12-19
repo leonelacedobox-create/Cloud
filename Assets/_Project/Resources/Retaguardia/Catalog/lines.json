@@ -62,7 +62,7 @@
       ],
       "machineGrowth": 1.5,
       "maxMachines": 6,
-      "maxInstances": 2,
+      "maxInstances": 3,
       "retoolSeconds": 15,
       "defaultRecipe": "rec.auto.pack.9mm",
       "unlock": "unl.lines.pack",
@@ -96,7 +96,7 @@
       ],
       "machineGrowth": 1.6,
       "maxMachines": 6,
-      "maxInstances": 3,
+      "maxInstances": 4,
       "retoolSeconds": 45,
       "warmupSeconds": 40,
       "cooldownSeconds": 60,
@@ -179,6 +179,46 @@
       "unlock": "unl.lines.heavy",
       "order": 50,
       "description": "Prensas de embutición profunda para calibres de ametralladora. Cada lote pasa por banco de pruebas: el 3% se rechaza y el metal vuelve a chatarra."
+    },
+    {
+      "id": "line.explosives",
+      "name": "PLANTA DE EXPLOSIVOS",
+      "abbr": "EXP",
+      "station": "Explosives",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 380
+        },
+        {
+          "item": "res.brass",
+          "amount": 60
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 80
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 240
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        }
+      ],
+      "machineGrowth": 1.65,
+      "maxMachines": 4,
+      "maxInstances": 4,
+      "retoolSeconds": 30,
+      "incidentRate": 0.004,
+      "safetyHoldSeconds": 45,
+      "defaultRecipe": "rec.auto.tnt",
+      "unlock": "unl.lines.explosives",
+      "order": 60,
+      "description": "Naves de fusión, carga y ensamblaje separadas por merlones. Cada ciclo de máquina tiene riesgo de accidente: lote perdido, máquina destruida si hay más de una y parada de seguridad de 45 min. El polvorín saturado multiplica el riesgo."
     }
   ]
 }

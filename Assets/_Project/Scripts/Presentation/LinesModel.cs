@@ -59,6 +59,9 @@ namespace Retaguardia.Presentation
         /// <summary>Banco de pruebas (rechazo vigente y acumulado); vacío en líneas sin banco.</summary>
         public string QualityLine { get; internal set; }
 
+        /// <summary>Riesgo de accidente, polvorín e incidentes; vacío en líneas sin riesgo.</summary>
+        public string SafetyLine { get; internal set; }
+
         public LineStatus Status { get; internal set; }
 
         public bool Enabled { get; internal set; }
@@ -181,8 +184,15 @@ namespace Retaguardia.Presentation
                 ? "SIN LÍNEAS CONSTRUIDAS · LA OBRA INCLUYE LA PRIMERA MÁQUINA"
                 : "LÍNEAS " + lines.Lines.Count + " · MÁQUINAS " + lines.TotalMachines + " · EN MARCHA " + producing
                     + " · DETENIDAS " + stalled + " · EN TOPE " + held
-                    + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture);
+                    + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture)
+                    + Incidents(game);
             Interpolate(game);
+        }
+
+        private static string Incidents(GameManager game)
+        {
+            double n = game.Context.Counters.Get(ProductionCounters.Incidents);
+            return n > 0 ? " · ACCIDENTES " + n.ToString("0", CultureInfo.InvariantCulture) : string.Empty;
         }
 
         /// <summary>Solo avance visual (cada cuadro).</summary>
@@ -228,13 +238,16 @@ namespace Retaguardia.Presentation
             c.CanExpand = line.CanExpand && economy.Base.CanAfford(line.Definition.CostForMachine(line.Machines));
             c.ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "LÍNEA AL MÁXIMO DE MÁQUINAS";
             c.CompletedSerial = line.CyclesCompleted;
-            c.Progress = line.Status == LineStatus.Retooling ? line.RetoolProgress : line.Progress;
+            c.Progress = line.Status == LineStatus.Retooling ? line.RetoolProgress
+                : line.Status == LineStatus.SafetyHold ? line.SafetyProgress
+                : line.Progress;
             c.Advancing = line.Running && line.Enabled && line.RetoolRemaining <= 0;
             c.ProgressSeconds = line.ProgressSeconds;
             c.BaseSeconds = r.Seconds;
             c.SpeedFactor = line.SpeedFactor * line.HeatFactor;
             c.HeatLine = line.Definition.HasHeat ? HeatText(line) : string.Empty;
             c.QualityLine = line.Definition.RejectRate > 0 ? QualityText(line, modifiers) : string.Empty;
+            c.SafetyLine = line.Definition.HasHazard ? SafetyText(line) : string.Empty;
             c.StatusText = line.Status == LineStatus.Starved
                 ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
                 : StatusText(line);
@@ -274,6 +287,9 @@ namespace Retaguardia.Presentation
                         + Math.Ceiling(line.RetoolRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
                 case LineStatus.Off:
                     return line.Running ? "PARADA POR ORDEN · CICLO CARGADO EN PAUSA" : "PARADA POR ORDEN DEL MANDO";
+                case LineStatus.SafetyHold:
+                    return "PARADA DE SEGURIDAD · " + line.Detail + " · "
+                        + Math.Ceiling(line.SafetyRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
                 default:
                     return "SIN AUTORIZACIÓN · " + line.Detail;
             }
@@ -285,6 +301,16 @@ namespace Retaguardia.Presentation
             double rate = Math.Max(0, Math.Min(1, line.Definition.RejectRate * (modifiers != null ? modifiers.Factor(StatKeys.HeavyReject) : 1)));
             return "BANCO DE PRUEBAS: RECHAZO " + NumberFormatter.FormatPercent(rate, 1) + " · "
                 + line.Rejected.ToString("0", CultureInfo.InvariantCulture) + " RECHAZADOS";
+        }
+
+        /// <summary>"SEGURIDAD: RIESGO 0.40% POR MÁQUINA Y CICLO · POLVORÍN ×1.0 · 2 ACCIDENTES · LOTES PERDIDOS 8".</summary>
+        public static string SafetyText(ProductionLine line)
+        {
+            return "SEGURIDAD: RIESGO " + NumberFormatter.FormatPercent(line.IncidentRisk, 2) + " POR MÁQUINA Y CICLO · POLVORÍN ×"
+                + line.HazardFactor.ToString("0.0", CultureInfo.InvariantCulture) + " · "
+                + (line.Incidents == 0 ? "SIN ACCIDENTES"
+                    : line.Incidents.ToString(CultureInfo.InvariantCulture) + (line.Incidents == 1 ? " ACCIDENTE" : " ACCIDENTES")
+                      + " · PERDIDO " + NumberFormatter.Format(line.Lost));
         }
 
         /// <summary>"HORNOS AL 40% · CADENCIA 55%".</summary>

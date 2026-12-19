@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data;
@@ -25,6 +26,12 @@ namespace Retaguardia.Industry.Lines
             IUnlockQuery unlocks;
             line.RecipeUnlocked = r.RequiredUnlock == null
                 || (context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(r.RequiredUnlock));
+            if (!line.Definition.HasHazard) return;
+            EconomyState economy = context.Services.Get<EconomyState>();
+            ItemId explosive;
+            double fill = economy.Catalog.TryGet(ItemKeys.Explosive, out explosive) ? economy.Base.Layout.FacilityOf(explosive).Fill : 0;
+            line.HazardFactor = LineDefinition.HazardFactor(fill);
+            line.IncidentRisk = Math.Max(0, Math.Min(1, line.Definition.IncidentRate * context.Modifiers.Factor(StatKeys.ExplosivesRisk) * line.HazardFactor));
         }
 
         /// <summary>Avanza un ciclo de simulación.</summary>
@@ -32,13 +39,36 @@ namespace Retaguardia.Industry.Lines
         {
             RefreshFactors(line, context);
             UpdateHeat(line, tick.DeltaSeconds);
+            double dt = tick.DeltaSeconds;
+            if (line.SafetyRemaining > 0)
+            {
+                // La investigación corre aunque la línea esté parada por orden.
+                line.SafetyRemaining -= dt;
+                if (line.SafetyRemaining > 1e-9)
+                {
+                    if (!line.Enabled)
+                    {
+                        if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
+                    }
+                    else if (NeedsText(line, LineStatus.SafetyHold, 0))
+                    {
+                        SetText(line, "INVESTIGACIÓN DE ACCIDENTE");
+                    }
+
+                    return;
+                }
+
+                line.SafetyRemaining = 0;
+                context.Log.Priority(LogChannel.Industry, Callsign, line.Callsign + ": INVESTIGACIÓN DE ACCIDENTE CONCLUIDA. LÍNEA AUTORIZADA A REANUDAR");
+                dt = 0;
+            }
+
             if (!line.Enabled)
             {
                 if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
                 return;
             }
 
-            double dt = tick.DeltaSeconds;
             if (line.RetoolRemaining > 0)
             {
                 line.RetoolRemaining -= dt;
@@ -59,6 +89,12 @@ namespace Retaguardia.Industry.Lines
                 if (line.ProgressSeconds + 1e-9 < line.Recipe.Seconds) return;
                 double carry = line.ProgressSeconds - line.Recipe.Seconds;
                 Complete(line, context);
+                if (line.SafetyRemaining > 0)
+                {
+                    if (NeedsText(line, LineStatus.SafetyHold, 0)) SetText(line, "INVESTIGACIÓN DE ACCIDENTE");
+                    return;
+                }
+
                 TryStart(line, context, carry > 0 ? carry : 0);
                 return;
             }
@@ -168,6 +204,12 @@ namespace Retaguardia.Industry.Lines
             GameCatalog catalog;
             context.Services.TryGet(out catalog);
             RecipeDefinition r = line.Recipe;
+            if (line.Definition.HasHazard && Accident(line, context, economy))
+            {
+                Finish(line, context);
+                return;
+            }
+
             for (int i = 0; i < r.Outputs.Count; i++)
             {
                 ItemAmount output = r.Outputs[i];
@@ -179,6 +221,11 @@ namespace Retaguardia.Industry.Lines
                 if (amount - accepted > 1e-9) line.Spilled += amount - accepted;
             }
 
+            Finish(line, context);
+        }
+
+        private static void Finish(ProductionLine line, SimulationContext context)
+        {
             line.MachineCycles += line.ActiveMachines;
             line.Running = false;
             line.ActiveMachines = 0;
@@ -186,6 +233,47 @@ namespace Retaguardia.Industry.Lines
             line.CyclesCompleted++;
             context.Counters.Increment(ProductionCounters.AutoCycles);
         }
+
+        /// <summary>
+        /// Tirada de accidente al completar el ciclo: probabilidad 1 − (1 − riesgo)^máquinas
+        /// cargadas, del flujo determinista "ind.lines.incidents". Un accidente destruye el lote,
+        /// una máquina si la línea tiene más de una, y abre una parada de seguridad.
+        /// </summary>
+        private static bool Accident(ProductionLine line, SimulationContext context, EconomyState economy)
+        {
+            double chance = 1 - Math.Pow(1 - line.IncidentRisk, line.ActiveMachines);
+            if (chance <= 0 || !context.GetRandomStream(IncidentStream).Chance(chance)) return false;
+
+            RecipeDefinition r = line.Recipe;
+            ItemAmount primary = r.Outputs[0];
+            double lost = primary.Amount * line.YieldFactor * line.ActiveMachines;
+            line.Lost += lost;
+            line.Incidents++;
+            line.SafetyRemaining = line.Definition.SafetyHoldSeconds;
+            context.Counters.Increment(ProductionCounters.Incidents);
+            for (int i = 0; i < r.Outputs.Count; i++)
+            {
+                double amount = r.Outputs[i].Amount * line.YieldFactor * line.ActiveMachines;
+                context.Counters.Add(ProductionCounters.Wasted, amount);
+                context.Events.Publish(new ResourceWasted(economy.Base.LocationId, economy.Catalog.KeyOf(r.Outputs[i].Item), amount, "ACCIDENTE"));
+            }
+
+            string machine = string.Empty;
+            if (line.Machines > 1)
+            {
+                line.Machines--;
+                context.Counters.Increment(ProductionCounters.MachinesLost);
+                machine = ". MÁQUINA DESTRUIDA, QUEDAN " + line.Machines.ToString(CultureInfo.InvariantCulture) + "/" + line.Definition.MaxMachines.ToString(CultureInfo.InvariantCulture);
+            }
+
+            context.Log.Flash(LogChannel.Industry, Callsign, "ACCIDENTE EN " + line.Callsign + " (" + r.Name + "): DEFLAGRACIÓN DURANTE EL CICLO. LOTE PERDIDO: "
+                + ItemBundle.Single(primary.Item, lost).Describe(economy.Catalog) + machine + ". PARADA DE SEGURIDAD "
+                + line.Definition.SafetyHoldSeconds.ToString("0", CultureInfo.InvariantCulture) + " MIN");
+            return true;
+        }
+
+        /// <summary>Flujo aleatorio de los accidentes de planta (guardado con la partida).</summary>
+        public const string IncidentStream = "ind.lines.incidents";
 
         /// <summary>
         /// Banco de pruebas: rechaza la fracción vigente del lote en unidades enteras (el resto
