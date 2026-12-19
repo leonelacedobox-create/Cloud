@@ -1,0 +1,238 @@
+using System.Linq;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Timing;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.Progression.Upgrades;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Tests
+{
+    public sealed class PresentationTests
+    {
+        private GameManager _game;
+        private EconomyState _eco;
+        private CommandCenterModel _model;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = GameComposition.CreateGame(TestGames.Config());
+            _game.Start();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _model = new CommandCenterModel();
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private ResourceChip Chip(string key) => _model.TopBar.Chips.Single(c => c.ItemKey == key);
+
+        [Test]
+        public void TopBarShowsMarkedResourcesWithFillStates()
+        {
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(7, _model.TopBar.Chips.Count, "Recursos marcados topBar en el catálogo.");
+            Assert.AreEqual("res.scrap", _model.TopBar.Chips[0].ItemKey);
+            ResourceChip scrap = Chip(ItemKeys.Scrap);
+            Assert.AreEqual(40, scrap.Amount);
+            Assert.AreEqual(FillState.Normal, scrap.State);
+            Assert.AreEqual("500", scrap.CapacityText);
+
+            ItemId scrapId = _eco.Catalog.Require(ItemKeys.Scrap);
+            _eco.Base.SetAmount(scrapId, 400);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(FillState.Warning, scrap.State, "80% de capacidad activa el aviso ámbar.");
+            Assert.AreEqual(0.8, scrap.Fill, 1e-12);
+
+            _eco.Base.SetAmount(scrapId, 500);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(FillState.Full, scrap.State);
+
+            _eco.Base.SetAmount(scrapId, 0);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(FillState.Empty, scrap.State);
+
+            ResourceChip dossiers = Chip(ItemKeys.Dossiers);
+            Assert.IsTrue(dossiers.Unbounded, "Los expedientes no tienen tope práctico.");
+            Assert.AreEqual("—", dossiers.CapacityText);
+            StringAssert.Contains("CHATARRA", scrap.Tooltip);
+        }
+
+        [Test]
+        public void ClockReflectsPhaseSpeedAndPause()
+        {
+            _model.RefreshFast(_game);
+            Assert.AreEqual("D+0 06:00", _model.Clock.TimeText);
+            Assert.AreEqual(SimSpeed.X1, _model.Clock.Speed);
+            StringAssert.Contains("CADENCIA X1", _model.Clock.StatusText);
+            ClockModel.SetSpeed(_game, SimSpeed.X4);
+            ClockModel.TogglePause(_game);
+            _model.RefreshFast(_game);
+            Assert.AreEqual(SimSpeed.Paused, _model.Clock.Speed);
+            Assert.AreEqual("RELOJ EN PAUSA", _model.Clock.StatusText);
+            ClockModel.TogglePause(_game);
+            _model.RefreshFast(_game);
+            Assert.AreEqual(SimSpeed.X4, _model.Clock.Speed, "La pausa recuerda la cadencia anterior.");
+
+            _game.Step(14 * 60 * 10);
+            _model.RefreshFast(_game);
+            Assert.AreEqual("D+0 20:00", _model.Clock.TimeText);
+            Assert.IsTrue(_model.Clock.LowVisibility, "A las 20:00 rige la fase nocturna.");
+        }
+
+        [Test]
+        public void RadioRebuildsOnlyOnChangeAndRaisesAlerts()
+        {
+            RadioConsoleModel radio = _model.Radio;
+            Assert.IsTrue(radio.Refresh(_game.Log));
+            int revision = radio.Revision;
+            Assert.IsFalse(radio.Refresh(_game.Log), "Sin partes nuevos no se reconstruye.");
+            Assert.AreEqual(revision, radio.Revision);
+            Assert.Greater(radio.Lines.Count, 0, "Partes de arranque visibles.");
+            Assert.IsTrue(radio.Lines.Zip(radio.Lines.Skip(1), (a, b) => a.Sequence < b.Sequence).All(x => x), "De la más antigua a la más reciente.");
+            radio.AcknowledgeAlert();
+
+            _game.Log.Post(LogChannel.Logistics, Precedence.Routine, "CONTROL", "PARTE ORDINARIO");
+            Assert.IsTrue(radio.Refresh(_game.Log));
+            Assert.IsFalse(radio.HasPendingAlert, "El tráfico ordinario no alerta.");
+            StringAssert.EndsWith("CONTROL: PARTE ORDINARIO.", radio.Lines[radio.Lines.Count - 1].Text);
+
+            _game.Log.Post(LogChannel.Combat, Precedence.Immediate, "PUENTE NORTE", "CONTACTO EN EL PERÍMETRO");
+            radio.Refresh(_game.Log);
+            Assert.IsTrue(radio.HasPendingAlert);
+            Assert.AreEqual(Precedence.Immediate, radio.PendingAlert);
+
+            radio.Filter = RadioFilter.Critical;
+            Assert.IsTrue(radio.Refresh(_game.Log), "Cambiar el filtro reconstruye.");
+            Assert.IsTrue(radio.Lines.All(l => l.Precedence >= Precedence.Immediate));
+            radio.AcknowledgeAlert();
+            Assert.IsFalse(radio.HasPendingAlert);
+        }
+
+        [Test]
+        public void RadioKeepsOnlyTheNewestLines()
+        {
+            var radio = new RadioConsoleModel(5);
+            for (int i = 0; i < 12; i++)
+            {
+                _game.Log.Post(LogChannel.System, Precedence.Routine, "CONTROL", "PARTE " + i);
+            }
+
+            radio.Refresh(_game.Log);
+            Assert.AreEqual(5, radio.Lines.Count);
+            StringAssert.EndsWith("PARTE 11.", radio.Lines[4].Text);
+            StringAssert.EndsWith("PARTE 7.", radio.Lines[0].Text);
+        }
+
+        [Test]
+        public void TabsFollowUnlocksAndFallBackToCommand()
+        {
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            TabsModel tabs = _model.Tabs;
+            tabs.Refresh(unlocks);
+            Assert.IsTrue(tabs.Get(CommandTab.Command).Available);
+            Assert.IsTrue(tabs.Get(CommandTab.Archive).Available);
+            Assert.IsTrue(tabs.Select(CommandTab.Archive));
+            Assert.AreEqual(CommandTab.Archive, tabs.Selected);
+            foreach (TabInfo tab in tabs.Tabs.Where(t => t.UnlockId != null))
+            {
+                bool expected = unlocks.Definitions.Contains(tab.UnlockId) && unlocks.IsUnlocked(tab.UnlockId);
+                Assert.AreEqual(expected, tab.Available, tab.Label);
+                if (!tab.Available)
+                {
+                    Assert.IsFalse(tabs.Select(tab.Tab), "Una pestaña bloqueada no se selecciona.");
+                    Assert.IsNotEmpty(tab.LockedReason);
+                }
+            }
+
+            Assert.AreEqual(CommandTab.Archive, tabs.Selected);
+            int revision = tabs.Revision;
+            tabs.Refresh(unlocks);
+            Assert.AreEqual(revision, tabs.Revision, "Sin cambios no hay nueva revisión.");
+            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
+        }
+
+        [Test]
+        public void CommandPanelListsUnlocksAndUpgradesAndPurchases()
+        {
+            _model.RefreshSlow(_game, null, null);
+            CommandPanelModel panel = _model.Command;
+            StringAssert.StartsWith("D+0 06:00", panel.SituationText);
+            Assert.AreEqual(1, panel.Upgrades.Count, "Sin autorización de obras solo se oferta la prensa (sin requisito de autorización).");
+            Assert.AreEqual(PurchaseStatus.RequirementMissing, panel.Upgrades[0].Status);
+            Assert.IsFalse(panel.Upgrades[0].CanPurchase);
+            UnlockRow works = panel.Unlocks.Single(u => u.Id == "unl.storage.works");
+            Assert.IsFalse(works.Granted);
+            Assert.AreEqual(40.0 / 60.0, works.Progress, 1e-9, "40 de 60 kg de chatarra.");
+            StringAssert.Contains("(67%)", works.ConditionText);
+            StringAssert.StartsWith("CHATARRA EN BASE: 60 KG", works.ConditionText);
+            StringAssert.StartsWith("NOCHES RESISTIDAS: 1", panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
+
+            ItemId scrap = _eco.Catalog.Require(ItemKeys.Scrap);
+            _eco.Base.SetAmount(scrap, 200);
+            _game.Step(_game.Config.TicksPerSecond);
+            _model.RefreshSlow(_game, null, null);
+            Assert.IsTrue(panel.Unlocks.Single(u => u.Id == "unl.storage.works").Granted);
+            Assert.AreEqual(5, panel.Upgrades.Count, "Cuatro obras de almacenamiento ofertadas tras la autorización.");
+            UpgradeRow yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
+            Assert.IsTrue(yard.CanPurchase);
+            Assert.AreEqual("DISPONIBLE", yard.StatusText);
+            Assert.AreEqual("NV 0/20", yard.LevelText);
+            Assert.AreEqual("ALMACENAMIENTO", yard.CategoryText);
+            StringAssert.Contains("POR NIVEL", yard.EffectText);
+
+            PurchaseUpgradeCommand cmd = CommandPanelModel.Purchase(_game, "upg.yard.bulk");
+            _game.Step(1);
+            Assert.IsTrue(cmd.Succeeded);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual("NV 1/20", panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText);
+            StringAssert.Contains("OBRAS 1", panel.SituationText);
+
+            _eco.Base.SetAmount(scrap, 0);
+            _model.RefreshSlow(_game, null, null);
+            yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
+            Assert.IsFalse(yard.CanPurchase);
+            Assert.AreEqual(PurchaseStatus.InsufficientResources, yard.Status);
+            Assert.AreEqual("FALTA MATERIAL", yard.StatusText);
+        }
+
+        [Test]
+        public void ArchiveDescribesSaveServiceAndLastLoad()
+        {
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions());
+            _model.Archive.Refresh(_game, saves, null);
+            Assert.AreEqual("CAMPAÑA NUEVA", _model.Archive.LastLoadText);
+            Assert.IsTrue(_model.Archive.CanSave);
+            Assert.AreEqual("SIN ARCHIVO", Value("ÚLTIMO ARCHIVO"));
+            Assert.AreEqual(GameVersion.Label, Value("VERSIÓN"));
+
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            _model.Archive.Refresh(_game, saves, null);
+            Assert.AreNotEqual("SIN ARCHIVO", Value("ÚLTIMO ARCHIVO"));
+            Assert.AreEqual("1", Value("ARCHIVOS EN SESIÓN"));
+
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status);
+                StringAssert.StartsWith("CAMPAÑA RESTAURADA DE D+0 06:00", ArchiveModel.Describe(load));
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+
+            _game.Shutdown();
+            _model.Archive.Refresh(_game, saves, null);
+            Assert.IsFalse(_model.Archive.CanSave, "Sin núcleo en marcha no se archiva.");
+        }
+
+        private string Value(string key) => _model.Archive.Rows.Single(r => r.Key == key).Value;
+    }
+}

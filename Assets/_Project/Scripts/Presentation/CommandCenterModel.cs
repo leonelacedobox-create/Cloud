@@ -1,0 +1,53 @@
+using Retaguardia.Core;
+using Retaguardia.Economy;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>
+    /// Modelo raíz del puesto de mando. C# puro: la vista de Unity solo lee sus propiedades y
+    /// llama a sus acciones; toda decisión de presentación (umbrales, textos, estados) vive aquí
+    /// y se prueba sin motor.
+    /// </summary>
+    public sealed class CommandCenterModel
+    {
+        public TopBarModel TopBar { get; } = new TopBarModel();
+
+        public ClockModel Clock { get; } = new ClockModel();
+
+        public RadioConsoleModel Radio { get; } = new RadioConsoleModel();
+
+        public TabsModel Tabs { get; } = new TabsModel();
+
+        public CommandPanelModel Command { get; } = new CommandPanelModel();
+
+        public ArchiveModel Archive { get; } = new ArchiveModel();
+
+        /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
+        public void RefreshFast(GameManager game)
+        {
+            Clock.Refresh(game);
+            Radio.Refresh(game.Log);
+        }
+
+        /// <summary>Refresco de baja frecuencia (≈10 Hz): barra de recursos, pestañas y la página activa.</summary>
+        public void RefreshSlow(GameManager game, SaveGameService saves, LoadOutcome lastLoad)
+        {
+            EconomyState economy;
+            if (game.Context.Services.TryGet(out economy)) TopBar.Refresh(economy);
+            UnlockState unlocks;
+            game.Context.Services.TryGet(out unlocks);
+            Tabs.Refresh(unlocks);
+            switch (Tabs.Selected)
+            {
+                case CommandTab.Command:
+                    Command.Refresh(game);
+                    break;
+                case CommandTab.Archive:
+                    Archive.Refresh(game, saves, lastLoad);
+                    break;
+            }
+        }
+    }
+}

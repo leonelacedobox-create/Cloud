@@ -1,5 +1,28 @@
 # Registro de cambios
 
+## 0.0.6: Puesto de Mando (interfaz base)
+
+- **Modelos de vista en C# puro** (`Retaguardia.Presentation`, sin motor): barra de
+  existencias con umbrales (ámbar ≥80 %, rojo al 100 %, vacío), reloj y cadencia, consola
+  de radio (reconstrucción solo con partes nuevos, filtros TODO/PRIORITARIOS/CRÍTICOS,
+  alerta pendiente), pestañas habilitadas por autorizaciones con motivo de bloqueo, página
+  MANDO (situación, autorizaciones con porcentaje de avance, obras con estado y coste) y
+  página ARCHIVO (estado del archivo, último arranque, parte de ausencia).
+- **Puesto de Mando en UI Toolkit construido en C#** (`Retaguardia.UI`): se crea solo al
+  pulsar Play; panel a escala de pantalla (referencia 1920×1080) sobre papel cuadriculado;
+  barra superior con indicadores, ritmo y llenado; columna de pestañas F1–F6; consola de
+  radio inferior coloreada por precedencia con seguimiento del último parte; órdenes
+  AUTORIZAR OBRA y GUARDAR AHORA por la cola de comandos; ESPACIO pausa, 1/2/3 cadencia.
+- Tema militar oscuro (oliva, ámbar, rojo de alerta) en `CommandCenter.uss` + tema
+  `CommandCenterTheme.tss`; fuente monoespaciada IBM Plex Mono (OFL 1.1) incluida.
+- Condiciones de autorización en lenguaje de mando ("CHATARRA EN BASE: 60 KG",
+  "NOCHES RESISTIDAS: 1") en lugar de claves internas.
+- Herramientas: `unity_meta.py` admite metas generados por el Editor para hojas de estilo y
+  recursos bajo `Resources/`; `bump_version.py` actualiza también el README.
+- Verificación: 186 pruebas; simulación sin cabeza 28/28 (vista emulada a 60 cuadros/s:
+  ≈1 µs por cuadro y ≈70 µs por refresco lento; consola reconstruida 3 veces en 10 800
+  cuadros); capa Unity (Bootstrap + UI) compilada contra los módulos de Unity sin avisos.
+
 ## 0.0.5: Bus de eventos desacoplado y autorizaciones
 
 - **EventBus** en el núcleo (`Core.Events`): eventos struct tipados, sin asignaciones en

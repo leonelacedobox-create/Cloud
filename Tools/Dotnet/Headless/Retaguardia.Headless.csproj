@@ -13,5 +13,6 @@
   <ItemGroup>
     <ProjectReference Include="../Composition/Retaguardia.Composition.csproj" />
     <ProjectReference Include="../SaveSystem/Retaguardia.SaveSystem.csproj" />
+    <ProjectReference Include="../Presentation/Retaguardia.Presentation.csproj" />
   </ItemGroup>
 </Project>

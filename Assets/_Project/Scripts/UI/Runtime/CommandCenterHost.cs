@@ -1,0 +1,295 @@
+using Retaguardia.Bootstrap;
+using Retaguardia.Core;
+using Retaguardia.Core.Timing;
+using Retaguardia.Presentation;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>
+    /// Puesto de Mando en pantalla (UI Toolkit construido en C#, sin UXML). Lee el núcleo a
+    /// través de <see cref="CommandCenterModel"/> y envía órdenes por la cola de comandos;
+    /// nunca toca el estado de simulación directamente.
+    ///
+    /// Se crea solo tras cargar la primera escena si ninguna trae uno. El refresco está
+    /// desacoplado de la simulación: reloj y radio cada cuadro, el resto a ≈10 Hz.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class CommandCenterHost : MonoBehaviour
+    {
+        public const string StyleSheetPath = "Retaguardia/UI/CommandCenter";
+        public const string ThemePath = "Retaguardia/UI/CommandCenterTheme";
+        public const string FontPath = "Retaguardia/UI/Fonts/IBMPlexMono-Regular";
+
+        [Tooltip("Refrescos por segundo de barra de recursos y páginas.")]
+        [SerializeField] private float slowRefreshHz = 10f;
+
+        [Tooltip("Resolución de referencia del panel (escala con la pantalla).")]
+        [SerializeField] private Vector2Int referenceResolution = new Vector2Int(1920, 1080);
+
+        private readonly CommandCenterModel _model = new CommandCenterModel();
+        private PanelSettings _panelSettings;
+        private UIDocument _document;
+        private HintLine _hints;
+        private TopBarView _topBar;
+        private TabStripView _tabs;
+        private RadioConsoleView _radio;
+        private CommandPageView _commandPage;
+        private ArchivePageView _archivePage;
+        private VisualElement _pageHost;
+        private VisualElement _placeholder;
+        private Label _placeholderReason;
+        private VisualElement _standby;
+        private Label _standbyText;
+        private CommandTab _shownTab = (CommandTab)(-1);
+        private int _shownTabsRevision = -1;
+        private float _nextSlow;
+        private bool _built;
+
+        public static CommandCenterHost Instance { get; private set; }
+
+        public CommandCenterModel Model => _model;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            Instance = null;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        private static void EnsureHost()
+        {
+            if (Instance != null || FindAnyObjectByType<CommandCenterHost>() != null) return;
+            new GameObject("[" + GameVersion.Codename + "] CommandCenter").AddComponent<CommandCenterHost>();
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
+            CreateDocument();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            if (_panelSettings != null) Destroy(_panelSettings);
+        }
+
+        private void CreateDocument()
+        {
+            _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            _panelSettings.name = "CommandCenterPanel";
+            _panelSettings.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            _panelSettings.referenceResolution = referenceResolution;
+            _panelSettings.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
+            _panelSettings.match = 0.5f;
+            ThemeStyleSheet theme = Resources.Load<ThemeStyleSheet>(ThemePath);
+            if (theme != null) _panelSettings.themeStyleSheet = theme;
+            else Debug.LogWarning("[RETAGUARDIA] Tema de UI no encontrado en Resources/" + ThemePath + ".");
+
+            // El documento se crea inactivo para asignar el panel antes de su OnEnable.
+            var child = new GameObject("CommandCenterDocument");
+            child.SetActive(false);
+            child.transform.SetParent(transform, false);
+            _document = child.AddComponent<UIDocument>();
+            _document.panelSettings = _panelSettings;
+            child.SetActive(true);
+        }
+
+        private void Build()
+        {
+            VisualElement docRoot = _document.rootVisualElement;
+            docRoot.style.flexGrow = 1;
+
+            var root = new VisualElement();
+            root.AddToClassList("cc-root");
+            root.style.position = Position.Absolute;
+            root.style.left = 0;
+            root.style.top = 0;
+            root.style.right = 0;
+            root.style.bottom = 0;
+            StyleSheet sheet = Resources.Load<StyleSheet>(StyleSheetPath);
+            if (sheet != null) root.styleSheets.Add(sheet);
+            else Debug.LogWarning("[RETAGUARDIA] Hoja de estilo no encontrada en Resources/" + StyleSheetPath + ".");
+            ApplyFont(root);
+            docRoot.Add(root);
+
+            root.Add(new GridBackground());
+            VisualElement layer = Ui.Box("cc-layer");
+            root.Add(layer);
+
+            _radio = new RadioConsoleView(_model.Radio);
+            _hints = new HintLine(_radio.Hint);
+            _topBar = new TopBarView(_hints, () => Game);
+            layer.Add(_topBar.Root);
+
+            VisualElement body = Ui.Box("body");
+            _tabs = new TabStripView(_model.Tabs, _hints, SelectTab);
+            body.Add(_tabs.Root);
+            _pageHost = Ui.Box("page");
+            body.Add(_pageHost);
+            layer.Add(body);
+            layer.Add(_radio.Root);
+
+            _commandPage = new CommandPageView(_model.Command, _hints, Purchase);
+            _archivePage = new ArchivePageView(_model.Archive, SaveNow);
+            _placeholder = Ui.Box("locked");
+            _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
+            _placeholderReason = Ui.Text(string.Empty, "locked__reason");
+            _placeholder.Add(_placeholderReason);
+
+            _standby = Ui.Box("locked", "standby");
+            _standby.style.position = Position.Absolute;
+            _standby.style.left = 0;
+            _standby.style.top = 0;
+            _standby.style.right = 0;
+            _standby.style.bottom = 0;
+            _standby.Add(Ui.Text(GameVersion.Codename, "locked__title"));
+            _standbyText = Ui.Text("ESTABLECIENDO ENLACE CON EL NÚCLEO", "locked__reason");
+            _standby.Add(_standbyText);
+            root.Add(_standby);
+
+            if (docRoot.panel != null)
+            {
+                docRoot.panel.visualTree.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            }
+
+            _built = true;
+        }
+
+        private static void ApplyFont(VisualElement root)
+        {
+            Font font = Resources.Load<Font>(FontPath);
+            if (font == null)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Fuente monoespaciada no encontrada en Resources/" + FontPath + ". Se usa la fuente integrada.");
+                font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            }
+
+            if (font != null) root.style.unityFontDefinition = FontDefinition.FromFont(font);
+        }
+
+        private static GameManager Game
+        {
+            get
+            {
+                GameManagerHost host = GameManagerHost.Instance;
+                return host != null ? host.Game : null;
+            }
+        }
+
+        private void Update()
+        {
+            if (_document == null || _document.rootVisualElement == null) return;
+            if (!_built) Build();
+
+            GameManagerHost host = GameManagerHost.Instance;
+            GameManager game = host != null ? host.Game : null;
+            bool online = game != null;
+            _standby.style.display = online ? DisplayStyle.None : DisplayStyle.Flex;
+            if (!online)
+            {
+                Ui.SetText(_standbyText, host != null && !host.enabled
+                    ? "NÚCLEO FUERA DE SERVICIO. CONSULTE LA CONSOLA DEL EDITOR"
+                    : "ESTABLECIENDO ENLACE CON EL NÚCLEO");
+                return;
+            }
+
+            _model.RefreshFast(game);
+            _topBar.RefreshFast(_model.Clock);
+            _radio.Refresh();
+
+            if (Time.unscaledTime >= _nextSlow)
+            {
+                _nextSlow = Time.unscaledTime + 1f / Mathf.Max(1f, slowRefreshHz);
+                _model.RefreshSlow(game, host.Saves, host.LastLoad);
+                _topBar.RefreshSlow(_model.TopBar);
+                _tabs.Refresh();
+                ShowSelectedPage();
+                RefreshPage();
+                _hints.Refresh();
+            }
+        }
+
+        private void ShowSelectedPage()
+        {
+            CommandTab tab = _model.Tabs.Selected;
+            if (tab == _shownTab && _shownTabsRevision == _model.Tabs.Revision) return;
+            _shownTab = tab;
+            _shownTabsRevision = _model.Tabs.Revision;
+            _pageHost.Clear();
+            switch (tab)
+            {
+                case CommandTab.Command:
+                    _pageHost.Add(_commandPage.Root);
+                    break;
+                case CommandTab.Archive:
+                    _pageHost.Add(_archivePage.Root);
+                    break;
+                default:
+                    Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
+                    _pageHost.Add(_placeholder);
+                    break;
+            }
+        }
+
+        private void RefreshPage()
+        {
+            switch (_shownTab)
+            {
+                case CommandTab.Command:
+                    _commandPage.Refresh();
+                    break;
+                case CommandTab.Archive:
+                    _archivePage.Refresh();
+                    break;
+            }
+        }
+
+        private void SelectTab(CommandTab tab)
+        {
+            if (_model.Tabs.Select(tab)) _nextSlow = 0f;
+        }
+
+        private void Purchase(string upgradeId)
+        {
+            CommandPanelModel.Purchase(Game, upgradeId);
+            _nextSlow = 0f;
+        }
+
+        private void SaveNow()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host != null) host.SaveNow();
+            _nextSlow = 0f;
+        }
+
+        private void OnKeyDown(KeyDownEvent evt)
+        {
+            switch (evt.keyCode)
+            {
+                case KeyCode.F1: SelectTab(CommandTab.Command); break;
+                case KeyCode.F2: SelectTab(CommandTab.Industry); break;
+                case KeyCode.F3: SelectTab(CommandTab.Logistics); break;
+                case KeyCode.F4: SelectTab(CommandTab.Front); break;
+                case KeyCode.F5: SelectTab(CommandTab.Doctrine); break;
+                case KeyCode.F6: SelectTab(CommandTab.Archive); break;
+                case KeyCode.Space: ClockModel.TogglePause(Game); break;
+                case KeyCode.Alpha1: ClockModel.SetSpeed(Game, SimSpeed.X1); break;
+                case KeyCode.Alpha2: ClockModel.SetSpeed(Game, SimSpeed.X2); break;
+                case KeyCode.Alpha3: ClockModel.SetSpeed(Game, SimSpeed.X4); break;
+                default: return;
+            }
+
+            _model.Radio.AcknowledgeAlert();
+        }
+    }
+}

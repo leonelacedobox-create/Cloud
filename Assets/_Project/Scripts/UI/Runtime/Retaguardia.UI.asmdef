@@ -1,0 +1,22 @@
+{
+    "name": "Retaguardia.UI",
+    "rootNamespace": "Retaguardia.UI",
+    "references": [
+        "Retaguardia.Core",
+        "Retaguardia.Data",
+        "Retaguardia.Economy",
+        "Retaguardia.Progression",
+        "Retaguardia.SaveSystem",
+        "Retaguardia.Presentation",
+        "Retaguardia.Bootstrap"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

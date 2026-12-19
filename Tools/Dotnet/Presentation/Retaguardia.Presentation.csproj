@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Espejo de Assets/_Project/Scripts/Presentation/Retaguardia.Presentation.asmdef. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Retaguardia.Presentation</AssemblyName>
+    <RootNamespace>Retaguardia.Presentation</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProjectScripts)Presentation/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Retaguardia.Core.csproj" />
+    <ProjectReference Include="../Data/Retaguardia.Data.csproj" />
+    <ProjectReference Include="../Economy/Retaguardia.Economy.csproj" />
+    <ProjectReference Include="../Progression/Retaguardia.Progression.csproj" />
+    <ProjectReference Include="../SaveSystem/Retaguardia.SaveSystem.csproj" />
+  </ItemGroup>
+</Project>

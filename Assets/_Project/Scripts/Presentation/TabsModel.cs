@@ -1,0 +1,89 @@
+using System.Collections.Generic;
+using Retaguardia.Progression.Unlocks;
+
+namespace Retaguardia.Presentation
+{
+    public enum CommandTab
+    {
+        Command = 0,
+        Industry = 1,
+        Logistics = 2,
+        Front = 3,
+        Doctrine = 4,
+        Archive = 5,
+    }
+
+    public sealed class TabInfo
+    {
+        public CommandTab Tab { get; internal set; }
+
+        public string Label { get; internal set; }
+
+        /// <summary>Autorización que habilita la pestaña (null = siempre disponible).</summary>
+        public string UnlockId { get; internal set; }
+
+        public bool Available { get; internal set; }
+
+        public string LockedReason { get; internal set; }
+
+        public string Hotkey { get; internal set; }
+    }
+
+    /// <summary>Navegación por pestañas del puesto de mando, habilitadas por autorizaciones.</summary>
+    public sealed class TabsModel
+    {
+        private readonly List<TabInfo> _tabs = new List<TabInfo>
+        {
+            new TabInfo { Tab = CommandTab.Command, Label = "MANDO", Hotkey = "F1" },
+            new TabInfo { Tab = CommandTab.Industry, Label = "INDUSTRIA", UnlockId = "unl.tab.industry", Hotkey = "F2", LockedReason = "LÍNEAS DE PRODUCCIÓN NO DESPLEGADAS" },
+            new TabInfo { Tab = CommandTab.Logistics, Label = "LOGÍSTICA", UnlockId = "unl.tab.logistics", Hotkey = "F3", LockedReason = "RED DE RUTAS NO ESTABLECIDA" },
+            new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F4", LockedReason = "SIN ENLACE CON LOS SECTORES" },
+            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F5", LockedReason = "SIN EXPEDIENTES DE DOCTRINA" },
+            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F6" },
+        };
+
+        public IReadOnlyList<TabInfo> Tabs => _tabs;
+
+        public CommandTab Selected { get; private set; } = CommandTab.Command;
+
+        public int Revision { get; private set; }
+
+        public TabInfo Get(CommandTab tab) => _tabs[(int)tab];
+
+        /// <summary>Selecciona si está disponible. Devuelve false si está bloqueada.</summary>
+        public bool Select(CommandTab tab)
+        {
+            if (!Get(tab).Available) return false;
+            if (Selected != tab)
+            {
+                Selected = tab;
+                Revision++;
+            }
+
+            return true;
+        }
+
+        public void Refresh(UnlockState unlocks)
+        {
+            bool changed = false;
+            foreach (TabInfo tab in _tabs)
+            {
+                bool available = tab.UnlockId == null
+                    || (unlocks != null && unlocks.Definitions.Contains(tab.UnlockId) && unlocks.IsUnlocked(tab.UnlockId));
+                if (available != tab.Available)
+                {
+                    tab.Available = available;
+                    changed = true;
+                }
+            }
+
+            if (!Get(Selected).Available)
+            {
+                Selected = CommandTab.Command;
+                changed = true;
+            }
+
+            if (changed) Revision++;
+        }
+    }
+}

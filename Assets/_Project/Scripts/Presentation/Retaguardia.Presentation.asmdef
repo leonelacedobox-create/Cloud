@@ -1,0 +1,20 @@
+{
+    "name": "Retaguardia.Presentation",
+    "rootNamespace": "Retaguardia.Presentation",
+    "references": [
+        "Retaguardia.Core",
+        "Retaguardia.Data",
+        "Retaguardia.Economy",
+        "Retaguardia.Progression",
+        "Retaguardia.SaveSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

@@ -1,16 +1,33 @@
 # Módulo INTERFAZ
 
-**Estado:** contrato definido en 0.0.1. Centro de Mando en 0.0.6.
+**Estado:** Puesto de Mando base operativo desde 0.0.6.
 
 ## Responsabilidad
-Capa de presentación: barra de recursos, consola de radio, pestañas, fábrica,
-mapa logístico, monitor de frente, doctrina.
+Capa de vista del Puesto de Mando: barra superior de existencias, reloj y cadencia,
+columna de pestañas, páginas de sección y consola de radio inferior.
+
+## Piezas (`Runtime/`, ensamblado `Retaguardia.UI`)
+| Archivo | Función |
+|---|---|
+| `CommandCenterHost` | MonoBehaviour autoinstanciado: crea `PanelSettings` + `UIDocument`, arma el árbol, refresca (rápido por cuadro, lento a ≈10 Hz), atajos de teclado. |
+| `TopBarView` | Identificación, indicadores de recursos (valor, tope, ritmo, barra de llenado) y botones PAUSA/X1/X2/X4. |
+| `TabStripView` | MANDO, INDUSTRIA, LOGÍSTICA, FRENTE, DOCTRINA, ARCHIVO; bloqueadas inertes con motivo. |
+| `CommandPageView` | Situación, autorizaciones con avance y obras con orden AUTORIZAR OBRA. |
+| `ArchivePageView` | Estado del archivo de campaña, último arranque, parte de ausencia y GUARDAR AHORA. |
+| `RadioConsoleView` | Partes coloreados por precedencia, filtros, seguimiento del último parte, aviso de alerta. |
+| `HintLine` | Ayuda contextual en la cabecera de la consola (sustituye al `tooltip`, que no existe en ejecución). |
+| `GridBackground` | Papel cuadriculado de plano de mando con elementos de 1 px. |
+| `Ui` | Fábrica de elementos sin clases del tema por defecto. |
 
 ## Reglas de arquitectura
-- Ensamblado `Retaguardia.UI` (Unity). Es el único lugar, junto con `Bootstrap`, donde
-  se permiten MonoBehaviours.
-- Solo lee estado del núcleo y envía órdenes mediante `GameManager.Enqueue(ISimCommand)`;
-  nunca modifica el estado de simulación directamente.
-- Refresco desacoplado de la simulación (sin trabajo por ciclo en la UI).
-- Consola de radio alimentada por `MilitaryLog` (`ILogSink` + `Query` con `LogFilter`).
-- Tono: militar, seco, monoespaciado; sin humor ni exclamaciones.
+- Toda decisión de presentación (textos, umbrales, estados) vive en `Retaguardia.Presentation`
+  (C# puro, probado). Las vistas solo copian valores a elementos.
+- Solo se envían órdenes: `ISimCommand` por `GameManager.Enqueue`, cadencia por
+  `ClockModel`, guardado por `GameManagerHost.SaveNow()`. Nunca se toca estado de simulación.
+- Elementos creados una vez y reciclados; los textos solo se asignan si cambian.
+- Estilo en `Resources/Retaguardia/UI/CommandCenter.uss`, cargado por el tema
+  `CommandCenterTheme.tss` y aplicado también a la raíz. Sin UXML.
+- Tono: militar, seco, monoespaciado (IBM Plex Mono, OFL 1.1); sin humor ni exclamaciones.
+
+## Atajos
+F1–F6 pestañas · ESPACIO pausa · 1/2/3 cadencia x1/x2/x4.

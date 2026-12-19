@@ -10,7 +10,8 @@
         "Retaguardia.Data",
         "Retaguardia.Economy",
         "Retaguardia.Progression",
-        "Retaguardia.SaveSystem"
+        "Retaguardia.SaveSystem",
+        "Retaguardia.Presentation"
     ],
     "includePlatforms": [
         "Editor"

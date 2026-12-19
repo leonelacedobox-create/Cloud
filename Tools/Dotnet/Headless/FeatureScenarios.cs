@@ -24,6 +24,7 @@ namespace Retaguardia.Headless
             CatalogAndUpgrades(report, seed);
             SaveAndOffline(report, seed);
             EventsAndUnlocks(report, seed);
+            CommandCenter(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

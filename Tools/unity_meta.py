@@ -76,8 +76,17 @@ DefaultImporter:
 EDITOR_ONLY_EXTENSIONS = {
     ".png", ".jpg", ".jpeg", ".tga", ".psd", ".exr", ".hdr", ".wav", ".ogg", ".mp3", ".aif",
     ".fbx", ".obj", ".blend", ".ttf", ".otf", ".unity", ".prefab", ".asset", ".mat", ".anim",
-    ".controller", ".mixer", ".uxml", ".uss", ".shader", ".shadergraph", ".dll", ".asmref",
+    ".controller", ".mixer", ".uxml", ".uss", ".tss", ".shader", ".shadergraph", ".dll", ".asmref",
 }
+
+# Hojas de estilo y plantillas de UI Toolkit se cargan por ruta, no por GUID: un .meta
+# generado por el Editor en cada clon no rompe referencias. Lo mismo vale para cualquier
+# recurso bajo una carpeta Resources/ (se carga con Resources.Load). Solo avisan.
+EDITOR_GENERATED_OK = {".uss", ".uxml", ".tss"}
+
+
+def editor_meta_is_optional(path: Path) -> bool:
+    return path.suffix.lower() in EDITOR_GENERATED_OK or "Resources" in path.relative_to(ASSETS).parts
 
 
 def is_ignored(path: Path) -> bool:
@@ -146,7 +155,8 @@ def main() -> int:
             print("FALTA .meta: " + str(path.relative_to(ROOT)))
         for path in orphans:
             print(".meta HUÉRFANO: " + str(path.relative_to(ROOT)))
-        if missing or orphans or editor_only:
+        blocking = [p for p in editor_only if not editor_meta_is_optional(p)]
+        if missing or orphans or blocking:
             return 1
         print("Metas conformes.")
         return 0

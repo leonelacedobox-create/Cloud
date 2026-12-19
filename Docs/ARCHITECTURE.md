@@ -3,7 +3,11 @@
 ## 1. Capas y ensamblados
 
 ```
- Presentación (Unity)    Bootstrap · UI · Audio            MonoBehaviour / UI Toolkit
+ Vista (Unity)           UI · Audio                        UI Toolkit construido en C#
+        │
+ Presentación (C# puro)  Presentation                      modelos de vista comprobables sin motor
+        │
+ Host (Unity)            Bootstrap                         GameManagerHost, archivo en disco
         │
  Composición (C# puro)   Composition                       único punto que conoce todos los módulos
         │
@@ -25,16 +29,19 @@ Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
 | `Retaguardia.Core` | no | `Scripts/Core` | — |
 | `Retaguardia.Data` | no | `Scripts/Data` | Core |
 | `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
+| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem |
 | `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
 | `Retaguardia.SaveSystem` | no | `Scripts/SaveSystem` | Core, Data, Economy |
 | `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
-| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem |
+| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap |
+| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation |
 <!-- ASSEMBLIES:END -->
 
 Reglas:
 
 - **Datos, simulación, estado y presentación separados.** La simulación es C# puro
   (netstandard2.1, C# 9). Los MonoBehaviour solo existen en `Bootstrap` y, desde 0.0.6, en `UI`/`Audio`.
+  `Bootstrap` no conoce a `UI`: la interfaz depende del host, nunca al revés.
 - Los módulos de juego no se referencian entre sí salvo por contratos explícitos; se
   comunican mediante el EventBus (0.0.5) y consultas de solo lectura vía
   `SimulationContext.GetSystem<T>()`.
@@ -60,7 +67,37 @@ Reglas:
   (`upg:<id>`, `sec:<id>`, doctrina, órdenes). Valor = (base + Σadd) × (1 + Σpct) × Πmul.
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
 
-## 3. Núcleo (`GameManager`)
+## 3. Presentación (Puesto de Mando)
+
+```
+ GameManager ──lee──▶ CommandCenterModel (C# puro, Retaguardia.Presentation) ──lee──▶ vistas UI Toolkit (Retaguardia.UI)
+      ▲                                                                                    │
+      └──────────────────────── ISimCommand por la cola de órdenes ◀──────────────────────┘
+```
+
+- **Modelos de vista en C# puro** (`Scripts/Presentation`): `TopBarModel` (indicadores con
+  umbrales 80 %/100 %), `ClockModel`, `RadioConsoleModel` (reconstrucción solo con partes
+  nuevos, filtros, alerta pendiente), `TabsModel` (pestañas habilitadas por autorizaciones),
+  `CommandPanelModel`, `ArchiveModel`. Todo texto, umbral y estado visual se decide aquí y se
+  prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
+- **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
+  crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por
+  cuadro salvo texto que cambia). `CommandCenterHost` se crea solo tras cargar la escena,
+  genera `PanelSettings` en tiempo de ejecución (escala con pantalla, referencia 1920×1080)
+  y refresca reloj/radio cada cuadro y el resto a ≈10 Hz.
+- **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
+  importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
+  fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
+  hoja propia no compita en especificidad. Fuente IBM Plex Mono (OFL 1.1) en
+  `Resources/Retaguardia/UI/Fonts`; respaldo: fuente integrada.
+- **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
+  cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
+  `GameManagerHost.SaveNow()`.
+- Atajos: F1–F6 pestañas, ESPACIO pausa, 1/2/3 cadencia x1/x2/x4. En ejecución UI Toolkit no
+  muestra `tooltip`: la descripción del elemento bajo el puntero aparece en la cabecera de la
+  consola de radio.
+
+## 4. Núcleo (`GameManager`)
 
 Ciclo de vida: `Created` → `Running` → (`Faulted`) → `Shutdown`.
 
@@ -72,7 +109,7 @@ Ciclo de vida: `Created` → `Running` → (`Faulted`) → `Shutdown`.
 4. Una excepción en un subsistema u orden detiene el reloj, emite un parte **FLASH**,
    deja el núcleo en `Faulted` y no se vuelve a simular sobre ese estado.
 
-## 4. Reloj y ciclos (`TickEngine`)
+## 5. Reloj y ciclos (`TickEngine`)
 
 - Paso fijo: 10 ciclos por segundo de simulación (`GameConfig.TicksPerSecond`).
 - Cadencias del jugador: pausa, x1, x2, x4. **La cadencia solo cambia cuántos ciclos se
@@ -93,7 +130,7 @@ Orden dentro de un ciclo:
 Dentro de cada fase, orden por `Order` y después por `Id` (ordinal): el orden de
 ejecución no depende del orden de registro.
 
-## 5. Calendario de campaña
+## 6. Calendario de campaña
 
 - Escala por defecto: 1 s de simulación = 1 min de campaña (un día dura 24 min reales a x1).
 - Inicio: D+0 06:00. Fases: AMANECER (06:00), DÍA (07:00–18:59), CREPÚSCULO (19:00),
@@ -101,7 +138,7 @@ ejecución no depende del orden de registro.
 - `CampaignCalendarSystem` emite los partes de transición y lleva el cómputo de jornadas
   y noches resistidas.
 
-## 6. Determinismo
+## 7. Determinismo
 
 Misma semilla + mismas órdenes en los mismos ciclos ⇒ mismo estado, con independencia
 de la cadencia y de la frecuencia de cuadros. Entre plataformas distintas (x64 frente a
@@ -122,7 +159,7 @@ Normas obligatorias para todo subsistema:
 subsistema y estado de cada flujo de azar. Las pruebas y la simulación sin cabeza
 comparan la huella de una partida en tiempo real irregular contra la de un avance directo.
 
-## 7. Registro militar de radio (`MilitaryLog`)
+## 8. Registro militar de radio (`MilitaryLog`)
 
 - Memoria circular acotada (1024 partes por defecto) con estadísticas por red y precedencia.
 - Redes: SISTEMA, MANDO, INDUSTRIA, LOGÍSTICA, COMBATE, INTELIGENCIA, DOCTRINA.
@@ -140,7 +177,7 @@ Formato de teletipo:
 D+0 20:00 P PRIORITARIO MANDO        CENTRO DE OPERACIONES: NOCHE CERRADA. ACTIVIDAD HOSTIL ESPERADA AL ALZA.
 ```
 
-## 8. Cómo añadir un módulo
+## 9. Cómo añadir un módulo
 
 1. Carpeta `Assets/_Project/Scripts/<Módulo>/` con `Retaguardia.<Módulo>.asmdef`
    (`noEngineReferences: true`, referencia a `Retaguardia.Core`).
@@ -150,7 +187,7 @@ D+0 20:00 P PRIORITARIO MANDO        CENTRO DE OPERACIONES: NOCHE CERRADA. ACTIV
    desde `Composition` y `Tests`.
 5. `python3 Tools/unity_meta.py` para generar los `.meta`; `Tools/verify.sh` debe quedar en verde.
 
-## 9. Versionado
+## 10. Versionado
 
 - `GameVersion.Current` refleja la versión del roadmap (`0.0.X`).
 - Cada versión deja el proyecto compilando, con pruebas en verde y la simulación sin

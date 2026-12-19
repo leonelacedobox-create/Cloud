@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Presentation;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>Columna de pestañas. Las bloqueadas quedan inertes y explican el motivo.</summary>
+    internal sealed class TabStripView
+    {
+        private readonly List<Button> _buttons = new List<Button>();
+        private readonly TabsModel _model;
+        private int _seenRevision = -1;
+
+        public TabStripView(TabsModel model, HintLine hints, Action<CommandTab> onSelect)
+        {
+            _model = model;
+            Root = Ui.Box("tab-strip");
+            Root.Add(Ui.Text("SECCIONES", "cc-title"));
+            foreach (TabInfo info in model.Tabs)
+            {
+                CommandTab tab = info.Tab;
+                Button b = Ui.Command(string.Empty, () => onSelect(tab), "tab");
+                _buttons.Add(b);
+                Root.Add(b);
+                hints.Attach(b, () =>
+                {
+                    TabInfo t = _model.Get(tab);
+                    return t.Available ? t.Label + " [" + t.Hotkey + "]" : t.Label + ": " + t.LockedReason + ".";
+                });
+            }
+        }
+
+        public VisualElement Root { get; }
+
+        public void Refresh()
+        {
+            if (_seenRevision == _model.Revision) return;
+            _seenRevision = _model.Revision;
+            for (int i = 0; i < _buttons.Count; i++)
+            {
+                TabInfo info = _model.Tabs[i];
+                Button b = _buttons[i];
+                b.text = info.Hotkey + "  " + info.Label + (info.Available ? string.Empty : "  [—]");
+                Ui.Toggle(b, "tab--locked", !info.Available);
+                Ui.Toggle(b, "cc-button--selected", info.Available && _model.Selected == info.Tab);
+            }
+        }
+    }
+}

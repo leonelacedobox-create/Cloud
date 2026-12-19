@@ -1,0 +1,489 @@
+/*
+ * RETAGUARDIA — Puesto de Mando.
+ * Panel de radio militar sobre papel cuadriculado: oliva oscuro, ámbar y rojo de alerta.
+ * Las variables cuelgan de .cc-root (no de :root) porque la hoja se aplica también
+ * directamente al elemento raíz del documento.
+ */
+
+.cc-root {
+    --c-bg: #11140E;
+    --c-panel: #191D14;
+    --c-panel-2: #21271A;
+    --c-panel-3: #2A3221;
+    --c-line: #3A4530;
+    --c-line-bright: #56654A;
+    --c-text: #C9D1B5;
+    --c-dim: #7D8768;
+    --c-amber: #E0A63A;
+    --c-red: #D0453A;
+    --c-green: #8FB35A;
+    --c-flash: #5A1612;
+}
+
+.cc-root {
+    flex-grow: 1;
+    background-color: var(--c-bg);
+    color: var(--c-text);
+    font-size: 14px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Regular");
+}
+
+.cc-grid {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.cc-layer {
+    flex-grow: 1;
+}
+
+.cc-label {
+    margin: 0;
+    padding: 0;
+}
+
+.cc-dim {
+    color: var(--c-dim);
+}
+
+.cc-small {
+    font-size: 12px;
+}
+
+.cc-title {
+    font-size: 13px;
+    color: var(--c-amber);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+}
+
+.cc-wrap {
+    white-space: normal;
+}
+
+/* Botones */
+
+.cc-button {
+    background-color: var(--c-panel-2);
+    border-width: 1px;
+    border-color: var(--c-line);
+    border-radius: 0;
+    color: var(--c-text);
+    padding: 4px 10px;
+    margin: 0 0 0 4px;
+    -unity-text-align: middle-center;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 12px;
+    transition-duration: 0.12s;
+}
+
+.cc-button:hover {
+    background-color: var(--c-panel-3);
+    border-color: var(--c-line-bright);
+}
+
+.cc-button:active {
+    background-color: var(--c-line);
+}
+
+.cc-button:disabled {
+    color: var(--c-dim);
+    background-color: var(--c-panel);
+}
+
+.cc-button--selected {
+    background-color: var(--c-amber);
+    border-color: var(--c-amber);
+    color: var(--c-bg);
+}
+
+.cc-button--selected:hover {
+    background-color: var(--c-amber);
+}
+
+.cc-button--primary {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+/* Barra superior */
+
+.top-bar {
+    flex-direction: row;
+    align-items: stretch;
+    background-color: var(--c-panel);
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+    padding: 6px 8px;
+}
+
+.ident {
+    justify-content: center;
+    padding-right: 12px;
+    margin-right: 8px;
+    border-right-width: 1px;
+    border-color: var(--c-line);
+}
+
+.ident__name {
+    font-size: 16px;
+    color: var(--c-amber);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    letter-spacing: 2px;
+}
+
+.ident__sub {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.chips {
+    flex-direction: row;
+    flex-grow: 1;
+    flex-wrap: wrap;
+}
+
+.chip {
+    min-width: 96px;
+    padding: 3px 8px;
+    margin-right: 4px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-width: 1px;
+    border-color: var(--c-line);
+}
+
+.chip__head {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.chip__abbr {
+    font-size: 11px;
+    color: var(--c-dim);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.chip__rate {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin-left: 6px;
+}
+
+.chip__rate--up {
+    color: var(--c-green);
+}
+
+.chip__rate--down {
+    color: var(--c-amber);
+}
+
+.chip__value {
+    font-size: 15px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.chip__bar {
+    height: 3px;
+    margin-top: 2px;
+    background-color: var(--c-line);
+}
+
+.chip__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.chip--warning {
+    border-color: var(--c-amber);
+}
+
+.chip--warning .chip__fill {
+    background-color: var(--c-amber);
+}
+
+.chip--full {
+    border-color: var(--c-red);
+}
+
+.chip--full .chip__fill {
+    background-color: var(--c-red);
+}
+
+.chip--empty .chip__value {
+    color: var(--c-red);
+}
+
+.clock {
+    align-items: flex-end;
+    justify-content: center;
+    padding-left: 12px;
+    border-left-width: 1px;
+    border-color: var(--c-line);
+}
+
+.clock__time {
+    font-size: 18px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.clock__phase {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.clock--night .clock__phase {
+    color: var(--c-amber);
+}
+
+.clock--fault .clock__phase {
+    color: var(--c-red);
+}
+
+.speed {
+    flex-direction: row;
+    margin-top: 4px;
+}
+
+/* Cuerpo */
+
+.body {
+    flex-direction: row;
+    flex-grow: 1;
+    min-height: 0;
+}
+
+.tab-strip {
+    width: 170px;
+    padding: 8px 6px;
+    background-color: var(--c-panel);
+    border-right-width: 1px;
+    border-color: var(--c-line);
+}
+
+.tab {
+    margin: 0 0 4px 0;
+    padding: 8px 10px;
+    -unity-text-align: middle-left;
+}
+
+.tab--locked {
+    color: var(--c-dim);
+    border-color: var(--c-panel-2);
+}
+
+.page {
+    flex-grow: 1;
+    padding: 12px 14px;
+}
+
+.page-columns {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+.column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 12px;
+}
+
+.panel {
+    background-color: var(--c-panel);
+    border-width: 1px;
+    border-color: var(--c-line);
+    padding: 8px 10px;
+    margin-bottom: 10px;
+}
+
+.panel--grow {
+    flex-grow: 1;
+}
+
+.locked {
+    flex-grow: 1;
+    align-items: center;
+    justify-content: center;
+}
+
+.locked__title {
+    font-size: 16px;
+    color: var(--c-amber);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    letter-spacing: 2px;
+}
+
+.locked__reason {
+    color: var(--c-dim);
+    margin-top: 6px;
+}
+
+/* Filas de listas */
+
+.row {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-panel-3);
+}
+
+.row__main {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.row__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.row__meta {
+    font-size: 11px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.row__status {
+    font-size: 11px;
+    width: 150px;
+    -unity-text-align: middle-right;
+    margin-right: 6px;
+}
+
+.row--ok .row__status {
+    color: var(--c-green);
+}
+
+.row--blocked .row__status {
+    color: var(--c-amber);
+}
+
+.row--done .row__status {
+    color: var(--c-dim);
+}
+
+.progress {
+    height: 3px;
+    margin-top: 3px;
+    background-color: var(--c-line);
+}
+
+.progress__fill {
+    height: 100%;
+    background-color: var(--c-amber);
+}
+
+.progress--done .progress__fill {
+    background-color: var(--c-green);
+}
+
+.kv {
+    flex-direction: row;
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-panel-3);
+}
+
+.kv__key {
+    width: 220px;
+    color: var(--c-dim);
+    font-size: 12px;
+}
+
+.kv__value {
+    flex-grow: 1;
+    white-space: normal;
+}
+
+.actions {
+    flex-direction: row;
+    margin-top: 8px;
+}
+
+/* Consola de radio */
+
+.radio {
+    height: 30%;
+    min-height: 140px;
+    background-color: #0B0D09;
+    border-top-width: 1px;
+    border-color: var(--c-line);
+}
+
+.radio__head {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 8px;
+    background-color: var(--c-panel);
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.radio__title {
+    margin-right: 16px;
+    color: var(--c-amber);
+    font-size: 12px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    letter-spacing: 1px;
+}
+
+.radio--alert .radio__head {
+    background-color: var(--c-flash);
+}
+
+.radio__scroll {
+    flex-grow: 1;
+    padding: 2px 8px;
+}
+
+.radio__line {
+    font-size: 12px;
+    color: var(--c-text);
+    white-space: normal;
+}
+
+.radio__line--priority {
+    color: var(--c-amber);
+}
+
+.radio__line--immediate {
+    color: var(--c-red);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.radio__line--flash {
+    color: #FFFFFF;
+    background-color: var(--c-flash);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.radio__hint {
+    flex-grow: 2;
+    flex-shrink: 1;
+    font-size: 11px;
+    color: var(--c-text);
+    overflow: hidden;
+    margin-right: 8px;
+}
+
+.radio__counter {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin-right: 8px;
+}
+
+.panel__body {
+    flex-shrink: 1;
+}
+
+.list {
+    flex-grow: 1;
+}
+
+.standby {
+    background-color: var(--c-bg);
+}
