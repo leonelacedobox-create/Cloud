@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Timing;
 
 namespace Retaguardia.Core.Systems
@@ -43,6 +44,9 @@ namespace Retaguardia.Core.Systems
 
         /// <summary>Servicios de dominio registrados por los módulos.</summary>
         public ServiceRegistry Services { get; } = new ServiceRegistry();
+
+        /// <summary>Modificadores de estadísticas (mejoras, doctrina, sectores, órdenes).</summary>
+        public ModifierRegistry Modifiers { get; } = new ModifierRegistry();
 
         public ulong Seed => Config.Seed;
 

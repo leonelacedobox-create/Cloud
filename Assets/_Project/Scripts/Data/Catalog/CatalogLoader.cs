@@ -1,0 +1,279 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+
+namespace Retaguardia.Data.Catalog
+{
+    /// <summary>Nombres de los documentos del catálogo y versión de esquema.</summary>
+    public static class CatalogDocuments
+    {
+        public const int SchemaVersion = 1;
+
+        public const string Items = "items";
+        public const string Calibers = "calibers";
+        public const string Vehicles = "vehicles";
+        public const string Sectors = "sectors";
+        public const string Upgrades = "upgrades";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades };
+    }
+
+    /// <summary>
+    /// Construye y valida el <see cref="GameCatalog"/> a partir de documentos JSON. El JSON es la
+    /// única fuente de verdad de los datos de diseño: no hay listas paralelas en código.
+    /// </summary>
+    public static class CatalogLoader
+    {
+        public static GameCatalog Load(ICatalogSource source)
+        {
+            var reader = new CatalogReader(source);
+
+            List<ItemDefinition> items = reader.ParseAll(CatalogDocuments.Items, true, ParseItem);
+            ItemCatalog itemCatalog;
+            try
+            {
+                itemCatalog = new ItemCatalog(items);
+            }
+            catch (ArgumentException ex)
+            {
+                reader.Error(ex.Message);
+                reader.ThrowIfErrors();
+                throw;
+            }
+
+            reader.Items = itemCatalog;
+            foreach (string key in ItemKeys.Required)
+            {
+                if (!itemCatalog.Contains(key)) reader.Error("items.json: falta el artículo obligatorio '" + key + "'.");
+            }
+
+            var calibers = reader.ParseAll(CatalogDocuments.Calibers, true, o => ParseCaliber(reader, o));
+            var vehicles = reader.ParseAll(CatalogDocuments.Vehicles, true, o => ParseVehicle(reader, o));
+            var sectors = reader.ParseAll(CatalogDocuments.Sectors, true, ParseSector);
+            var upgrades = reader.ParseAll(CatalogDocuments.Upgrades, true, o => ParseUpgrade(reader, o));
+
+            CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
+            reader.ThrowIfErrors();
+
+            calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            upgrades.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+
+            return new GameCatalog(
+                itemCatalog,
+                new DefinitionTable<CaliberDefinition>(calibers, "Calibre"),
+                new DefinitionTable<VehicleDefinition>(vehicles, "Vehículo"),
+                new DefinitionTable<SectorDefinition>(sectors, "Sector"),
+                new DefinitionTable<UpgradeDefinition>(upgrades, "Mejora"),
+                source.Description);
+        }
+
+        private static ItemDefinition ParseItem(JsonObject o)
+        {
+            string id = CatalogReader.Id(o, FirstSegment(o.GetString("id")));
+            double capacity = CatalogReader.Number(o, "capacity", SafeNumber.Epsilon, SafeNumber.MaxAmount);
+            return new ItemDefinition(
+                id,
+                CatalogReader.Label(o, "name"),
+                CatalogReader.Label(o, "abbr"),
+                o.GetString("unit", string.Empty),
+                o.GetEnum<ItemCategory>("category"),
+                o.GetEnum<StorageClass>("storage"),
+                CatalogReader.Number(o, "massKg", 0, 1e6),
+                capacity,
+                CatalogReader.Number(o, "initial", 0, capacity, 0),
+                o.GetBool("persistsOnRegroup", false),
+                o.GetBool("topBar", false),
+                CatalogReader.Integer(o, "order", -100000, 100000),
+                o.GetString("description", string.Empty));
+        }
+
+        private static string FirstSegment(string id)
+        {
+            int dot = id.IndexOf('.');
+            if (dot <= 0) throw new JsonException("id '" + id + "': se requiere prefijo de familia (res., cmp., ammo., box.).");
+            string prefix = id.Substring(0, dot + 1);
+            if (prefix != "res." && prefix != "cmp." && prefix != "ammo." && prefix != "box." && prefix != "prov.")
+            {
+                throw new JsonException("id '" + id + "': prefijo de familia desconocido '" + prefix + "'.");
+            }
+
+            return prefix;
+        }
+
+        private static CaliberDefinition ParseCaliber(CatalogReader r, JsonObject o)
+        {
+            return new CaliberDefinition
+            {
+                Id = CatalogReader.Id(o, "cal."),
+                Name = CatalogReader.Label(o, "name"),
+                ShortName = CatalogReader.Label(o, "short"),
+                WeaponClass = o.GetEnum<WeaponClass>("weaponClass"),
+                RoundItem = r.Item(o, "roundItem"),
+                BoxItem = r.Item(o, "boxItem"),
+                RoundsPerBox = CatalogReader.Integer(o, "roundsPerBox", 1, 100000),
+                DamagePerRound = CatalogReader.Number(o, "damage", 0.001, 10000),
+                Penetration = CatalogReader.Number(o, "penetration", 0, 1),
+                AreaFactor = CatalogReader.Number(o, "area", 1, 100, 1),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static VehicleDefinition ParseVehicle(CatalogReader r, JsonObject o)
+        {
+            return new VehicleDefinition
+            {
+                Id = CatalogReader.Id(o, "veh."),
+                Name = CatalogReader.Label(o, "name"),
+                Role = o.GetEnum<VehicleRole>("role"),
+                PayloadKg = CatalogReader.Number(o, "payloadKg", 1, 100000),
+                CargoSlots = CatalogReader.Integer(o, "slots", 1, 100),
+                SpeedKmh = CatalogReader.Number(o, "speedKmh", 1, 1000),
+                FuelPer100Km = CatalogReader.Number(o, "fuelPer100Km", 0, 10000),
+                TankLiters = CatalogReader.Number(o, "tankLiters", 1, 100000),
+                Armor = CatalogReader.Number(o, "armor", 0, 0.9),
+                Crew = CatalogReader.Integer(o, "crew", 1, 20),
+                WearPer100Km = CatalogReader.Number(o, "wearPer100Km", 0, 1),
+                Cargo = o.GetEnum("cargo", CargoRestriction.General),
+                Airborne = o.GetBool("airborne", false),
+                Cost = r.Bundle(o, "cost"),
+                BuildHours = CatalogReader.Number(o, "buildHours", 0, 1000),
+                AvailableAtStart = o.GetBool("availableAtStart", false),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static SectorDefinition ParseSector(JsonObject o)
+        {
+            return new SectorDefinition
+            {
+                Id = CatalogReader.Id(o, "sec."),
+                Name = CatalogReader.Label(o, "name"),
+                Callsign = CatalogReader.Label(o, "callsign"),
+                Terrain = o.GetEnum<SectorTerrain>("terrain"),
+                ThreatLevel = CatalogReader.Number(o, "threat", 0.1, 10),
+                FortificationMax = CatalogReader.Number(o, "fortification", 1, 1e7),
+                DistanceKm = CatalogReader.Number(o, "distanceKm", 0.1, 5000),
+                StartsHeld = o.GetBool("startsHeld", true),
+                HeldBonus = CatalogReader.Modifiers(o, "bonus"),
+                BonusText = o.GetString("bonusText", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static UpgradeDefinition ParseUpgrade(CatalogReader r, JsonObject o)
+        {
+            JsonArray requires = o.GetArray("requires", true);
+            var reqs = new List<UpgradeRequirement>(requires.Count);
+            for (int i = 0; i < requires.Count; i++)
+            {
+                JsonObject req = requires[i].AsObject();
+                reqs.Add(new UpgradeRequirement(req.GetString("upgrade"), CatalogReader.Integer(req, "level", 1, 10000)));
+            }
+
+            var def = new UpgradeDefinition
+            {
+                Id = CatalogReader.Id(o, "upg."),
+                Name = CatalogReader.Label(o, "name"),
+                Category = o.GetEnum<UpgradeCategory>("category"),
+                MaxLevel = CatalogReader.Integer(o, "maxLevel", 1, 10000),
+                BaseCost = r.Bundle(o, "cost"),
+                CostGrowth = CatalogReader.Number(o, "costGrowth", 1, 10),
+                EffectsPerLevel = CatalogReader.Modifiers(o, "effects"),
+                Requires = reqs,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (def.BaseCost.IsEmpty) throw new JsonException(o.Path + ".cost: una mejora debe tener coste.");
+            if (def.EffectsPerLevel.Count == 0) throw new JsonException(o.Path + ".effects: una mejora debe tener efectos.");
+            return def;
+        }
+
+        private static void CrossValidate(CatalogReader r, ItemCatalog items, List<CaliberDefinition> calibers,
+            List<VehicleDefinition> vehicles, List<SectorDefinition> sectors, List<UpgradeDefinition> upgrades)
+        {
+            var boxes = new HashSet<int>();
+            foreach (CaliberDefinition c in calibers)
+            {
+                ItemDefinition round = items[c.RoundItem];
+                ItemDefinition box = items[c.BoxItem];
+                if (round.Category != ItemCategory.Ammunition) r.Error("calibers.json [" + c.Id + "]: roundItem '" + round.Id + "' no es munición.");
+                if (box.Category != ItemCategory.Supply) r.Error("calibers.json [" + c.Id + "]: boxItem '" + box.Id + "' no es caja de suministro.");
+                if (!boxes.Add(c.BoxItem.Index)) r.Error("calibers.json [" + c.Id + "]: caja '" + box.Id + "' compartida con otro calibre.");
+                double contents = c.RoundsPerBox * round.UnitMassKg;
+                if (box.UnitMassKg + 1e-9 < contents)
+                {
+                    r.Error("calibers.json [" + c.Id + "]: la caja pesa " + box.UnitMassKg + " kg, menos que su contenido (" + contents.ToString("0.##") + " kg).");
+                }
+            }
+
+            if (calibers.Count == 0) r.Error("calibers.json: se requiere al menos un calibre.");
+
+            bool anyStart = false;
+            foreach (VehicleDefinition v in vehicles)
+            {
+                anyStart |= v.AvailableAtStart;
+                if (v.Role == VehicleRole.Tanker && v.Cargo != CargoRestriction.LiquidOnly) r.Error("vehicles.json [" + v.Id + "]: una cisterna debe declarar cargo LiquidOnly.");
+                if (v.Role == VehicleRole.Air && !v.Airborne) r.Error("vehicles.json [" + v.Id + "]: un vehículo aéreo debe declarar airborne.");
+                if (v.FuelPer100Km > 0 && v.TankLiters < v.FuelPer100Km * 0.5) r.Error("vehicles.json [" + v.Id + "]: autonomía inferior a 50 km.");
+            }
+
+            if (vehicles.Count > 0 && !anyStart) r.Error("vehicles.json: ningún vehículo disponible al inicio.");
+
+            var callsigns = new HashSet<string>(StringComparer.Ordinal);
+            bool anyHeld = false;
+            foreach (SectorDefinition s in sectors)
+            {
+                anyHeld |= s.StartsHeld;
+                if (!callsigns.Add(s.Callsign)) r.Error("sectors.json [" + s.Id + "]: indicativo duplicado '" + s.Callsign + "'.");
+            }
+
+            if (sectors.Count > 0 && !anyHeld) r.Error("sectors.json: ningún sector en manos propias al inicio.");
+
+            var byId = new Dictionary<string, UpgradeDefinition>(StringComparer.Ordinal);
+            foreach (UpgradeDefinition u in upgrades) byId[u.Id] = u;
+            foreach (UpgradeDefinition u in upgrades)
+            {
+                foreach (UpgradeRequirement req in u.Requires)
+                {
+                    UpgradeDefinition target;
+                    if (!byId.TryGetValue(req.UpgradeId, out target)) r.Error("upgrades.json [" + u.Id + "]: requisito desconocido '" + req.UpgradeId + "'.");
+                    else if (req.Level > target.MaxLevel) r.Error("upgrades.json [" + u.Id + "]: requiere nivel " + req.Level + " de '" + req.UpgradeId + "', máximo " + target.MaxLevel + ".");
+                    else if (req.UpgradeId == u.Id) r.Error("upgrades.json [" + u.Id + "]: requisito sobre sí misma.");
+                }
+            }
+
+            // Ciclos de requisitos: recorrido en profundidad con marcas.
+            var state = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (UpgradeDefinition u in upgrades)
+            {
+                if (HasCycle(u.Id, byId, state)) r.Error("upgrades.json [" + u.Id + "]: ciclo de requisitos.");
+            }
+        }
+
+        private static bool HasCycle(string id, Dictionary<string, UpgradeDefinition> byId, Dictionary<string, int> state)
+        {
+            int mark;
+            if (state.TryGetValue(id, out mark)) return mark == 1;
+            state[id] = 1;
+            UpgradeDefinition def;
+            if (byId.TryGetValue(id, out def))
+            {
+                foreach (UpgradeRequirement req in def.Requires)
+                {
+                    if (req.UpgradeId != id && HasCycle(req.UpgradeId, byId, state)) return true;
+                }
+            }
+
+            state[id] = 2;
+            return false;
+        }
+    }
+}

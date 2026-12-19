@@ -184,6 +184,30 @@ namespace Retaguardia.Core.Logging
         }
 
         /// <summary>Número de partes retenidos que cumplen el filtro.</summary>
+        /// <summary>
+        /// Parte más reciente cuyo texto contiene el fragmento (comparación ordinal tras normalizar
+        /// a mayúsculas). Devuelve un parte no válido si no hay coincidencia.
+        /// </summary>
+        public LogEntry FindLatestContaining(string fragment)
+        {
+            if (string.IsNullOrEmpty(fragment) || _count == 0)
+            {
+                return default;
+            }
+
+            string needle = fragment.ToUpperInvariant();
+            for (int i = _count - 1; i >= 0; i--)
+            {
+                LogEntry entry = _buffer[PhysicalIndex(i)];
+                if (entry.Message != null && entry.Message.IndexOf(needle, StringComparison.Ordinal) >= 0)
+                {
+                    return entry;
+                }
+            }
+
+            return default;
+        }
+
         public int CountMatching(in LogFilter filter)
         {
             int matches = 0;

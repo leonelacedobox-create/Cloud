@@ -1,0 +1,66 @@
+using System;
+using Retaguardia.Data.Items;
+
+namespace Retaguardia.Data.Definitions
+{
+    /// <summary>
+    /// Claves de estadística modificables. Familias por prefijo; una clave de catálogo debe
+    /// pertenecer a una familia conocida y estar bien formada (minúsculas, dígitos, '.', '_').
+    /// </summary>
+    public static class StatKeys
+    {
+        public const string StoragePrefix = "storage.cap.";
+        public const string ManualScrapYield = "manual.scrap.yield";
+        public const string ManualSpeed = "manual.speed";
+        public const string ManualPressYield = "manual.press.yield";
+        public const string IndustrySpeed = "ind.speed";
+        public const string IndustryPowerUse = "ind.power.use";
+        public const string IndustryWear = "ind.wear";
+        public const string PowerOutput = "power.output";
+        public const string PowerFuelUse = "power.fuel.use";
+        public const string LogisticsRisk = "log.risk";
+        public const string LogisticsSpeed = "log.speed";
+        public const string LogisticsPayload = "log.payload";
+        public const string LogisticsFuelUse = "log.fuel.use";
+        public const string AirliftFuelUse = "log.air.fuel.use";
+        public const string FleetWear = "fleet.wear";
+        public const string CombatThreat = "combat.threat";
+        public const string CombatDamage = "combat.damage";
+        public const string CombatAmmoUse = "combat.ammo.use";
+        public const string FortificationRepair = "combat.fort.repair";
+        public const string Morale = "personnel.morale";
+        public const string CasualtyRecovery = "personnel.recovery";
+        public const string SalvageYield = "eco.salvage.yield";
+        public const string ResearchSpeed = "research.speed";
+
+        private static readonly string[] Families =
+        {
+            "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",
+            "research.", "doctrine.", "eco.", "prestige.",
+        };
+
+        public static string StorageCapacity(StorageClass storageClass)
+        {
+            return StoragePrefix + storageClass.ToString().ToLowerInvariant();
+        }
+
+        public static bool IsKnown(string stat)
+        {
+            if (string.IsNullOrEmpty(stat) || stat.Length > 96) return false;
+            for (int i = 0; i < stat.Length; i++)
+            {
+                char c = stat[i];
+                bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_';
+                if (!ok) return false;
+            }
+
+            if (stat.EndsWith(".", StringComparison.Ordinal) || stat.Contains("..")) return false;
+            for (int i = 0; i < Families.Length; i++)
+            {
+                if (stat.StartsWith(Families[i], StringComparison.Ordinal) && stat.Length > Families[i].Length) return true;
+            }
+
+            return false;
+        }
+    }
+}

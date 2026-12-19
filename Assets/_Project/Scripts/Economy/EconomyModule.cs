@@ -1,6 +1,7 @@
 using Retaguardia.Core;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Data;
+using Retaguardia.Data.Items;
 
 namespace Retaguardia.Economy
 {

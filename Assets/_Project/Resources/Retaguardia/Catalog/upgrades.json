@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "upg.yard.bulk",
+      "name": "PATIO DE ACOPIO AMPLIADO",
+      "category": "Storage",
+      "maxLevel": 20,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 60
+        }
+      ],
+      "costGrowth": 1.55,
+      "effects": [
+        {
+          "stat": "storage.cap.bulk",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "order": 10,
+      "description": "Más superficie cercada para chatarra y lingote. +25% de capacidad a granel por nivel."
+    },
+    {
+      "id": "upg.tanks.liquid",
+      "name": "TANQUES DE RESERVA",
+      "category": "Storage",
+      "maxLevel": 20,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 50
+        },
+        {
+          "item": "res.parts",
+          "amount": 2
+        }
+      ],
+      "costGrowth": 1.55,
+      "effects": [
+        {
+          "stat": "storage.cap.liquid",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "order": 20,
+      "description": "Depósitos soldados para químicos y diésel. +25% de capacidad de líquidos por nivel."
+    },
+    {
+      "id": "upg.magazine",
+      "name": "POLVORÍN REFORZADO",
+      "category": "Storage",
+      "maxLevel": 20,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 80
+        },
+        {
+          "item": "res.brass",
+          "amount": 10
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "storage.cap.munitions",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "order": 30,
+      "description": "Celdas de munición con muros de contención. +25% de capacidad de munición por nivel."
+    },
+    {
+      "id": "upg.shelving",
+      "name": "ESTANTERÍAS DE PAÑOL",
+      "category": "Storage",
+      "maxLevel": 20,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 40
+        },
+        {
+          "item": "res.parts",
+          "amount": 1
+        }
+      ],
+      "costGrowth": 1.5,
+      "effects": [
+        {
+          "stat": "storage.cap.crate",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "order": 40,
+      "description": "Estanterías metálicas para repuestos y componentes. +25% de capacidad de bultos por nivel."
+    },
+    {
+      "id": "upg.salvage.crews",
+      "name": "CUADRILLAS DE RECUPERACIÓN",
+      "category": "Production",
+      "maxLevel": 25,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.45,
+      "effects": [
+        {
+          "stat": "manual.scrap.yield",
+          "kind": "Percent",
+          "value": 0.15
+        }
+      ],
+      "order": 50,
+      "description": "Herramienta de corte y carretillas. +15% de chatarra por salida manual y nivel."
+    },
+    {
+      "id": "upg.manual.press",
+      "name": "PRENSA MANUAL REFORZADA",
+      "category": "Production",
+      "maxLevel": 25,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 50
+        },
+        {
+          "item": "res.brass",
+          "amount": 5
+        }
+      ],
+      "costGrowth": 1.5,
+      "effects": [
+        {
+          "stat": "manual.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "requires": [
+        {
+          "upgrade": "upg.salvage.crews",
+          "level": 2
+        }
+      ],
+      "order": 60,
+      "description": "Palancas y matrices endurecidas. +10% de cadencia en puestos manuales por nivel."
+    }
+  ]
+}

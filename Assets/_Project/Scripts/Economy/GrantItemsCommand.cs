@@ -2,6 +2,7 @@ using Retaguardia.Core.Commands;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Data.Items;
 
 namespace Retaguardia.Economy
 {

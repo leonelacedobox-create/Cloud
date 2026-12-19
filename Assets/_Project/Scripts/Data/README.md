@@ -1,15 +1,19 @@
-# Módulo DATOS
+# Módulo DATOS (`Retaguardia.Data`)
 
-**Estado:** contrato definido en 0.0.1. Catálogos completos en 0.0.3.
+**Estado:** operativo desde 0.0.3.
 
 ## Responsabilidad
-Definiciones estáticas de juego: recursos, calibres (9mm, 5.56mm, 7.62mm, 12.7mm,
-cohetes AT, mortero), vehículos, sectores, recetas y mejoras.
+Definiciones estáticas e inmutables de diseño: artículos (recursos, subcomponentes,
+munición suelta, cajas de suministro), calibres, vehículos, sectores y mejoras. En
+versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, doctrina.
 
-## Reglas de arquitectura
-- Dos capas: definiciones en C# puro (`Retaguardia.Data`, sin motor) y autoría en Unity
-  mediante ScriptableObjects que se traducen a esas definiciones al arrancar
-  (mismo patrón que `GameConfigAsset` → `GameConfig`).
-- Las definiciones son inmutables en ejecución y se identifican por claves estables
-  (`"cal.762"`), nunca por índice ni por referencia de objeto de Unity.
-- Todo catálogo debe poder cargarse también desde JSON para la simulación sin cabeza.
+## Reglas
+- **JSON como fuente única de verdad** en `Assets/_Project/Resources/Retaguardia/Catalog/`.
+  Se eligió JSON frente a ScriptableObjects porque el catálogo debe cargarse igual en
+  Unity, en pruebas y en la simulación sin cabeza, ser legible en revisiones de código y
+  validarse sin Editor. Unity lo lee como `TextAsset` vía `Resources`.
+- Claves estables con prefijo de familia (`res.`, `cmp.`, `ammo.`, `box.`, `cal.`, `veh.`,
+  `sec.`, `upg.`). La lógica solo referencia claves de `ItemKeys` y `StatKeys`.
+- `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
+  (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
+- Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

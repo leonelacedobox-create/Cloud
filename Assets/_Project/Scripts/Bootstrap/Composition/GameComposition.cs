@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
+using Retaguardia.Progression;
 using Retaguardia.Simulation;
 
 namespace Retaguardia.Composition
@@ -20,6 +21,7 @@ namespace Retaguardia.Composition
             {
                 new SimulationModule(),
                 new EconomyModule(catalog),
+                new ProgressionModule(),
             };
         }
 
@@ -32,7 +34,7 @@ namespace Retaguardia.Composition
             GameCatalog catalog = null)
         {
             var game = new GameManager(config ?? new GameConfig());
-            IReadOnlyList<IGameModule> modules = CreateDefaultModules(catalog ?? GameCatalog.CreateBuiltIn());
+            IReadOnlyList<IGameModule> modules = CreateDefaultModules(catalog ?? GameCatalog.LoadDefault());
             for (int i = 0; i < modules.Count; i++)
             {
                 game.Install(modules[i]);

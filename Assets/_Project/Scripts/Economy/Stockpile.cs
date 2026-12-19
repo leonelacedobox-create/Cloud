@@ -213,17 +213,27 @@ namespace Retaguardia.Economy
         /// Fija la capacidad. Si las existencias la superan, el exceso se pierde (se contabiliza
         /// como desperdicio): un almacén demolido no conserva su contenido.
         /// </summary>
-        public void SetCapacity(ItemId item, double capacity)
+        /// <summary>Fija la capacidad; devuelve la cantidad que ya no cabe y se da por perdida.</summary>
+        public double SetCapacity(ItemId item, double capacity)
         {
             int i = item.Index;
-            _capacity[i] = SafeNumber.SanitizeNonNegative(capacity);
+            double sanitized = SafeNumber.SanitizeNonNegative(capacity);
+            if (sanitized == _capacity[i])
+            {
+                return 0;
+            }
+
+            _capacity[i] = sanitized;
+            double lost = 0;
             if (_amount[i] > _capacity[i])
             {
-                _lifetimeWasted[i] = SafeNumber.SaturatingAdd(_lifetimeWasted[i], _amount[i] - _capacity[i]);
+                lost = _amount[i] - _capacity[i];
+                _lifetimeWasted[i] = SafeNumber.SaturatingAdd(_lifetimeWasted[i], lost);
                 _amount[i] = _capacity[i];
             }
 
             Revision++;
+            return lost;
         }
 
         /// <summary>Fija la cantidad sin registrar flujo (inicialización y carga de partida).</summary>

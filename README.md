@@ -34,7 +34,7 @@ registro militar de radio. Historial en [CHANGELOG.md](CHANGELOG.md); diseño t�
 ## Verificar sin Unity
 
 ```bash
-Tools/verify.sh                  # metas, compilación, 95 pruebas y simulación sin cabeza
+Tools/verify.sh                  # metas, compilación, pruebas y simulación sin cabeza
 dotnet run --project Tools/Dotnet/Headless -c Release -- --hours 72
 dotnet run --project Tools/Dotnet/Headless -c Release -- --transcript radio.log
 ```
@@ -44,12 +44,16 @@ dotnet run --project Tools/Dotnet/Headless -c Release -- --transcript radio.log
 ```
 Assets/_Project/
   Scripts/
-    Core/          Núcleo C# puro: GameManager, reloj, ciclos, radio, determinismo
+    Core/          Núcleo C# puro: GameManager, reloj, ciclos, radio, determinismo, JSON, modificadores
+    Data/          Definiciones de datos y cargador/validador del catálogo JSON
+    Economy/       Existencias por ubicación, flujos, capacidades
+    Progression/   Mejoras (y en fases posteriores investigación, doctrina, repliegue)
     Simulation/    Subsistemas de entorno (calendario de campaña)
     Bootstrap/
       Composition/ Raíz de composición C# pura (compartida por Unity, consola y pruebas)
       Runtime/     Host de Unity (MonoBehaviour), configuración ScriptableObject
     Logistics/ Combat/ Data/ SaveSystem/ UI/ Audio/   Contratos de módulo (README)
+  Resources/Retaguardia/Catalog/   Catálogo de diseño en JSON (fuente única de verdad)
   Tests/EditMode/  Pruebas NUnit (Unity Test Runner y dotnet test)
 Tools/
   Dotnet/          Proyectos .NET espejo de los .asmdef, pruebas y simulación sin cabeza

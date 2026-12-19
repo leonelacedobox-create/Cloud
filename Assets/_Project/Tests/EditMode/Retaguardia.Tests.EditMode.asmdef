@@ -8,7 +8,8 @@
         "Retaguardia.Simulation",
         "Retaguardia.Composition",
         "Retaguardia.Data",
-        "Retaguardia.Economy"
+        "Retaguardia.Economy",
+        "Retaguardia.Progression"
     ],
     "includePlatforms": [
         "Editor"

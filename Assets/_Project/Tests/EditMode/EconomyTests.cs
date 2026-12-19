@@ -80,15 +80,16 @@ namespace Retaguardia.Tests
     public sealed class ItemCatalogTests
     {
         [Test]
-        public void BuiltInCatalogResolvesKeysAndDisplayOrder()
+        public void ProjectCatalogResolvesKeysAndDisplayOrder()
         {
-            ItemCatalog items = GameCatalog.CreateBuiltIn().Items;
-            Assert.AreEqual(7, items.Count);
+            ItemCatalog items = GameCatalog.LoadDefault().Items;
+            Assert.AreEqual(31, items.Count);
             ItemId scrap = items.Require(ItemKeys.Scrap);
             Assert.AreEqual("CHATARRA", items[scrap].Name);
             Assert.AreEqual(ItemKeys.Scrap, items.KeyOf(scrap));
             Assert.AreEqual(ItemKeys.Scrap, items[items.DisplayOrder[0]].Id);
-            Assert.AreEqual(ItemKeys.Dossiers, items[items.DisplayOrder[6]].Id);
+            Assert.AreEqual(ItemKeys.Dossiers, items[items.DisplayOrder[7]].Id);
+            Assert.AreEqual(ItemKeys.BoxMortar, items[items.DisplayOrder[items.Count - 1]].Id);
             Assert.IsFalse(items.TryGet("res.unobtainium", out ItemId missing));
             Assert.IsFalse(missing.IsValid);
             Assert.Throws<KeyNotFoundException>(() => items.Require("res.unobtainium"));
@@ -97,14 +98,14 @@ namespace Retaguardia.Tests
         [Test]
         public void DuplicateKeysAreRejected()
         {
-            ItemDefinition a = BuiltInItems.Resources()[0];
+            ItemDefinition a = GameCatalog.LoadDefault().Items[0];
             Assert.Throws<ArgumentException>(() => new ItemCatalog(new[] { a, a }));
         }
 
         [Test]
         public void BundleMergesAndDescribes()
         {
-            ItemCatalog items = GameCatalog.CreateBuiltIn().Items;
+            ItemCatalog items = GameCatalog.LoadDefault().Items;
             ItemBundle bundle = ItemBundle.Of(items, (ItemKeys.Chemicals, 5), (ItemKeys.Scrap, 10), (ItemKeys.Scrap, 2.5));
             Assert.AreEqual(2, bundle.Count);
             Assert.AreEqual(12.5, bundle.AmountOf(items.Require(ItemKeys.Scrap)));
@@ -126,7 +127,7 @@ namespace Retaguardia.Tests
         [SetUp]
         public void SetUp()
         {
-            _items = GameCatalog.CreateBuiltIn().Items;
+            _items = GameCatalog.LoadDefault().Items;
             _scrap = _items.Require(ItemKeys.Scrap);
             _brass = _items.Require(ItemKeys.Brass);
             _stock = new Stockpile("loc.test", "PRUEBA", _items);
@@ -289,7 +290,7 @@ namespace Retaguardia.Tests
             LogEntry report = reports.Find(e => e.Origin == EconomySystem.QuartermasterCallsign);
             Assert.IsTrue(report.IsValid);
             StringAssert.StartsWith("D+1. PARTE DE EXISTENCIAS BASE CENTRAL: CHT 40/500 0/S; QUI 20/300", report.Message);
-            StringAssert.Contains("EXP 0 0/S", report.Message);
+            StringAssert.Contains("EXD 0 0/S", report.Message);
             Assert.AreEqual(1, game.Context.GetSystem<EconomySystem>().DailyReports);
         }
 

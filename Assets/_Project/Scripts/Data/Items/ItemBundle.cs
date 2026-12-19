@@ -6,7 +6,7 @@ using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Data.Items;
 
-namespace Retaguardia.Economy
+namespace Retaguardia.Data.Items
 {
     /// <summary>Cantidad de un artículo.</summary>
     public readonly struct ItemAmount

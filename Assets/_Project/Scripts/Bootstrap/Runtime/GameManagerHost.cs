@@ -5,6 +5,8 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
 using UnityEngine;
 
 namespace Retaguardia.Bootstrap
@@ -93,7 +95,19 @@ namespace Retaguardia.Bootstrap
             GameConfig config = ResolveConfig();
             config.InitialSpeed = speed;
 
-            Game = GameComposition.CreateGame(config);
+            GameCatalog catalog;
+            try
+            {
+                catalog = GameCatalog.Load(new ResourcesCatalogSource());
+            }
+            catch (CatalogException ex)
+            {
+                Debug.LogError("[RETAGUARDIA] " + ex.Message);
+                enabled = false;
+                return;
+            }
+
+            Game = GameComposition.CreateGame(config, null, catalog);
             _consoleSink = new UnityConsoleLogSink(consoleMinimumPrecedence);
             Game.Log.AddSink(_consoleSink);
             OpenTranscript();

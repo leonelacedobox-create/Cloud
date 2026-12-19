@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "veh.pickup",
+      "name": "CAMIONETA 4X4",
+      "role": "Light",
+      "payloadKg": 800,
+      "slots": 4,
+      "speedKmh": 70,
+      "fuelPer100Km": 14,
+      "tankLiters": 80,
+      "armor": 0.05,
+      "crew": 2,
+      "wearPer100Km": 0.012,
+      "cargo": "General",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.parts",
+          "amount": 10
+        }
+      ],
+      "buildHours": 4,
+      "availableAtStart": true,
+      "order": 10,
+      "description": "Vehículo ligero de enlace. Rápido y frugal; sin protección."
+    },
+    {
+      "id": "veh.truck6x6",
+      "name": "CAMIÓN 6X6",
+      "role": "Medium",
+      "payloadKg": 5000,
+      "slots": 12,
+      "speedKmh": 55,
+      "fuelPer100Km": 35,
+      "tankLiters": 300,
+      "armor": 0.12,
+      "crew": 2,
+      "wearPer100Km": 0.01,
+      "cargo": "General",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 900
+        },
+        {
+          "item": "res.parts",
+          "amount": 40
+        }
+      ],
+      "buildHours": 12,
+      "order": 20,
+      "description": "Columna vertebral del transporte. Gran carga útil; vulnerable sin escolta."
+    },
+    {
+      "id": "veh.armored",
+      "name": "CAMIÓN BLINDADO",
+      "role": "Armored",
+      "payloadKg": 3000,
+      "slots": 8,
+      "speedKmh": 45,
+      "fuelPer100Km": 50,
+      "tankLiters": 350,
+      "armor": 0.55,
+      "crew": 3,
+      "wearPer100Km": 0.014,
+      "cargo": "General",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 2400
+        },
+        {
+          "item": "res.brass",
+          "amount": 200
+        },
+        {
+          "item": "res.parts",
+          "amount": 120
+        }
+      ],
+      "buildHours": 30,
+      "order": 30,
+      "description": "Caja blindada contra emboscada. Para rutas de riesgo alto."
+    },
+    {
+      "id": "veh.tanker",
+      "name": "CISTERNA DE COMBUSTIBLE",
+      "role": "Tanker",
+      "payloadKg": 7000,
+      "slots": 1,
+      "speedKmh": 50,
+      "fuelPer100Km": 38,
+      "tankLiters": 300,
+      "armor": 0.1,
+      "crew": 2,
+      "wearPer100Km": 0.011,
+      "cargo": "LiquidOnly",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 1100
+        },
+        {
+          "item": "res.parts",
+          "amount": 60
+        }
+      ],
+      "buildHours": 16,
+      "order": 40,
+      "description": "Transporte de líquidos a granel: combustible y químicos."
+    },
+    {
+      "id": "veh.helo",
+      "name": "HELICÓPTERO DE CARGA",
+      "role": "Air",
+      "payloadKg": 2500,
+      "slots": 6,
+      "speedKmh": 220,
+      "fuelPer100Km": 320,
+      "tankLiters": 3900,
+      "armor": 0.15,
+      "crew": 4,
+      "wearPer100Km": 0.02,
+      "cargo": "General",
+      "airborne": true,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 6000
+        },
+        {
+          "item": "res.parts",
+          "amount": 400
+        },
+        {
+          "item": "res.fuel",
+          "amount": 300
+        }
+      ],
+      "buildHours": 72,
+      "order": 50,
+      "description": "Puente aéreo. Ignora bloqueos terrestres; consumo y desgaste muy elevados."
+    }
+  ]
+}

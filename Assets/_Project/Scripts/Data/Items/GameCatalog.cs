@@ -1,24 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 
 namespace Retaguardia.Data
 {
-    /// <summary>
-    /// Conjunto de catálogos estáticos de una partida. Inmutable; se registra como servicio
-    /// en el núcleo para que módulos y presentación resuelvan definiciones por clave.
-    /// </summary>
+    /// <summary>Catálogo inmutable completo del juego, construido por <see cref="CatalogLoader"/>.</summary>
     public sealed class GameCatalog
     {
-        public GameCatalog(Items.ItemCatalog items)
+        private static readonly object DefaultLock = new object();
+        private static GameCatalog _default;
+
+        private readonly Dictionary<int, CaliberDefinition> _caliberByBox = new Dictionary<int, CaliberDefinition>();
+        private readonly Dictionary<int, CaliberDefinition> _caliberByRound = new Dictionary<int, CaliberDefinition>();
+
+        public GameCatalog(ItemCatalog items,
+            DefinitionTable<CaliberDefinition> calibers = null,
+            DefinitionTable<VehicleDefinition> vehicles = null,
+            DefinitionTable<SectorDefinition> sectors = null,
+            DefinitionTable<UpgradeDefinition> upgrades = null,
+            string origin = null)
         {
             Items = Guard.NotNull(items, nameof(items));
+            Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
+            Vehicles = vehicles ?? DefinitionTable<VehicleDefinition>.Empty("Vehículo");
+            Sectors = sectors ?? DefinitionTable<SectorDefinition>.Empty("Sector");
+            Upgrades = upgrades ?? DefinitionTable<UpgradeDefinition>.Empty("Mejora");
+            Origin = origin ?? "CÓDIGO";
+            foreach (CaliberDefinition caliber in Calibers)
+            {
+                _caliberByBox[caliber.BoxItem.Index] = caliber;
+                _caliberByRound[caliber.RoundItem.Index] = caliber;
+            }
         }
 
-        public Items.ItemCatalog Items { get; }
+        public ItemCatalog Items { get; }
 
-        /// <summary>Catálogo mínimo en código: solo los recursos estratégicos.</summary>
-        public static GameCatalog CreateBuiltIn()
+        public DefinitionTable<CaliberDefinition> Calibers { get; }
+
+        public DefinitionTable<VehicleDefinition> Vehicles { get; }
+
+        public DefinitionTable<SectorDefinition> Sectors { get; }
+
+        public DefinitionTable<UpgradeDefinition> Upgrades { get; }
+
+        /// <summary>Procedencia del catálogo (directorio, Resources o memoria).</summary>
+        public string Origin { get; }
+
+        public bool TryGetCaliberForBox(ItemId box, out CaliberDefinition caliber) => _caliberByBox.TryGetValue(box.Index, out caliber);
+
+        public bool TryGetCaliberForRound(ItemId round, out CaliberDefinition caliber) => _caliberByRound.TryGetValue(round.Index, out caliber);
+
+        /// <summary>Carga el catálogo del proyecto desde disco (pruebas, herramientas, simulación sin cabeza). Se cachea.</summary>
+        public static GameCatalog LoadDefault()
         {
-            return new GameCatalog(new Items.ItemCatalog(Retaguardia.Data.Items.BuiltInItems.Resources()));
+            lock (DefaultLock)
+            {
+                if (_default == null)
+                {
+                    _default = CatalogLoader.Load(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+                }
+
+                return _default;
+            }
+        }
+
+        public static GameCatalog Load(ICatalogSource source)
+        {
+            return CatalogLoader.Load(source ?? throw new ArgumentNullException(nameof(source)));
+        }
+
+        public string Summary()
+        {
+            var sb = new StringBuilder();
+            sb.Append(Items.Count).Append(" ARTÍCULOS, ")
+                .Append(Calibers.Count).Append(" CALIBRES, ")
+                .Append(Vehicles.Count).Append(" VEHÍCULOS, ")
+                .Append(Sectors.Count).Append(" SECTORES, ")
+                .Append(Upgrades.Count).Append(" MEJORAS");
+            return sb.ToString();
         }
     }
 }

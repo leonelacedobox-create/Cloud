@@ -1,0 +1,119 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "sec.north_bridge",
+      "name": "PUENTE NORTE",
+      "callsign": "PN",
+      "terrain": "River",
+      "threat": 1.0,
+      "fortification": 1200,
+      "distanceKm": 18,
+      "bonus": [
+        {
+          "stat": "log.risk",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "bonusText": "RIESGO EN RUTAS -10%",
+      "order": 10,
+      "description": "Paso obligado sobre el río. Su pérdida abre el flanco norte de la retaguardia."
+    },
+    {
+      "id": "sec.rail_depot",
+      "name": "DEPÓSITO FERROVIARIO",
+      "callsign": "DF",
+      "terrain": "Rail",
+      "threat": 1.1,
+      "fortification": 1400,
+      "distanceKm": 26,
+      "bonus": [
+        {
+          "stat": "log.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "bonusText": "VELOCIDAD DE CONVOY +10%",
+      "order": 20,
+      "description": "Playa de vías y almacenes. Nudo de transbordo hacia los sectores orientales."
+    },
+    {
+      "id": "sec.central_hospital",
+      "name": "HOSPITAL CENTRAL",
+      "callsign": "HC",
+      "terrain": "Urban",
+      "threat": 1.25,
+      "fortification": 1000,
+      "distanceKm": 32,
+      "bonus": [
+        {
+          "stat": "personnel.recovery",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "bonusText": "RECUPERACIÓN DE BAJAS +25%",
+      "order": 30,
+      "description": "Último hospital operativo. Combate urbano a corta distancia; predominio de corredoras."
+    },
+    {
+      "id": "sec.industrial_zone",
+      "name": "ZONA INDUSTRIAL",
+      "callsign": "ZI",
+      "terrain": "Industrial",
+      "threat": 1.35,
+      "fortification": 1600,
+      "distanceKm": 41,
+      "bonus": [
+        {
+          "stat": "eco.salvage.yield",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "bonusText": "RENDIMIENTO DE SALVAMENTO +25%",
+      "order": 40,
+      "description": "Naves y talleres. Fuente principal de chatarra y maquinaria recuperable."
+    },
+    {
+      "id": "sec.airfield",
+      "name": "AERÓDROMO",
+      "callsign": "AD",
+      "terrain": "Airfield",
+      "threat": 1.5,
+      "fortification": 1800,
+      "distanceKm": 55,
+      "bonus": [
+        {
+          "stat": "log.air.fuel.use",
+          "kind": "Percent",
+          "value": -0.15
+        }
+      ],
+      "bonusText": "PUENTE AÉREO HABILITADO. CONSUMO AÉREO -15%",
+      "order": 50,
+      "description": "Pista y hangares. Condición para operar el puente aéreo."
+    },
+    {
+      "id": "sec.east_containment",
+      "name": "CONTENCIÓN ESTE",
+      "callsign": "CE",
+      "terrain": "Open",
+      "threat": 1.8,
+      "fortification": 2500,
+      "distanceKm": 68,
+      "bonus": [
+        {
+          "stat": "combat.threat",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "bonusText": "PRESIÓN ENEMIGA GLOBAL -10%",
+      "order": 60,
+      "description": "Línea de contención en campo abierto frente al foco de infección. Recibe las mayores oleadas."
+    }
+  ]
+}

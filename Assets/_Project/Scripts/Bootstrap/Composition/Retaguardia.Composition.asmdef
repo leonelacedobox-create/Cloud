@@ -5,7 +5,8 @@
         "Retaguardia.Core",
         "Retaguardia.Data",
         "Retaguardia.Simulation",
-        "Retaguardia.Economy"
+        "Retaguardia.Economy",
+        "Retaguardia.Progression"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

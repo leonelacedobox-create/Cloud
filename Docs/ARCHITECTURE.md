@@ -3,36 +3,32 @@
 ## 1. Capas y ensamblados
 
 ```
-                 ┌────────────────────────────┐
-                 │ Retaguardia.Bootstrap      │  Unity: GameManagerHost (MonoBehaviour),
-                 │ (Scripts/Bootstrap/Runtime)│  GameConfigAsset (ScriptableObject),
-                 └─────────────┬──────────────┘  UnityConsoleLogSink
-                               │
-                 ┌─────────────▼──────────────┐
-                 │ Retaguardia.Composition    │  C# puro: único punto que conoce
-                 │ (Scripts/Bootstrap/Comp.)  │  todos los módulos de juego
-                 └──────┬──────────────┬──────┘
-                        │              │
-      ┌─────────────────▼───┐   ┌──────▼──────────────────────────┐
-      │ Retaguardia.        │   │ Módulos futuros: Economy (0.0.2),│
-      │ Simulation          │   │ Data, Industry, Logistics,       │
-      │ (calendario)        │   │ Combat, SaveSystem...            │
-      └─────────┬───────────┘   └──────┬──────────────────────────┘
-                │                      │
-          ┌─────▼──────────────────────▼─────┐
-          │ Retaguardia.Core                 │  C# puro, sin dependencias
-          │ GameManager · TickEngine ·        │
-          │ MilitaryLog · DeterministicRandom │
-          └──────────────────────────────────┘
+ Presentación (Unity)    Bootstrap · UI · Audio            MonoBehaviour / UI Toolkit
+        │
+ Composición (C# puro)   Composition                       único punto que conoce todos los módulos
+        │
+ Módulos de juego        Simulation · Economy · Progression · (Industry, Logistics, Combat...)
+        │
+ Datos (C# puro + JSON)  Data                              catálogo validado, definiciones inmutables
+        │
+ Núcleo (C# puro)        Core                              GameManager · TickEngine · radio · JSON ·
+                                                           azar determinista · modificadores
 ```
 
-| Ensamblado | Motor | Depende de |
-|---|---|---|
-| `Retaguardia.Core` | no (`noEngineReferences`) | — |
-| `Retaguardia.Simulation` | no | Core |
-| `Retaguardia.Composition` | no | Core, Simulation (y cada módulo nuevo) |
-| `Retaguardia.Bootstrap` | sí | Core, Simulation, Composition |
-| `Retaguardia.Tests.EditMode` | Editor | Core, Simulation, Composition |
+Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
+
+<!-- ASSEMBLIES:BEGIN -->
+| Ensamblado | Motor | Carpeta | Depende de |
+|---|---|---|---|
+| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression |
+| `Retaguardia.Bootstrap` | sí | `Scripts/Bootstrap/Runtime` | Core, Simulation, Composition, Data, Economy, Progression |
+| `Retaguardia.Core` | no | `Scripts/Core` | — |
+| `Retaguardia.Data` | no | `Scripts/Data` | Core |
+| `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
+| `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
+| `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
+| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression |
+<!-- ASSEMBLIES:END -->
 
 Reglas:
 
@@ -45,7 +41,25 @@ Reglas:
   prueba y ejecuta sin Unity. Si las dependencias de un `.csproj` y su `.asmdef` difieren,
   es un error.
 
-## 2. Núcleo (`GameManager`)
+## 2. Datos de diseño (catálogo JSON)
+
+- Fuente única de verdad: `Assets/_Project/Resources/Retaguardia/Catalog/*.json`
+  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`). Cada documento es
+  `{"schema": 1, "entries": [...]}`. No hay listas paralelas en código: la lógica solo
+  conoce claves estables (`ItemKeys`, `StatKeys`).
+- `CatalogLoader` construye `GameCatalog` (inmutable) y **acumula todos los errores** de
+  validación (rangos, referencias a artículos, categorías, masas de caja frente a su
+  contenido, ciclos de requisitos, claves de estadística) en una `CatalogException`.
+- Orígenes: `DirectoryCatalogSource` (pruebas, herramientas, sin cabeza),
+  `ResourcesCatalogSource` (Unity, `Resources.Load<TextAsset>`), `InMemoryCatalogSource`
+  (pruebas de validación y catálogos modificados).
+- JSON propio en `Core.Json` (lector estricto con límites de profundidad/tamaño y
+  escritor determinista): sin dependencias externas, reutilizado por las partidas guardadas.
+- `ModifierRegistry` (`SimulationContext.Modifiers`): modificadores por fuente
+  (`upg:<id>`, `sec:<id>`, doctrina, órdenes). Valor = (base + Σadd) × (1 + Σpct) × Πmul.
+  Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
+
+## 3. Núcleo (`GameManager`)
 
 Ciclo de vida: `Created` → `Running` → (`Faulted`) → `Shutdown`.
 
@@ -57,7 +71,7 @@ Ciclo de vida: `Created` → `Running` → (`Faulted`) → `Shutdown`.
 4. Una excepción en un subsistema u orden detiene el reloj, emite un parte **FLASH**,
    deja el núcleo en `Faulted` y no se vuelve a simular sobre ese estado.
 
-## 3. Reloj y ciclos (`TickEngine`)
+## 4. Reloj y ciclos (`TickEngine`)
 
 - Paso fijo: 10 ciclos por segundo de simulación (`GameConfig.TicksPerSecond`).
 - Cadencias del jugador: pausa, x1, x2, x4. **La cadencia solo cambia cuántos ciclos se
@@ -78,7 +92,7 @@ Orden dentro de un ciclo:
 Dentro de cada fase, orden por `Order` y después por `Id` (ordinal): el orden de
 ejecución no depende del orden de registro.
 
-## 4. Calendario de campaña
+## 5. Calendario de campaña
 
 - Escala por defecto: 1 s de simulación = 1 min de campaña (un día dura 24 min reales a x1).
 - Inicio: D+0 06:00. Fases: AMANECER (06:00), DÍA (07:00–18:59), CREPÚSCULO (19:00),
@@ -86,7 +100,7 @@ ejecución no depende del orden de registro.
 - `CampaignCalendarSystem` emite los partes de transición y lleva el cómputo de jornadas
   y noches resistidas.
 
-## 5. Determinismo
+## 6. Determinismo
 
 Misma semilla + mismas órdenes en los mismos ciclos ⇒ mismo estado, con independencia
 de la cadencia y de la frecuencia de cuadros. Entre plataformas distintas (x64 frente a
@@ -107,7 +121,7 @@ Normas obligatorias para todo subsistema:
 subsistema y estado de cada flujo de azar. Las pruebas y la simulación sin cabeza
 comparan la huella de una partida en tiempo real irregular contra la de un avance directo.
 
-## 6. Registro militar de radio (`MilitaryLog`)
+## 7. Registro militar de radio (`MilitaryLog`)
 
 - Memoria circular acotada (1024 partes por defecto) con estadísticas por red y precedencia.
 - Redes: SISTEMA, MANDO, INDUSTRIA, LOGÍSTICA, COMBATE, INTELIGENCIA, DOCTRINA.
@@ -125,7 +139,7 @@ Formato de teletipo:
 D+0 20:00 P PRIORITARIO MANDO        CENTRO DE OPERACIONES: NOCHE CERRADA. ACTIVIDAD HOSTIL ESPERADA AL ALZA.
 ```
 
-## 7. Cómo añadir un módulo
+## 8. Cómo añadir un módulo
 
 1. Carpeta `Assets/_Project/Scripts/<Módulo>/` con `Retaguardia.<Módulo>.asmdef`
    (`noEngineReferences: true`, referencia a `Retaguardia.Core`).
@@ -135,7 +149,7 @@ D+0 20:00 P PRIORITARIO MANDO        CENTRO DE OPERACIONES: NOCHE CERRADA. ACTIV
    desde `Composition` y `Tests`.
 5. `python3 Tools/unity_meta.py` para generar los `.meta`; `Tools/verify.sh` debe quedar en verde.
 
-## 8. Versionado
+## 9. Versionado
 
 - `GameVersion.Current` refleja la versión del roadmap (`0.0.X`).
 - Cada versión deja el proyecto compilando, con pruebas en verde y la simulación sin

@@ -272,6 +272,18 @@ namespace Retaguardia.Core
                 hasher.Add(stream.Key).Add(stream.Value.GetState());
             }
 
+            // Servicios de estado de módulo (en orden de registro, determinista).
+            IReadOnlyList<object> services = Context.Services.All;
+            for (int i = 0; i < services.Count; i++)
+            {
+                if (services[i] is IStateHashContributor serviceContributor)
+                {
+                    hasher.Add(services[i].GetType().Name);
+                    serviceContributor.WriteStateHash(hasher);
+                }
+            }
+
+            Context.Modifiers.WriteStateHash(hasher);
             return hasher.Value;
         }
 

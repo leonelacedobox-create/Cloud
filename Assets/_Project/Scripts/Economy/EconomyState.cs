@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 
 namespace Retaguardia.Economy
@@ -73,6 +75,23 @@ namespace Retaguardia.Economy
         }
 
         /// <summary>Cantidad total de un artículo en todas las ubicaciones.</summary>
+        /// <summary>
+        /// Recalcula la capacidad de Base Central: capacidad de catálogo modificada por la familia
+        /// "storage.cap.&lt;clase&gt;". El excedente que ya no cabe se registra como perdido.
+        /// </summary>
+        public double ApplyBaseCapacities(ModifierRegistry modifiers)
+        {
+            double wasted = 0;
+            for (int i = 0; i < Catalog.Count; i++)
+            {
+                ItemDefinition def = Catalog[i];
+                double capacity = modifiers.Apply(StatKeys.StorageCapacity(def.StorageClass), def.BaseCapacity);
+                wasted += Base.SetCapacity(new ItemId(i), System.Math.Max(capacity, def.BaseCapacity * 0.1));
+            }
+
+            return wasted;
+        }
+
         public double TotalOf(ItemId item)
         {
             double total = 0;

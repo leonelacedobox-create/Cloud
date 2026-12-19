@@ -1,0 +1,50 @@
+namespace Retaguardia.Data.Items
+{
+    /// <summary>
+    /// Claves de artículos referenciados directamente por la lógica. Sus definiciones (nombre,
+    /// masa, capacidades) viven en items.json; el cargador falla si alguna falta.
+    /// </summary>
+    public static class ItemKeys
+    {
+        public const string Scrap = "res.scrap";
+        public const string Chemicals = "res.chemicals";
+        public const string Brass = "res.brass";
+        public const string Powder = "res.powder";
+        public const string Explosive = "res.explosive";
+        public const string Fuel = "res.fuel";
+        public const string SpareParts = "res.parts";
+        public const string Dossiers = "res.dossiers";
+
+        public const string CasingLight = "cmp.casing.light";
+        public const string CasingRifle = "cmp.casing.rifle";
+        public const string CasingHeavy = "cmp.casing.heavy";
+        public const string BulletLight = "cmp.bullet.light";
+        public const string BulletRifle = "cmp.bullet.rifle";
+        public const string BulletHeavy = "cmp.bullet.heavy";
+        public const string Primer = "cmp.primer";
+        public const string Warhead = "cmp.warhead";
+        public const string RocketMotor = "cmp.rocket.motor";
+        public const string MortarBody = "cmp.mortar.body";
+        public const string EmptyCrate = "cmp.crate";
+
+        public const string Ammo9 = "ammo.9mm";
+        public const string Ammo556 = "ammo.556";
+        public const string Ammo762 = "ammo.762";
+        public const string Ammo127 = "ammo.127";
+        public const string AmmoAT = "ammo.at";
+        public const string AmmoMortar = "ammo.mortar";
+
+        public const string Box9 = "box.9mm";
+        public const string Box556 = "box.556";
+        public const string Box762 = "box.762";
+        public const string Box127 = "box.127";
+        public const string BoxAT = "box.at";
+        public const string BoxMortar = "box.mortar";
+
+        /// <summary>Claves que la lógica exige al catálogo.</summary>
+        public static readonly string[] Required =
+        {
+            Scrap, Chemicals, Brass, Powder, Explosive, Fuel, SpareParts, Dossiers,
+        };
+    }
+}

@@ -1,5 +1,39 @@
 # Registro de cambios
 
+## 0.0.3: Sistema de datos y catálogos
+
+- **Catálogo JSON como fuente única de verdad** en
+  `Assets/_Project/Resources/Retaguardia/Catalog/`: `items`, `calibers`, `vehicles`,
+  `sectors`, `upgrades` (esquema versionado). Se descarta la lista de recursos en código.
+- **Cadena completa de artículos** (31): materias primas, refinados (latón, pólvora,
+  explosivo, combustible, repuestos), subcomponentes (vainas y puntas por clase de
+  calibre, fulminantes, ojivas AT, motores cohete, cuerpos de granada, cajas vacías),
+  munición suelta y cajas de suministro.
+- **Calibres**: 9MM, 5.56, 7.62, 12.7, COHETE AT 84MM y GRANADA DE MORTERO 81MM, con
+  cartucho, caja, unidades por caja, daño, perforación y efecto de área.
+- **Vehículos**: CAMIONETA 4X4, CAMIÓN 6X6, CAMIÓN BLINDADO, CISTERNA DE COMBUSTIBLE y
+  HELICÓPTERO DE CARGA: carga útil, posiciones, velocidad, consumo, depósito, blindaje,
+  tripulación, desgaste, restricción de carga, coste y horas de montaje.
+- **Sectores**: PUENTE NORTE, DEPÓSITO FERROVIARIO, HOSPITAL CENTRAL, ZONA INDUSTRIAL,
+  AERÓDROMO y CONTENCIÓN ESTE: indicativo, terreno, amenaza, fortificación, distancia y
+  bonificación estratégica.
+- **Mejoras** con niveles, coste geométrico, efectos por nivel y requisitos.
+- **Cargador validador** (`CatalogLoader`): rangos, referencias, categorías, masa de caja
+  frente a contenido, ciclos de requisitos, claves de estadística; informa todos los
+  errores juntos.
+- **JSON propio en el núcleo** (`Core.Json`): lector estricto con límites y escritor
+  determinista, sin dependencias externas.
+- **Registro de modificadores** (`ModifierRegistry`) en el contexto de simulación:
+  suma, porcentaje y factor por fuente, con revisión para recálculo incremental.
+- **Mejoras operativas** (nuevo ensamblado `Retaguardia.Progression`):
+  `PurchaseUpgradeCommand` paga desde Base Central, aplica modificadores y la Intendencia
+  recalcula capacidades de almacenamiento en el mismo ciclo. Partes de radio de obra
+  completada/denegada con detalle de faltantes.
+- Unity carga el catálogo con `ResourcesCatalogSource`; un catálogo inválido detiene el
+  arranque con el listado de errores.
+- Verificación: 159 pruebas; simulación sin cabeza 16/16 conformes (incluye escenario de
+  catálogo y obras).
+
 ## 0.0.2: Sistema central de recursos y economía
 
 - **Recursos estratégicos** definidos como datos (`ItemDefinition`): chatarra, químicos,

@@ -104,6 +104,11 @@ namespace Retaguardia.Headless
             report.Check("Misma semilla, misma huella (tiempo real vs. paso directo)", hashRealtime == hashDirect);
             report.Check("Semilla distinta, huella distinta", hashRealtime != hashOtherSeed);
 
+            // Fase 4: escenarios funcionales por módulo.
+            Console.WriteLine();
+            Console.WriteLine("-- FASE 4: ESCENARIOS FUNCIONALES --");
+            FeatureScenarios.RunAll(report, options.Seed);
+
             // Cierre.
             Console.WriteLine();
             game.Shutdown();
@@ -114,7 +119,7 @@ namespace Retaguardia.Headless
             return report.Print();
         }
 
-        private static GameManager CreateGame(ulong seed)
+        internal static GameManager CreateGame(ulong seed)
         {
             var config = new GameConfig { Seed = seed };
             return GameComposition.CreateGame(config, new IGameModule[] { new DiagnosticsModule() });
@@ -222,37 +227,6 @@ namespace Retaguardia.Headless
                 }
 
                 return args[++i];
-            }
-        }
-
-        private sealed class Report
-        {
-            private readonly List<KeyValuePair<string, bool>> _checks = new List<KeyValuePair<string, bool>>();
-
-            public void Check(string name, bool passed)
-            {
-                _checks.Add(new KeyValuePair<string, bool>(name, passed));
-            }
-
-            public int Print()
-            {
-                Console.WriteLine();
-                Console.WriteLine("-- VERIFICACIONES --");
-                int failed = 0;
-                foreach (KeyValuePair<string, bool> check in _checks)
-                {
-                    Console.WriteLine("   [" + (check.Value ? "CONFORME" : "FALLO   ") + "] " + check.Key);
-                    if (!check.Value)
-                    {
-                        failed++;
-                    }
-                }
-
-                Console.WriteLine();
-                Console.WriteLine(failed == 0
-                    ? "RESULTADO: " + _checks.Count + "/" + _checks.Count + " CONFORMES."
-                    : "RESULTADO: " + failed + " FALLO(S) DE " + _checks.Count + ".");
-                return failed == 0 ? 0 : 1;
             }
         }
     }

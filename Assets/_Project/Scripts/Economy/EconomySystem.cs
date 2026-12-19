@@ -22,6 +22,7 @@ namespace Retaguardia.Economy
         private EconomyState _state;
         private DayPhase _lastPhase;
         private int _ticksInSecond;
+        private long _appliedModifierRevision = -1;
 
         public override string Id => SystemId;
 
@@ -37,10 +38,29 @@ namespace Retaguardia.Economy
         {
             _state = Context.Services.Get<EconomyState>();
             _lastPhase = Context.Clock.CurrentPhase;
+            RefreshCapacities();
+        }
+
+        /// <summary>Aplica cambios de modificadores de almacenamiento (mejoras, doctrina) a las capacidades.</summary>
+        public void RefreshCapacities()
+        {
+            if (_appliedModifierRevision == Context.Modifiers.Revision)
+            {
+                return;
+            }
+
+            _appliedModifierRevision = Context.Modifiers.Revision;
+            double wasted = _state.ApplyBaseCapacities(Context.Modifiers);
+            if (wasted > 0)
+            {
+                Report(LogChannel.Logistics, Precedence.Priority,
+                    "REDUCCIÓN DE CAPACIDAD EN BASE CENTRAL. EXCEDENTE PERDIDO: " + NumberFormatter.Format(wasted) + " UNIDADES");
+            }
         }
 
         public override void Tick(in TickContext tick)
         {
+            RefreshCapacities();
             _ticksInSecond++;
             if (_ticksInSecond >= Context.Clock.TicksPerSecond)
             {
@@ -91,8 +111,8 @@ namespace Retaguardia.Economy
 
         public void WriteStateHash(StateHasher hasher)
         {
+            // El estado de existencias (EconomyState) se incluye como servicio del contexto.
             hasher.Add(_ticksInSecond).Add((int)_lastPhase).Add(DailyReports);
-            _state.WriteStateHash(hasher);
         }
 
         private void PostDailyReport(in TickContext tick)

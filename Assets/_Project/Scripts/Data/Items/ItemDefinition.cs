@@ -1,5 +1,6 @@
 using System;
 using Retaguardia.Core.Diagnostics;
+using Retaguardia.Data.Catalog;
 
 namespace Retaguardia.Data.Items
 {
@@ -32,7 +33,7 @@ namespace Retaguardia.Data.Items
     /// Se identifica por clave estable (<see cref="Id"/>, p. ej. "res.scrap"); el índice
     /// numérico solo es válido dentro del catálogo que lo asignó.
     /// </summary>
-    public sealed class ItemDefinition
+    public sealed class ItemDefinition : IDefinition
     {
         public ItemDefinition(string id, string name, string abbreviation, string unit, ItemCategory category,
             StorageClass storageClass, double unitMassKg, double baseCapacity, double initialAmount,
