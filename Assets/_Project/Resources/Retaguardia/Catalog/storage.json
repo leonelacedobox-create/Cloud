@@ -1,0 +1,60 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fac.base.yard",
+      "name": "PATIO DE ACOPIO",
+      "abbr": "PAT",
+      "location": "loc.base",
+      "storage": "Bulk",
+      "measure": "Mass",
+      "capacity": 600,
+      "order": 10,
+      "description": "Explanada cercada para chatarra y lingote. Capacidad compartida en kilogramos."
+    },
+    {
+      "id": "fac.base.tanks",
+      "name": "PARQUE DE TANQUES",
+      "abbr": "TNQ",
+      "location": "loc.base",
+      "storage": "Liquid",
+      "measure": "Volume",
+      "capacity": 600,
+      "order": 20,
+      "description": "Depósitos enterrados de reactivos y combustible. Capacidad compartida en litros."
+    },
+    {
+      "id": "fac.base.magazine",
+      "name": "POLVORÍN",
+      "abbr": "POL",
+      "location": "loc.base",
+      "storage": "Munitions",
+      "measure": "Mass",
+      "capacity": 1200,
+      "order": 30,
+      "description": "Bunker de material sensible: pólvora, explosivo, fulminantes, munición suelta y cajas cerradas."
+    },
+    {
+      "id": "fac.base.store",
+      "name": "PAÑOL DE COMPONENTES",
+      "abbr": "PÑL",
+      "location": "loc.base",
+      "storage": "Crate",
+      "measure": "Mass",
+      "capacity": 800,
+      "order": 40,
+      "description": "Estanterías para vainas, puntas, cuerpos de granada, cajas vacías y repuestos."
+    },
+    {
+      "id": "fac.base.archive",
+      "name": "ARCHIVO DE OPERACIONES",
+      "abbr": "ARC",
+      "location": "loc.base",
+      "storage": "Archive",
+      "measure": "Unlimited",
+      "capacity": 0,
+      "order": 50,
+      "description": "Expedientes de doctrina. Sin límite físico."
+    }
+  ]
+}

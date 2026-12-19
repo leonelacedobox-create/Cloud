@@ -5,6 +5,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data.Items;
+using Retaguardia.Economy.Storage;
 
 namespace Retaguardia.Economy
 {
@@ -24,11 +25,27 @@ namespace Retaguardia.Economy
         public double Net => Inflow - Outflow;
     }
 
+    /// <summary>Qué impide que entre más de un artículo.</summary>
+    public enum RoomLimit
+    {
+        None = 0,
+
+        /// <summary>Capacidad propia del artículo (estanterías, tanques asignados).</summary>
+        Capacity = 1,
+
+        /// <summary>Límite de stock fijado por el mando.</summary>
+        StockLimit = 2,
+
+        /// <summary>Depósito compartido lleno para la prioridad del artículo.</summary>
+        Facility = 3,
+    }
+
     /// <summary>
-    /// Existencias de una ubicación (Base Central, depósito, sector): cantidad y capacidad por
-    /// artículo, contabilidad de flujos (ventana móvil para tasas por segundo) y totales de
-    /// vida (producido, consumido, perdido por desbordamiento). Toda entrada pasa por
-    /// <see cref="SafeNumber"/>: no hay negativos, NaN ni infinitos posibles.
+    /// Existencias de una ubicación (Base Central, depósito, sector): cantidad, capacidad y
+    /// límite de stock por artículo, contabilidad de flujos (ventana móvil para tasas por
+    /// segundo) y totales de vida (producido, consumido, perdido por desbordamiento). Con un
+    /// <see cref="StorageLayout"/> adjunto, el espacio libre respeta además el depósito
+    /// compartido y la prioridad de llenado. Toda entrada pasa por <see cref="SafeNumber"/>.
     /// </summary>
     public sealed class Stockpile : IStateHashContributor
     {
@@ -36,6 +53,7 @@ namespace Retaguardia.Economy
 
         private readonly double[] _amount;
         private readonly double[] _capacity;
+        private readonly double[] _limit;
         private readonly double[] _secondIn;
         private readonly double[] _secondOut;
         private readonly double[] _windowIn;
@@ -54,6 +72,8 @@ namespace Retaguardia.Economy
             int n = catalog.Count;
             _amount = new double[n];
             _capacity = new double[n];
+            _limit = new double[n];
+            for (int i = 0; i < n; i++) _limit[i] = double.PositiveInfinity;
             _secondIn = new double[n];
             _secondOut = new double[n];
             _windowIn = new double[n * RateWindowSeconds];
@@ -74,12 +94,71 @@ namespace Retaguardia.Economy
 
         public double Get(ItemId item) => _amount[item.Index];
 
+        /// <summary>Árbol de depósitos de la ubicación (null = solo capacidad por artículo).</summary>
+        public StorageLayout Layout { get; private set; }
+
+        /// <summary>Capacidad propia del artículo (catálogo × obras), sin límite de stock ni depósito.</summary>
         public double Capacity(ItemId item) => _capacity[item.Index];
 
-        public double Free(ItemId item) => Math.Max(0, _capacity[item.Index] - _amount[item.Index]);
+        /// <summary>Límite de stock fijado por el mando (+∞ si no hay).</summary>
+        public double Limit(ItemId item) => _limit[item.Index];
 
-        /// <summary>Ocupación [0,1] (0 si no hay capacidad).</summary>
-        public double FillRatio(ItemId item) => SafeNumber.Clamp01(SafeNumber.SafeDivide(_amount[item.Index], _capacity[item.Index]));
+        public bool HasLimit(ItemId item) => !double.IsPositiveInfinity(_limit[item.Index]);
+
+        /// <summary>Tope del artículo: mínimo entre su capacidad y su límite de stock.</summary>
+        public double Ceiling(ItemId item) => Math.Min(_capacity[item.Index], _limit[item.Index]);
+
+        /// <summary>Hueco propio del artículo (capacidad y límite), sin contar el depósito compartido.</summary>
+        public double BinFree(ItemId item) => Math.Max(0, Ceiling(item) - _amount[item.Index]);
+
+        /// <summary>Lo que aún puede entrar: hueco propio y, si hay depósitos, hueco que la prioridad deja en el suyo.</summary>
+        public double Free(ItemId item)
+        {
+            double free = BinFree(item);
+            if (Layout != null && free > 0)
+            {
+                free = Math.Min(free, Layout.Room(item));
+            }
+
+            return free;
+        }
+
+        /// <summary>Existencias más lo que aún cabe: el tope real en este momento.</summary>
+        public double EffectiveCapacity(ItemId item) => _amount[item.Index] + Free(item);
+
+        /// <summary>Ocupación [0,1] respecto del tope propio (0 si no hay capacidad).</summary>
+        public double FillRatio(ItemId item) => SafeNumber.Clamp01(SafeNumber.SafeDivide(_amount[item.Index], Ceiling(item)));
+
+        /// <summary>Motivo por el que no cabe más (None si hay hueco).</summary>
+        public RoomLimit NoRoomReason(ItemId item)
+        {
+            if (Free(item) > SafeNumber.Epsilon) return RoomLimit.None;
+            if (_amount[item.Index] + SafeNumber.Epsilon >= _limit[item.Index] && _limit[item.Index] < _capacity[item.Index]) return RoomLimit.StockLimit;
+            if (BinFree(item) <= SafeNumber.Epsilon) return RoomLimit.Capacity;
+            return RoomLimit.Facility;
+        }
+
+        /// <summary>Fija el límite de stock (no destruye existencias: solo frena entradas). +∞ o negativo lo retira.</summary>
+        public void SetLimit(ItemId item, double limit)
+        {
+            double value = double.IsNaN(limit) || limit < 0 || double.IsPositiveInfinity(limit)
+                ? double.PositiveInfinity
+                : SafeNumber.SanitizeNonNegative(limit);
+            if (value == _limit[item.Index]) return;
+            _limit[item.Index] = value;
+            Revision++;
+        }
+
+        public void AttachLayout(StorageLayout layout)
+        {
+            if (layout != null && !ReferenceEquals(layout.Stock, this))
+            {
+                throw new ArgumentException("El árbol de depósitos pertenece a otra ubicación.", nameof(layout));
+            }
+
+            Layout = layout;
+            Revision++;
+        }
 
         public bool Has(ItemId item, double amount) => _amount[item.Index] + SafeNumber.Epsilon >= amount;
 
@@ -99,7 +178,7 @@ namespace Retaguardia.Economy
             }
 
             int i = item.Index;
-            double accepted = Math.Min(amount, Math.Max(0, _capacity[i] - _amount[i]));
+            double accepted = Math.Min(amount, Free(item));
             double wasted = amount - accepted;
             if (accepted > 0)
             {
@@ -213,9 +292,8 @@ namespace Retaguardia.Economy
 
         /// <summary>
         /// Fija la capacidad. Si las existencias la superan, el exceso se pierde (se contabiliza
-        /// como desperdicio): un almacén demolido no conserva su contenido.
+        /// como desperdicio): un almacén demolido no conserva su contenido. Devuelve lo perdido.
         /// </summary>
-        /// <summary>Fija la capacidad; devuelve la cantidad que ya no cabe y se da por perdida.</summary>
         public double SetCapacity(ItemId item, double capacity)
         {
             int i = item.Index;
@@ -254,13 +332,16 @@ namespace Retaguardia.Economy
             var items = new JsonObject();
             for (int i = 0; i < _amount.Length; i++)
             {
-                if (_amount[i] == 0 && _lifetimeIn[i] == 0 && _lifetimeOut[i] == 0 && _lifetimeWasted[i] == 0 && _capacity[i] == 0)
+                bool limited = !double.IsPositiveInfinity(_limit[i]);
+                if (_amount[i] == 0 && _lifetimeIn[i] == 0 && _lifetimeOut[i] == 0 && _lifetimeWasted[i] == 0 && _capacity[i] == 0 && !limited)
                 {
                     continue;
                 }
 
+                // [cantidad, capacidad, entrada, salida, desperdicio, límite (-1 = sin límite)]
                 items.Set(Catalog.KeyOf(new ItemId(i)), new JsonArray()
-                    .Add(_amount[i]).Add(_capacity[i]).Add(_lifetimeIn[i]).Add(_lifetimeOut[i]).Add(_lifetimeWasted[i]));
+                    .Add(_amount[i]).Add(_capacity[i]).Add(_lifetimeIn[i]).Add(_lifetimeOut[i]).Add(_lifetimeWasted[i])
+                    .Add(limited ? _limit[i] : -1));
             }
 
             return new JsonObject().Set("id", LocationId).Set("items", items);
@@ -273,6 +354,7 @@ namespace Retaguardia.Economy
             for (int i = 0; i < _amount.Length; i++)
             {
                 _amount[i] = 0;
+                _limit[i] = double.PositiveInfinity;
                 _lifetimeIn[i] = 0;
                 _lifetimeOut[i] = 0;
                 _lifetimeWasted[i] = 0;
@@ -292,6 +374,7 @@ namespace Retaguardia.Economy
                 _capacity[item.Index] = SafeNumber.SanitizeNonNegative(v[1].AsDouble());
                 _amount[item.Index] = Math.Min(SafeNumber.SanitizeNonNegative(v[0].AsDouble()), _capacity[item.Index]);
                 RestoreLifetime(item, v[2].AsDouble(), v[3].AsDouble(), v[4].AsDouble());
+                if (v.Count >= 6 && v[5].AsDouble() >= 0) _limit[item.Index] = SafeNumber.SanitizeNonNegative(v[5].AsDouble());
             }
 
             Revision++;
@@ -349,7 +432,8 @@ namespace Retaguardia.Economy
             hasher.Add(LocationId);
             for (int i = 0; i < _amount.Length; i++)
             {
-                hasher.Add(_amount[i]).Add(_capacity[i]).Add(_lifetimeIn[i]).Add(_lifetimeOut[i]).Add(_lifetimeWasted[i]);
+                hasher.Add(_amount[i]).Add(_capacity[i]).Add(_lifetimeIn[i]).Add(_lifetimeOut[i]).Add(_lifetimeWasted[i])
+                    .Add(double.IsPositiveInfinity(_limit[i]) ? -1.0 : _limit[i]);
             }
         }
     }

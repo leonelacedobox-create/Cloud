@@ -13,6 +13,8 @@ columna de pestañas, páginas de sección y consola de radio inferior.
 | `TopBarView` | Identificación, indicadores de recursos (valor, tope, ritmo, barra de llenado) y botones PAUSA/X1/X2/X4. |
 | `TabStripView` | MANDO, INDUSTRIA, LOGÍSTICA, FRENTE, DOCTRINA, ARCHIVO; bloqueadas inertes con motivo. |
 | `CommandPageView` | Situación, autorizaciones con avance y obras con orden AUTORIZAR OBRA. |
+| `IndustryPageView` | Puestos manuales por grupo: barra de ciclo interpolada, cola, órdenes ×1/×5/×10 y anulación. |
+| `LogisticsPageView` | Depósitos de Base Central con ocupación compartida y estado; por artículo, existencias/techo real, ritmo, prioridad de llenado (ciclo NORMAL → ALTA → BAJA) y límite de stock en pasos del 10 %. |
 | `ArchivePageView` | Estado del archivo de campaña, último arranque, parte de ausencia y GUARDAR AHORA. |
 | `RadioConsoleView` | Partes coloreados por precedencia, filtros, seguimiento del último parte, aviso de alerta. |
 | `HintLine` | Ayuda contextual en la cabecera de la consola (sustituye al `tooltip`, que no existe en ejecución). |

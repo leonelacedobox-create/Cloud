@@ -53,7 +53,7 @@ Reglas:
 ## 2. Datos de diseño (catálogo JSON)
 
 - Fuente única de verdad: `Assets/_Project/Resources/Retaguardia/Catalog/*.json`
-  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`). Cada documento es
+  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`). Cada documento es
   `{"schema": 1, "entries": [...]}`. No hay listas paralelas en código: la lógica solo
   conoce claves estables (`ItemKeys`, `StatKeys`).
 - `CatalogLoader` construye `GameCatalog` (inmutable) y **acumula todos los errores** de
@@ -67,6 +67,17 @@ Reglas:
 - Recetas (`recipes.json`, 0.0.7): entradas y salidas exactas por ciclo, puesto, duración y
   estadísticas de cadencia/rendimiento. La carga rechaza recetas que crean masa y cajas de
   calibre que no llevan exactamente su dotación de cartuchos.
+- Depósitos (`storage.json`, 0.0.8): árbol ubicación → depósito → artículo. Cada depósito
+  agrupa una clase de almacenamiento con capacidad compartida en kg, L o unidades
+  (`storage.cap.<clase>` la modifica). La carga exige un depósito de Base Central por clase
+  y medida coherente (un parque por volumen solo admite artículos en litros).
+- Almacenes en ejecución (`Economy/Storage`): el hueco real de un artículo es el mínimo de
+  su cubeta, su **límite de stock** y lo que su **prioridad de llenado** le permite en el
+  depósito (BAJA hasta el 80 %, NORMAL hasta el 95 %, ALTA hasta el 100 %). La capacidad
+  del depósito se deriva de `ModifierRegistry.Revision` (nunca se guarda ni entra en la
+  huella: se recalcula tras cargar). `StorageMonitorSystem` (fase Reporting, 1/s) emite
+  avisos con histéresis al 80 % (libera al 75 %) y al 100 % (libera al 97 %) por artículo y
+  por depósito, y publica `StorageThresholdCrossed`.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).
@@ -85,7 +96,8 @@ Reglas:
 - **Modelos de vista en C# puro** (`Scripts/Presentation`): `TopBarModel` (indicadores con
   umbrales 80 %/100 %), `ClockModel`, `RadioConsoleModel` (reconstrucción solo con partes
   nuevos, filtros, alerta pendiente), `TabsModel` (pestañas habilitadas por autorizaciones),
-  `CommandPanelModel`, `ArchiveModel`. Todo texto, umbral y estado visual se decide aquí y se
+  `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `WarehouseModel` (árbol de
+  depósitos con prioridad y límite). Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

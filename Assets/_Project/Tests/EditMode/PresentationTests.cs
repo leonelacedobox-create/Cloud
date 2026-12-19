@@ -290,6 +290,63 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("DETENIDO · FALTA", press.StatusText);
         }
 
+        [Test]
+        public void LogisticsTabShowsFacilityTreePrioritiesAndLimits()
+        {
+            _model.RefreshSlow(_game, null, null);
+            Assert.IsFalse(_model.Tabs.Get(CommandTab.Logistics).Available, "Sin obras de almacenamiento no hay sección.");
+            StringAssert.Contains("ALMACENAMIENTO", _model.Tabs.Get(CommandTab.Logistics).LockedReason);
+
+            ItemId scrap = _eco.Catalog.Require(ItemKeys.Scrap);
+            _eco.Base.SetAmount(scrap, 60);
+            _game.Step(2 * _game.Config.TicksPerSecond);
+            _model.RefreshSlow(_game, null, null);
+            Assert.IsTrue(_model.Tabs.Select(CommandTab.Logistics), "La autorización de obras abre LOGÍSTICA.");
+            _model.RefreshSlow(_game, null, null);
+
+            WarehouseModel w = _model.Warehouses;
+            Assert.AreEqual(5, w.Facilities.Count);
+            FacilityPanel yard = w.Facilities[0];
+            Assert.AreEqual("PATIO DE ACOPIO", yard.Name);
+            Assert.AreEqual("70 / 600 KG (12%)", yard.FillText, "60 kg chatarra + 10 kg latón.");
+            Assert.AreEqual("OPERATIVO", yard.StatusText);
+            StoredItemRow row = yard.Items.Single(r => r.ItemKey == ItemKeys.Scrap);
+            Assert.AreEqual("PRIORIDAD NORMAL", row.PriorityText);
+            Assert.AreEqual("SIN LÍMITE", row.LimitText);
+            Assert.AreEqual(50, row.LimitStep);
+            Assert.IsFalse(w.Facilities.Any(f => f.Items.Any(r => r.ItemKey == "ammo.762")), "Artículos nunca recibidos no se listan.");
+            int structure = w.StructureRevision;
+
+            Assert.AreEqual(Economy.Storage.FillPriority.High, WarehouseModel.NextPriority(row.Priority));
+            Assert.IsNotNull(WarehouseModel.SetPriority(_game, row.ItemKey, WarehouseModel.NextPriority(row.Priority)));
+            double limit = WarehouseModel.SteppedLimit(row, -1);
+            Assert.AreEqual(450, limit, "Sin límite, el primer paso baja un 10% desde la cubeta.");
+            WarehouseModel.SetLimit(_game, row.ItemKey, limit);
+            _game.Step(1);
+            _model.RefreshSlow(_game, null, null);
+            row = yard.Items.Single(r => r.ItemKey == ItemKeys.Scrap);
+            Assert.AreEqual("PRIORIDAD ALTA", row.PriorityText);
+            Assert.AreEqual("LÍMITE 450 KG", row.LimitText);
+            Assert.IsTrue(double.IsPositiveInfinity(WarehouseModel.SteppedLimit(row, +1)), "Subir hasta la cubeta retira el límite.");
+            Assert.AreEqual(structure, w.StructureRevision, "Cambiar valores no reconstruye la vista.");
+
+            _eco.Base.SetAmount(scrap, 450);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(FillState.Full, row.State);
+            Assert.AreEqual("LÍMITE DE STOCK ALCANZADO", row.BlockText);
+            Assert.AreEqual("450", Chip(ItemKeys.Scrap).CapacityText, "La barra superior muestra el techo real (límite).");
+            Assert.AreEqual(FillState.Full, Chip(ItemKeys.Scrap).State);
+
+            WarehouseModel.SetLimit(_game, ItemKeys.Scrap, double.PositiveInfinity);
+            _eco.Base.SetAmount(_eco.Catalog.Require(ItemKeys.Brass), 100);
+            _game.Step(_game.Config.TicksPerSecond);
+            _model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(FillState.Warning, yard.State, "550/600 kg: patio sobre el 80%.");
+            Assert.AreEqual("SOBRE EL 80% · PRIORIDAD BAJA EN ESPERA", yard.StatusText);
+            Assert.AreEqual("500", Chip(ItemKeys.Scrap).CapacityText, "Prioridad alta: el patio aún admite chatarra hasta su cubeta.");
+            StringAssert.Contains("MERMA POR FALTA DE ESPACIO 0 KG", w.SummaryText);
+        }
+
         private void SetPowder(double amount) => _eco.Base.SetAmount(_eco.Catalog.Require(ItemKeys.Powder), amount);
 
         private string Value(string key) => _model.Archive.Rows.Single(r => r.Key == key).Value;

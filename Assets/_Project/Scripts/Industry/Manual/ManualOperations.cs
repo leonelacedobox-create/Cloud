@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
@@ -8,6 +7,7 @@ using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Storage;
 
 namespace Retaguardia.Industry.Manual
 {
@@ -121,9 +121,10 @@ namespace Retaguardia.Industry.Manual
                 return;
             }
 
-            if (!AnyRoom(stock, r.Outputs))
+            if (stock.Free(r.Outputs[0].Item) <= 1e-9)
             {
-                SetBlock(s, context, BlockReason.StorageFull, "ALMACÉN LLENO PARA " + Names(r.Outputs, economy.Catalog));
+                // Sin hueco para la salida principal no se trabaja; los subproductos sí pueden perderse.
+                SetBlock(s, context, BlockReason.StorageFull, NoRoomText(stock, r.Outputs[0].Item));
                 return;
             }
 
@@ -210,30 +211,20 @@ namespace Retaguardia.Industry.Manual
             return new ItemBundle(Scratch);
         }
 
-        /// <summary>
-        /// Un ciclo arranca si al menos una salida tiene hueco: se acepta perder el pico de un
-        /// ciclo, no trabajar contra un almacén completamente lleno.
-        /// </summary>
-        private static bool AnyRoom(Stockpile stock, ItemBundle outputs)
+        /// <summary>Motivo legible de falta de espacio para un artículo.</summary>
+        private static string NoRoomText(Stockpile stock, ItemId item)
         {
-            for (int i = 0; i < outputs.Count; i++)
+            string name = stock.Catalog[item].Name;
+            switch (stock.NoRoomReason(item))
             {
-                if (stock.Free(outputs[i].Item) > 1e-9) return true;
+                case RoomLimit.StockLimit:
+                    return "LÍMITE DE STOCK ALCANZADO EN " + name;
+                case RoomLimit.Facility:
+                    return stock.Layout.FacilityOf(item).Name + " SIN ESPACIO PARA " + name
+                        + " (PRIORIDAD " + stock.Layout.PriorityOf(item).ToLabel() + ")";
+                default:
+                    return "ALMACÉN LLENO PARA " + name;
             }
-
-            return false;
-        }
-
-        private static string Names(ItemBundle bundle, ItemCatalog catalog)
-        {
-            var sb = new StringBuilder();
-            for (int i = 0; i < bundle.Count; i++)
-            {
-                if (i > 0) sb.Append(", ");
-                sb.Append(catalog[bundle[i].Item].Name);
-            }
-
-            return sb.ToString();
         }
     }
 }

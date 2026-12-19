@@ -36,7 +36,7 @@ namespace Retaguardia.Presentation
         {
             new TabInfo { Tab = CommandTab.Command, Label = "MANDO", Hotkey = "F1" },
             new TabInfo { Tab = CommandTab.Industry, Label = "INDUSTRIA", UnlockId = "unl.tab.industry", Hotkey = "F2", LockedReason = "LÍNEAS DE PRODUCCIÓN NO DESPLEGADAS" },
-            new TabInfo { Tab = CommandTab.Logistics, Label = "LOGÍSTICA", UnlockId = "unl.tab.logistics", Hotkey = "F3", LockedReason = "RED DE RUTAS NO ESTABLECIDA" },
+            new TabInfo { Tab = CommandTab.Logistics, Label = "LOGÍSTICA", UnlockId = "unl.tab.logistics", Hotkey = "F3", LockedReason = "SIN OBRAS DE ALMACENAMIENTO AUTORIZADAS" },
             new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F4", LockedReason = "SIN ENLACE CON LOS SECTORES" },
             new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F5", LockedReason = "SIN EXPEDIENTES DE DOCTRINA" },
             new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F6" },

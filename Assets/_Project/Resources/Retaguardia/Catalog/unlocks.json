@@ -32,6 +32,19 @@
       "description": "Ampliación de patios, tanques, polvorín y pañol."
     },
     {
+      "id": "unl.tab.logistics",
+      "name": "SECCIÓN DE ALMACENES",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.storage.works"
+        }
+      ],
+      "order": 11,
+      "message": "SECCIÓN LOGÍSTICA ABIERTA. CONTROL DE DEPÓSITOS, PRIORIDADES DE LLENADO Y LÍMITES DE STOCK DE BASE CENTRAL",
+      "description": "Sección LOGÍSTICA: árbol de depósitos de Base Central. En fases posteriores, rutas y convoyes."
+    },
+    {
       "id": "unl.salvage.crews",
       "name": "CUADRILLAS DE RECUPERACIÓN",
       "kind": "Upgrade",

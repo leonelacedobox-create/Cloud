@@ -147,9 +147,10 @@ namespace Retaguardia.Tests
             _game.Step(10);
             Assert.IsTrue(_unlocks.IsUnlocked("unl.storage.works"));
             Assert.IsTrue(_unlocks.IsUnlocked("unl.salvage.crews"));
-            Assert.AreEqual(2, granted.Count);
+            Assert.AreEqual(3, granted.Count, "Obras, cuadrillas y, encadenada a las obras, la sección LOGÍSTICA.");
+            Assert.IsTrue(_unlocks.IsUnlocked("unl.tab.logistics"));
             Assert.IsTrue(_game.Log.FindLatestContaining("AUTORIZACIÓN CONCEDIDA: CUADRILLAS DE RECUPERACIÓN").IsValid);
-            Assert.AreEqual(2, _game.Context.Counters.Get("prog.unlocks"));
+            Assert.AreEqual(3, _game.Context.Counters.Get("prog.unlocks"));
             Assert.IsTrue(_game.Context.Services.Get<UpgradeState>().IsOffered(_game.Context.Services.Get<UpgradeState>().Definitions.Require("upg.yard.bulk")));
         }
 
@@ -172,7 +173,7 @@ namespace Retaguardia.Tests
             GameManager loaded = service.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config()).Game;
             UnlockState restored = loaded.Context.Services.Get<UnlockState>();
             Assert.IsTrue(restored.IsUnlocked("unl.storage.works"));
-            Assert.AreEqual(2, loaded.Context.Counters.Get("prog.unlocks"));
+            Assert.AreEqual(3, loaded.Context.Counters.Get("prog.unlocks"));
             Assert.AreEqual(_game.ComputeStateHash(), loaded.ComputeStateHash());
         }
 

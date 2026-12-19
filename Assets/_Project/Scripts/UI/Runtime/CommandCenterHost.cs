@@ -38,6 +38,7 @@ namespace Retaguardia.UI
         private CommandPageView _commandPage;
         private ArchivePageView _archivePage;
         private IndustryPageView _industryPage;
+        private LogisticsPageView _logisticsPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -143,6 +144,7 @@ namespace Retaguardia.UI
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase);
             _archivePage = new ArchivePageView(_model.Archive, SaveNow);
             _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual);
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -240,6 +242,9 @@ namespace Retaguardia.UI
                 case CommandTab.Industry:
                     _pageHost.Add(_industryPage.Root);
                     break;
+                case CommandTab.Logistics:
+                    _pageHost.Add(_logisticsPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -259,6 +264,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Industry:
                     _industryPage.Refresh();
+                    break;
+                case CommandTab.Logistics:
+                    _logisticsPage.Refresh();
                     break;
             }
         }
@@ -283,6 +291,24 @@ namespace Retaguardia.UI
         private void CancelManual(string recipeId)
         {
             IndustryPanelModel.Cancel(Game, recipeId);
+            _nextSlow = 0f;
+        }
+
+        private void CyclePriority(StoredItemRow row)
+        {
+            WarehouseModel.SetPriority(Game, row.ItemKey, WarehouseModel.NextPriority(row.Priority));
+            _nextSlow = 0f;
+        }
+
+        private void StepLimit(StoredItemRow row, int direction)
+        {
+            WarehouseModel.SetLimit(Game, row.ItemKey, WarehouseModel.SteppedLimit(row, direction));
+            _nextSlow = 0f;
+        }
+
+        private void ClearLimit(StoredItemRow row)
+        {
+            WarehouseModel.SetLimit(Game, row.ItemKey, double.PositiveInfinity);
             _nextSlow = 0f;
         }
 

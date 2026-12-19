@@ -26,6 +26,8 @@ namespace Retaguardia.Presentation
 
         public IndustryPanelModel Industry { get; } = new IndustryPanelModel();
 
+        public WarehouseModel Warehouses { get; } = new WarehouseModel();
+
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
         public void RefreshFast(GameManager game)
         {
@@ -49,6 +51,9 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);
+                    break;
+                case CommandTab.Logistics:
+                    Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);

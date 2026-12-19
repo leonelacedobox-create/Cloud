@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Presentation;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>
+    /// Pestaña LOGÍSTICA (0.0.8): árbol de depósitos de Base Central. Cada depósito muestra su
+    /// ocupación compartida y sus artículos con prioridad de llenado (ciclo NORMAL → ALTA → BAJA)
+    /// y límite de stock ajustable en pasos del 10 % de la cubeta.
+    /// </summary>
+    internal sealed class LogisticsPageView
+    {
+        private readonly WarehouseModel _model;
+        private readonly HintLine _hints;
+        private readonly Action<StoredItemRow> _cyclePriority;
+        private readonly Action<StoredItemRow, int> _stepLimit;
+        private readonly Action<StoredItemRow> _clearLimit;
+        private readonly Label _summary;
+        private readonly ScrollView _scroll;
+        private readonly List<FacilityBlock> _blocks = new List<FacilityBlock>();
+        private int _structure = -1;
+
+        public LogisticsPageView(
+            WarehouseModel model,
+            HintLine hints,
+            Action<StoredItemRow> cyclePriority,
+            Action<StoredItemRow, int> stepLimit,
+            Action<StoredItemRow> clearLimit)
+        {
+            _model = model;
+            _hints = hints;
+            _cyclePriority = cyclePriority;
+            _stepLimit = stepLimit;
+            _clearLimit = clearLimit;
+            Root = Ui.Box("logistics");
+            _summary = Ui.Text(string.Empty, "industry__summary");
+            Root.Add(_summary);
+            _scroll = Ui.Scroll("list");
+            Root.Add(_scroll);
+        }
+
+        public VisualElement Root { get; }
+
+        public void Refresh()
+        {
+            Ui.SetText(_summary, _model.SummaryText);
+            if (_structure != _model.StructureRevision) Rebuild();
+            IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
+            for (int i = 0; i < _blocks.Count && i < facilities.Count; i++) _blocks[i].Bind(facilities[i]);
+        }
+
+        private void Rebuild()
+        {
+            _structure = _model.StructureRevision;
+            _scroll.Clear();
+            _blocks.Clear();
+            IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
+            for (int f = 0; f < facilities.Count; f++)
+            {
+                int facilityIndex = f;
+                var block = new FacilityBlock(facilities[f], _hints, () => Facility(facilityIndex), _cyclePriority, _stepLimit, _clearLimit);
+                _blocks.Add(block);
+                _scroll.Add(block.Root);
+            }
+        }
+
+        private FacilityPanel Facility(int index) => index < _model.Facilities.Count ? _model.Facilities[index] : null;
+
+        private static void SetFillState(VisualElement e, FillState state)
+        {
+            Ui.Toggle(e, "fill--warning", state == FillState.Warning);
+            Ui.Toggle(e, "fill--full", state == FillState.Full);
+            Ui.Toggle(e, "fill--empty", state == FillState.Empty);
+        }
+
+        private sealed class FacilityBlock
+        {
+            private readonly Label _fillText;
+            private readonly Label _status;
+            private readonly VisualElement _fill;
+            private readonly List<ItemLine> _lines = new List<ItemLine>();
+
+            public FacilityBlock(
+                FacilityPanel panel,
+                HintLine hints,
+                Func<FacilityPanel> current,
+                Action<StoredItemRow> cyclePriority,
+                Action<StoredItemRow, int> stepLimit,
+                Action<StoredItemRow> clearLimit)
+            {
+                VisualElement body;
+                Root = Ui.Panel(panel.Name + " (" + panel.Abbreviation + ")", out body, "facility");
+                hints.Attach(Root, () =>
+                {
+                    FacilityPanel p = current();
+                    return p != null ? p.Name + ": " + p.Description : string.Empty;
+                });
+                VisualElement head = Ui.Box("facility__head");
+                _fillText = Ui.Text(string.Empty, "facility__fill-text");
+                _status = Ui.Text(string.Empty, "facility__status");
+                head.Add(_fillText);
+                head.Add(_status);
+                body.Add(head);
+                VisualElement bar = Ui.Box("facility__bar");
+                bar.style.display = panel.Unlimited ? DisplayStyle.None : DisplayStyle.Flex;
+                _fill = Ui.Box("facility__barfill");
+                bar.Add(_fill);
+                body.Add(bar);
+                for (int i = 0; i < panel.Items.Count; i++)
+                {
+                    int itemIndex = i;
+                    Func<StoredItemRow> row = () =>
+                    {
+                        FacilityPanel p = current();
+                        return p != null && itemIndex < p.Items.Count ? p.Items[itemIndex] : null;
+                    };
+                    var line = new ItemLine(row, cyclePriority, stepLimit, clearLimit);
+                    hints.Attach(line.Root, () =>
+                    {
+                        StoredItemRow r = row();
+                        return r != null ? r.Name + ": " + r.Description : string.Empty;
+                    });
+                    _lines.Add(line);
+                    body.Add(line.Root);
+                }
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(FacilityPanel panel)
+            {
+                Ui.SetText(_fillText, panel.FillText);
+                Ui.SetText(_status, panel.StatusText);
+                Ui.SetWidthPercent(_fill, panel.Fill);
+                SetFillState(Root, panel.State);
+                for (int i = 0; i < _lines.Count && i < panel.Items.Count; i++) _lines[i].Bind(panel.Items[i]);
+            }
+        }
+
+        private sealed class ItemLine
+        {
+            private readonly Label _name;
+            private readonly Label _amount;
+            private readonly Label _rate;
+            private readonly Label _block;
+            private readonly VisualElement _fill;
+            private readonly Button _priority;
+            private readonly Label _limit;
+            private readonly Button _clear;
+
+            public ItemLine(
+                Func<StoredItemRow> row,
+                Action<StoredItemRow> cyclePriority,
+                Action<StoredItemRow, int> stepLimit,
+                Action<StoredItemRow> clearLimit)
+            {
+                Root = Ui.Box("stored");
+                VisualElement left = Ui.Box("stored__main");
+                VisualElement line = Ui.Box("stored__line");
+                _name = Ui.Text(string.Empty, "stored__name");
+                _amount = Ui.Text(string.Empty, "stored__amount");
+                _rate = Ui.Text(string.Empty, "stored__rate");
+                line.Add(_name);
+                line.Add(_amount);
+                line.Add(_rate);
+                left.Add(line);
+                VisualElement bar = Ui.Box("stored__bar");
+                _fill = Ui.Box("stored__barfill");
+                bar.Add(_fill);
+                left.Add(bar);
+                _block = Ui.Text(string.Empty, "stored__block");
+                left.Add(_block);
+                Root.Add(left);
+
+                VisualElement controls = Ui.Box("actions", "stored__controls");
+                _priority = Ui.Command(string.Empty, () => Invoke(row, cyclePriority), "stored__priority");
+                _priority.style.marginLeft = 0;
+                controls.Add(_priority);
+                controls.Add(Ui.Command("−", () =>
+                {
+                    StoredItemRow r = row();
+                    if (r != null) stepLimit(r, -1);
+                }, "stored__step"));
+                _limit = Ui.Text(string.Empty, "stored__limit");
+                controls.Add(_limit);
+                controls.Add(Ui.Command("+", () =>
+                {
+                    StoredItemRow r = row();
+                    if (r != null) stepLimit(r, +1);
+                }, "stored__step"));
+                _clear = Ui.Command("SIN LÍMITE", () => Invoke(row, clearLimit));
+                controls.Add(_clear);
+                Root.Add(controls);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(StoredItemRow row)
+            {
+                Ui.SetText(_name, row.Name);
+                Ui.SetText(_amount, row.AmountText + " / " + row.CeilingText + " " + row.Unit);
+                Ui.SetText(_rate, row.RateText);
+                Ui.Toggle(_rate, "rate--up", row.RateSign > 0);
+                Ui.Toggle(_rate, "rate--down", row.RateSign < 0);
+                Ui.SetText(_block, row.BlockText);
+                _block.style.display = string.IsNullOrEmpty(row.BlockText) ? DisplayStyle.None : DisplayStyle.Flex;
+                Ui.SetWidthPercent(_fill, row.Fill);
+                SetFillState(Root, row.State);
+                _priority.text = row.PriorityText;
+                Ui.Toggle(_priority, "stored__priority--high", row.Priority == Economy.Storage.FillPriority.High);
+                Ui.Toggle(_priority, "stored__priority--low", row.Priority == Economy.Storage.FillPriority.Low);
+                Ui.SetText(_limit, row.LimitText);
+                _clear.SetEnabled(row.HasLimit);
+            }
+
+            private static void Invoke(Func<StoredItemRow> row, Action<StoredItemRow> action)
+            {
+                StoredItemRow r = row();
+                if (r != null) action(r);
+            }
+        }
+    }
+}

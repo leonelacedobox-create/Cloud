@@ -4,7 +4,7 @@ Juego incremental táctico de logística militar y suministros en una guerra con
 apocalipsis zombie. El jugador dirige la retaguardia: fabrica munición, la paletiza,
 la mueve en convoyes y sostiene los sectores del frente.
 
-**Versión actual:** `0.0.7`. Qué incluye cada versión: [CHANGELOG.md](CHANGELOG.md);
+**Versión actual:** `0.0.8`. Qué incluye cada versión: [CHANGELOG.md](CHANGELOG.md);
 diseño técnico: [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md).
 
 ## Requisitos
@@ -47,7 +47,7 @@ Assets/_Project/
   Scripts/
     Core/          Núcleo C# puro: GameManager, reloj, ciclos, radio, determinismo, JSON, modificadores
     Data/          Definiciones de datos y cargador/validador del catálogo JSON
-    Economy/       Existencias por ubicación, flujos, capacidades
+    Economy/       Existencias por ubicación, flujos, capacidades; depósitos, prioridades y límites (Storage/)
     Progression/   Mejoras y autorizaciones (y en fases posteriores investigación, doctrina, repliegue)
     Industry/      Puestos manuales (0.0.7) y, en la fase 2, líneas automáticas
     SaveSystem/    Archivo de campaña, autoguardado, migraciones, progreso fuera de línea

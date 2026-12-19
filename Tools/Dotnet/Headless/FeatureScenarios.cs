@@ -26,6 +26,7 @@ namespace Retaguardia.Headless
             EventsAndUnlocks(report, seed);
             CommandCenter(report, seed);
             ManualProduction(report, seed);
+            Storage(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);
@@ -137,8 +138,9 @@ namespace Retaguardia.Headless
                 game.Context.Events.TotalPublished, phases.Count, game.Context.Counters.Get("cal.nights")));
             UnlockState state = game.Context.Services.Get<UnlockState>();
             report.Check("Eventos: 4 cambios de fase por jornada al búfer de presentación", phases.Count == 4);
-            report.Check("Autorizaciones: guardia nocturna, obras y cuadrillas concedidas por condiciones",
-                state.IsUnlocked("unl.night.watch") && state.IsUnlocked("unl.storage.works") && state.IsUnlocked("unl.salvage.crews") && granted.Count == 3);
+            report.Check("Autorizaciones: guardia nocturna, obras (con la sección LOGÍSTICA encadenada) y cuadrillas",
+                state.IsUnlocked("unl.night.watch") && state.IsUnlocked("unl.storage.works") && state.IsUnlocked("unl.tab.logistics")
+                && state.IsUnlocked("unl.salvage.crews") && granted.Count == 4);
             game.Shutdown();
         }
     }

@@ -79,10 +79,10 @@ namespace Retaguardia.Presentation
                 ResourceChip chip = _chips[i];
                 ItemDefinition def = economy.Catalog[item];
                 double amount = stock.Get(item);
-                double capacity = stock.Capacity(item);
+                double capacity = stock.EffectiveCapacity(item);
                 double rate = stock.Rate(item).Net;
                 chip.Amount = amount;
-                chip.Unbounded = capacity >= UnboundedCapacity;
+                chip.Unbounded = stock.Capacity(item) >= UnboundedCapacity;
                 chip.Fill = chip.Unbounded || capacity <= 0 ? 0 : SafeNumber.Clamp01(amount / capacity);
                 chip.AmountText = NumberFormatter.Format(amount, Notation);
                 chip.CapacityText = chip.Unbounded ? "—" : NumberFormatter.Format(capacity, Notation);

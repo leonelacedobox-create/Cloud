@@ -1,5 +1,36 @@
 # Registro de cambios
 
+## 0.0.8: Almacenes y contenedores
+
+- **Árbol de depósitos en el catálogo** (`storage.json`, `FacilityDefinition`): Base Central
+  dispone de PATIO DE ACOPIO (600 kg a granel), PARQUE DE TANQUES (600 L), POLVORÍN
+  (1200 kg), PAÑOL DE COMPONENTES (800 kg) y ARCHIVO DE OPERACIONES (sin tope). Cada
+  depósito tiene capacidad **compartida** entre sus artículos, medida en kg, L o unidades.
+  Validación al cargar: un depósito por clase y ubicación, medida coherente con el artículo
+  y cobertura de todas las clases en Base Central.
+- **Hueco real por artículo** = mínimo de su cubeta, su **límite de stock** y lo que su
+  **prioridad de llenado** permite en el depósito: BAJA hasta el 80 %, NORMAL hasta el 95 %,
+  ALTA hasta el 100 % (las cajas de suministro cerradas nacen en ALTA). Todas las entradas
+  (producción, asignaciones, transferencias) respetan esa regla; lo que no cabe se
+  contabiliza como merma.
+- **Límites de stock** (`SetStockLimitCommand`): detienen entradas sin destruir existencias.
+  **Prioridades** (`SetFillPriorityCommand`). Ambos se guardan y entran en la huella.
+- **Vigilancia de almacenes** (`StorageMonitorSystem`, 1/s): avisos de radio al 80 % (rutina)
+  y al 100 % (prioritario) por artículo y por depósito, con histéresis (75 %/97 %) para no
+  repetir partes; evento `StorageThresholdCrossed`. Las obras de ampliación amplían cubetas
+  y depósito a la vez.
+- Producción manual: un puesto se detiene si su salida principal no tiene hueco e indica la
+  causa exacta (ALMACÉN LLENO, LÍMITE DE STOCK ALCANZADO, depósito sin espacio para su
+  prioridad); los subproductos que no caben se pierden.
+- **Pestaña LOGÍSTICA › ALMACENES** (autorizada junto con las obras de almacenamiento):
+  depósitos con barra de ocupación verde/ámbar/rojo y estado; por artículo, existencias
+  frente a techo real, ritmo, prioridad (ciclo NORMAL → ALTA → BAJA) y límite en pasos del
+  10 % de la cubeta, con motivo de bloqueo. La barra superior muestra ya el techo real.
+- Verificación: 206 pruebas; simulación sin cabeza 38/38 (recuperación continua: aviso de
+  chatarra al 80 % en el minuto 270, patio en aviso en el 318, puesto detenido al 100 % en el
+  348; límite, prioridad baja, ampliación del patio a 750 kg y huella idéntica tras guardar;
+  refresco de LOGÍSTICA ≈13 µs).
+
 ## 0.0.7: Producción manual
 
 - **Recetas en el catálogo** (`recipes.json`, `RecipeDefinition`): entradas y salidas

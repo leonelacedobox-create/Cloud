@@ -19,8 +19,9 @@ namespace Retaguardia.Data.Catalog
         public const string Upgrades = "upgrades";
         public const string Unlocks = "unlocks";
         public const string Recipes = "recipes";
+        public const string Storage = "storage";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage };
     }
 
     /// <summary>
@@ -58,10 +59,12 @@ namespace Retaguardia.Data.Catalog
             var upgrades = reader.ParseAll(CatalogDocuments.Upgrades, true, o => ParseUpgrade(reader, o));
             var unlocks = reader.ParseAll(CatalogDocuments.Unlocks, true, o => ParseUnlock(reader, o));
             var recipes = reader.ParseAll(CatalogDocuments.Recipes, true, o => ParseRecipe(reader, o));
+            var facilities = reader.ParseAll(CatalogDocuments.Storage, true, ParseFacility);
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
             ValidateRecipes(reader, itemCatalog, calibers, unlocks, recipes);
+            ValidateFacilities(reader, itemCatalog, facilities);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -70,6 +73,7 @@ namespace Retaguardia.Data.Catalog
             upgrades.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             unlocks.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             recipes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            facilities.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -79,6 +83,7 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<UpgradeDefinition>(upgrades, "Mejora"),
                 new DefinitionTable<UnlockDefinition>(unlocks, "Autorización"),
                 new DefinitionTable<RecipeDefinition>(recipes, "Receta"),
+                new DefinitionTable<FacilityDefinition>(facilities, "Depósito"),
                 source.Description);
         }
 
@@ -205,6 +210,61 @@ namespace Retaguardia.Data.Catalog
             if (def.BaseCost.IsEmpty) throw new JsonException(o.Path + ".cost: una mejora debe tener coste.");
             if (def.EffectsPerLevel.Count == 0) throw new JsonException(o.Path + ".effects: una mejora debe tener efectos.");
             return def;
+        }
+
+        private static FacilityDefinition ParseFacility(JsonObject o)
+        {
+            var def = new FacilityDefinition
+            {
+                Id = CatalogReader.Id(o, "fac."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                LocationId = o.GetString("location"),
+                StorageClass = o.GetEnum<StorageClass>("storage"),
+                Measure = o.GetEnum<StorageMeasure>("measure"),
+                BaseCapacity = CatalogReader.Number(o, "capacity", 0, SafeNumber.MaxAmount),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (def.Measure != StorageMeasure.Unlimited && def.BaseCapacity <= 0)
+            {
+                throw new JsonException(o.Path + ".capacity: un depósito con límite necesita capacidad positiva.");
+            }
+
+            return def;
+        }
+
+        /// <summary>
+        /// Árbol de almacenamiento: cada clase usada por artículos tiene exactamente un depósito
+        /// en Base Central; un depósito por volumen solo admite artículos medidos en litros.
+        /// </summary>
+        private static void ValidateFacilities(CatalogReader r, ItemCatalog items, List<FacilityDefinition> facilities)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (FacilityDefinition f in facilities)
+            {
+                string key = f.LocationId + "/" + f.StorageClass;
+                if (!seen.Add(key)) r.Error("storage.json [" + f.Id + "]: segunda instalación de clase " + f.StorageClass + " en " + f.LocationId + ".");
+                for (int i = 0; i < items.Count; i++)
+                {
+                    ItemDefinition item = items[i];
+                    if (item.StorageClass != f.StorageClass) continue;
+                    if (f.Measure == StorageMeasure.Volume && !string.Equals(item.Unit, "L", StringComparison.OrdinalIgnoreCase))
+                    {
+                        r.Error("storage.json [" + f.Id + "]: depósito por volumen con artículo '" + item.Id + "' medido en '" + item.Unit + "'.");
+                    }
+                }
+            }
+
+            for (int i = 0; i < items.Count; i++)
+            {
+                string key = "loc.base/" + items[i].StorageClass;
+                if (!seen.Contains(key))
+                {
+                    r.Error("storage.json: ningún depósito de Base Central admite la clase " + items[i].StorageClass + " ('" + items[i].Id + "').");
+                    seen.Add(key);
+                }
+            }
         }
 
         private static RecipeDefinition ParseRecipe(CatalogReader r, JsonObject o)

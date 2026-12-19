@@ -24,6 +24,7 @@ namespace Retaguardia.Data
             DefinitionTable<UpgradeDefinition> upgrades = null,
             DefinitionTable<UnlockDefinition> unlocks = null,
             DefinitionTable<RecipeDefinition> recipes = null,
+            DefinitionTable<FacilityDefinition> facilities = null,
             string origin = null)
         {
             Items = Guard.NotNull(items, nameof(items));
@@ -33,6 +34,7 @@ namespace Retaguardia.Data
             Upgrades = upgrades ?? DefinitionTable<UpgradeDefinition>.Empty("Mejora");
             Unlocks = unlocks ?? DefinitionTable<UnlockDefinition>.Empty("Autorización");
             Recipes = recipes ?? DefinitionTable<RecipeDefinition>.Empty("Receta");
+            Facilities = facilities ?? DefinitionTable<FacilityDefinition>.Empty("Depósito");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -54,6 +56,9 @@ namespace Retaguardia.Data
         public DefinitionTable<UnlockDefinition> Unlocks { get; }
 
         public DefinitionTable<RecipeDefinition> Recipes { get; }
+
+        /// <summary>Depósitos por ubicación (árbol ubicación → depósito → artículo).</summary>
+        public DefinitionTable<FacilityDefinition> Facilities { get; }
 
         /// <summary>Procedencia del catálogo (directorio, Resources o memoria).</summary>
         public string Origin { get; }
@@ -90,7 +95,8 @@ namespace Retaguardia.Data
                 .Append(Sectors.Count).Append(" SECTORES, ")
                 .Append(Upgrades.Count).Append(" MEJORAS, ")
                 .Append(Unlocks.Count).Append(" AUTORIZACIONES, ")
-                .Append(Recipes.Count).Append(" RECETAS");
+                .Append(Recipes.Count).Append(" RECETAS, ")
+                .Append(Facilities.Count).Append(" DEPÓSITOS");
             return sb.ToString();
         }
     }

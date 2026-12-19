@@ -2,6 +2,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
+using Retaguardia.Economy.Storage;
 
 namespace Retaguardia.Economy
 {
@@ -26,8 +27,10 @@ namespace Retaguardia.Economy
                 game.Context.Services.Register(_catalog);
             }
 
-            game.Context.Services.Register(new EconomyState(_catalog.Items));
+            EconomyState economy = game.Context.Services.Register(new EconomyState(_catalog.Items));
+            game.Context.Services.Register(new StorageState(economy, _catalog.Facilities, game.Context.Modifiers));
             game.RegisterSystem(new EconomySystem());
+            game.RegisterSystem(new StorageMonitorSystem());
         }
     }
 }

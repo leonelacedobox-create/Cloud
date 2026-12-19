@@ -141,15 +141,16 @@ namespace Retaguardia.Tests
         public void StorageFullBlocksWithoutConsuming()
         {
             SetAmount(ItemKeys.Scrap, 500);
-            SetAmount(ItemKeys.Brass, 200);
+            SetAmount(ItemKeys.Brass, 50);
             Order(Scrap, 1);
             ManualStation s = Station(Scrap);
             Assert.AreEqual(BlockReason.StorageFull, s.Block);
             StringAssert.Contains("ALMACÉN LLENO", s.BlockDetail);
-            SetAmount(ItemKeys.Brass, 100);
+            SetAmount(ItemKeys.Scrap, 495);
             Seconds(6.1);
-            Assert.AreEqual(1, s.CyclesCompleted, "Con hueco en una salida arranca; el exceso de chatarra se pierde.");
-            Assert.AreEqual(8, _game.Context.Counters.Get(ProductionCounters.Wasted), 1e-9);
+            Assert.AreEqual(1, s.CyclesCompleted, "Con hueco en la salida principal arranca; lo que no cabe se pierde.");
+            Assert.AreEqual(3, _game.Context.Counters.Get(ProductionCounters.Wasted), 1e-9, "Entran 5 kg de chatarra; se pierden 3.");
+            Assert.AreEqual(50.25, Amount(ItemKeys.Brass), 1e-9, "Las vainas sí tienen hueco.");
         }
 
         [Test]

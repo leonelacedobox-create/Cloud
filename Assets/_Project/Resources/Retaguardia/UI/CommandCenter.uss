@@ -599,3 +599,165 @@
     background-color: var(--c-panel-3);
     border-color: var(--c-green);
 }
+
+/* Logística: árbol de depósitos */
+
+.logistics {
+    flex-grow: 1;
+}
+
+.facility {
+    margin-bottom: 10px;
+}
+
+.facility__head {
+    flex-direction: row;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.facility__fill-text {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.facility__status {
+    font-size: 11px;
+    color: var(--c-green);
+}
+
+.facility__bar {
+    height: 10px;
+    margin-bottom: 8px;
+    background-color: var(--c-bg);
+    border-width: 1px;
+    border-color: var(--c-line);
+}
+
+.facility__barfill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.facility.fill--warning .facility__barfill {
+    background-color: var(--c-amber);
+}
+
+.facility.fill--warning .facility__status {
+    color: var(--c-amber);
+}
+
+.facility.fill--full .facility__barfill {
+    background-color: var(--c-red);
+}
+
+.facility.fill--full .facility__status {
+    color: var(--c-red);
+}
+
+.stored {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 6px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.stored__main {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 10px;
+}
+
+.stored__line {
+    flex-direction: row;
+}
+
+.stored__name {
+    width: 260px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.stored__amount {
+    flex-grow: 1;
+}
+
+.stored__rate {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.stored__rate.rate--up {
+    color: var(--c-green);
+}
+
+.stored__rate.rate--down {
+    color: var(--c-amber);
+}
+
+.stored__bar {
+    height: 3px;
+    margin-top: 3px;
+    background-color: var(--c-bg);
+}
+
+.stored__barfill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.stored.fill--warning {
+    border-color: var(--c-amber);
+}
+
+.stored.fill--warning .stored__barfill {
+    background-color: var(--c-amber);
+}
+
+.stored.fill--full {
+    border-color: var(--c-red);
+}
+
+.stored.fill--full .stored__barfill {
+    background-color: var(--c-red);
+}
+
+.stored.fill--empty .stored__name {
+    color: var(--c-dim);
+}
+
+.stored__block {
+    font-size: 11px;
+    color: var(--c-red);
+}
+
+.stored__controls {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    margin-top: 0;
+}
+
+.stored__priority {
+    width: 150px;
+}
+
+.stored__priority--high {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+.stored__priority--low {
+    color: var(--c-dim);
+}
+
+.stored__step {
+    width: 28px;
+}
+
+.stored__limit {
+    width: 150px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
