@@ -1,0 +1,1347 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry.Lines;
+using Retaguardia.Industry.Manual;
+using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Recycling;
+using Retaguardia.Industry.Telemetry;
+using Retaguardia.Logistics.Dock;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Semáforo del plano de fábrica.</summary>
+    public enum FlowState
+    {
+        /// <summary>En espera, parada por orden o sin flujo: gris.</summary>
+        Idle = 0,
+
+        /// <summary>En servicio: verde.</summary>
+        Normal = 1,
+
+        /// <summary>Con aviso o limitante: ámbar.</summary>
+        Warning = 2,
+
+        /// <summary>Detenida o material que la detiene: rojo.</summary>
+        Critical = 3,
+    }
+
+    public enum FlowNodeKind
+    {
+        Line = 0,
+        Manual = 1,
+        Dock = 2,
+        Remittance = 3,
+    }
+
+    /// <summary>Unidad de producción del plano: línea, puesto manual en uso, muelle o remesas del frente.</summary>
+    public sealed class FlowNode
+    {
+        internal readonly List<ItemId> Inputs = new List<ItemId>();
+        internal readonly List<ItemId> Outputs = new List<ItemId>();
+        internal ItemId Primary;
+        internal int Slot = -1;
+        internal RecipeDefinition Recipe;
+        internal bool Starved;
+        internal bool Blocked;
+        internal string BlockText;
+        internal string BaseStatus;
+        internal LineStatus TextStatus = (LineStatus)(-1);
+        internal int TextMachines = -1;
+        internal int TextActive = -1;
+        internal double TextNominal = -1;
+        internal int TextLoad = -2;
+        internal int TextWear = -1;
+        internal int TextMissing = -1;
+
+        /// <summary>Clave de la línea, id de la receta del puesto, "dock" o "remesas".</summary>
+        public string Id { get; internal set; }
+
+        public FlowNodeKind Kind { get; internal set; }
+
+        /// <summary>"PRS-1", "MAN", "MUE", "FRENTE".</summary>
+        public string Code { get; internal set; }
+
+        /// <summary>Lo que produce: "9MM", "CAJAS 7.62", "PALÉS", "VAINAS SERVIDAS".</summary>
+        public string Title { get; internal set; }
+
+        /// <summary>"EN MARCHA", "SIN MATERIAL · LAT", "A PLENA CARGA · LIMITANTE".</summary>
+        public string StatusText { get; internal set; } = string.Empty;
+
+        /// <summary>"3/6 MÁQ. · 1.2K/H · CARGA 87%".</summary>
+        public string MetricText { get; internal set; } = string.Empty;
+
+        public FlowState State { get; internal set; }
+
+        /// <summary>Carga de la última hora (líneas) o avance (puestos, muelle) para la barra.</summary>
+        public double Load { get; internal set; }
+
+        /// <summary>A plena carga con consumidores sin material: el cuello de botella del flujo.</summary>
+        public bool Limiting { get; internal set; }
+
+        /// <summary>Dentro de la cadena elegida (o sin filtro).</summary>
+        public bool Highlighted { get; internal set; } = true;
+
+        public bool Selected { get; internal set; }
+
+        public int Column { get; internal set; }
+
+        public int Row { get; internal set; }
+    }
+
+    /// <summary>Flujo de un material de un productor a un consumidor del plano.</summary>
+    public sealed class FlowEdge
+    {
+        internal ItemId Item;
+
+        public int From { get; internal set; }
+
+        public int To { get; internal set; }
+
+        public string ItemKey { get; internal set; }
+
+        public string Abbreviation { get; internal set; }
+
+        public FlowState State { get; internal set; }
+
+        public bool Highlighted { get; internal set; } = true;
+
+        /// <summary>Retorno hacia un escalón anterior o igual (reciclado, chatarra).</summary>
+        public bool Backward { get; internal set; }
+
+        /// <summary>Posición de salida entre las aristas que salen del productor (0..FromSlots−1).</summary>
+        public int FromSlot { get; internal set; }
+
+        public int FromSlots { get; internal set; }
+
+        public int ToSlot { get; internal set; }
+
+        public int ToSlots { get; internal set; }
+    }
+
+    /// <summary>Fila del balance de materiales del plano.</summary>
+    public sealed class FlowMaterialRow
+    {
+        internal ItemId Item;
+        internal int Starving;
+        internal int Blocking;
+        internal int Stamp;
+        internal int TextReason = -1;
+        internal double TextStock = double.NaN;
+        internal double TextIn;
+        internal double TextOut;
+        internal double TextRoom;
+
+        public string ItemKey { get; internal set; }
+
+        public string Abbreviation { get; internal set; }
+
+        public string Name { get; internal set; }
+
+        /// <summary>"340 / 500".</summary>
+        public string StockText { get; internal set; }
+
+        /// <summary>"+120/H".</summary>
+        public string InText { get; internal set; }
+
+        /// <summary>"−95/H".</summary>
+        public string OutText { get; internal set; }
+
+        /// <summary>"COBERTURA 2.4 H", "BALANCE POSITIVO", "SIN CONSUMO".</summary>
+        public string CoverageText { get; internal set; }
+
+        /// <summary>"FALTA EN 2 PUESTOS", "SIN HUECO EN POLVORÍN", "COBERTURA BAJA", vacío.</summary>
+        public string ReasonText { get; internal set; }
+
+        public FlowState State { get; internal set; }
+
+        public bool Highlighted { get; internal set; } = true;
+
+        public double InPerHour { get; internal set; }
+
+        public double OutPerHour { get; internal set; }
+
+        public double Stock { get; internal set; }
+    }
+
+    /// <summary>Renglón de la ficha de inspección con su semáforo.</summary>
+    public sealed class FlowInspectRow
+    {
+        public string Text { get; internal set; }
+
+        public FlowState State { get; internal set; }
+    }
+
+    /// <summary>Filtro de cadena: la caja final cuya cadena aguas arriba se resalta.</summary>
+    public sealed class FlowChainOption
+    {
+        /// <summary>null: todas las cadenas.</summary>
+        public string ItemKey { get; internal set; }
+
+        public string Label { get; internal set; }
+
+        public bool Selected { get; internal set; }
+    }
+
+    /// <summary>
+    /// PLANO DE FÁBRICA (0.0.20): grafo de las unidades de producción de Base Central por
+    /// escalón de la cadena, con el material que pasa de unas a otras. Cada nodo y cada flujo
+    /// lleva semáforo: verde en servicio, ámbar con aviso o limitante, rojo detenido o material
+    /// que detiene, gris en espera. La carga de la última hora sale de la telemetría; el nodo
+    /// a plena carga cuyos consumidores pasan sin material se marca LIMITANTE. Incluye balance
+    /// de materiales (entra/sale por hora, cobertura), filtro por cadena y ficha de inspección.
+    /// </summary>
+    public sealed class FactoryFlowModel
+    {
+        public const string RemittanceId = "remesas";
+        public const string DockId = "dock";
+
+        /// <summary>Carga mínima de la última hora para considerar una línea a plena carga.</summary>
+        public const double FullLoad = 0.95;
+
+        /// <summary>Minutos mínimos de telemetría para juzgar la carga.</summary>
+        public const int MinSamples = 30;
+
+        /// <summary>Fracción de la última hora sin material que convierte a un consumidor en víctima del limitante.</summary>
+        public const double StarvedShare = 0.25;
+
+        /// <summary>Cobertura (h) por debajo de la cual un material en descenso pasa a ámbar.</summary>
+        public const double LowCoverageHours = 2;
+
+        /// <summary>Hueco restante (fracción del techo) por debajo del cual un material que entra pasa a ámbar.</summary>
+        public const double NearFull = 0.05;
+
+        public const string LegendText = "VERDE EN SERVICIO · ÁMBAR AVISO O LIMITANTE · ROJO DETENIDO · GRIS EN ESPERA";
+
+        private static readonly string[] ChainBoxes = { ItemKeys.Box9, ItemKeys.Box556, ItemKeys.Box762, ItemKeys.Box127, ItemKeys.BoxAT, ItemKeys.BoxMortar };
+
+        private readonly List<FlowNode> _nodes = new List<FlowNode>();
+        private readonly List<FlowNode> _pool = new List<FlowNode>();
+        private readonly List<FlowEdge> _edges = new List<FlowEdge>();
+        private readonly List<FlowMaterialRow> _materials = new List<FlowMaterialRow>();
+        private readonly List<FlowInspectRow> _inspect = new List<FlowInspectRow>();
+        private readonly List<FlowChainOption> _chains = new List<FlowChainOption>();
+        private readonly List<string> _columnTitles = new List<string>();
+        private readonly List<object> _signature = new List<object>();
+        private readonly List<object> _scratchSignature = new List<object>();
+        private readonly Dictionary<int, FlowMaterialRow> _materialOf = new Dictionary<int, FlowMaterialRow>();
+        private readonly Dictionary<int, FlowMaterialRow> _rowOf = new Dictionary<int, FlowMaterialRow>();
+        private int _rowStamp;
+        private readonly HashSet<int> _chainItems = new HashSet<int>();
+        private readonly StringBuilder _sb = new StringBuilder();
+        private string _chain;
+
+        public bool Visible { get; private set; }
+
+        /// <summary>La vista muestra el plano: solo entonces se refresca desde el puesto de mando.</summary>
+        public bool Shown { get; set; }
+
+        /// <summary>Cambia cuando cambian los nodos o las aristas (no sus estados).</summary>
+        public int Revision { get; private set; }
+
+        /// <summary>"PLANO: 17 NODOS · 11 EN SERVICIO · 2 CON AVISO · 3 DETENIDOS · 1 EN ESPERA · LIMITANTE PRS-1 (9MM)".</summary>
+        public string SummaryText { get; private set; } = string.Empty;
+
+        /// <summary>"PLANO: 11 EN SERVICIO · 3 DETENIDOS · LIMITANTE PRS-1" para el panel de producción.</summary>
+        public string ShortText { get; private set; } = string.Empty;
+
+        public int Running { get; private set; }
+
+        public int Warnings { get; private set; }
+
+        public int Stopped { get; private set; }
+
+        public int Waiting { get; private set; }
+
+        public int ColumnCount { get; private set; }
+
+        public int RowCount { get; private set; }
+
+        public IReadOnlyList<string> ColumnTitles => _columnTitles;
+
+        public IReadOnlyList<FlowNode> Nodes => _nodes;
+
+        public IReadOnlyList<FlowEdge> Edges => _edges;
+
+        public IReadOnlyList<FlowMaterialRow> Materials => _materials;
+
+        public IReadOnlyList<FlowChainOption> Chains => _chains;
+
+        public string ChainKey => _chain;
+
+        public string SelectedId { get; private set; }
+
+        /// <summary>"PRS-1 · PRENSA AUTOMÁTICA · CARTUCHOS 9MM" o la indicación de seleccionar.</summary>
+        public string InspectTitle { get; private set; } = string.Empty;
+
+        public IReadOnlyList<FlowInspectRow> Inspect => _inspect;
+
+        /// <summary>El nodo seleccionado es una línea: la ficha ofrece sus órdenes.</summary>
+        public bool InspectIsLine { get; private set; }
+
+        public string ToggleText { get; private set; } = string.Empty;
+
+        public bool CanExpand { get; private set; }
+
+        public string ExpandText { get; private set; } = string.Empty;
+
+        public bool CanMaintain { get; private set; }
+
+        /// <summary>Nodos limitantes en orden del plano.</summary>
+        public int LimitingCount { get; private set; }
+
+        /// <summary>Selecciona un nodo para la ficha (null la vacía). Se conserva entre refrescos.</summary>
+        public void Select(string nodeId)
+        {
+            SelectedId = string.IsNullOrEmpty(nodeId) || nodeId == SelectedId ? null : nodeId;
+        }
+
+        /// <summary>Resalta la cadena aguas arriba de una caja (null: todas).</summary>
+        public void SelectChain(string itemKey)
+        {
+            _chain = string.IsNullOrEmpty(itemKey) ? null : itemKey;
+        }
+
+        public FlowNode Find(string id)
+        {
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                if (_nodes[i].Id == id) return _nodes[i];
+            }
+
+            return null;
+        }
+
+        public void Refresh(GameManager game)
+        {
+            EconomyState economy;
+            ProductionPlanning planning;
+            if (game == null || !game.Context.Services.TryGet(out economy) || !game.Context.Services.TryGet(out planning))
+            {
+                Clear();
+                return;
+            }
+
+            LineState lines;
+            ManualProductionState manual;
+            ProductionTelemetry telemetry;
+            DockState dock;
+            RecyclingState recycling;
+            IUnlockQuery unlocks;
+            game.Context.Services.TryGet(out lines);
+            game.Context.Services.TryGet(out manual);
+            game.Context.Services.TryGet(out telemetry);
+            game.Context.Services.TryGet(out dock);
+            game.Context.Services.TryGet(out recycling);
+            game.Context.Services.TryGet(out unlocks);
+            RecipeGraph graph = planning.Graph;
+            ItemCatalog items = economy.Catalog;
+            Stockpile stock = economy.Base;
+            long now = game.Context.Clock.CurrentTick;
+            long hourTicks = 60L * game.Config.TicksPerSecond;
+
+            // 1. Nodos en orden estable: remesas, líneas, puestos en uso, muelle.
+            int count = 0;
+            _scratchSignature.Clear();
+            if (recycling != null && recycling.SpentCount > 0 && unlocks != null && unlocks.IsUnlocked(RecyclingState.Unlock))
+            {
+                FlowNode n = Take(count++, RemittanceId, FlowNodeKind.Remittance);
+                n.Code = "FRENTE";
+                n.Title = "REMESAS DE VAINAS";
+                n.Recipe = null;
+                n.Inputs.Clear();
+                n.Outputs.Clear();
+                for (int i = 0; i < recycling.SpentCount; i++) AddUnique(n.Outputs, recycling.SpentItem(i));
+                n.Primary = recycling.SpentItem(0);
+                _scratchSignature.Add(RemittanceId);
+            }
+
+            if (lines != null)
+            {
+                IReadOnlyList<ProductionLine> list = lines.Lines;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    ProductionLine line = list[i];
+                    FlowNode n = Take(count++, line.Key, FlowNodeKind.Line);
+                    n.Slot = i;
+                    n.Code = line.Callsign;
+                    SetRecipe(n, line.Recipe, items);
+                    _scratchSignature.Add(line.Key);
+                    _scratchSignature.Add(line.Recipe);
+                }
+            }
+
+            if (manual != null)
+            {
+                IReadOnlyList<ManualStation> stations = manual.Stations;
+                for (int i = 0; i < stations.Count; i++)
+                {
+                    ManualStation st = stations[i];
+                    bool recent = st.LastCompletedTick >= 0 && now - st.LastCompletedTick <= hourTicks;
+                    if (!st.Unlocked || (st.Pending == 0 && st.Status != StationStatus.Blocked && !recent)) continue;
+                    FlowNode n = Take(count++, st.Id, FlowNodeKind.Manual);
+                    n.Code = "MAN";
+                    SetRecipe(n, st.Recipe, items);
+                    _scratchSignature.Add(st.Id);
+                }
+            }
+
+            if (dock != null && dock.Rules.Count > 0 && DockSystem.IsUnlocked(game.Context))
+            {
+                FlowNode n = Take(count++, DockId, FlowNodeKind.Dock);
+                n.Code = "MUE";
+                n.Title = "PALÉS DE CARGA";
+                n.Recipe = null;
+                n.Inputs.Clear();
+                n.Outputs.Clear();
+                for (int r = 0; r < dock.Rules.Count; r++)
+                {
+                    AddUnique(n.Inputs, dock.Rules[r].Box);
+                    AddUnique(n.Outputs, dock.Rules[r].Pallet);
+                }
+
+                if (dock.HasFrames)
+                {
+                    for (int i = 0; i < dock.FrameRecipe.Inputs.Count; i++) AddUnique(n.Inputs, dock.FrameRecipe.Inputs[i].Item);
+                }
+
+                n.Primary = dock.Rules[0].Pallet;
+                _scratchSignature.Add(DockId);
+                _scratchSignature.Add(dock.Rules.Count);
+            }
+
+            if (_nodes.Count > count) _nodes.RemoveRange(count, _nodes.Count - count);
+            Visible = count > 0;
+            if (!SameSignature())
+            {
+                _signature.Clear();
+                _signature.AddRange(_scratchSignature);
+                Layout(graph);
+                BuildEdges();
+                Revision++;
+            }
+
+            // 2. Estado de cada nodo.
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                n.Limiting = false;
+                n.Starved = false;
+                n.Blocked = false;
+                switch (n.Kind)
+                {
+                    case FlowNodeKind.Line:
+                        BindLine(n, lines.Lines[n.Slot], telemetry, stock, items);
+                        break;
+                    case FlowNodeKind.Manual:
+                        BindManual(n, manual, stock, items);
+                        break;
+                    case FlowNodeKind.Dock:
+                        BindDock(n, dock);
+                        break;
+                    default:
+                        BindRemittance(n, recycling);
+                        break;
+                }
+            }
+
+            // 3. Materiales, aristas y limitantes.
+            BindMaterials(stock, items, telemetry, graph);
+            BindEdges();
+            MarkLimiting(lines, telemetry);
+            BindChains(items, graph);
+            BindSummary();
+            BindInspect(game, lines, manual, dock, recycling, telemetry, stock, items);
+        }
+
+        private void Clear()
+        {
+            Visible = false;
+            _nodes.Clear();
+            _edges.Clear();
+            _materials.Clear();
+            _inspect.Clear();
+            _signature.Clear();
+            SummaryText = string.Empty;
+            ShortText = string.Empty;
+            Revision++;
+        }
+
+        private FlowNode Take(int index, string id, FlowNodeKind kind)
+        {
+            FlowNode n = null;
+            if (index < _nodes.Count && _nodes[index].Id == id && _nodes[index].Kind == kind)
+            {
+                n = _nodes[index];
+            }
+            else
+            {
+                for (int i = 0; i < _pool.Count; i++)
+                {
+                    if (_pool[i].Id == id && _pool[i].Kind == kind)
+                    {
+                        n = _pool[i];
+                        break;
+                    }
+                }
+
+                if (n == null)
+                {
+                    n = new FlowNode { Id = id, Kind = kind };
+                    _pool.Add(n);
+                }
+
+                if (index < _nodes.Count) _nodes[index] = n;
+                else _nodes.Add(n);
+            }
+
+            n.Slot = -1;
+            return n;
+        }
+
+        private static void SetRecipe(FlowNode n, RecipeDefinition recipe, ItemCatalog items)
+        {
+            if (ReferenceEquals(n.Recipe, recipe) && n.Title != null) return;
+            n.Recipe = recipe;
+            n.Inputs.Clear();
+            n.Outputs.Clear();
+            for (int i = 0; i < recipe.Inputs.Count; i++) AddUnique(n.Inputs, recipe.Inputs[i].Item);
+            for (int i = 0; i < recipe.Outputs.Count; i++) AddUnique(n.Outputs, recipe.Outputs[i].Item);
+            n.Primary = recipe.Outputs[0].Item;
+            n.Title = recipe.ShortLabel ?? ShortName(items[n.Primary].Name);
+        }
+
+        /// <summary>"CARTUCHOS 9MM" → "9MM".</summary>
+        public static string ShortName(string name)
+        {
+            return name.StartsWith("CARTUCHOS ", StringComparison.Ordinal) ? name.Substring(10) : name;
+        }
+
+        private static void AddUnique(List<ItemId> list, ItemId item)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Index == item.Index) return;
+            }
+
+            list.Add(item);
+        }
+
+        private static bool Has(List<ItemId> list, ItemId item)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i].Index == item.Index) return true;
+            }
+
+            return false;
+        }
+
+        private bool SameSignature()
+        {
+            if (_signature.Count != _scratchSignature.Count) return false;
+            for (int i = 0; i < _signature.Count; i++)
+            {
+                if (!Equals(_signature[i], _scratchSignature[i])) return false;
+            }
+
+            return true;
+        }
+
+        // ---------------------------------------------------------------- disposición
+
+        /// <summary>
+        /// Columna = escalón del producto principal (las columnas vacías se compactan). Filas por
+        /// baricentro de los productores ya colocados, a igualdad por artículo y clave: estable.
+        /// </summary>
+        private void Layout(RecipeGraph graph)
+        {
+            var tiers = new List<int>();
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                int tier = TierOf(_nodes[i], graph);
+                if (!tiers.Contains(tier)) tiers.Add(tier);
+            }
+
+            tiers.Sort();
+            ColumnCount = tiers.Count;
+            _columnTitles.Clear();
+            for (int c = 0; c < tiers.Count; c++) _columnTitles.Add("ESCALÓN " + tiers[c].ToString(CultureInfo.InvariantCulture));
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                _nodes[i].Column = tiers.IndexOf(TierOf(_nodes[i], graph));
+                _nodes[i].Row = -1;
+            }
+
+            RowCount = 0;
+            var column = new List<FlowNode>();
+            var keys = new Dictionary<FlowNode, double>();
+            for (int c = 0; c < ColumnCount; c++)
+            {
+                column.Clear();
+                keys.Clear();
+                for (int i = 0; i < _nodes.Count; i++)
+                {
+                    if (_nodes[i].Column == c) column.Add(_nodes[i]);
+                }
+
+                foreach (FlowNode n in column) keys[n] = Barycenter(n);
+                column.Sort((a, b) =>
+                {
+                    int k = keys[a].CompareTo(keys[b]);
+                    if (k != 0) return k;
+                    k = a.Primary.Index.CompareTo(b.Primary.Index);
+                    if (k != 0) return k;
+                    return string.CompareOrdinal(a.Id, b.Id);
+                });
+                for (int r = 0; r < column.Count; r++) column[r].Row = r;
+                RowCount = Math.Max(RowCount, column.Count);
+            }
+        }
+
+        private static int TierOf(FlowNode n, RecipeGraph graph)
+        {
+            if (n.Kind == FlowNodeKind.Remittance) return 0;
+            int tier = 0;
+            for (int i = 0; i < n.Outputs.Count; i++) tier = Math.Max(tier, graph.TierOf(n.Outputs[i]));
+            return n.Kind == FlowNodeKind.Dock ? tier : graph.TierOf(n.Primary);
+        }
+
+        /// <summary>Fila media de los productores ya colocados de sus entradas; −1 sin productores.</summary>
+        private double Barycenter(FlowNode n)
+        {
+            double sum = 0;
+            int hits = 0;
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode p = _nodes[i];
+                if (p == n || p.Row < 0) continue;
+                for (int k = 0; k < n.Inputs.Count; k++)
+                {
+                    if (!Has(p.Outputs, n.Inputs[k])) continue;
+                    sum += p.Row;
+                    hits++;
+                    break;
+                }
+            }
+
+            return hits > 0 ? sum / hits : -1;
+        }
+
+        private void BuildEdges()
+        {
+            _edges.Clear();
+            for (int c = 0; c < _nodes.Count; c++)
+            {
+                FlowNode consumer = _nodes[c];
+                for (int k = 0; k < consumer.Inputs.Count; k++)
+                {
+                    ItemId item = consumer.Inputs[k];
+                    for (int p = 0; p < _nodes.Count; p++)
+                    {
+                        if (p == c || !Has(_nodes[p].Outputs, item)) continue;
+                        _edges.Add(new FlowEdge
+                        {
+                            From = p,
+                            To = c,
+                            Item = item,
+                            Backward = _nodes[p].Column >= consumer.Column,
+                        });
+                    }
+                }
+            }
+
+            // Puertos: salidas ordenadas por fila de destino; entradas por fila de origen.
+            for (int n = 0; n < _nodes.Count; n++)
+            {
+                AssignSlots(n, true);
+                AssignSlots(n, false);
+            }
+        }
+
+        private void AssignSlots(int node, bool outgoing)
+        {
+            var mine = new List<FlowEdge>();
+            for (int i = 0; i < _edges.Count; i++)
+            {
+                if ((outgoing ? _edges[i].From : _edges[i].To) == node) mine.Add(_edges[i]);
+            }
+
+            mine.Sort((a, b) =>
+            {
+                FlowNode x = _nodes[outgoing ? a.To : a.From], y = _nodes[outgoing ? b.To : b.From];
+                int k = x.Column.CompareTo(y.Column);
+                if (k != 0) return k;
+                k = x.Row.CompareTo(y.Row);
+                return k != 0 ? k : a.Item.Index.CompareTo(b.Item.Index);
+            });
+            for (int i = 0; i < mine.Count; i++)
+            {
+                if (outgoing)
+                {
+                    mine[i].FromSlot = i;
+                    mine[i].FromSlots = mine.Count;
+                }
+                else
+                {
+                    mine[i].ToSlot = i;
+                    mine[i].ToSlots = mine.Count;
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- estados
+
+        private static void BindLine(FlowNode n, ProductionLine line, ProductionTelemetry telemetry, Stockpile stock, ItemCatalog items)
+        {
+            int samples = telemetry != null ? telemetry.LineSamples(n.Slot) : 0;
+            double load = telemetry != null ? telemetry.LineLoad(n.Slot) : 0;
+            n.Load = load;
+            bool worn = line.Definition.HasWear && line.Wear + 1e-9 >= LineDefinition.BreakdownWearStart + 0.3;
+            n.Starved = line.Status == LineStatus.Starved;
+            n.Blocked = line.Status == LineStatus.OutputBlocked;
+            n.BlockText = n.Blocked ? line.Detail : null;
+            n.State = StateOf(line.Status, worn);
+
+            // Textos recompuestos solo si cambia lo que muestran.
+            int loadPct = samples >= 2 ? (int)Math.Round(load * 100) : -1;
+            int wearPct = worn ? (int)Math.Round(line.Wear * 100) : -1 - (line.WarmingUp ? 1 : 0);
+            int missing = n.Starved ? MissingMask(line.Recipe.Inputs, stock) : 0;
+            if (line.Status == n.TextStatus && line.Machines == n.TextMachines && line.ActiveMachines == n.TextActive && line.NominalPerHour == n.TextNominal
+                && loadPct == n.TextLoad && wearPct == n.TextWear && missing == n.TextMissing)
+            {
+                n.StatusText = n.BaseStatus;
+                return;
+            }
+
+            n.TextStatus = line.Status;
+            n.TextMachines = line.Machines;
+            n.TextActive = line.ActiveMachines;
+            n.TextNominal = line.NominalPerHour;
+            n.TextLoad = loadPct;
+            n.TextWear = wearPct;
+            n.TextMissing = missing;
+            n.MetricText = line.Machines + "/" + line.Definition.MaxMachines + " MÁQ. · " + NumberFormatter.Format(line.NominalPerHour) + "/H · CARGA "
+                + (loadPct >= 0 ? NumberFormatter.FormatPercent(load) : "—");
+            string text;
+            switch (line.Status)
+            {
+                case LineStatus.Running:
+                    text = line.WarmingUp ? "PRECALENTANDO" : worn ? "EN MARCHA · DESGASTE " + NumberFormatter.FormatPercent(line.Wear) : "EN MARCHA";
+                    break;
+                case LineStatus.Partial:
+                    text = "MARCHA PARCIAL · " + line.ActiveMachines + "/" + line.Machines + " MÁQ.";
+                    break;
+                case LineStatus.Retooling:
+                    text = "CAMBIO DE UTILLAJE";
+                    break;
+                case LineStatus.Maintenance:
+                    text = "MANTENIMIENTO";
+                    break;
+                case LineStatus.Starved:
+                    text = "SIN MATERIAL · " + MissingAbbreviations(line.Recipe.Inputs, stock, items);
+                    break;
+                case LineStatus.OutputBlocked:
+                    text = "SIN ESPACIO · " + items[n.Primary].Abbreviation;
+                    break;
+                case LineStatus.NoPower:
+                    text = "SIN ENERGÍA";
+                    break;
+                case LineStatus.Broken:
+                    text = "AVERIADA";
+                    break;
+                case LineStatus.SafetyHold:
+                    text = "PARADA DE SEGURIDAD";
+                    break;
+                case LineStatus.Locked:
+                    text = "SIN AUTORIZACIÓN";
+                    break;
+                case LineStatus.AtTarget:
+                    text = "EN TOPE";
+                    break;
+                default:
+                    text = "PARADA POR ORDEN";
+                    break;
+            }
+
+            n.BaseStatus = text;
+            n.StatusText = text;
+        }
+
+        private static FlowState StateOf(LineStatus status, bool worn)
+        {
+            switch (status)
+            {
+                case LineStatus.Running:
+                    return worn ? FlowState.Warning : FlowState.Normal;
+                case LineStatus.Partial:
+                case LineStatus.Retooling:
+                case LineStatus.Maintenance:
+                    return FlowState.Warning;
+                case LineStatus.Starved:
+                case LineStatus.OutputBlocked:
+                case LineStatus.NoPower:
+                case LineStatus.Broken:
+                case LineStatus.SafetyHold:
+                case LineStatus.Locked:
+                    return FlowState.Critical;
+                default:
+                    return FlowState.Idle;
+            }
+        }
+
+        /// <summary>Bit por entrada que no alcanza para cargar una máquina.</summary>
+        private static int MissingMask(ItemBundle inputs, Stockpile stock)
+        {
+            int mask = 0;
+            for (int i = 0; i < inputs.Count && i < 30; i++)
+            {
+                if (stock.Get(inputs[i].Item) + 1e-9 < inputs[i].Amount) mask |= 1 << i;
+            }
+
+            return mask;
+        }
+
+        private static void BindManual(FlowNode n, ManualProductionState manual, Stockpile stock, ItemCatalog items)
+        {
+            ManualStation st;
+            manual.TryGet(n.Id, out st);
+            n.Load = st != null ? st.Progress : 0;
+            if (st == null)
+            {
+                n.State = FlowState.Idle;
+                n.StatusText = string.Empty;
+                n.MetricText = string.Empty;
+                return;
+            }
+
+            switch (st.Status)
+            {
+                case StationStatus.Running:
+                    n.State = FlowState.Normal;
+                    n.StatusText = "EN CICLO";
+                    break;
+                case StationStatus.Blocked:
+                    n.State = FlowState.Critical;
+                    n.Starved = st.Block == BlockReason.MissingInputs;
+                    n.Blocked = st.Block == BlockReason.StorageFull;
+                    n.BlockText = st.BlockDetail;
+                    n.StatusText = n.Starved ? "SIN MATERIAL · " + MissingAbbreviations(st.Recipe.Inputs, stock, items) : "SIN ESPACIO · " + items[n.Primary].Abbreviation;
+                    break;
+                case StationStatus.Locked:
+                    n.State = FlowState.Critical;
+                    n.StatusText = "SIN AUTORIZACIÓN";
+                    break;
+                default:
+                    n.State = FlowState.Idle;
+                    n.StatusText = "SIN ÓRDENES";
+                    break;
+            }
+
+            n.MetricText = "PUESTO MANUAL · COLA " + st.Pending.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private static void BindDock(FlowNode n, DockState dock)
+        {
+            n.Load = dock.Crews.Count > 0 ? (double)dock.BusyCrews / dock.Crews.Count : 0;
+            switch (dock.Status)
+            {
+                case DockStatus.Working:
+                    n.State = FlowState.Normal;
+                    break;
+                case DockStatus.NoPallets:
+                case DockStatus.DockFull:
+                    n.State = FlowState.Critical;
+                    break;
+                default:
+                    n.State = FlowState.Idle;
+                    break;
+            }
+
+            n.StatusText = DockModel.StatusOf(dock.Status);
+            n.MetricText = dock.BusyCrews + "/" + dock.Crews.Count + " EQUIPOS · " + dock.Rules.Count + " CALIBRES";
+        }
+
+        private static void BindRemittance(FlowNode n, RecyclingState recycling)
+        {
+            n.Load = 1 - recycling.NextRemesaIn / RecyclingState.RemesaIntervalSeconds;
+            bool lost = false;
+            for (int i = 0; i < recycling.SpentCount; i++) lost |= recycling.LastLost(i) > 0;
+            n.State = !recycling.Accepting ? FlowState.Idle : lost ? FlowState.Warning : FlowState.Normal;
+            n.StatusText = !recycling.Accepting ? "RECEPCIÓN SUSPENDIDA" : lost ? "PÉRDIDAS EN PATIO" : "RECEPCIÓN ACTIVA";
+            n.MetricText = "PRÓXIMA EN " + SetCasingReturnCommand.Minutes(recycling.NextRemesaIn) + " · ×" + recycling.Intensity.ToString("0.00", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>"LAT, FUL" con lo que falta para cargar una máquina.</summary>
+        private static string MissingAbbreviations(ItemBundle inputs, Stockpile stock, ItemCatalog items)
+        {
+            string text = null;
+            for (int i = 0; i < inputs.Count; i++)
+            {
+                if (stock.Get(inputs[i].Item) + 1e-9 >= inputs[i].Amount) continue;
+                string abbr = items[inputs[i].Item].Abbreviation;
+                text = text == null ? abbr : text + ", " + abbr;
+            }
+
+            return text ?? "EN ESPERA DE CARGA";
+        }
+
+        private static bool Lacks(ItemBundle inputs, ItemId item, Stockpile stock)
+        {
+            for (int i = 0; i < inputs.Count; i++)
+            {
+                if (inputs[i].Item.Index == item.Index) return stock.Get(item) + 1e-9 < inputs[i].Amount;
+            }
+
+            return false;
+        }
+
+        private void BindMaterials(Stockpile stock, ItemCatalog items, ProductionTelemetry telemetry, RecipeGraph graph)
+        {
+            // Filas por artículo presente en el plano, por escalón y orden de catálogo.
+            // Cada artículo conserva su fila entre refrescos, así sus textos solo cambian con sus cifras.
+            _rowStamp++;
+            _materials.Clear();
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                for (int k = 0; k < n.Inputs.Count; k++) Row(n.Inputs[k], items);
+                for (int k = 0; k < n.Outputs.Count; k++) Row(n.Outputs[k], items);
+            }
+
+            _graph = graph;
+            if (_byTier == null) _byTier = CompareByTier;
+            _materials.Sort(_byTier);
+            _materialOf.Clear();
+            for (int i = 0; i < _materials.Count; i++)
+            {
+                _materialOf[_materials[i].Item.Index] = _materials[i];
+                _materials[i].Starving = 0;
+                _materials[i].Blocking = 0;
+            }
+
+            // Quién se detiene por cada material: sin hueco para su salida o sin una entrada.
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                FlowMaterialRow row;
+                if (n.Blocked && _materialOf.TryGetValue(n.Primary.Index, out row)) row.Blocking++;
+                if (!n.Starved) continue;
+                for (int k = 0; k < n.Inputs.Count; k++)
+                {
+                    if (_materialOf.TryGetValue(n.Inputs[k].Index, out row) && stock.Get(n.Inputs[k]) + 1e-9 < NeedOf(n, n.Inputs[k])) row.Starving++;
+                }
+            }
+
+            for (int m = 0; m < _materials.Count; m++)
+            {
+                FlowMaterialRow row = _materials[m];
+                ItemId item = row.Item;
+                double stockNow = stock.Get(item);
+                double inRate = telemetry != null ? telemetry.InflowPerHour(item) : 0;
+                double outRate = telemetry != null ? telemetry.OutflowPerHour(item) : 0;
+                row.Stock = stockNow;
+                row.InPerHour = inRate;
+                row.OutPerHour = outRate;
+                double ceiling = stock.Ceiling(item);
+                double room = stock.Free(item);
+                double net = inRate - outRate;
+                double hours = net < -1e-9 ? stockNow / -net : double.PositiveInfinity;
+
+                // Los textos solo se recomponen cuando cambian sus cifras (la telemetría avanza por minuto).
+                if (stockNow != row.TextStock || inRate != row.TextIn || outRate != row.TextOut || room != row.TextRoom)
+                {
+                    row.TextStock = stockNow;
+                    row.TextIn = inRate;
+                    row.TextOut = outRate;
+                    row.TextRoom = room;
+                    row.StockText = NumberFormatter.Format(Math.Floor(stockNow + 1e-9))
+                        + (double.IsPositiveInfinity(ceiling) ? string.Empty : " / " + NumberFormatter.Format(stockNow + room));
+                    row.InText = "+" + NumberFormatter.Format(inRate) + "/H";
+                    row.OutText = "−" + NumberFormatter.Format(outRate) + "/H";
+                    row.CoverageText = outRate <= 1e-9 && inRate <= 1e-9 ? "SIN FLUJO"
+                        : outRate <= 1e-9 ? "SIN CONSUMO"
+                        : net >= -1e-9 ? "BALANCE POSITIVO"
+                        : "COBERTURA " + Hours(hours);
+                }
+                bool nearFull = inRate > 1e-9 && !double.IsPositiveInfinity(ceiling) && room < NearFull * (stockNow + room);
+                if (row.Starving > 0 || row.Blocking > 0)
+                {
+                    row.State = FlowState.Critical;
+                }
+                else if (hours < LowCoverageHours || nearFull)
+                {
+                    row.State = FlowState.Warning;
+                }
+                else
+                {
+                    row.State = inRate > 1e-9 || outRate > 1e-9 ? FlowState.Normal : FlowState.Idle;
+                }
+
+                int reason = row.Starving > 0 ? 2 * row.Starving
+                    : row.Blocking > 0 ? 2 * row.Blocking + 1
+                    : nearFull ? -2
+                    : hours < LowCoverageHours ? -3
+                    : 0;
+                if (reason != row.TextReason)
+                {
+                    row.TextReason = reason;
+                    row.ReasonText = row.Starving > 0 ? "FALTA EN " + row.Starving + (row.Starving == 1 ? " PUESTO" : " PUESTOS")
+                        : row.Blocking > 0 ? "SIN HUECO PARA " + row.Blocking + (row.Blocking == 1 ? " PUESTO" : " PUESTOS")
+                        : nearFull ? "DEPÓSITO CASI LLENO"
+                        : hours < LowCoverageHours ? "COBERTURA BAJA"
+                        : string.Empty;
+                }
+            }
+        }
+
+        private RecipeGraph _graph;
+        private Comparison<FlowMaterialRow> _byTier;
+
+        private int CompareByTier(FlowMaterialRow a, FlowMaterialRow b)
+        {
+            int k = _graph.TierOf(a.Item).CompareTo(_graph.TierOf(b.Item));
+            return k != 0 ? k : a.Item.Index.CompareTo(b.Item.Index);
+        }
+
+        private void Row(ItemId item, ItemCatalog items)
+        {
+            FlowMaterialRow row;
+            if (!_rowOf.TryGetValue(item.Index, out row))
+            {
+                ItemDefinition def = items[item];
+                row = new FlowMaterialRow
+                {
+                    Item = item,
+                    ItemKey = def.Id,
+                    Abbreviation = def.Abbreviation,
+                    Name = def.Name,
+                    TextStock = double.NaN,
+                };
+                _rowOf.Add(item.Index, row);
+            }
+
+            if (row.Stamp == _rowStamp) return;
+            row.Stamp = _rowStamp;
+            _materials.Add(row);
+        }
+
+        private void BindEdges()
+        {
+            // Rojo solo si su propio consumidor se detiene por ese material o su productor no tiene
+            // hueco para él; el rojo de otro consumidor llega como ámbar.
+            for (int i = 0; i < _edges.Count; i++)
+            {
+                FlowEdge e = _edges[i];
+                FlowNode to = _nodes[e.To];
+                FlowNode from = _nodes[e.From];
+                FlowMaterialRow row;
+                _materialOf.TryGetValue(e.Item.Index, out row);
+                e.ItemKey = row != null ? row.ItemKey : string.Empty;
+                e.Abbreviation = row != null ? row.Abbreviation : string.Empty;
+                bool starving = to.Starved && row != null && row.Stock + 1e-9 < NeedOf(to, e.Item);
+                bool blocking = from.Blocked && from.Primary.Index == e.Item.Index;
+                e.State = starving || blocking ? FlowState.Critical
+                    : row == null ? FlowState.Idle
+                    : row.State == FlowState.Critical ? FlowState.Warning
+                    : row.State;
+            }
+        }
+
+        /// <summary>Cantidad del artículo que necesita una máquina del nodo para arrancar.</summary>
+        private static double NeedOf(FlowNode n, ItemId item)
+        {
+            RecipeDefinition r = n.Recipe;
+            if (r == null) return 0;
+            for (int i = 0; i < r.Inputs.Count; i++)
+            {
+                if (r.Inputs[i].Item.Index == item.Index) return r.Inputs[i].Amount;
+            }
+
+            return 0;
+        }
+
+        private void MarkLimiting(LineState lines, ProductionTelemetry telemetry)
+        {
+            LimitingCount = 0;
+            if (lines == null || telemetry == null) return;
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                if (n.Kind != FlowNodeKind.Line || n.State == FlowState.Critical || n.State == FlowState.Idle) continue;
+                if (telemetry.LineSamples(n.Slot) < MinSamples || n.Load + 1e-9 < FullLoad) continue;
+                bool victims = false;
+                for (int k = 0; k < _edges.Count && !victims; k++)
+                {
+                    FlowEdge e = _edges[k];
+                    if (e.From != i || e.Item.Index != n.Primary.Index) continue;
+                    FlowNode to = _nodes[e.To];
+                    if (e.State == FlowState.Critical)
+                    {
+                        victims = true;
+                        continue;
+                    }
+
+                    // Consumidor en servicio que pasa parte de la hora sin material, con este material corto.
+                    FlowMaterialRow row;
+                    victims = to.Kind == FlowNodeKind.Line && to.State != FlowState.Idle && _materialOf.TryGetValue(e.Item.Index, out row)
+                        && row.State >= FlowState.Warning && telemetry.LineShare(to.Slot, LineStatus.Starved) >= StarvedShare;
+                }
+
+                if (!victims) continue;
+                n.Limiting = true;
+                n.State = FlowState.Warning;
+                n.StatusText = "A PLENA CARGA · LIMITANTE";
+                LimitingCount++;
+            }
+        }
+
+        private void BindChains(ItemCatalog items, RecipeGraph graph)
+        {
+            if (_chains.Count == 0)
+            {
+                _chains.Add(new FlowChainOption { ItemKey = null, Label = "TODAS" });
+                foreach (string key in ChainBoxes)
+                {
+                    ItemId id;
+                    if (!items.TryGet(key, out id)) continue;
+                    string name = items[id].Name;
+                    _chains.Add(new FlowChainOption { ItemKey = key, Label = name.StartsWith("CAJAS ", StringComparison.Ordinal) ? name.Substring(6) : name });
+                }
+            }
+
+            ItemId target = default(ItemId);
+            bool filtered = _chain != null && items.TryGet(_chain, out target);
+            if (!filtered) _chain = null;
+            for (int i = 0; i < _chains.Count; i++) _chains[i].Selected = _chains[i].ItemKey == _chain;
+            _chainItems.Clear();
+            if (filtered) Upstream(target, graph);
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                bool on = !filtered;
+                for (int k = 0; k < n.Outputs.Count && !on; k++) on = _chainItems.Contains(n.Outputs[k].Index);
+                n.Highlighted = on;
+                n.Selected = n.Id == SelectedId;
+            }
+
+            for (int i = 0; i < _edges.Count; i++)
+            {
+                FlowEdge e = _edges[i];
+                e.Highlighted = !filtered || (_chainItems.Contains(e.Item.Index) && _nodes[e.From].Highlighted && _nodes[e.To].Highlighted);
+            }
+
+            for (int i = 0; i < _materials.Count; i++) _materials[i].Highlighted = !filtered || _chainItems.Contains(_materials[i].Item.Index);
+        }
+
+        /// <summary>Cierre aguas arriba: el artículo y todo lo que consumen sus productores.</summary>
+        private void Upstream(ItemId item, RecipeGraph graph)
+        {
+            if (!_chainItems.Add(item.Index)) return;
+            IReadOnlyList<RecipeDefinition> producers = graph.ProducersOf(item);
+            for (int p = 0; p < producers.Count; p++)
+            {
+                if (producers[p].Station == RecipeStation.Dock && item.Index != producers[p].Outputs[0].Item.Index) continue;
+                ItemBundle inputs = producers[p].Inputs;
+                for (int i = 0; i < inputs.Count; i++) Upstream(inputs[i].Item, graph);
+            }
+        }
+
+        private long _summaryKey = -1;
+        private FlowNode _summaryLimiting;
+
+        private void BindSummary()
+        {
+            Running = Warnings = Stopped = Waiting = 0;
+            FlowNode firstLimiting = null;
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                switch (n.State)
+                {
+                    case FlowState.Normal: Running++; break;
+                    case FlowState.Warning: Warnings++; break;
+                    case FlowState.Critical: Stopped++; break;
+                    default: Waiting++; break;
+                }
+
+                if (n.Limiting && firstLimiting == null) firstLimiting = n;
+            }
+
+            if (!Visible)
+            {
+                SummaryText = "PLANO DE FÁBRICA SIN UNIDADES EN SERVICIO";
+                ShortText = string.Empty;
+                return;
+            }
+
+            long key = ((((((long)_nodes.Count * 64 + Running) * 64 + Warnings) * 64 + Stopped) * 64 + Waiting) * 256 + _edges.Count) * 64 + LimitingCount;
+            if (key == _summaryKey && ReferenceEquals(firstLimiting, _summaryLimiting) && SummaryText.Length > 0) return;
+            _summaryKey = key;
+            _summaryLimiting = firstLimiting;
+            string limiting = firstLimiting != null
+                ? " · LIMITANTE " + firstLimiting.Code + " (" + firstLimiting.Title + ")" + (LimitingCount > 1 ? " +" + (LimitingCount - 1) : string.Empty)
+                : string.Empty;
+            SummaryText = "PLANO: " + _nodes.Count + " NODOS · " + Running + " EN SERVICIO · " + Warnings + " CON AVISO · " + Stopped
+                + (Stopped == 1 ? " DETENIDO" : " DETENIDOS") + " · " + Waiting + " EN ESPERA · " + _edges.Count + " FLUJOS" + limiting;
+            ShortText = "PLANO: " + Running + " EN SERVICIO · " + Warnings + " CON AVISO · " + Stopped + (Stopped == 1 ? " DETENIDO" : " DETENIDOS")
+                + (firstLimiting != null ? " · LIMITANTE " + firstLimiting.Code : string.Empty);
+        }
+
+        // ---------------------------------------------------------------- ficha
+
+        private void BindInspect(GameManager game, LineState lines, ManualProductionState manual, DockState dock, RecyclingState recycling,
+            ProductionTelemetry telemetry, Stockpile stock, ItemCatalog items)
+        {
+            _inspect.Clear();
+            InspectIsLine = false;
+            CanExpand = false;
+            CanMaintain = false;
+            ToggleText = string.Empty;
+            ExpandText = string.Empty;
+            FlowNode n = SelectedId != null ? Find(SelectedId) : null;
+            if (n == null)
+            {
+                SelectedId = null;
+                InspectTitle = "SELECCIONE UNA UNIDAD DEL PLANO";
+                Add("Pulse un nodo para ver su estado, sus materiales y quién lo abastece.", FlowState.Idle);
+                return;
+            }
+
+            int index = _nodes.IndexOf(n);
+            switch (n.Kind)
+            {
+                case FlowNodeKind.Line:
+                {
+                    ProductionLine line = lines.Lines[n.Slot];
+                    InspectTitle = line.Callsign + " · " + line.Definition.Name + " · " + items[n.Primary].Name;
+                    Add("ESTADO: " + LinesModel.StatusText(line), n.State);
+                    Add("MÁQUINAS " + line.Machines + "/" + line.Definition.MaxMachines + " · CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " "
+                        + items[n.Primary].Name + "/H · ENTREGADO " + NumberFormatter.Format(line.Produced), FlowState.Idle);
+                    if (telemetry != null && telemetry.LineSamples(n.Slot) >= 2)
+                    {
+                        Add("ÚLTIMA HORA: CARGA " + NumberFormatter.FormatPercent(n.Load)
+                            + " · SIN MATERIAL " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.Starved))
+                            + " · SIN ESPACIO " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.OutputBlocked))
+                            + " · EN TOPE " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.AtTarget))
+                            + " · SIN ENERGÍA " + NumberFormatter.FormatPercent(telemetry.LineShare(n.Slot, LineStatus.NoPower)), n.Limiting ? FlowState.Warning : FlowState.Idle);
+                    }
+
+                    InspectIsLine = true;
+                    ToggleText = line.Enabled ? "PARAR LÍNEA" : "PONER EN MARCHA";
+                    CanExpand = line.CanExpand && stock.CanAfford(line.Definition.CostForMachine(line.Machines));
+                    ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "AL MÁXIMO DE MÁQUINAS";
+                    CanMaintain = line.Definition.HasWear && !line.Broken && !line.InService && !line.MaintenanceOrdered;
+                    break;
+                }
+
+                case FlowNodeKind.Manual:
+                {
+                    ManualStation st;
+                    manual.TryGet(n.Id, out st);
+                    InspectTitle = "PUESTO MANUAL · " + st.Recipe.Name;
+                    Add("ESTADO: " + n.StatusText + (st.Status == StationStatus.Blocked && !string.IsNullOrEmpty(st.BlockDetail) ? " · " + st.BlockDetail : string.Empty)
+                        + " · COLA " + st.Pending, n.State);
+                    break;
+                }
+
+                case FlowNodeKind.Dock:
+                    InspectTitle = "MUE · MUELLE DE EXPEDICIÓN · PALÉS DE CARGA";
+                    Add("ESTADO: " + n.StatusText + " · " + n.MetricText + (dock.Active ? string.Empty : " · PALETIZADO SUSPENDIDO"), n.State);
+                    break;
+
+                default:
+                    InspectTitle = "FRENTE · REMESAS DE VAINAS SERVIDAS";
+                    Add("ESTADO: " + n.StatusText + " · " + n.MetricText + " · " + recycling.Remesas + " REMESAS RECIBIDAS", n.State);
+                    break;
+            }
+
+            if (n.Limiting)
+            {
+                Add("LIMITANTE: A PLENA CARGA Y AGUAS ABAJO SIN MATERIAL. AMPLÍE MÁQUINAS O DUPLIQUE LA LÍNEA", FlowState.Warning);
+            }
+
+            for (int k = 0; k < n.Inputs.Count; k++)
+            {
+                FlowMaterialRow row;
+                if (!_materialOf.TryGetValue(n.Inputs[k].Index, out row)) continue;
+                FlowState state = row.State;
+                if (n.Starved && row.Stock + 1e-9 < NeedOf(n, row.Item)) state = FlowState.Critical;
+                else if (state == FlowState.Critical) state = FlowState.Warning;
+                Add("ENTRA " + row.Abbreviation + " " + row.Name + ": EN BASE " + row.StockText + " · CONSUMO " + row.OutText.Substring(1) + " · " + row.CoverageText
+                    + (state == FlowState.Critical ? " · FALTA" : string.Empty), state);
+            }
+
+            for (int k = 0; k < n.Outputs.Count; k++)
+            {
+                FlowMaterialRow row;
+                if (!_materialOf.TryGetValue(n.Outputs[k].Index, out row)) continue;
+                bool blocked = n.Blocked && n.Primary.Index == row.Item.Index;
+                FlowState state = blocked ? FlowState.Critical : row.State == FlowState.Critical ? FlowState.Warning : row.State;
+                Add("SALE " + row.Abbreviation + " " + row.Name + ": EN BASE " + row.StockText + " · ENTRADAS " + row.InText.Substring(1)
+                    + (blocked && !string.IsNullOrEmpty(n.BlockText) ? " · " + n.BlockText : string.Empty), state);
+            }
+
+            Add("ABASTECIDO POR: " + Neighbours(index, false), FlowState.Idle);
+            Add("ABASTECE A: " + Neighbours(index, true), FlowState.Idle);
+        }
+
+        private string Neighbours(int index, bool outgoing)
+        {
+            _sb.Clear();
+            for (int i = 0; i < _edges.Count; i++)
+            {
+                FlowEdge e = _edges[i];
+                if ((outgoing ? e.From : e.To) != index) continue;
+                FlowNode other = _nodes[outgoing ? e.To : e.From];
+                string part = other.Code + " (" + e.Abbreviation + ")";
+                if (_sb.ToString().IndexOf(part, StringComparison.Ordinal) >= 0) continue;
+                if (_sb.Length > 0) _sb.Append(", ");
+                _sb.Append(part);
+            }
+
+            return _sb.Length > 0 ? _sb.ToString() : outgoing ? "NADIE EN EL PLANO: VA AL ALMACÉN" : "NADIE EN EL PLANO: SALE DEL ALMACÉN";
+        }
+
+        private void Add(string text, FlowState state)
+        {
+            _inspect.Add(new FlowInspectRow { Text = text, State = state });
+        }
+
+        /// <summary>"2.4 H", "35 MIN", "&gt; 99 H".</summary>
+        public static string Hours(double hours)
+        {
+            if (double.IsPositiveInfinity(hours) || hours > 99) return "> 99 H";
+            if (hours < 1) return Math.Floor(hours * 60).ToString("0", CultureInfo.InvariantCulture) + " MIN";
+            return hours.ToString("0.0", CultureInfo.InvariantCulture) + " H";
+        }
+
+        // ---------------------------------------------------------------- órdenes
+
+        /// <summary>Parar o poner en marcha la línea seleccionada.</summary>
+        public ToggleLineCommand ToggleSelected(GameManager game)
+        {
+            FlowNode n = SelectedId != null ? Find(SelectedId) : null;
+            return n != null && n.Kind == FlowNodeKind.Line ? LinesModel.Toggle(game, n.Id) : null;
+        }
+
+        public ExpandLineCommand ExpandSelected(GameManager game)
+        {
+            FlowNode n = SelectedId != null ? Find(SelectedId) : null;
+            return n != null && n.Kind == FlowNodeKind.Line ? LinesModel.Expand(game, n.Id) : null;
+        }
+
+        public MaintainLineCommand MaintainSelected(GameManager game)
+        {
+            FlowNode n = SelectedId != null ? Find(SelectedId) : null;
+            return n != null && n.Kind == FlowNodeKind.Line ? LinesModel.Maintain(game, n.Id) : null;
+        }
+    }
+}

@@ -169,7 +169,16 @@ namespace Retaguardia.UI
             };
             var power = new PowerView(_model.Power, _hints, powerActions);
             var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _nextSlow = 0f; });
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, recycling);
+            var factory = new FactoryFlowView(_model.Factory, _hints, new FlowActions
+            {
+                Select = id => { _model.Factory.Select(id); _nextSlow = 0f; },
+                Chain = key => { _model.Factory.SelectChain(key); _nextSlow = 0f; },
+                Toggle = () => { _model.Factory.ToggleSelected(Game); _nextSlow = 0f; },
+                Expand = () => { _model.Factory.ExpandSelected(Game); _nextSlow = 0f; },
+                Maintain = () => { _model.Factory.MaintainSelected(Game); _nextSlow = 0f; },
+            });
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, recycling, factory,
+                () => _model.Factory.Shown, ShowFactory);
             var dock = new DockView(
                 _model.Dock,
                 _hints,
@@ -304,6 +313,12 @@ namespace Retaguardia.UI
             }
         }
 
+        private void ShowFactory(bool shown)
+        {
+            _model.Factory.Shown = shown;
+            _nextSlow = 0f;
+        }
+
         private void SelectTab(CommandTab tab)
         {
             if (_model.Tabs.Select(tab)) _nextSlow = 0f;
@@ -398,6 +413,10 @@ namespace Retaguardia.UI
                 case KeyCode.F4: SelectTab(CommandTab.Front); break;
                 case KeyCode.F5: SelectTab(CommandTab.Doctrine); break;
                 case KeyCode.F6: SelectTab(CommandTab.Archive); break;
+                case KeyCode.P:
+                    if (_model.Tabs.Selected != CommandTab.Industry) return;
+                    ShowFactory(!_model.Factory.Shown);
+                    break;
                 case KeyCode.Space: ClockModel.TogglePause(Game); break;
                 case KeyCode.Alpha1: ClockModel.SetSpeed(Game, SimSpeed.X1); break;
                 case KeyCode.Alpha2: ClockModel.SetSpeed(Game, SimSpeed.X2); break;

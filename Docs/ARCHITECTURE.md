@@ -150,7 +150,12 @@ Reglas:
   `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `PlannerModel` (lista de materiales y
   órdenes de cadena), `LinesModel` (obras de línea, utillaje, máquinas, topes),
   `WarehouseModel` (árbol de depósitos con prioridad y límite), `RecyclingModel` (remesas, patio de acopio y vainas servidas), `DockModel` (muelle, equipos,
-  reglas de paletizado y manifiesto por vehículo), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  reglas de paletizado y manifiesto por vehículo), `FactoryFlowModel` (0.0.20: plano de fábrica
+  con un nodo por línea, puesto manual en uso, muelle y remesas; columnas por escalón de la
+  cadena, flujos por material con semáforo verde/ámbar/rojo/gris, balance de materiales de la
+  última hora, línea LIMITANTE, filtro de cadena por caja y ficha de inspección con órdenes;
+  revisión estructural para que la vista solo rehaga el árbol cuando cambian nodos o flujos),
+  `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por
@@ -165,7 +170,8 @@ Reglas:
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.
-- Atajos: F1–F6 pestañas, ESPACIO pausa, 1/2/3 cadencia x1/x2/x4. En ejecución UI Toolkit no
+- Atajos: F1–F6 pestañas, ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
+  INDUSTRIA. En ejecución UI Toolkit no
   muestra `tooltip`: la descripción del elemento bajo el puntero aparece en la cabecera de la
   consola de radio.
 

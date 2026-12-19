@@ -90,6 +90,14 @@ namespace Retaguardia.Presentation
         /// <summary>Muelle sin posiciones libres o sin palés vacíos.</summary>
         public bool DockAlert { get; private set; }
 
+        /// <summary>"PLANO: 11 EN SERVICIO · 2 CON AVISO · 3 DETENIDOS · LIMITANTE PRS-1" (0.0.20); vacío sin unidades.</summary>
+        public string FactoryText { get; private set; } = string.Empty;
+
+        /// <summary>Hay unidades detenidas o limitantes en el plano.</summary>
+        public bool FactoryAlert { get; private set; }
+
+        private readonly FactoryFlowModel _factory = new FactoryFlowModel();
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -153,6 +161,9 @@ namespace Retaguardia.Presentation
                 RecyclingSummary(game, economy);
                 DockText = DockModel.DashboardText(game);
                 DockAlert = DockText.Length > 0 && DockModel.DashboardAlert(game);
+                _factory.Refresh(game);
+                FactoryText = _factory.ShortText;
+                FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

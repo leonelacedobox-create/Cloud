@@ -1,5 +1,51 @@
 # Registro de cambios
 
+## 0.0.20: Interfaz de fábrica completa
+
+- **Plano de fábrica** en INDUSTRIA (modo PLANO DE FÁBRICA, atajo P). Cada línea automática
+  es un nodo. También lo son los puestos manuales en uso (con cola, detenidos o con un ciclo
+  completado en la última hora), el muelle de expedición y las remesas de vainas, si están
+  autorizados. Las columnas siguen el escalón de la cadena del producto principal y las filas
+  se ordenan junto a sus proveedores. Un flujo une productor y consumidor por cada material
+  que comparten.
+- **Semáforo de cuellos de botella**:
+  - Nodos: verde en servicio; ámbar con aviso (parcial, cambio de utillaje, mantenimiento o
+    desgaste alto); rojo detenido (sin material, sin hueco, sin energía, averiada, parada de
+    seguridad); gris en espera o parado por orden.
+  - Materiales: ámbar con cobertura baja o depósito casi lleno; rojo si detiene algún
+    puesto.
+  - Un flujo se pone rojo si su consumidor se detiene por ese material o si su productor no
+    tiene hueco para su salida. Si el que se detiene por ese material es otro consumidor, el
+    flujo queda en ámbar.
+  - Una línea a plena carga (≥ 95 % de máquinas activas en la última hora) es **LIMITANTE**
+    cuando su salida falta a los consumidores.
+- **Balance de materiales** de la última hora de campaña por artículo del plano: existencias
+  y techo, entrada y salida por hora, cobertura y causa (FALTA EN n PUESTOS, SIN HUECO PARA
+  n PUESTOS, DEPÓSITO CASI LLENO, COBERTURA BAJA).
+- **Filtro de cadena** (TODAS o una por caja de munición): resalta solo los nodos, flujos y
+  materiales aguas arriba de la caja elegida.
+- **Ficha de inspección** al seleccionar un nodo:
+  - Estado, máquinas y reparto de la última hora (en marcha, parcial, detenida).
+  - Entradas y salidas con existencias y causa de bloqueo.
+  - De dónde se abastece y a quién abastece.
+  - Órdenes PARAR/PONER EN MARCHA, + MÁQUINA y MANTENIMIENTO.
+- La telemetría de producción registra cada minuto de campaña el estado y la carga de cada
+  línea (anillo de una hora). Es estado derivado: no se guarda.
+- Línea PLANO en el panel de producción con unidades en servicio, con aviso y detenidas, y
+  la línea limitante (ámbar si hay unidades detenidas o limitante).
+- Vista UI Toolkit: los nodos y la ficha se construyen en C#. Los flujos se dibujan como
+  curvas con flecha mediante `generateVisualContent`. El árbol solo se rehace cuando cambian
+  nodos o flujos, y la capa de flujos solo se repinta cuando cambia su firma.
+- Escenario de 96 h con auditoría horaria del plano frente a la simulación:
+  - 0 fallos de nodo, de flujo y de semáforo.
+  - Hasta 23 nodos y 62 flujos.
+  - 38 h con una línea limitante señalada.
+- Simulacro sin latón: se para la fundición y se vacía el latón durante 30 min. La prensa
+  sin latón, sus flujos y la fila de latón quedan en rojo, y la fundición parada en gris.
+- Refresco del plano: 37,8 µs y 2,4 KB por refresco con 21 nodos, 45 flujos y 33
+  materiales. No altera la huella de la simulación.
+- 12 pruebas nuevas (330 en total). Escenarios sin cabeza: 128/128 conformes.
+
 ## 0.0.19: Almacenes fraccionados y paletización
 
 - **Secciones de depósito**: cada depósito puede reservar una fracción de su capacidad para

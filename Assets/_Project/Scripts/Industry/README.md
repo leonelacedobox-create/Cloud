@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -197,6 +197,15 @@ Transformar materiales en munición y suministros según las recetas del catálo
   `ind.machines`, `ind.retools`, `ind.line.stalls`.
 - `ProductionDelivery` es la entrega común de puestos y líneas (existencias, eventos, merma y
   contadores de cartuchos/cajas/chatarra). `BottleneckAnalysis` incluye las líneas detenidas.
+
+## Telemetría de producción (`Telemetry/`)
+- `ProductionTelemetrySystem` (fase Reporting, orden 20) toma una muestra por minuto de
+  campaña en un anillo de 61 muestras: entradas y salidas por artículo, contadores y, desde
+  0.0.20, el estado y la carga de cada línea (`RecordLines`: máquinas activas / máquinas, solo
+  en marcha o parcial; ranura sin línea = `Absent`).
+- `LineLoad(slot)` da la carga media de la última hora y `LineShare(slot, estado)` la fracción
+  de muestras en un estado; el plano de fábrica los usa para la ficha de inspección y para
+  señalar la línea LIMITANTE. Es estado derivado: no se guarda ni entra en la huella.
 
 ## Reglas
 - C# puro (`Retaguardia.Industry`, sin motor). Depende de Core, Data y Economy; consulta

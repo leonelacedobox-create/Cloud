@@ -38,6 +38,8 @@ namespace Retaguardia.Presentation
 
         public DockModel Dock { get; } = new DockModel();
 
+        public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
+
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
 
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
@@ -45,7 +47,7 @@ namespace Retaguardia.Presentation
         {
             Clock.Refresh(game);
             Radio.Refresh(game.Log);
-            if (Tabs.Selected == CommandTab.Industry)
+            if (Tabs.Selected == CommandTab.Industry && !Factory.Shown)
             {
                 Industry.Interpolate(game);
                 Lines.Interpolate(game);
@@ -68,6 +70,12 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);
+                    if (Factory.Shown)
+                    {
+                        Factory.Refresh(game);
+                        break;
+                    }
+
                     Power.Refresh(game);
                     Recycling.Refresh(game);
                     Lines.Refresh(game);

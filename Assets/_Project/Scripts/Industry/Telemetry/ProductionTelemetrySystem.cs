@@ -1,4 +1,5 @@
 using Retaguardia.Core.Systems;
+using Retaguardia.Industry.Lines;
 
 namespace Retaguardia.Industry.Telemetry
 {
@@ -8,6 +9,7 @@ namespace Retaguardia.Industry.Telemetry
         public const string SystemId = "ind.telemetry";
 
         private ProductionTelemetry _telemetry;
+        private LineState _lines;
 
         public override string Id => SystemId;
 
@@ -20,13 +22,16 @@ namespace Retaguardia.Industry.Telemetry
         protected override void OnInitialize()
         {
             _telemetry = Context.Services.Get<ProductionTelemetry>();
+            Context.Services.TryGet(out _lines);
             _telemetry.Record(Context.Clock.CurrentTick, Context.Counters);
+            if (_lines != null) _telemetry.RecordLines(_lines.Lines);
         }
 
         public override void Tick(in TickContext tick)
         {
             if (tick.Tick % Context.Clock.TicksPerSecond != 0) return;
             _telemetry.Record(tick.Tick, Context.Counters);
+            if (_lines != null) _telemetry.RecordLines(_lines.Lines);
         }
     }
 }

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Retaguardia.UI
 {
     /// <summary>
-    /// Pestaña INDUSTRIA: red eléctrica, líneas automáticas, reciclaje de vainas, planificador de cadena y puestos manuales agrupados (recuperación, ensamblaje, prensa,
+    /// Pestaña INDUSTRIA: modo LÍNEAS Y PUESTOS o PLANO DE FÁBRICA (0.0.20); red eléctrica, líneas automáticas, reciclaje de vainas, planificador de cadena y puestos manuales agrupados (recuperación, ensamblaje, prensa,
     /// empaquetado) con barra de ciclo fluida, cola y órdenes ×1/×5/×10. Cada entrega
     /// produce un destello breve en la tarjeta.
     /// </summary>
@@ -21,6 +21,7 @@ namespace Retaguardia.UI
         private readonly Action<string> _cancel;
         private readonly Label _summary;
         private readonly ScrollView _scroll;
+        private readonly ScrollView _flowScroll;
         private readonly Dictionary<string, VisualElement> _groups = new Dictionary<string, VisualElement>(StringComparer.Ordinal);
         private readonly List<StationCard> _cards = new List<StationCard>();
 
@@ -28,9 +29,13 @@ namespace Retaguardia.UI
         private readonly LinesView _lines;
         private readonly PowerView _power;
         private readonly RecyclingView _recycling;
+        private readonly FactoryFlowView _factory;
+        private readonly Func<bool> _factoryShown;
+        private readonly Button _linesMode;
+        private readonly Button _planMode;
 
         public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines,
-            PowerView power, RecyclingView recycling)
+            PowerView power, RecyclingView recycling, FactoryFlowView factory, Func<bool> factoryShown, Action<bool> showFactory)
         {
             _model = model;
             _hints = hints;
@@ -40,11 +45,26 @@ namespace Retaguardia.UI
             _lines = lines;
             _power = power;
             _recycling = recycling;
+            _factory = factory;
+            _factoryShown = factoryShown;
             Root = Ui.Box("industry");
+            VisualElement head = Ui.Box("industry__head");
             _summary = Ui.Text(string.Empty, "industry__summary");
-            Root.Add(_summary);
+            head.Add(_summary);
+            VisualElement modes = Ui.Box("industry__modes");
+            _linesMode = Ui.Command("LÍNEAS Y PUESTOS", () => showFactory(false), "industry__mode");
+            _planMode = Ui.Command("PLANO DE FÁBRICA [P]", () => showFactory(true), "industry__mode");
+            modes.Add(_linesMode);
+            modes.Add(_planMode);
+            head.Add(modes);
+            Root.Add(head);
+            hints.Attach(_planMode, () => "PLANO DE FÁBRICA: unidades por escalón, flujos de material con semáforo, limitantes y balance de materiales.");
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
+            ScrollView flowScroll = Ui.Scroll("list", "industry__plan");
+            flowScroll.Add(factory.Root);
+            Root.Add(flowScroll);
+            _flowScroll = flowScroll;
             _scroll.Add(power.Root);
             _scroll.Add(lines.Root);
             _scroll.Add(recycling.Root);
@@ -57,6 +77,17 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             Ui.SetText(_summary, _model.SummaryText);
+            bool plan = _factoryShown();
+            _scroll.style.display = plan ? DisplayStyle.None : DisplayStyle.Flex;
+            _flowScroll.style.display = plan ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.Toggle(_planMode, "industry__mode--on", plan);
+            Ui.Toggle(_linesMode, "industry__mode--on", !plan);
+            if (plan)
+            {
+                _factory.Refresh();
+                return;
+            }
+
             _power.Refresh();
             _recycling.Refresh();
             _lines.Refresh();
@@ -83,6 +114,7 @@ namespace Retaguardia.UI
         /// <summary>Refresco por cuadro: solo barras de ciclo.</summary>
         public void RefreshBars()
         {
+            if (_factoryShown()) return;
             _lines.RefreshBars();
             IReadOnlyList<StationRow> rows = _model.Rows;
             for (int i = 0; i < _cards.Count && i < rows.Count; i++) _cards[i].BindBar(rows[i]);
