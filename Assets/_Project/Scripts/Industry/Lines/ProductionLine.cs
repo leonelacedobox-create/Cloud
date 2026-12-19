@@ -1,0 +1,149 @@
+using System;
+using Retaguardia.Data.Definitions;
+
+namespace Retaguardia.Industry.Lines
+{
+    public enum LineStatus
+    {
+        /// <summary>Ciclo en curso con todas las máquinas cargadas.</summary>
+        Running = 0,
+
+        /// <summary>Ciclo en curso con parte de las máquinas (material para menos de N).</summary>
+        Partial = 1,
+
+        /// <summary>Sin material para cargar ni una máquina.</summary>
+        Starved = 2,
+
+        /// <summary>Sin hueco para la salida principal.</summary>
+        OutputBlocked = 3,
+
+        /// <summary>Existencias de la salida principal en el tope fijado: en espera, sin fallo.</summary>
+        AtTarget = 4,
+
+        /// <summary>Cambio de utillaje en curso.</summary>
+        Retooling = 5,
+
+        /// <summary>Parada por orden del mando.</summary>
+        Off = 6,
+
+        /// <summary>Utillaje montado sin autorización del Alto Mando.</summary>
+        Locked = 7,
+    }
+
+    /// <summary>
+    /// Línea automática construida en Base Central. Ejecuta en continuo la receta montada con
+    /// <see cref="Machines"/> máquinas en paralelo: al empezar el ciclo retira las entradas de las
+    /// máquinas que puede cargar y al completarlo entrega sus salidas.
+    /// </summary>
+    public sealed class ProductionLine
+    {
+        /// <summary>
+        /// Segundos de simulación (minutos de campaña) seguidos sin cargar un ciclo antes de
+        /// informar por radio. Una línea alimentada justo alterna marcha y espera sin generar partes.
+        /// </summary>
+        public const double StallReportSeconds = 20;
+
+        internal ProductionLine(LineDefinition definition, int serial, RecipeDefinition recipe)
+        {
+            Definition = definition;
+            Serial = serial;
+            Recipe = recipe;
+            Machines = 1;
+            Enabled = true;
+            TargetStock = double.PositiveInfinity;
+            Callsign = definition.Abbreviation + "-" + serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        public LineDefinition Definition { get; }
+
+        /// <summary>Número de línea dentro de su tipo (PRN-1, PRN-2...).</summary>
+        public int Serial { get; }
+
+        /// <summary>Clave persistente de la línea ("line.press#1").</summary>
+        public string Key => Definition.Id + "#" + Serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>Indicativo de radio ("PRN-1").</summary>
+        public string Callsign { get; }
+
+        public RecipeDefinition Recipe { get; internal set; }
+
+        public int Machines { get; internal set; }
+
+        public bool Enabled { get; internal set; }
+
+        /// <summary>Tope de existencias de la salida principal; infinito = sin tope.</summary>
+        public double TargetStock { get; internal set; }
+
+        public bool HasTarget => !double.IsPositiveInfinity(TargetStock);
+
+        /// <summary>Hay un ciclo cargado (en curso o en pausa por orden de parada).</summary>
+        public bool Running { get; internal set; }
+
+        /// <summary>Máquinas cargadas en el ciclo en curso.</summary>
+        public int ActiveMachines { get; internal set; }
+
+        /// <summary>Segundos base acumulados del ciclo en curso (la cadencia los acelera).</summary>
+        public double ProgressSeconds { get; internal set; }
+
+        /// <summary>Segundos de cambio de utillaje pendientes.</summary>
+        public double RetoolRemaining { get; internal set; }
+
+        /// <summary>Ciclos completados (de toda la línea, no por máquina).</summary>
+        public long CyclesCompleted { get; internal set; }
+
+        /// <summary>Unidades de salida principal entregadas en toda la campaña.</summary>
+        public double Produced { get; internal set; }
+
+        /// <summary>Segundos seguidos sin poder cargar un ciclo (falta de material, espacio o autorización).</summary>
+        public double StalledSeconds { get; internal set; }
+
+        /// <summary>La detención en curso ya se ha comunicado por radio.</summary>
+        public bool StallReported { get; internal set; }
+
+        public LineStatus Status { get; internal set; } = LineStatus.Starved;
+
+        /// <summary>Detalle del estado ("FALTA 200 PISTONES", "TOPE DE 5000 ALCANZADO").</summary>
+        public string Detail { get; internal set; } = string.Empty;
+
+        /// <summary>Código del detalle vigente (qué falta, tope, motivo): el texto solo se recompone si cambia.</summary>
+        internal long StatusCode = -1;
+
+        /// <summary>Último texto compuesto por estado y su código (caché sin basura al alternar estados).</summary>
+        internal readonly string[] Texts = new string[8];
+
+        internal readonly long[] TextCodes = new long[8];
+
+        /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
+        internal void ResetText()
+        {
+            StatusCode = -1;
+            Array.Clear(Texts, 0, Texts.Length);
+        }
+
+        public bool RecipeUnlocked { get; internal set; } = true;
+
+        public double SpeedFactor { get; internal set; } = 1;
+
+        public double YieldFactor { get; internal set; } = 1;
+
+        /// <summary>Avance del ciclo en curso en [0, 1].</summary>
+        public double Progress => Running ? Math.Min(1, ProgressSeconds / Recipe.Seconds) : 0;
+
+        /// <summary>Avance del cambio de utillaje en [0, 1].</summary>
+        public double RetoolProgress => Definition.RetoolSeconds > 0 ? 1 - Math.Min(1, RetoolRemaining / Definition.RetoolSeconds) : 1;
+
+        public double EffectiveCycleSeconds => SpeedFactor > 0 ? Recipe.Seconds / SpeedFactor : double.PositiveInfinity;
+
+        /// <summary>Salida principal de un ciclo con todas las máquinas.</summary>
+        public double OutputPerCycle => Recipe.Outputs[0].Amount * YieldFactor * Machines;
+
+        /// <summary>Capacidad nominal en unidades de salida principal por hora de campaña (60 s de simulación).</summary>
+        public double NominalPerHour => SpeedFactor > 0 ? OutputPerCycle * 60.0 / EffectiveCycleSeconds : 0;
+
+        public bool CanExpand => Machines < Definition.MaxMachines;
+
+        public bool IsProducing => Status == LineStatus.Running || Status == LineStatus.Partial;
+
+        public override string ToString() => Callsign;
+    }
+}

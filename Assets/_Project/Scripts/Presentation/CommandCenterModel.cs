@@ -30,6 +30,8 @@ namespace Retaguardia.Presentation
 
         public PlannerModel Planner { get; } = new PlannerModel();
 
+        public LinesModel Lines { get; } = new LinesModel();
+
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
 
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
@@ -37,7 +39,11 @@ namespace Retaguardia.Presentation
         {
             Clock.Refresh(game);
             Radio.Refresh(game.Log);
-            if (Tabs.Selected == CommandTab.Industry) Industry.Interpolate(game);
+            if (Tabs.Selected == CommandTab.Industry)
+            {
+                Industry.Interpolate(game);
+                Lines.Interpolate(game);
+            }
         }
 
         /// <summary>Refresco de baja frecuencia (≈10 Hz): barra de recursos, pestañas y la página activa.</summary>
@@ -56,6 +62,7 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);
+                    Lines.Refresh(game);
                     Planner.Refresh(game);
                     break;
                 case CommandTab.Logistics:

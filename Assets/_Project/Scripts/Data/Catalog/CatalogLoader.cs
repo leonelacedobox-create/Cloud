@@ -20,8 +20,9 @@ namespace Retaguardia.Data.Catalog
         public const string Unlocks = "unlocks";
         public const string Recipes = "recipes";
         public const string Storage = "storage";
+        public const string Lines = "lines";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines };
     }
 
     /// <summary>
@@ -60,11 +61,13 @@ namespace Retaguardia.Data.Catalog
             var unlocks = reader.ParseAll(CatalogDocuments.Unlocks, true, o => ParseUnlock(reader, o));
             var recipes = reader.ParseAll(CatalogDocuments.Recipes, true, o => ParseRecipe(reader, o));
             var facilities = reader.ParseAll(CatalogDocuments.Storage, true, ParseFacility);
+            var lines = reader.ParseAll(CatalogDocuments.Lines, true, o => ParseLine(reader, o));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
             ValidateRecipes(reader, itemCatalog, calibers, unlocks, recipes);
             ValidateFacilities(reader, itemCatalog, facilities);
+            ValidateLines(reader, unlocks, recipes, lines);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -74,6 +77,7 @@ namespace Retaguardia.Data.Catalog
             unlocks.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             recipes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             facilities.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            lines.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
 
             return new GameCatalog(
                 itemCatalog,
@@ -84,7 +88,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<UnlockDefinition>(unlocks, "Autorización"),
                 new DefinitionTable<RecipeDefinition>(recipes, "Receta"),
                 new DefinitionTable<FacilityDefinition>(facilities, "Depósito"),
-                source.Description);
+                source.Description,
+                new DefinitionTable<LineDefinition>(lines, "Línea"));
         }
 
         private static ItemDefinition ParseItem(JsonObject o)
@@ -263,6 +268,56 @@ namespace Retaguardia.Data.Catalog
                 {
                     r.Error("storage.json: ningún depósito de Base Central admite la clase " + items[i].StorageClass + " ('" + items[i].Id + "').");
                     seen.Add(key);
+                }
+            }
+        }
+
+        private static LineDefinition ParseLine(CatalogReader r, JsonObject o)
+        {
+            var def = new LineDefinition
+            {
+                Id = CatalogReader.Id(o, "line."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Station = o.GetEnum<RecipeStation>("station"),
+                BuildCost = r.Bundle(o, "buildCost"),
+                MachineCost = r.Bundle(o, "machineCost"),
+                MachineGrowth = CatalogReader.Number(o, "machineGrowth", 1, 10),
+                MaxMachines = CatalogReader.Integer(o, "maxMachines", 1, 64),
+                MaxInstances = CatalogReader.Integer(o, "maxInstances", 1, 16),
+                RetoolSeconds = CatalogReader.Number(o, "retoolSeconds", 0, 86400),
+                DefaultRecipe = o.GetString("defaultRecipe"),
+                RequiredUnlock = o.GetString("unlock", null),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+            if (def.Station == RecipeStation.Manual) throw new JsonException(o.Path + ".station: una línea automática no opera recetas de puesto manual.");
+            if (def.BuildCost.IsEmpty || def.MachineCost.IsEmpty) throw new JsonException(o.Path + ": una línea necesita coste de obra y de máquina.");
+            return def;
+        }
+
+        /// <summary>Cada línea tiene una receta por defecto de su puesto y autorizaciones existentes; no hay puestos sin línea.</summary>
+        private static void ValidateLines(CatalogReader r, List<UnlockDefinition> unlocks, List<RecipeDefinition> recipes, List<LineDefinition> lines)
+        {
+            var unlockIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnlockDefinition u in unlocks) unlockIds.Add(u.Id);
+            var stations = new HashSet<RecipeStation>();
+            foreach (LineDefinition line in lines)
+            {
+                string where = "lines.json [" + line.Id + "]: ";
+                if (line.RequiredUnlock != null && !unlockIds.Contains(line.RequiredUnlock)) r.Error(where + "autorización desconocida '" + line.RequiredUnlock + "'.");
+                if (!stations.Add(line.Station)) r.Error(where + "el puesto " + line.Station + " ya tiene tipo de línea.");
+                RecipeDefinition recipe = recipes.Find(x => x.Id == line.DefaultRecipe);
+                if (recipe == null) r.Error(where + "receta por defecto desconocida '" + line.DefaultRecipe + "'.");
+                else if (recipe.Station != line.Station) r.Error(where + "la receta por defecto '" + recipe.Id + "' es de otro puesto.");
+                else if (recipe.RequiredUnlock != null) r.Error(where + "la receta por defecto no puede requerir autorización.");
+            }
+
+            foreach (RecipeDefinition recipe in recipes)
+            {
+                if (recipe.Station != RecipeStation.Manual && !stations.Contains(recipe.Station))
+                {
+                    r.Error("recipes.json [" + recipe.Id + "]: ningún tipo de línea opera el puesto " + recipe.Station + ".");
                 }
             }
         }

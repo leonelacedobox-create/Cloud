@@ -29,8 +29,6 @@ namespace Retaguardia.Industry.Manual
     {
         public const string Callsign = "JEFE DE TALLER";
 
-        private static readonly List<ItemAmount> Scratch = new List<ItemAmount>();
-
         public static void RefreshFactors(ManualStation s, SimulationContext context)
         {
             RecipeDefinition r = s.Recipe;
@@ -74,7 +72,7 @@ namespace Retaguardia.Industry.Manual
             s.Queued = 0;
             s.Block = BlockReason.None;
             s.BlockDetail = string.Empty;
-            s.BlockKey = string.Empty;
+            s.BlockCode = -1;
             if (dropped > 0)
             {
                 context.Log.Routine(LogChannel.Industry, Callsign, s.Recipe.Name + ": " + dropped + " CICLO(S) EN COLA ANULADOS"
@@ -110,7 +108,7 @@ namespace Retaguardia.Industry.Manual
         {
             if (!s.Unlocked)
             {
-                SetBlock(s, context, BlockReason.MissingInputs, "PENDIENTE DE AUTORIZACIÓN");
+                if (BlockChanged(s, BlockReason.MissingInputs, LockedCode)) ReportBlock(s, context, "PENDIENTE DE AUTORIZACIÓN");
                 return;
             }
 
@@ -119,15 +117,23 @@ namespace Retaguardia.Industry.Manual
             RecipeDefinition r = s.Recipe;
             if (!stock.CanAfford(r.Inputs))
             {
-                ItemBundle missing = Shortfall(stock, r.Inputs);
-                SetBlock(s, context, BlockReason.MissingInputs, "FALTA " + missing.Describe(economy.Catalog), MissingKey(missing));
+                // El parte y el detalle se componen solo al cambiar qué falta: sin basura por ciclo.
+                if (BlockChanged(s, BlockReason.MissingInputs, ProductionDelivery.MissingMask(stock, r.Inputs, 1)))
+                {
+                    ReportBlock(s, context, "FALTA " + ProductionDelivery.Shortfall(stock, r.Inputs, 1).Describe(economy.Catalog));
+                }
+
                 return;
             }
 
             if (stock.Free(r.Outputs[0].Item) <= 1e-9)
             {
                 // Sin hueco para la salida principal no se trabaja; los subproductos sí pueden perderse.
-                SetBlock(s, context, BlockReason.StorageFull, NoRoomText(stock, r.Outputs[0].Item));
+                if (BlockChanged(s, BlockReason.StorageFull, (long)stock.NoRoomReason(r.Outputs[0].Item)))
+                {
+                    ReportBlock(s, context, ProductionDelivery.NoRoomText(stock, r.Outputs[0].Item));
+                }
+
                 return;
             }
 
@@ -137,7 +143,7 @@ namespace Retaguardia.Industry.Manual
             s.ProgressSeconds = carry;
             s.Block = BlockReason.None;
             s.BlockDetail = string.Empty;
-            s.BlockKey = string.Empty;
+            s.BlockCode = -1;
         }
 
         private static void Complete(ManualStation s, SimulationContext context, long tick)
@@ -145,26 +151,11 @@ namespace Retaguardia.Industry.Manual
             EconomyState economy = context.Services.Get<EconomyState>();
             GameCatalog catalog;
             context.Services.TryGet(out catalog);
-            Stockpile stock = economy.Base;
             RecipeDefinition r = s.Recipe;
             for (int i = 0; i < r.Outputs.Count; i++)
             {
                 ItemAmount output = r.Outputs[i];
-                double amount = output.Amount * s.YieldFactor;
-                double accepted = stock.Add(output.Item, amount);
-                string key = economy.Catalog.KeyOf(output.Item);
-                s.BatchOutput[i] += accepted;
-                if (accepted > 0) context.Events.Publish(new ProductionCompleted(r.Id, key, accepted, stock.LocationId, true));
-                if (amount - accepted > 1e-9)
-                {
-                    context.Counters.Add(ProductionCounters.Wasted, amount - accepted);
-                    context.Events.Publish(new ResourceWasted(stock.LocationId, key, amount - accepted, "ALMACÉN LLENO"));
-                }
-
-                CaliberDefinition caliber;
-                if (catalog != null && catalog.TryGetCaliberForBox(output.Item, out caliber)) context.Counters.Add(ProductionCounters.Boxes, accepted);
-                else if (catalog != null && catalog.TryGetCaliberForRound(output.Item, out caliber)) context.Counters.Add(ProductionCounters.Rounds, accepted);
-                else if (key == ItemKeys.Scrap) context.Counters.Add(ProductionCounters.ScrapCollected, accepted);
+                s.BatchOutput[i] += ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item, output.Amount * s.YieldFactor, true);
             }
 
             s.Running = false;
@@ -191,54 +182,22 @@ namespace Retaguardia.Industry.Manual
             System.Array.Clear(s.BatchOutput, 0, s.BatchOutput.Length);
         }
 
-        private static void SetBlock(ManualStation s, SimulationContext context, BlockReason reason, string detail, string key = null)
+        private const long LockedCode = -2;
+
+        /// <summary>Fija el motivo de detención; true si cambió el motivo o lo que falta (no la cantidad).</summary>
+        private static bool BlockChanged(ManualStation s, BlockReason reason, long code)
         {
-            // Se informa al cambiar el motivo o lo que falta, no cada vez que varía la cantidad.
-            key = key ?? detail;
-            bool changed = s.Block != reason || s.BlockKey != key;
+            if (s.Block == reason && s.BlockCode == code) return false;
             s.Block = reason;
+            s.BlockCode = code;
+            return true;
+        }
+
+        private static void ReportBlock(ManualStation s, SimulationContext context, string detail)
+        {
             s.BlockDetail = detail;
-            s.BlockKey = key;
-            if (changed)
-            {
-                context.Log.Routine(LogChannel.Industry, Callsign, s.Recipe.Name + " DETENIDO: " + detail + ". "
-                    + s.Queued.ToString(CultureInfo.InvariantCulture) + " CICLO(S) EN ESPERA");
-            }
-        }
-
-        private static string MissingKey(ItemBundle missing)
-        {
-            var sb = new StringBuilder("FALTA");
-            for (int i = 0; i < missing.Count; i++) sb.Append(' ').Append(missing[i].Item.Index.ToString(CultureInfo.InvariantCulture));
-            return sb.ToString();
-        }
-
-        private static ItemBundle Shortfall(Stockpile stock, ItemBundle inputs)
-        {
-            Scratch.Clear();
-            for (int i = 0; i < inputs.Count; i++)
-            {
-                double missing = inputs[i].Amount - stock.Get(inputs[i].Item);
-                if (missing > 1e-9) Scratch.Add(new ItemAmount(inputs[i].Item, missing));
-            }
-
-            return new ItemBundle(Scratch);
-        }
-
-        /// <summary>Motivo legible de falta de espacio para un artículo.</summary>
-        private static string NoRoomText(Stockpile stock, ItemId item)
-        {
-            string name = stock.Catalog[item].Name;
-            switch (stock.NoRoomReason(item))
-            {
-                case RoomLimit.StockLimit:
-                    return "LÍMITE DE STOCK ALCANZADO EN " + name;
-                case RoomLimit.Facility:
-                    return stock.Layout.FacilityOf(item).Name + " SIN ESPACIO PARA " + name
-                        + " (PRIORIDAD " + stock.Layout.PriorityOf(item).ToLabel() + ")";
-                default:
-                    return "ALMACÉN LLENO PARA " + name;
-            }
+            context.Log.Routine(LogChannel.Industry, Callsign, s.Recipe.Name + " DETENIDO: " + detail + ". "
+                + s.Queued.ToString(CultureInfo.InvariantCulture) + " CICLO(S) EN ESPERA");
         }
     }
 }

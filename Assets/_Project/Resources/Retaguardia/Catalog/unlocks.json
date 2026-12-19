@@ -85,6 +85,34 @@
       "order": 40,
       "message": "DOS CAJAS CERRADAS EN BASE. AUTORIZADA LA PRENSA MANUAL DE 5.56MM Y SU EMPAQUETADO",
       "description": "Matriz y útiles para cartucho de fusil 5.56x45mm."
+    },
+    {
+      "id": "unl.lines.press",
+      "name": "LÍNEAS DE PRENSA AUTOMÁTICAS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.boxes",
+          "atLeast": 3
+        }
+      ],
+      "order": 50,
+      "message": "ALTO MANDO AUTORIZA LA INSTALACIÓN DE LÍNEAS DE PRENSA AUTOMÁTICAS EN BASE CENTRAL. OBRA A CARGO DE INGENIEROS",
+      "description": "Prensas progresivas de alimentación continua para cartuchos de 9MM y 5.56 y cebado de pistones."
+    },
+    {
+      "id": "unl.lines.pack",
+      "name": "EMPAQUETADORAS AUTOMÁTICAS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.boxes",
+          "atLeast": 6
+        }
+      ],
+      "order": 55,
+      "message": "AUTORIZADA LA INSTALACIÓN DE EMPAQUETADORAS AUTOMÁTICAS. EL PERSONAL DE EMBALAJE PASA A RESERVA DE TALLER",
+      "description": "Recuento, enfajado y cierre automático de cajas de munición."
     }
   ]
 }

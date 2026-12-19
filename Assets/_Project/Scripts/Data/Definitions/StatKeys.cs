@@ -15,6 +15,10 @@ namespace Retaguardia.Data.Definitions
         public const string ManualPressYield = "manual.press.yield";
         public const string ManualQueue = "manual.queue";
         public const string IndustrySpeed = "ind.speed";
+        public const string PressSpeed = "ind.press.speed";
+        public const string PressYield = "ind.press.yield";
+        public const string PackSpeed = "ind.pack.speed";
+        public const string LineMachineCost = "ind.line.cost";
         public const string IndustryPowerUse = "ind.power.use";
         public const string IndustryWear = "ind.wear";
         public const string PowerOutput = "power.output";

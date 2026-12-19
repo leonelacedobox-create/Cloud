@@ -1,5 +1,41 @@
 # Registro de cambios
 
+## 0.0.11: Líneas de prensa automáticas 9 mm / 5.56
+
+- **Tipos de línea en el catálogo** (`lines.json`, `LineDefinition`): LÍNEA DE PRENSA
+  AUTOMÁTICA (hasta 3 líneas, 8 máquinas, cambio de utillaje 30 min) y EMPAQUETADORA
+  AUTOMÁTICA (2 líneas, 6 máquinas, 15 min). Coste de obra con la primera máquina incluida;
+  cada máquina más se encarece ×1,55 / ×1,5. La carga valida puesto, receta por defecto y
+  que todo puesto no manual tenga línea.
+- **Recetas automáticas**: prensa 9 mm (1 kg latón + 1,8 kg chatarra + 200 fulminantes +
+  0,08 kg pólvora → 200 cartuchos en 6 min: embute vainas y conforma puntas en la propia
+  línea), prensa 5.56 (con autorización de fusil), cebadora (200 fulminantes en 6 min) y
+  empaquetado 9 mm / 5.56 (una caja en 4 min). Los puestos manuales siguen siendo los
+  productores primarios del planificador.
+- **Autorizaciones**: LÍNEAS DE PRENSA AUTOMÁTICAS tras 3 cajas cerradas; EMPAQUETADORAS tras 6.
+- **Operación continua con N máquinas**: cada ciclo carga tantas máquinas como permitan
+  material, hueco en almacén y tope de existencias (MARCHA PARCIAL si son menos). Estados EN
+  MARCHA, MARCHA PARCIAL, SIN MATERIAL, SIN ESPACIO, EN ESPERA (tope), CAMBIO DE UTILLAJE,
+  PARADA POR ORDEN y SIN AUTORIZACIÓN. Una detención real se informa por radio una sola vez
+  si dura 20 min de campaña; la reanudación solo si hubo parte.
+- **Órdenes del mando**: construir, añadir máquina, cambiar utillaje (el ciclo cargado
+  vuelve a almacén y el tope se anula), parar/poner en marcha (el ciclo queda en pausa) y
+  tope de existencias en escalones de 5 ciclos de máquina.
+- **Pestaña INDUSTRIA**: sección LÍNEAS AUTOMÁTICAS (`LinesModel`, `LinesView`) con obras
+  disponibles, tarjetas por línea (barra de ciclo interpolada, entrada/salida por ciclo,
+  capacidad por hora de campaña, entregado, utillaje, tope, + MÁQUINA con coste) y resumen.
+  El panel de producción de MANDO añade el estado de las líneas y el cuello de botella las
+  incluye.
+- **Memoria por ciclo**: los puestos manuales detenidos componían su texto de falta en cada
+  ciclo (124 B/ciclo en una campaña con muchas detenciones); ahora el texto y el parte se
+  componen solo al cambiar el motivo. Las líneas guardan sus textos de estado en caché.
+- Entrega de producción común a puestos y líneas (`ProductionDelivery`).
+- Escenario sin cabeza de 48 h: la prensa se construye en el minuto 313, cebadora y
+  empaquetadora antes de 17 h; el segundo día fabrica 48 000 cartuchos frente a 14 400 del
+  control manual y 77 cajas frente a 29 en 48 h; guardado/recarga idénticos a la partida
+  gemela; 3,9 µs por ciclo.
+- Verificación: 235 pruebas; simulación sin cabeza 52/52.
+
 ## 0.0.10: Integración de la fase 1
 
 - **Panel de producción** en la pestaña MANDO (`ProductionDashboardModel`): cartuchos, cajas,

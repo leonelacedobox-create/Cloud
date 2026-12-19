@@ -1,0 +1,259 @@
+using System;
+using System.Globalization;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+
+namespace Retaguardia.Industry.Lines
+{
+    /// <summary>
+    /// Reglas de las líneas automáticas, compartidas por el subsistema y las órdenes del mando
+    /// (que se ejecutan dentro del ciclo, antes de los subsistemas).
+    /// </summary>
+    internal static class LineOperations
+    {
+        public const string Callsign = "JEFE DE PLANTA";
+
+        public static void RefreshFactors(ProductionLine line, SimulationContext context)
+        {
+            RecipeDefinition r = line.Recipe;
+            line.SpeedFactor = r.SpeedStat != null ? context.Modifiers.Factor(r.SpeedStat) : 1;
+            line.YieldFactor = r.YieldStat != null ? context.Modifiers.Factor(r.YieldStat) : 1;
+            IUnlockQuery unlocks;
+            line.RecipeUnlocked = r.RequiredUnlock == null
+                || (context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(r.RequiredUnlock));
+        }
+
+        /// <summary>Avanza un ciclo de simulación.</summary>
+        public static void Advance(ProductionLine line, SimulationContext context, in TickContext tick)
+        {
+            RefreshFactors(line, context);
+            if (!line.Enabled)
+            {
+                if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
+                return;
+            }
+
+            double dt = tick.DeltaSeconds;
+            if (line.RetoolRemaining > 0)
+            {
+                line.RetoolRemaining -= dt;
+                if (line.RetoolRemaining > 1e-9)
+                {
+                    if (NeedsText(line, LineStatus.Retooling, 0)) SetText(line, "MONTAJE DE " + line.Recipe.Name);
+                    return;
+                }
+
+                line.RetoolRemaining = 0;
+                context.Log.Routine(LogChannel.Industry, Callsign, line.Callsign + ": UTILLAJE DE " + line.Recipe.Name + " MONTADO. LÍNEA EN SERVICIO");
+                dt = 0;
+            }
+
+            if (line.Running)
+            {
+                line.ProgressSeconds += dt * line.SpeedFactor;
+                if (line.ProgressSeconds + 1e-9 < line.Recipe.Seconds) return;
+                double carry = line.ProgressSeconds - line.Recipe.Seconds;
+                Complete(line, context);
+                TryStart(line, context, carry > 0 ? carry : 0);
+                return;
+            }
+
+            if (!TryStart(line, context, 0)) Stall(line, context, dt);
+        }
+
+        /// <summary>Carga un ciclo con tantas máquinas como permitan material, espacio y tope.</summary>
+        private static bool TryStart(ProductionLine line, SimulationContext context, double carry)
+        {
+            RecipeDefinition r = line.Recipe;
+            if (!line.RecipeUnlocked)
+            {
+                if (NeedsText(line, LineStatus.Locked, 0)) SetText(line, "UTILLAJE PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO");
+                return false;
+            }
+
+            EconomyState economy = context.Services.Get<EconomyState>();
+            Stockpile stock = economy.Base;
+            ItemId primary = r.Outputs[0].Item;
+            double perMachine = r.Outputs[0].Amount * line.YieldFactor;
+            double have = stock.Get(primary);
+            if (line.HasTarget && have + 1e-9 >= line.TargetStock)
+            {
+                if (NeedsText(line, LineStatus.AtTarget, BitConverter.DoubleToInt64Bits(line.TargetStock)))
+                {
+                    SetText(line, "TOPE DE " + FormatAmount(line.TargetStock) + " " + stock.Catalog[primary].Name + " ALCANZADO");
+                }
+
+                return false;
+            }
+
+            double free = stock.Free(primary);
+            if (free <= 1e-9)
+            {
+                if (NeedsText(line, LineStatus.OutputBlocked, (long)stock.NoRoomReason(primary))) SetText(line, ProductionDelivery.NoRoomText(stock, primary));
+                return false;
+            }
+
+            int n = line.Machines;
+            long missingMask = 0;
+            for (int i = 0; i < r.Inputs.Count; i++)
+            {
+                double fits = Math.Floor(stock.Get(r.Inputs[i].Item) / r.Inputs[i].Amount + 1e-9);
+                if (fits < 1) missingMask |= 1L << i;
+                if (fits < n) n = (int)Math.Max(0, fits);
+            }
+
+            if (n <= 0)
+            {
+                // El texto nombra lo que falta; se recompone solo si cambia qué falta (sin basura por ciclo).
+                if (NeedsText(line, LineStatus.Starved, missingMask)) SetText(line, MissingNames(economy, r, missingMask));
+                return false;
+            }
+
+            // No se cargan más máquinas de las que caben en almacén ni de las que pide el tope.
+            if (perMachine > 0)
+            {
+                int byRoom = (int)Math.Max(1, Math.Ceiling(free / perMachine - 1e-9));
+                if (byRoom < n) n = byRoom;
+                if (line.HasTarget)
+                {
+                    int byTarget = (int)Math.Max(1, Math.Ceiling((line.TargetStock - have) / perMachine - 1e-9));
+                    if (byTarget < n) n = byTarget;
+                }
+            }
+
+            for (int i = 0; i < r.Inputs.Count; i++) stock.Remove(r.Inputs[i].Item, r.Inputs[i].Amount * n);
+            line.Running = true;
+            line.ActiveMachines = n;
+            line.ProgressSeconds = carry;
+            if (line.StallReported)
+            {
+                context.Log.Routine(LogChannel.Industry, Callsign, line.Callsign + " (" + r.Name + ") REANUDA LA PRODUCCIÓN");
+            }
+
+            line.StallReported = false;
+            line.StalledSeconds = 0;
+            LineStatus running = n < line.Machines ? LineStatus.Partial : LineStatus.Running;
+            if (NeedsText(line, running, n * 1000L + line.Machines))
+            {
+                SetText(line, running == LineStatus.Partial
+                    ? n.ToString(CultureInfo.InvariantCulture) + "/" + line.Machines.ToString(CultureInfo.InvariantCulture) + " MÁQUINAS CARGADAS"
+                    : string.Empty);
+            }
+
+            return true;
+        }
+
+        private static void Complete(ProductionLine line, SimulationContext context)
+        {
+            EconomyState economy = context.Services.Get<EconomyState>();
+            GameCatalog catalog;
+            context.Services.TryGet(out catalog);
+            RecipeDefinition r = line.Recipe;
+            for (int i = 0; i < r.Outputs.Count; i++)
+            {
+                ItemAmount output = r.Outputs[i];
+                double accepted = ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item,
+                    output.Amount * line.YieldFactor * line.ActiveMachines, false);
+                if (i == 0) line.Produced += accepted;
+            }
+
+            line.Running = false;
+            line.ActiveMachines = 0;
+            line.ProgressSeconds = 0;
+            line.CyclesCompleted++;
+            context.Counters.Increment(ProductionCounters.AutoCycles);
+        }
+
+        /// <summary>Acumula tiempo de detención real (no el tope) e informa una vez por episodio.</summary>
+        private static void Stall(ProductionLine line, SimulationContext context, double dt)
+        {
+            if (line.Status == LineStatus.AtTarget)
+            {
+                line.StalledSeconds = 0;
+                return;
+            }
+
+            line.StalledSeconds += dt;
+            if (line.StallReported || line.StalledSeconds + 1e-9 < ProductionLine.StallReportSeconds) return;
+            line.StallReported = true;
+            context.Counters.Increment(ProductionCounters.LineStalls);
+            string detail = line.Detail;
+            if (line.Status == LineStatus.Starved)
+            {
+                EconomyState economy = context.Services.Get<EconomyState>();
+                detail = "FALTA " + ProductionDelivery.Shortfall(economy.Base, line.Recipe.Inputs, 1).Describe(economy.Catalog) + " POR MÁQUINA";
+            }
+
+            context.Log.Priority(LogChannel.Industry, Callsign, line.Callsign + " (" + line.Recipe.Name + ") DETENIDA: " + detail);
+        }
+
+        /// <summary>Retira el ciclo cargado devolviendo sus entradas a almacén (cambio de utillaje).</summary>
+        public static void AbortCycle(ProductionLine line, SimulationContext context)
+        {
+            if (!line.Running) return;
+            EconomyState economy = context.Services.Get<EconomyState>();
+            RecipeDefinition r = line.Recipe;
+            for (int i = 0; i < r.Inputs.Count; i++)
+            {
+                ProductionDelivery.Refund(context, economy, r.Inputs[i].Item, r.Inputs[i].Amount * line.ActiveMachines);
+            }
+
+            line.Running = false;
+            line.ActiveMachines = 0;
+            line.ProgressSeconds = 0;
+        }
+
+        /// <summary>
+        /// Fija el estado. Devuelve true solo si hay que componer un texto nuevo: si el estado no
+        /// cambió, o si su texto para ese código ya está en la caché de la línea (una línea que
+        /// alterna marcha y tope no genera basura), devuelve false.
+        /// </summary>
+        private static bool NeedsText(ProductionLine line, LineStatus status, long code)
+        {
+            if (line.Status == status && line.StatusCode == code) return false;
+            line.Status = status;
+            line.StatusCode = code;
+            int k = (int)status;
+            if (line.TextCodes[k] == code && line.Texts[k] != null)
+            {
+                line.Detail = line.Texts[k];
+                return false;
+            }
+
+            line.TextCodes[k] = code;
+            return true;
+        }
+
+        private static void SetText(ProductionLine line, string text)
+        {
+            line.Detail = text;
+            line.Texts[(int)line.Status] = text;
+        }
+
+        private static string MissingNames(EconomyState economy, RecipeDefinition r, long mask)
+        {
+            var sb = new System.Text.StringBuilder("FALTA ");
+            bool first = true;
+            for (int i = 0; i < r.Inputs.Count; i++)
+            {
+                if ((mask & (1L << i)) == 0) continue;
+                if (!first) sb.Append(" · ");
+                sb.Append(economy.Catalog[r.Inputs[i].Item].Name);
+                first = false;
+            }
+
+            return sb.ToString();
+        }
+
+        public static string FormatAmount(double value)
+        {
+            return value >= 1e6 || Math.Abs(value - Math.Round(value)) > 1e-9
+                ? value.ToString("0.##", CultureInfo.InvariantCulture)
+                : ((long)Math.Round(value)).ToString(CultureInfo.InvariantCulture);
+        }
+    }
+}

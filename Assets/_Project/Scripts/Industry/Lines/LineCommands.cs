@@ -1,0 +1,324 @@
+using System;
+using Retaguardia.Core.Commands;
+using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+
+namespace Retaguardia.Industry.Lines
+{
+    public enum LineOrderStatus
+    {
+        Unknown = 0,
+        Done = 1,
+        Locked = 2,
+        LimitReached = 3,
+        InsufficientResources = 4,
+        Invalid = 5,
+        NoChange = 6,
+    }
+
+    /// <summary>Comprobaciones comunes de las órdenes sobre líneas.</summary>
+    internal static class LineOrders
+    {
+        public const string EngineerCallsign = "JEFATURA DE INGENIEROS";
+
+        public static bool IsUnlocked(SimulationContext context, string unlockId)
+        {
+            if (unlockId == null) return true;
+            IUnlockQuery unlocks;
+            return context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(unlockId);
+        }
+
+        public static bool Find(SimulationContext context, string key, string action, out ProductionLine line)
+        {
+            if (context.Services.Get<LineState>().TryGet(key, out line)) return true;
+            context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, action + " DENEGADA: LÍNEA DESCONOCIDA " + (key ?? "?").ToUpperInvariant());
+            return false;
+        }
+
+        /// <summary>Paga <paramref name="cost"/> desde Base Central o informa de lo que falta.</summary>
+        public static bool Pay(SimulationContext context, ItemBundle cost, string what)
+        {
+            EconomyState economy = context.Services.Get<EconomyState>();
+            if (economy.Base.TrySpend(cost)) return true;
+            context.Log.Routine(LogChannel.Industry, EngineerCallsign, "OBRA DENEGADA: " + what + ". FALTAN: "
+                + ProductionDelivery.Shortfall(economy.Base, cost, 1).Describe(economy.Catalog));
+            return false;
+        }
+
+        public static string Describe(SimulationContext context, ItemBundle cost)
+        {
+            return cost.Describe(context.Services.Get<EconomyState>().Catalog);
+        }
+    }
+
+    /// <summary>Obra de construcción de una línea automática en Base Central (sale con una máquina).</summary>
+    public sealed class BuildLineCommand : ISimCommand
+    {
+        public BuildLineCommand(string lineTypeId, string recipeId = null)
+        {
+            LineTypeId = Guard.NotNullOrWhiteSpace(lineTypeId, nameof(lineTypeId));
+            RecipeId = recipeId;
+        }
+
+        public string LineTypeId { get; }
+
+        /// <summary>Utillaje inicial; null = el de catálogo.</summary>
+        public string RecipeId { get; }
+
+        public string Name => "OBRA DE LÍNEA AUTOMÁTICA";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        /// <summary>Clave de la línea construida.</summary>
+        public string LineKey { get; private set; }
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            LineState state = context.Services.Get<LineState>();
+            LineDefinition def;
+            if (!state.Definitions.TryGet(LineTypeId, out def))
+            {
+                Status = LineOrderStatus.Invalid;
+                context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, "OBRA DENEGADA: TIPO DE LÍNEA DESCONOCIDO " + LineTypeId.ToUpperInvariant());
+                return;
+            }
+
+            if (!LineOrders.IsUnlocked(context, def.RequiredUnlock))
+            {
+                Status = LineOrderStatus.Locked;
+                context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, "OBRA DENEGADA: " + def.Name + ". PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO");
+                return;
+            }
+
+            if (state.CountOf(def.Id) >= def.MaxInstances)
+            {
+                Status = LineOrderStatus.LimitReached;
+                context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, "OBRA DENEGADA: " + def.Name + ". SIN EMPLAZAMIENTO LIBRE EN NAVE ("
+                    + def.MaxInstances + " LÍNEAS)");
+                return;
+            }
+
+            RecipeDefinition recipe;
+            string recipeId = RecipeId ?? def.DefaultRecipe;
+            if (!state.Recipes.TryGet(recipeId, out recipe) || recipe.Station != def.Station || !LineOrders.IsUnlocked(context, recipe.RequiredUnlock))
+            {
+                recipe = state.Recipes.Require(def.DefaultRecipe);
+            }
+
+            if (!LineOrders.Pay(context, def.BuildCost, def.Name))
+            {
+                Status = LineOrderStatus.InsufficientResources;
+                return;
+            }
+
+            ProductionLine line = state.Add(def, recipe);
+            LineOperations.RefreshFactors(line, context);
+            LineKey = line.Key;
+            Status = LineOrderStatus.Done;
+            context.Counters.Increment(ProductionCounters.LinesBuilt);
+            context.Counters.Increment(ProductionCounters.MachinesInstalled);
+            context.Log.Priority(LogChannel.Industry, LineOrders.EngineerCallsign, def.Name + " " + line.Callsign + " CONSTRUIDA. UTILLAJE: "
+                + recipe.Name + ". 1 MÁQUINA. CONSUMO: " + LineOrders.Describe(context, def.BuildCost));
+        }
+    }
+
+    /// <summary>Instala una máquina más en una línea (multiplica el lote por ciclo).</summary>
+    public sealed class ExpandLineCommand : ISimCommand
+    {
+        public ExpandLineCommand(string lineKey)
+        {
+            LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+        }
+
+        public string LineKey { get; }
+
+        public string Name => "AMPLIACIÓN DE LÍNEA";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ProductionLine line;
+            if (!LineOrders.Find(context, LineKey, "AMPLIACIÓN", out line))
+            {
+                Status = LineOrderStatus.Invalid;
+                return;
+            }
+
+            if (!line.CanExpand)
+            {
+                Status = LineOrderStatus.LimitReached;
+                context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, "AMPLIACIÓN DENEGADA: " + line.Callsign + " AL MÁXIMO DE "
+                    + line.Definition.MaxMachines + " MÁQUINAS");
+                return;
+            }
+
+            ItemBundle cost = line.Definition.CostForMachine(line.Machines);
+            if (!LineOrders.Pay(context, cost, "AMPLIACIÓN DE " + line.Callsign))
+            {
+                Status = LineOrderStatus.InsufficientResources;
+                return;
+            }
+
+            line.Machines++;
+            context.Services.Get<LineState>().Touch();
+            Status = LineOrderStatus.Done;
+            context.Counters.Increment(ProductionCounters.MachinesInstalled);
+            context.Log.Routine(LogChannel.Industry, LineOrders.EngineerCallsign, line.Callsign + ": MÁQUINA " + line.Machines + "/" + line.Definition.MaxMachines
+                + " INSTALADA. CONSUMO: " + LineOrders.Describe(context, cost));
+        }
+    }
+
+    /// <summary>Cambio de utillaje: la línea para el tiempo de montaje; el ciclo cargado se devuelve a almacén.</summary>
+    public sealed class RetoolLineCommand : ISimCommand
+    {
+        public RetoolLineCommand(string lineKey, string recipeId)
+        {
+            LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+            RecipeId = Guard.NotNullOrWhiteSpace(recipeId, nameof(recipeId));
+        }
+
+        public string LineKey { get; }
+
+        public string RecipeId { get; }
+
+        public string Name => "CAMBIO DE UTILLAJE";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ProductionLine line;
+            if (!LineOrders.Find(context, LineKey, "CAMBIO DE UTILLAJE", out line))
+            {
+                Status = LineOrderStatus.Invalid;
+                return;
+            }
+
+            LineState state = context.Services.Get<LineState>();
+            RecipeDefinition recipe;
+            if (!state.Recipes.TryGet(RecipeId, out recipe) || recipe.Station != line.Definition.Station)
+            {
+                Status = LineOrderStatus.Invalid;
+                context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, "CAMBIO DE UTILLAJE DENEGADO: " + line.Callsign + " NO ADMITE " + RecipeId.ToUpperInvariant());
+                return;
+            }
+
+            if (!LineOrders.IsUnlocked(context, recipe.RequiredUnlock))
+            {
+                Status = LineOrderStatus.Locked;
+                context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, "CAMBIO DE UTILLAJE DENEGADO: " + recipe.Name + ". PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO");
+                return;
+            }
+
+            if (ReferenceEquals(recipe, line.Recipe))
+            {
+                Status = LineOrderStatus.NoChange;
+                return;
+            }
+
+            LineOperations.AbortCycle(line, context);
+            line.Recipe = recipe;
+            line.TargetStock = double.PositiveInfinity;
+            line.RetoolRemaining = line.Definition.RetoolSeconds;
+            line.StalledSeconds = 0;
+            line.StallReported = false;
+            line.ResetText();
+            LineOperations.RefreshFactors(line, context);
+            state.Touch();
+            Status = LineOrderStatus.Done;
+            context.Counters.Increment(ProductionCounters.LineRetools);
+            context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": CAMBIO DE UTILLAJE A " + recipe.Name + ". LÍNEA PARADA "
+                + LineOperations.FormatAmount(Math.Ceiling(line.Definition.RetoolSeconds)) + " MIN. TOPE ANULADO");
+        }
+    }
+
+    /// <summary>Parada o puesta en marcha de una línea por orden del mando (el ciclo cargado queda en pausa).</summary>
+    public sealed class ToggleLineCommand : ISimCommand
+    {
+        public ToggleLineCommand(string lineKey, bool enabled)
+        {
+            LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+            Enabled = enabled;
+        }
+
+        public string LineKey { get; }
+
+        public bool Enabled { get; }
+
+        public string Name => Enabled ? "PUESTA EN MARCHA DE LÍNEA" : "PARADA DE LÍNEA";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ProductionLine line;
+            if (!LineOrders.Find(context, LineKey, Enabled ? "PUESTA EN MARCHA" : "PARADA", out line))
+            {
+                Status = LineOrderStatus.Invalid;
+                return;
+            }
+
+            if (line.Enabled == Enabled)
+            {
+                Status = LineOrderStatus.NoChange;
+                return;
+            }
+
+            line.Enabled = Enabled;
+            line.StalledSeconds = 0;
+            line.StallReported = false;
+            context.Services.Get<LineState>().Touch();
+            Status = LineOrderStatus.Done;
+            context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + " (" + line.Recipe.Name + ") "
+                + (Enabled ? "EN MARCHA POR ORDEN DEL MANDO" : "PARADA POR ORDEN DEL MANDO" + (line.Running ? ". CICLO CARGADO EN PAUSA" : string.Empty)));
+        }
+    }
+
+    /// <summary>Fija el tope de existencias de la salida principal (la línea espera al alcanzarlo).</summary>
+    public sealed class SetLineTargetCommand : ISimCommand
+    {
+        /// <param name="target">Tope en unidades; infinito o negativo = sin tope.</param>
+        public SetLineTargetCommand(string lineKey, double target)
+        {
+            LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+            Target = double.IsNaN(target) || target < 0 ? double.PositiveInfinity : target;
+        }
+
+        public string LineKey { get; }
+
+        public double Target { get; }
+
+        public string Name => "TOPE DE LÍNEA";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ProductionLine line;
+            if (!LineOrders.Find(context, LineKey, "TOPE", out line))
+            {
+                Status = LineOrderStatus.Invalid;
+                return;
+            }
+
+            if (line.TargetStock.Equals(Target))
+            {
+                Status = LineOrderStatus.NoChange;
+                return;
+            }
+
+            line.TargetStock = Target;
+            line.ResetText();
+            context.Services.Get<LineState>().Touch();
+            Status = LineOrderStatus.Done;
+            string item = context.Services.Get<EconomyState>().Catalog[line.Recipe.Outputs[0].Item].Name;
+            context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": "
+                + (line.HasTarget ? "TOPE DE " + item + " FIJADO EN " + LineOperations.FormatAmount(Target) : "TOPE DE " + item + " ANULADO"));
+        }
+    }
+}

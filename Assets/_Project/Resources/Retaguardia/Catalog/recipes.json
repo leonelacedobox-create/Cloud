@@ -345,6 +345,156 @@
       "unlock": "unl.press.rifle",
       "order": 85,
       "description": "Caja de 840 cartuchos 5.56 mm en peines de 30, precintada para el frente."
+    },
+    {
+      "id": "rec.auto.press.9mm",
+      "name": "PRENSA AUTOMÁTICA 9MM",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 1.0
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.8
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.08
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.9mm",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "yieldStat": "ind.press.yield",
+      "order": 110,
+      "description": "Latón y chatarra entran en bruto: la línea embute vainas, conforma puntas y monta el cartucho. Requiere pistones y pólvora del exterior."
+    },
+    {
+      "id": "rec.auto.press.556",
+      "name": "PRENSA AUTOMÁTICA 5.56",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 2.4
+        },
+        {
+          "item": "res.scrap",
+          "amount": 2.2
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.32
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.556",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "yieldStat": "ind.press.yield",
+      "unlock": "unl.press.rifle",
+      "order": 115,
+      "description": "Utillaje de calibre de fusil. Vaina embotellada de mayor consumo de latón y carga de pólvora cuádruple."
+    },
+    {
+      "id": "rec.auto.primer",
+      "name": "CEBADORA AUTOMÁTICA",
+      "group": "LÍNEAS DE PRENSA",
+      "station": "Press",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 0.06
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 0.06
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.primer",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.press.speed",
+      "order": 120,
+      "description": "Estampa copas de pistón y deposita la mezcla iniciadora. Una línea de cebado alimenta a una prensa de cartuchos de capacidad similar."
+    },
+    {
+      "id": "rec.auto.pack.9mm",
+      "name": "EMPAQUETADO AUTOMÁTICO 9MM",
+      "group": "EMPAQUETADO AUTOMÁTICO",
+      "station": "Packing",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "ammo.9mm",
+          "amount": 1000
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.9mm",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.pack.speed",
+      "order": 130,
+      "description": "Recuento por peso, enfajado en cartones de 50 y cierre de caja reglamentaria de 1000 cartuchos."
+    },
+    {
+      "id": "rec.auto.pack.556",
+      "name": "EMPAQUETADO AUTOMÁTICO 5.56",
+      "group": "EMPAQUETADO AUTOMÁTICO",
+      "station": "Packing",
+      "seconds": 4,
+      "inputs": [
+        {
+          "item": "ammo.556",
+          "amount": 840
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.556",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.pack.speed",
+      "unlock": "unl.press.rifle",
+      "order": 135,
+      "description": "Peines de 10 en cartones y caja reglamentaria de 840 cartuchos."
     }
   ]
 }

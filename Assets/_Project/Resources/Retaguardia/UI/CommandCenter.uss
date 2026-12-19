@@ -951,3 +951,81 @@
     font-size: 10px;
     margin-left: 0;
 }
+
+/* Industria: líneas automáticas (0.0.11) */
+
+.lines {
+    margin-bottom: 10px;
+}
+
+.lines__summary {
+    font-size: 12px;
+    color: var(--c-dim);
+    margin-bottom: 6px;
+}
+
+.lines__build {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.lines__option {
+    margin: 0 10px 6px 0;
+}
+
+.lines__build-button {
+    margin-left: 0;
+    font-size: 11px;
+}
+
+.lines__option-status {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-top: 2px;
+}
+
+.line-card {
+    width: 460px;
+}
+
+.line-card__recipe {
+    color: var(--c-amber);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    margin: 2px 0 4px 0;
+}
+
+.line-card__rate {
+    margin-top: 2px;
+    font-size: 11px;
+}
+
+.line-card__tooling,
+.line-card__target {
+    align-items: center;
+    margin-top: 4px;
+}
+
+.line-card__label {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-right: 6px;
+}
+
+.line-card__target-text {
+    font-size: 11px;
+    margin-left: 8px;
+}
+
+.line-card__expand {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.line-card--held {
+    border-color: var(--c-line-bright);
+}
+
+.line-card--held .station__status {
+    color: var(--c-dim);
+}

@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+
+namespace Retaguardia.Industry.Lines
+{
+    /// <summary>Líneas automáticas construidas en Base Central, en orden de construcción.</summary>
+    public sealed class LineState : ISaveParticipant, IStateHashContributor
+    {
+        private readonly List<ProductionLine> _lines = new List<ProductionLine>();
+
+        public LineState(DefinitionTable<LineDefinition> definitions, DefinitionTable<RecipeDefinition> recipes)
+        {
+            Definitions = definitions ?? throw new ArgumentNullException(nameof(definitions));
+            Recipes = recipes ?? throw new ArgumentNullException(nameof(recipes));
+        }
+
+        public DefinitionTable<LineDefinition> Definitions { get; }
+
+        public DefinitionTable<RecipeDefinition> Recipes { get; }
+
+        public IReadOnlyList<ProductionLine> Lines => _lines;
+
+        /// <summary>Se incrementa al construir, ampliar o reconfigurar: la presentación recompone tarjetas.</summary>
+        public long Revision { get; private set; }
+
+        public int CountOf(string lineTypeId)
+        {
+            int n = 0;
+            for (int i = 0; i < _lines.Count; i++)
+            {
+                if (_lines[i].Definition.Id == lineTypeId) n++;
+            }
+
+            return n;
+        }
+
+        public bool TryGet(string key, out ProductionLine line)
+        {
+            for (int i = 0; i < _lines.Count; i++)
+            {
+                if (_lines[i].Key == key)
+                {
+                    line = _lines[i];
+                    return true;
+                }
+            }
+
+            line = null;
+            return false;
+        }
+
+        /// <summary>Máquinas instaladas en todas las líneas.</summary>
+        public int TotalMachines
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < _lines.Count; i++) n += _lines[i].Machines;
+                return n;
+            }
+        }
+
+        /// <summary>Recetas que admite un tipo de línea, en orden de catálogo.</summary>
+        public void RecipesFor(LineDefinition definition, List<RecipeDefinition> results)
+        {
+            results.Clear();
+            foreach (RecipeDefinition r in Recipes)
+            {
+                if (r.Station == definition.Station) results.Add(r);
+            }
+        }
+
+        internal ProductionLine Add(LineDefinition definition, RecipeDefinition recipe)
+        {
+            int serial = 1;
+            for (int i = 0; i < _lines.Count; i++)
+            {
+                if (_lines[i].Definition.Id == definition.Id && _lines[i].Serial >= serial) serial = _lines[i].Serial + 1;
+            }
+
+            var line = new ProductionLine(definition, serial, recipe);
+            _lines.Add(line);
+            Touch();
+            return line;
+        }
+
+        internal void Touch() => Revision++;
+
+        public string SaveKey => "ind.lines";
+
+        public JsonObject CaptureState()
+        {
+            var lines = new JsonArray();
+            foreach (ProductionLine l in _lines)
+            {
+                var o = new JsonObject();
+                o.Set("type", l.Definition.Id);
+                o.Set("serial", l.Serial);
+                o.Set("recipe", l.Recipe.Id);
+                o.Set("machines", l.Machines);
+                o.Set("enabled", l.Enabled);
+                o.Set("target", l.HasTarget ? l.TargetStock : -1);
+                o.Set("running", l.Running);
+                o.Set("active", l.ActiveMachines);
+                o.Set("progress", l.ProgressSeconds);
+                o.Set("retool", l.RetoolRemaining);
+                o.Set("cycles", l.CyclesCompleted);
+                o.Set("produced", l.Produced);
+                o.Set("stalled", l.StalledSeconds);
+                o.Set("reported", l.StallReported);
+                lines.Add(o);
+            }
+
+            var root = new JsonObject();
+            root.Set("lines", lines);
+            return root;
+        }
+
+        public void RestoreState(JsonObject state, RestoreContext context)
+        {
+            _lines.Clear();
+            JsonArray lines = state.GetArray("lines", true);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                JsonObject o = lines[i].AsObject();
+                LineDefinition def;
+                string type = o.GetString("type", string.Empty);
+                if (!Definitions.TryGet(type, out def))
+                {
+                    context.Warn("TIPO DE LÍNEA RETIRADO DEL CATÁLOGO: " + type + ". LÍNEA DESMANTELADA");
+                    continue;
+                }
+
+                RecipeDefinition recipe;
+                string recipeId = o.GetString("recipe", def.DefaultRecipe);
+                bool recipeOk = Recipes.TryGet(recipeId, out recipe) && recipe.Station == def.Station;
+                if (!recipeOk)
+                {
+                    context.Warn("UTILLAJE RETIRADO DEL CATÁLOGO: " + recipeId + ". LÍNEA REEQUIPADA CON " + def.DefaultRecipe);
+                    recipe = Recipes.Require(def.DefaultRecipe);
+                }
+
+                var line = new ProductionLine(def, Math.Max(1, o.GetInt("serial", i + 1)), recipe);
+                line.Machines = Math.Max(1, Math.Min(def.MaxMachines, o.GetInt("machines", 1)));
+                line.Enabled = o.GetBool("enabled", true);
+                double target = o.GetDouble("target", -1);
+                line.TargetStock = target >= 0 ? target : double.PositiveInfinity;
+                if (recipeOk)
+                {
+                    line.Running = o.GetBool("running", false);
+                    line.ActiveMachines = line.Running ? Math.Max(1, Math.Min(line.Machines, o.GetInt("active", 1))) : 0;
+                    line.ProgressSeconds = line.Running ? Math.Max(0, Math.Min(recipe.Seconds, o.GetDouble("progress", 0))) : 0;
+                }
+
+                line.RetoolRemaining = Math.Max(0, Math.Min(def.RetoolSeconds, o.GetDouble("retool", 0)));
+                line.CyclesCompleted = Math.Max(0, o.GetLong("cycles", 0));
+                line.Produced = Math.Max(0, o.GetDouble("produced", 0));
+                line.StalledSeconds = Math.Max(0, o.GetDouble("stalled", 0));
+                line.StallReported = o.GetBool("reported", false);
+                _lines.Add(line);
+            }
+
+            Touch();
+        }
+
+        public void WriteStateHash(StateHasher hasher)
+        {
+            hasher.Add(_lines.Count);
+            foreach (ProductionLine l in _lines)
+            {
+                hasher.Add(l.Key).Add(l.Recipe.Id).Add(l.Machines).Add(l.Enabled).Add(l.HasTarget ? l.TargetStock : -1)
+                    .Add(l.Running).Add(l.ActiveMachines).Add(l.ProgressSeconds).Add(l.RetoolRemaining)
+                    .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported);
+            }
+        }
+    }
+}

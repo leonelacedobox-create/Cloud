@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Retaguardia.Core;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Systems;
+using Retaguardia.Core.Timing;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry;
+using Retaguardia.Industry.Lines;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Utillaje que admite una línea (botón de cambio).</summary>
+    public sealed class ToolingOption
+    {
+        public string RecipeId { get; internal set; }
+
+        public string Label { get; internal set; }
+
+        public bool Current { get; internal set; }
+
+        public bool Available { get; internal set; }
+    }
+
+    /// <summary>Línea automática tal como la muestra la pestaña INDUSTRIA.</summary>
+    public sealed class LineCard
+    {
+        private readonly List<ToolingOption> _tooling = new List<ToolingOption>();
+
+        public string Key { get; internal set; }
+
+        public string Callsign { get; internal set; }
+
+        public string TypeName { get; internal set; }
+
+        public string RecipeName { get; internal set; }
+
+        public string MachinesText { get; internal set; }
+
+        public string InputText { get; internal set; }
+
+        public string OutputText { get; internal set; }
+
+        public string StatusText { get; internal set; }
+
+        public string RateText { get; internal set; }
+
+        public string TargetText { get; internal set; }
+
+        public string ExpandText { get; internal set; }
+
+        public LineStatus Status { get; internal set; }
+
+        public bool Enabled { get; internal set; }
+
+        public bool CanExpand { get; internal set; }
+
+        public bool HasTarget { get; internal set; }
+
+        public double Progress { get; internal set; }
+
+        /// <summary>Avance interpolado entre ciclos de simulación (solo visual).</summary>
+        public double DisplayProgress { get; internal set; }
+
+        /// <summary>Cambia con cada ciclo completado: destello de entrega.</summary>
+        public long CompletedSerial { get; internal set; }
+
+        public IReadOnlyList<ToolingOption> Tooling => _tooling;
+
+        internal List<ToolingOption> ToolingList => _tooling;
+
+        internal double ProgressSeconds;
+        internal double BaseSeconds;
+        internal double SpeedFactor;
+        internal bool Advancing;
+    }
+
+    /// <summary>Obra de línea disponible (o pendiente) para el mando.</summary>
+    public sealed class LineBuildOption
+    {
+        public string TypeId { get; internal set; }
+
+        public string Name { get; internal set; }
+
+        public string CostText { get; internal set; }
+
+        public string StatusText { get; internal set; }
+
+        public string Description { get; internal set; }
+
+        public bool CanBuild { get; internal set; }
+    }
+
+    /// <summary>
+    /// LÍNEAS AUTOMÁTICAS (0.0.11) en la pestaña INDUSTRIA: obras de línea, tarjetas con
+    /// utillaje, máquinas, estado, capacidad nominal, tope de existencias y órdenes.
+    /// </summary>
+    public sealed class LinesModel
+    {
+        private readonly List<LineCard> _cards = new List<LineCard>();
+        private readonly List<LineBuildOption> _build = new List<LineBuildOption>();
+        private readonly List<RecipeDefinition> _recipes = new List<RecipeDefinition>();
+
+        public IReadOnlyList<LineCard> Cards => _cards;
+
+        public IReadOnlyList<LineBuildOption> BuildOptions => _build;
+
+        /// <summary>Hay algún tipo de línea autorizado o alguna línea construida.</summary>
+        public bool Visible { get; private set; }
+
+        public string SummaryText { get; private set; } = string.Empty;
+
+        /// <summary>Revisión estructural de las líneas (construcción, ampliación, utillaje).</summary>
+        public long Revision { get; private set; } = -1;
+
+        public void Refresh(GameManager game)
+        {
+            LineState lines;
+            EconomyState economy;
+            if (!game.Context.Services.TryGet(out lines) || !game.Context.Services.TryGet(out economy))
+            {
+                Visible = false;
+                _cards.Clear();
+                _build.Clear();
+                return;
+            }
+
+            IUnlockQuery unlocks;
+            game.Context.Services.TryGet(out unlocks);
+            Revision = lines.Revision;
+            ItemCatalog items = economy.Catalog;
+            Stockpile stock = economy.Base;
+
+            bool anyUnlocked = false;
+            int b = 0;
+            foreach (LineDefinition def in lines.Definitions)
+            {
+                bool unlocked = def.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(def.RequiredUnlock));
+                anyUnlocked |= unlocked;
+                if (b == _build.Count) _build.Add(new LineBuildOption());
+                LineBuildOption o = _build[b++];
+                o.TypeId = def.Id;
+                o.Name = def.Name;
+                o.Description = def.Description;
+                o.CostText = def.BuildCost.Describe(items);
+                int built = lines.CountOf(def.Id);
+                bool room = built < def.MaxInstances;
+                bool affordable = stock.CanAfford(def.BuildCost);
+                o.CanBuild = unlocked && room && affordable;
+                o.StatusText = !unlocked ? "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
+                    : !room ? "NAVE COMPLETA · " + built + "/" + def.MaxInstances + " LÍNEAS"
+                    : built + "/" + def.MaxInstances + " LÍNEAS" + (affordable ? string.Empty : " · RECURSOS INSUFICIENTES");
+            }
+
+            if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
+
+            Visible = anyUnlocked || lines.Lines.Count > 0;
+            int producing = 0, stalled = 0, held = 0;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                if (i == _cards.Count) _cards.Add(new LineCard());
+                ProductionLine line = lines.Lines[i];
+                Bind(_cards[i], line, lines, economy, unlocks);
+                if (line.IsProducing) producing++;
+                else if (line.Status == LineStatus.Starved || line.Status == LineStatus.OutputBlocked || line.Status == LineStatus.Locked) stalled++;
+                else if (line.Status == LineStatus.AtTarget) held++;
+            }
+
+            if (_cards.Count > lines.Lines.Count) _cards.RemoveRange(lines.Lines.Count, _cards.Count - lines.Lines.Count);
+            SummaryText = lines.Lines.Count == 0
+                ? "SIN LÍNEAS CONSTRUIDAS · LA OBRA INCLUYE LA PRIMERA MÁQUINA"
+                : "LÍNEAS " + lines.Lines.Count + " · MÁQUINAS " + lines.TotalMachines + " · EN MARCHA " + producing
+                    + " · DETENIDAS " + stalled + " · EN TOPE " + held
+                    + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture);
+            Interpolate(game);
+        }
+
+        /// <summary>Solo avance visual (cada cuadro).</summary>
+        public void Interpolate(GameManager game)
+        {
+            bool advancing = game.State == GameState.Running && game.Speed != SimSpeed.Paused;
+            double extra = advancing ? game.Engine.Alpha * game.Engine.TickDuration : 0;
+            for (int i = 0; i < _cards.Count; i++)
+            {
+                LineCard c = _cards[i];
+                if (!c.Advancing || c.BaseSeconds <= 0)
+                {
+                    c.DisplayProgress = c.Progress;
+                    continue;
+                }
+
+                double p = (c.ProgressSeconds + extra * c.SpeedFactor) / c.BaseSeconds;
+                c.DisplayProgress = p < 0 ? 0 : (p > 1 ? 1 : p);
+            }
+        }
+
+        private void Bind(LineCard c, ProductionLine line, LineState lines, EconomyState economy, IUnlockQuery unlocks)
+        {
+            ItemCatalog items = economy.Catalog;
+            RecipeDefinition r = line.Recipe;
+            ItemDefinition primary = items[r.Outputs[0].Item];
+            c.Key = line.Key;
+            c.Callsign = line.Callsign;
+            c.TypeName = line.Definition.Name;
+            c.RecipeName = r.Name;
+            c.Status = line.Status;
+            c.Enabled = line.Enabled;
+            c.MachinesText = "MÁQUINAS " + line.Machines + "/" + line.Definition.MaxMachines;
+            c.InputText = r.Inputs.IsEmpty ? "SIN CONSUMO" : r.Inputs.Scale(line.Machines).Describe(items);
+            c.OutputText = r.Outputs.Scale(line.YieldFactor * line.Machines).Describe(items);
+            c.RateText = "CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " " + primary.Name + "/H · CICLO "
+                + line.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " MIN · ENTREGADO " + NumberFormatter.Format(line.Produced);
+            c.HasTarget = line.HasTarget;
+            c.TargetText = line.HasTarget
+                ? "TOPE " + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(r.Outputs[0].Item) + 1e-9))
+                : "SIN TOPE DE EXISTENCIAS";
+            c.CanExpand = line.CanExpand && economy.Base.CanAfford(line.Definition.CostForMachine(line.Machines));
+            c.ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "LÍNEA AL MÁXIMO DE MÁQUINAS";
+            c.CompletedSerial = line.CyclesCompleted;
+            c.Progress = line.Status == LineStatus.Retooling ? line.RetoolProgress : line.Progress;
+            c.Advancing = line.Running && line.Enabled && line.RetoolRemaining <= 0;
+            c.ProgressSeconds = line.ProgressSeconds;
+            c.BaseSeconds = r.Seconds;
+            c.SpeedFactor = line.SpeedFactor;
+            c.StatusText = line.Status == LineStatus.Starved
+                ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
+                : StatusText(line);
+
+            lines.RecipesFor(line.Definition, _recipes);
+            List<ToolingOption> tooling = c.ToolingList;
+            for (int i = 0; i < _recipes.Count; i++)
+            {
+                if (i == tooling.Count) tooling.Add(new ToolingOption());
+                RecipeDefinition option = _recipes[i];
+                ToolingOption t = tooling[i];
+                t.RecipeId = option.Id;
+                t.Label = ShortLabel(option, items);
+                t.Current = ReferenceEquals(option, r);
+                t.Available = !t.Current && (option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock)));
+            }
+
+            if (tooling.Count > _recipes.Count) tooling.RemoveRange(_recipes.Count, tooling.Count - _recipes.Count);
+        }
+
+        public static string StatusText(ProductionLine line)
+        {
+            switch (line.Status)
+            {
+                case LineStatus.Running:
+                    return "EN MARCHA";
+                case LineStatus.Partial:
+                    return "MARCHA PARCIAL · " + line.Detail;
+                case LineStatus.Starved:
+                    return "SIN MATERIAL · " + line.Detail;
+                case LineStatus.OutputBlocked:
+                    return "SIN ESPACIO · " + line.Detail;
+                case LineStatus.AtTarget:
+                    return "EN ESPERA · " + line.Detail;
+                case LineStatus.Retooling:
+                    return "CAMBIO DE UTILLAJE · " + NumberFormatter.FormatPercent(line.RetoolProgress) + " · "
+                        + Math.Ceiling(line.RetoolRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
+                case LineStatus.Off:
+                    return line.Running ? "PARADA POR ORDEN · CICLO CARGADO EN PAUSA" : "PARADA POR ORDEN DEL MANDO";
+                default:
+                    return "SIN AUTORIZACIÓN · " + line.Detail;
+            }
+        }
+
+        /// <summary>Lo que falta en almacén para cargar una máquina (cantidades actuales).</summary>
+        private static ItemBundle Shortfall(Stockpile stock, ItemBundle inputs)
+        {
+            var missing = new List<ItemAmount>(inputs.Count);
+            for (int i = 0; i < inputs.Count; i++)
+            {
+                double gap = inputs[i].Amount - stock.Get(inputs[i].Item);
+                if (gap > 1e-9) missing.Add(new ItemAmount(inputs[i].Item, gap));
+            }
+
+            return new ItemBundle(missing);
+        }
+
+        /// <summary>Etiqueta corta de utillaje: el artículo principal que produce ("9MM", "FULMINANTES", "CAJAS 5.56").</summary>
+        private static string ShortLabel(RecipeDefinition r, ItemCatalog items)
+        {
+            ItemDefinition def = items[r.Outputs[0].Item];
+            string name = def.Name;
+            return name.StartsWith("CARTUCHOS ", StringComparison.Ordinal) ? name.Substring(10) : name;
+        }
+
+        public static BuildLineCommand Build(GameManager game, string typeId)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(typeId)) return null;
+            var cmd = new BuildLineCommand(typeId);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static ExpandLineCommand Expand(GameManager game, string key)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new ExpandLineCommand(key);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static RetoolLineCommand Retool(GameManager game, string key, string recipeId)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key) || string.IsNullOrEmpty(recipeId)) return null;
+            var cmd = new RetoolLineCommand(key, recipeId);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static ToggleLineCommand Toggle(GameManager game, string key)
+        {
+            ProductionLine line;
+            if (game == null || game.State != GameState.Running || !TryFind(game, key, out line)) return null;
+            var cmd = new ToggleLineCommand(key, !line.Enabled);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Sube o baja el tope un escalón (ver <see cref="LineTargets.Step"/>).</summary>
+        public static SetLineTargetCommand StepTarget(GameManager game, string key, int direction)
+        {
+            ProductionLine line;
+            EconomyState economy;
+            if (game == null || game.State != GameState.Running || !TryFind(game, key, out line) || !game.Context.Services.TryGet(out economy)) return null;
+            double stock = economy.Base.Get(line.Recipe.Outputs[0].Item);
+            var cmd = new SetLineTargetCommand(key, LineTargets.Step(line.TargetStock, line.Recipe.Outputs[0].Amount, stock, direction));
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static SetLineTargetCommand ClearTarget(GameManager game, string key)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new SetLineTargetCommand(key, double.PositiveInfinity);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        private static bool TryFind(GameManager game, string key, out ProductionLine line)
+        {
+            line = null;
+            LineState lines;
+            return !string.IsNullOrEmpty(key) && game.Context.Services.TryGet(out lines) && lines.TryGet(key, out line);
+        }
+    }
+
+    /// <summary>Escalones del tope de existencias de una línea.</summary>
+    public static class LineTargets
+    {
+        /// <summary>
+        /// Escalón = 5 ciclos de una máquina (1000 cartuchos, 5 cajas). Sin tope, el primer paso
+        /// fija el escalón por encima de las existencias actuales; bajar del primer escalón no se
+        /// admite (para no producir, se para la línea).
+        /// </summary>
+        public static double Step(double current, double perCycle, double stock, int direction)
+        {
+            double step = Math.Max(1, perCycle * 5);
+            if (double.IsPositiveInfinity(current))
+            {
+                double above = Math.Ceiling((stock + 1e-9) / step) * step;
+                if (above <= stock + 1e-9) above += step;
+                return direction > 0 ? above + step : Math.Max(step, above);
+            }
+
+            double next = current + (direction > 0 ? step : -step);
+            return Math.Max(step, next);
+        }
+
+        public static string Format(double value)
+        {
+            return value < 1e6 ? value.ToString("0", CultureInfo.InvariantCulture) : NumberFormatter.Format(value);
+        }
+    }
+}

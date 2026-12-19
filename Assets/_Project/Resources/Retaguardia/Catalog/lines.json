@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "line.press",
+      "name": "LÍNEA DE PRENSA AUTOMÁTICA",
+      "abbr": "PRN",
+      "station": "Press",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 220
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 140
+        },
+        {
+          "item": "res.brass",
+          "amount": 12
+        }
+      ],
+      "machineGrowth": 1.55,
+      "maxMachines": 8,
+      "maxInstances": 3,
+      "retoolSeconds": 30,
+      "defaultRecipe": "rec.auto.press.9mm",
+      "unlock": "unl.lines.press",
+      "order": 10,
+      "description": "Prensa progresiva de alimentación continua: embute vainas, conforma puntas, ceba y carga en una sola pasada. Cada máquina añadida multiplica el lote por ciclo."
+    },
+    {
+      "id": "line.pack",
+      "name": "EMPAQUETADORA AUTOMÁTICA",
+      "abbr": "EMP",
+      "station": "Packing",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 160
+        },
+        {
+          "item": "res.brass",
+          "amount": 10
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 100
+        },
+        {
+          "item": "res.brass",
+          "amount": 6
+        }
+      ],
+      "machineGrowth": 1.5,
+      "maxMachines": 6,
+      "maxInstances": 2,
+      "retoolSeconds": 15,
+      "defaultRecipe": "rec.auto.pack.9mm",
+      "unlock": "unl.lines.pack",
+      "order": 20,
+      "description": "Cinta de recuento, enfajado y cierre de cajas de munición reglamentarias. Libera al personal del empaquetado manual."
+    }
+  ]
+}

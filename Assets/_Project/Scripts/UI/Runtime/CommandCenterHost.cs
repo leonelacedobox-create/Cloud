@@ -144,7 +144,17 @@ namespace Retaguardia.UI
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox));
             _archivePage = new ArchivePageView(_model.Archive, SaveNow);
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
-            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner);
+            var lineActions = new LineActions
+            {
+                Build = id => { LinesModel.Build(Game, id); _nextSlow = 0f; },
+                Expand = key => { LinesModel.Expand(Game, key); _nextSlow = 0f; },
+                Retool = (key, recipe) => { LinesModel.Retool(Game, key, recipe); _nextSlow = 0f; },
+                Toggle = key => { LinesModel.Toggle(Game, key); _nextSlow = 0f; },
+                StepTarget = (key, dir) => { LinesModel.StepTarget(Game, key, dir); _nextSlow = 0f; },
+                ClearTarget = key => { LinesModel.ClearTarget(Game, key); _nextSlow = 0f; },
+            };
+            var lines = new LinesView(_model.Lines, _hints, lineActions);
+            _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines);
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

@@ -1,0 +1,69 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Items;
+
+namespace Retaguardia.Data.Definitions
+{
+    /// <summary>
+    /// Tipo de línea de producción automática (prensa, empaquetadora, fundición...). Una línea
+    /// construida ejecuta en continuo una receta de su <see cref="Station"/> con N máquinas en
+    /// paralelo: cada ciclo consume y entrega N veces la receta.
+    /// </summary>
+    public sealed class LineDefinition : IDefinition
+    {
+        public string Id { get; internal set; }
+
+        public string Name { get; internal set; }
+
+        /// <summary>Prefijo de indicativo de las líneas construidas ("PRN" → PRN-1).</summary>
+        public string Abbreviation { get; internal set; }
+
+        /// <summary>Puesto cuyas recetas admite la línea.</summary>
+        public RecipeStation Station { get; internal set; }
+
+        /// <summary>Coste de la obra de construcción (incluye la primera máquina).</summary>
+        public ItemBundle BuildCost { get; internal set; }
+
+        /// <summary>Coste de la segunda máquina; las siguientes se encarecen por <see cref="MachineGrowth"/>.</summary>
+        public ItemBundle MachineCost { get; internal set; }
+
+        public double MachineGrowth { get; internal set; }
+
+        public int MaxMachines { get; internal set; }
+
+        /// <summary>Líneas de este tipo que admite Base Central.</summary>
+        public int MaxInstances { get; internal set; }
+
+        /// <summary>Segundos de simulación para cambiar de utillaje (receta).</summary>
+        public double RetoolSeconds { get; internal set; }
+
+        /// <summary>Receta con la que sale de la obra.</summary>
+        public string DefaultRecipe { get; internal set; }
+
+        /// <summary>Autorización que habilita la construcción. Null = disponible desde el inicio.</summary>
+        public string RequiredUnlock { get; internal set; }
+
+        public int Order { get; internal set; }
+
+        public string Description { get; internal set; }
+
+        /// <summary>
+        /// Coste de añadir una máquina a una línea que ya tiene <paramref name="machines"/>:
+        /// coste base × crecimiento^(máquinas − 1), redondeado a unidades enteras.
+        /// </summary>
+        public ItemBundle CostForMachine(int machines)
+        {
+            double factor = Math.Pow(MachineGrowth, Math.Max(0, machines - 1));
+            var entries = new List<ItemAmount>(MachineCost.Count);
+            for (int i = 0; i < MachineCost.Count; i++)
+            {
+                entries.Add(new ItemAmount(MachineCost[i].Item, Math.Ceiling(MachineCost[i].Amount * factor - 1e-9)));
+            }
+
+            return new ItemBundle(entries);
+        }
+
+        public override string ToString() => Id;
+    }
+}

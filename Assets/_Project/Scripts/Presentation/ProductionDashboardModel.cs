@@ -9,6 +9,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
 using Retaguardia.Industry;
+using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
 using Retaguardia.Industry.Telemetry;
@@ -68,6 +69,9 @@ namespace Retaguardia.Presentation
 
         public string StationsText { get; private set; } = string.Empty;
 
+        /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
+        public string LinesText { get; private set; } = string.Empty;
+
         public string BottleneckText { get; private set; } = string.Empty;
 
         /// <summary>Hay un cuello de botella activo (la vista lo resalta).</summary>
@@ -119,7 +123,10 @@ namespace Retaguardia.Presentation
                 StationsText = "PUESTOS: " + running + " EN CURSO · " + blocked + " DETENIDOS · " + idle + " EN ESPERA DE ÓRDENES";
                 ProductionPlanning planning;
                 game.Context.Services.TryGet(out planning);
-                BottleneckAnalysis.Analyze(manual, stock, planning != null ? planning.Graph : null, _bottlenecks);
+                LineState lines;
+                game.Context.Services.TryGet(out lines);
+                LinesText = LinesSummary(lines);
+                BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)
                 {
@@ -214,6 +221,24 @@ namespace Retaguardia.Presentation
             }
 
             StorageText = StorageAlert ? "ALMACENES: " + _sb : "ALMACENES SIN ALERTAS";
+        }
+
+        /// <summary>"LÍNEAS: 2 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 5 MÁQUINAS"; vacío sin líneas.</summary>
+        private static string LinesSummary(LineState lines)
+        {
+            if (lines == null || lines.Lines.Count == 0) return string.Empty;
+            int producing = 0, stalled = 0, held = 0, off = 0;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (l.IsProducing) producing++;
+                else if (l.Status == LineStatus.AtTarget) held++;
+                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling) off++;
+                else stalled++;
+            }
+
+            return "LÍNEAS: " + producing + " EN MARCHA · " + stalled + (stalled == 1 ? " DETENIDA" : " DETENIDAS") + " · " + held + " EN TOPE"
+                + (off > 0 ? " · " + off + " FUERA DE SERVICIO" : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS";
         }
     }
 }

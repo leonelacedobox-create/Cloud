@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 
 namespace Retaguardia.Industry.Planning
@@ -13,7 +14,7 @@ namespace Retaguardia.Industry.Planning
         /// <summary>true: falta material; false: no hay hueco para la salida.</summary>
         public bool Shortage;
 
-        /// <summary>Puestos detenidos por este artículo.</summary>
+        /// <summary>Puestos y líneas detenidos por este artículo.</summary>
         public int Stations;
 
         /// <summary>Cantidad que falta para arrancar todos esos puestos (0 si es por espacio).</summary>
@@ -21,15 +22,43 @@ namespace Retaguardia.Industry.Planning
     }
 
     /// <summary>
-    /// Diagnóstico básico de cuellos de botella (0.0.10): agrega los puestos manuales detenidos
-    /// por artículo. Ordena por puestos afectados y, a igualdad, por escalón más bajo (la causa
+    /// Diagnóstico básico de cuellos de botella (0.0.10): agrega los puestos manuales y (0.0.11)
+    /// las líneas automáticas detenidos por artículo. Ordena por puestos afectados y, a igualdad, por escalón más bajo (la causa
     /// raíz suele estar aguas arriba). El diagnóstico completo llega en la fase 2.
     /// </summary>
     public static class BottleneckAnalysis
     {
         public static void Analyze(ManualProductionState manual, Stockpile stock, RecipeGraph graph, List<Bottleneck> results)
         {
+            Analyze(manual, null, stock, graph, results);
+        }
+
+        public static void Analyze(ManualProductionState manual, LineState lines, Stockpile stock, RecipeGraph graph, List<Bottleneck> results)
+        {
             results.Clear();
+            if (lines != null)
+            {
+                IReadOnlyList<ProductionLine> list = lines.Lines;
+                for (int l = 0; l < list.Count; l++)
+                {
+                    ProductionLine line = list[l];
+                    if (line.Status == LineStatus.Starved)
+                    {
+                        ItemBundle inputs = line.Recipe.Inputs;
+                        for (int i = 0; i < inputs.Count; i++)
+                        {
+                            double missing = inputs[i].Amount - stock.Get(inputs[i].Item);
+                            if (missing > 1e-9) Add(results, inputs[i].Item, true, missing);
+                        }
+                    }
+                    else if (line.Status == LineStatus.OutputBlocked)
+                    {
+                        Add(results, line.Recipe.Outputs[0].Item, false, 0);
+                    }
+                }
+            }
+
+
             IReadOnlyList<ManualStation> stations = manual.Stations;
             for (int s = 0; s < stations.Count; s++)
             {

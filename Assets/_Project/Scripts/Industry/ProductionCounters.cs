@@ -9,5 +9,10 @@ namespace Retaguardia.Industry
         public const string ScrapCollected = "prod.scrap.collected";
         public const string Wasted = "prod.wasted";
         public const string PlansOrdered = "prod.plans";
+        public const string AutoCycles = "prod.cycles.auto";
+        public const string LinesBuilt = "ind.lines.built";
+        public const string MachinesInstalled = "ind.machines";
+        public const string LineRetools = "ind.retools";
+        public const string LineStalls = "ind.line.stalls";
     }
 }

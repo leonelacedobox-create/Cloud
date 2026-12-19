@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9. Líneas automáticas en la fase 2 (0.0.11+).
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -16,7 +16,8 @@ Transformar materiales en munición y suministros según las recetas del catálo
 - Al **empezar** un ciclo se retiran las entradas de Base Central; al **completarlo** se
   entregan las salidas × rendimiento (`yieldStat`). La cadencia (`speedStat`) acorta el ciclo.
 - Sin material el puesto queda DETENIDO con el detalle de lo que falta y reanuda solo (un
-  parte al cambiar lo que falta, no la cantidad); sin hueco para su salida principal queda
+  parte al cambiar lo que falta, no la cantidad; el texto se compone solo en ese momento:
+  un puesto detenido no genera basura por ciclo); sin hueco para su salida principal queda
   DETENIDO con la causa (almacén, límite de stock, prioridad del depósito) y no consume.
 - Partes de radio por lote (orden, detención, lote completado), no por ciclo.
 - Eventos: `ProductionCompleted` (manual = true) y `ResourceWasted`. Contadores:
@@ -36,6 +37,35 @@ Transformar materiales en munición y suministros según las recetas del catálo
   y despacha lo que cabe; `ChainDispatchSystem` (antes que los puestos) pasa a cola el resto
   en cuanto hay hueco, de la materia prima al producto. `ChainCancelCommand` retira lo que
   espera turno. Cadena inviable (sin receta autorizada para algo): no se ordena nada.
+
+## Líneas automáticas (`Lines/`, 0.0.11)
+- Tipos de línea en `lines.json` (`LineDefinition`): puesto de recetas que admite
+  (`Press`, `Packing`), coste de obra (incluye la primera máquina), coste de máquina con
+  crecimiento, máximo de máquinas y de líneas, tiempo de cambio de utillaje, receta por
+  defecto y autorización. La carga exige que cada puesto no manual tenga un tipo de línea y
+  que la receta por defecto sea de su puesto y sin autorización propia.
+- Recetas automáticas (`recipes.json`, orden ≥ 100 para que el planificador siga usando los
+  puestos manuales): prensa 9 mm (latón + chatarra + fulminantes + pólvora → 200 cartuchos
+  en 6 min), prensa 5.56 (requiere `unl.press.rifle`), cebadora (200 fulminantes en 6 min) y
+  empaquetado 9 mm / 5.56. Autorizaciones `unl.lines.press` (3 cajas) y `unl.lines.pack` (6).
+- `ProductionLine`: indicativo (PRN-1, EMP-1), utillaje, N máquinas, marcha/parada, tope de
+  existencias de la salida principal. Cada ciclo carga **tantas máquinas como permitan el
+  material, el hueco en almacén y el tope** (MARCHA PARCIAL si son menos de N) y entrega N
+  veces la receta al completarse.
+- Estados: EN MARCHA, MARCHA PARCIAL, SIN MATERIAL, SIN ESPACIO, EN ESPERA (tope),
+  CAMBIO DE UTILLAJE, PARADA POR ORDEN, SIN AUTORIZACIÓN. Una detención real (no el tope ni
+  la parada ordenada) se informa por radio **una vez** si dura 20 min de campaña seguidos, y
+  la reanudación se informa solo tras un parte; una línea alimentada justo no genera ruido.
+  Los textos se guardan en caché por estado: alternar marcha y tope no asigna memoria.
+- Órdenes: `BuildLineCommand` (tipo y utillaje opcional), `ExpandLineCommand`,
+  `RetoolLineCommand` (devuelve a almacén el ciclo cargado, para la línea el tiempo de montaje
+  y anula el tope), `ToggleLineCommand` (el ciclo cargado queda en pausa) y
+  `SetLineTargetCommand`.
+- `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en
+  `ind.lines` y en la huella. Contadores `prod.cycles.auto`, `ind.lines.built`,
+  `ind.machines`, `ind.retools`, `ind.line.stalls`.
+- `ProductionDelivery` es la entrega común de puestos y líneas (existencias, eventos, merma y
+  contadores de cartuchos/cajas/chatarra). `BottleneckAnalysis` incluye las líneas detenidas.
 
 ## Reglas
 - C# puro (`Retaguardia.Industry`, sin motor). Depende de Core, Data y Economy; consulta

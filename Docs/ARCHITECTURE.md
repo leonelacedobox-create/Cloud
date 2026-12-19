@@ -53,7 +53,7 @@ Reglas:
 ## 2. Datos de diseño (catálogo JSON)
 
 - Fuente única de verdad: `Assets/_Project/Resources/Retaguardia/Catalog/*.json`
-  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`). Cada documento es
+  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`, `lines`). Cada documento es
   `{"schema": 1, "entries": [...]}`. No hay listas paralelas en código: la lógica solo
   conoce claves estables (`ItemKeys`, `StatKeys`).
 - `CatalogLoader` construye `GameCatalog` (inmutable) y **acumula todos los errores** de
@@ -82,6 +82,11 @@ Reglas:
   huella: se recalcula tras cargar). `StorageMonitorSystem` (fase Reporting, 1/s) emite
   avisos con histéresis al 80 % (libera al 75 %) y al 100 % (libera al 97 %) por artículo y
   por depósito, y publica `StorageThresholdCrossed`.
+- Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
+  empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
+  máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
+  continuo con N máquinas en paralelo, limitada por material, hueco y tope de existencias;
+  sus textos de estado se guardan en caché para no asignar memoria al alternar estados.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).
@@ -101,7 +106,8 @@ Reglas:
   umbrales 80 %/100 %), `ClockModel`, `RadioConsoleModel` (reconstrucción solo con partes
   nuevos, filtros, alerta pendiente), `TabsModel` (pestañas habilitadas por autorizaciones),
   `CommandPanelModel`, `ArchiveModel`, `IndustryPanelModel`, `PlannerModel` (lista de materiales y
-  órdenes de cadena), `WarehouseModel` (árbol de depósitos con prioridad y límite). Todo texto, umbral y estado visual se decide aquí y se
+  órdenes de cadena), `LinesModel` (obras de línea, utillaje, máquinas, topes),
+  `WarehouseModel` (árbol de depósitos con prioridad y límite), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

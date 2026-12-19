@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Retaguardia.UI
 {
     /// <summary>
-    /// Pestaña INDUSTRIA: puestos manuales agrupados (recuperación, ensamblaje, prensa,
+    /// Pestaña INDUSTRIA: líneas automáticas, planificador de cadena y puestos manuales agrupados (recuperación, ensamblaje, prensa,
     /// empaquetado) con barra de ciclo fluida, cola y órdenes ×1/×5/×10. Cada entrega
     /// produce un destello breve en la tarjeta.
     /// </summary>
@@ -25,19 +25,22 @@ namespace Retaguardia.UI
         private readonly List<StationCard> _cards = new List<StationCard>();
 
         private readonly PlannerView _planner;
+        private readonly LinesView _lines;
 
-        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner)
+        public IndustryPageView(IndustryPanelModel model, HintLine hints, Action<string, int> order, Action<string> cancel, PlannerView planner, LinesView lines)
         {
             _model = model;
             _hints = hints;
             _order = order;
             _cancel = cancel;
             _planner = planner;
+            _lines = lines;
             Root = Ui.Box("industry");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
+            _scroll.Add(lines.Root);
             _scroll.Add(planner.Root);
         }
 
@@ -47,6 +50,7 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             Ui.SetText(_summary, _model.SummaryText);
+            _lines.Refresh();
             _planner.Refresh();
             IReadOnlyList<StationRow> rows = _model.Rows;
             while (_cards.Count < rows.Count)
@@ -70,6 +74,7 @@ namespace Retaguardia.UI
         /// <summary>Refresco por cuadro: solo barras de ciclo.</summary>
         public void RefreshBars()
         {
+            _lines.RefreshBars();
             IReadOnlyList<StationRow> rows = _model.Rows;
             for (int i = 0; i < _cards.Count && i < rows.Count; i++) _cards[i].BindBar(rows[i]);
         }
