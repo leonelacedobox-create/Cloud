@@ -288,6 +288,7 @@ namespace Retaguardia.Data.Catalog
                 RetoolSeconds = CatalogReader.Number(o, "retoolSeconds", 0, 86400),
                 WarmupSeconds = CatalogReader.Number(o, "warmupSeconds", 0, 86400, 0),
                 CooldownSeconds = CatalogReader.Number(o, "cooldownSeconds", 0, 86400, 0),
+                RejectRate = CatalogReader.Number(o, "rejectRate", 0, 0.5, 0),
                 DefaultRecipe = o.GetString("defaultRecipe"),
                 RequiredUnlock = o.GetString("unlock", null),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),

@@ -83,7 +83,7 @@ namespace Retaguardia.Tests
         public void ProjectCatalogResolvesKeysAndDisplayOrder()
         {
             ItemCatalog items = GameCatalog.LoadDefault().Items;
-            Assert.AreEqual(31, items.Count);
+            Assert.AreEqual(32, items.Count);
             ItemId scrap = items.Require(ItemKeys.Scrap);
             Assert.AreEqual("CHATARRA", items[scrap].Name);
             Assert.AreEqual(ItemKeys.Scrap, items.KeyOf(scrap));

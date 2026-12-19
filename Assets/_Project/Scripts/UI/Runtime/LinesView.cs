@@ -138,6 +138,7 @@ namespace Retaguardia.UI
             private readonly Label _status;
             private readonly Label _rate;
             private readonly Label _heat;
+            private readonly Label _quality;
             private readonly Label _target;
             private readonly VisualElement _fill;
             private readonly VisualElement _tooling;
@@ -177,6 +178,8 @@ namespace Retaguardia.UI
                 Root.Add(_rate);
                 _heat = Ui.Text(string.Empty, "station__cycle", "line-card__heat");
                 Root.Add(_heat);
+                _quality = Ui.Text(string.Empty, "station__cycle", "line-card__rate");
+                Root.Add(_quality);
 
                 _tooling = Ui.Box("actions", "line-card__tooling");
                 _tooling.Add(Ui.Text("UTILLAJE", "line-card__label"));
@@ -222,6 +225,8 @@ namespace Retaguardia.UI
                 Ui.SetText(_rate, c.RateText);
                 Ui.SetText(_heat, c.HeatLine);
                 _heat.style.display = string.IsNullOrEmpty(c.HeatLine) ? DisplayStyle.None : DisplayStyle.Flex;
+                Ui.SetText(_quality, c.QualityLine);
+                _quality.style.display = string.IsNullOrEmpty(c.QualityLine) ? DisplayStyle.None : DisplayStyle.Flex;
                 Ui.SetText(_target, c.TargetText);
                 _targetClear.SetEnabled(c.HasTarget);
                 _toggle.text = c.Enabled ? "PARAR LÍNEA" : "PONER EN MARCHA";

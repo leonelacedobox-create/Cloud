@@ -605,6 +605,160 @@
       "yieldStat": "ind.refinery.yield",
       "order": 165,
       "description": "Reactor de nitración en continuo y secado de pólvora sin humo. Rinde casi el triple por litro que la nitración manual."
+    },
+    {
+      "id": "rec.auto.link",
+      "name": "ESTAMPADO DE ESLABONES",
+      "group": "FUNDICIÓN DE METALES",
+      "station": "Foundry",
+      "seconds": 5,
+      "inputs": [
+        {
+          "item": "res.scrap",
+          "amount": 1.0
+        }
+      ],
+      "outputs": [
+        {
+          "item": "cmp.link",
+          "amount": 200
+        }
+      ],
+      "speedStat": "ind.foundry.speed",
+      "order": 155,
+      "description": "Fleje de acero estampado y templado en eslabones desintegrables de cinta."
+    },
+    {
+      "id": "rec.auto.press.762",
+      "name": "PRENSA PESADA 7.62",
+      "group": "LÍNEAS DE CALIBRE PESADO",
+      "station": "HeavyPress",
+      "seconds": 8,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 1.4
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.4
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 100
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.3
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.762",
+          "amount": 100
+        }
+      ],
+      "speedStat": "ind.heavy.speed",
+      "yieldStat": "ind.heavy.yield",
+      "order": 170,
+      "description": "Vaina de 51 mm embutida en cuatro pasos, punta con núcleo de plomo y camisa. Banco de pruebas por lotes."
+    },
+    {
+      "id": "rec.auto.press.127",
+      "name": "PRENSA PESADA 12.7",
+      "group": "LÍNEAS DE CALIBRE PESADO",
+      "station": "HeavyPress",
+      "seconds": 10,
+      "inputs": [
+        {
+          "item": "res.brass",
+          "amount": 1.4
+        },
+        {
+          "item": "res.scrap",
+          "amount": 1.2
+        },
+        {
+          "item": "cmp.primer",
+          "amount": 20
+        },
+        {
+          "item": "res.powder",
+          "amount": 0.5
+        }
+      ],
+      "outputs": [
+        {
+          "item": "ammo.127",
+          "amount": 20
+        }
+      ],
+      "speedStat": "ind.heavy.speed",
+      "yieldStat": "ind.heavy.yield",
+      "unlock": "unl.press.127",
+      "order": 175,
+      "description": "Vaina de 99 mm y punta perforante de núcleo de acero. Carga de pólvora de combustión lenta."
+    },
+    {
+      "id": "rec.auto.pack.762",
+      "name": "ENCINTADO 7.62",
+      "group": "EMPAQUETADO AUTOMÁTICO",
+      "station": "Packing",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "ammo.762",
+          "amount": 400
+        },
+        {
+          "item": "cmp.link",
+          "amount": 400
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.762",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.pack.speed",
+      "order": 137,
+      "description": "Encintado mecánico en cinta de eslabones y caja reglamentaria de 400 cartuchos."
+    },
+    {
+      "id": "rec.auto.pack.127",
+      "name": "ENCINTADO 12.7",
+      "group": "EMPAQUETADO AUTOMÁTICO",
+      "station": "Packing",
+      "seconds": 6,
+      "inputs": [
+        {
+          "item": "ammo.127",
+          "amount": 100
+        },
+        {
+          "item": "cmp.link",
+          "amount": 100
+        },
+        {
+          "item": "cmp.crate",
+          "amount": 1
+        }
+      ],
+      "outputs": [
+        {
+          "item": "box.127",
+          "amount": 1
+        }
+      ],
+      "speedStat": "ind.pack.speed",
+      "unlock": "unl.press.127",
+      "order": 138,
+      "description": "Cinta de 100 cartuchos de 12.7 en caja de munición pesada."
     }
   ]
 }

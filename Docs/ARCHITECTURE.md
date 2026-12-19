@@ -89,6 +89,9 @@ Reglas:
   sus textos de estado se guardan en caché para no asignar memoria al alternar estados.
   Desde 0.0.12 los tipos con calor (fundición, refinería) arrancan al 25 % de cadencia y
   alcanzan régimen tras su tiempo de precalentamiento; el calor es estado guardado.
+  Desde 0.0.13 un tipo puede tener tasa de rechazo (banco de pruebas del calibre pesado):
+  rechazo en unidades enteras con arrastre fraccionario guardado, y cada línea cuenta
+  entregado, rechazado y merma para que el lote cuadre exacto.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).

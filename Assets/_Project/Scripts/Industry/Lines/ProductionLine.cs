@@ -95,6 +95,21 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Unidades de salida principal entregadas en toda la campaña.</summary>
         public double Produced { get; internal set; }
 
+        /// <summary>Ciclos de máquina completados (suma de máquinas cargadas en cada ciclo).</summary>
+        public long MachineCycles { get; internal set; }
+
+        /// <summary>Unidades rechazadas en banco de pruebas en toda la campaña.</summary>
+        public double Rejected { get; internal set; }
+
+        /// <summary>Salida principal perdida al entregar con el almacén lleno (merma).</summary>
+        public double Spilled { get; internal set; }
+
+        /// <summary>Fracción de rechazo arrastrada al lote siguiente (menos de una unidad).</summary>
+        public double RejectCarry { get; internal set; }
+
+        /// <summary>Fracción de rechazo vigente (catálogo × obras de banco de pruebas).</summary>
+        public double RejectFraction { get; internal set; }
+
         /// <summary>Segundos seguidos sin poder cargar un ciclo (falta de material, espacio o autorización).</summary>
         public double StalledSeconds { get; internal set; }
 

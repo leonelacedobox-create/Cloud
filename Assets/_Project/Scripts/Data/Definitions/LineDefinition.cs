@@ -52,6 +52,15 @@ namespace Retaguardia.Data.Definitions
 
         public bool HasHeat => WarmupSeconds > 0;
 
+        /// <summary>
+        /// Fracción de la salida principal rechazada en banco de pruebas (0 = sin banco). Se
+        /// rechazan unidades enteras; el metal vuelve como chatarra. La modifica "ind.heavy.reject".
+        /// </summary>
+        public double RejectRate { get; internal set; }
+
+        /// <summary>Chatarra recuperada por kg de producto rechazado.</summary>
+        public const double RejectRecovery = 0.8;
+
         /// <summary>Receta con la que sale de la obra.</summary>
         public string DefaultRecipe { get; internal set; }
 

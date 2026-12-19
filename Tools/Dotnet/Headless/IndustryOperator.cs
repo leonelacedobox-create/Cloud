@@ -14,11 +14,12 @@ namespace Retaguardia.Headless
     /// <summary>Obra de línea prevista por el operador: tipo, utillaje y tope de su salida principal.</summary>
     internal sealed class PlannedLine
     {
-        public PlannedLine(string type, string recipe, double target = double.PositiveInfinity)
+        public PlannedLine(string type, string recipe, double target = double.PositiveInfinity, string alternate = null)
         {
             Type = type;
             Recipe = recipe;
             Target = target;
+            Alternate = alternate;
         }
 
         public string Type { get; }
@@ -26,6 +27,9 @@ namespace Retaguardia.Headless
         public string Recipe { get; }
 
         public double Target { get; }
+
+        /// <summary>Utillaje alternativo: el operador cambia a él cuando el principal se queda sin material y el alternativo tiene para varios ciclos.</summary>
+        public string Alternate { get; }
     }
 
     /// <summary>
@@ -61,8 +65,11 @@ namespace Retaguardia.Headless
         /// <summary>Paradas ordenadas para ahorrar material para una obra.</summary>
         public int Rationed { get; private set; }
 
+        /// <summary>Cambios de utillaje ordenados para alternar productos en una misma línea.</summary>
+        public int Retools { get; private set; }
+
         /// <summary>Obras de producción que el operador compra (si están autorizadas).</summary>
-        public string[] ProductionUpgrades { get; set; } = { "upg.press.tooling", "upg.foundry.refractory", "upg.refinery.catalyst" };
+        public string[] ProductionUpgrades { get; set; } = { "upg.press.tooling", "upg.foundry.refractory", "upg.refinery.catalyst", "upg.heavy.proof" };
 
         public void Decide(GameManager game)
         {
@@ -100,6 +107,7 @@ namespace Retaguardia.Headless
             // El ahorro para líneas consumidoras dura como mucho 6 h de campaña seguidas.
             Ration(game, lines, eco, _savingMinutes <= 360 ? saving : null);
             SetTargets(game, lines);
+            Alternate(game, lines, b);
             if (saving != null) return;
             if (Expand(game, eco, lines, manual)) return;
             if (BuyUpgrade(game, eco, scrap)) return;
@@ -154,6 +162,9 @@ namespace Retaguardia.Headless
                 IUnlockQuery unlocks;
                 game.Context.Services.TryGet(out unlocks);
                 if (def.RequiredUnlock != null && (unlocks == null || !unlocks.IsUnlocked(def.RequiredUnlock))) return false;
+                RecipeDefinition recipe;
+                if (p.Recipe != null && lines.Recipes.TryGet(p.Recipe, out recipe) && recipe.RequiredUnlock != null
+                    && (unlocks == null || !unlocks.IsUnlocked(recipe.RequiredUnlock))) return false;
                 if (!b.CanAfford(def.BuildCost))
                 {
                     saving = def.BuildCost;
@@ -205,9 +216,50 @@ namespace Retaguardia.Headless
                 seen.TryGetValue(p.Type, out n);
                 seen[p.Type] = n + 1;
                 ProductionLine line = Nth(lines, p.Type, n);
-                if (line == null || double.IsPositiveInfinity(p.Target) || line.Recipe.Id != p.Recipe) continue;
+                if (line == null || double.IsPositiveInfinity(p.Target) || line.Recipe.Id != p.Recipe || line.Status == LineStatus.Retooling) continue;
                 if (!line.TargetStock.Equals(p.Target)) game.Enqueue(new SetLineTargetCommand(line.Key, p.Target));
             }
+        }
+
+        /// <summary>
+        /// Alterna el utillaje de las líneas con alternativa prevista: cambia cuando el producto
+        /// actual no tiene material para un ciclo y el otro lo tiene para tres.
+        /// </summary>
+        private void Alternate(GameManager game, LineState lines, Stockpile b)
+        {
+            var seen = new Dictionary<string, int>();
+            foreach (PlannedLine p in _plan)
+            {
+                int n;
+                seen.TryGetValue(p.Type, out n);
+                seen[p.Type] = n + 1;
+                if (p.Alternate == null) continue;
+                ProductionLine line = Nth(lines, p.Type, n);
+                if (line == null || line.Status != LineStatus.Starved || line.Running) continue;
+                string other = line.Recipe.Id == p.Recipe ? p.Alternate : p.Recipe;
+                RecipeDefinition next;
+                if (!lines.Recipes.TryGet(other, out next) || !Unlocked(game, next.RequiredUnlock)) continue;
+                if (!Has(b, next.Inputs, 3 * line.Machines)) continue;
+                game.Enqueue(new RetoolLineCommand(line.Key, other));
+                Retools++;
+            }
+        }
+
+        private static bool Has(Stockpile b, ItemBundle inputs, double multiplier)
+        {
+            for (int k = 0; k < inputs.Count; k++)
+            {
+                if (b.Get(inputs[k].Item) < inputs[k].Amount * multiplier) return false;
+            }
+
+            return true;
+        }
+
+        private static bool Unlocked(GameManager game, string unlockId)
+        {
+            if (unlockId == null) return true;
+            IUnlockQuery unlocks;
+            return game.Context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(unlockId);
         }
 
         /// <summary>Amplía la línea cuya salida principal es el cuello de botella principal.</summary>
@@ -301,7 +353,7 @@ namespace Retaguardia.Headless
             return true;
         }
 
-        /// <summary>Plan de la fase 2 hasta la versión indicada (0.0.11: prensa, cebadora y empaquetadora).</summary>
+        /// <summary>Plan de la fase 2 hasta la versión indicada (0.0.11 prensa, cebadora y empaquetadora; 0.0.12 fundición y refinería; 0.0.13 calibre pesado y encintado).</summary>
         public static List<PlannedLine> PlanUpTo(int version)
         {
             var plan = new List<PlannedLine>
@@ -316,6 +368,14 @@ namespace Retaguardia.Headless
                 plan.Add(new PlannedLine("line.refinery", "rec.auto.reagents", 200));
                 plan.Add(new PlannedLine("line.foundry", "rec.auto.smelt.brass", 160));
                 plan.Add(new PlannedLine("line.refinery", "rec.auto.powder", 90));
+            }
+
+            if (version >= 13)
+            {
+                plan.Add(new PlannedLine("line.foundry", "rec.auto.link", 3000));
+                plan.Add(new PlannedLine("line.heavy", "rec.auto.press.762", 3000));
+                plan.Add(new PlannedLine("line.pack", "rec.auto.pack.762", double.PositiveInfinity, "rec.auto.pack.127"));
+                plan.Add(new PlannedLine("line.heavy", "rec.auto.press.127", 600));
             }
 
             return plan;

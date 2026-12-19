@@ -22,6 +22,9 @@ namespace Retaguardia.Data.Definitions
         public const string FoundryYield = "ind.foundry.yield";
         public const string RefinerySpeed = "ind.refinery.speed";
         public const string RefineryYield = "ind.refinery.yield";
+        public const string HeavySpeed = "ind.heavy.speed";
+        public const string HeavyYield = "ind.heavy.yield";
+        public const string HeavyReject = "ind.heavy.reject";
         public const string IndustryPowerUse = "ind.power.use";
         public const string IndustryWear = "ind.wear";
         public const string PowerOutput = "power.output";

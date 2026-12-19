@@ -14,5 +14,6 @@ namespace Retaguardia.Industry
         public const string MachinesInstalled = "ind.machines";
         public const string LineRetools = "ind.retools";
         public const string LineStalls = "ind.line.stalls";
+        public const string Rejected = "prod.rejected";
     }
 }

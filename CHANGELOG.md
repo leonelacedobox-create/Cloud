@@ -1,5 +1,30 @@
 # Registro de cambios
 
+## 0.0.13: Líneas pesadas 7.62 / 12.7
+
+- **LÍNEA DE CALIBRE PESADO** (`line.heavy`, puesto nuevo `HeavyPress`, hasta 2 líneas y 6
+  máquinas, cambio de utillaje 40 min): prensa pesada 7.62 (1,4 kg de latón + 1,4 kg de
+  chatarra + 100 fulminantes + 0,3 kg de pólvora → 100 cartuchos en 8 min) y 12.7 (20
+  cartuchos en 10 min, 0,5 kg de pólvora). Línea autorizada tras 35 000 cartuchos; 12.7
+  tras 70 000.
+- **Munición en cinta**: la fundición estampa ESLABONES DE CINTA (200 por kg de chatarra en
+  5 min) y la empaquetadora encinta cajas de 7.62 (400 cartuchos + 400 eslabones) y 12.7
+  (100 + 100).
+- **Banco de pruebas balísticas**: la línea pesada rechaza el 3 % de cada lote en cartuchos
+  enteros, con el resto fraccionario arrastrado al lote siguiente; el metal rechazado
+  vuelve como chatarra al 80 %. Obra BANCO DE PRUEBAS BALÍSTICAS: −15 % de rechazo por
+  nivel. La tarjeta de la línea muestra tasa vigente y cartuchos rechazados.
+- **Merma por línea**: cada línea registra la salida perdida por almacén lleno y la tarjeta
+  la muestra; entregado + rechazado + merma cuadra exacto con el lote.
+- Operador sin cabeza: plan de 0.0.13 (eslabones, 7.62, encintado con alternancia 7.62/12.7
+  por cambio de utillaje y prensa de 12.7 al autorizarse); no construye con un utillaje aún
+  sin autorizar.
+- Escenario de 96 h frente al plan de 0.0.12: línea pesada autorizada en el minuto 2366 y
+  construida en el 2519, 12.7 en prensa desde el 3919; 42 cajas de 7.62 y 13 de 12.7
+  encintadas; 18 429 cartuchos pesados aceptados y 579 rechazados (3,00 %) con cuenta
+  exacta; guardado a las 60 h idéntico a la partida gemela; 6 µs por ciclo con 11 líneas.
+- Verificación: 253 pruebas; simulación sin cabeza 67/67.
+
 ## 0.0.12: Fundición de metales y refinería química
 
 - **FUNDICIÓN DE METALES** (`line.foundry`, hasta 3 líneas y 6 máquinas): desguace mecanizado

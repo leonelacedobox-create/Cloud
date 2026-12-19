@@ -171,16 +171,39 @@ namespace Retaguardia.Industry.Lines
             for (int i = 0; i < r.Outputs.Count; i++)
             {
                 ItemAmount output = r.Outputs[i];
-                double accepted = ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item,
-                    output.Amount * line.YieldFactor * line.ActiveMachines, false);
-                if (i == 0) line.Produced += accepted;
+                double amount = output.Amount * line.YieldFactor * line.ActiveMachines;
+                if (i == 0 && line.Definition.RejectRate > 0) amount -= Reject(line, context, economy, catalog, output.Item, amount);
+                double accepted = ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item, amount, false);
+                if (i != 0) continue;
+                line.Produced += accepted;
+                if (amount - accepted > 1e-9) line.Spilled += amount - accepted;
             }
 
+            line.MachineCycles += line.ActiveMachines;
             line.Running = false;
             line.ActiveMachines = 0;
             line.ProgressSeconds = 0;
             line.CyclesCompleted++;
             context.Counters.Increment(ProductionCounters.AutoCycles);
+        }
+
+        /// <summary>
+        /// Banco de pruebas: rechaza la fracción vigente del lote en unidades enteras (el resto
+        /// fraccionario se arrastra al lote siguiente) y devuelve el metal como chatarra.
+        /// </summary>
+        private static double Reject(ProductionLine line, SimulationContext context, EconomyState economy, GameCatalog catalog, ItemId item, double amount)
+        {
+            line.RejectFraction = Math.Max(0, Math.Min(1, line.Definition.RejectRate * context.Modifiers.Factor(StatKeys.HeavyReject)));
+            line.RejectCarry += amount * line.RejectFraction;
+            double whole = Math.Floor(line.RejectCarry + 1e-9);
+            if (whole <= 0) return 0;
+            whole = Math.Min(whole, Math.Floor(amount));
+            line.RejectCarry = Math.Max(0, line.RejectCarry - whole);
+            line.Rejected += whole;
+            context.Counters.Add(ProductionCounters.Rejected, whole);
+            double scrap = whole * economy.Catalog[item].UnitMassKg * LineDefinition.RejectRecovery;
+            ProductionDelivery.Deliver(context, economy, catalog, line.Recipe.Id, economy.Catalog.Require(ItemKeys.Scrap), scrap, false);
+            return whole;
         }
 
         /// <summary>Acumula tiempo de detención real (no el tope) e informa una vez por episodio.</summary>

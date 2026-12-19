@@ -141,6 +141,34 @@
       "order": 65,
       "message": "AUTORIZADA LA REFINERÍA QUÍMICA. DESTILACIÓN DE REACTIVOS Y NITRACIÓN EN CONTINUO",
       "description": "Destilación de reactivos y producción continua de pólvora."
+    },
+    {
+      "id": "unl.lines.heavy",
+      "name": "LÍNEAS DE CALIBRE PESADO",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 35000
+        }
+      ],
+      "order": 70,
+      "message": "ALTO MANDO AUTORIZA LÍNEAS DE CALIBRE PESADO. PRIORIDAD: 7.62 EN CINTA PARA AMETRALLADORAS DE POSICIÓN",
+      "description": "Prensas de embutición profunda para 7.62 y 12.7 y encintado mecánico."
+    },
+    {
+      "id": "unl.press.127",
+      "name": "PRENSA PESADA 12.7",
+      "kind": "Recipe",
+      "conditions": [
+        {
+          "counter": "prod.rounds",
+          "atLeast": 70000
+        }
+      ],
+      "order": 75,
+      "message": "AUTORIZADO EL UTILLAJE DE 12.7. LAS AMETRALLADORAS PESADAS DEL FRENTE PASAN A SUMINISTRO DE BASE CENTRAL",
+      "description": "Utillaje de 12.7 para las líneas de calibre pesado."
     }
   ]
 }

@@ -144,6 +144,41 @@
       "unlock": "unl.lines.refinery",
       "order": 40,
       "description": "Columnas de destilación y reactores de nitración en continuo. Los reactores necesitan 30 min de marcha para alcanzar temperatura de régimen."
+    },
+    {
+      "id": "line.heavy",
+      "name": "LÍNEA DE CALIBRE PESADO",
+      "abbr": "PES",
+      "station": "HeavyPress",
+      "buildCost": [
+        {
+          "item": "res.scrap",
+          "amount": 340
+        },
+        {
+          "item": "res.brass",
+          "amount": 80
+        }
+      ],
+      "machineCost": [
+        {
+          "item": "res.scrap",
+          "amount": 220
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        }
+      ],
+      "machineGrowth": 1.6,
+      "maxMachines": 6,
+      "maxInstances": 2,
+      "retoolSeconds": 40,
+      "rejectRate": 0.03,
+      "defaultRecipe": "rec.auto.press.762",
+      "unlock": "unl.lines.heavy",
+      "order": 50,
+      "description": "Prensas de embutición profunda para calibres de ametralladora. Cada lote pasa por banco de pruebas: el 3% se rechaza y el metal vuelve a chatarra."
     }
   ]
 }

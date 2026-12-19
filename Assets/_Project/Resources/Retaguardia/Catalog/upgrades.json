@@ -267,6 +267,37 @@
       "unlock": "unl.lines.refinery",
       "order": 90,
       "description": "Lechos catalíticos regenerados en columnas y reactores. +8% de rendimiento de refinería por nivel."
+    },
+    {
+      "id": "upg.heavy.proof",
+      "name": "BANCO DE PRUEBAS BALÍSTICAS",
+      "category": "Production",
+      "maxLevel": 5,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 260
+        },
+        {
+          "item": "res.brass",
+          "amount": 40
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "ind.heavy.reject",
+          "kind": "Percent",
+          "value": -0.15
+        }
+      ],
+      "unlock": "unl.lines.heavy",
+      "order": 100,
+      "description": "Calibres de control y cronógrafo en cada línea pesada. −15% de rechazo en banco por nivel."
     }
   ]
 }

@@ -26,6 +26,7 @@ namespace Retaguardia.Data.Items
         public const string RocketMotor = "cmp.rocket.motor";
         public const string MortarBody = "cmp.mortar.body";
         public const string EmptyCrate = "cmp.crate";
+        public const string BeltLinks = "cmp.link";
 
         public const string Ammo9 = "ammo.9mm";
         public const string Ammo556 = "ammo.556";

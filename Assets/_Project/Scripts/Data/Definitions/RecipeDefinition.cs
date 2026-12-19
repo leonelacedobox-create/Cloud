@@ -26,6 +26,9 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Taller de repuestos (0.0.23).</summary>
         Workshop = 6,
+
+        /// <summary>Líneas de calibre pesado 7.62 / 12.7 (0.0.13).</summary>
+        HeavyPress = 7,
     }
 
     /// <summary>

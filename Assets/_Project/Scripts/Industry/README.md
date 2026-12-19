@@ -72,6 +72,20 @@ Transformar materiales en munición y suministros según las recetas del catálo
   otra situación (parada, falta, tope, utillaje). La cadencia efectiva es
   `cadencia × (0,25 + 0,75 × calor)`; un tope que hace alternar marcha y espera cuesta
   cadencia. El calor se guarda y entra en la huella.
+- **Calibre pesado (0.0.13)**: tipo `line.heavy` (puesto `HeavyPress`, 2 líneas, 6
+  máquinas, utillaje 40 min). Prensa pesada 7.62 (100 cartuchos cada 8 min) y 12.7 (20
+  cartuchos cada 10 min, autorización `unl.press.127` a los 70 000 cartuchos); la línea se
+  autoriza a los 35 000. La fundición estampa ESLABONES DE CINTA (`cmp.link`, 200 por kg de
+  chatarra) y la empaquetadora encinta 7.62 (400 cartuchos + 400 eslabones por caja) y 12.7
+  (100 + 100).
+- **Banco de pruebas** (`rejectRate` en `lines.json`, 0–0,5): cada lote de la salida
+  principal pierde la tasa vigente (`rejectRate × factor(ind.heavy.reject)`) en **unidades
+  enteras**; el resto fraccionario se arrastra al lote siguiente (`RejectCarry`, guardado).
+  El metal rechazado vuelve como chatarra (masa × 0,8). La obra BANCO DE PRUEBAS BALÍSTICAS
+  baja el rechazo un 15 % por nivel. Contador `prod.rejected`.
+- **Merma por línea** (`ProductionLine.Spilled`): salida principal perdida al entregar con
+  el almacén lleno. Para toda línea se cumple `entregado + rechazado + merma = lote`
+  (máquinas × salida × rendimiento); la tarjeta muestra la merma junto a lo entregado.
 - Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
   REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en

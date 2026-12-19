@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
@@ -54,6 +55,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Temperatura de hornos/reactores; vacío en líneas sin calor.</summary>
         public string HeatLine { get; internal set; }
+
+        /// <summary>Banco de pruebas (rechazo vigente y acumulado); vacío en líneas sin banco.</summary>
+        public string QualityLine { get; internal set; }
 
         public LineStatus Status { get; internal set; }
 
@@ -166,7 +170,7 @@ namespace Retaguardia.Presentation
             {
                 if (i == _cards.Count) _cards.Add(new LineCard());
                 ProductionLine line = lines.Lines[i];
-                Bind(_cards[i], line, lines, economy, unlocks);
+                Bind(_cards[i], line, lines, economy, unlocks, game.Context.Modifiers);
                 if (line.IsProducing) producing++;
                 else if (line.Status == LineStatus.Starved || line.Status == LineStatus.OutputBlocked || line.Status == LineStatus.Locked) stalled++;
                 else if (line.Status == LineStatus.AtTarget) held++;
@@ -200,7 +204,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private void Bind(LineCard c, ProductionLine line, LineState lines, EconomyState economy, IUnlockQuery unlocks)
+        private void Bind(LineCard c, ProductionLine line, LineState lines, EconomyState economy, IUnlockQuery unlocks, ModifierRegistry modifiers)
         {
             ItemCatalog items = economy.Catalog;
             RecipeDefinition r = line.Recipe;
@@ -215,7 +219,8 @@ namespace Retaguardia.Presentation
             c.InputText = r.Inputs.IsEmpty ? "SIN CONSUMO" : r.Inputs.Scale(line.Machines).Describe(items);
             c.OutputText = r.Outputs.Scale(line.YieldFactor * line.Machines).Describe(items);
             c.RateText = "CAPACIDAD " + NumberFormatter.Format(line.NominalPerHour) + " " + primary.Name + "/H · CICLO "
-                + line.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " MIN · ENTREGADO " + NumberFormatter.Format(line.Produced);
+                + line.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " MIN · ENTREGADO " + NumberFormatter.Format(line.Produced)
+                + (line.Spilled > 0 ? " · MERMA " + NumberFormatter.Format(line.Spilled) : string.Empty);
             c.HasTarget = line.HasTarget;
             c.TargetText = line.HasTarget
                 ? "TOPE " + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(r.Outputs[0].Item) + 1e-9))
@@ -229,6 +234,7 @@ namespace Retaguardia.Presentation
             c.BaseSeconds = r.Seconds;
             c.SpeedFactor = line.SpeedFactor * line.HeatFactor;
             c.HeatLine = line.Definition.HasHeat ? HeatText(line) : string.Empty;
+            c.QualityLine = line.Definition.RejectRate > 0 ? QualityText(line, modifiers) : string.Empty;
             c.StatusText = line.Status == LineStatus.Starved
                 ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
                 : StatusText(line);
@@ -271,6 +277,14 @@ namespace Retaguardia.Presentation
                 default:
                     return "SIN AUTORIZACIÓN · " + line.Detail;
             }
+        }
+
+        /// <summary>"BANCO DE PRUEBAS: RECHAZO 3% · 12 RECHAZADOS".</summary>
+        public static string QualityText(ProductionLine line, ModifierRegistry modifiers)
+        {
+            double rate = Math.Max(0, Math.Min(1, line.Definition.RejectRate * (modifiers != null ? modifiers.Factor(StatKeys.HeavyReject) : 1)));
+            return "BANCO DE PRUEBAS: RECHAZO " + NumberFormatter.FormatPercent(rate, 1) + " · "
+                + line.Rejected.ToString("0", CultureInfo.InvariantCulture) + " RECHAZADOS";
         }
 
         /// <summary>"HORNOS AL 40% · CADENCIA 55%".</summary>

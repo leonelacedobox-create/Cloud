@@ -31,6 +31,7 @@ namespace Retaguardia.Headless
             Phase1Campaign(report, seed);
             AutomaticLines(report, seed);
             FoundryAndRefinery(report, seed);
+            HeavyLines(report, seed);
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

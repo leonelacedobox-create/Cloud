@@ -247,6 +247,18 @@
       "description": "Caja metálica estanca para embalaje de munición."
     },
     {
+      "id": "cmp.link",
+      "name": "ESLABONES DE CINTA",
+      "abbr": "ESL",
+      "unit": "",
+      "category": "Component",
+      "storage": "Crate",
+      "massKg": 0.004,
+      "capacity": 20000,
+      "order": 165,
+      "description": "Eslabones desintegrables de acero estampado para cintas de ametralladora 7.62 y 12.7."
+    },
+    {
       "id": "ammo.9mm",
       "name": "CARTUCHOS 9MM",
       "abbr": "C09",
