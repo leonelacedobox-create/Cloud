@@ -109,7 +109,7 @@ namespace Retaguardia.Headless
             // Fase 4: escenarios funcionales por módulo.
             Console.WriteLine();
             Console.WriteLine("-- FASE 4: ESCENARIOS FUNCIONALES --");
-            FeatureScenarios.RunAll(report, options.Seed);
+            FeatureScenarios.RunAll(report, options.Seed, options.Only);
 
             // Cierre.
             Console.WriteLine();
@@ -194,6 +194,7 @@ namespace Retaguardia.Headless
             public int Hours = 48;
             public bool Quiet;
             public string TranscriptPath;
+            public string Only;
 
             public static Options Parse(string[] args)
             {
@@ -212,6 +213,9 @@ namespace Retaguardia.Headless
                                 throw new ArgumentException("--hours fuera de rango [1, 8760].");
                             }
 
+                            break;
+                        case "--only":
+                            options.Only = Next(args, ref i);
                             break;
                         case "--quiet":
                             options.Quiet = true;

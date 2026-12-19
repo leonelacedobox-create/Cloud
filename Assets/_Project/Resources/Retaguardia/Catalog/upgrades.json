@@ -410,6 +410,60 @@
       "unlock": "unl.power.grid",
       "order": 140,
       "description": "Calibrado de bombas e inyectores de los grupos electrógenos. −8% de consumo de gasóleo por nivel."
+    },
+    {
+      "id": "upg.maintenance.lube",
+      "name": "PROGRAMA DE ENGRASE",
+      "category": "Production",
+      "maxLevel": 5,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 140
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "ind.wear",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "unlock": "unl.lines.press",
+      "order": 150,
+      "description": "Engrase centralizado y cambio de aceite por turno en todas las líneas. −10% de desgaste por ciclo y nivel."
+    },
+    {
+      "id": "upg.maintenance.workshop",
+      "name": "TALLER DE MANTENIMIENTO",
+      "category": "Production",
+      "maxLevel": 4,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 200
+        },
+        {
+          "item": "res.brass",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "ind.maintenance.time",
+          "kind": "Percent",
+          "value": -0.15
+        }
+      ],
+      "unlock": "unl.lines.press",
+      "order": 160,
+      "description": "Banco de ajuste, polipastos y utillaje de desmontaje junto a las líneas. −15% del tiempo de mantenimiento y reparación por nivel."
     }
   ]
 }

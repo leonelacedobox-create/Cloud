@@ -123,6 +123,24 @@ Transformar materiales en munición y suministros según las recetas del catálo
   `SetLinePriorityCommand` (ALTA/NORMAL/BAJA, guardada por línea). Estado `ind.power`
   (grupos, energía y gasóleo por fuente, disyuntor, sobrecarga, cupo, deslastre, restricción
   civil) en la huella; capacidad, demanda y alimentación son derivadas.
+- **Desgaste y mantenimiento (0.0.16)**: cada tipo de línea declara `wearPerCycle`,
+  `breakdownRate`, `maintenanceParts` y `maintenanceSeconds` (`lines.json`; sin desgaste no
+  hay averías y una línea con desgaste necesita repuestos y tiempo de servicio). Cada ciclo
+  completado suma desgaste (`ind.wear`, PROGRAMA DE ENGRASE −10 % por nivel) hasta el 100 %.
+  Por encima del 50 % la cadencia cae hasta −30 % (`LineDefinition.WearSpeed`); por encima
+  del 40 % hay riesgo de AVERÍA al término de cada ciclo, por máquina, con curva cuadrática
+  (`BreakdownCurve`, `ind.breakdown`, flujo `ind.lines.breakdowns`). La avería entrega el lote
+  y para la línea (estado `Broken`, parte PRIORITARIO): la reparación cuesta el doble de
+  repuestos y el triple de tiempo y deja el desgaste en el 35 %. El MANTENIMIENTO PREVENTIVO
+  (estado `Maintenance`) deja la maquinaria a punto (desgaste 0) y se inicia al término del
+  ciclo, por política automática (umbral 50/70/90 %, 70 % por defecto; 0 = solo por orden)
+  o por orden del mando (`MaintainLineCommand`, `SetMaintenancePolicyCommand`). Repuestos y
+  tiempo crecen con las máquinas (+25 % de tiempo por máquina adicional); TALLER DE
+  MANTENIMIENTO −15 % de tiempo por nivel. Sin repuestos el mantenimiento se aplaza (la línea
+  sigue) y la reparación espera (parte una vez). Puesto manual FABRICACIÓN DE REPUESTOS
+  (5 de chatarra + 0,8 de latón → 1 repuesto en 20 min). Durante el servicio no hay ciclo ni
+  carga eléctrica. Contadores `ind.breakdowns`, `ind.maintenances`, `ind.parts.used`;
+  desgaste, política, orden, avería y servicio en curso son estado guardado y en la huella.
 - Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
   REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en

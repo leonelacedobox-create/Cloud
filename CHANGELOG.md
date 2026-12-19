@@ -1,5 +1,36 @@
 # Registro de cambios
 
+## 0.0.16: Desgaste de maquinaria y mantenimiento
+
+- **Desgaste por ciclo** en todas las líneas automáticas (`lines.json`: prensa 0,3 %,
+  empaquetado 0,25 %, fundición 0,5 %, refinería 0,4 %, pesada 0,5 %, explosivos 0,4 %).
+  Por encima del 50 % la cadencia cae hasta −30 % con la maquinaria al 100 %.
+- **Averías**: por encima del 40 % de desgaste cada ciclo completado tiene riesgo de avería
+  por máquina (curva cuadrática hasta la tasa del tipo: 3–5 %). La avería entrega el lote,
+  para la línea (estado AVERIADA, parte PRIORITARIO) y exige REPARACIÓN: doble de repuestos,
+  triple de tiempo, y la línea vuelve al servicio con el desgaste en el 35 %.
+- **Mantenimiento preventivo**: deja la maquinaria a punto (desgaste 0). Se inicia al término
+  del ciclo por política automática (50/70/90 %, 70 % por defecto, o solo por orden del
+  mando) o por orden directa. Repuestos y tiempo según el tipo y las máquinas de la línea.
+  Sin repuestos el mantenimiento se aplaza sin parar la línea y la reparación espera, con
+  un único parte.
+- **Repuestos**: puesto manual FABRICACIÓN DE REPUESTOS (5 de chatarra + 0,8 de latón → 1
+  repuesto en 20 min). Obras PROGRAMA DE ENGRASE (−10 % de desgaste por nivel) y TALLER DE
+  MANTENIMIENTO (−15 % de tiempo de servicio por nivel).
+- Interfaz: en cada tarjeta de línea, línea de desgaste (cadencia, riesgo de avería, política,
+  falta de repuestos) con barra, botón MANTENIMIENTO con los repuestos necesarios y botón
+  AUTO para rotar la política; estados AVERIADA (rojo) y MANTENIMIENTO PREVENTIVO. El panel
+  de producción cuenta averiadas y desgaste medio.
+- Operador sin cabeza: jefe de taller (repuestos con antelación a los servicios que se
+  avecinan) y opción de política impuesta; el ejecutable sin cabeza admite `--only
+  <escenario>`.
+- Escenario de 120 h con convoy de requisa horario (las líneas trabajan sin tope): con
+  mantenimiento al 70 %, 4 averías y 16 mantenimientos, 430 min-línea fuera de servicio y
+  166 275 cartuchos; solo por orden, 21 averías, 985 min-línea parados y 159 962 cartuchos;
+  sin puesto de taller los repuestos se agotan: 8 086 min-línea averiados en espera y
+  109 351 cartuchos. Contabilidad de repuestos exacta, guardado a las 90 h idéntico a la
+  partida gemela, 9,3 µs por ciclo con 17 líneas.
+
 ## 0.0.15: Red eléctrica de retaguardia
 
 - **Red eléctrica**: cada línea consume potencia por máquina mientras tiene ciclo en curso

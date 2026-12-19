@@ -34,6 +34,12 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>Sin energía: apagón, deslastre por sobrecarga o grupos sin combustible.</summary>
         NoPower = 9,
+
+        /// <summary>Mantenimiento preventivo en curso.</summary>
+        Maintenance = 10,
+
+        /// <summary>Averiada: en reparación o esperando repuestos.</summary>
+        Broken = 11,
     }
 
     /// <summary>Prioridad eléctrica: decide qué líneas se cortan primero ante una sobrecarga.</summary>
@@ -81,6 +87,7 @@ namespace Retaguardia.Industry.Lines
             Enabled = true;
             TargetStock = double.PositiveInfinity;
             Heat = definition.HasHeat ? 0 : 1;
+            MaintenancePolicy = definition.HasWear ? LineDefinition.DefaultMaintenancePolicy : 0;
             Callsign = definition.Abbreviation + "-" + serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
@@ -166,6 +173,50 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Avance de la investigación de seguridad en [0, 1].</summary>
         public double SafetyProgress => Definition.SafetyHoldSeconds > 0 ? 1 - Math.Min(1, SafetyRemaining / Definition.SafetyHoldSeconds) : 1;
 
+        /// <summary>Desgaste de la maquinaria en [0, 1] (guardado).</summary>
+        public double Wear { get; internal set; }
+
+        /// <summary>Umbral de mantenimiento automático (0 = solo por orden del mando; guardado).</summary>
+        public double MaintenancePolicy { get; internal set; }
+
+        /// <summary>Mantenimiento preventivo ordenado para el término del ciclo en curso.</summary>
+        public bool MaintenanceOrdered { get; internal set; }
+
+        /// <summary>Línea averiada: no carga ciclos hasta concluir la reparación.</summary>
+        public bool Broken { get; internal set; }
+
+        /// <summary>Minutos pendientes de mantenimiento o reparación (repuestos ya consumidos).</summary>
+        public double ServiceRemaining { get; internal set; }
+
+        /// <summary>Duración total del mantenimiento o reparación en curso.</summary>
+        public double ServiceTotal { get; internal set; }
+
+        /// <summary>Averías sufridas en toda la campaña.</summary>
+        public int Breakdowns { get; internal set; }
+
+        /// <summary>Mantenimientos preventivos completados.</summary>
+        public int Maintenances { get; internal set; }
+
+        /// <summary>Repuestos consumidos por la línea.</summary>
+        public double PartsUsed { get; internal set; }
+
+        /// <summary>Ya se informó de la falta de repuestos en el episodio en curso.</summary>
+        public bool PartsShortReported { get; internal set; }
+
+        /// <summary>Riesgo vigente de avería por máquina y ciclo (catálogo × obras × curva de desgaste).</summary>
+        public double BreakdownRisk { get; internal set; }
+
+        /// <summary>Fracción de cadencia por desgaste (1 hasta el 50 %, 0,7 al 100 %).</summary>
+        public double WearFactor => Definition.HasWear ? LineDefinition.WearSpeed(Wear) : 1;
+
+        public bool InService => ServiceRemaining > 0;
+
+        /// <summary>Avance del mantenimiento o reparación en curso en [0, 1].</summary>
+        public double ServiceProgress => ServiceTotal > 0 ? 1 - Math.Min(1, ServiceRemaining / ServiceTotal) : 0;
+
+        /// <summary>Repuestos que pide el siguiente servicio (preventivo o reparación).</summary>
+        public int PartsForService => Definition.MaintenancePartsFor(Machines) * (Broken ? LineDefinition.RepairPartsFactor : 1);
+
         /// <summary>Fracción de rechazo arrastrada al lote siguiente (menos de una unidad).</summary>
         public double RejectCarry { get; internal set; }
 
@@ -187,9 +238,9 @@ namespace Retaguardia.Industry.Lines
         internal long StatusCode = -1;
 
         /// <summary>Último texto compuesto por estado y su código (caché sin basura al alternar estados).</summary>
-        internal readonly string[] Texts = new string[10];
+        internal readonly string[] Texts = new string[12];
 
-        internal readonly long[] TextCodes = new long[10];
+        internal readonly long[] TextCodes = new long[12];
 
         /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
         internal void ResetText()
@@ -219,7 +270,7 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Avance del cambio de utillaje en [0, 1].</summary>
         public double RetoolProgress => Definition.RetoolSeconds > 0 ? 1 - Math.Min(1, RetoolRemaining / Definition.RetoolSeconds) : 1;
 
-        public double EffectiveCycleSeconds => SpeedFactor > 0 ? Recipe.Seconds / SpeedFactor : double.PositiveInfinity;
+        public double EffectiveCycleSeconds => SpeedFactor > 0 ? Recipe.Seconds / (SpeedFactor * WearFactor) : double.PositiveInfinity;
 
         /// <summary>Salida principal de un ciclo con todas las máquinas.</summary>
         public double OutputPerCycle => Recipe.Outputs[0].Amount * YieldFactor * Machines;

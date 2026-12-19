@@ -90,6 +90,79 @@ namespace Retaguardia.Data.Definitions
             return 1 + HazardFullBonus * over;
         }
 
+        /// <summary>Desgaste que suma cada ciclo completado (fracción de 1; 0 = sin desgaste).</summary>
+        public double WearPerCycle { get; internal set; }
+
+        /// <summary>Probabilidad de avería por máquina y ciclo con el desgaste al 100 %.</summary>
+        public double BreakdownRate { get; internal set; }
+
+        /// <summary>Repuestos por máquina de un mantenimiento preventivo.</summary>
+        public int MaintenanceParts { get; internal set; }
+
+        /// <summary>Minutos de mantenimiento preventivo de una línea de una máquina.</summary>
+        public double MaintenanceSeconds { get; internal set; }
+
+        public bool HasWear => WearPerCycle > 0;
+
+        /// <summary>Desgaste a partir del cual cae la cadencia.</summary>
+        public const double WearSlowStart = 0.5;
+
+        /// <summary>Pérdida de cadencia con el desgaste al 100 %.</summary>
+        public const double WearSlowMax = 0.3;
+
+        /// <summary>Desgaste a partir del cual hay riesgo de avería.</summary>
+        public const double BreakdownWearStart = 0.4;
+
+        /// <summary>La reparación tras avería consume el doble de repuestos que el mantenimiento...</summary>
+        public const int RepairPartsFactor = 2;
+
+        /// <summary>...tarda el triple...</summary>
+        public const double RepairTimeFactor = 3;
+
+        /// <summary>...y deja la línea con este desgaste (la avería se corrige, el resto no).</summary>
+        public const double RepairWear = 0.35;
+
+        /// <summary>Cada máquina adicional alarga el mantenimiento un 25 %.</summary>
+        public const double MaintenancePerMachine = 0.25;
+
+        /// <summary>Umbrales de mantenimiento automático que admite el mando (0 = solo por orden).</summary>
+        public static readonly double[] MaintenancePolicies = { 0, 0.5, 0.7, 0.9 };
+
+        /// <summary>Umbral por defecto de las líneas nuevas.</summary>
+        public const double DefaultMaintenancePolicy = 0.7;
+
+        /// <summary>Fracción de cadencia por desgaste: 1 hasta el 50 %, 0,7 al 100 %.</summary>
+        public static double WearSpeed(double wear)
+        {
+            double over = (wear - WearSlowStart) / (1 - WearSlowStart);
+            if (over < 0) over = 0;
+            if (over > 1) over = 1;
+            return 1 - WearSlowMax * over;
+        }
+
+        /// <summary>Curva de avería: 0 hasta el 40 % de desgaste, cuadrática hasta 1 al 100 %.</summary>
+        public static double BreakdownCurve(double wear)
+        {
+            double over = (wear - BreakdownWearStart) / (1 - BreakdownWearStart);
+            if (over < 0) over = 0;
+            if (over > 1) over = 1;
+            return over * over;
+        }
+
+        public int MaintenancePartsFor(int machines) => MaintenanceParts * Math.Max(1, machines);
+
+        public double MaintenanceSecondsFor(int machines) => MaintenanceSeconds * (1 + MaintenancePerMachine * Math.Max(0, machines - 1));
+
+        public static bool IsPolicy(double threshold)
+        {
+            for (int i = 0; i < MaintenancePolicies.Length; i++)
+            {
+                if (Math.Abs(MaintenancePolicies[i] - threshold) < 1e-9) return true;
+            }
+
+            return false;
+        }
+
         /// <summary>Receta con la que sale de la obra.</summary>
         public string DefaultRecipe { get; internal set; }
 

@@ -16,6 +16,8 @@ namespace Retaguardia.UI
         public Action<string, int> StepTarget;
         public Action<string> ClearTarget;
         public Action<string, PowerPriority> SetPriority;
+        public Action<string> Maintain;
+        public Action<string> CyclePolicy;
     }
 
     /// <summary>
@@ -143,6 +145,11 @@ namespace Retaguardia.UI
             private readonly Label _safety;
             private readonly Label _power;
             private readonly VisualElement _priorityRow;
+            private readonly Label _wear;
+            private readonly VisualElement _wearFill;
+            private readonly VisualElement _maintRow;
+            private readonly Button _maintain;
+            private readonly Button _policy;
             private readonly Button[] _priority = new Button[3];
             private readonly Label _target;
             private readonly VisualElement _fill;
@@ -200,6 +207,18 @@ namespace Retaguardia.UI
                 }
 
                 Root.Add(_priorityRow);
+                _wear = Ui.Text(string.Empty, "station__cycle", "line-card__wear");
+                Root.Add(_wear);
+                VisualElement wearBar = Ui.Box("line-card__wear-bar");
+                _wearFill = Ui.Box("line-card__wear-fill");
+                wearBar.Add(_wearFill);
+                Root.Add(wearBar);
+                _maintRow = Ui.Box("actions", "line-card__maint");
+                _maintain = Ui.Command(string.Empty, () => Do(k => _actions.Maintain(k)), "line-card__maint-button");
+                _policy = Ui.Command(string.Empty, () => Do(k => _actions.CyclePolicy(k)));
+                _maintRow.Add(_maintain);
+                _maintRow.Add(_policy);
+                Root.Add(_maintRow);
 
                 _tooling = Ui.Box("actions", "line-card__tooling");
                 _tooling.Add(Ui.Text("UTILLAJE", "line-card__label"));
@@ -255,6 +274,17 @@ namespace Retaguardia.UI
                 _power.style.display = powered ? DisplayStyle.Flex : DisplayStyle.None;
                 _power.EnableInClassList("line-card__power--cut", c.PowerCut);
                 _priorityRow.style.display = powered ? DisplayStyle.Flex : DisplayStyle.None;
+                bool wears = !string.IsNullOrEmpty(c.WearLine);
+                Ui.SetText(_wear, c.WearLine);
+                _wear.style.display = wears ? DisplayStyle.Flex : DisplayStyle.None;
+                _wear.EnableInClassList("line-card__wear--alert", c.WearAlert);
+                _wearFill.parent.style.display = wears ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.SetWidthPercent(_wearFill, c.Wear);
+                _wearFill.EnableInClassList("line-card__wear-fill--alert", c.WearAlert);
+                _maintRow.style.display = wears ? DisplayStyle.Flex : DisplayStyle.None;
+                if (_maintain.text != c.MaintainText) _maintain.text = c.MaintainText;
+                _maintain.SetEnabled(c.CanMaintain);
+                if (_policy.text != c.PolicyText) _policy.text = c.PolicyText;
                 for (int p = 0; p < _priority.Length; p++) Ui.Toggle(_priority[p], "cc-button--selected", (int)c.Priority == p);
                 Ui.SetText(_target, c.TargetText);
                 _targetClear.SetEnabled(c.HasTarget);
@@ -290,8 +320,8 @@ namespace Retaguardia.UI
 
                 Ui.Toggle(Root, "station--running", c.Status == LineStatus.Running || c.Status == LineStatus.Partial);
                 Ui.Toggle(Root, "station--blocked", c.Status == LineStatus.Starved || c.Status == LineStatus.OutputBlocked || c.Status == LineStatus.Locked
-                    || c.Status == LineStatus.NoPower);
-                Ui.Toggle(Root, "line-card--held", c.Status == LineStatus.AtTarget || c.Status == LineStatus.Retooling);
+                    || c.Status == LineStatus.NoPower || c.Status == LineStatus.Broken);
+                Ui.Toggle(Root, "line-card--held", c.Status == LineStatus.AtTarget || c.Status == LineStatus.Retooling || c.Status == LineStatus.Maintenance);
                 Ui.Toggle(Root, "station--locked", c.Status == LineStatus.Off);
                 BindBar(c);
             }

@@ -1146,3 +1146,40 @@
 .power__source-toggle {
     font-size: 10px;
 }
+
+/* Industria: desgaste y mantenimiento de maquinaria (0.0.16) */
+
+.line-card__wear {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.line-card__wear--alert {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.line-card__wear-bar {
+    height: 4px;
+    background-color: var(--c-line);
+    margin: 2px 0 2px 0;
+}
+
+.line-card__wear-fill {
+    height: 100%;
+    background-color: var(--c-dim);
+}
+
+.line-card__wear-fill--alert {
+    background-color: var(--c-amber);
+}
+
+.line-card__maint {
+    align-items: center;
+    margin-top: 4px;
+}
+
+.line-card__maint-button {
+    flex-grow: 1;
+    font-size: 11px;
+}

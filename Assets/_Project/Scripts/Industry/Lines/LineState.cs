@@ -122,6 +122,16 @@ namespace Retaguardia.Industry.Lines
                 o.Set("incidents", l.Incidents);
                 o.Set("safety", l.SafetyRemaining);
                 o.Set("priority", (int)l.Priority);
+                o.Set("wear", l.Wear);
+                o.Set("policy", l.MaintenancePolicy);
+                o.Set("ordered", l.MaintenanceOrdered);
+                o.Set("broken", l.Broken);
+                o.Set("service", l.ServiceRemaining);
+                o.Set("serviceTotal", l.ServiceTotal);
+                o.Set("breakdowns", l.Breakdowns);
+                o.Set("maintenances", l.Maintenances);
+                o.Set("partsUsed", l.PartsUsed);
+                o.Set("partsShort", l.PartsShortReported);
                 lines.Add(o);
             }
 
@@ -181,6 +191,22 @@ namespace Retaguardia.Industry.Lines
                 line.SafetyRemaining = Math.Max(0, Math.Min(def.SafetyHoldSeconds, o.GetDouble("safety", 0)));
                 int priority = o.GetInt("priority", (int)PowerPriority.Normal);
                 line.Priority = priority < (int)PowerPriority.Low || priority > (int)PowerPriority.High ? PowerPriority.Normal : (PowerPriority)priority;
+                if (def.HasWear)
+                {
+                    line.Wear = Math.Max(0, Math.Min(1, o.GetDouble("wear", 0)));
+                    double policy = o.GetDouble("policy", LineDefinition.DefaultMaintenancePolicy);
+                    line.MaintenancePolicy = LineDefinition.IsPolicy(policy) ? policy : LineDefinition.DefaultMaintenancePolicy;
+                    line.MaintenanceOrdered = o.GetBool("ordered", false);
+                    line.Broken = o.GetBool("broken", false);
+                    double total = Math.Max(0, o.GetDouble("serviceTotal", 0));
+                    line.ServiceRemaining = Math.Max(0, Math.Min(total, o.GetDouble("service", 0)));
+                    line.ServiceTotal = line.ServiceRemaining > 0 ? total : 0;
+                    line.Breakdowns = Math.Max(0, o.GetInt("breakdowns", 0));
+                    line.Maintenances = Math.Max(0, o.GetInt("maintenances", 0));
+                    line.PartsUsed = Math.Max(0, o.GetDouble("partsUsed", 0));
+                    line.PartsShortReported = o.GetBool("partsShort", false);
+                }
+
                 _lines.Add(line);
             }
 
@@ -196,7 +222,9 @@ namespace Retaguardia.Industry.Lines
                     .Add(l.Running).Add(l.ActiveMachines).Add(l.ProgressSeconds).Add(l.RetoolRemaining)
                     .Add(l.CyclesCompleted).Add(l.Produced).Add(l.StalledSeconds).Add(l.StallReported).Add(l.Heat)
                     .Add(l.MachineCycles).Add(l.Rejected).Add(l.RejectCarry).Add(l.Spilled)
-                    .Add(l.Lost).Add(l.Incidents).Add(l.SafetyRemaining).Add((int)l.Priority);
+                    .Add(l.Lost).Add(l.Incidents).Add(l.SafetyRemaining).Add((int)l.Priority)
+                    .Add(l.Wear).Add(l.MaintenancePolicy).Add(l.MaintenanceOrdered).Add(l.Broken).Add(l.ServiceRemaining).Add(l.ServiceTotal)
+                    .Add(l.Breakdowns).Add(l.Maintenances).Add(l.PartsUsed).Add(l.PartsShortReported);
             }
         }
     }

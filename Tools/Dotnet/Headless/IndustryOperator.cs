@@ -99,6 +99,21 @@ namespace Retaguardia.Headless
         /// </summary>
         public bool ManagePower { get; set; } = true;
 
+        /// <summary>
+        /// Jefe de taller: repuestos fabricados a mano con antelación a los mantenimientos y
+        /// reparaciones que se avecinan (0.0.16). Las líneas mantienen su política por defecto.
+        /// </summary>
+        public bool ManageMaintenance { get; set; } = true;
+
+        /// <summary>
+        /// Umbral de mantenimiento impuesto a todas las líneas con desgaste (0 = solo por orden del
+        /// mando); negativo conserva la política por defecto de cada línea.
+        /// </summary>
+        public double MaintenancePolicy { get; set; } = -1;
+
+        /// <summary>Órdenes de política de mantenimiento dadas.</summary>
+        public int PolicyOrders { get; private set; }
+
         /// <summary>Grupos electrógenos instalados por el operador.</summary>
         public int Generators { get; private set; }
 
@@ -138,6 +153,8 @@ namespace Retaguardia.Headless
             if (hasPack && crates < 6 && scrap >= 10) Keep(game, manual, "rec.manual.crate", 3);
             if (lines.Lines.Count > 0 && !Produces(lines, "rec.auto.primer")) Keep(game, manual, "rec.manual.primer", 2);
 
+            if (MaintenancePolicy >= 0) Policies(game, lines);
+            if (ManageMaintenance) Parts(game, eco, lines, manual);
             ItemBundle powerSaving, storageSaving;
             if (Power(game, eco, lines, manual, out powerSaving)) return;
             if (StorageWork(game, eco, out storageSaving)) return;
@@ -187,6 +204,36 @@ namespace Retaguardia.Headless
             }
 
             game.Enqueue(new PlanOrderCommand(ItemKeys.Box9, 1));
+        }
+
+        private void Policies(GameManager game, LineState lines)
+        {
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (!l.Definition.HasWear || System.Math.Abs(l.MaintenancePolicy - MaintenancePolicy) < 1e-9) continue;
+                game.Enqueue(new SetMaintenancePolicyCommand(l.Key, MaintenancePolicy));
+                PolicyOrders++;
+            }
+        }
+
+        /// <summary>
+        /// Repuestos: reserva para los servicios de las líneas a menos de 15 puntos de su umbral
+        /// (o averiadas) más un colchón de 4; el puesto de taller trabaja mientras falten.
+        /// </summary>
+        private static void Parts(GameManager game, EconomyState eco, LineState lines, ManualProductionState manual)
+        {
+            ItemId parts;
+            if (lines.Lines.Count == 0 || !eco.Catalog.TryGet(ItemKeys.SpareParts, out parts)) return;
+            int needed = 4;
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                ProductionLine l = lines.Lines[i];
+                if (!l.Definition.HasWear || l.InService) continue;
+                if (l.Broken || l.MaintenanceOrdered || (l.MaintenancePolicy > 0 && l.Wear >= l.MaintenancePolicy - 0.15)) needed += l.PartsForService;
+            }
+
+            if (eco.Base.Get(parts) < needed && Get(eco, ItemKeys.Scrap) >= 5) Keep(game, manual, "rec.manual.parts", 3);
         }
 
         /// <summary>

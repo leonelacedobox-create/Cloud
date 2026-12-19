@@ -101,6 +101,11 @@ Reglas:
   no guardado) y las líneas sin energía congelan su ciclo. Solo se guardan los hechos
   (grupos, energía y gasóleo acumulados, disyuntor, temporizadores, prioridades por línea);
   capacidad, demanda y deslastre se recalculan en el primer ciclo tras cargar.
+  Desde 0.0.16 cada línea con desgaste lleva su estado de servicio (desgaste, política,
+  orden, avería, mantenimiento en curso, repuestos consumidos) guardado; el riesgo de avería
+  y el factor de cadencia son derivados del desgaste. Las averías tiran de su propio flujo
+  aleatorio (`ind.lines.breakdowns`), solo en líneas con riesgo > 0, para no alterar las
+  tiradas de accidentes de la planta de explosivos.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).

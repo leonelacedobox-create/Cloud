@@ -321,4 +321,101 @@ namespace Retaguardia.Industry.Lines
                 + (line.HasTarget ? "TOPE DE " + item + " FIJADO EN " + LineOperations.FormatAmount(Target) : "TOPE DE " + item + " ANULADO"));
         }
     }
+
+    /// <summary>Ordena un mantenimiento preventivo al término del ciclo en curso (o de inmediato si la línea espera).</summary>
+    public sealed class MaintainLineCommand : ISimCommand
+    {
+        public MaintainLineCommand(string lineKey)
+        {
+            LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+        }
+
+        public string LineKey { get; }
+
+        public string Name => "MANTENIMIENTO PREVENTIVO";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ProductionLine line;
+            if (!LineOrders.Find(context, LineKey, "MANTENIMIENTO", out line) || !line.Definition.HasWear)
+            {
+                Status = LineOrderStatus.Invalid;
+                return;
+            }
+
+            if (line.MaintenanceOrdered || line.InService || line.Broken)
+            {
+                Status = LineOrderStatus.NoChange;
+                return;
+            }
+
+            line.MaintenanceOrdered = true;
+            line.PartsShortReported = false;
+            context.Services.Get<LineState>().Touch();
+            Status = LineOrderStatus.Done;
+            context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": MANTENIMIENTO PREVENTIVO ORDENADO CON DESGASTE "
+                + LineOperations.Percent(line.Wear) + (line.Running ? ". SE INICIA AL TÉRMINO DEL CICLO" : string.Empty));
+        }
+    }
+
+    /// <summary>Fija el umbral de mantenimiento automático de una línea (0 = solo por orden del mando).</summary>
+    public sealed class SetMaintenancePolicyCommand : ISimCommand
+    {
+        public SetMaintenancePolicyCommand(string lineKey, double threshold)
+        {
+            LineKey = Guard.NotNullOrWhiteSpace(lineKey, nameof(lineKey));
+            Threshold = threshold;
+        }
+
+        public string LineKey { get; }
+
+        public double Threshold { get; }
+
+        public string Name => "POLÍTICA DE MANTENIMIENTO";
+
+        public LineOrderStatus Status { get; private set; } = LineOrderStatus.Unknown;
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ProductionLine line;
+            if (!LineOrders.Find(context, LineKey, "POLÍTICA DE MANTENIMIENTO", out line) || !line.Definition.HasWear || !LineDefinition.IsPolicy(Threshold))
+            {
+                Status = LineOrderStatus.Invalid;
+                return;
+            }
+
+            if (Math.Abs(line.MaintenancePolicy - Threshold) < 1e-9)
+            {
+                Status = LineOrderStatus.NoChange;
+                return;
+            }
+
+            line.MaintenancePolicy = Threshold;
+            context.Services.Get<LineState>().Touch();
+            Status = LineOrderStatus.Done;
+            context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": " + Label(Threshold));
+        }
+
+        /// <summary>"MANTENIMIENTO AUTOMÁTICO AL 70% DE DESGASTE" o "MANTENIMIENTO SOLO POR ORDEN DEL MANDO".</summary>
+        public static string Label(double threshold)
+        {
+            return threshold > 0
+                ? "MANTENIMIENTO AUTOMÁTICO AL " + LineOperations.Percent(threshold) + " DE DESGASTE"
+                : "MANTENIMIENTO SOLO POR ORDEN DEL MANDO";
+        }
+
+        /// <summary>Siguiente umbral del ciclo NUNCA → 50 % → 70 % → 90 % → NUNCA.</summary>
+        public static double Next(double threshold)
+        {
+            double[] p = LineDefinition.MaintenancePolicies;
+            for (int i = 0; i < p.Length; i++)
+            {
+                if (Math.Abs(p[i] - threshold) < 1e-9) return p[(i + 1) % p.Length];
+            }
+
+            return LineDefinition.DefaultMaintenancePolicy;
+        }
+    }
 }

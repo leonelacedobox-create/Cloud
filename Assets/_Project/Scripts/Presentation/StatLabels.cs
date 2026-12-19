@@ -24,6 +24,10 @@ namespace Retaguardia.Presentation
                 case "ind.speed": return "CADENCIA INDUSTRIAL";
                 case "ind.power.use": return "CONSUMO ELÉCTRICO";
                 case "ind.wear": return "DESGASTE DE MAQUINARIA";
+                case "ind.maintenance.time": return "TIEMPO DE MANTENIMIENTO";
+                case "ind.breakdown": return "RIESGO DE AVERÍA";
+                case "ind.power.fuel": return "CONSUMO DE GASÓLEO";
+                case "ind.power.shedding": return "DESLASTRE AUTOMÁTICO";
                 case "power.output": return "POTENCIA DE GENERACIÓN";
                 case "power.fuel.use": return "CONSUMO DE GENERADORES";
                 case "log.risk": return "RIESGO EN RUTA";

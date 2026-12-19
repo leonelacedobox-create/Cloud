@@ -67,11 +67,11 @@ namespace Retaguardia.Tests
         [Test]
         public void CatalogDefinesTheManualTransformationChain()
         {
-            Assert.AreEqual(15, _manual.Stations.Count, "Recuperación (con trasvase de gasóleo), fundición/química, subcomponentes, prensas y empaquetado.");
+            Assert.AreEqual(16, _manual.Stations.Count, "Recuperación (con trasvase de gasóleo), taller de repuestos, fundición/química, subcomponentes, prensas y empaquetado.");
             Assert.AreEqual(Scrap, _manual.Stations[0].Id, "Orden del catálogo.");
             Assert.IsTrue(Station(Scrap).Unlocked);
             Assert.IsFalse(Station(Press556).Unlocked, "El calibre de fusil requiere autorización.");
-            StringAssert.Contains("38 RECETAS", GameCatalog.LoadDefault().Summary());
+            StringAssert.Contains("39 RECETAS", GameCatalog.LoadDefault().Summary());
         }
 
         [Test]

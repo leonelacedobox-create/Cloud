@@ -153,6 +153,8 @@ namespace Retaguardia.UI
                 StepTarget = (key, dir) => { LinesModel.StepTarget(Game, key, dir); _nextSlow = 0f; },
                 ClearTarget = key => { LinesModel.ClearTarget(Game, key); _nextSlow = 0f; },
                 SetPriority = (key, priority) => { LinesModel.SetPriority(Game, key, priority); _nextSlow = 0f; },
+                Maintain = key => { LinesModel.Maintain(Game, key); _nextSlow = 0f; },
+                CyclePolicy = key => { LinesModel.CyclePolicy(Game, key); _nextSlow = 0f; },
             };
             var lines = new LinesView(_model.Lines, _hints, lineActions);
             var powerActions = new PowerActions

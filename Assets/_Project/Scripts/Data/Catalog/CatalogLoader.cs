@@ -297,6 +297,10 @@ namespace Retaguardia.Data.Catalog
                 IncidentRate = CatalogReader.Number(o, "incidentRate", 0, 0.1, 0),
                 SafetyHoldSeconds = CatalogReader.Number(o, "safetyHoldSeconds", 0, 86400, 0),
                 PowerKw = CatalogReader.Number(o, "powerKw", 0, 10000, 0),
+                WearPerCycle = CatalogReader.Number(o, "wearPerCycle", 0, 0.1, 0),
+                BreakdownRate = CatalogReader.Number(o, "breakdownRate", 0, 1, 0),
+                MaintenanceParts = CatalogReader.Integer(o, "maintenanceParts", 0, 50, 0),
+                MaintenanceSeconds = CatalogReader.Number(o, "maintenanceSeconds", 0, 86400, 0),
                 DefaultRecipe = o.GetString("defaultRecipe"),
                 RequiredUnlock = o.GetString("unlock", null),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
@@ -306,6 +310,12 @@ namespace Retaguardia.Data.Catalog
             if (def.BuildCost.IsEmpty || def.MachineCost.IsEmpty) throw new JsonException(o.Path + ": una línea necesita coste de obra y de máquina.");
             if (def.WarmupSeconds > 0 && def.CooldownSeconds <= 0) throw new JsonException(o.Path + ".cooldownSeconds: una línea con precalentamiento necesita tiempo de enfriamiento.");
             if (def.IncidentRate > 0 && def.SafetyHoldSeconds <= 0) throw new JsonException(o.Path + ".safetyHoldSeconds: una línea con riesgo de accidente necesita parada de seguridad.");
+            if (def.HasWear && (def.MaintenanceSeconds <= 0 || def.MaintenanceParts < 1))
+            {
+                throw new JsonException(o.Path + ": una línea con desgaste necesita tiempo de mantenimiento y repuestos.");
+            }
+
+            if (def.BreakdownRate > 0 && !def.HasWear) throw new JsonException(o.Path + ".breakdownRate: sin desgaste no hay averías.");
             return def;
         }
 

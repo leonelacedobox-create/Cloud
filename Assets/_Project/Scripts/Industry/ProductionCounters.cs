@@ -36,5 +36,14 @@ namespace Retaguardia.Industry
 
         /// <summary>Cupos de combustible del Alto Mando recibidos.</summary>
         public const string FuelRations = "ind.power.rations";
+
+        /// <summary>Averías de maquinaria en líneas automáticas.</summary>
+        public const string Breakdowns = "ind.breakdowns";
+
+        /// <summary>Mantenimientos preventivos completados.</summary>
+        public const string Maintenances = "ind.maintenances";
+
+        /// <summary>Repuestos consumidos en mantenimiento y reparación.</summary>
+        public const string PartsUsed = "ind.parts.used";
     }
 }

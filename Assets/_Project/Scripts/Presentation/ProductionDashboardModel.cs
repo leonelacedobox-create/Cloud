@@ -263,20 +263,31 @@ namespace Retaguardia.Presentation
         private static string LinesSummary(LineState lines)
         {
             if (lines == null || lines.Lines.Count == 0) return string.Empty;
-            int producing = 0, stalled = 0, held = 0, off = 0, unpowered = 0;
+            int producing = 0, stalled = 0, held = 0, off = 0, unpowered = 0, broken = 0;
+            double wear = 0;
+            int worn = 0;
             for (int i = 0; i < lines.Lines.Count; i++)
             {
                 ProductionLine l = lines.Lines[i];
+                if (l.Definition.HasWear)
+                {
+                    wear += l.Wear;
+                    worn++;
+                }
+
                 if (l.IsProducing) producing++;
                 else if (l.Status == LineStatus.AtTarget) held++;
-                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling || l.Status == LineStatus.SafetyHold) off++;
+                else if (l.Status == LineStatus.Off || l.Status == LineStatus.Retooling || l.Status == LineStatus.SafetyHold || l.Status == LineStatus.Maintenance) off++;
                 else if (l.Status == LineStatus.NoPower) unpowered++;
+                else if (l.Status == LineStatus.Broken) broken++;
                 else stalled++;
             }
 
             return "LÍNEAS: " + producing + " EN MARCHA · " + stalled + (stalled == 1 ? " DETENIDA" : " DETENIDAS") + " · " + held + " EN TOPE"
                 + (off > 0 ? " · " + off + " FUERA DE SERVICIO" : string.Empty)
-                + (unpowered > 0 ? " · " + unpowered + " SIN ENERGÍA" : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS";
+                + (unpowered > 0 ? " · " + unpowered + " SIN ENERGÍA" : string.Empty)
+                + (broken > 0 ? " · " + broken + (broken == 1 ? " AVERIADA" : " AVERIADAS") : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS"
+                + (worn > 0 ? " · DESGASTE MEDIO " + NumberFormatter.FormatPercent(wear / worn) : string.Empty);
         }
     }
 }

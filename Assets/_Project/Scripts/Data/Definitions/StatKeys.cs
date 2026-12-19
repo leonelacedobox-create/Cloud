@@ -33,6 +33,8 @@ namespace Retaguardia.Data.Definitions
         public const string PowerRation = "ind.power.ration";
         public const string IndustryPowerUse = "ind.power.use";
         public const string IndustryWear = "ind.wear";
+        public const string MaintenanceTime = "ind.maintenance.time";
+        public const string BreakdownRisk = "ind.breakdown";
         public const string PowerOutput = "power.output";
         public const string PowerFuelUse = "power.fuel.use";
         public const string LogisticsRisk = "log.risk";

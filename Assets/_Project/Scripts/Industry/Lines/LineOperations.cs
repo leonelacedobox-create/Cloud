@@ -26,7 +26,11 @@ namespace Retaguardia.Industry.Lines
             IUnlockQuery unlocks;
             line.RecipeUnlocked = r.RequiredUnlock == null
                 || (context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(r.RequiredUnlock));
-            if (!line.Definition.HasHazard) return;
+            LineDefinition def = line.Definition;
+            line.BreakdownRisk = def.BreakdownRate > 0
+                ? Math.Max(0, Math.Min(1, def.BreakdownRate * context.Modifiers.Factor(StatKeys.BreakdownRisk) * LineDefinition.BreakdownCurve(line.Wear)))
+                : 0;
+            if (!def.HasHazard) return;
             EconomyState economy = context.Services.Get<EconomyState>();
             ItemId explosive;
             double fill = economy.Catalog.TryGet(ItemKeys.Explosive, out explosive) ? economy.Base.Layout.FacilityOf(explosive).Fill : 0;
@@ -63,6 +67,28 @@ namespace Retaguardia.Industry.Lines
                 dt = 0;
             }
 
+            if (line.ServiceRemaining > 0)
+            {
+                // El taller trabaja aunque la línea esté parada por orden o sin energía.
+                line.ServiceRemaining -= dt;
+                if (line.ServiceRemaining > 1e-9)
+                {
+                    if (line.Broken)
+                    {
+                        if (NeedsText(line, LineStatus.Broken, -1)) SetText(line, "REPARACIÓN EN CURSO");
+                    }
+                    else if (NeedsText(line, LineStatus.Maintenance, 0))
+                    {
+                        SetText(line, "MANTENIMIENTO PREVENTIVO");
+                    }
+
+                    return;
+                }
+
+                EndService(line, context);
+                dt = 0;
+            }
+
             if (!line.Enabled)
             {
                 if (NeedsText(line, LineStatus.Off, 0)) SetText(line, string.Empty);
@@ -92,7 +118,7 @@ namespace Retaguardia.Industry.Lines
 
             if (line.Running)
             {
-                line.ProgressSeconds += dt * line.SpeedFactor * line.HeatFactor;
+                line.ProgressSeconds += dt * line.SpeedFactor * line.HeatFactor * line.WearFactor;
                 if (line.ProgressSeconds + 1e-9 < line.Recipe.Seconds) return;
                 double carry = line.ProgressSeconds - line.Recipe.Seconds;
                 Complete(line, context);
@@ -102,10 +128,12 @@ namespace Retaguardia.Industry.Lines
                     return;
                 }
 
+                if (BeginService(line, context)) return;
                 TryStart(line, context, carry > 0 ? carry : 0);
                 return;
             }
 
+            if (BeginService(line, context)) return;
             if (!TryStart(line, context, 0)) Stall(line, context, dt);
         }
 
@@ -228,11 +256,115 @@ namespace Retaguardia.Industry.Lines
                 if (amount - accepted > 1e-9) line.Spilled += amount - accepted;
             }
 
+            if (line.BreakdownRisk > 0) Breakdown(line, context, economy);
             Finish(line, context);
         }
 
+        /// <summary>Flujo aleatorio de las averías de maquinaria (guardado con la partida).</summary>
+        public const string BreakdownStream = "ind.lines.breakdowns";
+
+        /// <summary>
+        /// Tirada de avería al completar el ciclo (el lote ya está entregado): probabilidad
+        /// 1 − (1 − riesgo)^máquinas cargadas. La línea queda parada hasta su reparación.
+        /// </summary>
+        private static void Breakdown(ProductionLine line, SimulationContext context, EconomyState economy)
+        {
+            double chance = 1 - Math.Pow(1 - line.BreakdownRisk, line.ActiveMachines);
+            if (chance <= 0 || !context.GetRandomStream(BreakdownStream).Chance(chance)) return;
+            line.Broken = true;
+            line.MaintenanceOrdered = false;
+            line.PartsShortReported = false;
+            line.Breakdowns++;
+            context.Counters.Increment(ProductionCounters.Breakdowns);
+            context.Log.Priority(LogChannel.Industry, Callsign, "AVERÍA EN " + line.Callsign + " (" + line.Recipe.Name + "): DESGASTE " + Percent(line.Wear)
+                + ". LÍNEA PARADA. REPARACIÓN: " + line.PartsForService.ToString(CultureInfo.InvariantCulture) + " REPUESTOS, "
+                + ServiceSeconds(line, context).ToString("0", CultureInfo.InvariantCulture) + " MIN");
+        }
+
+        /// <summary>Minutos del servicio que toca (preventivo o reparación) con las obras vigentes.</summary>
+        public static double ServiceSeconds(ProductionLine line, SimulationContext context)
+        {
+            return line.Definition.MaintenanceSecondsFor(line.Machines) * (line.Broken ? LineDefinition.RepairTimeFactor : 1)
+                * context.Modifiers.Factor(StatKeys.MaintenanceTime);
+        }
+
+        /// <summary>
+        /// Entre ciclos: una línea averiada inicia su reparación (o espera repuestos sin cargar);
+        /// una línea con mantenimiento ordenado o en su umbral lo inicia si hay repuestos, y si no
+        /// sigue produciendo. Devuelve true si la línea no debe cargar ciclo.
+        /// </summary>
+        private static bool BeginService(ProductionLine line, SimulationContext context)
+        {
+            if (!line.Definition.HasWear) return false;
+            bool due = line.MaintenanceOrdered || (line.MaintenancePolicy > 0 && line.Wear + 1e-9 >= line.MaintenancePolicy);
+            if (!line.Broken && !due) return false;
+            EconomyState economy = context.Services.Get<EconomyState>();
+            ItemId parts;
+            bool hasParts = economy.Catalog.TryGet(ItemKeys.SpareParts, out parts);
+            int need = line.PartsForService;
+            double have = hasParts ? economy.Base.Get(parts) : 0;
+            if (have + 1e-9 < need)
+            {
+                int missing = (int)Math.Ceiling(need - have - 1e-9);
+                if (!line.PartsShortReported)
+                {
+                    line.PartsShortReported = true;
+                    context.Log.Priority(LogChannel.Industry, Callsign, line.Callsign + (line.Broken ? " AVERIADA SIN REPUESTOS" : ": MANTENIMIENTO APLAZADO POR FALTA DE REPUESTOS")
+                        + ". FALTAN " + missing.ToString(CultureInfo.InvariantCulture) + " DE " + need.ToString(CultureInfo.InvariantCulture));
+                }
+
+                if (!line.Broken) return false;
+                if (NeedsText(line, LineStatus.Broken, missing)) SetText(line, "SIN REPUESTOS: FALTAN " + missing.ToString(CultureInfo.InvariantCulture));
+                return true;
+            }
+
+            double seconds = ServiceSeconds(line, context);
+            economy.Base.Remove(parts, need);
+            line.PartsUsed += need;
+            line.PartsShortReported = false;
+            context.Counters.Add(ProductionCounters.PartsUsed, need);
+            line.ServiceTotal = seconds;
+            line.ServiceRemaining = seconds;
+            string detail = need.ToString(CultureInfo.InvariantCulture) + " REPUESTOS, " + seconds.ToString("0", CultureInfo.InvariantCulture) + " MIN";
+            if (line.Broken)
+            {
+                if (NeedsText(line, LineStatus.Broken, -1)) SetText(line, "REPARACIÓN EN CURSO");
+                context.Log.Routine(LogChannel.Industry, Callsign, line.Callsign + ": REPARACIÓN INICIADA: " + detail);
+            }
+            else
+            {
+                line.MaintenanceOrdered = false;
+                if (NeedsText(line, LineStatus.Maintenance, 0)) SetText(line, "MANTENIMIENTO PREVENTIVO");
+                context.Log.Routine(LogChannel.Industry, Callsign, line.Callsign + ": MANTENIMIENTO PREVENTIVO CON DESGASTE " + Percent(line.Wear) + ": " + detail);
+            }
+
+            return true;
+        }
+
+        private static void EndService(ProductionLine line, SimulationContext context)
+        {
+            line.ServiceRemaining = 0;
+            line.ServiceTotal = 0;
+            if (line.Broken)
+            {
+                line.Broken = false;
+                line.Wear = Math.Min(line.Wear, LineDefinition.RepairWear);
+                context.Log.Priority(LogChannel.Industry, Callsign, line.Callsign + ": REPARACIÓN CONCLUIDA. LÍNEA EN SERVICIO CON DESGASTE " + Percent(line.Wear));
+                return;
+            }
+
+            line.Wear = 0;
+            line.Maintenances++;
+            context.Counters.Increment(ProductionCounters.Maintenances);
+            context.Log.Routine(LogChannel.Industry, Callsign, line.Callsign + ": MANTENIMIENTO PREVENTIVO CONCLUIDO. MAQUINARIA A PUNTO");
+        }
+
+        public static string Percent(double fraction) => (100 * fraction).ToString("0", CultureInfo.InvariantCulture) + "%";
+
         private static void Finish(ProductionLine line, SimulationContext context)
         {
+            LineDefinition def = line.Definition;
+            if (def.HasWear) line.Wear = Math.Min(1, line.Wear + def.WearPerCycle * context.Modifiers.Factor(StatKeys.IndustryWear));
             line.MachineCycles += line.ActiveMachines;
             line.Running = false;
             line.ActiveMachines = 0;

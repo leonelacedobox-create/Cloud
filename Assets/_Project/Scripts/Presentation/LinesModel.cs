@@ -68,6 +68,22 @@ namespace Retaguardia.Presentation
 
         public PowerPriority Priority { get; internal set; }
 
+        /// <summary>"DESGASTE 63% · CADENCIA −8% · AVERÍA 1.20% POR MÁQUINA Y CICLO · 2 AVERÍAS"; vacío sin desgaste.</summary>
+        public string WearLine { get; internal set; }
+
+        public double Wear { get; internal set; }
+
+        /// <summary>Desgaste en zona de avería, línea averiada o mantenimiento aplazado por falta de repuestos.</summary>
+        public bool WearAlert { get; internal set; }
+
+        /// <summary>"MANTENIMIENTO · 2 REPUESTOS" o el estado del servicio en curso.</summary>
+        public string MaintainText { get; internal set; }
+
+        public bool CanMaintain { get; internal set; }
+
+        /// <summary>"AUTO 70%" o "AUTO NO".</summary>
+        public string PolicyText { get; internal set; }
+
         /// <summary>Hay un corte de energía en la línea.</summary>
         public bool PowerCut { get; internal set; }
 
@@ -177,7 +193,7 @@ namespace Retaguardia.Presentation
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
 
             Visible = anyUnlocked || lines.Lines.Count > 0;
-            int producing = 0, stalled = 0, held = 0, unpowered = 0;
+            int producing = 0, stalled = 0, held = 0, unpowered = 0, broken = 0, service = 0;
             for (int i = 0; i < lines.Lines.Count; i++)
             {
                 if (i == _cards.Count) _cards.Add(new LineCard());
@@ -187,6 +203,8 @@ namespace Retaguardia.Presentation
                 else if (line.Status == LineStatus.Starved || line.Status == LineStatus.OutputBlocked || line.Status == LineStatus.Locked) stalled++;
                 else if (line.Status == LineStatus.AtTarget) held++;
                 else if (line.Status == LineStatus.NoPower) unpowered++;
+                else if (line.Status == LineStatus.Broken) broken++;
+                else if (line.Status == LineStatus.Maintenance) service++;
             }
 
             if (_cards.Count > lines.Lines.Count) _cards.RemoveRange(lines.Lines.Count, _cards.Count - lines.Lines.Count);
@@ -195,6 +213,8 @@ namespace Retaguardia.Presentation
                 : "LÍNEAS " + lines.Lines.Count + " · MÁQUINAS " + lines.TotalMachines + " · EN MARCHA " + producing
                     + " · DETENIDAS " + stalled + " · EN TOPE " + held
                     + (unpowered > 0 ? " · SIN ENERGÍA " + unpowered : string.Empty)
+                    + (broken > 0 ? " · AVERIADAS " + broken : string.Empty)
+                    + (service > 0 ? " · EN MANTENIMIENTO " + service : string.Empty)
                     + " · CICLOS AUTOMÁTICOS " + game.Context.Counters.Get(ProductionCounters.AutoCycles).ToString("0", CultureInfo.InvariantCulture)
                     + Incidents(game);
             Interpolate(game);
@@ -251,17 +271,27 @@ namespace Retaguardia.Presentation
             c.CompletedSerial = line.CyclesCompleted;
             c.Progress = line.Status == LineStatus.Retooling ? line.RetoolProgress
                 : line.Status == LineStatus.SafetyHold ? line.SafetyProgress
+                : line.InService ? line.ServiceProgress
                 : line.Progress;
             c.Advancing = line.Running && line.Enabled && line.RetoolRemaining <= 0;
             c.ProgressSeconds = line.ProgressSeconds;
             c.BaseSeconds = r.Seconds;
-            c.SpeedFactor = line.SpeedFactor * line.HeatFactor;
+            c.SpeedFactor = line.SpeedFactor * line.HeatFactor * line.WearFactor;
             c.HeatLine = line.Definition.HasHeat ? HeatText(line) : string.Empty;
             c.QualityLine = line.Definition.RejectRate > 0 ? QualityText(line, modifiers) : string.Empty;
             c.SafetyLine = line.Definition.HasHazard ? SafetyText(line) : string.Empty;
             c.Priority = line.Priority;
             c.PowerCut = !line.Powered;
             c.PowerLine = line.Definition.PowerKw > 0 ? PowerText(line) : string.Empty;
+            c.Wear = line.Wear;
+            c.WearLine = line.Definition.HasWear ? WearText(line) : string.Empty;
+            c.WearAlert = line.Broken || line.Wear + 1e-9 >= LineDefinition.BreakdownWearStart + 0.3 || line.PartsShortReported;
+            c.PolicyText = line.MaintenancePolicy > 0 ? "AUTO " + NumberFormatter.FormatPercent(line.MaintenancePolicy) : "AUTO NO";
+            c.CanMaintain = line.Definition.HasWear && !line.Broken && !line.InService && !line.MaintenanceOrdered;
+            c.MaintainText = line.Broken ? "AVERIADA"
+                : line.InService ? "EN MANTENIMIENTO"
+                : line.MaintenanceOrdered ? "MANTENIMIENTO ORDENADO"
+                : "MANTENIMIENTO · " + line.PartsForService.ToString(CultureInfo.InvariantCulture) + " REPUESTOS";
             c.StatusText = line.Status == LineStatus.Starved
                 ? "SIN MATERIAL · FALTA " + Shortfall(economy.Base, r.Inputs).Describe(items) + " POR MÁQUINA"
                 : StatusText(line);
@@ -303,6 +333,13 @@ namespace Retaguardia.Presentation
                     return line.Running ? "PARADA POR ORDEN · CICLO CARGADO EN PAUSA" : "PARADA POR ORDEN DEL MANDO";
                 case LineStatus.NoPower:
                     return "SIN ENERGÍA · " + line.Detail + (line.Running ? " · CICLO CONGELADO" : string.Empty);
+                case LineStatus.Maintenance:
+                    return "MANTENIMIENTO PREVENTIVO · " + NumberFormatter.FormatPercent(line.ServiceProgress) + " · "
+                        + Math.Ceiling(line.ServiceRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
+                case LineStatus.Broken:
+                    return line.InService
+                        ? "AVERIADA · REPARACIÓN " + NumberFormatter.FormatPercent(line.ServiceProgress) + " · " + Math.Ceiling(line.ServiceRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN"
+                        : "AVERIADA · " + line.Detail;
                 case LineStatus.SafetyHold:
                     return "PARADA DE SEGURIDAD · " + line.Detail + " · "
                         + Math.Ceiling(line.SafetyRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
@@ -334,6 +371,37 @@ namespace Retaguardia.Presentation
         {
             return "RED: " + PowerSystem.Kw(line.Powered ? line.LoadKw : 0) + " EN CARGA · " + PowerSystem.Kw(line.Machines * line.Definition.PowerKw)
                 + " INSTALADOS · PRIORIDAD " + SetLinePriorityCommand.Label(line.Priority);
+        }
+
+        /// <summary>"DESGASTE 63% · CADENCIA −8% · AVERÍA 1.20% POR MÁQUINA Y CICLO · MANTENIMIENTO AL 70% · 2 AVERÍAS".</summary>
+        public static string WearText(ProductionLine line)
+        {
+            double slow = 1 - line.WearFactor;
+            return "DESGASTE " + NumberFormatter.FormatPercent(line.Wear)
+                + (slow > 1e-9 ? " · CADENCIA −" + NumberFormatter.FormatPercent(slow) : string.Empty)
+                + " · AVERÍA " + NumberFormatter.FormatPercent(line.BreakdownRisk, 2) + " POR MÁQUINA Y CICLO · "
+                + (line.MaintenancePolicy > 0 ? "MANTENIMIENTO AL " + NumberFormatter.FormatPercent(line.MaintenancePolicy) : "MANTENIMIENTO POR ORDEN")
+                + (line.MaintenanceOrdered ? " · ORDENADO" : string.Empty)
+                + (line.PartsShortReported && !line.InService ? " · FALTAN REPUESTOS" : string.Empty)
+                + (line.Breakdowns > 0 ? " · " + line.Breakdowns.ToString(CultureInfo.InvariantCulture) + (line.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS") : string.Empty);
+        }
+
+        public static MaintainLineCommand Maintain(GameManager game, string key)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new MaintainLineCommand(key);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Pasa al siguiente umbral de mantenimiento automático (NO → 50 → 70 → 90 → NO).</summary>
+        public static SetMaintenancePolicyCommand CyclePolicy(GameManager game, string key)
+        {
+            ProductionLine line;
+            if (game == null || game.State != GameState.Running || !TryFind(game, key, out line)) return null;
+            var cmd = new SetMaintenancePolicyCommand(key, SetMaintenancePolicyCommand.Next(line.MaintenancePolicy));
+            game.Enqueue(cmd);
+            return cmd;
         }
 
         /// <summary>"HORNOS AL 40% · CADENCIA 55%".</summary>

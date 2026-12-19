@@ -19,21 +19,30 @@ namespace Retaguardia.Headless
     /// </summary>
     internal static partial class FeatureScenarios
     {
-        public static void RunAll(Report report, ulong seed)
+        /// <summary>Escenarios en orden de versión; <paramref name="only"/> restringe a uno por nombre (--only).</summary>
+        public static void RunAll(Report report, ulong seed, string only = null)
         {
-            CatalogAndUpgrades(report, seed);
-            SaveAndOffline(report, seed);
-            EventsAndUnlocks(report, seed);
-            CommandCenter(report, seed);
-            ManualProduction(report, seed);
-            Storage(report, seed);
-            RecipeChain(report, seed);
-            Phase1Campaign(report, seed);
-            AutomaticLines(report, seed);
-            FoundryAndRefinery(report, seed);
-            HeavyLines(report, seed);
-            ExplosivesPlant(report, seed);
-            PowerGrid(report, seed);
+            var scenarios = new (string Name, Action<Report, ulong> Run)[]
+            {
+                (nameof(CatalogAndUpgrades), CatalogAndUpgrades),
+                (nameof(SaveAndOffline), SaveAndOffline),
+                (nameof(EventsAndUnlocks), EventsAndUnlocks),
+                (nameof(CommandCenter), CommandCenter),
+                (nameof(ManualProduction), ManualProduction),
+                (nameof(Storage), Storage),
+                (nameof(RecipeChain), RecipeChain),
+                (nameof(Phase1Campaign), Phase1Campaign),
+                (nameof(AutomaticLines), AutomaticLines),
+                (nameof(FoundryAndRefinery), FoundryAndRefinery),
+                (nameof(HeavyLines), HeavyLines),
+                (nameof(ExplosivesPlant), ExplosivesPlant),
+                (nameof(PowerGrid), PowerGrid),
+                (nameof(Maintenance), Maintenance),
+            };
+            foreach (var s in scenarios)
+            {
+                if (only == null || string.Equals(only, s.Name, StringComparison.OrdinalIgnoreCase)) s.Run(report, seed);
+            }
         }
 
         private static void Line(string text) => Console.WriteLine("   " + text);

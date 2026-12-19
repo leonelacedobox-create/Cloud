@@ -484,7 +484,7 @@ namespace Retaguardia.Tests
             Seconds(1);
             var dashboard = new ProductionDashboardModel();
             dashboard.Refresh(_game);
-            Assert.AreEqual("LÍNEAS: 0 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 1 MÁQUINAS", dashboard.LinesText);
+            Assert.AreEqual("LÍNEAS: 0 EN MARCHA · 1 DETENIDA · 0 EN TOPE · 1 MÁQUINAS · DESGASTE MEDIO 0%", dashboard.LinesText);
             StringAssert.StartsWith("CUELLO DE BOTELLA: FULMINANTES", dashboard.BottleneckText);
         }
     }
