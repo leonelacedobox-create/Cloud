@@ -56,6 +56,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   combustibles o líquido, y posiciones y paso enteros en las cargas por unidades.
 - Desde 0.0.30 `StatKeys.LogisticsBreakdown` (`log.breakdown`, AVERÍAS EN RUTA) escala la
   probabilidad de avería de los convoyes; `fleet.wear` multiplica el desgaste de chasis en marcha.
+- Desde 0.0.31 `vehicles.json` admite `escort` (`EscortProfile`: `firepower`, `ammo` de
+  categoría suministro, `loadout` y `boxesPerContact` ≤ `loadout`) y la carga `None`; el
+  cargador exige carga útil y posiciones en los vehículos de carga, perfil de escolta y cero
+  carga en los de carga `None`, rol `Escort` si y solo si es de escolta sin carga, y ninguna
+  aeronave con armamento de escolta. Nueva estadística `StatKeys.EscortFirepower`
+  (`log.escort.fire`, POTENCIA DE FUEGO DE ESCOLTA) y autorización `unl.fleet.escort`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

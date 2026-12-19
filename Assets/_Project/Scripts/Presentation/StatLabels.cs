@@ -41,6 +41,7 @@ namespace Retaguardia.Presentation
                 case "log.risk": return "RIESGO EN RUTA";
                 case "log.speed": return "VELOCIDAD DE CONVOY";
                 case "log.breakdown": return "AVERÍAS EN RUTA";
+                case "log.escort.fire": return "POTENCIA DE FUEGO DE ESCOLTA";
                 case "log.engineers": return "SECCIONES DE ZAPADORES";
                 case "log.payload": return "CARGA ÚTIL";
                 case "log.fuel.use": return "CONSUMO DE FLOTA";

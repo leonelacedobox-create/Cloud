@@ -12,7 +12,9 @@ namespace Retaguardia.UI
     /// puestos avanzados con itinerario, depósito y órdenes PALÉS y CISTERNA; convoyes en marcha con
     /// fase, avance y llegada estimada. Desde la 0.0.29, manifiesto de carga mixta y orden
     /// MANIFIESTO por puesto. Desde la 0.0.30, riesgo de contacto por itinerario, escolta disponible
-    /// e incidencias en ruta (emboscadas, averías y carga perdida).
+    /// e incidencias en ruta (emboscadas, averías y carga perdida). Desde la 0.0.31, escoltas
+    /// listas con su dotación, política de escolta automática (NUNCA / RIESGO ALTO / SIEMPRE y
+    /// escoltas por convoy) y balance de combates de escolta.
     /// </summary>
     internal sealed class ConvoyView
     {
@@ -28,6 +30,9 @@ namespace Retaguardia.UI
         private readonly Label _fuelText;
         private readonly Label _summary;
         private readonly Label _escort;
+        private readonly Label _policy;
+        private readonly Button _policyButton;
+        private readonly Label _escortRecord;
         private readonly Label _incidents;
         private readonly Label _convoysHeading;
         private readonly VisualElement _sectorsHost;
@@ -37,7 +42,8 @@ namespace Retaguardia.UI
         private int _structure = -1;
 
         public ConvoyView(ConvoyModel model, HintLine hints, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, Action<int, int> stepLoad,
-            Action<ConvoySectorRow> manifest, Action<ManifestRow, int> stepManifest, Action<ManifestRow> manifestAll, Action clearManifest)
+            Action<ConvoySectorRow> manifest, Action<ManifestRow, int> stepManifest, Action<ManifestRow> manifestAll, Action clearManifest,
+            Action cyclePolicy, Action<int> stepEscorts)
         {
             _model = model;
             _hints = hints;
@@ -73,8 +79,23 @@ namespace Retaguardia.UI
             _escort = Ui.Text(string.Empty, "convoys__escort");
             hints.Attach(_escort, () => "EMBOSCADA SIN ESCOLTA: EL CONVOY PIERDE ENTRE EL " + (ConvoyHazards.MinLoss * 100).ToString("0") + " Y EL "
                 + (ConvoyHazards.MaxLoss * 100).ToString("0") + " % DE CADA LÍNEA DE CARGA (MENOS SU BLINDAJE) Y LOS VEHÍCULOS CALCINADOS PUEDEN CORTAR LA VÍA. "
-                + "UN BLINDADO EN EL CONVOY LO ESCOLTA: SIN PÉRDIDA DE CARGA Y CON LA MITAD DE DETENCIÓN Y DE DAÑOS.");
+                + "LA ESCOLTA ARMADA DISUADE HASTA UN " + (ConvoyHazards.Deterrence * 100).ToString("0") + " % DE LOS CONTACTOS; SI SU POTENCIA DE FUEGO IGUALA LA INTENSIDAD "
+                + "DEL ATAQUE LO RECHAZA SIN PÉRDIDA DE CARGA, SI NO LO CONTIENE Y SOLO SE PIERDE LA PARTE NO DETENIDA. CADA COMBATE GASTA CAJAS DE SU DOTACIÓN.");
             body.Add(_escort);
+            VisualElement policy = Ui.Box("convoys__policy");
+            _policy = Ui.Text(string.Empty, "convoys__line");
+            policy.Add(_policy);
+            VisualElement policyControls = Ui.Box("actions", "convoys__controls");
+            _policyButton = Ui.Command("RIESGO ALTO", cyclePolicy, "convoys__policy-cycle");
+            policyControls.Add(_policyButton);
+            policyControls.Add(Ui.Command("−1 ESCOLTA", () => stepEscorts(-1), "convoys__step"));
+            policyControls.Add(Ui.Command("+1 ESCOLTA", () => stepEscorts(1), "convoys__step"));
+            policy.Add(policyControls);
+            hints.Attach(policy, () => "POLÍTICA DE ESCOLTA: LOS DESPACHOS RÁPIDOS Y POR MANIFIESTO AÑADEN ESCOLTAS LISTAS (DE MÁS A MENOS POTENCIA) NUNCA, CUANDO EL RIESGO DE IDA Y VUELTA LLEGA AL "
+                + (ConvoyHazards.HighRisk * 100).ToString("0") + " % O SIEMPRE. UNA ESCOLTA SALE CON AL MENOS LA MITAD DE SU DOTACIÓN Y REMUNICIONA EN BASE CENTRAL.");
+            body.Add(policy);
+            _escortRecord = Ui.Text(string.Empty, "convoys__escort-record");
+            body.Add(_escortRecord);
             _sectorsHost = Ui.Box("convoys__sectors");
             body.Add(_sectorsHost);
             _convoysHeading = Ui.Text("CONVOYES EN MARCHA", "convoys__heading");
@@ -104,6 +125,11 @@ namespace Retaguardia.UI
             Ui.SetText(_summary, _model.SummaryText);
             Ui.SetText(_escort, _model.EscortText);
             Ui.Toggle(_escort, "convoys__escort--none", !_model.EscortReady);
+            Ui.SetText(_policy, _model.PolicyText);
+            string policyLabel = ConvoyModel.PolicyLabel(_model.Policy);
+            if (_policyButton.text != policyLabel) _policyButton.text = policyLabel;
+            Ui.SetText(_escortRecord, _model.EscortRecordText);
+            _escortRecord.style.display = _model.EscortRecordText.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.SetText(_incidents, _model.IncidentText);
             Ui.Toggle(Root, "convoys--alert", _model.Alert);
             _manifestView.Refresh();
@@ -216,6 +242,7 @@ namespace Retaguardia.UI
                 Ui.SetText(_risk, row.RiskText);
                 _risk.style.display = row.RiskText.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;
                 Ui.Toggle(_risk, "convoys__sector-risk--high", row.RiskHigh);
+                Ui.Toggle(_risk, "convoys__sector-risk--escorted", row.EscortCovered);
                 string block = !row.CanPallets && !row.CanFuel && !row.CanManifest ? row.PalletBlock : string.Empty;
                 Ui.SetText(_block, block);
                 _block.style.display = block.Length == 0 ? DisplayStyle.None : DisplayStyle.Flex;

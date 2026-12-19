@@ -30,6 +30,18 @@ namespace Retaguardia.Presentation
         /// <summary>"1240 KM · 3 SALIDAS · CHASIS 92 %".</summary>
         public string RecordText { get; internal set; } = string.Empty;
 
+        /// <summary>"DOTACIÓN 6/8 CAJAS 7.62MM · POTENCIA DE FUEGO 1.0" (vacío sin perfil de escolta; 0.0.31).</summary>
+        public string AmmoText { get; internal set; } = string.Empty;
+
+        /// <summary>Fracción de la dotación de munición a bordo (1 sin perfil de escolta).</summary>
+        public double AmmoFill { get; internal set; } = 1;
+
+        /// <summary>Unidad con perfil de escolta.</summary>
+        public bool Escort { get; internal set; }
+
+        /// <summary>Unidad con perfil de escolta por debajo de la dotación mínima para salir.</summary>
+        public bool AmmoLow { get; internal set; }
+
         public double FuelFill { get; internal set; }
 
         public double ConditionFill { get; internal set; }
@@ -206,6 +218,14 @@ namespace Retaguardia.Presentation
                 string range = double.IsInfinity(u.RangeKm) ? string.Empty : " · AUTONOMÍA " + F0(u.RangeKm) + " KM";
                 row.FuelText = "DEPÓSITO " + F0(u.Fuel) + "/" + F0(u.TankLiters) + " L" + range;
                 row.RecordText = F0(u.Odometer) + " KM · " + u.Trips + (u.Trips == 1 ? " SALIDA" : " SALIDAS") + " · CHASIS " + FleetSystem.Percent(u.Condition);
+                EscortProfile escort = u.Definition.Escort;
+                row.Escort = escort != null;
+                row.AmmoFill = u.AmmoFraction;
+                row.AmmoLow = escort != null && u.AmmoFraction + 1e-9 < FleetState.ReadyAmmoFraction;
+                row.AmmoText = escort != null
+                    ? "DOTACIÓN " + F0(Math.Floor(u.Ammo + 1e-9)) + "/" + u.Loadout + " " + state.Catalog.Items[escort.Ammo].Name + " · POTENCIA DE FUEGO "
+                        + escort.Firepower.ToString("0.0", CultureInfo.InvariantCulture)
+                    : string.Empty;
                 row.CanDecommission = u.Status == FleetUnitStatus.InBase;
                 row.SalvageText = "EL DESGUACE RECUPERA: " + FleetState.Salvage(u).Describe(state.Catalog.Items);
             }
@@ -220,8 +240,11 @@ namespace Retaguardia.Presentation
             }
 
             if (u.Unserviceable) return "EN BASE · CHASIS FUERA DE SERVICIO";
-            if (!u.Refueling) return "LISTO";
-            return (u.Ready ? "LISTO · REPOSTANDO " : "REPOSTANDO ") + FleetSystem.Percent(u.FuelFraction);
+            if (!u.Refueling && !u.Rearming) return u.Ready ? "LISTO" : "EN BASE";
+            var sb = new StringBuilder(u.Ready ? "LISTO · " : string.Empty);
+            if (u.Refueling) sb.Append("REPOSTANDO ").Append(FleetSystem.Percent(u.FuelFraction));
+            if (u.Rearming) sb.Append(u.Refueling ? " · " : string.Empty).Append("REMUNICIONANDO ").Append(ConvoyModel.AmmoOf(u));
+            return sb.ToString();
         }
 
         private void BindTypes(SimulationContext context, FleetState state, EconomyState economy)
@@ -266,10 +289,17 @@ namespace Retaguardia.Presentation
         public static string SpecOf(VehicleDefinition v)
         {
             var sb = new StringBuilder();
-            sb.Append(v.Cargo == CargoRestriction.LiquidOnly ? F0(v.PayloadKg) + " L DE CARGA LÍQUIDA" : FleetSystem.Tonnes(v.PayloadKg) + " · " + v.CargoSlots + " POS");
+            if (v.Cargo == CargoRestriction.None) sb.Append("SIN CARGA");
+            else sb.Append(v.Cargo == CargoRestriction.LiquidOnly ? F0(v.PayloadKg) + " L DE CARGA LÍQUIDA" : FleetSystem.Tonnes(v.PayloadKg) + " · " + v.CargoSlots + " POS");
             sb.Append(" · ").Append(F0(v.SpeedKmh)).Append(" KM/H · ").Append(F0(v.FuelPer100Km)).Append(" L/100 KM · DEPÓSITO ").Append(F0(v.TankLiters)).Append(" L");
             if (v.Armor >= 0.1) sb.Append(" · BLINDAJE ").Append(FleetSystem.Percent(v.Armor));
             if (v.Airborne) sb.Append(" · AÉREO");
+            if (v.Escort != null)
+            {
+                sb.Append(" · POTENCIA DE FUEGO ").Append(v.Escort.Firepower.ToString("0.0", CultureInfo.InvariantCulture)).Append(" · DOTACIÓN ")
+                    .Append(v.Escort.Loadout).Append(" CAJAS");
+            }
+
             return sb.ToString();
         }
 

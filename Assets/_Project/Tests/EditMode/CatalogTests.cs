@@ -67,7 +67,7 @@ namespace Retaguardia.Tests
         {
             GameCatalog c = GameCatalog.LoadDefault();
             CollectionAssert.AreEqual(new[] { "9MM", "5.56", "7.62", "12.7", "AT", "MRT" }, Names(c.Calibers, x => x.ShortName));
-            CollectionAssert.AreEqual(new[] { "CAMIONETA 4X4", "CAMIÓN 6X6", "CAMIÓN BLINDADO", "CISTERNA DE COMBUSTIBLE", "HELICÓPTERO DE CARGA" },
+            CollectionAssert.AreEqual(new[] { "CAMIONETA 4X4", "CAMIÓN 6X6", "VEHÍCULO DE ESCOLTA", "CAMIÓN BLINDADO", "CISTERNA DE COMBUSTIBLE", "HELICÓPTERO DE CARGA" },
                 Names(c.Vehicles, x => x.Name));
             CollectionAssert.AreEqual(new[] { "PUENTE NORTE", "DEPÓSITO FERROVIARIO", "HOSPITAL CENTRAL", "ZONA INDUSTRIAL", "AERÓDROMO", "CONTENCIÓN ESTE" },
                 Names(c.Sectors, x => x.Name));

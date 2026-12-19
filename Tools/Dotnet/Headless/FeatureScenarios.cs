@@ -52,6 +52,7 @@ namespace Retaguardia.Headless
                 (nameof(Convoys), Convoys),
                 (nameof(CargoMix), CargoMix),
                 (nameof(RouteRisk), RouteRisk),
+                (nameof(Escorts), Escorts),
             };
             foreach (var s in scenarios)
             {
@@ -87,7 +88,7 @@ namespace Retaguardia.Headless
                     s.Callsign, s.Name, F(s.DistanceKm), s.ThreatLevel, s.BonusText));
             }
 
-            report.Check("Catálogo: 6 calibres, 5 vehículos, 6 sectores", catalog.Calibers.Count == 6 && catalog.Vehicles.Count == 5 && catalog.Sectors.Count == 6);
+            report.Check("Catálogo: 6 calibres, 6 vehículos, 6 sectores", catalog.Calibers.Count == 6 && catalog.Vehicles.Count == 6 && catalog.Sectors.Count == 6);
 
             GameManager game = Program.CreateGame(seed);
             game.Start();

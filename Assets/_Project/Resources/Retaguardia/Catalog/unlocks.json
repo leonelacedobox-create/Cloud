@@ -338,6 +338,23 @@
       "description": "Alta de camiones blindados en el parque móvil: menos carga, más protección frente a emboscada."
     },
     {
+      "id": "unl.fleet.escort",
+      "name": "SECCIONES DE ESCOLTA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.convoys.ambushes",
+          "atLeast": 3
+        }
+      ],
+      "order": 86,
+      "message": "LAS EMBOSCADAS SOBRE LOS CONVOYES OBLIGAN A ESCOLTARLOS. AUTORIZADA LA FORMACIÓN DE VEHÍCULOS DE ESCOLTA ARMADOS EN EL PARQUE MÓVIL",
+      "description": "Alta de vehículos de escolta: sin carga, con ametralladora y dotación de cajas de 7.62 mm. El centro de convoyes los agrega a los convoyes de riesgo según la política de escolta."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

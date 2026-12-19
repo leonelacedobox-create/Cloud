@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Logistics.Fleet;
 using Retaguardia.Presentation;
 using UnityEngine.UIElements;
 
@@ -8,7 +9,8 @@ namespace Retaguardia.UI
     /// <summary>
     /// Panel PARQUE MÓVIL de la pestaña LOGÍSTICA (0.0.27): plazas, naves y surtidor; repostaje y
     /// capacidad lista; unidades con depósito, chasis y orden de BAJA; tipos de vehículo con su
-    /// orden de ALTA (o el motivo del bloqueo); cola de altas con progreso y CANCELAR.
+    /// orden de ALTA (o el motivo del bloqueo); cola de altas con progreso y CANCELAR. Desde la
+    /// 0.0.31, dotación de munición de las unidades con perfil de escolta.
     /// </summary>
     internal sealed class FleetView
     {
@@ -129,6 +131,9 @@ namespace Retaguardia.UI
             private readonly VisualElement _fuelFill;
             private readonly Label _fuel;
             private readonly Label _record;
+            private readonly VisualElement _ammoRow;
+            private readonly VisualElement _ammoFill;
+            private readonly Label _ammo;
             private readonly Button _decommission;
 
             public UnitLine(Func<FleetUnitRow> current, Action<FleetUnitRow> decommission, HintLine hints)
@@ -158,6 +163,16 @@ namespace Retaguardia.UI
                 foot.Add(_fuel);
                 foot.Add(_record);
                 Root.Add(foot);
+                _ammoRow = Ui.Box("fleet__unit-foot", "fleet__unit-ammo-row");
+                VisualElement ammoBar = Ui.Box("fleet__bar");
+                _ammoFill = Ui.Box("fleet__fill", "fleet__fill--ammo");
+                ammoBar.Add(_ammoFill);
+                _ammoRow.Add(ammoBar);
+                _ammo = Ui.Text(string.Empty, "fleet__unit-ammo");
+                _ammoRow.Add(_ammo);
+                Root.Add(_ammoRow);
+                hints.Attach(_ammo, () => "LA ESCOLTA SALE CON AL MENOS EL " + (FleetState.ReadyAmmoFraction * 100).ToString("0") + " % DE SU DOTACIÓN. EN EL PARQUE CARGA "
+                    + FleetState.RearmBoxesPerMinute.ToString("0") + " CAJAS POR MINUTO DE LAS EXISTENCIAS DE BASE CENTRAL; EN CADA COMBATE GASTA SEGÚN LA INTENSIDAD DEL ATAQUE.");
                 hints.Attach(_decommission, () =>
                 {
                     FleetUnitRow row = current();
@@ -178,6 +193,13 @@ namespace Retaguardia.UI
                 Ui.SetText(_fuel, row.FuelText);
                 Ui.SetText(_record, row.RecordText);
                 Ui.SetWidthPercent(_fuelFill, row.FuelFill);
+                _ammoRow.style.display = row.Escort ? DisplayStyle.Flex : DisplayStyle.None;
+                if (row.Escort)
+                {
+                    Ui.SetText(_ammo, row.AmmoText);
+                    Ui.SetWidthPercent(_ammoFill, row.AmmoFill);
+                    Ui.Toggle(_ammoRow, "fleet__unit-ammo-row--low", row.AmmoLow);
+                }
                 _decommission.SetEnabled(row.CanDecommission);
                 Ui.Toggle(Root, "fleet__unit--ready", row.Ready && !row.Refueling);
                 Ui.Toggle(Root, "fleet__unit--refueling", row.Refueling);

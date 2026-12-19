@@ -52,6 +52,12 @@ namespace Retaguardia.Presentation
         /// <summary>Riesgo alto: un convoy sin escolta tiene más de una posibilidad entre cuatro de ser emboscado.</summary>
         public bool RiskHigh { get; internal set; }
 
+        /// <summary>La política de escolta asigna escolta automática a los convoyes de este destino (0.0.31).</summary>
+        public bool EscortAuto { get; internal set; }
+
+        /// <summary>La política asigna escolta y hay alguna lista: el próximo convoy sale escoltado.</summary>
+        public bool EscortCovered { get; internal set; }
+
         /// <summary>Motivo por el que no sale el manifiesto (vacío si sale).</summary>
         public string ManifestBlock { get; internal set; } = string.Empty;
     }
@@ -133,7 +139,7 @@ namespace Retaguardia.Presentation
 
         public bool Towing { get; internal set; }
 
-        /// <summary>"ESCOLTA: BLD-01 · RIESGO RESTANTE 6 %" o "SIN ESCOLTA · RIESGO RESTANTE 6 %" (0.0.30).</summary>
+        /// <summary>"ESCOLTA: ESC-01 6/8 CAJAS · RIESGO RESTANTE 6 %" o "SIN ESCOLTA · RIESGO RESTANTE 6 %".</summary>
         public string RiskText { get; internal set; } = string.Empty;
 
         /// <summary>"1 EMBOSCADA, 1 AVERÍA, 640 KG PERDIDOS" (vacío sin incidencias).</summary>
@@ -194,10 +200,27 @@ namespace Retaguardia.Presentation
         /// <summary>"INCIDENCIAS EN RUTA: 3 EMBOSCADAS (1 RECHAZADA POR LA ESCOLTA) · 2 AVERÍAS · 1.2 T DE CARGA PERDIDA" (0.0.30).</summary>
         public string IncidentText { get; private set; } = string.Empty;
 
-        /// <summary>Blindado listo para escoltar o aviso de que los convoyes salen sin escolta (0.0.30).</summary>
+        /// <summary>
+        /// "ESCOLTAS LISTAS: ESC-01 (8/8 CAJAS), ESC-02 (6/8 CAJAS) · POTENCIA DE FUEGO 2.0" o el
+        /// aviso de que los convoyes salen sin escolta (0.0.31).
+        /// </summary>
         public string EscortText { get; private set; } = string.Empty;
 
+        /// <summary>Hay al menos una escolta lista para salir.</summary>
         public bool EscortReady { get; private set; }
+
+        /// <summary>Escoltas listas para salir.</summary>
+        public int EscortsReady { get; private set; }
+
+        /// <summary>"POLÍTICA DE ESCOLTA: CON RIESGO ALTO (≥ 25 %), 1 ESCOLTA POR CONVOY".</summary>
+        public string PolicyText { get; private set; } = string.Empty;
+
+        public EscortPolicy Policy { get; private set; }
+
+        public int EscortsPerConvoy { get; private set; }
+
+        /// <summary>"EN CAMPAÑA: 12 EMBOSCADAS CON ESCOLTA · 9 RECHAZADAS · 3 CONTENIDAS · 31 CAJAS DE MUNICIÓN GASTADAS" (vacío sin combates de escolta).</summary>
+        public string EscortRecordText { get; private set; } = string.Empty;
 
         public int PalletsPerConvoy { get; private set; }
 
@@ -282,9 +305,11 @@ namespace Retaguardia.Presentation
                 : string.Empty;
 
             BindPlans(network, state);
+            double fire = Math.Max(0, game.Context.Modifiers.Factor(StatKeys.EscortFirepower));
+            BindEscorts(state, fleet, fire);
             string manifestBlock = BindManifest(state, fleet, stock);
             BindSectors(state, items, dock, fleet, full, pallets, generalReady, liters, tankerReady, tankerOwned, manifestBlock);
-            BindRisk(network);
+            BindRisk(network, state);
             BindConvoys(state, fleet, network);
             int shape = ((_sectors.Count * 31 + _convoys.Count) * 31 + _manifest.Count) * 31 + _manifestUnits.Count;
             if (shape != _shape)
@@ -298,11 +323,6 @@ namespace Retaguardia.Presentation
             bool towing = false;
             for (int i = 0; i < state.Convoys.Count; i++) towing |= state.Convoys[i].Towing;
             Alert = halted > 0 || towing;
-            FleetUnit escort = ReadyEscort(fleet);
-            EscortText = escort != null
-                ? "ESCOLTA: " + escort.Callsign + " LISTO. UN BLINDADO EN EL CONVOY RECHAZA LAS EMBOSCADAS SIN PÉRDIDA DE CARGA"
-                : "SIN BLINDADOS LISTOS: LOS CONVOYES SALEN SIN ESCOLTA Y PIERDEN CARGA SI SON EMBOSCADOS";
-            EscortReady = escort != null;
             StatusText = "CENTRO DE CONVOYES: " + state.Convoys.Count + "/" + ConvoyState.MaxConvoys + " EN SERVICIO · " + state.Count(ConvoyPhase.Loading)
                 + " CARGANDO · " + moving + " EN RUTA · " + state.Count(ConvoyPhase.Unloading) + " DESCARGANDO" + (halted > 0 ? " · " + halted + " DETENIDOS" : string.Empty);
             SummaryText = "EN CAMPAÑA: " + state.TotalDispatched + " DESPACHADOS · " + state.TotalCompleted + " DE REGRESO · " + F0(state.TotalBoxes)
@@ -316,15 +336,103 @@ namespace Retaguardia.Presentation
         {
             if (state == null || state.TotalAmbushes == 0 && state.TotalBreakdowns == 0) return "SIN INCIDENCIAS EN RUTA";
             var sb = new StringBuilder("INCIDENCIAS EN RUTA: ").Append(state.TotalAmbushes).Append(state.TotalAmbushes == 1 ? " EMBOSCADA" : " EMBOSCADAS");
-            if (state.TotalRepelled > 0) sb.Append(" (").Append(state.TotalRepelled).Append(state.TotalRepelled == 1 ? " RECHAZADA" : " RECHAZADAS").Append(" POR LA ESCOLTA)");
+            if (state.TotalRepelled + state.TotalContained > 0)
+            {
+                sb.Append(" (");
+                if (state.TotalRepelled > 0) sb.Append(state.TotalRepelled).Append(state.TotalRepelled == 1 ? " RECHAZADA" : " RECHAZADAS");
+                if (state.TotalRepelled > 0 && state.TotalContained > 0) sb.Append(", ");
+                if (state.TotalContained > 0) sb.Append(state.TotalContained).Append(state.TotalContained == 1 ? " CONTENIDA" : " CONTENIDAS");
+                sb.Append(" POR LA ESCOLTA)");
+            }
+
             sb.Append(" · ").Append(state.TotalBreakdowns).Append(state.TotalBreakdowns == 1 ? " AVERÍA" : " AVERÍAS");
             if (state.TotalLostKg > 1e-6) sb.Append(" · ").Append(FleetSystem.Tonnes(state.TotalLostKg)).Append(" DE CARGA PERDIDA");
             if (state.TotalPartsUsed > 1e-6) sb.Append(" · ").Append(F0(state.TotalPartsUsed)).Append(" LOTES DE REPUESTOS EN REPARACIONES");
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Escoltas listas, política de escolta automática y balance de combates de escolta
+        /// (0.0.31).
+        /// </summary>
+        private void BindEscorts(ConvoyState state, FleetState fleet, double fire)
+        {
+            List<FleetUnit> ready = ConvoyHazards.ReadyEscorts(fleet, 0, fire);
+            EscortsReady = ready.Count;
+            EscortReady = ready.Count > 0;
+            Policy = state.EscortPolicy;
+            EscortsPerConvoy = state.EscortsPerConvoy;
+            PolicyText = "POLÍTICA DE ESCOLTA: " + ConvoySystem.PolicyText(state.EscortPolicy, state.EscortsPerConvoy);
+            if (ready.Count > 0)
+            {
+                var sb = new StringBuilder("ESCOLTAS LISTAS: ");
+                double power = 0;
+                for (int i = 0; i < ready.Count; i++)
+                {
+                    if (i > 0) sb.Append(", ");
+                    sb.Append(ready[i].Callsign).Append(" (").Append(AmmoOf(ready[i])).Append(')');
+                    power += ConvoyHazards.UnitFirepower(ready[i], 1, fire);
+                }
+
+                EscortText = sb.Append(" · POTENCIA DE FUEGO ").Append(power.ToString("0.0", CultureInfo.InvariantCulture)).ToString();
+            }
+            else
+            {
+                int owned = 0;
+                int busy = 0;
+                int dry = 0;
+                for (int i = 0; i < fleet.Units.Count; i++)
+                {
+                    FleetUnit u = fleet.Units[i];
+                    if (!u.Definition.EscortOnly) continue;
+                    owned++;
+                    if (u.Status == FleetUnitStatus.Assigned) busy++;
+                    else if (u.AmmoFraction + 1e-9 < FleetState.ReadyAmmoFraction) dry++;
+                }
+
+                var why = new StringBuilder();
+                if (busy > 0) why.Append(", ").Append(busy).Append(" EN SERVICIO");
+                if (dry > 0) why.Append(", ").Append(dry).Append(" SIN DOTACIÓN DE MUNICIÓN");
+                EscortText = owned == 0
+                    ? "SIN VEHÍCULOS DE ESCOLTA: LOS CONVOYES SALEN SIN ESCOLTA Y PIERDEN CARGA SI SON EMBOSCADOS"
+                    : "SIN ESCOLTAS LISTAS (" + owned + " EN PLANTILLA" + why + "): LOS CONVOYES SALEN SIN ESCOLTA";
+            }
+
+            int fights = state.TotalRepelled + state.TotalContained;
+            EscortRecordText = fights == 0 && state.TotalEscortBoxes <= 1e-9
+                ? string.Empty
+                : "COMBATES DE ESCOLTA: " + fights + (fights == 1 ? " EMBOSCADA" : " EMBOSCADAS") + " · " + state.TotalRepelled
+                    + (state.TotalRepelled == 1 ? " RECHAZADA" : " RECHAZADAS") + " · " + state.TotalContained + (state.TotalContained == 1 ? " CONTENIDA" : " CONTENIDAS")
+                    + " · " + F0(state.TotalEscortBoxes) + (Math.Round(state.TotalEscortBoxes) == 1 ? " CAJA DE MUNICIÓN GASTADA" : " CAJAS DE MUNICIÓN GASTADAS");
+        }
+
+        /// <summary>"6/8 CAJAS": dotación de munición a bordo de una unidad con perfil de escolta.</summary>
+        public static string AmmoOf(FleetUnit unit)
+        {
+            if (unit == null || unit.Loadout <= 0) return string.Empty;
+            return F0(Math.Floor(unit.Ammo + 1e-9)) + "/" + unit.Loadout + " CAJAS";
+        }
+
+        /// <summary>Siguiente política de escolta del botón de ciclo: nunca → riesgo alto → siempre.</summary>
+        public static EscortPolicy NextPolicy(EscortPolicy policy) => (EscortPolicy)(((int)policy + 1) % 3);
+
+        /// <summary>"NUNCA", "RIESGO ALTO" o "SIEMPRE".</summary>
+        public static string PolicyLabel(EscortPolicy policy)
+        {
+            switch (policy)
+            {
+                case EscortPolicy.Never: return "NUNCA";
+                case EscortPolicy.Always: return "SIEMPRE";
+                default: return "RIESGO ALTO";
+            }
+        }
+
+        /// <summary>La política asigna escolta a un convoy con este riesgo de ida y vuelta.</summary>
+        public static bool PolicyApplies(EscortPolicy policy, double risk)
+            => policy == EscortPolicy.Always || (policy == EscortPolicy.HighRisk && ConvoyHazards.HighRiskTrip(risk));
+
         /// <summary>Riesgo de contacto de ida y vuelta por el itinerario de cada puesto con la fase del día y la actividad hostil actuales.</summary>
-        private void BindRisk(RouteNetworkState network)
+        private void BindRisk(RouteNetworkState network, ConvoyState state)
         {
             string phase = network.Phase.ToLabel();
             for (int s = 0; s < _sectors.Count && s < _plans.Length; s++)
@@ -335,14 +443,20 @@ namespace Retaguardia.Presentation
                 {
                     row.Risk = 0;
                     row.RiskHigh = false;
+                    row.EscortAuto = false;
+                    row.EscortCovered = false;
                     row.RiskText = string.Empty;
                     continue;
                 }
 
                 row.Risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(network, plan.Legs));
-                row.RiskHigh = row.Risk >= HighRisk;
-                row.RiskText = "RIESGO DE CONTACTO " + RouteNetworkSystem.Percent(row.Risk) + " IDA Y VUELTA · " + phase
-                    + (row.RiskHigh ? " · ESCOLTA RECOMENDADA" : string.Empty);
+                row.RiskHigh = ConvoyHazards.HighRiskTrip(row.Risk);
+                row.EscortAuto = PolicyApplies(state.EscortPolicy, row.Risk);
+                row.EscortCovered = row.EscortAuto && EscortReady;
+                string escort = row.EscortAuto
+                    ? (EscortReady ? " · SALE CON ESCOLTA" : " · SIN ESCOLTA LISTA")
+                    : row.RiskHigh ? " · ESCOLTA RECOMENDADA" : string.Empty;
+                row.RiskText = "RIESGO DE CONTACTO " + RouteNetworkSystem.Percent(row.Risk) + " IDA Y VUELTA · " + phase + escort;
             }
         }
 
@@ -370,21 +484,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Riesgo de ida y vuelta a partir del cual se recomienda escolta.</summary>
-        public const double HighRisk = 0.25;
-
-        /// <summary>Unidad blindada lista que puede escoltar un convoy (la de más blindaje), o null.</summary>
-        private static FleetUnit ReadyEscort(FleetState fleet)
-        {
-            FleetUnit best = null;
-            for (int i = 0; i < fleet.Units.Count; i++)
-            {
-                FleetUnit u = fleet.Units[i];
-                if (!u.Ready || u.Definition.Airborne || !ConvoyHazards.Escorted(u.Definition.Armor)) continue;
-                if (best == null || u.Definition.Armor > best.Definition.Armor) best = u;
-            }
-
-            return best;
-        }
+        public const double HighRisk = ConvoyHazards.HighRisk;
 
         private void BindPlans(RouteNetworkState network, ConvoyState state)
         {
@@ -514,13 +614,11 @@ namespace Retaguardia.Presentation
             else
             {
                 ManifestFitText = "CABE EN " + _units.Count + (_units.Count == 1 ? " VEHÍCULO LISTO: " : " VEHÍCULOS LISTOS: ") + Names(_units);
-                FleetUnit guard = null;
-                for (int u = 0; u < _units.Count; u++)
-                {
-                    if (ConvoyHazards.Escorted(_units[u].Definition.Armor) && (guard == null || _units[u].Definition.Armor > guard.Definition.Armor)) guard = _units[u];
-                }
-
-                ManifestFitText += guard != null ? " · ESCOLTA: " + guard.Callsign : " · SIN ESCOLTA";
+                var serials = new int[_units.Count];
+                for (int u = 0; u < _units.Count; u++) serials[u] = _units[u].Serial;
+                FleetUnit guard = ConvoyHazards.Escort(fleet, serials);
+                ManifestFitText += guard != null ? " · ESCOLTA: " + guard.Callsign
+                    : state.EscortPolicy != EscortPolicy.Never && EscortReady ? " · ESCOLTA SEGÚN POLÍTICA" : " · SIN ESCOLTA";
                 block = shortText;
                 if (shortText.Length > 0) ManifestFitText += " · " + shortText + " EN BASE CENTRAL";
             }
@@ -657,10 +755,19 @@ namespace Retaguardia.Presentation
                 row.RecordText = F0(c.Km) + " KM · " + FleetSystem.L(c.Fuel) + " L · " + FleetSystem.Hours(state.Minute - c.Dispatched) + " DESDE EL DESPACHO";
                 FleetUnit escort = ConvoyHazards.Escort(fleet, c.Serials);
                 row.Escorted = escort != null;
+                var guards = new StringBuilder();
+                for (int k = 0; k < c.Serials.Length; k++)
+                {
+                    FleetUnit u = fleet.Unit(c.Serials[k]);
+                    if (u == null || u.Definition.Escort == null) continue;
+                    if (guards.Length > 0) guards.Append(", ");
+                    guards.Append(u.Callsign).Append(' ').Append(AmmoOf(u));
+                }
+
                 row.Contact = c.Halt == ConvoyHalt.Contact;
                 row.Hit = c.Ambushes > 0 || c.Breakdowns > 0;
                 row.IncidentText = ConvoySystem.IncidentsText(c);
-                row.RiskText = (escort != null ? "ESCOLTA: " + escort.Callsign : "SIN ESCOLTA") + " · RIESGO RESTANTE " + RouteNetworkSystem.Percent(RemainingRisk(state, network, c));
+                row.RiskText = (escort != null ? "ESCOLTA: " + guards : guards.Length > 0 ? "ESCOLTA SIN MUNICIÓN: " + guards : "SIN ESCOLTA") + " · RIESGO RESTANTE " + RouteNetworkSystem.Percent(RemainingRisk(state, network, c));
             }
         }
 
@@ -759,6 +866,24 @@ namespace Retaguardia.Presentation
         {
             if (game == null || model == null || game.State != GameState.Running) return null;
             var cmd = new SetConvoyLoadCommand(model.PalletsPerConvoy + pallets, model.LitersPerTanker + steps * ConvoyState.LitersStep);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Pasa a la siguiente política de escolta (nunca → riesgo alto → siempre) con las mismas escoltas por convoy.</summary>
+        public static SetEscortPolicyCommand CyclePolicy(GameManager game, ConvoyModel model)
+        {
+            if (game == null || model == null || game.State != GameState.Running) return null;
+            var cmd = new SetEscortPolicyCommand(NextPolicy(model.Policy), model.EscortsPerConvoy);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Suma (o resta) escoltas por convoy a la política vigente.</summary>
+        public static SetEscortPolicyCommand StepEscorts(GameManager game, ConvoyModel model, int step)
+        {
+            if (game == null || model == null || game.State != GameState.Running) return null;
+            var cmd = new SetEscortPolicyCommand(model.Policy, model.EscortsPerConvoy + step);
             game.Enqueue(cmd);
             return cmd;
         }

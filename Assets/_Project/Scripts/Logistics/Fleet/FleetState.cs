@@ -64,6 +64,21 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Minuto de parque del alta.</summary>
         public long Since { get; internal set; }
 
+        /// <summary>Cajas de munición a bordo de la dotación de escolta (0.0.31; 0 sin armamento).</summary>
+        public double Ammo { get; internal set; }
+
+        /// <summary>Cajas de la dotación completa (0 si el tipo no escolta).</summary>
+        public int Loadout => Definition.Escort != null ? Definition.Escort.Loadout : 0;
+
+        /// <summary>Fracción de la dotación a bordo (1 si el tipo no escolta).</summary>
+        public double AmmoFraction => Loadout <= 0 ? 1 : Math.Max(0, Math.Min(1, Ammo / Loadout));
+
+        /// <summary>Cajas que faltan para completar la dotación.</summary>
+        public double AmmoDeficit => Math.Max(0, Loadout - Ammo);
+
+        /// <summary>Con armamento de escolta y al menos una caja a bordo.</summary>
+        public bool Armed => Definition.Escort != null && Ammo + 1e-9 >= 1;
+
         public double TankLiters => Definition.TankLiters;
 
         public double FuelFraction => TankLiters <= 0 ? 1 : Math.Max(0, Math.Min(1, Fuel / TankLiters));
@@ -77,8 +92,15 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Chasis por debajo del mínimo de servicio: no sale hasta pasar por el taller.</summary>
         public bool Unserviceable => Condition < FleetState.MinCondition;
 
-        /// <summary>En el parque, con el depósito por encima del umbral de salida y el chasis en servicio.</summary>
-        public bool Ready => Status == FleetUnitStatus.InBase && !Unserviceable && FuelFraction + 1e-9 >= FleetState.ReadyFuelFraction;
+        /// <summary>
+        /// En el parque, con el depósito por encima del umbral de salida y el chasis en servicio. Un
+        /// vehículo de escolta sin carga exige además la mitad de su dotación de munición (0.0.31).
+        /// </summary>
+        public bool Ready => Status == FleetUnitStatus.InBase && !Unserviceable && FuelFraction + 1e-9 >= FleetState.ReadyFuelFraction
+            && (!Definition.EscortOnly || AmmoFraction + 1e-9 >= FleetState.ReadyAmmoFraction);
+
+        /// <summary>En el parque con la dotación de escolta incompleta.</summary>
+        public bool Rearming => Status == FleetUnitStatus.InBase && AmmoDeficit >= 1 - 1e-9;
 
         /// <summary>En el parque con el depósito incompleto.</summary>
         public bool Refueling => Status == FleetUnitStatus.InBase && FuelDeficit > 1e-6;
@@ -159,6 +181,12 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Estado de chasis por debajo del cual la unidad no sale.</summary>
         public const double MinCondition = 0.25;
 
+        /// <summary>Fracción de la dotación de munición con la que sale un vehículo de escolta (0.0.31).</summary>
+        public const double ReadyAmmoFraction = 0.5;
+
+        /// <summary>Cajas por minuto que embarca cada vehículo de escolta en el parque.</summary>
+        public const double RearmBoxesPerMinute = 2;
+
         /// <summary>Fracción del coste que recupera el desguace de una unidad con el chasis intacto.</summary>
         public const double SalvageFraction = 0.5;
 
@@ -233,6 +261,12 @@ namespace Retaguardia.Logistics.Fleet
 
         /// <summary>Litros abastecidos por el Alto Mando.</summary>
         public double FuelSupplied { get; internal set; }
+
+        /// <summary>Cajas de munición embarcadas en las dotaciones de escolta desde Base Central (0.0.31).</summary>
+        public double AmmoLoaded { get; internal set; }
+
+        /// <summary>Aviso emitido: faltan cajas en Base Central para completar las dotaciones de escolta.</summary>
+        public bool AmmoAlerted { get; internal set; }
 
         public double PeriodFuel { get; internal set; }
 
@@ -427,6 +461,16 @@ namespace Retaguardia.Logistics.Fleet
             return before - unit.Condition;
         }
 
+        /// <summary>Gasta cajas de la dotación de escolta (0.0.31). Devuelve las cajas gastadas realmente.</summary>
+        internal double Expend(FleetUnit unit, double boxes)
+        {
+            if (unit == null || !(boxes > 0) || double.IsInfinity(boxes)) return 0;
+            double used = Math.Min(unit.Ammo, boxes);
+            unit.Ammo -= used;
+            if (used > 0) Touch();
+            return used;
+        }
+
         /// <summary>Devuelve la unidad al parque al terminar su misión.</summary>
         public bool Release(FleetUnit unit, bool completed)
         {
@@ -512,6 +556,8 @@ namespace Retaguardia.Logistics.Fleet
             root.Set("decommissioned", TotalDecommissioned);
             root.Set("drawn", FuelDrawn);
             root.Set("supplied", FuelSupplied);
+            root.Set("ammoLoaded", AmmoLoaded);
+            root.Set("ammoAlert", AmmoAlerted);
             root.Set("periodFuel", PeriodFuel);
             root.Set("periodAcquired", PeriodAcquired);
             var numbers = new JsonObject();
@@ -536,6 +582,7 @@ namespace Retaguardia.Logistics.Fleet
                 o.Set("fuel", u.Fuel);
                 o.Set("trips", u.Trips);
                 o.Set("since", u.Since);
+                if (u.Definition.Escort != null) o.Set("ammo", u.Ammo);
                 units.Add(o);
             }
 
@@ -571,6 +618,8 @@ namespace Retaguardia.Logistics.Fleet
             TotalDecommissioned = Math.Max(0, state.GetInt("decommissioned", 0));
             FuelDrawn = Math.Max(0, Finite(state.GetDouble("drawn", 0), 0));
             FuelSupplied = Math.Max(0, Finite(state.GetDouble("supplied", 0), 0));
+            AmmoLoaded = Math.Max(0, Finite(state.GetDouble("ammoLoaded", 0), 0));
+            AmmoAlerted = state.GetBool("ammoAlert", false);
             PeriodFuel = Math.Max(0, Finite(state.GetDouble("periodFuel", 0), 0));
             PeriodAcquired = Math.Max(0, state.GetInt("periodAcquired", 0));
             Array.Clear(_numbers, 0, _numbers.Length);
@@ -614,6 +663,7 @@ namespace Retaguardia.Logistics.Fleet
                     Trips = Math.Max(0, o.GetInt("trips", 0)),
                     Since = Math.Max(0, Math.Min(Minute, o.GetLong("since", 0))),
                 };
+                unit.Ammo = def.Escort != null ? Math.Max(0, Math.Min(def.Escort.Loadout, Finite(o.GetDouble("ammo", 0), 0))) : 0;
                 unit.Assignment = unit.Status == FleetUnitStatus.Assigned ? o.GetString("assignment", "SERVICIO") : string.Empty;
                 if (unit.Status == FleetUnitStatus.Assigned && string.IsNullOrEmpty(unit.Assignment)) unit.Assignment = "SERVICIO";
                 maxSerial = Math.Max(maxSerial, serial);
@@ -657,13 +707,13 @@ namespace Retaguardia.Logistics.Fleet
         {
             hasher.Add(Minute).Add(Issued).Add(Capacity).Add(Bays).Add(PumpRate).Add(OwnFuel).Add(DryAlerted)
                 .Add(NextSerial).Add(NextTicket).Add(TotalAcquired).Add(TotalDecommissioned).Add(FuelDrawn).Add(FuelSupplied)
-                .Add(PeriodFuel).Add(PeriodAcquired).Add(_numbers.Length).Add(_units.Count).Add(_queue.Count);
+                .Add(PeriodFuel).Add(PeriodAcquired).Add(_numbers.Length).Add(_units.Count).Add(_queue.Count).Add(AmmoLoaded).Add(AmmoAlerted);
             for (int i = 0; i < _numbers.Length; i++) hasher.Add(_numbers[i]);
             for (int i = 0; i < _units.Count; i++)
             {
                 FleetUnit u = _units[i];
                 hasher.Add(u.Serial).Add(u.Definition.Id).Add(u.Number).Add((int)u.Status).Add(u.Assignment).Add(u.Odometer)
-                    .Add(u.Condition).Add(u.Fuel).Add(u.Trips).Add(u.Since);
+                    .Add(u.Condition).Add(u.Fuel).Add(u.Trips).Add(u.Since).Add(u.Ammo);
             }
 
             for (int i = 0; i < _queue.Count; i++)

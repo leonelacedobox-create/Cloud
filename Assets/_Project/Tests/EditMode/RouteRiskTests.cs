@@ -25,6 +25,7 @@ namespace Retaguardia.Tests
     {
         private const string Plt = "plt.762";
         private const string Pn = "sec.north_bridge";
+        private const string Box = "box.762";
 
         private GameManager _game;
         private ConvoyState _convoys;
@@ -140,10 +141,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.36, ConvoyHazards.RoundTrip(0.2), 1e-12);
             Assert.AreEqual(0.225, ConvoyHazards.ExpectedLoss(0), 1e-12);
 
-            Assert.IsTrue(ConvoyHazards.Escorted(_catalog.Vehicles.Require("veh.armored").Armor), "El blindado escolta.");
+            Assert.IsNotNull(_catalog.Vehicles.Require("veh.armored").Escort, "El blindado lleva armamento de escolta.");
             foreach (string id in new[] { "veh.pickup", "veh.truck6x6", "veh.tanker", "veh.helo" })
             {
-                Assert.IsFalse(ConvoyHazards.Escorted(_catalog.Vehicles.Require(id).Armor), id);
+                Assert.IsNull(_catalog.Vehicles.Require(id).Escort, id);
             }
 
             Form();
@@ -222,12 +223,16 @@ namespace Retaguardia.Tests
         }
 
         [Test]
-        public void ArmoredEscortRepelsAmbushWithoutLossAndHalvesTheHalt()
+        public void ArmedArmoredEscortRepelsAmbushWithoutLossSpendingAmmunition()
         {
             Form();
             FleetUnit escort = BuildArmored();
+            SetStock(Box, 20);
+            Until(() => escort.Ammo >= escort.Loadout, 10, "El blindado completa su dotación en el parque.");
+            Assert.AreEqual(4, escort.Loadout);
             Factor(StatKeys.LogisticsBreakdown, 0);
             Factor(StatKeys.LogisticsRisk, 1000);
+            Factor(StatKeys.EscortFirepower, 10);
             SetStock(Plt, 8);
             FleetUnit truck = Unit("TTE-01");
             Convoy c = Dispatch(new[] { truck.Serial, escort.Serial }, (Plt, 8));
@@ -236,15 +241,35 @@ namespace Retaguardia.Tests
             double mass = c.MassKg;
             Until(() => c.Ambushes > 0, 240, "Contacto en el primer tramo.");
 
-            Assert.AreEqual(1, _convoys.TotalRepelled, "La escolta rechaza la emboscada.");
+            Assert.AreEqual(1, _convoys.TotalRepelled, "Potencia de fuego sobrada: la escolta rechaza la emboscada.");
+            Assert.AreEqual(0, _convoys.TotalContained);
             Assert.AreEqual(0, c.LostKg);
             Assert.AreEqual(0, c.Lost.Count);
             Assert.AreEqual(8, Load(c.Cargo, Item(Plt)), 1e-9, "Sin pérdida de carga.");
             Assert.AreEqual(mass, c.MassKg, 1e-9);
-            Assert.That(c.HaltTotal, Is.InRange(ConvoyHazards.MinContactMinutes * ConvoyHazards.EscortFactor, ConvoyHazards.MaxContactMinutes * ConvoyHazards.EscortFactor));
-            Assert.LessOrEqual(armored - escort.Condition, ConvoyHazards.MaxDamage * (1 - 0.55) * ConvoyHazards.EscortFactor + 0.01, "El blindaje absorbe el daño.");
-            StringAssert.Contains("LA ESCOLTA DE BLD-01 REPELE EL ATAQUE SIN PÉRDIDA DE CARGA", Latest("EMBOSCADO EN").Message);
-            Assert.IsFalse(Latest("VEHÍCULOS CALCINADOS").IsValid, "Con escolta no quedan vehículos calcinados en la vía.");
+            Assert.That(c.HaltTotal, Is.InRange(ConvoyHazards.MinContactMinutes * ConvoyHazards.RepelledFactor, ConvoyHazards.MaxContactMinutes * ConvoyHazards.RepelledFactor));
+            Assert.LessOrEqual(armored - escort.Condition, ConvoyHazards.MaxDamage * (1 - 0.55) * ConvoyHazards.RepelledFactor + 0.01, "El blindaje absorbe el daño.");
+            Assert.GreaterOrEqual(c.EscortBoxes, 1, "Cada combate gasta munición.");
+            Assert.AreEqual(4 - c.EscortBoxes, escort.Ammo, 1e-9);
+            Assert.AreEqual(c.EscortBoxes, _convoys.ExpendedAmount(Item(Box)), 1e-9);
+            Assert.AreEqual(c.EscortBoxes, _game.Context.Counters.Get(LogisticsCounters.EscortBoxes), 1e-9);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.EscortRepelled), 1e-9);
+            StringAssert.Contains("LA ESCOLTA (BLD-01) RECHAZA EL ATAQUE SIN PÉRDIDA DE CARGA: CONSUMO ", Latest("EMBOSCADO EN").Message);
+            Assert.IsFalse(Latest("VEHÍCULOS CALCINADOS").IsValid, "Ataque rechazado: no quedan vehículos calcinados en la vía.");
+        }
+
+        [Test]
+        public void UnarmedArmoredTruckGivesNoEscort()
+        {
+            Form();
+            SetStock(Box, 0);
+            FleetUnit armored = BuildArmored();
+            int[] serials = { armored.Serial };
+            Assert.AreEqual(0, armored.Ammo, 1e-12, "Sin cajas en la base no hay dotación.");
+            Assert.IsFalse(armored.Armed);
+            Assert.IsTrue(armored.Ready, "El blindado de carga sale sin munición, como camión.");
+            Assert.IsNull(ConvoyHazards.Escort(_fleet, serials), "Sin munición no escolta.");
+            Assert.AreEqual(0, ConvoyHazards.Firepower(_fleet, serials, 1), 1e-12);
         }
 
         [Test]
@@ -350,7 +375,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(_routes, plan.Legs)), row.Risk, 1e-9);
             Assert.IsFalse(row.RiskHigh);
             Assert.IsFalse(model.EscortReady);
-            StringAssert.StartsWith("SIN BLINDADOS LISTOS", model.EscortText);
+            StringAssert.StartsWith("SIN VEHÍCULOS DE ESCOLTA", model.EscortText);
             Assert.AreEqual("SIN INCIDENCIAS EN RUTA", model.IncidentText);
 
             Factor(StatKeys.LogisticsBreakdown, 0);
@@ -358,6 +383,11 @@ namespace Retaguardia.Tests
             Minutes(1);
             model.Refresh(_game);
             Assert.IsTrue(row.RiskHigh);
+            Assert.IsTrue(row.EscortAuto, "Política por defecto: escolta con riesgo alto.");
+            Assert.IsFalse(row.EscortCovered);
+            StringAssert.EndsWith("SIN ESCOLTA LISTA", row.RiskText);
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Never, 1)).Result);
+            model.Refresh(_game);
             StringAssert.EndsWith("ESCOLTA RECOMENDADA", row.RiskText);
 
             SetStock(Plt, 12);

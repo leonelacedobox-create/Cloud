@@ -32,8 +32,9 @@ namespace Retaguardia.Headless
         /// con el centro de rutas constituido en el minuto 1 y un camión blindado encargado a la nave.
         /// El Alto Mando repone cada 3 h palés de dos calibres, repuestos y gasóleo; cada hora el mando
         /// logístico despacha a los puestos de más amenaza (HC, ZI, AD, CE) lo que tenga listo: el
-        /// camión 6x6 y las camionetas sin escolta, el blindado como convoy escoltado, con repuestos a
-        /// bordo en todos. Comprueba emboscadas con y sin escolta (pérdidas solo sin ella), conservación
+        /// camión 6x6 y las camionetas sin escolta, el blindado (armado con cajas de 7.62 mm desde la
+        /// 0.0.31) como convoy escoltado, con repuestos a bordo en todos. Comprueba emboscadas con y sin
+        /// escolta (rechazadas sin pérdida o contenidas por el fuego del blindado), conservación
         /// de la carga por convoy, detenciones de contacto y de reparación dentro de sus márgenes y sin
         /// avance, averías y remolque, contadores y partes, el panel con el riesgo por itinerario según
         /// la fase del día, la gemela guardada en plena detención por contacto y el coste.
@@ -48,7 +49,7 @@ namespace Retaguardia.Headless
             int tps = game.Config.TicksPerSecond;
             var tracks = new Dictionary<int, RiskTrack>();
             int conservationChecks = 0, conservationErrors = 0, massChecks = 0, massErrors = 0, holdChecks = 0, holdErrors = 0;
-            int escortedAmbushes = 0, bareAmbushes = 0, escortedLosses = 0, contactOutOfRange = 0, repairOutOfRange = 0;
+            int escortedAmbushes = 0, bareAmbushes = 0, contactOutOfRange = 0, repairOutOfRange = 0, escortedLostEvents = 0;
             int repairsWithParts = 0, repairsBare = 0, towings = 0;
             double contactEscorted = 0, contactBare = 0, repairPartsMinutes = 0, repairBareMinutes = 0, bareLostKg = 0;
             string conservationError = "NINGUNO", massError = "NINGUNO";
@@ -75,7 +76,7 @@ namespace Retaguardia.Headless
                     RiskTrack t;
                     if (!tracks.TryGetValue(c.Number, out t))
                     {
-                        t = new RiskTrack { Escorted = ConvoyHazards.Escort(fleet, c.Serials) != null };
+                        t = new RiskTrack { Escorted = ConvoyHazards.Escort(fleet, c.Serials) != null, Fought = c.EscortBoxes };
                         foreach (ConvoyLoad l in c.Cargo) t.Sent[l.Item.Index] = (t.Sent.TryGetValue(l.Item.Index, out double n) ? n : 0) + l.Amount;
                         tracks[c.Number] = t;
                     }
@@ -83,12 +84,14 @@ namespace Retaguardia.Headless
                     // Nueva emboscada o avería desde el minuto anterior.
                     if (c.Ambushes > t.Ambushes)
                     {
-                        if (t.Escorted)
+                        // La escolta combatió si gastó munición en este contacto (rechazado ×0,5 o contenido ×0,75).
+                        if (c.EscortBoxes > t.Fought + 1e-9)
                         {
                             escortedAmbushes++;
                             contactEscorted += c.HaltTotal;
-                            if (c.HaltTotal < ConvoyHazards.MinContactMinutes * ConvoyHazards.EscortFactor - 1e-9
-                                || c.HaltTotal > ConvoyHazards.MaxContactMinutes * ConvoyHazards.EscortFactor + 1e-9) contactOutOfRange++;
+                            if (c.LostKg > t.LostKg + 1e-9) escortedLostEvents++;
+                            if (c.HaltTotal < Math.Round(ConvoyHazards.MinContactMinutes * ConvoyHazards.RepelledFactor) - 1e-9
+                                || c.HaltTotal > Math.Round(ConvoyHazards.MaxContactMinutes * ConvoyHazards.ContainedFactor) + 1e-9) contactOutOfRange++;
                         }
                         else
                         {
@@ -98,6 +101,7 @@ namespace Retaguardia.Headless
                         }
 
                         t.Ambushes = c.Ambushes;
+                        t.Fought = c.EscortBoxes;
                     }
 
                     if (c.Breakdowns > t.Breakdowns)
@@ -123,8 +127,8 @@ namespace Retaguardia.Headless
                     if (c.Towing && !t.Towing) towings++;
                     t.Towing = c.Towing;
                     t.PartsUsed = c.PartsUsed;
-                    if (t.Escorted && c.LostKg > 0) escortedLosses++;
                     t.LostKg = c.LostKg;
+                    t.Fought = c.EscortBoxes;
 
                     // Sin avance mientras dura la detención por contacto o avería.
                     if (t.Holding && c.Holding && t.HaltMinutes > 1 + 1e-9)
@@ -224,7 +228,8 @@ namespace Retaguardia.Headless
             double trackedLost = tracks.Values.Sum(t => t.LostKg);
             Line("DESPACHOS: " + main.Done + " CONVOYES (" + main.EscortedDone + " ESCOLTADOS POR EL BLINDADO) · " + main.Refused + " RECHAZADOS · BLINDADO DE ALTA EN EL MIN "
                 + main.ArmoredMinute);
-            Line("EMBOSCADAS: " + final.TotalAmbushes + " (" + bareAmbushes + " SIN ESCOLTA, " + escortedAmbushes + " ESCOLTADAS, " + final.TotalRepelled + " RECHAZADAS) · CARGA PERDIDA "
+            Line("EMBOSCADAS: " + final.TotalAmbushes + " (" + bareAmbushes + " SIN ESCOLTA, " + escortedAmbushes + " CON FUEGO DE ESCOLTA: " + final.TotalRepelled + " RECHAZADAS, "
+                + final.TotalContained + " CONTENIDAS, " + escortedLostEvents + " CON PÉRDIDA; " + F(final.TotalEscortBoxes) + " CAJAS GASTADAS) · CARGA PERDIDA "
                 + FleetSystem.Tonnes(final.TotalLostKg) + " · DETENCIÓN MEDIA " + (bareAmbushes > 0 ? F(contactBare / bareAmbushes) : "—") + " MIN SIN ESCOLTA, "
                 + (escortedAmbushes > 0 ? F(contactEscorted / escortedAmbushes) : "—") + " MIN CON ESCOLTA");
             Line("PERDIDO: " + string.Join(", ", final.Lost.Select(l => ConvoyPlanner.AmountText(cat, l.Item, l.Amount))));
@@ -242,19 +247,19 @@ namespace Retaguardia.Headless
             foreach (ConvoyRow row in model.Convoys) Line("  " + row.Title + ": " + row.PhaseText + " · " + row.RiskText + (row.IncidentText.Length > 0 ? " · " + row.IncidentText : string.Empty));
             Line(model.EscortText);
             Line(model.IncidentText);
-            foreach (string fragment in new[] { "SIN ESCOLTA. PERDIDOS", "REPELE EL ATAQUE", "AVERÍA EN", "REPUESTOS DE LA CARGA", "REAGRUPADO TRAS EL CONTACTO",
+            foreach (string fragment in new[] { "SIN ESCOLTA. PERDIDOS", "LA ESCOLTA (", "AVERÍA EN", "REPUESTOS DE LA CARGA", "REAGRUPADO TRAS EL CONTACTO",
                 "REPARADO EN RUTA", "INCIDENCIAS EN RUTA" })
             {
                 Line(game.Log.FindLatestContaining(fragment).Message ?? "SIN MENSAJE: " + fragment);
             }
 
             LogEntry contact = game.Log.FindLatestContaining("CONTACTO: CONVOY");
-            report.Check("RIESGO: emboscadas en flujo real con y sin escolta; la escolta las rechaza sin perder carga",
-                bareAmbushes >= 3 && escortedAmbushes >= 1 && final.TotalRepelled == escortedAmbushes && escortedLosses == 0 && bareLostKg > 0
-                && final.TotalAmbushes == bareAmbushes + escortedAmbushes);
+            report.Check("RIESGO: emboscadas en flujo real con y sin escolta; el blindado armado combate: rechazadas sin pérdida, contenidas con pérdida acotada",
+                bareAmbushes >= 3 && escortedAmbushes >= 1 && final.TotalRepelled + final.TotalContained == escortedAmbushes && escortedLostEvents <= final.TotalContained
+                && bareLostKg > 0 && final.TotalAmbushes == bareAmbushes + escortedAmbushes && final.TotalEscortBoxes >= escortedAmbushes);
             report.Check("RIESGO: conservación por convoy (cargado = llega + perdido + repuestos gastados) y masa de ida cuadrada",
                 conservationChecks >= 20 && conservationErrors == 0 && massChecks > 100 && massErrors == 0);
-            report.Check("RIESGO: detenciones de contacto (mitad con escolta) y de reparación (mitad con repuestos) en margen y sin avance",
+            report.Check("RIESGO: detenciones de contacto (menores con escolta) y de reparación (mitad con repuestos) en margen y sin avance",
                 contactOutOfRange == 0 && repairOutOfRange == 0 && holdChecks > 50 && holdErrors == 0
                 && (escortedAmbushes == 0 || bareAmbushes == 0 || contactEscorted / escortedAmbushes < contactBare / bareAmbushes));
             report.Check("RIESGO: averías en ruta reparadas con los repuestos de la carga",
@@ -290,6 +295,7 @@ namespace Retaguardia.Headless
         {
             public readonly Dictionary<int, double> Sent = new Dictionary<int, double>();
             public bool Escorted;
+            public double Fought;
             public int Ambushes;
             public int Breakdowns;
             public double PartsUsed;
@@ -316,7 +322,8 @@ namespace Retaguardia.Headless
         /// <summary>
         /// Minuto 1: centro de rutas y encargo del blindado (material del Alto Mando). Cada 3 h: palés de
         /// dos calibres, repuestos y gasóleo. Cada hora: TTE-01 con 10 palés y 20 lotes, camionetas con 2
-        /// palés y 10 lotes, BLD-01 escoltado con 6 palés y 20 lotes, cada uno al puesto de turno.
+        /// palés y 10 lotes, BLD-01 escoltado con 6 palés y 20 lotes, cada uno al puesto de turno. Las cajas
+        /// de 7.62 mm de la base se reponen hasta 12 para el rearme del blindado.
         /// </summary>
         private static void RiskActions(GameManager g, int minute, RiskOps o)
         {
@@ -367,6 +374,8 @@ namespace Retaguardia.Headless
                 ItemId parts = catalog.Items.Require(ItemKeys.SpareParts);
                 stock.SetAmount(parts, stock.Capacity(parts));
                 stock.SetAmount(fleet.FuelItem, stock.Capacity(fleet.FuelItem));
+                ItemId ammo = catalog.Items.Require(ItemKeys.Box762);
+                if (stock.Get(ammo) < 12) stock.SetAmount(ammo, Math.Min(stock.Capacity(ammo), 12));
             }
 
             if (minute % 60 != 5 || !ConvoySystem.IsUnlocked(g.Context, fleet)) return;
@@ -389,7 +398,7 @@ namespace Retaguardia.Headless
                 if (cargo.Count == 0) continue;
                 var cmd = new DispatchConvoyCommand(RiskSectors[o.Turn++ % RiskSectors.Length], new[] { unit.Serial }, cargo);
                 g.Enqueue(cmd);
-                o.Pending.Add((cmd, ConvoyHazards.Escorted(unit.Definition.Armor)));
+                o.Pending.Add((cmd, unit.Definition.Escort != null && unit.Armed));
             }
         }
 

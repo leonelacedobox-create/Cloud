@@ -74,5 +74,17 @@ namespace Retaguardia.Logistics
 
         /// <summary>Masa de carga perdida en emboscadas, en kg (0.0.30).</summary>
         public const string ConvoyLostKg = "log.convoys.lost.kg";
+
+        /// <summary>Cajas de munición embarcadas en las dotaciones de escolta (0.0.31).</summary>
+        public const string EscortRearmed = "log.escort.rearmed";
+
+        /// <summary>Cajas de munición gastadas por las escoltas en contacto (0.0.31).</summary>
+        public const string EscortBoxes = "log.escort.boxes";
+
+        /// <summary>Emboscadas rechazadas por la escolta sin pérdida de carga (0.0.31).</summary>
+        public const string EscortRepelled = "log.escort.repelled";
+
+        /// <summary>Emboscadas contenidas por la escolta con pérdida reducida (0.0.31).</summary>
+        public const string EscortContained = "log.escort.contained";
     }
 }

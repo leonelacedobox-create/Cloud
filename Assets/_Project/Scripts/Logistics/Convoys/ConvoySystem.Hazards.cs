@@ -18,6 +18,10 @@ namespace Retaguardia.Logistics.Convoys
     /// <item>Emboscada: detención para reagrupar; sin escolta, pérdida parcial de cada línea de la
     /// carga que viaja y posibilidad de que los vehículos calcinados corten la vía; daños de chasis
     /// según el blindaje de cada unidad; la actividad hostil del tramo sube.</item>
+    /// <item>Escolta armada (0.0.31): su potencia de fuego disuade el contacto y, frente a la
+    /// intensidad del ataque, lo rechaza (sin pérdida, mitad de detención y daños) o lo contiene
+    /// (pérdida, corte de vía y daños en la fracción no detenida). Cada escolta gasta cajas de su
+    /// dotación de munición.</item>
     /// <item>Avería: reparación en ruta (a la mitad si la carga lleva repuestos, que se consumen);
     /// una avería grave daña el chasis y deja la unidad a remolque.</item>
     /// </list>
@@ -26,6 +30,7 @@ namespace Retaguardia.Logistics.Convoys
     {
         private double _wearFactor = 1;
         private double _breakdownFactor = 1;
+        private double _fireFactor = 1;
 
         /// <summary>
         /// Contacto y averías tras recorrer <paramref name="km"/> del tramo. Devuelve true si el
@@ -36,6 +41,8 @@ namespace Retaguardia.Logistics.Convoys
             if (km <= 1e-9) return false;
             DeterministicRandom rng = Context.GetRandomStream(ConvoyHazards.RandomStream);
             double contact = ConvoyHazards.ContactChance(_network.Risk(leg), leg.Definition.DistanceKm, km);
+            double deterrence = ConvoyHazards.Firepower(_fleet, c.Serials, _fireFactor);
+            if (deterrence > 1e-9) contact = ConvoyHazards.Deterred(contact, deterrence);
             if (rng.NextDouble() < contact)
             {
                 Ambush(c, leg, rng);
@@ -61,12 +68,18 @@ namespace Retaguardia.Logistics.Convoys
         private void Ambush(Convoy c, RouteEdgeState leg, DeterministicRandom rng)
         {
             double protection = ConvoyHazards.Protection(_fleet, c);
-            FleetUnit escort = ConvoyHazards.Escort(_fleet, c.Serials);
-            bool escorted = escort != null;
-            double factor = escorted ? ConvoyHazards.EscortFactor : 1;
+            double intensity = ConvoyHazards.Intensity(rng.NextDouble(), leg.Definition.SectorThreat, leg.Activity);
+            double firepower = ConvoyHazards.Firepower(_fleet, c.Serials, intensity, _fireFactor);
+            EscortOutcome outcome = ConvoyHazards.Outcome(firepower, intensity);
+            double shortfall = ConvoyHazards.Shortfall(firepower, intensity);
+            double factor = ConvoyHazards.HaltFactor(outcome);
             double halt = Math.Max(1, Math.Round(rng.Range(ConvoyHazards.MinContactMinutes, ConvoyHazards.MaxContactMinutes) * factor));
+            var escorts = new StringBuilder();
+            var spent = new List<ConvoyLoad>();
+            var dry = new StringBuilder();
+            if (outcome != EscortOutcome.Unescorted) Engage(c, intensity, firepower, escorts, spent, dry);
             var lost = new StringBuilder();
-            double lostKg = escorted ? 0 : Plunder(c, rng, 1 - protection, lost);
+            double lostKg = outcome == EscortOutcome.Repelled ? 0 : Plunder(c, rng, (1 - protection) * shortfall, lost);
             var damage = new StringBuilder();
             string crippled = null;
             for (int k = 0; k < c.Serials.Length; k++)
@@ -80,21 +93,50 @@ namespace Retaguardia.Logistics.Convoys
                 if (wasServiceable && unit.Unserviceable && crippled == null) crippled = unit.Callsign;
             }
 
-            bool wreck = rng.NextDouble() < ConvoyHazards.WreckChance && !escorted && leg.Status != RouteStatus.Blocked;
+            bool wreck = rng.NextDouble() < ConvoyHazards.WreckChance * shortfall && leg.Status != RouteStatus.Blocked;
             double wreckMinutes = rng.Range(ConvoyHazards.MinWreckMinutes, ConvoyHazards.MaxWreckMinutes);
             c.Halt = ConvoyHalt.Contact;
             c.HaltMinutes = c.HaltTotal = Math.Min(ConvoyState.MaxHaltMinutes, halt);
             c.Ambushes++;
             _state.TotalAmbushes++;
-            if (escorted) _state.TotalRepelled++;
+            if (outcome == EscortOutcome.Repelled)
+            {
+                _state.TotalRepelled++;
+                Context.Counters.Increment(LogisticsCounters.EscortRepelled);
+            }
+            else if (outcome == EscortOutcome.Contained)
+            {
+                _state.TotalContained++;
+                Context.Counters.Increment(LogisticsCounters.EscortContained);
+            }
+
             bool towing = crippled != null && !c.Towing;
             if (crippled != null) c.Towing = true;
             _state.Touch();
             Context.Counters.Increment(LogisticsCounters.ConvoyAmbushes);
             var sb = new StringBuilder("CONTACTO: ").Append(c.Label).Append(" EMBOSCADO EN ").Append(leg.Definition.Name).Append(" A ")
                 .Append(Km(Math.Max(0, Math.Min(leg.Definition.DistanceKm, c.LegKm)))).Append(" KM DE ").Append(c.At.Callsign);
-            if (escorted) sb.Append(". LA ESCOLTA DE ").Append(escort.Callsign).Append(" REPELE EL ATAQUE SIN PÉRDIDA DE CARGA");
-            else sb.Append(" SIN ESCOLTA. ").Append(lost.Length > 0 ? "PERDIDOS: " + lost + " (" + FleetSystem.Tonnes(lostKg) + ")" : "SIN PÉRDIDA DE CARGA");
+            string consumption = spent.Count > 0 ? ": CONSUMO " + LoadsText(spent) : string.Empty;
+            if (outcome == EscortOutcome.Repelled)
+            {
+                sb.Append(". LA ESCOLTA (").Append(escorts).Append(") RECHAZA EL ATAQUE SIN PÉRDIDA DE CARGA").Append(consumption);
+            }
+            else
+            {
+                if (outcome == EscortOutcome.Contained)
+                {
+                    sb.Append(". LA ESCOLTA (").Append(escorts).Append(") CONTIENE EL ATAQUE, ").Append(FleetSystem.Percent(1 - shortfall)).Append(" DETENIDO")
+                        .Append(consumption).Append(". ");
+                }
+                else
+                {
+                    sb.Append(" SIN ESCOLTA. ");
+                }
+
+                sb.Append(lost.Length > 0 ? "PERDIDOS: " + lost + " (" + FleetSystem.Tonnes(lostKg) + ")" : "SIN PÉRDIDA DE CARGA");
+            }
+
+            if (dry.Length > 0) sb.Append(". SIN MUNICIÓN: ").Append(dry).Append(", SIN CAPACIDAD DE ESCOLTA HASTA REMUNICIONAR");
             if (damage.Length > 0) sb.Append(". DAÑOS DE CHASIS: ").Append(damage);
             if (towing) sb.Append(". ").Append(crippled).Append(" INUTILIZADO: SIGUE A REMOLQUE, MARCHA REDUCIDA A LA MITAD");
             sb.Append(". DETENIDO ").Append(FleetSystem.Hours(c.HaltMinutes)).Append(" PARA REAGRUPAR");
@@ -102,6 +144,41 @@ namespace Retaguardia.Logistics.Convoys
             Report(LogChannel.Logistics, Precedence.Immediate, sb.ToString());
             RouteIncidents.Sighting(Context, _network, leg, ConvoyHazards.AmbushActivity);
             if (wreck) RouteIncidents.Block(Context, _network, leg, wreckMinutes, RouteNetworkState.WreckCause);
+        }
+
+        /// <summary>
+        /// Fuego de la escolta: cada unidad armada gasta las cajas que pide el contacto, en
+        /// proporción a la parte del ataque que le toca (intensidad / potencia, hasta 1), al menos una.
+        /// </summary>
+        private void Engage(Convoy c, double intensity, double firepower, StringBuilder names, List<ConvoyLoad> spent, StringBuilder dry)
+        {
+            double share = firepower > 1e-9 ? Math.Min(1, intensity / firepower) : 0;
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = _fleet.Unit(c.Serials[k]);
+                if (ConvoyHazards.UnitFirepower(unit, intensity, _fireFactor) <= 1e-9) continue;
+                EscortProfile profile = unit.Definition.Escort;
+                double want = Math.Max(1, Math.Ceiling(ConvoyHazards.BoxesFor(profile, intensity) * share - 1e-9));
+                double used = _fleet.Expend(unit, want);
+                Append(names, unit.Callsign);
+                if (used > 1e-9)
+                {
+                    c.EscortBoxes += used;
+                    _state.TotalEscortBoxes += used;
+                    ConvoyState.AddTo(_state.Expended, profile.Ammo, used);
+                    ConvoyState.AddTo(spent, profile.Ammo, used);
+                    Context.Counters.Add(LogisticsCounters.EscortBoxes, used);
+                }
+
+                if (!unit.Armed) Append(dry, unit.Callsign);
+            }
+        }
+
+        private string LoadsText(List<ConvoyLoad> loads)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < loads.Count; i++) Append(sb, ConvoyPlanner.AmountText(_state.Catalog, loads[i].Item, loads[i].Amount));
+            return sb.ToString();
         }
 
         /// <summary>Pérdida de carga de una emboscada sin escolta: fracción aleatoria de cada línea que viaja. Devuelve los kg perdidos.</summary>
@@ -238,7 +315,7 @@ namespace Retaguardia.Logistics.Convoys
             return false;
         }
 
-        /// <summary>"1 EMBOSCADA, 2 AVERÍAS, 640 KG PERDIDOS" (vacío si el convoy no tuvo incidencias).</summary>
+        /// <summary>"1 EMBOSCADA, 2 AVERÍAS, 640 KG PERDIDOS, 3 CAJAS DE MUNICIÓN DE ESCOLTA" (vacío si el convoy no tuvo incidencias).</summary>
         public static string IncidentsText(Convoy c)
         {
             if (c == null) return string.Empty;
@@ -247,6 +324,7 @@ namespace Retaguardia.Logistics.Convoys
             if (c.Breakdowns > 0) sb.Append(sb.Length > 0 ? ", " : string.Empty).Append(c.Breakdowns).Append(c.Breakdowns == 1 ? " AVERÍA" : " AVERÍAS");
             if (c.LostKg > 1e-6) sb.Append(sb.Length > 0 ? ", " : string.Empty).Append(FleetSystem.Tonnes(c.LostKg)).Append(" PERDIDOS");
             if (c.PartsUsed > 1e-6) sb.Append(sb.Length > 0 ? ", " : string.Empty).Append(Count(c.PartsUsed)).Append(" LOTES DE REPUESTOS EN REPARACIONES");
+            if (c.EscortBoxes > 1e-6) sb.Append(sb.Length > 0 ? ", " : string.Empty).Append(Count(c.EscortBoxes)).Append(c.EscortBoxes < 1.5 ? " CAJA DE MUNICIÓN DE ESCOLTA" : " CAJAS DE MUNICIÓN DE ESCOLTA");
             return sb.ToString();
         }
     }

@@ -308,8 +308,8 @@ namespace Retaguardia.Data.Catalog
                 Name = CatalogReader.Label(o, "name"),
                 Code = CatalogReader.Label(o, "code"),
                 Role = o.GetEnum<VehicleRole>("role"),
-                PayloadKg = CatalogReader.Number(o, "payloadKg", 1, 100000),
-                CargoSlots = CatalogReader.Integer(o, "slots", 1, 100),
+                PayloadKg = CatalogReader.Number(o, "payloadKg", 0, 100000),
+                CargoSlots = CatalogReader.Integer(o, "slots", 0, 100),
                 SpeedKmh = CatalogReader.Number(o, "speedKmh", 1, 1000),
                 FuelPer100Km = CatalogReader.Number(o, "fuelPer100Km", 0, 10000),
                 TankLiters = CatalogReader.Number(o, "tankLiters", 1, 100000),
@@ -328,6 +328,24 @@ namespace Retaguardia.Data.Catalog
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
+            if (o.Has("escort")) def.Escort = ParseEscort(r, o.GetObject("escort"));
+            bool carrier = def.Cargo != CargoRestriction.None;
+            if (carrier && (def.PayloadKg < 1 || def.CargoSlots < 1))
+            {
+                throw new JsonException(o.Path + ": un vehículo de carga exige carga útil (payloadKg ≥ 1) y posiciones (slots ≥ 1).");
+            }
+
+            if (!carrier && (def.PayloadKg > 0 || def.CargoSlots > 0 || def.Escort == null))
+            {
+                throw new JsonException(o.Path + ": un vehículo sin carga (cargo None) es de escolta: carga útil y posiciones 0 y armamento (escort).");
+            }
+
+            if ((def.Role == VehicleRole.Escort) != (def.Escort != null && !carrier))
+            {
+                throw new JsonException(o.Path + ".role: el rol Escort es el de los vehículos de escolta sin carga, y solo ellos.");
+            }
+
+            if (def.Escort != null && def.Airborne) throw new JsonException(o.Path + ".escort: las aeronaves no escoltan convoyes terrestres.");
             if (def.Code.Length != 3 || !IsUpperAscii(def.Code))
             {
                 throw new JsonException(o.Path + ".code: el código de tipo son tres letras mayúsculas.");
@@ -349,6 +367,29 @@ namespace Retaguardia.Data.Catalog
             }
 
             return def;
+        }
+
+        /// <summary>Armamento de escolta (0.0.31): potencia de fuego y dotación en cajas de un calibre de suministro.</summary>
+        private static EscortProfile ParseEscort(CatalogReader r, JsonObject o)
+        {
+            var escort = new EscortProfile
+            {
+                Firepower = CatalogReader.Number(o, "firepower", 0.1, 5),
+                Ammo = r.Item(o, "ammo"),
+                Loadout = CatalogReader.Integer(o, "loadout", 1, 200),
+                BoxesPerContact = CatalogReader.Number(o, "boxesPerContact", 0.1, 50),
+            };
+            if (r.Items[escort.Ammo].Category != ItemCategory.Supply)
+            {
+                throw new JsonException(o.Path + ".ammo: la dotación de escolta son cajas de munición (artículo de suministro).");
+            }
+
+            if (escort.BoxesPerContact > escort.Loadout)
+            {
+                throw new JsonException(o.Path + ".boxesPerContact: un contacto no puede gastar más que la dotación completa.");
+            }
+
+            return escort;
         }
 
         private static SectorDefinition ParseSector(JsonObject o)

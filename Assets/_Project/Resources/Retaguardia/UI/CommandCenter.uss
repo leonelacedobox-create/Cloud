@@ -3603,3 +3603,47 @@
     color: var(--c-dim);
     white-space: normal;
 }
+
+/* 0.0.31 · escoltas armadas: política, dotación de munición y combates */
+.convoys__policy {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    margin: 2px 0;
+}
+
+.convoys__policy-cycle {
+    min-width: 110px;
+}
+
+.convoys__escort-record {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.convoys__sector-risk--escorted {
+    color: var(--c-green);
+}
+
+.fleet__unit-ammo-row {
+    margin-top: 2px;
+}
+
+.fleet__unit .fleet__fill--ammo,
+.fleet__unit--refueling .fleet__fill--ammo {
+    background-color: var(--c-text);
+}
+
+.fleet__unit-ammo {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.fleet__unit-ammo-row--low .fleet__fill--ammo {
+    background-color: var(--c-red);
+}
+
+.fleet__unit-ammo-row--low .fleet__unit-ammo {
+    color: var(--c-amber);
+}

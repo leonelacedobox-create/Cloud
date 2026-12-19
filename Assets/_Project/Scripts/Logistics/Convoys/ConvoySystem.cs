@@ -82,6 +82,7 @@ namespace Retaguardia.Logistics.Convoys
             double fuelFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsFuelUse));
             _wearFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.FleetWear));
             _breakdownFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsBreakdown));
+            _fireFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.EscortFirepower));
             for (int i = 0; i < _active.Count; i++) Step(_active[i], networkChanged, fuelFactor);
         }
 
@@ -497,6 +498,33 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             return sb.ToString();
+        }
+
+        /// <summary>" · ESCOLTA: ESC-01, BLD-01" con las unidades armadas del convoy (vacío si va sin escolta).</summary>
+        public static string EscortText(FleetState fleet, Convoy c)
+        {
+            if (fleet == null || c == null) return string.Empty;
+            var sb = new StringBuilder();
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = fleet.Unit(c.Serials[k]);
+                if (unit == null || unit.Definition.Escort == null || !unit.Armed) continue;
+                Append(sb, unit.Callsign);
+            }
+
+            return sb.Length > 0 ? " · ESCOLTA: " + sb : string.Empty;
+        }
+
+        /// <summary>"CON RIESGO ALTO, 1 ESCOLTA POR CONVOY".</summary>
+        public static string PolicyText(EscortPolicy policy, int escorts)
+        {
+            string count = escorts + (escorts == 1 ? " ESCOLTA POR CONVOY" : " ESCOLTAS POR CONVOY");
+            switch (policy)
+            {
+                case EscortPolicy.Never: return "NUNCA (SOLO ESCOLTA ASIGNADA A MANO)";
+                case EscortPolicy.Always: return "SIEMPRE, " + count;
+                default: return "CON RIESGO ALTO (≥ " + FleetSystem.Percent(ConvoyHazards.HighRisk) + "), " + count;
+            }
         }
 
         /// <summary>"12 PALÉS · 40 CAJAS · 2000 L DE COMBUSTIBLE (8.4 T)": la carga agrupada por embalaje.</summary>

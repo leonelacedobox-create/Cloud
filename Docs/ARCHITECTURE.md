@@ -130,6 +130,11 @@ Reglas:
   - Averías según firme, chasis y carga, reparadas en ruta (a la mitad con repuestos a bordo);
     las graves dejan la unidad a remolque.
   - Totales, pérdidas por artículo y detenciones se guardan y entran en la huella.
+- Escoltas armadas (0.0.31): perfil `escort` de catálogo (potencia de fuego y dotación de cajas
+  de munición), rearme en el parque desde Base Central, disuasión del contacto y combate según
+  potencia frente a la intensidad del ataque (rechazado sin pérdida, contenido con pérdida
+  escalada); política de escolta automática guardada en `ConvoyState` que agrega escoltas a las
+  órdenes rápidas y por manifiesto según el riesgo de ida y vuelta.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -242,7 +247,9 @@ Reglas:
   depósito y motivo de bloqueo del despacho, composición de la próxima orden rápida y convoyes con
   fase, llegada estimada y avance; 0.0.29: editor del manifiesto, encaje en la flota y reparto por
   vehículo; 0.0.30: riesgo de contacto de ida y vuelta por itinerario y fase, escolta lista,
-  riesgo restante e incidencias por convoy y resumen de emboscadas, averías y pérdidas),
+  riesgo restante e incidencias por convoy y resumen de emboscadas, averías y pérdidas; 0.0.31:
+  política de escolta, escoltas listas con su dotación, cobertura por puesto y balance de
+  combates; `FleetModel` añade la dotación de munición por unidad),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

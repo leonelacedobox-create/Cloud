@@ -3,8 +3,9 @@
 **Estado:** muelle de expedición y paletización operativos desde 0.0.19; mapa táctico de rutas
 con centro de control desde 0.0.26; parque móvil desde 0.0.27; despacho de convoyes en tiempo
 real a los depósitos de los puestos avanzados desde 0.0.28; capacidad y peso de carga con
-embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29. Resto de la fase 3
-(0.0.30 – 0.0.40) en curso.
+embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29; riesgo en ruta
+(emboscadas, averías y pérdidas) desde 0.0.30; escoltas armadas con dotación de munición y
+política de escolta automática desde 0.0.31. Resto de la fase 3 (0.0.32 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -185,15 +186,15 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
     en pista.
   - Un suceso por minuto como máximo: el convoy queda detenido (`ConvoyHalt.Contact` o
     `ConvoyHalt.Repair`, con `HaltMinutes` y `HaltTotal`) y no avanza hasta cumplir la detención.
-- **Escolta**: una unidad con blindaje ≥ 0.4 en el convoy (hoy el camión blindado BLD). La
-  protección es el blindaje máximo del convoy.
+- **Escolta**: desde 0.0.31, las unidades armadas con perfil de escolta (ver «Escoltas
+  armadas»). La protección es el blindaje máximo del convoy.
 - **Emboscada**:
-  - Detención de 10 a 40 min para reagrupar (la mitad con escolta).
+  - Detención de 10 a 40 min para reagrupar (menor con escolta que combate).
   - Sin escolta, cada línea de la carga que viaja (la de ida o la de vuelta) pierde
     U(10 %, 35 %) × (1 − protección). Las unidades enteras se redondean al azar sin sesgo y
     los litros a la décima. Los bidones se pierden con su combustible.
   - La masa de ida, el reparto por unidad, los palés y los litros siguen a la carga.
-  - Daño de chasis por unidad U(2 %, 8 %) × (1 − blindaje), la mitad con escolta. La unidad que
+  - Daño de chasis por unidad U(2 %, 8 %) × (1 − blindaje), menor con escolta. La unidad que
     baja de la condición mínima queda inutilizada y el convoy sigue a remolque.
   - Actividad hostil +0.5 en el tramo (`RouteIncidents.Sighting`).
   - Sin escolta, un 15 % de las veces los vehículos calcinados cortan la vía entre 3 y 6 h de
@@ -214,6 +215,44 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   gastados en reparaciones.
 - `ConvoyHazards.PathRisk` y `RoundTrip` dan el riesgo de contacto de un itinerario y de su ida y
   vuelta para el panel.
+
+## Escoltas armadas (`ConvoyHazards`, `ConvoySystem.Hazards.cs`, `Fleet/`, 0.0.31)
+- **Catálogo**: `vehicles.json` admite `escort` (potencia de fuego 0.1–5, caja de munición de
+  suministro `ammo`, dotación `loadout` en cajas y `boxesPerContact` por contacto de intensidad 1)
+  y la carga `None` (sin carga útil ni posiciones; exige perfil de escolta y rol `Escort`).
+  - VEHÍCULO DE ESCOLTA (ESC): sin carga, 80 km/h, blindaje 25 %, potencia 1.0, 8 cajas de
+    7.62 mm, 2 cajas por contacto; alta de 10 h con `unl.fleet.escort` (SECCIONES DE ESCOLTA:
+    centro de rutas y 3 emboscadas sufridas).
+  - CAMIÓN BLINDADO (BLD): carga y armamento, potencia 0.6, 4 cajas, 1 por contacto.
+- **Dotación**: `FleetUnit.Ammo` (cajas a bordo), `Armed` (al menos una caja), `Rearming` (en
+  base con hueco de una caja). `FleetSystem` rearma en el parque 2 cajas por minuto y unidad de
+  las existencias de Base Central, con aviso PRIORITARIO único si faltan cajas y parte de
+  reanudación. Un vehículo solo de escolta sale con la mitad de su dotación como mínimo.
+- **Potencia de fuego** frente a un ataque de intensidad `I`: Σ potencia × min(1, cajas a bordo /
+  cajas que pide el contacto) × `log.escort.fire`, sin contar unidades fuera de servicio.
+- **Disuasión**: la probabilidad de contacto del minuto se multiplica por `1 − 0.3 × min(1,
+  potencia nominal)`.
+- **Combate**: intensidad `U(0.4, 1.2) × amenaza del sector × (1 + 0.5 × actividad del tramo)`.
+  - RECHAZADO (potencia ≥ intensidad): sin pérdida de carga ni corte de vía; detención y daños a
+    la mitad.
+  - CONTENIDO (potencia menor): pérdida, daños y corte de vía escalados por la fracción no
+    detenida `1 − potencia / intensidad`; detención y daños × 0.75.
+  - Sin escolta armada: el saqueo completo de 0.0.30.
+  - Cada escolta gasta `max(1, ⌈cajas por contacto × I × min(1, I / potencia)⌉)` de su dotación;
+    la que se queda sin cajas lo comunica en el parte.
+  - Partes: «LA ESCOLTA (ESC-01) RECHAZA EL ATAQUE SIN PÉRDIDA DE CARGA: CONSUMO 2 CAJAS 7.62MM»,
+    «… CONTIENE EL ATAQUE, 60 % DETENIDO: CONSUMO …».
+- **Política de escolta** (`SetEscortPolicyCommand`, guardada en `ConvoyState`): NUNCA, CON
+  RIESGO ALTO (ida y vuelta ≥ 25 %, por defecto) o SIEMPRE, con 1–3 escoltas por convoy. Las
+  órdenes rápidas y por manifiesto (`DispatchConvoyCommand` con `autoEscort`) agregan las
+  escoltas listas con autonomía, de más a menos potencia; si una es más lenta se replanea la
+  marcha. Aviso PRIORITARIO si sale sin escolta o con escolta incompleta.
+- **Totales guardados**: contenidas, cajas gastadas y gasto por artículo (`Expended`,
+  `ExpendedAmount`); por convoy, cajas gastadas por su escolta; en la flota, cajas cargadas
+  (`AmmoLoaded`).
+- **Contadores**: `log.escort.rearmed`, `log.escort.boxes`, `log.escort.repelled`,
+  `log.escort.contained`.
+- **Conservación**: las cajas cargadas en el parque están a bordo o se gastaron en combate.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

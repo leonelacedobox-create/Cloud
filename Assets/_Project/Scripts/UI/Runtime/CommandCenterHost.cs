@@ -227,7 +227,9 @@ namespace Retaguardia.UI
                 sector => { ConvoyModel.DispatchManifest(Game, sector); _nextSlow = 0f; },
                 (row, steps) => { ConvoyModel.StepManifest(Game, row, steps); _nextSlow = 0f; },
                 row => { ConvoyModel.ManifestAll(Game, row); _nextSlow = 0f; },
-                () => { ConvoyModel.ClearManifest(Game); _nextSlow = 0f; });
+                () => { ConvoyModel.ClearManifest(Game); _nextSlow = 0f; },
+                () => { ConvoyModel.CyclePolicy(Game, _model.Convoys); _nextSlow = 0f; },
+                step => { ConvoyModel.StepEscorts(Game, _model.Convoys, step); _nextSlow = 0f; });
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

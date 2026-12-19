@@ -65,12 +65,37 @@ namespace Retaguardia.Data.Definitions
         Armored = 2,
         Tanker = 3,
         Air = 4,
+
+        /// <summary>Vehículo de escolta armado, sin carga (0.0.31).</summary>
+        Escort = 5,
     }
 
     public enum CargoRestriction
     {
         General = 0,
         LiquidOnly = 1,
+
+        /// <summary>No lleva carga: escolta (0.0.31).</summary>
+        None = 2,
+    }
+
+    /// <summary>
+    /// Armamento de escolta de un tipo de vehículo (0.0.31): potencia de fuego frente a una
+    /// emboscada y dotación de munición en cajas de un calibre de Base Central.
+    /// </summary>
+    public sealed class EscortProfile
+    {
+        /// <summary>Potencia de fuego con la dotación completa (1 = vehículo de escolta de referencia).</summary>
+        public double Firepower { get; internal set; }
+
+        /// <summary>Caja de munición de la dotación (artículo de suministro).</summary>
+        public ItemId Ammo { get; internal set; }
+
+        /// <summary>Cajas a bordo con la dotación completa.</summary>
+        public int Loadout { get; internal set; }
+
+        /// <summary>Cajas que gasta en un contacto de intensidad 1.</summary>
+        public double BoxesPerContact { get; internal set; }
     }
 
     /// <summary>Vehículo de la flota logística.</summary>
@@ -108,6 +133,12 @@ namespace Retaguardia.Data.Definitions
         public CargoRestriction Cargo { get; internal set; }
 
         public bool Airborne { get; internal set; }
+
+        /// <summary>Armamento de escolta (null si el tipo no combate; 0.0.31).</summary>
+        public EscortProfile Escort { get; internal set; }
+
+        /// <summary>Vehículo de escolta sin carga: el centro de convoyes lo agrega a los convoyes de riesgo.</summary>
+        public bool EscortOnly => Escort != null && Cargo == CargoRestriction.None;
 
         public ItemBundle Cost { get; internal set; }
 

@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 
 namespace Retaguardia.Logistics.Fleet
@@ -19,6 +20,7 @@ namespace Retaguardia.Logistics.Fleet
     /// terminado con indicativo propio y depósito vacío;</item>
     /// <item>el surtidor reposta a las unidades del parque, primero las de depósito más bajo: del
     /// Alto Mando hasta la autorización de la refinería de diésel, después del depósito propio;</item>
+    /// <item>el armero completa la dotación de munición de las escoltas con cajas de Base Central (0.0.31);</item>
     /// <item>cada 6 h emite el PARTE DE FLOTA.</item>
     /// </list>
     /// </summary>
@@ -75,6 +77,7 @@ namespace Retaguardia.Logistics.Fleet
             _state.Minute++;
             Assembly();
             Refuel();
+            Rearm();
             if (_state.Minute % FleetState.ReportMinutes == 0) PeriodicReport();
         }
 
@@ -173,7 +176,7 @@ namespace Retaguardia.Logistics.Fleet
 
             if (pending.Count == 0)
             {
-                Rearm();
+                RefuelResumed();
                 return;
             }
 
@@ -210,7 +213,7 @@ namespace Retaguardia.Logistics.Fleet
             bool dry = own && budget > 1e-9 && deficit > 1e-6;
             if (!dry)
             {
-                Rearm();
+                RefuelResumed();
                 return;
             }
 
@@ -228,13 +231,63 @@ namespace Retaguardia.Logistics.Fleet
                 + " VEHÍCULOS CON DEPÓSITO INCOMPLETO, FALTAN " + L(deficit) + " L. " + _state.ReadyCount + " LISTOS PARA SALIR");
         }
 
-        private void Rearm()
+        private void RefuelResumed()
         {
             if (!_state.DryAlerted) return;
             _state.DryAlerted = false;
             _state.Touch();
             Report(LogChannel.Logistics, Precedence.Routine, "SE REANUDA EL REPOSTAJE DEL PARQUE MÓVIL");
         }
+
+        /// <summary>
+        /// Dotaciones de escolta (0.0.31): cada unidad del parque con armamento embarca cajas enteras
+        /// de su calibre desde Base Central hasta completar su dotación. Avisa una vez si faltan.
+        /// </summary>
+        private void Rearm()
+        {
+            Stockpile stock = _economy.Base;
+            bool short_ = false;
+            string shortText = null;
+            for (int i = 0; i < _state.Units.Count; i++)
+            {
+                FleetUnit u = _state.Units[i];
+                if (u.Definition.Escort == null || !u.Rearming) continue;
+                ItemId ammo = u.Definition.Escort.Ammo;
+                double want = Math.Min(Math.Floor(u.AmmoDeficit + 1e-9), FleetState.RearmBoxesPerMinute);
+                double have = Math.Floor(stock.Get(ammo) + 1e-9);
+                double take = Math.Min(want, have);
+                if (take > 0)
+                {
+                    double got = stock.Remove(ammo, take);
+                    u.Ammo = Math.Min(u.Loadout, u.Ammo + got);
+                    _state.AmmoLoaded += got;
+                    Context.Counters.Add(LogisticsCounters.EscortRearmed, got);
+                    _state.Touch();
+                }
+
+                if (take + 1e-9 < want && !short_)
+                {
+                    short_ = true;
+                    shortText = _economy.Catalog[ammo].Name + " PARA " + u.Callsign + " (" + Count(u.Ammo) + "/" + u.Loadout + ")";
+                }
+            }
+
+            if (short_ && !_state.AmmoAlerted)
+            {
+                _state.AmmoAlerted = true;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Priority, "SIN MUNICIÓN EN BASE CENTRAL PARA COMPLETAR LAS DOTACIONES DE ESCOLTA: FALTAN " + shortText
+                    + ". LA ESCOLTA NO SALE CON MENOS DE LA MITAD DE SU DOTACIÓN");
+            }
+            else if (!short_ && _state.AmmoAlerted)
+            {
+                _state.AmmoAlerted = false;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Routine, "SE REANUDA EL REARME DE LAS ESCOLTAS DEL PARQUE MÓVIL");
+            }
+        }
+
+        private static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
 
         private void PeriodicReport()
         {

@@ -92,15 +92,17 @@ namespace Retaguardia.Logistics.Convoys
     /// Despacha un convoy de Base Central al puesto avanzado de un sector con las unidades y la
     /// carga indicadas. Comprueba unidades listas, existencias, reparto de la carga, ruta
     /// transitable y autonomía de ida y vuelta con margen; retira la carga del muelle o del
-    /// parque de combustibles y reserva las unidades.
+    /// parque de combustibles y reserva las unidades. Con <see cref="AutoEscort"/> (0.0.31) añade
+    /// las escoltas que pida la política del centro según el riesgo del itinerario.
     /// </summary>
     public sealed class DispatchConvoyCommand : ISimCommand
     {
         private readonly int[] _serials;
         private readonly (string Item, double Amount)[] _cargo;
 
-        public DispatchConvoyCommand(string sectorId, IReadOnlyList<int> serials, IReadOnlyList<(string Item, double Amount)> cargo)
+        public DispatchConvoyCommand(string sectorId, IReadOnlyList<int> serials, IReadOnlyList<(string Item, double Amount)> cargo, bool autoEscort = false)
         {
+            AutoEscort = autoEscort;
             SectorId = sectorId;
             _serials = new int[serials != null ? serials.Count : 0];
             for (int i = 0; i < _serials.Length; i++) _serials[i] = serials[i];
@@ -109,6 +111,9 @@ namespace Retaguardia.Logistics.Convoys
         }
 
         public string SectorId { get; }
+
+        /// <summary>Aplica la política de escolta automática del centro de convoyes.</summary>
+        public bool AutoEscort { get; }
 
         public string Name => "DESPACHO DE CONVOY";
 
@@ -119,6 +124,12 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Motivo detallado si la carga no cabe ("CARGA ÚTIL AGOTADA: NO CABEN 800 L DE COMBUSTIBLE").</summary>
         public string Detail { get; private set; } = string.Empty;
+
+        /// <summary>Escoltas añadidas por la política automática.</summary>
+        public int AddedEscorts { get; private set; }
+
+        /// <summary>Riesgo de contacto de ida y vuelta del itinerario en el despacho.</summary>
+        public double Risk { get; private set; }
 
         public void Execute(SimulationContext context, in TickContext tick)
         {
@@ -203,6 +214,58 @@ namespace Retaguardia.Logistics.Convoys
                 if (units[i].RangeKm < need) return ConvoyOrderResult.NoRange;
             }
 
+            Risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(network, route.Legs));
+            string escortNote = null;
+            if (AutoEscort && (state.EscortPolicy == EscortPolicy.Always || (state.EscortPolicy == EscortPolicy.HighRisk && ConvoyHazards.HighRiskTrip(Risk))))
+            {
+                int have = 0;
+                for (int i = 0; i < units.Count; i++)
+                {
+                    if (units[i].Definition.Escort != null && units[i].Armed) have++;
+                }
+
+                int want = state.EscortsPerConvoy - have;
+                if (want > 0)
+                {
+                    List<FleetUnit> ready = ConvoyHazards.ReadyEscorts(fleet, need, Math.Max(0, context.Modifiers.Factor(StatKeys.EscortFirepower)));
+                    var picked = new List<FleetUnit>();
+                    for (int i = 0; i < ready.Count && picked.Count < want; i++)
+                    {
+                        if (!units.Contains(ready[i])) picked.Add(ready[i]);
+                    }
+
+                    double slowest = speed;
+                    for (int i = 0; i < picked.Count; i++) slowest = Math.Min(slowest, picked[i].Definition.SpeedKmh);
+                    if (picked.Count > 0 && slowest < speed - 1e-9)
+                    {
+                        // Una escolta más lenta marca la marcha: se replanea y se comprueba la autonomía.
+                        RoutePlan slow = RoutePlanner.Plan(network, network.Base, outpost, slowest);
+                        double slowNeed = slow.DistanceKm * 2 * ConvoyState.RangeMargin;
+                        bool ok = slow.Reachable;
+                        for (int i = 0; i < units.Count && ok; i++) ok = units[i].RangeKm >= slowNeed;
+                        for (int i = 0; i < picked.Count && ok; i++) ok = picked[i].RangeKm >= slowNeed;
+                        if (ok)
+                        {
+                            route = slow;
+                            speed = slowest;
+                        }
+                        else
+                        {
+                            picked.Clear();
+                        }
+                    }
+
+                    units.AddRange(picked);
+                    AddedEscorts = picked.Count;
+                    if (picked.Count < want)
+                    {
+                        escortNote = picked.Count == 0 && have == 0
+                            ? "SALE SIN ESCOLTA: NINGUNA ESCOLTA LISTA (RIESGO " + FleetSystem.Percent(Risk) + ")"
+                            : "ESCOLTA INCOMPLETA: " + (have + picked.Count) + " DE " + state.EscortsPerConvoy + " (RIESGO " + FleetSystem.Percent(Risk) + ")";
+                    }
+                }
+            }
+
             for (int i = 0; i < loads.Count; i++) stock.Remove(loads[i].Item, loads[i].Amount);
             var serials = new int[units.Count];
             for (int i = 0; i < units.Count; i++) serials[i] = units[i].Serial;
@@ -210,7 +273,7 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < units.Count; i++)
             {
                 fleet.TryAssign(units[i], convoy.Label);
-                convoy.UnitLoadKg[i] = plan.LoadKg[i];
+                convoy.UnitLoadKg[i] = i < plan.LoadKg.Length ? plan.LoadKg[i] : 0;
             }
 
             convoy.Cargo.AddRange(loads);
@@ -229,7 +292,8 @@ namespace Retaguardia.Logistics.Convoys
             context.Counters.Increment(LogisticsCounters.ConvoysDispatched);
             context.Log.Routine(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " EN FORMACIÓN PARA " + sector.Name + " (" + sector.Callsign + "): "
                 + ConvoySystem.UnitsText(fleet, convoy) + " · " + ConvoySystem.CargoText(state.Catalog, convoy) + " · SALIDA EN " + FleetSystem.Hours(convoy.PhaseMinutes)
-                + " POR " + route.Path + ", " + route.DistanceKm.ToString("0", CultureInfo.InvariantCulture) + " KM");
+                + " POR " + route.Path + ", " + route.DistanceKm.ToString("0", CultureInfo.InvariantCulture) + " KM" + ConvoySystem.EscortText(fleet, convoy));
+            if (escortNote != null) context.Log.Priority(LogChannel.Logistics, ConvoyState.Callsign, convoy.Label + " A " + sector.Callsign + ": " + escortNote);
             return ConvoyOrderResult.Done;
         }
     }
@@ -270,6 +334,9 @@ namespace Retaguardia.Logistics.Convoys
         public ConvoyOrderResult Result { get; private set; }
 
         public int Number { get; private set; }
+
+        /// <summary>Escoltas añadidas por la política automática (0.0.31).</summary>
+        public int AddedEscorts { get; private set; }
 
         public void Execute(SimulationContext context, in TickContext tick)
         {
@@ -331,10 +398,11 @@ namespace Retaguardia.Logistics.Convoys
 
             var lines = new (string, double)[cargo.Count];
             for (int i = 0; i < cargo.Count; i++) lines[i] = (economy.Catalog.KeyOf(cargo[i].Item), cargo[i].Amount);
-            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines);
+            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines, true);
             dispatch.Execute(context, tick);
             Result = dispatch.Result;
             Number = dispatch.Number;
+            AddedEscorts = dispatch.AddedEscorts;
         }
 
         private static bool AnyReady(FleetState fleet, CargoRestriction cargo)
@@ -490,6 +558,9 @@ namespace Retaguardia.Logistics.Convoys
 
         public string Detail { get; private set; } = string.Empty;
 
+        /// <summary>Escoltas añadidas por la política automática (0.0.31).</summary>
+        public int AddedEscorts { get; private set; }
+
         public void Execute(SimulationContext context, in TickContext tick)
         {
             ConvoyState state;
@@ -541,11 +612,57 @@ namespace Retaguardia.Logistics.Convoys
             for (int i = 0; i < units.Count; i++) serials[i] = units[i].Serial;
             var lines = new (string, double)[state.Manifest.Count];
             for (int i = 0; i < lines.Length; i++) lines[i] = (economy.Catalog.KeyOf(state.Manifest[i].Item), state.Manifest[i].Amount);
-            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines);
+            var dispatch = new DispatchConvoyCommand(SectorId, serials, lines, true);
             dispatch.Execute(context, tick);
             Result = dispatch.Result;
             Number = dispatch.Number;
+            AddedEscorts = dispatch.AddedEscorts;
             Detail = dispatch.Detail;
+        }
+    }
+
+    /// <summary>
+    /// Fija la política de escolta automática del centro de convoyes (0.0.31): nunca, con riesgo
+    /// alto (ida y vuelta ≥ <see cref="ConvoyHazards.HighRisk"/>) o siempre, y las escoltas que
+    /// asigna a cada convoy (1–<see cref="ConvoyState.MaxEscorts"/>).
+    /// </summary>
+    public sealed class SetEscortPolicyCommand : ISimCommand
+    {
+        public SetEscortPolicyCommand(EscortPolicy policy, int escorts)
+        {
+            Policy = policy;
+            Escorts = escorts;
+        }
+
+        public EscortPolicy Policy { get; }
+
+        public int Escorts { get; }
+
+        public string Name => "POLÍTICA DE ESCOLTA";
+
+        public ConvoyOrderResult Result { get; private set; }
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            ConvoyState state;
+            if (!context.Services.TryGet(out state) || Policy < EscortPolicy.Never || Policy > EscortPolicy.Always)
+            {
+                Result = ConvoyOrderResult.Invalid;
+                return;
+            }
+
+            int escorts = Math.Max(1, Math.Min(ConvoyState.MaxEscorts, Escorts));
+            if (Policy == state.EscortPolicy && escorts == state.EscortsPerConvoy)
+            {
+                Result = ConvoyOrderResult.NoChange;
+                return;
+            }
+
+            state.EscortPolicy = Policy;
+            state.EscortsPerConvoy = escorts;
+            state.Touch();
+            context.Log.Routine(LogChannel.Logistics, ConvoyState.Callsign, "POLÍTICA DE ESCOLTA: " + ConvoySystem.PolicyText(Policy, escorts));
+            Result = ConvoyOrderResult.Done;
         }
     }
 }

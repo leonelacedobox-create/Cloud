@@ -41,8 +41,8 @@ namespace Retaguardia.Headless
                     v.Unlock.Length == 0 ? "SIN AUTORIZACIÓN PROPIA" : "AUTORIZACIÓN " + v.Unlock, v.Issue > 0 ? " · DOTACIÓN INICIAL " + v.Issue : string.Empty));
             }
 
-            report.Check("FLOTA: 5 tipos con código único, dotación inicial de 3 unidades y autorización por tipo",
-                catalog.Vehicles.Count == 5 && catalog.Vehicles.Select(v => v.Code).Distinct().Count() == 5 && catalog.Vehicles.Sum(v => v.Issue) == 3
+            report.Check("FLOTA: 6 tipos con código único, dotación inicial de 3 unidades y autorización por tipo",
+                catalog.Vehicles.Count == 6 && catalog.Vehicles.Select(v => v.Code).Distinct().Count() == 6 && catalog.Vehicles.Sum(v => v.Issue) == 3
                 && catalog.Vehicles.All(v => v.AvailableAtStart == (v.Unlock.Length == 0)));
 
             GameManager game = Program.CreateGame(seed);

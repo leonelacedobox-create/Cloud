@@ -1,5 +1,45 @@
 # Registro de cambios
 
+## 0.0.31: Escoltas armadas para convoyes
+
+- **Vehículo de escolta (ESC)** nuevo en el parque móvil: todoterreno armado sin carga, 80 km/h,
+  blindaje 25 %, potencia de fuego 1.0 y dotación de 8 cajas de 7.62 mm.
+  - Alta de 10 h con la autorización SECCIONES DE ESCOLTA, que llega tras 3 emboscadas sufridas.
+  - El camión blindado (BLD) lleva también armamento: potencia 0.6 y 4 cajas.
+- **Dotación de munición real**:
+  - En el parque, cada escolta carga 2 cajas por minuto de las existencias de Base Central.
+  - Aviso PRIORITARIO si faltan cajas, y parte de reanudación cuando vuelven.
+  - Un vehículo de escolta no sale con menos de la mitad de su dotación.
+- **Combate de escolta**:
+  - La potencia de fuego del convoy disuade hasta un 30 % de los contactos.
+  - Cada emboscada tiene una intensidad según la amenaza del sector y la actividad del tramo.
+  - **Rechazada** si la potencia la iguala: sin pérdida de carga, la mitad de detención y de
+    daños, sin vehículos calcinados en la vía.
+  - **Contenida** si no la iguala: pérdida, daños y corte de vía solo en la parte no detenida.
+  - Cada combate gasta cajas de la dotación según la intensidad. La escolta que se queda sin
+    munición lo comunica y deja de escoltar hasta remunicionar.
+- **Política de escolta automática** del centro de convoyes, guardada con la partida:
+  - NUNCA, CON RIESGO ALTO (ida y vuelta ≥ 25 %, por defecto) o SIEMPRE, con 1 a 3 escoltas por
+    convoy.
+  - Las órdenes PALÉS, CISTERNA y MANIFIESTO agregan las escoltas listas, de más a menos
+    potencia.
+  - Aviso si el convoy sale sin escolta o con escolta incompleta.
+- **Guardado**: dotación por unidad, política, combates rechazados y contenidos, y cajas
+  gastadas (por convoy y por artículo) se guardan con la partida. La gemela cargada es idéntica.
+- **Contadores nuevos**: cajas cargadas, cajas gastadas, ataques rechazados y contenidos.
+- **Modificador nuevo**: «POTENCIA DE FUEGO DE ESCOLTA».
+- **Interfaz**:
+  - CENTRO DE CONVOYES: escoltas listas con dotación y potencia; línea POLÍTICA DE ESCOLTA con
+    NUNCA / RIESGO ALTO / SIEMPRE y −1/+1 ESCOLTA.
+  - Cada puesto indica si su próximo convoy sale con escolta (en verde) o si falta escolta.
+  - Por convoy: escoltas con sus cajas. Balance de campaña de combates de escolta y munición
+    gastada.
+  - PARQUE MÓVIL: línea de dotación con barra (roja por debajo de la mitad) y situación
+    REMUNICIONANDO.
+- **Verificado en flujo real**: con la misma semilla, la columna escoltada pierde unos 10 kg de
+  carga por convoy frente a 44 kg de la columna sin escolta, y sufre un 37 % menos de
+  emboscadas por kilómetro.
+
 ## 0.0.30: Riesgo en ruta
 
 - **Emboscadas de infectados** en cada tramo según su riesgo de catálogo, la fase del día, la

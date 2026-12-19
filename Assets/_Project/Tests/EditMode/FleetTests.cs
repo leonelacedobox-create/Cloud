@@ -97,7 +97,7 @@ namespace Retaguardia.Tests
         [Test]
         public void CatalogDefinesFleetTypesWithCodesIssueAndAuthorizations()
         {
-            CollectionAssert.AreEqual(new[] { "LIG", "TTE", "BLD", "CIS", "HEL" }, _catalog.Vehicles.Select(v => v.Code).ToArray());
+            CollectionAssert.AreEqual(new[] { "LIG", "TTE", "ESC", "BLD", "CIS", "HEL" }, _catalog.Vehicles.Select(v => v.Code).ToArray());
             Assert.AreEqual(2, Type("veh.pickup").Issue);
             Assert.AreEqual(1, Type("veh.truck6x6").Issue);
             Assert.AreEqual(3, _catalog.Vehicles.Sum(v => v.Issue));
@@ -209,7 +209,7 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.IsTrue(model.Visible);
             Assert.AreEqual(3, model.Units.Count);
-            Assert.AreEqual(5, model.Types.Count);
+            Assert.AreEqual(6, model.Types.Count);
             StringAssert.StartsWith("PARQUE MÓVIL: 3/6 PLAZAS · 1 NAVE DE PREPARACIÓN · SURTIDOR 20 L/MIN", model.StatusText);
             StringAssert.Contains("ALTO MANDO", model.FuelText);
             Assert.AreEqual("LISTO", model.Units[0].StatusText);

@@ -92,6 +92,62 @@
       "issue": 1
     },
     {
+      "id": "veh.escort",
+      "name": "VEHÍCULO DE ESCOLTA",
+      "code": "ESC",
+      "role": "Escort",
+      "payloadKg": 0,
+      "slots": 0,
+      "speedKmh": 80,
+      "fuelPer100Km": 22,
+      "tankLiters": 120,
+      "armor": 0.25,
+      "crew": 4,
+      "wearPer100Km": 0.013,
+      "cargo": "None",
+      "escort": {
+        "firepower": 1.0,
+        "ammo": "box.762",
+        "loadout": 8,
+        "boxesPerContact": 2
+      },
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 700
+        },
+        {
+          "item": "res.brass",
+          "amount": 60
+        },
+        {
+          "item": "res.parts",
+          "amount": 30
+        }
+      ],
+      "buildHours": 10,
+      "order": 25,
+      "description": "Todoterreno con ametralladora y blindaje ligero. No lleva carga: escolta a los convoyes de riesgo y gasta cajas de 7.62 mm en cada contacto.",
+      "serviceKm": 1000,
+      "serviceCost": [
+        {
+          "item": "res.parts",
+          "amount": 1
+        },
+        {
+          "item": "cmp.bearing",
+          "amount": 2
+        },
+        {
+          "item": "cmp.filter",
+          "amount": 1
+        }
+      ],
+      "availableAtStart": false,
+      "issue": 0,
+      "unlock": "unl.fleet.escort"
+    },
+    {
       "id": "veh.armored",
       "name": "CAMIÓN BLINDADO",
       "code": "BLD",
@@ -105,6 +161,12 @@
       "crew": 3,
       "wearPer100Km": 0.014,
       "cargo": "General",
+      "escort": {
+        "firepower": 0.6,
+        "ammo": "box.762",
+        "loadout": 4,
+        "boxesPerContact": 1
+      },
       "cost": [
         {
           "item": "res.scrap",
