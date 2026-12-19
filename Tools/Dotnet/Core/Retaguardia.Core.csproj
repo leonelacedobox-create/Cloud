@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Espejo de Assets/_Project/Scripts/Core/Retaguardia.Core.asmdef (sin referencias a motor). -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Retaguardia.Core</AssemblyName>
+    <RootNamespace>Retaguardia.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProjectScripts)Core/**/*.cs" />
+  </ItemGroup>
+</Project>

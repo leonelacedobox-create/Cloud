@@ -1,0 +1,17 @@
+{
+    "name": "Retaguardia.Composition",
+    "rootNamespace": "Retaguardia.Composition",
+    "references": [
+        "Retaguardia.Core",
+        "Retaguardia.Simulation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

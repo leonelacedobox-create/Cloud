@@ -1,0 +1,46 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Core", "Core\Retaguardia.Core.csproj", "{76D97835-4ECD-4ECD-82A0-518700F3C193}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Simulation", "Simulation\Retaguardia.Simulation.csproj", "{30122907-B2BE-4B04-A0E1-6E8ADC95FCA0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Composition", "Composition\Retaguardia.Composition.csproj", "{8865DFAB-112A-4F31-9AAF-C2C7C2F1861C}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Headless", "Headless\Retaguardia.Headless.csproj", "{037EE1CF-F4DF-47A0-A5E9-3410D43E8407}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Tests", "Tests\Retaguardia.Tests.csproj", "{99CFF667-DF8D-4BA9-BA7C-88E47963612C}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{76D97835-4ECD-4ECD-82A0-518700F3C193}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{76D97835-4ECD-4ECD-82A0-518700F3C193}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{76D97835-4ECD-4ECD-82A0-518700F3C193}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{76D97835-4ECD-4ECD-82A0-518700F3C193}.Release|Any CPU.Build.0 = Release|Any CPU
+		{30122907-B2BE-4B04-A0E1-6E8ADC95FCA0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{30122907-B2BE-4B04-A0E1-6E8ADC95FCA0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{30122907-B2BE-4B04-A0E1-6E8ADC95FCA0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{30122907-B2BE-4B04-A0E1-6E8ADC95FCA0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8865DFAB-112A-4F31-9AAF-C2C7C2F1861C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8865DFAB-112A-4F31-9AAF-C2C7C2F1861C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8865DFAB-112A-4F31-9AAF-C2C7C2F1861C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8865DFAB-112A-4F31-9AAF-C2C7C2F1861C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{037EE1CF-F4DF-47A0-A5E9-3410D43E8407}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{037EE1CF-F4DF-47A0-A5E9-3410D43E8407}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{037EE1CF-F4DF-47A0-A5E9-3410D43E8407}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{037EE1CF-F4DF-47A0-A5E9-3410D43E8407}.Release|Any CPU.Build.0 = Release|Any CPU
+		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

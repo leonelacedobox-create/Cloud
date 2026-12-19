@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Espejo de Assets/_Project/Scripts/Bootstrap/Composition/Retaguardia.Composition.asmdef. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Retaguardia.Composition</AssemblyName>
+    <RootNamespace>Retaguardia.Composition</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProjectScripts)Bootstrap/Composition/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Retaguardia.Core.csproj" />
+    <ProjectReference Include="../Simulation/Retaguardia.Simulation.csproj" />
+  </ItemGroup>
+</Project>

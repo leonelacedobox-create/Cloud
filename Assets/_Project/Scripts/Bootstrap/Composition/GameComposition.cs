@@ -1,0 +1,48 @@
+using System.Collections.Generic;
+using Retaguardia.Core;
+using Retaguardia.Simulation;
+
+namespace Retaguardia.Composition
+{
+    /// <summary>
+    /// Raíz de composición en C# puro: única pieza que conoce todos los módulos de juego.
+    /// La comparten el host de Unity, la consola sin cabeza y las pruebas, de modo que
+    /// los tres ejecutan exactamente el mismo juego.
+    /// </summary>
+    public static class GameComposition
+    {
+        /// <summary>Módulos de la partida estándar, en orden de instalación.</summary>
+        public static IReadOnlyList<IGameModule> CreateDefaultModules()
+        {
+            return new IGameModule[]
+            {
+                new SimulationModule(),
+            };
+        }
+
+        /// <summary>
+        /// Crea un núcleo con los módulos estándar y, opcionalmente, módulos adicionales
+        /// (diagnóstico, pruebas). No lo arranca: el host añade sus destinos de radio y
+        /// después llama a <see cref="GameManager.Start"/>.
+        /// </summary>
+        public static GameManager CreateGame(GameConfig config = null, IEnumerable<IGameModule> extraModules = null)
+        {
+            var game = new GameManager(config ?? new GameConfig());
+            IReadOnlyList<IGameModule> modules = CreateDefaultModules();
+            for (int i = 0; i < modules.Count; i++)
+            {
+                game.Install(modules[i]);
+            }
+
+            if (extraModules != null)
+            {
+                foreach (IGameModule module in extraModules)
+                {
+                    game.Install(module);
+                }
+            }
+
+            return game;
+        }
+    }
+}

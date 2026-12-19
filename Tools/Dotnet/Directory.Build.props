@@ -1,0 +1,19 @@
+<Project>
+  <!--
+    Compilación fuera de Unity del código C# puro de Assets/_Project.
+    Cada .csproj refleja un .asmdef: mismas fuentes, mismas dependencias.
+    LangVersion 9.0 = versión de C# soportada por Unity 6; si algo compila aquí
+    con estas restricciones, compila en Unity.
+  -->
+  <PropertyGroup>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <ProjectScripts>$(MSBuildThisFileDirectory)../../Assets/_Project/Scripts/</ProjectScripts>
+    <ProjectTests>$(MSBuildThisFileDirectory)../../Assets/_Project/Tests/</ProjectTests>
+  </PropertyGroup>
+</Project>

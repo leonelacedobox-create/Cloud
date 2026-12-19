@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Ejecuta fuera de Unity las mismas pruebas EditMode de Assets/_Project/Tests/EditMode.
+    NUnit 3.x: misma API que el Test Framework de Unity.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>Retaguardia.Tests.EditMode</AssemblyName>
+    <RootNamespace>Retaguardia.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProjectTests)EditMode/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Retaguardia.Core.csproj" />
+    <ProjectReference Include="../Simulation/Retaguardia.Simulation.csproj" />
+    <ProjectReference Include="../Composition/Retaguardia.Composition.csproj" />
+  </ItemGroup>
+</Project>

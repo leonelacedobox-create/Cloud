@@ -1,0 +1,372 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Timing;
+
+namespace Retaguardia.Core.Logging
+{
+    /// <summary>
+    /// Registro militar de eventos: memoria circular de partes de radio con sello de
+    /// ciclo y hora de campaña, consolidación de repeticiones, filtrado por red y
+    /// precedencia, estadísticas y difusión a destinos (<see cref="ILogSink"/>).
+    ///
+    /// Normas de redacción aplicadas automáticamente: una sola línea, mayúsculas, sin
+    /// signos de exclamación y con punto final. La memoria es acotada (no crece en
+    /// sesiones largas); los partes más antiguos se descartan al llenarse.
+    ///
+    /// No es seguro para hilos: se usa siempre desde el hilo principal.
+    /// </summary>
+    public sealed class MilitaryLog
+    {
+        public const int MinCapacity = 16;
+        public const int MaxCapacity = 1000000;
+
+        private readonly LogEntry[] _buffer;
+        private readonly List<ILogSink> _sinks = new List<ILogSink>();
+        private readonly Queue<LogEntry> _pendingDispatch = new Queue<LogEntry>();
+        private readonly long[] _postedByPrecedence = new long[LogLabels.PrecedenceCount];
+        private readonly long[] _postedByChannel = new long[LogLabels.ChannelCount];
+        private readonly StringBuilder _normalizeBuilder = new StringBuilder(128);
+        private ISimulationClock _clock;
+        private int _head;
+        private int _count;
+        private long _nextSequence = 1;
+        private bool _dispatching;
+
+        public MilitaryLog(int capacity, long coalesceWindowTicks)
+        {
+            Guard.InRange(capacity, MinCapacity, MaxCapacity, nameof(capacity));
+            Guard.NonNegative(coalesceWindowTicks, nameof(coalesceWindowTicks));
+            _buffer = new LogEntry[capacity];
+            CoalesceWindowTicks = coalesceWindowTicks;
+        }
+
+        /// <summary>Partes retenidos actualmente (como máximo <see cref="Capacity"/>).</summary>
+        public int Count => _count;
+
+        public int Capacity => _buffer.Length;
+
+        /// <summary>
+        /// Ventana en ciclos para consolidar un parte idéntico al último registrado.
+        /// 0 desactiva la consolidación.
+        /// </summary>
+        public long CoalesceWindowTicks { get; }
+
+        /// <summary>Emisiones aceptadas en total (incluidas las consolidadas).</summary>
+        public long TotalPosted { get; private set; }
+
+        /// <summary>Emisiones absorbidas por consolidación.</summary>
+        public long TotalCoalesced { get; private set; }
+
+        /// <summary>Partes expulsados de la memoria circular por falta de capacidad.</summary>
+        public long TotalEvicted { get; private set; }
+
+        /// <summary>Excepciones lanzadas por destinos (ignoradas para no detener la simulación).</summary>
+        public long SinkFailures { get; private set; }
+
+        public Exception LastSinkException { get; private set; }
+
+        /// <summary>Último parte registrado (o un valor no válido si el registro está vacío).</summary>
+        public LogEntry Latest => _count == 0 ? default : _buffer[PhysicalIndex(_count - 1)];
+
+        /// <summary>Parte por posición lógica: 0 es el más antiguo retenido.</summary>
+        public LogEntry this[int index]
+        {
+            get
+            {
+                if (index < 0 || index >= _count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(index));
+                }
+
+                return _buffer[PhysicalIndex(index)];
+            }
+        }
+
+        /// <summary>Asocia el reloj que sella los partes. Sin reloj, se sella con ciclo 0 y D+0 00:00.</summary>
+        public void AttachClock(ISimulationClock clock)
+        {
+            _clock = clock;
+        }
+
+        public void AddSink(ILogSink sink)
+        {
+            Guard.NotNull(sink, nameof(sink));
+            if (!_sinks.Contains(sink))
+            {
+                _sinks.Add(sink);
+            }
+        }
+
+        public bool RemoveSink(ILogSink sink)
+        {
+            return _sinks.Remove(sink);
+        }
+
+        public int SinkCount => _sinks.Count;
+
+        public LogEntry Post(LogChannel channel, Precedence precedence, string origin, string message)
+        {
+            if (!channel.IsDefined())
+            {
+                throw new ArgumentOutOfRangeException(nameof(channel), channel, "Red no definida.");
+            }
+
+            if (!precedence.IsDefined())
+            {
+                throw new ArgumentOutOfRangeException(nameof(precedence), precedence, "Precedencia no definida.");
+            }
+
+            string normalizedMessage = NormalizeMessage(message);
+            string normalizedOrigin = NormalizeOrigin(origin);
+            long tick = _clock != null ? _clock.CurrentTick : 0;
+            CampaignTime time = _clock != null ? _clock.CurrentTime : default;
+
+            TotalPosted++;
+            _postedByPrecedence[(int)precedence]++;
+            _postedByChannel[(int)channel]++;
+
+            LogEntry entry;
+            if (TryCoalesce(channel, precedence, normalizedOrigin, normalizedMessage, tick, time, out entry))
+            {
+                TotalCoalesced++;
+            }
+            else
+            {
+                entry = new LogEntry(_nextSequence++, tick, time, channel, precedence, normalizedOrigin, normalizedMessage, 1);
+                Append(entry);
+            }
+
+            Dispatch(entry);
+            return entry;
+        }
+
+        public LogEntry Routine(LogChannel channel, string origin, string message)
+        {
+            return Post(channel, Precedence.Routine, origin, message);
+        }
+
+        public LogEntry Priority(LogChannel channel, string origin, string message)
+        {
+            return Post(channel, Precedence.Priority, origin, message);
+        }
+
+        public LogEntry Immediate(LogChannel channel, string origin, string message)
+        {
+            return Post(channel, Precedence.Immediate, origin, message);
+        }
+
+        public LogEntry Flash(LogChannel channel, string origin, string message)
+        {
+            return Post(channel, Precedence.Flash, origin, message);
+        }
+
+        /// <summary>
+        /// Copia en <paramref name="results"/> los partes que cumplen el filtro, del más
+        /// reciente al más antiguo, hasta <paramref name="maxResults"/>. Devuelve cuántos copió.
+        /// </summary>
+        public int Query(in LogFilter filter, List<LogEntry> results, int maxResults = int.MaxValue)
+        {
+            Guard.NotNull(results, nameof(results));
+            int added = 0;
+            for (int i = _count - 1; i >= 0 && added < maxResults; i--)
+            {
+                LogEntry entry = _buffer[PhysicalIndex(i)];
+                if (filter.Matches(entry))
+                {
+                    results.Add(entry);
+                    added++;
+                }
+            }
+
+            return added;
+        }
+
+        /// <summary>Número de partes retenidos que cumplen el filtro.</summary>
+        public int CountMatching(in LogFilter filter)
+        {
+            int matches = 0;
+            for (int i = 0; i < _count; i++)
+            {
+                if (filter.Matches(_buffer[PhysicalIndex(i)]))
+                {
+                    matches++;
+                }
+            }
+
+            return matches;
+        }
+
+        /// <summary>Emisiones totales con la precedencia indicada (no se ve afectado por la memoria circular).</summary>
+        public long PostedWith(Precedence precedence)
+        {
+            return _postedByPrecedence[(int)precedence];
+        }
+
+        /// <summary>Emisiones totales por la red indicada.</summary>
+        public long PostedOn(LogChannel channel)
+        {
+            return _postedByChannel[(int)channel];
+        }
+
+        /// <summary>Vacía la memoria de partes. Las estadísticas acumuladas se conservan.</summary>
+        public void Clear()
+        {
+            Array.Clear(_buffer, 0, _buffer.Length);
+            _head = 0;
+            _count = 0;
+        }
+
+        private bool TryCoalesce(LogChannel channel, Precedence precedence, string origin, string message,
+            long tick, CampaignTime time, out LogEntry entry)
+        {
+            entry = default;
+            if (CoalesceWindowTicks <= 0 || _count == 0)
+            {
+                return false;
+            }
+
+            int lastIndex = PhysicalIndex(_count - 1);
+            LogEntry last = _buffer[lastIndex];
+            if (last.Channel != channel
+                || last.Precedence != precedence
+                || tick - last.Tick > CoalesceWindowTicks
+                || !string.Equals(last.Message, message, StringComparison.Ordinal)
+                || !string.Equals(last.Origin, origin, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            entry = last.WithRepeat(last.Repeat + 1, tick, time);
+            _buffer[lastIndex] = entry;
+            return true;
+        }
+
+        private void Append(in LogEntry entry)
+        {
+            _buffer[_head] = entry;
+            _head = (_head + 1) % _buffer.Length;
+            if (_count < _buffer.Length)
+            {
+                _count++;
+            }
+            else
+            {
+                TotalEvicted++;
+            }
+        }
+
+        private void Dispatch(in LogEntry entry)
+        {
+            if (_sinks.Count == 0)
+            {
+                return;
+            }
+
+            // Un destino que emite partes mientras se le notifica no provoca recursión:
+            // la emisión anidada se encola y se difunde al terminar la actual.
+            _pendingDispatch.Enqueue(entry);
+            if (_dispatching)
+            {
+                return;
+            }
+
+            _dispatching = true;
+            try
+            {
+                while (_pendingDispatch.Count > 0)
+                {
+                    LogEntry next = _pendingDispatch.Dequeue();
+                    for (int i = 0; i < _sinks.Count; i++)
+                    {
+                        try
+                        {
+                            _sinks[i].Write(next);
+                        }
+                        catch (Exception ex)
+                        {
+                            SinkFailures++;
+                            LastSinkException = ex;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                _dispatching = false;
+            }
+        }
+
+        private int PhysicalIndex(int logicalIndex)
+        {
+            int start = _count < _buffer.Length ? 0 : _head;
+            return (start + logicalIndex) % _buffer.Length;
+        }
+
+        private string NormalizeMessage(string message)
+        {
+            if (string.IsNullOrWhiteSpace(message))
+            {
+                throw new ArgumentException("Un parte de radio no puede estar vacío.", nameof(message));
+            }
+
+            string text = Collapse(message, stripExclamations: true).ToUpperInvariant();
+            if (text.Length == 0)
+            {
+                throw new ArgumentException("Un parte de radio no puede estar vacío.", nameof(message));
+            }
+
+            char last = text[text.Length - 1];
+            if (last != '.' && last != '?' && last != ':')
+            {
+                text += ".";
+            }
+
+            return text;
+        }
+
+        private string NormalizeOrigin(string origin)
+        {
+            if (string.IsNullOrWhiteSpace(origin))
+            {
+                return Callsigns.Command;
+            }
+
+            string text = Collapse(origin, stripExclamations: true).ToUpperInvariant();
+            return text.Length == 0 ? Callsigns.Command : text;
+        }
+
+        /// <summary>Una sola línea: espacios y saltos colapsados; sin '!' ni '¡' si se indica.</summary>
+        private string Collapse(string text, bool stripExclamations)
+        {
+            StringBuilder sb = _normalizeBuilder;
+            sb.Clear();
+            bool pendingSpace = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (stripExclamations && (c == '!' || c == '¡'))
+                {
+                    continue;
+                }
+
+                if (char.IsWhiteSpace(c) || char.IsControl(c))
+                {
+                    pendingSpace = sb.Length > 0;
+                    continue;
+                }
+
+                if (pendingSpace)
+                {
+                    sb.Append(' ');
+                    pendingSpace = false;
+                }
+
+                sb.Append(c);
+            }
+
+            return sb.ToString();
+        }
+    }
+}

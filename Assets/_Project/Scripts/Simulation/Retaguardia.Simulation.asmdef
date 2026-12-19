@@ -1,0 +1,16 @@
+{
+    "name": "Retaguardia.Simulation",
+    "rootNamespace": "Retaguardia.Simulation",
+    "references": [
+        "Retaguardia.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

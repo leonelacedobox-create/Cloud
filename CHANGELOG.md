@@ -1,0 +1,31 @@
+# Registro de cambios
+
+## 0.0.1: Arquitectura base y motor de simulación
+
+**Estado: completada.** Fase 1, versión 1 de 10.
+
+### Sistemas operativos
+- **Estructura del proyecto Unity** en `Assets/_Project/Scripts`: `Core`, `Simulation`,
+  `Logistics`, `Combat`, `Data`, `UI`, `Audio`, `SaveSystem`, `Bootstrap`. Los módulos aún
+  no implementados tienen su contrato de arquitectura documentado (README).
+- **Ensamblados** con límites de dependencia explícitos (`.asmdef`); la simulación no
+  referencia el motor.
+- **GameManager** (C# puro): ciclo de vida Created/Running/Faulted/Shutdown, instalación de
+  módulos, cola de órdenes, huella de estado, contención de fallas con parte FLASH.
+- **TickEngine determinista**: paso fijo de 10 ciclos/s; cadencias pausa, x1, x2, x4;
+  recorte de cuadros anómalos; presupuesto de ciclos por cuadro; avance directo `Step(n)`.
+- **Calendario de campaña**: hora de campaña derivada del ciclo (1 s = 1 min), fases
+  amanecer/día/crepúsculo/noche, cómputo de jornadas y noches resistidas.
+- **Registro militar de radio**: redes, precedencias OTAN, sello temporal, normalización
+  de redacción, consolidación de repeticiones, filtrado, estadísticas y destinos
+  (consola de Unity, transcripción en disco, consola sin cabeza).
+- **Determinismo**: xoshiro256** con flujos por subsistema, huella FNV-1a del estado.
+- **Planificador de subsistemas**: fases ordenadas, orden estable, perfilado por subsistema.
+- **Host de Unity**: autoarranque en cualquier escena, cadencia editable en el Inspector,
+  telemetría en vivo, configuración por ScriptableObject.
+
+### Verificación
+- 95 pruebas NUnit (compartidas con el Test Runner de Unity) en verde.
+- Simulación sin cabeza: 12/12 verificaciones conformes (cadencias exactas, pausa,
+  recorte, 48 h y 72 h de campaña, determinismo tiempo real vs. avance directo).
+- Capa de Unity compilada contra los ensamblados de referencia de UnityEngine.
