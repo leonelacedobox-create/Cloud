@@ -1,0 +1,514 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Core;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Industry.Diagnostics;
+using Retaguardia.Industry.Lines;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Tramo de la barra de capacidad de una línea: trabajo útil o un freno.</summary>
+    public sealed class BrakeSegment
+    {
+        public LineBrake Brake { get; internal set; }
+
+        /// <summary>Fracción de la capacidad (0–1); 0 oculta el tramo.</summary>
+        public double Share { get; internal set; }
+
+        /// <summary>Familia para el color: "work", "material", "storage", "power", "maint", "idle", "transient".</summary>
+        public string Kind { get; internal set; } = "work";
+
+        /// <summary>"TRABAJO 62%", "LATÓN 31%".</summary>
+        public string Label { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Ficha de diagnóstico de una línea tal como la muestra el panel.</summary>
+    public sealed class LineDiagnosisRow
+    {
+        public const int Segments = 5;
+
+        private readonly BrakeSegment[] _segments = new BrakeSegment[Segments];
+        internal readonly double[] Signature = new double[16];
+        internal bool Signed;
+
+        public LineDiagnosisRow()
+        {
+            for (int i = 0; i < Segments; i++) _segments[i] = new BrakeSegment();
+        }
+
+        public string Key { get; internal set; }
+
+        public string Callsign { get; internal set; }
+
+        /// <summary>"CARTUCHOS 9MM".</summary>
+        public string RecipeText { get; internal set; } = string.Empty;
+
+        /// <summary>Utilización de la última hora (0–1).</summary>
+        public double Working { get; internal set; }
+
+        /// <summary>"UTILIZACIÓN 62%".</summary>
+        public string UtilizationText { get; internal set; } = string.Empty;
+
+        /// <summary>Tramos de la barra: trabajo y los frenos mayores.</summary>
+        public IReadOnlyList<BrakeSegment> SegmentList => _segments;
+
+        internal BrakeSegment Segment(int i) => _segments[i];
+
+        /// <summary>"FALTA LATÓN 31%" o "SIN FRENO · A PLENA CARGA".</summary>
+        public string BrakeText { get; internal set; } = string.Empty;
+
+        /// <summary>Nombre del artículo que frena (para resaltarlo); vacío si el freno no es un artículo.</summary>
+        public string BrakeItemName { get; internal set; } = string.Empty;
+
+        public LineBrake Brake { get; internal set; }
+
+        /// <summary>"CAUSA RAÍZ: FUN-1 A PLENA CARGA: NO CUBRE LATÓN (FALTAN 120/H)".</summary>
+        public string RootText { get; internal set; } = string.Empty;
+
+        /// <summary>"RECOMENDACIÓN: AMPLIAR FUN-1 EN 2 MÁQUINAS".</summary>
+        public string RemedyText { get; internal set; } = string.Empty;
+
+        /// <summary>La recomendación tiene orden directa.</summary>
+        public bool CanApply { get; internal set; }
+
+        public DiagnosisSeverity Severity { get; internal set; }
+
+        /// <summary>Es el cuello de botella de otras líneas.</summary>
+        public bool Constraint { get; internal set; }
+
+        /// <summary>"CUELLO DE BOTELLA DE 3 LÍNEAS" o vacío.</summary>
+        public string ConstraintText { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Recurso de la clasificación de cuellos de botella.</summary>
+    public sealed class ResourceRow
+    {
+        internal readonly double[] Signature = new double[12];
+        internal bool Signed;
+
+        public int Key { get; internal set; }
+
+        /// <summary>"LATÓN", "ENERGÍA", "HUECO PARA 9MM".</summary>
+        public string Name { get; internal set; } = string.Empty;
+
+        /// <summary>"FRENA 3 LÍNEAS: PRN-1, PRN-2, EMP-1".</summary>
+        public string LinesText { get; internal set; } = string.Empty;
+
+        /// <summary>"1.4 LÍNEAS EQUIVALENTES PERDIDAS".</summary>
+        public string LostText { get; internal set; } = string.Empty;
+
+        public double Lost { get; internal set; }
+
+        /// <summary>"FABRICACIÓN 340/H · CONSUMO 460/H · FALTAN 120/H"; vacío si no es un material.</summary>
+        public string BalanceText { get; internal set; } = string.Empty;
+
+        public string RootText { get; internal set; } = string.Empty;
+
+        public string RemedyText { get; internal set; } = string.Empty;
+
+        /// <summary>Línea cuya recomendación vale para el recurso (la más frenada).</summary>
+        public string LineKey { get; internal set; }
+
+        public bool CanApply { get; internal set; }
+
+        public DiagnosisSeverity Severity { get; internal set; }
+
+        /// <summary>Es el cuello de botella principal.</summary>
+        public bool Primary { get; internal set; }
+    }
+
+    /// <summary>
+    /// DIAGNÓSTICO DE PRODUCCIÓN (0.0.24) en la pestaña INDUSTRIA: utilización de la última
+    /// hora, cuello de botella principal con su causa raíz y recomendación ejecutable,
+    /// clasificación de recursos que frenan líneas con su balance de fabricación y consumo, y
+    /// ficha de cada línea con la barra de capacidad y el recurso que la frena resaltado.
+    /// Los textos de cada fila solo se recomponen cuando cambia lo que muestran.
+    /// </summary>
+    public sealed class DiagnosticsModel
+    {
+        /// <summary>Recursos que se listan en la clasificación.</summary>
+        public const int MaxResources = 6;
+
+        private readonly List<LineDiagnosisRow> _rows = new List<LineDiagnosisRow>();
+        private readonly List<ResourceRow> _resources = new List<ResourceRow>();
+        private readonly double[] _signature = new double[20];
+        private double[] _target;
+        private int _slot;
+        private bool _signed;
+        private bool _changed;
+
+        public bool Visible { get; private set; }
+
+        /// <summary>"DIAGNÓSTICO DE LA ÚLTIMA HORA: 9 LÍNEAS · UTILIZACIÓN MEDIA 78% · 3 FRENADAS · 2 RECURSOS CRÍTICOS".</summary>
+        public string SummaryText { get; private set; } = string.Empty;
+
+        /// <summary>Cuello de botella principal con causa y recomendación, o "SIN CUELLOS DE BOTELLA…".</summary>
+        public string PrimaryText { get; private set; } = string.Empty;
+
+        public bool PrimaryAlert { get; private set; }
+
+        /// <summary>Línea cuya recomendación resuelve el principal (null sin principal).</summary>
+        public string PrimaryLineKey { get; private set; }
+
+        public bool PrimaryCanApply { get; private set; }
+
+        /// <summary>"PARTE DE RADIO VIGENTE: LATÓN, HACE 42 MIN · 3 PARTES · 2 RESUELTOS".</summary>
+        public string AlertText { get; private set; } = string.Empty;
+
+        /// <summary>"DIAGNÓSTICO: UTILIZACIÓN 78% · LATÓN FRENA 3 LÍNEAS · AMPLIAR FUN-1 EN 2 MÁQUINAS" para el cuadro de mando.</summary>
+        public string DashboardText { get; private set; } = string.Empty;
+
+        public double Utilization { get; private set; }
+
+        public IReadOnlyList<LineDiagnosisRow> Rows => _rows;
+
+        public IReadOnlyList<ResourceRow> Resources => _resources;
+
+        public void Refresh(GameManager game)
+        {
+            DiagnosticsState state;
+            EconomyState economy;
+            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Lines.Count == 0)
+            {
+                Visible = false;
+                _signed = false;
+                return;
+            }
+
+            Visible = true;
+            ItemCatalog catalog = economy.Catalog;
+            IReadOnlyList<LineDiagnosis> lines = state.Lines;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (i == _rows.Count) _rows.Add(new LineDiagnosisRow());
+                Bind(_rows[i], lines[i], catalog);
+            }
+
+            if (_rows.Count > lines.Count) _rows.RemoveRange(lines.Count, _rows.Count - lines.Count);
+
+            int n = Math.Min(MaxResources, state.Ranking.Count);
+            ResourceBrake primary = state.Primary;
+            for (int i = 0; i < n; i++)
+            {
+                if (i == _resources.Count) _resources.Add(new ResourceRow());
+                Bind(_resources[i], state.Ranking[i], state, catalog, ReferenceEquals(state.Ranking[i], primary));
+            }
+
+            if (_resources.Count > n) _resources.RemoveRange(n, _resources.Count - n);
+
+            Begin(_signature, !_signed);
+            Sig(lines.Count);
+            Sig(Math.Round(state.Utilization * 100));
+            Sig(state.Braked);
+            Sig(state.Ranking.Count);
+            Sig(primary != null ? primary.Key : -1);
+            Sig(primary != null ? Math.Round(primary.Lost * 10) : 0);
+            Sig(primary != null ? primary.Lines : 0);
+            Sig(primary != null ? state.Lines.Count + IndexOf(state, primary.Worst) : -1);
+            Sig(state.ReportedKey);
+            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes / 10 : -1);
+            Sig(state.Alerts * 1000 + state.Resolved);
+            Sig(state.MinutesObserved > 0 ? 1 : 0);
+            LineDiagnosis top = primary != null ? primary.Worst : null;
+            Sig(top != null ? (int)top.Root * 100 + (int)top.Remedy + (int)top.RootRoom * 10000 + Math.Round(top.RootFill * 100) * 100000 : -1);
+            Sig(top != null && top.RootLine != null ? top.RootLine.Serial * 1000 + top.RootLine.Definition.Order : -1);
+            Sig(top != null ? Quant(top.RootGap) : 0);
+            Sig(top != null ? top.RemedyAmount * 4096 + top.RemedyItem.Index + 1 : 0);
+            _signed = true;
+            if (!_changed) return;
+
+            Utilization = state.Utilization;
+            int critical = 0;
+            for (int i = 0; i < state.Ranking.Count; i++)
+            {
+                ResourceBrake rb = state.Ranking[i];
+                if (rb.Worst != null && rb.Worst.Severity == DiagnosisSeverity.Critical) critical++;
+            }
+
+            SummaryText = state.MinutesObserved == 0
+                ? "DIAGNÓSTICO: SIN MUESTRAS TODAVÍA"
+                : "DIAGNÓSTICO DE LA ÚLTIMA HORA: " + DiagnosisText.Count(lines.Count, "LÍNEA", "LÍNEAS") + " · UTILIZACIÓN MEDIA " + DiagnosisText.Percent(state.Utilization)
+                  + " · " + state.Braked + (state.Braked == 1 ? " FRENADA" : " FRENADAS")
+                  + (critical > 0 ? " · " + critical + (critical == 1 ? " RECURSO CRÍTICO" : " RECURSOS CRÍTICOS") : string.Empty);
+            if (primary == null)
+            {
+                PrimaryText = "SIN CUELLOS DE BOTELLA: NINGÚN RECURSO CUESTA UN CUARTO DE LÍNEA";
+                PrimaryAlert = false;
+                PrimaryLineKey = null;
+                PrimaryCanApply = false;
+                DashboardText = state.MinutesObserved == 0 ? string.Empty : "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(state.Utilization) + " · SIN CUELLOS DE BOTELLA";
+            }
+            else
+            {
+                LineDiagnosis worst = primary.Worst;
+                string name = DiagnosisText.Resource(primary, catalog);
+                PrimaryText = "CUELLO DE BOTELLA PRINCIPAL: " + name + " FRENA " + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · "
+                    + DiagnosisText.Amount(primary.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: " + DiagnosisText.Root(worst, catalog)
+                    + " · RECOMENDACIÓN: " + DiagnosisText.Remedy(worst, catalog);
+                PrimaryAlert = true;
+                PrimaryLineKey = worst.Line.Key;
+                PrimaryCanApply = worst.Executable;
+                DashboardText = "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(state.Utilization) + " · " + name + " FRENA "
+                    + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · " + DiagnosisText.Remedy(worst, catalog);
+            }
+
+            AlertText = state.ReportedKey >= 0
+                ? "PARTE DE RADIO VIGENTE: " + DiagnosisText.ResourceOfKey(state.ReportedKey, catalog) + ", HACE " + state.ReportedMinutes + " MIN · "
+                  + Parts(state)
+                : state.Alerts > 0 ? "SIN PARTE VIGENTE · " + Parts(state) : "SIN PARTES DE CUELLO DE BOTELLA";
+        }
+
+        /// <summary>Ficha de una línea por clave (null si no hay).</summary>
+        public LineDiagnosisRow Find(string lineKey)
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].Key == lineKey) return _rows[i];
+            }
+
+            return null;
+        }
+
+        private static string Parts(DiagnosticsState state)
+        {
+            return state.Alerts + (state.Alerts == 1 ? " PARTE" : " PARTES") + " · " + state.Resolved + (state.Resolved == 1 ? " RESUELTO" : " RESUELTOS")
+                + (state.Remedies > 0 ? " · " + state.Remedies + (state.Remedies == 1 ? " ORDEN EJECUTADA" : " ÓRDENES EJECUTADAS") : string.Empty);
+        }
+
+        private static int IndexOf(DiagnosticsState state, LineDiagnosis d)
+        {
+            for (int i = 0; i < state.Lines.Count; i++)
+            {
+                if (ReferenceEquals(state.Lines[i], d)) return i;
+            }
+
+            return -1;
+        }
+
+        private void Bind(LineDiagnosisRow row, LineDiagnosis d, ItemCatalog catalog)
+        {
+            ProductionLine line = d.Line;
+            Begin(row.Signature, !row.Signed || row.Key != line.Key);
+            Sig(Math.Round(d.Working * 100));
+            Sig((int)d.Brake * 1000 + Math.Round(d.BrakeShare * 100));
+            Sig(d.BrakeItem.Index);
+            Sig((int)d.Root * 100 + (int)d.RootBrake + (int)d.RootRoom * 10000 + Math.Round(d.RootFill * 100) * 100000);
+            Sig(d.RootLine != null ? d.RootLine.Serial * 1000 + d.RootLine.Definition.Order : -1);
+            Sig(d.RootItem.Index * 10 + (int)d.RootCut + (d.RootOutlet ? 5 : 0));
+            Sig(Quant(d.RootGap));
+            Sig((int)d.Remedy * 1000 + d.Constrains);
+            Sig(d.RemedyLine != null ? d.RemedyLine.Serial * 1000 + d.RemedyLine.Definition.Order : -1);
+            Sig(d.RemedyAmount * 4096 + d.RemedyItem.Index + 1);
+            Sig(d.RemedyRecipe != null ? d.RemedyRecipe.Order : -1);
+            Sig(d.RemedyType != null ? d.RemedyType.Order : d.RemedyGenerator != null ? 100000 + d.RemedyGenerator.Order : -1);
+            Sig(line.Recipe.Order);
+            Sig(d.Minutes > 0 ? 1 : 0);
+            Sig(SegmentSignature(d));
+            row.Signed = true;
+            if (!_changed) return;
+
+            row.Key = line.Key;
+            row.Callsign = line.Callsign;
+            row.RecipeText = line.Recipe.Name;
+            row.Working = d.Working;
+            row.UtilizationText = d.Minutes > 0 ? "UTILIZACIÓN " + DiagnosisText.Percent(d.Working) : "UTILIZACIÓN: SIN MUESTRAS";
+            row.Brake = d.Brake;
+            row.Severity = d.Severity;
+            row.BrakeText = DiagnosisText.BrakeWithShare(d, catalog);
+            row.BrakeItemName = d.BrakeItem.IsValid ? catalog[d.BrakeItem].Name : string.Empty;
+            row.RootText = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : "CAUSA RAÍZ: " + DiagnosisText.Root(d, catalog);
+            row.RemedyText = d.Brake == LineBrake.None ? string.Empty : "RECOMENDACIÓN: " + DiagnosisText.Remedy(d, catalog);
+            row.CanApply = d.Executable;
+            row.Constraint = d.Constraint;
+            row.ConstraintText = d.Constraint ? "CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty;
+            Segments(row, d, catalog);
+        }
+
+        private void Bind(ResourceRow row, ResourceBrake rb, DiagnosticsState state, ItemCatalog catalog, bool primary)
+        {
+            LineDiagnosis worst = rb.Worst;
+            bool material = rb.Brake == LineBrake.Material && rb.Item.IsValid;
+            bool storage = rb.Brake == LineBrake.Storage && rb.Item.IsValid;
+            Begin(row.Signature, !row.Signed || row.Key != rb.Key);
+            Sig(rb.Lines);
+            Sig(Math.Round(rb.Lost * 10));
+            Sig(primary ? 1 : 0);
+            Sig(IndexOf(state, worst));
+            Sig(material ? Quant(state.Supply(rb.Item)) : 0);
+            Sig(material ? Quant(state.Demand(rb.Item)) : 0);
+            Sig(material ? Quant(state.Shortfall(rb.Item)) : storage ? Quant(state.Excess(rb.Item)) : 0);
+            Sig(worst != null ? (int)worst.Root * 100 + (int)worst.Remedy + (int)worst.RootRoom * 10000 + Math.Round(worst.RootFill * 100) * 100000 : -1);
+            Sig(worst != null && worst.RootLine != null ? worst.RootLine.Serial * 1000 + worst.RootLine.Definition.Order : -1);
+            Sig(worst != null ? worst.RemedyAmount * 4096 + worst.RemedyItem.Index + 1 : 0);
+            Sig(worst != null ? Quant(worst.RootGap) : 0);
+            Sig(worst != null ? (int)worst.Severity : -1);
+            row.Signed = true;
+            if (!_changed) return;
+
+            row.Key = rb.Key;
+            row.Name = DiagnosisText.Resource(rb, catalog);
+            row.Lost = rb.Lost;
+            row.LinesText = "FRENA " + DiagnosisText.Count(rb.Lines, "LÍNEA", "LÍNEAS") + ": " + DiagnosisText.LinesOf(state, rb, 4);
+            row.LostText = DiagnosisText.Amount(rb.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS";
+            if (material)
+            {
+                double supply = state.Supply(rb.Item), demand = state.Demand(rb.Item), shortfall = state.Shortfall(rb.Item);
+                row.BalanceText = "FABRICACIÓN " + DiagnosisText.Rate(supply) + " · CONSUMO " + DiagnosisText.Rate(demand)
+                    + (shortfall > 1e-9 ? " · FALTAN " + DiagnosisText.Rate(shortfall) : string.Empty);
+            }
+            else if (storage)
+            {
+                row.BalanceText = "PRODUCCIÓN PERDIDA POR FALTA DE HUECO " + DiagnosisText.Rate(state.Excess(rb.Item));
+            }
+            else
+            {
+                row.BalanceText = string.Empty;
+            }
+
+            row.RootText = worst != null ? "CAUSA RAÍZ: " + DiagnosisText.Root(worst, catalog) : string.Empty;
+            row.RemedyText = worst != null ? "RECOMENDACIÓN: " + DiagnosisText.Remedy(worst, catalog) : string.Empty;
+            row.LineKey = worst != null ? worst.Line.Key : null;
+            row.CanApply = worst != null && worst.Executable;
+            row.Severity = worst != null ? worst.Severity : DiagnosisSeverity.Nominal;
+            row.Primary = primary;
+        }
+
+        /// <summary>Trabajo y los cuatro frenos mayores (por encima del 2 %).</summary>
+        private static void Segments(LineDiagnosisRow row, LineDiagnosis d, ItemCatalog catalog)
+        {
+            BrakeSegment work = row.Segment(0);
+            work.Brake = LineBrake.None;
+            work.Share = d.Working;
+            work.Kind = "work";
+            work.Label = "TRABAJO " + DiagnosisText.Percent(d.Working);
+            int used = 1;
+            double last = double.PositiveInfinity;
+            int lastBrake = 0;
+            while (used < LineDiagnosisRow.Segments)
+            {
+                // Siguiente freno mayor sin repetir (orden estable por fracción y por índice).
+                int pick = -1;
+                double best = 0;
+                for (int c = 1; c < LineDiagnosis.BrakeCount; c++)
+                {
+                    double s = d.Share((LineBrake)c);
+                    bool below = s < last - 1e-12 || Math.Abs(s - last) <= 1e-12 && c > lastBrake;
+                    if (!below || s < 0.02) continue;
+                    if (s > best + 1e-12)
+                    {
+                        best = s;
+                        pick = c;
+                    }
+                }
+
+                if (pick < 0) break;
+                last = best;
+                lastBrake = pick;
+                BrakeSegment seg = row.Segment(used++);
+                seg.Brake = (LineBrake)pick;
+                seg.Share = best;
+                seg.Kind = KindOf(seg.Brake);
+                seg.Label = SegmentName(d, seg.Brake, catalog) + " " + DiagnosisText.Percent(best);
+            }
+
+            for (int i = used; i < LineDiagnosisRow.Segments; i++)
+            {
+                BrakeSegment seg = row.Segment(i);
+                seg.Share = 0;
+                seg.Label = string.Empty;
+            }
+        }
+
+        /// <summary>Material: la entrada que más capacidad cuesta; otros frenos, su recurso.</summary>
+        private static string SegmentName(LineDiagnosis d, LineBrake brake, ItemCatalog catalog)
+        {
+            if (brake == LineBrake.Material)
+            {
+                Data.Definitions.RecipeDefinition r = d.Line.Recipe;
+                int top = -1;
+                double best = 0;
+                for (int k = 0; k < r.Inputs.Count && k < LineDiagnosis.MaxInputs; k++)
+                {
+                    if (d.InputShare(k) > best + 1e-12)
+                    {
+                        best = d.InputShare(k);
+                        top = k;
+                    }
+                }
+
+                return top >= 0 ? catalog[r.Inputs[top].Item].Name : "MATERIAL";
+            }
+
+            return DiagnosisText.Resource(brake, brake == d.Brake ? d.BrakeItem : brake == LineBrake.Storage ? d.Line.Recipe.Outputs[0].Item : ItemId.None, catalog);
+        }
+
+        private static double SegmentSignature(LineDiagnosis d)
+        {
+            double sig = 0;
+            for (int c = 1; c < LineDiagnosis.BrakeCount; c++) sig = sig * 1.7 + Math.Round(d.Share((LineBrake)c) * 100);
+            return sig;
+        }
+
+        /// <summary>Familia de color de un freno.</summary>
+        public static string KindOf(LineBrake brake)
+        {
+            switch (brake)
+            {
+                case LineBrake.None:
+                    return "work";
+                case LineBrake.Material:
+                    return "material";
+                case LineBrake.Storage:
+                    return "storage";
+                case LineBrake.Power:
+                    return "power";
+                case LineBrake.Parts:
+                case LineBrake.Repair:
+                case LineBrake.Maintenance:
+                case LineBrake.Wear:
+                    return "maint";
+                case LineBrake.Target:
+                case LineBrake.Off:
+                    return "idle";
+                default:
+                    return "transient";
+            }
+        }
+
+        /// <summary>Tres cifras significativas: lo que muestra el formateador.</summary>
+        private static double Quant(double value)
+        {
+            if (value <= 1e-9) return 0;
+            double scale = Math.Pow(10, Math.Floor(Math.Log10(value)) - 2);
+            return Math.Round(value / scale) * scale;
+        }
+
+        private void Begin(double[] target, bool force)
+        {
+            _target = target;
+            _slot = 0;
+            _changed = force;
+        }
+
+        private void Sig(double value)
+        {
+            if (!_target[_slot].Equals(value))
+            {
+                _target[_slot] = value;
+                _changed = true;
+            }
+
+            _slot++;
+        }
+
+        /// <summary>Ejecuta la recomendación vigente para una línea.</summary>
+        public static ApplyRemedyCommand Apply(GameManager game, string lineKey)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(lineKey)) return null;
+            var cmd = new ApplyRemedyCommand(lineKey);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+    }
+}

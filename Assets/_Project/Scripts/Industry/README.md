@@ -1,6 +1,6 @@
 # Módulo INDUSTRIA
 
-**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22; taller de fabricación y servicio técnico de grupos y vehículos 0.0.23.
+**Estado:** puestos manuales operativos desde 0.0.7; cadena de transformación y planificador desde 0.0.9; líneas de prensa y empaquetado automáticas desde 0.0.11; fundición de metales y refinería química (hornos con precalentamiento) desde 0.0.12; calibre pesado 0.0.13; explosivos 0.0.14; red eléctrica 0.0.15; desgaste y mantenimiento 0.0.16; colas de fabricación 0.0.17; reciclaje de vainas servidas desde 0.0.18; telemetría por línea para el plano de fábrica 0.0.20; plantas con niveles por horas-máquina y reformas por hitos 0.0.21; combustible, refinería de diésel y racionamiento 0.0.22; taller de fabricación y servicio técnico de grupos y vehículos 0.0.23; diagnóstico automático de cuellos de botella 0.0.24.
 
 ## Responsabilidad
 Transformar materiales en munición y suministros según las recetas del catálogo
@@ -299,6 +299,50 @@ Transformar materiales en munición y suministros según las recetas del catálo
 - Contadores `ind.service.orders`, `ind.service.done`, `ind.service.overdue`,
   `ind.service.breakdowns`. Estado `ind.service` (AUTO, totales y por ficha: uso, uso total,
   revisiones, averías, minutos de taller, reparación, avería y partes emitidos) y en la huella.
+
+## Diagnóstico de cuellos de botella (`Diagnostics/`, 0.0.24)
+- **Límite de carga**: `LineOperations.TryStart` deja en cada línea qué limitó la última carga
+  (`LoadLimit`: material, hueco o tope) y la entrada más escasa (`LimitInput`, posición en las
+  entradas de la receta montada). Se guardan en `ind.lines` y entran en la huella.
+- **Muestreo** (`DiagnosticsSystem`, fase Reporting, orden 21, indicativo OFICINA TÉCNICA): cada
+  ciclo reparte la capacidad de cada línea entre trabajo útil y 14 frenos (`LineBrake`: falta
+  de material, sin hueco, tope, energía, repuestos, reparación, mantenimiento, desgaste, horno
+  frío, utillaje, reforma, seguridad, parada por orden, utillaje sin autorizar). Una línea
+  parcial cuenta las máquinas paradas en su límite de carga; el trabajo descuenta el horno frío y
+  el desgaste. Cada minuto de campaña pliega el minuto en una media móvil de 60 minutos (media
+  acumulada al principio) por freno y por entrada. Los repartos suman uno.
+- **Análisis** (`DiagnosisEngine`, cada minuto, al cargar y antes de cada orden derivada; sin
+  asignaciones): balance nominal por artículo (fabricación, consumo, material que falta a las
+  frenadas y producción perdida sin hueco), freno dominante por línea (≥ 5 %, gravedad AVISO
+  desde el 10 % y CRÍTICO desde el 35 %; tope, parada, utillaje, reforma y horno son
+  informativos) y causa raíz: si falta material se sigue al proveedor que más suministro pierde
+  (freno ≥ 15 %) o, si todos trabajan, al mayor, que no da abasto; si no hay hueco, al
+  consumidor; hasta seis escalones o un ciclo. Sin hueco por un límite de stock o por la
+  instalación compartida llena (patio de acopio al tope de la prioridad del artículo), la causa
+  es el depósito y no la capacidad de nadie. Sin productor: receta automática disponible
+  (construir o reequipar la línea más ociosa de su estación), solo manual o externa.
+- **Recomendaciones** (`RemedyKind`): AMPLIAR (las máquinas que cubren el hueco y cuyo coste
+  cabe en depósito), CONSTRUIR (misma línea y utillaje si la siguiente máquina ya no cabe),
+  REEQUIPAR, PONER EN MARCHA, ELEVAR TOPE, MANTENIMIENTO PREVENTIVO, PRIORIDAD ELÉCTRICA ALTA
+  (deslastre, o apagón si la barra ALTA la sostiene), GRUPO ELECTRÓGENO (demanda a plena carga
+  sobre la red, grupo autorizado con bancada y gasóleo en base o en fabricación; el menor que
+  cubre el déficit) y PRIORIDAD DE LLENADO ALTA (patio lleno por debajo del tope del artículo)
+  tienen orden directa; ampliar generación, dar salida, ampliar depósito, elevar el límite de
+  stock y esperar se informan sin orden.
+- **Clasificación**: recursos que frenan (`ResourceBrake`: freno + artículo; repuestos cuenta
+  como material) por líneas equivalentes perdidas; cuello de botella PRINCIPAL si cuesta un
+  cuarto de línea. Las líneas raíz por capacidad se marcan como cuello de botella de otras.
+- **Partes**: un parte PRIORITARIO cuando el mismo recurso principal se sostiene 30 minutos y
+  cuesta media línea (CUELLO DE BOTELLA: recurso, líneas, capacidad perdida, causa y
+  recomendación) y uno RUTINARIO cuando lleva 30 minutos por debajo de 0,2 líneas (RESUELTO).
+- **Orden derivada** (`ApplyRemedyCommand`): refresca factores, analiza y ejecuta la
+  recomendación de la línea con la orden correspondiente (`ExpandLineCommand` tantas veces como
+  máquinas, `BuildLineCommand`, `RetoolLineCommand`, `ToggleLineCommand`, `SetLineTargetCommand`,
+  `MaintainLineCommand`, `SetLinePriorityCommand`, `BuildGeneratorCommand`,
+  `SetFillPriorityCommand`); sin orden directa responde sin cambios con el motivo por radio.
+- Contadores `ind.diag.alerts`, `ind.diag.resolved`, `ind.diag.remedies`. Estado
+  `ind.diagnostics` (medias, acumuladores del minuto en curso, partes y candidatos por línea con
+  clave y utillaje; se reenlaza por clave al cargar) y en la huella. El análisis es derivado.
 
 ## Telemetría de producción (`Telemetry/`)
 - `ProductionTelemetrySystem` (fase Reporting, orden 20) toma una muestra por minuto de

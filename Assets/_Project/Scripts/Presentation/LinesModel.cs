@@ -10,6 +10,7 @@ using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry;
+using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Plants;
 using Retaguardia.Industry.Power;
@@ -128,6 +129,22 @@ namespace Retaguardia.Presentation
 
         public LineStatus Status { get; internal set; }
 
+        /// <summary>
+        /// "DIAGNÓSTICO 1H: UTILIZACIÓN 62% · FRENO: FALTA LATÓN 31% · CAUSA RAÍZ: FUN-1 A PLENA CARGA…" (0.0.24);
+        /// vacío sin muestras.
+        /// </summary>
+        public string DiagnosisText { get; internal set; } = string.Empty;
+
+        public DiagnosisSeverity DiagnosisSeverity { get; internal set; }
+
+        /// <summary>Artículo que frena la línea (se resalta en sus entradas); vacío si el freno no es un artículo.</summary>
+        public string BrakeItemName { get; internal set; } = string.Empty;
+
+        /// <summary>Es el cuello de botella de otras líneas.</summary>
+        public bool Constraint { get; internal set; }
+
+        internal long DiagnosisRevision = -1;
+
         public bool Enabled { get; internal set; }
 
         public bool CanExpand { get; internal set; }
@@ -191,6 +208,8 @@ namespace Retaguardia.Presentation
         private readonly List<RecipeDefinition> _recipes = new List<RecipeDefinition>();
         private PlantState _plants;
 
+        private DiagnosticsState _diagnostics;
+
         public IReadOnlyList<LineCard> Cards => _cards;
 
         public IReadOnlyList<LineBuildOption> BuildOptions => _build;
@@ -218,6 +237,7 @@ namespace Retaguardia.Presentation
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
             game.Context.Services.TryGet(out _plants);
+            game.Context.Services.TryGet(out _diagnostics);
             Revision = lines.Revision;
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
@@ -378,6 +398,39 @@ namespace Retaguardia.Presentation
 
             if (tooling.Count > _recipes.Count) tooling.RemoveRange(_recipes.Count, tooling.Count - _recipes.Count);
             BindQueue(c, line, items);
+            BindDiagnosis(c, line, items);
+        }
+
+        /// <summary>Diagnóstico de la última hora (0.0.24): solo se recompone con cada análisis.</summary>
+        private void BindDiagnosis(LineCard c, ProductionLine line, ItemCatalog items)
+        {
+            LineDiagnosis d = _diagnostics != null ? _diagnostics.Of(line) : null;
+            long revision = _diagnostics != null ? _diagnostics.Revision : -1;
+            if (d == null || d.Minutes == 0)
+            {
+                c.DiagnosisText = string.Empty;
+                c.DiagnosisSeverity = DiagnosisSeverity.Nominal;
+                c.BrakeItemName = string.Empty;
+                c.Constraint = false;
+                c.DiagnosisRevision = -1;
+                return;
+            }
+
+            if (revision == c.DiagnosisRevision && c.Key == line.Key) return;
+            c.DiagnosisRevision = revision;
+            c.DiagnosisSeverity = d.Severity;
+            c.Constraint = d.Constraint;
+            c.BrakeItemName = d.BrakeItem.IsValid && (d.Brake == LineBrake.Material || d.Brake == LineBrake.Parts) ? items[d.BrakeItem].Name : string.Empty;
+            string head = "DIAGNÓSTICO 1H: UTILIZACIÓN " + DiagnosisText.Percent(d.Working);
+            if (d.Brake == LineBrake.None)
+            {
+                c.DiagnosisText = head + " · SIN FRENO" + (d.Constraint ? " · CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty);
+                return;
+            }
+
+            c.DiagnosisText = head + " · FRENO: " + DiagnosisText.BrakeWithShare(d, items) + " · CAUSA RAÍZ: " + DiagnosisText.Root(d, items)
+                + " · RECOMENDACIÓN: " + DiagnosisText.Remedy(d, items)
+                + (d.Constraint ? " · CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty);
         }
 
         /// <summary>Nivel de la planta de la línea; el texto solo se recompone si cambia nivel o reforma.</summary>

@@ -137,6 +137,12 @@ Reglas:
   grupo cada vez) y deja en cada grupo su estado (`OutOfService`, `FuelFactor`) para la red del
   ciclo siguiente; los kilómetros de los vehículos los anota `FuelState.Dispatch`, que cancela
   la salida de un vehículo averiado.
+  Desde 0.0.24 el diagnóstico (`Industry/Diagnostics`) es un sistema de la fase Reporting
+  (orden 21, tras la telemetría): muestrea en cada ciclo qué frena a cada línea (las líneas
+  dejan su límite de carga en `TryStart`), pliega cada minuto una media móvil de una hora y
+  analiza causa raíz y recomendación sin asignaciones. Las recomendaciones con orden directa se
+  ejecutan con `ApplyRemedyCommand`, que reutiliza las órdenes de líneas, red e Intendencia
+  dentro del mismo ciclo; el análisis se recalcula al cargar, así que no se guarda.
   Desde 0.0.21 las plantas (`Industry/Plants`) son un sistema de orden 8 (tras la red, antes
   de las líneas): suman horas-máquina por ciclo completado, anuncian los hitos 10/25/50/100 y
   avanzan las reformas que ordena el mando. Mientras dura una, las líneas de su tipo quedan en
@@ -180,7 +186,10 @@ Reglas:
   parque móvil; firma de refresco para no rehacer textos sin cambios), `WorkshopModel` (0.0.23:
   existencias de repuestos, rodamientos y filtros, producción del taller frente a la demanda
   de las revisiones, programación y ficha por grupo y vehículo con uso, estado y material),
-  `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
+  `DiagnosticsModel` (0.0.24: utilización media, cuello de botella principal con su orden, parte
+  vigente, recursos que frenan con su balance y fila por línea con el reparto de capacidad en
+  cinco tramos, freno, causa raíz y recomendación; las fichas de línea, el plano de fábrica y el
+  tablero reciben el mismo diagnóstico), `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
   crea una vez y luego solo se actualizan textos, clases y anchos (sin asignaciones por

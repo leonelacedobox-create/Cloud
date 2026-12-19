@@ -96,5 +96,14 @@ namespace Retaguardia.Industry
 
         /// <summary>Averías graves por falta de revisión.</summary>
         public const string ServiceBreakdowns = "ind.service.breakdowns";
+
+        /// <summary>Partes de cuello de botella emitidos por la oficina técnica (0.0.24).</summary>
+        public const string DiagnosisAlerts = "ind.diag.alerts";
+
+        /// <summary>Cuellos de botella notificados y resueltos.</summary>
+        public const string DiagnosisResolved = "ind.diag.resolved";
+
+        /// <summary>Recomendaciones del diagnóstico ejecutadas por orden del mando.</summary>
+        public const string DiagnosisRemedies = "ind.diag.remedies";
     }
 }

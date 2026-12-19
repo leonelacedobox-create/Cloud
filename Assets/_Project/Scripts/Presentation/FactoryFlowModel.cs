@@ -8,6 +8,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
@@ -89,6 +90,9 @@ namespace Retaguardia.Presentation
         /// <summary>Dentro de la cadena elegida (o sin filtro).</summary>
         public bool Highlighted { get; internal set; } = true;
 
+        /// <summary>El diagnóstico (0.0.24) la señala como causa raíz por capacidad de otras líneas.</summary>
+        public bool Bottleneck { get; internal set; }
+
         public bool Selected { get; internal set; }
 
         public int Column { get; internal set; }
@@ -169,6 +173,14 @@ namespace Retaguardia.Presentation
         public double OutPerHour { get; internal set; }
 
         public double Stock { get; internal set; }
+
+        /// <summary>El diagnóstico (0.0.24) lo da como recurso que frena líneas.</summary>
+        public bool Brake { get; internal set; }
+
+        /// <summary>"CUELLO DE BOTELLA PRINCIPAL · FRENA 3 LÍNEAS · 1.4 LÍNEAS EQ."; vacío si no frena.</summary>
+        public string BrakeText { get; internal set; } = string.Empty;
+
+        internal double TextBrake = -1;
     }
 
     /// <summary>Renglón de la ficha de inspección con su semáforo.</summary>
@@ -456,6 +468,7 @@ namespace Retaguardia.Presentation
             BindMaterials(stock, items, telemetry, graph);
             BindEdges();
             MarkLimiting(lines, telemetry);
+            MarkDiagnosis(game, lines);
             BindChains(items, graph);
             BindSummary();
             BindInspect(game, lines, manual, dock, recycling, telemetry, stock, items);
@@ -1003,6 +1016,52 @@ namespace Retaguardia.Presentation
                         : hours < LowCoverageHours ? "COBERTURA BAJA"
                         : string.Empty;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Diagnóstico (0.0.24): resalta los materiales que frenan líneas en la última hora (el
+        /// principal primero) y las líneas que son la causa raíz por capacidad.
+        /// </summary>
+        private void MarkDiagnosis(GameManager game, LineState lines)
+        {
+            DiagnosticsState diag;
+            bool has = game.Context.Services.TryGet(out diag);
+            for (int m = 0; m < _materials.Count; m++) _materials[m].Brake = false;
+            if (has)
+            {
+                ResourceBrake primary = diag.Primary;
+                for (int i = 0; i < diag.Ranking.Count; i++)
+                {
+                    ResourceBrake rb = diag.Ranking[i];
+                    FlowMaterialRow row;
+                    if (rb.Brake != LineBrake.Material && rb.Brake != LineBrake.Storage || !rb.Item.IsValid) continue;
+                    if (!_materialOf.TryGetValue(rb.Item.Index, out row) || row.Brake) continue;
+                    row.Brake = true;
+                    bool main = ReferenceEquals(rb, primary);
+                    double key = rb.Lines * 100000.0 + Math.Round(rb.Lost * 10) * 10 + (main ? 1 : 0) + (rb.Brake == LineBrake.Storage ? 2 : 0);
+                    if (key == row.TextBrake) continue;
+                    row.TextBrake = key;
+                    row.BrakeText = (main ? "CUELLO DE BOTELLA PRINCIPAL · " : string.Empty) + (rb.Brake == LineBrake.Storage ? "SIN HUECO: " : string.Empty)
+                        + "FRENA " + DiagnosisText.Count(rb.Lines, "LÍNEA", "LÍNEAS") + " · " + DiagnosisText.Amount(rb.Lost) + " LÍNEAS EQ.";
+                }
+            }
+
+            for (int m = 0; m < _materials.Count; m++)
+            {
+                FlowMaterialRow row = _materials[m];
+                if (row.Brake) continue;
+                row.TextBrake = -1;
+                row.BrakeText = string.Empty;
+            }
+
+            for (int i = 0; i < _nodes.Count; i++)
+            {
+                FlowNode n = _nodes[i];
+                n.Bottleneck = false;
+                if (!has || n.Kind != FlowNodeKind.Line || lines == null || n.Slot < 0 || n.Slot >= diag.Lines.Count) continue;
+                LineDiagnosis d = diag.Lines[n.Slot];
+                n.Bottleneck = ReferenceEquals(d.Line, lines.Lines[n.Slot]) && d.Constraint;
             }
         }
 

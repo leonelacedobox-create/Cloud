@@ -188,8 +188,9 @@ namespace Retaguardia.UI
                 Expand = () => { _model.Factory.ExpandSelected(Game); _nextSlow = 0f; },
                 Maintain = () => { _model.Factory.MaintainSelected(Game); _nextSlow = 0f; },
             });
+            var diagnostics = new DiagnosticsView(_model.Diagnostics, _hints, key => { DiagnosticsModel.Apply(Game, key); _nextSlow = 0f; });
             _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, fuel, workshop, recycling, plants, factory,
-                () => _model.Factory.Shown, ShowFactory);
+                () => _model.Factory.Shown, ShowFactory, diagnostics);
             var dock = new DockView(
                 _model.Dock,
                 _hints,

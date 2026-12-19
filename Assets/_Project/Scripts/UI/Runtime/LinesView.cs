@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Presentation;
 using UnityEngine.UIElements;
@@ -168,7 +169,11 @@ namespace Retaguardia.UI
             private readonly Button _targetUp;
             private readonly Button _targetClear;
             private readonly QueueView _queue;
+            private readonly Label _diagnosis;
             private long _seenSerial = -1;
+            private string _inputSource;
+            private string _inputBrake;
+            private string _inputText;
 
             public LineView(Func<string> key, LineActions actions)
             {
@@ -195,6 +200,8 @@ namespace Retaguardia.UI
                 Root.Add(bar);
                 _status = Ui.Text(string.Empty, "station__status");
                 Root.Add(_status);
+                _diagnosis = Ui.Text(string.Empty, "station__cycle", "line-card__diag");
+                Root.Add(_diagnosis);
                 _rate = Ui.Text(string.Empty, "station__cycle", "line-card__rate");
                 Root.Add(_rate);
                 _heat = Ui.Text(string.Empty, "station__cycle", "line-card__heat");
@@ -259,6 +266,19 @@ namespace Retaguardia.UI
 
             public VisualElement Root { get; }
 
+            /// <summary>Entradas por ciclo con el material que frena la línea resaltado (0.0.24); se recompone solo si cambia.</summary>
+            private string InputText(LineCard c)
+            {
+                if (ReferenceEquals(c.InputText, _inputSource) && ReferenceEquals(c.BrakeItemName, _inputBrake) && _inputText != null) return _inputText;
+                _inputSource = c.InputText;
+                _inputBrake = c.BrakeItemName;
+                string text = "ENTRADA/CICLO: " + c.InputText;
+                int at = string.IsNullOrEmpty(c.BrakeItemName) ? -1 : text.IndexOf(c.BrakeItemName, StringComparison.Ordinal);
+                _inputText = at < 0 ? text
+                    : text.Substring(0, at) + "<b><color=#E0A030>" + c.BrakeItemName + "</color></b>" + text.Substring(at + c.BrakeItemName.Length);
+                return _inputText;
+            }
+
             private void Do(Action<string> action)
             {
                 string k = _key();
@@ -272,9 +292,14 @@ namespace Retaguardia.UI
                 Ui.SetText(_plant, c.PlantText);
                 Ui.Toggle(_plant, "line-card__plant--due", c.PlantText.Length > 0 && c.PlantText.IndexOf("REFORMA", System.StringComparison.Ordinal) >= 0);
                 Ui.SetText(_recipe, c.RecipeName);
-                Ui.SetText(_inputs, "ENTRADA/CICLO: " + c.InputText);
+                Ui.SetText(_inputs, InputText(c));
                 Ui.SetText(_outputs, "SALIDA/CICLO: " + c.OutputText);
                 Ui.SetText(_status, c.StatusText);
+                Ui.SetText(_diagnosis, c.DiagnosisText);
+                _diagnosis.style.display = string.IsNullOrEmpty(c.DiagnosisText) ? DisplayStyle.None : DisplayStyle.Flex;
+                _diagnosis.EnableInClassList("line-card__diag--warning", c.DiagnosisSeverity == DiagnosisSeverity.Warning);
+                _diagnosis.EnableInClassList("line-card__diag--critical", c.DiagnosisSeverity == DiagnosisSeverity.Critical);
+                _diagnosis.EnableInClassList("line-card__diag--constraint", c.Constraint);
                 Ui.SetText(_rate, c.RateText);
                 Ui.SetText(_heat, c.HeatLine);
                 _heat.style.display = string.IsNullOrEmpty(c.HeatLine) ? DisplayStyle.None : DisplayStyle.Flex;

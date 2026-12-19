@@ -1652,6 +1652,266 @@
     font-size: 10px;
 }
 
+/* Industria: diagnóstico de producción y cuellos de botella (0.0.24) */
+
+.diag {
+    margin-bottom: 10px;
+}
+
+.diag--alert {
+    border-color: var(--c-amber);
+}
+
+.diag__summary {
+    font-size: 12px;
+    margin-bottom: 2px;
+}
+
+.diag__primary {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 3px 4px;
+    margin: 2px 0;
+    background-color: var(--c-panel-2);
+    border-left-width: 3px;
+    border-color: var(--c-green);
+}
+
+.diag__primary--alert {
+    border-color: var(--c-amber);
+}
+
+.diag__primary-text {
+    flex-shrink: 1;
+    flex-grow: 1;
+    white-space: normal;
+    font-size: 11px;
+}
+
+.diag__primary--alert .diag__primary-text {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.diag__alerts {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.diag__section {
+    font-size: 10px;
+    color: var(--c-dim);
+    -unity-font-style: bold;
+    margin: 6px 0 2px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.diag__apply {
+    font-size: 10px;
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+.diag__resource {
+    padding: 3px 4px;
+    margin-bottom: 3px;
+    border-left-width: 3px;
+    border-color: var(--c-line);
+}
+
+.diag__resource--warning {
+    border-color: var(--c-amber);
+}
+
+.diag__resource--critical {
+    border-color: var(--c-red);
+}
+
+.diag__resource--primary {
+    background-color: var(--c-panel-2);
+}
+
+.diag__resource-head,
+.diag__line-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.diag__resource-name {
+    flex-grow: 1;
+    font-size: 12px;
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.diag__resource--critical .diag__resource-name {
+    color: var(--c-red);
+}
+
+.diag__resource-lost {
+    font-size: 11px;
+}
+
+.diag__resource-lines,
+.diag__resource-balance {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.diag__root {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.diag__foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.diag__remedy {
+    flex-shrink: 1;
+    flex-grow: 1;
+    white-space: normal;
+    font-size: 11px;
+    color: var(--c-green);
+}
+
+.diag__line {
+    padding: 3px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.diag__line--constraint {
+    border-left-width: 3px;
+    border-color: var(--c-amber);
+    padding-left: 4px;
+}
+
+.diag__line-callsign {
+    width: 64px;
+    font-size: 11px;
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.diag__line-recipe {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.diag__line-util {
+    font-size: 11px;
+    margin-left: 6px;
+}
+
+.diag__constraint {
+    font-size: 10px;
+    margin-left: 6px;
+    padding: 0 3px;
+    color: var(--c-bg);
+    background-color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.diag__bar {
+    flex-direction: row;
+    height: 7px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+    border-width: 1px;
+    border-color: var(--c-line);
+}
+
+.diag__seg {
+    height: 100%;
+}
+
+.diag__seg--work {
+    background-color: var(--c-green);
+}
+
+.diag__seg--material {
+    background-color: var(--c-amber);
+}
+
+.diag__seg--storage {
+    background-color: #4F7FA8;
+}
+
+.diag__seg--power {
+    background-color: var(--c-red);
+}
+
+.diag__seg--maint {
+    background-color: #8A8A7A;
+}
+
+.diag__seg--idle {
+    background-color: #46524A;
+}
+
+.diag__seg--transient {
+    background-color: #6B6A3A;
+}
+
+.diag__brake {
+    font-size: 11px;
+}
+
+.diag__brake--info {
+    color: var(--c-dim);
+}
+
+.diag__brake--warning {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.diag__brake--critical {
+    color: var(--c-red);
+    -unity-font-style: bold;
+}
+
+.line-card__diag {
+    white-space: normal;
+    color: var(--c-dim);
+}
+
+.line-card__diag--warning {
+    color: var(--c-amber);
+}
+
+.line-card__diag--critical {
+    color: var(--c-red);
+}
+
+.line-card__diag--constraint {
+    -unity-font-style: bold;
+}
+
+.flow-node--bottleneck {
+    border-color: var(--c-red);
+    border-width: 2px;
+    border-left-width: 4px;
+}
+
+.flow-mat__brake {
+    width: 230px;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.flow-mat--brake .flow-mat__brake,
+.flow-mat--brake .flow-mat__name {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
 /* Logística: secciones de depósito (0.0.19) */
 
 .facility__resbar {

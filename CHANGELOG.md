@@ -1,5 +1,67 @@
 # Registro de cambios
 
+## 0.0.24: Diagnóstico automático de cuellos de botella
+
+- **Límite de carga por línea**: cada línea registra qué limitó su última carga (falta de
+  material, hueco en depósito o tope) y la entrada más escasa. Se guarda con la partida.
+- **OFICINA TÉCNICA**: reparte en cada ciclo la capacidad de cada línea entre trabajo útil y
+  14 frenos, en una media móvil de la última hora por freno y por entrada:
+  - material, sin hueco, tope cubierto, energía;
+  - averías sin repuestos, reparación, mantenimiento, desgaste;
+  - horno frío, cambio de utillaje, reforma, investigación de accidentes;
+  - parada por orden, utillaje sin autorizar.
+  
+  Una línea parcial carga las máquinas paradas a su límite; el trabajo útil descuenta el horno
+  frío y el desgaste.
+- **Causa raíz**: si falta material se sigue al proveedor que más suministro pierde o, si
+  trabaja a plena carga, a la línea que no da abasto; si no hay hueco, al consumidor; hasta
+  seis escalones o un ciclo. Además:
+  - sin productor, distingue receta automática disponible, solo manual o solo por entregas;
+  - un depósito compartido lleno (patio de acopio al tope de la prioridad del artículo) o un
+    límite de stock es la causa, no la capacidad de nadie.
+- **Recomendaciones con orden directa** (botón EJECUTAR):
+  - ampliar las máquinas que cubren el hueco y cuyo coste cabe en depósito;
+  - construir otra línea igual si la siguiente máquina no cabe;
+  - reequipar o poner en marcha;
+  - elevar el tope o hacer mantenimiento preventivo;
+  - prioridad eléctrica alta, en deslastre o si la barra protegida la sostiene en un apagón;
+  - grupo electrógeno, si la demanda supera la red y hay gasóleo; se propone el menor que cubre
+    el déficit;
+  - prioridad de llenado alta para el material que no cabe en el patio.
+  
+  Sin orden directa: ampliar generación, dar salida, ampliar depósito, elevar el límite de
+  stock o esperar a que pase una situación transitoria.
+- **Recursos que frenan** clasificados por líneas equivalentes perdidas:
+  - cuello de botella principal si cuesta un cuarto de línea;
+  - parte PRIORITARIO si se sostiene 30 min y cuesta media línea;
+  - parte RUTINARIO de resolución tras 30 min por debajo de 0,2 líneas.
+- **Panel DIAGNÓSTICO DE PRODUCCIÓN** al principio de INDUSTRIA:
+  - resumen, cuello de botella principal con EJECUTAR y parte vigente;
+  - recursos que frenan con su balance de fabricación y consumo;
+  - fila por línea: barra apilada de la capacidad de la última hora, freno, causa raíz y
+    recomendación.
+  
+  Además, las tarjetas de línea resaltan el material que frena en sus entradas, el plano de
+  fábrica marca el nodo cuello de botella y añade la columna DIAGNÓSTICO 1H, y el tablero lleva
+  la línea DIAGNÓSTICO.
+- **Escenario de 72 h** con una fábrica desequilibrada (fundición de latón, tres prensas de 5.56
+  y una de 9MM, sin cebadora). La partida ejecuta cada hora la orden del cuello de botella
+  principal; el control no recibe órdenes. Secuencia de órdenes:
+  - construir la cebadora y ampliarla;
+  - construir el grupo electrógeno al restringirse la acometida civil, acopiando latón;
+  - ampliar la fundición, acopiando latón;
+  - ampliar la prensa de 5.56.
+  
+  Resultados:
+  - la producción calculada a partir de la utilización diagnosticada se desvía de la medida un
+    1,7 % como máximo por receta en 12 h, y los repartos suman uno en cada minuto;
+  - 10 partes de cuello de botella, todos resueltos; sin disparos del disyuntor en la última
+    jornada;
+  - 185 000 cartuchos en la última jornada frente a ninguno del control, que queda frenado sin
+    fulminantes con el patio de acopio lleno;
+  - una partida gemela guardada en mitad de la secuencia termina con la misma huella;
+  - coste de 9 µs y 5 B por ciclo; panel de 2 µs y 200 B por refresco.
+
 ## 0.0.23: Taller de fabricación y servicio técnico
 
 - **Autorización TALLER DE FABRICACIÓN Y SERVICIO TÉCNICO** (refinería de diésel autorizada,

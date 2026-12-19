@@ -42,6 +42,9 @@ namespace Retaguardia.Presentation
         /// <summary>Taller de fabricación y servicio técnico (0.0.23).</summary>
         public WorkshopModel Workshop { get; } = new WorkshopModel();
 
+        /// <summary>Diagnóstico de cuellos de botella (0.0.24).</summary>
+        public DiagnosticsModel Diagnostics { get; } = new DiagnosticsModel();
+
         /// <summary>Plantas de producción: niveles, hitos y reformas (0.0.21).</summary>
         public PlantsModel Plants { get; } = new PlantsModel();
 
@@ -85,6 +88,7 @@ namespace Retaguardia.Presentation
                         break;
                     }
 
+                    Diagnostics.Refresh(game);
                     Power.Refresh(game);
                     Fuel.Refresh(game);
                     Workshop.Refresh(game);

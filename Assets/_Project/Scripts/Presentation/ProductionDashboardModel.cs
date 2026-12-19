@@ -122,6 +122,14 @@ namespace Retaguardia.Presentation
         /// <summary>Revisión vencida, avería o revisiones sin material.</summary>
         public bool WorkshopAlert { get; private set; }
 
+        private readonly DiagnosticsModel _diagnostics = new DiagnosticsModel();
+
+        /// <summary>"DIAGNÓSTICO: UTILIZACIÓN 78% · LATÓN FRENA 3 LÍNEAS · AMPLIAR FUN-1 EN 2 MÁQUINAS" (0.0.24); vacío sin líneas.</summary>
+        public string DiagnosisText { get; private set; } = string.Empty;
+
+        /// <summary>Hay un cuello de botella principal en las líneas.</summary>
+        public bool DiagnosisAlert { get; private set; }
+
         /// <summary>Estado de las líneas automáticas; vacío si no hay ninguna construida.</summary>
         public string LinesText { get; private set; } = string.Empty;
 
@@ -209,6 +217,9 @@ namespace Retaguardia.Presentation
                 _workshop.Refresh(game);
                 WorkshopText = _workshop.DashboardText(stock);
                 WorkshopAlert = WorkshopText.Length > 0 && _workshop.Alert;
+                _diagnostics.Refresh(game);
+                DiagnosisText = _diagnostics.Visible ? _diagnostics.DashboardText : string.Empty;
+                DiagnosisAlert = DiagnosisText.Length > 0 && _diagnostics.PrimaryAlert;
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

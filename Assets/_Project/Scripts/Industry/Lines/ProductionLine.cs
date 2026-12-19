@@ -255,6 +255,15 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Detalle del estado ("FALTA 200 PISTONES", "TOPE DE 5000 ALCANZADO").</summary>
         public string Detail { get; internal set; } = string.Empty;
 
+        /// <summary>
+        /// Qué limitó las máquinas cargadas en el último arranque de ciclo o qué impidió arrancarlo
+        /// (0.0.24): material, hueco de salida o tope; None con todas las máquinas cargadas (guardado).
+        /// </summary>
+        public Diagnostics.LineBrake LoadLimit { get; internal set; }
+
+        /// <summary>Entrada de la receta que limitó la carga: la más escasa (−1 si no fue material; guardado).</summary>
+        public int LimitInput { get; internal set; } = -1;
+
         /// <summary>Código del detalle vigente (qué falta, tope, motivo): el texto solo se recompone si cambia.</summary>
         internal long StatusCode = -1;
 

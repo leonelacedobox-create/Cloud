@@ -322,6 +322,7 @@ namespace Retaguardia.UI
                 Ui.Toggle(Root, "flow-node--dim", !node.Highlighted);
                 Ui.Toggle(Root, "flow-node--selected", node.Selected);
                 Ui.Toggle(Root, "flow-node--limiting", node.Limiting);
+                Ui.Toggle(Root, "flow-node--bottleneck", node.Bottleneck);
             }
         }
 
@@ -334,6 +335,7 @@ namespace Retaguardia.UI
             private readonly Label _out;
             private readonly Label _coverage;
             private readonly Label _reason;
+            private readonly Label _brake;
 
             public MaterialView(bool header)
             {
@@ -345,6 +347,7 @@ namespace Retaguardia.UI
                 _out = Ui.Text(header ? "SALE" : string.Empty, "flow-mat__rate");
                 _coverage = Ui.Text(header ? "COBERTURA" : string.Empty, "flow-mat__coverage");
                 _reason = Ui.Text(header ? "SITUACIÓN" : string.Empty, "flow-mat__reason");
+                _brake = Ui.Text(header ? "DIAGNÓSTICO 1H" : string.Empty, "flow-mat__brake");
                 Root.Add(_abbr);
                 Root.Add(_name);
                 Root.Add(_stock);
@@ -352,6 +355,7 @@ namespace Retaguardia.UI
                 Root.Add(_out);
                 Root.Add(_coverage);
                 Root.Add(_reason);
+                Root.Add(_brake);
             }
 
             public VisualElement Root { get; }
@@ -365,6 +369,8 @@ namespace Retaguardia.UI
                 Ui.SetText(_out, row.OutText);
                 Ui.SetText(_coverage, row.CoverageText);
                 Ui.SetText(_reason, row.ReasonText);
+                Ui.SetText(_brake, row.BrakeText);
+                Ui.Toggle(Root, "flow-mat--brake", row.Brake);
                 StateClasses(Root, "flow-mat", row.State);
                 Ui.Toggle(Root, "flow-mat--dim", !row.Highlighted);
             }

@@ -196,6 +196,7 @@ namespace Retaguardia.Industry.Lines
             bool hasTarget = !double.IsPositiveInfinity(target);
             if (hasTarget && have + 1e-9 >= target)
             {
+                SetLimit(line, Diagnostics.LineBrake.Target, -1);
                 if (NeedsText(line, LineStatus.AtTarget, BitConverter.DoubleToInt64Bits(target)))
                 {
                     SetText(line, (entry != null ? "EXISTENCIAS DE " : "TOPE DE ") + FormatAmount(target) + " " + stock.Catalog[primary].Name + (entry != null ? " CUBIERTAS" : " ALCANZADO"));
@@ -207,21 +208,32 @@ namespace Retaguardia.Industry.Lines
             double free = stock.Free(primary);
             if (free <= 1e-9)
             {
+                SetLimit(line, Diagnostics.LineBrake.Storage, -1);
                 if (NeedsText(line, LineStatus.OutputBlocked, (long)stock.NoRoomReason(primary))) SetText(line, ProductionDelivery.NoRoomText(stock, primary));
                 return false;
             }
 
             int n = line.Machines;
             long missingMask = 0;
+            int scarcest = -1;
+            double minRatio = double.PositiveInfinity;
             for (int i = 0; i < r.Inputs.Count; i++)
             {
-                double fits = Math.Floor(stock.Get(r.Inputs[i].Item) / r.Inputs[i].Amount + 1e-9);
+                double ratio = stock.Get(r.Inputs[i].Item) / r.Inputs[i].Amount;
+                double fits = Math.Floor(ratio + 1e-9);
                 if (fits < 1) missingMask |= 1L << i;
                 if (fits < n) n = (int)Math.Max(0, fits);
+                if (ratio < minRatio)
+                {
+                    minRatio = ratio;
+                    scarcest = i;
+                }
             }
 
+            Diagnostics.LineBrake limit = n < line.Machines ? Diagnostics.LineBrake.Material : Diagnostics.LineBrake.None;
             if (n <= 0)
             {
+                SetLimit(line, limit, scarcest);
                 // El texto nombra lo que falta; se recompone solo si cambia qué falta (sin basura por ciclo).
                 if (NeedsText(line, LineStatus.Starved, missingMask)) SetText(line, MissingNames(economy, r, missingMask));
                 return false;
@@ -231,19 +243,34 @@ namespace Retaguardia.Industry.Lines
             if (perMachine > 0)
             {
                 int byRoom = (int)Math.Max(1, Math.Ceiling(free / perMachine - 1e-9));
-                if (byRoom < n) n = byRoom;
+                if (byRoom < n)
+                {
+                    n = byRoom;
+                    limit = Diagnostics.LineBrake.Storage;
+                }
+
                 if (hasTarget)
                 {
                     int byTarget = (int)Math.Max(1, Math.Ceiling((target - have) / perMachine - 1e-9));
-                    if (byTarget < n) n = byTarget;
+                    if (byTarget < n)
+                    {
+                        n = byTarget;
+                        limit = Diagnostics.LineBrake.Target;
+                    }
                 }
 
                 if (entry != null && entry.Mode == QueueMode.Lot)
                 {
                     int byLot = (int)Math.Max(1, Math.Ceiling(entry.LotRemaining / perMachine - 1e-9));
-                    if (byLot < n) n = byLot;
+                    if (byLot < n)
+                    {
+                        n = byLot;
+                        limit = Diagnostics.LineBrake.Target;
+                    }
                 }
             }
+
+            SetLimit(line, limit, limit == Diagnostics.LineBrake.Material ? scarcest : -1);
 
             for (int i = 0; i < r.Inputs.Count; i++) stock.Remove(r.Inputs[i].Item, r.Inputs[i].Amount * n);
             line.Running = true;
@@ -258,6 +285,12 @@ namespace Retaguardia.Industry.Lines
             line.StalledSeconds = 0;
             MarkRunning(line);
             return true;
+        }
+
+        private static void SetLimit(ProductionLine line, Diagnostics.LineBrake limit, int input)
+        {
+            line.LoadLimit = limit;
+            line.LimitInput = input;
         }
 
         /// <summary>Estado de marcha según las máquinas cargadas; también al volver de un corte o de una reforma con el ciclo congelado.</summary>

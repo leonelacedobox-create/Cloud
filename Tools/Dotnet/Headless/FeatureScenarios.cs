@@ -45,6 +45,7 @@ namespace Retaguardia.Headless
                 (nameof(Plants), Plants),
                 (nameof(Fuel), Fuel),
                 (nameof(Workshop), Workshop),
+                (nameof(Diagnostics), Diagnostics),
             };
             foreach (var s in scenarios)
             {

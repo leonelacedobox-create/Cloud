@@ -132,6 +132,8 @@ namespace Retaguardia.Industry.Lines
                 o.Set("maintenances", l.Maintenances);
                 o.Set("partsUsed", l.PartsUsed);
                 o.Set("partsShort", l.PartsShortReported);
+                o.Set("limit", (int)l.LoadLimit);
+                o.Set("limitInput", l.LimitInput);
                 if (l.HasQueue || l.StandingRecipe != null || l.QueueSwitches > 0 || l.LotsCompleted > 0)
                 {
                     var queue = new JsonArray();
@@ -227,6 +229,12 @@ namespace Retaguardia.Industry.Lines
                     line.PartsShortReported = o.GetBool("partsShort", false);
                 }
 
+                int limit = o.GetInt("limit", 0);
+                line.LoadLimit = limit == (int)Diagnostics.LineBrake.Material || limit == (int)Diagnostics.LineBrake.Storage || limit == (int)Diagnostics.LineBrake.Target
+                    ? (Diagnostics.LineBrake)limit
+                    : Diagnostics.LineBrake.None;
+                int limitInput = o.GetInt("limitInput", -1);
+                line.LimitInput = line.LoadLimit == Diagnostics.LineBrake.Material && limitInput >= 0 && limitInput < line.Recipe.Inputs.Count ? limitInput : -1;
                 RestoreQueue(line, o, context);
                 _lines.Add(line);
             }
@@ -282,7 +290,7 @@ namespace Retaguardia.Industry.Lines
                     .Add(l.Wear).Add(l.MaintenancePolicy).Add(l.MaintenanceOrdered).Add(l.Broken).Add(l.ServiceRemaining).Add(l.ServiceTotal)
                     .Add(l.Breakdowns).Add(l.Maintenances).Add(l.PartsUsed).Add(l.PartsShortReported)
                     .Add(l.QueueEntries.Count).Add(l.QueueActive).Add(l.StandingRecipe != null ? l.StandingRecipe.Id : string.Empty)
-                    .Add(l.QueueSwitches).Add(l.LotsCompleted);
+                    .Add(l.QueueSwitches).Add(l.LotsCompleted).Add((int)l.LoadLimit).Add(l.LimitInput);
                 foreach (QueueEntry e in l.QueueEntries)
                 {
                     hasher.Add(e.Recipe.Id).Add((int)e.Mode).Add(e.Amount).Add(e.Delivered);
