@@ -1183,3 +1183,99 @@
     flex-grow: 1;
     font-size: 11px;
 }
+
+/* Industria: colas de fabricación por línea (0.0.17) */
+
+.line-card__queue {
+    margin-top: 6px;
+    padding-top: 4px;
+    border-top-width: 1px;
+    border-color: var(--c-line);
+}
+
+.line-card__queue-head {
+    font-size: 11px;
+    color: var(--c-dim);
+    -unity-font-style: bold;
+}
+
+.line-card__queue-rows {
+    margin: 2px 0 2px 0;
+}
+
+.line-card__queue-row {
+    padding: 2px 4px;
+    margin-top: 2px;
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.line-card__queue-row--active {
+    border-color: var(--c-green);
+}
+
+.line-card__queue-row--alert {
+    border-color: var(--c-amber);
+}
+
+.line-card__queue-line {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.line-card__queue-text {
+    flex-grow: 1;
+    font-size: 11px;
+    color: var(--c-text);
+}
+
+.line-card__queue-state {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.line-card__queue-row--active .line-card__queue-state {
+    color: var(--c-green);
+    -unity-font-style: bold;
+}
+
+.line-card__queue-row--alert .line-card__queue-state {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.line-card__queue-bar {
+    height: 3px;
+    background-color: var(--c-line);
+    margin: 1px 0 1px 0;
+}
+
+.line-card__queue-fill {
+    height: 100%;
+    background-color: var(--c-line-bright);
+}
+
+.line-card__queue-row--active .line-card__queue-fill {
+    background-color: var(--c-green);
+}
+
+.line-card__queue-orders {
+    font-size: 10px;
+}
+
+.line-card__queue-add {
+    align-items: center;
+    margin-top: 4px;
+}
+
+.line-card__queue-amount {
+    width: 64px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    color: var(--c-text);
+}
+
+.line-card__queue-button {
+    flex-grow: 1;
+    font-size: 11px;
+}

@@ -129,11 +129,13 @@ namespace Retaguardia.Industry.Lines
                 }
 
                 if (BeginService(line, context)) return;
+                if (LineQueue.Dispatch(line, context)) return;
                 TryStart(line, context, carry > 0 ? carry : 0);
                 return;
             }
 
             if (BeginService(line, context)) return;
+            if (LineQueue.Dispatch(line, context)) return;
             if (!TryStart(line, context, 0)) Stall(line, context, dt);
         }
 
@@ -166,11 +168,15 @@ namespace Retaguardia.Industry.Lines
             ItemId primary = r.Outputs[0].Item;
             double perMachine = r.Outputs[0].Amount * line.YieldFactor;
             double have = stock.Get(primary);
-            if (line.HasTarget && have + 1e-9 >= line.TargetStock)
+            // Con cola, manda la orden vigente: nivel de existencias o resto del lote; el tope permanente espera.
+            QueueEntry entry = line.HasQueue ? line.ActiveEntry : null;
+            double target = entry == null ? line.TargetStock : entry.Mode == QueueMode.Stock ? entry.Amount : double.PositiveInfinity;
+            bool hasTarget = !double.IsPositiveInfinity(target);
+            if (hasTarget && have + 1e-9 >= target)
             {
-                if (NeedsText(line, LineStatus.AtTarget, BitConverter.DoubleToInt64Bits(line.TargetStock)))
+                if (NeedsText(line, LineStatus.AtTarget, BitConverter.DoubleToInt64Bits(target)))
                 {
-                    SetText(line, "TOPE DE " + FormatAmount(line.TargetStock) + " " + stock.Catalog[primary].Name + " ALCANZADO");
+                    SetText(line, (entry != null ? "EXISTENCIAS DE " : "TOPE DE ") + FormatAmount(target) + " " + stock.Catalog[primary].Name + (entry != null ? " CUBIERTAS" : " ALCANZADO"));
                 }
 
                 return false;
@@ -204,10 +210,16 @@ namespace Retaguardia.Industry.Lines
             {
                 int byRoom = (int)Math.Max(1, Math.Ceiling(free / perMachine - 1e-9));
                 if (byRoom < n) n = byRoom;
-                if (line.HasTarget)
+                if (hasTarget)
                 {
-                    int byTarget = (int)Math.Max(1, Math.Ceiling((line.TargetStock - have) / perMachine - 1e-9));
+                    int byTarget = (int)Math.Max(1, Math.Ceiling((target - have) / perMachine - 1e-9));
                     if (byTarget < n) n = byTarget;
+                }
+
+                if (entry != null && entry.Mode == QueueMode.Lot)
+                {
+                    int byLot = (int)Math.Max(1, Math.Ceiling(entry.LotRemaining / perMachine - 1e-9));
+                    if (byLot < n) n = byLot;
                 }
             }
 
@@ -253,6 +265,8 @@ namespace Retaguardia.Industry.Lines
                 double accepted = ProductionDelivery.Deliver(context, economy, catalog, r.Id, output.Item, amount, false);
                 if (i != 0) continue;
                 line.Produced += accepted;
+                QueueEntry entry = line.ActiveEntry;
+                if (entry != null && entry.Mode == QueueMode.Lot && ReferenceEquals(entry.Recipe, r)) entry.Delivered += accepted;
                 if (amount - accepted > 1e-9) line.Spilled += amount - accepted;
             }
 
@@ -469,6 +483,24 @@ namespace Retaguardia.Industry.Lines
             context.Log.Priority(LogChannel.Industry, Callsign, line.Callsign + " (" + line.Recipe.Name + ") DETENIDA: " + detail);
         }
 
+        /// <summary>
+        /// Monta otro utillaje: el ciclo cargado vuelve a almacén y la línea para el tiempo de
+        /// montaje. Compartido por la orden del mando y la cola de fabricación.
+        /// </summary>
+        public static void Mount(ProductionLine line, RecipeDefinition recipe, SimulationContext context)
+        {
+            AbortCycle(line, context);
+            line.Recipe = recipe;
+            line.RetoolRemaining = line.Definition.RetoolSeconds;
+            line.StalledSeconds = 0;
+            line.StallReported = false;
+            line.ResetText();
+            RefreshFactors(line, context);
+            context.Services.Get<LineState>().Touch();
+            context.Counters.Increment(ProductionCounters.LineRetools);
+            if (line.RetoolRemaining > 0 && NeedsText(line, LineStatus.Retooling, 0)) SetText(line, "MONTAJE DE " + recipe.Name);
+        }
+
         /// <summary>Retira el ciclo cargado devolviendo sus entradas a almacén (cambio de utillaje).</summary>
         public static void AbortCycle(ProductionLine line, SimulationContext context)
         {
@@ -490,7 +522,7 @@ namespace Retaguardia.Industry.Lines
         /// cambió, o si su texto para ese código ya está en la caché de la línea (una línea que
         /// alterna marcha y tope no genera basura), devuelve false.
         /// </summary>
-        private static bool NeedsText(ProductionLine line, LineStatus status, long code)
+        internal static bool NeedsText(ProductionLine line, LineStatus status, long code)
         {
             if (line.Status == status && line.StatusCode == code) return false;
             line.Status = status;
@@ -506,7 +538,7 @@ namespace Retaguardia.Industry.Lines
             return true;
         }
 
-        private static void SetText(ProductionLine line, string text)
+        internal static void SetText(ProductionLine line, string text)
         {
             line.Detail = text;
             line.Texts[(int)line.Status] = text;

@@ -215,23 +215,33 @@ namespace Retaguardia.Industry.Lines
                 return;
             }
 
+            if (line.HasQueue)
+            {
+                // Con cola, la orden fija el utillaje permanente al que vuelve la línea al agotarla.
+                if (ReferenceEquals(recipe, line.StandingRecipe))
+                {
+                    Status = LineOrderStatus.NoChange;
+                    return;
+                }
+
+                line.StandingRecipe = recipe;
+                line.TargetStock = double.PositiveInfinity;
+                state.Touch();
+                Status = LineOrderStatus.Done;
+                context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": UTILLAJE PERMANENTE " + recipe.Name
+                    + ". SE MONTA AL AGOTAR LA COLA DE FABRICACIÓN. TOPE ANULADO");
+                return;
+            }
+
             if (ReferenceEquals(recipe, line.Recipe))
             {
                 Status = LineOrderStatus.NoChange;
                 return;
             }
 
-            LineOperations.AbortCycle(line, context);
-            line.Recipe = recipe;
+            LineOperations.Mount(line, recipe, context);
             line.TargetStock = double.PositiveInfinity;
-            line.RetoolRemaining = line.Definition.RetoolSeconds;
-            line.StalledSeconds = 0;
-            line.StallReported = false;
-            line.ResetText();
-            LineOperations.RefreshFactors(line, context);
-            state.Touch();
             Status = LineOrderStatus.Done;
-            context.Counters.Increment(ProductionCounters.LineRetools);
             context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": CAMBIO DE UTILLAJE A " + recipe.Name + ". LÍNEA PARADA "
                 + LineOperations.FormatAmount(Math.Ceiling(line.Definition.RetoolSeconds)) + " MIN. TOPE ANULADO");
         }
@@ -316,9 +326,12 @@ namespace Retaguardia.Industry.Lines
             line.ResetText();
             context.Services.Get<LineState>().Touch();
             Status = LineOrderStatus.Done;
-            string item = context.Services.Get<EconomyState>().Catalog[line.Recipe.Outputs[0].Item].Name;
+            // Con cola de fabricación el tope es el del utillaje permanente (vuelve a regir al agotarla).
+            RecipeDefinition basis = line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : line.Recipe;
+            string item = context.Services.Get<EconomyState>().Catalog[basis.Outputs[0].Item].Name;
+            string kind = line.HasQueue ? "TOPE PERMANENTE DE " : "TOPE DE ";
             context.Log.Routine(LogChannel.Industry, LineOperations.Callsign, line.Callsign + ": "
-                + (line.HasTarget ? "TOPE DE " + item + " FIJADO EN " + LineOperations.FormatAmount(Target) : "TOPE DE " + item + " ANULADO"));
+                + (line.HasTarget ? kind + item + " FIJADO EN " + LineOperations.FormatAmount(Target) : kind + item + " ANULADO"));
         }
     }
 

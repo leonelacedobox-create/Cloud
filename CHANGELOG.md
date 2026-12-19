@@ -1,5 +1,33 @@
 # Registro de cambios
 
+## 0.0.17: Colas de fabricación inteligentes
+
+- **Cola de fabricación por línea** (hasta 6 órdenes por prioridad) con tres modalidades:
+  LOTE (N unidades entregadas, exacto; la orden se retira al cumplirse con parte), EXISTENCIAS
+  (mantener N en Base Central) y CONTINUA (mientras haya material y espacio).
+- **Despacho automático entre ciclos**: la línea trabaja la primera orden lista y cambia el
+  utillaje sola, informando del motivo (INICIO DE ORDEN, PRIORIDAD, EXISTENCIAS CUBIERTAS, SIN
+  MATERIAL, SIN ESPACIO, SIN AUTORIZACIÓN). La orden vigente sin material, espacio o
+  autorización cede tras 10 min de espera, antes del parte de detención.
+- **Histéresis contra cambios en vano**: una orden no vigente solo toma la línea con material
+  para amortizar el montaje (el mayor de 3 ciclos y 2 × montaje/ciclo, sin pasar del resto
+  del lote) y, si es de existencias, bajo el rearme del 80 % del nivel. Con todo cubierto la
+  línea espera sin ciclos ni partes.
+- **Utillaje permanente**: la primera orden guarda el utillaje montado; al agotarse la cola la
+  línea vuelve a él con su tope. Con cola, el cambio de utillaje y el tope del mando pasan a
+  ser los permanentes.
+- Órdenes: añadir (con posición), retirar, subir/bajar, ajustar cantidad y anular la cola.
+  Cola, avance de lotes, orden vigente y utillaje permanente se guardan con la partida.
+- Interfaz: bloque COLA DE FABRICACIÓN en cada tarjeta de línea (cabecera, órdenes con barra
+  de avance, estado y SUBIR/BAJAR/−/+/QUITAR; fila de alta con utillaje, modalidad y cantidad;
+  AÑADIR A COLA y ANULAR COLA) y recuento de colas en el panel de producción.
+- Escenario de 120 h con requisa horaria: las 3 líneas con utillaje alternativo trabajan con
+  cola. Son 16 cambios automáticos y ninguna orden de utillaje del operador, frente a 29
+  órdenes con la alternancia manual. Rinden 314 cajas y 173 487 cartuchos frente a 311 y
+  166 275. Lote del Alto Mando de 2000 fulminantes en cabeza de la cola de PRN-1: cumplido en
+  90 min, exacto, con vuelta a la prensa de 9 mm. Guardado a las 90 h idéntico a la partida
+  gemela; 13,7 µs por ciclo.
+
 ## 0.0.16: Desgaste de maquinaria y mantenimiento
 
 - **Desgaste por ciclo** en todas las líneas automáticas (`lines.json`: prensa 0,3 %,

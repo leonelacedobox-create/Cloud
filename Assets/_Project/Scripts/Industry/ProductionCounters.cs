@@ -45,5 +45,11 @@ namespace Retaguardia.Industry
 
         /// <summary>Repuestos consumidos en mantenimiento y reparación.</summary>
         public const string PartsUsed = "ind.parts.used";
+
+        /// <summary>Cambios de utillaje ordenados por las colas de fabricación.</summary>
+        public const string QueueSwitches = "ind.queue.switches";
+
+        /// <summary>Lotes de fabricación cumplidos.</summary>
+        public const string QueueLots = "ind.queue.lots";
     }
 }

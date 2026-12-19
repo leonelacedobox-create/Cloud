@@ -132,6 +132,26 @@ namespace Retaguardia.Industry.Lines
                 o.Set("maintenances", l.Maintenances);
                 o.Set("partsUsed", l.PartsUsed);
                 o.Set("partsShort", l.PartsShortReported);
+                if (l.HasQueue || l.StandingRecipe != null || l.QueueSwitches > 0 || l.LotsCompleted > 0)
+                {
+                    var queue = new JsonArray();
+                    foreach (QueueEntry e in l.QueueEntries)
+                    {
+                        var qe = new JsonObject();
+                        qe.Set("recipe", e.Recipe.Id);
+                        qe.Set("mode", (int)e.Mode);
+                        qe.Set("amount", e.Amount);
+                        qe.Set("delivered", e.Delivered);
+                        queue.Add(qe);
+                    }
+
+                    o.Set("queue", queue);
+                    o.Set("queueActive", l.QueueActive);
+                    if (l.StandingRecipe != null) o.Set("standing", l.StandingRecipe.Id);
+                    o.Set("queueSwitches", l.QueueSwitches);
+                    o.Set("lots", l.LotsCompleted);
+                }
+
                 lines.Add(o);
             }
 
@@ -207,10 +227,46 @@ namespace Retaguardia.Industry.Lines
                     line.PartsShortReported = o.GetBool("partsShort", false);
                 }
 
+                RestoreQueue(line, o, context);
                 _lines.Add(line);
             }
 
             Touch();
+        }
+
+        private void RestoreQueue(ProductionLine line, JsonObject o, RestoreContext context)
+        {
+            JsonArray queue = o.GetArray("queue", true);
+            int active = o.GetInt("queueActive", -1);
+            if (queue != null)
+            {
+                for (int k = 0; k < queue.Count && line.QueueEntries.Count < LineQueue.MaxEntries; k++)
+                {
+                    JsonObject qe = queue[k].AsObject();
+                    string id = qe.GetString("recipe", string.Empty);
+                    RecipeDefinition recipe;
+                    int mode = qe.GetInt("mode", (int)QueueMode.Lot);
+                    if (!Recipes.TryGet(id, out recipe) || recipe.Station != line.Definition.Station || mode < (int)QueueMode.Lot || mode > (int)QueueMode.Continuous)
+                    {
+                        context.Warn("ORDEN DE FABRICACIÓN DE " + line.Callsign + " RETIRADA: UTILLAJE " + id + " NO ADMITIDO");
+                        if (active == k) active = -1;
+                        else if (active > k) active--;
+                        continue;
+                    }
+
+                    var entry = new QueueEntry(recipe, (QueueMode)mode, Math.Max(1, Math.Min(LineQueue.MaxAmount, qe.GetDouble("amount", 1))));
+                    entry.Delivered = entry.Mode == QueueMode.Lot ? Math.Max(0, qe.GetDouble("delivered", 0)) : 0;
+                    line.QueueEntries.Add(entry);
+                }
+            }
+
+            line.QueueActive = active >= 0 && active < line.QueueEntries.Count ? active : -1;
+            RecipeDefinition standing;
+            string standingId = o.GetString("standing", null);
+            line.StandingRecipe = standingId != null && Recipes.TryGet(standingId, out standing) && standing.Station == line.Definition.Station ? standing
+                : line.HasQueue ? line.Recipe : null;
+            line.QueueSwitches = Math.Max(0, o.GetLong("queueSwitches", 0));
+            line.LotsCompleted = Math.Max(0, o.GetInt("lots", 0));
         }
 
         public void WriteStateHash(StateHasher hasher)
@@ -224,7 +280,13 @@ namespace Retaguardia.Industry.Lines
                     .Add(l.MachineCycles).Add(l.Rejected).Add(l.RejectCarry).Add(l.Spilled)
                     .Add(l.Lost).Add(l.Incidents).Add(l.SafetyRemaining).Add((int)l.Priority)
                     .Add(l.Wear).Add(l.MaintenancePolicy).Add(l.MaintenanceOrdered).Add(l.Broken).Add(l.ServiceRemaining).Add(l.ServiceTotal)
-                    .Add(l.Breakdowns).Add(l.Maintenances).Add(l.PartsUsed).Add(l.PartsShortReported);
+                    .Add(l.Breakdowns).Add(l.Maintenances).Add(l.PartsUsed).Add(l.PartsShortReported)
+                    .Add(l.QueueEntries.Count).Add(l.QueueActive).Add(l.StandingRecipe != null ? l.StandingRecipe.Id : string.Empty)
+                    .Add(l.QueueSwitches).Add(l.LotsCompleted);
+                foreach (QueueEntry e in l.QueueEntries)
+                {
+                    hasher.Add(e.Recipe.Id).Add((int)e.Mode).Add(e.Amount).Add(e.Delivered);
+                }
             }
         }
     }

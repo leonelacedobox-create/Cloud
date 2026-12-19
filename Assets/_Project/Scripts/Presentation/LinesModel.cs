@@ -25,6 +25,39 @@ namespace Retaguardia.Presentation
         public bool Current { get; internal set; }
 
         public bool Available { get; internal set; }
+
+        /// <summary>Utillaje autorizado (admisible en cola aunque sea el montado).</summary>
+        public bool Unlocked { get; internal set; }
+
+        /// <summary>Escalón de cantidad para órdenes de cola: cinco ciclos de una máquina.</summary>
+        public double Step { get; internal set; }
+    }
+
+    /// <summary>Orden de la cola de fabricación de una línea tal como se muestra.</summary>
+    public sealed class QueueRow
+    {
+        public int Index { get; internal set; }
+
+        /// <summary>"1 · LOTE 1200/2000 CARTUCHOS 9MM".</summary>
+        public string Text { get; internal set; }
+
+        /// <summary>"EN CURSO", "LISTA", "SIN MATERIAL"...</summary>
+        public string StateText { get; internal set; }
+
+        public bool Active { get; internal set; }
+
+        /// <summary>Sin material, sin espacio o sin autorización.</summary>
+        public bool Alert { get; internal set; }
+
+        public bool CanUp { get; internal set; }
+
+        public bool CanDown { get; internal set; }
+
+        /// <summary>Lote o existencias (cantidad ajustable).</summary>
+        public bool Sized { get; internal set; }
+
+        /// <summary>Avance del lote en [0, 1] o cobertura de existencias (1 en continua).</summary>
+        public double Fill { get; internal set; }
     }
 
     /// <summary>Línea automática tal como la muestra la pestaña INDUSTRIA.</summary>
@@ -106,6 +139,18 @@ namespace Retaguardia.Presentation
         public IReadOnlyList<ToolingOption> Tooling => _tooling;
 
         internal List<ToolingOption> ToolingList => _tooling;
+
+        /// <summary>"COLA 2/6 · VIGENTE 1 · 3 CAMBIOS · 1 LOTE CUMPLIDO · PERMANENTE 9MM"; o sin cola, el régimen permanente.</summary>
+        public string QueueLine { get; internal set; }
+
+        public bool HasQueue { get; internal set; }
+
+        /// <summary>Hay hueco para otra orden.</summary>
+        public bool CanQueue { get; internal set; }
+
+        public IReadOnlyList<QueueRow> QueueRows => QueueList;
+
+        internal readonly List<QueueRow> QueueList = new List<QueueRow>();
 
         internal double ProgressSeconds;
         internal double BaseSeconds;
@@ -263,9 +308,12 @@ namespace Retaguardia.Presentation
                 + line.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " MIN · ENTREGADO " + NumberFormatter.Format(line.Produced)
                 + (line.Spilled > 0 ? " · MERMA " + NumberFormatter.Format(line.Spilled) : string.Empty);
             c.HasTarget = line.HasTarget;
-            c.TargetText = line.HasTarget
-                ? "TOPE " + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(r.Outputs[0].Item) + 1e-9))
-                : "SIN TOPE DE EXISTENCIAS";
+            RecipeDefinition basis = line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : r;
+            c.TargetText = line.HasQueue
+                ? (line.HasTarget ? "TOPE PERMANENTE " + LineTargets.Format(line.TargetStock) : "SIN TOPE PERMANENTE") + " · RIGE AL AGOTAR LA COLA"
+                : line.HasTarget
+                    ? "TOPE " + LineTargets.Format(line.TargetStock) + " · EN BASE " + LineTargets.Format(Math.Floor(economy.Base.Get(basis.Outputs[0].Item) + 1e-9))
+                    : "SIN TOPE DE EXISTENCIAS";
             c.CanExpand = line.CanExpand && economy.Base.CanAfford(line.Definition.CostForMachine(line.Machines));
             c.ExpandText = line.CanExpand ? "+ MÁQUINA · " + line.Definition.CostForMachine(line.Machines).Describe(items) : "LÍNEA AL MÁXIMO DE MÁQUINAS";
             c.CompletedSerial = line.CyclesCompleted;
@@ -305,12 +353,75 @@ namespace Retaguardia.Presentation
                 ToolingOption t = tooling[i];
                 t.RecipeId = option.Id;
                 t.Label = ShortLabel(option, items);
-                t.Current = ReferenceEquals(option, r);
-                t.Available = !t.Current && (option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock)));
+                t.Current = ReferenceEquals(option, line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : r);
+                t.Unlocked = option.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(option.RequiredUnlock));
+                t.Available = !t.Current && t.Unlocked;
+                t.Step = QueueStep(option);
             }
 
             if (tooling.Count > _recipes.Count) tooling.RemoveRange(_recipes.Count, tooling.Count - _recipes.Count);
+            BindQueue(c, line, items);
         }
+
+        /// <summary>Escalón de cantidad de una orden de cola: cinco ciclos de una máquina.</summary>
+        public static double QueueStep(RecipeDefinition recipe)
+        {
+            return Math.Max(1, recipe.Outputs[0].Amount * 5);
+        }
+
+        private static void BindQueue(LineCard c, ProductionLine line, ItemCatalog items)
+        {
+            IReadOnlyList<QueueEntry> q = line.Queue;
+            List<QueueRow> rows = c.QueueList;
+            c.HasQueue = q.Count > 0;
+            c.CanQueue = q.Count < LineQueue.MaxEntries;
+            for (int i = 0; i < q.Count; i++)
+            {
+                if (i == rows.Count) rows.Add(new QueueRow());
+                QueueEntry e = q[i];
+                QueueRow row = rows[i];
+                bool active = i == line.QueueActive;
+                string item = items[e.Recipe.Outputs[0].Item].Name;
+                row.Index = i;
+                row.Active = active;
+                row.Sized = e.Mode != QueueMode.Continuous;
+                row.CanUp = i > 0;
+                row.CanDown = i < q.Count - 1;
+                switch (e.Mode)
+                {
+                    case QueueMode.Lot:
+                        row.Text = (i + 1) + " · LOTE " + LineTargets.Format(Math.Floor(e.Delivered + 1e-9)) + "/" + LineTargets.Format(e.Amount) + " " + item;
+                        row.Fill = e.Amount > 0 ? Math.Min(1, e.Delivered / e.Amount) : 1;
+                        break;
+                    case QueueMode.Stock:
+                        row.Text = (i + 1) + " · EXISTENCIAS " + LineTargets.Format(Math.Floor(e.Stock + 1e-9)) + "/" + LineTargets.Format(e.Amount) + " " + item;
+                        row.Fill = e.Amount > 0 ? Math.Min(1, e.Stock / e.Amount) : 1;
+                        break;
+                    default:
+                        row.Text = (i + 1) + " · CONTINUA · " + item;
+                        row.Fill = 1;
+                        break;
+                }
+
+                bool retooling = active && line.Status == LineStatus.Retooling;
+                bool working = active && (line.IsProducing || line.Running);
+                row.Alert = !working && !retooling && (e.State == QueueEntryState.Starved || e.State == QueueEntryState.Blocked || e.State == QueueEntryState.Locked);
+                row.StateText = retooling ? "MONTANDO UTILLAJE"
+                    : working ? "EN CURSO"
+                    : active ? "VIGENTE · " + LineQueue.StateLabel(e.State)
+                    : LineQueue.StateLabel(e.State);
+            }
+
+            if (rows.Count > q.Count) rows.RemoveRange(q.Count, rows.Count - q.Count);
+            string standing = line.StandingRecipe != null ? ShortLabel(line.StandingRecipe, items) : ShortLabel(line.Recipe, items);
+            c.QueueLine = q.Count == 0
+                ? "SIN COLA DE FABRICACIÓN · RÉGIMEN PERMANENTE " + standing + (line.LotsCompleted > 0 ? " · " + LotsText(line.LotsCompleted) : string.Empty)
+                : "COLA " + q.Count + "/" + LineQueue.MaxEntries + (line.QueueActive >= 0 ? " · VIGENTE " + (line.QueueActive + 1) : " · DESPACHANDO")
+                    + " · " + line.QueueSwitches.ToString(CultureInfo.InvariantCulture) + (line.QueueSwitches == 1 ? " CAMBIO" : " CAMBIOS")
+                    + (line.LotsCompleted > 0 ? " · " + LotsText(line.LotsCompleted) : string.Empty) + " · PERMANENTE " + standing;
+        }
+
+        private static string LotsText(int n) => n + (n == 1 ? " LOTE CUMPLIDO" : " LOTES CUMPLIDOS");
 
         public static string StatusText(ProductionLine line)
         {
@@ -471,8 +582,9 @@ namespace Retaguardia.Presentation
             ProductionLine line;
             EconomyState economy;
             if (game == null || game.State != GameState.Running || !TryFind(game, key, out line) || !game.Context.Services.TryGet(out economy)) return null;
-            double stock = economy.Base.Get(line.Recipe.Outputs[0].Item);
-            var cmd = new SetLineTargetCommand(key, LineTargets.Step(line.TargetStock, line.Recipe.Outputs[0].Amount, stock, direction));
+            RecipeDefinition basis = line.HasQueue && line.StandingRecipe != null ? line.StandingRecipe : line.Recipe;
+            double stock = economy.Base.Get(basis.Outputs[0].Item);
+            var cmd = new SetLineTargetCommand(key, LineTargets.Step(line.TargetStock, basis.Outputs[0].Amount, stock, direction));
             game.Enqueue(cmd);
             return cmd;
         }
@@ -489,6 +601,51 @@ namespace Retaguardia.Presentation
         {
             if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
             var cmd = new SetLineTargetCommand(key, double.PositiveInfinity);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static QueueOrderCommand Enqueue(GameManager game, string key, string recipeId, QueueMode mode, double amount)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key) || string.IsNullOrEmpty(recipeId)) return null;
+            var cmd = new QueueOrderCommand(key, recipeId, mode, amount);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static RemoveQueueOrderCommand Dequeue(GameManager game, string key, int index)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new RemoveQueueOrderCommand(key, index);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static MoveQueueOrderCommand MoveQueue(GameManager game, string key, int index, int delta)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new MoveQueueOrderCommand(key, index, delta);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Sube o baja la cantidad de una orden un escalón (cinco ciclos de una máquina; mínimo un escalón).</summary>
+        public static SetQueueAmountCommand StepQueue(GameManager game, string key, int index, int direction)
+        {
+            ProductionLine line;
+            if (game == null || game.State != GameState.Running || !TryFind(game, key, out line) || index < 0 || index >= line.Queue.Count) return null;
+            QueueEntry e = line.Queue[index];
+            if (e.Mode == QueueMode.Continuous) return null;
+            double step = QueueStep(e.Recipe);
+            var cmd = new SetQueueAmountCommand(key, index, Math.Max(step, e.Amount + (direction > 0 ? step : -step)));
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static ClearQueueCommand ClearQueue(GameManager game, string key)
+        {
+            if (game == null || game.State != GameState.Running || string.IsNullOrEmpty(key)) return null;
+            var cmd = new ClearQueueCommand(key);
             game.Enqueue(cmd);
             return cmd;
         }

@@ -114,6 +114,18 @@ namespace Retaguardia.Headless
         /// <summary>Órdenes de política de mantenimiento dadas.</summary>
         public int PolicyOrders { get; private set; }
 
+        /// <summary>
+        /// Colas de fabricación (0.0.17): las líneas del plan con utillaje alternativo reciben una
+        /// cola de dos órdenes (existencias con su tope o continua) al construirse y el operador deja
+        /// de cambiarles el utillaje y el tope; el tope dinámico de cajas se aplica parando la línea.
+        /// </summary>
+        public bool UseQueues { get; set; }
+
+        /// <summary>Órdenes de fabricación puestas en cola por el operador.</summary>
+        public int QueueOrders { get; private set; }
+
+        private readonly HashSet<string> _capPaused = new HashSet<string>();
+
         /// <summary>Grupos electrógenos instalados por el operador.</summary>
         public int Generators { get; private set; }
 
@@ -431,7 +443,14 @@ namespace Retaguardia.Headless
                 seen.TryGetValue(p.Type, out n);
                 seen[p.Type] = n + 1;
                 ProductionLine line = Nth(lines, p.Type, n);
-                if (line == null || line.Status == LineStatus.Retooling) continue;
+                if (line == null) continue;
+                if (UseQueues && p.Alternate != null)
+                {
+                    Queue(game, line, p, b);
+                    continue;
+                }
+
+                if (line.Status == LineStatus.Retooling) continue;
                 if (p.DynamicCap)
                 {
                     if (line.HasTarget) _capsActive = true;
@@ -460,8 +479,41 @@ namespace Retaguardia.Headless
         /// actual no tiene material para un ciclo (o está en su tope) y el otro tiene material para
         /// tres ciclos y está por debajo de su tope.
         /// </summary>
+        /// <summary>Cola de dos órdenes para una línea con alternativa; el tope dinámico de cajas para la línea.</summary>
+        private void Queue(GameManager game, ProductionLine line, PlannedLine p, Stockpile b)
+        {
+            if (!line.HasQueue)
+            {
+                game.Enqueue(Order(line, p.Recipe, p.Target));
+                game.Enqueue(Order(line, p.Alternate, p.AlternateTarget));
+                QueueOrders += 2;
+            }
+
+            if (!p.DynamicCap) return;
+            double fill = MagazineFill(game);
+            if (fill >= BoxCapFill && line.Enabled)
+            {
+                game.Enqueue(new ToggleLineCommand(line.Key, false));
+                _capPaused.Add(line.Key);
+            }
+            else if (fill < BoxCapFill - 0.1 && !line.Enabled && _capPaused.Remove(line.Key))
+            {
+                game.Enqueue(new ToggleLineCommand(line.Key, true));
+            }
+
+            if (_capPaused.Contains(line.Key)) _capsActive = true;
+        }
+
+        private static QueueOrderCommand Order(ProductionLine line, string recipe, double target)
+        {
+            return double.IsPositiveInfinity(target)
+                ? new QueueOrderCommand(line.Key, recipe, QueueMode.Continuous, 0)
+                : new QueueOrderCommand(line.Key, recipe, QueueMode.Stock, target);
+        }
+
         private void Alternate(GameManager game, LineState lines, Stockpile b)
         {
+            if (UseQueues) return;
             var seen = new Dictionary<string, int>();
             foreach (PlannedLine p in _plan)
             {

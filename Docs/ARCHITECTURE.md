@@ -106,6 +106,10 @@ Reglas:
   y el factor de cadencia son derivados del desgaste. Las averías tiran de su propio flujo
   aleatorio (`ind.lines.breakdowns`), solo en líneas con riesgo > 0, para no alterar las
   tiradas de accidentes de la planta de explosivos.
+  Desde 0.0.17 la cola de fabricación de cada línea decide su utillaje entre ciclos dentro del
+  mismo sistema de líneas (sin sistema propio): las órdenes y su avance se guardan; la
+  situación de cada orden se recalcula en el despacho, así que una partida cargada despacha
+  igual que la original.
 - Contratos entre módulos sin dependencia directa: `IUnlockQuery` (Core) lo implementa el
   estado de autorizaciones y se publica con `ServiceRegistry.Alias<T>()` (no se duplica en
   guardado ni en la huella).

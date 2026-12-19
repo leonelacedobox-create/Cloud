@@ -18,6 +18,11 @@ namespace Retaguardia.UI
         public Action<string, PowerPriority> SetPriority;
         public Action<string> Maintain;
         public Action<string> CyclePolicy;
+        public Action<string, string, QueueMode, double> Enqueue;
+        public Action<string, int> Dequeue;
+        public Action<string, int, int> MoveQueue;
+        public Action<string, int, int> StepQueue;
+        public Action<string> ClearQueue;
     }
 
     /// <summary>
@@ -161,6 +166,7 @@ namespace Retaguardia.UI
             private readonly Button _targetDown;
             private readonly Button _targetUp;
             private readonly Button _targetClear;
+            private readonly QueueView _queue;
             private long _seenSerial = -1;
 
             public LineView(Func<string> key, LineActions actions)
@@ -223,6 +229,9 @@ namespace Retaguardia.UI
                 _tooling = Ui.Box("actions", "line-card__tooling");
                 _tooling.Add(Ui.Text("UTILLAJE", "line-card__label"));
                 Root.Add(_tooling);
+
+                _queue = new QueueView(key, actions);
+                Root.Add(_queue.Root);
 
                 VisualElement target = Ui.Box("actions", "line-card__target");
                 _targetDown = Ui.Command("−", () => Do(k => _actions.StepTarget(k, -1)));
@@ -318,6 +327,7 @@ namespace Retaguardia.UI
                     Ui.Toggle(_toolButtons[i], "cc-button--selected", tooling[i].Current);
                 }
 
+                _queue.Bind(c);
                 Ui.Toggle(Root, "station--running", c.Status == LineStatus.Running || c.Status == LineStatus.Partial);
                 Ui.Toggle(Root, "station--blocked", c.Status == LineStatus.Starved || c.Status == LineStatus.OutputBlocked || c.Status == LineStatus.Locked
                     || c.Status == LineStatus.NoPower || c.Status == LineStatus.Broken);
@@ -336,6 +346,190 @@ namespace Retaguardia.UI
                 }
 
                 _seenSerial = c.CompletedSerial;
+            }
+        }
+
+        /// <summary>
+        /// COLA DE FABRICACIÓN de una tarjeta: órdenes por prioridad con estado, SUBIR/BAJAR,
+        /// −/+ de cantidad y QUITAR; fila de alta con utillaje, modalidad y cantidad en borrador.
+        /// </summary>
+        private sealed class QueueView
+        {
+            private readonly Func<string> _key;
+            private readonly LineActions _actions;
+            private readonly Label _header;
+            private readonly VisualElement _rows;
+            private readonly List<RowView> _rowViews = new List<RowView>();
+            private readonly Button _recipe;
+            private readonly Button _mode;
+            private readonly Label _amount;
+            private readonly Button _add;
+            private readonly Button _clear;
+            private readonly Button _less;
+            private readonly Button _more;
+            private IReadOnlyList<ToolingOption> _options;
+            private int _draftRecipe;
+            private QueueMode _draftMode = QueueMode.Lot;
+            private double _draftAmount;
+
+            public QueueView(Func<string> key, LineActions actions)
+            {
+                _key = key;
+                _actions = actions;
+                Root = Ui.Box("line-card__queue");
+                _header = Ui.Text(string.Empty, "line-card__queue-head");
+                Root.Add(_header);
+                _rows = Ui.Box("line-card__queue-rows");
+                Root.Add(_rows);
+                VisualElement draft = Ui.Box("actions", "line-card__queue-add");
+                _recipe = Ui.Command(string.Empty, () =>
+                {
+                    if (_options == null || _options.Count == 0) return;
+                    _draftRecipe = (_draftRecipe + 1) % _options.Count;
+                    _draftAmount = 0;
+                    Refresh();
+                });
+                _recipe.style.marginLeft = 0;
+                _mode = Ui.Command(string.Empty, () =>
+                {
+                    _draftMode = LineQueue.NextMode(_draftMode);
+                    Refresh();
+                });
+                _less = Ui.Command("−", () => StepDraft(-1));
+                _amount = Ui.Text(string.Empty, "line-card__queue-amount");
+                _more = Ui.Command("+", () => StepDraft(+1));
+                _add = Ui.Command("AÑADIR A COLA", Add, "line-card__queue-button");
+                _clear = Ui.Command("ANULAR COLA", () =>
+                {
+                    string k = _key();
+                    if (k != null) _actions.ClearQueue(k);
+                });
+                draft.Add(_recipe);
+                draft.Add(_mode);
+                draft.Add(_less);
+                draft.Add(_amount);
+                draft.Add(_more);
+                draft.Add(_add);
+                draft.Add(_clear);
+                Root.Add(draft);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(LineCard c)
+            {
+                _options = c.Tooling;
+                if (_draftRecipe >= _options.Count) _draftRecipe = 0;
+                Ui.SetText(_header, c.QueueLine);
+                IReadOnlyList<QueueRow> rows = c.QueueRows;
+                while (_rowViews.Count < rows.Count)
+                {
+                    var view = new RowView(_rowViews.Count, _key, _actions);
+                    _rowViews.Add(view);
+                    _rows.Add(view.Root);
+                }
+
+                for (int i = 0; i < _rowViews.Count; i++)
+                {
+                    bool visible = i < rows.Count;
+                    _rowViews[i].Root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+                    if (visible) _rowViews[i].Bind(rows[i]);
+                }
+
+                _rows.style.display = rows.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                _add.SetEnabled(c.CanQueue && _options.Count > 0 && _options[_draftRecipe].Unlocked);
+                _clear.SetEnabled(c.HasQueue);
+                Refresh();
+            }
+
+            private double Step => _options != null && _options.Count > 0 ? _options[_draftRecipe].Step : 1;
+
+            private double Amount => _draftAmount > 0 ? _draftAmount : Step * 2;
+
+            private void StepDraft(int direction)
+            {
+                _draftAmount = Math.Max(Step, Amount + direction * Step);
+                Refresh();
+            }
+
+            private void Refresh()
+            {
+                bool any = _options != null && _options.Count > 0;
+                string label = any ? _options[_draftRecipe].Label : "SIN UTILLAJE";
+                if (_recipe.text != label) _recipe.text = label;
+                string mode = LineQueue.ModeLabel(_draftMode);
+                if (_mode.text != mode) _mode.text = mode;
+                bool sized = _draftMode != QueueMode.Continuous;
+                Ui.SetText(_amount, sized ? LineTargets.Format(Amount) : "SIN CANTIDAD");
+                _less.SetEnabled(sized);
+                _more.SetEnabled(sized);
+            }
+
+            private void Add()
+            {
+                string k = _key();
+                if (k == null || _options == null || _options.Count == 0) return;
+                _actions.Enqueue(k, _options[_draftRecipe].RecipeId, _draftMode, _draftMode == QueueMode.Continuous ? 0 : Amount);
+            }
+
+            private sealed class RowView
+            {
+                private readonly Label _text;
+                private readonly Label _state;
+                private readonly VisualElement _fill;
+                private readonly Button _up;
+                private readonly Button _down;
+                private readonly Button _less;
+                private readonly Button _more;
+
+                public RowView(int index, Func<string> key, LineActions actions)
+                {
+                    Root = Ui.Box("line-card__queue-row");
+                    VisualElement head = Ui.Box("line-card__queue-line");
+                    _text = Ui.Text(string.Empty, "line-card__queue-text");
+                    _state = Ui.Text(string.Empty, "line-card__queue-state");
+                    head.Add(_text);
+                    head.Add(_state);
+                    Root.Add(head);
+                    VisualElement bar = Ui.Box("line-card__queue-bar");
+                    _fill = Ui.Box("line-card__queue-fill");
+                    bar.Add(_fill);
+                    Root.Add(bar);
+                    VisualElement orders = Ui.Box("actions", "line-card__queue-orders");
+                    _up = Ui.Command("SUBIR", () => Do(key, k => actions.MoveQueue(k, index, -1)));
+                    _up.style.marginLeft = 0;
+                    _down = Ui.Command("BAJAR", () => Do(key, k => actions.MoveQueue(k, index, +1)));
+                    _less = Ui.Command("−", () => Do(key, k => actions.StepQueue(k, index, -1)));
+                    _more = Ui.Command("+", () => Do(key, k => actions.StepQueue(k, index, +1)));
+                    Button remove = Ui.Command("QUITAR", () => Do(key, k => actions.Dequeue(k, index)));
+                    orders.Add(_up);
+                    orders.Add(_down);
+                    orders.Add(_less);
+                    orders.Add(_more);
+                    orders.Add(remove);
+                    Root.Add(orders);
+                }
+
+                public VisualElement Root { get; }
+
+                private static void Do(Func<string> key, Action<string> action)
+                {
+                    string k = key();
+                    if (k != null) action(k);
+                }
+
+                public void Bind(QueueRow row)
+                {
+                    Ui.SetText(_text, row.Text);
+                    Ui.SetText(_state, row.StateText);
+                    Ui.SetWidthPercent(_fill, row.Fill);
+                    _up.SetEnabled(row.CanUp);
+                    _down.SetEnabled(row.CanDown);
+                    _less.SetEnabled(row.Sized);
+                    _more.SetEnabled(row.Sized);
+                    Ui.Toggle(Root, "line-card__queue-row--active", row.Active);
+                    Ui.Toggle(Root, "line-card__queue-row--alert", row.Alert);
+                }
             }
         }
     }

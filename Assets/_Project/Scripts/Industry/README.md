@@ -141,6 +141,29 @@ Transformar materiales en munición y suministros según las recetas del catálo
   (5 de chatarra + 0,8 de latón → 1 repuesto en 20 min). Durante el servicio no hay ciclo ni
   carga eléctrica. Contadores `ind.breakdowns`, `ind.maintenances`, `ind.parts.used`;
   desgaste, política, orden, avería y servicio en curso son estado guardado y en la huella.
+- **Colas de fabricación (0.0.17, `Lines/ProductionQueue.cs`, `Lines/QueueCommands.cs`)**:
+  cada línea admite hasta 6 órdenes por prioridad (`QueueEntry`): LOTE (N unidades
+  entregadas; se retira al cumplirse con parte), EXISTENCIAS (mantener N en Base Central) y
+  CONTINUA (mientras haya material y espacio). `LineQueue.Dispatch` actúa solo entre ciclos
+  (después del servicio de mantenimiento y antes de cargar): evalúa cada orden (lista, en
+  reserva, cubierta, cumplida, sin material, sin espacio, sin autorización) y hace vigente la
+  primera lista. La vigente basta con material para una máquina; una orden no vigente exige
+  material para amortizar el cambio (`ReadyCycles`: el mayor de 3 ciclos y 2 × montaje/ciclo,
+  sin pasar de lo que falta al lote) y, si es de existencias, que estas hayan caído bajo el
+  rearme del 80 %. Una orden anterior lista toma la línea (PRIORIDAD); la vigente sin material,
+  sin espacio o sin autorización cede tras 10 min de espera (antes del parte de detención de
+  20 min); la de existencias cubierta cede a la siguiente atendible. Con todo cubierto la línea
+  espera (COLA DE FABRICACIÓN CUBIERTA) sin ciclos ni partes. El cambio de utillaje lo hace la
+  cola (`LineOperations.Mount`, común con la orden del mando) y se informa con su motivo. La
+  orden vigente fija el tope (nivel de existencias) y limita las máquinas cargadas al resto
+  del lote, que cuadra exacto. La primera orden fija el UTILLAJE PERMANENTE (el montado); al
+  agotarse la cola la línea vuelve a él con su tope. Con cola, `RetoolLineCommand` cambia el
+  utillaje permanente y `SetLineTargetCommand` el tope permanente. Órdenes
+  `QueueOrderCommand` (posición opcional; una sola orden permanente por utillaje),
+  `RemoveQueueOrderCommand`, `MoveQueueOrderCommand`, `SetQueueAmountCommand`,
+  `ClearQueueCommand`. Contadores `ind.queue.switches` e `ind.queue.lots`. Órdenes, entregado
+  de lotes, orden vigente, utillaje permanente y contadores por línea son estado guardado y en
+  la huella; la situación de cada orden es derivada.
 - Obras de producción: UTILLAJE DE PRENSA TEMPLADO (`ind.press.speed` +10 %), REVESTIMIENTO
   REFRACTARIO (`ind.foundry.speed` +10 %), CATALIZADORES DE REFINERÍA (`ind.refinery.yield` +8 %).
 - `LineSystem` (fase Production, orden 10: después de los puestos manuales). Estado en

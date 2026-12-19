@@ -265,10 +265,16 @@ namespace Retaguardia.Presentation
             if (lines == null || lines.Lines.Count == 0) return string.Empty;
             int producing = 0, stalled = 0, held = 0, off = 0, unpowered = 0, broken = 0;
             double wear = 0;
-            int worn = 0;
+            int worn = 0, queued = 0, orders = 0;
             for (int i = 0; i < lines.Lines.Count; i++)
             {
                 ProductionLine l = lines.Lines[i];
+                if (l.HasQueue)
+                {
+                    queued++;
+                    orders += l.Queue.Count;
+                }
+
                 if (l.Definition.HasWear)
                 {
                     wear += l.Wear;
@@ -287,7 +293,8 @@ namespace Retaguardia.Presentation
                 + (off > 0 ? " · " + off + " FUERA DE SERVICIO" : string.Empty)
                 + (unpowered > 0 ? " · " + unpowered + " SIN ENERGÍA" : string.Empty)
                 + (broken > 0 ? " · " + broken + (broken == 1 ? " AVERIADA" : " AVERIADAS") : string.Empty) + " · " + lines.TotalMachines + " MÁQUINAS"
-                + (worn > 0 ? " · DESGASTE MEDIO " + NumberFormatter.FormatPercent(wear / worn) : string.Empty);
+                + (worn > 0 ? " · DESGASTE MEDIO " + NumberFormatter.FormatPercent(wear / worn) : string.Empty)
+                + (queued > 0 ? " · COLAS EN " + queued + (queued == 1 ? " LÍNEA (" : " LÍNEAS (") + orders + (orders == 1 ? " ORDEN)" : " ÓRDENES)") : string.Empty);
         }
     }
 }

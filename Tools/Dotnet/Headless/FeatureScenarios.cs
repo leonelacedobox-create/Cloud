@@ -38,6 +38,7 @@ namespace Retaguardia.Headless
                 (nameof(ExplosivesPlant), ExplosivesPlant),
                 (nameof(PowerGrid), PowerGrid),
                 (nameof(Maintenance), Maintenance),
+                (nameof(ProductionQueues), ProductionQueues),
             };
             foreach (var s in scenarios)
             {

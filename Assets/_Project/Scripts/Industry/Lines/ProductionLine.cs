@@ -282,6 +282,30 @@ namespace Retaguardia.Industry.Lines
 
         public bool IsProducing => Status == LineStatus.Running || Status == LineStatus.Partial;
 
+        /// <summary>Órdenes de la cola de fabricación por prioridad (guardadas).</summary>
+        internal readonly System.Collections.Generic.List<QueueEntry> QueueEntries = new System.Collections.Generic.List<QueueEntry>(LineQueue.MaxEntries);
+
+        public System.Collections.Generic.IReadOnlyList<QueueEntry> Queue => QueueEntries;
+
+        public bool HasQueue => QueueEntries.Count > 0;
+
+        /// <summary>Índice de la orden vigente (−1 = ninguna; guardado).</summary>
+        public int QueueActive { get; internal set; } = -1;
+
+        public QueueEntry ActiveEntry => QueueActive >= 0 && QueueActive < QueueEntries.Count ? QueueEntries[QueueActive] : null;
+
+        /// <summary>
+        /// Utillaje permanente al que vuelve la línea al agotarse la cola (el montado al abrirla o el
+        /// ordenado por el mando mientras la cola opera); null sin cola (guardado).
+        /// </summary>
+        public RecipeDefinition StandingRecipe { get; internal set; }
+
+        /// <summary>Cambios de utillaje ordenados por la cola.</summary>
+        public long QueueSwitches { get; internal set; }
+
+        /// <summary>Lotes de fabricación cumplidos.</summary>
+        public int LotsCompleted { get; internal set; }
+
         public override string ToString() => Callsign;
     }
 }

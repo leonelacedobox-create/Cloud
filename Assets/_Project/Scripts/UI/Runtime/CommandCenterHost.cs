@@ -155,6 +155,11 @@ namespace Retaguardia.UI
                 SetPriority = (key, priority) => { LinesModel.SetPriority(Game, key, priority); _nextSlow = 0f; },
                 Maintain = key => { LinesModel.Maintain(Game, key); _nextSlow = 0f; },
                 CyclePolicy = key => { LinesModel.CyclePolicy(Game, key); _nextSlow = 0f; },
+                Enqueue = (key, recipe, mode, amount) => { LinesModel.Enqueue(Game, key, recipe, mode, amount); _nextSlow = 0f; },
+                Dequeue = (key, index) => { LinesModel.Dequeue(Game, key, index); _nextSlow = 0f; },
+                MoveQueue = (key, index, delta) => { LinesModel.MoveQueue(Game, key, index, delta); _nextSlow = 0f; },
+                StepQueue = (key, index, direction) => { LinesModel.StepQueue(Game, key, index, direction); _nextSlow = 0f; },
+                ClearQueue = key => { LinesModel.ClearQueue(Game, key); _nextSlow = 0f; },
             };
             var lines = new LinesView(_model.Lines, _hints, lineActions);
             var powerActions = new PowerActions
