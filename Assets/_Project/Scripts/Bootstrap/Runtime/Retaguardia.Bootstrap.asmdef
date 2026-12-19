@@ -4,7 +4,9 @@
     "references": [
         "Retaguardia.Core",
         "Retaguardia.Simulation",
-        "Retaguardia.Composition"
+        "Retaguardia.Composition",
+        "Retaguardia.Data",
+        "Retaguardia.Economy"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

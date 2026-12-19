@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Espejo de Assets/_Project/Scripts/Data/Retaguardia.Data.asmdef. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>Retaguardia.Data</AssemblyName>
+    <RootNamespace>Retaguardia.Data</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ProjectScripts)Data/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/Retaguardia.Core.csproj" />
+  </ItemGroup>
+</Project>

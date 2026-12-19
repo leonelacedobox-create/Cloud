@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Data.Items;
+
+namespace Retaguardia.Economy
+{
+    /// <summary>Cantidad de un artículo.</summary>
+    public readonly struct ItemAmount
+    {
+        public ItemAmount(ItemId item, double amount)
+        {
+            if (!item.IsValid) throw new ArgumentException("Artículo no válido.", nameof(item));
+            if (!SafeNumber.IsUsable(amount) || amount < 0) throw new ArgumentOutOfRangeException(nameof(amount), amount, "Cantidad no válida.");
+            Item = item;
+            Amount = amount;
+        }
+
+        public ItemId Item { get; }
+
+        public double Amount { get; }
+
+        public ItemAmount Scale(double factor)
+        {
+            return new ItemAmount(Item, SafeNumber.SanitizeNonNegative(Amount * factor));
+        }
+    }
+
+    /// <summary>
+    /// Lista inmutable de cantidades (costes, entradas y salidas de recetas, cargas).
+    /// Las entradas repetidas del mismo artículo se fusionan.
+    /// </summary>
+    public sealed class ItemBundle
+    {
+        public static readonly ItemBundle Empty = new ItemBundle(new ItemAmount[0]);
+
+        private readonly ItemAmount[] _entries;
+
+        public ItemBundle(IEnumerable<ItemAmount> entries)
+        {
+            Guard.NotNull(entries, nameof(entries));
+            var merged = new List<ItemAmount>();
+            foreach (ItemAmount entry in entries)
+            {
+                int existing = merged.FindIndex(e => e.Item == entry.Item);
+                if (existing >= 0)
+                {
+                    merged[existing] = new ItemAmount(entry.Item, merged[existing].Amount + entry.Amount);
+                }
+                else if (entry.Amount > 0)
+                {
+                    merged.Add(entry);
+                }
+            }
+
+            merged.Sort((a, b) => a.Item.Index.CompareTo(b.Item.Index));
+            _entries = merged.ToArray();
+        }
+
+        public int Count => _entries.Length;
+
+        public bool IsEmpty => _entries.Length == 0;
+
+        public ItemAmount this[int index] => _entries[index];
+
+        public static ItemBundle Of(ItemCatalog catalog, params (string key, double amount)[] entries)
+        {
+            Guard.NotNull(catalog, nameof(catalog));
+            var list = new List<ItemAmount>(entries.Length);
+            foreach (var entry in entries)
+            {
+                list.Add(new ItemAmount(catalog.Require(entry.key), entry.amount));
+            }
+
+            return new ItemBundle(list);
+        }
+
+        public static ItemBundle Single(ItemId item, double amount)
+        {
+            return new ItemBundle(new[] { new ItemAmount(item, amount) });
+        }
+
+        public double AmountOf(ItemId item)
+        {
+            for (int i = 0; i < _entries.Length; i++)
+            {
+                if (_entries[i].Item == item)
+                {
+                    return _entries[i].Amount;
+                }
+            }
+
+            return 0;
+        }
+
+        public ItemBundle Scale(double factor)
+        {
+            var list = new ItemAmount[_entries.Length];
+            for (int i = 0; i < _entries.Length; i++)
+            {
+                list[i] = _entries[i].Scale(factor);
+            }
+
+            return new ItemBundle(list);
+        }
+
+        /// <summary>Masa total en kg según el catálogo.</summary>
+        public double TotalMassKg(ItemCatalog catalog)
+        {
+            double total = 0;
+            for (int i = 0; i < _entries.Length; i++)
+            {
+                total += _entries[i].Amount * catalog[_entries[i].Item].UnitMassKg;
+            }
+
+            return total;
+        }
+
+        /// <summary>Descripción para radio: "10 KG CHATARRA, 5 L QUÍMICOS".</summary>
+        public string Describe(ItemCatalog catalog, NotationStyle style = NotationStyle.SiPrefix)
+        {
+            if (_entries.Length == 0)
+            {
+                return "NADA";
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < _entries.Length; i++)
+            {
+                if (i > 0) sb.Append(", ");
+                ItemDefinition def = catalog[_entries[i].Item];
+                sb.Append(NumberFormatter.Format(_entries[i].Amount, style));
+                if (def.Unit.Length > 0)
+                {
+                    sb.Append(' ').Append(def.Unit.ToUpper(CultureInfo.InvariantCulture));
+                }
+
+                sb.Append(' ').Append(def.Name);
+            }
+
+            return sb.ToString();
+        }
+    }
+}

@@ -9,6 +9,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
+using Retaguardia.Economy;
 using Retaguardia.Simulation.Calendar;
 
 namespace Retaguardia.Headless
@@ -86,6 +87,9 @@ namespace Retaguardia.Headless
                 calendar.DaysCompleted, calendar.NightsEndured, calendar.CurrentPhase.ToLabel()));
             report.Check("Calendario: jornadas cerradas = " + expectedDays, calendar.DaysCompleted == expectedDays);
             report.Check("Calendario: fase coherente con la hora", calendar.CurrentPhase == game.CurrentPhase);
+            var economySystem = game.Context.GetSystem<EconomySystem>();
+            report.Check("Intendencia: un parte de existencias por amanecer", economySystem.DailyReports == calendar.NightsEndured);
+            Console.WriteLine("   " + EconomySystem.BuildStockReport(game.Context.Services.Get<EconomyState>()));
 
             // Fase 3: determinismo.
             Console.WriteLine();

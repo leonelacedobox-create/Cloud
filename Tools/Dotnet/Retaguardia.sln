@@ -13,6 +13,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Headless", "Hea
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Tests", "Tests\Retaguardia.Tests.csproj", "{99CFF667-DF8D-4BA9-BA7C-88E47963612C}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Data", "Data\Retaguardia.Data.csproj", "{49C063C9-AA46-4DB4-BB9D-DFE1440FAE41}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Retaguardia.Economy", "Economy\Retaguardia.Economy.csproj", "{EEB6F5F2-8B03-4D9A-8C17-73B31683CCAB}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,5 +46,13 @@ Global
 		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{99CFF667-DF8D-4BA9-BA7C-88E47963612C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{49C063C9-AA46-4DB4-BB9D-DFE1440FAE41}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{49C063C9-AA46-4DB4-BB9D-DFE1440FAE41}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{49C063C9-AA46-4DB4-BB9D-DFE1440FAE41}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{49C063C9-AA46-4DB4-BB9D-DFE1440FAE41}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EEB6F5F2-8B03-4D9A-8C17-73B31683CCAB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EEB6F5F2-8B03-4D9A-8C17-73B31683CCAB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EEB6F5F2-8B03-4D9A-8C17-73B31683CCAB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EEB6F5F2-8B03-4D9A-8C17-73B31683CCAB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,17 @@
+{
+    "name": "Retaguardia.Economy",
+    "rootNamespace": "Retaguardia.Economy",
+    "references": [
+        "Retaguardia.Core",
+        "Retaguardia.Data"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

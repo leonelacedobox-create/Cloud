@@ -1,5 +1,23 @@
 # Registro de cambios
 
+## 0.0.2: Sistema central de recursos y economía
+
+- **Recursos estratégicos** definidos como datos (`ItemDefinition`): chatarra, químicos,
+  latón, pólvora, combustible, repuestos y expedientes de doctrina, con unidad, masa,
+  clase de almacenamiento, capacidad y dotación inicial.
+- **Existencias por ubicación** (`Stockpile`): capacidad máxima por artículo, ingreso
+  limitado por capacidad con contabilidad del excedente perdido, gasto atómico,
+  transferencias, totales de vida (entrada, salida, desperdicio).
+- **Tasas por segundo**: ventana móvil de 10 s de simulación (entrada, salida, neto).
+- **Protección numérica** (`SafeNumber`): sin NaN, sin infinitos, saturación en 1E300.
+- **Formato numérico** (`NumberFormatter`): prefijos SI (k, M, G, T, P, E), notación
+  científica, entera; tasas con signo, porcentajes y duraciones.
+- **Intendencia**: parte diario de existencias al amanecer; orden `GrantItemsCommand`
+  para asignaciones con aviso de excedente perdido.
+- **Registro de servicios** del núcleo para estados de módulo sin referencias cruzadas.
+- Nuevos ensamblados `Retaguardia.Data` y `Retaguardia.Economy` (C# puro).
+- Verificación: 128 pruebas; simulación sin cabeza 13/13 conformes.
+
 ## 0.0.1: Arquitectura base y motor de simulación
 
 **Estado: completada.** Fase 1, versión 1 de 10.

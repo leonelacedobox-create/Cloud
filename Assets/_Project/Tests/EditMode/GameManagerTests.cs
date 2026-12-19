@@ -45,7 +45,7 @@ namespace Retaguardia.Tests
             GameManager game = CreateStarted(out _);
             Assert.AreEqual(GameState.Running, game.State);
             Assert.AreEqual(SimSpeed.X1, game.Speed);
-            CollectionAssert.AreEqual(new[] { SimulationModule.ModuleName, "SONDAS" }, game.InstalledModules);
+            CollectionAssert.AreEqual(new[] { SimulationModule.ModuleName, Retaguardia.Economy.EconomyModule.ModuleName, "SONDAS" }, game.InstalledModules);
 
             var entries = new List<LogEntry>();
             game.Log.Query(LogFilter.All, entries);

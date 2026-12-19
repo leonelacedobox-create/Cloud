@@ -1,0 +1,53 @@
+using Retaguardia.Core.Commands;
+using Retaguardia.Core.Diagnostics;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+
+namespace Retaguardia.Economy
+{
+    /// <summary>
+    /// Ingreso directo de material en una ubicación (asignaciones del Alto Mando, hallazgos,
+    /// recompensas). Lo que no cabe se pierde y se informa.
+    /// </summary>
+    public sealed class GrantItemsCommand : ISimCommand
+    {
+        private readonly string _locationId;
+        private readonly ItemBundle _bundle;
+        private readonly string _reason;
+
+        public GrantItemsCommand(string locationId, ItemBundle bundle, string reason)
+        {
+            _locationId = Guard.NotNullOrWhiteSpace(locationId, nameof(locationId));
+            _bundle = Guard.NotNull(bundle, nameof(bundle));
+            _reason = string.IsNullOrWhiteSpace(reason) ? "ASIGNACIÓN" : reason;
+        }
+
+        public string Name => "INGRESO DE MATERIAL";
+
+        public double Wasted { get; private set; }
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            EconomyState economy = context.Services.Get<EconomyState>();
+            Stockpile target;
+            if (!economy.TryGetLocation(_locationId, out target))
+            {
+                context.Log.Priority(LogChannel.Logistics, EconomySystem.QuartermasterCallsign,
+                    _reason + " RECHAZADA: UBICACIÓN DESCONOCIDA " + _locationId);
+                return;
+            }
+
+            Wasted = target.AddAll(_bundle);
+            string text = _reason + " EN " + target.DisplayName + ": " + _bundle.Describe(economy.Catalog);
+            if (Wasted > 0)
+            {
+                text += ". EXCEDENTE PERDIDO POR FALTA DE CAPACIDAD";
+                context.Log.Priority(LogChannel.Logistics, EconomySystem.QuartermasterCallsign, text);
+            }
+            else
+            {
+                context.Log.Routine(LogChannel.Logistics, EconomySystem.QuartermasterCallsign, text);
+            }
+        }
+    }
+}

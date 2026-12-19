@@ -41,6 +41,9 @@ namespace Retaguardia.Core.Systems
 
         public ISimulationClock Clock { get; }
 
+        /// <summary>Servicios de dominio registrados por los módulos.</summary>
+        public ServiceRegistry Services { get; } = new ServiceRegistry();
+
         public ulong Seed => Config.Seed;
 
         /// <summary>Flujos de azar creados, ordenados por identificador (para guardado y huella).</summary>

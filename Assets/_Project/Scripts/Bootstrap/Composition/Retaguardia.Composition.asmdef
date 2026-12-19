@@ -3,7 +3,9 @@
     "rootNamespace": "Retaguardia.Composition",
     "references": [
         "Retaguardia.Core",
-        "Retaguardia.Simulation"
+        "Retaguardia.Data",
+        "Retaguardia.Simulation",
+        "Retaguardia.Economy"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

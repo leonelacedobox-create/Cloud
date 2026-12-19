@@ -1,0 +1,16 @@
+{
+    "name": "Retaguardia.Data",
+    "rootNamespace": "Retaguardia.Data",
+    "references": [
+        "Retaguardia.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

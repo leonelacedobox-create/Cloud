@@ -1,0 +1,316 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Systems;
+using Retaguardia.Core.Timing;
+using Retaguardia.Data;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+
+namespace Retaguardia.Tests
+{
+    public sealed class SafeNumberAndFormatTests
+    {
+        [Test]
+        public void SanitizeRemovesNaNAndInfinity()
+        {
+            Assert.AreEqual(0, SafeNumber.Sanitize(double.NaN));
+            Assert.AreEqual(SafeNumber.MaxAmount, SafeNumber.Sanitize(double.PositiveInfinity));
+            Assert.AreEqual(-SafeNumber.MaxAmount, SafeNumber.Sanitize(double.NegativeInfinity));
+            Assert.AreEqual(0, SafeNumber.SanitizeNonNegative(-5));
+            Assert.AreEqual(SafeNumber.MaxAmount, SafeNumber.SaturatingAdd(1e300, 1e300));
+            Assert.AreEqual(SafeNumber.MaxAmount, SafeNumber.SaturatingMultiply(1e200, 1e200));
+        }
+
+        [Test]
+        public void SafeDivideHandlesZero()
+        {
+            Assert.AreEqual(7, SafeNumber.SafeDivide(1, 0, 7));
+            Assert.AreEqual(0.5, SafeNumber.SafeDivide(1, 2));
+            Assert.AreEqual(0, SafeNumber.Clamp01(double.NaN));
+        }
+
+        [TestCase(0, "0")]
+        [TestCase(7, "7")]
+        [TestCase(7.25, "7.25")]
+        [TestCase(12.5, "12.5")]
+        [TestCase(999, "999")]
+        [TestCase(1000, "1.00 k")]
+        [TestCase(1250, "1.25 k")]
+        [TestCase(999999, "1.00 M")]
+        [TestCase(3.4e6, "3.40 M")]
+        [TestCase(7.1e9, "7.10 G")]
+        [TestCase(2.5e18, "2.50 E")]
+        [TestCase(1.5e21, "1.50E21")]
+        [TestCase(-1250, "-1.25 k")]
+        public void SiPrefixFormatting(double value, string expected)
+        {
+            Assert.AreEqual(expected, NumberFormatter.Format(value));
+        }
+
+        [Test]
+        public void ScientificAndFullNotation()
+        {
+            Assert.AreEqual("1.25E4", NumberFormatter.Format(12500, NotationStyle.Scientific));
+            Assert.AreEqual("9999", NumberFormatter.Format(9999, NotationStyle.Scientific));
+            Assert.AreEqual("1,234,567", NumberFormatter.Format(1234567.9, NotationStyle.Full));
+            Assert.AreEqual("1.00E300", NumberFormatter.Format(SafeNumber.MaxAmount, NotationStyle.Full));
+            Assert.AreEqual("---", NumberFormatter.Format(double.NaN));
+            Assert.AreEqual("MÁX", NumberFormatter.Format(double.PositiveInfinity));
+        }
+
+        [Test]
+        public void RatesPercentsDurations()
+        {
+            Assert.AreEqual("+1.50/s", NumberFormatter.FormatRate(1.5));
+            Assert.AreEqual("-0.20/s", NumberFormatter.FormatRate(-0.2));
+            Assert.AreEqual("0/s", NumberFormatter.FormatRate(0.001));
+            Assert.AreEqual("35%", NumberFormatter.FormatPercent(0.35));
+            Assert.AreEqual("2H 05M", NumberFormatter.FormatDuration(7500));
+            Assert.AreEqual("4M 30S", NumberFormatter.FormatDuration(270));
+            Assert.AreEqual("12S", NumberFormatter.FormatDuration(12.9));
+            Assert.AreEqual(">99H", NumberFormatter.FormatDuration(double.PositiveInfinity));
+        }
+    }
+
+    public sealed class ItemCatalogTests
+    {
+        [Test]
+        public void BuiltInCatalogResolvesKeysAndDisplayOrder()
+        {
+            ItemCatalog items = GameCatalog.CreateBuiltIn().Items;
+            Assert.AreEqual(7, items.Count);
+            ItemId scrap = items.Require(ItemKeys.Scrap);
+            Assert.AreEqual("CHATARRA", items[scrap].Name);
+            Assert.AreEqual(ItemKeys.Scrap, items.KeyOf(scrap));
+            Assert.AreEqual(ItemKeys.Scrap, items[items.DisplayOrder[0]].Id);
+            Assert.AreEqual(ItemKeys.Dossiers, items[items.DisplayOrder[6]].Id);
+            Assert.IsFalse(items.TryGet("res.unobtainium", out ItemId missing));
+            Assert.IsFalse(missing.IsValid);
+            Assert.Throws<KeyNotFoundException>(() => items.Require("res.unobtainium"));
+        }
+
+        [Test]
+        public void DuplicateKeysAreRejected()
+        {
+            ItemDefinition a = BuiltInItems.Resources()[0];
+            Assert.Throws<ArgumentException>(() => new ItemCatalog(new[] { a, a }));
+        }
+
+        [Test]
+        public void BundleMergesAndDescribes()
+        {
+            ItemCatalog items = GameCatalog.CreateBuiltIn().Items;
+            ItemBundle bundle = ItemBundle.Of(items, (ItemKeys.Chemicals, 5), (ItemKeys.Scrap, 10), (ItemKeys.Scrap, 2.5));
+            Assert.AreEqual(2, bundle.Count);
+            Assert.AreEqual(12.5, bundle.AmountOf(items.Require(ItemKeys.Scrap)));
+            Assert.AreEqual("12.5 KG CHATARRA, 5 L QUÍMICOS", bundle.Describe(items));
+            Assert.AreEqual(12.5 + 5 * 1.1, bundle.TotalMassKg(items), 1e-9);
+            Assert.AreEqual(25, bundle.Scale(2).AmountOf(items.Require(ItemKeys.Scrap)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ItemAmount(items.Require(ItemKeys.Scrap), -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ItemAmount(items.Require(ItemKeys.Scrap), double.NaN));
+        }
+    }
+
+    public sealed class StockpileTests
+    {
+        private ItemCatalog _items;
+        private ItemId _scrap;
+        private ItemId _brass;
+        private Stockpile _stock;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _items = GameCatalog.CreateBuiltIn().Items;
+            _scrap = _items.Require(ItemKeys.Scrap);
+            _brass = _items.Require(ItemKeys.Brass);
+            _stock = new Stockpile("loc.test", "PRUEBA", _items);
+            _stock.SetCapacity(_scrap, 100);
+            _stock.SetCapacity(_brass, 50);
+        }
+
+        [Test]
+        public void AddClampsToCapacityAndCountsWaste()
+        {
+            Assert.AreEqual(80, _stock.Add(_scrap, 80));
+            Assert.AreEqual(20, _stock.Add(_scrap, 50));
+            Assert.AreEqual(100, _stock.Get(_scrap));
+            Assert.AreEqual(30, _stock.LifetimeWasted(_scrap));
+            Assert.AreEqual(100, _stock.LifetimeIn(_scrap));
+            Assert.AreEqual(1.0, _stock.FillRatio(_scrap));
+        }
+
+        [Test]
+        public void InvalidAmountsAreNeutralised()
+        {
+            Assert.AreEqual(0, _stock.Add(_scrap, double.NaN));
+            Assert.AreEqual(0, _stock.Add(_scrap, -10));
+            Assert.AreEqual(100, _stock.Add(_scrap, double.PositiveInfinity));
+            Assert.AreEqual(0, _stock.Remove(_brass, 10));
+            Assert.AreEqual(0, _stock.Get(_brass));
+        }
+
+        [Test]
+        public void TrySpendIsAtomic()
+        {
+            _stock.Add(_scrap, 10);
+            _stock.Add(_brass, 1);
+            ItemBundle cost = ItemBundle.Of(_items, (ItemKeys.Scrap, 5), (ItemKeys.Brass, 2));
+            Assert.IsFalse(_stock.TrySpend(cost));
+            Assert.AreEqual(10, _stock.Get(_scrap));
+            _stock.Add(_brass, 1);
+            Assert.IsTrue(_stock.TrySpend(cost));
+            Assert.AreEqual(5, _stock.Get(_scrap));
+            Assert.AreEqual(0, _stock.Get(_brass));
+        }
+
+        [Test]
+        public void TransferRespectsStockAndDestinationSpace()
+        {
+            var forward = new Stockpile("loc.fwd", "AVANZADO", _items);
+            forward.SetCapacity(_scrap, 15);
+            _stock.Add(_scrap, 40);
+            Assert.AreEqual(15, _stock.TransferTo(forward, _scrap, 30));
+            Assert.AreEqual(25, _stock.Get(_scrap));
+            Assert.AreEqual(15, forward.Get(_scrap));
+            Assert.AreEqual(0, _stock.TransferTo(_stock, _scrap, 5));
+        }
+
+        [Test]
+        public void ShrinkingCapacityDiscardsExcess()
+        {
+            _stock.Add(_scrap, 90);
+            _stock.SetCapacity(_scrap, 60);
+            Assert.AreEqual(60, _stock.Get(_scrap));
+            Assert.AreEqual(30, _stock.LifetimeWasted(_scrap));
+        }
+
+        [Test]
+        public void RatesAverageOverWindow()
+        {
+            for (int second = 0; second < 5; second++)
+            {
+                _stock.Add(_scrap, 3);
+                _stock.Remove(_scrap, 1);
+                _stock.CloseFlowSecond();
+            }
+
+            FlowRate rate = _stock.Rate(_scrap);
+            Assert.AreEqual(3, rate.Inflow, 1e-9);
+            Assert.AreEqual(1, rate.Outflow, 1e-9);
+            Assert.AreEqual(2, rate.Net, 1e-9);
+
+            for (int second = 0; second < Stockpile.RateWindowSeconds; second++)
+            {
+                _stock.CloseFlowSecond();
+            }
+
+            Assert.AreEqual(0, _stock.Rate(_scrap).Net, 1e-9);
+        }
+
+        [Test]
+        public void RevisionTracksChanges()
+        {
+            long before = _stock.Revision;
+            _stock.Add(_scrap, 1);
+            Assert.Greater(_stock.Revision, before);
+        }
+    }
+
+    public sealed class EconomyIntegrationTests
+    {
+        private static GameManager StartGame(out EconomyState economy)
+        {
+            GameManager game = GameComposition.CreateGame(TestGames.Config());
+            game.Start();
+            game.SetSpeed(SimSpeed.Paused);
+            economy = game.Context.Services.Get<EconomyState>();
+            return game;
+        }
+
+        [Test]
+        public void BaseStartsWithCatalogAllotment()
+        {
+            StartGame(out EconomyState economy);
+            ItemId scrap = economy.Catalog.Require(ItemKeys.Scrap);
+            Assert.AreEqual(40, economy.Base.Get(scrap));
+            Assert.AreEqual(500, economy.Base.Capacity(scrap));
+            Assert.AreSame(economy.Base, economy.GetLocation(EconomyState.BaseLocationId));
+            Assert.Throws<KeyNotFoundException>(() => economy.GetLocation("loc.none"));
+        }
+
+        [Test]
+        public void GrantCommandAddsAndReportsOverflow()
+        {
+            GameManager game = StartGame(out EconomyState economy);
+            ItemId powder = economy.Catalog.Require(ItemKeys.Powder);
+            var grant = new GrantItemsCommand(EconomyState.BaseLocationId,
+                ItemBundle.Single(powder, 200), "ASIGNACIÓN DEL ALTO MANDO");
+            game.Enqueue(grant);
+            game.Step(1);
+
+            Assert.AreEqual(150, economy.Base.Get(powder));
+            Assert.AreEqual(55, grant.Wasted, 1e-9);
+            Assert.AreEqual(Precedence.Priority, game.Log.Latest.Precedence);
+            StringAssert.Contains("EXCEDENTE PERDIDO", game.Log.Latest.Message);
+
+            game.Enqueue(new GrantItemsCommand("loc.none", ItemBundle.Single(powder, 1), null));
+            game.Step(1);
+            StringAssert.Contains("UBICACIÓN DESCONOCIDA", game.Log.Latest.Message);
+        }
+
+        [Test]
+        public void RatesAreComputedPerSimulationSecond()
+        {
+            GameManager game = StartGame(out EconomyState economy);
+            ItemId scrap = economy.Catalog.Require(ItemKeys.Scrap);
+            for (int i = 0; i < 30; i++)
+            {
+                game.Enqueue(new GrantItemsCommand(EconomyState.BaseLocationId, ItemBundle.Single(scrap, 0.5), "PRUEBA"));
+                game.Step(1);
+            }
+
+            // 30 ciclos = 3 s con 5 kg/s.
+            Assert.AreEqual(5, economy.Base.Rate(scrap).Inflow, 1e-9);
+        }
+
+        [Test]
+        public void DailyStockReportAtDawn()
+        {
+            GameManager game = StartGame(out EconomyState economy);
+            game.Step(14400);
+            var reports = new List<LogEntry>();
+            game.Log.Query(LogFilter.ForChannel(LogChannel.Logistics), reports);
+            LogEntry report = reports.Find(e => e.Origin == EconomySystem.QuartermasterCallsign);
+            Assert.IsTrue(report.IsValid);
+            StringAssert.StartsWith("D+1. PARTE DE EXISTENCIAS BASE CENTRAL: CHT 40/500 0/S; QUI 20/300", report.Message);
+            StringAssert.Contains("EXP 0 0/S", report.Message);
+            Assert.AreEqual(1, game.Context.GetSystem<EconomySystem>().DailyReports);
+        }
+
+        [Test]
+        public void EconomyStateParticipatesInHash()
+        {
+            GameManager a = StartGame(out EconomyState ea);
+            GameManager b = StartGame(out EconomyState eb);
+            Assert.AreEqual(a.ComputeStateHash(), b.ComputeStateHash());
+            ea.Base.Add(ea.Catalog.Require(ItemKeys.Scrap), 1);
+            Assert.AreNotEqual(a.ComputeStateHash(), b.ComputeStateHash());
+        }
+
+        [Test]
+        public void ServicesRegistryRejectsDuplicates()
+        {
+            var registry = new ServiceRegistry();
+            registry.Register(new object());
+            Assert.Throws<InvalidOperationException>(() => registry.Register(new object()));
+            Assert.IsFalse(registry.TryGet(out string missing));
+            Assert.Throws<KeyNotFoundException>(() => registry.Get<string>());
+        }
+    }
+}

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using Retaguardia.Core;
+using Retaguardia.Data;
+using Retaguardia.Economy;
 using Retaguardia.Simulation;
 
 namespace Retaguardia.Composition
@@ -12,11 +14,12 @@ namespace Retaguardia.Composition
     public static class GameComposition
     {
         /// <summary>Módulos de la partida estándar, en orden de instalación.</summary>
-        public static IReadOnlyList<IGameModule> CreateDefaultModules()
+        public static IReadOnlyList<IGameModule> CreateDefaultModules(GameCatalog catalog)
         {
             return new IGameModule[]
             {
                 new SimulationModule(),
+                new EconomyModule(catalog),
             };
         }
 
@@ -25,10 +28,11 @@ namespace Retaguardia.Composition
         /// (diagnóstico, pruebas). No lo arranca: el host añade sus destinos de radio y
         /// después llama a <see cref="GameManager.Start"/>.
         /// </summary>
-        public static GameManager CreateGame(GameConfig config = null, IEnumerable<IGameModule> extraModules = null)
+        public static GameManager CreateGame(GameConfig config = null, IEnumerable<IGameModule> extraModules = null,
+            GameCatalog catalog = null)
         {
             var game = new GameManager(config ?? new GameConfig());
-            IReadOnlyList<IGameModule> modules = CreateDefaultModules();
+            IReadOnlyList<IGameModule> modules = CreateDefaultModules(catalog ?? GameCatalog.CreateBuiltIn());
             for (int i = 0; i < modules.Count; i++)
             {
                 game.Install(modules[i]);

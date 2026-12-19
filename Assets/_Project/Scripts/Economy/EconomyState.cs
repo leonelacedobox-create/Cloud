@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Diagnostics;
+using Retaguardia.Data.Items;
+
+namespace Retaguardia.Economy
+{
+    /// <summary>
+    /// Estado económico de la partida: existencias por ubicación. La Base Central existe
+    /// siempre; depósitos y sectores registran su ubicación al instalarse sus módulos.
+    /// </summary>
+    public sealed class EconomyState : IStateHashContributor
+    {
+        public const string BaseLocationId = "loc.base";
+
+        private readonly List<Stockpile> _locations = new List<Stockpile>();
+        private readonly Dictionary<string, Stockpile> _byId = new Dictionary<string, Stockpile>(StringComparer.Ordinal);
+
+        public EconomyState(ItemCatalog catalog)
+        {
+            Catalog = Guard.NotNull(catalog, nameof(catalog));
+            Base = RegisterLocation(BaseLocationId, "BASE CENTRAL");
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                var item = new ItemId(i);
+                Base.SetCapacity(item, catalog[i].BaseCapacity);
+                Base.SetAmount(item, catalog[i].InitialAmount);
+            }
+        }
+
+        public ItemCatalog Catalog { get; }
+
+        /// <summary>Existencias de la Base Central (retaguardia industrial).</summary>
+        public Stockpile Base { get; }
+
+        /// <summary>Ubicaciones en orden de registro.</summary>
+        public IReadOnlyList<Stockpile> Locations => _locations;
+
+        public Stockpile RegisterLocation(string locationId, string displayName)
+        {
+            if (_byId.ContainsKey(locationId))
+            {
+                throw new InvalidOperationException("Ubicación ya registrada: '" + locationId + "'.");
+            }
+
+            var stockpile = new Stockpile(locationId, displayName, Catalog);
+            _byId.Add(locationId, stockpile);
+            _locations.Add(stockpile);
+            return stockpile;
+        }
+
+        public Stockpile GetLocation(string locationId)
+        {
+            Stockpile stockpile;
+            if (locationId == null || !_byId.TryGetValue(locationId, out stockpile))
+            {
+                throw new KeyNotFoundException("Ubicación no registrada: '" + locationId + "'.");
+            }
+
+            return stockpile;
+        }
+
+        public bool TryGetLocation(string locationId, out Stockpile stockpile)
+        {
+            if (locationId == null)
+            {
+                stockpile = null;
+                return false;
+            }
+
+            return _byId.TryGetValue(locationId, out stockpile);
+        }
+
+        /// <summary>Cantidad total de un artículo en todas las ubicaciones.</summary>
+        public double TotalOf(ItemId item)
+        {
+            double total = 0;
+            for (int i = 0; i < _locations.Count; i++)
+            {
+                total += _locations[i].Get(item);
+            }
+
+            return total;
+        }
+
+        public void WriteStateHash(StateHasher hasher)
+        {
+            hasher.Add(_locations.Count);
+            for (int i = 0; i < _locations.Count; i++)
+            {
+                _locations[i].WriteStateHash(hasher);
+            }
+        }
+    }
+}
