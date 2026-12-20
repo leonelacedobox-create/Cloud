@@ -140,6 +140,14 @@ Reglas:
   nudos (origen Base Central o depósito; destino puesto o depósito): tronco de transbordo que
   almacena la carga tal cual y recoge los palés vacíos, convoy corto con las existencias y la
   guarnición del depósito y traslado de unidades sin carga que cambia su parque.
+- Sostenimiento y órdenes permanentes (0.0.33): `OutpostState`/`OutpostSystem` consumen cada
+  minuto la dotación diaria de cada puesto (cajas, gasóleo, repuestos de `sectors.json`), con
+  dotación inicial de 3 días, autonomía, demanda no atendida y avisos. `RouteOrderState`/
+  `RouteOrderSystem` (orden 11, tras el muelle) evalúan hasta 12 órdenes por prioridad, por
+  umbral de llenado o por intervalo, con condiciones de riesgo, convoyes en marcha, luz, escolta
+  y reserva de gasóleo, y despachan con la orden rápida: palés solo de los calibres que consume
+  el puesto en la proporción que le falta y repuestos para 7 días. Espera con motivo, reintento,
+  escalado a las 6 h y servicio omitido si el destino está lleno.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -257,6 +265,8 @@ Reglas:
   combates; `FleetModel` añade la dotación de munición por unidad), `DepotModel` (0.0.32: obra,
   existencias, guarnición y registro por depósito, abastecimiento, destacamento y repliegue con su
   motivo de bloqueo y convoyes cortos a los puestos servidos),
+  `RouteOrderModel` (0.0.33: autonomía y consumo por puesto, órdenes permanentes con disparo,
+  condiciones, llenado, espera y registro, y borrador de nueva orden con su motivo de bloqueo),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

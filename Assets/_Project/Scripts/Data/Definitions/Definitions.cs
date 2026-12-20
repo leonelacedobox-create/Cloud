@@ -205,6 +205,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Bonificación estratégica mientras el sector se mantenga.</summary>
         public IReadOnlyList<StatModifier> HeldBonus { get; internal set; }
 
+        /// <summary>
+        /// Consumo de sostenimiento del puesto avanzado por día (0.0.33): cajas de suministro,
+        /// combustible y repuestos que la guarnición gasta aunque no haya combate.
+        /// </summary>
+        public ItemBundle Upkeep { get; internal set; } = ItemBundle.Empty;
+
         public string BonusText { get; internal set; }
 
         public int Order { get; internal set; }

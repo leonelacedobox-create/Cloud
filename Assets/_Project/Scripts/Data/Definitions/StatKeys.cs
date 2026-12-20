@@ -67,6 +67,9 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Potencia de fuego de las escoltas de convoy (0.0.31).</summary>
         public const string EscortFirepower = "log.escort.fire";
 
+        /// <summary>Consumo de sostenimiento de los puestos avanzados (base 1; 0.0.33).</summary>
+        public const string OutpostUpkeep = "log.upkeep";
+
         /// <summary>Secciones de zapadores que despejan bloqueos de ruta (base 1; 0.0.26).</summary>
         public const string LogisticsEngineers = "log.engineers";
         public const string LogisticsPayload = "log.payload";

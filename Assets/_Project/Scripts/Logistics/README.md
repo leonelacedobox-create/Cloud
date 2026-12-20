@@ -292,6 +292,54 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 - **Guardado**: obra, existencias, registro, parque de cada unidad y convoyes con origen, destino
   y traslado; las partidas anteriores cargan sus convoyes con origen Base Central.
 
+## Sostenimiento de puestos (`Outposts/`, 0.0.33)
+- **Catálogo** (`sectors.json`, `upkeep`): consumo diario de cada puesto avanzado en cajas de
+  suministro, gasóleo y repuestos (PN 48 cajas 7.62MM, 16 de 9MM, 300 L y 2 lotes; CE 72 de
+  7.62MM, 24 de 12.7MM, 8 de mortero, 480 L y 4 lotes…). `StatKeys.OutpostUpkeep`
+  (`log.upkeep`, CONSUMO DE LOS PUESTOS) lo escala.
+- **Estado** (`OutpostState`, `log.outposts`): dotación inicial del Alto Mando para 3 días de
+  consumo con parte de entrega, consumo acumulado, demanda no
+  atendida por artículo y avisos activos. `Autonomy` da los días que aguanta cada puesto y el
+  artículo que la limita, contando la carga en camino.
+- **Consumo** (`OutpostSystem`, tras los depósitos): cada minuto retira del depósito del puesto
+  su parte del consumo diario; lo que no hay se anota como demanda no atendida.
+  - Aviso PRIORITARIO por debajo de 1 día de autonomía y al agotar un artículo; parte de
+    reposición al recuperar 1.5 días («PUESTO PN REPUESTO: 200 CAJAS 7.62MM, 4.2 DÍAS DE
+    CONSUMO»).
+  - Cada 12 h, PARTE DE SOSTENIMIENTO DE PUESTOS con la autonomía de cada puesto (PRIORITARIO si
+    alguno está bajo).
+- **Contadores**: `log.outposts.boxes`, `log.outposts.fuel`, `log.outposts.unmet`.
+
+## Órdenes permanentes de ruta (`Orders/`, 0.0.33)
+- **Autorización** `unl.orders` (ÓRDENES PERMANENTES): centro de rutas y 15 convoyes cumplidos.
+  Hasta 12 órdenes, una por origen, destino y carga.
+- **Orden** (`StandingRouteOrder`, `RouteOrderState`, `log.orders`): origen (Base Central o
+  depósito operativo), destino (puesto o depósito), carga PALÉS o CISTERNA y disparo:
+  - UMBRAL: sale cuando el llenado del destino (contando lo que viene en camino) baja del mínimo
+    (40 % por defecto, pasos del 10 % entre 10 % y 90 %).
+  - INTERVALO: un servicio cada 1, 2, 3, 4, 6, 8, 12, 24 o 48 h.
+  - Condiciones: riesgo máximo de ida y vuelta (pasos del 5 %, hasta 50 % o sin límite), convoyes
+    en marcha a la vez (1–3), SOLO DE DÍA, CON ESCOLTA y reserva de gasóleo del origen (pasos de
+    250 L hasta 4000 L; 1000 L por defecto en Base Central).
+  - Prioridad: el orden de la lista decide qué orden toma primero las unidades y la carga.
+- **Carga según necesidad**: hacia un puesto, la orden de palés compone solo los calibres que el
+  puesto consume y en la proporción que le falta (`ConvoyPlanner.ComposePallets` con cupo), y
+  añade repuestos sueltos hasta 7 días de consumo (`QuickConvoyCommand.Extras`). Un puesto con
+  menos de 1 día de repuestos dispara la orden aunque sus palés estén por encima del mínimo; si
+  solo lleva repuestos, sale el vehículo más pequeño que los carga.
+- **Despacho** (`RouteOrderSystem`, tras el muelle): evalúa las órdenes por prioridad cada minuto
+  y despacha con la orden rápida (con escolta automática según la política de 0.0.31).
+  - Si no sale, la orden queda EN ESPERA con el motivo (sin unidades, sin existencias, riesgo,
+    noche, depósito cerrado, sin hueco…) y reintenta a los 10 min; tras un despacho espera 20.
+    Cada episodio de espera cuenta una sola vez (`log.orders.held`).
+  - Más de 6 h en espera con el destino necesitado: aviso PRIORITARIO de escalado.
+  - Orden de intervalo con el destino lleno: SERVICIO OMITIDO y el siguiente al plazo.
+- **Mandos**: `CreateRouteOrderCommand`, `ConfigureRouteOrderCommand` (activar, disparo, umbral,
+  intervalo, riesgo, en marcha, de día, escolta, reserva, prioridad) y `DeleteRouteOrderCommand`,
+  con parte en la red MOVIMIENTOS.
+- **Contadores y guardado**: `log.orders.dispatched`, `log.orders.held`; las órdenes, su
+  espera, plazo y registro y el sostenimiento de los puestos se guardan y entran en la huella.
+
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
   artículo. La suma de secciones no supera el 90 %: siempre queda un 10 % de zona común.

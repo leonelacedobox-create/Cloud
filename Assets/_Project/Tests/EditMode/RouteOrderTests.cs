@@ -1,0 +1,702 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Timing;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Logistics;
+using Retaguardia.Logistics.Convoys;
+using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Orders;
+using Retaguardia.Logistics.Outposts;
+using Retaguardia.Logistics.Routes;
+using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Tests
+{
+    /// <summary>0.0.33: sostenimiento de los puestos avanzados y órdenes permanentes de ruta.</summary>
+    public sealed class RouteOrderTests
+    {
+        private const string Pn = "sec.north_bridge";
+        private const string PnNode = "node.outpost_pn";
+        private const string BaseNode = "node.base";
+
+        private GameManager _game;
+        private ConvoyState _convoys;
+        private FleetState _fleet;
+        private OutpostState _outposts;
+        private RouteOrderState _orders;
+        private EconomyState _eco;
+        private DockState _dock;
+        private GameCatalog _catalog;
+        private int _tps;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = GameComposition.CreateGame(TestGames.Config());
+            _game.Start();
+            _convoys = _game.Context.Services.Get<ConvoyState>();
+            _fleet = _game.Context.Services.Get<FleetState>();
+            _outposts = _game.Context.Services.Get<OutpostState>();
+            _orders = _game.Context.Services.Get<RouteOrderState>();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _dock = _game.Context.Services.Get<DockState>();
+            _catalog = _game.Context.Services.Get<GameCatalog>();
+            _tps = _game.Config.TicksPerSecond;
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private void Grant(string unlock) => _game.Context.Services.Get<UnlockState>().GrantSilently(unlock);
+
+        /// <summary>Constituye el centro de rutas y recibe la dotación del parque (y la de los puestos).</summary>
+        private void Form()
+        {
+            Grant(RouteNetworkState.Unlock);
+            Minutes(1);
+            Assert.IsTrue(_fleet.Issued);
+        }
+
+        private void Minutes(int minutes) => _game.Step((long)minutes * _tps);
+
+        private T Run<T>(T cmd) where T : Core.Commands.ISimCommand
+        {
+            _game.Enqueue(cmd);
+            _game.Step(1);
+            return cmd;
+        }
+
+        private ItemId Item(string key) => _eco.Catalog.Require(key);
+
+        private Stockpile PnStock => _convoys.Depot(_catalog.Sectors.Require(Pn));
+
+        private Outpost PnOutpost => _outposts.Of(_catalog.Sectors.Require(Pn));
+
+        private static void SetStock(Stockpile stock, ItemId item, double amount)
+        {
+            if (stock.Capacity(item) < amount) stock.SetCapacity(item, amount);
+            stock.SetAmount(item, amount);
+        }
+
+        private void SetBase(string key, double amount) => SetStock(_eco.Base, Item(key), amount);
+
+        private void SetPn(string key, double amount) => SetStock(PnStock, Item(key), amount);
+
+        private void Factor(string stat, double factor) =>
+            _game.Context.Modifiers.SetSource("test." + stat, new[] { new StatModifier(stat, ModifierKind.Multiply, factor) });
+
+        private LogEntry Latest(string text) => _game.Log.FindLatestContaining(text);
+
+        private void Until(Func<bool> condition, int maxMinutes, string what)
+        {
+            for (int i = 0; i < maxMinutes; i++)
+            {
+                if (condition()) return;
+                Minutes(1);
+            }
+
+            Assert.IsTrue(condition(), what);
+        }
+
+        private double UpkeepOf(SectorDefinition sector, string key)
+        {
+            double n = 0;
+            for (int i = 0; i < sector.Upkeep.Count; i++)
+            {
+                if (sector.Upkeep[i].Item == Item(key)) n += sector.Upkeep[i].Amount;
+            }
+
+            return n;
+        }
+
+        private PalletRule Rule(string box) => _dock.Rules.First(r => r.Box == Item(box));
+
+        /// <summary>Alta autorizada de una orden permanente; devuelve la orden registrada.</summary>
+        private StandingRouteOrder Create(string origin, string target, ConvoyKind kind, RouteOrderTrigger trigger = RouteOrderTrigger.Threshold)
+        {
+            CreateRouteOrderCommand cmd = Run(new CreateRouteOrderCommand(origin, target, kind, trigger));
+            Assert.AreEqual(StandingOrderResult.Done, cmd.Result);
+            return _orders.Find(cmd.Id);
+        }
+
+        private StandingOrderResult Configure(StandingRouteOrder o, RouteOrderSetting setting, int steps = 1)
+            => Run(new ConfigureRouteOrderCommand(o.Id, setting, steps)).Result;
+
+        // ---------------------------------------------------------------- Sostenimiento
+
+        [Test]
+        public void CatalogGivesEachSectorItsDailyUpkeepAndOrdersNeedFifteenServices()
+        {
+            SectorDefinition pn = _catalog.Sectors.Require(Pn);
+            Assert.AreEqual(4, pn.Upkeep.Count);
+            Assert.AreEqual(48, UpkeepOf(pn, "box.762"), 1e-9);
+            Assert.AreEqual(16, UpkeepOf(pn, "box.9mm"), 1e-9);
+            Assert.AreEqual(300, UpkeepOf(pn, ItemKeys.Fuel), 1e-9);
+            Assert.AreEqual(2, UpkeepOf(pn, ItemKeys.SpareParts), 1e-9);
+            foreach (SectorDefinition s in _catalog.Sectors) Assert.Greater(s.Upkeep.Count, 0, s.Id);
+            Assert.AreEqual(8, UpkeepOf(_catalog.Sectors.Require("sec.east_containment"), "box.mortar"), 1e-9);
+
+            UnlockDefinition unlock = _catalog.Unlocks.Require(RouteOrderState.Unlock);
+            Assert.AreEqual(UnlockKind.Feature, unlock.Kind);
+            Assert.IsTrue(unlock.Conditions.Any(c => c.Key == LogisticsCounters.ConvoysCompleted && Math.Abs(c.AtLeast - RouteOrderModel.OrdersRequirement) < 1e-9));
+            Assert.AreEqual("CONSUMO DE LOS PUESTOS AVANZADOS", StatLabels.NameOf(StatKeys.OutpostUpkeep));
+        }
+
+        [Test]
+        public void CatalogRejectsUpkeepOutsideSupplyFuelAndPartsNullAmountsAndRepeats()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Sectors));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var o = (JsonObject)entries[i];
+                if (o.GetString("id") == Pn)
+                {
+                    o.Set("upkeep", new JsonArray()
+                        .Add(new JsonObject().Set("item", "res.scrap").Set("amount", 5.0))
+                        .Add(new JsonObject().Set("item", "box.762").Set("amount", 10.0))
+                        .Add(new JsonObject().Set("item", "box.762").Set("amount", 10.0)));
+                }
+                else if (o.GetString("id") == "sec.airfield")
+                {
+                    o.Set("upkeep", new JsonArray().Add(new JsonObject().Set("item", "res.fuel").Set("amount", 0.0)));
+                }
+            }
+
+            src.Set(CatalogDocuments.Sectors, JsonWriter.Write(doc));
+            var ex = Assert.Throws<CatalogException>(() => CatalogLoader.Load(src));
+            StringAssert.Contains("el sostenimiento solo admite", ex.Message);
+            StringAssert.Contains("artículo de sostenimiento repetido", ex.Message);
+            StringAssert.Contains("consumo de sostenimiento nulo", ex.Message);
+        }
+
+        [Test]
+        public void HighCommandEndowsThreeDaysAndOutpostsConsumeTheirDailyUpkeep()
+        {
+            Assert.IsTrue(_outposts.HasUpkeep);
+            Assert.IsFalse(_outposts.Initialized, "Sin centro de convoyes no corre el sostenimiento.");
+            Minutes(30);
+            Assert.AreEqual(0, PnStock.Get(Item("box.762")));
+            Form();
+            Assert.IsTrue(_outposts.Initialized);
+            StringAssert.StartsWith("EL ALTO MANDO ENTREGA LOS PUESTOS AVANZADOS CON 3 DÍAS DE SOSTENIMIENTO", Latest("EL ALTO MANDO ENTREGA").Message);
+            StringAssert.Contains("PN 300 L DE COMBUSTIBLE · 2 LOTES DE REPUESTOS · 16 CAJAS 9MM · 48 CAJAS 7.62MM, DF ", Latest("EL ALTO MANDO ENTREGA").Message);
+            Assert.AreEqual(144, PnStock.Get(Item("box.762")), 1e-9, "3 días de 48 cajas.");
+            Assert.AreEqual(48, PnStock.Get(Item("box.9mm")), 1e-9);
+            Assert.AreEqual(6, PnStock.Get(Item(ItemKeys.SpareParts)), 1e-9);
+            Assert.AreEqual(900 - 300.0 / 1440, PnStock.Get(Item(ItemKeys.Fuel)), 1e-6, "El gasóleo se consume por minuto desde el primero.");
+            Assert.AreEqual(3, PnOutpost.Autonomy(1), 0.01);
+
+            Minutes(1440);
+            Assert.AreEqual(96, PnStock.Get(Item("box.762")), 1.0001, "Un día de consumo: 48 cajas en unidades enteras.");
+            Assert.AreEqual(32, PnStock.Get(Item("box.9mm")), 1.0001);
+            Assert.AreEqual(900 - 300.0 * 1441 / 1440, PnStock.Get(Item(ItemKeys.Fuel)), 1e-6);
+            Assert.AreEqual(4, PnStock.Get(Item(ItemKeys.SpareParts)), 1.0001);
+            Assert.AreEqual(2, PnOutpost.Autonomy(1), 0.05);
+            Assert.Greater(_outposts.TotalBoxes, 6 * 50);
+            Assert.AreEqual(_outposts.TotalBoxes, _game.Context.Counters.Get(LogisticsCounters.OutpostBoxes), 1e-6);
+            Assert.AreEqual(_outposts.TotalLiters, _game.Context.Counters.Get(LogisticsCounters.OutpostFuel), 1e-6);
+            Assert.AreEqual(0, _outposts.DryDays);
+            StringAssert.StartsWith("PARTE DE SOSTENIMIENTO DE PUESTOS: ", Latest("PARTE DE SOSTENIMIENTO").Message);
+        }
+
+        [Test]
+        public void ConsumptionFactorScalesEndowmentAndDailyUpkeep()
+        {
+            Factor(StatKeys.OutpostUpkeep, 0.5);
+            Form();
+            Assert.AreEqual(72, PnStock.Get(Item("box.762")), 1e-9, "Dotación de 3 días al consumo reducido.");
+            Minutes(1440);
+            Assert.AreEqual(48, PnStock.Get(Item("box.762")), 1.0001);
+            Assert.AreEqual(450 - 150, PnStock.Get(Item(ItemKeys.Fuel)), 0.2);
+        }
+
+        [Test]
+        public void LowAndDryOutpostRaisesPriorityAlertsAndRestockClearsThem()
+        {
+            Form();
+            ItemId box = Item("box.762");
+            SetPn("box.762", 40);
+            Minutes(1);
+            OutpostUpkeepLine line = PnOutpost.LineOf(box);
+            Assert.IsTrue(line.Low);
+            LogEntry low = Latest("MENOS DE 1 DÍA");
+            Assert.AreEqual(Precedence.Priority, low.Precedence);
+            StringAssert.StartsWith("PUESTO PN (PUENTE NORTE) CON 40 CAJAS 7.62MM: MENOS DE 1 DÍA AL CONSUMO DE 48 CAJAS 7.62MM POR DÍA", low.Message);
+
+            SetPn("box.762", 0);
+            Until(() => line.Dry, 60, "Una caja por cada 30 minutos: el puesto se queda seco.");
+            LogEntry dry = Latest("AGOTA");
+            Assert.AreEqual(Precedence.Priority, dry.Precedence);
+            Assert.AreEqual("PUESTO PN (PUENTE NORTE) AGOTA CAJAS 7.62MM: CONSUMO DE 48 CAJAS 7.62MM POR DÍA DESATENDIDO. DESPACHE CONVOY DE INMEDIATO.", dry.Message);
+            Minutes(120);
+            Assert.GreaterOrEqual(line.Unmet, 4);
+            Assert.Greater(_outposts.DryDays, 0);
+            Assert.AreEqual(line.Unmet, _game.Context.Counters.Get(LogisticsCounters.OutpostUnmet), 1e-6);
+
+            SetPn("box.762", 200);
+            Minutes(1);
+            Assert.IsFalse(line.Dry);
+            Assert.IsFalse(line.Low, "Más de 1.5 días: sin aviso pendiente.");
+            StringAssert.StartsWith("PUESTO PN REPUESTO: 200 CAJAS 7.62MM, 4.2 DÍAS DE CONSUMO", Latest("REPUESTO").Message);
+        }
+
+        // ---------------------------------------------------------------- Órdenes: alta y ajuste
+
+        [Test]
+        public void OrdersNeedAuthorizationValidNodesNoDuplicatesAndRespectTheCap()
+        {
+            Form();
+            SetBase(ItemKeys.SpareParts, 0);
+            Assert.AreEqual(StandingOrderResult.Locked, Run(new CreateRouteOrderCommand(string.Empty, Pn, ConvoyKind.Pallets)).Result);
+            Grant(RouteOrderState.Unlock);
+            Assert.AreEqual(StandingOrderResult.WrongNode, Run(new CreateRouteOrderCommand(Pn, "sec.rail_depot", ConvoyKind.Pallets)).Result, "Un puesto no es origen.");
+            Assert.AreEqual(StandingOrderResult.WrongNode, Run(new CreateRouteOrderCommand(string.Empty, BaseNode, ConvoyKind.Pallets)).Result, "Base Central no es destino.");
+            Assert.AreEqual(StandingOrderResult.WrongNode, Run(new CreateRouteOrderCommand("dep.north", "dep.north", ConvoyKind.Fuel)).Result);
+            Assert.AreEqual(StandingOrderResult.Invalid, Run(new CreateRouteOrderCommand(string.Empty, "sec.inexistente", ConvoyKind.Pallets)).Result);
+
+            StandingRouteOrder first = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Assert.AreEqual(1, first.Id);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS)", first.Label);
+            Assert.AreEqual(RouteOrderState.DefaultThreshold, first.Threshold, 1e-9);
+            Assert.AreEqual(0, first.ReserveLiters);
+            StringAssert.StartsWith("ORDEN PERMANENTE REGISTRADA: ORDEN 1 (BC › PN · PALÉS). PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA 7 DÍAS CUANDO EL SUMINISTRO DEL PUESTO BAJE DEL 40 %",
+                Latest("ORDEN PERMANENTE REGISTRADA").Message);
+            Assert.AreEqual(StandingOrderResult.Duplicate, Run(new CreateRouteOrderCommand(BaseNode, PnNode, ConvoyKind.Pallets)).Result, "Mismo origen, destino y carga.");
+            StandingRouteOrder fuel = Create(string.Empty, Pn, ConvoyKind.Fuel);
+            Assert.AreEqual(RouteOrderState.DefaultBaseReserve, fuel.ReserveLiters, "Las cisternas de Base Central guardan 1000 L.");
+            StandingRouteOrder fromDepot = Create("dep.north", Pn, ConvoyKind.Fuel, RouteOrderTrigger.Interval);
+            Assert.AreEqual(0, fromDepot.ReserveLiters, "Un depósito guarda los tanques de su guarnición.");
+            Assert.AreEqual(RouteOrderTrigger.Interval, fromDepot.Trigger);
+
+            string[] targets = { "sec.rail_depot", "sec.central_hospital", "sec.industrial_zone", "sec.airfield", "sec.east_containment" };
+            foreach (string t in targets)
+            {
+                if (_orders.Orders.Count < RouteOrderState.MaxOrders) Create(string.Empty, t, ConvoyKind.Pallets);
+                if (_orders.Orders.Count < RouteOrderState.MaxOrders) Create(string.Empty, t, ConvoyKind.Fuel);
+            }
+
+            Assert.AreEqual(RouteOrderState.MaxOrders, _orders.Orders.Count);
+            Assert.AreEqual(StandingOrderResult.Full, Run(new CreateRouteOrderCommand("dep.east", Pn, ConvoyKind.Pallets)).Result);
+            Assert.AreEqual(StandingOrderResult.Done, Run(new DeleteRouteOrderCommand(first.Id)).Result);
+            Assert.AreEqual(StandingOrderResult.NotFound, Run(new DeleteRouteOrderCommand(first.Id)).Result);
+            StringAssert.StartsWith("ORDEN PERMANENTE ANULADA: ORDEN 1 (BC › PN · PALÉS) TRAS 0 CONVOYES DESPACHADOS", Latest("ANULADA").Message);
+            Assert.AreEqual(RouteOrderState.MaxOrders + 1, Create(string.Empty, Pn, ConvoyKind.Pallets).Id, "Los números no se reutilizan.");
+        }
+
+        [Test]
+        public void SettingsStepWithinTheirLimitsAndPriorityMovesTheOrder()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            StandingRouteOrder a = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            StandingRouteOrder b = Create(string.Empty, Pn, ConvoyKind.Fuel);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.Threshold, -10));
+            Assert.AreEqual(RouteOrderState.MinThreshold, a.Threshold, 1e-9);
+            Assert.AreEqual(StandingOrderResult.NoChange, Configure(a, RouteOrderSetting.Threshold, -1));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.Threshold, 20));
+            Assert.AreEqual(RouteOrderState.MaxThreshold, a.Threshold, 1e-9);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): MÍNIMO 90 %.", Latest("MÍNIMO 90").Message);
+
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.Interval, -2));
+            Assert.AreEqual(3, a.IntervalHours);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.Interval, 10));
+            Assert.AreEqual(48, a.IntervalHours);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.MaxRisk, 3));
+            Assert.AreEqual(0.15, a.MaxRisk, 1e-9);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.MaxRisk, 50));
+            Assert.AreEqual(RouteOrderState.MaxRiskLimit, a.MaxRisk, 1e-9);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.MaxRisk, -50));
+            Assert.AreEqual(0, a.MaxRisk);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): SIN LÍMITE DE RIESGO.", Latest("SIN LÍMITE DE RIESGO").Message);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.MaxInFlight, 9));
+            Assert.AreEqual(RouteOrderState.MaxInFlightLimit, a.MaxInFlight);
+            Assert.AreEqual(StandingOrderResult.NoChange, Configure(a, RouteOrderSetting.Reserve, 1), "Una orden de palés no tiene reserva de gasóleo.");
+            Assert.AreEqual(StandingOrderResult.Done, Configure(b, RouteOrderSetting.Reserve, 20));
+            Assert.AreEqual(RouteOrderState.MaxReserve, b.ReserveLiters, 1e-9);
+            Assert.AreEqual("ORDEN 2 (BC › PN · GASÓLEO): RESERVA EN BC 4000 L.", Latest("RESERVA EN BC").Message);
+
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.DaylightOnly));
+            Assert.IsTrue(a.DaylightOnly);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.RequireEscort));
+            Assert.IsTrue(a.RequireEscort);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.Trigger));
+            Assert.AreEqual(RouteOrderTrigger.Interval, a.Trigger);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(a, RouteOrderSetting.Active));
+            Assert.IsFalse(a.Active);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): SUSPENDIDA.", Latest(": SUSPENDIDA").Message);
+
+            Assert.AreSame(a, _orders.Orders[0]);
+            Assert.AreEqual(StandingOrderResult.NoChange, Configure(a, RouteOrderSetting.Priority, 1), "Ya es la primera.");
+            Assert.AreEqual(StandingOrderResult.Done, Configure(b, RouteOrderSetting.Priority, 1));
+            Assert.AreSame(b, _orders.Orders[0]);
+            Assert.AreEqual("ORDEN 2 (BC › PN · GASÓLEO): PRIORIDAD 1 DE 2.", Latest("PRIORIDAD 1 DE 2").Message);
+            Assert.AreEqual(StandingOrderResult.NotFound, Run(new ConfigureRouteOrderCommand(99, RouteOrderSetting.Active)).Result);
+        }
+
+        // ---------------------------------------------------------------- Órdenes: disparo y despacho
+
+        [Test]
+        public void ThresholdOrderDispatchesNeedBasedPalletsWhenTheOutpostRunsLow()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            PalletRule r762 = Rule("box.762");
+            PalletRule r9 = Rule("box.9mm");
+            PalletRule r556 = Rule("box.556");
+            SetStock(_eco.Base, r762.Pallet, 12);
+            SetStock(_eco.Base, r9.Pallet, 12);
+            SetStock(_eco.Base, r556.Pallet, 12);
+            SetBase(ItemKeys.SpareParts, 50);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.None, o.Hold, "PN arranca con 9MM al 10 %: la orden vence y despacha.");
+            Assert.AreEqual(1, o.Dispatched);
+            Convoy c = _convoys.Find(o.LastConvoy);
+            Assert.IsNotNull(c);
+            Assert.AreEqual(PnNode, c.Target.Id);
+            Assert.IsFalse(c.Cargo.Any(l => l.Item == r556.Pallet), "PN no consume 5.56: no se le envía.");
+            Assert.AreEqual(14 - 6, c.Cargo.Where(l => l.Item == Item(ItemKeys.SpareParts)).Sum(l => l.Amount), 1e-9, "Repuestos para 7 días de consumo.");
+            double p762 = c.Cargo.Where(l => l.Item == r762.Pallet).Sum(l => l.Amount);
+            double p9 = c.Cargo.Where(l => l.Item == r9.Pallet).Sum(l => l.Amount);
+            Assert.Greater(p762 + p9, 0);
+            Assert.LessOrEqual(p762 * r762.BoxesPerPallet, PnStock.Capacity(r762.Box) - 144 + 1e-6, "No se envía más de lo que cabe.");
+            Assert.LessOrEqual(p9 * r9.BoxesPerPallet, PnStock.Capacity(r9.Box) - 48 + 1e-6);
+            StringAssert.Contains("ORDEN 1 (BC › PN · PALÉS): CONVOY " + c.Number + " EN FORMACIÓN POR CAJAS 9MM DE PN AL 10 %, MÍNIMO 40 %", Latest("EN FORMACIÓN POR").Message);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.OrdersDispatched));
+
+            Minutes(1);
+            Assert.Greater(o.Fill, 0.1, "Lo que va en camino cuenta para el mínimo.");
+            Assert.AreEqual(1, o.Dispatched, "Un convoy en marcha a la vez.");
+            Assert.That(o.Hold, Is.EqualTo(RouteOrderHold.InFlight).Or.EqualTo(RouteOrderHold.NotDue));
+            Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
+            Assert.Greater(PnStock.Get(r9.Box), 48);
+            Assert.AreEqual(0, o.Convoys.Count, "El convoy de regreso deja de contar para la orden.");
+        }
+
+        [Test]
+        public void IntervalOrderServesOnScheduleRegardlessOfStock()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            PalletRule r762 = Rule("box.762");
+            SetStock(_eco.Base, r762.Pallet, 24);
+            SetPn("box.9mm", PnStock.Capacity(Item("box.9mm")));
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets, RouteOrderTrigger.Interval);
+            Minutes(1);
+            Assert.AreEqual(1, o.Dispatched, "Vence al registrarse.");
+            Assert.AreEqual(o.LastDispatch + 6 * 60, o.NextDue);
+            StringAssert.Contains("EN FORMACIÓN POR SERVICIO CADA 6 H", Latest("EN FORMACIÓN POR").Message);
+            Minutes(120);
+            Assert.AreEqual(RouteOrderHold.NotDue, o.Hold);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Interval, -4));
+            Assert.AreEqual(1, o.IntervalHours);
+            SetPn("box.762", 0);
+            Minutes(1);
+            Assert.AreEqual(2, o.Dispatched, "Acortado el intervalo, el servicio ya está vencido.");
+            long second = o.LastDispatch;
+            Assert.AreEqual(second + 60, o.NextDue);
+            Minutes(30);
+            Assert.AreEqual(2, o.Dispatched);
+            SetPn("box.762", 0);
+            SetStock(_eco.Base, r762.Pallet, 24);
+            Until(() => o.Dispatched == 3, 120, "Servicio a la hora o al descargar el convoy anterior.");
+            Assert.GreaterOrEqual(o.LastDispatch, second + 60, "No sale antes de la hora del servicio.");
+
+            Until(() => o.Convoys.Count == 0, 120, "El convoy descarga.");
+            SetPn("box.762", PnStock.Capacity(Item("box.762")));
+            SetPn("box.9mm", PnStock.Capacity(Item("box.9mm")));
+            SetPn(ItemKeys.SpareParts, PnStock.Capacity(Item(ItemKeys.SpareParts)));
+            long due = o.NextDue;
+            Until(() => _orders.Minute >= due + 1, 120, "Vence el servicio siguiente.");
+            Assert.AreEqual(3, o.Dispatched, "Puesto lleno: no sale convoy.");
+            Assert.AreEqual(RouteOrderHold.NotDue, o.Hold);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS): SERVICIO OMITIDO, PUESTO PN SIN HUECO PARA LOS CALIBRES QUE CONSUME. PRÓXIMO EN 1 H.", Latest("SERVICIO OMITIDO").Message);
+            Assert.Greater(o.NextDue, _orders.Minute + 50);
+        }
+
+        [Test]
+        public void ConditionsHoldTheOrderWithTheirReasonAndEscalateAfterSixHours()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            SetBase(ItemKeys.SpareParts, 0);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.Refused, o.Hold, "Sin palés en el muelle.");
+            Assert.AreEqual("SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS) EN ESPERA: SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC.", Latest("EN ESPERA").Message);
+            Assert.AreEqual(1, o.Refusals);
+            long attempt = o.LastAttempt;
+            Minutes(5);
+            Assert.AreEqual(attempt, o.LastAttempt, "Reintento cada 10 minutos.");
+            Minutes(6);
+            Assert.Greater(o.LastAttempt, attempt);
+            Assert.AreEqual(1, o.Refusals, "Una negativa por episodio: el reintento con el mismo motivo no cuenta.");
+            Assert.AreEqual(1, _orders.TotalRefused);
+            Assert.IsFalse(o.Escalated);
+            Until(() => o.Escalated, 6 * 60 + 2, "Aviso prioritario a las 6 h vencida.");
+            LogEntry esc = Latest("VENCIDA Y SIN CUMPLIR");
+            Assert.AreEqual(Precedence.Priority, esc.Precedence);
+            StringAssert.StartsWith("ORDEN 1 (BC › PN · PALÉS) VENCIDA Y SIN CUMPLIR DESDE HACE 6 H: SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC. EL PUESTO PN SIGUE CONSUMIENDO", esc.Message);
+
+            SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
+            Factor(StatKeys.LogisticsRisk, 30);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.MaxRisk, 1));
+            Minutes(11);
+            Assert.AreEqual(RouteOrderHold.Risk, o.Hold);
+            Assert.Greater(o.Risk, 0.05);
+            StringAssert.EndsWith("SOBRE EL LÍMITE DE 5 %", o.HoldDetail);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.MaxRisk, -1));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.RequireEscort));
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.NoEscort, o.Hold, "Sin escoltas en el parque.");
+            Assert.AreEqual("NINGUNA ESCOLTA LISTA EN BC", o.HoldDetail);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.RequireEscort));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.Suspended, o.Hold);
+            Assert.AreEqual(0, o.Dispatched);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.None, o.Hold, "Sin condiciones pendientes: despacha.");
+            Assert.AreEqual(1, o.Dispatched);
+            Assert.GreaterOrEqual(_game.Context.Counters.Get(LogisticsCounters.OrdersHeld), 3);
+        }
+
+        [Test]
+        public void PalletOrderFiresWhenSparePartsRunLowAndSendsThemAlone()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            SetPn("box.762", 400);
+            SetPn("box.9mm", 400);
+            SetPn(ItemKeys.SpareParts, 1);
+            SetBase(ItemKeys.SpareParts, 0);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Minutes(1);
+            Assert.Greater(o.Fill, o.Threshold, "Cajas sobradas.");
+            Assert.AreEqual(RouteOrderHold.Refused, o.Hold, "Vence por repuestos para menos de 1 día.");
+            Assert.AreEqual("SIN REPUESTOS EN BC PARA PN", o.HoldDetail);
+
+            SetBase(ItemKeys.SpareParts, 50);
+            Until(() => o.Dispatched == 1, 11, "Reintento con repuestos en Base Central.");
+            Assert.AreEqual(1, o.Refusals);
+            Convoy c = _convoys.Find(o.LastConvoy);
+            Assert.AreEqual(1, c.Cargo.Count, "Sin palés que enviar: los repuestos salen solos.");
+            Assert.AreEqual(Item(ItemKeys.SpareParts), c.Cargo[0].Item);
+            Assert.AreEqual(13, c.Cargo[0].Amount, 1e-9, "Hasta 7 días de 2 lotes.");
+            Assert.AreEqual(1, c.Serials.Count());
+            int smallest = _fleet.Units.Where(u => ConvoyPlanner.CarriesPacked(u.Definition)).Min(u => u.Definition.CargoSlots);
+            Assert.AreEqual(smallest, _fleet.Unit(c.Serials.First()).Definition.CargoSlots, "En el vehículo menor que la lleva.");
+            StringAssert.Contains("EN FORMACIÓN POR REPUESTOS DE PN PARA 0.5 DÍAS, MÍNIMO 1 DÍA", Latest("EN FORMACIÓN POR").Message);
+            Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
+            Assert.Greater(PnStock.Get(Item(ItemKeys.SpareParts)), 13);
+        }
+
+        [Test]
+        public void DaylightOnlyOrderWaitsForDawnAndDepotOrderWaitsForTheWorks()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
+            StandingRouteOrder depot = Create("dep.north", Pn, ConvoyKind.Pallets);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.DaylightOnly));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.Closed, depot.Hold);
+            Assert.AreEqual("DEPÓSITO AVANZADO DE DIN NO OPERATIVO", depot.HoldDetail);
+            RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
+            Until(() => network.Phase == DayPhase.Night, 24 * 60, "Llega la noche.");
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.Night, o.Hold);
+            Assert.AreEqual("SALIDA SOLO DE DÍA", o.HoldDetail);
+            Until(() => network.Phase != DayPhase.Night, 12 * 60, "Amanece.");
+            Minutes(1);
+            Assert.AreEqual(1, o.Dispatched, "Sale al amanecer.");
+        }
+
+        [Test]
+        public void FuelOrderFillsOnlyTheRoomAndNeverDrainsTheReserve()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            Grant("unl.lines.diesel");
+            _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 5000);
+            SetBase(ItemKeys.Scrap, 5000);
+            SetBase(ItemKeys.SpareParts, 100);
+            _eco.Base.SetCapacity(Item(ItemKeys.Fuel), 8000);
+            SetBase(ItemKeys.Fuel, 8000);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.tanker")).Result);
+            Until(() => _fleet.Units.Any(u => u.Definition.Id == "veh.tanker" && u.Ready), 17 * 60 + 60, "Cisterna lista.");
+            SetBase(ItemKeys.Fuel, 1800);
+            SetPn(ItemKeys.Fuel, 3000);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Fuel);
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.NotDue, o.Hold, "PN al 75 %: sin vencer.");
+            SetPn(ItemKeys.Fuel, 1000);
+            Minutes(1);
+            Assert.AreEqual(RouteOrderHold.None, o.Hold);
+            Convoy c = _convoys.Find(o.LastConvoy);
+            Assert.That(c.Liters, Is.GreaterThan(0).And.LessThanOrEqualTo(800 + 1e-6), "Base Central guarda 1000 L de reserva.");
+            Assert.GreaterOrEqual(_eco.Base.Get(Item(ItemKeys.Fuel)), 1000 - 1e-6 - (800 - c.Liters));
+            StringAssert.Contains("EN FORMACIÓN POR GASÓLEO DE PN AL 25 %, MÍNIMO 40 %", Latest("EN FORMACIÓN POR").Message);
+            Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
+
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));
+            SetBase(ItemKeys.Fuel, 8000);
+            SetPn(ItemKeys.Fuel, 2550);
+            Until(() => _fleet.Units.First(u => u.Definition.Id == "veh.tanker").Ready, 240, "Cisterna de vuelta.");
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Threshold, 3));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.Active));
+            Minutes(1);
+            Assert.AreEqual(2, o.Dispatched);
+            Convoy second = _convoys.Find(o.LastConvoy);
+            Assert.LessOrEqual(second.Liters, PnStock.Capacity(Item(ItemKeys.Fuel)) - 2550 + 100, "Solo lo que le falta al puesto (en múltiplos de 100 L).");
+            Assert.AreEqual(1500, second.Liters, 1e-6);
+
+            Until(() => second.Phase == ConvoyPhase.Return, 240, "Descarga.");
+            SetBase(ItemKeys.Fuel, 900);
+            SetPn(ItemKeys.Fuel, 0);
+            Until(() => _fleet.Units.First(u => u.Definition.Id == "veh.tanker").Ready, 240, "Cisterna de vuelta.");
+            Minutes(11);
+            Assert.AreEqual(RouteOrderHold.Refused, o.Hold);
+            Assert.AreEqual("GASÓLEO DE BC POR DEBAJO DE LA RESERVA (1000 L)", o.HoldDetail);
+        }
+
+        // ---------------------------------------------------------------- Guardado y presentación
+
+        [Test]
+        public void SaveAndLoadKeepOutpostsAndOrdersWithIdenticalEvolution()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
+            SetStock(_eco.Base, Rule("box.762").Pallet, 12);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Create(string.Empty, "sec.airfield", ConvoyKind.Fuel, RouteOrderTrigger.Interval);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.MaxInFlight, 1));
+            SetPn("box.762", 0);
+            Minutes(45);
+            Assert.Greater(PnOutpost.LineOf(Item("box.762")).Unmet, 0);
+
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                Assert.AreEqual(0, load.Warnings.Count, string.Join(" | ", load.Warnings));
+                RouteOrderState orders = load.Game.Context.Services.Get<RouteOrderState>();
+                OutpostState outposts = load.Game.Context.Services.Get<OutpostState>();
+                Assert.AreEqual(2, orders.Orders.Count);
+                StandingRouteOrder copy = orders.Find(o.Id);
+                Assert.AreEqual(o.MaxInFlight, copy.MaxInFlight);
+                Assert.AreEqual(o.Dispatched, copy.Dispatched);
+                CollectionAssert.AreEqual(o.Convoys, copy.Convoys);
+                Assert.AreEqual(o.Hold, copy.Hold);
+                Assert.AreEqual(_orders.NextId, orders.NextId);
+                Assert.IsTrue(outposts.Initialized);
+                OutpostUpkeepLine line = outposts.Of(_catalog.Sectors.Require(Pn)).LineOf(Item("box.762"));
+                Assert.AreEqual(PnOutpost.LineOf(Item("box.762")).Unmet, line.Unmet, 1e-9);
+                Assert.AreEqual(PnOutpost.LineOf(Item("box.762")).Pending, line.Pending, 1e-9);
+                Assert.AreEqual(_outposts.TotalBoxes, outposts.TotalBoxes, 1e-9);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+                Minutes(90);
+                load.Game.Step(90L * _tps);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash(), "Misma evolución tras la carga.");
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        [Test]
+        public void ModelShowsSustainmentAndOrdersAndRegistersTheDraft()
+        {
+            var model = new RouteOrderModel();
+            model.Refresh(_game);
+            Assert.IsFalse(model.Visible, "Oculto sin centro de convoyes.");
+            Assert.AreEqual(string.Empty, RouteOrderModel.DashboardText(_game));
+            Form();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            Assert.IsFalse(model.OrdersUnlocked);
+            Assert.AreEqual("ÓRDENES PERMANENTES SIN AUTORIZAR: 0/15 SERVICIOS DE CONVOY CUMPLIDOS", model.LockedText);
+            Assert.AreEqual(_catalog.Sectors.Count, model.Outposts.Count);
+            SustainmentRow pn = model.Outposts.Single(r => r.SectorId == Pn);
+            Assert.AreEqual("PN · PUENTE NORTE", pn.Name);
+            StringAssert.StartsWith("AUTONOMÍA 3 DÍAS · LIMITA ", pn.AutonomyText);
+            Assert.AreEqual("CONSUMO DIARIO: 300 L DE COMBUSTIBLE · 2 LOTES DE REPUESTOS · 16 CAJAS 9MM · 48 CAJAS 7.62MM", pn.DailyText);
+            Assert.AreEqual("SIN ORDEN PERMANENTE", pn.OrdersText);
+            Assert.IsFalse(pn.Low);
+            StringAssert.StartsWith("SOSTENIMIENTO: 6 PUESTOS · AUTONOMÍA MÍNIMA 3 DÍAS", model.StatusText);
+            StringAssert.StartsWith("SOSTENIMIENTO: AUTONOMÍA MÍNIMA 3 DÍAS", RouteOrderModel.DashboardText(_game));
+            Assert.IsFalse(RouteOrderModel.DashboardAlert(_game));
+            Assert.IsFalse(model.CanCreate);
+
+            Grant(RouteOrderState.Unlock);
+            model.Refresh(_game);
+            Assert.IsTrue(model.OrdersUnlocked);
+            Assert.AreEqual("ORIGEN: BC · BASE CENTRAL", model.DraftOriginText);
+            Assert.AreEqual("DESTINO: PN · PUENTE NORTE", model.DraftTargetText);
+            Assert.IsTrue(model.CanCreate, model.CreateBlock);
+            model.CycleTarget(1);
+            model.ToggleKind();
+            model.ToggleTrigger();
+            model.Refresh(_game);
+            Assert.AreEqual("DESTINO: DF · DEPÓSITO FERROVIARIO", model.DraftTargetText);
+            Assert.AreEqual("CARGA: GASÓLEO", model.DraftKindText);
+            Assert.AreEqual("DISPARO: SERVICIO CADA 6 H", model.DraftTriggerText);
+            CreateRouteOrderCommand cmd = RouteOrderModel.Create(_game, model);
+            _game.Step(1);
+            Assert.AreEqual(StandingOrderResult.Done, cmd.Result);
+            model.Refresh(_game);
+            Assert.AreEqual("YA EXISTE LA ORDEN 1 (BC › DF · GASÓLEO)", model.CreateBlock);
+            Assert.AreEqual(1, model.Orders.Count);
+            RouteOrderRow row = model.Orders[0];
+            Assert.AreEqual("ORDEN 1", row.Title);
+            Assert.AreEqual("BC › DF · GASÓLEO", row.RouteText);
+            Assert.AreEqual("SERVICIO CADA 6 H", row.TriggerText);
+            Assert.AreEqual("GASÓLEO HASTA LLENAR · RESERVA EN BC 1000 L", row.LoadText);
+            Assert.IsTrue(row.IsFuel);
+            Assert.AreEqual("PRIORIDAD 1 DE 1", row.PriorityText);
+            Assert.AreEqual("ÓRDENES: 1 (BC GASÓLEO)", model.Outposts.Single(r => r.SectorId == "sec.rail_depot").OrdersText);
+
+            model.CycleOrigin(1);
+            model.Refresh(_game);
+            Assert.AreEqual("ORIGEN: DIN · DEPÓSITO INTERMEDIO NORTE", model.DraftOriginText);
+            Assert.AreEqual("DESTINO: DF · DEPÓSITO FERROVIARIO", model.DraftTargetText, "El destino se conserva al cambiar de origen.");
+
+            RouteOrderModel.Configure(_game, row, RouteOrderSetting.Active);
+            _game.Step(1);
+            Minutes(1);
+            model.Refresh(_game);
+            Assert.AreEqual("SUSPENDIDA", model.Orders[0].HoldText);
+            Assert.IsFalse(model.Orders[0].Active);
+            RouteOrderModel.Delete(_game, model.Orders[0]);
+            _game.Step(1);
+            model.Refresh(_game);
+            Assert.AreEqual(0, model.Orders.Count);
+            StringAssert.StartsWith("ÓRDENES PERMANENTES: 0/12 · 0 ACTIVAS", model.OrdersStatusText);
+        }
+    }
+}

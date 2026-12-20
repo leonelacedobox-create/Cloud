@@ -5,6 +5,8 @@ using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Orders;
+using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
 
 namespace Retaguardia.Logistics
@@ -13,7 +15,8 @@ namespace Retaguardia.Logistics
     /// Logística de retaguardia: muelle de expedición y paletización de cargas (0.0.19) y red de
     /// rutas del perímetro con su centro de control (0.0.26), parque móvil (0.0.27) y centro de
     /// convoyes con los depósitos de los puestos avanzados (0.0.28) y depósitos avanzados de
-    /// transbordo en los nudos intermedios (0.0.32).
+    /// transbordo en los nudos intermedios (0.0.32); sostenimiento diario de los puestos avanzados y
+    /// órdenes permanentes de ruta que despachan convoyes solos según condiciones del mando (0.0.33).
     /// </summary>
     public sealed class LogisticsModule : IGameModule
     {
@@ -34,6 +37,11 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new ConvoySystem());
             game.Context.Services.Register(new DepotState(catalog, game.Context.Services.Get<EconomyState>()));
             game.RegisterSystem(new DepotSystem());
+            ConvoyState convoys = game.Context.Services.Get<ConvoyState>();
+            game.Context.Services.Register(new OutpostState(catalog, convoys));
+            game.RegisterSystem(new OutpostSystem());
+            game.Context.Services.Register(new RouteOrderState(catalog));
+            game.RegisterSystem(new RouteOrderSystem());
         }
     }
 }

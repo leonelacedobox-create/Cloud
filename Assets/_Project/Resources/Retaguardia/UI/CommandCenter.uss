@@ -3823,3 +3823,207 @@
     margin-left: 4px;
     font-size: 10px;
 }
+
+/* 0.0.33: sostenimiento de puestos y órdenes permanentes de ruta */
+.orders {
+    margin-bottom: 10px;
+}
+
+.orders--alert {
+    border-color: var(--c-amber);
+}
+
+.orders__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.orders--alert .orders__status {
+    color: var(--c-amber);
+}
+
+.orders__line {
+    font-size: 11px;
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.orders__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.orders__summary,
+.orders__record {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+}
+
+.orders__summary {
+    margin-top: 2px;
+}
+
+.orders__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.orders__outpost,
+.orders__order {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.orders__outpost--low,
+.orders__order--blocked {
+    border-color: var(--c-amber);
+}
+
+.orders__outpost--dry,
+.orders__order--escalated {
+    border-color: var(--c-red);
+}
+
+.orders__order--off {
+    border-color: var(--c-line);
+    opacity: 0.7;
+}
+
+.orders__name,
+.orders__title {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.orders__name {
+    width: 250px;
+}
+
+.orders__title {
+    width: 80px;
+}
+
+.orders__autonomy,
+.orders__route {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.orders__outpost--low .orders__autonomy {
+    color: var(--c-amber);
+}
+
+.orders__outpost--dry .orders__autonomy {
+    color: var(--c-red);
+}
+
+.orders__hold {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-right: 4px;
+}
+
+.orders__order--blocked .orders__hold {
+    color: var(--c-amber);
+}
+
+.orders__order--escalated .orders__hold {
+    color: var(--c-red);
+}
+
+.orders__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.orders__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.orders__outpost--low .orders__fill,
+.orders__order--blocked .orders__fill {
+    background-color: var(--c-amber);
+}
+
+.orders__outpost--dry .orders__fill {
+    background-color: var(--c-red);
+}
+
+.orders__mark {
+    position: absolute;
+    top: -2px;
+    width: 2px;
+    height: 8px;
+    background-color: var(--c-text);
+}
+
+.orders__spec,
+.orders__trigger,
+.orders__load {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.orders__trigger,
+.orders__load {
+    flex-grow: 1;
+    margin-left: 4px;
+}
+
+.orders__label {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin: 0 2px 0 8px;
+}
+
+.orders__block {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-amber);
+}
+
+.orders__draft {
+    margin-top: 4px;
+    padding: 4px 6px;
+    border-top-width: 1px;
+    border-color: var(--c-line);
+}
+
+.orders__draft-node {
+    width: 260px;
+    font-size: 11px;
+    -unity-text-align: middle-center;
+}
+
+.orders__button {
+    min-width: 80px;
+    margin-left: 4px;
+    font-size: 10px;
+}
+
+.orders__button--wide {
+    min-width: 190px;
+}
+
+.orders__button--on {
+    border-color: var(--c-green);
+    color: var(--c-green);
+}
+
+.orders__step {
+    min-width: 22px;
+    margin-left: 2px;
+    font-size: 10px;
+}

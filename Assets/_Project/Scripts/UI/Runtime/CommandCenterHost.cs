@@ -243,7 +243,20 @@ namespace Retaguardia.UI
                     DispatchPallets = (row, outpost) => { DepotModel.DispatchPallets(Game, row, outpost); _nextSlow = 0f; },
                     DispatchFuel = (row, outpost) => { DepotModel.DispatchFuel(Game, row, outpost); _nextSlow = 0f; },
                 });
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots);
+            var orders = new RouteOrderView(
+                _model.Orders,
+                _hints,
+                new RouteOrderActions
+                {
+                    Create = () => { RouteOrderModel.Create(Game, _model.Orders); _nextSlow = 0f; },
+                    Configure = (row, setting, steps) => { RouteOrderModel.Configure(Game, row, setting, steps); _nextSlow = 0f; },
+                    Delete = row => { RouteOrderModel.Delete(Game, row); _nextSlow = 0f; },
+                    CycleOrigin = step => { _model.Orders.CycleOrigin(step); _nextSlow = 0f; },
+                    CycleTarget = step => { _model.Orders.CycleTarget(step); _nextSlow = 0f; },
+                    ToggleKind = () => { _model.Orders.ToggleKind(); _nextSlow = 0f; },
+                    ToggleTrigger = () => { _model.Orders.ToggleTrigger(); _nextSlow = 0f; },
+                });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");

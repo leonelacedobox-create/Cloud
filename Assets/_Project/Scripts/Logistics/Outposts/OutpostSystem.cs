@@ -1,0 +1,245 @@
+using System;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Logistics.Convoys;
+using Retaguardia.Logistics.Fleet;
+
+namespace Retaguardia.Logistics.Outposts
+{
+    /// <summary>
+    /// Sostenimiento de los puestos avanzados (0.0.33). Con el centro de convoyes en servicio, cada
+    /// minuto cada puesto consume de su depósito el sostenimiento de catálogo por el factor
+    /// <c>log.upkeep</c>: las cajas y los repuestos por unidades enteras, el combustible en continuo.
+    /// La primera vez el Alto Mando entrega 3 días de sostenimiento. Avisa con prioridad cuando un
+    /// artículo queda para menos de un día y cuando se agota (demanda desatendida), y da parte de
+    /// la reposición y cada 12 h de la autonomía de los puestos.
+    /// </summary>
+    public sealed class OutpostSystem : SimulationSystemBase
+    {
+        public const string SystemId = "log.outposts";
+
+        private OutpostState _state;
+        private FleetState _fleet;
+
+        public override string Id => SystemId;
+
+        public override string DisplayName => "SOSTENIMIENTO DE PUESTOS";
+
+        public override SimulationPhase Phase => SimulationPhase.Logistics;
+
+        public override int Order => 9;
+
+        protected override string Callsign => OutpostState.Callsign;
+
+        protected override void OnInitialize()
+        {
+            _state = Context.Services.Get<OutpostState>();
+            Context.Services.TryGet(out _fleet);
+        }
+
+        /// <summary>Factor de consumo vigente (modificador <c>log.upkeep</c>).</summary>
+        public static double Factor(SimulationContext context) => Math.Max(0, context.Modifiers.Factor(StatKeys.OutpostUpkeep));
+
+        /// <summary>El sostenimiento corre: centro de convoyes en servicio.</summary>
+        public static bool IsActive(SimulationContext context)
+        {
+            FleetState fleet;
+            return context.Services.TryGet(out fleet) && ConvoySystem.IsUnlocked(context, fleet);
+        }
+
+        public override void Tick(in TickContext tick)
+        {
+            if (!_state.HasUpkeep) return;
+            if (tick.Tick % Context.Clock.TicksPerSecond != 0) return;
+            if (_fleet == null || !ConvoySystem.IsUnlocked(Context, _fleet)) return;
+            double factor = Factor(Context);
+            _state.Minute++;
+            if (!_state.Initialized) Endow(factor);
+            for (int i = 0; i < _state.Outposts.Count; i++) Consume(_state.Outposts[i], factor);
+            if (_state.Minute % OutpostState.ReportMinutes == 0) PeriodicReport(factor);
+        }
+
+        private void Endow(double factor)
+        {
+            _state.Initialized = true;
+            _state.Touch();
+            var sb = new StringBuilder();
+            for (int i = 0; i < _state.Outposts.Count; i++)
+            {
+                Outpost o = _state.Outposts[i];
+                if (o.Lines.Count == 0) continue;
+                for (int k = 0; k < o.Lines.Count; k++)
+                {
+                    OutpostUpkeepLine line = o.Lines[k];
+                    double amount = line.PerDay * factor * OutpostState.InitialDays;
+                    if (line.Discrete) amount = Math.Floor(amount + 1e-9);
+                    if (amount > 0) o.Stock.Add(line.Item, amount);
+                }
+
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append(o.Callsign).Append(' ').Append(DailyText(_state.Catalog, o, factor));
+            }
+
+            Report(LogChannel.Logistics, Precedence.Routine, "EL ALTO MANDO ENTREGA LOS PUESTOS AVANZADOS CON " + Days(OutpostState.InitialDays)
+                + " DE SOSTENIMIENTO. CONSUMO DIARIO: " + sb + ". MANTENGA LOS PUESTOS ABASTECIDOS POR CONVOY");
+        }
+
+        private void Consume(Outpost o, double factor)
+        {
+            bool dryMinute = false;
+            for (int k = 0; k < o.Lines.Count; k++)
+            {
+                OutpostUpkeepLine line = o.Lines[k];
+                double demand = line.PerDay * factor / 1440.0;
+                double want;
+                if (line.Discrete)
+                {
+                    line.Pending += demand;
+                    want = Math.Floor(line.Pending + 1e-9);
+                    line.Pending = Math.Max(0, line.Pending - want);
+                }
+                else
+                {
+                    want = demand;
+                }
+
+                double got = want > 0 ? o.Stock.Remove(line.Item, want) : 0;
+                double unmet = Math.Max(0, want - got);
+                if (got > 0)
+                {
+                    line.Consumed += got;
+                    Account(line, got);
+                }
+
+                if (unmet > 1e-9)
+                {
+                    line.Unmet += unmet;
+                    dryMinute = true;
+                    Context.Counters.Add(LogisticsCounters.OutpostUnmet, unmet);
+                }
+
+                Alerts(o, line, factor, unmet > 1e-9);
+            }
+
+            if (dryMinute) _state.DryDays += 1.0 / 1440.0;
+        }
+
+        private void Account(OutpostUpkeepLine line, double got)
+        {
+            ItemDefinition def = _state.Catalog.Items[line.Item];
+            if (def.StorageClass == StorageClass.Fuel)
+            {
+                _state.TotalLiters += got;
+                Context.Counters.Add(LogisticsCounters.OutpostFuel, got);
+            }
+            else if (def.Category == ItemCategory.Parts)
+            {
+                _state.TotalParts += got;
+            }
+            else
+            {
+                _state.TotalBoxes += got;
+                Context.Counters.Add(LogisticsCounters.OutpostBoxes, got);
+            }
+        }
+
+        private void Alerts(Outpost o, OutpostUpkeepLine line, double factor, bool unmet)
+        {
+            GameCatalog catalog = _state.Catalog;
+            double stock = o.Stock.Get(line.Item);
+            double days = o.DaysOf(line, factor);
+            if (unmet && !line.Dry)
+            {
+                line.Dry = true;
+                line.Low = true;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Priority, "PUESTO " + o.Callsign + " (" + o.Sector.Name + ") AGOTA " + catalog.Items[line.Item].Name
+                    + ": CONSUMO DE " + Amount(catalog, line, line.PerDay * factor) + " POR DÍA DESATENDIDO. DESPACHE CONVOY DE INMEDIATO");
+                return;
+            }
+
+            if (line.Dry && stock >= Math.Max(1, line.PerDay * factor / 1440.0))
+            {
+                line.Dry = false;
+                line.Low = days < OutpostState.RecoverDays;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Routine, "PUESTO " + o.Callsign + " REPUESTO: " + Amount(catalog, line, stock) + ", " + Days(days) + " DE CONSUMO");
+                return;
+            }
+
+            if (!line.Low && !line.Dry && days < OutpostState.LowDays)
+            {
+                line.Low = true;
+                _state.Touch();
+                Report(LogChannel.Logistics, Precedence.Priority, "PUESTO " + o.Callsign + " (" + o.Sector.Name + ") CON " + Amount(catalog, line, stock)
+                    + ": MENOS DE " + Days(OutpostState.LowDays) + " AL CONSUMO DE " + Amount(catalog, line, line.PerDay * factor) + " POR DÍA");
+                return;
+            }
+
+            if (line.Low && !line.Dry && days >= OutpostState.RecoverDays)
+            {
+                line.Low = false;
+                _state.Touch();
+            }
+        }
+
+        private void PeriodicReport(double factor)
+        {
+            var sb = new StringBuilder("PARTE DE SOSTENIMIENTO DE PUESTOS: ");
+            var risk = new StringBuilder();
+            bool alarm = false;
+            bool first = true;
+            for (int i = 0; i < _state.Outposts.Count; i++)
+            {
+                Outpost o = _state.Outposts[i];
+                OutpostUpkeepLine critical = o.Critical(factor);
+                if (critical == null) continue;
+                double days = o.DaysOf(critical, factor);
+                sb.Append(first ? string.Empty : ", ").Append(o.Callsign).Append(' ').Append(Days(days))
+                    .Append(" (").Append(_state.Catalog.Items[critical.Item].Name).Append(')');
+                first = false;
+                if (days >= OutpostState.LowDays) continue;
+                alarm = true;
+                risk.Append(risk.Length > 0 ? ", " : string.Empty).Append(o.Callsign);
+            }
+
+            if (risk.Length > 0) sb.Append(". BAJO MÍNIMO: ").Append(risk);
+            sb.Append(". CONSUMIDO EN CAMPAÑA: ").Append(Count(_state.TotalBoxes)).Append(" CAJAS, ").Append(FleetSystem.L(_state.TotalLiters)).Append(" L, ")
+                .Append(Count(_state.TotalParts)).Append(" LOTES DE REPUESTOS");
+            Report(LogChannel.Logistics, alarm ? Precedence.Priority : Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>"48 CAJAS 7.62MM · 300 L · 2 LOTES DE REPUESTOS": consumo diario del puesto.</summary>
+        public static string DailyText(GameCatalog catalog, Outpost o, double factor)
+        {
+            var sb = new StringBuilder();
+            for (int k = 0; k < o.Lines.Count; k++)
+            {
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(Amount(catalog, o.Lines[k], o.Lines[k].PerDay * factor));
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>"40 CAJAS 7.62MM", "1200 L": cantidad de un artículo de sostenimiento (las cajas por unidades enteras).</summary>
+        public static string Amount(GameCatalog catalog, OutpostUpkeepLine line, double amount)
+            => ConvoyPlanner.AmountText(catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
+
+        /// <summary>"2.5 DÍAS", "1 DÍA", "MÁS DE 99 DÍAS".</summary>
+        public static string Days(double days)
+        {
+            if (double.IsInfinity(days) || days > 99) return "MÁS DE 99 DÍAS";
+            double d = Math.Max(0, days);
+            string text = d.ToString(d < 10 ? "0.#" : "0", CultureInfo.InvariantCulture);
+            return text + (text == "1" ? " DÍA" : " DÍAS");
+        }
+
+        private static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
+    }
+}

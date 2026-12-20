@@ -216,6 +216,7 @@ namespace Retaguardia.Tests
         [Test]
         public void MixedConvoyCarriesPalletsLooseBoxesPartsAndJerrycans()
         {
+            TestGames.NoUpkeep(_game);
             Form();
             SetStock("plt.762", 4);
             SetStock("box.9mm", 40);

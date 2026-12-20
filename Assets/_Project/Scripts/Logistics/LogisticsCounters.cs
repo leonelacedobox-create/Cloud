@@ -104,5 +104,20 @@ namespace Retaguardia.Logistics
 
         /// <summary>Unidades replegadas a Base Central desde los depósitos avanzados.</summary>
         public const string UnitsWithdrawn = "log.depots.withdrawn";
+
+        /// <summary>Cajas de suministro consumidas por los puestos avanzados (0.0.33).</summary>
+        public const string OutpostBoxes = "log.outposts.boxes";
+
+        /// <summary>Litros de combustible consumidos por los puestos avanzados.</summary>
+        public const string OutpostFuel = "log.outposts.fuel";
+
+        /// <summary>Demanda de sostenimiento desatendida por falta de existencias (unidades).</summary>
+        public const string OutpostUnmet = "log.outposts.unmet";
+
+        /// <summary>Convoyes despachados por órdenes permanentes de ruta.</summary>
+        public const string OrdersDispatched = "log.orders.dispatched";
+
+        /// <summary>Órdenes permanentes que quedan en espera estando vencidas (cada cambio de motivo).</summary>
+        public const string OrdersHeld = "log.orders.held";
     }
 }

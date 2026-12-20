@@ -132,6 +132,7 @@ namespace Retaguardia.Tests
         [Test]
         public void PalletConvoyLoadsTravelsDeliversBoxesAndReturnsWithEmptyFrames()
         {
+            TestGames.NoUpkeep(_game);
             Form();
             SetStock("plt.762", 6);
             SetStock("plt.9mm", 2);
@@ -278,6 +279,7 @@ namespace Retaguardia.Tests
         [Test]
         public void FuelConvoyDeliversDieselByTankerKeepingTheReserve()
         {
+            TestGames.NoUpkeep(_game);
             Form();
             Grant("unl.lines.diesel");
             _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 5000);
@@ -306,6 +308,7 @@ namespace Retaguardia.Tests
         [Test]
         public void FullOutpostDepotSendsTheSurplusBack()
         {
+            TestGames.NoUpkeep(_game);
             Form();
             Stockpile depot = Depot("sec.north_bridge");
             ItemId box = Item("box.762");
@@ -403,6 +406,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ModelShowsOutpostsDispatchOrdersAndConvoysInTransit()
         {
+            TestGames.NoUpkeep(_game);
             var model = new ConvoyModel();
             model.Refresh(_game);
             Assert.IsFalse(model.Visible, "Oculto sin centro de rutas.");

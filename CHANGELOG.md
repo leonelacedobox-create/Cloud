@@ -1,5 +1,49 @@
 # Registro de cambios
 
+## 0.0.33: Órdenes de rutas automáticas y condicionales
+
+- **Sostenimiento de los puestos avanzados**: cada puesto consume a diario cajas de munición,
+  gasóleo y repuestos según su sector (PN 48 cajas 7.62MM, 16 de 9MM, 300 L y 2 lotes; CE 72
+  de 7.62MM, 24 de 12.7MM, 8 de mortero, 480 L y 4 lotes).
+  - El Alto Mando entrega los puestos con 3 días de consumo. A partir de ahí, se sostienen
+    por convoy.
+  - Aviso PRIORITARIO por debajo de 1 día de autonomía y al agotar un artículo; parte de
+    reposición al recuperar 1.5 días. Parte de sostenimiento cada 12 h.
+  - La estadística CONSUMO DE LOS PUESTOS escala el consumo. El catálogo rechaza artículos
+    repetidos, nulos o no almacenables.
+- **Órdenes permanentes de ruta**, con la autorización ÓRDENES PERMANENTES (tras 15 convoyes
+  cumplidos): hasta 12 órdenes origen → destino con carga PALÉS o CISTERNA.
+  - **Disparo por umbral**: sale cuando el llenado del destino, contando la carga en camino,
+    baja del mínimo (10–90 %).
+  - **Disparo por intervalo**: un servicio cada 1 a 48 h. Si el destino está lleno, el servicio
+    se omite.
+  - **Condiciones**: riesgo máximo de ida y vuelta, convoyes en marcha (1–3), solo de día, con
+    escolta y reserva de gasóleo del origen (1000 L por defecto en Base Central).
+  - **Prioridad**: el orden de la lista decide qué orden toma primero unidades y carga.
+- **Carga según necesidad**: hacia un puesto, la orden lleva solo los calibres que consume y en
+  la proporción que le falta, más repuestos sueltos hasta 7 días de consumo.
+  - Menos de 1 día de repuestos dispara la orden aunque los palés estén sobre el mínimo.
+  - Si solo hacen falta repuestos, sale el vehículo más pequeño que los carga.
+- **Espera y escalado**: una orden que no puede salir queda EN ESPERA con el motivo (sin unidades,
+  sin existencias, riesgo, noche, depósito cerrado, sin hueco) y reintenta a los 10 min. Cada
+  episodio cuenta una vez; a las 6 h en espera da aviso PRIORITARIO de escalado.
+- **Guardado**: órdenes con su espera, plazo y registro, y el sostenimiento de cada puesto.
+  Entran en la huella de la partida.
+- **Contadores nuevos**: cajas y gasóleo consumidos por los puestos, demanda no atendida y
+  convoyes despachados y esperas de las órdenes.
+- **Interfaz**:
+  - Panel SOSTENIMIENTO Y ÓRDENES PERMANENTES en LOGÍSTICA: autonomía con barra por puesto,
+    artículo que la limita, consumo diario, demanda no atendida y órdenes que lo sirven.
+  - Por orden: SUSPENDER/REANUDAR, prioridad ▲/▼, ANULAR, disparo y mínimo o intervalo, barra
+    de llenado con la marca del mínimo, RIESGO, EN MARCHA, SOLO DE DÍA, CON ESCOLTA, RESERVA,
+    motivo de la espera y registro.
+  - Fila NUEVA ORDEN con origen, destino, carga y disparo. Línea de sostenimiento en el tablero.
+- **Verificado en flujo real** (4 días, misma semilla y flota): 12 órdenes permanentes sostienen
+  los seis puestos con 40 convoyes, sin demanda no atendida y con 3.3 días de autonomía mínima al
+  cierre. Un plan fijo de 72 convoyes deja 497 unidades de consumo sin atender (cajas, litros y
+  lotes), 1 día con consumo desatendido y 5952 cajas de calibres que el puesto no consume.
+  Coste: 6.4 µs y 12.9 B por tick.
+
 ## 0.0.32: Depósitos avanzados y nodos de transbordo
 
 - **Tres depósitos avanzados** en los nudos de la red viaria, con la autorización DEPÓSITOS

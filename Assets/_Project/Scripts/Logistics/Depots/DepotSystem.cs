@@ -314,6 +314,22 @@ namespace Retaguardia.Logistics.Depots
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Litros que un depósito avanzado no despacha en cisternas: el depósito completo de cada
+        /// unidad de su guarnición, para que pueda repostar al volver (0.0.33).
+        /// </summary>
+        public static double GarrisonReserve(FleetState fleet, RouteNodeDefinition node)
+        {
+            if (fleet == null || node == null) return 0;
+            double liters = 0;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                if (fleet.Units[i].Stationed && fleet.Units[i].Home == node) liters += fleet.Units[i].TankLiters;
+            }
+
+            return liters;
+        }
+
         /// <summary>Unidades listas con su parque en el nudo.</summary>
         public static int ReadyAt(FleetState fleet, RouteNodeDefinition node)
         {

@@ -161,6 +161,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AmbushWithoutEscortLosesPartOfEachLineDamagesVehiclesAndHalts()
         {
+            TestGames.NoUpkeep(_game);
             Form();
             Factor(StatKeys.LogisticsBreakdown, 0);
             Factor(StatKeys.LogisticsRisk, 1000);
@@ -275,6 +276,7 @@ namespace Retaguardia.Tests
         [Test]
         public void BreakdownsAreRepairedOnTheRoadFasterWithSparePartsAboard()
         {
+            TestGames.NoUpkeep(_game);
             Form();
             Factor(StatKeys.LogisticsRisk, 0);
             Factor(StatKeys.LogisticsBreakdown, 1000);

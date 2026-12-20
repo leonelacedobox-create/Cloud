@@ -275,14 +275,28 @@ namespace Retaguardia.Logistics.Convoys
         /// por turno entre los tipos con existencias, y los vehículos de carga general listos (de
         /// más a menos posiciones) que hagan falta. Si la flota lista no basta, lleva lo que quepa.
         /// Devuelve los palés compuestos (0 sin carga o sin vehículos). Solo vehículos con su parque en
-        /// <paramref name="home"/> (Base Central con null; 0.0.32).
+        /// <paramref name="home"/> (Base Central con null; 0.0.32). Con <paramref name="quota"/> (palés
+        /// por regla del muelle; 0.0.33) cada tipo no pasa de su cupo: reparto según la necesidad del destino.
         /// </summary>
         public static int ComposePallets(GameCatalog catalog, FleetState fleet, Stockpile stock, DockState dock, int wanted, List<int> serials, List<ConvoyLoad> cargo,
-            RouteNodeDefinition home = null)
+            RouteNodeDefinition home = null, int[] quota = null, IReadOnlyList<ConvoyLoad> extras = null)
         {
             serials.Clear();
             cargo.Clear();
             if (catalog == null || fleet == null || stock == null || dock == null || wanted <= 0) return 0;
+            List<ConvoyLoad> loose = null;
+            if (extras != null)
+            {
+                for (int i = 0; i < extras.Count; i++)
+                {
+                    double have = Math.Floor(stock.Get(extras[i].Item) + 1e-9);
+                    double amount = Math.Min(Math.Floor(extras[i].Amount + 1e-9), have);
+                    if (amount < 1) continue;
+                    if (loose == null) loose = new List<ConvoyLoad>();
+                    loose.Add(new ConvoyLoad(extras[i].Item, amount));
+                }
+            }
+
             var candidates = new List<FleetUnit>();
             for (int i = 0; i < fleet.Units.Count; i++)
             {
@@ -298,12 +312,14 @@ namespace Retaguardia.Logistics.Convoys
             for (int r = 0; r < dock.Rules.Count; r++)
             {
                 available[r] = (int)Math.Floor(stock.Get(dock.Rules[r].Pallet) + 1e-9);
+                if (quota != null) available[r] = r < quota.Length ? Math.Max(0, Math.Min(available[r], quota[r])) : 0;
                 total += available[r];
             }
 
             int target = Math.Min(wanted, Math.Min(total, lift));
             var units = new List<FleetUnit>();
-            for (; target > 0; target--)
+            int floor = loose != null ? 0 : 1;
+            for (; target >= floor; target--)
             {
                 var take = new int[dock.Rules.Count];
                 int picked = 0;
@@ -321,29 +337,18 @@ namespace Retaguardia.Logistics.Convoys
                     if (!any) break;
                 }
 
-                cargo.Clear();
-                for (int r = 0; r < dock.Rules.Count; r++)
+                // Con carga suelta (repuestos; 0.0.33) se prueba primero con ella y después sin ella.
+                for (int withLoose = loose != null ? 1 : 0; withLoose >= 0; withLoose--)
                 {
-                    if (take[r] > 0) cargo.Add(new ConvoyLoad(dock.Rules[r].Pallet, take[r]));
-                }
-
-                units.Clear();
-                for (int i = 0; i < candidates.Count; i++)
-                {
-                    units.Add(candidates[i]);
-                    if (Allocate(catalog, units, cargo).Fits) break;
-                }
-
-                if (Allocate(catalog, units, cargo).Fits)
-                {
-                    // Sobra un vehículo si sin él también cabe (empezando por el último añadido).
-                    for (int i = units.Count - 1; i >= 0 && units.Count > 1; i--)
+                    if (target == 0 && withLoose == 0) break;
+                    cargo.Clear();
+                    for (int r = 0; r < dock.Rules.Count; r++)
                     {
-                        FleetUnit removed = units[i];
-                        units.RemoveAt(i);
-                        if (!Allocate(catalog, units, cargo).Fits) units.Insert(i, removed);
+                        if (take[r] > 0) cargo.Add(new ConvoyLoad(dock.Rules[r].Pallet, take[r]));
                     }
 
+                    if (withLoose == 1) cargo.AddRange(loose);
+                    if (!Fit(catalog, candidates, units, cargo, target == 0)) continue;
                     for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
                     return target;
                 }
@@ -351,6 +356,44 @@ namespace Retaguardia.Logistics.Convoys
 
             cargo.Clear();
             return 0;
+        }
+
+        /// <summary>
+        /// Vehículos para la carga: sin palés, el vehículo más pequeño que la lleve; con palés, los de
+        /// más posiciones hasta que cabe, retirando después los que sobran (empezando por el último).
+        /// </summary>
+        private static bool Fit(GameCatalog catalog, List<FleetUnit> candidates, List<FleetUnit> units, List<ConvoyLoad> cargo, bool smallest)
+        {
+            units.Clear();
+            if (smallest)
+            {
+                for (int i = candidates.Count - 1; i >= 0; i--)
+                {
+                    units.Clear();
+                    units.Add(candidates[i]);
+                    if (Allocate(catalog, units, cargo).Fits) return true;
+                }
+
+                units.Clear();
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                units.Add(candidates[i]);
+                if (Allocate(catalog, units, cargo).Fits) break;
+            }
+
+            if (!Allocate(catalog, units, cargo).Fits) return false;
+
+            // Sobra un vehículo si sin él también cabe (empezando por el último añadido).
+            for (int i = units.Count - 1; i >= 0 && units.Count > 1; i--)
+            {
+                FleetUnit removed = units[i];
+                units.RemoveAt(i);
+                if (!Allocate(catalog, units, cargo).Fits) units.Insert(i, removed);
+            }
+
+            return true;
         }
 
         /// <summary>

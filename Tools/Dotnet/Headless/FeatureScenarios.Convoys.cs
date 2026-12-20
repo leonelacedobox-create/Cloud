@@ -40,9 +40,9 @@ namespace Retaguardia.Headless
         /// </summary>
         private static void Convoys(Report report, ulong seed)
         {
-            GameManager game = Program.CreateGame(seed);
+            GameManager game = Program.NoUpkeep(Program.CreateGame(seed));
             game.Start();
-            GameManager twin = Program.CreateGame(seed);
+            GameManager twin = Program.NoUpkeep(Program.CreateGame(seed));
             twin.Start();
             var ops = new Dictionary<GameManager, ConvoyOps>
             {
@@ -113,7 +113,7 @@ namespace Retaguardia.Headless
                     reloadInTransit = twinState.Convoys.Count(c => c.Moving);
                     var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
                     saves.Save(twin, SaveReason.Manual);
-                    LoadOutcome load = saves.Load(cfg => Program.CreateGameUnstarted(cfg), twin.Config);
+                    LoadOutcome load = saves.Load(cfg => Program.NoUpkeep(Program.CreateGameUnstarted(cfg)), twin.Config);
                     reloadMatches = load.Status == LoadStatus.Loaded && load.Game.ComputeStateHash() == twin.ComputeStateHash() && load.Warnings.Count == 0;
                     ConvoyOps o = ops[twin];
                     ops.Remove(twin);

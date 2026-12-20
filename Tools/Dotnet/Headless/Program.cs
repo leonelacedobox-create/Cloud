@@ -8,9 +8,11 @@ using Retaguardia.Core;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 using Retaguardia.Simulation.Calendar;
 
@@ -130,6 +132,16 @@ namespace Retaguardia.Headless
         {
             GameManager game = GameComposition.CreateGame(config, new IGameModule[] { new DiagnosticsModule() });
             game.Systems.AllocationProbe = GC.GetAllocatedBytesForCurrentThread;
+            return game;
+        }
+
+        /// <summary>
+        /// Anula el sostenimiento de los puestos (0.0.33) en escenarios que cuadran las existencias
+        /// de los depósitos de los puestos con lo entregado por convoy.
+        /// </summary>
+        internal static GameManager NoUpkeep(GameManager game)
+        {
+            game.Context.Modifiers.SetSource("headless.upkeep", new[] { new StatModifier(StatKeys.OutpostUpkeep, ModifierKind.Multiply, 0) });
             return game;
         }
 

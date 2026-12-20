@@ -372,6 +372,23 @@
       "description": "Obra de depósitos avanzados en los depósitos intermedios: transbordo de palés y gasóleo, vehículos destacados que reponen allí y convoyes cortos a los puestos avanzados."
     },
     {
+      "id": "unl.orders",
+      "name": "ÓRDENES PERMANENTES DE RUTA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.convoys.completed",
+          "atLeast": 15
+        }
+      ],
+      "order": 88,
+      "message": "EL CENTRO DE CONVOYES ACREDITA 15 SERVICIOS CUMPLIDOS. AUTORIZADAS LAS ÓRDENES PERMANENTES DE RUTA: LOS CONVOYES SALEN SOLOS CUANDO SE CUMPLEN LAS CONDICIONES FIJADAS POR EL MANDO",
+      "description": "Órdenes de despacho que se ejecutan solas por existencias bajo mínimo en el destino o por intervalo fijo, con límites de riesgo, de fase del día y de escolta, reserva en origen y convoyes en marcha por orden."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

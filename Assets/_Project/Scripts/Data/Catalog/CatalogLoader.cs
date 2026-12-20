@@ -63,7 +63,7 @@ namespace Retaguardia.Data.Catalog
 
             var calibers = reader.ParseAll(CatalogDocuments.Calibers, true, o => ParseCaliber(reader, o));
             var vehicles = reader.ParseAll(CatalogDocuments.Vehicles, true, o => ParseVehicle(reader, o));
-            var sectors = reader.ParseAll(CatalogDocuments.Sectors, true, ParseSector);
+            var sectors = reader.ParseAll(CatalogDocuments.Sectors, true, o => ParseSector(reader, o));
             var upgrades = reader.ParseAll(CatalogDocuments.Upgrades, true, o => ParseUpgrade(reader, o));
             var unlocks = reader.ParseAll(CatalogDocuments.Unlocks, true, o => ParseUnlock(reader, o));
             var recipes = reader.ParseAll(CatalogDocuments.Recipes, true, o => ParseRecipe(reader, o));
@@ -442,7 +442,27 @@ namespace Retaguardia.Data.Catalog
             return escort;
         }
 
-        private static SectorDefinition ParseSector(JsonObject o)
+        /// <summary>
+        /// Sostenimiento diario del sector. Los consumos nulos y los artículos repetidos se señalan
+        /// sobre el documento: el lote de artículos los fusionaría o descartaría sin aviso.
+        /// </summary>
+        private static ItemBundle ParseUpkeep(CatalogReader r, JsonObject o)
+        {
+            JsonArray array = o.GetArray("upkeep", true);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            string id = o.GetString("id", string.Empty);
+            for (int i = 0; i < array.Count; i++)
+            {
+                JsonObject entry = array[i].AsObject();
+                string item = entry.GetString("item", string.Empty);
+                if (!seen.Add(item)) r.Error("sectors.json [" + id + "]: artículo de sostenimiento repetido '" + item + "'.");
+                if (entry.GetDouble("amount", 0) <= 0) r.Error("sectors.json [" + id + "]: consumo de sostenimiento nulo de '" + item + "'.");
+            }
+
+            return r.Bundle(o, "upkeep", true);
+        }
+
+        private static SectorDefinition ParseSector(CatalogReader r, JsonObject o)
         {
             return new SectorDefinition
             {
@@ -455,6 +475,7 @@ namespace Retaguardia.Data.Catalog
                 DistanceKm = CatalogReader.Number(o, "distanceKm", 0.1, 5000),
                 StartsHeld = o.GetBool("startsHeld", true),
                 HeldBonus = CatalogReader.Modifiers(o, "bonus"),
+                Upkeep = ParseUpkeep(r, o),
                 BonusText = o.GetString("bonusText", string.Empty),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
@@ -1098,6 +1119,12 @@ namespace Retaguardia.Data.Catalog
             {
                 anyHeld |= s.StartsHeld;
                 if (!callsigns.Add(s.Callsign)) r.Error("sectors.json [" + s.Id + "]: indicativo duplicado '" + s.Callsign + "'.");
+                for (int i = 0; i < s.Upkeep.Count; i++)
+                {
+                    ItemDefinition def = items[s.Upkeep[i].Item];
+                    bool stockable = def.Category == ItemCategory.Supply || def.Category == ItemCategory.Parts || def.StorageClass == StorageClass.Fuel;
+                    if (!stockable) r.Error("sectors.json [" + s.Id + "]: el sostenimiento solo admite cajas de suministro, combustible y repuestos ('" + def.Id + "').");
+                }
             }
 
             if (sectors.Count > 0 && !anyHeld) r.Error("sectors.json: ningún sector en manos propias al inicio.");

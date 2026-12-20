@@ -4,8 +4,10 @@ using Retaguardia.Core;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
+using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Tests
 {
@@ -249,5 +251,12 @@ namespace Retaguardia.Tests
         {
             return new GameConfig { Seed = seed, ProfileSystems = false };
         }
+
+        /// <summary>
+        /// Anula el sostenimiento de los puestos avanzados (0.0.33): sin dotación inicial ni
+        /// consumo, para pruebas que miden existencias exactas en los depósitos de los puestos.
+        /// </summary>
+        public static void NoUpkeep(GameManager game)
+            => game.Context.Modifiers.SetSource("test.upkeep", new[] { new StatModifier(StatKeys.OutpostUpkeep, ModifierKind.Multiply, 0) });
     }
 }

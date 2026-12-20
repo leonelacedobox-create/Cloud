@@ -498,21 +498,8 @@ namespace Retaguardia.Presentation
             return false;
         }
 
-        /// <summary>
-        /// Litros que el depósito no despacha en cisternas a los puestos: el depósito completo de cada
-        /// unidad de su guarnición, para que pueda repostar al volver.
-        /// </summary>
-        public static double GarrisonReserve(FleetState fleet, RouteNodeDefinition node)
-        {
-            if (fleet == null || node == null) return 0;
-            double liters = 0;
-            for (int i = 0; i < fleet.Units.Count; i++)
-            {
-                if (fleet.Units[i].Stationed && fleet.Units[i].Home == node) liters += fleet.Units[i].TankLiters;
-            }
-
-            return liters;
-        }
+        /// <summary>Litros que el depósito no despacha en cisternas a los puestos (ver <see cref="DepotSystem.GarrisonReserve"/>).</summary>
+        public static double GarrisonReserve(FleetState fleet, RouteNodeDefinition node) => DepotSystem.GarrisonReserve(fleet, node);
 
         /// <summary>"VEHÍCULO DE CARGA", "CISTERNA", "ESCOLTA".</summary>
         public static string KindLabel(StationKind kind)

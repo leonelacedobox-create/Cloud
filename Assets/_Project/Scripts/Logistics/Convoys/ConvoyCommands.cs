@@ -478,6 +478,18 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Litros que el despacho de combustible deja en Base Central.</summary>
         public double KeepLiters { get; }
 
+        /// <summary>Cupo de palés por regla del muelle (null: reparto por turno; 0.0.33).</summary>
+        public int[] PalletQuota { get; set; }
+
+        /// <summary>
+        /// Carga suelta que acompaña a los palés (repuestos de un puesto; 0.0.33): va si hay existencias
+        /// y cabe en los vehículos del convoy; sin palés que enviar, sale sola en el vehículo menor que la lleve.
+        /// </summary>
+        public IReadOnlyList<ConvoyLoad> Extras { get; set; }
+
+        /// <summary>Tope de litros del despacho de combustible (infinito: hasta los litros por cisterna; 0.0.33).</summary>
+        public double MaxLiters { get; set; } = double.PositiveInfinity;
+
         public string Name => "DESPACHO RÁPIDO DE CONVOY";
 
         public ConvoyOrderResult Result { get; private set; }
@@ -537,7 +549,8 @@ namespace Retaguardia.Logistics.Convoys
                 }
 
                 double keep = double.IsNaN(KeepLiters) ? 0 : Math.Max(0, KeepLiters);
-                if (ConvoyPlanner.ComposeFuel(fleet, stock.Get(fleet.FuelItem) - keep, fleet.FuelItem, state.LitersPerTanker, serials, cargo, origin) <= 0)
+                double cap = double.IsNaN(MaxLiters) ? 0 : Math.Max(0, MaxLiters);
+                if (ConvoyPlanner.ComposeFuel(fleet, Math.Min(cap, stock.Get(fleet.FuelItem) - keep), fleet.FuelItem, state.LitersPerTanker, serials, cargo, origin) <= 0)
                 {
                     Result = ConvoyOrderResult.NoStock;
                     return;
@@ -553,7 +566,8 @@ namespace Retaguardia.Logistics.Convoys
 
                 DockState dock;
                 context.Services.TryGet(out dock);
-                if (ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, serials, cargo, origin) <= 0)
+                ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, serials, cargo, origin, PalletQuota, Extras);
+                if (cargo.Count == 0)
                 {
                     Result = ConvoyOrderResult.NoStock;
                     return;

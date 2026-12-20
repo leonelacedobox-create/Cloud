@@ -11,7 +11,8 @@ namespace Retaguardia.UI
     /// y límite de stock ajustable en pasos del 10 % de la cubeta. Desde 0.0.19 encabeza la
     /// pestaña el MUELLE DE EXPEDICIÓN y cada artículo admite una SECCIÓN de su depósito en
     /// pasos del 5 %. Desde 0.0.26 le sigue el MAPA TÁCTICO DE RUTAS, desde 0.0.27 el PARQUE MÓVIL, desde
-    /// 0.0.28 el CENTRO DE CONVOYES y desde 0.0.32 los DEPÓSITOS AVANZADOS.
+    /// 0.0.28 el CENTRO DE CONVOYES, desde 0.0.32 los DEPÓSITOS AVANZADOS y desde 0.0.33 el
+    /// SOSTENIMIENTO Y ÓRDENES PERMANENTES.
     /// </summary>
     internal sealed class LogisticsPageView
     {
@@ -26,6 +27,7 @@ namespace Retaguardia.UI
         private readonly FleetView _fleet;
         private readonly ConvoyView _convoys;
         private readonly DepotView _depots;
+        private readonly RouteOrderView _orders;
         private readonly Label _summary;
         private readonly ScrollView _scroll;
         private readonly List<FacilityBlock> _blocks = new List<FacilityBlock>();
@@ -42,7 +44,8 @@ namespace Retaguardia.UI
             RouteMapView routes,
             FleetView fleet,
             ConvoyView convoys,
-            DepotView depots)
+            DepotView depots,
+            RouteOrderView orders)
         {
             _model = model;
             _hints = hints;
@@ -55,6 +58,7 @@ namespace Retaguardia.UI
             _fleet = fleet;
             _convoys = convoys;
             _depots = depots;
+            _orders = orders;
             Root = Ui.Box("logistics");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
@@ -63,6 +67,7 @@ namespace Retaguardia.UI
             _scroll.Add(_dock.Root);
             _scroll.Add(_routes.Root);
             _scroll.Add(_convoys.Root);
+            _scroll.Add(_orders.Root);
             _scroll.Add(_depots.Root);
             _scroll.Add(_fleet.Root);
         }
@@ -76,6 +81,7 @@ namespace Retaguardia.UI
             _fleet.Refresh();
             _convoys.Refresh();
             _depots.Refresh();
+            _orders.Refresh();
             Ui.SetText(_summary, _model.SummaryText);
             if (_structure != _model.StructureRevision) Rebuild();
             IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
@@ -89,6 +95,7 @@ namespace Retaguardia.UI
             _scroll.Add(_dock.Root);
             _scroll.Add(_routes.Root);
             _scroll.Add(_convoys.Root);
+            _scroll.Add(_orders.Root);
             _scroll.Add(_depots.Root);
             _scroll.Add(_fleet.Root);
             _blocks.Clear();

@@ -252,6 +252,7 @@ namespace Retaguardia.Tests
         [Test]
         public void Station_MovesUnitToDepot_AndDepotConvoysUseOnlyItsGarrisonAndStock()
         {
+            TestGames.NoUpkeep(_game);
             ForwardDepot din = BuildNorth();
             FleetUnit tte = Unit("TTE-01");
             StationUnitCommand order = Run(new StationUnitCommand(Din, StationKind.Cargo));

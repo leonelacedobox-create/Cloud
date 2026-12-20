@@ -37,9 +37,9 @@ namespace Retaguardia.Headless
         /// </summary>
         private static void CargoMix(Report report, ulong seed)
         {
-            GameManager game = Program.CreateGame(seed);
+            GameManager game = Program.NoUpkeep(Program.CreateGame(seed));
             game.Start();
-            GameManager twin = Program.CreateGame(seed);
+            GameManager twin = Program.NoUpkeep(Program.CreateGame(seed));
             twin.Start();
             var ops = new Dictionary<GameManager, CargoOps>
             {
@@ -129,7 +129,7 @@ namespace Retaguardia.Headless
                         reloadMixed = moving != null ? 1 : 0;
                         var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
                         saves.Save(twin, SaveReason.Manual);
-                        LoadOutcome load = saves.Load(cfg => Program.CreateGameUnstarted(cfg), twin.Config);
+                        LoadOutcome load = saves.Load(cfg => Program.NoUpkeep(Program.CreateGameUnstarted(cfg)), twin.Config);
                         reloadMatches = load.Status == LoadStatus.Loaded && load.Game.ComputeStateHash() == twin.ComputeStateHash() && load.Warnings.Count == 0
                             && load.Game.Context.Services.Get<ConvoyState>().Manifest.Count == twinState.Manifest.Count;
                         CargoOps o = ops[twin];

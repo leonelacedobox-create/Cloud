@@ -68,6 +68,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   (`cost`), plazo (`buildHours`), autorización y orden. El cargador exige material, capacidad de
   gasóleo y de palés o cajas y una autorización conocida. `GameCatalog.DepotAt(nudo)` y la
   autorización `unl.depots`.
+- Desde 0.0.33 `sectors.json` admite `upkeep` (`SectorDefinition.Upkeep`): consumo diario del
+  puesto avanzado del sector en cajas de suministro, combustible y repuestos. El cargador rechaza
+  artículos no almacenables en un puesto, artículos repetidos y consumos nulos o negativos (sobre
+  el JSON crudo, antes de que `ItemBundle` funda o descarte las líneas). Nueva estadística
+  `StatKeys.OutpostUpkeep` (`log.upkeep`, CONSUMO DE LOS PUESTOS) y autorización `unl.orders`
+  (ÓRDENES PERMANENTES: `unl.routes` y `log.convoys.completed` ≥ 15).
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

@@ -16,6 +16,24 @@
           "value": -0.1
         }
       ],
+      "upkeep": [
+        {
+          "item": "box.762",
+          "amount": 48
+        },
+        {
+          "item": "box.9mm",
+          "amount": 16
+        },
+        {
+          "item": "res.fuel",
+          "amount": 300
+        },
+        {
+          "item": "res.parts",
+          "amount": 2
+        }
+      ],
       "bonusText": "RIESGO EN RUTAS -10%",
       "order": 10,
       "description": "Paso obligado sobre el río. Su pérdida abre el flanco norte de la retaguardia."
@@ -33,6 +51,24 @@
           "stat": "log.speed",
           "kind": "Percent",
           "value": 0.1
+        }
+      ],
+      "upkeep": [
+        {
+          "item": "box.762",
+          "amount": 48
+        },
+        {
+          "item": "box.556",
+          "amount": 24
+        },
+        {
+          "item": "res.fuel",
+          "amount": 360
+        },
+        {
+          "item": "res.parts",
+          "amount": 2
         }
       ],
       "bonusText": "VELOCIDAD DE CONVOY +10%",
@@ -54,6 +90,24 @@
           "value": 0.25
         }
       ],
+      "upkeep": [
+        {
+          "item": "box.9mm",
+          "amount": 40
+        },
+        {
+          "item": "box.556",
+          "amount": 40
+        },
+        {
+          "item": "res.fuel",
+          "amount": 300
+        },
+        {
+          "item": "res.parts",
+          "amount": 2
+        }
+      ],
       "bonusText": "RECUPERACIÓN DE BAJAS +25%",
       "order": 30,
       "description": "Último hospital operativo. Combate urbano a corta distancia; predominio de corredoras."
@@ -71,6 +125,24 @@
           "stat": "eco.salvage.yield",
           "kind": "Percent",
           "value": 0.25
+        }
+      ],
+      "upkeep": [
+        {
+          "item": "box.556",
+          "amount": 48
+        },
+        {
+          "item": "box.127",
+          "amount": 16
+        },
+        {
+          "item": "res.fuel",
+          "amount": 420
+        },
+        {
+          "item": "res.parts",
+          "amount": 3
         }
       ],
       "bonusText": "RENDIMIENTO DE SALVAMENTO +25%",
@@ -92,6 +164,24 @@
           "value": -0.15
         }
       ],
+      "upkeep": [
+        {
+          "item": "box.762",
+          "amount": 48
+        },
+        {
+          "item": "box.127",
+          "amount": 24
+        },
+        {
+          "item": "res.fuel",
+          "amount": 600
+        },
+        {
+          "item": "res.parts",
+          "amount": 4
+        }
+      ],
       "bonusText": "PUENTE AÉREO HABILITADO. CONSUMO AÉREO -15%",
       "order": 50,
       "description": "Pista y hangares. Condición para operar el puente aéreo."
@@ -109,6 +199,28 @@
           "stat": "combat.threat",
           "kind": "Percent",
           "value": -0.1
+        }
+      ],
+      "upkeep": [
+        {
+          "item": "box.762",
+          "amount": 72
+        },
+        {
+          "item": "box.127",
+          "amount": 24
+        },
+        {
+          "item": "box.mortar",
+          "amount": 8
+        },
+        {
+          "item": "res.fuel",
+          "amount": 480
+        },
+        {
+          "item": "res.parts",
+          "amount": 4
         }
       ],
       "bonusText": "PRESIÓN ENEMIGA GLOBAL -10%",
