@@ -74,6 +74,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   el JSON crudo, antes de que `ItemBundle` funda o descarte las líneas). Nueva estadística
   `StatKeys.OutpostUpkeep` (`log.upkeep`, CONSUMO DE LOS PUESTOS) y autorización `unl.orders`
   (ÓRDENES PERMANENTES: `unl.routes` y `log.convoys.completed` ≥ 15).
+- Desde 0.0.34 cada sector de `sectors.json` declara la zona de toma de su puesto (`landing`:
+  `None`, `Field` o `Helipad`; `SectorDefinition.Landing`, enum `LandingZone`), el fuego
+  antiaéreo por pasada (`airThreat`, 0–0.5, por defecto 0.05) y la precisión de lanzamiento
+  (`dropAccuracy`, 0.3–1, por defecto 0.85). Nueva estadística `StatKeys.AirThreat`
+  (`log.air.threat`, FUEGO ANTIAÉREO) y autorización `unl.airdrop` (LANZAMIENTO DE SUMINISTROS:
+  `unl.fleet.air` y `log.air.sorties` ≥ 3).
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

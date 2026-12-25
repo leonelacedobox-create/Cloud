@@ -119,6 +119,11 @@ namespace Retaguardia.Presentation
 
         public bool OrdersAlert { get; private set; }
 
+        /// <summary>Línea del puente aéreo (0.0.34).</summary>
+        public string AirText { get; private set; } = string.Empty;
+
+        public bool AirAlert { get; private set; }
+
         /// <summary>"PLANO: 11 EN SERVICIO · 2 CON AVISO · 3 DETENIDOS · LIMITANTE PRS-1" (0.0.20); vacío sin unidades.</summary>
         public string FactoryText { get; private set; } = string.Empty;
 
@@ -252,6 +257,8 @@ namespace Retaguardia.Presentation
                 DepotAlert = DepotText.Length > 0 && DepotModel.DashboardAlert(game);
                 OrdersText = RouteOrderModel.DashboardText(game);
                 OrdersAlert = OrdersText.Length > 0 && RouteOrderModel.DashboardAlert(game);
+                AirText = AirliftModel.DashboardText(game);
+                AirAlert = AirText.Length > 0 && AirliftModel.DashboardAlert(game);
                 _factory.Refresh(game);
                 FactoryText = _factory.ShortText;
                 FactoryAlert = _factory.Stopped > 0 || _factory.LimitingCount > 0;

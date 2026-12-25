@@ -138,7 +138,13 @@ namespace Retaguardia.Logistics.Convoys
         /// empezadas cuentan) y la carga útil restante con la tara del embalaje. Si algo no cabe,
         /// el plan registra la primera línea afectada, la cantidad y el motivo.
         /// </summary>
-        public static LoadPlan Allocate(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo)
+        public static LoadPlan Allocate(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo) => Allocate(catalog, units, cargo, false);
+
+        /// <summary>
+        /// Reparto de la carga; con <paramref name="airborne"/> (puente aéreo, 0.0.34) solo cargan las
+        /// aeronaves de carga general, con las mismas reglas de embalaje (los líquidos van en bidones).
+        /// </summary>
+        public static LoadPlan Allocate(GameCatalog catalog, IReadOnlyList<FleetUnit> units, IReadOnlyList<ConvoyLoad> cargo, bool airborne)
         {
             var plan = new LoadPlan(units.Count, cargo.Count);
             plan.Fits = true;
@@ -166,7 +172,7 @@ namespace Retaguardia.Logistics.Convoys
                 for (int u = 0; u < units.Count && left[c] > 1e-9; u++)
                 {
                     VehicleDefinition def = units[u].Definition;
-                    if (!CarriesBulk(def)) continue;
+                    if (def.Cargo != CargoRestriction.LiquidOnly || def.Airborne != airborne) continue;
                     double room = def.PayloadKg - plan.LitersOn[u];
                     if (room <= 1e-9) continue;
                     double put = Math.Min(room, left[c]);
@@ -189,7 +195,7 @@ namespace Retaguardia.Logistics.Convoys
                 for (int u = 0; u < units.Count && left[c] > 1e-9; u++)
                 {
                     VehicleDefinition def = units[u].Definition;
-                    if (!CarriesPacked(def)) continue;
+                    if (def.Cargo != CargoRestriction.General || def.Airborne != airborne) continue;
                     eligible = true;
                     double have = plan.AmountOn(u, c);
                     int others = plan.PositionsOn[u] - rule.PositionsFor(have);
@@ -216,7 +222,7 @@ namespace Retaguardia.Logistics.Convoys
 
                 for (int u = 0; u < units.Count; u++)
                 {
-                    if (CarriesPacked(units[u].Definition)) freeKg += Math.Max(0, units[u].Definition.PayloadKg - plan.LoadKg[u]);
+                    if (units[u].Definition.Cargo == CargoRestriction.General && units[u].Definition.Airborne == airborne) freeKg += Math.Max(0, units[u].Definition.PayloadKg - plan.LoadKg[u]);
                 }
 
                 plan.Short(freeKg + 1e-9 < left[c] * unitKg ? CargoShortfall.Weight : CargoShortfall.Positions, c, left[c]);

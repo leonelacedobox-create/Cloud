@@ -7,6 +7,9 @@
       "callsign": "PN",
       "terrain": "River",
       "threat": 1.0,
+      "landing": "Field",
+      "airThreat": 0.04,
+      "dropAccuracy": 0.8,
       "fortification": 1200,
       "distanceKm": 18,
       "bonus": [
@@ -44,6 +47,9 @@
       "callsign": "DF",
       "terrain": "Rail",
       "threat": 1.1,
+      "landing": "Field",
+      "airThreat": 0.05,
+      "dropAccuracy": 0.9,
       "fortification": 1400,
       "distanceKm": 26,
       "bonus": [
@@ -81,6 +87,9 @@
       "callsign": "HC",
       "terrain": "Urban",
       "threat": 1.25,
+      "landing": "Helipad",
+      "airThreat": 0.07,
+      "dropAccuracy": 0.75,
       "fortification": 1000,
       "distanceKm": 32,
       "bonus": [
@@ -118,6 +127,9 @@
       "callsign": "ZI",
       "terrain": "Industrial",
       "threat": 1.35,
+      "landing": "None",
+      "airThreat": 0.08,
+      "dropAccuracy": 0.82,
       "fortification": 1600,
       "distanceKm": 41,
       "bonus": [
@@ -155,6 +167,9 @@
       "callsign": "AD",
       "terrain": "Airfield",
       "threat": 1.5,
+      "landing": "Helipad",
+      "airThreat": 0.06,
+      "dropAccuracy": 0.95,
       "fortification": 1800,
       "distanceKm": 55,
       "bonus": [
@@ -192,6 +207,9 @@
       "callsign": "CE",
       "terrain": "Open",
       "threat": 1.8,
+      "landing": "None",
+      "airThreat": 0.12,
+      "dropAccuracy": 0.88,
       "fortification": 2500,
       "distanceKm": 68,
       "bonus": [

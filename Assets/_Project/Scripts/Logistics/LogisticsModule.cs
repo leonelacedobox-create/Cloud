@@ -1,6 +1,7 @@
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
+using Retaguardia.Logistics.Air;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
@@ -16,7 +17,8 @@ namespace Retaguardia.Logistics
     /// rutas del perímetro con su centro de control (0.0.26), parque móvil (0.0.27) y centro de
     /// convoyes con los depósitos de los puestos avanzados (0.0.28) y depósitos avanzados de
     /// transbordo en los nudos intermedios (0.0.32); sostenimiento diario de los puestos avanzados y
-    /// órdenes permanentes de ruta que despachan convoyes solos según condiciones del mando (0.0.33).
+    /// órdenes permanentes de ruta que despachan convoyes solos según condiciones del mando (0.0.33);
+    /// puente aéreo de helicópteros con aterrizaje o lanzamiento en paracaídas (0.0.34).
     /// </summary>
     public sealed class LogisticsModule : IGameModule
     {
@@ -42,6 +44,8 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new OutpostSystem());
             game.Context.Services.Register(new RouteOrderState(catalog));
             game.RegisterSystem(new RouteOrderSystem());
+            game.Context.Services.Register(new AirliftState(catalog));
+            game.RegisterSystem(new AirliftSystem());
         }
     }
 }

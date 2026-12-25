@@ -66,6 +66,9 @@ namespace Retaguardia.Presentation
 
         public RouteOrderModel Orders { get; } = new RouteOrderModel();
 
+        /// <summary>Puente aéreo y lanzamiento de suministros (0.0.34).</summary>
+        public AirliftModel Air { get; } = new AirliftModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -121,6 +124,7 @@ namespace Retaguardia.Presentation
                     Convoys.Refresh(game);
                     Depots.Refresh(game);
                     Orders.Refresh(game);
+                    Air.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:

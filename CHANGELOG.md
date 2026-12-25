@@ -1,5 +1,58 @@
 # Registro de cambios
 
+## 0.0.34: Puentes aéreos y lanzamiento de suministros
+
+- **Puente aéreo**: el helicóptero de carga (autorización de flota aérea, 72 h de montaje en el
+  parque) vuela desde Base Central en línea recta a los puestos avanzados, sin depender de la red
+  viaria. Llega a los puestos aislados por tierra.
+  - Un helicóptero por vuelo y hasta 4 vuelos a la vez. Fases: carga, vuelo de ida, sobre el
+    puesto y regreso, con consumo de gasóleo según la carga y desgaste del chasis.
+  - Carga según necesidad: posición a posición, al artículo del puesto con menos días cubiertos
+    (contando lo que va por tierra y por aire) hasta 3 días de consumo. Palés enteros o cajas
+    sueltas; gasóleo en bidones sin bajar la reserva de 1000 L de Base Central.
+- **Zonas de toma** (catálogo de sectores): HC y AD con helipuerto, PN y DF con zona de toma
+  improvisada (descarga ×1.5 más lenta y más expuesta), ZI y CE sin zona de toma.
+  - **Aterrizaje**: descarga en el depósito del puesto; los palés vacíos y lo que no cabe vuelven
+    a Base Central.
+- **Lanzamiento de suministros**, con la autorización LANZAMIENTO DE SUMINISTROS (tras 3 vuelos
+  del puente aéreo): pasada de 3 min sin aterrizar, a la mitad de exposición.
+  - Gasta un equipo de lanzamiento por posición. El Alto Mando entrega 24 y repone uno cada 3 h.
+  - Cada posición cae en la zona con la precisión del puesto; de noche, el doble de dispersión, y
+    bajo fuego, un 25 % menos. Lo disperso se pierde.
+- **Fuego antiaéreo** por puesto, escalado por el riesgo general y la estadística FUEGO
+  ANTIAÉREO: más en zona improvisada, la mitad al lanzar, menos de noche y en el crepúsculo.
+  - Un impacto daña el chasis (8–30 %, menos el blindaje). Un aterrizaje bajo fuego se aborta y
+    la carga regresa; un lanzamiento mantiene la pasada.
+  - En un 10 % de los impactos, el helicóptero es derribado: baja del parque, carga perdida y
+    parte FLASH.
+- **Puente automático**: SOLO POR ORDEN, PUESTOS AISLADOS (aislados por tierra con menos de 1.5
+  días cubiertos) o AISLADOS Y EN RESERVA CRÍTICA (además, menos de 1 día sin convoy en camino).
+  Aterriza si hay zona de toma y lanza si no; un puesto que no puede atenderse queda en espera
+  con el motivo, avisado una vez.
+- **Negativas razonadas**: sin zona de toma, lanzamiento sin autorizar, sin equipos, sin
+  helicóptero listo, sin alcance, puesto cubierto o sin existencias.
+- **Convoyes terrestres**: el reparto de vehículos separa la flota aérea; los convoyes nunca
+  cargan helicópteros.
+- **Guardado**: vuelos en curso con su fase, carga y daños, política, equipos y totales. Entran
+  en la huella; al cargar se descartan vuelos sin helicóptero y se liberan asignaciones huérfanas.
+- **Contadores nuevos**: vuelos, kilos entregados, posiciones lanzadas y dispersas, impactos,
+  aterrizajes abortados, derribos y gasóleo en vuelo.
+- **Interfaz**:
+  - Panel PUENTE AÉREO Y LANZAMIENTO DE SUMINISTROS en LOGÍSTICA: helicópteros con situación,
+    depósito y chasis; equipos de lanzamiento y política automática.
+  - Por puesto: zona de toma, distancia y minutos de vuelo, situación por tierra, fuego antiaéreo
+    y precisión del momento, autonomía, carga del próximo vuelo, ATERRIZAJE y LANZAMIENTO o el
+    motivo del bloqueo.
+  - Vuelos en curso con fase, barra de avance, carga y fuego recibido. Línea PUENTE AÉREO en el
+    tablero.
+- **Verificado en flujo real** (7 días, misma semilla; a las 48 h se cierran las siete rutas de
+  PN y ZI): sin puente aéreo, PN y ZI acumulan 1464 y 1948 unidades de consumo sin atender y
+  cierran agotados. Con la política de puestos aislados, el helicóptero (alta en el minuto 4321)
+  hace 9 vuelos automáticos: 4 aterrizajes en PN y 5 lanzamientos en ZI tras la autorización,
+  11.6 t entregadas, 8 de 27 posiciones lanzadas dispersas. Demanda desatendida: 41 en PN y 827
+  en ZI, con 2 días de autonomía al cierre. Gemela guardada con un vuelo en el aire, idéntica hasta
+  el final. Coste: 5.9 µs y 1.3 B por tick.
+
 ## 0.0.33: Órdenes de rutas automáticas y condicionales
 
 - **Sostenimiento de los puestos avanzados**: cada puesto consume a diario cajas de munición,

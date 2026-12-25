@@ -404,6 +404,23 @@
       "order": 85,
       "message": "EL ALTO MANDO CEDE UN HELICÓPTERO DE CARGA SIN TRIPULACIÓN ASIGNADA. AUTORIZADO SU MONTAJE Y ALTA EN EL PARQUE MÓVIL DE BASE CENTRAL",
       "description": "Alta de helicópteros de carga: entrega rápida sin depender de la red viaria, con consumo muy elevado."
+    },
+    {
+      "id": "unl.airdrop",
+      "name": "LANZAMIENTO DE SUMINISTROS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.fleet.air"
+        },
+        {
+          "counter": "log.air.sorties",
+          "atLeast": 3
+        }
+      ],
+      "order": 89,
+      "message": "EL PUENTE AÉREO ACREDITA 3 VUELOS DE ABASTECIMIENTO. EL ALTO MANDO AUTORIZA EL LANZAMIENTO EN PARACAÍDAS SOBRE PUESTOS SIN ZONA DE TOMA Y ENTREGA EQUIPOS DE LANZAMIENTO",
+      "description": "Lanzamiento de palés, repuestos y bidones en paracaídas sin aterrizar: menos exposición al fuego antiaéreo, a cambio de un equipo de lanzamiento por posición de carga y de la carga que se dispersa fuera del alcance de la guarnición."
     }
   ]
 }

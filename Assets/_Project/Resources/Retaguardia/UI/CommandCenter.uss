@@ -4027,3 +4027,170 @@
     margin-left: 2px;
     font-size: 10px;
 }
+
+.air {
+    margin-bottom: 10px;
+}
+
+.air--alert {
+    border-color: var(--c-amber);
+}
+
+.air__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.air--alert .air__status {
+    color: var(--c-amber);
+}
+
+.air__line {
+    flex-grow: 1;
+    font-size: 11px;
+    white-space: normal;
+}
+
+.air__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.air__summary,
+.air__record {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+}
+
+.air__summary {
+    margin-top: 2px;
+}
+
+.air__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.air__aircraft {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.air__unit {
+    width: 300px;
+    padding: 4px 6px;
+    margin: 0 4px 4px 0;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.air__unit--ready {
+    border-color: var(--c-green);
+}
+
+.air__unit--flying {
+    border-color: var(--c-text);
+}
+
+.air__unit--damaged {
+    border-color: var(--c-red);
+}
+
+.air__target,
+.air__sortie {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.air__target--isolated {
+    border-color: var(--c-amber);
+}
+
+.air__target--low {
+    border-color: var(--c-red);
+}
+
+.air__sortie--hit {
+    border-color: var(--c-red);
+}
+
+.air__name,
+.air__title {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-shrink: 0;
+}
+
+.air__name {
+    width: 250px;
+}
+
+.air__state,
+.air__autonomy {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.air__target--low .air__autonomy {
+    color: var(--c-red);
+}
+
+.air__spec {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.air__target--isolated .air__spec {
+    color: var(--c-amber);
+}
+
+.air__block {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-amber);
+}
+
+.air__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.air__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.air__fill--chassis {
+    background-color: var(--c-text);
+}
+
+.air__unit--damaged .air__fill--chassis,
+.air__sortie--hit .air__fill {
+    background-color: var(--c-red);
+}
+
+.air__button {
+    min-width: 110px;
+    margin: 2px 4px 0 0;
+    font-size: 10px;
+}
+
+.air__button--wide {
+    min-width: 280px;
+}
+
+.air__button--on {
+    border-color: var(--c-green);
+    color: var(--c-green);
+}

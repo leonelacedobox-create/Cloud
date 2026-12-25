@@ -5,7 +5,9 @@ con centro de control desde 0.0.26; parque móvil desde 0.0.27; despacho de conv
 real a los depósitos de los puestos avanzados desde 0.0.28; capacidad y peso de carga con
 embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29; riesgo en ruta
 (emboscadas, averías y pérdidas) desde 0.0.30; escoltas armadas con dotación de munición y
-política de escolta automática desde 0.0.31. Resto de la fase 3 (0.0.32 – 0.0.40) en curso.
+política de escolta automática desde 0.0.31; depósitos avanzados y transbordo desde 0.0.32;
+sostenimiento de puestos y órdenes permanentes de ruta desde 0.0.33; puente aéreo con aterrizaje
+y lanzamiento de suministros desde 0.0.34. Resto de la fase 3 (0.0.35 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -299,8 +301,9 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   (`log.upkeep`, CONSUMO DE LOS PUESTOS) lo escala.
 - **Estado** (`OutpostState`, `log.outposts`): dotación inicial del Alto Mando para 3 días de
   consumo con parte de entrega, consumo acumulado, demanda no
-  atendida por artículo y avisos activos. `Autonomy` da los días que aguanta cada puesto y el
-  artículo que la limita, contando la carga en camino.
+  atendida por artículo y avisos activos. `Autonomy` da los días que aguanta cada puesto con
+  sus existencias y el artículo que la limita (la carga en camino la suman las órdenes de ruta
+  y el puente aéreo al calcular su cobertura).
 - **Consumo** (`OutpostSystem`, tras los depósitos): cada minuto retira del depósito del puesto
   su parte del consumo diario; lo que no hay se anota como demanda no atendida.
   - Aviso PRIORITARIO por debajo de 1 día de autonomía y al agotar un artículo; parte de
@@ -339,6 +342,51 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   con parte en la red MOVIMIENTOS.
 - **Contadores y guardado**: `log.orders.dispatched`, `log.orders.held`; las órdenes, su
   espera, plazo y registro y el sostenimiento de los puestos se guardan y entran en la huella.
+
+## Puente aéreo y lanzamiento de suministros (`Air/`, 0.0.34)
+- **Catálogo** (`sectors.json`): cada puesto declara su zona de toma (`landing`: `Helipad`
+  HELIPUERTO, `Field` ZONA DE TOMA IMPROVISADA o `None`), su fuego antiaéreo por pasada
+  (`airThreat`, 0–0.5) y la precisión de lanzamiento (`dropAccuracy`, 0.3–1). HC y AD tienen
+  helipuerto, PN y DF zona improvisada, ZI y CE ninguna. `StatKeys.AirThreat` (`log.air.threat`,
+  FUEGO ANTIAÉREO) escala la amenaza; el bono de AD (`log.air.fuel.use` −15 %) ya existía.
+- **Autorizaciones**: el helicóptero de carga (`veh.helo`, 2.5 t, 6 posiciones, 220 km/h) llega
+  con `unl.fleet.air` y se encarga en el parque (72 h de montaje). `unl.airdrop` (LANZAMIENTO
+  DE SUMINISTROS) se concede con el puente aéreo y 3 vuelos cumplidos (`log.air.sorties`).
+- **Vuelo** (`AirSortie`, `AirliftState`, `log.air`): un helicóptero por vuelo y hasta 4 vuelos a
+  la vez, siempre desde Base Central y en línea recta (`RouteNodeDefinition.StraightKm`), sin
+  depender de la red viaria: llega a los puestos aislados por tierra.
+  - Fases: CARGA (10 min más la manipulación de la carga), VUELO DE IDA, SOBRE EL PUESTO y
+    REGRESO. El consumo es el del tipo por km × (0.7 + 0.3 × fracción de carga) ×
+    `log.air.fuel.use`; el desgaste, el del tipo con `fleet.wear`.
+  - **Carga según necesidad** (`AirPlanner.Compose`): posición a posición, al artículo del puesto
+    con menos días cubiertos (existencias, lo que va por tierra y lo que va por aire) hasta 3
+    días de consumo. Palé entero si cabe y falta al menos medio palé; si no, cajas sueltas.
+    Gasóleo en bidones por pasos de 100 L sin bajar la reserva de 1000 L de Base Central.
+  - **Aterrizaje** (solo con zona de toma): descarga despaletizando en el depósito del puesto
+    (×1.5 de tiempo en zona improvisada); los palés vacíos y lo que no cabe vuelven a Base
+    Central.
+  - **Lanzamiento** (solo con `unl.airdrop`): sin aterrizar, a la mitad de exposición y 3 min
+    sobre el puesto; gasta un equipo de lanzamiento por posición. Cada posición cae en la zona
+    con la precisión del puesto (de noche, el doble de dispersión; bajo fuego, −25 %); lo
+    disperso se pierde. El Alto Mando entrega 24 equipos al autorizarse y repone uno cada 3 h.
+- **Fuego antiaéreo** (`AirPlanner.Threat`): amenaza del puesto × riesgo general (`log.risk`) ×
+  `log.air.threat`; ×1.5 en zona improvisada, ×0.5 al lanzar, ×0.6 de noche y ×0.8 al alba o
+  al ocaso, con tope del 90 %. Un impacto daña el chasis del 8 % al 30 % (menos el blindaje) y
+  en un 10 % de los casos lo derriba: baja del parque y pérdida de la carga (parte FLASH). Un
+  aterrizaje bajo fuego se aborta y la carga regresa; un lanzamiento mantiene la pasada.
+- **Puente automático** (`AirPolicy`): SOLO POR ORDEN; PUESTOS AISLADOS (aislados por tierra con
+  menos de 1.5 días cubiertos); o AISLADOS Y EN RESERVA CRÍTICA (además, menos de 1 día sin
+  convoy en camino). Evalúa cada 5 min por cobertura creciente, aterriza si hay zona de toma y
+  lanza si no, con 60 min entre vuelos al mismo puesto. Un puesto que no puede atenderse queda
+  EN ESPERA con el motivo, avisado una sola vez por motivo.
+- **Mandos**: `LaunchAirliftCommand` (puesto, ATERRIZAJE o LANZAMIENTO, helicóptero opcional) con
+  su negativa razonada (`AirliftResult`: sin zona de toma, sin equipos, sin alcance, cubierto,
+  sin existencias…) y `SetAirPolicyCommand`. Partes en la red MOVIMIENTOS con indicativo PUENTE
+  AÉREO y, cada 12 h con vuelos, PARTE DEL PUENTE AÉREO.
+- **Contadores y guardado**: `log.air.sorties`, `log.air.kg`, `log.air.dropped`,
+  `log.air.scattered`, `log.air.hits`, `log.air.aborted`, `log.air.lost`, `log.air.fuel`; los
+  vuelos en curso, la política, los equipos y los totales se guardan y entran en la huella. Al
+  cargar se descartan los vuelos sin helicóptero asignado y se liberan las asignaciones huérfanas.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

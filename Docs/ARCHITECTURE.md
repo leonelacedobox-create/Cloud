@@ -148,6 +148,16 @@ Reglas:
   y reserva de gasóleo, y despachan con la orden rápida: palés solo de los calibres que consume
   el puesto en la proporción que le falta y repuestos para 7 días. Espera con motivo, reintento,
   escalado a las 6 h y servicio omitido si el destino está lleno.
+- Puente aéreo (0.0.34): `AirliftState`/`AirliftSystem` (orden 12, tras las órdenes de ruta)
+  vuelan helicópteros de carga desde Base Central en línea recta a los puestos, con fases de
+  carga, ida, pasada y regreso, consumo y desgaste del parque. `AirPlanner` compone la carga por
+  necesidad (artículo con menos días cubiertos, contando lo que va por tierra y por aire, hasta
+  3 días) y calcula el fuego antiaéreo (puesto, riesgo general, modo, zona de toma y fase del
+  día) y la precisión. ATERRIZAJE con zona de toma (descarga y palés vacíos de vuelta) o
+  LANZAMIENTO con `unl.airdrop` (equipos de lanzamiento, dispersión). Impactos con daño,
+  aterrizaje abortado o derribo; política automática para puestos aislados por tierra o en
+  reserva crítica. `ConvoyPlanner.Allocate` separa la flota aérea de la terrestre: los convoyes
+  nunca cargan helicópteros.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -267,6 +277,9 @@ Reglas:
   motivo de bloqueo y convoyes cortos a los puestos servidos),
   `RouteOrderModel` (0.0.33: autonomía y consumo por puesto, órdenes permanentes con disparo,
   condiciones, llenado, espera y registro, y borrador de nueva orden con su motivo de bloqueo),
+  `AirliftModel` (0.0.34: helicópteros con situación, depósito y chasis, política y equipos de
+  lanzamiento, por puesto zona de toma, vuelo, situación por tierra, fuego antiaéreo, autonomía
+  y carga del próximo vuelo con sus bloqueos, y vuelos en curso con fase y avance),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

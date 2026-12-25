@@ -119,5 +119,29 @@ namespace Retaguardia.Logistics
 
         /// <summary>Órdenes permanentes que quedan en espera estando vencidas (cada cambio de motivo).</summary>
         public const string OrdersHeld = "log.orders.held";
+
+        /// <summary>Vuelos del puente aéreo despachados (0.0.34).</summary>
+        public const string AirSorties = "log.air.sorties";
+
+        /// <summary>Kilogramos de carga entregados por el puente aéreo (aterrizada o recuperada del lanzamiento).</summary>
+        public const string AirDeliveredKg = "log.air.kg";
+
+        /// <summary>Posiciones de carga lanzadas en paracaídas.</summary>
+        public const string AirDropped = "log.air.dropped";
+
+        /// <summary>Posiciones de carga lanzadas que se dispersan fuera del alcance de la guarnición.</summary>
+        public const string AirScattered = "log.air.scattered";
+
+        /// <summary>Vuelos alcanzados por fuego antiaéreo.</summary>
+        public const string AirHits = "log.air.hits";
+
+        /// <summary>Aterrizajes abortados por fuego antiaéreo.</summary>
+        public const string AirAborted = "log.air.aborted";
+
+        /// <summary>Helicópteros derribados.</summary>
+        public const string AirLost = "log.air.lost";
+
+        /// <summary>Litros de combustible consumidos en vuelo.</summary>
+        public const string AirFuel = "log.air.fuel";
     }
 }

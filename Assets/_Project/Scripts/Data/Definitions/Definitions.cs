@@ -179,6 +179,19 @@ namespace Retaguardia.Data.Definitions
         River = 5,
     }
 
+    /// <summary>Zona de toma de helicópteros del puesto avanzado de un sector (0.0.34).</summary>
+    public enum LandingZone
+    {
+        /// <summary>Sin zona de toma: solo lanzamiento en paracaídas.</summary>
+        None = 0,
+
+        /// <summary>Zona improvisada: descarga más lenta y más expuesta.</summary>
+        Field = 1,
+
+        /// <summary>Helipuerto o pista preparada.</summary>
+        Helipad = 2,
+    }
+
     /// <summary>Sector del frente que la retaguardia debe abastecer.</summary>
     public sealed class SectorDefinition : IDefinition
     {
@@ -210,6 +223,18 @@ namespace Retaguardia.Data.Definitions
         /// combustible y repuestos que la guarnición gasta aunque no haya combate.
         /// </summary>
         public ItemBundle Upkeep { get; internal set; } = ItemBundle.Empty;
+
+        /// <summary>Zona de toma del puesto avanzado para el puente aéreo (0.0.34).</summary>
+        public LandingZone Landing { get; internal set; }
+
+        /// <summary>
+        /// Probabilidad de fuego antiaéreo sobre el puesto por vuelo de aterrizaje de día (0.0.34),
+        /// antes de los factores de modo, zona de toma, fase del día y estadísticas.
+        /// </summary>
+        public double AirThreat { get; internal set; }
+
+        /// <summary>Fracción de la carga lanzada en paracaídas que recupera la guarnición de día (0.0.34).</summary>
+        public double DropAccuracy { get; internal set; } = 1;
 
         public string BonusText { get; internal set; }
 

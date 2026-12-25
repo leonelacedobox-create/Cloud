@@ -75,6 +75,9 @@ namespace Retaguardia.Data.Definitions
         public const string LogisticsPayload = "log.payload";
         public const string LogisticsFuelUse = "log.fuel.use";
         public const string AirliftFuelUse = "log.air.fuel.use";
+
+        /// <summary>Fuego antiaéreo sobre los puestos en los vuelos del puente aéreo (base 1; 0.0.34).</summary>
+        public const string AirThreat = "log.air.threat";
         public const string FleetWear = "fleet.wear";
 
         /// <summary>Plazas del parque móvil: vehículos en servicio más altas en preparación (base 6; 0.0.27).</summary>

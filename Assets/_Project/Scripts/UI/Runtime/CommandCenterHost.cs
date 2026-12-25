@@ -256,7 +256,15 @@ namespace Retaguardia.UI
                     ToggleKind = () => { _model.Orders.ToggleKind(); _nextSlow = 0f; },
                     ToggleTrigger = () => { _model.Orders.ToggleTrigger(); _nextSlow = 0f; },
                 });
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders);
+            var air = new AirliftView(
+                _model.Air,
+                _hints,
+                new AirliftActions
+                {
+                    Launch = (row, mode) => { AirliftModel.Launch(Game, row, mode); _nextSlow = 0f; },
+                    CyclePolicy = () => { AirliftModel.CyclePolicy(Game, _model.Air); _nextSlow = 0f; },
+                });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
