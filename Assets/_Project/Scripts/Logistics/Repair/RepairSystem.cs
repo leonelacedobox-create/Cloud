@@ -1,0 +1,294 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Economy;
+using Retaguardia.Logistics.Fleet;
+
+namespace Retaguardia.Logistics.Repair
+{
+    /// <summary>
+    /// TALLER DEL PARQUE MÓVIL (0.0.35). Cada minuto de campaña, con el parque constituido:
+    /// <list type="bullet">
+    /// <item>fosos y ritmo de trabajo de las mejoras (<c>fleet.repair.bays</c>, <c>fleet.repair.speed</c>);</item>
+    /// <item>los trabajos del foso avanzan: el chasis se recupera minuto a minuto y la revisión se anota al terminar;</item>
+    /// <item>los fosos libres pasan al primer trabajo de la cola con material en Base Central (que se consume);
+    /// el que no lo tiene queda en espera con aviso PRIORITARIO;</item>
+    /// <item>cada 5 min, la política automática llama al taller a las unidades del parque bajo el umbral de chasis,
+    /// fuera de servicio o con la revisión vencida, sin retirar la última unidad lista de su tipo en servicio;</item>
+    /// <item>cada 12 h, PARTE DEL TALLER DEL PARQUE.</item>
+    /// </list>
+    /// </summary>
+    public sealed class RepairSystem : SimulationSystemBase
+    {
+        public const string SystemId = "log.repair";
+
+        private RepairState _state;
+        private FleetState _fleet;
+        private EconomyState _economy;
+        private readonly List<RepairJob> _working = new List<RepairJob>(RepairState.MaxBays);
+        private readonly List<FleetUnit> _candidates = new List<FleetUnit>();
+
+        public override string Id => SystemId;
+
+        public override string DisplayName => "TALLER DEL PARQUE";
+
+        public override SimulationPhase Phase => SimulationPhase.Logistics;
+
+        public override int Order => 13;
+
+        protected override string Callsign => RepairState.Callsign;
+
+        protected override void OnInitialize()
+        {
+            _state = Context.Services.Get<RepairState>();
+            _fleet = Context.Services.Get<FleetState>();
+            _economy = Context.Services.Get<EconomyState>();
+        }
+
+        public override void Tick(in TickContext tick)
+        {
+            if (tick.Tick % Context.Clock.TicksPerSecond != 0) return;
+            if (!RepairOps.IsActive(Context)) return;
+            _state.Minute++;
+            int bays = Math.Max(1, Math.Min(RepairState.MaxBays, (int)Math.Round(Context.Modifiers.Apply(StatKeys.FleetRepairBays, RepairState.BaseBays))));
+            double speed = Math.Max(0.1, Math.Min(10, Context.Modifiers.Factor(StatKeys.FleetRepairSpeed)));
+            if (bays != _state.Bays || Math.Abs(speed - _state.Speed) > 1e-12)
+            {
+                _state.Bays = bays;
+                _state.Speed = speed;
+                _state.Touch();
+            }
+
+            if (_state.Jobs.Count > 0)
+            {
+                Work();
+                Assign();
+            }
+
+            if ((_state.Policy != RepairPolicy.Off || _state.Services) && _state.Minute % RepairState.AutoEvaluateMinutes == 0)
+            {
+                Auto();
+                Assign();
+            }
+
+            if (_state.Minute % RepairState.ReportMinutes == 0) PeriodicReport();
+        }
+
+        private void Work()
+        {
+            _working.Clear();
+            for (int i = 0; i < _state.Jobs.Count; i++)
+            {
+                if (_state.Jobs[i].Started) _working.Add(_state.Jobs[i]);
+            }
+
+            for (int i = 0; i < _working.Count; i++)
+            {
+                RepairJob job = _working[i];
+                FleetUnit unit = _fleet.Unit(job.Serial);
+                if (unit == null || unit.Status != FleetUnitStatus.Workshop)
+                {
+                    _state.Close(job);
+                    continue;
+                }
+
+                double step = Math.Min(_state.Speed, job.Remaining);
+                job.Elapsed += step;
+                _state.TotalMinutes += step;
+                if (job.Repair)
+                {
+                    double gained = _fleet.Restore(unit, job.ConditionAt(job.Elapsed));
+                    _state.TotalRestored += gained;
+                    _state.PeriodRestored += gained;
+                    if (gained > 0) Context.Counters.Add(LogisticsCounters.RepairRestored, gained);
+                }
+
+                if (job.Remaining <= 1e-9) Complete(job, unit);
+            }
+        }
+
+        private void Complete(RepairJob job, FleetUnit unit)
+        {
+            if (job.Repair) _fleet.Restore(unit, 1);
+            double km = unit.SinceService;
+            if (job.Service) _fleet.Serviced(unit);
+            _fleet.LeaveWorkshop(unit);
+            _state.Close(job);
+            _state.TotalJobs++;
+            Context.Counters.Increment(LogisticsCounters.RepairJobs);
+            if (job.Repair)
+            {
+                _state.TotalRepairs++;
+                _state.PeriodRepairs++;
+                Context.Counters.Increment(LogisticsCounters.RepairRepairs);
+            }
+
+            if (job.Service)
+            {
+                _state.TotalServices++;
+                _state.PeriodServices++;
+                Context.Counters.Increment(LogisticsCounters.RepairServices);
+            }
+
+            var sb = new StringBuilder(unit.Callsign).Append(" SALE DEL TALLER TRAS ").Append(FleetSystem.Hours(_state.Minute - job.Entered)).Append(": ");
+            if (job.Repair) sb.Append("CHASIS ").Append(FleetSystem.Percent(job.FromCondition)).Append(" → ").Append(FleetSystem.Percent(unit.Condition));
+            if (job.Service)
+            {
+                if (job.Repair) sb.Append(", ");
+                sb.Append("REVISIÓN A LOS ").Append(RepairOps.Km(km)).Append(" KM");
+            }
+
+            sb.Append(". VUELVE AL PARQUE");
+            Report(LogChannel.Logistics, Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>Fosos libres al primer trabajo de la cola con material disponible.</summary>
+        private void Assign()
+        {
+            int working = _state.Working;
+            int position = 0;
+            for (int i = 0; i < _state.Jobs.Count; i++)
+            {
+                RepairJob job = _state.Jobs[i];
+                if (job.Started) continue;
+                position++;
+                FleetUnit unit = _fleet.Unit(job.Serial);
+                if (unit == null || unit.Status != FleetUnitStatus.Workshop)
+                {
+                    _state.Close(job);
+                    position--;
+                    i--;
+                    continue;
+                }
+
+                if (working >= _state.Bays)
+                {
+                    SetHold(job, "EN COLA, " + position + ".º PARA FOSO");
+                    continue;
+                }
+
+                if (!job.Cost.IsEmpty && !_economy.Base.TrySpend(job.Cost))
+                {
+                    string missing = RepairOps.Missing(_economy, job.Cost);
+                    SetHold(job, "SIN MATERIAL: FALTAN " + missing);
+                    if (!job.ShortReported)
+                    {
+                        job.ShortReported = true;
+                        Report(LogChannel.Logistics, Precedence.Priority, unit.Callsign + " EN ESPERA EN EL TALLER POR FALTA DE MATERIAL: FALTAN " + missing
+                            + ". LOS FOSOS PASAN AL SIGUIENTE TRABAJO");
+                    }
+
+                    continue;
+                }
+
+                bool waited = job.Entered != _state.Minute;
+                _state.Start(job);
+                position--;
+                working++;
+                if (waited)
+                {
+                    Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + " PASA AL FOSO TRAS " + FleetSystem.Hours(_state.Minute - job.Entered)
+                        + " DE ESPERA. MATERIAL CONSUMIDO: " + RepairOps.CostText(_economy, job.Cost));
+                }
+            }
+        }
+
+        private void SetHold(RepairJob job, string hold)
+        {
+            if (job.Hold == hold) return;
+            job.Hold = hold;
+            _state.Touch();
+        }
+
+        /// <summary>
+        /// Política automática: unidades del parque de Base Central (no destacadas) bajo el umbral de
+        /// chasis, fuera de servicio o con la revisión vencida, de peor a mejor chasis.
+        /// </summary>
+        private void Auto()
+        {
+            double threshold = RepairState.Threshold(_state.Policy);
+            _candidates.Clear();
+            for (int i = 0; i < _fleet.Units.Count; i++)
+            {
+                FleetUnit u = _fleet.Units[i];
+                if (u.Status != FleetUnitStatus.InBase || u.Stationed) continue;
+                bool worn = _state.Policy != RepairPolicy.Off && (u.Condition < threshold - 1e-9 || u.Unserviceable);
+                bool overdue = _state.Services && u.ServiceOverdue;
+                if (worn || overdue) _candidates.Add(u);
+            }
+
+            if (_candidates.Count == 0) return;
+            _candidates.Sort((a, b) => a.Condition != b.Condition ? a.Condition.CompareTo(b.Condition) : a.Serial.CompareTo(b.Serial));
+            for (int i = 0; i < _candidates.Count; i++)
+            {
+                if (_state.Jobs.Count >= RepairState.MaxJobs) return;
+                FleetUnit u = _candidates[i];
+                if (!u.Unserviceable && u.Ready && LastReady(u)) continue;
+                RepairPlan plan = RepairOps.Plan(u, true);
+                if (RepairOps.Check(_state, u, plan) != RepairResult.Done) continue;
+                string reason;
+                if (u.Unserviceable) reason = "AUTOMÁTICO: FUERA DE SERVICIO, CHASIS " + FleetSystem.Percent(u.Condition);
+                else if (plan.Repair && u.Condition < threshold - 1e-9) reason = "AUTOMÁTICO: CHASIS " + FleetSystem.Percent(u.Condition) + " BAJO EL " + FleetSystem.Percent(threshold);
+                else reason = "AUTOMÁTICO: REVISIÓN VENCIDA";
+                RepairOps.Enter(Context, _state, _fleet, _economy, u, plan, true, reason);
+            }
+        }
+
+        /// <summary>Única unidad lista de su tipo en el parque de Base Central.</summary>
+        private bool LastReady(FleetUnit unit)
+        {
+            for (int i = 0; i < _fleet.Units.Count; i++)
+            {
+                FleetUnit u = _fleet.Units[i];
+                if (u != unit && u.Definition == unit.Definition && u.Ready && !u.Stationed) return false;
+            }
+
+            return true;
+        }
+
+        private void PeriodicReport()
+        {
+            int overdue = 0, down = 0, units = 0;
+            double sum = 0;
+            var downList = new StringBuilder();
+            for (int i = 0; i < _fleet.Units.Count; i++)
+            {
+                FleetUnit u = _fleet.Units[i];
+                units++;
+                sum += u.Condition;
+                if (u.ServiceOverdue && u.Status != FleetUnitStatus.Workshop) overdue++;
+                if (u.Unserviceable && u.Status != FleetUnitStatus.Workshop)
+                {
+                    down++;
+                    if (downList.Length > 0) downList.Append(", ");
+                    downList.Append(u.Callsign);
+                }
+            }
+
+            bool active = _state.PeriodRepairs + _state.PeriodServices > 0 || _state.Jobs.Count > 0 || overdue > 0 || down > 0;
+            if (!active || units == 0) return;
+            bool shortage = false;
+            for (int i = 0; i < _state.Jobs.Count; i++)
+            {
+                if (!_state.Jobs[i].Started && _state.Jobs[i].Hold.StartsWith("SIN MATERIAL", StringComparison.Ordinal)) shortage = true;
+            }
+
+            var sb = new StringBuilder("PARTE DEL TALLER DEL PARQUE: ").Append(_state.PeriodRepairs).Append(_state.PeriodRepairs == 1 ? " REPARACIÓN Y " : " REPARACIONES Y ")
+                .Append(_state.PeriodServices).Append(_state.PeriodServices == 1 ? " REVISIÓN EN 12 H" : " REVISIONES EN 12 H");
+            if (_state.PeriodRestored > 1e-6) sb.Append(" (").Append(FleetSystem.Percent(Math.Min(1, _state.PeriodRestored))).Append(_state.PeriodRestored > 1 ? "+" : string.Empty).Append(" DE CHASIS RECUPERADO)");
+            sb.Append(" · FOSOS ").Append(_state.Working).Append('/').Append(_state.Bays).Append(" · EN COLA ").Append(_state.Waiting)
+                .Append(" · CHASIS MEDIO DEL PARQUE ").Append(FleetSystem.Percent(sum / units));
+            if (overdue > 0) sb.Append(" · ").Append(overdue).Append(overdue == 1 ? " UNIDAD FUERA DE REVISIÓN" : " UNIDADES FUERA DE REVISIÓN");
+            if (down > 0) sb.Append(" · FUERA DE SERVICIO: ").Append(downList);
+            if (shortage) sb.Append(" · TRABAJOS DETENIDOS POR FALTA DE MATERIAL");
+            sb.Append(" · AUTOMÁTICO: ").Append(RepairResults.PolicyLabel(_state.Policy)).Append(_state.Services ? ", REVISIONES" : string.Empty);
+            Report(LogChannel.Logistics, down > 0 || shortage ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            _state.PeriodRepairs = 0;
+            _state.PeriodServices = 0;
+            _state.PeriodRestored = 0;
+        }
+    }
+}

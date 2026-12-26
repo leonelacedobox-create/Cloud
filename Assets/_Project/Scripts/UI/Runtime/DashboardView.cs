@@ -31,6 +31,7 @@ namespace Retaguardia.UI
         private readonly Label _depots;
         private readonly Label _orders;
         private readonly Label _air;
+        private readonly Label _repair;
         private readonly Label _factory;
         private readonly Label _plants;
         private readonly Label _bottleneck;
@@ -76,6 +77,7 @@ namespace Retaguardia.UI
             _depots = Ui.Text(string.Empty, "dashboard__line");
             _orders = Ui.Text(string.Empty, "dashboard__line");
             _air = Ui.Text(string.Empty, "dashboard__line");
+            _repair = Ui.Text(string.Empty, "dashboard__line");
             _factory = Ui.Text(string.Empty, "dashboard__line");
             _plants = Ui.Text(string.Empty, "dashboard__line");
             _bottleneck = Ui.Text(string.Empty, "dashboard__line");
@@ -96,6 +98,7 @@ namespace Retaguardia.UI
             body.Add(_depots);
             body.Add(_orders);
             body.Add(_air);
+            body.Add(_repair);
             body.Add(_factory);
             body.Add(_plants);
             body.Add(_bottleneck);
@@ -161,6 +164,9 @@ namespace Retaguardia.UI
             Ui.SetText(_air, _model.AirText);
             _air.style.display = string.IsNullOrEmpty(_model.AirText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_air, "dashboard__line--warn", _model.AirAlert);
+            Ui.SetText(_repair, _model.RepairText);
+            _repair.style.display = string.IsNullOrEmpty(_model.RepairText) ? DisplayStyle.None : DisplayStyle.Flex;
+            Ui.Toggle(_repair, "dashboard__line--warn", _model.RepairAlert);
             Ui.SetText(_factory, _model.FactoryText);
             _factory.style.display = string.IsNullOrEmpty(_model.FactoryText) ? DisplayStyle.None : DisplayStyle.Flex;
             Ui.Toggle(_factory, "dashboard__line--warn", _model.FactoryAlert);

@@ -7,7 +7,8 @@ embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29; riesgo e
 (emboscadas, averías y pérdidas) desde 0.0.30; escoltas armadas con dotación de munición y
 política de escolta automática desde 0.0.31; depósitos avanzados y transbordo desde 0.0.32;
 sostenimiento de puestos y órdenes permanentes de ruta desde 0.0.33; puente aéreo con aterrizaje
-y lanzamiento de suministros desde 0.0.34. Resto de la fase 3 (0.0.35 – 0.0.40) en curso.
+y lanzamiento de suministros desde 0.0.34; desgaste de la flota y taller del parque móvil desde
+0.0.35. Resto de la fase 3 (0.0.36 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -104,6 +105,11 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
     luego mejor chasis, luego registro más antiguo), `TryAssign`, `Burn` (litros), `Drive`
     (km × desgaste por 100 km × factor de firme), `Release` y `Remove`.
   - Desguace: mitad del coste × estado del chasis. Cancelar un alta devuelve la parte no montada.
+  - **Efectos del desgaste** (0.0.35): la marcha baja hasta un 25 % con el chasis
+    (`SpeedKmh` = velocidad del tipo × (1 − 0.25 × (1 − chasis)); el convoy marcha al paso de su
+    vehículo más lento) y el consumo sube hasta un 30 % (`FuelFactor`, también en la autonomía).
+    Pasado su intervalo de revisión (`serviceKm` desde la última, `ServiceOdometer`), la unidad
+    queda FUERA DE REVISIÓN: desgaste ×1.5 y probabilidad de avería ×1.5.
 - `FleetSystem` (fase Logistics, orden 7, señal JEFE DEL PARQUE MÓVIL), con `unl.routes`,
   cada minuto: dotación inicial una sola vez con depósitos llenos; plazas, naves y surtidor;
   las naves montan las altas por orden de llegada (aviso al empezar las que esperaron) y dan
@@ -387,6 +393,38 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   `log.air.scattered`, `log.air.hits`, `log.air.aborted`, `log.air.lost`, `log.air.fuel`; los
   vuelos en curso, la política, los equipos y los totales se guardan y entran en la huella. Al
   cargar se descartan los vuelos sin helicóptero asignado y se liberan las asignaciones huérfanas.
+
+## Taller del parque móvil (`Repair/`, 0.0.35)
+- **Catálogo** (`vehicles.json`): además de `serviceKm` y `serviceCost` (revisión periódica),
+  cada tipo declara `serviceHours` (horas de foso de la revisión), `repairHours` (horas para
+  reparar el chasis entero) y `repairCost` (material del chasis entero, escalado por el daño).
+  Camión 6×6: revisión de 3 h, 16 h y 24 repuestos más 250 kg de chatarra por chasis completo.
+- **Trabajo** (`RepairOps.Plan`): reparación si falta al menos un 1 % de chasis (5 % en las
+  entradas automáticas) y revisión si está vencida o, por orden, si no hay daño que reparar
+  (revisión anticipada). Minutos de foso = daño × `repairHours` + `serviceHours` (mínimo 10 por
+  parte); material = `repairCost` × daño + `serviceCost`, redondeado hacia arriba.
+- **Fosos y cola** (`RepairState`, `log.repair`): hasta 12 trabajos; cada foso repara un
+  vehículo a la vez (1 de serie, `fleet.repair.bays` hasta 4) al ritmo de `fleet.repair.speed`.
+  La unidad en el taller queda EN TALLER y no sale. Un trabajo pasa al foso por orden de cola y
+  paga el material al entrar; sin material espera (SIN MATERIAL: FALTAN …, aviso PRIORIDAD único)
+  y los fosos pasan al siguiente. El chasis se recupera minuto a minuto; al terminar, la revisión
+  deja el intervalo a cero y la unidad vuelve al parque.
+- **Política automática** (`RepairPolicy`): SOLO POR ORDEN o reparación por debajo del 40, 60 u
+  80 % de chasis (y siempre fuera de servicio), más REVISIONES VENCIDAS automáticas. Evalúa cada
+  5 min las unidades en el parque de Base Central por peor chasis y nunca retira la última unidad
+  lista de su tipo salvo que esté fuera de servicio.
+- **Mandos** (`RepairCommands`): `SendToWorkshopCommand`, `WithdrawFromWorkshopCommand` (en cola,
+  sin coste; en el foso conserva el chasis recuperado y pierde el material),
+  `PrioritizeRepairCommand` (primer puesto de la cola) y `SetRepairPolicyCommand`, con negativa
+  razonada (`RepairResult`). Partes en la red MOVIMIENTOS con indicativo TALLER DEL PARQUE y, cada
+  12 h con trabajos, PARTE DEL TALLER DEL PARQUE (PRIORIDAD con unidades fuera de servicio o
+  trabajos sin material).
+- **Obras** (`upgrades.json`, con `unl.routes`): FOSO DE REPARACIÓN ADICIONAL (+1 foso, 2
+  niveles) y UTILLAJE DE TALLER (+25 % de ritmo por nivel, 2 niveles).
+- **Contadores y guardado**: `log.repair.jobs`, `log.repair.repairs`, `log.repair.services`,
+  `log.repair.restored`; trabajos, fosos, ritmo, política, material consumido y totales se
+  guardan y entran en la huella. Al cargar se descartan los trabajos sin unidad en el taller y
+  vuelve al parque la unidad EN TALLER sin trabajo.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

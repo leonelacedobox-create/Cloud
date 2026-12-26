@@ -54,7 +54,7 @@ namespace Retaguardia.Logistics.Convoys
             {
                 FleetUnit unit = _fleet.Unit(c.Serials[k]);
                 if (unit == null) continue;
-                double chance = ConvoyHazards.BreakdownChance(unit.Condition, leg.Definition.Road, km, LoadFraction(unit.Definition, c.UnitLoadKg[k]), _breakdownFactor);
+                double chance = ConvoyHazards.BreakdownChance(unit.Condition, leg.Definition.Road, km, LoadFraction(unit.Definition, c.UnitLoadKg[k]), _breakdownFactor * unit.BreakdownFactor);
                 if (rng.NextDouble() < chance)
                 {
                     Breakdown(c, unit, leg, rng);

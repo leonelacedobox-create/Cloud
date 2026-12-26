@@ -69,6 +69,9 @@ namespace Retaguardia.Presentation
         /// <summary>Puente aéreo y lanzamiento de suministros (0.0.34).</summary>
         public AirliftModel Air { get; } = new AirliftModel();
 
+        /// <summary>Taller del parque móvil (0.0.35).</summary>
+        public RepairModel Repair { get; } = new RepairModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -125,6 +128,7 @@ namespace Retaguardia.Presentation
                     Depots.Refresh(game);
                     Orders.Refresh(game);
                     Air.Refresh(game);
+                    Repair.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Archive:

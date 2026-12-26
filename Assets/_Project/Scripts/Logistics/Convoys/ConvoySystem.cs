@@ -259,7 +259,7 @@ namespace Retaguardia.Logistics.Convoys
                 _fleet.Drive(unit, km, wear);
                 VehicleDefinition def = unit.Definition;
                 double load = LoadFraction(def, c.UnitLoadKg[k]);
-                double liters = km * def.FuelPer100Km / 100 * (ConvoyState.EmptyFuelFactor + (1 - ConvoyState.EmptyFuelFactor) * load) * fuelFactor;
+                double liters = km * def.FuelPer100Km / 100 * (ConvoyState.EmptyFuelFactor + (1 - ConvoyState.EmptyFuelFactor) * load) * fuelFactor * unit.FuelFactor;
                 double used = _fleet.Burn(unit, liters);
                 burned += used;
                 if (used + 1e-9 < liters && !c.Towing)

@@ -4194,3 +4194,140 @@
     border-color: var(--c-green);
     color: var(--c-green);
 }
+
+.repair {
+    margin-bottom: 10px;
+}
+
+.repair--alert {
+    border-color: var(--c-amber);
+}
+
+.repair__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.repair--alert .repair__status {
+    color: var(--c-amber);
+}
+
+.repair__line {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.repair__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.repair__summary,
+.repair__record {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+}
+
+.repair__summary {
+    margin-top: 2px;
+}
+
+.repair__row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.repair__job,
+.repair__unit {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.repair__job--working,
+.repair__unit {
+    border-color: var(--c-green);
+}
+
+.repair__job--short,
+.repair__unit--worn,
+.repair__unit--overdue {
+    border-color: var(--c-amber);
+}
+
+.repair__unit--down {
+    border-color: var(--c-red);
+}
+
+.repair__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-shrink: 0;
+    width: 300px;
+}
+
+.repair__state {
+    flex-grow: 1;
+    font-size: 11px;
+}
+
+.repair__unit--down .repair__state {
+    color: var(--c-red);
+}
+
+.repair__spec {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.repair__job--short .repair__spec,
+.repair__unit--overdue .repair__spec {
+    color: var(--c-amber);
+}
+
+.repair__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.repair__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.repair__fill--service {
+    background-color: var(--c-text);
+}
+
+.repair__unit--worn .repair__fill--chassis,
+.repair__unit--overdue .repair__fill--service {
+    background-color: var(--c-amber);
+}
+
+.repair__unit--down .repair__fill--chassis {
+    background-color: var(--c-red);
+}
+
+.repair__button {
+    min-width: 100px;
+    margin: 2px 0 0 4px;
+    font-size: 10px;
+}
+
+.repair__button--wide {
+    min-width: 280px;
+}
+
+.repair__button--on {
+    border-color: var(--c-green);
+    color: var(--c-green);
+}

@@ -375,6 +375,9 @@ namespace Retaguardia.Data.Catalog
                 Unlock = o.GetString("unlock", string.Empty),
                 ServiceKm = CatalogReader.Number(o, "serviceKm", 0, 100000, 0),
                 ServiceCost = r.Bundle(o, "serviceCost", true),
+                ServiceHours = CatalogReader.Number(o, "serviceHours", 0, 200, 2),
+                RepairHours = CatalogReader.Number(o, "repairHours", 0.5, 1000),
+                RepairCost = r.Bundle(o, "repairCost"),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
@@ -414,6 +417,16 @@ namespace Retaguardia.Data.Catalog
             if (def.NeedsService == def.ServiceCost.IsEmpty)
             {
                 throw new JsonException(o.Path + ": un intervalo de revisión exige material de revisión, y viceversa.");
+            }
+
+            if (def.NeedsService && def.ServiceHours <= 0)
+            {
+                throw new JsonException(o.Path + ".serviceHours: un tipo con revisión periódica necesita horas de foso.");
+            }
+
+            if (def.RepairCost.IsEmpty)
+            {
+                throw new JsonException(o.Path + ".repairCost: la reparación de chasis exige material.");
             }
 
             return def;

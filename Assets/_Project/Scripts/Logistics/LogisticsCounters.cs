@@ -143,5 +143,17 @@ namespace Retaguardia.Logistics
 
         /// <summary>Litros de combustible consumidos en vuelo.</summary>
         public const string AirFuel = "log.air.fuel";
+
+        /// <summary>Trabajos terminados en el taller del parque (0.0.35).</summary>
+        public const string RepairJobs = "log.repair.jobs";
+
+        /// <summary>Reparaciones de chasis terminadas.</summary>
+        public const string RepairRepairs = "log.repair.repairs";
+
+        /// <summary>Revisiones periódicas terminadas.</summary>
+        public const string RepairServices = "log.repair.services";
+
+        /// <summary>Chasis recuperado en el taller (suma de fracciones).</summary>
+        public const string RepairRestored = "log.repair.restored";
     }
 }

@@ -162,6 +162,15 @@ namespace Retaguardia.Data.Definitions
 
         public bool NeedsService => ServiceKm > 0;
 
+        /// <summary>Horas de foso de una revisión periódica en el taller del parque (0.0.35).</summary>
+        public double ServiceHours { get; internal set; }
+
+        /// <summary>Horas de foso para reparar el chasis de cero a entero; proporcional al daño (0.0.35).</summary>
+        public double RepairHours { get; internal set; }
+
+        /// <summary>Material de una reparación de chasis completa; proporcional al daño (0.0.35).</summary>
+        public ItemBundle RepairCost { get; internal set; }
+
         public int Order { get; internal set; }
 
         public string Description { get; internal set; }

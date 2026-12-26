@@ -277,7 +277,7 @@ namespace Retaguardia.Logistics.Convoys
 
             double legs = Relocate ? 1 : 2;
             double speed = double.PositiveInfinity;
-            for (int i = 0; i < units.Count; i++) speed = Math.Min(speed, units[i].Definition.SpeedKmh);
+            for (int i = 0; i < units.Count; i++) speed = Math.Min(speed, units[i].SpeedKmh);
             RoutePlan route = RoutePlanner.Plan(network, origin, target, speed);
             if (!route.Reachable) return ConvoyOrderResult.NoRoute;
             double need = route.DistanceKm * legs * ConvoyState.RangeMargin;
@@ -308,7 +308,7 @@ namespace Retaguardia.Logistics.Convoys
                     }
 
                     double slowest = speed;
-                    for (int i = 0; i < picked.Count; i++) slowest = Math.Min(slowest, picked[i].Definition.SpeedKmh);
+                    for (int i = 0; i < picked.Count; i++) slowest = Math.Min(slowest, picked[i].SpeedKmh);
                     if (picked.Count > 0 && slowest < speed - 1e-9)
                     {
                         // Una escolta más lenta marca la marcha: se replanea y se comprueba la autonomía.

@@ -89,6 +89,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Caudal del surtidor de repostaje del parque móvil (0.0.27).</summary>
         public const string FleetPump = "fleet.pump";
 
+        /// <summary>Fosos del taller del parque: vehículos en reparación a la vez (0.0.35).</summary>
+        public const string FleetRepairBays = "fleet.repair.bays";
+
+        /// <summary>Ritmo de reparación y revisión del taller del parque (0.0.35).</summary>
+        public const string FleetRepairSpeed = "fleet.repair.speed";
+
         /// <summary>Consumo de gasóleo del parque móvil por kilómetro (0.0.22).</summary>
         public const string FleetFuel = "fleet.fuel";
         public const string CombatThreat = "combat.threat";

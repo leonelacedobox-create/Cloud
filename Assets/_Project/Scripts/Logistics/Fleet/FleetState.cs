@@ -18,7 +18,7 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Asignada a una misión (convoy, puente aéreo): fuera del parque.</summary>
         Assigned = 1,
 
-        /// <summary>Retenida en el taller (averías y revisiones; 0.0.35).</summary>
+        /// <summary>En el taller del parque: reparación de chasis o revisión periódica (0.0.35).</summary>
         Workshop = 2,
     }
 
@@ -54,6 +54,30 @@ namespace Retaguardia.Logistics.Fleet
 
         /// <summary>Estado del chasis [0, 1]: lo merma el desgaste por kilómetro.</summary>
         public double Condition { get; internal set; } = 1;
+
+        /// <summary>Cuentakilómetros en la última revisión periódica (0 desde el alta; 0.0.35).</summary>
+        public double ServiceOdometer { get; internal set; }
+
+        /// <summary>Kilómetros recorridos desde la última revisión.</summary>
+        public double SinceService => Math.Max(0, Odometer - ServiceOdometer);
+
+        /// <summary>Fracción del intervalo de revisión consumida (0 si el tipo no se revisa).</summary>
+        public double ServiceFraction => Definition.ServiceKm <= 0 ? 0 : SinceService / Definition.ServiceKm;
+
+        /// <summary>Ha superado el intervalo de revisión del tipo: desgaste y averías aumentan.</summary>
+        public bool ServiceOverdue => Definition.ServiceKm > 0 && SinceService + 1e-9 >= Definition.ServiceKm;
+
+        /// <summary>Factor de velocidad por desgaste: −25 % con el chasis a cero (0.0.35).</summary>
+        public double SpeedFactor => 1 - FleetState.WornSpeedLoss * (1 - Math.Max(0, Math.Min(1, Condition)));
+
+        /// <summary>Factor de consumo por desgaste: +30 % con el chasis a cero (0.0.35).</summary>
+        public double FuelFactor => 1 + FleetState.WornFuelGain * (1 - Math.Max(0, Math.Min(1, Condition)));
+
+        /// <summary>Factor de probabilidad de avería en ruta: ×1.5 fuera de revisión (0.0.35).</summary>
+        public double BreakdownFactor => ServiceOverdue ? FleetState.OverdueBreakdownFactor : 1;
+
+        /// <summary>Velocidad de marcha del tipo con el desgaste del chasis.</summary>
+        public double SpeedKmh => Definition.SpeedKmh * SpeedFactor;
 
         /// <summary>Litros en el depósito.</summary>
         public double Fuel { get; internal set; }
@@ -101,8 +125,8 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Litros que faltan para llenar el depósito.</summary>
         public double FuelDeficit => Math.Max(0, TankLiters - Fuel);
 
-        /// <summary>Kilómetros que puede recorrer con el depósito actual.</summary>
-        public double RangeKm => Definition.FuelPer100Km <= 0 ? double.PositiveInfinity : Fuel / Definition.FuelPer100Km * 100;
+        /// <summary>Kilómetros que puede recorrer con el depósito actual y el consumo de su desgaste.</summary>
+        public double RangeKm => Definition.FuelPer100Km <= 0 ? double.PositiveInfinity : Fuel / (Definition.FuelPer100Km * FuelFactor) * 100;
 
         /// <summary>Chasis por debajo del mínimo de servicio: no sale hasta pasar por el taller.</summary>
         public bool Unserviceable => Condition < FleetState.MinCondition;
@@ -204,6 +228,18 @@ namespace Retaguardia.Logistics.Fleet
 
         /// <summary>Fracción del coste que recupera el desguace de una unidad con el chasis intacto.</summary>
         public const double SalvageFraction = 0.5;
+
+        /// <summary>Pérdida de velocidad con el chasis a cero: lineal con el desgaste (0.0.35).</summary>
+        public const double WornSpeedLoss = 0.25;
+
+        /// <summary>Aumento de consumo con el chasis a cero: lineal con el desgaste (0.0.35).</summary>
+        public const double WornFuelGain = 0.3;
+
+        /// <summary>Desgaste por kilómetro de una unidad fuera de revisión (0.0.35).</summary>
+        public const double OverdueWearFactor = 1.5;
+
+        /// <summary>Probabilidad de avería en ruta de una unidad fuera de revisión (0.0.35).</summary>
+        public const double OverdueBreakdownFactor = 1.5;
 
         /// <summary>Intervalo del parte de flota (6 h de campaña).</summary>
         public const int ReportMinutes = 360;
@@ -495,8 +531,8 @@ namespace Retaguardia.Logistics.Fleet
         public void Drive(FleetUnit unit, double km, double wearFactor)
         {
             if (unit == null || km <= 0 || double.IsNaN(km) || double.IsInfinity(km)) return;
+            double wear = unit.Definition.WearPer100Km * km / 100 * Math.Max(0, wearFactor) * (unit.ServiceOverdue ? OverdueWearFactor : 1);
             unit.Odometer += km;
-            double wear = unit.Definition.WearPer100Km * km / 100 * Math.Max(0, wearFactor);
             unit.Condition = Math.Max(0, unit.Condition - wear);
         }
 
@@ -532,6 +568,45 @@ namespace Retaguardia.Logistics.Fleet
             if (completed) unit.Trips++;
             Touch();
             return true;
+        }
+
+        /// <summary>Pasa al taller una unidad del parque de Base Central (0.0.35).</summary>
+        internal bool EnterWorkshop(FleetUnit unit)
+        {
+            if (unit == null || !_units.Contains(unit) || unit.Status != FleetUnitStatus.InBase || unit.Stationed) return false;
+            unit.Status = FleetUnitStatus.Workshop;
+            unit.Assignment = string.Empty;
+            Touch();
+            return true;
+        }
+
+        /// <summary>Devuelve al parque una unidad del taller (0.0.35).</summary>
+        internal bool LeaveWorkshop(FleetUnit unit)
+        {
+            if (unit == null || !_units.Contains(unit) || unit.Status != FleetUnitStatus.Workshop) return false;
+            unit.Status = FleetUnitStatus.InBase;
+            Touch();
+            return true;
+        }
+
+        /// <summary>Repara el chasis hasta la condición indicada. Devuelve la condición recuperada.</summary>
+        internal double Restore(FleetUnit unit, double condition)
+        {
+            if (unit == null || double.IsNaN(condition)) return 0;
+            double target = Math.Max(0, Math.Min(1, condition));
+            if (target <= unit.Condition) return 0;
+            double gained = target - unit.Condition;
+            unit.Condition = target;
+            Touch();
+            return gained;
+        }
+
+        /// <summary>Anota la revisión periódica: el intervalo vuelve a contar desde el cuentakilómetros actual.</summary>
+        internal void Serviced(FleetUnit unit)
+        {
+            if (unit == null) return;
+            unit.ServiceOdometer = unit.Odometer;
+            Touch();
         }
 
         /// <summary>Retira la unidad del parque (pérdida en misión o baja). Falso si no estaba.</summary>
@@ -631,6 +706,7 @@ namespace Retaguardia.Logistics.Fleet
                 o.Set("assignment", u.Assignment);
                 o.Set("odometer", u.Odometer);
                 o.Set("condition", u.Condition);
+                if (u.ServiceOdometer > 0) o.Set("serviceOdo", u.ServiceOdometer);
                 o.Set("fuel", u.Fuel);
                 o.Set("trips", u.Trips);
                 o.Set("since", u.Since);
@@ -712,10 +788,12 @@ namespace Retaguardia.Logistics.Fleet
                     Status = status >= 0 && status <= (int)FleetUnitStatus.Workshop ? (FleetUnitStatus)status : FleetUnitStatus.InBase,
                     Odometer = Math.Max(0, Finite(o.GetDouble("odometer", 0), 0)),
                     Condition = Math.Max(0, Math.Min(1, Finite(o.GetDouble("condition", 1), 1))),
+                    ServiceOdometer = Math.Max(0, Finite(o.GetDouble("serviceOdo", 0), 0)),
                     Fuel = Math.Max(0, Math.Min(def.TankLiters, Finite(o.GetDouble("fuel", 0), 0))),
                     Trips = Math.Max(0, o.GetInt("trips", 0)),
                     Since = Math.Max(0, Math.Min(Minute, o.GetLong("since", 0))),
                 };
+                unit.ServiceOdometer = Math.Min(unit.ServiceOdometer, unit.Odometer);
                 unit.Ammo = def.Escort != null ? Math.Max(0, Math.Min(def.Escort.Loadout, Finite(o.GetDouble("ammo", 0), 0))) : 0;
                 unit.Assignment = unit.Status == FleetUnitStatus.Assigned ? o.GetString("assignment", "SERVICIO") : string.Empty;
                 if (unit.Status == FleetUnitStatus.Assigned && string.IsNullOrEmpty(unit.Assignment)) unit.Assignment = "SERVICIO";
@@ -774,7 +852,7 @@ namespace Retaguardia.Logistics.Fleet
             {
                 FleetUnit u = _units[i];
                 hasher.Add(u.Serial).Add(u.Definition.Id).Add(u.Number).Add((int)u.Status).Add(u.Assignment).Add(u.Odometer)
-                    .Add(u.Condition).Add(u.Fuel).Add(u.Trips).Add(u.Since).Add(u.Ammo).Add(u.Home != null ? u.Home.Id : string.Empty);
+                    .Add(u.Condition).Add(u.Fuel).Add(u.Trips).Add(u.Since).Add(u.Ammo).Add(u.Home != null ? u.Home.Id : string.Empty).Add(u.ServiceOdometer);
             }
 
             for (int i = 0; i < _queue.Count; i++)

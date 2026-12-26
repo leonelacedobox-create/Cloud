@@ -707,6 +707,60 @@
       "unlock": "unl.routes",
       "order": 194,
       "description": "Bomba y mangueras recuperadas de una estación de servicio. +50% de caudal de repostaje por nivel."
+    },
+    {
+      "id": "upg.fleet.repair",
+      "name": "FOSO DE REPARACIÓN ADICIONAL",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 280
+        },
+        {
+          "item": "res.parts",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.9,
+      "effects": [
+        {
+          "stat": "fleet.repair.bays",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.routes",
+      "order": 196,
+      "description": "Foso, polipasto y banco de trabajo en la nave del parque. +1 vehículo en reparación a la vez por nivel."
+    },
+    {
+      "id": "upg.fleet.tools",
+      "name": "UTILLAJE DE TALLER",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.parts",
+          "amount": 12
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "fleet.repair.speed",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "unlock": "unl.routes",
+      "order": 198,
+      "description": "Gato hidráulico, soldadura y llaves de impacto recuperadas. +25% de ritmo de reparación y revisión por nivel."
     }
   ]
 }

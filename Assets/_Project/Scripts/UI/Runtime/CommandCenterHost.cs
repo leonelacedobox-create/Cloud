@@ -264,7 +264,18 @@ namespace Retaguardia.UI
                     Launch = (row, mode) => { AirliftModel.Launch(Game, row, mode); _nextSlow = 0f; },
                     CyclePolicy = () => { AirliftModel.CyclePolicy(Game, _model.Air); _nextSlow = 0f; },
                 });
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air);
+            var repair = new RepairView(
+                _model.Repair,
+                _hints,
+                new RepairActions
+                {
+                    Send = row => { RepairModel.Send(Game, row); _nextSlow = 0f; },
+                    Withdraw = row => { RepairModel.Withdraw(Game, row); _nextSlow = 0f; },
+                    Promote = row => { RepairModel.Promote(Game, row); _nextSlow = 0f; },
+                    CyclePolicy = () => { RepairModel.CyclePolicy(Game, _model.Repair); _nextSlow = 0f; },
+                    ToggleServices = () => { RepairModel.ToggleServices(Game, _model.Repair); _nextSlow = 0f; },
+                });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air, repair);
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");

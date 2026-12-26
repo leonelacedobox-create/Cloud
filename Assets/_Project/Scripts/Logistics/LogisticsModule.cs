@@ -9,6 +9,7 @@ using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Orders;
 using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Repair;
 
 namespace Retaguardia.Logistics
 {
@@ -18,7 +19,8 @@ namespace Retaguardia.Logistics
     /// convoyes con los depósitos de los puestos avanzados (0.0.28) y depósitos avanzados de
     /// transbordo en los nudos intermedios (0.0.32); sostenimiento diario de los puestos avanzados y
     /// órdenes permanentes de ruta que despachan convoyes solos según condiciones del mando (0.0.33);
-    /// puente aéreo de helicópteros con aterrizaje o lanzamiento en paracaídas (0.0.34).
+    /// puente aéreo de helicópteros con aterrizaje o lanzamiento en paracaídas (0.0.34); taller del
+    /// parque con reparación de chasis y revisiones periódicas (0.0.35).
     /// </summary>
     public sealed class LogisticsModule : IGameModule
     {
@@ -46,6 +48,8 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new RouteOrderSystem());
             game.Context.Services.Register(new AirliftState(catalog));
             game.RegisterSystem(new AirliftSystem());
+            game.Context.Services.Register(new RepairState(catalog));
+            game.RegisterSystem(new RepairSystem());
         }
     }
 }

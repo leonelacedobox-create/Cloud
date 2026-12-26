@@ -158,6 +158,13 @@ Reglas:
   aterrizaje abortado o derribo; política automática para puestos aislados por tierra o en
   reserva crítica. `ConvoyPlanner.Allocate` separa la flota aérea de la terrestre: los convoyes
   nunca cargan helicópteros.
+- Taller del parque móvil (0.0.35): `RepairState`/`RepairSystem` (orden 13, tras el puente
+  aéreo) reparan el chasis y hacen la revisión periódica de las unidades EN TALLER, con fosos y
+  ritmo por obras, material de catálogo pagado al pasar al foso, cola con prioridad, espera por
+  falta de material y política automática por umbral de chasis y revisiones vencidas (sin
+  retirar la última unidad lista de cada tipo). `FleetUnit` aplica el desgaste a la marcha, el
+  consumo y la autonomía, y la revisión vencida multiplica desgaste y averías; el convoy marcha
+  al paso de su vehículo más lento.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -280,6 +287,9 @@ Reglas:
   `AirliftModel` (0.0.34: helicópteros con situación, depósito y chasis, política y equipos de
   lanzamiento, por puesto zona de toma, vuelo, situación por tierra, fuego antiaéreo, autonomía
   y carga del próximo vuelo con sus bloqueos, y vuelos en curso con fase y avance),
+  `RepairModel` (0.0.35: fosos, ritmo y política del taller, trabajos con avance, espera y
+  material, y unidades del parque con chasis, revisión, efectos del desgaste y presupuesto o
+  bloqueo de AL TALLER),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

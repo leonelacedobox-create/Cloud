@@ -80,6 +80,13 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   (`dropAccuracy`, 0.3–1, por defecto 0.85). Nueva estadística `StatKeys.AirThreat`
   (`log.air.threat`, FUEGO ANTIAÉREO) y autorización `unl.airdrop` (LANZAMIENTO DE SUMINISTROS:
   `unl.fleet.air` y `log.air.sorties` ≥ 3).
+- Desde 0.0.35 cada tipo de `vehicles.json` declara `serviceHours` (horas de foso de la
+  revisión, obligatorias si el tipo tiene `serviceKm`), `repairHours` (horas para reparar el
+  chasis entero, 0.5–1000) y `repairCost` (material del chasis entero, no vacío). Nuevas
+  estadísticas `StatKeys.FleetRepairBays` (`fleet.repair.bays`, FOSOS DE REPARACIÓN) y
+  `StatKeys.FleetRepairSpeed` (`fleet.repair.speed`, RITMO DEL TALLER DEL PARQUE) y obras
+  `upg.fleet.repair` (FOSO DE REPARACIÓN ADICIONAL) y `upg.fleet.tools` (UTILLAJE DE TALLER),
+  ambas con `unl.routes`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

@@ -43,6 +43,18 @@
           "amount": 1
         }
       ],
+      "serviceHours": 1.5,
+      "repairHours": 6,
+      "repairCost": [
+        {
+          "item": "res.parts",
+          "amount": 6
+        },
+        {
+          "item": "res.scrap",
+          "amount": 50
+        }
+      ],
       "availableAtStart": true,
       "issue": 2
     },
@@ -86,6 +98,18 @@
         {
           "item": "cmp.filter",
           "amount": 2
+        }
+      ],
+      "serviceHours": 3,
+      "repairHours": 16,
+      "repairCost": [
+        {
+          "item": "res.parts",
+          "amount": 24
+        },
+        {
+          "item": "res.scrap",
+          "amount": 250
         }
       ],
       "availableAtStart": true,
@@ -141,6 +165,18 @@
         {
           "item": "cmp.filter",
           "amount": 1
+        }
+      ],
+      "serviceHours": 3,
+      "repairHours": 14,
+      "repairCost": [
+        {
+          "item": "res.parts",
+          "amount": 20
+        },
+        {
+          "item": "res.scrap",
+          "amount": 220
         }
       ],
       "availableAtStart": false,
@@ -199,6 +235,18 @@
           "amount": 2
         }
       ],
+      "serviceHours": 6,
+      "repairHours": 36,
+      "repairCost": [
+        {
+          "item": "res.parts",
+          "amount": 80
+        },
+        {
+          "item": "res.scrap",
+          "amount": 700
+        }
+      ],
       "availableAtStart": false,
       "issue": 0,
       "unlock": "unl.fleet.armored"
@@ -243,6 +291,18 @@
         {
           "item": "cmp.filter",
           "amount": 2
+        }
+      ],
+      "serviceHours": 4,
+      "repairHours": 18,
+      "repairCost": [
+        {
+          "item": "res.parts",
+          "amount": 30
+        },
+        {
+          "item": "res.scrap",
+          "amount": 300
         }
       ],
       "availableAtStart": false,
@@ -294,6 +354,18 @@
         {
           "item": "cmp.filter",
           "amount": 4
+        }
+      ],
+      "serviceHours": 10,
+      "repairHours": 48,
+      "repairCost": [
+        {
+          "item": "res.parts",
+          "amount": 200
+        },
+        {
+          "item": "res.scrap",
+          "amount": 900
         }
       ],
       "availableAtStart": false,

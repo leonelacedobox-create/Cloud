@@ -239,7 +239,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string StatusOf(FleetUnit u)
+        internal static string StatusOf(FleetUnit u)
         {
             switch (u.Status)
             {

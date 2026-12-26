@@ -52,6 +52,8 @@ namespace Retaguardia.Presentation
                 case "fleet.capacity": return "PLAZAS DEL PARQUE MÓVIL";
                 case "fleet.bays": return "NAVES DE PREPARACIÓN";
                 case "fleet.pump": return "CAUDAL DEL SURTIDOR";
+                case "fleet.repair.bays": return "FOSOS DE REPARACIÓN";
+                case "fleet.repair.speed": return "RITMO DEL TALLER DEL PARQUE";
                 case "combat.threat": return "PRESIÓN ENEMIGA";
                 case "combat.damage": return "EFICACIA DE FUEGO";
                 case "combat.ammo.use": return "CONSUMO DE MUNICIÓN";

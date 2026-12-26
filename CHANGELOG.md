@@ -1,5 +1,65 @@
 # Registro de cambios
 
+## 0.0.35: Desgaste y reparación de flota en taller
+
+- **Efectos del desgaste del chasis** en todo el parque:
+  - La marcha baja hasta un 25 % y el consumo sube hasta un 30 % con el chasis gastado; la
+    autonomía cuenta el consumo real. El convoy marcha al paso de su vehículo más lento.
+  - Pasado su intervalo de revisión (kilómetros desde la última), la unidad queda FUERA DE
+    REVISIÓN: desgaste ×1.5 y probabilidad de avería ×1.5.
+- **Catálogo de vehículos**: cada tipo declara horas de foso de la revisión, horas para reparar
+  el chasis entero y material de reparación, escalado por el daño. Camión 6×6: revisión de 3 h;
+  chasis entero en 16 h con 24 repuestos y 250 kg de chatarra.
+- **Taller del parque móvil**: la unidad enviada queda EN TALLER y no sale.
+  - El trabajo une reparación del chasis y revisión: la revisión entra si está vencida o, por
+    orden, como revisión anticipada.
+  - Cada foso repara un vehículo a la vez; hasta 12 trabajos en cola.
+  - El material se paga al pasar al foso. Sin material, el trabajo espera con un aviso PRIORIDAD
+    único y el foso pasa al siguiente.
+  - El chasis se recupera minuto a minuto. La revisión deja el intervalo a cero.
+- **Cola y retirada**: PRIORIDAD adelanta un trabajo al primer puesto de la cola. RETIRAR devuelve
+  la unidad sin coste si espera en cola; desde el foso conserva el chasis ya recuperado y pierde
+  el material consumido.
+- **Política automática**: SOLO POR ORDEN o reparación por debajo del 40, 60 u 80 % de chasis
+  (siempre fuera de servicio), más revisiones vencidas automáticas.
+  - Evalúa cada 5 min por peor chasis.
+  - Nunca retira la última unidad lista de su tipo, salvo que esté fuera de servicio.
+- **Obras**:
+  - FOSO DE REPARACIÓN ADICIONAL: +1 foso, 2 niveles.
+  - UTILLAJE DE TALLER: +25 % de ritmo por nivel, 2 niveles.
+  - Ambas se desbloquean con el centro de control de rutas.
+- **Partes** del TALLER DEL PARQUE:
+  - Entrada con motivo, trabajo, material y horas de foso.
+  - Paso al foso tras espera y salida con el chasis recuperado.
+  - Cada 12 h, PARTE DEL TALLER DEL PARQUE, con prioridad si hay unidades fuera de servicio o
+    trabajos sin material.
+- **Negativas razonadas**: sin autorizar, unidad fuera del parque o destacada, nada que hacer,
+  cola llena, ya en el taller.
+- **Guardado**: trabajos con avance y espera, fosos, ritmo, política, material consumido,
+  totales y kilometraje de la última revisión. Entran en la huella; al cargar se descartan los
+  trabajos sin unidad y vuelve al parque la unidad en taller sin trabajo.
+- **Contadores nuevos**: trabajos, reparaciones, revisiones y chasis recuperado.
+- **Interfaz**:
+  - Panel TALLER DEL PARQUE MÓVIL en LOGÍSTICA, tras el parque: estado, fosos, ritmo y botones
+    de política.
+  - Trabajos con barra de avance, espera, material, PRIORIDAD y RETIRAR.
+  - Unidades del parque por peor chasis, con barras de chasis y de intervalo de revisión, efectos
+    del desgaste en marcha y consumo, y AL TALLER con horas y material o el motivo del bloqueo.
+  - Línea TALLER en el tablero.
+- **Verificado en flujo real** (10 días, misma semilla, misma flota de 5 unidades, firmes
+  degradados con desgaste ×4, doce órdenes permanentes):
+  - Sin taller, el parque cierra con chasis medio del 38 %, el peor camión al 17 %, 71 h-unidad
+    fuera de servicio y una unidad fuera de revisión.
+  - Con reparación automática bajo el 60 % y revisiones vencidas, cierra al 75 %, sin horas
+    fuera de servicio.
+  - Riesgo medio de avería por 100 km: 23.9 % sin taller frente a 17.1 % con taller.
+  - Entregas: 116.2 t con taller frente a 114.2 t sin él; autonomía mínima al cierre de 3 días
+    frente a 2.7.
+  - El taller hizo 4 entradas automáticas (4 reparaciones, 1 revisión): 159 puntos de chasis en
+    23 h 52 min de foso, con 307 kg de chatarra, 35 repuestos, 4 rodamientos y 2 kits de filtros.
+  - Gemela guardada con un camión en el foso al 20 %, idéntica hasta el final.
+  - Coste: 8.5 µs y 5.9 B por tick.
+
 ## 0.0.34: Puentes aéreos y lanzamiento de suministros
 
 - **Puente aéreo**: el helicóptero de carga (autorización de flota aérea, 72 h de montaje en el
