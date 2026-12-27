@@ -1,5 +1,90 @@
 # Registro de cambios
 
+## 0.0.40: Cierre de Fase 3
+
+- **Cadena de suministro**: entra en servicio con el centro de convoyes y los puestos dotados y
+  sigue, de Base Central al sector, cada artículo que consumen los puestos (combustible, repuestos
+  y las cinco cajas de munición).
+  - Cinco lecturas por artículo (fabricado, paletizado, entregado, consumido y no servido), una
+    muestra por hora y análisis cada 10 min.
+  - Caudal diario de cada eslabón (fábrica, muelle, convoy y sector) frente a la demanda de los
+    puestos, existencias en Base Central, depósitos avanzados, ruta y puestos, y días en cadena.
+  - Eslabón más débil por artículo; crítico por debajo del 90 % de la demanda con menos de 2 días
+    por delante.
+- **Estado logístico VERDE, ÁMBAR o ROJO**:
+  - ROJO con un puesto desabastecido o con menos de medio día de autonomía.
+  - ÁMBAR con un puesto corto, un eslabón crítico o puestos sin ruta terrestre.
+  - Cada cambio sale por radio (inmediato al pasar a ROJO) y se cuentan los minutos en cada estado.
+- **Parte logístico diario** cada 24 h de cadena: peor estado del día, convoyes, emboscadas,
+  averías, toneladas entregadas y perdidas y, por artículo, entradas, entregado, consumo,
+  desatendido y existencias. PARTE INMEDIATO redacta el balance del día en curso sin cerrarlo.
+- **Jefatura de Logística** (autorización tras 25 convoyes cumplidos con órdenes permanentes):
+  actúa cada 30 min, solo en las competencias que el mando le delega.
+  - SOSTENIMIENTO: alta de una orden permanente por puesto (palés y, si corre a cargo de la base,
+    gasóleo); ajuste de umbral, intervalo y riesgo solo de sus propias órdenes; baja de la reserva
+    de su cisterna, hasta 100 L, si la reserva la detiene y el puesto se queda corto.
+  - PROTECCIÓN: escolta a los convoyes de riesgo alto tras 2 emboscadas en 24 h, puente aéreo a
+    puestos aislados y salvamento de la carga perdida.
+  - MEDIOS: política del taller y altas de vehículos cuando las órdenes se rechazan por falta de
+    unidades.
+  - Nunca toca las órdenes del mando ni reactiva las suspendidas. Un servicio que el mando da de
+    baja queda vetado y no se repone; delegar de nuevo el sostenimiento levanta los vetos.
+  - Diario de 16 anotaciones con cada alta, ajuste, política, vehículo, negativa, delegación y veto.
+- **Combustible de los puestos a cargo del Alto Mando** hasta GASÓLEO PROPIO:
+  - Hasta entonces el combustible de los puestos no se descuenta y la cadena lo marca A CARGO DEL
+    ALTO MANDO.
+  - Con el gasóleo propio la carga pasa a Base Central y el Alto Mando entrega la primera cisterna
+    con el depósito lleno.
+  - El consumo de los sectores baja a la décima parte: PN 30, DF 36, HC 30, ZI 42, AD 60 y CE 48
+    L/día.
+- **Reserva de gasóleo acorde con el depósito de Base Central (400 L)**: 200 L por defecto (antes
+  1000), pasos de 50 L hasta 2000 L; el puente aéreo guarda 200 L y carga bidones de 20 L. La
+  cisterna parada lo dice: «GASÓLEO DE BC POR DEBAJO DE LA RESERVA (200 L)».
+- **Taller**: sin material para la revisión pero sí para el chasis, el foso aplaza la revisión y
+  hace solo la reparación. La política automática ya no inmoviliza en el foso una unidad en
+  condiciones que solo espera una revisión sin material.
+- **Panel CADENA DE SUMINISTRO** (primero de LOGÍSTICA):
+  - Estado logístico con borde de color, reparto de minutos, puesto más comprometido, eslabón
+    crítico y PARTE INMEDIATO.
+  - Por artículo: demanda, caudales, existencias en cadena y cuatro barras de cobertura (FÁB, MUE,
+    CNV, SEC).
+  - Últimos partes, y la Jefatura con DELEGAR/RETIRAR por competencia, vetos del mando, diario y
+    totales.
+- **Correcciones**:
+  - Obras de vías terminadas: la carga restauraba sin su plazo de detención y la gemela daba
+    huella distinta (0.0.37).
+  - Plano: las incidencias de repetidor caído (sin nodo ni tramo) se sitúan en el emplazamiento de
+    radio (0.0.39).
+  - La cadena y la Jefatura recorren sus listas con índice: sin asignación por ciclo.
+  - Umbrales de los escenarios del sostenimiento, el puente aéreo, el plano y el taller
+    recalculados con el combustible rebajado (el taller se mide ahora en doce días).
+- **Guardado**: cadena (lecturas, anillo horario, partes y estado), Jefatura (delegaciones,
+  órdenes propias, vetos, diario y relojes), combustible a cargo de la base, cisterna entregada y
+  revisiones aplazadas; todo entra en la huella.
+- **Contadores nuevos**: partes logísticos, alertas de estado, minutos en ROJO y ÁMBAR, y altas,
+  ajustes, políticas y vehículos de la Jefatura.
+- **Verificado en flujo real** (campaña integral de fase 3: dos campañas de doce días con la misma
+  semilla, requisa del Alto Mando, remesa de suministros, gasóleo propio y relevo del mando):
+  - Ciclo completo Base → Fábrica → Paletización → Convoy → Sector: cada artículo a cargo de la
+    base pasa por todos los eslabones. Lo entregado en los puestos es lo consumido más lo que
+    queda, por artículo.
+  - JEFATURA (delegada en el minuto 6802): 12 altas de orden sin una sola orden de ruta del mando,
+    2 ajustes, 1 política, 115 convoyes y 70.5 t entregadas; servicio a los puestos del 99 %.
+  - MANDO (fija sus órdenes y no las toca): 67 convoyes y 47.5 t; servicio del 100 %. Solo la
+    campaña de la Jefatura carga con el gasóleo de los puestos desde el gasóleo propio, y cierra
+    con ZI desabastecido de combustible.
+  - Sin delegar no actúa: en la campaña del mando se constituye sola en el minuto 6674 y no hace
+    ninguna alta.
+  - Respeta al mando: la orden suspendida sigue suspendida 12 h, la dada de baja no se repone
+    (veto CE · PALÉS) y la que el mando registra después no la toca.
+  - Un parte diario por cada 24 h de cadena; el inmediato no cierra el día. Minutos por estado
+    iguales a los de la cadena; ROJO en cada auditoría con un puesto desabastecido.
+  - Gemela guardada en el día 9, idéntica hasta el final.
+  - Coste de la partida completa (industria, logística, cadena y Jefatura): 33.8 µs y 76 B por
+    ciclo.
+  - Batería completa: 304/304 comprobaciones conformes en los escenarios anteriores, 24/24 en la
+    campaña integral y 561 pruebas superadas.
+
 ## 0.0.39: Reportes de Radio de Tránsito
 
 - **Red de radio de tránsito**: diez estaciones fijas, una por nodo (28 km la directora de Base

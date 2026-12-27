@@ -229,11 +229,11 @@ namespace Retaguardia.Logistics.Air
         /// <summary>Minutos por equipo de lanzamiento repuesto por el Alto Mando.</summary>
         public const int RigMinutes = 180;
 
-        /// <summary>Gasóleo que el puente aéreo deja siempre en Base Central (L).</summary>
-        public const double BaseFuelReserve = 1000;
+        /// <summary>Gasóleo que el puente aéreo deja siempre en Base Central (L); la mitad del depósito inicial (0.0.40).</summary>
+        public const double BaseFuelReserve = 200;
 
-        /// <summary>Litros mínimos de un envío de combustible en bidones.</summary>
-        public const double FuelStep = 100;
+        /// <summary>Litros de un bidón: el combustible por aire va en bidones de 20 L (0.0.40).</summary>
+        public const double FuelStep = 20;
 
         public const int ReportMinutes = 720;
 

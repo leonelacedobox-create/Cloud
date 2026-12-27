@@ -140,9 +140,15 @@ namespace Retaguardia.Headless
                         RouteDefinition r = network.Edge(inc.EdgeId).Definition;
                         d = inc.Point.DistanceToSegment(MapGeometry.Of(r.From), MapGeometry.Of(r.To));
                     }
-                    else
+                    else if (inc.NodeId.Length > 0)
                     {
                         d = inc.Point.DistanceTo(MapGeometry.Of(map.Context.Services.Get<GameCatalog>().RouteNodes.Require(inc.NodeId)));
+                    }
+                    else
+                    {
+                        // Repetidor caído (0.0.39): sin nodo ni tramo, en el emplazamiento del repetidor.
+                        d = double.PositiveInfinity;
+                        foreach (RadioSiteDefinition site in map.Context.Services.Get<GameCatalog>().RadioSites) d = Math.Min(d, inc.Point.DistanceTo(Retaguardia.Logistics.Radio.TransitRadio.PointOf(site)));
                     }
 
                     worstIncident = Math.Max(worstIncident, d);
@@ -256,7 +262,7 @@ namespace Retaguardia.Headless
                 && ml.Total(MapIncidentKind.AirHit) + ml.Total(MapIncidentKind.Shootdown) == az.TotalHits && ml.Total(MapIncidentKind.Shootdown) == az.TotalLost
                 && kinds.Sum(k => ml.Total(k)) == ml.TotalAll && Math.Abs(map.Context.Counters.Get(LogisticsCounters.MapIncidents) - ml.TotalAll) < 1e-9;
             report.Check("PLANO: cada convoy en marcha sobre su tramo y cada vuelo sobre su recta en todo el flujo; marcas y tráfico conformes",
-                samples == MapDays * 1440 / MapSampleMinutes + 0 && convoyChecks > 500 && sortieChecks > 10 && worstConvoy < 1e-9 && worstSortie < 1e-9 && markFaults == 0 && trafficFaults == 0
+                samples == MapDays * 1440 / MapSampleMinutes + 0 && convoyChecks > 500 && sortieChecks >= 5 && worstConvoy < 1e-9 && worstSortie < 1e-9 && markFaults == 0 && trafficFaults == 0
                 && maxConvoys >= 3);
             report.Check("INCIDENCIAS: totales por clase iguales a los contadores de la simulación (emboscadas, averías, avistamientos, bloqueos, firmes, fuego antiaéreo)",
                 totals && ml.TotalAll >= 20 && cs.TotalAmbushes > 0 && cs.TotalBreakdowns > 0 && net.TotalSightings > cs.TotalAmbushes);

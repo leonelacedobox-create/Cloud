@@ -198,12 +198,15 @@ namespace Retaguardia.Logistics.Orders
 
         public const int MaxInFlightLimit = 3;
 
-        public const double ReserveStep = 250;
+        public const double ReserveStep = 50;
 
-        public const double MaxReserve = 4000;
+        public const double MaxReserve = 2000;
 
-        /// <summary>Reserva por defecto de las órdenes de gasóleo desde Base Central.</summary>
-        public const double DefaultBaseReserve = 1000;
+        /// <summary>
+        /// Reserva por defecto de las órdenes de gasóleo desde Base Central: la mitad del depósito
+        /// inicial de 400 L, para grupos electrógenos y parque móvil (0.0.40; antes 1000 L).
+        /// </summary>
+        public const double DefaultBaseReserve = 200;
 
         /// <summary>Minutos mínimos entre dos despachos de la misma orden.</summary>
         public const int CooldownMinutes = 20;

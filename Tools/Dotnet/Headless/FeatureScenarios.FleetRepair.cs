@@ -22,11 +22,11 @@ namespace Retaguardia.Headless
 {
     internal static partial class FeatureScenarios
     {
-        private const int RepairDays = 10;
+        private const int RepairDays = 12;
 
         /// <summary>
         /// 0.0.35: desgaste de la flota y taller del parque móvil en flujo real. Dos campañas de
-        /// diez días con la misma semilla, la misma flota (dotación inicial más una cisterna y un
+        /// doce días con la misma semilla, la misma flota (dotación inicial más una cisterna y un
         /// camión), firmes degradados (desgaste ×4) y el mismo sostenimiento por doce órdenes
         /// permanentes con los riesgos de catálogo: la columna SIN TALLER no envía nunca una unidad al taller; la columna CON TALLER
         /// fija en el minuto 3 la reparación automática por debajo del 60 % y las revisiones vencidas

@@ -289,7 +289,7 @@ namespace Retaguardia.Tests
             CollectionAssert.Contains(names, Rule("box.762").Pallet == loads[0].Item ? _eco.Catalog[loads[0].Item].Id : _eco.Catalog[Rule("box.762").Pallet].Id);
             CollectionAssert.Contains(names, _eco.Catalog[Rule("box.9mm").Pallet].Id);
             CollectionAssert.Contains(names, "res.parts");
-            Assert.AreEqual(200, loads.First(l => l.Item == Item("res.fuel")).Amount, 1e-9, "Gasóleo en bidones por pasos de 100 L sin bajar la reserva de 1000 L.");
+            Assert.AreEqual(100, loads.First(l => l.Item == Item("res.fuel")).Amount, 1e-9, "Tres días de gasóleo (90 L) en bidones de 20 L sin bajar la reserva de 200 L.");
             Assert.AreEqual(6, (int)Math.Round(AirPlanner.Compose(_catalog, _dock, _convoys, _air, _fleet, _eco.Base, _catalog.RouteNodes.Require(PnNode), 1, 6, 2500, out needed)
                 .Sum(l => l.Item == Item("res.fuel") ? 1 : l.Item == Item("res.parts") ? 1 : l.Amount)), "Seis posiciones repartidas.");
             for (int i = 1; i < loads.Count; i++) Assert.Less(loads[i - 1].Item.Index, loads[i].Item.Index, "Orden de catálogo.");

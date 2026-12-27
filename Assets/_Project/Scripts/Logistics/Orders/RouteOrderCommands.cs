@@ -143,7 +143,7 @@ namespace Retaguardia.Logistics.Orders
 
     /// <summary>
     /// Ajusta una orden permanente: alterna (activa, disparo, solo de día, escolta) o mueve un paso
-    /// (mínimo ±10 %, intervalo, riesgo máximo ±5 %, convoyes en marcha, reserva ±250 L, prioridad).
+    /// (mínimo ±10 %, intervalo, riesgo máximo ±5 %, convoyes en marcha, reserva ±50 L, prioridad).
     /// </summary>
     public sealed class ConfigureRouteOrderCommand : ISimCommand
     {

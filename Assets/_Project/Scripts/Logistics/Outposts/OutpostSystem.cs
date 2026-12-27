@@ -17,7 +17,9 @@ namespace Retaguardia.Logistics.Outposts
     /// <c>log.upkeep</c>: las cajas y los repuestos por unidades enteras, el combustible en continuo.
     /// La primera vez el Alto Mando entrega 3 días de sostenimiento. Avisa con prioridad cuando un
     /// artículo queda para menos de un día y cuando se agota (demanda desatendida), y da parte de
-    /// la reposición y cada 12 h de la autonomía de los puestos.
+    /// la reposición y cada 12 h de la autonomía de los puestos. Desde 0.0.40 el combustible solo
+    /// corre a cargo de Base Central con gasóleo propio autorizado (refinería y cisterna): hasta
+    /// entonces lo repone el Alto Mando y el puesto no lo consume de su depósito.
     /// </summary>
     public sealed class OutpostSystem : SimulationSystemBase
     {
@@ -59,6 +61,8 @@ namespace Retaguardia.Logistics.Outposts
             if (_fleet == null || !ConvoySystem.IsUnlocked(Context, _fleet)) return;
             double factor = Factor(Context);
             _state.Minute++;
+            bool own = FleetSystem.OwnFuel(Context);
+            if (own != _state.FuelCharged) ChargeFuel(own, factor);
             if (!_state.Initialized) Endow(factor);
             for (int i = 0; i < _state.Outposts.Count; i++) Consume(_state.Outposts[i], factor);
             if (_state.Minute % OutpostState.ReportMinutes == 0) PeriodicReport(factor);
@@ -89,12 +93,39 @@ namespace Retaguardia.Logistics.Outposts
                 + " DE SOSTENIMIENTO. CONSUMO DIARIO: " + sb + ". MANTENGA LOS PUESTOS ABASTECIDOS POR CONVOY");
         }
 
+        /// <summary>
+        /// Con la refinería de gasóleo autorizada el combustible de los puestos pasa a cargo de Base
+        /// Central: desde ese minuto lo consumen de su depósito y hay que llevarlo en cisterna.
+        /// </summary>
+        private void ChargeFuel(bool charged, double factor)
+        {
+            _state.SetFuelCharged(charged);
+            if (!charged || !_state.Initialized) return;
+            var sb = new StringBuilder();
+            for (int i = 0; i < _state.Outposts.Count; i++)
+            {
+                Outpost o = _state.Outposts[i];
+                for (int k = 0; k < o.Lines.Count; k++)
+                {
+                    OutpostUpkeepLine line = o.Lines[k];
+                    if (!line.Fuel) continue;
+                    if (sb.Length > 0) sb.Append(", ");
+                    sb.Append(o.Callsign).Append(' ').Append(Days(o.DaysOf(line, factor)));
+                }
+            }
+
+            if (sb.Length == 0) return;
+            Report(LogChannel.Logistics, Precedence.Priority, "GASÓLEO PROPIO AUTORIZADO: EL ALTO MANDO DEJA DE REPONER EL COMBUSTIBLE DE LOS PUESTOS. DESDE AHORA CORRE A CARGO DE BASE CENTRAL"
+                + " Y SE ABASTECE EN CISTERNA. AUTONOMÍA EN COMBUSTIBLE: " + sb);
+        }
+
         private void Consume(Outpost o, double factor)
         {
             bool dryMinute = false;
             for (int k = 0; k < o.Lines.Count; k++)
             {
                 OutpostUpkeepLine line = o.Lines[k];
+                if (!line.Charged) continue;
                 double demand = line.PerDay * factor / 1440.0;
                 double want;
                 if (line.Discrete)

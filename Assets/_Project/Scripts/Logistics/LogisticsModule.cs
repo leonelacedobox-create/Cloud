@@ -2,6 +2,7 @@ using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Air;
+using Retaguardia.Logistics.Chain;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
@@ -61,6 +62,10 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new SalvageSystem());
             game.Context.Services.Register(new TransitRadioState(catalog, game.Context.Services.Get<RouteNetworkState>()));
             game.RegisterSystem(new TransitRadioSystem());
+            game.Context.Services.Register(new SupplyChainState(catalog, game.Context.Services.Get<OutpostState>(), game.Context.Services.Get<DockState>()));
+            game.RegisterSystem(new SupplyChainSystem());
+            game.Context.Services.Register(new LogisticsStaffState(catalog));
+            game.RegisterSystem(new LogisticsStaffSystem());
         }
     }
 }

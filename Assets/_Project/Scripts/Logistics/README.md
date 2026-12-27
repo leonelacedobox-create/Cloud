@@ -12,7 +12,8 @@ y lanzamiento de suministros desde 0.0.34; desgaste de la flota y taller del par
 secundarias y obras de vías (apertura, afirmado, puestos de control) desde 0.0.37; salvamento
 en ruta (restos de emboscadas, cortes y obras recuperados por equipos de recuperación) desde
 0.0.38; red de radio de tránsito (partes de las unidades en ruta, cobertura, enlace, avisos de
-amenaza y repetidores de campaña) desde 0.0.39. Cierre de la fase 3 (0.0.40) en curso.
+amenaza y repetidores de campaña) desde 0.0.39; cadena de suministro con parte logístico diario
+y Jefatura de Logística con competencias delegadas desde 0.0.40, que cierra la fase 3.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -600,6 +601,62 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   aportan y INSTALAR. En el plano, capa RADIO con los anillos de alcance (discontinuos sin
   instalar o caídos) y niebla de guerra: sin enlace, convoyes y equipos se sitúan en su última
   posición conocida con «?».
+
+## Cadena de suministro y Jefatura de Logística (`Chain/`, 0.0.40)
+- **Cadena** (`SupplyChainState`, `SupplyChainSystem`, orden 24): entra en servicio con el centro de
+  convoyes y los puestos dotados. Sigue cada artículo que consumen los puestos (combustible,
+  repuestos y las cinco cajas de munición) con cinco lecturas acumuladas (`ChainProbe`: fabricado,
+  paletizado, entregado, consumido y no servido), una muestra por hora en un anillo de 25 y
+  análisis cada 10 min: caudal diario por eslabón (`ChainStage`: fábrica, muelle, convoy, sector)
+  en la ventana de hasta 24 h, demanda de los puestos, existencias en Base Central (sueltas y en
+  palés), en depósitos avanzados, en ruta y en los puestos, y cobertura de cada eslabón. El
+  eslabón más débil es el de menor caudal frente a la demanda; **crítico** por debajo del 90 % con
+  menos de 2 días por delante. Conservación: entregado = consumido + lo que queda en los puestos.
+- **Estado logístico** (`LogisticsReadiness`): ROJO con un puesto desabastecido o por debajo de
+  medio día de autonomía; ÁMBAR con un puesto por debajo de los días de recuperación, un eslabón
+  crítico o puestos sin ruta terrestre; VERDE en otro caso (con histéresis de 0.25 días). Cada
+  cambio es un parte (inmediato al pasar a ROJO, prioritario a ÁMBAR) y se cuentan los minutos en
+  cada estado.
+- **Parte logístico diario** (`DailyLogisticsReport`, los 7 últimos): cada 24 h de cadena, peor
+  estado del día, puesto más comprometido y, por artículo, caudales, no servido, servicio y
+  existencias. PARTE INMEDIATO (`RequestLogisticsReportCommand`) redacta el balance del día en
+  curso sin cerrarlo.
+- **Combustible a cargo del Alto Mando**: hasta GASÓLEO PROPIO (`unl.lines.diesel`) el Alto Mando
+  repone el combustible de los puestos (la línea no se descuenta y la cadena lo marca A CARGO DEL
+  ALTO MANDO). Con el gasóleo propio la carga pasa a Base Central (`OutpostState.FuelCharged`) y el
+  Alto Mando entrega la primera cisterna con el depósito lleno (`FleetState.TankerIssued`). El
+  consumo de los sectores se rebaja a la décima parte (30–60 L/día por puesto).
+- **Reserva de gasóleo**: 200 L por defecto en Base Central (la mitad del depósito inicial de
+  400 L), pasos de 50 L hasta 2000 L; el puente aéreo guarda 200 L y carga bidones de 20 L. La
+  cisterna parada por la reserva lo dice en el motivo (`RouteOrderSystem.BelowReserve`).
+- **Jefatura de Logística** (`LogisticsStaffState`, `LogisticsStaffSystem`, orden 25, ciclo de
+  30 min): solo actúa en las competencias delegadas (`StaffDelegation`):
+  - **Sostenimiento**: alta de una orden permanente de palés por puesto (y de gasóleo si la línea
+    corre a cargo de la base); ajuste de umbral, intervalo y riesgo solo de sus propias órdenes,
+    con la autonomía calculada por tipo de orden; baja de la reserva de su cisterna (hasta
+    100 L) cuando la reserva la detiene y el puesto se queda corto. Nunca toca las órdenes del
+    mando, ni reactiva las suspendidas; el servicio que el mando da de baja queda **vetado** y
+    no se repone (delegar de nuevo el sostenimiento levanta los vetos).
+  - **Protección**: escolta a los convoyes de riesgo alto con 2 emboscadas en 24 h, puente aéreo a
+    puestos aislados y salvamento de la carga perdida (cada política, una vez cada 24 h).
+  - **Medios**: política del taller y altas de vehículos cuando las órdenes se rechazan por falta
+    de unidades (una cada 12 h).
+  - Diario de 16 anotaciones (`StaffEntryKind`: alta, ajuste, política, vehículo, sin efecto,
+    delegación, veto). Órdenes `SetStaffDelegationCommand`; resultados `Invalid`, `Locked`,
+    `NoChange`, `Done`.
+- **Autorización**: JEFATURA DE LOGÍSTICA (`unl.logstaff`: `unl.orders` y 25 convoyes cumplidos).
+- **Taller**: sin material para la revisión pero sí para el chasis, el foso aplaza la revisión y
+  hace solo la reparación (`RepairState.DeferredServices`); la política automática no mete en el
+  foso una unidad en condiciones que solo necesita una revisión sin material.
+- **Contadores y guardado**: `log.chain.reports/alerts/red/amber`,
+  `log.staff.orders/adjust/policies/vehicles`; cadena (lecturas, anillo horario, partes, estado) y
+  Jefatura (delegaciones, órdenes propias, vetos, diario, relojes) se guardan (`log.chain`,
+  `log.staff`) y entran en la huella. Los sistemas calientes recorren sus listas con índice (sin
+  asignación por ciclo).
+- **Presentación** (`SupplyChainModel`, panel CADENA DE SUMINISTRO, primero de LOGÍSTICA): estado
+  logístico, reparto de minutos, puesto más comprometido, eslabón crítico y PARTE INMEDIATO; por
+  artículo, demanda, caudales, existencias en cadena y barras de cobertura por eslabón; últimos
+  partes; Jefatura con DELEGAR/RETIRAR por competencia, vetos del mando, diario y totales.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

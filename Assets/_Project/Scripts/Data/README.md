@@ -100,6 +100,10 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.40 `unlocks.json` añade JEFATURA DE LOGÍSTICA (`unl.logstaff`: `unl.orders` y
+  `log.convoys.completed` ≥ 25) y el consumo de combustible de los sectores (`sectors.json`) baja a
+  la décima parte: PN 30, DF 36, HC 30, ZI 42, AD 60 y CE 48 L/día. Hasta GASÓLEO PROPIO
+  (`unl.lines.diesel`) ese combustible corre a cargo del Alto Mando.
 - Desde 0.0.39 `radio.json` (`RadioSiteDefinition`, prefijo `rad.`, enum `RadioSiteKind`:
   `Station`, `Relay`) define los emplazamientos de la red de tránsito: estaciones fijas en un nodo
   (`node`; posición del nodo) y repetidores de campaña en un punto (`x`, `y`) con alcance

@@ -133,7 +133,7 @@ namespace Retaguardia.Headless
 
             int served = ra.Orders.Count(o => o.Dispatched > 0);
             report.Check("SOSTENIMIENTO: dotación de 3 días y consumo diario de catálogo en los seis puestos, contabilizado",
-                pa.Initialized && pa.Outposts.Count(o => o.Lines.Count > 0) == 6 && pa.TotalBoxes > 6 * 50 * (OrderDays - 1) && pa.TotalLiters > 2000 * (OrderDays - 1)
+                pa.Initialized && pa.Outposts.Count(o => o.Lines.Count > 0) == 6 && pa.TotalBoxes > 6 * 50 * (OrderDays - 1) && pa.TotalLiters > 200 * (OrderDays - 1)
                 && Math.Abs(auto.Context.Counters.Get(LogisticsCounters.OutpostBoxes) - pa.TotalBoxes) < 1e-6
                 && auto.Log.FindLatestContaining("EL ALTO MANDO ENTREGA").Message != null);
             report.Check("ÓRDENES: doce órdenes permanentes despachan solas por existencias bajo mínimo a los seis puestos",

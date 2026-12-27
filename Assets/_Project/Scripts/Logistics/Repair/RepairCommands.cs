@@ -100,13 +100,16 @@ namespace Retaguardia.Logistics.Repair
         /// un 1 % y revisión si está vencida (o revisión anticipada si no hay nada que reparar). La
         /// política automática repara desde un 5 % de daño y revisa solo lo vencido.
         /// </summary>
-        public static RepairPlan Plan(FleetUnit unit, bool auto)
+        public static RepairPlan Plan(FleetUnit unit, bool auto) => Plan(unit, auto, true);
+
+        /// <summary>Trabajo de la unidad; sin <paramref name="withService"/>, solo la reparación de chasis.</summary>
+        public static RepairPlan Plan(FleetUnit unit, bool auto, bool withService)
         {
             if (unit == null) return new RepairPlan(false, false, 0, 0, ItemBundle.Empty);
             VehicleDefinition def = unit.Definition;
             double deficit = Math.Max(0, 1 - unit.Condition);
             bool repair = deficit + 1e-9 >= (auto ? RepairState.AutoRepairMinimum : RepairState.MinRepair);
-            bool service = def.NeedsService && (unit.ServiceOverdue || (!auto && !repair));
+            bool service = withService && def.NeedsService && (unit.ServiceOverdue || (!auto && !repair));
             double repairMinutes = repair ? Math.Max(RepairState.MinMinutes, Math.Ceiling(deficit * def.RepairHours * 60 - 1e-9)) : 0;
             double serviceMinutes = service ? Math.Max(RepairState.MinMinutes, Math.Ceiling(def.ServiceHours * 60 - 1e-9)) : 0;
             var parts = new List<ItemAmount>();

@@ -60,6 +60,9 @@ namespace Retaguardia.Logistics.Orders
             Context.Services.TryGet(out _dock);
         }
 
+        /// <summary>Motivo de la cisterna parada: el depósito de origen no pasa de la reserva de la orden.</summary>
+        public const string BelowReserve = "POR DEBAJO DE LA RESERVA";
+
         /// <summary>Órdenes permanentes autorizadas.</summary>
         public static bool IsUnlocked(SimulationContext context)
         {
@@ -212,7 +215,7 @@ namespace Retaguardia.Logistics.Orders
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Pallets && cmd.PalletQuota != null
                     ? "SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN " + o.Origin.Callsign
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Fuel
-                        ? "GASÓLEO DE " + o.Origin.Callsign + " POR DEBAJO DE LA RESERVA (" + FleetSystem.L(keep) + " L)"
+                        ? "GASÓLEO DE " + o.Origin.Callsign + " " + BelowReserve + " (" + FleetSystem.L(keep) + " L)"
                         : ConvoyOrderResults.Label(cmd.Result) + (cmd.Detail.Length > 0 ? ": " + cmd.Detail : string.Empty);
 
                 Refuse(o, reason);

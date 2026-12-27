@@ -30,7 +30,7 @@
         },
         {
           "item": "res.fuel",
-          "amount": 300
+          "amount": 30
         },
         {
           "item": "res.parts",
@@ -70,7 +70,7 @@
         },
         {
           "item": "res.fuel",
-          "amount": 360
+          "amount": 36
         },
         {
           "item": "res.parts",
@@ -110,7 +110,7 @@
         },
         {
           "item": "res.fuel",
-          "amount": 300
+          "amount": 30
         },
         {
           "item": "res.parts",
@@ -150,7 +150,7 @@
         },
         {
           "item": "res.fuel",
-          "amount": 420
+          "amount": 42
         },
         {
           "item": "res.parts",
@@ -190,7 +190,7 @@
         },
         {
           "item": "res.fuel",
-          "amount": 600
+          "amount": 60
         },
         {
           "item": "res.parts",
@@ -234,7 +234,7 @@
         },
         {
           "item": "res.fuel",
-          "amount": 480
+          "amount": 48
         },
         {
           "item": "res.parts",

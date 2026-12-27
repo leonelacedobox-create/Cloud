@@ -5104,6 +5104,245 @@
     margin-left: 0;
 }
 
+/* ---- 0.0.40: cadena de suministro y Jefatura de Logística ---- */
+
+.chain {
+    margin-bottom: 10px;
+    border-color: var(--c-green);
+}
+
+.chain--amber {
+    border-color: var(--c-amber);
+}
+
+.chain--red {
+    border-color: var(--c-red);
+}
+
+.chain__head {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.chain__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    white-space: normal;
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.chain--amber .chain__status {
+    color: var(--c-amber);
+}
+
+.chain--red .chain__status {
+    color: var(--c-red);
+}
+
+.chain__line {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.chain__note {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.chain__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.chain__subheading {
+    font-size: 10px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 4px 0 2px 0;
+}
+
+.chain__summary {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-top: 2px;
+}
+
+.chain__row,
+.chain__delegation {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.chain__row--weak {
+    border-color: var(--c-amber);
+}
+
+.chain__row--critical {
+    border-color: var(--c-red);
+}
+
+.chain__row--hq {
+    border-color: var(--c-line);
+}
+
+.chain__delegation {
+    border-color: var(--c-line);
+}
+
+.chain__delegation--on {
+    border-color: var(--c-green);
+}
+
+.chain__rowhead {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.chain__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-grow: 1;
+    white-space: normal;
+}
+
+.chain__demand {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.chain__row--hq .chain__demand {
+    color: var(--c-text);
+}
+
+.chain__stages {
+    flex-direction: row;
+    margin: 2px 0;
+}
+
+.chain__stage {
+    flex-direction: row;
+    align-items: center;
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 6px;
+}
+
+.chain__stagename {
+    font-size: 9px;
+    color: var(--c-dim);
+    width: 28px;
+}
+
+.chain__bar {
+    height: 5px;
+    flex-grow: 1;
+    background-color: var(--c-bg);
+}
+
+.chain__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.chain__fill--low {
+    background-color: var(--c-amber);
+}
+
+.chain__row--critical .chain__fill--low {
+    background-color: var(--c-red);
+}
+
+.chain__spec {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.chain__weak {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+}
+
+.chain__row--weak .chain__weak {
+    color: var(--c-amber);
+}
+
+.chain__row--critical .chain__weak {
+    color: var(--c-red);
+}
+
+.chain__report {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-bg);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.chain__report--amber {
+    border-color: var(--c-amber);
+}
+
+.chain__report--red {
+    border-color: var(--c-red);
+}
+
+.chain__report--immediate .chain__reporttitle {
+    -unity-font-style: italic;
+}
+
+.chain__reporttitle {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 10px;
+}
+
+.chain__reporttext {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-text);
+}
+
+.chain__staff {
+    margin-top: 4px;
+}
+
+.chain__diary {
+    padding: 4px 6px;
+    background-color: var(--c-bg);
+    margin-bottom: 4px;
+}
+
+.chain__entry {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-text);
+}
+
+.chain__entry--mando {
+    color: var(--c-dim);
+}
+
+.chain__entry--refused {
+    color: var(--c-amber);
+}
+
+.chain__button {
+    min-width: 110px;
+    margin: 2px 0 0 4px;
+    font-size: 10px;
+}
+
 .map__relay {
     font-size: 8px;
     color: var(--c-dim);

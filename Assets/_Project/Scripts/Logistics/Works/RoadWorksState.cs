@@ -411,6 +411,8 @@ namespace Retaguardia.Logistics.Works
                     w.Finding = doneFinding >= 0 && doneFinding < Findings.Length ? doneFinding : -1;
                     w.Extra = Math.Max(0, Finite(o.GetDouble("extra", 0)));
                     w.Progress = w.TotalMinutes;
+                    // El último repliegue queda en la ficha de la obra terminada (y en la huella).
+                    w.HaltedUntil = Math.Max(0, o.GetLong("halted", 0));
                     continue;
                 }
 

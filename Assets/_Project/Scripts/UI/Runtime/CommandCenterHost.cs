@@ -305,8 +305,16 @@ namespace Retaguardia.UI
                     Install = row => { TransitRadioModel.Install(Game, row); _nextSlow = 0f; },
                     CycleCadence = () => { TransitRadioModel.CycleCadence(Game, _model.TransitRadio); _nextSlow = 0f; },
                 });
+            var chain = new SupplyChainView(
+                _model.Chain,
+                _hints,
+                new SupplyChainActions
+                {
+                    ToggleDelegation = row => { SupplyChainModel.ToggleDelegation(Game, row); _nextSlow = 0f; },
+                    RequestReport = () => { SupplyChainModel.RequestReport(Game, _model.Chain); _nextSlow = 0f; },
+                });
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air, repair,
-                works, salvage, transit);
+                works, salvage, transit, chain);
             _mapPage = new MapPageView(
                 _model.Map,
                 _hints,

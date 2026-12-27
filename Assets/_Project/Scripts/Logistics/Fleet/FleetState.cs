@@ -278,6 +278,9 @@ namespace Retaguardia.Logistics.Fleet
         /// <summary>Ya se recibió la dotación inicial.</summary>
         public bool Issued { get; internal set; }
 
+        /// <summary>Primera cisterna entregada por el Alto Mando con el gasóleo propio (o ya había una, 0.0.40).</summary>
+        public bool TankerIssued { get; internal set; }
+
         /// <summary>Plazas vigentes del parque.</summary>
         public int Capacity { get; internal set; } = (int)BaseCapacity;
 
@@ -672,6 +675,7 @@ namespace Retaguardia.Logistics.Fleet
             var root = new JsonObject();
             root.Set("minute", Minute);
             root.Set("issued", Issued);
+            root.Set("tankerIssued", TankerIssued);
             root.Set("capacity", Capacity);
             root.Set("bays", Bays);
             root.Set("pump", PumpRate);
@@ -738,6 +742,7 @@ namespace Retaguardia.Logistics.Fleet
         {
             Minute = Math.Max(0, state.GetLong("minute", 0));
             Issued = state.GetBool("issued", false);
+            TankerIssued = state.GetBool("tankerIssued", false);
             Capacity = Math.Max(1, Math.Min(MaxCapacity, state.GetInt("capacity", (int)BaseCapacity)));
             Bays = Math.Max(1, Math.Min(MaxBays, state.GetInt("bays", (int)BaseBays)));
             PumpRate = Math.Max(0, Finite(state.GetDouble("pump", BasePumpRate), BasePumpRate));
@@ -844,7 +849,7 @@ namespace Retaguardia.Logistics.Fleet
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Minute).Add(Issued).Add(Capacity).Add(Bays).Add(PumpRate).Add(OwnFuel).Add(DryAlerted)
+            hasher.Add(Minute).Add(Issued).Add(TankerIssued).Add(Capacity).Add(Bays).Add(PumpRate).Add(OwnFuel).Add(DryAlerted)
                 .Add(NextSerial).Add(NextTicket).Add(TotalAcquired).Add(TotalDecommissioned).Add(FuelDrawn).Add(FuelSupplied)
                 .Add(PeriodFuel).Add(PeriodAcquired).Add(_numbers.Length).Add(_units.Count).Add(_queue.Count).Add(AmmoLoaded).Add(AmmoAlerted);
             for (int i = 0; i < _numbers.Length; i++) hasher.Add(_numbers[i]);

@@ -19,6 +19,7 @@ namespace Retaguardia.Logistics.Outposts
             Item = item;
             PerDay = perDay;
             Discrete = discrete;
+            Charged = discrete;
         }
 
         public ItemId Item { get; }
@@ -43,6 +44,16 @@ namespace Retaguardia.Logistics.Outposts
 
         /// <summary>Aviso de existencias agotadas emitido.</summary>
         public bool Dry { get; internal set; }
+
+        /// <summary>Combustible (línea continua): corre a cargo de Base Central solo con gasóleo propio autorizado.</summary>
+        public bool Fuel => !Discrete;
+
+        /// <summary>
+        /// La línea corre a cargo de Base Central (0.0.40). Las cajas y los repuestos siempre; el
+        /// combustible solo con la refinería de gasóleo (y la cisterna) autorizada: hasta entonces lo
+        /// repone el Alto Mando con sus propios medios y el puesto no lo consume de su depósito.
+        /// </summary>
+        public bool Charged { get; internal set; }
     }
 
     /// <summary>Puesto avanzado con su depósito y su sostenimiento.</summary>
@@ -73,6 +84,7 @@ namespace Retaguardia.Logistics.Outposts
         /// <summary>Días de existencias del artículo al consumo actual (infinito sin consumo).</summary>
         public double DaysOf(OutpostUpkeepLine line, double factor)
         {
+            if (!line.Charged) return double.PositiveInfinity;
             double rate = line.PerDay * Math.Max(0, factor);
             return rate > 1e-12 ? Stock.Get(line.Item) / rate : double.PositiveInfinity;
         }
@@ -175,6 +187,27 @@ namespace Retaguardia.Logistics.Outposts
         /// <summary>El Alto Mando ya entregó la dotación inicial.</summary>
         public bool Initialized { get; internal set; }
 
+        /// <summary>El combustible de los puestos corre a cargo de Base Central (gasóleo propio autorizado, 0.0.40).</summary>
+        public bool FuelCharged { get; private set; }
+
+        /// <summary>Pasa el combustible de los puestos a cargo de Base Central o lo devuelve al Alto Mando.</summary>
+        internal void SetFuelCharged(bool charged)
+        {
+            FuelCharged = charged;
+            for (int i = 0; i < _outposts.Count; i++)
+            {
+                foreach (OutpostUpkeepLine line in _outposts[i].Lines)
+                {
+                    if (!line.Fuel) continue;
+                    line.Charged = charged;
+                    if (charged) continue;
+                    line.Low = line.Dry = false;
+                }
+            }
+
+            Revision++;
+        }
+
         /// <summary>Minutos de sostenimiento corridos.</summary>
         public long Minute { get; internal set; }
 
@@ -234,6 +267,7 @@ namespace Retaguardia.Logistics.Outposts
         {
             var root = new JsonObject();
             root.Set("initialized", Initialized);
+            root.Set("fuelCharged", FuelCharged);
             root.Set("minute", Minute);
             root.Set("boxes", TotalBoxes);
             root.Set("liters", TotalLiters);
@@ -265,6 +299,7 @@ namespace Retaguardia.Logistics.Outposts
         public void RestoreState(JsonObject state, RestoreContext context)
         {
             Initialized = state.GetBool("initialized", false);
+            SetFuelCharged(state.GetBool("fuelCharged", false));
             Minute = Math.Max(0, state.GetLong("minute", 0));
             TotalBoxes = Math.Max(0, Finite(state.GetDouble("boxes", 0)));
             TotalLiters = Math.Max(0, Finite(state.GetDouble("liters", 0)));
@@ -301,7 +336,7 @@ namespace Retaguardia.Logistics.Outposts
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Initialized).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(_outposts.Count);
+            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(_outposts.Count);
             for (int i = 0; i < _outposts.Count; i++)
             {
                 Outpost o = _outposts[i];

@@ -191,6 +191,14 @@ Reglas:
   consultados por `ConvoySystem` y `SalvageSystem`). Los supuestos de cobertura con o sin un
   repetidor se calculan sin tocar el estado; todo el azar (caídas de repetidores) va por
   `log.radio`.
+- Cadena de suministro y Jefatura (0.0.40): `SupplyChainSystem` (orden 24) solo lee contadores y
+  existencias de los demás sistemas (fabricado, paletizado, entregado, consumido y no servido) y
+  calcula caudales, coberturas, eslabón débil y estado logístico; no mueve material. La
+  `LogisticsStaffSystem` (orden 25) actúa como el mando: ejecuta los mismos comandos públicos
+  (`CreateRouteOrderCommand`, `ConfigureRouteOrderCommand`, políticas de escolta, puente aéreo,
+  salvamento y taller, altas de vehículos) solo en lo delegado, sobre sus propias órdenes, y anota
+  cada decisión; las bajas del mando quedan vetadas. El combustible de los puestos corre a cargo
+  del Alto Mando hasta el gasóleo propio (`OutpostState.FuelCharged`).
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -327,6 +335,8 @@ Reglas:
   `TransitRadioModel` (0.0.39: unidades en ruta con contacto y lo último que se sabe de ellas,
   tráfico de la red, cobertura y huecos, cadencia y repetidores con la cobertura que aportan;
   capa RADIO del plano con anillos de alcance y niebla de guerra),
+  `SupplyChainModel` (0.0.40: estado logístico, artículos con caudales y cobertura por eslabón,
+  partes logísticos y Jefatura con delegaciones, vetos y diario),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

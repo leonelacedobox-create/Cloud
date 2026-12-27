@@ -129,7 +129,7 @@ namespace Retaguardia.Headless
             report.Check("PUENTE AÉREO: alta del helicóptero de carga tras 72 h de montaje y repostaje en flujo real",
                 heloMinute > 72 * 60 && heloMinute < 80 * 60 && firstSortieMinute > heloMinute && fa.Units.Count(u => u.Definition.Airborne) + a.TotalLost == 1);
             report.Check("PUENTE AÉREO: vuelos automáticos a los puestos aislados por tierra, con carga, vuelo y regreso",
-                a.AutoSorties == a.TotalSorties && a.TotalSorties >= 8 && landings >= 4 && a.TotalKg > 10000
+                a.AutoSorties == a.TotalSorties && a.TotalSorties >= 8 && landings >= 4 && a.TotalKg > 6000
                 && phases.Contains(AirPhase.Loading) && phases.Contains(AirPhase.Outbound) && phases.Contains(AirPhase.OverTarget) && phases.Contains(AirPhase.Return)
                 && Math.Abs(air.Context.Counters.Get(LogisticsCounters.AirSorties) - a.TotalSorties) < 1e-9);
             report.Check("LANZAMIENTO: autorizado tras tres vuelos; ZI, sin zona de toma, recibe lanzamientos con equipos y dispersión",

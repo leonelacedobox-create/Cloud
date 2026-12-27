@@ -170,6 +170,7 @@ namespace Retaguardia.Logistics.Repair
                     continue;
                 }
 
+                if (!job.Cost.IsEmpty && !_economy.Base.CanAfford(job.Cost) && job.Repair && job.Service) Defer(job, unit);
                 if (!job.Cost.IsEmpty && !_economy.Base.TrySpend(job.Cost))
                 {
                     string missing = RepairOps.Missing(_economy, job.Cost);
@@ -196,6 +197,24 @@ namespace Retaguardia.Logistics.Repair
             }
         }
 
+        /// <summary>
+        /// Reparación con revisión sin material para las dos (0.0.40): si alcanza para el chasis, la
+        /// revisión se aplaza y el foso hace solo la reparación; la unidad no queda parada en cola.
+        /// </summary>
+        private void Defer(RepairJob job, FleetUnit unit)
+        {
+            RepairPlan chassis = RepairOps.Plan(unit, true, false);
+            if (!chassis.Repair || !chassis.Cost.IsEmpty && !_economy.Base.CanAfford(chassis.Cost)) return;
+            string missing = RepairOps.Missing(_economy, job.Cost);
+            job.Service = false;
+            job.ServiceMinutes = 0;
+            job.RepairMinutes = chassis.RepairMinutes;
+            job.Cost = chassis.Cost;
+            _state.DeferredServices++;
+            _state.Touch();
+            Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + ": REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN " + missing + "). EL FOSO HACE SOLO LA REPARACIÓN DE CHASIS");
+        }
+
         private void SetHold(RepairJob job, string hold)
         {
             if (job.Hold == hold) return;
@@ -215,9 +234,8 @@ namespace Retaguardia.Logistics.Repair
             {
                 FleetUnit u = _fleet.Units[i];
                 if (u.Status != FleetUnitStatus.InBase || u.Stationed) continue;
-                bool worn = _state.Policy != RepairPolicy.Off && (u.Condition < threshold - 1e-9 || u.Unserviceable);
                 bool overdue = _state.Services && u.ServiceOverdue;
-                if (worn || overdue) _candidates.Add(u);
+                if (Worn(u, threshold) || overdue) _candidates.Add(u);
             }
 
             if (_candidates.Count == 0) return;
@@ -228,6 +246,8 @@ namespace Retaguardia.Logistics.Repair
                 FleetUnit u = _candidates[i];
                 if (!u.Unserviceable && u.Ready && LastReady(u)) continue;
                 RepairPlan plan = RepairOps.Plan(u, true);
+                // Solo revisión y sin material para ella: no se retira del servicio una unidad en condiciones para tenerla en cola.
+                if (!plan.Repair && plan.Service && !Worn(u, threshold) && !plan.Cost.IsEmpty && !_economy.Base.CanAfford(plan.Cost)) continue;
                 if (RepairOps.Check(_state, u, plan) != RepairResult.Done) continue;
                 string reason;
                 if (u.Unserviceable) reason = "AUTOMÁTICO: FUERA DE SERVICIO, CHASIS " + FleetSystem.Percent(u.Condition);
@@ -236,6 +256,8 @@ namespace Retaguardia.Logistics.Repair
                 RepairOps.Enter(Context, _state, _fleet, _economy, u, plan, true, reason);
             }
         }
+
+        private bool Worn(FleetUnit u, double threshold) => _state.Policy != RepairPolicy.Off && (u.Condition < threshold - 1e-9 || u.Unserviceable);
 
         /// <summary>Única unidad lista de su tipo en el parque de Base Central.</summary>
         private bool LastReady(FleetUnit unit)

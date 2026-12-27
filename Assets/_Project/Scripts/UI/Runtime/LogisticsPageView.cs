@@ -34,6 +34,7 @@ namespace Retaguardia.UI
         private readonly RoadWorksView _works;
         private readonly SalvageView _salvage;
         private readonly TransitRadioView _transit;
+        private readonly SupplyChainView _chain;
         private readonly Label _summary;
         private readonly ScrollView _scroll;
         private readonly List<FacilityBlock> _blocks = new List<FacilityBlock>();
@@ -56,7 +57,8 @@ namespace Retaguardia.UI
             RepairView repair,
             RoadWorksView works,
             SalvageView salvage,
-            TransitRadioView transit)
+            TransitRadioView transit,
+            SupplyChainView chain)
         {
             _model = model;
             _hints = hints;
@@ -75,11 +77,13 @@ namespace Retaguardia.UI
             _works = works;
             _salvage = salvage;
             _transit = transit;
+            _chain = chain;
             Root = Ui.Box("logistics");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
             _scroll = Ui.Scroll("list");
             Root.Add(_scroll);
+            _scroll.Add(_chain.Root);
             _scroll.Add(_dock.Root);
             _scroll.Add(_routes.Root);
             _scroll.Add(_works.Root);
@@ -97,6 +101,7 @@ namespace Retaguardia.UI
 
         public void Refresh()
         {
+            _chain.Refresh();
             _dock.Refresh();
             _routes.Refresh();
             _fleet.Refresh();
@@ -118,6 +123,7 @@ namespace Retaguardia.UI
         {
             _structure = _model.StructureRevision;
             _scroll.Clear();
+            _scroll.Add(_chain.Root);
             _scroll.Add(_dock.Root);
             _scroll.Add(_routes.Root);
             _scroll.Add(_works.Root);

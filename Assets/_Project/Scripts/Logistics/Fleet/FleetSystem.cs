@@ -75,6 +75,7 @@ namespace Retaguardia.Logistics.Fleet
             if (!IsUnlocked(Context)) return;
             Conditions();
             if (!_state.Issued) Issue();
+            if (_state.OwnFuel && !_state.TankerIssued) IssueTanker();
             _state.Minute++;
             Assembly();
             Refuel();
@@ -123,6 +124,45 @@ namespace Retaguardia.Logistics.Fleet
 
             sb.Append(". DEPÓSITOS LLENOS. PLAZAS OCUPADAS ").Append(_state.Occupied).Append('/').Append(_state.Capacity);
             Report(LogChannel.Logistics, Precedence.Routine, sb.ToString());
+        }
+
+        /// <summary>
+        /// Con el gasóleo propio el combustible de los puestos pasa a cargo de Base Central (0.0.40): si
+        /// el parque no tiene cisterna, el Alto Mando entrega la primera (una sola vez, con plaza libre).
+        /// </summary>
+        private void IssueTanker()
+        {
+            VehicleDefinition tanker = null;
+            for (int i = 0; i < _state.Catalog.Vehicles.Count; i++)
+            {
+                VehicleDefinition def = _state.Catalog.Vehicles[i];
+                if (def.Cargo != CargoRestriction.LiquidOnly || def.Airborne || !Authorized(Context, def)) continue;
+                tanker = def;
+                break;
+            }
+
+            if (tanker == null) return;
+            for (int i = 0; i < _state.Units.Count; i++)
+            {
+                VehicleDefinition d = _state.Units[i].Definition;
+                if (d.Cargo != CargoRestriction.LiquidOnly || d.Airborne) continue;
+                _state.TankerIssued = true;
+                return;
+            }
+
+            for (int i = 0; i < _state.Queue.Count; i++)
+            {
+                if (_state.Queue[i].Definition != tanker) continue;
+                _state.TankerIssued = true;
+                return;
+            }
+
+            if (_state.Occupied >= _state.Capacity) return;
+            _state.TankerIssued = true;
+            FleetUnit unit = _state.Commission(tanker, tanker.TankLiters, false);
+            _state.Touch();
+            Report(LogChannel.Logistics, Precedence.Priority, "EL ALTO MANDO ENTREGA LA PRIMERA " + tanker.Name + " (" + unit.Callsign + ") PARA EL COMBUSTIBLE DE LOS PUESTOS AVANZADOS, "
+                + "QUE PASA A CARGO DE BASE CENTRAL. DEPÓSITO LLENO. PLAZAS OCUPADAS " + _state.Occupied + "/" + _state.Capacity);
         }
 
         private void Assembly()

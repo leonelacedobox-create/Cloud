@@ -71,7 +71,7 @@ namespace Retaguardia.Presentation
         /// <summary>"SIN LÍMITE DE RIESGO · SOLO DE DÍA · CON ESCOLTA · 1 CONVOY EN MARCHA".</summary>
         public string ConditionsText { get; internal set; } = string.Empty;
 
-        /// <summary>"PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA 7 DÍAS" / "GASÓLEO HASTA LLENAR · RESERVA EN BC 1000 L".</summary>
+        /// <summary>"PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA 7 DÍAS" / "GASÓLEO HASTA LLENAR · RESERVA EN BC 200 L".</summary>
         public string LoadText { get; internal set; } = string.Empty;
 
         /// <summary>"EXISTENCIA CON LO QUE VA EN CAMINO: 34 % · MÍNIMO 40 %" o "PRÓXIMO SERVICIO EN 2 H 10 MIN".</summary>

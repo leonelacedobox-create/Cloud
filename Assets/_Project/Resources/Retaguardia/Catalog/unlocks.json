@@ -440,6 +440,23 @@
       "description": "Red de radio de tránsito: cada convoy y equipo de recuperación da parte de salida, paso por nodo, posición, retraso y llegada. Fuera de cobertura sus partes quedan diferidos y el plano muestra la última posición conocida. Los operadores avisan de la amenaza a las unidades en contacto; los repetidores de campaña cierran los huecos de cobertura."
     },
     {
+      "id": "unl.logstaff",
+      "name": "JEFATURA DE LOGÍSTICA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.orders"
+        },
+        {
+          "counter": "log.convoys.completed",
+          "atLeast": 25
+        }
+      ],
+      "order": 96,
+      "message": "EL CENTRO DE CONVOYES ACREDITA 25 SERVICIOS CUMPLIDOS. CONSTITUIDA LA JEFATURA DE LOGÍSTICA: EL MANDO PUEDE DELEGAR EL SOSTENIMIENTO DE LOS PUESTOS, LA PROTECCIÓN DE LA RED Y LOS MEDIOS DE TRANSPORTE",
+      "description": "Jefatura de Logística: con las competencias delegadas da servicio permanente a cada puesto, ajusta sus órdenes cuando un puesto se queda corto, fija las políticas de escolta, puente aéreo, salvamento y taller y pide vehículos cuando faltan. Nunca reactiva lo que el mando suspendió ni repone lo que dio de baja."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

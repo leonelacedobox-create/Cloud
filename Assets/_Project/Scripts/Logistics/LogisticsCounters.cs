@@ -212,5 +212,29 @@ namespace Retaguardia.Logistics
 
         /// <summary>Caídas de repetidores (0.0.39).</summary>
         public const string RadioOutages = "log.radio.outages";
+
+        /// <summary>Partes logísticos emitidos (diarios e inmediatos, 0.0.40).</summary>
+        public const string ChainReports = "log.chain.reports";
+
+        /// <summary>Cambios del estado logístico.</summary>
+        public const string ChainAlerts = "log.chain.alerts";
+
+        /// <summary>Minutos de cadena en ROJO.</summary>
+        public const string ChainRedMinutes = "log.chain.red";
+
+        /// <summary>Minutos de cadena en ÁMBAR.</summary>
+        public const string ChainAmberMinutes = "log.chain.amber";
+
+        /// <summary>Órdenes permanentes dadas de alta por la Jefatura de Logística.</summary>
+        public const string StaffOrders = "log.staff.orders";
+
+        /// <summary>Ajustes de órdenes permanentes de la Jefatura.</summary>
+        public const string StaffAdjustments = "log.staff.adjust";
+
+        /// <summary>Cambios de política (escolta, puente aéreo, salvamento, taller) de la Jefatura.</summary>
+        public const string StaffPolicies = "log.staff.policies";
+
+        /// <summary>Altas de vehículos ordenadas por la Jefatura.</summary>
+        public const string StaffVehicles = "log.staff.vehicles";
     }
 }

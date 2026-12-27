@@ -162,6 +162,9 @@ namespace Retaguardia.Logistics.Repair
 
         public int TotalServices { get; internal set; }
 
+        /// <summary>Revisiones aplazadas por falta de material (el foso hizo solo el chasis, 0.0.40).</summary>
+        public int DeferredServices { get; internal set; }
+
         public int AutoJobs { get; internal set; }
 
         public int TotalWithdrawn { get; internal set; }
@@ -307,6 +310,7 @@ namespace Retaguardia.Logistics.Repair
             root.Set("jobs", TotalJobs);
             root.Set("repairs", TotalRepairs);
             root.Set("serviced", TotalServices);
+            root.Set("deferred", DeferredServices);
             root.Set("auto", AutoJobs);
             root.Set("withdrawn", TotalWithdrawn);
             root.Set("restored", TotalRestored);
@@ -365,6 +369,7 @@ namespace Retaguardia.Logistics.Repair
             TotalJobs = Math.Max(0, state.GetInt("jobs", 0));
             TotalRepairs = Math.Max(0, state.GetInt("repairs", 0));
             TotalServices = Math.Max(0, state.GetInt("serviced", 0));
+            DeferredServices = Math.Max(0, state.GetInt("deferred", 0));
             AutoJobs = Math.Max(0, state.GetInt("auto", 0));
             TotalWithdrawn = Math.Max(0, state.GetInt("withdrawn", 0));
             TotalRestored = Positive(state.GetDouble("restored", 0));
@@ -465,7 +470,7 @@ namespace Retaguardia.Logistics.Repair
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Minute).Add(NextTicket).Add(Bays).Add(Speed).Add((int)Policy).Add(Services).Add(TotalJobs).Add(TotalRepairs).Add(TotalServices)
+            hasher.Add(Minute).Add(NextTicket).Add(Bays).Add(Speed).Add((int)Policy).Add(Services).Add(TotalJobs).Add(TotalRepairs).Add(TotalServices).Add(DeferredServices)
                 .Add(AutoJobs).Add(TotalWithdrawn).Add(TotalRestored).Add(TotalMinutes).Add(PeriodRepairs).Add(PeriodServices).Add(PeriodRestored);
             for (int i = 0; i < _spent.Length; i++) hasher.Add(_spent[i]);
             hasher.Add(_jobs.Count);

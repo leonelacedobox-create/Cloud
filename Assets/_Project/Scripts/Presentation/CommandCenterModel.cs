@@ -81,6 +81,9 @@ namespace Retaguardia.Presentation
         /// <summary>Panel RED DE TRÁNSITO (0.0.39).</summary>
         public TransitRadioModel TransitRadio { get; } = new TransitRadioModel();
 
+        /// <summary>Panel CADENA DE SUMINISTRO y Jefatura de Logística (0.0.40).</summary>
+        public SupplyChainModel Chain { get; } = new SupplyChainModel();
+
         /// <summary>Plano de operaciones de la pestaña MAPA (0.0.36).</summary>
         public LogisticsMapModel Map { get; } = new LogisticsMapModel();
 
@@ -133,6 +136,7 @@ namespace Retaguardia.Presentation
                     Planner.Refresh(game);
                     break;
                 case CommandTab.Logistics:
+                    Chain.Refresh(game);
                     Dock.Refresh(game);
                     Routes.Refresh(game);
                     Fleet.Refresh(game);
