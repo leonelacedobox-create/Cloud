@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
@@ -64,6 +65,12 @@ namespace Retaguardia.Presentation
 
         public int Disabled { get; internal set; }
 
+        /// <summary>"GUARNICIÓN 4/4 ESCUADRAS · 26 DE 26 HOMBRES EN POSICIÓN · 1 PLAZA SIN CUBRIR" (0.0.42).</summary>
+        public string GarrisonText { get; internal set; } = string.Empty;
+
+        /// <summary>Plazas sin cubrir o algún acceso sin guarnecer.</summary>
+        public bool Undermanned { get; internal set; }
+
         public bool Selected { get; internal set; }
     }
 
@@ -72,14 +79,23 @@ namespace Retaguardia.Presentation
     {
         public string Id { get; internal set; } = string.Empty;
 
+        /// <summary>"TABLERO DEL PUENTE".</summary>
+        public string Name { get; internal set; } = string.Empty;
+
         /// <summary>"TABLERO DEL PUENTE · PUENTE · FLANCO IZQUIERDO".</summary>
         public string Title { get; internal set; } = string.Empty;
 
         /// <summary>"ANCHO 40 M · EXPOSICIÓN 50 % · CUBIERTA 20 %".</summary>
         public string SpecText { get; internal set; } = string.Empty;
 
-        /// <summary>"FUEGO 62 % · OBSTÁCULO 40 % · VIGILANCIA 56 % DÍA / 25 % NOCHE".</summary>
+        /// <summary>"FUEGO 62 % (ESCUADRAS 80 %, PROTECCIÓN 55 %) · CONTRA MASAS 50 % · OBSTÁCULO 40 % · VIGILANCIA 56 % DÍA / 25 % NOCHE".</summary>
         public string ValuesText { get; internal set; } = string.Empty;
+
+        /// <summary>"GUARNECIDO POR AMP-1/PN, AMT-2/PN · 6 HOMBRES" / "SIN GUARNECER" (0.0.42).</summary>
+        public string GarrisonText { get; internal set; } = string.Empty;
+
+        /// <summary>Sin escuadra en posición en el acceso.</summary>
+        public bool Unmanned { get; internal set; }
 
         public double Strength { get; internal set; }
 
@@ -141,10 +157,11 @@ namespace Retaguardia.Presentation
 
     /// <summary>
     /// Pestaña FRENTE (0.0.41): estructura del perímetro. Tarjetas de los seis sectores con solidez,
-    /// integridad, flancos, postura, abastecimiento, contactos y obras; detalle del sector
-    /// seleccionado con sus accesos (fuego protegido, obstáculos, vigilancia de día y de noche) y sus
-    /// posiciones (integridad, obras, CONSTRUIR / REPARAR / ANULAR); parte de situación y contactos
-    /// recientes.
+    /// integridad, flancos, postura, abastecimiento, contactos, obras y guarnición; detalle del sector
+    /// seleccionado con sus accesos (fuego de las escuadras y protección de las posiciones, obstáculos,
+    /// vigilancia de día y de noche, quién los guarnece) y sus posiciones (integridad, obras,
+    /// CONSTRUIR / REPARAR / ANULAR); guarnición del sector (0.0.42, <see cref="GarrisonPanel"/>);
+    /// parte de situación y contactos recientes con sus bajas.
     /// </summary>
     public sealed class PerimeterModel
     {
@@ -183,6 +200,9 @@ namespace Retaguardia.Presentation
         public IReadOnlyList<string> Contacts => _contacts;
 
         public IReadOnlyList<bool> ContactClose => _contactClose;
+
+        /// <summary>Guarnición del sector seleccionado (0.0.42).</summary>
+        public GarrisonPanel Garrison { get; } = new GarrisonPanel();
 
         public int StructureRevision { get; private set; }
 
@@ -251,8 +271,9 @@ namespace Retaguardia.Presentation
 
             BindDetail(game, state, economy, selected);
             BindContacts(state);
+            Garrison.Refresh(game, selected);
 
-            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count;
+            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -327,6 +348,12 @@ namespace Retaguardia.Presentation
             int disabled = 0;
             for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
             row.Disabled = disabled;
+            int vacancies = GarrisonState.Vacancies(s), unmanned = 0;
+            for (int k = 0; k < s.Approaches.Count; k++) if (s.Approaches[k].Manned == 0) unmanned++;
+            row.GarrisonText = "GUARNICIÓN " + s.Squads.Count + "/" + d.GarrisonSlots + " ESCUADRAS · " + s.Manned + " DE " + s.Establishment + " HOMBRES EN POSICIÓN"
+                + (vacancies > 0 ? " · " + vacancies + (vacancies == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR") : string.Empty)
+                + (unmanned > 0 ? " · " + unmanned + (unmanned == 1 ? " ACCESO SIN GUARNECER" : " ACCESOS SIN GUARNECER") : string.Empty);
+            row.Undermanned = vacancies > 0 || unmanned > 0;
         }
 
         private void BindDetail(GameManager game, PerimeterState state, EconomyState economy, FrontSector s)
@@ -346,15 +373,30 @@ namespace Retaguardia.Presentation
                 PerimeterApproachRow row = _approaches[i];
                 ApproachDefinition d = a.Definition;
                 row.Id = d.Id;
+                row.Name = a.Name;
                 row.Title = a.Name + " · " + KindLabel(d.Kind) + (d.Flank < 0 ? " · FLANCO IZQUIERDO" : d.Flank > 0 ? " · FLANCO DERECHO" : string.Empty);
                 row.SpecText = "ANCHO " + Thousands(d.WidthM) + " M · EXPOSICIÓN " + PerimeterState.Percent(d.Exposure) + " · CUBIERTA PARA EL ENEMIGO " + PerimeterState.Percent(d.Cover);
-                row.ValuesText = "FUEGO " + PerimeterState.Percent(a.Defense) + " · OBSTÁCULO " + PerimeterState.Percent(a.Obstacle) + " · VIGILANCIA " + PerimeterState.Percent(a.Watch)
+                row.ValuesText = "FUEGO " + PerimeterState.Percent(a.Fire) + " (ESCUADRAS " + PerimeterState.Percent(a.SquadFire) + ", PROTECCIÓN " + PerimeterState.Percent(a.Defense)
+                    + ") · CONTRA MASAS " + PerimeterState.Percent(a.MassFire) + " · OBSTÁCULO " + PerimeterState.Percent(a.Obstacle) + " · VIGILANCIA " + PerimeterState.Percent(a.Watch)
                     + " DÍA / " + PerimeterState.Percent(a.NightWatch) + " NOCHE" + (a.Lighting > 0 ? " · ILUMINACIÓN " + PerimeterState.Percent(a.Lighting) : " · SIN ILUMINACIÓN");
+                row.Unmanned = a.Manned == 0;
+                var post = new StringBuilder();
+                for (int k = 0; k < a.Squads.Count; k++)
+                {
+                    post.Append(k == 0 ? "GUARNECIDO POR " : ", ").Append(a.Squads[k].Callsign);
+                    if (a.Squads[k].Status != SquadStatus.Posted) post.Append(" (EN MARCHA)");
+                }
+
+                if (post.Length == 0) post.Append("SIN GUARNECER");
+                post.Append(" · ").Append(a.Manned).Append(a.Manned == 1 ? " HOMBRE EN POSICIÓN" : " HOMBRES EN POSICIÓN");
+                if (s.IndirectFire > 0) post.Append(" · APOYO DE MORTERO ").Append(PerimeterState.Percent(s.IndirectFire));
+                row.GarrisonText = post.ToString();
                 row.Strength = a.Strength;
                 row.Weakest = a == s.Weakest;
                 row.FlankExposed = a.FlankExposed;
-                row.Breached = a.Strength <= 1e-9;
-                row.StrengthText = "SOLIDEZ " + PerimeterState.Percent(a.Strength) + (row.Breached ? " · SIN POSICIONES EN SERVICIO" : string.Empty) + " · CONTACTOS " + a.Contacts
+                row.Breached = a.Fire < PerimeterSystem.Unmanned && a.Obstacle < PerimeterSystem.Unmanned;
+                row.StrengthText = "SOLIDEZ " + PerimeterState.Percent(a.Strength) + (row.Breached ? (row.Unmanned ? " · SIN DEFENSA: ACCESO SIN GUARNECER" : " · SIN DEFENSA: SIN POSICIONES EN SERVICIO") : string.Empty)
+                    + " · CONTACTOS " + a.Contacts
                     + (a.Contacts > 0 ? " (" + a.CloseContacts + " A CORTA DISTANCIA)" : string.Empty) + (a.FlankExposed ? " · FLANCO EXPUESTO: MÁS PRESIÓN" : string.Empty);
             }
 
@@ -426,8 +468,8 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < state.RecentContacts.Count && i < ContactLines; i++)
             {
                 PerimeterContact c = state.RecentContacts[i];
-                _contacts.Add("HACE " + Ago(state.Minute - c.Minute) + " · " + c.Sector + " · " + c.Approach + " · GRUPO DE " + c.Size + (c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA")
-                    + " · " + c.Damage);
+                _contacts.Add("HACE " + Ago(state.Minute - c.Minute) + " · " + c.Sector + " · " + c.Approach + (c.Size >= PerimeterSystem.MassSize ? " · MASA DE " : " · GRUPO DE ") + c.Size
+                    + (c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA") + " · " + c.Damage + (c.Losses.Length > 0 ? " · BAJAS: " + c.Losses : string.Empty));
                 _contactClose.Add(c.Close);
             }
         }

@@ -63,6 +63,7 @@ namespace Retaguardia.Headless
                 (nameof(TransitRadio), TransitRadio),
                 (nameof(Phase3Campaign), Phase3Campaign),
                 (nameof(Perimeter), Perimeter),
+                (nameof(Garrison), Garrison),
             };
             foreach (var s in scenarios)
             {

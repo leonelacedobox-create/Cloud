@@ -130,6 +130,24 @@
           "built": true
         }
       ],
+      "garrison": [
+        {
+          "squad": "sqd.hmg",
+          "approach": "app.pn.span"
+        },
+        {
+          "squad": "sqd.mg",
+          "approach": "app.pn.span"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.pn.west"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.pn.east"
+        }
+      ],
       "order": 10,
       "description": "Un solo tablero de 24 m concentra la mitad de la presión. Las riberas, con juncal y cañaveral, ocultan el avance."
     },
@@ -258,6 +276,24 @@
           "integrity": 600,
           "rating": 0.45,
           "built": true
+        }
+      ],
+      "garrison": [
+        {
+          "squad": "sqd.mg",
+          "approach": "app.df.cut"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.df.yard"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.df.road"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.df.cut"
         }
       ],
       "order": 20,
@@ -423,6 +459,20 @@
           "buildHours": 6
         }
       ],
+      "garrison": [
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.hc.avenue"
+        },
+        {
+          "squad": "sqd.mg",
+          "approach": "app.hc.blocks"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.hc.sewer"
+        }
+      ],
       "order": 30,
       "description": "Las manzanas pegadas al recinto permiten llegar a cubierto hasta los muros. El parque del pabellón este está sin fortificar."
     },
@@ -552,6 +602,28 @@
           "buildHours": 40
         }
       ],
+      "garrison": [
+        {
+          "squad": "sqd.mg",
+          "approach": "app.zi.gate"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.zi.sheds"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.zi.canal"
+        },
+        {
+          "squad": "sqd.at",
+          "approach": "app.zi.gate"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.zi.sheds"
+        }
+      ],
       "order": 40,
       "description": "Novecientos metros de frente entre naves. Dos secciones de zapadores destacadas por la extensión del polígono."
     },
@@ -679,6 +751,24 @@
             }
           ],
           "buildHours": 8
+        }
+      ],
+      "garrison": [
+        {
+          "squad": "sqd.hmg",
+          "approach": "app.ad.runway"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.ad.fence"
+        },
+        {
+          "squad": "sqd.mg",
+          "approach": "app.ad.fence"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.ad.hangars"
         }
       ],
       "order": 50,
@@ -816,6 +906,31 @@
           "integrity": 400,
           "rating": 0.35,
           "built": true
+        }
+      ],
+      "garrison": [
+        {
+          "squad": "sqd.hmg",
+          "approach": "app.ce.wall"
+        },
+        {
+          "squad": "sqd.mg",
+          "approach": "app.ce.wall"
+        },
+        {
+          "squad": "sqd.at",
+          "approach": "app.ce.gate"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.ce.north"
+        },
+        {
+          "squad": "sqd.rifle",
+          "approach": "app.ce.south"
+        },
+        {
+          "squad": "sqd.mortar"
         }
       ],
       "order": 60,

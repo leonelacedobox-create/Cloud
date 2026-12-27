@@ -341,6 +341,12 @@ namespace Retaguardia.UI
                     ToggleAuto = row => { PerimeterModel.ToggleAuto(Game, row); _nextSlow = 0f; },
                     Order = row => { PerimeterModel.Order(Game, row); _nextSlow = 0f; },
                     Cancel = row => { PerimeterModel.Cancel(Game, row); _nextSlow = 0f; },
+                    FormSquad = row => { GarrisonPanel.Form(Game, _model.Front.Garrison, row); _nextSlow = 0f; },
+                    Redeploy = (row, approach) => { GarrisonPanel.Redeploy(Game, row, approach); _nextSlow = 0f; },
+                    Withdraw = row => { GarrisonPanel.Withdraw(Game, row); _nextSlow = 0f; },
+                    Replace = () => { GarrisonPanel.Replace(Game, _model.Front.Garrison); _nextSlow = 0f; },
+                    ToggleAutoReplace = () => { GarrisonPanel.ToggleAuto(Game, _model.Front.Garrison); _nextSlow = 0f; },
+                    TogglePriority = () => { GarrisonPanel.TogglePriority(Game, _model.Front.Garrison); _nextSlow = 0f; },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

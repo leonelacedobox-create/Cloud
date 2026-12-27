@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Combat;
+using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -95,7 +96,7 @@ namespace Retaguardia.Tests
         {
             Assert.AreEqual(6, _catalog.Perimeters.Count);
             Assert.AreEqual(44, _catalog.FieldPositions);
-            StringAssert.EndsWith("44 POSICIONES DEL PERÍMETRO", _catalog.Summary());
+            StringAssert.EndsWith("44 POSICIONES DEL PERÍMETRO, 5 ESCUADRAS TIPO", _catalog.Summary());
             foreach (SectorDefinition sector in _catalog.Sectors)
             {
                 PerimeterDefinition p = _catalog.PerimeterOf(sector);
@@ -117,7 +118,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(FieldPositionRole.Watch, FieldPositionDefinition.RoleOf(FieldPositionKind.Searchlight));
             Assert.AreEqual(FieldPositionRole.Fire, FieldPositionDefinition.RoleOf(FieldPositionKind.Bunker));
             Assert.IsTrue(_catalog.Unlocks.Contains(PerimeterState.Unlock));
-            Assert.AreEqual(3, _catalog.Upgrades.Count(u => u.RequiredUnlock == PerimeterState.Unlock));
+            Assert.AreEqual(6, _catalog.Upgrades.Count(u => u.RequiredUnlock == PerimeterState.Unlock));
         }
 
         [Test]
@@ -193,7 +194,8 @@ namespace Retaguardia.Tests
             {
                 foreach (FrontApproach a in s.Approaches)
                 {
-                    Assert.AreEqual(0.6 * a.Defense + 0.4 * a.Obstacle, a.Strength, 1e-9);
+                    Assert.AreEqual(0.6 * a.Fire + 0.4 * a.Obstacle, a.Strength, 1e-9);
+                    Assert.AreEqual(a.SquadFire * (1 - PerimeterState.PositionShare + PerimeterState.PositionShare * a.Defense), a.Fire, 1e-9);
                     Assert.Less(a.NightWatch, a.Watch + 1e-12, "De noche se ve menos: " + a.Name);
                     Assert.AreEqual(PerimeterState.WatchAt(a, Core.Timing.DayPhase.Night), a.NightWatch, 1e-12);
                 }
@@ -321,8 +323,15 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, _perimeter.TotalBuilt);
             Assert.AreEqual(1, _game.Context.Counters.Get(CombatCounters.PositionsBuilt), 1e-9);
             FrontApproach park = trench.Approach;
-            Assert.Greater(park.Strength, 0.2);
-            Assert.AreNotSame(park, hc.Weakest);
+            Assert.Greater(park.Defense, 0.4, "La trinchera da protección y campo de tiro.");
+            Assert.AreEqual(0, park.Strength, 1e-12, "Sin escuadra en el acceso, la trinchera no tira.");
+
+            // Una escuadra de fusileros pasa del colector al parque y ocupa la trinchera.
+            Squad rifles = hc.Squads.First(q => q.Post != null && q.Post.Definition.Id == "app.hc.sewer");
+            Assert.AreEqual(GarrisonResult.Done, Run(new RedeploySquadCommand(rifles.Id, "app.hc.park")).Result);
+            Until(() => rifles.Status == SquadStatus.Posted, 30, "Fusileros en la trinchera del parque.");
+            Assert.Greater(park.Strength, 0.15);
+            Assert.AreEqual(rifles.Effective * (1 - PerimeterState.PositionShare + PerimeterState.PositionShare * park.Defense), park.Fire, 1e-9);
             StringAssert.Contains("POSICIÓN CONSTRUIDA: TRINCHERA DEL PARQUE", Latest("POSICIÓN CONSTRUIDA").Message);
             Assert.IsTrue(Latest("MATERIAL PARA TRINCHERA DEL PARQUE RECIBIDO").IsValid, "MATERIAL PARA TRINCHERA DEL PARQUE RECIBIDO");
         }

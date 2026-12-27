@@ -189,6 +189,9 @@ namespace Retaguardia.Data.Definitions
 
         public IReadOnlyList<FieldPositionDefinition> Positions { get; internal set; }
 
+        /// <summary>Guarnición inicial: escuadras y su puesto (0.0.42).</summary>
+        public IReadOnlyList<GarrisonPostDefinition> Garrison { get; internal set; } = new GarrisonPostDefinition[0];
+
         public int Order { get; internal set; }
 
         public string Description { get; internal set; }

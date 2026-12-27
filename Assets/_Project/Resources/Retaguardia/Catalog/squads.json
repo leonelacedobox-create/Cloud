@@ -1,0 +1,215 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "sqd.rifle",
+      "name": "ESCUADRA DE FUSILEROS",
+      "short": "FUS",
+      "kind": "Rifle",
+      "weapon": "FUSIL DE ASALTO 5.56 Y TIRADOR SELECTO",
+      "caliber": "cal.556",
+      "crew": [
+        {
+          "role": "Leader",
+          "name": "JEFE DE ESCUADRA",
+          "count": 1
+        },
+        {
+          "role": "Rifleman",
+          "name": "FUSILERO",
+          "count": 6
+        },
+        {
+          "role": "Marksman",
+          "name": "TIRADOR SELECTO",
+          "count": 1
+        }
+      ],
+      "firepower": 0.42,
+      "massFire": 0.18,
+      "formCost": [
+        {
+          "item": "res.parts",
+          "amount": 16
+        },
+        {
+          "item": "res.scrap",
+          "amount": 60
+        }
+      ],
+      "formHours": 8,
+      "order": 10,
+      "description": "Ocho hombres. Fuego de precisión sobre grupos dispersos; contra una masa compacta se ve desbordada."
+    },
+    {
+      "id": "sqd.mg",
+      "name": "EQUIPO DE AMETRALLADORA MEDIA",
+      "short": "AMT",
+      "kind": "MachineGun",
+      "weapon": "AMETRALLADORA MEDIA 7.62 SOBRE TRÍPODE",
+      "caliber": "cal.762",
+      "crew": [
+        {
+          "role": "Leader",
+          "name": "JEFE DE EQUIPO",
+          "count": 1
+        },
+        {
+          "role": "Gunner",
+          "name": "TIRADOR",
+          "count": 1
+        },
+        {
+          "role": "Loader",
+          "name": "CARGADOR",
+          "count": 1
+        },
+        {
+          "role": "Bearer",
+          "name": "PROVEEDOR",
+          "count": 1
+        }
+      ],
+      "firepower": 0.55,
+      "massFire": 0.45,
+      "crewPenalty": 0.4,
+      "formCost": [
+        {
+          "item": "res.parts",
+          "amount": 24
+        },
+        {
+          "item": "res.scrap",
+          "amount": 90
+        }
+      ],
+      "formHours": 10,
+      "order": 20,
+      "description": "Cuatro hombres. Fuego sostenido de cinta; sin cargador el tirador alimenta el arma a ráfagas cortas."
+    },
+    {
+      "id": "sqd.hmg",
+      "name": "PIEZA DE AMETRALLADORA PESADA",
+      "short": "AMP",
+      "kind": "HeavyMachineGun",
+      "weapon": "AMETRALLADORA PESADA 12.7 SOBRE AFUSTE",
+      "caliber": "cal.127",
+      "crew": [
+        {
+          "role": "Gunner",
+          "name": "TIRADOR",
+          "count": 1
+        },
+        {
+          "role": "Loader",
+          "name": "CARGADOR",
+          "count": 1
+        }
+      ],
+      "firepower": 0.6,
+      "massFire": 0.62,
+      "crewPenalty": 0.25,
+      "formCost": [
+        {
+          "item": "res.parts",
+          "amount": 40
+        },
+        {
+          "item": "res.scrap",
+          "amount": 160
+        }
+      ],
+      "formHours": 14,
+      "order": 30,
+      "description": "Dos hombres: tirador y cargador. Barre masas y atraviesa cobertura ligera. Sin cargador queda en tiro a tiro."
+    },
+    {
+      "id": "sqd.at",
+      "name": "EQUIPO ANTICARRO",
+      "short": "ACC",
+      "kind": "AntiTank",
+      "weapon": "LANZADOR SIN RETROCESO 84 MM",
+      "caliber": "cal.at",
+      "crew": [
+        {
+          "role": "Leader",
+          "name": "JEFE DE EQUIPO",
+          "count": 1
+        },
+        {
+          "role": "Gunner",
+          "name": "TIRADOR",
+          "count": 1
+        },
+        {
+          "role": "Loader",
+          "name": "CARGADOR",
+          "count": 1
+        }
+      ],
+      "firepower": 0.22,
+      "massFire": 0.68,
+      "crewPenalty": 0.35,
+      "formCost": [
+        {
+          "item": "res.parts",
+          "amount": 36
+        },
+        {
+          "item": "res.scrap",
+          "amount": 120
+        }
+      ],
+      "formHours": 12,
+      "order": 40,
+      "description": "Tres hombres. Granada rompedora contra concentraciones y masas compactas; escaso efecto sobre grupos dispersos."
+    },
+    {
+      "id": "sqd.mortar",
+      "name": "PIEZA DE MORTERO DE 81 MM",
+      "short": "MRT",
+      "kind": "Mortar",
+      "weapon": "MORTERO MEDIO 81 MM",
+      "caliber": "cal.mortar",
+      "indirect": true,
+      "crew": [
+        {
+          "role": "Leader",
+          "name": "JEFE DE PIEZA",
+          "count": 1
+        },
+        {
+          "role": "Gunner",
+          "name": "APUNTADOR",
+          "count": 1
+        },
+        {
+          "role": "Loader",
+          "name": "CARGADOR",
+          "count": 1
+        },
+        {
+          "role": "Bearer",
+          "name": "PROVEEDOR",
+          "count": 1
+        }
+      ],
+      "firepower": 0.24,
+      "massFire": 0.5,
+      "crewPenalty": 0.45,
+      "formCost": [
+        {
+          "item": "res.parts",
+          "amount": 30
+        },
+        {
+          "item": "res.scrap",
+          "amount": 140
+        }
+      ],
+      "formHours": 12,
+      "order": 50,
+      "description": "Cuatro hombres. Fuego indirecto desde el asentamiento del sector: apoya todos los accesos y castiga las concentraciones."
+    }
+  ]
+}

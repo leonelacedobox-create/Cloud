@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Presentation;
 using UnityEngine.UIElements;
@@ -18,6 +19,18 @@ namespace Retaguardia.UI
         public Action<PerimeterPositionRow> Order;
 
         public Action<PerimeterPositionRow> Cancel;
+
+        public Action<GarrisonFormRow> FormSquad;
+
+        public Action<GarrisonSquadRow, string> Redeploy;
+
+        public Action<GarrisonSquadRow> Withdraw;
+
+        public Action Replace;
+
+        public Action ToggleAutoReplace;
+
+        public Action TogglePriority;
     }
 
     /// <summary>
@@ -25,6 +38,8 @@ namespace Retaguardia.UI
     /// solidez e integridad; a la derecha, el detalle del sector seleccionado: flancos, amenaza,
     /// abastecimiento, contactos y obras; POSTURA de la guarnición y MANTENIMIENTO; accesos con
     /// fuego, obstáculo y vigilancia; posiciones con su integridad y CONSTRUIR / REPARAR / ANULAR;
+    /// guarnición del sector (0.0.42): reserva de reemplazos, COBERTURA AUTOMÁTICA, PRIORIDAD, CUBRIR
+    /// BAJAS, escuadras con su plantilla por plazas, CAMBIAR PUESTO y REPLEGAR, y FORMAR ESCUADRA;
     /// parte de situación, contactos recientes y totales.
     /// </summary>
     internal sealed class FrontPageView
@@ -57,6 +72,18 @@ namespace Retaguardia.UI
         private readonly VisualElement _contactHost;
         private readonly Label _noContacts;
         private readonly Label _summary;
+        private readonly Label _gReserve;
+        private readonly Label _gTotals;
+        private readonly Button _gAuto;
+        private readonly Button _gPriority;
+        private readonly Button _gReplace;
+        private readonly Label _gAutoText;
+        private readonly Label _gPriorityText;
+        private readonly Label _gSector;
+        private readonly VisualElement _squadHost;
+        private readonly VisualElement _formHost;
+        private readonly List<SquadBlock> _squads = new List<SquadBlock>();
+        private readonly List<FormBlock> _forms = new List<FormBlock>();
         private readonly List<SectorCard> _cards = new List<SectorCard>();
         private readonly List<ApproachBlock> _approaches = new List<ApproachBlock>();
         private readonly List<PositionBlock> _positions = new List<PositionBlock>();
@@ -149,6 +176,38 @@ namespace Retaguardia.UI
             _positionHost = Ui.Box("front__rows");
             sector.Add(_positionHost);
 
+            VisualElement garrison;
+            VisualElement garrisonPanel = Ui.Panel("GUARNICIÓN DEL SECTOR", out garrison, "front__panel");
+            right.Add(garrisonPanel);
+            _gReserve = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_gReserve, () => "EL ALTO MANDO ENVÍA LOS REEMPLAZOS A BASE CENTRAL A LAS 0600 HASTA EL TOPE DE LA RESERVA. LOS HERIDOS LEVES VUELVEN A SU ESCUADRA AL RECIBIR EL ALTA; SI SU PLAZA YA SE CUBRIÓ, PASAN A LA RESERVA. LOS GRAVES SON EVACUADOS A RETAGUARDIA.");
+            garrison.Add(_gReserve);
+            _gTotals = Ui.Text(string.Empty, "front__note");
+            garrison.Add(_gTotals);
+            VisualElement policy = Ui.Box("front__postures");
+            _gAuto = Ui.Command(string.Empty, () => _actions.ToggleAutoReplace?.Invoke(), "front__button", "front__button--wide");
+            hints.Attach(_gAuto, () => "CON LA COBERTURA AUTOMÁTICA, CADA " + GarrisonState.AllocateEvery + " MIN LA RESERVA CUBRE LAS PLAZAS VACANTES DE TODO EL PERÍMETRO: TIRADORES, CARGADORES Y JEFES PRIMERO. SUSPENDIDA, LA RESERVA QUEDA RETENIDA PARA FORMAR ESCUADRAS.");
+            policy.Add(_gAuto);
+            _gPriority = Ui.Command(string.Empty, () => _actions.TogglePriority?.Invoke(), "front__button", "front__button--wide");
+            hints.Attach(_gPriority, () => "EL SECTOR PRIORITARIO RECIBE PRIMERO LOS REEMPLAZOS DE CADA NIVEL DE CRITICIDAD.");
+            policy.Add(_gPriority);
+            _gReplace = Ui.Command("CUBRIR BAJAS", () => _actions.Replace?.Invoke(), "front__button");
+            hints.Attach(_gReplace, () => _model.Garrison.CanReplace ? "ENVÍA EN EL ACTO LA RESERVA A LAS PLAZAS VACANTES DE ESTE SECTOR." : _model.Garrison.ReplaceBlock + ".");
+            policy.Add(_gReplace);
+            garrison.Add(policy);
+            _gAutoText = Ui.Text(string.Empty, "front__note");
+            garrison.Add(_gAutoText);
+            _gPriorityText = Ui.Text(string.Empty, "front__note");
+            garrison.Add(_gPriorityText);
+            _gSector = Ui.Text(string.Empty, "front__solidity");
+            garrison.Add(_gSector);
+            garrison.Add(Ui.Text("ESCUADRAS", "front__heading"));
+            _squadHost = Ui.Box("front__rows");
+            garrison.Add(_squadHost);
+            garrison.Add(Ui.Text("FORMAR ESCUADRA", "front__heading"));
+            _formHost = Ui.Box("front__rows");
+            garrison.Add(_formHost);
+
             VisualElement report;
             VisualElement reportPanel = Ui.Panel("PARTE DE SITUACIÓN DEL PERÍMETRO", out report, "front__panel");
             right.Add(reportPanel);
@@ -206,6 +265,24 @@ namespace Retaguardia.UI
 
             for (int i = 0; i < _approaches.Count && i < _model.Approaches.Count; i++) _approaches[i].Bind(_model.Approaches[i]);
             for (int i = 0; i < _positions.Count && i < _model.Positions.Count; i++) _positions[i].Bind(_model.Positions[i]);
+            GarrisonPanel g = _model.Garrison;
+            if (g.Visible)
+            {
+                Ui.SetText(_gReserve, g.ReserveText);
+                Ui.SetText(_gTotals, g.TotalsText);
+                string auto = g.AutoReplace ? "SUSPENDER COBERTURA AUTOMÁTICA" : "REANUDAR COBERTURA AUTOMÁTICA";
+                if (_gAuto.text != auto) _gAuto.text = auto;
+                string priority = g.IsPriority ? "RETIRAR PRIORIDAD" : "PRIORIZAR REEMPLAZOS AQUÍ";
+                if (_gPriority.text != priority) _gPriority.text = priority;
+                _gReplace.SetEnabled(g.CanReplace);
+                Ui.SetText(_gAutoText, g.AutoText);
+                Ui.SetText(_gPriorityText, g.PriorityText);
+                Ui.SetText(_gSector, g.SectorText);
+                Ui.Toggle(_gSector, "front__line--critical", g.Vacancies > 0);
+                for (int i = 0; i < _squads.Count && i < g.Squads.Count; i++) _squads[i].Bind(g.Squads[i]);
+                for (int i = 0; i < _forms.Count && i < g.Forms.Count; i++) _forms[i].Bind(g.Forms[i]);
+            }
+
             Ui.SetText(_sitrep, _model.SitrepText);
             _noContacts.style.display = _model.Contacts.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
             for (int i = 0; i < _contactLines.Count && i < _model.Contacts.Count; i++)
@@ -249,6 +326,27 @@ namespace Retaguardia.UI
                 _positionHost.Add(block.Root);
             }
 
+            _squadHost.Clear();
+            _squads.Clear();
+            GarrisonPanel g = _model.Garrison;
+            for (int i = 0; i < g.Squads.Count; i++)
+            {
+                int index = i;
+                var block = new SquadBlock(() => index < _model.Garrison.Squads.Count ? _model.Garrison.Squads[index] : null, g.Squads[i].SlotNames.Count, _model.Approaches, _actions, _hints);
+                _squads.Add(block);
+                _squadHost.Add(block.Root);
+            }
+
+            _formHost.Clear();
+            _forms.Clear();
+            for (int i = 0; i < g.Forms.Count; i++)
+            {
+                int index = i;
+                var block = new FormBlock(() => index < _model.Garrison.Forms.Count ? _model.Garrison.Forms[index] : null, _actions, _hints);
+                _forms.Add(block);
+                _formHost.Add(block.Root);
+            }
+
             _contactHost.Clear();
             _contactLines.Clear();
             for (int i = 0; i < _model.Contacts.Count; i++)
@@ -265,6 +363,7 @@ namespace Retaguardia.UI
             private readonly Label _solidity;
             private readonly VisualElement _fill;
             private readonly Label _state;
+            private readonly Label _garrison;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
             {
@@ -275,10 +374,12 @@ namespace Retaguardia.UI
                 _fill = Ui.Box("front__fill");
                 bar.Add(_fill);
                 _state = Ui.Text(string.Empty, "front__card-line");
+                _garrison = Ui.Text(string.Empty, "front__card-line");
                 Root.Add(_title);
                 Root.Add(_solidity);
                 Root.Add(bar);
                 Root.Add(_state);
+                Root.Add(_garrison);
                 Root.RegisterCallback<ClickEvent>(e =>
                 {
                     PerimeterSectorRow row = current();
@@ -295,6 +396,8 @@ namespace Retaguardia.UI
                 Ui.SetWidthPercent(_fill, row.Solidity);
                 Ui.Toggle(_fill, "front__fill--weak", row.Weak);
                 Ui.SetText(_state, row.PostureText + (row.Disabled > 0 ? " · " + row.Disabled + (row.Disabled == 1 ? " INUTILIZADA" : " INUTILIZADAS") : string.Empty) + " · " + row.JobsText);
+                Ui.SetText(_garrison, row.GarrisonText);
+                Ui.Toggle(_garrison, "front__card-line--alert", row.Undermanned);
                 Ui.Toggle(Root, "front__card--selected", row.Selected);
                 Ui.Toggle(Root, "front__card--weak", row.Weak);
                 Ui.Toggle(Root, "front__card--flank", !row.Weak && row.FlankExposed);
@@ -306,6 +409,7 @@ namespace Retaguardia.UI
             private readonly Label _title;
             private readonly Label _spec;
             private readonly Label _values;
+            private readonly Label _garrison;
             private readonly Label _strength;
             private readonly VisualElement _fill;
 
@@ -315,6 +419,7 @@ namespace Retaguardia.UI
                 _title = Ui.Text(string.Empty, "front__name");
                 _spec = Ui.Text(string.Empty, "front__spec");
                 _values = Ui.Text(string.Empty, "front__spec");
+                _garrison = Ui.Text(string.Empty, "front__spec");
                 _strength = Ui.Text(string.Empty, "front__state");
                 VisualElement bar = Ui.Box("front__bar");
                 _fill = Ui.Box("front__fill");
@@ -322,6 +427,7 @@ namespace Retaguardia.UI
                 Root.Add(_title);
                 Root.Add(_spec);
                 Root.Add(_values);
+                Root.Add(_garrison);
                 Root.Add(_strength);
                 Root.Add(bar);
             }
@@ -333,10 +439,176 @@ namespace Retaguardia.UI
                 Ui.SetText(_title, row.Title + (row.Weakest ? " · ACCESO MÁS DÉBIL" : string.Empty));
                 Ui.SetText(_spec, row.SpecText);
                 Ui.SetText(_values, row.ValuesText);
+                Ui.SetText(_garrison, row.GarrisonText);
+                Ui.Toggle(_garrison, "front__line--critical", row.Unmanned);
                 Ui.SetText(_strength, row.StrengthText);
                 Ui.SetWidthPercent(_fill, row.Strength);
                 Ui.Toggle(Root, "front__row--weak", row.Weakest || row.FlankExposed);
                 Ui.Toggle(Root, "front__row--breach", row.Breached);
+            }
+        }
+
+        private sealed class SquadBlock
+        {
+            private readonly Label _title;
+            private readonly Label _weapon;
+            private readonly Label _post;
+            private readonly Label _status;
+            private readonly Label _strength;
+            private readonly VisualElement _fill;
+            private readonly Label _casualties;
+            private readonly Button _withdraw;
+            private readonly VisualElement _redeployRow;
+            private readonly List<Label> _chips = new List<Label>();
+            private readonly List<Button> _moves = new List<Button>();
+            private readonly List<string> _moveIds = new List<string>();
+
+            public SquadBlock(Func<GarrisonSquadRow> current, int slots, IReadOnlyList<PerimeterApproachRow> approaches, FrontActions actions, HintLine hints)
+            {
+                Root = Ui.Box("front__row");
+                VisualElement head = Ui.Box("front__head");
+                _title = Ui.Text(string.Empty, "front__name");
+                head.Add(_title);
+                _withdraw = Ui.Command("REPLEGAR", () =>
+                {
+                    GarrisonSquadRow row = current();
+                    if (row != null && row.CanWithdraw) actions.Withdraw?.Invoke(row);
+                }, "front__button");
+                hints.Attach(_withdraw, () => "REPLIEGA LA ESCUADRA A BASE CENTRAL Y LA DISUELVE: DEJA LIBRE SU PLAZA; AL LLEGAR, SUS HOMBRES PASAN A LA RESERVA Y SU ARMAMENTO VUELVE AL PARQUE.");
+                head.Add(_withdraw);
+                Root.Add(head);
+                _weapon = Ui.Text(string.Empty, "front__spec");
+                _post = Ui.Text(string.Empty, "front__spec");
+                _status = Ui.Text(string.Empty, "front__state");
+                _strength = Ui.Text(string.Empty, "front__state");
+                VisualElement bar = Ui.Box("front__bar");
+                _fill = Ui.Box("front__fill");
+                bar.Add(_fill);
+                VisualElement crew = Ui.Box("front__crew");
+                for (int i = 0; i < slots; i++)
+                {
+                    Label chip = Ui.Text(string.Empty, "front__chip");
+                    _chips.Add(chip);
+                    crew.Add(chip);
+                }
+
+                _casualties = Ui.Text(string.Empty, "front__note");
+                Root.Add(_weapon);
+                Root.Add(_post);
+                Root.Add(_status);
+                Root.Add(_strength);
+                Root.Add(bar);
+                Root.Add(crew);
+                Root.Add(_casualties);
+                _redeployRow = Ui.Box("front__redeploy");
+                for (int i = 0; i < approaches.Count; i++)
+                {
+                    string id = approaches[i].Id;
+                    string name = approaches[i].Name;
+                    Button b = Ui.Command(name, () =>
+                    {
+                        GarrisonSquadRow row = current();
+                        if (row != null && row.CanRedeploy && row.PostId != id) actions.Redeploy?.Invoke(row, id);
+                    }, "front__button", "front__move");
+                    hints.Attach(b, () => "CAMBIA EL PUESTO DE LA ESCUADRA A " + name + ". EN POSICIÓN TARDA " + GarrisonState.Minutes(GarrisonState.RedeployMinutes)
+                        + " EN OCUPARLO Y SU ACCESO ACTUAL PIERDE SU FUEGO DE INMEDIATO.");
+                    _moves.Add(b);
+                    _moveIds.Add(id);
+                    _redeployRow.Add(b);
+                }
+
+                Root.Add(_redeployRow);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(GarrisonSquadRow row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetText(_weapon, row.WeaponText);
+                Ui.SetText(_post, row.PostText);
+                Ui.SetText(_status, row.StatusText);
+                Ui.SetText(_strength, row.StrengthText);
+                Ui.SetWidthPercent(_fill, row.Manning);
+                Ui.Toggle(_fill, "front__fill--weak", row.Status == SquadStatus.Posted && row.Manning < 0.5);
+                for (int i = 0; i < _chips.Count && i < row.SlotNames.Count; i++)
+                {
+                    CrewSlotState st = row.SlotStates[i];
+                    Ui.SetText(_chips[i], row.SlotNames[i] + " · " + GarrisonPanel.SlotLabel(st));
+                    Ui.Toggle(_chips[i], "front__chip--inbound", st == CrewSlotState.Inbound);
+                    Ui.Toggle(_chips[i], "front__chip--wounded", st == CrewSlotState.Wounded);
+                    Ui.Toggle(_chips[i], "front__chip--vacant", st == CrewSlotState.Vacant);
+                }
+
+                Ui.SetText(_casualties, row.CasualtiesText);
+                _withdraw.SetEnabled(row.CanWithdraw);
+                _redeployRow.style.display = row.Indirect ? DisplayStyle.None : DisplayStyle.Flex;
+                for (int i = 0; i < _moves.Count; i++)
+                {
+                    bool here = _moveIds[i] == row.PostId;
+                    Ui.Toggle(_moves[i], "front__posture--on", here);
+                    _moves[i].SetEnabled(row.CanRedeploy && !here);
+                }
+
+                Ui.Toggle(Root, "front__row--weak", row.Alert);
+                Ui.Toggle(Root, "front__row--work", row.Status != SquadStatus.Posted);
+            }
+        }
+
+        private sealed class FormBlock
+        {
+            private readonly Label _title;
+            private readonly Label _spec;
+            private readonly Label _fire;
+            private readonly Label _cost;
+            private readonly Label _post;
+            private readonly Label _block;
+            private readonly Button _form;
+
+            public FormBlock(Func<GarrisonFormRow> current, FrontActions actions, HintLine hints)
+            {
+                Root = Ui.Box("front__row");
+                VisualElement head = Ui.Box("front__head");
+                _title = Ui.Text(string.Empty, "front__name");
+                head.Add(_title);
+                _form = Ui.Command("FORMAR", () =>
+                {
+                    GarrisonFormRow row = current();
+                    if (row != null && row.CanForm) actions.FormSquad?.Invoke(row);
+                }, "front__button");
+                hints.Attach(_form, () =>
+                {
+                    GarrisonFormRow row = current();
+                    if (row == null) return string.Empty;
+                    return row.CanForm ? "TOMA LOS HOMBRES DE LA RESERVA Y EL MATERIAL DE BASE CENTRAL. LA ESCUADRA SE INSTRUYE, MARCHA AL SECTOR Y OCUPA SU PUESTO. " + row.CostText + "." : row.Block + ".";
+                });
+                head.Add(_form);
+                Root.Add(head);
+                _spec = Ui.Text(string.Empty, "front__spec");
+                _fire = Ui.Text(string.Empty, "front__spec");
+                _cost = Ui.Text(string.Empty, "front__note");
+                _post = Ui.Text(string.Empty, "front__note");
+                _block = Ui.Text(string.Empty, "front__note");
+                Root.Add(_spec);
+                Root.Add(_fire);
+                Root.Add(_cost);
+                Root.Add(_post);
+                Root.Add(_block);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(GarrisonFormRow row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetText(_spec, row.SpecText);
+                Ui.SetText(_fire, row.FireText);
+                Ui.SetText(_cost, row.CostText);
+                Ui.SetText(_post, row.PostText);
+                Ui.SetText(_block, row.Block);
+                _block.style.display = row.CanForm ? DisplayStyle.None : DisplayStyle.Flex;
+                _form.SetEnabled(row.CanForm);
+                Ui.Toggle(Root, "front__row--unbuilt", !row.CanForm);
             }
         }
 

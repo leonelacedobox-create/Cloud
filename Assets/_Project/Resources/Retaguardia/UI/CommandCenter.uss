@@ -5641,3 +5641,49 @@
     color: var(--c-dim);
     margin-top: 4px;
 }
+
+/* 0.0.42: guarnición del sector */
+.front__card-line--alert {
+    color: var(--c-amber);
+}
+
+.front__crew {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin: 3px 0 2px 0;
+}
+
+.front__chip {
+    font-size: 9px;
+    padding: 1px 4px;
+    margin: 0 3px 3px 0;
+    border-width: 1px;
+    border-color: var(--c-line);
+    color: var(--c-green);
+}
+
+.front__chip--inbound {
+    color: var(--c-dim);
+    border-color: var(--c-line);
+}
+
+.front__chip--wounded {
+    color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.front__chip--vacant {
+    color: var(--c-red);
+    border-color: var(--c-red);
+}
+
+.front__redeploy {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.front__move {
+    min-width: 80px;
+    font-size: 9px;
+}

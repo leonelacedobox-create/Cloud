@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Garrison;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
@@ -24,7 +25,10 @@ namespace Retaguardia.Combat.Perimeter
         public const string SystemId = "cmb.perimeter";
 
         private PerimeterState _state;
+        private GarrisonState _garrison;
         private EconomyState _economy;
+        private readonly StringBuilder _losses = new StringBuilder(128);
+        private readonly StringBuilder _alerts = new StringBuilder(128);
 
         public override string Id => SystemId;
 
@@ -39,6 +43,7 @@ namespace Retaguardia.Combat.Perimeter
         protected override void OnInitialize()
         {
             _state = Context.Services.Get<PerimeterState>();
+            Context.Services.TryGet(out _garrison);
             Context.Services.TryGet(out _economy);
         }
 
@@ -352,7 +357,9 @@ namespace Retaguardia.Combat.Perimeter
             bool night = phase == DayPhase.Night;
             int size = Math.Max(2, (int)Math.Round(rng.Range(3, 12) * s.Sector.ThreatLevel * (night ? 1.5 : 1)));
             bool close = !rng.Chance(PerimeterState.WatchAt(a, phase));
-            double wear = size * (close ? 6.0 : 0.8) * (1 - a.Defense * 0.6) * PerimeterState.WearFactor(s.Posture);
+            bool mass = size >= MassSize;
+            double fire = mass ? a.MassFire : a.Fire;
+            double wear = size * (close ? 6.0 : 0.8) * (1 - fire * 0.6) * PerimeterState.WearFactor(s.Posture);
 
             s.Contacts++;
             s.ShiftContacts++;
@@ -373,7 +380,8 @@ namespace Retaguardia.Combat.Perimeter
                 Context.Counters.Increment(CombatCounters.CloseContacts);
             }
 
-            bool breach = !Alive(a, FieldPositionRole.Fire) && !Alive(a, FieldPositionRole.Obstacle);
+            bool unmanned = a.Fire < Unmanned;
+            bool breach = (unmanned || !Alive(a, FieldPositionRole.Fire)) && !Alive(a, FieldPositionRole.Obstacle);
             var damage = new StringBuilder();
             if (breach)
             {
@@ -396,8 +404,8 @@ namespace Retaguardia.Combat.Perimeter
             else
             {
                 bool obstacles = Alive(a, FieldPositionRole.Obstacle);
-                bool fire = Alive(a, FieldPositionRole.Fire);
-                double obstacleShare = obstacles ? (fire ? Math.Min(0.7, a.Obstacle + 0.2) : 1) : 0;
+                bool firing = Alive(a, FieldPositionRole.Fire);
+                double obstacleShare = obstacles ? (firing ? Math.Min(0.7, a.Obstacle + 0.2) : 1) : 0;
                 double watchShare = close && Alive(a, FieldPositionRole.Watch) ? 0.1 : 0;
                 Spread(a, FieldPositionRole.Obstacle, wear * obstacleShare, damage);
                 Spread(a, FieldPositionRole.Fire, wear * (1 - obstacleShare) * (1 - watchShare), damage);
@@ -405,17 +413,45 @@ namespace Retaguardia.Combat.Perimeter
             }
 
             string damageText = damage.Length > 0 ? damage.ToString() : "SIN DAÑOS";
-            _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText));
+            _losses.Length = 0;
+            _alerts.Length = 0;
+            int killed = 0, casualties = 0;
+            if (_garrison != null)
+            {
+                int wounded = _garrison.TotalWounded, evacuated = _garrison.TotalEvacuated;
+                casualties = _garrison.Inflict(s, a, size, close, breach, fire, rng, _state.Minute, _losses, _alerts, out killed);
+                if (casualties > 0)
+                {
+                    Context.Counters.Add(CombatCounters.Killed, killed);
+                    Context.Counters.Add(CombatCounters.Wounded, _garrison.TotalWounded - wounded);
+                    Context.Counters.Add(CombatCounters.Evacuated, _garrison.TotalEvacuated - evacuated);
+                    _state.Evaluate();
+                }
+            }
+
+            string lossText = casualties > 0 ? _losses.ToString() : string.Empty;
+            _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText, lossText));
+            string what = (mass ? "MASA DE " : "GRUPO DE ") + size + " INFECTADOS";
+            string lossClause = casualties > 0 ? ". BAJAS: " + lossText : string.Empty;
             if (breach)
             {
-                Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": INFILTRACIÓN POR " + a.Name + ", ACCESO SIN POSICIONES EN SERVICIO. GRUPO DE " + size
-                    + " INFECTADOS ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText);
+                Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": INFILTRACIÓN POR " + a.Name + (unmanned ? ", ACCESO SIN GUARNECER. " : ", ACCESO SIN POSICIONES EN SERVICIO. ")
+                    + what + " ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText + lossClause);
             }
-            else if (close)
+            else if (close || casualties > 0)
             {
-                Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": CONTACTO A CORTA DISTANCIA EN " + a.Name + ". GRUPO DE " + size + " INFECTADOS ABATIDO. DAÑOS: " + damageText);
+                Report(LogChannel.Combat, killed > 0 ? Precedence.Priority : Precedence.Routine, s.Callsign + (close ? ": CONTACTO A CORTA DISTANCIA EN " : ": CONTACTO EN ") + a.Name + ". "
+                    + what + " ABATIDO. DAÑOS: " + damageText + lossClause);
             }
+
+            if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": " + _alerts);
         }
+
+        /// <summary>Infectados a partir de los cuales un grupo es una masa: cuenta el fuego contra masas (0.0.42).</summary>
+        public const int MassSize = 15;
+
+        /// <summary>Fuego efectivo por debajo del cual un acceso se considera sin guarnecer.</summary>
+        public const double Unmanned = 0.02;
 
         private static double Weight(FrontApproach a) => a.Definition.Exposure * (a.FlankExposed ? 1.5 : 1);
 
@@ -489,6 +525,21 @@ namespace Retaguardia.Combat.Perimeter
             if (disabled > 0) sb.Append(", ").Append(disabled).Append(disabled == 1 ? " INUTILIZADA" : " INUTILIZADAS");
             int jobs = _state.ActiveJobs;
             sb.Append("; ").Append(jobs).Append(jobs == 1 ? " OBRA EN CURSO" : " OBRAS EN CURSO");
+            if (_garrison != null)
+            {
+                int manned = 0, establishment = 0, vacancies = 0;
+                for (int i = 0; i < _state.Sectors.Count; i++)
+                {
+                    manned += _state.Sectors[i].Manned;
+                    establishment += _state.Sectors[i].Establishment;
+                    vacancies += GarrisonState.Vacancies(_state.Sectors[i]);
+                }
+
+                sb.Append(". GUARNICIÓN: ").Append(manned).Append(" DE ").Append(establishment).Append(" HOMBRES EN POSICIÓN, ").Append(vacancies)
+                    .Append(vacancies == 1 ? " PLAZA SIN CUBRIR, " : " PLAZAS SIN CUBRIR, ").Append(_garrison.WoundedCount).Append(" EN EL PUESTO DE SOCORRO; RESERVA ")
+                    .Append(_garrison.ReserveCount).Append(". BAJAS DESDE EL ENLACE: ").Append(_garrison.TotalKilled).Append(" MUERTOS, ")
+                    .Append(_garrison.TotalWounded + _garrison.TotalEvacuated).Append(" HERIDOS");
+            }
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

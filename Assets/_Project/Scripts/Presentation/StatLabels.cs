@@ -63,6 +63,9 @@ namespace Retaguardia.Presentation
                 case "combat.engineers": return "SECCIONES DE ZAPADORES POR SECTOR";
                 case "personnel.morale": return "MORAL";
                 case "personnel.recovery": return "RECUPERACIÓN DE BAJAS";
+                case "personnel.replacements": return "REEMPLAZOS DIARIOS DEL ALTO MANDO";
+                case "personnel.reserve": return "TOPE DE LA RESERVA DE REEMPLAZOS";
+                case "combat.casualties": return "BAJAS EN COMBATE";
                 case "eco.salvage.yield": return "RENDIMIENTO DE SALVAMENTO";
                 case "research.speed": return "VELOCIDAD DE ESTUDIO";
                 default:

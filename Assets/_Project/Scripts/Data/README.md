@@ -100,6 +100,22 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.42 `squads.json` (`SquadDefinition`, prefijo `sqd.`, enum `SquadKind`: `Rifle`,
+  `MachineGun`, `HeavyMachineGun`, `AntiTank`, `Mortar`) define las escuadras tipo: nombre,
+  abreviatura, arma y calibre, plantilla por papel (`CrewRole`: jefe, fusilero, tirador selecto,
+  tirador, cargador, proveedor; `CrewSlotDefinition`, aplanada en `Slots`), fuego, fuego contra
+  masas, fuego indirecto, penalización por dotación incompleta, material y horas de formación.
+  Cinco escuadras: fusileros (8), ametralladora media (4), ametralladora pesada (2), anticarro (3) y
+  mortero de 81 mm (4). `perimeter.json` añade `garrison` por sector (`GarrisonPostDefinition`:
+  escuadra y acceso; sin acceso para el fuego indirecto), 26 escuadras. `SquadValidator` exige
+  de 1 a 16 hombres con un jefe como mucho, un tirador y un cargador en los equipos de arma y
+  ninguno en los fusileros, fuego indirecto solo en morteros, calibre de la clase de arma,
+  material de formación, guarniciones dentro de sus plazas, acceso en las directas y no en las
+  indirectas y una escuadra directa por sector. Un documento que falla ya no arrastra errores en
+  cascada: `CatalogReader.Omitted` marca los identificadores descartados y sus dependientes se
+  omiten. Nuevas estadísticas `personnel.replacements` (REEMPLAZOS DIARIOS DEL ALTO MANDO),
+  `personnel.reserve` (TOPE DE LA RESERVA DE REEMPLAZOS) y `combat.casualties` (BAJAS EN COMBATE)
+  y mejoras `upg.front.replacements`, `upg.front.aidpost` y `upg.front.barracks`.
 - Desde 0.0.41 `perimeter.json` (`PerimeterDefinition`, prefijo `per.`, uno por sector) define la
   estructura del perímetro: papel del sector (`SectorRole`), frente en metros, sectores de flanco
   izquierdo y derecho mirando hacia fuera (`left`, `right`), secciones de zapadores, plazas de

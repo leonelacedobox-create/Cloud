@@ -209,6 +209,13 @@ Reglas:
   `sector.upkeep.<sector>`, que el puesto aplica a su consumo diario. Los valores derivados
   (solidez, vigilancia, flancos) se recalculan desde el estado guardado; la debilidad, que tiene
   histéresis, se guarda y solo la cambia el sistema, para que una carga no altere la evolución.
+- Guarniciones (0.0.42, módulo Combate): `GarrisonState` (servicio, guardado `cmb.garrison`)
+  lleva cada soldado por número de serie con su escuadra y plaza; `GarrisonSystem` (Frontline,
+  orden 20) mueve escuadras, reemplazos y heridos y reevalúa el perímetro en el mismo minuto. El
+  fuego de cada acceso sale de las escuadras que lo guarnecen, multiplicado por la protección de
+  las posiciones; `PerimeterSystem` causa las bajas en cada contacto (flujo `cmb.perimeter`) y las
+  anota en el contacto. Los valores derivados (eficacia, hombres en posición, fuego) se recalculan
+  al cargar; las alertas de escuadra sin efectivos o sin dotación se guardan.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -348,7 +355,8 @@ Reglas:
   `SupplyChainModel` (0.0.40: estado logístico, artículos con caudales y cobertura por eslabón,
   partes logísticos y Jefatura con delegaciones, vetos y diario),
   `PerimeterModel` (0.0.41: pestaña FRENTE con tarjetas de sector, accesos y posiciones del sector
-  seleccionado con sus órdenes, parte de situación y contactos recientes),
+  seleccionado con sus órdenes, parte de situación y contactos recientes; desde 0.0.42 con
+  `GarrisonPanel`: reserva, escuadras del sector con su plantilla y órdenes de formación),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

@@ -26,5 +26,23 @@ namespace Retaguardia.Combat
 
         /// <summary>Partes de situación del perímetro emitidos.</summary>
         public const string Sitreps = "cmb.sitreps";
+
+        /// <summary>Muertos de la guarnición del perímetro (0.0.42).</summary>
+        public const string Killed = "cmb.kia";
+
+        /// <summary>Heridos leves de la guarnición, que vuelven al recibir el alta.</summary>
+        public const string Wounded = "cmb.wia";
+
+        /// <summary>Heridos graves evacuados a retaguardia.</summary>
+        public const string Evacuated = "cmb.evac";
+
+        /// <summary>Reemplazos recibidos del Alto Mando en Base Central.</summary>
+        public const string Replacements = "cmb.replacements";
+
+        /// <summary>Hombres enviados de la reserva a cubrir bajas.</summary>
+        public const string Dispatched = "cmb.replacements.sent";
+
+        /// <summary>Escuadras formadas en Base Central por orden del mando.</summary>
+        public const string SquadsFormed = "cmb.squads.formed";
     }
 }

@@ -1078,6 +1078,100 @@
       "unlock": "unl.tab.front",
       "order": 304,
       "description": "Una sección más de zapadores destacada en cada sector del perímetro, con su camión de herramientas. +1 obra simultánea por sector."
+    },
+    {
+      "id": "upg.front.replacements",
+      "name": "CUPO DE REEMPLAZOS DEL ALTO MANDO",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 80
+        },
+        {
+          "item": "res.parts",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "personnel.replacements",
+          "kind": "Add",
+          "value": 2
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 306,
+      "description": "Transporte propio para recoger a los reemplazos en el centro de clasificación del Alto Mando. +2 reemplazos diarios en Base Central por nivel."
+    },
+    {
+      "id": "upg.front.aidpost",
+      "name": "PUESTOS DE SOCORRO AVANZADOS",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.parts",
+          "amount": 30
+        },
+        {
+          "item": "res.chemicals",
+          "amount": 40
+        },
+        {
+          "item": "res.fuel",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "personnel.recovery",
+          "kind": "Percent",
+          "value": 0.3
+        },
+        {
+          "stat": "combat.casualties",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 308,
+      "description": "Un sanitario con material de cura por sector y una ambulancia de evacuación. Heridos de alta un 30% antes y un 10% menos de bajas por nivel."
+    },
+    {
+      "id": "upg.front.barracks",
+      "name": "ALOJAMIENTO DE LA RESERVA",
+      "category": "Defense",
+      "maxLevel": 1,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 300
+        },
+        {
+          "item": "cmp.pallet",
+          "amount": 20
+        },
+        {
+          "item": "res.fuel",
+          "amount": 40
+        }
+      ],
+      "costGrowth": 1,
+      "effects": [
+        {
+          "stat": "personnel.reserve",
+          "kind": "Add",
+          "value": 20
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 310,
+      "description": "Barracón calefactado y cocina de campaña en Base Central. +20 plazas en la reserva de reemplazos."
     }
   ]
 }

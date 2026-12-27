@@ -36,7 +36,9 @@ namespace Retaguardia.Data.Catalog
 
         public const string Perimeter = "perimeter";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter };
+        public const string Squads = "squads";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads };
     }
 
     /// <summary>
@@ -86,7 +88,8 @@ namespace Retaguardia.Data.Catalog
             var works = reader.ParseAll(CatalogDocuments.RoadWorks, true, o => ParseRoadWork(reader, o, routes));
             var salvage = reader.ParseAll(CatalogDocuments.Salvage, true, o => ParseSalvageKind(reader, o));
             var radio = reader.ParseAll(CatalogDocuments.Radio, true, o => ParseRadioSite(reader, o, nodes));
-            var perimeters = reader.ParseAll(CatalogDocuments.Perimeter, true, o => ParsePerimeter(reader, o, sectors));
+            var squads = reader.ParseAll(CatalogDocuments.Squads, true, o => ParseSquad(reader, o, calibers));
+            var perimeters = reader.ParseAll(CatalogDocuments.Perimeter, true, o => ParsePerimeter(reader, o, sectors, squads));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -104,6 +107,7 @@ namespace Retaguardia.Data.Catalog
             SalvageValidator.Validate(reader, salvage);
             RadioValidator.Validate(reader, unlocks, radio);
             PerimeterValidator.Validate(reader, unlocks, sectors, perimeters);
+            SquadValidator.Validate(reader, unlocks, squads, perimeters);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -125,6 +129,8 @@ namespace Retaguardia.Data.Catalog
             salvage.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             radio.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             perimeters.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            squads.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < squads.Count; i++) squads[i].Index = i;
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
             for (int i = 0; i < works.Count; i++) works[i].Index = i;
@@ -153,7 +159,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RoadWorkDefinition>(works, "Obra de vías"),
                 new DefinitionTable<SalvageKindDefinition>(salvage, "Clase de restos"),
                 new DefinitionTable<RadioSiteDefinition>(radio, "Emplazamiento de radio"),
-                new DefinitionTable<PerimeterDefinition>(perimeters, "Perímetro de sector"));
+                new DefinitionTable<PerimeterDefinition>(perimeters, "Perímetro de sector"),
+                new DefinitionTable<SquadDefinition>(squads, "Escuadra tipo"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -345,7 +352,55 @@ namespace Retaguardia.Data.Catalog
             };
         }
 
-        private static PerimeterDefinition ParsePerimeter(CatalogReader r, JsonObject o, List<SectorDefinition> sectors)
+        private static SquadDefinition ParseSquad(CatalogReader r, JsonObject o, List<CaliberDefinition> calibers)
+        {
+            string caliberId = o.GetString("caliber");
+            CaliberDefinition caliber = calibers.Find(c => c.Id == caliberId);
+            if (caliber == null && r.Omitted(caliberId)) return null;
+            if (caliber == null) throw new JsonException(o.Path + ".caliber: calibre desconocido '" + caliberId + "'.");
+            JsonArray crewArray = o.GetArray("crew", true);
+            var crew = new List<CrewSlotDefinition>(crewArray.Count);
+            var slots = new List<CrewSlotDefinition>();
+            int men = 0;
+            for (int i = 0; i < crewArray.Count; i++)
+            {
+                JsonObject c = crewArray[i].AsObject();
+                var slot = new CrewSlotDefinition
+                {
+                    Role = c.GetEnum<CrewRole>("role"),
+                    Name = CatalogReader.Label(c, "name"),
+                    Count = CatalogReader.Integer(c, "count", 1, 12, 1),
+                    Index = i,
+                };
+                men += slot.Count;
+                crew.Add(slot);
+                for (int k = 0; k < slot.Count; k++) slots.Add(slot);
+            }
+
+            return new SquadDefinition
+            {
+                Id = CatalogReader.Id(o, "sqd."),
+                Name = CatalogReader.Label(o, "name"),
+                Short = CatalogReader.Label(o, "short"),
+                Kind = o.GetEnum<SquadKind>("kind"),
+                Weapon = CatalogReader.Label(o, "weapon"),
+                Caliber = caliber,
+                Crew = crew,
+                Slots = slots,
+                Men = men,
+                Firepower = CatalogReader.Number(o, "firepower", 0.02, 0.95),
+                MassFire = CatalogReader.Number(o, "massFire", 0, 0.95),
+                Indirect = o.GetBool("indirect", false),
+                CrewPenalty = CatalogReader.Number(o, "crewPenalty", 0.1, 1, 1),
+                FormCost = r.Bundle(o, "formCost", true),
+                FormHours = CatalogReader.Number(o, "formHours", 0.5, 500),
+                Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static PerimeterDefinition ParsePerimeter(CatalogReader r, JsonObject o, List<SectorDefinition> sectors, List<SquadDefinition> squads)
         {
             Func<string, SectorDefinition> sector = key =>
             {
@@ -399,9 +454,30 @@ namespace Retaguardia.Data.Catalog
                 });
             }
 
+            JsonArray garrisonArray = o.GetArray("garrison", true);
+            var garrison = new List<GarrisonPostDefinition>(garrisonArray.Count);
+            for (int i = 0; i < garrisonArray.Count; i++)
+            {
+                JsonObject g = garrisonArray[i].AsObject();
+                string squadId = g.GetString("squad");
+                SquadDefinition squad = squads.Find(s => s.Id == squadId);
+                if (squad == null && r.Omitted(squadId)) continue;
+                if (squad == null) throw new JsonException(g.Path + ".squad: escuadra desconocida '" + squadId + "'.");
+                ApproachDefinition post = null;
+                if (g.Has("approach"))
+                {
+                    string approachId = g.GetString("approach");
+                    post = approaches.Find(a => a.Id == approachId);
+                    if (post == null) throw new JsonException(g.Path + ".approach: acceso desconocido '" + approachId + "' en este sector.");
+                }
+
+                garrison.Add(new GarrisonPostDefinition { Squad = squad, Approach = post, Index = garrison.Count });
+            }
+
             return new PerimeterDefinition
             {
                 Id = CatalogReader.Id(o, "per."),
+                Garrison = garrison,
                 Sector = sector("sector"),
                 Role = o.GetEnum<SectorRole>("role"),
                 RoleText = CatalogReader.Label(o, "roleText"),

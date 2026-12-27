@@ -37,7 +37,8 @@ namespace Retaguardia.Data
             DefinitionTable<RoadWorkDefinition> roadWorks = null,
             DefinitionTable<SalvageKindDefinition> salvageKinds = null,
             DefinitionTable<RadioSiteDefinition> radioSites = null,
-            DefinitionTable<PerimeterDefinition> perimeters = null)
+            DefinitionTable<PerimeterDefinition> perimeters = null,
+            DefinitionTable<SquadDefinition> squads = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -60,6 +61,7 @@ namespace Retaguardia.Data
             foreach (SalvageKindDefinition kind in SalvageKinds) _salvageBySource[(int)kind.Source] = kind;
             RadioSites = radioSites ?? DefinitionTable<RadioSiteDefinition>.Empty("Emplazamiento de radio");
             Perimeters = perimeters ?? DefinitionTable<PerimeterDefinition>.Empty("Perímetro de sector");
+            Squads = squads ?? DefinitionTable<SquadDefinition>.Empty("Escuadra tipo");
             _perimeterBySector = new PerimeterDefinition[Sectors.Count];
             foreach (PerimeterDefinition p in Perimeters)
             {
@@ -141,6 +143,9 @@ namespace Retaguardia.Data
 
         /// <summary>Estructura del perímetro de cada sector: accesos, posiciones y flancos (perimeter.json, 0.0.41).</summary>
         public DefinitionTable<PerimeterDefinition> Perimeters { get; }
+
+        /// <summary>Escuadras tipo de las guarniciones (squads.json, 0.0.42).</summary>
+        public DefinitionTable<SquadDefinition> Squads { get; }
 
         private readonly PerimeterDefinition[] _perimeterBySector;
 
@@ -281,7 +286,8 @@ namespace Retaguardia.Data
                 .Append(RoadWorks.Count).Append(" OBRAS DE VÍAS, ")
                 .Append(SalvageKinds.Count).Append(" CLASES DE RESTOS EN RUTA, ")
                 .Append(RadioSites.Count).Append(" EMPLAZAMIENTOS DE RADIO, ")
-                .Append(FieldPositions).Append(" POSICIONES DEL PERÍMETRO");
+                .Append(FieldPositions).Append(" POSICIONES DEL PERÍMETRO, ")
+                .Append(Squads.Count).Append(" ESCUADRAS TIPO");
             return sb.ToString();
         }
     }

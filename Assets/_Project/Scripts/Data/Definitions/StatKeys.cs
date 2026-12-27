@@ -135,6 +135,15 @@ namespace Retaguardia.Data.Definitions
         public const string FortificationRepair = "combat.fort.repair";
         public const string Morale = "personnel.morale";
         public const string CasualtyRecovery = "personnel.recovery";
+
+        /// <summary>Reemplazos que el Alto Mando envía cada día a Base Central (base 4; 0.0.42).</summary>
+        public const string Replacements = "personnel.replacements";
+
+        /// <summary>Tope de la reserva de reemplazos en Base Central (base 40; 0.0.42).</summary>
+        public const string ReplacementPool = "personnel.reserve";
+
+        /// <summary>Bajas de la guarnición en los contactos (multiplicador; 0.0.42).</summary>
+        public const string CombatCasualties = "combat.casualties";
         public const string SalvageYield = "eco.salvage.yield";
         public const string ResearchSpeed = "research.speed";
 

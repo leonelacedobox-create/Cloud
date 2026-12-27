@@ -1,5 +1,75 @@
 # Registro de cambios
 
+## 0.0.42: Guarniciones y Escuadras
+
+- **Escuadras tipo** (`squads.json`, validado), cada una con arma, calibre, plantilla por papel,
+  fuego, fuego contra masas y material y horas de formación:
+  - ESCUADRA DE FUSILEROS (FUS, 8 hombres, 5.56): jefe, seis fusileros y tirador selecto.
+  - EQUIPO DE AMETRALLADORA MEDIA (AMT, 4, 7.62): jefe, tirador, cargador y proveedor.
+  - PIEZA DE AMETRALLADORA PESADA (AMP, 2, 12.7): tirador y cargador.
+  - EQUIPO ANTICARRO (ACC, 3): jefe, tirador y cargador; castiga sobre todo a las masas.
+  - PIEZA DE MORTERO DE 81 MM (MRT, 4): fuego indirecto en apoyo de todos los accesos del sector.
+- **Guarnición del perímetro** (`garrison` en `perimeter.json`):
+  - 26 escuadras y 152 hombres en posición al establecer el enlace, cada uno con número de serie,
+    escuadra y plaza.
+  - 12 hombres de reserva en Base Central. El parque del pabellón este de HC empieza sin guarnecer.
+  - Estadillo de la Jefatura de Personal del Perímetro por radio en el enlace.
+- **El fuego de cada acceso lo dan sus escuadras**:
+  - Eficacia de una escuadra según los hombres en posición. Un equipo de arma sin tirador o sin
+    cargador tira con penalización; sin ninguno de los dos, a fuego discontinuo. Sin jefe, ×0.85.
+  - Las posiciones de tiro ya no tiran solas: protegen a la escuadra y multiplican su fuego.
+  - Contra grupos de 15 o más cuenta el fuego contra masas.
+  - Un acceso sin hombres en posición queda SIN GUARNECER: el contacto es una infiltración.
+- **Bajas en combate** en cada contacto (flujo `cmb.perimeter`):
+  - Muchas a corta distancia, pocas a distancia y más en una infiltración, que alcanza a todo el
+    sector. Las reducen la protección de las posiciones y el fuego del acceso.
+  - Desenlace: muerto, herido grave evacuado a retaguardia o herido leve. El leve va al puesto de
+    socorro, conserva su plaza y vuelve con el alta a las 72 h; si su plaza ya se cubrió, pasa a
+    la reserva.
+  - Parte de contacto con las bajas por papel y escuadra (prioritario con muertos). Aviso aparte
+    cuando una escuadra se queda sin efectivos o sin tirador ni cargador.
+- **Reemplazos**:
+  - La reserva cubre las plazas vacantes por criticidad: tirador, cargador, jefe, tirador selecto,
+    fusilero, proveedor. Llegan al sector a 30 km/h.
+  - Cobertura automática cada 15 min, que se puede suspender; CUBRIR BAJAS a demanda por sector.
+  - Prioridad de reemplazos para un sector.
+  - El Alto Mando envía 4 reemplazos a las 0600 hasta el tope de la reserva (40). El resto se
+    desvía a otras unidades.
+- **Órdenes de escuadra**:
+  - FORMAR: hombres de la reserva y material; instrucción en Base Central (8 a 14 h), marcha y
+    posición en el acceso más débil del sector o en el elegido.
+  - CAMBIAR DE PUESTO: 20 min; el acceso de origen pierde su fuego en el acto.
+  - REPLEGAR: libera la plaza; los hombres vuelven a la reserva y el armamento al parque.
+- **Mejoras de personal** (FRENTE):
+  - REEMPLAZOS DEL ALTO MANDO: +2 diarios por nivel.
+  - PUESTO DE SOCORRO AVANZADO: alta +30 % más rápida y −10 % de bajas por nivel.
+  - ACUARTELAMIENTO DE LA RESERVA: +20 hombres de tope.
+- **Pestaña FRENTE**:
+  - Cada tarjeta de sector y cada acceso muestran su guarnición: ámbar con plazas vacantes, rojo
+    sin guarnecer.
+  - Panel GUARNICIÓN DEL SECTOR: reserva, totales, cobertura automática, prioridad y CUBRIR BAJAS.
+  - Una tarjeta por escuadra con arma, puesto, estado, eficacia, bajas y plantilla en chips (apto,
+    en camino, herido, vacante), REPLEGAR y cambio de puesto.
+  - FORMAR ESCUADRA con las cinco escuadras tipo, su material y el puesto previsto.
+- **Parte de situación**: hombres en posición, plazas sin cubrir, puesto de socorro, reserva y bajas
+  desde el enlace.
+- **Catálogo**: un documento con errores ya no provoca errores en cascada en los que dependen de él.
+- **Guardado**: soldados, escuadras, puestos, reserva, heridos, reemplazos en camino, política y
+  totales. Todo entra en la huella.
+- **Contadores nuevos**: muertos, heridos, evacuados, reemplazos recibidos y enviados, escuadras
+  formadas.
+- **Verificado en flujo real** (cuatro campañas de seis días con la misma semilla):
+  - BASE (amenaza ×1, sin órdenes): 5.5 bajas al día (8 muertos y 9 evacuados en seis días), 10
+    altas, guarnición en posición al 100 % de media y nunca por debajo del 98 %.
+  - DESATENDIDA (amenaza ×2, sin cobertura automática): 24 muertos y 48 plazas vacantes al cierre.
+    La guarnición en posición baja al 67 % y HC al 10 % de solidez, con 8 de 20 hombres.
+  - GESTIONADA (amenaza ×2; cinco mejoras de personal, ametralladora pesada para el parque de HC,
+    anticarro para AD, prioridad nocturna): 15 muertos, 0 plazas vacantes al cierre, 99 % en
+    posición de media y solidez mínima del 25 %. 8 reemplazos al día, tope de 60 y alta en 45 h.
+  - Gemela guardada con heridos en el puesto de socorro y reemplazos en camino, idéntica hasta el
+    final.
+  - Coste: 9 µs y 14 B por ciclo; refresco de la pestaña en 0.11 ms.
+
 ## 0.0.41: Sectores del Perímetro
 
 - **Módulo COMBATE en servicio** (`Retaguardia.Combat`, C# puro): entra en la composición tras

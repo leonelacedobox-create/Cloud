@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Retaguardia.Combat.Garrison;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
@@ -82,6 +83,7 @@ namespace Retaguardia.Combat.Perimeter
     public sealed class FrontApproach
     {
         private readonly List<FieldPosition> _positions = new List<FieldPosition>();
+        private readonly List<Squad> _squads = new List<Squad>();
 
         internal FrontApproach(ApproachDefinition definition, FrontSector sector)
         {
@@ -99,8 +101,28 @@ namespace Retaguardia.Combat.Perimeter
 
         internal List<FieldPosition> PositionList => _positions;
 
-        /// <summary>Potencia de fuego protegida de las posiciones de tiro (0–1).</summary>
+        /// <summary>Escuadras de tiro directo con puesto en el acceso (en posición o en camino; 0.0.42).</summary>
+        public IReadOnlyList<Squad> Squads => _squads;
+
+        internal List<Squad> SquadList => _squads;
+
+        /// <summary>Protección y campo de tiro de las posiciones de tiro (0–1).</summary>
         public double Defense { get; internal set; }
+
+        /// <summary>Fuego de las escuadras en posición y del apoyo indirecto del sector contra grupos corrientes (0–1; 0.0.42).</summary>
+        public double SquadFire { get; internal set; }
+
+        /// <summary>Fuego de las escuadras y del apoyo indirecto contra masas (0–1; 0.0.42).</summary>
+        public double SquadMassFire { get; internal set; }
+
+        /// <summary>Fuego efectivo del acceso: el de las escuadras, mejor desde posiciones (0–1; 0.0.42).</summary>
+        public double Fire { get; internal set; }
+
+        /// <summary>Fuego efectivo del acceso contra masas (0–1; 0.0.42).</summary>
+        public double MassFire { get; internal set; }
+
+        /// <summary>Hombres en posición en el acceso.</summary>
+        public int Manned { get; internal set; }
 
         /// <summary>Retención de los obstáculos (0–1).</summary>
         public double Obstacle { get; internal set; }
@@ -114,7 +136,7 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Iluminación de los proyectores del acceso (0–1).</summary>
         public double Lighting { get; internal set; }
 
-        /// <summary>Solidez del acceso: 60 % fuego protegido y 40 % obstáculos.</summary>
+        /// <summary>Solidez del acceso: 60 % fuego efectivo y 40 % obstáculos.</summary>
         public double Strength { get; internal set; }
 
         /// <summary>El acceso da a un flanco cuyo sector está débil.</summary>
@@ -167,7 +189,7 @@ namespace Retaguardia.Combat.Perimeter
     /// <summary>Contacto reciente en el perímetro, para el panel.</summary>
     public sealed class PerimeterContact
     {
-        public PerimeterContact(long minute, string sector, string approach, int size, bool close, string damage)
+        public PerimeterContact(long minute, string sector, string approach, int size, bool close, string damage, string losses = null)
         {
             Minute = minute;
             Sector = sector ?? string.Empty;
@@ -175,6 +197,7 @@ namespace Retaguardia.Combat.Perimeter
             Size = size;
             Close = close;
             Damage = damage ?? string.Empty;
+            Losses = losses ?? string.Empty;
         }
 
         public long Minute { get; }
@@ -188,11 +211,15 @@ namespace Retaguardia.Combat.Perimeter
         public bool Close { get; }
 
         public string Damage { get; }
+
+        /// <summary>Bajas de la guarnición en el contacto (vacío sin bajas; 0.0.42).</summary>
+        public string Losses { get; }
     }
 
     /// <summary>Sector del perímetro con sus accesos, posiciones, obras y postura.</summary>
     public sealed class FrontSector
     {
+        private readonly List<Squad> _squads = new List<Squad>();
         private readonly List<FrontApproach> _approaches = new List<FrontApproach>();
         private readonly List<FieldPosition> _positions = new List<FieldPosition>();
         private readonly List<FortificationJob> _jobs = new List<FortificationJob>();
@@ -225,6 +252,20 @@ namespace Retaguardia.Combat.Perimeter
 
         /// <summary>Obras del sector en orden de prioridad.</summary>
         public IReadOnlyList<FortificationJob> Jobs => _jobs;
+
+        /// <summary>Escuadras de la guarnición del sector, por número (0.0.42).</summary>
+        public IReadOnlyList<Squad> Squads => _squads;
+
+        internal List<Squad> SquadList => _squads;
+
+        /// <summary>Hombres de la guarnición en posición en el sector.</summary>
+        public int Manned { get; internal set; }
+
+        /// <summary>Plazas de hombre de las escuadras del sector (plantillas completas).</summary>
+        public int Establishment { get; internal set; }
+
+        /// <summary>Apoyo del fuego indirecto del sector sobre cada acceso (0–1).</summary>
+        public double IndirectFire { get; internal set; }
 
         internal List<FortificationJob> JobList => _jobs;
 
@@ -337,6 +378,12 @@ namespace Retaguardia.Combat.Perimeter
         public const int SitrepMorning = 6;
 
         public const int SitrepEvening = 18;
+
+        /// <summary>Parte del fuego de las escuadras que depende de tirar desde posiciones (0.0.42).</summary>
+        public const double PositionShare = 0.5;
+
+        /// <summary>Parte del fuego indirecto de un mortero que llega a cada acceso del sector (0.0.42).</summary>
+        public const double IndirectShare = 0.6;
 
         private readonly List<FrontSector> _sectors = new List<FrontSector>();
         private readonly List<PerimeterContact> _contacts = new List<PerimeterContact>();
@@ -579,10 +626,39 @@ namespace Retaguardia.Combat.Perimeter
                 FrontSector s = _sectors[i];
                 double solidity = 0, integrity = 0, max = 0;
                 FrontApproach weakest = null;
+                double indirectGap = 1, indirectMassGap = 1;
+                int manned = 0, establishment = 0;
+                for (int k = 0; k < s.SquadList.Count; k++)
+                {
+                    Squad q = s.SquadList[k];
+                    q.Evaluate();
+                    manned += q.InPosition;
+                    establishment += q.Definition.Men;
+                    if (!q.Definition.Indirect) continue;
+                    indirectGap *= 1 - q.Effective * IndirectShare;
+                    indirectMassGap *= 1 - q.MassEffective * IndirectShare;
+                }
+
+                s.Manned = manned;
+                s.Establishment = establishment;
+                s.IndirectFire = 1 - indirectGap;
                 for (int k = 0; k < s.Approaches.Count; k++)
                 {
                     FrontApproach a = s.Approaches[k];
                     double fireGap = 1, obstacleGap = 1, watchGap = 1, lighting = 0;
+                    double squadGap = indirectGap, massGap = indirectMassGap;
+                    int men = 0;
+                    for (int m = 0; m < a.SquadList.Count; m++)
+                    {
+                        Squad q = a.SquadList[m];
+                        squadGap *= 1 - q.Effective;
+                        massGap *= 1 - q.MassEffective;
+                        men += q.InPosition;
+                    }
+
+                    a.Manned = men;
+                    a.SquadFire = 1 - squadGap;
+                    a.SquadMassFire = 1 - massGap;
                     for (int m = 0; m < a.Positions.Count; m++)
                     {
                         FieldPosition p = a.Positions[m];
@@ -604,10 +680,12 @@ namespace Retaguardia.Combat.Perimeter
                     a.Defense = 1 - fireGap;
                     a.Obstacle = 1 - obstacleGap;
                     a.Lighting = lighting;
+                    a.Fire = a.SquadFire * (1 - PositionShare + PositionShare * a.Defense);
+                    a.MassFire = a.SquadMassFire * (1 - PositionShare + PositionShare * a.Defense);
                     double watch = (0.7 - a.Definition.Cover * 0.4 + (1 - watchGap) * 0.35 + WatchBonus(s.Posture)) * watchFactor;
                     a.Watch = Math.Max(0.05, Math.Min(0.95, watch));
                     a.NightWatch = Math.Max(0.03, Math.Min(0.95, a.Watch * (0.45 + 0.55 * lighting)));
-                    a.Strength = 0.6 * a.Defense + 0.4 * a.Obstacle;
+                    a.Strength = 0.6 * a.Fire + 0.4 * a.Obstacle;
                     solidity += a.Definition.Exposure * a.Strength;
                     if (weakest == null || a.Strength < weakest.Strength - 1e-12) weakest = a;
                 }
@@ -618,6 +696,17 @@ namespace Retaguardia.Combat.Perimeter
                 s.Engineers = s.Definition.Engineers + extraCrews;
             }
 
+            EvaluateFlanks();
+        }
+
+        /// <summary>
+        /// Evaluación completa con la debilidad recalculada sin histéresis: solo al montar la
+        /// guarnición inicial, antes del enlace (0.0.42).
+        /// </summary>
+        internal void Reassess()
+        {
+            Evaluate();
+            for (int i = 0; i < _sectors.Count; i++) _sectors[i].Weak = _sectors[i].Solidity < WeakSolidity;
             EvaluateFlanks();
         }
 
@@ -720,7 +809,7 @@ namespace Retaguardia.Combat.Perimeter
             var contacts = new JsonArray();
             foreach (PerimeterContact c in _contacts)
             {
-                contacts.Add(new JsonObject().Set("m", c.Minute).Set("s", c.Sector).Set("a", c.Approach).Set("n", c.Size).Set("x", c.Close).Set("d", c.Damage));
+                contacts.Add(new JsonObject().Set("m", c.Minute).Set("s", c.Sector).Set("a", c.Approach).Set("n", c.Size).Set("x", c.Close).Set("d", c.Damage).Set("l", c.Losses));
             }
 
             root.Set("recent", contacts);
@@ -811,7 +900,7 @@ namespace Retaguardia.Combat.Perimeter
             {
                 JsonObject c = recent[i].AsObject();
                 _contacts.Add(new PerimeterContact(c.GetLong("m", 0), c.GetString("s", string.Empty), c.GetString("a", string.Empty), Math.Max(0, c.GetInt("n", 0)), c.GetBool("x", false),
-                    c.GetString("d", string.Empty)));
+                    c.GetString("d", string.Empty), c.GetString("l", string.Empty)));
             }
 
             Evaluate();
@@ -846,7 +935,7 @@ namespace Retaguardia.Combat.Perimeter
             for (int i = 0; i < _contacts.Count; i++)
             {
                 PerimeterContact c = _contacts[i];
-                hasher.Add(c.Minute).Add(c.Sector).Add(c.Approach).Add(c.Size).Add(c.Close).Add(c.Damage);
+                hasher.Add(c.Minute).Add(c.Sector).Add(c.Approach).Add(c.Size).Add(c.Close).Add(c.Damage).Add(c.Losses);
             }
         }
 

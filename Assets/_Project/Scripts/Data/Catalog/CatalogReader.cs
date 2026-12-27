@@ -76,6 +76,14 @@ namespace Retaguardia.Data.Catalog
         }
 
         /// <summary>Convierte cada entrada con <paramref name="parse"/>; los errores se registran con documento y clave.</summary>
+        private readonly HashSet<string> _omitted = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Entrada descartada por un error ya anotado (o por depender de otra descartada): las
+        /// referencias a ella se omiten sin repetir el error en cascada.
+        /// </summary>
+        public bool Omitted(string id) => id != null && _omitted.Contains(id);
+
         public List<T> ParseAll<T>(string documentName, bool required, Func<JsonObject, T> parse) where T : class
         {
             var list = new List<T>();
@@ -88,9 +96,11 @@ namespace Retaguardia.Data.Catalog
                     if (!seen.Add(id)) throw new JsonException(entry.Path + ": clave duplicada.");
                     T value = parse(entry);
                     if (value != null) list.Add(value);
+                    else _omitted.Add(id);
                 }
                 catch (Exception ex) when (ex is JsonException || ex is ArgumentException || ex is KeyNotFoundException)
                 {
+                    _omitted.Add(id);
                     Error(documentName + ".json [" + id + "]: " + ex.Message);
                 }
             }
