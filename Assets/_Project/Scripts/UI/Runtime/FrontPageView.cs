@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Threat;
 using Retaguardia.Presentation;
 using UnityEngine.UIElements;
 
@@ -31,6 +32,8 @@ namespace Retaguardia.UI
         public Action ToggleAutoReplace;
 
         public Action TogglePriority;
+
+        public Action<AlertPlan> SetPlan;
     }
 
     /// <summary>
@@ -40,11 +43,14 @@ namespace Retaguardia.UI
     /// fuego, obstáculo y vigilancia; posiciones con su integridad y CONSTRUIR / REPARAR / ANULAR;
     /// guarnición del sector (0.0.42): reserva de reemplazos, COBERTURA AUTOMÁTICA, PRIORIDAD, CUBRIR
     /// BAJAS, escuadras con su plantilla por plazas, CAMBIAR PUESTO y REPLEGAR, y FORMAR ESCUADRA;
-    /// parte de situación, contactos recientes y totales.
+    /// relación de bajas (0.0.43); inteligencia y amenaza (0.0.44): fase, composición, picos de
+    /// actividad y hordas anunciadas o en curso, preaviso, PLAN DE ALERTA, abatidos por clase, registro
+    /// de la Sección de Inteligencia y archivo de hordas; parte de situación, contactos recientes y totales.
     /// </summary>
     internal sealed class FrontPageView
     {
         private static readonly SectorPosture[] Postures = { SectorPosture.Normal, SectorPosture.Reinforced, SectorPosture.Maximum };
+        private static readonly AlertPlan[] Plans = { AlertPlan.Off, AlertPlan.Reinforced, AlertPlan.Maximum };
 
         private readonly PerimeterModel _model;
         private readonly HintLine _hints;
@@ -93,6 +99,22 @@ namespace Retaguardia.UI
         private readonly List<ApproachBlock> _approaches = new List<ApproachBlock>();
         private readonly List<PositionBlock> _positions = new List<PositionBlock>();
         private readonly List<Label> _contactLines = new List<Label>();
+        private readonly VisualElement _intelPanel;
+        private readonly Label _iStage;
+        private readonly Label _iMix;
+        private readonly Label _iNext;
+        private readonly Label _iPeak;
+        private readonly Label _iHorde;
+        private readonly Label _iWarning;
+        private readonly Button[] _plans = new Button[3];
+        private readonly Label _iPlan;
+        private readonly Label _iTotals;
+        private readonly Label _iKills;
+        private readonly VisualElement _intelHost;
+        private readonly Label _noHordes;
+        private readonly VisualElement _hordeHost;
+        private readonly List<Label> _intelLines = new List<Label>();
+        private readonly List<Label> _hordeLines = new List<Label>();
         private int _structure = -1;
 
         public FrontPageView(PerimeterModel model, HintLine hints, FrontActions actions)
@@ -227,6 +249,59 @@ namespace Retaguardia.UI
             _registerHost = Ui.Box("front__contacts");
             register.Add(_registerHost);
 
+            VisualElement intel;
+            _intelPanel = Ui.Panel("INTELIGENCIA Y AMENAZA", out intel, "front__panel");
+            right.Add(_intelPanel);
+            _iStage = Ui.Text(string.Empty, "front__title");
+            hints.Attach(_iStage, () => "LA AMENAZA PROGRESA POR FASES SEGÚN LOS DÍAS DE CAMPAÑA: CADA FASE MULTIPLICA LA FRECUENCIA DE LOS CONTACTOS, CAMBIA LA COMPOSICIÓN DE LOS GRUPOS Y FIJA PICOS Y HORDAS.");
+            intel.Add(_iStage);
+            _iMix = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_iMix, () => "CORREDORES: MÁS DIFÍCILES DE DETECTAR Y DE BATIR, MÁS LETALES. MASA: GRUPOS COMPACTOS QUE SE BATEN CON FUEGO CONTRA MASAS Y DESGASTAN LOS OBSTÁCULOS. ACORAZADOS: POCOS, LENTOS Y RESISTENTES; SOLO LOS DETIENE EL FUEGO PESADO Y CONTRACARRO.");
+            intel.Add(_iMix);
+            _iNext = Ui.Text(string.Empty, "front__note");
+            intel.Add(_iNext);
+            _iPeak = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_iPeak, () => "UN PICO DE ACTIVIDAD MULTIPLICA LOS CONTACTOS DEL SECTOR DURANTE VARIAS HORAS Y, EN MENOR MEDIDA, LOS DE SUS VECINOS.");
+            intel.Add(_iPeak);
+            _iHorde = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_iHorde, () => "LAS HORDAS LLEGAN DE NOCHE EN OLEADAS SOBRE EL SECTOR MÁS AMENAZADO Y DÉBIL Y CARGAN SOBRE SUS ACCESOS MÁS FLOJOS. CADA GRUPO DE UNA MISMA OLEADA QUE ALCANZA UN ACCESO SATURA SU FUEGO UN "
+                + Math.Round(ThreatState.Saturation * 100) + " %.");
+            intel.Add(_iHorde);
+            _iWarning = Ui.Text(string.Empty, "front__note");
+            hints.Attach(_iWarning, () => "LOS PUESTOS DE ESCUCHA AVANZADOS ADELANTAN LOS PREAVISOS DE PICOS Y HORDAS Y DAN TIEMPO AL PLAN DE ALERTA.");
+            intel.Add(_iWarning);
+            intel.Add(Ui.Text("PLAN DE ALERTA", "front__heading"));
+            VisualElement plans = Ui.Box("front__postures");
+            for (int i = 0; i < Plans.Length; i++)
+            {
+                AlertPlan plan = Plans[i];
+                Button b = Ui.Command(plan == AlertPlan.Off ? "SUSPENDIDO" : plan == AlertPlan.Reinforced ? "REFORZADA" : "MÁXIMA", () =>
+                {
+                    if (_model.Threat.Plan != plan) _actions.SetPlan?.Invoke(plan);
+                }, "front__button", "front__posture");
+                hints.Attach(b, () => plan == AlertPlan.Off
+                    ? "SIN PLAN DE ALERTA: LOS PREAVISOS NO CAMBIAN LA POSTURA DE LOS SECTORES."
+                    : "CON CADA PREAVISO, EL SECTOR AMENAZADO PASA A " + ThreatState.Label(plan) + " Y VUELVE A SU POSTURA AL CESAR LA AMENAZA, SALVO QUE SE HAYA CAMBIADO A MANO.");
+                _plans[i] = b;
+                plans.Add(b);
+            }
+
+            intel.Add(plans);
+            _iPlan = Ui.Text(string.Empty, "front__note");
+            intel.Add(_iPlan);
+            _iTotals = Ui.Text(string.Empty, "front__note");
+            intel.Add(_iTotals);
+            _iKills = Ui.Text(string.Empty, "front__note");
+            intel.Add(_iKills);
+            intel.Add(Ui.Text("REGISTRO DE LA SECCIÓN", "front__heading"));
+            _intelHost = Ui.Box("front__contacts");
+            intel.Add(_intelHost);
+            intel.Add(Ui.Text("HORDAS RECHAZADAS", "front__heading"));
+            _noHordes = Ui.Text("SIN HORDAS DESDE EL ENLACE", "front__note");
+            intel.Add(_noHordes);
+            _hordeHost = Ui.Box("front__contacts");
+            intel.Add(_hordeHost);
+
             VisualElement report;
             VisualElement reportPanel = Ui.Panel("PARTE DE SITUACIÓN DEL PERÍMETRO", out report, "front__panel");
             right.Add(reportPanel);
@@ -313,6 +388,42 @@ namespace Retaguardia.UI
                 }
             }
 
+            ThreatPanel t = _model.Threat;
+            _intelPanel.style.display = t.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (t.Visible)
+            {
+                Ui.SetText(_iStage, t.StageText);
+                Ui.SetText(_iMix, t.MixText);
+                Ui.SetText(_iNext, t.NextStageText);
+                Ui.SetText(_iPeak, t.PeakText);
+                Ui.Toggle(_iPeak, "front__line--warning", t.Alert && !t.HordeAlert);
+                Ui.SetText(_iHorde, t.HordeText);
+                Ui.Toggle(_iHorde, "front__line--critical", t.HordeAlert);
+                Ui.SetText(_iWarning, t.WarningText);
+                for (int i = 0; i < _plans.Length; i++)
+                {
+                    bool on = t.Plan == Plans[i];
+                    Ui.Toggle(_plans[i], "front__posture--on", on);
+                    _plans[i].SetEnabled(!on && t.CanSetPlan);
+                }
+
+                Ui.SetText(_iPlan, t.PlanText);
+                Ui.SetText(_iTotals, t.TotalsText);
+                Ui.SetText(_iKills, t.KillsText);
+                for (int i = 0; i < _intelLines.Count && i < t.Reports.Count; i++)
+                {
+                    Ui.SetText(_intelLines[i], t.Reports[i].Text);
+                    Ui.Toggle(_intelLines[i], "front__msg--close", t.Reports[i].Warning);
+                }
+
+                _noHordes.style.display = t.Hordes.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                for (int i = 0; i < _hordeLines.Count && i < t.Hordes.Count; i++)
+                {
+                    Ui.SetText(_hordeLines[i], t.Hordes[i].Text);
+                    Ui.Toggle(_hordeLines[i], "front__msg--killed", t.Hordes[i].Costly);
+                }
+            }
+
             Ui.SetText(_sitrep, _model.SitrepText);
             _noContacts.style.display = _model.Contacts.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
             for (int i = 0; i < _contactLines.Count && i < _model.Contacts.Count; i++)
@@ -386,6 +497,24 @@ namespace Retaguardia.UI
                 _registerHost.Add(line);
             }
 
+            _intelHost.Clear();
+            _intelLines.Clear();
+            for (int i = 0; i < _model.Threat.Reports.Count; i++)
+            {
+                Label line = Ui.Text(string.Empty, "front__msg");
+                _intelLines.Add(line);
+                _intelHost.Add(line);
+            }
+
+            _hordeHost.Clear();
+            _hordeLines.Clear();
+            for (int i = 0; i < _model.Threat.Hordes.Count; i++)
+            {
+                Label line = Ui.Text(string.Empty, "front__msg");
+                _hordeLines.Add(line);
+                _hordeHost.Add(line);
+            }
+
             _contactHost.Clear();
             _contactLines.Clear();
             for (int i = 0; i < _model.Contacts.Count; i++)
@@ -403,6 +532,7 @@ namespace Retaguardia.UI
             private readonly VisualElement _fill;
             private readonly Label _state;
             private readonly Label _garrison;
+            private readonly Label _intel;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
             {
@@ -414,11 +544,13 @@ namespace Retaguardia.UI
                 bar.Add(_fill);
                 _state = Ui.Text(string.Empty, "front__card-line");
                 _garrison = Ui.Text(string.Empty, "front__card-line");
+                _intel = Ui.Text(string.Empty, "front__card-line", "front__card-line--intel");
                 Root.Add(_title);
                 Root.Add(_solidity);
                 Root.Add(bar);
                 Root.Add(_state);
                 Root.Add(_garrison);
+                Root.Add(_intel);
                 Root.RegisterCallback<ClickEvent>(e =>
                 {
                     PerimeterSectorRow row = current();
@@ -440,6 +572,11 @@ namespace Retaguardia.UI
                 Ui.Toggle(Root, "front__card--selected", row.Selected);
                 Ui.Toggle(Root, "front__card--weak", row.Weak);
                 Ui.Toggle(Root, "front__card--flank", !row.Weak && row.FlankExposed);
+                Ui.SetText(_intel, row.IntelText);
+                _intel.style.display = row.IntelText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.Toggle(_intel, "front__card-line--horde", row.UnderHorde);
+                Ui.Toggle(Root, "front__card--peak", row.UnderPeak && !row.UnderHorde);
+                Ui.Toggle(Root, "front__card--horde", row.UnderHorde);
             }
         }
 

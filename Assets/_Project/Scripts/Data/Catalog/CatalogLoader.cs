@@ -44,7 +44,13 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Relaciones de nombres y apellidos para la filiación (0.0.43).</summary>
         public const string Names = "names";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names };
+        /// <summary>Clases de infectados (0.0.44).</summary>
+        public const string Infected = "infected";
+
+        /// <summary>Fases de la amenaza (0.0.44).</summary>
+        public const string Threat = "threat";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat };
     }
 
     /// <summary>
@@ -100,6 +106,12 @@ namespace Retaguardia.Data.Catalog
             var names = reader.ParseAll(CatalogDocuments.Names, true, ParseNamePool);
             var squads = reader.ParseAll(CatalogDocuments.Squads, true, o => ParseSquad(reader, o, calibers, ranks));
             var perimeters = reader.ParseAll(CatalogDocuments.Perimeter, true, o => ParsePerimeter(reader, o, sectors, squads));
+            var infected = reader.ParseAll(CatalogDocuments.Infected, true, ParseInfected);
+            infected.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < infected.Count; i++) infected[i].Index = i;
+            var stages = reader.ParseAll(CatalogDocuments.Threat, true, o => ParseThreatStage(reader, o, infected));
+            stages.Sort((a, b) => a.FromDay != b.FromDay ? a.FromDay.CompareTo(b.FromDay) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < stages.Count; i++) stages[i].Index = i;
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -119,6 +131,7 @@ namespace Retaguardia.Data.Catalog
             PerimeterValidator.Validate(reader, unlocks, sectors, perimeters);
             SquadValidator.Validate(reader, unlocks, squads, perimeters);
             PersonnelValidator.Validate(reader, ranks, names, squads);
+            ThreatValidator.Validate(reader, infected, stages);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -174,7 +187,9 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<PerimeterDefinition>(perimeters, "Perímetro de sector"),
                 new DefinitionTable<SquadDefinition>(squads, "Escuadra tipo"),
                 new DefinitionTable<RankDefinition>(ranks, "Empleo"),
-                new DefinitionTable<NamePoolDefinition>(names, "Relación de nombres"));
+                new DefinitionTable<NamePoolDefinition>(names, "Relación de nombres"),
+                new DefinitionTable<InfectedDefinition>(infected, "Clase de infectado"),
+                new DefinitionTable<ThreatStageDefinition>(stages, "Fase de la amenaza"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -366,6 +381,63 @@ namespace Retaguardia.Data.Catalog
             };
         }
 
+        private static InfectedDefinition ParseInfected(JsonObject o)
+        {
+            return new InfectedDefinition
+            {
+                Id = CatalogReader.Id(o, "inf."),
+                Name = CatalogReader.Label(o, "name"),
+                Noun = CatalogReader.Label(o, "noun"),
+                Kind = o.GetEnum<InfectedKind>("kind"),
+                Size = CatalogReader.Number(o, "size", 0.1, 5),
+                Detection = CatalogReader.Number(o, "detection", 0.1, 3),
+                Evasion = CatalogReader.Number(o, "evasion", 0.1, 1),
+                Armor = CatalogReader.Number(o, "armor", 0, 0.95),
+                Wear = CatalogReader.Number(o, "wear", 0.1, 5),
+                Lethality = CatalogReader.Number(o, "lethality", 0.1, 5),
+                Compact = o.GetBool("compact", false),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static ThreatStageDefinition ParseThreatStage(CatalogReader r, JsonObject o, List<InfectedDefinition> infected)
+        {
+            JsonArray array = o.GetArray("mix");
+            var mix = new List<ThreatMixEntry>(array.Count);
+            double total = 0;
+            for (int i = 0; i < array.Count; i++)
+            {
+                JsonObject m = array[i].AsObject();
+                string id = m.GetString("infected");
+                InfectedDefinition def = infected.Find(x => x.Id == id);
+                if (def == null && r.Omitted(id)) return null;
+                if (def == null) throw new JsonException(m.Path + ".infected: clase de infectado desconocida '" + id + "'.");
+                double weight = CatalogReader.Number(m, "weight", 0.001, 100000);
+                mix.Add(new ThreatMixEntry { Infected = def, Weight = weight });
+                total += weight;
+            }
+
+            int hordeEvery = CatalogReader.Integer(o, "hordeEvery", 0, 30, 0);
+            return new ThreatStageDefinition
+            {
+                Id = CatalogReader.Id(o, "thr."),
+                Name = CatalogReader.Label(o, "name"),
+                FromDay = CatalogReader.Integer(o, "fromDay", 0, 3650),
+                Contacts = CatalogReader.Number(o, "contacts", 0.1, 10),
+                Mix = mix,
+                MixTotal = total,
+                PeakEvery = CatalogReader.Number(o, "peakEvery", 0, 60, 0),
+                PeakFactor = CatalogReader.Number(o, "peakFactor", 0, 10, 1),
+                PeakHours = CatalogReader.Number(o, "peakHours", 0.5, 48, 6),
+                HordeEvery = hordeEvery,
+                HordeSize = hordeEvery > 0 ? CatalogReader.Number(o, "hordeSize", 1, 5000) : 0,
+                HordeWaves = hordeEvery > 0 ? CatalogReader.Integer(o, "hordeWaves", 1, 12) : 0,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
         private static RankDefinition ParseRank(JsonObject o)
         {
             return new RankDefinition
@@ -443,6 +515,7 @@ namespace Retaguardia.Data.Catalog
                 Men = men,
                 Firepower = CatalogReader.Number(o, "firepower", 0.02, 0.95),
                 MassFire = CatalogReader.Number(o, "massFire", 0, 0.95),
+                ArmorFire = CatalogReader.Number(o, "armorFire", 0, 0.95, 0),
                 Indirect = o.GetBool("indirect", false),
                 CrewPenalty = CatalogReader.Number(o, "crewPenalty", 0.1, 1, 1),
                 FormCost = r.Bundle(o, "formCost", true),

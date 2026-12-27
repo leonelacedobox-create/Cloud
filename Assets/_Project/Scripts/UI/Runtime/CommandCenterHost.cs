@@ -347,6 +347,7 @@ namespace Retaguardia.UI
                     Replace = () => { GarrisonPanel.Replace(Game, _model.Front.Garrison); _nextSlow = 0f; },
                     ToggleAutoReplace = () => { GarrisonPanel.ToggleAuto(Game, _model.Front.Garrison); _nextSlow = 0f; },
                     TogglePriority = () => { GarrisonPanel.TogglePriority(Game, _model.Front.Garrison); _nextSlow = 0f; },
+                    SetPlan = plan => { ThreatPanel.SetPlan(Game, plan); _nextSlow = 0f; },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

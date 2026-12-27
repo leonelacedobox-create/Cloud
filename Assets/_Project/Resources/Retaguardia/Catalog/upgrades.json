@@ -1230,6 +1230,37 @@
       "unlock": "unl.tab.front",
       "order": 314,
       "description": "Curso abreviado de jefes de equipo en Base Central. Un cabo más en cada remesa diaria de reemplazos por nivel."
+    },
+    {
+      "id": "upg.front.listening",
+      "name": "PUESTOS DE ESCUCHA AVANZADOS",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.parts",
+          "amount": 14
+        },
+        {
+          "item": "res.fuel",
+          "amount": 40
+        },
+        {
+          "item": "res.scrap",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "combat.warning",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 316,
+      "description": "Parejas de observadores con radio a dos kilómetros de los accesos. Una hora más de preaviso de cada pico de actividad y de cada horda por nivel."
     }
   ]
 }

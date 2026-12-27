@@ -100,6 +100,18 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.44 `infected.json` (`InfectedDefinition`, prefijo `inf.`, enum `InfectedKind`:
+  `Walker`, `Runner`, `Mass`, `Armored`) define las clases de infectados: nombre, sustantivo del
+  parte, tamaño, detección, evasión, blindaje, desgaste, letalidad y si forman grupos compactos.
+  `threat.json` (`ThreatStageDefinition`, prefijo `thr.`) define las fases de la amenaza: día de
+  inicio, multiplicador de contactos, composición (`ThreatMixEntry`), picos (`peakEvery`,
+  `peakFactor`, `peakHours`) y hordas (`hordeEvery`, `hordeSize`, `hordeWaves`). `ThreatValidator`
+  exige clases sin repetir con la de caminantes, una primera fase desde el día 0, días crecientes,
+  contactos no decrecientes, composición no vacía sin clases repetidas, picos que no reduzcan los
+  contactos, hordas con tamaño y oleadas que no desaparezcan en fases posteriores. Cada escuadra de
+  `squads.json` lleva `armorFire`. `GameCatalog` añade `Infected`, `ThreatStages`, `StageForDay` e
+  `InfectedOf`. Nueva estadística `combat.warning` (HORAS DE PREAVISO DE PICOS Y HORDAS) y mejora
+  `upg.front.listening` (PUESTOS DE ESCUCHA AVANZADOS, dos niveles).
 - Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
   tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
   (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`

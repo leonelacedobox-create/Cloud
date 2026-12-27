@@ -1,5 +1,64 @@
 # Registro de cambios
 
+## 0.0.44: Amenaza y Oleadas
+
+- **Clases de infectados** (`infected.json`, validado):
+  - CAMINANTES: la referencia.
+  - CORREDORES: se detectan peor, esquivan el fuego y son más letales.
+  - MASA: grupos compactos que se baten con fuego contra masas y desgastan los obstáculos.
+  - ACORAZADOS: pocos y resistentes; el fusil apenas los detiene, sí las armas pesadas y
+    contracarro.
+- **Fases de la amenaza** (`threat.json`, validado), por días desde el enlace:
+  - AMENAZA DISPERSA, GRUPOS EN APROXIMACIÓN (día 2), CONCENTRACIONES (5), PRESIÓN SOSTENIDA (9) y
+    OFENSIVA GENERAL (14).
+  - Cada fase multiplica los contactos (×1.0 a ×1.7), cambia la composición y fija la cadencia de
+    picos y hordas. El cambio de fase es un parte prioritario.
+- **Sección de Inteligencia** (INTELIGENCIA), en servicio con el enlace:
+  - Picos de actividad sobre un sector, con 1 h de preaviso: contactos ×2.2 a ×3.0 durante 6 a
+    10 h, y en menor medida en los sectores vecinos.
+  - Hordas nocturnas: decididas a las 1800 sobre el sector más amenazado y débil, anunciadas con 2 h
+    de preaviso, con primer contacto entre las 2200 y la 0100.
+  - Cada horda llega en 3 a 6 oleadas de grupos, cada vez más nutridas, y carga sobre los accesos
+    más débiles. Cada grupo que alcanza un acceso satura su fuego un 25 % para el siguiente.
+  - Parte de horda rechazada con los abatidos por clase, las bajas propias, las infiltraciones y
+    la solidez del sector.
+- **Fuego contra acorazados** por escuadra: fusileros 0.03, ametralladora 0.08, pesada 0.38,
+  contracarro 0.72 y morteros 0.34. Cada contacto aplica la detección, la evasión, el blindaje, el
+  desgaste y la letalidad de su clase.
+- **Plan de alerta** (sin plan, alerta reforzada o máxima alerta): con cada preaviso, el sector
+  amenazado sube a la postura del plan. Al cesar la amenaza vuelve a la anterior, salvo que el mando
+  la haya cambiado.
+- **Mejora PUESTOS DE ESCUCHA AVANZADOS** (FRENTE, dos niveles): +1 h de preaviso de picos y hordas
+  por nivel.
+- **Pestaña FRENTE**:
+  - Panel INTELIGENCIA Y AMENAZA:
+    - Fase con su composición y la siguiente; pico y horda en curso o anunciados.
+    - Preaviso, PLAN DE ALERTA, totales y abatidos por clase.
+    - Registro de la Sección y hordas rechazadas.
+  - Las tarjetas de sector muestran el pico (ámbar), la horda (rojo) y la elevación del plan.
+  - Los accesos muestran su fuego contra acorazados.
+  - Los contactos recientes muestran la clase y la oleada.
+  - El parte de situación incluye la cláusula de amenaza.
+- **Guardado**: fase, pico, horda con su oleada en curso, plan, registro, archivo y totales, con
+  reloj propio. Todo entra en la huella.
+- **Contadores nuevos**: picos, hordas y oleadas.
+- **Verificado en flujo real** (tres campañas de dieciséis días con amenaza natural y la misma
+  semilla):
+  - Fases en los días 2, 5, 9 y 14, como fija el catálogo.
+  - Caminantes del 85 % en la amenaza dispersa al 31 % en la ofensiva general. Acorazados desde
+    las concentraciones, 7 % en la ofensiva.
+  - Hordas en las noches 3, 7, 10, 12 y 14 (5 hordas, 23 oleadas, 832 infectados), todas entre las
+    2300 y la 0045.
+  - 7 picos, con 3.5 veces más contactos por hora en el sector del pico que la media.
+  - Bajas por contacto: 0.41 en horda frente a 0.25 en contactos ordinarios.
+  - Con el plan y dos puestos de escucha:
+    - Preaviso de 3 h para los picos y de 4 h para las hordas.
+    - 13 elevaciones del plan, todas restituidas.
+    - Infiltraciones en horda de 14 a 7, muertos de 69 a 59.
+  - Gemela guardada a mitad de una horda (oleada 1 de 4, 90 infectados por llegar), idéntica
+    hasta el final.
+  - Coste en ofensiva general: 9.5 µs y 23 B por ciclo; refresco de la pestaña en 0.1 ms.
+
 ## 0.0.43: Nombres y Empleos
 
 - **Filiación individual**: cada hombre del perímetro tiene nombre y dos apellidos, número de

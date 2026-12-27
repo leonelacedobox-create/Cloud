@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
@@ -70,6 +71,13 @@ namespace Retaguardia.Presentation
 
         /// <summary>Plazas sin cubrir o algún acceso sin guarnecer.</summary>
         public bool Undermanned { get; internal set; }
+
+        /// <summary>Marca de inteligencia: pico de actividad, horda o plan de alerta sobre el sector (0.0.44).</summary>
+        public string IntelText { get; internal set; } = string.Empty;
+
+        public bool UnderPeak { get; internal set; }
+
+        public bool UnderHorde { get; internal set; }
 
         public bool Selected { get; internal set; }
     }
@@ -204,6 +212,9 @@ namespace Retaguardia.Presentation
         /// <summary>Guarnición del sector seleccionado (0.0.42).</summary>
         public GarrisonPanel Garrison { get; } = new GarrisonPanel();
 
+        /// <summary>Inteligencia y amenaza (0.0.44).</summary>
+        public ThreatPanel Threat { get; } = new ThreatPanel();
+
         public int StructureRevision { get; private set; }
 
         /// <summary>Selecciona el sector del detalle (solo presentación).</summary>
@@ -253,6 +264,8 @@ namespace Retaguardia.Presentation
                 + (state.TotalDisabled == 1 ? " INUTILIZADA · " : " INUTILIZADAS · ") + state.TotalSitreps + (state.TotalSitreps == 1 ? " PARTE DE SITUACIÓN" : " PARTES DE SITUACIÓN");
 
             double threat = Math.Max(0, game.Context.Modifiers.Factor(StatKeys.CombatThreat));
+            ThreatState intel;
+            game.Context.Services.TryGet(out intel);
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -260,7 +273,7 @@ namespace Retaguardia.Presentation
             {
                 FrontSector s = state.Sectors[i];
                 PerimeterSectorRow row = _sectors[i];
-                BindSector(row, s, state, supply, threat);
+                BindSector(row, s, state, supply, threat, intel);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -272,14 +285,16 @@ namespace Retaguardia.Presentation
             BindDetail(game, state, economy, selected);
             BindContacts(state);
             Garrison.Refresh(game, selected);
+            Threat.Refresh(game);
+            if (Threat.Alert) Alert = true;
 
-            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape();
+            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
         }
 
-        private static void BindSector(PerimeterSectorRow row, FrontSector s, PerimeterState state, ISectorSupply supply, double threat)
+        private static void BindSector(PerimeterSectorRow row, FrontSector s, PerimeterState state, ISectorSupply supply, double threat, ThreatState intel)
         {
             PerimeterDefinition d = s.Definition;
             row.Id = s.Sector.Id;
@@ -342,8 +357,13 @@ namespace Retaguardia.Presentation
             row.JobsText = s.Jobs.Count == 0
                 ? "SIN OBRAS"
                 : "OBRAS " + s.Jobs.Count + ": " + working + " EN CURSO, " + (s.Jobs.Count - working) + " EN COLA";
-            double day = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Day, threat);
-            double night = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Night, threat);
+            double factor = intel != null && intel.Active ? intel.SectorFactor(s) : 1;
+            double day = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Day, threat) * factor;
+            double night = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Night, threat) * factor;
+            bool peak, horde;
+            row.IntelText = ThreatPanel.SectorMark(intel, s, out peak, out horde);
+            row.UnderPeak = peak;
+            row.UnderHorde = horde;
             row.ThreatText = "AMENAZA " + s.Sector.ThreatLevel.ToString("0.0#", CultureInfo.InvariantCulture) + " · CONTACTO PREVISTO CADA " + Every(day) + " DE DÍA, " + Every(night) + " DE NOCHE";
             int disabled = 0;
             for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
@@ -377,7 +397,7 @@ namespace Retaguardia.Presentation
                 row.Title = a.Name + " · " + KindLabel(d.Kind) + (d.Flank < 0 ? " · FLANCO IZQUIERDO" : d.Flank > 0 ? " · FLANCO DERECHO" : string.Empty);
                 row.SpecText = "ANCHO " + Thousands(d.WidthM) + " M · EXPOSICIÓN " + PerimeterState.Percent(d.Exposure) + " · CUBIERTA PARA EL ENEMIGO " + PerimeterState.Percent(d.Cover);
                 row.ValuesText = "FUEGO " + PerimeterState.Percent(a.Fire) + " (ESCUADRAS " + PerimeterState.Percent(a.SquadFire) + ", PROTECCIÓN " + PerimeterState.Percent(a.Defense)
-                    + ") · CONTRA MASAS " + PerimeterState.Percent(a.MassFire) + " · OBSTÁCULO " + PerimeterState.Percent(a.Obstacle) + " · VIGILANCIA " + PerimeterState.Percent(a.Watch)
+                    + ") · CONTRA MASAS " + PerimeterState.Percent(a.MassFire) + " · CONTRA ACORAZADOS " + PerimeterState.Percent(a.ArmorFire) + " · OBSTÁCULO " + PerimeterState.Percent(a.Obstacle) + " · VIGILANCIA " + PerimeterState.Percent(a.Watch)
                     + " DÍA / " + PerimeterState.Percent(a.NightWatch) + " NOCHE" + (a.Lighting > 0 ? " · ILUMINACIÓN " + PerimeterState.Percent(a.Lighting) : " · SIN ILUMINACIÓN");
                 row.Unmanned = a.Manned == 0;
                 var post = new StringBuilder();
@@ -468,7 +488,8 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < state.RecentContacts.Count && i < ContactLines; i++)
             {
                 PerimeterContact c = state.RecentContacts[i];
-                _contacts.Add("HACE " + Ago(state.Minute - c.Minute) + " · " + c.Sector + " · " + c.Approach + (c.Size >= PerimeterSystem.MassSize ? " · MASA DE " : " · GRUPO DE ") + c.Size
+                string what = c.What.Length > 0 ? c.What : (c.Size >= PerimeterSystem.MassSize ? "MASA DE " : "GRUPO DE ") + c.Size + " INFECTADOS";
+                _contacts.Add("HACE " + Ago(state.Minute - c.Minute) + " · " + c.Sector + " · " + c.Approach + (c.Wave > 0 ? " · HORDA, OLEADA " + c.Wave : string.Empty) + " · " + what
                     + (c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA") + " · " + c.Damage + (c.Losses.Length > 0 ? " · BAJAS: " + c.Losses : string.Empty));
                 _contactClose.Add(c.Close);
             }

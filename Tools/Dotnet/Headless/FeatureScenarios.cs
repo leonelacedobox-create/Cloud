@@ -65,6 +65,7 @@ namespace Retaguardia.Headless
                 (nameof(Perimeter), Perimeter),
                 (nameof(Garrison), Garrison),
                 (nameof(Personnel), Personnel),
+                (nameof(Threat), Threat),
             };
             foreach (var s in scenarios)
             {

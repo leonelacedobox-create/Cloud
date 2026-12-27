@@ -5696,3 +5696,26 @@
 .front__msg--local {
     -unity-font-style: bold;
 }
+
+/* 0.0.44: inteligencia y amenaza */
+.front__card--peak {
+    border-left-color: var(--c-amber);
+}
+
+.front__card--horde {
+    border-left-color: var(--c-red);
+    background-color: rgba(208, 69, 58, 0.08);
+}
+
+.front__card-line--intel {
+    color: var(--c-amber);
+    -unity-font-style: bold;
+}
+
+.front__card-line--horde {
+    color: var(--c-red);
+}
+
+.front__line--warning {
+    color: var(--c-amber);
+}

@@ -50,5 +50,14 @@ namespace Retaguardia.Combat
 
         /// <summary>Hombres que asumieron el mando de su escuadra al caer su jefe (0.0.43).</summary>
         public const string Successions = "cmb.successions";
+
+        /// <summary>Picos de actividad sobre un sector (0.0.44).</summary>
+        public const string Peaks = "cmb.peaks";
+
+        /// <summary>Hordas nocturnas rechazadas (0.0.44).</summary>
+        public const string Hordes = "cmb.hordes";
+
+        /// <summary>Oleadas de horda lanzadas sobre el perímetro (0.0.44).</summary>
+        public const string Waves = "cmb.waves";
     }
 }

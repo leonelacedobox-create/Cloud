@@ -491,12 +491,12 @@ namespace Retaguardia.Combat.Garrison
         /// <paramref name="losses"/> y los avisos de armas sin servidores en <paramref name="alerts"/>.
         /// </summary>
         internal int Inflict(FrontSector s, FrontApproach a, int size, bool close, bool breach, double fire, DeterministicRandom rng, long minute,
-            StringBuilder losses, StringBuilder alerts, out int killed, long when = 0)
+            StringBuilder losses, StringBuilder alerts, out int killed, long when = 0, double lethality = 1)
         {
             killed = 0;
             Engage(s, a, close, breach);
             double exposure = breach ? BreachExposure : close ? 1 : DistantExposure;
-            double expected = size * CasualtyRate * exposure * (1 - a.Defense * 0.6) * (1 - fire * 0.5) * CasualtyFactor;
+            double expected = size * CasualtyRate * exposure * (1 - a.Defense * 0.6) * (1 - fire * 0.5) * CasualtyFactor * lethality;
             if (expected <= 0 || Targets(s, a, breach) == 0) return 0;
             int n = (int)expected;
             if (rng.NextDouble() < expected - n) n++;

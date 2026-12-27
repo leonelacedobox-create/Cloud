@@ -36,6 +36,7 @@
       ],
       "firepower": 0.42,
       "massFire": 0.18,
+      "armorFire": 0.03,
       "formCost": [
         {
           "item": "res.parts",
@@ -85,6 +86,7 @@
       ],
       "firepower": 0.55,
       "massFire": 0.45,
+      "armorFire": 0.08,
       "crewPenalty": 0.4,
       "formCost": [
         {
@@ -123,6 +125,7 @@
       ],
       "firepower": 0.6,
       "massFire": 0.62,
+      "armorFire": 0.38,
       "crewPenalty": 0.25,
       "formCost": [
         {
@@ -167,6 +170,7 @@
       ],
       "firepower": 0.22,
       "massFire": 0.68,
+      "armorFire": 0.72,
       "crewPenalty": 0.35,
       "formCost": [
         {
@@ -218,6 +222,7 @@
       ],
       "firepower": 0.24,
       "massFire": 0.5,
+      "armorFire": 0.34,
       "crewPenalty": 0.45,
       "formCost": [
         {

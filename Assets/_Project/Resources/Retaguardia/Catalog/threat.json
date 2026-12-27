@@ -1,0 +1,151 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "thr.dispersed",
+      "name": "AMENAZA DISPERSA",
+      "fromDay": 0,
+      "contacts": 1.0,
+      "mix": [
+        {
+          "infected": "inf.walker",
+          "weight": 85
+        },
+        {
+          "infected": "inf.runner",
+          "weight": 15
+        }
+      ],
+      "peakEvery": 3.0,
+      "peakFactor": 2.2,
+      "peakHours": 6,
+      "hordeEvery": 0,
+      "order": 10,
+      "description": "Grupos aislados de caminantes y algún corredor. Picos de actividad ocasionales; sin hordas."
+    },
+    {
+      "id": "thr.grouped",
+      "name": "GRUPOS EN APROXIMACIÓN",
+      "fromDay": 2,
+      "contacts": 1.1,
+      "mix": [
+        {
+          "infected": "inf.walker",
+          "weight": 65
+        },
+        {
+          "infected": "inf.runner",
+          "weight": 22
+        },
+        {
+          "infected": "inf.mass",
+          "weight": 13
+        }
+      ],
+      "peakEvery": 2.5,
+      "peakFactor": 2.4,
+      "peakHours": 7,
+      "hordeEvery": 4,
+      "hordeSize": 70,
+      "hordeWaves": 3,
+      "order": 20,
+      "description": "Los grupos se suman en su marcha hacia el perímetro. Aparecen las primeras masas y la primera horda nocturna."
+    },
+    {
+      "id": "thr.massing",
+      "name": "CONCENTRACIONES",
+      "fromDay": 5,
+      "contacts": 1.25,
+      "mix": [
+        {
+          "infected": "inf.walker",
+          "weight": 50
+        },
+        {
+          "infected": "inf.runner",
+          "weight": 24
+        },
+        {
+          "infected": "inf.mass",
+          "weight": 16
+        },
+        {
+          "infected": "inf.armored",
+          "weight": 10
+        }
+      ],
+      "peakEvery": 2.0,
+      "peakFactor": 2.6,
+      "peakHours": 8,
+      "hordeEvery": 3,
+      "hordeSize": 110,
+      "hordeWaves": 4,
+      "order": 30,
+      "description": "Concentraciones frente a los accesos. Aparecen los acorazados; hordas cada tres noches."
+    },
+    {
+      "id": "thr.sustained",
+      "name": "PRESIÓN SOSTENIDA",
+      "fromDay": 9,
+      "contacts": 1.45,
+      "mix": [
+        {
+          "infected": "inf.walker",
+          "weight": 42
+        },
+        {
+          "infected": "inf.runner",
+          "weight": 25
+        },
+        {
+          "infected": "inf.mass",
+          "weight": 18
+        },
+        {
+          "infected": "inf.armored",
+          "weight": 15
+        }
+      ],
+      "peakEvery": 1.5,
+      "peakFactor": 2.8,
+      "peakHours": 8,
+      "hordeEvery": 2,
+      "hordeSize": 150,
+      "hordeWaves": 5,
+      "order": 40,
+      "description": "Presión continua sobre todo el perímetro. Hordas en noches alternas."
+    },
+    {
+      "id": "thr.general",
+      "name": "OFENSIVA GENERAL",
+      "fromDay": 14,
+      "contacts": 1.7,
+      "mix": [
+        {
+          "infected": "inf.walker",
+          "weight": 35
+        },
+        {
+          "infected": "inf.runner",
+          "weight": 26
+        },
+        {
+          "infected": "inf.mass",
+          "weight": 20
+        },
+        {
+          "infected": "inf.armored",
+          "weight": 19
+        }
+      ],
+      "peakEvery": 1.2,
+      "peakFactor": 3.0,
+      "peakHours": 10,
+      "hordeEvery": 2,
+      "hordeSize": 200,
+      "hordeWaves": 6,
+      "order": 50,
+      "description": "El grueso de la infección converge sobre la ciudad. Hordas de doscientos infectados en seis oleadas."
+    }
+  ]
+}

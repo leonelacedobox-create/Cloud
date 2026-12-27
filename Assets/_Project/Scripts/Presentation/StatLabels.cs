@@ -67,6 +67,7 @@ namespace Retaguardia.Presentation
                 case "personnel.reserve": return "TOPE DE LA RESERVA DE REEMPLAZOS";
                 case "personnel.training": return "EXPERIENCIA DE LOS REEMPLAZOS";
                 case "personnel.ncos": return "CABOS EN CADA REMESA DE REEMPLAZOS";
+                case "combat.warning": return "HORAS DE PREAVISO DE PICOS Y HORDAS";
                 case "combat.casualties": return "BAJAS EN COMBATE";
                 case "eco.salvage.yield": return "RENDIMIENTO DE SALVAMENTO";
                 case "research.speed": return "VELOCIDAD DE ESTUDIO";

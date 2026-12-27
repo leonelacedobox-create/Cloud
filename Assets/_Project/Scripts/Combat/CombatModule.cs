@@ -1,5 +1,6 @@
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Data;
 
@@ -9,7 +10,9 @@ namespace Retaguardia.Combat
     /// Combate del frente: estructura del perímetro con sus seis sectores, accesos, posiciones de
     /// fortificación, obras de los zapadores, postura de las guarniciones y contactos en los accesos
     /// (0.0.41); guarniciones de escuadras con sus hombres, bajas, heridos y reemplazos (0.0.42);
-    /// filiación, empleos, experiencia, ascensos en campaña y relación de bajas (0.0.43). No depende de Logística: lee el abastecimiento de los sectores por el contrato
+    /// filiación, empleos, experiencia, ascensos en campaña y relación de bajas (0.0.43); motor de
+    /// amenaza con fases, clases de infectados, picos de actividad, hordas nocturnas en oleadas y plan
+    /// de alerta (0.0.44). No depende de Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/> y publica la postura como intensidad de consumo.
     /// </summary>
     public sealed class CombatModule : IGameModule
@@ -24,6 +27,8 @@ namespace Retaguardia.Combat
             var perimeter = new PerimeterState(catalog, game.Context.Modifiers);
             game.Context.Services.Register(perimeter);
             game.Context.Services.Register(new GarrisonState(catalog, perimeter, game.Context.Modifiers, game.Context.GetRandomStream(GarrisonState.PersonnelStream)));
+            game.Context.Services.Register(new ThreatState(catalog, perimeter, game.Context.Modifiers));
+            game.RegisterSystem(new ThreatSystem());
             game.RegisterSystem(new PerimeterSystem());
             game.RegisterSystem(new GarrisonSystem());
         }

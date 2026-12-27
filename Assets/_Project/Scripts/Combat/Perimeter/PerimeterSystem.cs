@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
@@ -26,6 +27,7 @@ namespace Retaguardia.Combat.Perimeter
 
         private PerimeterState _state;
         private GarrisonState _garrison;
+        private ThreatState _threat;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -45,6 +47,7 @@ namespace Retaguardia.Combat.Perimeter
         {
             _state = Context.Services.Get<PerimeterState>();
             Context.Services.TryGet(out _garrison);
+            Context.Services.TryGet(out _threat);
             Context.Services.TryGet(out _economy);
         }
 
@@ -335,33 +338,72 @@ namespace Retaguardia.Combat.Perimeter
         {
             double threat = Math.Max(0, Context.Modifiers.Factor(StatKeys.CombatThreat));
             DeterministicRandom rng = Context.GetRandomStream(PerimeterState.RandomStream);
+            if (_threat != null && _threat.Pending.Count > 0)
+            {
+                // Oleada de horda: todos sus grupos llegan en el mismo minuto y saturan el fuego de los accesos que alcanzan.
+                for (int i = 0; i < _state.Sectors.Count; i++)
+                {
+                    FrontSector s = _state.Sectors[i];
+                    for (int k = 0; k < s.Approaches.Count; k++) s.Approaches[k].WaveHits = 0;
+                }
+
+                for (int i = 0; i < _threat.Pending.Count; i++)
+                {
+                    Assault a = _threat.Pending[i];
+                    Contact(_state.Sectors[a.Sector], phase, rng, _state.Catalog.Infected[a.Infected], a.Size, a.Wave);
+                }
+
+                _threat.ClearPending();
+            }
+
             for (int i = 0; i < _state.Sectors.Count; i++)
             {
                 FrontSector s = _state.Sectors[i];
-                if (rng.NextDouble() < ContactChance(s, phase, threat)) Contact(s, phase, rng);
+                double factor = _threat != null ? _threat.SectorFactor(s) : 1;
+                if (rng.NextDouble() >= ContactChance(s, phase, threat) * factor) continue;
+                InfectedDefinition kind = _threat != null ? _threat.Pick(rng) : null;
+                double scale = kind != null ? kind.Size : 1;
+                int size = Math.Max(kind != null && kind.Kind == InfectedKind.Armored ? 1 : 2,
+                    (int)Math.Round(rng.Range(3, 12) * s.Sector.ThreatLevel * (phase == DayPhase.Night ? 1.5 : 1) * scale));
+                Contact(s, phase, rng, kind, size, 0);
             }
         }
 
-        private void Contact(FrontSector s, DayPhase phase, DeterministicRandom rng)
+        /// <summary>Fuego efectivo de un acceso contra un grupo: masas, evasión, blindaje y saturación de la oleada.</summary>
+        public static double FireAgainst(FrontApproach a, InfectedDefinition kind, int size, int waveHits = 0)
+        {
+            bool mass = size >= MassSize || (kind != null && kind.Compact);
+            double fire = mass ? a.MassFire : a.Fire;
+            if (kind != null) fire = fire * kind.Evasion * (1 - kind.Armor) + a.ArmorFire * kind.Armor;
+            return fire / (1 + ThreatState.Saturation * waveHits);
+        }
+
+        /// <summary>"GRUPO DE 6 CORREDORES", "MASA DE 30 INFECTADOS".</summary>
+        public static string GroupText(InfectedDefinition kind, int size)
+        {
+            bool mass = size >= MassSize || (kind != null && kind.Compact);
+            return (mass ? "MASA DE " : "GRUPO DE ") + size + " " + (kind != null ? kind.Noun : "INFECTADOS");
+        }
+
+        private void Contact(FrontSector s, DayPhase phase, DeterministicRandom rng, InfectedDefinition kind, int size, int wave)
         {
             double total = 0;
-            for (int k = 0; k < s.Approaches.Count; k++) total += Weight(s.Approaches[k]);
+            for (int k = 0; k < s.Approaches.Count; k++) total += Weight(s.Approaches[k], wave > 0);
             double pick = rng.NextDouble() * total;
             FrontApproach a = s.Approaches[s.Approaches.Count - 1];
             for (int k = 0; k < s.Approaches.Count; k++)
             {
-                pick -= Weight(s.Approaches[k]);
+                pick -= Weight(s.Approaches[k], wave > 0);
                 if (pick > 0) continue;
                 a = s.Approaches[k];
                 break;
             }
 
-            bool night = phase == DayPhase.Night;
-            int size = Math.Max(2, (int)Math.Round(rng.Range(3, 12) * s.Sector.ThreatLevel * (night ? 1.5 : 1)));
-            bool close = !rng.Chance(PerimeterState.WatchAt(a, phase));
-            bool mass = size >= MassSize;
-            double fire = mass ? a.MassFire : a.Fire;
-            double wear = size * (close ? 6.0 : 0.8) * (1 - fire * 0.6) * PerimeterState.WearFactor(s.Posture);
+            double detection = PerimeterState.WatchAt(a, phase) * (kind != null ? kind.Detection : 1);
+            bool close = !rng.Chance(Math.Max(0.02, Math.Min(0.97, detection)));
+            double fire = FireAgainst(a, kind, size, wave > 0 ? a.WaveHits : 0);
+            if (wave > 0) a.WaveHits++;
+            double wear = size * (close ? 6.0 : 0.8) * (1 - fire * 0.6) * PerimeterState.WearFactor(s.Posture) * (kind != null ? kind.Wear : 1);
 
             s.Contacts++;
             s.ShiftContacts++;
@@ -421,7 +463,7 @@ namespace Retaguardia.Combat.Perimeter
             if (_garrison != null)
             {
                 int wounded = _garrison.TotalWounded, evacuated = _garrison.TotalEvacuated, successions = _garrison.TotalSuccessions;
-                casualties = _garrison.Inflict(s, a, size, close, breach, fire, rng, _state.Minute, _losses, _alerts, out killed, _now);
+                casualties = _garrison.Inflict(s, a, size, close, breach, fire, rng, _state.Minute, _losses, _alerts, out killed, _now, kind != null ? kind.Lethality : 1);
                 if (casualties == 0 && _garrison.VeterancyChanged)
                 {
                     _garrison.VeterancyChanged = false;
@@ -440,17 +482,19 @@ namespace Retaguardia.Combat.Perimeter
             }
 
             string lossText = casualties > 0 ? _losses.ToString() : string.Empty;
-            _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText, lossText));
-            string what = (mass ? "MASA DE " : "GRUPO DE ") + size + " INFECTADOS";
+            string what = GroupText(kind, size);
+            _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText, lossText, what, wave));
+            _threat?.Resolved(s, kind, size, wave, casualties, killed, breach);
             string lossClause = casualties > 0 ? ". BAJAS: " + lossText : string.Empty;
+            string head = s.Callsign + (wave > 0 ? ": HORDA, OLEADA " + wave + ". " : ": ");
             if (breach)
             {
-                Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": INFILTRACIÓN POR " + a.Name + (unmanned ? ", ACCESO SIN GUARNECER. " : ", ACCESO SIN POSICIONES EN SERVICIO. ")
+                Report(LogChannel.Combat, Precedence.Priority, head + "INFILTRACIÓN POR " + a.Name + (unmanned ? ", ACCESO SIN GUARNECER. " : ", ACCESO SIN POSICIONES EN SERVICIO. ")
                     + what + " ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText + lossClause);
             }
-            else if (close || casualties > 0)
+            else if (close || casualties > 0 || wave > 0)
             {
-                Report(LogChannel.Combat, killed > 0 ? Precedence.Priority : Precedence.Routine, s.Callsign + (close ? ": CONTACTO A CORTA DISTANCIA EN " : ": CONTACTO EN ") + a.Name + ". "
+                Report(LogChannel.Combat, killed > 0 ? Precedence.Priority : Precedence.Routine, head + (close ? "CONTACTO A CORTA DISTANCIA EN " : "CONTACTO EN ") + a.Name + ". "
                     + what + " ABATIDO. DAÑOS: " + damageText + lossClause);
             }
 
@@ -463,7 +507,12 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Fuego efectivo por debajo del cual un acceso se considera sin guarnecer.</summary>
         public const double Unmanned = 0.02;
 
-        private static double Weight(FrontApproach a) => a.Definition.Exposure * (a.FlankExposed ? 1.5 : 1);
+        /// <summary>Peso de un acceso en el reparto de los contactos. La horda carga sobre los accesos más débiles.</summary>
+        private static double Weight(FrontApproach a, bool horde = false)
+        {
+            double w = a.Definition.Exposure * (a.FlankExposed ? 1.5 : 1);
+            return horde ? w * Math.Max(0.1, 1.6 - a.Strength) : w;
+        }
 
         private static bool Alive(FrontApproach a, FieldPositionRole role)
         {
@@ -550,6 +599,7 @@ namespace Retaguardia.Combat.Perimeter
                     .Append(_garrison.ReserveCount).Append(". BAJAS DESDE EL ENLACE: ").Append(_garrison.TotalKilled).Append(" MUERTOS, ")
                     .Append(_garrison.TotalWounded + _garrison.TotalEvacuated).Append(" HERIDOS");
             }
+            if (_threat != null && _threat.Active) sb.Append(". AMENAZA: ").Append(_threat.SitrepClause());
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

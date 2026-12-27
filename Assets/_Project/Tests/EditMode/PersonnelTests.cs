@@ -138,7 +138,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual("rnk.sergeant", rifle.Slots[0].Rank.Id);
             Assert.AreEqual("JEFE DE EQUIPO", rifle.Slots[1].Name);
             Assert.AreEqual("rnk.corporal1", rifle.Slots[1].Rank.Id);
-            StringAssert.EndsWith("5 ESCUADRAS TIPO, 6 EMPLEOS", _catalog.Summary());
+            StringAssert.EndsWith("5 ESCUADRAS TIPO, 6 EMPLEOS, 4 CLASES DE INFECTADOS, 5 FASES DE LA AMENAZA", _catalog.Summary());
         }
 
         private const int PersonnelValidatorMin = 20;

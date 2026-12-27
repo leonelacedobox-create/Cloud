@@ -166,7 +166,7 @@ namespace Retaguardia.Tests
             }
 
             Assert.AreEqual(26, squads);
-            StringAssert.EndsWith("5 ESCUADRAS TIPO, 6 EMPLEOS", _catalog.Summary());
+            StringAssert.EndsWith("5 ESCUADRAS TIPO, 6 EMPLEOS, 4 CLASES DE INFECTADOS, 5 FASES DE LA AMENAZA", _catalog.Summary());
         }
 
         [Test]

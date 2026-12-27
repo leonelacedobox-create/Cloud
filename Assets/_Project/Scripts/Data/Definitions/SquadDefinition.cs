@@ -82,6 +82,9 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Eficacia contra masas de quince o más (0–1).</summary>
         public double MassFire { get; internal set; }
 
+        /// <summary>Fuego contra acorazados (0.0.44): el que bate a los infectados de tejido endurecido.</summary>
+        public double ArmorFire { get; internal set; }
+
         /// <summary>Fuego indirecto: apoya todos los accesos del sector desde su asentamiento.</summary>
         public bool Indirect { get; internal set; }
 

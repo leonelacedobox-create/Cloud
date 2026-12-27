@@ -40,7 +40,9 @@ namespace Retaguardia.Data
             DefinitionTable<PerimeterDefinition> perimeters = null,
             DefinitionTable<SquadDefinition> squads = null,
             DefinitionTable<RankDefinition> ranks = null,
-            DefinitionTable<NamePoolDefinition> names = null)
+            DefinitionTable<NamePoolDefinition> names = null,
+            DefinitionTable<InfectedDefinition> infected = null,
+            DefinitionTable<ThreatStageDefinition> threatStages = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -66,6 +68,8 @@ namespace Retaguardia.Data
             Squads = squads ?? DefinitionTable<SquadDefinition>.Empty("Escuadra tipo");
             Ranks = ranks ?? DefinitionTable<RankDefinition>.Empty("Empleo");
             NamePools = names ?? DefinitionTable<NamePoolDefinition>.Empty("Relación de nombres");
+            Infected = infected ?? DefinitionTable<InfectedDefinition>.Empty("Clase de infectado");
+            ThreatStages = threatStages ?? DefinitionTable<ThreatStageDefinition>.Empty("Fase de la amenaza");
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -161,6 +165,27 @@ namespace Retaguardia.Data
 
         /// <summary>Relaciones de nombres de la filiación (names.json, 0.0.43).</summary>
         public DefinitionTable<NamePoolDefinition> NamePools { get; }
+
+        /// <summary>Clases de infectados (0.0.44).</summary>
+        public DefinitionTable<InfectedDefinition> Infected { get; }
+
+        /// <summary>Fases de la amenaza por día del enlace, ordenadas (0.0.44).</summary>
+        public DefinitionTable<ThreatStageDefinition> ThreatStages { get; }
+
+        /// <summary>Fase de la amenaza que rige el día del enlace dado (null sin fases).</summary>
+        public ThreatStageDefinition StageForDay(int day)
+        {
+            ThreatStageDefinition stage = null;
+            for (int i = 0; i < ThreatStages.Count; i++) if (ThreatStages[i].FromDay <= day) stage = ThreatStages[i];
+            return stage;
+        }
+
+        /// <summary>Clase de infectado de un tipo (null si el catálogo no la tiene).</summary>
+        public InfectedDefinition InfectedOf(InfectedKind kind)
+        {
+            for (int i = 0; i < Infected.Count; i++) if (Infected[i].Kind == kind) return Infected[i];
+            return null;
+        }
 
         /// <summary>Nombres de pila de todas las relaciones, en orden.</summary>
         public IReadOnlyList<string> GivenNames { get; }
@@ -322,7 +347,9 @@ namespace Retaguardia.Data
                 .Append(RadioSites.Count).Append(" EMPLAZAMIENTOS DE RADIO, ")
                 .Append(FieldPositions).Append(" POSICIONES DEL PERÍMETRO, ")
                 .Append(Squads.Count).Append(" ESCUADRAS TIPO, ")
-                .Append(Ranks.Count).Append(" EMPLEOS");
+                .Append(Ranks.Count).Append(" EMPLEOS, ")
+                .Append(Infected.Count).Append(" CLASES DE INFECTADOS, ")
+                .Append(ThreatStages.Count).Append(" FASES DE LA AMENAZA");
             return sb.ToString();
         }
     }

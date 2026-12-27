@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "inf.walker",
+      "name": "CAMINANTES",
+      "noun": "CAMINANTES",
+      "kind": "Walker",
+      "size": 1.0,
+      "detection": 1.0,
+      "evasion": 1.0,
+      "armor": 0,
+      "wear": 1.0,
+      "lethality": 1.0,
+      "order": 10,
+      "description": "Infectados lentos y dispersos. Avanzan sin cubrirse; la vigilancia los detecta a distancia y el fuego de fusil los detiene."
+    },
+    {
+      "id": "inf.runner",
+      "name": "CORREDORES",
+      "noun": "CORREDORES",
+      "kind": "Runner",
+      "size": 0.7,
+      "detection": 0.6,
+      "evasion": 0.75,
+      "armor": 0,
+      "wear": 0.6,
+      "lethality": 1.6,
+      "order": 20,
+      "description": "Infectados rápidos. Cubren la distancia de detección antes de que la guarnición los bata, llegan al cuerpo a cuerpo y causan más bajas."
+    },
+    {
+      "id": "inf.mass",
+      "name": "MASA",
+      "noun": "INFECTADOS",
+      "kind": "Mass",
+      "size": 2.2,
+      "detection": 1.3,
+      "evasion": 1.0,
+      "armor": 0,
+      "wear": 1.7,
+      "lethality": 1.1,
+      "compact": true,
+      "order": 30,
+      "description": "Concentración compacta. Los puestos de observación la ven llegar, pero su peso derriba obstáculos y desborda el fuego ligero: solo la baten las armas de cinta, pesadas y de explosivo."
+    },
+    {
+      "id": "inf.armored",
+      "name": "ACORAZADOS",
+      "noun": "ACORAZADOS",
+      "kind": "Armored",
+      "size": 0.35,
+      "detection": 1.1,
+      "evasion": 1.0,
+      "armor": 0.85,
+      "wear": 2.6,
+      "lethality": 1.8,
+      "order": 40,
+      "description": "Infectados con tejido endurecido en tórax y cráneo. El fuego de fusil apenas los detiene: exigen ametralladora pesada, anticarro o mortero. Rompen las posiciones que alcanzan."
+    }
+  ]
+}

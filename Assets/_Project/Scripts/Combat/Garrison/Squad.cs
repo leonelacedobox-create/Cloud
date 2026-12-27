@@ -207,6 +207,9 @@ namespace Retaguardia.Combat.Garrison
         /// <summary>Eficacia contra masas (0–1).</summary>
         public double MassEffective { get; private set; }
 
+        /// <summary>Fuego contra acorazados efectivo (0.0.44).</summary>
+        public double ArmorEffective { get; private set; }
+
         /// <summary>El equipo de arma ha perdido tirador y cargador (aviso emitido).</summary>
         public bool Silenced { get; internal set; }
 
@@ -339,6 +342,7 @@ namespace Retaguardia.Combat.Garrison
             Manning = manning;
             Effective = def.Firepower * manning * VeteranFactor;
             MassEffective = def.MassFire * manning * VeteranFactor;
+            ArmorEffective = def.ArmorFire * manning * VeteranFactor;
         }
 
         /// <summary>Precedencia en el mando: más empleo, después más experiencia y, a igualdad, menor filiación.</summary>

@@ -150,6 +150,9 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Cabos en cada remesa diaria de reemplazos (base 1; 0.0.43).</summary>
         public const string ReplacementNcos = "personnel.ncos";
+
+        /// <summary>Horas de preaviso añadidas a cada pico de actividad y a cada horda (base 0; 0.0.44).</summary>
+        public const string ThreatWarning = "combat.warning";
         public const string SalvageYield = "eco.salvage.yield";
         public const string ResearchSpeed = "research.speed";
 

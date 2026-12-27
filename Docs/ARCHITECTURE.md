@@ -223,6 +223,13 @@ Reglas:
   propiedad, accidental o ninguno) y la media de veteranía que multiplica la eficacia. Las
   escuadras de cada acceso se ordenan por identificador, para que una partida cargada evolucione
   igual que la original.
+- Amenaza (0.0.44): `ThreatState` (servicio, guardado `cmb.threat`) lleva la fase, el pico, la
+  horda y el plan de alerta con su propio reloj absoluto; `ThreatSystem` (Frontline, orden 5)
+  programa y anuncia picos y hordas (flujo `cmb.threat`) y encola los grupos de cada oleada, que
+  `PerimeterSystem` (orden 10) resuelve en el mismo minuto con la clase de cada grupo, antes de los
+  contactos ordinarios. El factor de contactos por sector (fase y pico) y la clase del contacto
+  salen de `ThreatState`; el resultado de cada contacto vuelve a él (`Resolved`). El plan de
+  alerta cambia la postura con `PerimeterState.ApplyPosture`, igual que la orden del mando.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -365,7 +372,9 @@ Reglas:
   seleccionado con sus órdenes, parte de situación y contactos recientes; desde 0.0.42 con
   `GarrisonPanel`: reserva, escuadras del sector con su plantilla y órdenes de formación; desde
   0.0.43 con la composición de la reserva, el mando y la veteranía de cada escuadra, el hombre de
-  cada plaza con su ficha y la relación de bajas),
+  cada plaza con su ficha y la relación de bajas; desde 0.0.44 con `ThreatPanel`: fase,
+  composición, picos, hordas, preaviso, plan de alerta, registro de la Sección y archivo de
+  hordas, y la marca de inteligencia de cada sector),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
