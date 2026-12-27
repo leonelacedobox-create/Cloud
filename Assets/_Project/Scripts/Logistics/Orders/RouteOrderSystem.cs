@@ -131,9 +131,17 @@ namespace Retaguardia.Logistics.Orders
                 return;
             }
 
+            RoutePlan plan = PlanOf(o);
+            if ((plan == null || !plan.Reachable) && !(o.MaxRisk > 0 || o.RequireEscort))
+            {
+                // Destino sin ruta terrestre: negativa sin componer carga ni planificar de nuevo (el plan va en caché por revisión de la red).
+                o.LastAttempt = _state.Minute;
+                Refuse(o, ConvoyOrderResults.Label(ConvoyOrderResult.NoRoute));
+                return;
+            }
+
             if (o.MaxRisk > 0 || o.RequireEscort)
             {
-                RoutePlan plan = PlanOf(o);
                 if (plan == null || !plan.Reachable)
                 {
                     Hold(o, RouteOrderHold.Refused, "SIN RUTA TERRESTRE");

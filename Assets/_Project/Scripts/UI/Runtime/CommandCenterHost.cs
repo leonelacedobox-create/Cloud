@@ -1,6 +1,7 @@
 using Retaguardia.Bootstrap;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
+using Retaguardia.Logistics.Air;
 using Retaguardia.Presentation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -39,6 +40,7 @@ namespace Retaguardia.UI
         private ArchivePageView _archivePage;
         private IndustryPageView _industryPage;
         private LogisticsPageView _logisticsPage;
+        private MapPageView _mapPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -276,6 +278,19 @@ namespace Retaguardia.UI
                     ToggleServices = () => { RepairModel.ToggleServices(Game, _model.Repair); _nextSlow = 0f; },
                 });
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air, repair);
+            _mapPage = new MapPageView(
+                _model.Map,
+                _hints,
+                new MapActions
+                {
+                    Pallets = () => { LogisticsMapModel.DispatchPallets(Game, _model.Map); _nextSlow = 0f; },
+                    Fuel = () => { LogisticsMapModel.DispatchFuel(Game, _model.Map); _nextSlow = 0f; },
+                    Land = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Land); _nextSlow = 0f; },
+                    Drop = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Drop); _nextSlow = 0f; },
+                    ToggleRoute = () => { LogisticsMapModel.ToggleRoute(Game, _model.Map); _nextSlow = 0f; },
+                    Prioritize = () => { LogisticsMapModel.Prioritize(Game, _model.Map); _nextSlow = 0f; },
+                    Changed = () => _nextSlow = 0f,
+                });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -376,6 +391,9 @@ namespace Retaguardia.UI
                 case CommandTab.Logistics:
                     _pageHost.Add(_logisticsPage.Root);
                     break;
+                case CommandTab.Map:
+                    _pageHost.Add(_mapPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -398,6 +416,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Logistics:
                     _logisticsPage.Refresh();
+                    break;
+                case CommandTab.Map:
+                    _mapPage.Refresh();
                     break;
             }
         }
@@ -499,9 +520,10 @@ namespace Retaguardia.UI
                 case KeyCode.F1: SelectTab(CommandTab.Command); break;
                 case KeyCode.F2: SelectTab(CommandTab.Industry); break;
                 case KeyCode.F3: SelectTab(CommandTab.Logistics); break;
-                case KeyCode.F4: SelectTab(CommandTab.Front); break;
-                case KeyCode.F5: SelectTab(CommandTab.Doctrine); break;
-                case KeyCode.F6: SelectTab(CommandTab.Archive); break;
+                case KeyCode.F4: SelectTab(CommandTab.Map); break;
+                case KeyCode.F5: SelectTab(CommandTab.Front); break;
+                case KeyCode.F6: SelectTab(CommandTab.Doctrine); break;
+                case KeyCode.F7: SelectTab(CommandTab.Archive); break;
                 case KeyCode.P:
                     if (_model.Tabs.Selected != CommandTab.Industry) return;
                     ShowFactory(!_model.Factory.Shown);

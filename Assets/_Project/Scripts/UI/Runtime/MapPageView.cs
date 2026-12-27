@@ -1,0 +1,648 @@
+using System;
+using System.Collections.Generic;
+using Retaguardia.Logistics.Convoys;
+using Retaguardia.Logistics.Routes;
+using Retaguardia.Presentation;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Retaguardia.UI
+{
+    /// <summary>Órdenes de la pestaña MAPA (las conecta el anfitrión).</summary>
+    internal sealed class MapActions
+    {
+        public Action Pallets;
+
+        public Action Fuel;
+
+        public Action Land;
+
+        public Action Drop;
+
+        public Action ToggleRoute;
+
+        public Action Prioritize;
+
+        /// <summary>Pide un refresco inmediato del modelo tras un cambio de selección o de capa.</summary>
+        public Action Changed;
+    }
+
+    /// <summary>
+    /// Pestaña MAPA (0.0.36): plano de operaciones a escala con la red de rutas, convoyes situados
+    /// sobre su tramo, vuelos sobre su recta, halos de actividad hostil, incidencias de las últimas
+    /// 24 h y anillos de autonomía de los puestos; capas conmutables, selección por clic (nodo,
+    /// ruta, convoy, vuelo o incidencia) con ficha de detalle y órdenes desde el plano; lista de
+    /// incidencias recientes y leyenda.
+    /// </summary>
+    internal sealed class MapPageView
+    {
+        private const float NodeWidth = 92f;
+        private const float NodeHeight = 16f;
+        private const float UnitWidth = 30f;
+        private const float UnitHeight = 14f;
+        private const float IncidentSize = 14f;
+
+        private readonly LogisticsMapModel _model;
+        private readonly HintLine _hints;
+        private readonly MapActions _actions;
+        private readonly Label _status;
+        private readonly Label _clock;
+        private readonly VisualElement _frame;
+        private readonly MapCanvas _canvas;
+        private readonly VisualElement _markers;
+        private readonly Button[] _layers = new Button[4];
+        private readonly Label _scale;
+        private readonly VisualElement _scaleBar;
+        private readonly Label _selTitle;
+        private readonly VisualElement _selLines;
+        private readonly VisualElement _sectorActions;
+        private readonly VisualElement _routeActions;
+        private readonly Button _pallets;
+        private readonly Button _fuel;
+        private readonly Button _land;
+        private readonly Button _drop;
+        private readonly Button _close;
+        private readonly Button _prioritize;
+        private readonly Label _incidentsText;
+        private readonly VisualElement _incidentRows;
+        private readonly List<Label> _lineLabels = new List<Label>();
+        private readonly List<Label> _nodeMarks = new List<Label>();
+        private readonly List<Label> _convoyMarks = new List<Label>();
+        private readonly List<Label> _sortieMarks = new List<Label>();
+        private readonly List<Label> _incidentMarks = new List<Label>();
+        private readonly List<IncidentRow> _rows = new List<IncidentRow>();
+        private int _structure = -1;
+        private int _painted = -1;
+
+        public MapPageView(LogisticsMapModel model, HintLine hints, MapActions actions)
+        {
+            _model = model;
+            _hints = hints;
+            _actions = actions ?? new MapActions();
+            Root = Ui.Box("map");
+
+            VisualElement left = Ui.Box("map__left");
+            _status = Ui.Text(string.Empty, "map__status");
+            _clock = Ui.Text(string.Empty, "map__clock");
+            left.Add(_status);
+            left.Add(_clock);
+            VisualElement layers = Ui.Box("map__layers");
+            for (int i = 0; i < _layers.Length; i++)
+            {
+                var layer = (MapLayer)i;
+                _layers[i] = Ui.Command(LogisticsMapModel.LayerLabel(layer), () =>
+                {
+                    _model.Toggle(layer);
+                    _actions.Changed?.Invoke();
+                }, "map__layer");
+                layers.Add(_layers[i]);
+            }
+
+            hints.Attach(layers, () => "CAPAS DEL PLANO: CONVOYES, PUENTE AÉREO, AMENAZA E INCIDENCIAS Y SOSTENIMIENTO. LA RED DE RUTAS Y LOS NODOS SE MUESTRAN SIEMPRE.");
+            left.Add(layers);
+            _frame = Ui.Box("map__frame");
+            _canvas = new MapCanvas(model);
+            _frame.Add(_canvas);
+            _markers = Ui.Box("map__markers");
+            _markers.pickingMode = PickingMode.Ignore;
+            _markers.style.position = Position.Absolute;
+            _markers.style.left = 0;
+            _markers.style.top = 0;
+            _markers.style.right = 0;
+            _markers.style.bottom = 0;
+            _frame.Add(_markers);
+            _frame.RegisterCallback<GeometryChangedEvent>(evt =>
+            {
+                _canvas.MarkDirtyRepaint();
+                Place();
+            });
+            _frame.RegisterCallback<PointerDownEvent>(OnFramePointer);
+            left.Add(_frame);
+            VisualElement scale = Ui.Box("map__scale");
+            _scaleBar = Ui.Box("map__scale-bar");
+            _scale = Ui.Text(string.Empty, "map__scale-text");
+            scale.Add(_scaleBar);
+            scale.Add(_scale);
+            left.Add(scale);
+            Root.Add(left);
+
+            ScrollView right = Ui.Scroll("map__right");
+            VisualElement selBody;
+            VisualElement sel = Ui.Panel("FICHA", out selBody, "map__panel");
+            _selTitle = Ui.Text(string.Empty, "map__sel-title");
+            selBody.Add(_selTitle);
+            _selLines = Ui.Box("map__sel-lines");
+            selBody.Add(_selLines);
+            _sectorActions = Ui.Box("map__actions");
+            _pallets = Ui.Command("CONVOY DE PALÉS", () => _actions.Pallets?.Invoke(), "map__button");
+            _fuel = Ui.Command("CONVOY DE COMBUSTIBLE", () => _actions.Fuel?.Invoke(), "map__button");
+            _land = Ui.Command("ATERRIZAJE", () => _actions.Land?.Invoke(), "map__button");
+            _drop = Ui.Command("LANZAMIENTO", () => _actions.Drop?.Invoke(), "map__button");
+            hints.Attach(_pallets, () => _model.CanPallets ? "DESPACHA UN CONVOY RÁPIDO DE PALÉS AL PUESTO CON LA CARGA DEL CENTRO DE CONVOYES." : _model.PalletBlock + ".");
+            hints.Attach(_fuel, () => _model.CanFuel ? "DESPACHA UNA CISTERNA AL PUESTO SIN BAJAR LA RESERVA DE BASE CENTRAL." : _model.FuelBlock + ".");
+            hints.Attach(_land, () => _model.CanLand ? "VUELO CON ATERRIZAJE EN LA ZONA DE TOMA DEL PUESTO." : _model.LandBlock + ".");
+            hints.Attach(_drop, () => _model.CanDrop ? "VUELO CON LANZAMIENTO SOBRE EL PUESTO, SIN ATERRIZAR." : _model.DropBlock + ".");
+            _sectorActions.Add(_pallets);
+            _sectorActions.Add(_fuel);
+            _sectorActions.Add(_land);
+            _sectorActions.Add(_drop);
+            selBody.Add(_sectorActions);
+            _routeActions = Ui.Box("map__actions");
+            _close = Ui.Command(string.Empty, () => _actions.ToggleRoute?.Invoke(), "map__button");
+            _prioritize = Ui.Command("PRIORIZAR DESPEJE", () => _actions.Prioritize?.Invoke(), "map__button");
+            hints.Attach(_close, () => "UNA RUTA CERRADA POR EL MANDO NO SE USA EN NINGÚN ITINERARIO HASTA REABRIRLA.");
+            hints.Attach(_prioritize, () => _model.CanPrioritize ? "LOS ZAPADORES DESPEJAN ESTA RUTA ANTES QUE LAS DEMÁS." : _model.PrioritizeBlock + ".");
+            _routeActions.Add(_close);
+            _routeActions.Add(_prioritize);
+            selBody.Add(_routeActions);
+            right.Add(sel);
+
+            VisualElement incBody;
+            VisualElement incidents = Ui.Panel("INCIDENCIAS EN EL PLANO", out incBody, "map__panel");
+            _incidentsText = Ui.Text(string.Empty, "map__note");
+            incBody.Add(_incidentsText);
+            _incidentRows = Ui.Box("map__rows");
+            incBody.Add(_incidentRows);
+            right.Add(incidents);
+
+            VisualElement legendBody;
+            VisualElement legend = Ui.Panel("LEYENDA", out legendBody, "map__panel");
+            foreach (string line in LogisticsMapModel.Legend) legendBody.Add(Ui.Text(line, "map__legend"));
+            right.Add(legend);
+            Root.Add(right);
+        }
+
+        public VisualElement Root { get; }
+
+        public void Refresh()
+        {
+            Ui.SetText(_status, _model.Visible ? _model.StatusText : "SIN CENTRO DE CONTROL DE RUTAS");
+            Ui.SetText(_clock, _model.ClockText);
+            Ui.Toggle(Root, "map--alert", _model.Alert);
+            Ui.Toggle(_frame, "map__frame--night", _model.Night);
+            for (int i = 0; i < _layers.Length; i++) Ui.Toggle(_layers[i], "map__layer--on", _model.IsOn((MapLayer)i));
+            Ui.SetText(_scale, _model.ScaleText);
+            if (_structure != _model.StructureRevision) Rebuild();
+            if (_painted != _model.PaintRevision)
+            {
+                _painted = _model.PaintRevision;
+                _canvas.MarkDirtyRepaint();
+            }
+
+            Place();
+            BindSelection();
+            Ui.SetText(_incidentsText, _model.IncidentsText);
+            for (int i = 0; i < _rows.Count && i < _model.IncidentRows.Count; i++) _rows[i].Bind(_model.IncidentRows[i]);
+        }
+
+        private void Rebuild()
+        {
+            _structure = _model.StructureRevision;
+            _markers.Clear();
+            Pool(_nodeMarks, _model.Nodes.Count, "map__node", (i) =>
+                _model.Select(MapSelectionKind.Node, i < _model.Nodes.Count ? _model.Nodes[i].Id : null),
+                i => i < _model.Nodes.Count ? _model.Nodes[i].Hint : string.Empty);
+            Pool(_incidentMarks, _model.Incidents.Count, "map__incident", (i) =>
+                _model.Select(MapSelectionKind.Incident, i < _model.Incidents.Count ? LogisticsMapModel.Id(_model.Incidents[i].Number) : null),
+                i => i < _model.Incidents.Count ? _model.Incidents[i].Title + ": " + _model.Incidents[i].Text : string.Empty);
+            Pool(_sortieMarks, _model.Sorties.Count, "map__sortie", (i) =>
+                _model.Select(MapSelectionKind.Sortie, i < _model.Sorties.Count ? LogisticsMapModel.Id(_model.Sorties[i].Number) : null),
+                i => i < _model.Sorties.Count ? _model.Sorties[i].Hint : string.Empty);
+            Pool(_convoyMarks, _model.Convoys.Count, "map__convoy", (i) =>
+                _model.Select(MapSelectionKind.Convoy, i < _model.Convoys.Count ? LogisticsMapModel.Id(_model.Convoys[i].Number) : null),
+                i => i < _model.Convoys.Count ? _model.Convoys[i].Hint : string.Empty);
+
+            _incidentRows.Clear();
+            _rows.Clear();
+            for (int i = 0; i < _model.IncidentRows.Count; i++)
+            {
+                int index = i;
+                var row = new IncidentRow(() =>
+                {
+                    if (index >= _model.IncidentRows.Count) return;
+                    _model.Select(MapSelectionKind.Incident, LogisticsMapModel.Id(_model.IncidentRows[index].Number));
+                    _actions.Changed?.Invoke();
+                });
+                _rows.Add(row);
+                _incidentRows.Add(row.Root);
+            }
+        }
+
+        private void Pool(List<Label> pool, int count, string cls, Action<int> select, Func<int, string> hint)
+        {
+            pool.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                int index = i;
+                Label mark = Ui.Text(string.Empty, "map__mark", cls);
+                mark.style.position = Position.Absolute;
+                mark.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    select(index);
+                    _actions.Changed?.Invoke();
+                    evt.StopPropagation();
+                });
+                _hints.Attach(mark, () => hint(index));
+                pool.Add(mark);
+                _markers.Add(mark);
+            }
+        }
+
+        private void Place()
+        {
+            Rect area = _canvas.MapRect();
+            if (area.width <= 1) return;
+            _scaleBar.style.width = Mathf.Max(4f, area.width * (float)_model.ScaleFraction);
+            IReadOnlyList<MapNodeMark> nodes = _model.Nodes;
+            for (int i = 0; i < _nodeMarks.Count && i < nodes.Count; i++)
+            {
+                MapNodeMark n = nodes[i];
+                Label l = _nodeMarks[i];
+                Vector2 p = _canvas.ToScreen(n.X, n.Y);
+                Set(l, p.x - NodeWidth / 2, p.y - NodeHeight / 2, NodeWidth, NodeHeight);
+                Ui.SetText(l, n.Label);
+                Ui.Toggle(l, "map__node--base", n.Kind == Data.Definitions.RouteNodeKind.Base);
+                Ui.Toggle(l, "map__node--depot", n.Kind == Data.Definitions.RouteNodeKind.Depot);
+                Ui.Toggle(l, "map__node--low", n.Band == MapBand.Low);
+                Ui.Toggle(l, "map__node--critical", n.Band == MapBand.Critical || n.Isolated);
+                Ui.Toggle(l, "map__mark--selected", n.Selected);
+            }
+
+            IReadOnlyList<MapConvoyMark> convoys = _model.Convoys;
+            for (int i = 0; i < _convoyMarks.Count && i < convoys.Count; i++)
+            {
+                MapConvoyMark c = convoys[i];
+                Label l = _convoyMarks[i];
+                Vector2 p = _canvas.ToScreen(c.X, c.Y);
+                Set(l, p.x + 7, p.y - UnitHeight - 2, UnitWidth, UnitHeight);
+                Ui.SetText(l, c.Label);
+                Ui.Toggle(l, "map__convoy--return", c.Returning);
+                Ui.Toggle(l, "map__convoy--halted", c.Halted);
+                Ui.Toggle(l, "map__convoy--contact", c.Contact);
+                Ui.Toggle(l, "map__mark--selected", c.Selected);
+            }
+
+            IReadOnlyList<MapSortieMark> sorties = _model.Sorties;
+            for (int i = 0; i < _sortieMarks.Count && i < sorties.Count; i++)
+            {
+                MapSortieMark s = sorties[i];
+                Label l = _sortieMarks[i];
+                Vector2 p = _canvas.ToScreen(s.X, s.Y);
+                Set(l, p.x + 7, p.y + 2, UnitWidth, UnitHeight);
+                Ui.SetText(l, s.Label);
+                Ui.Toggle(l, "map__sortie--hit", s.Hit);
+                Ui.Toggle(l, "map__mark--selected", s.Selected);
+            }
+
+            IReadOnlyList<MapIncidentMark> incidents = _model.Incidents;
+            for (int i = 0; i < _incidentMarks.Count && i < incidents.Count; i++)
+            {
+                MapIncidentMark m = incidents[i];
+                Label l = _incidentMarks[i];
+                Vector2 p = _canvas.ToScreen(m.X, m.Y);
+                Set(l, p.x - IncidentSize / 2, p.y - IncidentSize / 2, IncidentSize, IncidentSize);
+                Ui.SetText(l, "✕");
+                l.style.opacity = 1f - 0.7f * (float)m.Age;
+                Ui.Toggle(l, "map__incident--priority", m.Precedence >= Core.Logging.Precedence.Priority);
+                Ui.Toggle(l, "map__incident--flash", m.Precedence >= Core.Logging.Precedence.Immediate);
+                Ui.Toggle(l, "map__mark--selected", m.Selected);
+            }
+        }
+
+        private static void Set(VisualElement e, float x, float y, float w, float h)
+        {
+            e.style.left = x;
+            e.style.top = y;
+            e.style.width = w;
+            e.style.height = h;
+        }
+
+        private void OnFramePointer(PointerDownEvent evt)
+        {
+            Vector2 local = _frame.WorldToLocal(evt.position);
+            string edge = _canvas.EdgeAt(local, 7f);
+            if (edge != null) _model.Select(MapSelectionKind.Edge, edge);
+            else _model.ClearSelection();
+            _actions.Changed?.Invoke();
+        }
+
+        private void BindSelection()
+        {
+            Ui.SetText(_selTitle, _model.SelectionTitle);
+            IReadOnlyList<string> lines = _model.SelectionLines;
+            while (_lineLabels.Count < lines.Count)
+            {
+                Label l = Ui.Text(string.Empty, "map__sel-line");
+                _lineLabels.Add(l);
+                _selLines.Add(l);
+            }
+
+            for (int i = 0; i < _lineLabels.Count; i++)
+            {
+                bool shown = i < lines.Count;
+                _lineLabels[i].style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                if (shown) Ui.SetText(_lineLabels[i], lines[i]);
+            }
+
+            _sectorActions.style.display = _model.HasSectorActions ? DisplayStyle.Flex : DisplayStyle.None;
+            _pallets.SetEnabled(_model.CanPallets);
+            _fuel.SetEnabled(_model.CanFuel);
+            _land.SetEnabled(_model.CanLand);
+            _drop.SetEnabled(_model.CanDrop);
+            _routeActions.style.display = _model.HasRouteActions ? DisplayStyle.Flex : DisplayStyle.None;
+            _close.text = _model.CloseText;
+            _prioritize.SetEnabled(_model.CanPrioritize);
+        }
+
+        private sealed class IncidentRow
+        {
+            private readonly Label _title;
+            private readonly Label _text;
+
+            public IncidentRow(Action select)
+            {
+                Root = Ui.Box("map__row");
+                _title = Ui.Text(string.Empty, "map__row-title");
+                _text = Ui.Text(string.Empty, "map__row-text");
+                Root.Add(_title);
+                Root.Add(_text);
+                Root.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    select();
+                    evt.StopPropagation();
+                });
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(MapIncidentMark m)
+            {
+                Ui.SetText(_title, m.Title);
+                Ui.SetText(_text, m.Text);
+                Ui.Toggle(Root, "map__row--priority", m.Precedence >= Core.Logging.Precedence.Priority);
+                Ui.Toggle(Root, "map__row--flash", m.Precedence >= Core.Logging.Precedence.Immediate);
+                Ui.Toggle(Root, "map__row--selected", m.Selected);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lienzo del plano de operaciones: malla propia de cuadriláteros y triángulos (sin
+    /// texturas). Dibuja la sombra nocturna, los halos de actividad hostil, las rutas por banda de
+    /// riesgo (gruesa en itinerario, discontinua dañada o cerrada, aspa roja bloqueada), las rectas
+    /// de vuelo, los anillos de autonomía y los símbolos de convoyes y vuelos. Se repinta solo con
+    /// la revisión de dibujo del modelo o un cambio de tamaño.
+    /// </summary>
+    internal sealed class MapCanvas : VisualElement
+    {
+        private const float Padding = 22f;
+        private const float Dash = 7f;
+        private const float Gap = 5f;
+        private const int MaxVertices = 60000;
+
+        private static readonly Color32 Green = new Color32(0x8F, 0xB3, 0x5A, 0xFF);
+        private static readonly Color32 Amber = new Color32(0xE0, 0xA6, 0x3A, 0xFF);
+        private static readonly Color32 Red = new Color32(0xD0, 0x45, 0x3A, 0xFF);
+        private static readonly Color32 Grey = new Color32(0x56, 0x65, 0x4A, 0xFF);
+        private static readonly Color32 Pale = new Color32(0xD8, 0xDC, 0xC8, 0xFF);
+        private static readonly Color32 Sky = new Color32(0x8C, 0xB4, 0xC8, 0xFF);
+        private static readonly Color32 Dim = new Color32(0x2A, 0x33, 0x22, 0xFF);
+        private static readonly Color32 NightTint = new Color32(0x05, 0x0A, 0x18, 0x60);
+
+        private readonly LogisticsMapModel _model;
+        private readonly List<Vector2> _points = new List<Vector2>();
+        private readonly List<Color32> _tints = new List<Color32>();
+        private readonly List<ushort> _indices = new List<ushort>();
+
+        public MapCanvas(LogisticsMapModel model)
+        {
+            _model = model;
+            pickingMode = PickingMode.Ignore;
+            style.position = Position.Absolute;
+            style.left = 0;
+            style.top = 0;
+            style.right = 0;
+            style.bottom = 0;
+            generateVisualContent += Generate;
+        }
+
+        /// <summary>Rectángulo del plano dentro del lienzo, a escala (conserva la proporción del modelo).</summary>
+        public Rect MapRect()
+        {
+            Rect r = contentRect;
+            float w = Mathf.Max(1f, r.width - 2 * Padding);
+            float h = Mathf.Max(1f, r.height - 2 * Padding);
+            float aspect = (float)Math.Max(0.05, _model.Aspect);
+            if (w / h > aspect) w = h * aspect;
+            else h = w / aspect;
+            return new Rect(r.x + (r.width - w) / 2, r.y + (r.height - h) / 2, w, h);
+        }
+
+        public Vector2 ToScreen(double nx, double ny)
+        {
+            Rect m = MapRect();
+            return new Vector2(m.x + (float)nx * m.width, m.y + (float)ny * m.height);
+        }
+
+        /// <summary>Ruta más próxima a <paramref name="local"/> dentro de <paramref name="tolerance"/> px (null si ninguna).</summary>
+        public string EdgeAt(Vector2 local, float tolerance)
+        {
+            string best = null;
+            float min = tolerance;
+            IReadOnlyList<MapEdgeMark> edges = _model.Edges;
+            for (int i = 0; i < edges.Count; i++)
+            {
+                Vector2 a = ToScreen(edges[i].X1, edges[i].Y1), b = ToScreen(edges[i].X2, edges[i].Y2);
+                float d = DistanceToSegment(local, a, b);
+                if (d >= min) continue;
+                min = d;
+                best = edges[i].Id;
+            }
+
+            return best;
+        }
+
+        private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float len = ab.sqrMagnitude;
+            if (len < 1e-6f) return Vector2.Distance(p, a);
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / len);
+            return Vector2.Distance(p, a + ab * t);
+        }
+
+        private void Generate(MeshGenerationContext context)
+        {
+            if (!_model.Visible) return;
+            Rect rect = contentRect;
+            if (rect.width <= 1 || rect.height <= 1) return;
+            _points.Clear();
+            _tints.Clear();
+            _indices.Clear();
+            if (_model.Night) Quad(new Vector2(rect.xMin, rect.yMin), new Vector2(rect.xMax, rect.yMin), new Vector2(rect.xMax, rect.yMax), new Vector2(rect.xMin, rect.yMax), NightTint);
+            IReadOnlyList<MapEdgeMark> edges = _model.Edges;
+            if (_model.IsOn(MapLayer.Threat))
+            {
+                for (int i = 0; i < edges.Count; i++)
+                {
+                    MapEdgeMark e = edges[i];
+                    if (e.Activity < 0.05) continue;
+                    Vector2 mid = (ToScreen(e.X1, e.Y1) + ToScreen(e.X2, e.Y2)) * 0.5f;
+                    Fan(mid, 10f + 30f * (float)e.Activity, 18, WithAlpha(Red, (byte)(25 + 70 * e.Activity)));
+                }
+            }
+
+            for (int i = 0; i < edges.Count; i++)
+            {
+                MapEdgeMark e = edges[i];
+                Vector2 a = ToScreen(e.X1, e.Y1), b = ToScreen(e.X2, e.Y2);
+                float half = (e.OnRoute ? 2.2f : 1.2f) + Mathf.Min(3, e.Traffic) * 0.6f;
+                if (e.Selected) Segment(a, b, half + 2.5f, Pale);
+                Color32 color = e.Blocked ? Red : e.Closed ? Grey : e.Band == RiskBand.High ? Red : e.Band == RiskBand.Medium ? Amber : Green;
+                if (e.Blocked || e.Closed || e.Degraded) Dashed(a, b, half, color);
+                else Segment(a, b, half, color);
+                if (e.Blocked)
+                {
+                    Vector2 mid = (a + b) * 0.5f;
+                    Segment(mid + new Vector2(-6, -6), mid + new Vector2(6, 6), 1.6f, Red);
+                    Segment(mid + new Vector2(-6, 6), mid + new Vector2(6, -6), 1.6f, Red);
+                }
+            }
+
+            if (_model.IsOn(MapLayer.Air))
+            {
+                IReadOnlyList<MapSortieMark> sorties = _model.Sorties;
+                for (int i = 0; i < sorties.Count; i++)
+                {
+                    MapSortieMark s = sorties[i];
+                    Dashed(ToScreen(s.X1, s.Y1), ToScreen(s.X2, s.Y2), s.Selected ? 1.4f : 0.8f, WithAlpha(Sky, 170));
+                    Vector2 p = ToScreen(s.X, s.Y);
+                    Color32 c = s.Hit ? Red : Sky;
+                    Tri(p + new Vector2(0, -6), p + new Vector2(6, 0), p + new Vector2(0, 6), c);
+                    Tri(p + new Vector2(0, -6), p + new Vector2(0, 6), p + new Vector2(-6, 0), c);
+                }
+            }
+
+            if (_model.IsOn(MapLayer.Sustainment))
+            {
+                IReadOnlyList<MapNodeMark> nodes = _model.Nodes;
+                for (int i = 0; i < nodes.Count; i++)
+                {
+                    MapNodeMark n = nodes[i];
+                    if (!n.HasRing) continue;
+                    Vector2 c = ToScreen(n.X, n.Y);
+                    Arc(c, 15f, 3f, 0f, 1f, 32, Dim);
+                    Color32 band = n.Band == MapBand.Critical ? Red : n.Band == MapBand.Low ? Amber : Green;
+                    if (n.Ring > 0.005) Arc(c, 15f, 3f, 0f, (float)n.Ring, Mathf.Max(3, Mathf.CeilToInt(32 * (float)n.Ring)), band);
+                }
+            }
+
+            if (_model.IsOn(MapLayer.Convoys))
+            {
+                IReadOnlyList<MapConvoyMark> convoys = _model.Convoys;
+                for (int i = 0; i < convoys.Count; i++)
+                {
+                    MapConvoyMark c = convoys[i];
+                    Vector2 p = ToScreen(c.X, c.Y);
+                    Color32 color = c.Contact ? Red : c.Halted ? Grey : c.Returning ? Amber : Green;
+                    if (c.Selected) Fan(p, 9f, 12, WithAlpha(Pale, 110));
+                    var dir = new Vector2((float)c.Dx, (float)c.Dy);
+                    if (dir.sqrMagnitude < 0.25f || c.Halted)
+                    {
+                        Quad(p + new Vector2(-4, -4), p + new Vector2(4, -4), p + new Vector2(4, 4), p + new Vector2(-4, 4), color);
+                        continue;
+                    }
+
+                    Vector2 n = new Vector2(-dir.y, dir.x);
+                    Tri(p + dir * 7f, p - dir * 4f + n * 4.5f, p - dir * 4f - n * 4.5f, color);
+                }
+            }
+
+            Flush(context);
+        }
+
+        private static Color32 WithAlpha(Color32 c, byte a) => new Color32(c.r, c.g, c.b, a);
+
+        private void Segment(Vector2 a, Vector2 b, float half, Color32 color)
+        {
+            Vector2 d = b - a;
+            if (d.sqrMagnitude < 1e-6f) return;
+            Vector2 n = new Vector2(-d.y, d.x).normalized * half;
+            Quad(a + n, a - n, b - n, b + n, color);
+        }
+
+        private void Dashed(Vector2 a, Vector2 b, float half, Color32 color)
+        {
+            float length = Vector2.Distance(a, b);
+            if (length < 1e-3f) return;
+            Vector2 dir = (b - a) / length;
+            for (float s = 0; s < length; s += Dash + Gap) Segment(a + dir * s, a + dir * Mathf.Min(length, s + Dash), half, color);
+        }
+
+        private void Arc(Vector2 c, float radius, float thickness, float from, float sweep, int segments, Color32 color)
+        {
+            float r0 = radius - thickness / 2, r1 = radius + thickness / 2;
+            for (int k = 0; k < segments; k++)
+            {
+                float t0 = (from + sweep * k / segments) * Mathf.PI * 2 - Mathf.PI / 2;
+                float t1 = (from + sweep * (k + 1) / segments) * Mathf.PI * 2 - Mathf.PI / 2;
+                var u0 = new Vector2(Mathf.Cos(t0), Mathf.Sin(t0));
+                var u1 = new Vector2(Mathf.Cos(t1), Mathf.Sin(t1));
+                Quad(c + u0 * r0, c + u0 * r1, c + u1 * r1, c + u1 * r0, color);
+            }
+        }
+
+        private void Fan(Vector2 c, float radius, int segments, Color32 color)
+        {
+            for (int k = 0; k < segments; k++)
+            {
+                float t0 = Mathf.PI * 2 * k / segments, t1 = Mathf.PI * 2 * (k + 1) / segments;
+                Tri(c, c + new Vector2(Mathf.Cos(t0), Mathf.Sin(t0)) * radius, c + new Vector2(Mathf.Cos(t1), Mathf.Sin(t1)) * radius, color);
+            }
+        }
+
+        private void Tri(Vector2 a, Vector2 b, Vector2 c, Color32 color)
+        {
+            if (_points.Count + 3 > MaxVertices) return;
+            var v = (ushort)_points.Count;
+            _points.Add(a);
+            _points.Add(b);
+            _points.Add(c);
+            _tints.Add(color);
+            _tints.Add(color);
+            _tints.Add(color);
+            _indices.Add(v);
+            _indices.Add((ushort)(v + 1));
+            _indices.Add((ushort)(v + 2));
+        }
+
+        private void Quad(Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 color)
+        {
+            if (_points.Count + 4 > MaxVertices) return;
+            var v = (ushort)_points.Count;
+            _points.Add(a);
+            _points.Add(b);
+            _points.Add(c);
+            _points.Add(d);
+            for (int k = 0; k < 4; k++) _tints.Add(color);
+            _indices.Add(v);
+            _indices.Add((ushort)(v + 1));
+            _indices.Add((ushort)(v + 2));
+            _indices.Add(v);
+            _indices.Add((ushort)(v + 2));
+            _indices.Add((ushort)(v + 3));
+        }
+
+        private void Flush(MeshGenerationContext context)
+        {
+            if (_points.Count == 0) return;
+            MeshWriteData mesh = context.Allocate(_points.Count, _indices.Count);
+            for (int i = 0; i < _points.Count; i++)
+            {
+                mesh.SetNextVertex(new Vertex { position = new Vector3(_points[i].x, _points[i].y, Vertex.nearZ), tint = _tints[i] });
+            }
+
+            for (int i = 0; i < _indices.Count; i++) mesh.SetNextIndex(_indices[i]);
+        }
+    }
+}

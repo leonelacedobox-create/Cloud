@@ -9,6 +9,7 @@ using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Orders;
 using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Repair;
 
 namespace Retaguardia.Logistics
@@ -49,6 +50,7 @@ namespace Retaguardia.Logistics
             game.Context.Services.Register(new AirliftState(catalog));
             game.RegisterSystem(new AirliftSystem());
             game.Context.Services.Register(new RepairState(catalog));
+            game.Context.Services.Register(new MapIncidentLog());
             game.RegisterSystem(new RepairSystem());
         }
     }

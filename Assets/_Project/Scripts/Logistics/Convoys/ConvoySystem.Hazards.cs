@@ -7,6 +7,7 @@ using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Routes;
 
 namespace Retaguardia.Logistics.Convoys
@@ -142,8 +143,15 @@ namespace Retaguardia.Logistics.Convoys
             sb.Append(". DETENIDO ").Append(FleetSystem.Hours(c.HaltMinutes)).Append(" PARA REAGRUPAR");
             if (wreck) sb.Append(". VEHÍCULOS CALCINADOS CORTAN LA VÍA");
             Report(LogChannel.Logistics, Precedence.Immediate, sb.ToString());
-            RouteIncidents.Sighting(Context, _network, leg, ConvoyHazards.AmbushActivity);
-            if (wreck) RouteIncidents.Block(Context, _network, leg, wreckMinutes, RouteNetworkState.WreckCause);
+            var mark = new StringBuilder(c.Label).Append(" EMBOSCADO EN ").Append(leg.Definition.Name);
+            if (outcome == EscortOutcome.Repelled) mark.Append(": RECHAZADO POR LA ESCOLTA");
+            else if (lostKg > 0) mark.Append(": PERDIDOS ").Append(FleetSystem.Tonnes(lostKg));
+            else mark.Append(": SIN PÉRDIDA DE CARGA");
+            if (crippled != null) mark.Append(" · ").Append(crippled).Append(" INUTILIZADO");
+            double at = MapGeometry.RouteFraction(c);
+            MapIncidents.Record(Context, MapIncidentKind.Ambush, MapGeometry.Of(c), leg.Definition.Id, string.Empty, mark.ToString(), Precedence.Immediate);
+            RouteIncidents.Sighting(Context, _network, leg, ConvoyHazards.AmbushActivity, at, false);
+            if (wreck) RouteIncidents.Block(Context, _network, leg, wreckMinutes, RouteNetworkState.WreckCause, at);
         }
 
         /// <summary>
@@ -257,6 +265,9 @@ namespace Retaguardia.Logistics.Convoys
                 .Append(FleetSystem.Hours(c.HaltMinutes));
             if (severe) sb.Append(towing ? ". SIGUE A REMOLQUE, MARCHA DEL CONVOY REDUCIDA A LA MITAD" : ". SIGUE A REMOLQUE");
             Report(LogChannel.Logistics, Precedence.Priority, sb.ToString());
+            MapIncidents.Record(Context, MapIncidentKind.Breakdown, MapGeometry.Of(c), leg.Definition.Id, string.Empty,
+                c.Label + ": " + (severe ? "AVERÍA GRAVE EN " : "AVERÍA EN ") + unit.Callsign + " EN " + leg.Definition.Name + ", " + FleetSystem.Hours(c.HaltMinutes) + " DE REPARACIÓN",
+                Precedence.Priority);
         }
 
         /// <summary>Consume repuestos de la carga que viaja para la reparación en ruta. Falso si no lleva bastantes.</summary>

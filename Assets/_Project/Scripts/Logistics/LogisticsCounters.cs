@@ -155,5 +155,8 @@ namespace Retaguardia.Logistics
 
         /// <summary>Chasis recuperado en el taller (suma de fracciones).</summary>
         public const string RepairRestored = "log.repair.restored";
+
+        /// <summary>Incidencias situadas en el plano de operaciones (0.0.36).</summary>
+        public const string MapIncidents = "log.map.incidents";
     }
 }

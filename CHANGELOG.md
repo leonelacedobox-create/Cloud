@@ -1,5 +1,63 @@
 # Registro de cambios
 
+## 0.0.36: Interfaz visual de mapa logístico
+
+- **Pestaña MAPA** (F4, tras LOGÍSTICA; se abre con el centro de control de rutas). Las pestañas
+  pasan a F1–F7: MANDO, INDUSTRIA, LOGÍSTICA, MAPA, FRENTE, DOCTRINA, ARCHIVO.
+- **Geometría del plano** (C# puro, sin azar):
+  - Cada convoy en marcha se sitúa sobre su tramo, a la fracción recorrida, con rumbo hacia el
+    nodo siguiente. Mientras carga está en su origen; mientras descarga, en el puesto.
+  - Cada vuelo se sitúa sobre la recta Base Central–puesto según los km que le quedan, de ida y
+    de vuelta, y sobre el puesto mientras opera.
+  - Los sucesos de red se sitúan en un punto determinista del trazado (entre el 20 y el 80 %)
+    sin consumir el generador de la partida: la evolución no cambia.
+- **Incidencias situadas**: cada suceso queda anotado en el plano con hora, punto, ruta o nodo,
+  texto seco y precedencia.
+  - AVISTAMIENTO, BLOQUEO y FIRME DAÑADO en su punto de la ruta.
+  - EMBOSCADA (inmediato) y AVERÍA (prioridad) en la posición del convoy, con su desenlace
+    (rechazado por la escolta, pérdidas, vehículo inutilizado, horas de reparación).
+  - IMPACTO ANTIAÉREO, DERRIBO (flash) y CARGA DISPERSA sobre el puesto.
+  - PUESTO AISLADO (inmediato) en el nodo al perder la ruta terrestre.
+  - El avistamiento que acompaña a una emboscada no se duplica.
+  - Permanecen 24 h, 64 como mucho; los totales por clase son de campaña.
+- **Plano de operaciones**:
+  - Escala uniforme con norte arriba y barra de 10 km.
+  - Rutas por banda de riesgo: gruesa en el itinerario elegido, discontinua con firme dañado o
+    cerrada por el mando, aspa roja si está bloqueada. Halo rojo según la actividad hostil;
+    grosor según el tráfico.
+  - Anillo de autonomía de cada puesto sobre 3 días (ámbar bajo 1.5, rojo bajo 0.75) o AISLADO.
+  - Convoyes con rumbo (ámbar de regreso, gris detenido, rojo en contacto); vuelos con su recta;
+    incidencias que se desvanecen con la edad; sombra nocturna.
+  - Capas conmutables: convoyes, puente aéreo, amenaza e incidencias, sostenimiento.
+- **Ficha y órdenes desde el plano**: clic en un nodo, ruta, convoy, vuelo o incidencia.
+  - Puesto: autonomía y artículo que la limita, existencias, situación por tierra y por aire;
+    CONVOY DE PALÉS, CONVOY DE COMBUSTIBLE, ATERRIZAJE y LANZAMIENTO con su motivo de bloqueo.
+  - Ruta: firme, situación, riesgo, actividad hostil, tráfico e incidencias de 24 h; CERRAR o
+    REABRIR RUTA y PRIORIZAR DESPEJE.
+  - Convoy y vuelo: fase, carga, riesgo y situación; incidencia: texto, ruta o nodo y tiempo
+    hasta retirarse.
+- **Situación general**: convoyes en marcha y detenidos, vuelos, puestos en reserva crítica o
+  bajo mínimos, rutas cortadas, puestos aislados e incidencias en 24 h; lista de las 12 más
+  recientes y leyenda.
+- **Órdenes permanentes**: con el destino sin ruta terrestre, la orden queda en espera sin
+  componer carga ni planificar de nuevo en cada reintento. Asignación con dos puestos aislados:
+  de 110 a 6.3 B por tick.
+- **Guardado**: incidencias, numeración y totales por clase; entran en la huella.
+- **Contador nuevo**: incidencias situadas.
+- **Verificado en flujo real** (5 días, órdenes permanentes a los seis puestos, cisterna y
+  helicóptero de carga, amenaza en ruta ×2 y fuego antiaéreo ×3, corte de PN y ZI a las 84 h,
+  plano refrescado cada 5 min):
+  - 1577 posiciones de convoy en marcha sobre su tramo y 18 de vuelo sobre su recta, con desvío
+    máximo inferior a 1E-14 km; hasta 3 convoyes, 1 vuelo y 37 incidencias a la vez.
+  - 129 incidencias situadas (73 avistamientos, 33 emboscadas, 9 averías, 8 bloqueos, 3 firmes
+    dañados, 3 puestos aislados), todas sobre su ruta o su nodo. Totales por clase iguales a los
+    contadores de la simulación.
+  - Ficha de los 10 nodos, 17 rutas, convoyes e incidencias sin fallos; PN y ZI AISLADOS y los
+    otros cuatro puestos sostenidos entre 3.5 y 5 días.
+  - Misma huella que una columna de control sin plano: el refresco no altera la partida.
+  - Gemela guardada con un convoy en ruta, idéntica hasta el final y con el mismo plano.
+  - Coste: refresco del plano 0.2 ms; simulación 8.5 µs y 6.3 B por tick.
+
 ## 0.0.35: Desgaste y reparación de flota en taller
 
 - **Efectos del desgaste del chasis** en todo el parque:

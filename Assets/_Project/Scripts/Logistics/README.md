@@ -8,7 +8,8 @@ embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29; riesgo e
 política de escolta automática desde 0.0.31; depósitos avanzados y transbordo desde 0.0.32;
 sostenimiento de puestos y órdenes permanentes de ruta desde 0.0.33; puente aéreo con aterrizaje
 y lanzamiento de suministros desde 0.0.34; desgaste de la flota y taller del parque móvil desde
-0.0.35. Resto de la fase 3 (0.0.36 – 0.0.40) en curso.
+0.0.35; plano de operaciones con incidencias situadas (pestaña MAPA) desde 0.0.36. Resto de la
+fase 3 (0.0.37 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -341,6 +342,9 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   - Si no sale, la orden queda EN ESPERA con el motivo (sin unidades, sin existencias, riesgo,
     noche, depósito cerrado, sin hueco…) y reintenta a los 10 min; tras un despacho espera 20.
     Cada episodio de espera cuenta una sola vez (`log.orders.held`).
+  - Destino sin ruta terrestre (puesto aislado o cortado): EN ESPERA por SIN RUTA TERRESTRE antes
+    de componer carga, con el itinerario en caché por revisión de la red (0.0.36: sin asignaciones
+    en los reintentos mientras dura el aislamiento).
   - Más de 6 h en espera con el destino necesitado: aviso PRIORITARIO de escalado.
   - Orden de intervalo con el destino lleno: SERVICIO OMITIDO y el siguiente al plazo.
 - **Mandos**: `CreateRouteOrderCommand`, `ConfigureRouteOrderCommand` (activar, disparo, umbral,
@@ -425,6 +429,34 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   `log.repair.restored`; trabajos, fosos, ritmo, política, material consumido y totales se
   guardan y entran en la huella. Al cargar se descartan los trabajos sin unidad en el taller y
   vuelve al parque la unidad EN TALLER sin trabajo.
+
+## Plano de operaciones (`Map/`, 0.0.36)
+- **Geometría** (`MapGeometry`, C# puro, sin azar): punto de un nodo (coordenadas de catálogo en
+  km), punto de una ruta a una fracción de su trazado y a unos km desde uno de sus extremos.
+  Convoy: en Base Central o en el nodo de origen mientras carga, en el puesto mientras descarga y,
+  en marcha, sobre su tramo a la fracción `LegKm / km del tramo` desde el nodo de salida, con rumbo
+  hacia el nodo siguiente. Vuelo: sobre la recta Base Central–puesto según los km que le quedan
+  (`1 − LegKm / DistanceKm` de ida, a la inversa de vuelta) y sobre el puesto mientras opera.
+  `Spot(ruta, sal)` sitúa los sucesos de red a una fracción determinista entre 0.2 y 0.8 del
+  trazado sin consumir el generador de la partida (la evolución no cambia).
+- **Incidencias situadas** (`MapIncidentLog`, `log.map`): cada suceso se anota con número, clase,
+  ciclo, punto, ruta o nodo, texto seco y precedencia: AVISTAMIENTO (rutina), BLOQUEO y FIRME
+  DAÑADO a su fracción del trazado; EMBOSCADA (INMEDIATO) y AVERÍA (PRIORIDAD) en la posición
+  del convoy con su desenlace; IMPACTO ANTIAÉREO (PRIORIDAD), DERRIBO (FLASH) y CARGA DISPERSA
+  sobre el puesto; PUESTO AISLADO (INMEDIATO) en el nodo al perder la ruta terrestre. El
+  avistamiento que acompaña a una emboscada no se duplica en el plano. Permanencia de 24 h
+  (se purgan al registrar) y como mucho 64 en el plano; los totales por clase son de campaña.
+- **Contadores y guardado**: `log.map.incidents`; incidencias, numeración y totales por clase se
+  guardan y entran en la huella.
+- **Presentación** (`LogisticsMapModel`, pestaña MAPA): proyección a escala uniforme con norte
+  arriba y barra de 10 km; rutas por banda de riesgo con itinerario elegido, firme dañado, cierre
+  del mando, bloqueo, halo de actividad hostil y tráfico; anillo de autonomía de cada puesto
+  (sobre 3 días; ámbar bajo 1.5, rojo bajo 0.75) o AISLADO; convoyes con rumbo, regreso y
+  detención; vuelos con su recta; incidencias que se desvanecen con la edad. Capas conmutables
+  (convoyes, puente aéreo, amenaza e incidencias, sostenimiento), situación general, lista de las
+  12 incidencias más recientes y ficha del elemento seleccionado con sus órdenes: convoy de palés
+  o de combustible y aterrizaje o lanzamiento al puesto, cerrar o reabrir la ruta y priorizar su
+  despeje. El modelo solo lee: el plano no altera la partida.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

@@ -8,9 +8,10 @@ namespace Retaguardia.Presentation
         Command = 0,
         Industry = 1,
         Logistics = 2,
-        Front = 3,
-        Doctrine = 4,
-        Archive = 5,
+        Map = 3,
+        Front = 4,
+        Doctrine = 5,
+        Archive = 6,
     }
 
     public sealed class TabInfo
@@ -37,9 +38,10 @@ namespace Retaguardia.Presentation
             new TabInfo { Tab = CommandTab.Command, Label = "MANDO", Hotkey = "F1" },
             new TabInfo { Tab = CommandTab.Industry, Label = "INDUSTRIA", UnlockId = "unl.tab.industry", Hotkey = "F2", LockedReason = "LÍNEAS DE PRODUCCIÓN NO DESPLEGADAS" },
             new TabInfo { Tab = CommandTab.Logistics, Label = "LOGÍSTICA", UnlockId = "unl.tab.logistics", Hotkey = "F3", LockedReason = "SIN OBRAS DE ALMACENAMIENTO AUTORIZADAS" },
-            new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F4", LockedReason = "SIN ENLACE CON LOS SECTORES" },
-            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F5", LockedReason = "SIN EXPEDIENTES DE DOCTRINA" },
-            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F6" },
+            new TabInfo { Tab = CommandTab.Map, Label = "MAPA", UnlockId = "unl.routes", Hotkey = "F4", LockedReason = "SIN CENTRO DE CONTROL DE RUTAS" },
+            new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F5", LockedReason = "SIN ENLACE CON LOS SECTORES" },
+            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F6", LockedReason = "SIN EXPEDIENTES DE DOCTRINA" },
+            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F7" },
         };
 
         public IReadOnlyList<TabInfo> Tabs => _tabs;

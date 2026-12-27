@@ -11,6 +11,7 @@ using Retaguardia.Economy;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
 
@@ -196,6 +197,9 @@ namespace Retaguardia.Logistics.Air
             double damage = (AirliftState.MinDamage + (AirliftState.MaxDamage - AirliftState.MinDamage) * roll) * (1 - armor) * (s.Mode == AirMode.Drop ? 0.7 : 1);
             s.Damage += _fleet.Damage(unit, damage);
             string place = s.Mode == AirMode.Drop ? " SOBRE " : " EN LA ZONA DE TOMA DE ";
+            MapIncidents.Record(Context, MapIncidentKind.AirHit, MapGeometry.Of(s.Target), string.Empty, s.Target.Id,
+                s.Label + " ALCANZADO SOBRE " + s.Sector.Callsign + ": " + unit.Callsign + " CON DAÑOS DEL " + FleetSystem.Percent(s.Damage)
+                + (s.Mode == AirMode.Land ? ", ATERRIZAJE ABORTADO" : ", MANTIENE LA PASADA"), Precedence.Priority);
             if (s.Mode == AirMode.Land)
             {
                 s.Aborted = true;
@@ -222,6 +226,8 @@ namespace Retaguardia.Logistics.Air
             string callsign = unit != null ? unit.Callsign : "EL HELICÓPTERO";
             if (unit != null) _fleet.Remove(unit);
             _state.Close(s);
+            MapIncidents.Record(Context, MapIncidentKind.Shootdown, MapGeometry.Of(s.Target), string.Empty, s.Target.Id,
+                s.Label + " DERRIBADO SOBRE " + s.Sector.Callsign + ": " + callsign + " PERDIDO CON " + what, Precedence.Flash);
             Report(LogChannel.Logistics, Precedence.Flash, s.Label + " DERRIBADO POR FUEGO ANTIAÉREO SOBRE " + s.Sector.Name + " (" + s.Sector.Callsign + "): " + callsign
                 + " PERDIDO CON " + what + ". LA GUARNICIÓN DEL PUESTO RECOGE A LA TRIPULACIÓN");
         }
@@ -387,6 +393,12 @@ namespace Retaguardia.Logistics.Air
             if (s.Lost.Count > 0) sb.Append(". DISPERSO FUERA DE ALCANCE: ").Append(AirPlanner.CargoText(catalog, s.Lost));
             if (overflow.Length > 0) sb.Append(". SIN HUECO EN EL DEPÓSITO DEL PUESTO, ABANDONADO: ").Append(overflow);
             Report(LogChannel.Logistics, overflow.Length > 0 || s.Scattered * 2 > positions ? Precedence.Priority : Precedence.Routine, sb.ToString());
+            if (s.Scattered > 0)
+            {
+                MapIncidents.Record(Context, MapIncidentKind.Scatter, MapGeometry.Of(s.Target), string.Empty, s.Target.Id,
+                    s.Label + ": " + s.Scattered + " DE " + positions + (positions == 1 ? " POSICIÓN DISPERSA" : " POSICIONES DISPERSAS") + " SOBRE " + s.Sector.Callsign,
+                    s.Scattered * 2 > positions ? Precedence.Priority : Precedence.Routine);
+            }
         }
 
         private void Delivered(AirSortie s)

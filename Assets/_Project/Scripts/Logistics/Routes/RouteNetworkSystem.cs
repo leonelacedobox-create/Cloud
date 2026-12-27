@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Logistics.Map;
 
 namespace Retaguardia.Logistics.Routes
 {
@@ -192,7 +193,7 @@ namespace Retaguardia.Logistics.Routes
                 double exposure = d.BaseRisk / RouteNetworkState.ReferenceRisk * d.SectorThreat * phase;
                 if (sighting < RouteNetworkState.SightingChance * exposure)
                 {
-                    RouteIncidents.Sighting(Context, _state, e, RouteNetworkState.SightingActivity);
+                    RouteIncidents.Sighting(Context, _state, e, RouteNetworkState.SightingActivity, MapGeometry.Spot(d, _state.TotalSightings));
                 }
 
                 double blockChance = RouteNetworkState.BlockChance * exposure * (1 + RouteNetworkState.ActivityRiskWeight * e.Activity)
@@ -200,12 +201,12 @@ namespace Retaguardia.Logistics.Routes
                 if (e.Status != RouteStatus.Blocked && block < blockChance)
                 {
                     double work = Math.Round(rng.Range(RouteNetworkState.MinClearMinutes, RouteNetworkState.MaxClearMinutes) / 10.0) * 10.0;
-                    RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.WreckCause));
+                    RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.WreckCause), MapGeometry.Spot(d, _state.TotalBlocks + 7));
                 }
                 else if (e.Status == RouteStatus.Open && damage < RouteNetworkState.DegradeChance * RoadClasses.WearFactor(d.Road) * (1 + e.Activity))
                 {
                     double repair = Math.Round(rng.Range(RouteNetworkState.MinRepairMinutes, RouteNetworkState.MaxRepairMinutes) / 10.0) * 10.0;
-                    RouteIncidents.Degrade(Context, _state, e, repair, rng.NextInt(RouteNetworkState.DamageCauses.Length));
+                    RouteIncidents.Degrade(Context, _state, e, repair, rng.NextInt(RouteNetworkState.DamageCauses.Length), MapGeometry.Spot(d, _state.TotalDamage + 13));
                 }
             }
         }
@@ -223,6 +224,8 @@ namespace Retaguardia.Logistics.Routes
                     Context.Counters.Increment(LogisticsCounters.RouteIsolations);
                     Report(LogChannel.Logistics, Precedence.Immediate, "SECTOR " + link.Node.Sector.Name + " (" + link.Node.Callsign
                         + ") SIN RUTA TERRESTRE DESDE BASE CENTRAL. TODAS SUS RUTAS CORTADAS O CERRADAS");
+                    MapIncidents.Record(Context, MapIncidentKind.Isolated, MapGeometry.Of(link.Node), string.Empty, link.Node.Id,
+                        link.Node.Callsign + " SIN RUTA TERRESTRE DESDE BASE CENTRAL", Precedence.Immediate);
                 }
                 else if (connected && link.Isolated)
                 {

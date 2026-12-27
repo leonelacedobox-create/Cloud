@@ -4331,3 +4331,249 @@
     border-color: var(--c-green);
     color: var(--c-green);
 }
+
+/* Mapa: plano de operaciones (0.0.36) */
+
+.map {
+    flex-grow: 1;
+    flex-direction: row;
+}
+
+.map__left {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 420px;
+    margin-right: 8px;
+}
+
+.map__right {
+    width: 380px;
+    flex-shrink: 0;
+}
+
+.map__status {
+    font-size: 12px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-text);
+    white-space: normal;
+    padding: 4px 6px;
+    background-color: var(--c-panel-2);
+    border-left-width: 3px;
+    border-color: var(--c-green);
+}
+
+.map--alert .map__status {
+    border-color: var(--c-red);
+    color: var(--c-amber);
+}
+
+.map__clock {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin: 2px 0 4px 6px;
+}
+
+.map__layers {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.map__layer {
+    font-size: 10px;
+    margin: 0 4px 2px 0;
+    color: var(--c-dim);
+    background-color: var(--c-panel);
+    border-color: var(--c-line);
+}
+
+.map__layer--on {
+    color: var(--c-text);
+    background-color: var(--c-panel-3);
+    border-color: var(--c-green);
+}
+
+.map__frame {
+    flex-grow: 1;
+    min-height: 420px;
+    background-color: var(--c-bg);
+    border-width: 1px;
+    border-color: var(--c-line-bright);
+    overflow: hidden;
+}
+
+.map__frame--night {
+    border-color: #3A4A6A;
+}
+
+.map__mark {
+    font-size: 10px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    -unity-text-align: middle-center;
+    padding: 0;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.map__node {
+    background-color: var(--c-panel-2);
+    border-width: 1px;
+    border-color: var(--c-line-bright);
+    color: var(--c-text);
+}
+
+.map__node--base {
+    border-color: var(--c-green);
+    color: var(--c-green);
+    background-color: var(--c-panel-3);
+}
+
+.map__node--depot {
+    color: var(--c-dim);
+}
+
+.map__node--low {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+.map__node--critical {
+    border-color: var(--c-red);
+    color: var(--c-red);
+    background-color: var(--c-flash);
+}
+
+.map__convoy {
+    font-size: 9px;
+    color: var(--c-green);
+    background-color: rgba(17, 20, 14, 0.75);
+}
+
+.map__convoy--return {
+    color: var(--c-amber);
+}
+
+.map__convoy--halted {
+    color: var(--c-dim);
+}
+
+.map__convoy--contact {
+    color: var(--c-red);
+}
+
+.map__sortie {
+    font-size: 9px;
+    color: #8CB4C8;
+    background-color: rgba(17, 20, 14, 0.75);
+}
+
+.map__sortie--hit {
+    color: var(--c-red);
+}
+
+.map__incident {
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.map__incident--priority {
+    color: var(--c-amber);
+}
+
+.map__incident--flash {
+    color: var(--c-red);
+}
+
+.map__mark--selected {
+    border-width: 1px;
+    border-color: #D8DCC8;
+    color: #D8DCC8;
+}
+
+.map__scale {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.map__scale-bar {
+    width: 60px;
+    height: 3px;
+    background-color: var(--c-text);
+    margin-right: 6px;
+}
+
+.map__scale-text {
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.map__panel {
+    margin-bottom: 8px;
+}
+
+.map__sel-title {
+    font-size: 12px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-text);
+    white-space: normal;
+    margin-bottom: 3px;
+}
+
+.map__sel-line {
+    font-size: 11px;
+    color: var(--c-text);
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.map__actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 4px;
+}
+
+.map__button {
+    font-size: 10px;
+    margin: 0 4px 3px 0;
+}
+
+.map__note,
+.map__legend {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.map__row {
+    padding: 3px 4px;
+    margin-bottom: 2px;
+    background-color: var(--c-panel);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.map__row--priority {
+    border-color: var(--c-amber);
+}
+
+.map__row--flash {
+    border-color: var(--c-red);
+}
+
+.map__row--selected {
+    background-color: var(--c-panel-3);
+}
+
+.map__row-title {
+    font-size: 10px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+}
+
+.map__row-text {
+    font-size: 10px;
+    color: var(--c-text);
+    white-space: normal;
+}

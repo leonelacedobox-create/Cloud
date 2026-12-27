@@ -165,6 +165,10 @@ Reglas:
   retirar la última unidad lista de cada tipo). `FleetUnit` aplica el desgaste a la marcha, el
   consumo y la autonomía, y la revisión vencida multiplica desgaste y averías; el convoy marcha
   al paso de su vehículo más lento.
+- Plano de operaciones (0.0.36): `MapGeometry` sitúa nodos, convoyes (sobre su tramo) y vuelos
+  (sobre su recta) sin consumir azar; `MapIncidentLog` (`log.map`) anota cada suceso de la red,
+  de los convoyes, del puente aéreo y del aislamiento de puestos con su punto, ruta o nodo,
+  precedencia y 24 h de permanencia (64 como mucho), guardado y en la huella.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -290,6 +294,9 @@ Reglas:
   `RepairModel` (0.0.35: fosos, ritmo y política del taller, trabajos con avance, espera y
   material, y unidades del parque con chasis, revisión, efectos del desgaste y presupuesto o
   bloqueo de AL TALLER),
+  `LogisticsMapModel` (0.0.36: plano a escala con rutas, anillos de autonomía, convoyes, vuelos e
+  incidencias por capas, situación, ficha de la selección con órdenes desde el plano y lista de
+  incidencias recientes),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -305,7 +312,7 @@ Reglas:
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.
-- Atajos: F1–F6 pestañas, ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
+- Atajos: F1–F7 pestañas (F4 MAPA desde 0.0.36), ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
   INDUSTRIA. En ejecución UI Toolkit no
   muestra `tooltip`: la descripción del elemento bajo el puntero aparece en la cabecera de la
   consola de radio.

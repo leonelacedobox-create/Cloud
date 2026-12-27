@@ -156,7 +156,7 @@ namespace Retaguardia.Tests
             int revision = tabs.Revision;
             tabs.Refresh(unlocks);
             Assert.AreEqual(revision, tabs.Revision, "Sin cambios no hay nueva revisión.");
-            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
+            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
         }
 
         [Test]
