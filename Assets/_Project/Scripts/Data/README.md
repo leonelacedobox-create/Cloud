@@ -100,6 +100,17 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.38 `salvage.json` (`SalvageKindDefinition`, prefijo `slv.`, enum `SalvageSource`:
+  `Ambush`, `Wreck`, `Abandoned`, `Finding`) define una clase de restos en ruta por origen:
+  contenido (`contents`, artículo, mínimo y máximo), fracción recuperable de la carga perdida
+  (`cargoFraction`, 0–1, solo la carga dispersa de emboscada), probabilidad de trampa
+  (`trapChance`, 0–0.6), vida (`lifetimeHours`, 6–336) y saqueo por hora (`lootPerHour`, 0–0.2).
+  `SalvageValidator` exige una clase por origen, contenido coherente y sin artículos repetidos y
+  la fracción de carga solo (y siempre) en la carga dispersa. `GameCatalog.SalvageKindOf`. Nuevas
+  estadísticas `log.salvage.teams`, `log.salvage.capacity` y `log.salvage.eod`
+  (`eco.salvage.yield` multiplica el contenido), autorización `unl.salvage` (SALVAMENTO EN RUTA:
+  `unl.routes` y `log.convoys.ambushes` ≥ 2) y obras `upg.salvage.team`, `upg.salvage.crane` y
+  `upg.salvage.eod`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

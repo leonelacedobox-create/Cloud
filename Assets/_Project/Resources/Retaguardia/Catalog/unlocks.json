@@ -406,6 +406,23 @@
       "description": "Obras de vías: los zapadores que no despejan bloqueos abren vías secundarias, afirman pistas y levantan puestos de control. Reconocimiento previo, ataques contra la obra y material entregado al ordenarla."
     },
     {
+      "id": "unl.salvage",
+      "name": "SALVAMENTO EN RUTA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.convoys.ambushes",
+          "atLeast": 2
+        }
+      ],
+      "order": 92,
+      "message": "LAS EMBOSCADAS DEJAN CARGA Y VEHÍCULOS EN LAS CUNETAS. AUTORIZADO EL SALVAMENTO EN RUTA: LOS EQUIPOS DE RECUPERACIÓN SALEN A POR LOS RESTOS ANTES DE QUE LOS SAQUEEN",
+      "description": "Salvamento en ruta: carga dispersa de emboscadas, restos calcinados, vehículos abandonados y restos de obra quedan en el plano. Los equipos de recuperación van por la red, cargan y vuelven a Base Central; los restos se saquean con el tiempo y pueden estar minados."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

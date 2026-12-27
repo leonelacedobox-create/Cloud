@@ -9,6 +9,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Salvage;
 
 namespace Retaguardia.Logistics.Convoys
 {
@@ -80,6 +81,7 @@ namespace Retaguardia.Logistics.Convoys
             var dry = new StringBuilder();
             if (outcome != EscortOutcome.Unescorted) Engage(c, intensity, firepower, escorts, spent, dry);
             var lost = new StringBuilder();
+            _plundered.Clear();
             double lostKg = outcome == EscortOutcome.Repelled ? 0 : Plunder(c, rng, (1 - protection) * shortfall, lost);
             var damage = new StringBuilder();
             string crippled = null;
@@ -152,7 +154,13 @@ namespace Retaguardia.Logistics.Convoys
             MapIncidents.Record(Context, MapIncidentKind.Ambush, MapGeometry.Of(c), leg.Definition.Id, string.Empty, mark.ToString(), Precedence.Immediate);
             RouteIncidents.Sighting(Context, _network, leg, ConvoyHazards.AmbushActivity, at, false);
             if (wreck) RouteIncidents.Block(Context, _network, leg, wreckMinutes, RouteNetworkState.WreckCause, at);
+
+            // Salvamento en ruta (0.0.38): parte de la carga perdida queda dispersa en la cuneta.
+            if (_plundered.Count > 0) SalvageSites.Record(Context, SalvageSource.Ambush, leg, at, c.Label + " EMBOSCADO", _plundered);
         }
+
+        /// <summary>Carga perdida en la última emboscada (para el salvamento en ruta).</summary>
+        private readonly List<ConvoyLoad> _plundered = new List<ConvoyLoad>();
 
         /// <summary>
         /// Fuego de la escolta: cada unidad armada gasta las cajas que pide el contacto, en
@@ -230,6 +238,7 @@ namespace Retaguardia.Logistics.Convoys
 
                 ConvoyState.AddTo(c.Lost, line.Item, lost);
                 ConvoyState.AddTo(_state.Lost, line.Item, lost);
+                ConvoyState.AddTo(_plundered, line.Item, lost);
                 lostKg += kg;
                 text.Insert(0, ConvoyPlanner.AmountText(catalog, line.Item, lost) + (text.Length > 0 ? ", " : string.Empty));
             }

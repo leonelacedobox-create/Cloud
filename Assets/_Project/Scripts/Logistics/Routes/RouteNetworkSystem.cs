@@ -7,6 +7,7 @@ using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Map;
+using Retaguardia.Logistics.Salvage;
 
 namespace Retaguardia.Logistics.Routes
 {
@@ -149,6 +150,8 @@ namespace Retaguardia.Logistics.Routes
                 e.ClearMinutes -= 1;
                 if (e.ClearMinutes > 1e-9) continue;
                 long blockedMinutes = _state.Minute - e.Since;
+                int cause = e.Cause;
+                double at = e.BlockAt;
                 e.Status = RouteStatus.Open;
                 e.Since = _state.Minute;
                 e.ClearMinutes = 0;
@@ -162,6 +165,10 @@ namespace Retaguardia.Logistics.Routes
                 Context.Counters.Increment(LogisticsCounters.RouteCleared);
                 Report(LogChannel.Logistics, Precedence.Routine, "ZAPADORES DESPEJAN " + Label(e) + " TRAS " + Hours(blockedMinutes) + " DE CORTE. "
                     + (e.Closed ? "LA RUTA SIGUE CERRADA POR EL MANDO" : "TRÁFICO RESTABLECIDO"));
+
+                // Salvamento en ruta (0.0.38): los vehículos apartados de la calzada quedan en la cuneta.
+                if (cause == RouteNetworkState.WreckCause) SalvageSites.Record(Context, SalvageSource.Wreck, e, at, "APARTADOS AL DESPEJAR EL CORTE");
+                else if (cause == RouteNetworkState.AbandonedCause) SalvageSites.Record(Context, SalvageSource.Abandoned, e, at, "APARTADOS AL DESPEJAR EL CORTE");
             }
         }
 

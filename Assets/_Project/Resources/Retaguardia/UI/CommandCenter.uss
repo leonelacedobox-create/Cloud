@@ -4471,6 +4471,44 @@
     color: var(--c-red);
 }
 
+/* Salvamento en ruta (0.0.38): restos y equipos de recuperación en el plano. */
+.map__salvage {
+    font-size: 9px;
+    color: var(--c-text);
+    border-width: 1px;
+    border-color: var(--c-dim);
+    background-color: rgba(17, 20, 14, 0.75);
+    -unity-text-align: middle-center;
+}
+
+.map__salvage--cargo {
+    color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.map__salvage--assigned {
+    border-color: var(--c-green);
+}
+
+.map__team {
+    font-size: 9px;
+    color: var(--c-green);
+    background-color: rgba(17, 20, 14, 0.75);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.map__team--working {
+    color: var(--c-text);
+}
+
+.map__team--return {
+    color: var(--c-amber);
+}
+
+.map__team--halted {
+    color: var(--c-red);
+}
+
 .map__incident {
     font-size: 11px;
     color: var(--c-dim);
@@ -4729,4 +4767,160 @@
     min-width: 100px;
     margin: 2px 0 0 4px;
     font-size: 10px;
+}
+
+/* Panel SALVAMENTO EN RUTA (0.0.38). */
+.salvage {
+    margin-bottom: 10px;
+}
+
+.salvage--alert {
+    border-color: var(--c-amber);
+}
+
+.salvage__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.salvage--alert .salvage__status {
+    color: var(--c-amber);
+}
+
+.salvage__line {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.salvage__policy {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 4px 0;
+}
+
+.salvage__note {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+    flex-shrink: 1;
+    margin-left: 6px;
+}
+
+.salvage__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.salvage__summary,
+.salvage__record {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+}
+
+.salvage__summary {
+    margin-top: 2px;
+}
+
+.salvage__row {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-line);
+}
+
+.salvage__row--away,
+.salvage__row--assigned {
+    border-color: var(--c-green);
+}
+
+.salvage__row--cargo {
+    border-color: var(--c-amber);
+}
+
+.salvage__row--held,
+.salvage__row--risk {
+    border-color: var(--c-amber);
+}
+
+.salvage__row--casualties {
+    border-color: var(--c-red);
+}
+
+.salvage__head {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.salvage__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-grow: 1;
+    white-space: normal;
+}
+
+.salvage__phase,
+.salvage__state {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.salvage__row--away .salvage__phase {
+    color: var(--c-green);
+}
+
+.salvage__row--held .salvage__phase {
+    color: var(--c-amber);
+}
+
+.salvage__row--casualties .salvage__phase {
+    color: var(--c-red);
+}
+
+.salvage__contents {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-text);
+}
+
+.salvage__row--cargo .salvage__contents {
+    color: var(--c-amber);
+}
+
+.salvage__spec {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.salvage__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.salvage__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.salvage__fill--decay {
+    background-color: var(--c-amber);
+}
+
+.salvage__button {
+    min-width: 100px;
+    margin: 2px 0 0 4px;
+    font-size: 10px;
+}
+
+.salvage__button--wide {
+    min-width: 240px;
+    margin-left: 0;
 }

@@ -819,6 +819,95 @@
       "unlock": "unl.roadworks",
       "order": 202,
       "description": "Motoniveladora y rodillo recuperados del parque de obras públicas. +25% de ritmo en obras de vías por nivel."
+    },
+    {
+      "id": "upg.salvage.team",
+      "name": "EQUIPO DE RECUPERACIÓN ADICIONAL",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 300
+        },
+        {
+          "item": "res.parts",
+          "amount": 20
+        },
+        {
+          "item": "res.fuel",
+          "amount": 60
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "log.salvage.teams",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.salvage",
+      "order": 210,
+      "description": "Camión grúa y una escuadra de recuperación más. +1 equipo de recuperación por nivel."
+    },
+    {
+      "id": "upg.salvage.crane",
+      "name": "GRÚA DE RECUPERACIÓN PESADA",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 260
+        },
+        {
+          "item": "res.parts",
+          "amount": 16
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "log.salvage.capacity",
+          "kind": "Percent",
+          "value": 0.5
+        }
+      ],
+      "unlock": "unl.salvage",
+      "order": 212,
+      "description": "Pluma telescópica y plataforma de arrastre. +50% de carga y de ritmo de carga de los equipos por nivel."
+    },
+    {
+      "id": "upg.salvage.eod",
+      "name": "EQUIPO DE DESACTIVACIÓN DE EXPLOSIVOS",
+      "category": "Logistics",
+      "maxLevel": 1,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 200
+        },
+        {
+          "item": "res.parts",
+          "amount": 20
+        },
+        {
+          "item": "res.explosive",
+          "amount": 10
+        }
+      ],
+      "costGrowth": 1.5,
+      "effects": [
+        {
+          "stat": "log.salvage.eod",
+          "kind": "Add",
+          "value": 0.4
+        }
+      ],
+      "unlock": "unl.salvage",
+      "order": 214,
+      "description": "Detectores, ganchos y cargas de contraminado para cada equipo. Localizar una trampa antes de tocar los restos pasa del 40% al 80%."
     }
   ]
 }

@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "slv.cargo",
+      "name": "CARGA DISPERSA DE CONVOY EMBOSCADO",
+      "source": "Ambush",
+      "contents": [
+        { "item": "res.scrap", "min": 20, "max": 60 },
+        { "item": "res.parts", "min": 0, "max": 3 }
+      ],
+      "cargoFraction": 0.5,
+      "trapChance": 0.25,
+      "lifetimeHours": 36,
+      "lootPerHour": 0.03,
+      "order": 10,
+      "description": "Cajas y palés que el enemigo no llegó a llevarse, desperdigados en la cuneta junto a chapa de los vehículos alcanzados. Se saquean deprisa y a menudo quedan minados."
+    },
+    {
+      "id": "slv.wreck",
+      "name": "RESTOS CALCINADOS DE CONVOY",
+      "source": "Wreck",
+      "contents": [
+        { "item": "res.scrap", "min": 180, "max": 360 },
+        { "item": "res.parts", "min": 4, "max": 12 }
+      ],
+      "trapChance": 0.1,
+      "lifetimeHours": 96,
+      "lootPerHour": 0.015,
+      "order": 20,
+      "description": "Chasis calcinados que los zapadores apartan de la calzada al despejar el corte. Chatarra pesada y algún grupo mecánico aprovechable."
+    },
+    {
+      "id": "slv.abandoned",
+      "name": "VEHÍCULOS ABANDONADOS",
+      "source": "Abandoned",
+      "contents": [
+        { "item": "res.scrap", "min": 120, "max": 300 },
+        { "item": "res.parts", "min": 3, "max": 10 },
+        { "item": "res.fuel", "min": 10, "max": 60 }
+      ],
+      "trapChance": 0.05,
+      "lifetimeHours": 120,
+      "lootPerHour": 0.01,
+      "order": 30,
+      "description": "Turismos y camiones de la evacuación, abandonados en el arcén con algo de gasóleo en el depósito. Los localizan las patrullas de ruta o quedan apartados al despejar un corte."
+    },
+    {
+      "id": "slv.finding",
+      "name": "RESTOS EN LA TRAZA DE OBRA",
+      "source": "Finding",
+      "contents": [
+        { "item": "res.scrap", "min": 150, "max": 280 },
+        { "item": "res.parts", "min": 2, "max": 8 }
+      ],
+      "lifetimeHours": 168,
+      "lootPerHour": 0.008,
+      "order": 40,
+      "description": "Vehículos y chatarra que el reconocimiento de una obra de vías aparta de la traza. Zona ya batida por los zapadores: sin trampas."
+    }
+  ]
+}

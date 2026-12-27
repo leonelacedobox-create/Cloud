@@ -177,6 +177,12 @@ Reglas:
   reconocimiento con hallazgos, ataques con retroceso y repliegue, ritmo por fase del día e
   informe de tiempos y puntos únicos de fallo. `RouteVariant` y `RouteRedundancy` evalúan el
   supuesto de una obra sin tocar el estado.
+- Salvamento en ruta (0.0.38): `SalvageSites.Record` es el único punto de entrada de los restos;
+  lo llaman las emboscadas (`ConvoySystem`, con la carga perdida), el despeje de cortes por restos
+  o abandono (`RouteNetworkSystem`, en el punto guardado del corte), el reconocimiento de obras
+  (`RoadWorksSystem`) y las patrullas (`SalvageSystem`, orden 15). Los equipos de recuperación
+  marchan por tramos (`SalvageLeg`) planificados con `RoutePlanner`, cargan, sufren trampas y
+  ataques y entregan en Base Central; todo el azar va por `log.salvage`.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -307,6 +313,9 @@ Reglas:
   incidencias recientes; 0.0.37: vías sin abrir, obras en curso y orden de obra en la ficha),
   `RoadWorksModel` (0.0.37: cola de obras, reparto de zapadores, puntos únicos de fallo y
   catálogo con efecto, coste, plazo, estado, avance e impacto calculado por supuesto),
+  `SalvageModel` (0.0.38: equipos de recuperación, política de salida, restos con contenido,
+  vida, itinerario y riesgo, y órdenes RECUPERAR, REPLEGAR y DAR DE BAJA; capa SALVAMENTO del
+  plano con restos y equipos),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

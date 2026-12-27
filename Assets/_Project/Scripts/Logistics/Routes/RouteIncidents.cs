@@ -53,6 +53,7 @@ namespace Retaguardia.Logistics.Routes
             edge.ClearTotal = work;
             edge.ClearMinutes = work;
             edge.Cause = Math.Max(0, Math.Min(RouteNetworkState.BlockCauses.Length - 1, cause));
+            edge.BlockAt = double.IsNaN(at) ? 0.5 : Math.Max(0, Math.Min(1, at));
             edge.Clearing = false;
             state.PeriodBlocks++;
             state.TotalBlocks++;

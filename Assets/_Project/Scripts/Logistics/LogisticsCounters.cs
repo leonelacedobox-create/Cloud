@@ -168,6 +168,27 @@ namespace Retaguardia.Logistics
         /// <summary>Ataques contra obras de vías en curso (0.0.37).</summary>
         public const string WorksAttacks = "log.works.attacks";
 
+        /// <summary>Restos registrados en las rutas (0.0.38).</summary>
+        public const string SalvageSites = "log.salvage.sites";
+
+        /// <summary>Salidas de los equipos de recuperación terminadas en Base Central.</summary>
+        public const string SalvageMissions = "log.salvage.missions";
+
+        /// <summary>Kilogramos recuperados y entregados en Base Central.</summary>
+        public const string SalvageKg = "log.salvage.kg";
+
+        /// <summary>Kilogramos perdidos por saqueo de los restos.</summary>
+        public const string SalvageLootedKg = "log.salvage.looted";
+
+        /// <summary>Trampas explosivas que estallan sobre un equipo de recuperación.</summary>
+        public const string SalvageTraps = "log.salvage.traps";
+
+        /// <summary>Trampas explosivas localizadas y desactivadas.</summary>
+        public const string SalvageDefused = "log.salvage.defused";
+
+        /// <summary>Ataques contra equipos de recuperación.</summary>
+        public const string SalvageAttacks = "log.salvage.attacks";
+
         /// <summary>Obstáculos hallados en el reconocimiento de obras (0.0.37).</summary>
         public const string WorksFindings = "log.works.findings";
     }

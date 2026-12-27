@@ -75,6 +75,15 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Ritmo de las obras de vías (0.0.37).</summary>
         public const string RoadWorksSpeed = "log.works.speed";
+
+        /// <summary>Equipos de recuperación del salvamento en ruta (base 1; 0.0.38).</summary>
+        public const string SalvageTeams = "log.salvage.teams";
+
+        /// <summary>Capacidad y ritmo de carga de los equipos de recuperación (0.0.38).</summary>
+        public const string SalvageCapacity = "log.salvage.capacity";
+
+        /// <summary>Probabilidad de localizar una trampa explosiva antes de que estalle (base 0.4; 0.0.38).</summary>
+        public const string SalvageEod = "log.salvage.eod";
         public const string LogisticsPayload = "log.payload";
         public const string LogisticsFuelUse = "log.fuel.use";
         public const string AirliftFuelUse = "log.air.fuel.use";

@@ -16,6 +16,7 @@ using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Salvage;
 using Retaguardia.Logistics.Works;
 using Retaguardia.Economy;
 
@@ -28,6 +29,9 @@ namespace Retaguardia.Presentation
         Air = 1,
         Threat = 2,
         Sustainment = 3,
+
+        /// <summary>Restos en ruta y equipos de recuperación (0.0.38).</summary>
+        Salvage = 4,
     }
 
     /// <summary>Clase del elemento seleccionado en el plano.</summary>
@@ -39,6 +43,12 @@ namespace Retaguardia.Presentation
         Convoy = 3,
         Sortie = 4,
         Incident = 5,
+
+        /// <summary>Restos en ruta (0.0.38).</summary>
+        Site = 6,
+
+        /// <summary>Equipo de recuperación fuera de Base Central (0.0.38).</summary>
+        Team = 7,
     }
 
     /// <summary>Banda de sostenimiento de un puesto: color del anillo de autonomía.</summary>
@@ -197,6 +207,54 @@ namespace Retaguardia.Presentation
         public string Hint { get; internal set; } = string.Empty;
     }
 
+    /// <summary>Restos en ruta situados sobre su ruta (0.0.38).</summary>
+    public sealed class MapSalvageMark
+    {
+        public int Number { get; internal set; }
+
+        /// <summary>"R4".</summary>
+        public string Label { get; internal set; } = string.Empty;
+
+        public double X { get; internal set; }
+
+        public double Y { get; internal set; }
+
+        public SalvageSource Source { get; internal set; }
+
+        public bool Cargo { get; internal set; }
+
+        /// <summary>Hay un equipo en camino o cargando.</summary>
+        public bool Assigned { get; internal set; }
+
+        /// <summary>Fracción de vida consumida antes del saqueo total.</summary>
+        public double Elapsed { get; internal set; }
+
+        public bool Selected { get; internal set; }
+
+        public string Hint { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Equipo de recuperación situado sobre su itinerario (0.0.38).</summary>
+    public sealed class MapTeamMark
+    {
+        public int Index { get; internal set; }
+
+        /// <summary>"RC1".</summary>
+        public string Label { get; internal set; } = string.Empty;
+
+        public double X { get; internal set; }
+
+        public double Y { get; internal set; }
+
+        public SalvageTeamPhase Phase { get; internal set; }
+
+        public bool Halted { get; internal set; }
+
+        public bool Selected { get; internal set; }
+
+        public string Hint { get; internal set; } = string.Empty;
+    }
+
     /// <summary>Incidencia situada con su antigüedad.</summary>
     public sealed class MapIncidentMark
     {
@@ -248,8 +306,13 @@ namespace Retaguardia.Presentation
         private readonly List<MapSortieMark> _sorties = new List<MapSortieMark>();
         private readonly List<MapIncidentMark> _incidents = new List<MapIncidentMark>();
         private readonly List<MapIncidentMark> _rows = new List<MapIncidentMark>();
+        private readonly List<MapSalvageMark> _salvage = new List<MapSalvageMark>();
+        private readonly List<MapTeamMark> _teams = new List<MapTeamMark>();
         private readonly List<string> _selection = new List<string>();
-        private readonly bool[] _layers = { true, true, true, true };
+        private readonly bool[] _layers = { true, true, true, true, true };
+        private readonly SalvageModel _salvageModel = new SalvageModel();
+        private SalvageSiteRow _siteRow;
+        private SalvageTeamRow _teamRow;
         private readonly RouteMapModel _routes = new RouteMapModel();
         private readonly ConvoyModel _convoyModel = new ConvoyModel();
         private readonly AirliftModel _air = new AirliftModel();
@@ -291,6 +354,12 @@ namespace Retaguardia.Presentation
         public IReadOnlyList<MapSortieMark> Sorties => _sorties;
 
         public IReadOnlyList<MapIncidentMark> Incidents => _incidents;
+
+        /// <summary>Restos en ruta (capa SALVAMENTO, 0.0.38).</summary>
+        public IReadOnlyList<MapSalvageMark> Salvage => _salvage;
+
+        /// <summary>Equipos de recuperación fuera de Base Central (capa SALVAMENTO, 0.0.38).</summary>
+        public IReadOnlyList<MapTeamMark> Teams => _teams;
 
         /// <summary>Incidencias recientes, de la más nueva a la más antigua (como mucho 12).</summary>
         public IReadOnlyList<MapIncidentMark> IncidentRows => _rows;
@@ -343,6 +412,16 @@ namespace Retaguardia.Presentation
         /// <summary>Motivo por el que no se puede ordenar (o detalle de la obra).</summary>
         public string WorkBlock { get; private set; } = string.Empty;
 
+        /// <summary>Restos o equipo de recuperación seleccionado (0.0.38).</summary>
+        public bool HasSalvageAction { get; private set; }
+
+        /// <summary>"RECUPERAR RESTOS" o "REPLEGAR EQUIPO".</summary>
+        public string SalvageActionText { get; private set; } = string.Empty;
+
+        public bool CanSalvage { get; private set; }
+
+        public string SalvageBlock { get; private set; } = string.Empty;
+
         /// <summary>Cambia cuando cambia el número de marcas de algún tipo.</summary>
         public int StructureRevision { get; private set; }
 
@@ -367,7 +446,8 @@ namespace Retaguardia.Presentation
                 case MapLayer.Convoys: return "CONVOYES";
                 case MapLayer.Air: return "PUENTE AÉREO";
                 case MapLayer.Threat: return "AMENAZA E INCIDENCIAS";
-                default: return "SOSTENIMIENTO";
+                case MapLayer.Sustainment: return "SOSTENIMIENTO";
+                default: return "SALVAMENTO";
             }
         }
 
@@ -381,6 +461,7 @@ namespace Retaguardia.Presentation
             "▲ CONVOY EN MARCHA (ÁMBAR DE REGRESO, ROJO DETENIDO POR CONTACTO) · ■ DETENIDO",
             "✈ VUELO SOBRE SU RECTA · ✕ INCIDENCIA (SE DESVANECE EN 24 H)",
             "PUNTEADO TENUE: VÍA SECUNDARIA SIN ABRIR · ◆ ÁMBAR: OBRA DE VÍAS EN CURSO",
+            "R: RESTOS EN RUTA (ÁMBAR CON CARGA DE CONVOY) · RC: EQUIPO DE RECUPERACIÓN",
         };
 
         public void Select(MapSelectionKind kind, string id)
@@ -406,6 +487,7 @@ namespace Retaguardia.Presentation
             _routes.Refresh(game);
             _convoyModel.Refresh(game);
             _air.Refresh(game);
+            _salvageModel.Refresh(game);
             ConvoyState convoys;
             AirliftState air;
             OutpostState outposts;
@@ -413,6 +495,8 @@ namespace Retaguardia.Presentation
             MapIncidentLog log;
             RoadWorksState works;
             EconomyState economy;
+            SalvageState salvage;
+            context.Services.TryGet(out salvage);
             context.Services.TryGet(out works);
             context.Services.TryGet(out economy);
             context.Services.TryGet(out convoys);
@@ -432,11 +516,13 @@ namespace Retaguardia.Presentation
             BindNodes(context, network, convoys, air, outposts, depots);
             BindConvoys(convoys);
             BindSorties(network, air);
+            BindSalvage(network, salvage);
             BindIncidents(context, log, tick, tps);
             Status(network, convoys, air, outposts, context, log, tick, tps);
-            BindSelection(context, network, convoys, air, outposts, depots, log, tick, tps, works, economy);
+            BindSelection(context, network, convoys, air, outposts, depots, log, tick, tps, works, economy, salvage);
 
-            int shape = _nodes.Count * 1000000 + _edges.Count * 10000 + _convoys.Count * 1000 + _sorties.Count * 100 + _incidents.Count;
+            int shape = _nodes.Count * 1000000 + _edges.Count * 10000 + _convoys.Count * 1000 + _sorties.Count * 100 + _incidents.Count
+                + _salvage.Count * 7919 + _teams.Count * 104729;
             if (shape != _shape)
             {
                 _shape = shape;
@@ -693,6 +779,79 @@ namespace Retaguardia.Presentation
             }
         }
 
+        /// <summary>Restos en ruta y equipos fuera de Base Central (capa SALVAMENTO, 0.0.38).</summary>
+        private void BindSalvage(RouteNetworkState network, SalvageState salvage)
+        {
+            bool on = salvage != null && _salvageModel.Visible && IsOn(MapLayer.Salvage);
+            int n = on ? salvage.Sites.Count : 0;
+            Resize(_salvage, n);
+            for (int i = 0; i < n; i++)
+            {
+                SalvageSite s = salvage.Sites[i];
+                MapSalvageMark m = _salvage[i];
+                MapPoint p = s.Point;
+                SalvageSiteRow row = SiteRowOf(s.Number);
+                m.Number = s.Number;
+                m.Label = "R" + s.Number;
+                m.X = NX(p);
+                m.Y = NY(p);
+                m.Source = s.Kind.Source;
+                m.Cargo = row != null && row.Cargo;
+                m.Assigned = s.Team != 0;
+                m.Elapsed = row != null ? row.Elapsed : 0;
+                m.Selected = SelectionKind == MapSelectionKind.Site && SelectionId == Id(s.Number);
+                m.Hint = row != null ? row.Title + " · " + row.StateText : s.Title;
+            }
+
+            int away = 0;
+            if (on)
+            {
+                for (int i = 0; i < salvage.Teams.Count; i++)
+                {
+                    if (salvage.Teams[i].Away) away++;
+                }
+            }
+
+            Resize(_teams, away);
+            int k = 0;
+            for (int i = 0; on && i < salvage.Teams.Count; i++)
+            {
+                SalvageTeam t = salvage.Teams[i];
+                if (!t.Away) continue;
+                MapTeamMark m = _teams[k++];
+                MapPoint p = t.PointOn(network);
+                SalvageTeamRow row = TeamRowOf(t.Index);
+                m.Index = t.Index;
+                m.Label = "RC" + t.Index;
+                m.X = NX(p);
+                m.Y = NY(p);
+                m.Phase = t.Phase;
+                m.Halted = row != null && row.Halted;
+                m.Selected = SelectionKind == MapSelectionKind.Team && SelectionId == Id(t.Index);
+                m.Hint = row != null ? row.Callsign + " · " + row.PhaseText + " · " + row.DetailText : t.Callsign;
+            }
+        }
+
+        private SalvageSiteRow SiteRowOf(int number)
+        {
+            for (int i = 0; i < _salvageModel.Sites.Count; i++)
+            {
+                if (_salvageModel.Sites[i].Number == number) return _salvageModel.Sites[i];
+            }
+
+            return null;
+        }
+
+        private SalvageTeamRow TeamRowOf(int index)
+        {
+            for (int i = 0; i < _salvageModel.Teams.Count; i++)
+            {
+                if (_salvageModel.Teams[i].Index == index) return _salvageModel.Teams[i];
+            }
+
+            return null;
+        }
+
         private void BindIncidents(SimulationContext context, MapIncidentLog log, long tick, int tps)
         {
             int live = 0;
@@ -780,14 +939,23 @@ namespace Retaguardia.Presentation
             if (cut > 0) sb.Append(" · ").Append(cut).Append(cut == 1 ? " RUTA CORTADA" : " RUTAS CORTADAS");
             if (isolated > 0) sb.Append(" · ").Append(isolated).Append(isolated == 1 ? " PUESTO AISLADO" : " PUESTOS AISLADOS");
             sb.Append(" · ").Append(recent).Append(" INCIDENCIAS EN 24 H");
+            if (_salvageModel.Visible && _salvageModel.Sites.Count > 0)
+            {
+                sb.Append(" · ").Append(_salvageModel.Sites.Count).Append(_salvageModel.Sites.Count == 1 ? " PUNTO CON RESTOS" : " PUNTOS CON RESTOS");
+            }
+
             StatusText = sb.ToString();
             Alert = critical > 0 || isolated > 0 || cut > 0;
         }
 
         private void BindSelection(SimulationContext context, RouteNetworkState network, ConvoyState convoys, AirliftState air, OutpostState outposts, DepotState depots,
-            MapIncidentLog log, long tick, int tps, RoadWorksState works, EconomyState economy)
+            MapIncidentLog log, long tick, int tps, RoadWorksState works, EconomyState economy, SalvageState salvage)
         {
             _selection.Clear();
+            HasSalvageAction = CanSalvage = false;
+            SalvageActionText = SalvageBlock = string.Empty;
+            _siteRow = null;
+            _teamRow = null;
             HasSectorActions = HasRouteActions = HasWorkAction = CanWork = false;
             WorkActionText = WorkBlock = string.Empty;
             _work = null;
@@ -813,6 +981,12 @@ namespace Retaguardia.Presentation
                 case MapSelectionKind.Incident:
                     if (SelectIncident(context, network, log, tick, tps)) return;
                     break;
+                case MapSelectionKind.Site:
+                    if (SelectSite()) return;
+                    break;
+                case MapSelectionKind.Team:
+                    if (SelectTeam()) return;
+                    break;
             }
 
             if (SelectionKind != MapSelectionKind.None)
@@ -823,7 +997,7 @@ namespace Retaguardia.Presentation
             }
 
             SelectionTitle = "SIN SELECCIÓN";
-            _selection.Add("SELECCIONE UN NODO, UNA RUTA, UN CONVOY, UN VUELO O UNA INCIDENCIA EN EL PLANO.");
+            _selection.Add("SELECCIONE UN NODO, UNA RUTA, UN CONVOY, UN VUELO, UNOS RESTOS, UN EQUIPO DE RECUPERACIÓN O UNA INCIDENCIA EN EL PLANO.");
         }
 
         private bool SelectNode(SimulationContext context, RouteNetworkState network, ConvoyState convoys, AirliftState air, OutpostState outposts, DepotState depots)
@@ -951,6 +1125,13 @@ namespace Retaguardia.Presentation
             }
 
             _selection.Add(incidents == 0 ? "SIN INCIDENCIAS EN 24 H" : incidents + (incidents == 1 ? " INCIDENCIA EN 24 H" : " INCIDENCIAS EN 24 H"));
+            int remains = 0;
+            for (int i = 0; i < _salvageModel.Sites.Count; i++)
+            {
+                if (_salvageModel.Sites[i].RouteId == d.Id) remains++;
+            }
+
+            if (remains > 0) _selection.Add(remains + (remains == 1 ? " PUNTO CON RESTOS EN LA RUTA" : " PUNTOS CON RESTOS EN LA RUTA"));
             SelectWorks(context, d, works, economy);
             HasRouteActions = e.Opened;
             CloseText = e.Closed ? "REABRIR RUTA" : "CERRAR RUTA";
@@ -1038,6 +1219,46 @@ namespace Retaguardia.Presentation
             }
 
             _selection.Add("RECTA BASE CENTRAL–" + s.Target.Callsign + ": " + RouteNetworkSystem.Km(s.DistanceKm));
+            return true;
+        }
+
+        /// <summary>Restos en ruta: contenido, saqueo, itinerario, riesgo y RECUPERAR (0.0.38).</summary>
+        private bool SelectSite()
+        {
+            int number;
+            if (!int.TryParse(SelectionId, NumberStyles.Integer, CultureInfo.InvariantCulture, out number)) return false;
+            SalvageSiteRow row = SiteRowOf(number);
+            if (row == null) return false;
+            _siteRow = row;
+            SelectionTitle = row.Title;
+            _selection.Add(row.WhereText);
+            _selection.Add("APROVECHABLE: " + row.ContentsText);
+            _selection.Add(row.StateText);
+            _selection.Add("ITINERARIO: " + row.TripText);
+            _selection.Add(row.RiskText);
+            HasSalvageAction = true;
+            SalvageActionText = "RECUPERAR RESTOS";
+            CanSalvage = row.CanDispatch;
+            SalvageBlock = row.CanDispatch ? "SALE EL PRIMER EQUIPO DE RECUPERACIÓN EN BASE CENTRAL" : row.DispatchBlock;
+            return true;
+        }
+
+        /// <summary>Equipo de recuperación: fase, trayecto o carga y REPLEGAR (0.0.38).</summary>
+        private bool SelectTeam()
+        {
+            int index;
+            if (!int.TryParse(SelectionId, NumberStyles.Integer, CultureInfo.InvariantCulture, out index)) return false;
+            SalvageTeamRow row = TeamRowOf(index);
+            if (row == null || (row.Phase != SalvageTeamPhase.Outbound && row.Phase != SalvageTeamPhase.Working && row.Phase != SalvageTeamPhase.Return)) return false;
+            _teamRow = row;
+            SelectionTitle = "EQUIPO " + row.Callsign;
+            _selection.Add(row.PhaseText);
+            _selection.Add(row.DetailText);
+            _selection.Add("AVANCE " + (row.Progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+            HasSalvageAction = true;
+            SalvageActionText = "REPLEGAR EQUIPO";
+            CanSalvage = row.CanRecall;
+            SalvageBlock = row.CanRecall ? "DA MEDIA VUELTA Y REGRESA A BASE CENTRAL; LOS RESTOS QUEDAN LIBRES" : "YA REGRESA A BASE CENTRAL";
             return true;
         }
 
@@ -1136,6 +1357,15 @@ namespace Retaguardia.Presentation
             ISimCommand cmd = model._work.Ordered ? (ISimCommand)new PrioritizeRoadWorkCommand(model._work.Id) : new OrderRoadWorkCommand(model._work.Id);
             game.Enqueue(cmd);
             return cmd;
+        }
+
+        /// <summary>RECUPERAR los restos seleccionados o REPLEGAR el equipo seleccionado (0.0.38).</summary>
+        public static ISimCommand Recover(GameManager game, LogisticsMapModel model)
+        {
+            if (game == null || model == null || !model.CanSalvage || game.State != GameState.Running) return null;
+            if (model._siteRow != null) return SalvageModel.Dispatch(game, model._siteRow);
+            if (model._teamRow != null) return SalvageModel.Recall(game, model._teamRow);
+            return null;
         }
 
         /// <summary>Prioriza el despeje de la ruta seleccionada.</summary>

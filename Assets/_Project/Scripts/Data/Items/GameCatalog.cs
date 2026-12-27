@@ -34,7 +34,8 @@ namespace Retaguardia.Data
             DefinitionTable<RouteDefinition> routes = null,
             DefinitionTable<CargoDefinition> cargo = null,
             DefinitionTable<DepotDefinition> depots = null,
-            DefinitionTable<RoadWorkDefinition> roadWorks = null)
+            DefinitionTable<RoadWorkDefinition> roadWorks = null,
+            DefinitionTable<SalvageKindDefinition> salvageKinds = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -53,6 +54,8 @@ namespace Retaguardia.Data
             Cargo = cargo ?? DefinitionTable<CargoDefinition>.Empty("Embalaje de carga");
             Depots = depots ?? DefinitionTable<DepotDefinition>.Empty("Depósito avanzado");
             RoadWorks = roadWorks ?? DefinitionTable<RoadWorkDefinition>.Empty("Obra de vías");
+            SalvageKinds = salvageKinds ?? DefinitionTable<SalvageKindDefinition>.Empty("Clase de restos");
+            foreach (SalvageKindDefinition kind in SalvageKinds) _salvageBySource[(int)kind.Source] = kind;
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -119,6 +122,18 @@ namespace Retaguardia.Data
 
         /// <summary>Obras de vías (0.0.37): apertura de vías secundarias, afirmado y puestos de control.</summary>
         public DefinitionTable<RoadWorkDefinition> RoadWorks { get; }
+
+        /// <summary>Clases de restos en ruta por origen (salvage.json, 0.0.38).</summary>
+        public DefinitionTable<SalvageKindDefinition> SalvageKinds { get; }
+
+        private readonly SalvageKindDefinition[] _salvageBySource = new SalvageKindDefinition[SalvageSources.Count];
+
+        /// <summary>Clase de restos del origen indicado (null sin catálogo de salvamento).</summary>
+        public SalvageKindDefinition SalvageKindOf(SalvageSource source)
+        {
+            int i = (int)source;
+            return i >= 0 && i < _salvageBySource.Length ? _salvageBySource[i] : null;
+        }
 
         /// <summary>Depósito avanzado del nodo (null si el nodo no admite).</summary>
         public DepotDefinition DepotAt(RouteNodeDefinition node)
@@ -226,7 +241,8 @@ namespace Retaguardia.Data
                 .Append(MainRoutes).Append(" RUTAS Y ").Append(Routes.Count - MainRoutes).Append(" VÍAS SECUNDARIAS, ")
                 .Append(Cargo.Count).Append(" EMBALAJES DE CARGA, ")
                 .Append(Depots.Count).Append(" DEPÓSITOS AVANZADOS, ")
-                .Append(RoadWorks.Count).Append(" OBRAS DE VÍAS");
+                .Append(RoadWorks.Count).Append(" OBRAS DE VÍAS, ")
+                .Append(SalvageKinds.Count).Append(" CLASES DE RESTOS EN RUTA");
             return sb.ToString();
         }
     }

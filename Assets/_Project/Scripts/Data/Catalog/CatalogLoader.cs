@@ -30,7 +30,10 @@ namespace Retaguardia.Data.Catalog
         public const string Depots = "depots";
         public const string RoadWorks = "roadworks";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks };
+        /// <summary>Clases de restos en ruta (0.0.38).</summary>
+        public const string Salvage = "salvage";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage };
     }
 
     /// <summary>
@@ -78,6 +81,7 @@ namespace Retaguardia.Data.Catalog
             var cargo = reader.ParseAll(CatalogDocuments.Cargo, true, o => ParseCargo(reader, o));
             var depots = reader.ParseAll(CatalogDocuments.Depots, true, o => ParseDepot(reader, o, nodes));
             var works = reader.ParseAll(CatalogDocuments.RoadWorks, true, o => ParseRoadWork(reader, o, routes));
+            var salvage = reader.ParseAll(CatalogDocuments.Salvage, true, o => ParseSalvageKind(reader, o));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -92,6 +96,7 @@ namespace Retaguardia.Data.Catalog
             ValidateCargo(reader, itemCatalog, cargo);
             ValidateDepots(reader, unlocks, depots);
             RoadWorkValidator.Validate(reader, unlocks, routes, works);
+            SalvageValidator.Validate(reader, salvage);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -110,9 +115,11 @@ namespace Retaguardia.Data.Catalog
             cargo.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             depots.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             works.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            salvage.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
             for (int i = 0; i < works.Count; i++) works[i].Index = i;
+            for (int i = 0; i < salvage.Count; i++) salvage[i].Index = i;
 
             return new GameCatalog(
                 itemCatalog,
@@ -132,7 +139,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RouteDefinition>(routes, "Ruta"),
                 new DefinitionTable<CargoDefinition>(cargo, "Embalaje de carga"),
                 new DefinitionTable<DepotDefinition>(depots, "Depósito avanzado"),
-                new DefinitionTable<RoadWorkDefinition>(works, "Obra de vías"));
+                new DefinitionTable<RoadWorkDefinition>(works, "Obra de vías"),
+                new DefinitionTable<SalvageKindDefinition>(salvage, "Clase de restos"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -318,6 +326,31 @@ namespace Retaguardia.Data.Catalog
                 BuildHours = CatalogReader.Number(o, "buildHours", 0.5, 500),
                 RiskFactor = kind == RoadWorkKind.Fortify ? CatalogReader.Number(o, "riskFactor", 0.3, 0.95) : 1,
                 Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static SalvageKindDefinition ParseSalvageKind(CatalogReader r, JsonObject o)
+        {
+            JsonArray contents = o.GetArray("contents", true);
+            var lines = new List<SalvageLineDefinition>(contents.Count);
+            for (int i = 0; i < contents.Count; i++)
+            {
+                JsonObject entry = contents[i].AsObject();
+                lines.Add(new SalvageLineDefinition(r.Item(entry, "item"), CatalogReader.Number(entry, "min", 0, 100000), CatalogReader.Number(entry, "max", 0, 100000)));
+            }
+
+            return new SalvageKindDefinition
+            {
+                Id = CatalogReader.Id(o, "slv."),
+                Name = CatalogReader.Label(o, "name"),
+                Source = o.GetEnum<SalvageSource>("source"),
+                Contents = lines,
+                CargoFraction = CatalogReader.Number(o, "cargoFraction", 0, 1, 0),
+                TrapChance = CatalogReader.Number(o, "trapChance", 0, 0.6, 0),
+                LifetimeHours = CatalogReader.Number(o, "lifetimeHours", 6, 336),
+                LootPerHour = CatalogReader.Number(o, "lootPerHour", 0, 0.2),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

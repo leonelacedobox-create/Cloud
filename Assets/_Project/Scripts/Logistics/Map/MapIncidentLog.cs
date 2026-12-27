@@ -40,6 +40,15 @@ namespace Retaguardia.Logistics.Map
 
         /// <summary>Ataque contra una obra de vías en curso (0.0.37).</summary>
         WorksAttack = 9,
+
+        /// <summary>Restos recuperables en una ruta (0.0.38).</summary>
+        Salvage = 10,
+
+        /// <summary>Trampa explosiva en unos restos (0.0.38).</summary>
+        Trap = 11,
+
+        /// <summary>Ataque contra un equipo de recuperación (0.0.38).</summary>
+        SalvageAttack = 12,
     }
 
     /// <summary>Incidencia situada: clase, ciclo, punto del plano, ruta o nodo y texto del parte.</summary>
@@ -241,7 +250,10 @@ namespace Retaguardia.Logistics.Map
                 case MapIncidentKind.Shootdown: return "DERRIBO";
                 case MapIncidentKind.Scatter: return "CARGA DISPERSA";
                 case MapIncidentKind.Isolated: return "PUESTO AISLADO";
-                default: return "ATAQUE A OBRA";
+                case MapIncidentKind.WorksAttack: return "ATAQUE A OBRA";
+                case MapIncidentKind.Salvage: return "RESTOS EN RUTA";
+                case MapIncidentKind.Trap: return "TRAMPA EXPLOSIVA";
+                default: return "ATAQUE A RECUPERACIÓN";
             }
         }
     }

@@ -1,5 +1,57 @@
 # Registro de cambios
 
+## 0.0.38: Salvamento en Ruta
+
+- **Restos en ruta**: cuatro clases de catálogo, una por origen, que quedan en el punto exacto de
+  la ruta con incidencia RESTOS EN RUTA en el plano (12 a la vez como mucho).
+  - CARGA DISPERSA tras una emboscada: chatarra y repuestos más la mitad de la carga perdida
+    (unidades enteras; combustible en décimas).
+  - RESTOS CALCINADOS al despejar un corte por convoy calcinado, en el punto del corte.
+  - VEHÍCULOS ABANDONADOS al despejar un corte por abandono o localizados por las patrullas de
+    ruta (vías abiertas, no bloqueadas y con poca actividad hostil).
+  - RESTOS EN LA TRAZA cuando el reconocimiento de una obra halla restos de vehículos.
+  - Cada clase fija contenido (por el rendimiento de salvamento), trampa explosiva posible (por
+    la amenaza del sector), vida de 36 a 168 h y saqueo por hora, más rápido con actividad hostil
+    y nunca mientras un equipo carga.
+- **Equipos de recuperación** (RECUPERACIÓN-n, 1 de dotación, hasta 4):
+  - Marchan a 40 km/h por la ruta más rápida hasta los restos y esperan si un tramo se corta.
+  - Cargan a 15 kg/min tras 20 min de preparación, hasta 1.2 t: primero carga de convoy, después
+    repuestos, combustible y chatarra. Entregan en Base Central; lo que no cabe se pierde y se
+    informa.
+  - Trampa: la localizan (40 % de base, +30 min para desactivarla) o estalla: los restos pierden
+    la mitad, bajas, repliegue sin carga y 12 h fuera de servicio.
+  - Ataques cada 10 min según el riesgo de la ruta (×1.5 cargando): de regreso pierden el
+    30–60 % de la carga; de ida se repliegan una de cada cuatro veces; detenidos 20–40 min e
+    incidencia ATAQUE A RECUPERACIÓN.
+- **Órdenes**: RECUPERAR (equipo libre, ruta transitable, llegada antes de que caduquen),
+  REPLEGAR, DAR DE BAJA y POLÍTICA DE SALIDA: MANUAL, CARGA Y RESTOS MAYORES (carga de convoy o
+  250 kg o más, con riesgo bajo) o TODO RESTO ACCESIBLE.
+- **Autorización SALVAMENTO EN RUTA** tras dos emboscadas, con tres mejoras: EQUIPO DE
+  RECUPERACIÓN ADICIONAL (+1 equipo, 2 niveles), GRÚA DE RECUPERACIÓN PESADA (+50 % de carga,
+  2 niveles) y SECCIÓN DE DESACTIVACIÓN DE EXPLOSIVOS (+40 % de localización de trampas).
+- **Panel SALVAMENTO EN RUTA** (LOGÍSTICA, tras el centro de convoyes):
+  - Equipos con fase, destino o carga, avance y REPLEGAR; botón de política con su nota.
+  - Restos con origen, situación, contenido, estado, itinerario, riesgo y trampa posible, barra
+    de vida restante, RECUPERAR (con su motivo de bloqueo) y DAR DE BAJA.
+  - Resumen de campaña y recuento por origen.
+- **Plano**: capa SALVAMENTO con las marcas R (ámbar con carga de convoy) y RC (equipos fuera,
+  color por fase), RECUPERAR RESTOS o REPLEGAR EQUIPO en la ficha y recuento en la ficha de ruta.
+- **Guardado**: restos, equipos (tramos, carga, retenciones), política, totales, recuento por
+  origen y punto de cada corte; entran en la huella.
+- **Contadores nuevos**: restos registrados, salidas, kg recuperados y saqueados, trampas,
+  desactivaciones y ataques a recuperación.
+- **Verificado en flujo real** (tres campañas de 6 días con la misma semilla, amenaza ×2, misma
+  flota y doce órdenes permanentes; el salvamento se autoriza solo en el minuto 487):
+  - MANUAL (sin salidas): 25 restos, 2.8 t saqueadas, 20 perdidos.
+  - AUTOMÁTICA (TODO RESTO ACCESIBLE y segundo equipo): 19 restos, 25 salidas, dos equipos
+    fuera a la vez, 1.8 t recuperadas (1519 de chatarra, 38 de repuestos, 161 L de combustible),
+    1.2 t saqueadas, 6 perdidos, una trampa desactivada y 42 ataques.
+  - Chatarra a disposición de la industria: 1559 frente a 40 sin salidas, descontada la
+    dotación del segundo equipo. Contadores iguales al estado y a las incidencias del plano.
+  - Entregas a los puestos de 20 t frente a 21.3 t, sin más demanda desatendida.
+  - Gemela guardada con un equipo en camino, idéntica hasta el final.
+  - Coste: 9.0 µs y 34.1 B por tick; refresco completo del panel 0.01 ms.
+
 ## 0.0.37: Rutas secundarias y desbloqueo de vías
 
 - **Vías secundarias**: cinco tramos más en el catálogo de rutas, intransitables hasta abrirlos

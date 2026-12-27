@@ -71,6 +71,9 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>Causa del bloqueo o del daño en curso (índice en las tablas de causas).</summary>
         public int Cause { get; internal set; }
 
+        /// <summary>Fracción del trazado donde está el bloqueo en curso (0.0.38: allí quedan los restos apartados).</summary>
+        public double BlockAt { get; internal set; } = 0.5;
+
         /// <summary>Ya se avisó de actividad hostil elevada (se rearma al remitir).</summary>
         public bool Alerted { get; internal set; }
 
@@ -199,6 +202,9 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>Causa de bloqueo por los restos de un convoy emboscado (0.0.30).</summary>
         public const int WreckCause = 5;
+
+        /// <summary>Causa de bloqueo por vehículos abandonados sobre la calzada (0.0.38: deja restos al despejar).</summary>
+        public const int AbandonedCause = 0;
 
         /// <summary>Causas de daño del firme para los partes de radio.</summary>
         public static readonly string[] DamageCauses =
@@ -468,6 +474,7 @@ namespace Retaguardia.Logistics.Routes
                 o.Set("clearTotal", e.ClearTotal);
                 o.Set("since", e.Since);
                 o.Set("cause", e.Cause);
+                if (e.Status == RouteStatus.Blocked) o.Set("blockAt", e.BlockAt);
                 o.Set("alerted", e.Alerted);
                 o.Set("clearing", e.Clearing);
                 o.Set("opened", e.Opened);
@@ -552,6 +559,7 @@ namespace Retaguardia.Logistics.Routes
                     e.ClearTotal = Math.Max(1, Math.Min(MaxClearMinutes, Finite(o.GetDouble("clearTotal", MaxClearMinutes), MaxClearMinutes)));
                     e.ClearMinutes = Math.Max(1e-6, Math.Min(e.ClearTotal, Finite(o.GetDouble("clear", e.ClearTotal), e.ClearTotal)));
                     e.Cause = Math.Max(0, Math.Min(BlockCauses.Length - 1, o.GetInt("cause", 0)));
+                    e.BlockAt = Math.Max(0, Math.Min(1, Finite(o.GetDouble("blockAt", 0.5), 0.5)));
                     e.Clearing = o.GetBool("clearing", false);
                 }
             }
@@ -593,7 +601,7 @@ namespace Retaguardia.Logistics.Routes
             {
                 RouteEdgeState e = _edges[i];
                 hasher.Add((int)e.Status).Add(e.Closed).Add(e.Activity).Add(e.RepairMinutes).Add(e.ClearMinutes).Add(e.ClearTotal)
-                    .Add(e.Since).Add(e.Cause).Add(e.Alerted).Add(e.Clearing).Add(e.Opened).Add((int)e.Road).Add(e.Fortification);
+                    .Add(e.Since).Add(e.Cause).Add(e.Status == RouteStatus.Blocked ? e.BlockAt : 0.5).Add(e.Alerted).Add(e.Clearing).Add(e.Opened).Add((int)e.Road).Add(e.Fortification);
             }
 
             for (int i = 0; i < _outposts.Count; i++) hasher.Add(_outposts[i].Isolated).Add(_outposts[i].IsolatedSince);
@@ -609,6 +617,7 @@ namespace Retaguardia.Logistics.Routes
             e.ClearTotal = 0;
             e.Since = 0;
             e.Cause = 0;
+            e.BlockAt = 0.5;
             e.Alerted = false;
             e.Clearing = false;
             e.Opened = !e.Definition.Secondary;

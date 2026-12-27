@@ -26,6 +26,9 @@ namespace Retaguardia.UI
         /// <summary>Ordena o prioriza la obra de vías pendiente de la ruta (0.0.37).</summary>
         public Action Work;
 
+        /// <summary>Recupera los restos seleccionados o repliega el equipo seleccionado (0.0.38).</summary>
+        public Action Salvage;
+
         /// <summary>Pide un refresco inmediato del modelo tras un cambio de selección o de capa.</summary>
         public Action Changed;
     }
@@ -53,7 +56,7 @@ namespace Retaguardia.UI
         private readonly VisualElement _frame;
         private readonly MapCanvas _canvas;
         private readonly VisualElement _markers;
-        private readonly Button[] _layers = new Button[4];
+        private readonly Button[] _layers = new Button[5];
         private readonly Label _scale;
         private readonly VisualElement _scaleBar;
         private readonly Label _selTitle;
@@ -68,6 +71,8 @@ namespace Retaguardia.UI
         private readonly Button _prioritize;
         private readonly VisualElement _workActions;
         private readonly Button _work;
+        private readonly VisualElement _salvageActions;
+        private readonly Button _salvage;
         private readonly Label _incidentsText;
         private readonly VisualElement _incidentRows;
         private readonly List<Label> _lineLabels = new List<Label>();
@@ -75,6 +80,8 @@ namespace Retaguardia.UI
         private readonly List<Label> _convoyMarks = new List<Label>();
         private readonly List<Label> _sortieMarks = new List<Label>();
         private readonly List<Label> _incidentMarks = new List<Label>();
+        private readonly List<Label> _salvageMarks = new List<Label>();
+        private readonly List<Label> _teamMarks = new List<Label>();
         private readonly List<IncidentRow> _rows = new List<IncidentRow>();
         private int _structure = -1;
         private int _painted = -1;
@@ -103,7 +110,7 @@ namespace Retaguardia.UI
                 layers.Add(_layers[i]);
             }
 
-            hints.Attach(layers, () => "CAPAS DEL PLANO: CONVOYES, PUENTE AÉREO, AMENAZA E INCIDENCIAS Y SOSTENIMIENTO. LA RED DE RUTAS Y LOS NODOS SE MUESTRAN SIEMPRE.");
+            hints.Attach(layers, () => "CAPAS DEL PLANO: CONVOYES, PUENTE AÉREO, AMENAZA E INCIDENCIAS, SOSTENIMIENTO Y SALVAMENTO. LA RED DE RUTAS Y LOS NODOS SE MUESTRAN SIEMPRE.");
             left.Add(layers);
             _frame = Ui.Box("map__frame");
             _canvas = new MapCanvas(model);
@@ -165,6 +172,11 @@ namespace Retaguardia.UI
             hints.Attach(_work, () => _model.WorkBlock + ".");
             _workActions.Add(_work);
             selBody.Add(_workActions);
+            _salvageActions = Ui.Box("map__actions");
+            _salvage = Ui.Command(string.Empty, () => _actions.Salvage?.Invoke(), "map__button", "map__button--wide");
+            hints.Attach(_salvage, () => _model.SalvageBlock + ".");
+            _salvageActions.Add(_salvage);
+            selBody.Add(_salvageActions);
             right.Add(sel);
 
             VisualElement incBody;
@@ -218,6 +230,12 @@ namespace Retaguardia.UI
             Pool(_sortieMarks, _model.Sorties.Count, "map__sortie", (i) =>
                 _model.Select(MapSelectionKind.Sortie, i < _model.Sorties.Count ? LogisticsMapModel.Id(_model.Sorties[i].Number) : null),
                 i => i < _model.Sorties.Count ? _model.Sorties[i].Hint : string.Empty);
+            Pool(_salvageMarks, _model.Salvage.Count, "map__salvage", (i) =>
+                _model.Select(MapSelectionKind.Site, i < _model.Salvage.Count ? LogisticsMapModel.Id(_model.Salvage[i].Number) : null),
+                i => i < _model.Salvage.Count ? _model.Salvage[i].Hint : string.Empty);
+            Pool(_teamMarks, _model.Teams.Count, "map__team", (i) =>
+                _model.Select(MapSelectionKind.Team, i < _model.Teams.Count ? LogisticsMapModel.Id(_model.Teams[i].Index) : null),
+                i => i < _model.Teams.Count ? _model.Teams[i].Hint : string.Empty);
             Pool(_convoyMarks, _model.Convoys.Count, "map__convoy", (i) =>
                 _model.Select(MapSelectionKind.Convoy, i < _model.Convoys.Count ? LogisticsMapModel.Id(_model.Convoys[i].Number) : null),
                 i => i < _model.Convoys.Count ? _model.Convoys[i].Hint : string.Empty);
@@ -304,6 +322,34 @@ namespace Retaguardia.UI
                 Ui.Toggle(l, "map__mark--selected", s.Selected);
             }
 
+            IReadOnlyList<MapSalvageMark> salvage = _model.Salvage;
+            for (int i = 0; i < _salvageMarks.Count && i < salvage.Count; i++)
+            {
+                MapSalvageMark m = salvage[i];
+                Label l = _salvageMarks[i];
+                Vector2 p = _canvas.ToScreen(m.X, m.Y);
+                Set(l, p.x - UnitWidth / 2, p.y + 4, UnitWidth, UnitHeight);
+                Ui.SetText(l, m.Label);
+                l.style.opacity = 1f - 0.5f * (float)m.Elapsed;
+                Ui.Toggle(l, "map__salvage--cargo", m.Cargo);
+                Ui.Toggle(l, "map__salvage--assigned", m.Assigned);
+                Ui.Toggle(l, "map__mark--selected", m.Selected);
+            }
+
+            IReadOnlyList<MapTeamMark> teams = _model.Teams;
+            for (int i = 0; i < _teamMarks.Count && i < teams.Count; i++)
+            {
+                MapTeamMark m = teams[i];
+                Label l = _teamMarks[i];
+                Vector2 p = _canvas.ToScreen(m.X, m.Y);
+                Set(l, p.x - UnitWidth - 7, p.y - UnitHeight - 2, UnitWidth, UnitHeight);
+                Ui.SetText(l, m.Label);
+                Ui.Toggle(l, "map__team--return", m.Phase == Logistics.Salvage.SalvageTeamPhase.Return);
+                Ui.Toggle(l, "map__team--working", m.Phase == Logistics.Salvage.SalvageTeamPhase.Working);
+                Ui.Toggle(l, "map__team--halted", m.Halted);
+                Ui.Toggle(l, "map__mark--selected", m.Selected);
+            }
+
             IReadOnlyList<MapIncidentMark> incidents = _model.Incidents;
             for (int i = 0; i < _incidentMarks.Count && i < incidents.Count; i++)
             {
@@ -365,6 +411,9 @@ namespace Retaguardia.UI
             _workActions.style.display = _model.HasWorkAction ? DisplayStyle.Flex : DisplayStyle.None;
             _work.text = _model.WorkActionText;
             _work.SetEnabled(_model.CanWork);
+            _salvageActions.style.display = _model.HasSalvageAction ? DisplayStyle.Flex : DisplayStyle.None;
+            _salvage.text = _model.SalvageActionText;
+            _salvage.SetEnabled(_model.CanSalvage);
         }
 
         private sealed class IncidentRow

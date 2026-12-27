@@ -8,6 +8,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Salvage;
 
 namespace Retaguardia.Logistics.Works
 {
@@ -143,6 +144,13 @@ namespace Retaguardia.Logistics.Works
                 Context.Counters.Increment(LogisticsCounters.WorksFindings);
                 Report(LogChannel.Logistics, Precedence.Priority, "RECONOCIMIENTO DE " + label + ": " + RoadWorksState.Findings[cause] + ". " + w.Name
                     + " SE ALARGA " + RouteNetworkSystem.Hours(w.Extra) + "; RESTAN " + RouteNetworkSystem.Hours(w.RemainingMinutes) + " DE TRABAJO");
+
+                // Salvamento en ruta (0.0.38): los restos apartados de la traza quedan para los equipos de recuperación.
+                if (cause == RoadWorksState.WreckFinding && edge != null)
+                {
+                    SalvageSites.Record(Context, SalvageSource.Finding, edge, MapGeometry.Spot(d, w.Definition.Index + 7), "APARTADOS POR " + w.Name);
+                }
+
                 return;
             }
 

@@ -9,8 +9,9 @@ política de escolta automática desde 0.0.31; depósitos avanzados y transbordo
 sostenimiento de puestos y órdenes permanentes de ruta desde 0.0.33; puente aéreo con aterrizaje
 y lanzamiento de suministros desde 0.0.34; desgaste de la flota y taller del parque móvil desde
 0.0.35; plano de operaciones con incidencias situadas (pestaña MAPA) desde 0.0.36; vías
-secundarias y obras de vías (apertura, afirmado, puestos de control) desde 0.0.37. Resto de la
-fase 3 (0.0.38 – 0.0.40) en curso.
+secundarias y obras de vías (apertura, afirmado, puestos de control) desde 0.0.37; salvamento
+en ruta (restos de emboscadas, cortes y obras recuperados por equipos de recuperación) desde
+0.0.38. Resto de la fase 3 (0.0.39 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -504,6 +505,49 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   estado, barra de avance e impacto calculado con el supuesto (tiempos a los puestos y puntos
   cubiertos, o riesgo antes y después) en caché por revisión. En el plano: vía sin abrir en
   punteado tenue, rombo ámbar con el avance de la obra y orden de obra en la ficha de la ruta.
+
+## Salvamento en ruta (`Salvage/`, 0.0.38)
+- **Restos en ruta** (`salvage.json`, `SalvageKindDefinition`): una clase por origen.
+  CARGA DISPERSA tras una emboscada (chatarra y repuestos más la mitad de la carga perdida en
+  unidades enteras, combustible y líquidos en décimas), RESTOS CALCINADOS al despejar un corte
+  por convoy calcinado (`RouteNetworkState.WreckCause`), VEHÍCULOS ABANDONADOS al despejar un
+  corte por vehículos abandonados (`AbandonedCause`) o localizados por las patrullas de ruta, y
+  RESTOS EN LA TRAZA cuando el reconocimiento de una obra halla restos de vehículos. Cada clase
+  fija contenido (mínimo y máximo, por `eco.salvage.yield`), probabilidad de trampa explosiva
+  (por la amenaza del sector, entre ×0.5 y ×1.5), vida (6–336 h) y saqueo por hora (más rápido
+  con actividad hostil, nunca mientras un equipo carga). Los restos quedan en el punto exacto de
+  la ruta (`RouteEdgeState.BlockAt` guarda el punto del corte), como mucho 12 a la vez (se
+  descarta el más antiguo sin equipo), con incidencia RESTOS EN RUTA en el plano.
+- **Patrullas de ruta**: una tirada por hora y vía abierta, no bloqueada y con actividad bajo
+  0.35, proporcional a su longitud; sin restos ya registrados en ella.
+- **Equipos de recuperación** (`SalvageState`, `RECUPERACIÓN-n`): 1 de dotación, hasta 4 con
+  mejoras. Marcha a 40 km/h por la ruta más rápida hasta el extremo más cercano de la ruta de los
+  restos y el tramo parcial; espera si un tramo se corta. Carga a 15 kg/min tras 20 min de
+  preparación hasta 1.2 t (por `log.salvage.capacity`), primero carga de convoy, después
+  repuestos y componentes, combustible y el resto. Al llegar comprueba la trampa: la localiza
+  con `log.salvage.eod` (40 % de base; +30 min para desactivarla) o estalla (el sitio pierde la
+  mitad, el equipo sufre bajas, se repliega sin carga y queda 12 h fuera de servicio al
+  regresar). Cada 10 min, ataque posible (`log.salvage`, riesgo de la ruta, ×1.5 cargando): de
+  regreso pierde el 30–60 % de la carga, de ida se repliega el 25 % de las veces; detenido
+  20–40 min, actividad +0.15 e incidencia ATAQUE A RECUPERACIÓN. La entrega va a Base Central
+  (lo que no cabe se pierde y se informa).
+- **Órdenes** (`SalvageCommands`): RECUPERAR (equipo libre, ruta transitable y llegada antes de
+  que caduquen), REPLEGAR (invierte la marcha desde la posición actual), DAR DE BAJA (restos sin
+  equipo) y POLÍTICA DE SALIDA: MANUAL, CARGA Y RESTOS MAYORES (carga de convoy o 250 kg o más,
+  con riesgo máximo 0.15) o TODO RESTO ACCESIBLE, que puntúa kg (×2 con carga) por horas de
+  viaje y hace salir a cada equipo libre.
+- **Mejoras** (autorización SALVAMENTO EN RUTA tras dos emboscadas): EQUIPO DE RECUPERACIÓN
+  ADICIONAL (+1 equipo, 2 niveles), GRÚA DE RECUPERACIÓN PESADA (+50 % de capacidad, 2
+  niveles) y SECCIÓN DE DESACTIVACIÓN DE EXPLOSIVOS (+40 % de localización de trampas).
+- **Contadores y guardado**: `log.salvage.sites/missions/kg/looted/traps/defused/attacks`;
+  restos, equipos (fase, tramos, carga, retenciones), política, totales y recuento por origen se
+  guardan (`log.salvage`) y entran en la huella; al restaurar se validan las referencias entre
+  restos y equipos.
+- **Presentación** (`SalvageModel`, panel SALVAMENTO EN RUTA de LOGÍSTICA): equipos con fase,
+  destino o carga y avance; política; restos con origen, situación, contenido, vida restante,
+  itinerario, riesgo y trampa posible, con RECUPERAR y DAR DE BAJA; resumen de campaña y por
+  origen. En el plano, capa SALVAMENTO con las marcas R (ámbar con carga de convoy) y RC
+  (equipos fuera), ficha con RECUPERAR RESTOS o REPLEGAR EQUIPO y recuento en la ficha de ruta.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

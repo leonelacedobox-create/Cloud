@@ -178,6 +178,9 @@ namespace Retaguardia.Logistics.Works
         public const double StartedRefund = 0.5;
 
         /// <summary>Obstáculos del reconocimiento y su recargo sobre las horas de obra.</summary>
+        /// <summary>Hallazgo de vehículos calcinados en la traza (0.0.38: deja restos recuperables).</summary>
+        public const int WreckFinding = 2;
+
         public static readonly string[] Findings =
         {
             "CAMPO DE MINAS EN LA TRAZA",
