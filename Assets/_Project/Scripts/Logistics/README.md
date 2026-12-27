@@ -8,8 +8,9 @@ embalajes de catálogo, carga mixta y manifiesto de carga desde 0.0.29; riesgo e
 política de escolta automática desde 0.0.31; depósitos avanzados y transbordo desde 0.0.32;
 sostenimiento de puestos y órdenes permanentes de ruta desde 0.0.33; puente aéreo con aterrizaje
 y lanzamiento de suministros desde 0.0.34; desgaste de la flota y taller del parque móvil desde
-0.0.35; plano de operaciones con incidencias situadas (pestaña MAPA) desde 0.0.36. Resto de la
-fase 3 (0.0.37 – 0.0.40) en curso.
+0.0.35; plano de operaciones con incidencias situadas (pestaña MAPA) desde 0.0.36; vías
+secundarias y obras de vías (apertura, afirmado, puestos de control) desde 0.0.37. Resto de la
+fase 3 (0.0.38 – 0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -457,6 +458,52 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   12 incidencias más recientes y ficha del elemento seleccionado con sus órdenes: convoy de palés
   o de combustible y aterrizaje o lanzamiento al puesto, cerrar o reabrir la ruta y priorizar su
   despeje. El modelo solo lee: el plano no altera la partida.
+
+## Vías secundarias y obras de vías (`Works/`, `Routes/`, 0.0.37)
+- **Vías secundarias** (`routes.json`, `"secondary": true`): cinco tramos más que la red
+  principal (TRAVESÍA NORTE DIN–DIE, PASO DEL VIADUCTO DF–HC, CAMINO DE LAS GRAVERAS BC–ZI,
+  CARRETERA DEL EMBALSE DIE–CE, PISTA DE LAS DUNAS AD–ZI), intransitables hasta que una obra de
+  apertura las abre. Sin abrir no cuentan en el tráfico ni en los recuentos de estado, no se
+  pueden cerrar y no las usan el planificador, los depósitos (`Served`) ni las distancias de
+  sector del catálogo. Sus incidencias se tiran con un generador propio (`log.routes.secondary`):
+  abrir una vía no altera la secuencia de la red principal.
+- **Estado efectivo de la ruta** (`RouteEdgeState`): `Opened`, firme efectivo `Road` (el
+  catálogo no cambia; el afirmado lo sube una clase) y `Fortification` (factor sobre el riesgo
+  base). Velocidad, desgaste de convoy, riesgo y planificador usan los valores efectivos. Los
+  tres se guardan y entran en la huella; al restaurar, el firme nunca baja del de catálogo.
+- **Catálogo de obras** (`roadworks.json`, 13 obras): APERTURA de cada vía secundaria,
+  AFIRMADO (pista → carretera → autovía) y PUESTOS DE CONTROL (riesgo base ×0.60–0.65, exigen
+  las secciones de escolta). Material, horas de reconocimiento y de obra, obra previa
+  (afirmado y puestos de control sobre una vía secundaria exigen su apertura) y autorización.
+  `RoadWorkValidator` rechaza aperturas de rutas principales o duplicadas, afirmados de autovía,
+  obras duplicadas por clase y ruta, obras previas desconocidas o en ciclo y vías secundarias
+  sin apertura.
+- **Órdenes** (`RoadWorkCommands`): ORDENAR entrega el material al instante y pone la obra al
+  final de la cola (máximo 6); CANCELAR devuelve todo sin empezar y la mitad empezada (lo que no
+  cabe en Base Central se pierde y se informa); PRIORIZAR pasa la obra al primer puesto.
+- **Ejecución** (`RoadWorksSystem`, orden 14 de la fase logística, por minuto): trabajan las
+  secciones de zapadores que no despejan bloqueos (`IdleEngineers`, el despeje tiene precedencia),
+  una por obra y por orden de cola. Ritmo día 1, alba y anochecer 0.8, noche 0.5, por
+  `log.works.speed`. Retenciones: SIN SECCIÓN, REPLIEGUE tras un ataque, RUTA CORTADA (un
+  bloqueo de la propia ruta detiene su afirmado o sus puestos). El reconocimiento puede hallar un
+  obstáculo (35 %: firme hundido, puente dañado, restos de vehículos, sembrado de minas) que
+  añade un 15–30 % de horas. Cada 10 min, ataque posible (`log.works`, riesgo de la ruta y
+  actividad): retroceso de 30–90 min sin bajar del reconocimiento, repliegue de 60 min,
+  actividad +0.2 e incidencia ATAQUE A OBRA en el plano. Al terminar, informe con los tiempos
+  de los puestos antes y después y los puntos únicos de fallo; parte cada 6 h.
+- **Planificador y redundancia**: `RouteVariant` (supuesto de una obra sobre una ruta) entra
+  en `RoutePlanner.Plan/Measure/Connected` sin tocar el estado; `RouteRedundancy.WeakPoints`
+  lista las rutas cuyo corte aislaría a un puesto hoy conectado (la red principal entera no
+  tiene ninguna; aparecen con bloqueos y cierres).
+- **Mejoras** (`OBRAS DE VÍAS`, autorización tras 3 despejes de zapadores): SECCIÓN DE ZAPADORES
+  ADICIONAL (+1 sección, 2 niveles) y MAQUINARIA DE OBRA PESADA (+25 % de ritmo, 2 niveles).
+- **Contadores y guardado**: `log.works.completed/opened/attacks/findings`; cola, avance,
+  hallazgos, retenciones y totales se guardan (`log.roadworks`) y entran en la huella.
+- **Presentación** (`RoadWorksModel`, panel OBRAS DE VÍAS de LOGÍSTICA): cola, reparto de
+  secciones, redundancia con los puntos únicos de fallo, catálogo con ruta, efecto, coste, plazo,
+  estado, barra de avance e impacto calculado con el supuesto (tiempos a los puestos y puntos
+  cubiertos, o riesgo antes y después) en caché por revisión. En el plano: vía sin abrir en
+  punteado tenue, rombo ámbar con el avance de la obra y orden de obra en la ficha de la ruta.
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

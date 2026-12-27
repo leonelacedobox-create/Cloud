@@ -63,13 +63,14 @@ namespace Retaguardia.Data.Catalog
             }
 
             if (bases != 1) return;
-            double[] distance = ShortestKm(origin, nodes, routes);
+            // La referencia de los sectores es la red principal: las vías secundarias (0.0.37) no cuentan.
+            double[] distance = ShortestKm(origin, nodes, routes.FindAll(x => !x.Secondary));
             for (int i = 0; i < nodes.Count; i++)
             {
                 RouteNodeDefinition n = nodes[i];
                 if (double.IsPositiveInfinity(distance[i]))
                 {
-                    r.Error("routenodes.json [" + n.Id + "]: sin ruta desde Base Central.");
+                    r.Error("routenodes.json [" + n.Id + "]: sin ruta de la red principal desde Base Central.");
                     continue;
                 }
 

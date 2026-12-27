@@ -250,7 +250,7 @@ namespace Retaguardia.Logistics.Convoys
         private void Advance(Convoy c, RouteEdgeState leg, double km, double fuelFactor)
         {
             if (km <= 0) return;
-            double wear = RoadClasses.WearFactor(leg.Definition.Road) * _wearFactor;
+            double wear = RoadClasses.WearFactor(leg.Road) * _wearFactor;
             double burned = 0;
             for (int k = 0; k < c.Serials.Length; k++)
             {

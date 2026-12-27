@@ -23,6 +23,9 @@ namespace Retaguardia.UI
 
         public Action Prioritize;
 
+        /// <summary>Ordena o prioriza la obra de vías pendiente de la ruta (0.0.37).</summary>
+        public Action Work;
+
         /// <summary>Pide un refresco inmediato del modelo tras un cambio de selección o de capa.</summary>
         public Action Changed;
     }
@@ -63,6 +66,8 @@ namespace Retaguardia.UI
         private readonly Button _drop;
         private readonly Button _close;
         private readonly Button _prioritize;
+        private readonly VisualElement _workActions;
+        private readonly Button _work;
         private readonly Label _incidentsText;
         private readonly VisualElement _incidentRows;
         private readonly List<Label> _lineLabels = new List<Label>();
@@ -155,6 +160,11 @@ namespace Retaguardia.UI
             _routeActions.Add(_close);
             _routeActions.Add(_prioritize);
             selBody.Add(_routeActions);
+            _workActions = Ui.Box("map__actions");
+            _work = Ui.Command(string.Empty, () => _actions.Work?.Invoke(), "map__button", "map__button--wide");
+            hints.Attach(_work, () => _model.WorkBlock + ".");
+            _workActions.Add(_work);
+            selBody.Add(_workActions);
             right.Add(sel);
 
             VisualElement incBody;
@@ -352,6 +362,9 @@ namespace Retaguardia.UI
             _routeActions.style.display = _model.HasRouteActions ? DisplayStyle.Flex : DisplayStyle.None;
             _close.text = _model.CloseText;
             _prioritize.SetEnabled(_model.CanPrioritize);
+            _workActions.style.display = _model.HasWorkAction ? DisplayStyle.Flex : DisplayStyle.None;
+            _work.text = _model.WorkActionText;
+            _work.SetEnabled(_model.CanWork);
         }
 
         private sealed class IncidentRow
@@ -496,6 +509,15 @@ namespace Retaguardia.UI
             {
                 MapEdgeMark e = edges[i];
                 Vector2 a = ToScreen(e.X1, e.Y1), b = ToScreen(e.X2, e.Y2);
+                if (e.Unopened)
+                {
+                    // Vía secundaria sin abrir (0.0.37): punteado corto y tenue.
+                    if (e.Selected) Segment(a, b, 3f, WithAlpha(Pale, 120));
+                    Dotted(a, b, 0.8f, Grey);
+                    if (e.Works) WorksMark((a + b) * 0.5f, e.WorksFraction);
+                    continue;
+                }
+
                 float half = (e.OnRoute ? 2.2f : 1.2f) + Mathf.Min(3, e.Traffic) * 0.6f;
                 if (e.Selected) Segment(a, b, half + 2.5f, Pale);
                 Color32 color = e.Blocked ? Red : e.Closed ? Grey : e.Band == RiskBand.High ? Red : e.Band == RiskBand.Medium ? Amber : Green;
@@ -507,6 +529,8 @@ namespace Retaguardia.UI
                     Segment(mid + new Vector2(-6, -6), mid + new Vector2(6, 6), 1.6f, Red);
                     Segment(mid + new Vector2(-6, 6), mid + new Vector2(6, -6), 1.6f, Red);
                 }
+
+                if (e.Works) WorksMark((a + b) * 0.5f + new Vector2(0, e.Blocked ? 12 : 0), e.WorksFraction);
             }
 
             if (_model.IsOn(MapLayer.Air))
@@ -590,6 +614,24 @@ namespace Retaguardia.UI
                 var u1 = new Vector2(Mathf.Cos(t1), Mathf.Sin(t1));
                 Quad(c + u0 * r0, c + u0 * r1, c + u1 * r1, c + u1 * r0, color);
             }
+        }
+
+        private void Dotted(Vector2 a, Vector2 b, float half, Color32 color)
+        {
+            float length = Vector2.Distance(a, b);
+            if (length < 1e-3f) return;
+            Vector2 dir = (b - a) / length;
+            for (float s = 0; s < length; s += 9f) Segment(a + dir * s, a + dir * Mathf.Min(length, s + 3f), half, color);
+        }
+
+        /// <summary>Rombo ámbar de obra de vías (0.0.37) con su avance como barra bajo el rombo.</summary>
+        private void WorksMark(Vector2 p, double fraction)
+        {
+            Tri(p + new Vector2(0, -6), p + new Vector2(6, 0), p + new Vector2(0, 6), Amber);
+            Tri(p + new Vector2(0, -6), p + new Vector2(0, 6), p + new Vector2(-6, 0), Amber);
+            Quad(p + new Vector2(-8, 9), p + new Vector2(8, 9), p + new Vector2(8, 11), p + new Vector2(-8, 11), Dim);
+            float w = 16f * Mathf.Clamp01((float)fraction);
+            if (w > 0.1f) Quad(p + new Vector2(-8, 9), p + new Vector2(-8 + w, 9), p + new Vector2(-8 + w, 11), p + new Vector2(-8, 11), Amber);
         }
 
         private void Fan(Vector2 c, float radius, int segments, Color32 color)

@@ -209,7 +209,15 @@ namespace Retaguardia.Headless
             {
                 model.Select(MapSelectionKind.Edge, e.Id);
                 model.Refresh(map);
-                bool closed = net.Edge(e.Id).Closed;
+                RouteEdgeState edge = net.Edge(e.Id);
+                bool closed = edge.Closed;
+                if (!edge.Opened)
+                {
+                    // Vía secundaria sin abrir (0.0.37): sin acciones de tráfico, con su obra de apertura.
+                    if (model.HasRouteActions || !e.Unopened || !model.SelectionLines.Any(l => l.StartsWith("VÍA SECUNDARIA SIN ABRIR", StringComparison.Ordinal))) fichaFaults++;
+                    continue;
+                }
+
                 if (!model.HasRouteActions || model.CloseText != (closed ? "REABRIR RUTA" : "CERRAR RUTA")) fichaFaults++;
             }
 

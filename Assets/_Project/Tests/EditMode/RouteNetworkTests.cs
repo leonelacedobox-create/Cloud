@@ -94,7 +94,9 @@ namespace Retaguardia.Tests
         public void CatalogDefinesTheTacticalRouteMapConsistentWithSectors()
         {
             Assert.AreEqual(10, _catalog.RouteNodes.Count);
-            Assert.AreEqual(17, _catalog.Routes.Count);
+            Assert.AreEqual(22, _catalog.Routes.Count);
+            Assert.AreEqual(17, _catalog.MainRoutes, "Red principal; las otras 5 son vías secundarias por abrir (0.0.37).");
+            Assert.AreEqual(5, _catalog.Routes.Count(r => r.Secondary));
             Assert.AreEqual("node.base", _catalog.BaseNode.Id);
             Assert.AreEqual(1, _catalog.RouteNodes.Count(n => n.Kind == RouteNodeKind.Base));
             Assert.AreEqual(3, _catalog.RouteNodes.Count(n => n.Kind == RouteNodeKind.Depot));
@@ -105,8 +107,8 @@ namespace Retaguardia.Tests
                 RouteNodeDefinition outpost = _catalog.OutpostOf(sector);
                 Assert.IsNotNull(outpost, sector.Id);
                 Assert.AreEqual(sector.Callsign, outpost.Callsign);
-                double shortest = AllPaths(_routes, _catalog.BaseNode, outpost, false).Min(p => p.Sum(e => e.Definition.DistanceKm));
-                Assert.AreEqual(sector.DistanceKm, shortest, 1e-9, "La red reproduce la distancia del sector " + sector.Id);
+                double shortest = AllPaths(_routes, _catalog.BaseNode, outpost, false).Where(p => p.All(e => !e.Definition.Secondary)).Min(p => p.Sum(e => e.Definition.DistanceKm));
+                Assert.AreEqual(sector.DistanceKm, shortest, 1e-9, "La red principal reproduce la distancia del sector " + sector.Id);
             }
 
             foreach (RouteDefinition r in _catalog.Routes)
@@ -194,7 +196,8 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.IsTrue(model.Visible);
             Assert.AreEqual(10, model.Nodes.Count);
-            Assert.AreEqual(17, model.Edges.Count);
+            Assert.AreEqual(22, model.Edges.Count, "El mapa muestra también las vías secundarias sin abrir.");
+            Assert.AreEqual(5, model.Edges.Count(e => e.Unopened));
             Assert.AreEqual(6, model.Sectors.Count);
             SectorRouteRow pn = model.Sectors.Single(s => s.Callsign == "PN");
             Assert.AreEqual("BC › DIN › PN", pn.Path);

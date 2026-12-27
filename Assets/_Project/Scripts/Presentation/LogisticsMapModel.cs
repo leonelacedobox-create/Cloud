@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
@@ -15,6 +16,8 @@ using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Works;
+using Retaguardia.Economy;
 
 namespace Retaguardia.Presentation
 {
@@ -114,6 +117,15 @@ namespace Retaguardia.Presentation
 
         /// <summary>Forma parte del itinerario elegido a algún puesto.</summary>
         public bool OnRoute { get; internal set; }
+
+        /// <summary>Vía secundaria sin abrir (0.0.37): punteado tenue, sin tráfico.</summary>
+        public bool Unopened { get; internal set; }
+
+        /// <summary>Hay una obra de vías ordenada sobre la ruta (0.0.37).</summary>
+        public bool Works { get; internal set; }
+
+        /// <summary>Avance de la obra en curso [0, 1].</summary>
+        public double WorksFraction { get; internal set; }
 
         public bool Selected { get; internal set; }
 
@@ -246,6 +258,8 @@ namespace Retaguardia.Presentation
         private ConvoySectorRow _sectorRow;
         private AirTargetRow _targetRow;
         private RouteEdgeState _edgeState;
+        private RoadWork _work;
+        private readonly List<RoadWork> _routeWorks = new List<RoadWork>();
 
         public bool Visible { get; private set; }
 
@@ -318,6 +332,17 @@ namespace Retaguardia.Presentation
 
         public string PrioritizeBlock { get; private set; } = string.Empty;
 
+        /// <summary>La ruta seleccionada tiene una obra de vías por ordenar o en la cola (0.0.37).</summary>
+        public bool HasWorkAction { get; private set; }
+
+        /// <summary>"ORDENAR APERTURA" / "PRIORIZAR OBRA".</summary>
+        public string WorkActionText { get; private set; } = string.Empty;
+
+        public bool CanWork { get; private set; }
+
+        /// <summary>Motivo por el que no se puede ordenar (o detalle de la obra).</summary>
+        public string WorkBlock { get; private set; } = string.Empty;
+
         /// <summary>Cambia cuando cambia el número de marcas de algún tipo.</summary>
         public int StructureRevision { get; private set; }
 
@@ -355,6 +380,7 @@ namespace Retaguardia.Presentation
             "ANILLO DEL PUESTO: AUTONOMÍA SOBRE 3 DÍAS · ÁMBAR BAJO 1.5 DÍAS · ROJO BAJO 0.75",
             "▲ CONVOY EN MARCHA (ÁMBAR DE REGRESO, ROJO DETENIDO POR CONTACTO) · ■ DETENIDO",
             "✈ VUELO SOBRE SU RECTA · ✕ INCIDENCIA (SE DESVANECE EN 24 H)",
+            "PUNTEADO TENUE: VÍA SECUNDARIA SIN ABRIR · ◆ ÁMBAR: OBRA DE VÍAS EN CURSO",
         };
 
         public void Select(MapSelectionKind kind, string id)
@@ -385,6 +411,10 @@ namespace Retaguardia.Presentation
             OutpostState outposts;
             DepotState depots;
             MapIncidentLog log;
+            RoadWorksState works;
+            EconomyState economy;
+            context.Services.TryGet(out works);
+            context.Services.TryGet(out economy);
             context.Services.TryGet(out convoys);
             context.Services.TryGet(out air);
             context.Services.TryGet(out outposts);
@@ -398,13 +428,13 @@ namespace Retaguardia.Presentation
             ClockText = context.Calendar.TimeAtTick(tick) + " · " + network.Phase.ToLabel() + " · RIESGO ×"
                 + RouteNetworkState.PhaseRisk(network.Phase).ToString("0.0#", CultureInfo.InvariantCulture);
 
-            BindEdges(network, convoys);
+            BindEdges(network, convoys, works);
             BindNodes(context, network, convoys, air, outposts, depots);
             BindConvoys(convoys);
             BindSorties(network, air);
             BindIncidents(context, log, tick, tps);
             Status(network, convoys, air, outposts, context, log, tick, tps);
-            BindSelection(context, network, convoys, air, outposts, depots, log, tick, tps);
+            BindSelection(context, network, convoys, air, outposts, depots, log, tick, tps, works, economy);
 
             int shape = _nodes.Count * 1000000 + _edges.Count * 10000 + _convoys.Count * 1000 + _sorties.Count * 100 + _incidents.Count;
             if (shape != _shape)
@@ -448,7 +478,7 @@ namespace Retaguardia.Presentation
 
         public double NY(MapPoint p) => (_maxY - p.Y) / _spanY;
 
-        private void BindEdges(RouteNetworkState network, ConvoyState convoys)
+        private void BindEdges(RouteNetworkState network, ConvoyState convoys, RoadWorksState works)
         {
             Resize(_edges, network.Edges.Count);
             for (int i = 0; i < network.Edges.Count; i++)
@@ -480,10 +510,25 @@ namespace Retaguardia.Presentation
                 }
 
                 m.Traffic = traffic;
+                m.Unopened = !e.Opened;
+                m.Works = false;
+                m.WorksFraction = 0;
+                if (works != null)
+                {
+                    for (int k = 0; k < works.Works.Count; k++)
+                    {
+                        RoadWork w = works.Works[k];
+                        if (!w.Ordered || w.Definition.Route != d) continue;
+                        m.Works = true;
+                        m.WorksFraction = Math.Max(m.WorksFraction, w.Fraction);
+                    }
+                }
+
                 m.Selected = SelectionKind == MapSelectionKind.Edge && SelectionId == d.Id;
-                m.Hint = d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ") · " + RoadClasses.Label(d.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm)
+                m.Hint = d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ") · " + RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm)
                     + " · " + RouteMapModel.StatusOf(e) + " · RIESGO " + RouteNetworkSystem.Percent(network.Risk(e))
-                    + (traffic > 0 ? " · " + traffic + (traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA") : string.Empty);
+                    + (traffic > 0 ? " · " + traffic + (traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA") : string.Empty)
+                    + (m.Works ? " · OBRA DE VÍAS " + (m.WorksFraction * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : string.Empty);
             }
         }
 
@@ -740,10 +785,12 @@ namespace Retaguardia.Presentation
         }
 
         private void BindSelection(SimulationContext context, RouteNetworkState network, ConvoyState convoys, AirliftState air, OutpostState outposts, DepotState depots,
-            MapIncidentLog log, long tick, int tps)
+            MapIncidentLog log, long tick, int tps, RoadWorksState works, EconomyState economy)
         {
             _selection.Clear();
-            HasSectorActions = HasRouteActions = false;
+            HasSectorActions = HasRouteActions = HasWorkAction = CanWork = false;
+            WorkActionText = WorkBlock = string.Empty;
+            _work = null;
             CanPallets = CanFuel = CanLand = CanDrop = CanPrioritize = false;
             PalletBlock = FuelBlock = LandBlock = DropBlock = PrioritizeBlock = CloseText = string.Empty;
             _sectorRow = null;
@@ -755,7 +802,7 @@ namespace Retaguardia.Presentation
                     if (SelectNode(context, network, convoys, air, outposts, depots)) return;
                     break;
                 case MapSelectionKind.Edge:
-                    if (SelectEdge(network, log, tick, tps)) return;
+                    if (SelectEdge(context, network, log, tick, tps, works, economy)) return;
                     break;
                 case MapSelectionKind.Convoy:
                     if (SelectConvoy(convoys)) return;
@@ -878,14 +925,15 @@ namespace Retaguardia.Presentation
             return true;
         }
 
-        private bool SelectEdge(RouteNetworkState network, MapIncidentLog log, long tick, int tps)
+        private bool SelectEdge(SimulationContext context, RouteNetworkState network, MapIncidentLog log, long tick, int tps, RoadWorksState works, EconomyState economy)
         {
             RouteEdgeState e = network.Edge(SelectionId);
             if (e == null) return false;
             _edgeState = e;
             RouteDefinition d = e.Definition;
             SelectionTitle = d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ")";
-            _selection.Add(RoadClasses.Label(d.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm));
+            _selection.Add(RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm) + (d.Secondary ? " · VÍA SECUNDARIA" : string.Empty)
+                + (e.Fortification < 1 - 1e-9 ? " · PUESTOS DE CONTROL" : string.Empty));
             _selection.Add(RouteMapModel.StatusOf(e));
             _selection.Add("RIESGO " + RouteNetworkSystem.Percent(network.Risk(e)) + " · ACTIVIDAD HOSTIL " + (e.Activity * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
             for (int i = 0; i < _edges.Count; i++)
@@ -903,11 +951,43 @@ namespace Retaguardia.Presentation
             }
 
             _selection.Add(incidents == 0 ? "SIN INCIDENCIAS EN 24 H" : incidents + (incidents == 1 ? " INCIDENCIA EN 24 H" : " INCIDENCIAS EN 24 H"));
-            HasRouteActions = true;
+            SelectWorks(context, d, works, economy);
+            HasRouteActions = e.Opened;
             CloseText = e.Closed ? "REABRIR RUTA" : "CERRAR RUTA";
             CanPrioritize = e.Status == RouteStatus.Blocked && network.ClearingPriority != e;
             PrioritizeBlock = e.Status != RouteStatus.Blocked ? "LA RUTA NO ESTÁ BLOQUEADA" : network.ClearingPriority == e ? "YA ES EL DESPEJE PRIORITARIO" : string.Empty;
             return true;
+        }
+
+        /// <summary>
+        /// Obras de vías de la ruta (0.0.37): una línea por obra y una acción para la primera pendiente:
+        /// PRIORIZAR si ya está en la cola, ORDENAR si está en el catálogo.
+        /// </summary>
+        private void SelectWorks(SimulationContext context, RouteDefinition route, RoadWorksState works, EconomyState economy)
+        {
+            if (works == null || economy == null || !RoadWorksSystem.IsUnlocked(context)) return;
+            works.OnRoute(route, _routeWorks);
+            for (int i = 0; i < _routeWorks.Count; i++)
+            {
+                RoadWork w = _routeWorks[i];
+                string block = w.Status == RoadWorkStatus.Planned ? RoadWorksModel.BlockOf(context, works, economy, w) : string.Empty;
+                _selection.Add("OBRA " + RoadWorkKinds.Label(w.Definition.Kind) + ": " + RoadWorksModel.StateOf(works, w, block));
+                if (_work != null || w.Done) continue;
+                _work = w;
+                HasWorkAction = true;
+                if (w.Ordered)
+                {
+                    WorkActionText = "PRIORIZAR OBRA";
+                    CanWork = works.PositionOf(w) > 1;
+                    WorkBlock = CanWork ? w.Name + ": PASA AL PRIMER PUESTO DE LA COLA DE OBRAS" : "YA ES LA PRIMERA DE LA COLA";
+                }
+                else
+                {
+                    WorkActionText = "ORDENAR " + RoadWorkKinds.Label(w.Definition.Kind);
+                    CanWork = block.Length == 0;
+                    WorkBlock = CanWork ? w.Name + ": " + w.Definition.Cost.Describe(economy.Catalog) + ". " + w.Definition.EffectText : block;
+                }
+            }
         }
 
         private bool SelectConvoy(ConvoyState convoys)
@@ -1045,6 +1125,15 @@ namespace Retaguardia.Presentation
         {
             if (game == null || model == null || model._edgeState == null || game.State != GameState.Running) return null;
             var cmd = new SetRouteClosedCommand(model._edgeState.Definition.Id, !model._edgeState.Closed);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Ordena o prioriza la obra de vías pendiente de la ruta seleccionada (0.0.37).</summary>
+        public static ISimCommand Work(GameManager game, LogisticsMapModel model)
+        {
+            if (game == null || model == null || model._work == null || !model.CanWork || game.State != GameState.Running) return null;
+            ISimCommand cmd = model._work.Ordered ? (ISimCommand)new PrioritizeRoadWorkCommand(model._work.Id) : new OrderRoadWorkCommand(model._work.Id);
             game.Enqueue(cmd);
             return cmd;
         }

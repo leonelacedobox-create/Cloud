@@ -49,6 +49,16 @@ namespace Retaguardia.Data.Definitions
             }
         }
 
+        /// <summary>Clase de firme tras un afirmado (0.0.37): pista → carretera → autovía.</summary>
+        public static RoadClass Improved(RoadClass road)
+        {
+            switch (road)
+            {
+                case RoadClass.Track: return RoadClass.Road;
+                default: return RoadClass.Highway;
+            }
+        }
+
         public static string Label(RoadClass road)
         {
             switch (road)
@@ -124,6 +134,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Riesgo base por tránsito [0, 0.5].</summary>
         public double BaseRisk { get; internal set; }
+
+        /// <summary>
+        /// Vía secundaria (0.0.37): trazado existente pero intransitable hasta que una obra de vías
+        /// la abre. No cuenta para la distancia de referencia de los sectores.
+        /// </summary>
+        public bool Secondary { get; internal set; }
 
         /// <summary>Posición en la tabla de rutas (orden del catálogo).</summary>
         public int Index { get; internal set; }

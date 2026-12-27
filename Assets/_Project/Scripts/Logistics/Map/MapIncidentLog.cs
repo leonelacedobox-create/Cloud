@@ -37,6 +37,9 @@ namespace Retaguardia.Logistics.Map
 
         /// <summary>Puesto avanzado sin ruta terrestre desde Base Central.</summary>
         Isolated = 8,
+
+        /// <summary>Ataque contra una obra de vías en curso (0.0.37).</summary>
+        WorksAttack = 9,
     }
 
     /// <summary>Incidencia situada: clase, ciclo, punto del plano, ruta o nodo y texto del parte.</summary>
@@ -237,7 +240,8 @@ namespace Retaguardia.Logistics.Map
                 case MapIncidentKind.AirHit: return "IMPACTO ANTIAÉREO";
                 case MapIncidentKind.Shootdown: return "DERRIBO";
                 case MapIncidentKind.Scatter: return "CARGA DISPERSA";
-                default: return "PUESTO AISLADO";
+                case MapIncidentKind.Isolated: return "PUESTO AISLADO";
+                default: return "ATAQUE A OBRA";
             }
         }
     }

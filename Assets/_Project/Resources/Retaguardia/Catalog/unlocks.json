@@ -389,6 +389,23 @@
       "description": "Órdenes de despacho que se ejecutan solas por existencias bajo mínimo en el destino o por intervalo fijo, con límites de riesgo, de fase del día y de escolta, reserva en origen y convoyes en marcha por orden."
     },
     {
+      "id": "unl.roadworks",
+      "name": "OBRAS DE VÍAS",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.routes.cleared",
+          "atLeast": 3
+        }
+      ],
+      "order": 90,
+      "message": "LAS SECCIONES DE ZAPADORES ACUMULAN EXPERIENCIA EN DESPEJE. AUTORIZADAS LAS OBRAS DE VÍAS: APERTURA DE VÍAS SECUNDARIAS, AFIRMADO DE PISTAS Y PUESTOS DE CONTROL",
+      "description": "Obras de vías: los zapadores que no despejan bloqueos abren vías secundarias, afirman pistas y levantan puestos de control. Reconocimiento previo, ataques contra la obra y material entregado al ordenarla."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

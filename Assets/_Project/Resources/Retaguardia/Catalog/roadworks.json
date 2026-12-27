@@ -1,0 +1,291 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rw.north_cross.open",
+      "name": "APERTURA DE LA TRAVESÍA NORTE",
+      "kind": "Open",
+      "route": "rt.north_cross",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 300
+        },
+        {
+          "item": "res.fuel",
+          "amount": 60
+        }
+      ],
+      "reconHours": 1,
+      "buildHours": 8,
+      "order": 10,
+      "description": "Retirada de barricadas y vehículos abandonados entre DIN y DIE. Une los dos depósitos intermedios sin pasar por Base Central."
+    },
+    {
+      "id": "rw.viaduct.open",
+      "name": "TABLERO PROVISIONAL DEL VIADUCTO",
+      "kind": "Open",
+      "route": "rt.viaduct",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 900
+        },
+        {
+          "item": "res.parts",
+          "amount": 40
+        },
+        {
+          "item": "res.explosive",
+          "amount": 15
+        },
+        {
+          "item": "res.fuel",
+          "amount": 100
+        }
+      ],
+      "reconHours": 2,
+      "buildHours": 16,
+      "order": 20,
+      "description": "Voladura controlada de los restos del vano y tendido de un tablero de vigas recuperadas. Une DF y HC por el norte."
+    },
+    {
+      "id": "rw.gravel.open",
+      "name": "APERTURA DEL CAMINO DE LAS GRAVERAS",
+      "kind": "Open",
+      "route": "rt.gravel",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 400
+        },
+        {
+          "item": "res.fuel",
+          "amount": 100
+        }
+      ],
+      "reconHours": 2,
+      "buildHours": 12,
+      "order": 30,
+      "description": "Relleno de cárcavas y retirada de alambradas. Segunda entrada a ZI desde Base Central, independiente del depósito este."
+    },
+    {
+      "id": "rw.reservoir.open",
+      "name": "REAPERTURA DE LA CARRETERA DEL EMBALSE",
+      "kind": "Open",
+      "route": "rt.reservoir",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 1400
+        },
+        {
+          "item": "res.parts",
+          "amount": 60
+        },
+        {
+          "item": "res.explosive",
+          "amount": 40
+        },
+        {
+          "item": "res.fuel",
+          "amount": 200
+        }
+      ],
+      "reconHours": 3,
+      "buildHours": 28,
+      "order": 40,
+      "description": "Puente de circunstancias sobre el aliviadero y desmonte del talud caído. Acorta en 10 km el camino de Base Central a CE."
+    },
+    {
+      "id": "rw.dunes.open",
+      "name": "BALIZADO DE LA PISTA DE LAS DUNAS",
+      "kind": "Open",
+      "route": "rt.dunes",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 500
+        },
+        {
+          "item": "res.fuel",
+          "amount": 150
+        }
+      ],
+      "reconHours": 3,
+      "buildHours": 14,
+      "order": 50,
+      "description": "Balizado y compactación de los pasos de arena. Une AD con ZI: el aeródromo deja de depender de las dos rutas del sur."
+    },
+    {
+      "id": "rw.canal.pave",
+      "name": "AFIRMADO DEL CAMINO DEL CANAL",
+      "kind": "Pave",
+      "route": "rt.canal",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 700
+        },
+        {
+          "item": "res.fuel",
+          "amount": 120
+        }
+      ],
+      "reconHours": 0,
+      "buildHours": 18,
+      "order": 60,
+      "description": "Zahorra compactada y cunetas en el camino de servicio del canal. Acceso directo a PN más rápido y con menos desgaste."
+    },
+    {
+      "id": "rw.riverside.pave",
+      "name": "AFIRMADO DE LA RIBERA DEL RÍO",
+      "kind": "Pave",
+      "route": "rt.riverside",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 500
+        },
+        {
+          "item": "res.fuel",
+          "amount": 90
+        }
+      ],
+      "reconHours": 0,
+      "buildHours": 14,
+      "order": 70,
+      "description": "Firme de grava en la pista de la ribera entre PN y DF."
+    },
+    {
+      "id": "rw.gravel.pave",
+      "name": "AFIRMADO DEL CAMINO DE LAS GRAVERAS",
+      "kind": "Pave",
+      "route": "rt.gravel",
+      "requires": "rw.gravel.open",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 1100
+        },
+        {
+          "item": "res.fuel",
+          "amount": 200
+        }
+      ],
+      "reconHours": 0,
+      "buildHours": 26,
+      "order": 80,
+      "description": "Firme de carretera sobre la pista de las graveras una vez abierta."
+    },
+    {
+      "id": "rw.salt.pave",
+      "name": "AFIRMADO DE LA PISTA DE LAS SALINAS",
+      "kind": "Pave",
+      "route": "rt.salt_flats",
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 1800
+        },
+        {
+          "item": "res.fuel",
+          "amount": 300
+        }
+      ],
+      "reconHours": 0,
+      "buildHours": 40,
+      "order": 90,
+      "description": "Sesenta kilómetros de pista sobre suelo salino. La obra más cara del catálogo: convierte la ruta directa a AD en carretera."
+    },
+    {
+      "id": "rw.ring.fort",
+      "name": "PUESTOS DE CONTROL EN LA RONDA URBANA",
+      "kind": "Fortify",
+      "route": "rt.ring",
+      "riskFactor": 0.6,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 500
+        },
+        {
+          "item": "box.762",
+          "amount": 6
+        }
+      ],
+      "reconHours": 1,
+      "buildHours": 12,
+      "unlock": "unl.fleet.escort",
+      "order": 100,
+      "description": "Tres puestos de sacos terreros con ametralladora en los cruces de la ronda entre HC y ZI. Riesgo base ×0.6."
+    },
+    {
+      "id": "rw.containment.fort",
+      "name": "PUESTOS DE CONTROL EN LA CARRETERA DE CONTENCIÓN",
+      "kind": "Fortify",
+      "route": "rt.containment",
+      "riskFactor": 0.6,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 600
+        },
+        {
+          "item": "box.762",
+          "amount": 8
+        }
+      ],
+      "reconHours": 1,
+      "buildHours": 14,
+      "unlock": "unl.fleet.escort",
+      "order": 110,
+      "description": "Puestos de control y alambrada a lo largo de la carretera entre ZI y CE. Riesgo base ×0.6."
+    },
+    {
+      "id": "rw.reservoir.fort",
+      "name": "PUESTOS DE CONTROL EN LA CARRETERA DEL EMBALSE",
+      "kind": "Fortify",
+      "route": "rt.reservoir",
+      "requires": "rw.reservoir.open",
+      "riskFactor": 0.65,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 700
+        },
+        {
+          "item": "box.762",
+          "amount": 8
+        }
+      ],
+      "reconHours": 1,
+      "buildHours": 16,
+      "unlock": "unl.fleet.escort",
+      "order": 120,
+      "description": "Guarnición de la presa y dos puestos en la carretera del embalse, una vez reabierta. Riesgo base ×0.65."
+    },
+    {
+      "id": "rw.airfield.fort",
+      "name": "PUESTOS DE CONTROL EN EL ACCESO AL AERÓDROMO",
+      "kind": "Fortify",
+      "route": "rt.airfield",
+      "riskFactor": 0.6,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 600
+        },
+        {
+          "item": "box.762",
+          "amount": 8
+        }
+      ],
+      "reconHours": 1,
+      "buildHours": 16,
+      "unlock": "unl.fleet.escort",
+      "order": 130,
+      "description": "Puestos de control en los pasos elevados del acceso al aeródromo desde DIS. Riesgo base ×0.6."
+    }
+  ]
+}

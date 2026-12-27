@@ -58,6 +58,7 @@ namespace Retaguardia.Headless
                 (nameof(Airlift), Airlift),
                 (nameof(FleetRepair), FleetRepair),
                 (nameof(LogisticsMap), LogisticsMap),
+                (nameof(RoadWorks), RoadWorks),
             };
             foreach (var s in scenarios)
             {

@@ -259,6 +259,8 @@ namespace Retaguardia.UI
                 _close.text = e.Closed ? "REABRIR" : "CERRAR";
                 _priority.text = e.Prioritized ? "QUITAR PRIORIDAD" : "PRIORIZAR DESPEJE";
                 _priority.style.display = e.Blocked ? DisplayStyle.Flex : DisplayStyle.None;
+                _close.style.display = e.Unopened ? DisplayStyle.None : DisplayStyle.Flex;
+                Ui.Toggle(Root, "routes__edge--unopened", e.Unopened);
                 Ui.Toggle(Root, "routes__edge--cut", e.Band == RiskBand.Cut);
                 Ui.Toggle(Root, "routes__edge--high", e.Band == RiskBand.High);
                 Ui.Toggle(Root, "routes__edge--medium", e.Band == RiskBand.Medium);
@@ -283,6 +285,7 @@ namespace Retaguardia.UI
         private static readonly Color32 Amber = new Color32(0xE0, 0xA6, 0x3A, 0xFF);
         private static readonly Color32 Red = new Color32(0xD0, 0x45, 0x3A, 0xFF);
         private static readonly Color32 Grey = new Color32(0x56, 0x65, 0x4A, 0xFF);
+        private static readonly Color32 Dim = new Color32(0x3E, 0x47, 0x36, 0xFF);
 
         private readonly RouteMapModel _model;
         private readonly float _padding;
@@ -325,7 +328,7 @@ namespace Retaguardia.UI
                 Vector2 a = Point(nodes[e.From], rect, _padding);
                 Vector2 b = Point(nodes[e.To], rect, _padding);
                 Color32 color = ColorOf(e);
-                float half = e.OnRoute ? 2.0f : 1.0f;
+                float half = e.OnRoute ? 2.0f : e.Unopened ? 0.6f : 1.0f;
                 bool dashed = e.Band == RiskBand.Cut || e.Degraded;
                 if (!dashed)
                 {
@@ -335,9 +338,12 @@ namespace Retaguardia.UI
 
                 float length = Vector2.Distance(a, b);
                 Vector2 dir = length > 0 ? (b - a) / length : Vector2.zero;
-                for (float s = 0; s < length; s += Dash + Gap)
+                // Vía secundaria sin abrir (0.0.37): punteado corto y tenue.
+                float dash = e.Unopened ? 3f : Dash;
+                float gap = e.Unopened ? 6f : Gap;
+                for (float s = 0; s < length; s += dash + gap)
                 {
-                    AddQuad(a + dir * s, a + dir * Mathf.Min(length, s + Dash), half, color);
+                    AddQuad(a + dir * s, a + dir * Mathf.Min(length, s + dash), half, color);
                 }
             }
 
@@ -378,6 +384,7 @@ namespace Retaguardia.UI
 
         private static Color32 ColorOf(RouteEdgeView e)
         {
+            if (e.Unopened) return Dim;
             if (e.Band == RiskBand.Cut) return e.Blocked ? Red : Grey;
             switch (e.Band)
             {

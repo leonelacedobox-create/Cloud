@@ -89,6 +89,12 @@ namespace Retaguardia.Presentation
 
         /// <summary>Actividad hostil elevada.</summary>
         public bool Hostile { get; internal set; }
+
+        /// <summary>Vía secundaria aún sin abrir (0.0.37): se dibuja tenue y no admite órdenes de tráfico.</summary>
+        public bool Unopened { get; internal set; }
+
+        /// <summary>Vía secundaria (abierta o no).</summary>
+        public bool Secondary { get; internal set; }
     }
 
     /// <summary>Itinerario elegido de Base Central a un sector.</summary>
@@ -197,6 +203,8 @@ namespace Retaguardia.Presentation
                 .Append(blocked).Append(" BLOQUEADAS");
             int closed = state.ClosedCount;
             if (closed > 0) sb.Append(" · ").Append(closed).Append(" CERRADAS POR EL MANDO");
+            int unopened = state.UnopenedCount;
+            if (unopened > 0) sb.Append(" · ").Append(unopened).Append(unopened == 1 ? " VÍA SECUNDARIA SIN ABRIR" : " VÍAS SECUNDARIAS SIN ABRIR");
             if (isolated > 0) sb.Append(" · ").Append(isolated).Append(" SECTOR(ES) SIN RUTA");
             sb.Append(" · ").Append(state.Phase.ToLabel()).Append(": RIESGO ×")
                 .Append(RouteNetworkState.PhaseRisk(state.Phase).ToString("0.0#", CultureInfo.InvariantCulture));
@@ -282,8 +290,10 @@ namespace Retaguardia.Presentation
                 row.Band = plan.Risk >= PathHigh ? RiskBand.High : plan.Risk >= PathMedium ? RiskBand.Medium : RiskBand.Low;
                 double minimum = node.Sector != null ? node.Sector.DistanceKm : plan.DistanceKm;
                 row.Detour = plan.DistanceKm > minimum + 0.5;
+                bool shortcut = plan.DistanceKm < minimum - 0.5;
                 row.Text = RouteNetworkSystem.Km(plan.DistanceKm) + " · " + RouteNetworkSystem.Hours(plan.Hours * 60) + " · RIESGO " + RouteNetworkSystem.Percent(plan.Risk)
-                    + (row.Detour ? " · DESVÍO +" + RouteNetworkSystem.Km(plan.DistanceKm - minimum) : string.Empty);
+                    + (row.Detour ? " · DESVÍO +" + RouteNetworkSystem.Km(plan.DistanceKm - minimum) : string.Empty)
+                    + (shortcut ? " · ATAJO POR VÍA SECUNDARIA −" + RouteNetworkSystem.Km(minimum - plan.DistanceKm) : string.Empty);
             }
         }
 
@@ -306,7 +316,10 @@ namespace Retaguardia.Presentation
                 v.Ends = d.From.Callsign + "–" + d.To.Callsign;
                 v.From = d.From.Index;
                 v.To = d.To.Index;
-                v.RoadText = RoadClasses.Label(d.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm);
+                v.RoadText = RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm) + (e.Road != d.Road ? " · AFIRMADA" : string.Empty)
+                    + (e.Fortification < 1 - 1e-9 ? " · PUESTOS DE CONTROL" : string.Empty);
+                v.Unopened = !e.Opened;
+                v.Secondary = d.Secondary;
                 v.Closed = e.Closed;
                 v.Blocked = e.Status == RouteStatus.Blocked;
                 v.Degraded = e.Status == RouteStatus.Degraded;
@@ -325,6 +338,7 @@ namespace Retaguardia.Presentation
         /// <summary>Situación de una ruta en una línea.</summary>
         public static string StatusOf(RouteEdgeState e)
         {
+            if (!e.Opened) return "VÍA SECUNDARIA SIN ABRIR: PENDIENTE DE OBRA DE APERTURA";
             string physical;
             switch (e.Status)
             {
@@ -375,7 +389,7 @@ namespace Retaguardia.Presentation
             for (int i = 0; i < _edges.Count; i++)
             {
                 RouteEdgeView e = _edges[i];
-                sb.Append((int)e.Band).Append(e.OnRoute ? 'R' : '-').Append(e.Degraded ? 'D' : '-').Append(e.Closed ? 'C' : '-').Append(e.Blocked ? 'B' : '-');
+                sb.Append((int)e.Band).Append(e.OnRoute ? 'R' : '-').Append(e.Degraded ? 'D' : '-').Append(e.Closed ? 'C' : '-').Append(e.Blocked ? 'B' : '-').Append(e.Unopened ? 'U' : '-');
             }
 
             sb.Append('/');
@@ -388,14 +402,15 @@ namespace Retaguardia.Presentation
         {
             RouteNetworkState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork || !RouteNetworkSystem.IsUnlocked(game.Context)) return string.Empty;
-            int passable = 0;
+            int passable = 0, opened = 0;
             for (int i = 0; i < state.Edges.Count; i++)
             {
                 if (state.Edges[i].Passable) passable++;
+                if (state.Edges[i].Opened) opened++;
             }
 
             var sb = new StringBuilder("RUTAS: ");
-            sb.Append(passable).Append('/').Append(state.Edges.Count).Append(" TRANSITABLES");
+            sb.Append(passable).Append('/').Append(opened).Append(" TRANSITABLES");
             int blocked = state.Count(RouteStatus.Blocked);
             if (blocked > 0) sb.Append(" · ").Append(blocked).Append(blocked == 1 ? " BLOQUEO" : " BLOQUEOS");
             for (int i = 0; i < state.Outposts.Count; i++)

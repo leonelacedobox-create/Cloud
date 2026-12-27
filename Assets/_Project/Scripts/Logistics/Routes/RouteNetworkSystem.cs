@@ -33,6 +33,12 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>Flujo de azar de las incidencias en ruta.</summary>
         public const string RandomStream = "log.routes";
 
+        /// <summary>
+        /// Flujo de azar de las incidencias en las vías secundarias (0.0.37): abrir una vía no altera la
+        /// secuencia de incidencias de la red principal.
+        /// </summary>
+        public const string SecondaryStream = "log.routes.secondary";
+
         private RouteNetworkState _state;
         private VehicleDefinition _reference;
         private readonly List<RouteEdgeState> _assigned = new List<RouteEdgeState>(RouteNetworkState.MaxEngineers);
@@ -76,8 +82,10 @@ namespace Retaguardia.Logistics.Routes
             {
                 _state.Announced = true;
                 _state.Touch();
-                Report(LogChannel.Logistics, Precedence.Routine, "CENTRO DE CONTROL DE RUTAS EN SERVICIO: " + _state.Edges.Count + " RUTAS Y "
-                    + _state.Outposts.Count + " PUESTOS AVANZADOS BAJO VIGILANCIA. CRITERIO DE RUTA " + RoutePlanner.Label(_state.Criterion));
+                int unopened = _state.UnopenedCount;
+                Report(LogChannel.Logistics, Precedence.Routine, "CENTRO DE CONTROL DE RUTAS EN SERVICIO: " + (_state.Edges.Count - unopened) + " RUTAS Y "
+                    + _state.Outposts.Count + " PUESTOS AVANZADOS BAJO VIGILANCIA"
+                    + (unopened > 0 ? ", " + unopened + " VÍAS SECUNDARIAS SIN ABRIR" : string.Empty) + ". CRITERIO DE RUTA " + RoutePlanner.Label(_state.Criterion));
             }
 
             _state.Minute++;
@@ -124,6 +132,8 @@ namespace Retaguardia.Logistics.Routes
                 assigned.Add(next);
                 free--;
             }
+
+            _state.IdleEngineers = Math.Max(0, free);
 
             for (int i = 0; i < _state.Edges.Count; i++)
             {
@@ -176,38 +186,55 @@ namespace Retaguardia.Logistics.Routes
         private void Incidents()
         {
             DeterministicRandom rng = Context.GetRandomStream(RandomStream);
+            DeterministicRandom secondary = null;
             double decay = Math.Exp(-RouteNetworkState.EventMinutes / RouteNetworkState.ActivityDecayMinutes);
             double phase = RouteNetworkState.PhaseRisk(_state.Phase);
             for (int i = 0; i < _state.Edges.Count; i++)
             {
                 RouteEdgeState e = _state.Edges[i];
-                RouteDefinition d = e.Definition;
-                e.Activity *= decay;
-                if (e.Activity < 1e-6) e.Activity = 0;
-                if (e.Alerted && e.Activity < RouteNetworkState.ActivityCalm) e.Alerted = false;
+                if (e.Definition.Secondary) continue;
+                Evaluate(e, rng, decay, phase);
+            }
 
-                // Tres tiradas fijas por ruta y evaluación: el flujo no depende del estado.
-                double sighting = rng.NextDouble();
-                double block = rng.NextDouble();
-                double damage = rng.NextDouble();
-                double exposure = d.BaseRisk / RouteNetworkState.ReferenceRisk * d.SectorThreat * phase;
-                if (sighting < RouteNetworkState.SightingChance * exposure)
-                {
-                    RouteIncidents.Sighting(Context, _state, e, RouteNetworkState.SightingActivity, MapGeometry.Spot(d, _state.TotalSightings));
-                }
+            // Vías secundarias (0.0.37): flujo propio y tres tiradas fijas por vía, abierta o no.
+            for (int i = 0; i < _state.Edges.Count; i++)
+            {
+                RouteEdgeState e = _state.Edges[i];
+                if (!e.Definition.Secondary) continue;
+                if (secondary == null) secondary = Context.GetRandomStream(SecondaryStream);
+                Evaluate(e, secondary, decay, phase);
+            }
+        }
 
-                double blockChance = RouteNetworkState.BlockChance * exposure * (1 + RouteNetworkState.ActivityRiskWeight * e.Activity)
-                    * (e.Status == RouteStatus.Degraded ? RouteNetworkState.DegradedBlockFactor : 1);
-                if (e.Status != RouteStatus.Blocked && block < blockChance)
-                {
-                    double work = Math.Round(rng.Range(RouteNetworkState.MinClearMinutes, RouteNetworkState.MaxClearMinutes) / 10.0) * 10.0;
-                    RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.WreckCause), MapGeometry.Spot(d, _state.TotalBlocks + 7));
-                }
-                else if (e.Status == RouteStatus.Open && damage < RouteNetworkState.DegradeChance * RoadClasses.WearFactor(d.Road) * (1 + e.Activity))
-                {
-                    double repair = Math.Round(rng.Range(RouteNetworkState.MinRepairMinutes, RouteNetworkState.MaxRepairMinutes) / 10.0) * 10.0;
-                    RouteIncidents.Degrade(Context, _state, e, repair, rng.NextInt(RouteNetworkState.DamageCauses.Length), MapGeometry.Spot(d, _state.TotalDamage + 13));
-                }
+        private void Evaluate(RouteEdgeState e, DeterministicRandom rng, double decay, double phase)
+        {
+            RouteDefinition d = e.Definition;
+            e.Activity *= decay;
+            if (e.Activity < 1e-6) e.Activity = 0;
+            if (e.Alerted && e.Activity < RouteNetworkState.ActivityCalm) e.Alerted = false;
+
+            // Tres tiradas fijas por ruta y evaluación: el flujo no depende del estado.
+            double sighting = rng.NextDouble();
+            double block = rng.NextDouble();
+            double damage = rng.NextDouble();
+            if (!e.Opened) return;
+            double exposure = e.BaseRisk / RouteNetworkState.ReferenceRisk * d.SectorThreat * phase;
+            if (sighting < RouteNetworkState.SightingChance * exposure)
+            {
+                RouteIncidents.Sighting(Context, _state, e, RouteNetworkState.SightingActivity, MapGeometry.Spot(d, _state.TotalSightings));
+            }
+
+            double blockChance = RouteNetworkState.BlockChance * exposure * (1 + RouteNetworkState.ActivityRiskWeight * e.Activity)
+                * (e.Status == RouteStatus.Degraded ? RouteNetworkState.DegradedBlockFactor : 1);
+            if (e.Status != RouteStatus.Blocked && block < blockChance)
+            {
+                double work = Math.Round(rng.Range(RouteNetworkState.MinClearMinutes, RouteNetworkState.MaxClearMinutes) / 10.0) * 10.0;
+                RouteIncidents.Block(Context, _state, e, work, rng.NextInt(RouteNetworkState.WreckCause), MapGeometry.Spot(d, _state.TotalBlocks + 7));
+            }
+            else if (e.Status == RouteStatus.Open && damage < RouteNetworkState.DegradeChance * RoadClasses.WearFactor(e.Road) * (1 + e.Activity))
+            {
+                double repair = Math.Round(rng.Range(RouteNetworkState.MinRepairMinutes, RouteNetworkState.MaxRepairMinutes) / 10.0) * 10.0;
+                RouteIncidents.Degrade(Context, _state, e, repair, rng.NextInt(RouteNetworkState.DamageCauses.Length), MapGeometry.Spot(d, _state.TotalDamage + 13));
             }
         }
 

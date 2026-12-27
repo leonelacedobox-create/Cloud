@@ -761,6 +761,64 @@
       "unlock": "unl.routes",
       "order": 198,
       "description": "Gato hidráulico, soldadura y llaves de impacto recuperadas. +25% de ritmo de reparación y revisión por nivel."
+    },
+    {
+      "id": "upg.roads.sappers",
+      "name": "SECCIÓN DE ZAPADORES ADICIONAL",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 450
+        },
+        {
+          "item": "res.parts",
+          "amount": 30
+        },
+        {
+          "item": "res.fuel",
+          "amount": 80
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "log.engineers",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.roadworks",
+      "order": 200,
+      "description": "Pala cargadora, camión volquete y una sección más de zapadores. +1 sección por nivel: despeja bloqueos o trabaja en obras de vías."
+    },
+    {
+      "id": "upg.roads.plant",
+      "name": "MAQUINARIA DE OBRA PESADA",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 380
+        },
+        {
+          "item": "res.parts",
+          "amount": 24
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "log.works.speed",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "unlock": "unl.roadworks",
+      "order": 202,
+      "description": "Motoniveladora y rodillo recuperados del parque de obras públicas. +25% de ritmo en obras de vías por nivel."
     }
   ]
 }

@@ -97,6 +97,41 @@ namespace Retaguardia.Logistics.Routes
     /// por unidad de riesgo logarítmico (≈ 3,6 min por punto porcentual de riesgo).
     /// Los empates se resuelven por índice de nodo y de tramo: el resultado es determinista.
     /// </summary>
+    /// <summary>
+    /// Supuesto sobre una ruta para planificar "qué pasaría si" (0.0.37): la ruta abierta, con otro
+    /// firme o con otro factor de puestos de control, sin tocar el estado de la red.
+    /// </summary>
+    public sealed class RouteVariant
+    {
+        public RouteVariant(RouteEdgeState edge, bool opened, RoadClass road, double fortification)
+        {
+            Edge = edge;
+            Opened = opened;
+            Road = road;
+            Fortification = fortification;
+        }
+
+        public RouteEdgeState Edge { get; }
+
+        public bool Opened { get; }
+
+        public RoadClass Road { get; }
+
+        public double Fortification { get; }
+
+        /// <summary>La ruta tal y como estaría tras la obra indicada.</summary>
+        public static RouteVariant After(RouteEdgeState edge, RoadWorkDefinition work)
+        {
+            if (edge == null || work == null) return null;
+            switch (work.Kind)
+            {
+                case RoadWorkKind.Open: return new RouteVariant(edge, true, edge.Road, edge.Fortification);
+                case RoadWorkKind.Pave: return new RouteVariant(edge, edge.Opened, RoadClasses.Improved(edge.Road), edge.Fortification);
+                default: return new RouteVariant(edge, edge.Opened, edge.Road, edge.Fortification * work.RiskFactor);
+            }
+        }
+    }
+
     public static class RoutePlanner
     {
         /// <summary>Horas de tránsito que vale una unidad de riesgo logarítmico, por criterio.</summary>
@@ -123,8 +158,32 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>Coste de un tramo para el criterio y la marcha indicados.</summary>
         public static double Cost(RouteNetworkState network, RouteEdgeState edge, double speedKmh, RouteCriterion criterion)
         {
-            double risk = network.Risk(edge);
-            return network.Hours(edge, speedKmh) + RiskWeight(criterion) * -Math.Log(1 - risk);
+            return Cost(network, edge, speedKmh, criterion, null);
+        }
+
+        private static double Cost(RouteNetworkState network, RouteEdgeState edge, double speedKmh, RouteCriterion criterion, RouteVariant variant)
+        {
+            double risk = RiskOf(network, edge, variant);
+            return HoursOf(network, edge, speedKmh, variant) + RiskWeight(criterion) * -Math.Log(1 - risk);
+        }
+
+        /// <summary>Transitable, teniendo en cuenta el supuesto (null: estado real).</summary>
+        public static bool Passable(RouteEdgeState edge, RouteVariant variant)
+        {
+            if (variant == null || variant.Edge != edge) return edge.Passable;
+            return variant.Opened && edge.Status != RouteStatus.Blocked && !edge.Closed;
+        }
+
+        private static double HoursOf(RouteNetworkState network, RouteEdgeState edge, double speedKmh, RouteVariant variant)
+        {
+            if (variant == null || variant.Edge != edge) return network.Hours(edge, speedKmh);
+            return edge.Definition.DistanceKm / network.SpeedOn(edge, speedKmh, variant.Road);
+        }
+
+        private static double RiskOf(RouteNetworkState network, RouteEdgeState edge, RouteVariant variant)
+        {
+            if (variant == null || variant.Edge != edge) return network.Risk(edge);
+            return network.Risk(edge, network.Phase, variant.Fortification);
         }
 
         /// <summary>Itinerario con el criterio vigente del centro de control.</summary>
@@ -134,6 +193,13 @@ namespace Retaguardia.Logistics.Routes
         }
 
         public static RoutePlan Plan(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion)
+        {
+            return Plan(network, from, to, speedKmh, criterion, null);
+        }
+
+        /// <summary>Itinerario con un supuesto sobre una ruta (0.0.37; null: estado real).</summary>
+        public static RoutePlan Plan(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            RouteVariant variant)
         {
             if (network == null) throw new ArgumentNullException(nameof(network));
             if (from == null) throw new ArgumentNullException(nameof(from));
@@ -159,10 +225,10 @@ namespace Retaguardia.Logistics.Routes
                 for (int k = 0; k < edges.Count; k++)
                 {
                     RouteEdgeState e = edges[k];
-                    if (!e.Passable) continue;
+                    if (!Passable(e, variant)) continue;
                     int j = e.Definition.Other(node).Index;
                     if (done[j]) continue;
-                    double c = cost[best] + Cost(network, e, speedKmh, criterion);
+                    double c = cost[best] + Cost(network, e, speedKmh, criterion, variant);
                     if (c < cost[j])
                     {
                         cost[j] = c;
@@ -190,19 +256,19 @@ namespace Retaguardia.Logistics.Routes
 
             nodes.Reverse();
             legs.Reverse();
-            return Measure(network, from, to, criterion, speedKmh, nodes, legs);
+            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
         }
 
         /// <summary>Distancia, tiempo y riesgo acumulado de un itinerario dado.</summary>
         internal static RoutePlan Measure(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteCriterion criterion,
-            double speedKmh, List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs)
+            double speedKmh, List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs, RouteVariant variant = null)
         {
             double km = 0, hours = 0, safe = 1;
             for (int i = 0; i < legs.Count; i++)
             {
                 km += legs[i].Definition.DistanceKm;
-                hours += network.Hours(legs[i], speedKmh);
-                safe *= 1 - network.Risk(legs[i]);
+                hours += HoursOf(network, legs[i], speedKmh, variant);
+                safe *= 1 - RiskOf(network, legs[i], variant);
             }
 
             return new RoutePlan(from, to, criterion, speedKmh, nodes, legs, km, hours, 1 - safe);
@@ -210,6 +276,12 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>Hay algún itinerario transitable entre los dos nodos (recorrido en anchura).</summary>
         public static bool Connected(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to)
+        {
+            return Connected(network, from, to, null, null);
+        }
+
+        /// <summary>Conectividad con un supuesto (null: estado real) y sin la ruta <paramref name="without"/> (0.0.37).</summary>
+        public static bool Connected(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteVariant variant, RouteEdgeState without)
         {
             if (from == to) return true;
             int n = network.Catalog.RouteNodes.Count;
@@ -223,7 +295,7 @@ namespace Retaguardia.Logistics.Routes
                 IReadOnlyList<RouteEdgeState> edges = network.EdgesOf(node);
                 for (int k = 0; k < edges.Count; k++)
                 {
-                    if (!edges[k].Passable) continue;
+                    if (edges[k] == without || !Passable(edges[k], variant)) continue;
                     RouteNodeDefinition other = edges[k].Definition.Other(node);
                     if (seen[other.Index]) continue;
                     if (other == to) return true;

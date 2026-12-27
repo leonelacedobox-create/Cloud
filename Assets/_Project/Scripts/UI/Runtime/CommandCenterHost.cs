@@ -277,7 +277,17 @@ namespace Retaguardia.UI
                     CyclePolicy = () => { RepairModel.CyclePolicy(Game, _model.Repair); _nextSlow = 0f; },
                     ToggleServices = () => { RepairModel.ToggleServices(Game, _model.Repair); _nextSlow = 0f; },
                 });
-            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air, repair);
+            var works = new RoadWorksView(
+                _model.Works,
+                _hints,
+                new RoadWorksActions
+                {
+                    Order = row => { RoadWorksModel.Order(Game, row); _nextSlow = 0f; },
+                    Cancel = row => { RoadWorksModel.Cancel(Game, row); _nextSlow = 0f; },
+                    Prioritize = row => { RoadWorksModel.Prioritize(Game, row); _nextSlow = 0f; },
+                });
+            _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air, repair,
+                works);
             _mapPage = new MapPageView(
                 _model.Map,
                 _hints,
@@ -289,6 +299,7 @@ namespace Retaguardia.UI
                     Drop = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Drop); _nextSlow = 0f; },
                     ToggleRoute = () => { LogisticsMapModel.ToggleRoute(Game, _model.Map); _nextSlow = 0f; },
                     Prioritize = () => { LogisticsMapModel.Prioritize(Game, _model.Map); _nextSlow = 0f; },
+                    Work = () => { LogisticsMapModel.Work(Game, _model.Map); _nextSlow = 0f; },
                     Changed = () => _nextSlow = 0f,
                 });
             _placeholder = Ui.Box("locked");

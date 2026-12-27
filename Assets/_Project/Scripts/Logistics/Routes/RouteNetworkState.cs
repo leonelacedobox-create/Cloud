@@ -41,6 +41,9 @@ namespace Retaguardia.Logistics.Routes
         internal RouteEdgeState(RouteDefinition definition)
         {
             Definition = definition;
+            Opened = !definition.Secondary;
+            Road = definition.Road;
+            Fortification = 1;
         }
 
         public RouteDefinition Definition { get; }
@@ -74,8 +77,23 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>Una sección de zapadores trabaja en el bloqueo en este minuto.</summary>
         public bool Clearing { get; internal set; }
 
-        /// <summary>El vehículo puede circular: ni bloqueada ni cerrada por el mando.</summary>
-        public bool Passable => Status != RouteStatus.Blocked && !Closed;
+        /// <summary>
+        /// Vía abierta al tráfico (0.0.37). Las rutas de la red principal lo están siempre; las vías
+        /// secundarias, desde que termina su obra de apertura.
+        /// </summary>
+        public bool Opened { get; internal set; }
+
+        /// <summary>Clase de firme efectiva (0.0.37): la del catálogo o la que dejó un afirmado.</summary>
+        public RoadClass Road { get; internal set; }
+
+        /// <summary>Factor del riesgo base por puestos de control (1 sin ellos; 0.0.37).</summary>
+        public double Fortification { get; internal set; }
+
+        /// <summary>Riesgo base efectivo: el del catálogo por el factor de los puestos de control.</summary>
+        public double BaseRisk => Definition.BaseRisk * Fortification;
+
+        /// <summary>El vehículo puede circular: abierta, ni bloqueada ni cerrada por el mando.</summary>
+        public bool Passable => Opened && Status != RouteStatus.Blocked && !Closed;
 
         /// <summary>Avance del despeje [0, 1].</summary>
         public double ClearFraction => ClearTotal <= 0 ? 0 : Math.Max(0, Math.Min(1, 1 - ClearMinutes / ClearTotal));
@@ -244,6 +262,12 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>Ruta cuyo bloqueo despejan primero los zapadores (null: el más antiguo).</summary>
         public RouteEdgeState ClearingPriority { get; internal set; }
 
+        /// <summary>
+        /// Secciones de zapadores sin bloqueo que despejar en este minuto (0.0.37): las toman las obras
+        /// de vías. Se recalcula cada minuto antes que las obras; no se guarda.
+        /// </summary>
+        public int IdleEngineers { get; internal set; }
+
         /// <summary>Secciones de zapadores disponibles (estadística log.engineers).</summary>
         public int Engineers { get; internal set; }
 
@@ -303,15 +327,31 @@ namespace Retaguardia.Logistics.Routes
             return null;
         }
 
+        /// <summary>Vías abiertas al tráfico en el estado indicado (las secundarias sin abrir no cuentan).</summary>
         public int Count(RouteStatus status)
         {
             int n = 0;
             for (int i = 0; i < _edges.Count; i++)
             {
-                if (_edges[i].Status == status) n++;
+                if (_edges[i].Opened && _edges[i].Status == status) n++;
             }
 
             return n;
+        }
+
+        /// <summary>Vías secundarias aún sin abrir (0.0.37).</summary>
+        public int UnopenedCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < _edges.Count; i++)
+                {
+                    if (!_edges[i].Opened) n++;
+                }
+
+                return n;
+            }
         }
 
         public int ClosedCount
@@ -358,18 +398,24 @@ namespace Retaguardia.Logistics.Routes
         public double Risk(RouteEdgeState edge) => Risk(edge, Phase);
 
         /// <summary>Riesgo por tránsito de una ruta en la fase indicada.</summary>
-        public double Risk(RouteEdgeState edge, DayPhase phase)
+        public double Risk(RouteEdgeState edge, DayPhase phase) => Risk(edge, phase, edge.Fortification);
+
+        /// <summary>Riesgo por tránsito con otro factor de puestos de control (supuestos de obra, 0.0.37).</summary>
+        public double Risk(RouteEdgeState edge, DayPhase phase, double fortification)
         {
             RouteDefinition d = edge.Definition;
-            double risk = d.BaseRisk * d.SectorThreat * PhaseRisk(phase) * (1 + ActivityRiskWeight * edge.Activity) * Math.Max(0, RiskFactor);
+            double risk = d.BaseRisk * fortification * d.SectorThreat * PhaseRisk(phase) * (1 + ActivityRiskWeight * edge.Activity) * Math.Max(0, RiskFactor);
             if (edge.Status == RouteStatus.Degraded) risk *= DegradedRisk;
             return Math.Max(0, Math.Min(MaxRisk, risk));
         }
 
         /// <summary>Velocidad efectiva sobre la ruta de un vehículo con la marcha indicada (km/h).</summary>
-        public double SpeedOn(RouteEdgeState edge, double vehicleKmh)
+        public double SpeedOn(RouteEdgeState edge, double vehicleKmh) => SpeedOn(edge, vehicleKmh, edge.Road);
+
+        /// <summary>Velocidad efectiva con otra clase de firme (supuestos de obra, 0.0.37).</summary>
+        public double SpeedOn(RouteEdgeState edge, double vehicleKmh, RoadClass road)
         {
-            double speed = vehicleKmh * RoadClasses.SpeedFactor(edge.Definition.Road) * Math.Max(0.05, SpeedFactor);
+            double speed = vehicleKmh * RoadClasses.SpeedFactor(road) * Math.Max(0.05, SpeedFactor);
             if (edge.Status == RouteStatus.Degraded) speed *= DegradedSpeed;
             return Math.Max(1e-3, speed);
         }
@@ -424,6 +470,9 @@ namespace Retaguardia.Logistics.Routes
                 o.Set("cause", e.Cause);
                 o.Set("alerted", e.Alerted);
                 o.Set("clearing", e.Clearing);
+                o.Set("opened", e.Opened);
+                o.Set("road", (int)e.Road);
+                o.Set("fortification", e.Fortification);
                 edges.Add(o);
             }
 
@@ -481,6 +530,18 @@ namespace Retaguardia.Logistics.Routes
                 e.Activity = Math.Max(0, Math.Min(1, Finite(o.GetDouble("activity", 0), 0)));
                 e.Since = Math.Max(0, Math.Min(Minute, o.GetLong("since", 0)));
                 e.Alerted = o.GetBool("alerted", false);
+                e.Opened = o.GetBool("opened", !e.Definition.Secondary);
+                int road = o.GetInt("road", (int)e.Definition.Road);
+                // El afirmado solo mejora el firme: nunca por debajo del catálogo.
+                e.Road = road >= (int)RoadClass.Highway && road <= (int)e.Definition.Road ? (RoadClass)road : e.Definition.Road;
+                e.Fortification = Math.Max(0.1, Math.Min(1, Finite(o.GetDouble("fortification", 1), 1)));
+                if (!e.Opened)
+                {
+                    // Una vía sin abrir no tiene estado físico ni cierre.
+                    e.Status = RouteStatus.Open;
+                    e.Closed = false;
+                }
+
                 if (e.Status == RouteStatus.Degraded)
                 {
                     e.RepairMinutes = Math.Max(1, Math.Min(MaxRepairMinutes, Finite(o.GetDouble("repair", MinRepairMinutes), MinRepairMinutes)));
@@ -532,7 +593,7 @@ namespace Retaguardia.Logistics.Routes
             {
                 RouteEdgeState e = _edges[i];
                 hasher.Add((int)e.Status).Add(e.Closed).Add(e.Activity).Add(e.RepairMinutes).Add(e.ClearMinutes).Add(e.ClearTotal)
-                    .Add(e.Since).Add(e.Cause).Add(e.Alerted).Add(e.Clearing);
+                    .Add(e.Since).Add(e.Cause).Add(e.Alerted).Add(e.Clearing).Add(e.Opened).Add((int)e.Road).Add(e.Fortification);
             }
 
             for (int i = 0; i < _outposts.Count; i++) hasher.Add(_outposts[i].Isolated).Add(_outposts[i].IsolatedSince);
@@ -550,6 +611,9 @@ namespace Retaguardia.Logistics.Routes
             e.Cause = 0;
             e.Alerted = false;
             e.Clearing = false;
+            e.Opened = !e.Definition.Secondary;
+            e.Road = e.Definition.Road;
+            e.Fortification = 1;
         }
 
         private static double Finite(double value, double fallback) => double.IsNaN(value) || double.IsInfinity(value) ? fallback : value;

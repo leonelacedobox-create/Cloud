@@ -87,6 +87,19 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   `StatKeys.FleetRepairSpeed` (`fleet.repair.speed`, RITMO DEL TALLER DEL PARQUE) y obras
   `upg.fleet.repair` (FOSO DE REPARACIÓN ADICIONAL) y `upg.fleet.tools` (UTILLAJE DE TALLER),
   ambas con `unl.routes`.
+- Desde 0.0.37 `routes.json` admite `secondary` (`RouteDefinition.Secondary`): vía secundaria
+  que nace sin abrir; las comprobaciones de distancia y alcance desde Base Central usan solo la
+  red principal (`GameCatalog.MainRoutes`). `roadworks.json` (`RoadWorkDefinition`, prefijo
+  `rw.`, enum `RoadWorkKind`: `Open`, `Pave`, `Fortify`) define las obras de vías: ruta,
+  material (`cost`), horas de reconocimiento (`reconHours`) y de obra (`buildHours`), factor de
+  riesgo de los puestos de control (`riskFactor`, 0.3–0.95), obra previa (`requires`),
+  autorización y orden. `RoadWorkValidator` exige una apertura por vía secundaria y solo sobre
+  ellas, un afirmado (nunca sobre autovía) y unos puestos de control por ruta como mucho, obras
+  previas conocidas y sin ciclos, la apertura en la cadena de toda obra sobre una vía
+  secundaria, material y autorización conocida. `RoadClasses.Improved` da la clase siguiente
+  de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
+  VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
+  y obras `upg.roads.sappers` y `upg.roads.plant`.
 - `CatalogLoader` valida todo y devuelve **todos** los errores a la vez
   (`CatalogException.Errors`). Un catálogo inválido impide arrancar la partida.
 - Sin referencias a otros módulos de juego: solo `Retaguardia.Core`.

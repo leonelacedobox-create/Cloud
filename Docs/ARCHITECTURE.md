@@ -169,6 +169,14 @@ Reglas:
   (sobre su recta) sin consumir azar; `MapIncidentLog` (`log.map`) anota cada suceso de la red,
   de los convoyes, del puente aéreo y del aislamiento de puestos con su punto, ruta o nodo,
   precedencia y 24 h de permanencia (64 como mucho), guardado y en la huella.
+- Vías secundarias y obras de vías (0.0.37): `RouteEdgeState` lleva el estado efectivo de cada
+  ruta (abierta, firme, factor de puestos de control) que leen convoyes, riesgo y planificador;
+  las vías secundarias de catálogo nacen sin abrir y tiran sus incidencias con un generador
+  propio. `RoadWorksState`/`RoadWorksSystem` (orden 14) ejecutan la cola de obras de catálogo
+  (apertura, afirmado, puestos de control) con las secciones de zapadores libres de despeje,
+  reconocimiento con hallazgos, ataques con retroceso y repliegue, ritmo por fase del día e
+  informe de tiempos y puntos únicos de fallo. `RouteVariant` y `RouteRedundancy` evalúan el
+  supuesto de una obra sin tocar el estado.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -296,7 +304,9 @@ Reglas:
   bloqueo de AL TALLER),
   `LogisticsMapModel` (0.0.36: plano a escala con rutas, anillos de autonomía, convoyes, vuelos e
   incidencias por capas, situación, ficha de la selección con órdenes desde el plano y lista de
-  incidencias recientes),
+  incidencias recientes; 0.0.37: vías sin abrir, obras en curso y orden de obra en la ficha),
+  `RoadWorksModel` (0.0.37: cola de obras, reparto de zapadores, puntos únicos de fallo y
+  catálogo con efecto, coste, plazo, estado, avance e impacto calculado por supuesto),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

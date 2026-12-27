@@ -240,7 +240,8 @@ namespace Retaguardia.Logistics.Depots
             if (catalog == null || node == null) return list;
             foreach (RouteDefinition route in catalog.Routes)
             {
-                if (!route.Touches(node)) continue;
+                // Por la red principal: una vía secundaria no sirve al puesto hasta abrirse (0.0.37).
+                if (route.Secondary || !route.Touches(node)) continue;
                 RouteNodeDefinition other = route.Other(node);
                 if (other.Kind == RouteNodeKind.Outpost && !list.Contains(other)) list.Add(other);
             }

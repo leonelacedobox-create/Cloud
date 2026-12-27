@@ -187,6 +187,66 @@
       "risk": 0.07,
       "order": 170,
       "description": "Pista de las salinas. Ruta de reserva al aeródromo, lenta y expuesta."
+    },
+    {
+      "id": "rt.north_cross",
+      "name": "TRAVESÍA NORTE",
+      "from": "node.depot_north",
+      "to": "node.depot_east",
+      "distanceKm": 15,
+      "road": "Road",
+      "risk": 0.03,
+      "secondary": true,
+      "order": 180,
+      "description": "Calles del polígono norte entre los dos depósitos intermedios. Barricadas y vehículos abandonados: hay que abrir paso con pala y grúa."
+    },
+    {
+      "id": "rt.viaduct",
+      "name": "PASO DEL VIADUCTO",
+      "from": "node.outpost_df",
+      "to": "node.outpost_hc",
+      "distanceKm": 20,
+      "road": "Road",
+      "risk": 0.05,
+      "secondary": true,
+      "order": 190,
+      "description": "Viaducto de la circunvalación sobre la playa de vías. Un vano se voló en la retirada: exige tablero provisional y retirar los restos con carga explosiva."
+    },
+    {
+      "id": "rt.gravel",
+      "name": "CAMINO DE LAS GRAVERAS",
+      "from": "node.base",
+      "to": "node.outpost_zi",
+      "distanceKm": 36,
+      "road": "Track",
+      "risk": 0.05,
+      "secondary": true,
+      "order": 200,
+      "description": "Pista de servicio de las graveras del río hasta la zona industrial. Sin mantenimiento desde la evacuación: rodadas, cárcavas y alambradas."
+    },
+    {
+      "id": "rt.reservoir",
+      "name": "CARRETERA DEL EMBALSE",
+      "from": "node.depot_east",
+      "to": "node.outpost_ce",
+      "distanceKm": 43,
+      "road": "Road",
+      "risk": 0.06,
+      "secondary": true,
+      "order": 210,
+      "description": "Carretera de la presa hasta el cordón de contención este. Cortada por un puente derruido y un talud caído: la obra más larga y la que más acorta el camino a CE."
+    },
+    {
+      "id": "rt.dunes",
+      "name": "PISTA DE LAS DUNAS",
+      "from": "node.outpost_ad",
+      "to": "node.outpost_zi",
+      "distanceKm": 58,
+      "road": "Track",
+      "risk": 0.08,
+      "secondary": true,
+      "order": 220,
+      "description": "Pista de arena entre el aeródromo y la zona industrial. Sin firme ni balizas: hay que balizarla y despejar los pasos antes de meter convoyes."
     }
   ]
 }

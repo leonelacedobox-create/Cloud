@@ -158,5 +158,17 @@ namespace Retaguardia.Logistics
 
         /// <summary>Incidencias situadas en el plano de operaciones (0.0.36).</summary>
         public const string MapIncidents = "log.map.incidents";
+
+        /// <summary>Obras de vías terminadas (0.0.37).</summary>
+        public const string WorksCompleted = "log.works.completed";
+
+        /// <summary>Vías secundarias abiertas al tráfico (0.0.37).</summary>
+        public const string WorksOpened = "log.works.opened";
+
+        /// <summary>Ataques contra obras de vías en curso (0.0.37).</summary>
+        public const string WorksAttacks = "log.works.attacks";
+
+        /// <summary>Obstáculos hallados en el reconocimiento de obras (0.0.37).</summary>
+        public const string WorksFindings = "log.works.findings";
     }
 }

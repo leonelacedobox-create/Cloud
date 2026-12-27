@@ -1,5 +1,70 @@
 # Registro de cambios
 
+## 0.0.37: Rutas secundarias y desbloqueo de vías
+
+- **Vías secundarias**: cinco tramos más en el catálogo de rutas, intransitables hasta abrirlos
+  con una obra: TRAVESÍA NORTE (DIN–DIE, 15 km), PASO DEL VIADUCTO (DF–HC, 20 km), CAMINO DE LAS
+  GRAVERAS (BC–ZI, 36 km de pista), CARRETERA DEL EMBALSE (DIE–CE, 43 km) y PISTA DE LAS DUNAS
+  (AD–ZI, 58 km de pista).
+  - Sin abrir no cuentan en el tráfico ni en los recuentos, no se pueden cerrar y no las usan el
+    planificador, los depósitos ni las distancias de sector.
+  - Sus incidencias tiran de un generador propio: abrir una vía no cambia la secuencia de la
+    red principal.
+- **Estado efectivo de cada ruta**: abierta, firme (el afirmado lo sube una clase sin tocar el
+  catálogo) y factor de puestos de control sobre el riesgo base. Velocidad, desgaste, riesgo de
+  convoy y planificador usan el estado efectivo.
+- **Catálogo de obras de vías** (13): APERTURA de cada vía secundaria; AFIRMADO de pistas y
+  carreteras (pista → carretera → autovía); PUESTOS DE CONTROL (riesgo base ×0.60–0.65, exigen
+  las secciones de escolta).
+  - Cada obra lleva material, horas de reconocimiento y de obra, obra previa y autorización.
+  - El cargador rechaza aperturas de rutas principales o duplicadas, afirmados de autovía,
+    obras duplicadas, obras previas desconocidas o en ciclo y vías secundarias sin apertura.
+- **Órdenes**:
+  - ORDENAR entrega el material al instante y pone la obra al final de la cola (6 como mucho).
+  - CANCELAR devuelve todo si no ha empezado y la mitad si ya empezó; lo que no cabe en Base
+    Central se pierde y se informa.
+  - PRIORIZAR pasa la obra al primer puesto de la cola.
+- **Ejecución**:
+  - Trabajan las secciones de zapadores que no despejan bloqueos (el despeje va primero), una por
+    obra y por orden de cola. Ritmo de día 100 %, alba y anochecer 80 %, noche 50 %.
+  - Retenciones: sin sección, repliegue tras un ataque, ruta cortada por un bloqueo propio.
+  - El reconocimiento puede hallar un obstáculo (firme hundido, puente dañado, restos de
+    vehículos, campo de minas) que alarga la obra un 15–30 %.
+  - Cada 10 min puede haber un ataque según el riesgo y la actividad de la ruta: retroceso de
+    30–90 min, repliegue de 60 min, actividad hostil +0.2 e incidencia ATAQUE A OBRA en el plano.
+  - Al terminar, informe con los tiempos a los puestos antes y después y los puntos únicos de
+    fallo de la red; parte cada 6 h.
+- **Planificación por supuesto**: el planificador mide una obra sin ejecutarla (tiempos a los
+  puestos, riesgo, conexión). Análisis de redundancia: rutas cuyo corte aislaría a un puesto hoy
+  conectado. La red principal entera no tiene ninguna; aparecen con bloqueos y cierres.
+- **Autorización OBRAS DE VÍAS** tras 3 despejes de zapadores, con dos mejoras: SECCIÓN DE
+  ZAPADORES ADICIONAL (+1 sección, 2 niveles) y MAQUINARIA DE OBRA PESADA (+25 % de ritmo,
+  2 niveles).
+- **Panel OBRAS DE VÍAS** (LOGÍSTICA, tras el mapa táctico de rutas):
+  - Cola, reparto de secciones entre despeje, obra y libres; puntos únicos de fallo.
+  - Catálogo con clase, ruta, efecto, coste, plazo, estado o motivo de bloqueo, barra de avance
+    e impacto calculado: tiempos a los puestos y puntos cubiertos, o riesgo antes y después.
+  - ORDENAR, ▲ PRIORIDAD y CANCELAR.
+- **Plano y control de rutas**: vía sin abrir en punteado tenue, obra en curso con rombo ámbar y
+  su avance, ORDENAR o PRIORIZAR OBRA en la ficha de la ruta; el control de rutas marca las vías
+  secundarias y los atajos por sector.
+- **Guardado**: cola, avance, hallazgos, retenciones, totales y estado efectivo de las rutas;
+  entran en la huella.
+- **Contadores nuevos**: obras terminadas, vías abiertas, ataques a obras y hallazgos.
+- **Verificado en flujo real** (dos campañas de 6 días con la misma semilla, flota y doce
+  órdenes permanentes; la columna CON OBRAS rellena la cola cada 3 h por prioridad y compra las
+  dos mejoras):
+  - CON OBRAS: 8 obras terminadas (las 5 aperturas y 3 afirmados), 2 secciones de zapadores,
+    15 ataques (12.9 h de trabajo perdido), 4 obstáculos en reconocimiento. Contadores iguales al
+    estado y a las incidencias del plano.
+  - La carretera del embalse baja el tiempo nominal a CE de 1 h 22 min a 1 h 15 min; ningún
+    puesto empeora.
+  - 1819 minutos-convoy por vías secundarias (ninguno sin obras).
+  - Las obras pagan gasóleo del depósito que despacha las cisternas: entregas de 27.1 t frente
+    a 28.5 t sin obras, misma demanda desatendida.
+  - Gemela guardada a mitad de obra, idéntica hasta el final.
+  - Coste: 8.8 µs y 47.8 B por tick; refresco completo del panel 0.4 ms.
+
 ## 0.0.36: Interfaz visual de mapa logístico
 
 - **Pestaña MAPA** (F4, tras LOGÍSTICA; se abre con el centro de control de rutas). Las pestañas

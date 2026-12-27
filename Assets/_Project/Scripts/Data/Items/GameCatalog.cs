@@ -33,7 +33,8 @@ namespace Retaguardia.Data
             DefinitionTable<RouteNodeDefinition> routeNodes = null,
             DefinitionTable<RouteDefinition> routes = null,
             DefinitionTable<CargoDefinition> cargo = null,
-            DefinitionTable<DepotDefinition> depots = null)
+            DefinitionTable<DepotDefinition> depots = null,
+            DefinitionTable<RoadWorkDefinition> roadWorks = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -51,6 +52,7 @@ namespace Retaguardia.Data
             Routes = routes ?? DefinitionTable<RouteDefinition>.Empty("Ruta");
             Cargo = cargo ?? DefinitionTable<CargoDefinition>.Empty("Embalaje de carga");
             Depots = depots ?? DefinitionTable<DepotDefinition>.Empty("Depósito avanzado");
+            RoadWorks = roadWorks ?? DefinitionTable<RoadWorkDefinition>.Empty("Obra de vías");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -115,6 +117,9 @@ namespace Retaguardia.Data
         /// <summary>Depósitos avanzados que se pueden levantar en los depósitos intermedios (0.0.32).</summary>
         public DefinitionTable<DepotDefinition> Depots { get; }
 
+        /// <summary>Obras de vías (0.0.37): apertura de vías secundarias, afirmado y puestos de control.</summary>
+        public DefinitionTable<RoadWorkDefinition> RoadWorks { get; }
+
         /// <summary>Depósito avanzado del nodo (null si el nodo no admite).</summary>
         public DepotDefinition DepotAt(RouteNodeDefinition node)
         {
@@ -134,6 +139,21 @@ namespace Retaguardia.Data
         }
 
         /// <summary>Nodo de Base Central (null si el catálogo no tiene red de rutas).</summary>
+        /// <summary>Rutas de la red principal (sin las vías secundarias de 0.0.37).</summary>
+        public int MainRoutes
+        {
+            get
+            {
+                int n = 0;
+                foreach (RouteDefinition r in Routes)
+                {
+                    if (!r.Secondary) n++;
+                }
+
+                return n;
+            }
+        }
+
         public RouteNodeDefinition BaseNode
         {
             get
@@ -203,9 +223,10 @@ namespace Retaguardia.Data
                 .Append(Plants.Count).Append(" PLANTAS, ")
                 .Append(MotorPool.Count).Append(" SERVICIOS DE FLOTA, ")
                 .Append(RouteNodes.Count).Append(" NODOS DE RUTA, ")
-                .Append(Routes.Count).Append(" RUTAS, ")
+                .Append(MainRoutes).Append(" RUTAS Y ").Append(Routes.Count - MainRoutes).Append(" VÍAS SECUNDARIAS, ")
                 .Append(Cargo.Count).Append(" EMBALAJES DE CARGA, ")
-                .Append(Depots.Count).Append(" DEPÓSITOS AVANZADOS");
+                .Append(Depots.Count).Append(" DEPÓSITOS AVANZADOS, ")
+                .Append(RoadWorks.Count).Append(" OBRAS DE VÍAS");
             return sb.ToString();
         }
     }

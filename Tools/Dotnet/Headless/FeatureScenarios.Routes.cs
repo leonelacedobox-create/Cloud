@@ -348,7 +348,8 @@ namespace Retaguardia.Headless
 
                 foreach (RouteEdgeState e in net.EdgesOf(at))
                 {
-                    if (passableOnly && !e.Passable) continue;
+                    // Sin filtro de tránsito, la red principal del catálogo (las vías secundarias, 0.0.37, nacen sin abrir).
+                    if (passableOnly ? !e.Passable : e.Definition.Secondary) continue;
                     RouteNodeDefinition next = e.Definition.Other(at);
                     if (!visited.Add(next)) continue;
                     path.Add(e);

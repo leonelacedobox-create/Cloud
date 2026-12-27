@@ -28,8 +28,9 @@ namespace Retaguardia.Data.Catalog
         public const string Routes = "routes";
         public const string Cargo = "cargo";
         public const string Depots = "depots";
+        public const string RoadWorks = "roadworks";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks };
     }
 
     /// <summary>
@@ -76,6 +77,7 @@ namespace Retaguardia.Data.Catalog
             var routes = reader.ParseAll(CatalogDocuments.Routes, true, o => ParseRoute(o, nodes));
             var cargo = reader.ParseAll(CatalogDocuments.Cargo, true, o => ParseCargo(reader, o));
             var depots = reader.ParseAll(CatalogDocuments.Depots, true, o => ParseDepot(reader, o, nodes));
+            var works = reader.ParseAll(CatalogDocuments.RoadWorks, true, o => ParseRoadWork(reader, o, routes));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -89,6 +91,7 @@ namespace Retaguardia.Data.Catalog
             RouteCatalogValidator.Validate(reader, sectors, nodes, routes);
             ValidateCargo(reader, itemCatalog, cargo);
             ValidateDepots(reader, unlocks, depots);
+            RoadWorkValidator.Validate(reader, unlocks, routes, works);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -106,8 +109,10 @@ namespace Retaguardia.Data.Catalog
             routes.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             cargo.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             depots.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            works.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
+            for (int i = 0; i < works.Count; i++) works[i].Index = i;
 
             return new GameCatalog(
                 itemCatalog,
@@ -126,7 +131,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RouteNodeDefinition>(nodes, "Nodo de ruta"),
                 new DefinitionTable<RouteDefinition>(routes, "Ruta"),
                 new DefinitionTable<CargoDefinition>(cargo, "Embalaje de carga"),
-                new DefinitionTable<DepotDefinition>(depots, "Depósito avanzado"));
+                new DefinitionTable<DepotDefinition>(depots, "Depósito avanzado"),
+                new DefinitionTable<RoadWorkDefinition>(works, "Obra de vías"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -288,6 +294,30 @@ namespace Retaguardia.Data.Catalog
                 DistanceKm = CatalogReader.Number(o, "distanceKm", 0.5, 2000),
                 Road = o.GetEnum<RoadClass>("road"),
                 BaseRisk = CatalogReader.Number(o, "risk", 0, 0.5),
+                Secondary = o.GetBool("secondary", false),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static RoadWorkDefinition ParseRoadWork(CatalogReader r, JsonObject o, List<RouteDefinition> routes)
+        {
+            string routeId = o.GetString("route");
+            RouteDefinition route = routes.Find(x => x.Id == routeId);
+            if (route == null) throw new JsonException(o.Path + ".route: ruta desconocida '" + routeId + "'.");
+            RoadWorkKind kind = o.GetEnum<RoadWorkKind>("kind");
+            return new RoadWorkDefinition
+            {
+                Id = CatalogReader.Id(o, "rw."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = kind,
+                Route = route,
+                RequiresId = o.GetString("requires", string.Empty),
+                Cost = r.Bundle(o, "cost"),
+                ReconHours = CatalogReader.Number(o, "reconHours", 0, 100, 0),
+                BuildHours = CatalogReader.Number(o, "buildHours", 0.5, 500),
+                RiskFactor = kind == RoadWorkKind.Fortify ? CatalogReader.Number(o, "riskFactor", 0.3, 0.95) : 1,
+                Unlock = o.GetString("unlock", string.Empty),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

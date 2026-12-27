@@ -72,6 +72,9 @@ namespace Retaguardia.Presentation
         /// <summary>Taller del parque móvil (0.0.35).</summary>
         public RepairModel Repair { get; } = new RepairModel();
 
+        /// <summary>Obras de vías (0.0.37).</summary>
+        public RoadWorksModel Works { get; } = new RoadWorksModel();
+
         /// <summary>Plano de operaciones de la pestaña MAPA (0.0.36).</summary>
         public LogisticsMapModel Map { get; } = new LogisticsMapModel();
 
@@ -132,6 +135,7 @@ namespace Retaguardia.Presentation
                     Orders.Refresh(game);
                     Air.Refresh(game);
                     Repair.Refresh(game);
+                    Works.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Map:

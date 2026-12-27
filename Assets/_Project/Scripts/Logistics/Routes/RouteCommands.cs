@@ -66,7 +66,8 @@ namespace Retaguardia.Logistics.Routes
         protected override RouteOrderResult Apply(SimulationContext context, RouteNetworkState state)
         {
             RouteEdgeState edge = state.Edge(RouteId);
-            if (edge == null) return RouteOrderResult.Invalid;
+            // Una vía secundaria sin abrir no tiene tráfico que cerrar (0.0.37).
+            if (edge == null || !edge.Opened) return RouteOrderResult.Invalid;
             if (edge.Closed == Closed) return RouteOrderResult.NoChange;
             edge.Closed = Closed;
             state.Touch();
