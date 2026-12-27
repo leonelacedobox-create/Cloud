@@ -423,6 +423,23 @@
       "description": "Salvamento en ruta: carga dispersa de emboscadas, restos calcinados, vehículos abandonados y restos de obra quedan en el plano. Los equipos de recuperación van por la red, cargan y vuelven a Base Central; los restos se saquean con el tiempo y pueden estar minados."
     },
     {
+      "id": "unl.transit",
+      "name": "RED DE RADIO DE TRÁNSITO",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        },
+        {
+          "counter": "log.convoys.completed",
+          "atLeast": 3
+        }
+      ],
+      "order": 94,
+      "message": "LOS CONVOYES CUBREN YA RUTAS FUERA DEL ALCANCE DE BASE CENTRAL. ESTABLECIDA LA RED DE RADIO DE TRÁNSITO: PARTES DE SALIDA, PASO, POSICIÓN Y LLEGADA, AVISOS DE AMENAZA Y REPETIDORES DE CAMPAÑA",
+      "description": "Red de radio de tránsito: cada convoy y equipo de recuperación da parte de salida, paso por nodo, posición, retraso y llegada. Fuera de cobertura sus partes quedan diferidos y el plano muestra la última posición conocida. Los operadores avisan de la amenaza a las unidades en contacto; los repetidores de campaña cierran los huecos de cobertura."
+    },
+    {
       "id": "unl.fleet.air",
       "name": "HELICÓPTERO DE CARGA",
       "kind": "Feature",

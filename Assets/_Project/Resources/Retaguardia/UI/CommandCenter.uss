@@ -4924,3 +4924,212 @@
     min-width: 240px;
     margin-left: 0;
 }
+
+/* ---- RED DE TRÁNSITO (0.0.39) ---- */
+
+.transit {
+    margin-bottom: 10px;
+}
+
+.transit--alert {
+    border-color: var(--c-amber);
+}
+
+.transit__status {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    margin-bottom: 4px;
+    white-space: normal;
+}
+
+.transit--alert .transit__status {
+    color: var(--c-amber);
+}
+
+.transit__line {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.transit__cadence {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 4px 0;
+}
+
+.transit__note {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.transit__cadence .transit__note {
+    margin-left: 6px;
+}
+
+.transit__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 6px 0 2px 0;
+}
+
+.transit__summary {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-top: 2px;
+}
+
+.transit__row {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.transit__row--weak,
+.transit__row--late,
+.transit__row--work {
+    border-color: var(--c-amber);
+}
+
+.transit__row--lost {
+    border-color: var(--c-line);
+}
+
+.transit__row--nonews,
+.transit__row--down {
+    border-color: var(--c-red);
+}
+
+.transit__head {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.transit__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-grow: 1;
+    white-space: normal;
+}
+
+.transit__contact,
+.transit__state {
+    font-size: 11px;
+    white-space: normal;
+    color: var(--c-green);
+}
+
+.transit__row--weak .transit__contact,
+.transit__row--work .transit__state {
+    color: var(--c-amber);
+}
+
+.transit__row--lost .transit__contact {
+    color: var(--c-dim);
+}
+
+.transit__row--nonews .transit__contact,
+.transit__row--down .transit__state {
+    color: var(--c-red);
+}
+
+.transit__spec {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.transit__eta {
+    font-size: 10px;
+    white-space: normal;
+}
+
+.transit__row--late .transit__eta {
+    color: var(--c-amber);
+}
+
+.transit__traffic {
+    padding: 4px 6px;
+    background-color: var(--c-bg);
+    margin-bottom: 4px;
+}
+
+.transit__msg {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-text);
+}
+
+.transit__msg--out {
+    color: var(--c-dim);
+}
+
+.transit__msg--deferred {
+    -unity-font-style: italic;
+}
+
+.transit__msg--priority {
+    color: var(--c-amber);
+}
+
+.transit__msg--immediate {
+    color: var(--c-red);
+}
+
+.transit__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.transit__fill {
+    height: 100%;
+    background-color: var(--c-amber);
+}
+
+.transit__button {
+    min-width: 110px;
+    margin: 2px 0 0 4px;
+    font-size: 10px;
+}
+
+.transit__button--wide {
+    min-width: 240px;
+    margin-left: 0;
+}
+
+.map__relay {
+    font-size: 8px;
+    color: var(--c-dim);
+    background-color: rgba(17, 20, 14, 0.75);
+    -unity-text-align: middle-center;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.map__relay--on {
+    color: #8CB4C8;
+}
+
+.map__relay--work {
+    color: var(--c-amber);
+}
+
+.map__relay--down {
+    color: var(--c-red);
+}
+
+.map__convoy--lost,
+.map__team--lost {
+    color: var(--c-dim);
+    -unity-font-style: italic;
+}
+
+.map__convoy--nonews {
+    color: var(--c-red);
+}

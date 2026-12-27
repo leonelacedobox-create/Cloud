@@ -11,7 +11,8 @@ y lanzamiento de suministros desde 0.0.34; desgaste de la flota y taller del par
 0.0.35; plano de operaciones con incidencias situadas (pestaña MAPA) desde 0.0.36; vías
 secundarias y obras de vías (apertura, afirmado, puestos de control) desde 0.0.37; salvamento
 en ruta (restos de emboscadas, cortes y obras recuperados por equipos de recuperación) desde
-0.0.38. Resto de la fase 3 (0.0.39 – 0.0.40) en curso.
+0.0.38; red de radio de tránsito (partes de las unidades en ruta, cobertura, enlace, avisos de
+amenaza y repetidores de campaña) desde 0.0.39. Cierre de la fase 3 (0.0.40) en curso.
 
 ## Responsabilidad
 Todo lo que mueve material desde la retaguardia hasta los sectores: preparación de cargas en
@@ -548,6 +549,57 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   itinerario, riesgo y trampa posible, con RECUPERAR y DAR DE BAJA; resumen de campaña y por
   origen. En el plano, capa SALVAMENTO con las marcas R (ámbar con carga de convoy) y RC
   (equipos fuera), ficha con RECUPERAR RESTOS o REPLEGAR EQUIPO y recuento en la ficha de ruta.
+
+## Red de radio de tránsito (`Radio/`, 0.0.39)
+- **Emplazamientos** (`radio.json`, `RadioSiteDefinition`): una estación fija por nodo (28 km la
+  directora de Base Central, 10 km los depósitos intermedios, 12 km los puestos) y tres
+  repetidores de campaña sin instalar (CERRO DE LAS SALINAS, TORRE DEL VERTEDERO, ANTENA DE LAS
+  DUNAS) con material, horas de instalación y de reparación. Las rutas tienen sombra de radio
+  (`radioShadow`: canal, ribera, trinchera ferroviaria…) que reduce el alcance sobre ellas.
+- **Cobertura** (`TransitRadio`): señal en un punto = 1 − distancia / alcance del mejor
+  emplazamiento en servicio (alcance × `log.radio.range` × (1 − sombra)); EN CONTACTO desde 0.2,
+  SEÑAL DÉBIL por debajo (emisión al doble de tiempo), SIN CONTACTO en ≤ 0. Cobertura de la red =
+  km abiertos con señal (1 muestra por km); huecos por ruta. Los supuestos del panel (con o sin un
+  repetidor) se calculan sin tocar el estado.
+- **Partes** (`TransitRadioSystem`, orden 16, cada minuto): cada convoy y equipo de recuperación en
+  ruta tiene un seguimiento (`TransitTrack`) con lo que el mando sabe de él (último parte, posición,
+  ruta, estado y ETA). Dan parte de SALIDA, PASO por nodo, POSICIÓN según la cadencia (15/30/60
+  min), RETRASO (≥ 20 min sobre la ETA del parte anterior), INCIDENCIA (contacto inmediato; corte,
+  sin ruta o reparación prioritarios; reanudación) y LLEGADA o FIN DE MISIÓN. En el muelle de
+  carga el mando ve la unidad directamente.
+- **Enlace**: sin contacto los partes quedan retenidos (máx. 12; cada posición o retraso sustituye
+  al anterior de su clase). Al recuperar la señal, parte de ENLACE con la situación actual por
+  delante de los diferidos de esa unidad. Sin noticias 90 min: alarma prioritaria; 180 min:
+  inmediata, con incidencia SIN NOTICIAS en el plano en la última posición conocida; cesa con
+  un parte reciente.
+- **Cola y operadores**: cada operador (`log.radio.operators`) cursa un minuto de emisión por
+  minuto (parte ordinario 2 min, breve o inmediato 1); orden: enlace antes que sus diferidos,
+  precedencia, tráfico al día antes que diferidos, número. Con más de 40 en cola se descarta el
+  parte de posición más antiguo. Tráfico reciente (48 mensajes) para el panel.
+- **Avisos de amenaza**: RETAGUARDIA avisa a la unidad en contacto de la actividad hostil (≥ 0.25)
+  de su tramo actual y el siguiente (inmediato, una vez por ruta). Avisada y con el aviso
+  recibido, su probabilidad de contacto en esa ruta se reduce un 30 % (`log.radio.warning`, hasta
+  80 %): gancho en `ConvoySystem.Hazards` (`ContactFactor`) y en los ataques de `SalvageSystem`
+  (`TeamFactor`). El aviso caduca al dejar la ruta.
+- **Repetidores**: INSTALAR entrega el material y pone el trabajo en la cola de las secciones de
+  transmisiones (`log.radio.crews`, una sección por trabajo). Instalado, puede caer (0.4 % por
+  hora × (1 + 4 × actividad máxima de las rutas que cubre): incidencia REPETIDOR FUERA DE SERVICIO)
+  y la sección lo repara. Cada caída o alta informa de la cobertura antes y después.
+- **Órdenes** (`TransitRadioCommands`): INSTALAR REPETIDOR, PETICIÓN DE POSICIÓN (prioritaria;
+  recibida, la unidad da posición al minuto siguiente; sin enlace, sin acuse de recibo) y
+  CADENCIA DE POSICIÓN. Resultados `Invalid`, `Locked`, `NoChange`, `NoMaterial`, `Done`.
+- **Autorización y mejoras**: RED DE RADIO DE TRÁNSITO (`unl.transit`: `unl.routes` y 3 convoyes
+  completados); TURNO DE OPERADORES DE RADIO (+1 operador, 2 niveles), EQUIPOS DE RADIO DE LARGO
+  ALCANCE (+20 % de alcance, 2 niveles) y SECCIÓN DE TRANSMISIONES ADICIONAL (+1 sección).
+- **Contadores y guardado**: `log.radio.reports/deferred/warnings/dropped/nonews/relays/outages`;
+  emplazamientos, seguimientos (con retenidos y avisos), cola, tráfico, cadencia y totales se
+  guardan (`log.radio`) y entran en la huella.
+- **Presentación** (`TransitRadioModel`, panel RED DE TRÁNSITO de LOGÍSTICA): unidades con
+  contacto, último parte, posición conocida, ETA y retraso, con PEDIR POSICIÓN; tráfico de la red;
+  operadores, cola, latencia, cobertura y huecos; cadencia; repetidores con estado, cobertura que
+  aportan y INSTALAR. En el plano, capa RADIO con los anillos de alcance (discontinuos sin
+  instalar o caídos) y niebla de guerra: sin enlace, convoyes y equipos se sitúan en su última
+  posición conocida con «?».
 
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un

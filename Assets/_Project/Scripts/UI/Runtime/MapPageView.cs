@@ -56,7 +56,7 @@ namespace Retaguardia.UI
         private readonly VisualElement _frame;
         private readonly MapCanvas _canvas;
         private readonly VisualElement _markers;
-        private readonly Button[] _layers = new Button[5];
+        private readonly Button[] _layers = new Button[6];
         private readonly Label _scale;
         private readonly VisualElement _scaleBar;
         private readonly Label _selTitle;
@@ -82,6 +82,7 @@ namespace Retaguardia.UI
         private readonly List<Label> _incidentMarks = new List<Label>();
         private readonly List<Label> _salvageMarks = new List<Label>();
         private readonly List<Label> _teamMarks = new List<Label>();
+        private readonly List<Label> _relayMarks = new List<Label>();
         private readonly List<IncidentRow> _rows = new List<IncidentRow>();
         private int _structure = -1;
         private int _painted = -1;
@@ -110,7 +111,7 @@ namespace Retaguardia.UI
                 layers.Add(_layers[i]);
             }
 
-            hints.Attach(layers, () => "CAPAS DEL PLANO: CONVOYES, PUENTE AÉREO, AMENAZA E INCIDENCIAS, SOSTENIMIENTO Y SALVAMENTO. LA RED DE RUTAS Y LOS NODOS SE MUESTRAN SIEMPRE.");
+            hints.Attach(layers, () => "CAPAS DEL PLANO: CONVOYES, PUENTE AÉREO, AMENAZA E INCIDENCIAS, SOSTENIMIENTO, SALVAMENTO Y RADIO. LA RED DE RUTAS Y LOS NODOS SE MUESTRAN SIEMPRE.");
             left.Add(layers);
             _frame = Ui.Box("map__frame");
             _canvas = new MapCanvas(model);
@@ -236,6 +237,9 @@ namespace Retaguardia.UI
             Pool(_teamMarks, _model.Teams.Count, "map__team", (i) =>
                 _model.Select(MapSelectionKind.Team, i < _model.Teams.Count ? LogisticsMapModel.Id(_model.Teams[i].Index) : null),
                 i => i < _model.Teams.Count ? _model.Teams[i].Hint : string.Empty);
+            int relays = 0;
+            for (int i = 0; i < _model.Radio.Count; i++) if (_model.Radio[i].Relay) relays++;
+            Pool(_relayMarks, relays, "map__relay", i => _model.ClearSelection(), i => RelayHint(i));
             Pool(_convoyMarks, _model.Convoys.Count, "map__convoy", (i) =>
                 _model.Select(MapSelectionKind.Convoy, i < _model.Convoys.Count ? LogisticsMapModel.Id(_model.Convoys[i].Number) : null),
                 i => i < _model.Convoys.Count ? _model.Convoys[i].Hint : string.Empty);
@@ -254,6 +258,18 @@ namespace Retaguardia.UI
                 _rows.Add(row);
                 _incidentRows.Add(row.Root);
             }
+        }
+
+        private string RelayHint(int index)
+        {
+            int r = 0;
+            for (int i = 0; i < _model.Radio.Count; i++)
+            {
+                if (!_model.Radio[i].Relay) continue;
+                if (r++ == index) return _model.Radio[i].Hint;
+            }
+
+            return string.Empty;
         }
 
         private void Pool(List<Label> pool, int count, string cls, Action<int> select, Func<int, string> hint)
@@ -307,7 +323,24 @@ namespace Retaguardia.UI
                 Ui.Toggle(l, "map__convoy--return", c.Returning);
                 Ui.Toggle(l, "map__convoy--halted", c.Halted);
                 Ui.Toggle(l, "map__convoy--contact", c.Contact);
+                Ui.Toggle(l, "map__convoy--lost", c.Lost);
+                Ui.Toggle(l, "map__convoy--nonews", c.NoNews);
                 Ui.Toggle(l, "map__mark--selected", c.Selected);
+            }
+
+            int r = 0;
+            IReadOnlyList<MapRadioMark> radio = _model.Radio;
+            for (int i = 0; i < radio.Count && r < _relayMarks.Count; i++)
+            {
+                MapRadioMark m = radio[i];
+                if (!m.Relay) continue;
+                Label l = _relayMarks[r++];
+                Vector2 p = _canvas.ToScreen(m.X, m.Y);
+                Set(l, p.x - UnitWidth / 2, p.y - UnitHeight / 2, UnitWidth, UnitHeight);
+                Ui.SetText(l, m.Label);
+                Ui.Toggle(l, "map__relay--on", m.Operational);
+                Ui.Toggle(l, "map__relay--down", m.Down);
+                Ui.Toggle(l, "map__relay--work", m.Working);
             }
 
             IReadOnlyList<MapSortieMark> sorties = _model.Sorties;
@@ -347,6 +380,7 @@ namespace Retaguardia.UI
                 Ui.Toggle(l, "map__team--return", m.Phase == Logistics.Salvage.SalvageTeamPhase.Return);
                 Ui.Toggle(l, "map__team--working", m.Phase == Logistics.Salvage.SalvageTeamPhase.Working);
                 Ui.Toggle(l, "map__team--halted", m.Halted);
+                Ui.Toggle(l, "map__team--lost", m.Lost);
                 Ui.Toggle(l, "map__mark--selected", m.Selected);
             }
 
@@ -610,6 +644,21 @@ namespace Retaguardia.UI
                 }
             }
 
+            if (_model.IsOn(MapLayer.Radio))
+            {
+                IReadOnlyList<MapRadioMark> radio = _model.Radio;
+                Rect area = MapRect();
+                for (int i = 0; i < radio.Count; i++)
+                {
+                    MapRadioMark m = radio[i];
+                    Vector2 c = ToScreen(m.X, m.Y);
+                    float radius = (float)m.R * area.width;
+                    if (radius < 2f) continue;
+                    if (m.Operational) Arc(c, radius, 1.2f, 0f, 1f, 72, WithAlpha(Sky, m.Relay ? (byte)140 : (byte)90));
+                    else DashedRing(c, radius, m.Down ? WithAlpha(Red, 150) : WithAlpha(Grey, 170));
+                }
+            }
+
             if (_model.IsOn(MapLayer.Convoys))
             {
                 IReadOnlyList<MapConvoyMark> convoys = _model.Convoys;
@@ -619,6 +668,17 @@ namespace Retaguardia.UI
                     Vector2 p = ToScreen(c.X, c.Y);
                     Color32 color = c.Contact ? Red : c.Halted ? Grey : c.Returning ? Amber : Green;
                     if (c.Selected) Fan(p, 9f, 12, WithAlpha(Pale, 110));
+                    if (c.Lost)
+                    {
+                        // Sin enlace (0.0.39): cuadro hueco en la última posición conocida.
+                        Color32 frame = c.NoNews ? Red : Grey;
+                        Segment(p + new Vector2(-5, -5), p + new Vector2(5, -5), 0.8f, frame);
+                        Segment(p + new Vector2(5, -5), p + new Vector2(5, 5), 0.8f, frame);
+                        Segment(p + new Vector2(5, 5), p + new Vector2(-5, 5), 0.8f, frame);
+                        Segment(p + new Vector2(-5, 5), p + new Vector2(-5, -5), 0.8f, frame);
+                        continue;
+                    }
+
                     var dir = new Vector2((float)c.Dx, (float)c.Dy);
                     if (dir.sqrMagnitude < 0.25f || c.Halted)
                     {
@@ -663,6 +723,13 @@ namespace Retaguardia.UI
                 var u1 = new Vector2(Mathf.Cos(t1), Mathf.Sin(t1));
                 Quad(c + u0 * r0, c + u0 * r1, c + u1 * r1, c + u1 * r0, color);
             }
+        }
+
+        /// <summary>Anillo discontinuo (repetidor sin instalar o caído; 0.0.39).</summary>
+        private void DashedRing(Vector2 c, float radius, Color32 color)
+        {
+            const int Dashes = 36;
+            for (int k = 0; k < Dashes; k++) Arc(c, radius, 1f, (float)k / Dashes, 0.5f / Dashes, 2, color);
         }
 
         private void Dotted(Vector2 a, Vector2 b, float half, Color32 color)

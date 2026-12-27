@@ -183,6 +183,14 @@ Reglas:
   (`RoadWorksSystem`) y las patrullas (`SalvageSystem`, orden 15). Los equipos de recuperación
   marchan por tramos (`SalvageLeg`) planificados con `RoutePlanner`, cargan, sufren trampas y
   ataques y entregan en Base Central; todo el azar va por `log.salvage`.
+- Red de radio de tránsito (0.0.39): `TransitRadioSystem` (orden 16, tras el salvamento) sigue a
+  cada convoy y equipo en ruta y separa lo que ocurre de lo que el mando sabe: los partes pasan
+  por la cobertura (`TransitRadio.Signal`, con sombra por ruta) y por una cola con operadores
+  limitados; sin enlace quedan retenidos. Los avisos de amenaza vuelven a la simulación como un
+  factor sobre la probabilidad de contacto (`TransitRadioState.ContactFactor`/`TeamFactor`,
+  consultados por `ConvoySystem` y `SalvageSystem`). Los supuestos de cobertura con o sin un
+  repetidor se calculan sin tocar el estado; todo el azar (caídas de repetidores) va por
+  `log.radio`.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -316,6 +324,9 @@ Reglas:
   `SalvageModel` (0.0.38: equipos de recuperación, política de salida, restos con contenido,
   vida, itinerario y riesgo, y órdenes RECUPERAR, REPLEGAR y DAR DE BAJA; capa SALVAMENTO del
   plano con restos y equipos),
+  `TransitRadioModel` (0.0.39: unidades en ruta con contacto y lo último que se sabe de ellas,
+  tráfico de la red, cobertura y huecos, cadencia y repetidores con la cobertura que aportan;
+  capa RADIO del plano con anillos de alcance y niebla de guerra),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

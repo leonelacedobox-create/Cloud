@@ -16,6 +16,7 @@ using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
+using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Salvage;
 using Retaguardia.Logistics.Works;
 using Retaguardia.Economy;
@@ -32,6 +33,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Restos en ruta y equipos de recuperación (0.0.38).</summary>
         Salvage = 4,
+
+        /// <summary>Alcance de estaciones y repetidores de la red de tránsito (0.0.39).</summary>
+        Radio = 5,
     }
 
     /// <summary>Clase del elemento seleccionado en el plano.</summary>
@@ -171,7 +175,39 @@ namespace Retaguardia.Presentation
 
         public bool Returning { get; internal set; }
 
+        /// <summary>Sin enlace con la red de tránsito: situado en su última posición conocida (0.0.39).</summary>
+        public bool Lost { get; internal set; }
+
+        /// <summary>Alarma por falta de noticias (0.0.39).</summary>
+        public bool NoNews { get; internal set; }
+
         public bool Selected { get; internal set; }
+
+        public string Hint { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Estación o repetidor de la red de tránsito con su alcance (0.0.39).</summary>
+    public sealed class MapRadioMark
+    {
+        public string Id { get; internal set; } = string.Empty;
+
+        /// <summary>"RPT" en los repetidores; vacío en las estaciones de los nodos.</summary>
+        public string Label { get; internal set; } = string.Empty;
+
+        public double X { get; internal set; }
+
+        public double Y { get; internal set; }
+
+        /// <summary>Alcance nominal en fracción del ancho del plano.</summary>
+        public double R { get; internal set; }
+
+        public bool Relay { get; internal set; }
+
+        public bool Operational { get; internal set; }
+
+        public bool Down { get; internal set; }
+
+        public bool Working { get; internal set; }
 
         public string Hint { get; internal set; } = string.Empty;
     }
@@ -250,6 +286,9 @@ namespace Retaguardia.Presentation
 
         public bool Halted { get; internal set; }
 
+        /// <summary>Sin enlace con la red de tránsito: situado en su última posición conocida (0.0.39).</summary>
+        public bool Lost { get; internal set; }
+
         public bool Selected { get; internal set; }
 
         public string Hint { get; internal set; } = string.Empty;
@@ -309,7 +348,9 @@ namespace Retaguardia.Presentation
         private readonly List<MapSalvageMark> _salvage = new List<MapSalvageMark>();
         private readonly List<MapTeamMark> _teams = new List<MapTeamMark>();
         private readonly List<string> _selection = new List<string>();
-        private readonly bool[] _layers = { true, true, true, true, true };
+        private readonly bool[] _layers = { true, true, true, true, true, true };
+        private readonly List<MapRadioMark> _radio = new List<MapRadioMark>();
+        private SimulationContext _context;
         private readonly SalvageModel _salvageModel = new SalvageModel();
         private SalvageSiteRow _siteRow;
         private SalvageTeamRow _teamRow;
@@ -357,6 +398,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Restos en ruta (capa SALVAMENTO, 0.0.38).</summary>
         public IReadOnlyList<MapSalvageMark> Salvage => _salvage;
+
+        /// <summary>Estaciones y repetidores de la red de tránsito (capa RADIO, 0.0.39).</summary>
+        public IReadOnlyList<MapRadioMark> Radio => _radio;
 
         /// <summary>Equipos de recuperación fuera de Base Central (capa SALVAMENTO, 0.0.38).</summary>
         public IReadOnlyList<MapTeamMark> Teams => _teams;
@@ -447,7 +491,8 @@ namespace Retaguardia.Presentation
                 case MapLayer.Air: return "PUENTE AÉREO";
                 case MapLayer.Threat: return "AMENAZA E INCIDENCIAS";
                 case MapLayer.Sustainment: return "SOSTENIMIENTO";
-                default: return "SALVAMENTO";
+                case MapLayer.Salvage: return "SALVAMENTO";
+                default: return "RADIO";
             }
         }
 
@@ -462,6 +507,7 @@ namespace Retaguardia.Presentation
             "✈ VUELO SOBRE SU RECTA · ✕ INCIDENCIA (SE DESVANECE EN 24 H)",
             "PUNTEADO TENUE: VÍA SECUNDARIA SIN ABRIR · ◆ ÁMBAR: OBRA DE VÍAS EN CURSO",
             "R: RESTOS EN RUTA (ÁMBAR CON CARGA DE CONVOY) · RC: EQUIPO DE RECUPERACIÓN",
+            "RADIO: ANILLO DE ALCANCE (DISCONTINUO: REPETIDOR SIN INSTALAR O CAÍDO) · C3?: SIN ENLACE, ÚLTIMA POSICIÓN CONOCIDA",
         };
 
         public void Select(MapSelectionKind kind, string id)
@@ -484,6 +530,7 @@ namespace Retaguardia.Presentation
 
             Visible = true;
             SimulationContext context = game.Context;
+            _context = context;
             _routes.Refresh(game);
             _convoyModel.Refresh(game);
             _air.Refresh(game);
@@ -497,6 +544,8 @@ namespace Retaguardia.Presentation
             EconomyState economy;
             SalvageState salvage;
             context.Services.TryGet(out salvage);
+            TransitRadioState radio;
+            if (!context.Services.TryGet(out radio) || !radio.HasCatalog || !TransitRadio.IsUnlocked(context)) radio = null;
             context.Services.TryGet(out works);
             context.Services.TryGet(out economy);
             context.Services.TryGet(out convoys);
@@ -514,15 +563,16 @@ namespace Retaguardia.Presentation
 
             BindEdges(network, convoys, works);
             BindNodes(context, network, convoys, air, outposts, depots);
-            BindConvoys(convoys);
+            BindConvoys(convoys, radio);
             BindSorties(network, air);
-            BindSalvage(network, salvage);
+            BindSalvage(network, salvage, radio);
+            BindRadio(context, network, radio);
             BindIncidents(context, log, tick, tps);
             Status(network, convoys, air, outposts, context, log, tick, tps);
             BindSelection(context, network, convoys, air, outposts, depots, log, tick, tps, works, economy, salvage);
 
             int shape = _nodes.Count * 1000000 + _edges.Count * 10000 + _convoys.Count * 1000 + _sorties.Count * 100 + _incidents.Count
-                + _salvage.Count * 7919 + _teams.Count * 104729;
+                + _salvage.Count * 7919 + _teams.Count * 104729 + _radio.Count * 1299709;
             if (shape != _shape)
             {
                 _shape = shape;
@@ -701,7 +751,7 @@ namespace Retaguardia.Presentation
             return n;
         }
 
-        private void BindConvoys(ConvoyState convoys)
+        private void BindConvoys(ConvoyState convoys, TransitRadioState radio)
         {
             int n = convoys != null && IsOn(MapLayer.Convoys) ? convoys.Convoys.Count : 0;
             Resize(_convoys, n);
@@ -728,6 +778,56 @@ namespace Retaguardia.Presentation
                 ConvoyRow row = ConvoyRowOf(c.Number);
                 m.Escorted = row != null && row.Escorted;
                 m.Hint = row != null ? row.Title + " · " + row.PhaseText : c.Label;
+                TransitTrack t = radio != null ? radio.ConvoyTrack(c.Number) : null;
+                m.Lost = t != null && t.Contact == TransitContact.Lost;
+                m.NoNews = t != null && t.NoNews > 0;
+                if (m.Lost) Fog(m, t);
+            }
+        }
+
+        /// <summary>Niebla de guerra (0.0.39): sin enlace, el plano muestra lo último que se sabe del convoy.</summary>
+        private void Fog(MapConvoyMark m, TransitTrack t)
+        {
+            if (t.KnownPosition)
+            {
+                var known = new MapPoint(t.KnownX, t.KnownY);
+                m.X = NX(known);
+                m.Y = NY(known);
+            }
+
+            m.Dx = m.Dy = 0;
+            m.Halted = true;
+            m.Contact = false;
+            m.Label = "C" + m.Number + "?";
+            m.Hint = t.Callsign + " · SIN ENLACE DESDE LAS " + LostClock(t) + " · ÚLTIMO PARTE: " + (t.KnownText.Length > 0 ? t.KnownText : "SIN PARTES")
+                + (t.NoNews > 0 ? " · SIN NOTICIAS" : string.Empty);
+        }
+
+        private string LostClock(TransitTrack t) => t.LostSince >= 0 && _context != null ? TransitRadio.Clock(_context, t.LostSince) : "—";
+
+        /// <summary>Estaciones y repetidores con su alcance (capa RADIO, 0.0.39).</summary>
+        private void BindRadio(SimulationContext context, RouteNetworkState network, TransitRadioState radio)
+        {
+            bool on = radio != null && IsOn(MapLayer.Radio);
+            int n = on ? radio.Sites.Count : 0;
+            Resize(_radio, n);
+            double range = on ? TransitRadio.RangeFactor(context) : 1;
+            for (int i = 0; i < n; i++)
+            {
+                RadioSiteState s = radio.Sites[i];
+                MapRadioMark m = _radio[i];
+                var p = new MapPoint(s.Definition.X, s.Definition.Y);
+                m.Id = s.Definition.Id;
+                m.Relay = s.Definition.Relay;
+                m.Label = s.Definition.Relay ? "RPT" : string.Empty;
+                m.X = NX(p);
+                m.Y = NY(p);
+                m.R = s.Definition.RangeKm * range / _spanX;
+                m.Operational = s.Operational;
+                m.Down = s.Down;
+                m.Working = s.Work != RelayWork.None;
+                string state = !s.Definition.Relay ? "ESTACIÓN FIJA" : s.Down ? "FUERA DE SERVICIO" : s.Installed ? "EN SERVICIO" : s.Work == RelayWork.Install ? "INSTALACIÓN EN CURSO" : "SIN INSTALAR";
+                m.Hint = s.Definition.Name + " · " + state + " · ALCANCE " + TransitRadio.Km(s.Definition.RangeKm * range) + " KM";
             }
         }
 
@@ -780,7 +880,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Restos en ruta y equipos fuera de Base Central (capa SALVAMENTO, 0.0.38).</summary>
-        private void BindSalvage(RouteNetworkState network, SalvageState salvage)
+        private void BindSalvage(RouteNetworkState network, SalvageState salvage, TransitRadioState radio)
         {
             bool on = salvage != null && _salvageModel.Visible && IsOn(MapLayer.Salvage);
             int n = on ? salvage.Sites.Count : 0;
@@ -829,6 +929,20 @@ namespace Retaguardia.Presentation
                 m.Halted = row != null && row.Halted;
                 m.Selected = SelectionKind == MapSelectionKind.Team && SelectionId == Id(t.Index);
                 m.Hint = row != null ? row.Callsign + " · " + row.PhaseText + " · " + row.DetailText : t.Callsign;
+                TransitTrack track = radio != null ? radio.Track(TransitRadioState.TeamKey(t.Index)) : null;
+                m.Lost = track != null && track.Contact == TransitContact.Lost;
+                if (m.Lost)
+                {
+                    if (track.KnownPosition)
+                    {
+                        var known = new MapPoint(track.KnownX, track.KnownY);
+                        m.X = NX(known);
+                        m.Y = NY(known);
+                    }
+
+                    m.Label = "RC" + t.Index + "?";
+                    m.Hint = t.Callsign + " · SIN ENLACE DESDE LAS " + LostClock(track) + " · ÚLTIMO PARTE: " + (track.KnownText.Length > 0 ? track.KnownText : "SIN PARTES");
+                }
             }
         }
 
@@ -1310,6 +1424,8 @@ namespace Retaguardia.Presentation
 
                 for (int i = 0; i < _sorties.Count; i++) h = h * 31 + (long)(_sorties[i].X * 2000) * 7 + (long)(_sorties[i].Y * 2000) + (_sorties[i].Selected ? 3 : 0);
                 for (int i = 0; i < _incidents.Count; i++) h = h * 31 + _incidents[i].Number * 97 + (long)(_incidents[i].Age * 12);
+                for (int i = 0; i < _radio.Count; i++) h = h * 31 + (long)(_radio[i].R * 4000) + (_radio[i].Operational ? 1 : 0) + (_radio[i].Down ? 2 : 0);
+                for (int i = 0; i < _convoys.Count; i++) h = h * 7 + (_convoys[i].Lost ? 1 : 0) + (_convoys[i].NoNews ? 2 : 0);
                 h = h * 31 + (Night ? 1 : 0);
                 for (int i = 0; i < _layers.Length; i++) h = h * 3 + (_layers[i] ? 1 : 0);
                 return h;

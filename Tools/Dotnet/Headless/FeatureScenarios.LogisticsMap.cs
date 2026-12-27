@@ -14,6 +14,7 @@ using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Orders;
+using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
@@ -58,7 +59,7 @@ namespace Retaguardia.Headless
 
             int tps = map.Config.TicksPerSecond;
             var model = new LogisticsMapModel();
-            int samples = 0, convoyChecks = 0, sortieChecks = 0, markFaults = 0, trafficFaults = 0, maxConvoys = 0, maxSorties = 0, maxIncidents = 0;
+            int samples = 0, convoyChecks = 0, sortieChecks = 0, markFaults = 0, trafficFaults = 0, maxConvoys = 0, maxSorties = 0, maxIncidents = 0, fogged = 0;
             double worstConvoy = 0, worstSortie = 0, worstIncident = 0;
             int incidentChecks = 0, incidentFaults = 0, lastChecked = 0;
             var seenKinds = new HashSet<MapIncidentKind>();
@@ -88,6 +89,8 @@ namespace Retaguardia.Headless
                 AirliftState air = map.Context.Services.Get<AirliftState>();
                 RouteNetworkState network = map.Context.Services.Get<RouteNetworkState>();
                 MapIncidentLog log = map.Context.Services.Get<MapIncidentLog>();
+                TransitRadioState radio;
+                map.Context.Services.TryGet(out radio);
                 if (model.Convoys.Count != convoys.Convoys.Count || model.Sorties.Count != air.Sorties.Count) markFaults++;
                 maxConvoys = Math.Max(maxConvoys, convoys.Convoys.Count);
                 maxSorties = Math.Max(maxSorties, air.Sorties.Count);
@@ -96,7 +99,13 @@ namespace Retaguardia.Headless
                 {
                     Convoy c = convoys.Convoys[i];
                     MapPoint p = MapGeometry.Of(c);
-                    if (i < model.Convoys.Count && (Math.Abs(model.Convoys[i].X - model.NX(p)) > 1e-12 || Math.Abs(model.Convoys[i].Y - model.NY(p)) > 1e-12)) markFaults++;
+                    // Niebla de guerra (0.0.39): sin enlace con la red de tránsito, la marca va a la última posición conocida.
+                    TransitTrack track = radio != null && Logistics.Radio.TransitRadio.IsUnlocked(map.Context) ? radio.ConvoyTrack(c.Number) : null;
+                    bool lost = track != null && track.Contact == TransitContact.Lost;
+                    MapPoint shown = lost && track.KnownPosition ? new MapPoint(track.KnownX, track.KnownY) : p;
+                    if (lost) fogged++;
+                    if (i < model.Convoys.Count && (model.Convoys[i].Lost != lost || Math.Abs(model.Convoys[i].X - model.NX(shown)) > 1e-12
+                        || Math.Abs(model.Convoys[i].Y - model.NY(shown)) > 1e-12)) markFaults++;
                     if (c.Leg != null) onLegs++;
                     if (!c.Moving || c.Leg == null || c.Phase == ConvoyPhase.Loading || c.Phase == ConvoyPhase.Unloading) continue;
                     RouteDefinition leg = c.Leg.Definition;
@@ -177,7 +186,8 @@ namespace Retaguardia.Headless
             GameCatalog catalog = map.Context.Services.Get<GameCatalog>();
             Line("PLANO REFRESCADO " + samples + " VECES · " + convoyChecks + " POSICIONES DE CONVOY EN MARCHA (DESVÍO MÁXIMO " + worstConvoy.ToString("0.###E+0", CultureInfo.InvariantCulture)
                 + " KM) · " + sortieChecks + " POSICIONES DE VUELO (DESVÍO MÁXIMO " + worstSortie.ToString("0.###E+0", CultureInfo.InvariantCulture) + " KM)");
-            Line("SIMULTÁNEOS: HASTA " + maxConvoys + " CONVOYES, " + maxSorties + " VUELOS Y " + maxIncidents + " INCIDENCIAS EN EL PLANO · FALLOS DE MARCA " + markFaults + " · FALLOS DE TRÁFICO " + trafficFaults);
+            Line("SIMULTÁNEOS: HASTA " + maxConvoys + " CONVOYES, " + maxSorties + " VUELOS Y " + maxIncidents + " INCIDENCIAS EN EL PLANO · FALLOS DE MARCA " + markFaults + " · FALLOS DE TRÁFICO " + trafficFaults
+                + " · " + fogged + " MARCAS DE CONVOY SIN ENLACE EN SU ÚLTIMA POSICIÓN CONOCIDA");
             var kinds = (MapIncidentKind[])Enum.GetValues(typeof(MapIncidentKind));
             Line("INCIDENCIAS SITUADAS " + ml.TotalAll + ": " + string.Join(" · ", kinds.Where(k => ml.Total(k) > 0).Select(k => MapIncidents.Label(k) + " " + ml.Total(k)))
                 + " · " + incidentChecks + " COMPROBADAS SOBRE SU RUTA O SU NODO (DESVÍO MÁXIMO " + worstIncident.ToString("0.###E+0", CultureInfo.InvariantCulture) + " KM)");

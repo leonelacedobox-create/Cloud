@@ -78,6 +78,9 @@ namespace Retaguardia.Presentation
         /// <summary>Panel SALVAMENTO EN RUTA (0.0.38).</summary>
         public SalvageModel Salvage { get; } = new SalvageModel();
 
+        /// <summary>Panel RED DE TRÁNSITO (0.0.39).</summary>
+        public TransitRadioModel TransitRadio { get; } = new TransitRadioModel();
+
         /// <summary>Plano de operaciones de la pestaña MAPA (0.0.36).</summary>
         public LogisticsMapModel Map { get; } = new LogisticsMapModel();
 
@@ -140,6 +143,7 @@ namespace Retaguardia.Presentation
                     Repair.Refresh(game);
                     Works.Refresh(game);
                     Salvage.Refresh(game);
+                    TransitRadio.Refresh(game);
                     Warehouses.Refresh(game);
                     break;
                 case CommandTab.Map:

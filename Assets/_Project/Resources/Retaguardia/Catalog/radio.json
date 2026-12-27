@@ -1,0 +1,173 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rad.base",
+      "name": "ESTACIÓN DIRECTORA DE BASE CENTRAL",
+      "kind": "Station",
+      "node": "node.base",
+      "rangeKm": 28,
+      "order": 10,
+      "description": "Estación directora de la red de tránsito: mástil de 30 m, dos equipos de onda corta y la mesa de operadores del centro de control de rutas."
+    },
+    {
+      "id": "rad.din",
+      "name": "PUESTO DE RADIO DEL DEPÓSITO INTERMEDIO NORTE",
+      "kind": "Station",
+      "node": "node.depot_north",
+      "rangeKm": 10,
+      "order": 20,
+      "description": "Equipo de la guardia del depósito, antena de látigo sobre el muelle."
+    },
+    {
+      "id": "rad.die",
+      "name": "PUESTO DE RADIO DEL DEPÓSITO INTERMEDIO ESTE",
+      "kind": "Station",
+      "node": "node.depot_east",
+      "rangeKm": 10,
+      "order": 21,
+      "description": "Equipo de la guardia del depósito, antena de látigo sobre el muelle."
+    },
+    {
+      "id": "rad.dis",
+      "name": "PUESTO DE RADIO DEL DEPÓSITO INTERMEDIO SUR",
+      "kind": "Station",
+      "node": "node.depot_south",
+      "rangeKm": 10,
+      "order": 22,
+      "description": "Equipo de la guardia del depósito, antena de látigo sobre el muelle."
+    },
+    {
+      "id": "rad.pn",
+      "name": "PUESTO DE RADIO DE PUENTE NORTE",
+      "kind": "Station",
+      "node": "node.outpost_pn",
+      "rangeKm": 12,
+      "order": 30,
+      "description": "Radio de la guarnición del puesto avanzado, enlazada con la red de tránsito."
+    },
+    {
+      "id": "rad.df",
+      "name": "PUESTO DE RADIO DEL DEPÓSITO FERROVIARIO",
+      "kind": "Station",
+      "node": "node.outpost_df",
+      "rangeKm": 12,
+      "order": 31,
+      "description": "Radio de la guarnición del puesto avanzado, enlazada con la red de tránsito."
+    },
+    {
+      "id": "rad.hc",
+      "name": "PUESTO DE RADIO DEL HOSPITAL CENTRAL",
+      "kind": "Station",
+      "node": "node.outpost_hc",
+      "rangeKm": 12,
+      "order": 32,
+      "description": "Radio de la guarnición del puesto avanzado, enlazada con la red de tránsito."
+    },
+    {
+      "id": "rad.zi",
+      "name": "PUESTO DE RADIO DE LA ZONA INDUSTRIAL",
+      "kind": "Station",
+      "node": "node.outpost_zi",
+      "rangeKm": 12,
+      "order": 33,
+      "description": "Radio de la guarnición del puesto avanzado, enlazada con la red de tránsito."
+    },
+    {
+      "id": "rad.ad",
+      "name": "PUESTO DE RADIO DEL AERÓDROMO",
+      "kind": "Station",
+      "node": "node.outpost_ad",
+      "rangeKm": 12,
+      "order": 34,
+      "description": "Radio de la guarnición del puesto avanzado, enlazada con la red de tránsito."
+    },
+    {
+      "id": "rad.ce",
+      "name": "PUESTO DE RADIO DE CONTENCIÓN ESTE",
+      "kind": "Station",
+      "node": "node.outpost_ce",
+      "rangeKm": 12,
+      "order": 35,
+      "description": "Radio de la guarnición del puesto avanzado, enlazada con la red de tránsito."
+    },
+    {
+      "id": "rad.relay.salinas",
+      "name": "REPETIDOR DEL CERRO DE LAS SALINAS",
+      "kind": "Relay",
+      "x": -11,
+      "y": -30,
+      "rangeKm": 20,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 160
+        },
+        {
+          "item": "res.parts",
+          "amount": 24
+        },
+        {
+          "item": "res.fuel",
+          "amount": 60
+        }
+      ],
+      "installHours": 8,
+      "repairHours": 4,
+      "order": 50,
+      "description": "Mástil y repetidor con grupo electrógeno en el cerro que domina la pista de las salinas y el acceso al aeródromo."
+    },
+    {
+      "id": "rad.relay.vertedero",
+      "name": "REPETIDOR DE LA TORRE DEL VERTEDERO",
+      "kind": "Relay",
+      "x": 38,
+      "y": 4,
+      "rangeKm": 18,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 180
+        },
+        {
+          "item": "res.parts",
+          "amount": 28
+        },
+        {
+          "item": "res.fuel",
+          "amount": 60
+        }
+      ],
+      "installHours": 10,
+      "repairHours": 5,
+      "order": 51,
+      "description": "Repetidor sobre la torre de control del vertedero: cubre el camino del vertedero, la vía de servicio ferroviaria y la carretera del embalse."
+    },
+    {
+      "id": "rad.relay.dunas",
+      "name": "REPETIDOR DE LA ANTENA DE LAS DUNAS",
+      "kind": "Relay",
+      "x": 2,
+      "y": -32,
+      "rangeKm": 20,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 200
+        },
+        {
+          "item": "res.parts",
+          "amount": 32
+        },
+        {
+          "item": "res.fuel",
+          "amount": 80
+        }
+      ],
+      "installHours": 12,
+      "repairHours": 6,
+      "order": 52,
+      "description": "Repetidor sobre la antigua antena de telefonía de las dunas: cubre la pista de las dunas y el tramo final de la circunvalación sur."
+    }
+  ]
+}

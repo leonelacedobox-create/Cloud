@@ -141,6 +141,12 @@ namespace Retaguardia.Data.Definitions
         /// </summary>
         public bool Secondary { get; internal set; }
 
+        /// <summary>
+        /// Sombra de radio (0.0.39) [0, 0.8]: fracción del alcance de toda estación que se pierde en
+        /// la ruta por el relieve (trinchera, valle, casco urbano). 0 en campo abierto.
+        /// </summary>
+        public double RadioShadow { get; internal set; }
+
         /// <summary>Posición en la tabla de rutas (orden del catálogo).</summary>
         public int Index { get; internal set; }
 

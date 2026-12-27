@@ -49,6 +49,12 @@ namespace Retaguardia.Logistics.Map
 
         /// <summary>Ataque contra un equipo de recuperación (0.0.38).</summary>
         SalvageAttack = 12,
+
+        /// <summary>Repetidor de la red de tránsito fuera de servicio (0.0.39).</summary>
+        RelayDown = 13,
+
+        /// <summary>Unidad en tránsito sin noticias: su última posición conocida (0.0.39).</summary>
+        NoNews = 14,
     }
 
     /// <summary>Incidencia situada: clase, ciclo, punto del plano, ruta o nodo y texto del parte.</summary>
@@ -253,7 +259,9 @@ namespace Retaguardia.Logistics.Map
                 case MapIncidentKind.WorksAttack: return "ATAQUE A OBRA";
                 case MapIncidentKind.Salvage: return "RESTOS EN RUTA";
                 case MapIncidentKind.Trap: return "TRAMPA EXPLOSIVA";
-                default: return "ATAQUE A RECUPERACIÓN";
+                case MapIncidentKind.SalvageAttack: return "ATAQUE A RECUPERACIÓN";
+                case MapIncidentKind.RelayDown: return "REPETIDOR FUERA DE SERVICIO";
+                default: return "SIN NOTICIAS";
             }
         }
     }

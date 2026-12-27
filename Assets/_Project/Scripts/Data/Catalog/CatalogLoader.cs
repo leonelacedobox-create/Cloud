@@ -32,8 +32,9 @@ namespace Retaguardia.Data.Catalog
 
         /// <summary>Clases de restos en ruta (0.0.38).</summary>
         public const string Salvage = "salvage";
+        public const string Radio = "radio";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio };
     }
 
     /// <summary>
@@ -82,6 +83,7 @@ namespace Retaguardia.Data.Catalog
             var depots = reader.ParseAll(CatalogDocuments.Depots, true, o => ParseDepot(reader, o, nodes));
             var works = reader.ParseAll(CatalogDocuments.RoadWorks, true, o => ParseRoadWork(reader, o, routes));
             var salvage = reader.ParseAll(CatalogDocuments.Salvage, true, o => ParseSalvageKind(reader, o));
+            var radio = reader.ParseAll(CatalogDocuments.Radio, true, o => ParseRadioSite(reader, o, nodes));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -97,6 +99,7 @@ namespace Retaguardia.Data.Catalog
             ValidateDepots(reader, unlocks, depots);
             RoadWorkValidator.Validate(reader, unlocks, routes, works);
             SalvageValidator.Validate(reader, salvage);
+            RadioValidator.Validate(reader, unlocks, radio);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -116,10 +119,12 @@ namespace Retaguardia.Data.Catalog
             depots.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             works.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             salvage.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            radio.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
             for (int i = 0; i < works.Count; i++) works[i].Index = i;
             for (int i = 0; i < salvage.Count; i++) salvage[i].Index = i;
+            for (int i = 0; i < radio.Count; i++) radio[i].Index = i;
 
             return new GameCatalog(
                 itemCatalog,
@@ -140,7 +145,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<CargoDefinition>(cargo, "Embalaje de carga"),
                 new DefinitionTable<DepotDefinition>(depots, "Depósito avanzado"),
                 new DefinitionTable<RoadWorkDefinition>(works, "Obra de vías"),
-                new DefinitionTable<SalvageKindDefinition>(salvage, "Clase de restos"));
+                new DefinitionTable<SalvageKindDefinition>(salvage, "Clase de restos"),
+                new DefinitionTable<RadioSiteDefinition>(radio, "Emplazamiento de radio"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -303,6 +309,7 @@ namespace Retaguardia.Data.Catalog
                 Road = o.GetEnum<RoadClass>("road"),
                 BaseRisk = CatalogReader.Number(o, "risk", 0, 0.5),
                 Secondary = o.GetBool("secondary", false),
+                RadioShadow = CatalogReader.Number(o, "radioShadow", 0, 0.8, 0),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
@@ -325,6 +332,36 @@ namespace Retaguardia.Data.Catalog
                 ReconHours = CatalogReader.Number(o, "reconHours", 0, 100, 0),
                 BuildHours = CatalogReader.Number(o, "buildHours", 0.5, 500),
                 RiskFactor = kind == RoadWorkKind.Fortify ? CatalogReader.Number(o, "riskFactor", 0.3, 0.95) : 1,
+                Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static RadioSiteDefinition ParseRadioSite(CatalogReader r, JsonObject o, List<RouteNodeDefinition> nodes)
+        {
+            RadioSiteKind kind = o.GetEnum<RadioSiteKind>("kind");
+            RouteNodeDefinition node = null;
+            if (o.Has("node"))
+            {
+                string nodeId = o.GetString("node");
+                node = nodes.Find(n => n.Id == nodeId);
+                if (node == null) throw new JsonException(o.Path + ".node: nodo desconocido '" + nodeId + "'.");
+            }
+
+            bool relay = kind == RadioSiteKind.Relay;
+            return new RadioSiteDefinition
+            {
+                Id = CatalogReader.Id(o, "rad."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = kind,
+                Node = node,
+                X = node != null ? node.X : CatalogReader.Number(o, "x", -1000, 1000),
+                Y = node != null ? node.Y : CatalogReader.Number(o, "y", -1000, 1000),
+                RangeKm = CatalogReader.Number(o, "rangeKm", 3, 120),
+                Cost = r.Bundle(o, "cost", !relay),
+                InstallHours = CatalogReader.Number(o, "installHours", 0, 200, 0),
+                RepairHours = CatalogReader.Number(o, "repairHours", 0, 200, 0),
                 Unlock = o.GetString("unlock", string.Empty),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),

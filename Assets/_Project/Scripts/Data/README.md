@@ -100,6 +100,17 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.39 `radio.json` (`RadioSiteDefinition`, prefijo `rad.`, enum `RadioSiteKind`:
+  `Station`, `Relay`) define los emplazamientos de la red de tránsito: estaciones fijas en un nodo
+  (`node`; posición del nodo) y repetidores de campaña en un punto (`x`, `y`) con alcance
+  (`rangeKm`, 3–120), material (`cost`), horas de instalación y de reparación (0–200),
+  autorización y orden. `RadioValidator` exige la estación directora de Base Central, una estación
+  por nodo como mucho, estaciones sin material ni horas de instalación y repetidores fuera de los
+  nodos con material, instalación y reparación. `routes.json` añade `radioShadow` (0–0.8, sombra
+  de radio sobre la ruta). Nuevas estadísticas `log.radio.operators`, `log.radio.range`,
+  `log.radio.crews` y `log.radio.warning`, autorización `unl.transit` (RED DE RADIO DE TRÁNSITO:
+  `unl.routes` y `log.convoys.completed` ≥ 3) y obras `upg.radio.operators`, `upg.radio.sets` y
+  `upg.radio.signals`. El resumen del catálogo termina en «N EMPLAZAMIENTOS DE RADIO».
 - Desde 0.0.38 `salvage.json` (`SalvageKindDefinition`, prefijo `slv.`, enum `SalvageSource`:
   `Ambush`, `Wreck`, `Abandoned`, `Finding`) define una clase de restos en ruta por origen:
   contenido (`contents`, artículo, mínimo y máximo), fracción recuperable de la carga perdida

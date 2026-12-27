@@ -33,6 +33,7 @@ namespace Retaguardia.UI
         private readonly RepairView _repair;
         private readonly RoadWorksView _works;
         private readonly SalvageView _salvage;
+        private readonly TransitRadioView _transit;
         private readonly Label _summary;
         private readonly ScrollView _scroll;
         private readonly List<FacilityBlock> _blocks = new List<FacilityBlock>();
@@ -54,7 +55,8 @@ namespace Retaguardia.UI
             AirliftView air,
             RepairView repair,
             RoadWorksView works,
-            SalvageView salvage)
+            SalvageView salvage,
+            TransitRadioView transit)
         {
             _model = model;
             _hints = hints;
@@ -72,6 +74,7 @@ namespace Retaguardia.UI
             _repair = repair;
             _works = works;
             _salvage = salvage;
+            _transit = transit;
             Root = Ui.Box("logistics");
             _summary = Ui.Text(string.Empty, "industry__summary");
             Root.Add(_summary);
@@ -82,6 +85,7 @@ namespace Retaguardia.UI
             _scroll.Add(_works.Root);
             _scroll.Add(_convoys.Root);
             _scroll.Add(_salvage.Root);
+            _scroll.Add(_transit.Root);
             _scroll.Add(_orders.Root);
             _scroll.Add(_air.Root);
             _scroll.Add(_depots.Root);
@@ -103,6 +107,7 @@ namespace Retaguardia.UI
             _repair.Refresh();
             _works.Refresh();
             _salvage.Refresh();
+            _transit.Refresh();
             Ui.SetText(_summary, _model.SummaryText);
             if (_structure != _model.StructureRevision) Rebuild();
             IReadOnlyList<FacilityPanel> facilities = _model.Facilities;
@@ -118,6 +123,7 @@ namespace Retaguardia.UI
             _scroll.Add(_works.Root);
             _scroll.Add(_convoys.Root);
             _scroll.Add(_salvage.Root);
+            _scroll.Add(_transit.Root);
             _scroll.Add(_orders.Root);
             _scroll.Add(_air.Root);
             _scroll.Add(_depots.Root);

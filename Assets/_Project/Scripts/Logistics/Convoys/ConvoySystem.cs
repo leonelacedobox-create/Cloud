@@ -42,6 +42,7 @@ namespace Retaguardia.Logistics.Convoys
         private ConvoyState _state;
         private FleetState _fleet;
         private RouteNetworkState _network;
+        private Radio.TransitRadioState _radio;
         private EconomyState _economy;
         private DockState _dock;
         private DepotState _depots;
@@ -66,6 +67,7 @@ namespace Retaguardia.Logistics.Convoys
             _economy = Context.Services.Get<EconomyState>();
             Context.Services.TryGet(out _dock);
             Context.Services.TryGet(out _depots);
+            Context.Services.TryGet(out _radio);
         }
 
         /// <summary>Despacho de convoyes disponible: red de rutas en servicio y dotación del parque recibida.</summary>

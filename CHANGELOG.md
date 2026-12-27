@@ -1,5 +1,64 @@
 # Registro de cambios
 
+## 0.0.39: Reportes de Radio de Tránsito
+
+- **Red de radio de tránsito**: diez estaciones fijas, una por nodo (28 km la directora de Base
+  Central, 10 km los depósitos intermedios, 12 km los puestos), y tres repetidores de campaña sin
+  instalar. Canales, riberas y trincheras ferroviarias hacen sombra y reducen el alcance.
+  - Cobertura inicial del 89 % de la red abierta, con huecos en el camino del vertedero, la vía de
+    servicio ferroviaria, la pista de las salinas y el acceso al aeródromo.
+  - Señal plena, débil (emisión al doble de tiempo) o sin contacto según la distancia al mejor
+    emplazamiento en servicio.
+- **Partes de las unidades**: cada convoy y equipo de recuperación en ruta da parte de SALIDA,
+  PASO por nodo, POSICIÓN (cada 15, 30 o 60 min), RETRASO, INCIDENCIA y LLEGADA o FIN DE MISIÓN.
+  - El mando solo sabe lo que le llega: último parte, posición, estado y ETA de cada unidad.
+  - Sin enlace, los partes quedan retenidos y cada posición o retraso sustituye al anterior. Al
+    recuperar la señal llega primero el parte de ENLACE con la situación actual y después los
+    diferidos.
+  - Sin noticias 90 min: alarma prioritaria; 180 min: inmediata, con incidencia SIN NOTICIAS en
+    la última posición conocida.
+- **Cola y operadores**: cada operador cursa un minuto de emisión por minuto, por precedencia;
+  con más de 40 partes en cola se descartan los de posición más antiguos.
+- **Avisos de amenaza**: RETAGUARDIA avisa a la unidad en contacto de la actividad hostil de su
+  tramo y del siguiente; avisada, su probabilidad de contacto en esa ruta baja un 30 % (convoyes
+  y equipos de recuperación). El aviso caduca al dejar la ruta.
+- **Repetidores de campaña**: INSTALAR entrega el material y lo pone en la cola de la sección de
+  transmisiones (8 a 12 h). Pueden caer, más con actividad hostil en las rutas que cubren
+  (incidencia REPETIDOR FUERA DE SERVICIO), y se reparan en 4 a 6 h.
+- **Órdenes**: INSTALAR REPETIDOR, PETICIÓN DE POSICIÓN (la unidad responde al recibirla; fuera de
+  cobertura, sin acuse de recibo) y CADENCIA DE POSICIÓN.
+- **Autorización RED DE RADIO DE TRÁNSITO** tras tres convoyes completados, con tres mejoras:
+  TURNO DE OPERADORES DE RADIO (+1 operador, 2 niveles), EQUIPOS DE RADIO DE LARGO ALCANCE (+20 %
+  de alcance, 2 niveles) y SECCIÓN DE TRANSMISIONES ADICIONAL.
+- **Panel RED DE TRÁNSITO** (LOGÍSTICA, tras SALVAMENTO EN RUTA):
+  - Unidades en ruta con contacto y señal, último parte, posición conocida, ETA con retraso y
+    PEDIR POSICIÓN.
+  - Tráfico de la red, operadores, cola, latencia, cobertura y huecos, y botón de cadencia.
+  - Repetidores con estado, rutas que cubren, cobertura que aportan o aportarían, material e
+    INSTALAR; resumen de campaña.
+- **Plano**: capa RADIO con los anillos de alcance (discontinuos sin instalar o caídos) y marcas
+  RPT. Niebla de guerra: convoyes y equipos sin enlace aparecen en su última posición conocida
+  con «?».
+- **Guardado**: emplazamientos, seguimientos con partes retenidos y avisos, cola, tráfico,
+  cadencia y totales; entran en la huella.
+- **Escenario del plano (0.0.36)** adaptado a la niebla de guerra: cada marca de convoy está en su
+  posición real o, sin enlace, en su última posición conocida y marcada (123 marcas así en el
+  flujo, sin fallos).
+- **Contadores nuevos**: partes cursados, diferidos, avisos de amenaza, descartados, alarmas sin
+  noticias, repetidores instalados y caídas.
+- **Verificado en flujo real** (tres campañas de 4 días con la misma semilla, amenaza ×2, misma
+  flota y doce órdenes permanentes; la red se autoriza sola en el minuto 151, tras tres convoyes):
+  - RED BÁSICA (estaciones fijas, un operador, parte cada 30 min): cobertura 89 %, sin enlace el
+    22 % del tiempo en ruta, 638 partes (17 diferidos), latencia media 7.6 min, 3 alarmas sin
+    noticias y 49 avisos de amenaza.
+  - RED REFORZADA (tres repetidores, tres operadores, largo alcance, parte cada 15 min):
+    cobertura 100 %, sin enlace el 6 %, 966 partes (5 diferidos), latencia media 1.7 min, una
+    alarma sin noticias, 38 avisos y 2 caídas de repetidor reparadas.
+  - Ningún parte descartado por saturación; contadores iguales al estado y a las incidencias del
+    plano; entregas a los puestos de 23.2 t frente a 22.9 t.
+  - Gemela guardada con un convoy sin enlace y partes retenidos, idéntica hasta el final.
+  - Coste: 9.4 µs y 57 B por ciclo; refresco completo del panel en 1.2 ms.
+
 ## 0.0.38: Salvamento en Ruta
 
 - **Restos en ruta**: cuatro clases de catálogo, una por origen, que quedan en el punto exacto de

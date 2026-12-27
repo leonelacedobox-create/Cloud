@@ -40,6 +40,7 @@ namespace Retaguardia.Logistics.Salvage
         private SalvageState _state;
         private RouteNetworkState _network;
         private EconomyState _economy;
+        private Radio.TransitRadioState _radio;
         private readonly List<int> _order = new List<int>();
 
         public override string Id => SystemId;
@@ -58,6 +59,7 @@ namespace Retaguardia.Logistics.Salvage
             _state = Context.Services.Get<SalvageState>();
             _network = Context.Services.Get<RouteNetworkState>();
             _economy = Context.Services.Get<EconomyState>();
+            Context.Services.TryGet(out _radio);
         }
 
         public static bool IsUnlocked(SimulationContext context) => SalvageSites.IsUnlocked(context);
@@ -359,6 +361,8 @@ namespace Retaguardia.Logistics.Salvage
                 RouteEdgeState edge = t.Current?.Edge ?? site?.Edge;
                 if (edge == null) continue;
                 double exposure = _network.Risk(edge) / RouteNetworkState.ReferenceRisk * (t.Phase == SalvageTeamPhase.Working ? SalvageState.WorkingExposure : 1);
+                // Red de tránsito (0.0.39): el equipo avisado de la amenaza de su ruta reduce la exposición.
+                if (_radio != null) exposure *= _radio.TeamFactor(t.Index, edge);
                 if (roll >= SalvageState.AttackChance * exposure) continue;
                 double halt = Math.Round(rng.Range(SalvageState.MinAttackHalt, SalvageState.MaxAttackHalt));
                 double second = rng.NextDouble();

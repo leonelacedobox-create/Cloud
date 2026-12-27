@@ -11,6 +11,7 @@ using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Repair;
+using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Salvage;
 using Retaguardia.Logistics.Works;
 
@@ -58,6 +59,8 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new RoadWorksSystem());
             game.Context.Services.Register(new SalvageState(catalog, game.Context.Services.Get<RouteNetworkState>()));
             game.RegisterSystem(new SalvageSystem());
+            game.Context.Services.Register(new TransitRadioState(catalog, game.Context.Services.Get<RouteNetworkState>()));
+            game.RegisterSystem(new TransitRadioSystem());
         }
     }
 }

@@ -8,6 +8,7 @@ using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Map;
+using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Logistics.Salvage;
 
@@ -43,6 +44,8 @@ namespace Retaguardia.Logistics.Convoys
             if (km <= 1e-9) return false;
             DeterministicRandom rng = Context.GetRandomStream(ConvoyHazards.RandomStream);
             double contact = ConvoyHazards.ContactChance(_network.Risk(leg), leg.Definition.DistanceKm, km);
+            // Red de tránsito (0.0.39): el convoy avisado de la amenaza de su ruta reduce el contacto.
+            if (_radio != null) contact *= _radio.ContactFactor(c.Number, leg);
             double deterrence = ConvoyHazards.Firepower(_fleet, c.Serials, _fireFactor);
             if (deterrence > 1e-9) contact = ConvoyHazards.Deterred(contact, deterrence);
             if (rng.NextDouble() < contact)

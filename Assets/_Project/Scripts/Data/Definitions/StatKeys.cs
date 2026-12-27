@@ -84,6 +84,18 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Probabilidad de localizar una trampa explosiva antes de que estalle (base 0.4; 0.0.38).</summary>
         public const string SalvageEod = "log.salvage.eod";
+
+        /// <summary>Operadores de la red de radio de tránsito (base 1; 0.0.39).</summary>
+        public const string RadioOperators = "log.radio.operators";
+
+        /// <summary>Alcance de las estaciones y repetidores de la red de tránsito (multiplicador; 0.0.39).</summary>
+        public const string RadioRange = "log.radio.range";
+
+        /// <summary>Secciones de transmisiones que instalan y reparan repetidores (base 1; 0.0.39).</summary>
+        public const string RadioCrews = "log.radio.crews";
+
+        /// <summary>Reducción del contacto de un convoy avisado de la amenaza de su tramo (base 0.3; 0.0.39).</summary>
+        public const string RadioWarning = "log.radio.warning";
         public const string LogisticsPayload = "log.payload";
         public const string LogisticsFuelUse = "log.fuel.use";
         public const string AirliftFuelUse = "log.air.fuel.use";

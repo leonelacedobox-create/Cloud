@@ -191,5 +191,26 @@ namespace Retaguardia.Logistics
 
         /// <summary>Obstáculos hallados en el reconocimiento de obras (0.0.37).</summary>
         public const string WorksFindings = "log.works.findings";
+
+        /// <summary>Partes de las unidades cursados por la red de tránsito (0.0.39).</summary>
+        public const string RadioReports = "log.radio.reports";
+
+        /// <summary>Partes cursados con retraso tras recuperar el enlace (0.0.39).</summary>
+        public const string RadioDeferred = "log.radio.deferred";
+
+        /// <summary>Avisos de amenaza recibidos por las unidades (0.0.39).</summary>
+        public const string RadioWarnings = "log.radio.warnings";
+
+        /// <summary>Partes de posición descartados por saturación de la red (0.0.39).</summary>
+        public const string RadioDropped = "log.radio.dropped";
+
+        /// <summary>Alarmas por falta de noticias de una unidad (0.0.39).</summary>
+        public const string RadioNoNews = "log.radio.nonews";
+
+        /// <summary>Repetidores de campaña instalados (0.0.39).</summary>
+        public const string RadioRelays = "log.radio.relays";
+
+        /// <summary>Caídas de repetidores (0.0.39).</summary>
+        public const string RadioOutages = "log.radio.outages";
     }
 }

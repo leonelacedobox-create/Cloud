@@ -460,7 +460,7 @@ namespace Retaguardia.Tests
             pn = model.Nodes.First(n => n.Id == PnNode);
             Assert.AreEqual(MapBand.Ok, pn.Band);
             Assert.Greater(pn.Ring, 0);
-            Assert.AreEqual(8, LogisticsMapModel.Legend.Length, "Desde 0.0.38, restos en ruta y equipos de recuperación.");
+            Assert.AreEqual(9, LogisticsMapModel.Legend.Length, "Desde 0.0.39, alcance de radio y unidades sin enlace.");
             StringAssert.StartsWith(_game.Context.Calendar.TimeAtTick(_game.Context.Clock.CurrentTick).ToString(), model.ClockText);
             Assert.AreEqual("SIN INCIDENCIAS EN LAS ÚLTIMAS 24 H", model.IncidentsText);
         }

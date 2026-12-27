@@ -908,6 +908,91 @@
       "unlock": "unl.salvage",
       "order": 214,
       "description": "Detectores, ganchos y cargas de contraminado para cada equipo. Localizar una trampa antes de tocar los restos pasa del 40% al 80%."
+    },
+    {
+      "id": "upg.radio.operators",
+      "name": "TURNO DE OPERADORES DE RADIO",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 120
+        },
+        {
+          "item": "res.parts",
+          "amount": 18
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "log.radio.operators",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.transit",
+      "order": 220,
+      "description": "Una mesa y un turno más de operadores en el centro de control de rutas. +1 parte cursado a la vez por nivel."
+    },
+    {
+      "id": "upg.radio.sets",
+      "name": "EQUIPOS DE RADIO DE LARGO ALCANCE",
+      "category": "Logistics",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 160
+        },
+        {
+          "item": "res.parts",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "log.radio.range",
+          "kind": "Percent",
+          "value": 0.2
+        }
+      ],
+      "unlock": "unl.transit",
+      "order": 222,
+      "description": "Equipos de mayor potencia y antenas de mástil en estaciones y vehículos. +20% de alcance de toda la red por nivel."
+    },
+    {
+      "id": "upg.radio.signals",
+      "name": "SECCIÓN DE TRANSMISIONES ADICIONAL",
+      "category": "Logistics",
+      "maxLevel": 1,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 140
+        },
+        {
+          "item": "res.parts",
+          "amount": 20
+        },
+        {
+          "item": "res.fuel",
+          "amount": 40
+        }
+      ],
+      "costGrowth": 1.5,
+      "effects": [
+        {
+          "stat": "log.radio.crews",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.transit",
+      "order": 224,
+      "description": "Una sección más para instalar y reparar repetidores de campaña. Dos trabajos a la vez."
     }
   ]
 }

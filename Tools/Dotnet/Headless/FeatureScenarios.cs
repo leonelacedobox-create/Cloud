@@ -60,6 +60,7 @@ namespace Retaguardia.Headless
                 (nameof(LogisticsMap), LogisticsMap),
                 (nameof(RoadWorks), RoadWorks),
                 (nameof(Salvage), Salvage),
+                (nameof(TransitRadio), TransitRadio),
             };
             foreach (var s in scenarios)
             {

@@ -35,7 +35,8 @@ namespace Retaguardia.Data
             DefinitionTable<CargoDefinition> cargo = null,
             DefinitionTable<DepotDefinition> depots = null,
             DefinitionTable<RoadWorkDefinition> roadWorks = null,
-            DefinitionTable<SalvageKindDefinition> salvageKinds = null)
+            DefinitionTable<SalvageKindDefinition> salvageKinds = null,
+            DefinitionTable<RadioSiteDefinition> radioSites = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -56,6 +57,7 @@ namespace Retaguardia.Data
             RoadWorks = roadWorks ?? DefinitionTable<RoadWorkDefinition>.Empty("Obra de vías");
             SalvageKinds = salvageKinds ?? DefinitionTable<SalvageKindDefinition>.Empty("Clase de restos");
             foreach (SalvageKindDefinition kind in SalvageKinds) _salvageBySource[(int)kind.Source] = kind;
+            RadioSites = radioSites ?? DefinitionTable<RadioSiteDefinition>.Empty("Emplazamiento de radio");
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -125,6 +127,9 @@ namespace Retaguardia.Data
 
         /// <summary>Clases de restos en ruta por origen (salvage.json, 0.0.38).</summary>
         public DefinitionTable<SalvageKindDefinition> SalvageKinds { get; }
+
+        /// <summary>Estaciones fijas y repetidores de la red de radio de tránsito (0.0.39).</summary>
+        public DefinitionTable<RadioSiteDefinition> RadioSites { get; }
 
         private readonly SalvageKindDefinition[] _salvageBySource = new SalvageKindDefinition[SalvageSources.Count];
 
@@ -242,7 +247,8 @@ namespace Retaguardia.Data
                 .Append(Cargo.Count).Append(" EMBALAJES DE CARGA, ")
                 .Append(Depots.Count).Append(" DEPÓSITOS AVANZADOS, ")
                 .Append(RoadWorks.Count).Append(" OBRAS DE VÍAS, ")
-                .Append(SalvageKinds.Count).Append(" CLASES DE RESTOS EN RUTA");
+                .Append(SalvageKinds.Count).Append(" CLASES DE RESTOS EN RUTA, ")
+                .Append(RadioSites.Count).Append(" EMPLAZAMIENTOS DE RADIO");
             return sb.ToString();
         }
     }
