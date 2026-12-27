@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Retaguardia.Combat;
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Economy;
@@ -26,6 +27,7 @@ namespace Retaguardia.Composition
                 new ProgressionModule(),
                 new IndustryModule(),
                 new LogisticsModule(),
+                new CombatModule(),
             };
         }
 

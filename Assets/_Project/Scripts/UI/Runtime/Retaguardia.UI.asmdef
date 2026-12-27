@@ -10,7 +10,8 @@
         "Retaguardia.Presentation",
         "Retaguardia.Bootstrap",
         "Retaguardia.Industry",
-        "Retaguardia.Logistics"
+        "Retaguardia.Logistics",
+        "Retaguardia.Combat"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

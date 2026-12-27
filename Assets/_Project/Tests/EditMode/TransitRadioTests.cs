@@ -140,7 +140,7 @@ namespace Retaguardia.Tests
             Assert.Greater(salinas.Cost.Count, 0);
             Assert.AreEqual(0.4, _catalog.Routes.Require("rt.riverside").RadioShadow, 1e-9);
             Assert.AreEqual(0, _catalog.Routes.Require("rt.n1").RadioShadow, 1e-9);
-            StringAssert.EndsWith("13 EMPLAZAMIENTOS DE RADIO", _catalog.Summary());
+            StringAssert.Contains("13 EMPLAZAMIENTOS DE RADIO", _catalog.Summary());
 
             StringAssert.Contains("ya tiene la estación", Rejects(e => Entry(e, "rad.din").Set("node", "node.depot_east")));
             StringAssert.Contains("exige material de instalación", Rejects(e => Entry(e, "rad.relay.dunas").Set("cost", new JsonArray())));

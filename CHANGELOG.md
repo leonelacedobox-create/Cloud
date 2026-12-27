@@ -1,5 +1,84 @@
 # Registro de cambios
 
+## 0.0.41: Sectores del Perímetro
+
+- **Módulo COMBATE en servicio** (`Retaguardia.Combat`, C# puro): entra en la composición tras
+  Logística y no la conoce.
+  - Lee el abastecimiento de cada sector por el contrato `ISectorSupply` (Economía), que publica el
+    servicio de puestos.
+  - Devuelve la postura de cada guarnición como intensidad de consumo del puesto
+    (`sector.upkeep.<sector>`).
+- **Estructura del perímetro** (`perimeter.json`, validado): seis sectores en anillo (PN, DF, HC,
+  CE, ZI, AD), cada uno con flanco izquierdo y derecho.
+  - 5550 m de frente, 20 accesos y 44 posiciones, 32 de ellas construidas al establecer el enlace.
+  - Accesos con tipo, ancho, cubierta para el enemigo, exposición y flanco.
+  - Posiciones con tipo, papel (fuego, obstáculo o vigilancia), integridad y valor táctico:
+    trincheras, sacos terreros, búnkeres, alambradas, barricadas, muros, torres y proyectores.
+  - Las posiciones por construir llevan su material y sus horas de trabajo.
+- **Valores de cada acceso**, recalculados cada minuto:
+  - Fuego protegido de sus posiciones de tiro y retención de sus obstáculos, ambos en proporción a
+    la integridad.
+  - Solidez: 60 % fuego y 40 % obstáculos. La del sector es la media de sus accesos ponderada por
+    exposición.
+  - Vigilancia de día según la cubierta y las torres; de noche cae salvo con proyectores.
+- **Contactos en los accesos** (flujo `cmb.perimeter`):
+  - Frecuencia según la amenaza del sector y la fase del día: noche ×1.8, alba y anochecer ×1.3.
+  - Detectado a distancia, el grupo apenas desgasta las posiciones; a corta distancia, seis veces
+    más. Los obstáculos absorben parte del daño.
+  - Un acceso sin posiciones en servicio es una infiltración: el grupo llega al interior y castiga
+    las posiciones de tiro de todo el sector.
+  - Por radio solo los contactos a corta distancia, las infiltraciones y las posiciones por debajo
+    de la mitad o inutilizadas (prioritarios).
+- **Flancos**: un sector por debajo del 20 % de solidez es débil (vuelve a cubrir al 24 %).
+  - Expone el flanco derecho de su vecino izquierdo y el izquierdo de su vecino derecho, con parte
+    prioritario.
+  - Los accesos de ese lado reciben más contactos.
+- **Obras de los zapadores** (una o dos secciones por sector):
+  - CONSTRUIR entrega el material de Base Central, que llega al sector tras el traslado; después,
+    las horas de trabajo de una sección.
+  - REPARAR solo cuesta mano de obra: 25 puntos de integridad por hora y sección, al 60 % de noche.
+  - Mantenimiento automático cada 30 min: repara las posiciones por debajo del 70 %, primero las
+    inutilizadas. Se puede suspender por sector.
+  - ANULAR una construcción devuelve el material si aún no ha llegado.
+  - La intemperie desgasta todas las posiciones, del 0.05 % diario del muro al 0.8 % de los sacos.
+- **Postura de la guarnición**:
+  - VIGILANCIA NORMAL.
+  - ALERTA REFORZADA: consumo del puesto ×1.25, desgaste ×0.75, vigilancia +8 puntos, obras al
+    85 %.
+  - MÁXIMA ALERTA: ×1.6, ×0.5, +16 puntos, obras al 50 %.
+- **Parte de situación del perímetro** a las 0600 y a las 1800: solidez de cada sector,
+  contactos, contactos a corta distancia e infectados de las últimas 12 h, acceso más débil,
+  posiciones construidas e inutilizadas, y obras.
+- **Autorización ENLACE CON LOS SECTORES** (con el centro de control de rutas): abre la pestaña
+  FRENTE (F5). Mejoras de defensa:
+  - HERRAMIENTA DE ZAPADORES DE PERÍMETRO: +25 % de ritmo de obra por nivel.
+  - VISORES NOCTURNOS Y PRISMÁTICOS: +12 % de vigilancia por nivel.
+  - SECCIÓN DE ZAPADORES DE SECTOR: una obra simultánea más por sector.
+- **Pestaña FRENTE**:
+  - Tarjetas de los seis sectores con solidez, integridad, postura y obras. Borde rojo si el
+    sector es débil, ámbar con un flanco expuesto.
+  - Detalle del sector seleccionado: flancos, amenaza con el intervalo previsto entre contactos,
+    autonomía del puesto, contactos, botones de postura y de mantenimiento.
+  - Accesos con fuego, obstáculo, vigilancia de día y de noche, y solidez.
+  - Posiciones con integridad, obra en curso, material y CONSTRUIR, REPARAR, PRIORIZAR o ANULAR.
+  - Parte de situación, contactos recientes y totales.
+- **Guardado**: posiciones, obras, postura, mantenimiento, debilidad, contactos y totales. La
+  postura se vuelve a publicar al cargar; todo entra en la huella.
+- **Contadores nuevos**: contactos, contactos a corta distancia, infectados abatidos, desgaste,
+  integridad repuesta, posiciones construidas e inutilizadas, y partes de situación.
+- **Verificado en flujo real** (tres campañas de cinco días con la misma semilla y amenaza ×2):
+  - Enlace en el minuto 1 con los seis sectores; 2.1 contactos por hora en el perímetro de día y
+    3.6 de noche.
+  - DESATENDIDA (sin órdenes, sin mantenimiento en el Aeródromo): 322 contactos, el 58 % a corta
+    distancia. AD llega al 0 % de solidez y al 12 % de integridad y expone los flancos de ZI y PN.
+    6 posiciones inutilizadas en la campaña.
+  - FORTIFICADA (material del Alto Mando para las 12 posiciones y 5 mejoras; MÁXIMA ALERTA
+    nocturna en el sector más débil): 44 de 44 posiciones y 318 contactos, el 44 % a corta
+    distancia. Solidez mínima del 27 %, integridad media del 83 % y ninguna posición inutilizada.
+  - Con la postura el consumo del puesto sube a ×1.6 y vuelve a ×1 al amanecer.
+  - Gemela guardada con obras en curso, idéntica hasta el final.
+  - Coste: 16 µs y 10 B por ciclo.
+
 ## 0.0.40: Cierre de Fase 3
 
 - **Cadena de suministro**: entra en servicio con el centro de convoyes y los puestos dotados y

@@ -34,7 +34,9 @@ namespace Retaguardia.Data.Catalog
         public const string Salvage = "salvage";
         public const string Radio = "radio";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio };
+        public const string Perimeter = "perimeter";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter };
     }
 
     /// <summary>
@@ -84,6 +86,7 @@ namespace Retaguardia.Data.Catalog
             var works = reader.ParseAll(CatalogDocuments.RoadWorks, true, o => ParseRoadWork(reader, o, routes));
             var salvage = reader.ParseAll(CatalogDocuments.Salvage, true, o => ParseSalvageKind(reader, o));
             var radio = reader.ParseAll(CatalogDocuments.Radio, true, o => ParseRadioSite(reader, o, nodes));
+            var perimeters = reader.ParseAll(CatalogDocuments.Perimeter, true, o => ParsePerimeter(reader, o, sectors));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -100,6 +103,7 @@ namespace Retaguardia.Data.Catalog
             RoadWorkValidator.Validate(reader, unlocks, routes, works);
             SalvageValidator.Validate(reader, salvage);
             RadioValidator.Validate(reader, unlocks, radio);
+            PerimeterValidator.Validate(reader, unlocks, sectors, perimeters);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -120,11 +124,13 @@ namespace Retaguardia.Data.Catalog
             works.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             salvage.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             radio.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            perimeters.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
             for (int i = 0; i < routes.Count; i++) routes[i].Index = i;
             for (int i = 0; i < works.Count; i++) works[i].Index = i;
             for (int i = 0; i < salvage.Count; i++) salvage[i].Index = i;
             for (int i = 0; i < radio.Count; i++) radio[i].Index = i;
+            for (int i = 0; i < perimeters.Count; i++) perimeters[i].Index = i;
 
             return new GameCatalog(
                 itemCatalog,
@@ -146,7 +152,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<DepotDefinition>(depots, "Depósito avanzado"),
                 new DefinitionTable<RoadWorkDefinition>(works, "Obra de vías"),
                 new DefinitionTable<SalvageKindDefinition>(salvage, "Clase de restos"),
-                new DefinitionTable<RadioSiteDefinition>(radio, "Emplazamiento de radio"));
+                new DefinitionTable<RadioSiteDefinition>(radio, "Emplazamiento de radio"),
+                new DefinitionTable<PerimeterDefinition>(perimeters, "Perímetro de sector"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -333,6 +340,78 @@ namespace Retaguardia.Data.Catalog
                 BuildHours = CatalogReader.Number(o, "buildHours", 0.5, 500),
                 RiskFactor = kind == RoadWorkKind.Fortify ? CatalogReader.Number(o, "riskFactor", 0.3, 0.95) : 1,
                 Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static PerimeterDefinition ParsePerimeter(CatalogReader r, JsonObject o, List<SectorDefinition> sectors)
+        {
+            Func<string, SectorDefinition> sector = key =>
+            {
+                string id = o.GetString(key);
+                SectorDefinition s = sectors.Find(x => x.Id == id);
+                if (s == null) throw new JsonException(o.Path + "." + key + ": sector desconocido '" + id + "'.");
+                return s;
+            };
+
+            JsonArray approachArray = o.GetArray("approaches", true);
+            var approaches = new List<ApproachDefinition>(approachArray.Count);
+            for (int i = 0; i < approachArray.Count; i++)
+            {
+                JsonObject a = approachArray[i].AsObject();
+                approaches.Add(new ApproachDefinition
+                {
+                    Id = CatalogReader.Id(a, "app."),
+                    Name = CatalogReader.Label(a, "name"),
+                    Kind = a.GetEnum<ApproachKind>("kind"),
+                    WidthM = CatalogReader.Number(a, "widthM", 1, 5000),
+                    Cover = CatalogReader.Number(a, "cover", 0, 0.95),
+                    Exposure = CatalogReader.Number(a, "exposure", 0.01, 1),
+                    Flank = CatalogReader.Integer(a, "flank", -1, 1, 0),
+                    Index = i,
+                });
+            }
+
+            JsonArray positionArray = o.GetArray("positions", true);
+            var positions = new List<FieldPositionDefinition>(positionArray.Count);
+            for (int i = 0; i < positionArray.Count; i++)
+            {
+                JsonObject p = positionArray[i].AsObject();
+                string approachId = p.GetString("approach");
+                ApproachDefinition approach = approaches.Find(a => a.Id == approachId);
+                if (approach == null) throw new JsonException(p.Path + ".approach: acceso desconocido '" + approachId + "' en este sector.");
+                bool built = p.GetBool("built", true);
+                positions.Add(new FieldPositionDefinition
+                {
+                    Id = CatalogReader.Id(p, "pos."),
+                    Name = CatalogReader.Label(p, "name"),
+                    Kind = p.GetEnum<FieldPositionKind>("kind"),
+                    Approach = approach,
+                    Integrity = CatalogReader.Number(p, "integrity", 50, 100000),
+                    Rating = CatalogReader.Number(p, "rating", 0.05, 0.95),
+                    Built = built,
+                    Cost = r.Bundle(p, "cost", true),
+                    BuildHours = CatalogReader.Number(p, "buildHours", 0, 500, 0),
+                    Unlock = p.GetString("unlock", string.Empty),
+                    Description = p.GetString("description", string.Empty),
+                    Index = i,
+                });
+            }
+
+            return new PerimeterDefinition
+            {
+                Id = CatalogReader.Id(o, "per."),
+                Sector = sector("sector"),
+                Role = o.GetEnum<SectorRole>("role"),
+                RoleText = CatalogReader.Label(o, "roleText"),
+                FrontageM = CatalogReader.Number(o, "frontageM", 50, 20000),
+                Left = sector("left"),
+                Right = sector("right"),
+                GarrisonSlots = CatalogReader.Integer(o, "garrisonSlots", 1, 20),
+                Engineers = CatalogReader.Integer(o, "engineers", 0, 6),
+                Approaches = approaches,
+                Positions = positions,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

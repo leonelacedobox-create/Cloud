@@ -47,7 +47,8 @@ namespace Retaguardia.Logistics
             game.Context.Services.Register(new DepotState(catalog, game.Context.Services.Get<EconomyState>()));
             game.RegisterSystem(new DepotSystem());
             ConvoyState convoys = game.Context.Services.Get<ConvoyState>();
-            game.Context.Services.Register(new OutpostState(catalog, convoys));
+            OutpostState outposts = game.Context.Services.Register(new OutpostState(catalog, convoys, game.Context.Modifiers));
+            game.Context.Services.Alias<ISectorSupply>(outposts);
             game.RegisterSystem(new OutpostSystem());
             game.Context.Services.Register(new RouteOrderState(catalog));
             game.RegisterSystem(new RouteOrderSystem());

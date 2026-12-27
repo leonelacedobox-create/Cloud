@@ -1,0 +1,26 @@
+using Retaguardia.Combat.Perimeter;
+using Retaguardia.Core;
+using Retaguardia.Data;
+
+namespace Retaguardia.Combat
+{
+    /// <summary>
+    /// Combate del frente: estructura del perímetro con sus seis sectores, accesos, posiciones de
+    /// fortificación, obras de los zapadores, postura de las guarniciones y contactos en los accesos
+    /// (0.0.41). No depende de Logística: lee el abastecimiento de los sectores por el contrato
+    /// <see cref="Economy.ISectorSupply"/> y publica la postura como intensidad de consumo.
+    /// </summary>
+    public sealed class CombatModule : IGameModule
+    {
+        public const string ModuleName = "COMBATE";
+
+        public string Name => ModuleName;
+
+        public void Install(GameManager game)
+        {
+            GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
+            game.Context.Services.Register(new PerimeterState(catalog, game.Context.Modifiers));
+            game.RegisterSystem(new PerimeterSystem());
+        }
+    }
+}

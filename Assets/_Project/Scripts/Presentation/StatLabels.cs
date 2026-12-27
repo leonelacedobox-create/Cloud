@@ -59,11 +59,15 @@ namespace Retaguardia.Presentation
                 case "combat.damage": return "EFICACIA DE FUEGO";
                 case "combat.ammo.use": return "CONSUMO DE MUNICIÓN";
                 case "combat.fort.repair": return "REPARACIÓN DE FORTIFICACIÓN";
+                case "combat.watch": return "VIGILANCIA DEL PERÍMETRO";
+                case "combat.engineers": return "SECCIONES DE ZAPADORES POR SECTOR";
                 case "personnel.morale": return "MORAL";
                 case "personnel.recovery": return "RECUPERACIÓN DE BAJAS";
                 case "eco.salvage.yield": return "RENDIMIENTO DE SALVAMENTO";
                 case "research.speed": return "VELOCIDAD DE ESTUDIO";
-                default: return LineStatName(stat) ?? stat.ToUpperInvariant();
+                default:
+                    if (stat.StartsWith("sector.upkeep.", System.StringComparison.Ordinal)) return "CONSUMO DEL PUESTO " + stat.Substring("sector.upkeep.".Length).ToUpperInvariant();
+                    return LineStatName(stat) ?? stat.ToUpperInvariant();
             }
         }
 

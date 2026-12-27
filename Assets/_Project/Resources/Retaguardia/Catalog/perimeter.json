@@ -1,0 +1,825 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "per.north_bridge",
+      "sector": "sec.north_bridge",
+      "role": "Bridge",
+      "roleText": "PASO DEL RÍO",
+      "frontageM": 420,
+      "left": "sec.airfield",
+      "right": "sec.rail_depot",
+      "garrisonSlots": 4,
+      "engineers": 1,
+      "approaches": [
+        {
+          "id": "app.pn.span",
+          "name": "TABLERO DEL PUENTE",
+          "kind": "Bridge",
+          "widthM": 24,
+          "cover": 0.05,
+          "exposure": 0.5,
+          "flank": 0
+        },
+        {
+          "id": "app.pn.west",
+          "name": "RIBERA OESTE",
+          "kind": "Riverbank",
+          "widthM": 160,
+          "cover": 0.45,
+          "exposure": 0.3,
+          "flank": -1
+        },
+        {
+          "id": "app.pn.east",
+          "name": "RIBERA ESTE",
+          "kind": "Riverbank",
+          "widthM": 140,
+          "cover": 0.35,
+          "exposure": 0.2,
+          "flank": 1
+        }
+      ],
+      "positions": [
+        {
+          "id": "pos.pn.bunker",
+          "name": "BÚNKER DEL ESTRIBO NORTE",
+          "kind": "Bunker",
+          "approach": "app.pn.span",
+          "integrity": 1500,
+          "rating": 0.7,
+          "built": true,
+          "description": "Hormigón y chapa sobre el estribo. Bate el tablero en toda su longitud."
+        },
+        {
+          "id": "pos.pn.barricade",
+          "name": "BARRICADA DEL TABLERO",
+          "kind": "Barricade",
+          "approach": "app.pn.span",
+          "integrity": 700,
+          "rating": 0.5,
+          "built": true,
+          "description": "Camiones volcados y vigas a mitad del tablero."
+        },
+        {
+          "id": "pos.pn.tower",
+          "name": "TORRE DEL PILÓN CENTRAL",
+          "kind": "Tower",
+          "approach": "app.pn.span",
+          "integrity": 250,
+          "rating": 0.25,
+          "built": true
+        },
+        {
+          "id": "pos.pn.light",
+          "name": "PROYECTOR DEL ESTRIBO",
+          "kind": "Searchlight",
+          "approach": "app.pn.span",
+          "integrity": 120,
+          "rating": 0.6,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.scrap",
+              "amount": 20
+            },
+            {
+              "item": "res.fuel",
+              "amount": 20
+            }
+          ],
+          "buildHours": 6,
+          "description": "Proyector con grupo electrógeno propio sobre el estribo."
+        },
+        {
+          "id": "pos.pn.trench_w",
+          "name": "TRINCHERA DE LA RIBERA OESTE",
+          "kind": "Trench",
+          "approach": "app.pn.west",
+          "integrity": 600,
+          "rating": 0.45,
+          "built": true
+        },
+        {
+          "id": "pos.pn.wire_w",
+          "name": "ALAMBRADA DE LA RIBERA OESTE",
+          "kind": "Wire",
+          "approach": "app.pn.west",
+          "integrity": 300,
+          "rating": 0.4,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 50
+            }
+          ],
+          "buildHours": 5
+        },
+        {
+          "id": "pos.pn.sandbags_e",
+          "name": "PARAPETO DEL EMBARCADERO",
+          "kind": "Sandbags",
+          "approach": "app.pn.east",
+          "integrity": 400,
+          "rating": 0.35,
+          "built": true
+        }
+      ],
+      "order": 10,
+      "description": "Un solo tablero de 24 m concentra la mitad de la presión. Las riberas, con juncal y cañaveral, ocultan el avance."
+    },
+    {
+      "id": "per.rail_depot",
+      "sector": "sec.rail_depot",
+      "role": "RailYard",
+      "roleText": "NUDO FERROVIARIO",
+      "frontageM": 650,
+      "left": "sec.north_bridge",
+      "right": "sec.central_hospital",
+      "garrisonSlots": 5,
+      "engineers": 1,
+      "approaches": [
+        {
+          "id": "app.df.cut",
+          "name": "TRINCHERA FERROVIARIA",
+          "kind": "Rail",
+          "widthM": 30,
+          "cover": 0.55,
+          "exposure": 0.4,
+          "flank": 0
+        },
+        {
+          "id": "app.df.yard",
+          "name": "PLAYA DE VÍAS",
+          "kind": "Open",
+          "widthM": 260,
+          "cover": 0.4,
+          "exposure": 0.35,
+          "flank": 1
+        },
+        {
+          "id": "app.df.road",
+          "name": "ACCESO DE LA CARRETERA DEL NORTE",
+          "kind": "Road",
+          "widthM": 12,
+          "cover": 0.2,
+          "exposure": 0.25,
+          "flank": -1
+        }
+      ],
+      "positions": [
+        {
+          "id": "pos.df.bunker",
+          "name": "NIDO DE LA CASETA DE SEÑALES",
+          "kind": "Bunker",
+          "approach": "app.df.cut",
+          "integrity": 1200,
+          "rating": 0.65,
+          "built": true
+        },
+        {
+          "id": "pos.df.wire",
+          "name": "ALAMBRADA DE LA TRINCHERA",
+          "kind": "Wire",
+          "approach": "app.df.cut",
+          "integrity": 300,
+          "rating": 0.4,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 50
+            }
+          ],
+          "buildHours": 5
+        },
+        {
+          "id": "pos.df.wagons",
+          "name": "BARRICADA DE VAGONES",
+          "kind": "Barricade",
+          "approach": "app.df.yard",
+          "integrity": 900,
+          "rating": 0.5,
+          "built": true,
+          "description": "Vagones tolva cargados de balasto, cruzados sobre las vías."
+        },
+        {
+          "id": "pos.df.sandbags",
+          "name": "PARAPETO DEL MUELLE DE CARGA",
+          "kind": "Sandbags",
+          "approach": "app.df.yard",
+          "integrity": 400,
+          "rating": 0.35,
+          "built": true
+        },
+        {
+          "id": "pos.df.tower",
+          "name": "PUESTO DE OBSERVACIÓN DEL DEPÓSITO DE AGUA",
+          "kind": "Tower",
+          "approach": "app.df.yard",
+          "integrity": 250,
+          "rating": 0.3,
+          "built": true
+        },
+        {
+          "id": "pos.df.light",
+          "name": "PROYECTORES DE LA PLAYA DE VÍAS",
+          "kind": "Searchlight",
+          "approach": "app.df.yard",
+          "integrity": 120,
+          "rating": 0.6,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.scrap",
+              "amount": 20
+            },
+            {
+              "item": "res.fuel",
+              "amount": 20
+            }
+          ],
+          "buildHours": 6
+        },
+        {
+          "id": "pos.df.trench",
+          "name": "TRINCHERA DEL TERRAPLÉN",
+          "kind": "Trench",
+          "approach": "app.df.road",
+          "integrity": 600,
+          "rating": 0.45,
+          "built": true
+        }
+      ],
+      "order": 20,
+      "description": "La trinchera de la vía llega encajonada hasta el depósito. La playa de vías, sembrada de vagones, ofrece cobertura a los dos bandos."
+    },
+    {
+      "id": "per.central_hospital",
+      "sector": "sec.central_hospital",
+      "role": "Hospital",
+      "roleText": "HOSPITAL Y CLASIFICACIÓN DE BAJAS",
+      "frontageM": 380,
+      "left": "sec.rail_depot",
+      "right": "sec.east_containment",
+      "garrisonSlots": 4,
+      "engineers": 1,
+      "approaches": [
+        {
+          "id": "app.hc.avenue",
+          "name": "AVENIDA DE URGENCIAS",
+          "kind": "Street",
+          "widthM": 28,
+          "cover": 0.3,
+          "exposure": 0.3,
+          "flank": 0
+        },
+        {
+          "id": "app.hc.blocks",
+          "name": "MANZANAS DEL ENSANCHE",
+          "kind": "Building",
+          "widthM": 200,
+          "cover": 0.7,
+          "exposure": 0.4,
+          "flank": -1
+        },
+        {
+          "id": "app.hc.sewer",
+          "name": "COLECTOR DEL SÓTANO",
+          "kind": "Sewer",
+          "widthM": 3,
+          "cover": 0.9,
+          "exposure": 0.15,
+          "flank": 0
+        },
+        {
+          "id": "app.hc.park",
+          "name": "PARQUE DEL PABELLÓN ESTE",
+          "kind": "Open",
+          "widthM": 120,
+          "cover": 0.35,
+          "exposure": 0.15,
+          "flank": 1
+        }
+      ],
+      "positions": [
+        {
+          "id": "pos.hc.sandbags",
+          "name": "PARAPETO DE URGENCIAS",
+          "kind": "Sandbags",
+          "approach": "app.hc.avenue",
+          "integrity": 400,
+          "rating": 0.35,
+          "built": true
+        },
+        {
+          "id": "pos.hc.barricade",
+          "name": "BARRICADA DE AMBULANCIAS",
+          "kind": "Barricade",
+          "approach": "app.hc.avenue",
+          "integrity": 600,
+          "rating": 0.5,
+          "built": true
+        },
+        {
+          "id": "pos.hc.tower",
+          "name": "OBSERVATORIO DE LA AZOTEA",
+          "kind": "Tower",
+          "approach": "app.hc.avenue",
+          "integrity": 250,
+          "rating": 0.35,
+          "built": true
+        },
+        {
+          "id": "pos.hc.nest",
+          "name": "NIDO DEL PABELLÓN A",
+          "kind": "Bunker",
+          "approach": "app.hc.blocks",
+          "integrity": 1100,
+          "rating": 0.6,
+          "built": true,
+          "description": "Planta tercera tapiada con sacos y chapa; tiro sobre las manzanas."
+        },
+        {
+          "id": "pos.hc.wall",
+          "name": "MURO DE CIERRE DEL ENSANCHE",
+          "kind": "Wall",
+          "approach": "app.hc.blocks",
+          "integrity": 1600,
+          "rating": 0.7,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 300
+            },
+            {
+              "item": "cmp.pallet",
+              "amount": 8
+            }
+          ],
+          "buildHours": 40
+        },
+        {
+          "id": "pos.hc.grate",
+          "name": "REJA DEL COLECTOR",
+          "kind": "Barricade",
+          "approach": "app.hc.sewer",
+          "integrity": 500,
+          "rating": 0.55,
+          "built": true
+        },
+        {
+          "id": "pos.hc.trench",
+          "name": "TRINCHERA DEL PARQUE",
+          "kind": "Trench",
+          "approach": "app.hc.park",
+          "integrity": 600,
+          "rating": 0.45,
+          "built": false,
+          "cost": [
+            {
+              "item": "cmp.pallet",
+              "amount": 4
+            },
+            {
+              "item": "res.scrap",
+              "amount": 20
+            }
+          ],
+          "buildHours": 10
+        },
+        {
+          "id": "pos.hc.light",
+          "name": "PROYECTORES DEL PATIO",
+          "kind": "Searchlight",
+          "approach": "app.hc.park",
+          "integrity": 120,
+          "rating": 0.6,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.scrap",
+              "amount": 20
+            },
+            {
+              "item": "res.fuel",
+              "amount": 20
+            }
+          ],
+          "buildHours": 6
+        }
+      ],
+      "order": 30,
+      "description": "Las manzanas pegadas al recinto permiten llegar a cubierto hasta los muros. El parque del pabellón este está sin fortificar."
+    },
+    {
+      "id": "per.industrial_zone",
+      "sector": "sec.industrial_zone",
+      "role": "Industry",
+      "roleText": "NAVES Y TALLERES",
+      "frontageM": 900,
+      "left": "sec.east_containment",
+      "right": "sec.airfield",
+      "garrisonSlots": 6,
+      "engineers": 2,
+      "approaches": [
+        {
+          "id": "app.zi.gate",
+          "name": "PUERTA PRINCIPAL",
+          "kind": "Road",
+          "widthM": 18,
+          "cover": 0.25,
+          "exposure": 0.3,
+          "flank": 0
+        },
+        {
+          "id": "app.zi.sheds",
+          "name": "NAVES DEL POLÍGONO SUR",
+          "kind": "Building",
+          "widthM": 340,
+          "cover": 0.65,
+          "exposure": 0.4,
+          "flank": 1
+        },
+        {
+          "id": "app.zi.canal",
+          "name": "CANAL DE DESAGÜE",
+          "kind": "Riverbank",
+          "widthM": 90,
+          "cover": 0.4,
+          "exposure": 0.3,
+          "flank": -1
+        }
+      ],
+      "positions": [
+        {
+          "id": "pos.zi.bunker",
+          "name": "BÚNKER DE LA PUERTA PRINCIPAL",
+          "kind": "Bunker",
+          "approach": "app.zi.gate",
+          "integrity": 1500,
+          "rating": 0.7,
+          "built": true
+        },
+        {
+          "id": "pos.zi.containers",
+          "name": "BARRICADA DE CONTENEDORES",
+          "kind": "Barricade",
+          "approach": "app.zi.gate",
+          "integrity": 900,
+          "rating": 0.55,
+          "built": true
+        },
+        {
+          "id": "pos.zi.trench",
+          "name": "TRINCHERA DE LAS NAVES",
+          "kind": "Trench",
+          "approach": "app.zi.sheds",
+          "integrity": 600,
+          "rating": 0.45,
+          "built": true
+        },
+        {
+          "id": "pos.zi.wire",
+          "name": "ALAMBRADA DEL POLÍGONO",
+          "kind": "Wire",
+          "approach": "app.zi.sheds",
+          "integrity": 300,
+          "rating": 0.4,
+          "built": true
+        },
+        {
+          "id": "pos.zi.crane",
+          "name": "PUESTO DE OBSERVACIÓN DE LA GRÚA",
+          "kind": "Tower",
+          "approach": "app.zi.sheds",
+          "integrity": 250,
+          "rating": 0.35,
+          "built": false,
+          "cost": [
+            {
+              "item": "cmp.pallet",
+              "amount": 6
+            },
+            {
+              "item": "res.scrap",
+              "amount": 30
+            }
+          ],
+          "buildHours": 8
+        },
+        {
+          "id": "pos.zi.sandbags",
+          "name": "PARAPETO DEL PUENTE DEL CANAL",
+          "kind": "Sandbags",
+          "approach": "app.zi.canal",
+          "integrity": 400,
+          "rating": 0.35,
+          "built": true
+        },
+        {
+          "id": "pos.zi.wall",
+          "name": "MURO DEL CANAL",
+          "kind": "Wall",
+          "approach": "app.zi.canal",
+          "integrity": 1800,
+          "rating": 0.75,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 300
+            },
+            {
+              "item": "cmp.pallet",
+              "amount": 8
+            }
+          ],
+          "buildHours": 40
+        }
+      ],
+      "order": 40,
+      "description": "Novecientos metros de frente entre naves. Dos secciones de zapadores destacadas por la extensión del polígono."
+    },
+    {
+      "id": "per.airfield",
+      "sector": "sec.airfield",
+      "role": "Airfield",
+      "roleText": "PISTA Y ZONA DE TOMA",
+      "frontageM": 1400,
+      "left": "sec.industrial_zone",
+      "right": "sec.north_bridge",
+      "garrisonSlots": 5,
+      "engineers": 1,
+      "approaches": [
+        {
+          "id": "app.ad.runway",
+          "name": "CABECERA SUR DE LA PISTA",
+          "kind": "Runway",
+          "widthM": 45,
+          "cover": 0.05,
+          "exposure": 0.35,
+          "flank": 0
+        },
+        {
+          "id": "app.ad.fence",
+          "name": "VALLA PERIMETRAL OESTE",
+          "kind": "Fence",
+          "widthM": 600,
+          "cover": 0.3,
+          "exposure": 0.4,
+          "flank": -1
+        },
+        {
+          "id": "app.ad.hangars",
+          "name": "HANGARES DEL ESTE",
+          "kind": "Building",
+          "widthM": 220,
+          "cover": 0.55,
+          "exposure": 0.25,
+          "flank": 1
+        }
+      ],
+      "positions": [
+        {
+          "id": "pos.ad.nest",
+          "name": "NIDO DE LA TORRE DE CONTROL",
+          "kind": "Bunker",
+          "approach": "app.ad.runway",
+          "integrity": 1200,
+          "rating": 0.6,
+          "built": true
+        },
+        {
+          "id": "pos.ad.trench",
+          "name": "TRINCHERA DE LA CABECERA",
+          "kind": "Trench",
+          "approach": "app.ad.runway",
+          "integrity": 600,
+          "rating": 0.45,
+          "built": true
+        },
+        {
+          "id": "pos.ad.tower",
+          "name": "TORRE DE CONTROL",
+          "kind": "Tower",
+          "approach": "app.ad.runway",
+          "integrity": 400,
+          "rating": 0.4,
+          "built": true
+        },
+        {
+          "id": "pos.ad.lights",
+          "name": "BALIZAS Y PROYECTORES DE PISTA",
+          "kind": "Searchlight",
+          "approach": "app.ad.runway",
+          "integrity": 120,
+          "rating": 0.7,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.parts",
+              "amount": 6
+            },
+            {
+              "item": "res.scrap",
+              "amount": 20
+            },
+            {
+              "item": "res.fuel",
+              "amount": 20
+            }
+          ],
+          "buildHours": 6
+        },
+        {
+          "id": "pos.ad.fence",
+          "name": "ALAMBRADA DE LA VALLA OESTE",
+          "kind": "Wire",
+          "approach": "app.ad.fence",
+          "integrity": 450,
+          "rating": 0.4,
+          "built": true
+        },
+        {
+          "id": "pos.ad.sandbags",
+          "name": "PARAPETO DE LOS HANGARES",
+          "kind": "Sandbags",
+          "approach": "app.ad.hangars",
+          "integrity": 400,
+          "rating": 0.35,
+          "built": true
+        },
+        {
+          "id": "pos.ad.barricade",
+          "name": "BARRICADA DE LOS HANGARES",
+          "kind": "Barricade",
+          "approach": "app.ad.hangars",
+          "integrity": 700,
+          "rating": 0.5,
+          "built": false,
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            }
+          ],
+          "buildHours": 8
+        }
+      ],
+      "order": 50,
+      "description": "La pista no ofrece cobertura a nadie: se bate desde la torre. La valla oeste, de seiscientos metros, solo tiene alambrada."
+    },
+    {
+      "id": "per.east_containment",
+      "sector": "sec.east_containment",
+      "role": "Containment",
+      "roleText": "LÍNEA DE CONTENCIÓN",
+      "frontageM": 1800,
+      "left": "sec.central_hospital",
+      "right": "sec.industrial_zone",
+      "garrisonSlots": 6,
+      "engineers": 2,
+      "approaches": [
+        {
+          "id": "app.ce.wall",
+          "name": "LIENZO DEL MURO DE CONTENCIÓN",
+          "kind": "Fence",
+          "widthM": 1200,
+          "cover": 0.15,
+          "exposure": 0.5,
+          "flank": 0
+        },
+        {
+          "id": "app.ce.gate",
+          "name": "PUERTA DE LA ESCLUSA",
+          "kind": "Road",
+          "widthM": 14,
+          "cover": 0.1,
+          "exposure": 0.2,
+          "flank": 0
+        },
+        {
+          "id": "app.ce.north",
+          "name": "TRAMO NORTE DESCUBIERTO",
+          "kind": "Open",
+          "widthM": 400,
+          "cover": 0.35,
+          "exposure": 0.15,
+          "flank": -1
+        },
+        {
+          "id": "app.ce.south",
+          "name": "ESCOMBRERA SUR",
+          "kind": "Open",
+          "widthM": 200,
+          "cover": 0.6,
+          "exposure": 0.15,
+          "flank": 1
+        }
+      ],
+      "positions": [
+        {
+          "id": "pos.ce.wall",
+          "name": "MURO DE CONTENCIÓN",
+          "kind": "Wall",
+          "approach": "app.ce.wall",
+          "integrity": 2400,
+          "rating": 0.8,
+          "built": true,
+          "description": "Bloques de hormigón de cuatro metros con camino de ronda."
+        },
+        {
+          "id": "pos.ce.rampart",
+          "name": "TRINCHERA DEL CAMINO DE RONDA",
+          "kind": "Trench",
+          "approach": "app.ce.wall",
+          "integrity": 800,
+          "rating": 0.5,
+          "built": true
+        },
+        {
+          "id": "pos.ce.towers",
+          "name": "TORRES DEL MURO",
+          "kind": "Tower",
+          "approach": "app.ce.wall",
+          "integrity": 500,
+          "rating": 0.35,
+          "built": true
+        },
+        {
+          "id": "pos.ce.lights",
+          "name": "PROYECTORES DEL MURO",
+          "kind": "Searchlight",
+          "approach": "app.ce.wall",
+          "integrity": 200,
+          "rating": 0.65,
+          "built": true
+        },
+        {
+          "id": "pos.ce.bunker",
+          "name": "BÚNKER DE LA ESCLUSA",
+          "kind": "Bunker",
+          "approach": "app.ce.gate",
+          "integrity": 1800,
+          "rating": 0.75,
+          "built": true
+        },
+        {
+          "id": "pos.ce.wire",
+          "name": "ALAMBRADA DEL TRAMO NORTE",
+          "kind": "Wire",
+          "approach": "app.ce.north",
+          "integrity": 300,
+          "rating": 0.4,
+          "built": true
+        },
+        {
+          "id": "pos.ce.trench_n",
+          "name": "TRINCHERA DEL TRAMO NORTE",
+          "kind": "Trench",
+          "approach": "app.ce.north",
+          "integrity": 600,
+          "rating": 0.45,
+          "built": false,
+          "cost": [
+            {
+              "item": "cmp.pallet",
+              "amount": 4
+            },
+            {
+              "item": "res.scrap",
+              "amount": 20
+            }
+          ],
+          "buildHours": 10
+        },
+        {
+          "id": "pos.ce.sandbags",
+          "name": "PARAPETO DE LA ESCOMBRERA",
+          "kind": "Sandbags",
+          "approach": "app.ce.south",
+          "integrity": 400,
+          "rating": 0.35,
+          "built": true
+        }
+      ],
+      "order": 60,
+      "description": "El muro cubre la mitad del frente. Por el norte la línea queda abierta en cuatrocientos metros solo con alambrada."
+    }
+  ]
+}

@@ -36,7 +36,8 @@ namespace Retaguardia.Data
             DefinitionTable<DepotDefinition> depots = null,
             DefinitionTable<RoadWorkDefinition> roadWorks = null,
             DefinitionTable<SalvageKindDefinition> salvageKinds = null,
-            DefinitionTable<RadioSiteDefinition> radioSites = null)
+            DefinitionTable<RadioSiteDefinition> radioSites = null,
+            DefinitionTable<PerimeterDefinition> perimeters = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -58,6 +59,13 @@ namespace Retaguardia.Data
             SalvageKinds = salvageKinds ?? DefinitionTable<SalvageKindDefinition>.Empty("Clase de restos");
             foreach (SalvageKindDefinition kind in SalvageKinds) _salvageBySource[(int)kind.Source] = kind;
             RadioSites = radioSites ?? DefinitionTable<RadioSiteDefinition>.Empty("Emplazamiento de radio");
+            Perimeters = perimeters ?? DefinitionTable<PerimeterDefinition>.Empty("Perímetro de sector");
+            _perimeterBySector = new PerimeterDefinition[Sectors.Count];
+            foreach (PerimeterDefinition p in Perimeters)
+            {
+                int index = Sectors.IndexOf(p.Sector.Id);
+                if (index >= 0) _perimeterBySector[index] = p;
+            }
             Origin = origin ?? "CÓDIGO";
             foreach (CaliberDefinition caliber in Calibers)
             {
@@ -130,6 +138,30 @@ namespace Retaguardia.Data
 
         /// <summary>Estaciones fijas y repetidores de la red de radio de tránsito (0.0.39).</summary>
         public DefinitionTable<RadioSiteDefinition> RadioSites { get; }
+
+        /// <summary>Estructura del perímetro de cada sector: accesos, posiciones y flancos (perimeter.json, 0.0.41).</summary>
+        public DefinitionTable<PerimeterDefinition> Perimeters { get; }
+
+        private readonly PerimeterDefinition[] _perimeterBySector;
+
+        /// <summary>Perímetro del sector (null si no tiene).</summary>
+        public PerimeterDefinition PerimeterOf(SectorDefinition sector)
+        {
+            if (sector == null) return null;
+            int index = Sectors.IndexOf(sector.Id);
+            return index >= 0 && index < _perimeterBySector.Length ? _perimeterBySector[index] : null;
+        }
+
+        /// <summary>Posiciones de fortificación de todo el perímetro.</summary>
+        public int FieldPositions
+        {
+            get
+            {
+                int n = 0;
+                foreach (PerimeterDefinition p in Perimeters) n += p.Positions.Count;
+                return n;
+            }
+        }
 
         private readonly SalvageKindDefinition[] _salvageBySource = new SalvageKindDefinition[SalvageSources.Count];
 
@@ -248,7 +280,8 @@ namespace Retaguardia.Data
                 .Append(Depots.Count).Append(" DEPÓSITOS AVANZADOS, ")
                 .Append(RoadWorks.Count).Append(" OBRAS DE VÍAS, ")
                 .Append(SalvageKinds.Count).Append(" CLASES DE RESTOS EN RUTA, ")
-                .Append(RadioSites.Count).Append(" EMPLAZAMIENTOS DE RADIO");
+                .Append(RadioSites.Count).Append(" EMPLAZAMIENTOS DE RADIO, ")
+                .Append(FieldPositions).Append(" POSICIONES DEL PERÍMETRO");
             return sb.ToString();
         }
     }

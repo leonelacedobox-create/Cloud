@@ -121,9 +121,17 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Consumo de gasóleo del parque móvil por kilómetro (0.0.22).</summary>
         public const string FleetFuel = "fleet.fuel";
+        /// <summary>Presión hostil sobre el perímetro (multiplicador; 0.0.41).</summary>
         public const string CombatThreat = "combat.threat";
+
+        /// <summary>Vigilancia de los accesos del perímetro (multiplicador; 0.0.41).</summary>
+        public const string CombatWatch = "combat.watch";
+
+        /// <summary>Secciones de zapadores adicionales en cada sector del perímetro (base 0; 0.0.41).</summary>
+        public const string CombatEngineers = "combat.engineers";
         public const string CombatDamage = "combat.damage";
         public const string CombatAmmoUse = "combat.ammo.use";
+        /// <summary>Ritmo de reparación y construcción de las posiciones del perímetro (multiplicador; 0.0.41).</summary>
         public const string FortificationRepair = "combat.fort.repair";
         public const string Morale = "personnel.morale";
         public const string CasualtyRecovery = "personnel.recovery";
@@ -135,6 +143,9 @@ namespace Retaguardia.Data.Definitions
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",
             "research.", "doctrine.", "eco.", "prestige.",
         };
+
+        /// <summary>Intensidad de consumo de un sector (multiplicador sobre su sostenimiento; 0.0.41).</summary>
+        public static string SectorUpkeep(string sectorId) => "sector.upkeep." + sectorId;
 
         public static string StorageCapacity(StorageClass storageClass)
         {

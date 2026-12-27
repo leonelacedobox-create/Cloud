@@ -8,7 +8,8 @@
         "Retaguardia.Progression",
         "Retaguardia.SaveSystem",
         "Retaguardia.Industry",
-        "Retaguardia.Logistics"
+        "Retaguardia.Logistics",
+        "Retaguardia.Combat"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

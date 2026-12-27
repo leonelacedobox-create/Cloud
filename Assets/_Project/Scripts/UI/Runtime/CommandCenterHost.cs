@@ -41,6 +41,7 @@ namespace Retaguardia.UI
         private IndustryPageView _industryPage;
         private LogisticsPageView _logisticsPage;
         private MapPageView _mapPage;
+        private FrontPageView _frontPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -330,6 +331,17 @@ namespace Retaguardia.UI
                     Salvage = () => { LogisticsMapModel.Recover(Game, _model.Map); _nextSlow = 0f; },
                     Changed = () => _nextSlow = 0f,
                 });
+            _frontPage = new FrontPageView(
+                _model.Front,
+                _hints,
+                new FrontActions
+                {
+                    Select = row => { _model.Front.Select(row.Id); _nextSlow = 0f; },
+                    SetPosture = (row, posture) => { PerimeterModel.SetPosture(Game, row, posture); _nextSlow = 0f; },
+                    ToggleAuto = row => { PerimeterModel.ToggleAuto(Game, row); _nextSlow = 0f; },
+                    Order = row => { PerimeterModel.Order(Game, row); _nextSlow = 0f; },
+                    Cancel = row => { PerimeterModel.Cancel(Game, row); _nextSlow = 0f; },
+                });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -433,6 +445,9 @@ namespace Retaguardia.UI
                 case CommandTab.Map:
                     _pageHost.Add(_mapPage.Root);
                     break;
+                case CommandTab.Front:
+                    _pageHost.Add(_frontPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -458,6 +473,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Map:
                     _mapPage.Refresh();
+                    break;
+                case CommandTab.Front:
+                    _frontPage.Refresh();
                     break;
             }
         }

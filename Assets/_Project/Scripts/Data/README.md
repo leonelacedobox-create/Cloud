@@ -100,6 +100,23 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.41 `perimeter.json` (`PerimeterDefinition`, prefijo `per.`, uno por sector) define la
+  estructura del perímetro: papel del sector (`SectorRole`), frente en metros, sectores de flanco
+  izquierdo y derecho mirando hacia fuera (`left`, `right`), secciones de zapadores, plazas de
+  guarnición (para 0.0.42), accesos (`ApproachDefinition`, prefijo `app.`: `ApproachKind`, ancho,
+  cubierta para el enemigo, exposición y flanco −1/0/1) y posiciones de fortificación
+  (`FieldPositionDefinition`, prefijo `pos.`: `FieldPositionKind` trinchera, sacos, búnker,
+  alambrada, barricada, muro, torre o proyector, con su papel de fuego, obstáculo o vigilancia;
+  acceso, integridad, valor táctico y, si empieza sin construir, material y horas). Seis
+  perímetros, 20 accesos y 44 posiciones (32 construidas). `PerimeterValidator` exige un
+  perímetro por sector, flancos distintos y un anillo consistente, al menos dos accesos con
+  exposición que sume 1, alguna posición por acceso, una posición de tiro construida por sector,
+  material y horas solo en las posiciones por construir y autorizaciones conocidas.
+  `GameCatalog.PerimeterOf(sector)` y `FieldPositions`. Nuevas estadísticas `combat.watch`
+  (VIGILANCIA DEL PERÍMETRO), `combat.engineers` (SECCIONES DE ZAPADORES POR SECTOR) y
+  `sector.upkeep.<sector>` (intensidad de consumo del puesto). Autorización `unl.tab.front`
+  (ENLACE CON LOS SECTORES: `unl.routes`) y mejoras de defensa `upg.front.tools`,
+  `upg.front.optics` y `upg.front.engineers`.
 - Desde 0.0.40 `unlocks.json` añade JEFATURA DE LOGÍSTICA (`unl.logstaff`: `unl.orders` y
   `log.convoys.completed` ≥ 25) y el consumo de combustible de los sectores (`sectors.json`) baja a
   la décima parte: PN 30, DF 36, HC 30, ZI 42, AD 60 y CE 48 L/día. Hasta GASÓLEO PROPIO

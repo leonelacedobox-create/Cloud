@@ -993,6 +993,91 @@
       "unlock": "unl.transit",
       "order": 224,
       "description": "Una sección más para instalar y reparar repetidores de campaña. Dos trabajos a la vez."
+    },
+    {
+      "id": "upg.front.tools",
+      "name": "HERRAMIENTA DE ZAPADORES DE PERÍMETRO",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 140
+        },
+        {
+          "item": "res.parts",
+          "amount": 16
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "combat.fort.repair",
+          "kind": "Percent",
+          "value": 0.25
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 300,
+      "description": "Martillos neumáticos, motosierras y un grupo electrógeno por sector. +25% de ritmo en reparación y construcción de posiciones por nivel."
+    },
+    {
+      "id": "upg.front.optics",
+      "name": "VISORES NOCTURNOS Y PRISMÁTICOS",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 90
+        },
+        {
+          "item": "res.parts",
+          "amount": 24
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "combat.watch",
+          "kind": "Percent",
+          "value": 0.12
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 302,
+      "description": "Visores de intensificación de luz recuperados y prismáticos de campaña para los puestos de vigilancia. +12% de vigilancia en todos los accesos por nivel."
+    },
+    {
+      "id": "upg.front.engineers",
+      "name": "SECCIÓN DE ZAPADORES DE SECTOR",
+      "category": "Defense",
+      "maxLevel": 1,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 400
+        },
+        {
+          "item": "res.parts",
+          "amount": 40
+        },
+        {
+          "item": "res.fuel",
+          "amount": 60
+        }
+      ],
+      "costGrowth": 1,
+      "effects": [
+        {
+          "stat": "combat.engineers",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 304,
+      "description": "Una sección más de zapadores destacada en cada sector del perímetro, con su camión de herramientas. +1 obra simultánea por sector."
     }
   ]
 }

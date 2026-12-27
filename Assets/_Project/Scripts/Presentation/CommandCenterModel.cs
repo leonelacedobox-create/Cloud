@@ -87,6 +87,9 @@ namespace Retaguardia.Presentation
         /// <summary>Plano de operaciones de la pestaña MAPA (0.0.36).</summary>
         public LogisticsMapModel Map { get; } = new LogisticsMapModel();
 
+        /// <summary>Estructura del perímetro de la pestaña FRENTE (0.0.41).</summary>
+        public PerimeterModel Front { get; } = new PerimeterModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -152,6 +155,9 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Map:
                     Map.Refresh(game);
+                    break;
+                case CommandTab.Front:
+                    Front.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);

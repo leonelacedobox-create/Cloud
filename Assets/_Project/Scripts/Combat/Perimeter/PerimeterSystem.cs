@@ -1,0 +1,502 @@
+using System;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core.Determinism;
+using Retaguardia.Core.Logging;
+using Retaguardia.Core.Systems;
+using Retaguardia.Core.Timing;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Economy;
+
+namespace Retaguardia.Combat.Perimeter
+{
+    /// <summary>
+    /// Mando del perímetro (0.0.41, fase Frontline, orden 10). Con el enlace establecido, cada minuto
+    /// de campaña: desgaste de las posiciones por la intemperie; trabajo de los zapadores de cada
+    /// sector (traslado del material, construcción y reparación); mantenimiento automático cada 30
+    /// min; contactos con grupos hostiles en los accesos (más de noche, en sectores de más amenaza y
+    /// con un flanco expuesto), detectados a distancia o a corta distancia según la vigilancia del
+    /// acceso; parte de situación del perímetro a las 06:00 y a las 18:00. Sin asignaciones en el
+    /// ciclo salvo los partes.
+    /// </summary>
+    public sealed class PerimeterSystem : SimulationSystemBase
+    {
+        public const string SystemId = "cmb.perimeter";
+
+        private PerimeterState _state;
+        private EconomyState _economy;
+
+        public override string Id => SystemId;
+
+        public override string DisplayName => "MANDO DEL PERÍMETRO";
+
+        public override SimulationPhase Phase => SimulationPhase.Frontline;
+
+        public override int Order => 10;
+
+        protected override string Callsign => PerimeterState.Callsign;
+
+        protected override void OnInitialize()
+        {
+            _state = Context.Services.Get<PerimeterState>();
+            Context.Services.TryGet(out _economy);
+        }
+
+        public static bool IsUnlocked(SimulationContext context)
+        {
+            IUnlockQuery unlocks;
+            return context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(PerimeterState.Unlock);
+        }
+
+        public override void Tick(in TickContext tick)
+        {
+            if (_state.Sectors.Count == 0) return;
+            if (tick.Tick % Context.Clock.TicksPerSecond != 0) return;
+            if (!_state.Active)
+            {
+                if (!IsUnlocked(Context)) return;
+                Activate();
+            }
+
+            _state.Minute++;
+            DayPhase phase = tick.DayPhase;
+            Weather();
+            Works(phase);
+            if (_state.Minute % 30 == 0) Maintain();
+            _state.Evaluate();
+            Weakness();
+            Contacts(phase);
+            CampaignTime t = tick.CampaignTime;
+            if (t.Minute == 0 && t.Second == 0 && (t.Hour == PerimeterState.SitrepMorning || t.Hour == PerimeterState.SitrepEvening)) Sitrep(t);
+        }
+
+        // ---------------------------------------------------------------- Enlace
+
+        private void Activate()
+        {
+            _state.Active = true;
+            _state.Minute = 0;
+            _state.Evaluate();
+            _state.Touch();
+            int approaches = 0;
+            for (int i = 0; i < _state.Sectors.Count; i++) approaches += _state.Sectors[i].Approaches.Count;
+            FrontSector weakest = _state.Weakest;
+            Report(LogChannel.Combat, Precedence.Routine, "ENLACE ESTABLECIDO CON LAS GUARNICIONES DEL PERÍMETRO: " + _state.Sectors.Count + " SECTORES, "
+                + Number(_state.FrontageM) + " M DE FRENTE, " + approaches + " ACCESOS, " + _state.BuiltCount + " DE " + _state.PositionCount + " POSICIONES CONSTRUIDAS. SECTOR MÁS DÉBIL: "
+                + weakest.Callsign + " (SOLIDEZ " + PerimeterState.Percent(weakest.Solidity) + ", " + weakest.Weakest.Name + " " + PerimeterState.Percent(weakest.Weakest.Strength)
+                + "). LOS ZAPADORES DE CADA SECTOR REPARAN LAS POSICIONES POR DEBAJO DEL " + PerimeterState.Percent(PerimeterState.AutoRepairBelow));
+        }
+
+        // ---------------------------------------------------------------- Desgaste
+
+        /// <summary>Pérdida diaria de integridad por intemperie y uso, por clase de posición.</summary>
+        public static double DecayPerDay(FieldPositionKind kind)
+        {
+            switch (kind)
+            {
+                case FieldPositionKind.Trench: return 0.006;
+                case FieldPositionKind.Sandbags: return 0.008;
+                case FieldPositionKind.Bunker: return 0.001;
+                case FieldPositionKind.Wire: return 0.005;
+                case FieldPositionKind.Barricade: return 0.003;
+                case FieldPositionKind.Wall: return 0.0005;
+                case FieldPositionKind.Tower: return 0.003;
+                default: return 0.004;
+            }
+        }
+
+        private void Weather()
+        {
+            for (int i = 0; i < _state.Sectors.Count; i++)
+            {
+                FrontSector s = _state.Sectors[i];
+                for (int k = 0; k < s.Positions.Count; k++)
+                {
+                    FieldPosition p = s.Positions[k];
+                    if (!p.Built || p.Integrity <= 0) continue;
+                    Damage(p, p.MaxIntegrity * DecayPerDay(p.Definition.Kind) / 1440.0);
+                }
+            }
+        }
+
+        /// <summary>Quita integridad a una posición y avisa al cruzar la mitad o al quedar inutilizada.</summary>
+        private double Damage(FieldPosition p, double amount)
+        {
+            if (!p.Built || amount <= 0 || p.Integrity <= 0) return 0;
+            double before = p.Condition;
+            double lost = Math.Min(p.Integrity, amount);
+            p.Integrity -= lost;
+            if (p.Integrity < 1e-9) p.Integrity = 0;
+            p.TotalWear += lost;
+            _state.TotalWear += lost;
+            Context.Counters.Add(CombatCounters.Wear, lost);
+            if (p.Integrity <= 0 && before > 0)
+            {
+                _state.TotalDisabled++;
+                Context.Counters.Increment(CombatCounters.PositionsDisabled);
+                p.Warned = true;
+                Report(LogChannel.Combat, Precedence.Priority, p.Sector.Callsign + ": POSICIÓN INUTILIZADA: " + p.Name + ". " + p.Approach.Name + " PIERDE "
+                    + RoleText(p.Role) + (p.Sector.AutoRepair ? ". LOS ZAPADORES LA REPARAN EN CUANTO QUEDEN LIBRES" : ". MANTENIMIENTO AUTOMÁTICO SUSPENDIDO: ORDENE SU REPARACIÓN"));
+            }
+            else if (!p.Warned && p.Condition < 0.5)
+            {
+                p.Warned = true;
+                Report(LogChannel.Combat, Precedence.Priority, p.Sector.Callsign + ": " + p.Name + ", POR DEBAJO DE LA MITAD DE SU INTEGRIDAD (" + PerimeterState.Percent(p.Condition) + ")");
+            }
+
+            return lost;
+        }
+
+        private static string RoleText(FieldPositionRole role)
+        {
+            switch (role)
+            {
+                case FieldPositionRole.Obstacle: return "SU OBSTÁCULO";
+                case FieldPositionRole.Watch: return "SU VIGILANCIA";
+                default: return "UNA POSICIÓN DE TIRO";
+            }
+        }
+
+        // ---------------------------------------------------------------- Obras
+
+        private void Works(DayPhase phase)
+        {
+            double baseSpeed = Math.Max(0.1, Context.Modifiers.Factor(StatKeys.FortificationRepair)) * (phase == DayPhase.Night ? 0.6 : 1);
+            int extra = _state.ExtraCrews;
+            for (int i = 0; i < _state.Sectors.Count; i++)
+            {
+                FrontSector s = _state.Sectors[i];
+                int crews = s.Definition.Engineers + extra;
+                double speed = baseSpeed * PerimeterState.WorksFactor(s.Posture);
+                for (int k = 0; k < s.JobList.Count; k++)
+                {
+                    FortificationJob job = s.JobList[k];
+                    job.Working = false;
+                    if (job.InTransit)
+                    {
+                        job.TransitMinutes = Math.Max(0, job.TransitMinutes - 1);
+                        if (!job.InTransit) Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": MATERIAL PARA " + job.Position.Name + " RECIBIDO EN EL SECTOR");
+                        continue;
+                    }
+
+                    if (crews <= 0) continue;
+                    crews--;
+                    job.Working = true;
+                    if (job.Kind == FortificationJobKind.Build)
+                    {
+                        job.Progress = Math.Min(job.Total, job.Progress + speed);
+                    }
+                    else
+                    {
+                        FieldPosition p = job.Position;
+                        double restore = Math.Min(PerimeterState.RepairPerHour / 60.0 * speed, Math.Max(0, p.MaxIntegrity - p.Integrity));
+                        p.Integrity += restore;
+                        job.Progress += restore;
+                        job.Total = job.Progress + Math.Max(0, p.MaxIntegrity - p.Integrity);
+                        _state.TotalRepaired += restore;
+                        Context.Counters.Add(CombatCounters.Repaired, restore);
+                        if (p.Warned && p.Condition >= 0.75) p.Warned = false;
+                    }
+                }
+
+                for (int k = s.JobList.Count - 1; k >= 0; k--)
+                {
+                    FortificationJob job = s.JobList[k];
+                    if (job.InTransit) continue;
+                    if (job.Kind == FortificationJobKind.Build && job.Progress >= job.Total - 1e-9) Complete(s, k, job);
+                    else if (job.Kind == FortificationJobKind.Repair && job.Position.Integrity >= job.Position.MaxIntegrity - 1e-9) Repaired(s, k, job);
+                }
+            }
+        }
+
+        private void Complete(FrontSector s, int index, FortificationJob job)
+        {
+            FieldPosition p = job.Position;
+            FrontApproach a = p.Approach;
+            double approachBefore = a.Strength;
+            double sectorBefore = s.Solidity;
+            s.JobList.RemoveAt(index);
+            p.Job = null;
+            p.Built = true;
+            p.Integrity = p.MaxIntegrity;
+            p.Warned = false;
+            _state.TotalBuilt++;
+            Context.Counters.Increment(CombatCounters.PositionsBuilt);
+            _state.Evaluate();
+            _state.Touch();
+            string gain = p.Role == FieldPositionRole.Watch
+                ? "VIGILANCIA DE " + a.Name + " " + PerimeterState.Percent(a.Watch) + " DE DÍA Y " + PerimeterState.Percent(a.NightWatch) + " DE NOCHE"
+                : "SOLIDEZ DE " + a.Name + " " + PerimeterState.Percent(approachBefore) + " › " + PerimeterState.Percent(a.Strength) + "; DEL SECTOR "
+                  + PerimeterState.Percent(sectorBefore) + " › " + PerimeterState.Percent(s.Solidity);
+            Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": POSICIÓN CONSTRUIDA: " + p.Name + ". " + gain);
+        }
+
+        private void Repaired(FrontSector s, int index, FortificationJob job)
+        {
+            FieldPosition p = job.Position;
+            s.JobList.RemoveAt(index);
+            p.Job = null;
+            p.Integrity = p.MaxIntegrity;
+            p.Warned = false;
+            _state.Touch();
+            if (!job.Auto || job.Progress >= p.MaxIntegrity * 0.5)
+            {
+                Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": POSICIÓN REPARADA: " + p.Name + " (" + Number(job.Progress) + " PUNTOS DE INTEGRIDAD)");
+            }
+        }
+
+        private void Maintain()
+        {
+            for (int i = 0; i < _state.Sectors.Count; i++)
+            {
+                FrontSector s = _state.Sectors[i];
+                if (!s.AutoRepair) continue;
+                // Primero las inutilizadas, después el resto por debajo del umbral, en el orden del catálogo.
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    for (int k = 0; k < s.Positions.Count; k++)
+                    {
+                        FieldPosition p = s.Positions[k];
+                        if (!p.Built || p.Job != null || p.Condition >= PerimeterState.AutoRepairBelow) continue;
+                        if (pass == 0 && !p.Disabled) continue;
+                        var job = new FortificationJob(_state.NextJobId++, FortificationJobKind.Repair, p, true)
+                        {
+                            Total = Math.Max(1, p.MaxIntegrity - p.Integrity),
+                        };
+                        p.Job = job;
+                        s.JobList.Add(job);
+                        _state.Touch();
+                    }
+                }
+            }
+        }
+
+        // ---------------------------------------------------------------- Flancos
+
+        /// <summary>Un sector que cae por debajo de la solidez mínima deja expuestos los flancos de sus vecinos.</summary>
+        private void Weakness()
+        {
+            bool changed = false;
+            for (int i = 0; i < _state.Sectors.Count; i++)
+            {
+                FrontSector s = _state.Sectors[i];
+                if (!s.Weak && s.Solidity < PerimeterState.WeakSolidity)
+                {
+                    s.Weak = true;
+                    changed = true;
+                    Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": SOLIDEZ " + PerimeterState.Percent(s.Solidity) + ", POR DEBAJO DEL MÍNIMO. EXPUESTOS EL FLANCO DERECHO DE "
+                        + s.Left.Callsign + " Y EL IZQUIERDO DE " + s.Right.Callsign + ": MÁS PRESIÓN SOBRE LOS ACCESOS DE ESE LADO. ACCESO MÁS DÉBIL: " + s.Weakest.Name + " ("
+                        + PerimeterState.Percent(s.Weakest.Strength) + ")");
+                }
+                else if (s.Weak && s.Solidity >= PerimeterState.WeakRecovery)
+                {
+                    s.Weak = false;
+                    changed = true;
+                    Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": SOLIDEZ RECUPERADA (" + PerimeterState.Percent(s.Solidity) + "). FLANCOS DE " + s.Left.Callsign + " Y "
+                        + s.Right.Callsign + " CUBIERTOS");
+                }
+            }
+
+            if (changed)
+            {
+                _state.EvaluateFlanks();
+                _state.Touch();
+            }
+        }
+
+        // ---------------------------------------------------------------- Contactos
+
+        /// <summary>Factor de presión por la fase del día.</summary>
+        public static double PhaseFactor(DayPhase phase)
+        {
+            switch (phase)
+            {
+                case DayPhase.Night: return 1.8;
+                case DayPhase.Dawn:
+                case DayPhase.Dusk: return 1.3;
+                default: return 1;
+            }
+        }
+
+        /// <summary>Probabilidad por minuto de un contacto en el sector.</summary>
+        public static double ContactChance(FrontSector s, DayPhase phase, double threat)
+        {
+            return PerimeterState.ContactsPerHour / 60.0 * s.Sector.ThreatLevel * threat * PhaseFactor(phase) * (s.FlankExposed ? 1.15 : 1);
+        }
+
+        private void Contacts(DayPhase phase)
+        {
+            double threat = Math.Max(0, Context.Modifiers.Factor(StatKeys.CombatThreat));
+            DeterministicRandom rng = Context.GetRandomStream(PerimeterState.RandomStream);
+            for (int i = 0; i < _state.Sectors.Count; i++)
+            {
+                FrontSector s = _state.Sectors[i];
+                if (rng.NextDouble() < ContactChance(s, phase, threat)) Contact(s, phase, rng);
+            }
+        }
+
+        private void Contact(FrontSector s, DayPhase phase, DeterministicRandom rng)
+        {
+            double total = 0;
+            for (int k = 0; k < s.Approaches.Count; k++) total += Weight(s.Approaches[k]);
+            double pick = rng.NextDouble() * total;
+            FrontApproach a = s.Approaches[s.Approaches.Count - 1];
+            for (int k = 0; k < s.Approaches.Count; k++)
+            {
+                pick -= Weight(s.Approaches[k]);
+                if (pick > 0) continue;
+                a = s.Approaches[k];
+                break;
+            }
+
+            bool night = phase == DayPhase.Night;
+            int size = Math.Max(2, (int)Math.Round(rng.Range(3, 12) * s.Sector.ThreatLevel * (night ? 1.5 : 1)));
+            bool close = !rng.Chance(PerimeterState.WatchAt(a, phase));
+            double wear = size * (close ? 6.0 : 0.8) * (1 - a.Defense * 0.6) * PerimeterState.WearFactor(s.Posture);
+
+            s.Contacts++;
+            s.ShiftContacts++;
+            s.Infected += size;
+            s.ShiftInfected += size;
+            s.LastContact = _state.Minute;
+            a.Contacts++;
+            _state.TotalContacts++;
+            _state.TotalInfected += size;
+            Context.Counters.Increment(CombatCounters.Contacts);
+            Context.Counters.Add(CombatCounters.Infected, size);
+            if (close)
+            {
+                s.CloseContacts++;
+                s.ShiftClose++;
+                a.CloseContacts++;
+                _state.TotalClose++;
+                Context.Counters.Increment(CombatCounters.CloseContacts);
+            }
+
+            bool breach = !Alive(a, FieldPositionRole.Fire) && !Alive(a, FieldPositionRole.Obstacle);
+            var damage = new StringBuilder();
+            if (breach)
+            {
+                // Acceso sin posiciones en servicio: el grupo llega al interior y lo detienen las posiciones de tiro del resto del sector.
+                double inner = wear * 1.5;
+                double weight = 0;
+                for (int k = 0; k < s.Positions.Count; k++)
+                {
+                    FieldPosition p = s.Positions[k];
+                    if (p.Role == FieldPositionRole.Fire && p.Built && p.Integrity > 0) weight += p.MaxIntegrity;
+                }
+
+                for (int k = 0; k < s.Positions.Count && weight > 0; k++)
+                {
+                    FieldPosition p = s.Positions[k];
+                    if (p.Role != FieldPositionRole.Fire || !p.Built || p.Integrity <= 0) continue;
+                    if (Damage(p, inner * p.MaxIntegrity / weight) > 0.5) Describe(damage, p);
+                }
+            }
+            else
+            {
+                bool obstacles = Alive(a, FieldPositionRole.Obstacle);
+                bool fire = Alive(a, FieldPositionRole.Fire);
+                double obstacleShare = obstacles ? (fire ? Math.Min(0.7, a.Obstacle + 0.2) : 1) : 0;
+                double watchShare = close && Alive(a, FieldPositionRole.Watch) ? 0.1 : 0;
+                Spread(a, FieldPositionRole.Obstacle, wear * obstacleShare, damage);
+                Spread(a, FieldPositionRole.Fire, wear * (1 - obstacleShare) * (1 - watchShare), damage);
+                Spread(a, FieldPositionRole.Watch, wear * (1 - obstacleShare) * watchShare, damage);
+            }
+
+            string damageText = damage.Length > 0 ? damage.ToString() : "SIN DAÑOS";
+            _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText));
+            if (breach)
+            {
+                Report(LogChannel.Combat, Precedence.Priority, s.Callsign + ": INFILTRACIÓN POR " + a.Name + ", ACCESO SIN POSICIONES EN SERVICIO. GRUPO DE " + size
+                    + " INFECTADOS ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText);
+            }
+            else if (close)
+            {
+                Report(LogChannel.Combat, Precedence.Routine, s.Callsign + ": CONTACTO A CORTA DISTANCIA EN " + a.Name + ". GRUPO DE " + size + " INFECTADOS ABATIDO. DAÑOS: " + damageText);
+            }
+        }
+
+        private static double Weight(FrontApproach a) => a.Definition.Exposure * (a.FlankExposed ? 1.5 : 1);
+
+        private static bool Alive(FrontApproach a, FieldPositionRole role)
+        {
+            for (int k = 0; k < a.Positions.Count; k++)
+            {
+                FieldPosition p = a.Positions[k];
+                if (p.Role == role && p.Built && p.Integrity > 0) return true;
+            }
+
+            return false;
+        }
+
+        private void Spread(FrontApproach a, FieldPositionRole role, double amount, StringBuilder damage)
+        {
+            if (amount <= 0) return;
+            double weight = 0;
+            for (int k = 0; k < a.Positions.Count; k++)
+            {
+                FieldPosition p = a.Positions[k];
+                if (p.Role == role && p.Built && p.Integrity > 0) weight += p.MaxIntegrity;
+            }
+
+            if (weight <= 0) return;
+            for (int k = 0; k < a.Positions.Count; k++)
+            {
+                FieldPosition p = a.Positions[k];
+                if (p.Role != role || !p.Built || p.Integrity <= 0) continue;
+                if (Damage(p, amount * p.MaxIntegrity / weight) > 0.5) Describe(damage, p);
+            }
+        }
+
+        private static void Describe(StringBuilder damage, FieldPosition p)
+        {
+            if (damage.Length > 0) damage.Append(", ");
+            damage.Append(p.Name).Append(' ').Append(p.Disabled ? "FUERA DE SERVICIO" : PerimeterState.Percent(p.Condition));
+        }
+
+        // ---------------------------------------------------------------- Parte de situación
+
+        private void Sitrep(CampaignTime t)
+        {
+            var sb = new StringBuilder("PARTE DE SITUACIÓN DEL PERÍMETRO: ");
+            int contacts = 0, close = 0, disabled = 0;
+            long infected = 0;
+            FrontApproach weakest = null;
+            for (int i = 0; i < _state.Sectors.Count; i++)
+            {
+                FrontSector s = _state.Sectors[i];
+                if (i > 0) sb.Append(" · ");
+                sb.Append(s.Callsign).Append(' ').Append(PerimeterState.Percent(s.Solidity));
+                if (s.Posture != SectorPosture.Normal) sb.Append(s.Posture == SectorPosture.Maximum ? " (MÁXIMA)" : " (REFORZADA)");
+                contacts += s.ShiftContacts;
+                close += s.ShiftClose;
+                infected += s.ShiftInfected;
+                s.ShiftContacts = 0;
+                s.ShiftClose = 0;
+                s.ShiftInfected = 0;
+                for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
+                for (int k = 0; k < s.Approaches.Count; k++)
+                {
+                    if (weakest == null || s.Approaches[k].Strength < weakest.Strength - 1e-12) weakest = s.Approaches[k];
+                }
+            }
+
+            sb.Append(". EN 12 H: ").Append(contacts).Append(contacts == 1 ? " CONTACTO" : " CONTACTOS");
+            if (contacts > 0) sb.Append(", ").Append(close).Append(" A CORTA DISTANCIA, ").Append(infected).Append(" INFECTADOS ABATIDOS");
+            if (weakest != null) sb.Append(". ACCESO MÁS DÉBIL: ").Append(weakest.Sector.Callsign).Append(" · ").Append(weakest.Name).Append(" (").Append(PerimeterState.Percent(weakest.Strength)).Append(')');
+            sb.Append(". POSICIONES: ").Append(_state.BuiltCount).Append(" DE ").Append(_state.PositionCount).Append(" CONSTRUIDAS");
+            if (disabled > 0) sb.Append(", ").Append(disabled).Append(disabled == 1 ? " INUTILIZADA" : " INUTILIZADAS");
+            int jobs = _state.ActiveJobs;
+            sb.Append("; ").Append(jobs).Append(jobs == 1 ? " OBRA EN CURSO" : " OBRAS EN CURSO");
+            string text = sb.ToString();
+            _state.LastSitrep = text;
+            _state.TotalSitreps++;
+            _state.Touch();
+            Context.Counters.Increment(CombatCounters.Sitreps);
+            Report(LogChannel.Combat, Precedence.Routine, text);
+        }
+
+        public static string Number(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
+    }
+}

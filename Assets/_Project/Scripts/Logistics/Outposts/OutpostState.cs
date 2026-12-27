@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -14,18 +15,27 @@ namespace Retaguardia.Logistics.Outposts
     /// <summary>Artículo del sostenimiento diario de un puesto avanzado.</summary>
     public sealed class OutpostUpkeepLine
     {
-        internal OutpostUpkeepLine(ItemId item, double perDay, bool discrete)
+        private readonly Outpost _owner;
+
+        internal OutpostUpkeepLine(Outpost owner, ItemId item, double perDay, bool discrete)
         {
+            _owner = owner;
             Item = item;
-            PerDay = perDay;
+            CatalogPerDay = perDay;
             Discrete = discrete;
             Charged = discrete;
         }
 
         public ItemId Item { get; }
 
-        /// <summary>Consumo de catálogo por día (sin el factor de consumo).</summary>
-        public double PerDay { get; }
+        /// <summary>Consumo de catálogo por día del sector.</summary>
+        public double CatalogPerDay { get; }
+
+        /// <summary>
+        /// Consumo por día del sector: el de catálogo por la intensidad del sector (postura de la
+        /// guarnición, 0.0.41). Sin el factor de consumo general (<c>log.upkeep</c>).
+        /// </summary>
+        public double PerDay => _owner != null ? CatalogPerDay * _owner.Intensity : CatalogPerDay;
 
         /// <summary>Se consume por unidades enteras (cajas, lotes); el combustible es continuo.</summary>
         public bool Discrete { get; }
@@ -60,13 +70,23 @@ namespace Retaguardia.Logistics.Outposts
     public sealed class Outpost
     {
         private readonly List<OutpostUpkeepLine> _lines = new List<OutpostUpkeepLine>();
+        private readonly ModifierRegistry _modifiers;
+        private readonly string _intensityStat;
 
-        internal Outpost(SectorDefinition sector, RouteNodeDefinition node, Stockpile stock)
+        internal Outpost(SectorDefinition sector, RouteNodeDefinition node, Stockpile stock, ModifierRegistry modifiers)
         {
             Sector = sector;
             Node = node;
             Stock = stock;
+            _modifiers = modifiers;
+            _intensityStat = StatKeys.SectorUpkeep(sector.Id);
         }
+
+        /// <summary>
+        /// Intensidad de consumo del sector (modificador <c>sector.upkeep.&lt;sector&gt;</c>, 1 por
+        /// defecto): la fija la postura de su guarnición (0.0.41).
+        /// </summary>
+        public double Intensity => _modifiers != null ? Math.Max(0, _modifiers.Factor(_intensityStat)) : 1;
 
         public SectorDefinition Sector { get; }
 
@@ -129,7 +149,7 @@ namespace Retaguardia.Logistics.Outposts
     /// (cajas de suministro, combustible y repuestos) sobre su depósito, con la demanda desatendida,
     /// los avisos de existencias y la dotación inicial que entrega el Alto Mando.
     /// </summary>
-    public sealed class OutpostState : ISaveParticipant, IStateHashContributor
+    public sealed class OutpostState : ISaveParticipant, IStateHashContributor, ISectorSupply
     {
         public const string Callsign = "SOSTENIMIENTO";
 
@@ -146,21 +166,23 @@ namespace Retaguardia.Logistics.Outposts
         public const int ReportMinutes = 720;
 
         private readonly List<Outpost> _outposts = new List<Outpost>();
+        private readonly ModifierRegistry _modifiers;
 
-        public OutpostState(GameCatalog catalog, ConvoyState convoys)
+        public OutpostState(GameCatalog catalog, ConvoyState convoys, ModifierRegistry modifiers = null)
         {
+            _modifiers = modifiers;
             Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             if (convoys == null) throw new ArgumentNullException(nameof(convoys));
             foreach (SectorDefinition sector in catalog.Sectors)
             {
                 Stockpile stock = convoys.Depot(sector);
                 if (stock == null) continue;
-                var outpost = new Outpost(sector, catalog.OutpostOf(sector), stock);
+                var outpost = new Outpost(sector, catalog.OutpostOf(sector), stock, modifiers);
                 for (int i = 0; i < sector.Upkeep.Count; i++)
                 {
                     ItemAmount line = sector.Upkeep[i];
                     ItemDefinition def = catalog.Items[line.Item];
-                    outpost.LineList.Add(new OutpostUpkeepLine(line.Item, line.Amount, def.StorageClass != StorageClass.Fuel));
+                    outpost.LineList.Add(new OutpostUpkeepLine(outpost, line.Item, line.Amount, def.StorageClass != StorageClass.Fuel));
                 }
 
                 _outposts.Add(outpost);
@@ -170,6 +192,31 @@ namespace Retaguardia.Logistics.Outposts
         public GameCatalog Catalog { get; }
 
         public IReadOnlyList<Outpost> Outposts => _outposts;
+
+        /// <summary>Contrato del frente: los puestos tienen dotación y sostenimiento.</summary>
+        public bool SupplyActive => Initialized && HasUpkeep;
+
+        /// <summary>Factor de consumo general vigente (<c>log.upkeep</c>).</summary>
+        private double LiveFactor => _modifiers != null ? Math.Max(0, _modifiers.Factor(StatKeys.OutpostUpkeep)) : 1;
+
+        public Stockpile DepotOf(SectorDefinition sector)
+        {
+            Outpost o = Of(sector);
+            return o != null ? o.Stock : null;
+        }
+
+        public double AutonomyOf(SectorDefinition sector)
+        {
+            Outpost o = Of(sector);
+            return o != null ? o.Autonomy(LiveFactor) : double.PositiveInfinity;
+        }
+
+        public string CriticalOf(SectorDefinition sector)
+        {
+            Outpost o = Of(sector);
+            OutpostUpkeepLine line = o != null ? o.Critical(LiveFactor) : null;
+            return line != null && line.Charged ? Catalog.Items[line.Item].Name : string.Empty;
+        }
 
         public bool HasUpkeep
         {

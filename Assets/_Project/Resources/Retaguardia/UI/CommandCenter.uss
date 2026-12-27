@@ -5372,3 +5372,272 @@
 .map__convoy--nonews {
     color: var(--c-red);
 }
+
+/* ---- 0.0.41: pestaña FRENTE, estructura del perímetro ---- */
+
+.front {
+    flex-grow: 1;
+}
+
+.front__status {
+    font-size: 12px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    white-space: normal;
+    padding: 4px 6px;
+    margin-bottom: 6px;
+    background-color: var(--c-panel-2);
+    border-left-width: 3px;
+    border-color: var(--c-green);
+}
+
+.front__status--alert {
+    border-color: var(--c-red);
+    color: var(--c-amber);
+}
+
+.front__body {
+    flex-grow: 1;
+    flex-direction: row;
+}
+
+.front__sectors {
+    width: 300px;
+    flex-shrink: 0;
+    margin-right: 8px;
+}
+
+.front__detail {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.front__panel {
+    margin-bottom: 10px;
+}
+
+.front__card {
+    padding: 5px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 3px;
+    border-color: var(--c-green);
+}
+
+.front__card:hover {
+    background-color: var(--c-panel-3);
+}
+
+.front__card--selected {
+    border-width: 1px 1px 1px 3px;
+    border-color: var(--c-line-bright);
+    border-left-color: var(--c-green);
+}
+
+.front__card--flank {
+    border-left-color: var(--c-amber);
+}
+
+.front__card--weak {
+    border-left-color: var(--c-red);
+}
+
+.front__card-title {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    white-space: normal;
+}
+
+.front__card-line {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.front__title {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 13px;
+    white-space: normal;
+}
+
+.front__line {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.front__line--critical {
+    color: var(--c-amber);
+}
+
+.front__solidity {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    color: var(--c-green);
+    margin-top: 4px;
+}
+
+.front__flank {
+    font-size: 11px;
+    color: var(--c-green);
+    white-space: normal;
+}
+
+.front__flank--exposed {
+    color: var(--c-red);
+}
+
+.front__heading {
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-dim);
+    margin: 8px 0 2px 0;
+}
+
+.front__postures {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.front__button {
+    min-width: 100px;
+    margin: 2px 4px 0 0;
+    font-size: 10px;
+}
+
+.front__button--wide {
+    min-width: 220px;
+}
+
+.front__posture {
+    min-width: 150px;
+}
+
+.front__posture--on {
+    border-color: var(--c-green);
+    color: var(--c-green);
+}
+
+.front__note {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.front__postures .front__note {
+    margin-left: 6px;
+}
+
+.front__rows {
+    margin-top: 2px;
+}
+
+.front__row {
+    padding: 4px 6px;
+    margin-bottom: 4px;
+    background-color: var(--c-panel-2);
+    border-left-width: 2px;
+    border-color: var(--c-green);
+}
+
+.front__row--unbuilt {
+    border-color: var(--c-line);
+}
+
+.front__row--work,
+.front__row--weak {
+    border-color: var(--c-amber);
+}
+
+.front__row--breach {
+    border-color: var(--c-red);
+}
+
+.front__head {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.front__name {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 11px;
+    flex-grow: 1;
+    white-space: normal;
+}
+
+.front__spec {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.front__state {
+    font-size: 11px;
+    color: var(--c-green);
+    white-space: normal;
+}
+
+.front__row--unbuilt .front__state {
+    color: var(--c-dim);
+}
+
+.front__row--weak .front__state {
+    color: var(--c-amber);
+}
+
+.front__row--breach .front__state {
+    color: var(--c-red);
+}
+
+.front__job {
+    font-size: 10px;
+    color: var(--c-amber);
+    white-space: normal;
+}
+
+.front__bar {
+    height: 4px;
+    margin: 2px 0;
+    background-color: var(--c-bg);
+}
+
+.front__fill {
+    height: 100%;
+    background-color: var(--c-green);
+}
+
+.front__fill--weak {
+    background-color: var(--c-red);
+}
+
+.front__fill--job {
+    background-color: var(--c-amber);
+}
+
+.front__sitrep {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.front__contacts {
+    margin-top: 2px;
+}
+
+.front__msg {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-bottom: 1px;
+}
+
+.front__msg--close {
+    color: var(--c-amber);
+}
+
+.front__summary {
+    font-size: 10px;
+    white-space: normal;
+    color: var(--c-dim);
+    margin-top: 4px;
+}

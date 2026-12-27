@@ -1,0 +1,530 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Combat.Perimeter;
+using Retaguardia.Core;
+using Retaguardia.Core.Systems;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Economy;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Tarjeta de sector de la pestaña FRENTE.</summary>
+    public sealed class PerimeterSectorRow
+    {
+        public string Id { get; internal set; } = string.Empty;
+
+        public string Callsign { get; internal set; } = string.Empty;
+
+        /// <summary>"PN · PUENTE NORTE".</summary>
+        public string Title { get; internal set; } = string.Empty;
+
+        /// <summary>"PASO FLUVIAL · FRENTE 420 M · 3 ACCESOS · 6 DE 7 POSICIONES · 1 SECCIÓN DE ZAPADORES".</summary>
+        public string SpecText { get; internal set; } = string.Empty;
+
+        public double Solidity { get; internal set; }
+
+        public double Integrity { get; internal set; }
+
+        /// <summary>"SOLIDEZ 37 % · INTEGRIDAD 85 %".</summary>
+        public string SolidityText { get; internal set; } = string.Empty;
+
+        /// <summary>"SECTOR DÉBIL: EXPONE LOS FLANCOS DE AD Y DF" / "FLANCO IZQUIERDO EXPUESTO (AD)".</summary>
+        public string FlankText { get; internal set; } = string.Empty;
+
+        public bool Weak { get; internal set; }
+
+        public bool FlankExposed { get; internal set; }
+
+        public SectorPosture Posture { get; internal set; }
+
+        public string PostureText { get; internal set; } = string.Empty;
+
+        /// <summary>"CONSUMO DEL SECTOR ×1.25, DESGASTE ×0.75, VIGILANCIA +8 PUNTOS, OBRAS AL 85 %".</summary>
+        public string PostureEffects { get; internal set; } = string.Empty;
+
+        public bool AutoRepair { get; internal set; }
+
+        public string AutoText { get; internal set; } = string.Empty;
+
+        /// <summary>"AUTONOMÍA 3.2 DÍAS · CRÍTICO: MUNICIÓN 7.62 MM" / "SIN SERVICIO DE ABASTECIMIENTO".</summary>
+        public string SupplyText { get; internal set; } = string.Empty;
+
+        public bool SupplyCritical { get; internal set; }
+
+        /// <summary>"CONTACTOS 12 (8 A CORTA DISTANCIA) · 160 INFECTADOS ABATIDOS · ÚLTIMO HACE 40 MIN".</summary>
+        public string ContactsText { get; internal set; } = string.Empty;
+
+        /// <summary>"OBRAS 2: 1 EN CURSO, 1 EN COLA" / "SIN OBRAS".</summary>
+        public string JobsText { get; internal set; } = string.Empty;
+
+        /// <summary>"AMENAZA 1.4 · CONTACTO PREVISTO CADA 5.2 H DE DÍA, 2.9 H DE NOCHE".</summary>
+        public string ThreatText { get; internal set; } = string.Empty;
+
+        public int Disabled { get; internal set; }
+
+        public bool Selected { get; internal set; }
+    }
+
+    /// <summary>Acceso del sector seleccionado.</summary>
+    public sealed class PerimeterApproachRow
+    {
+        public string Id { get; internal set; } = string.Empty;
+
+        /// <summary>"TABLERO DEL PUENTE · PUENTE · FLANCO IZQUIERDO".</summary>
+        public string Title { get; internal set; } = string.Empty;
+
+        /// <summary>"ANCHO 40 M · EXPOSICIÓN 50 % · CUBIERTA 20 %".</summary>
+        public string SpecText { get; internal set; } = string.Empty;
+
+        /// <summary>"FUEGO 62 % · OBSTÁCULO 40 % · VIGILANCIA 56 % DÍA / 25 % NOCHE".</summary>
+        public string ValuesText { get; internal set; } = string.Empty;
+
+        public double Strength { get; internal set; }
+
+        /// <summary>"SOLIDEZ 53 % · CONTACTOS 6 (4 A CORTA DISTANCIA)".</summary>
+        public string StrengthText { get; internal set; } = string.Empty;
+
+        public bool Weakest { get; internal set; }
+
+        public bool FlankExposed { get; internal set; }
+
+        public bool Breached { get; internal set; }
+    }
+
+    /// <summary>Posición de fortificación del sector seleccionado.</summary>
+    public sealed class PerimeterPositionRow
+    {
+        public string Id { get; internal set; } = string.Empty;
+
+        /// <summary>"BÚNKER DEL ESTRIBO NORTE".</summary>
+        public string Name { get; internal set; } = string.Empty;
+
+        /// <summary>"BÚNKER · FUEGO · TABLERO DEL PUENTE · VALOR 70 %".</summary>
+        public string SpecText { get; internal set; } = string.Empty;
+
+        /// <summary>"INTEGRIDAD 1 350/1 500 (90 %)" / "SIN CONSTRUIR" / "INUTILIZADA".</summary>
+        public string StateText { get; internal set; } = string.Empty;
+
+        /// <summary>"CONSTRUCCIÓN 40 % · RESTAN 6 H" / "REPARACIÓN EN COLA (AUTOMÁTICA)" / vacío.</summary>
+        public string JobText { get; internal set; } = string.Empty;
+
+        /// <summary>"MATERIAL: 4 PALÉS VACÍOS, 20 CHATARRA · 10 H DE TRABAJO".</summary>
+        public string CostText { get; internal set; } = string.Empty;
+
+        public double Condition { get; internal set; }
+
+        public double JobFraction { get; internal set; }
+
+        public bool Built { get; internal set; }
+
+        public bool Disabled { get; internal set; }
+
+        public bool HasJob { get; internal set; }
+
+        public bool Working { get; internal set; }
+
+        public bool InTransit { get; internal set; }
+
+        public int JobId { get; internal set; }
+
+        public bool CanOrder { get; internal set; }
+
+        /// <summary>"CONSTRUIR" / "REPARAR" / "PRIORIZAR".</summary>
+        public string OrderLabel { get; internal set; } = string.Empty;
+
+        public string OrderBlock { get; internal set; } = string.Empty;
+
+        public bool CanCancel { get; internal set; }
+    }
+
+    /// <summary>
+    /// Pestaña FRENTE (0.0.41): estructura del perímetro. Tarjetas de los seis sectores con solidez,
+    /// integridad, flancos, postura, abastecimiento, contactos y obras; detalle del sector
+    /// seleccionado con sus accesos (fuego protegido, obstáculos, vigilancia de día y de noche) y sus
+    /// posiciones (integridad, obras, CONSTRUIR / REPARAR / ANULAR); parte de situación y contactos
+    /// recientes.
+    /// </summary>
+    public sealed class PerimeterModel
+    {
+        public const int ContactLines = 12;
+
+        private readonly List<PerimeterSectorRow> _sectors = new List<PerimeterSectorRow>();
+        private readonly List<PerimeterApproachRow> _approaches = new List<PerimeterApproachRow>();
+        private readonly List<PerimeterPositionRow> _positions = new List<PerimeterPositionRow>();
+        private readonly List<string> _contacts = new List<string>();
+        private readonly List<bool> _contactClose = new List<bool>();
+        private string _shape = string.Empty;
+
+        public bool Visible { get; private set; }
+
+        public bool Alert { get; private set; }
+
+        /// <summary>"PERÍMETRO: 6 SECTORES · 5 550 M DE FRENTE · 32 DE 44 POSICIONES · MÁS DÉBIL HC (23 %)".</summary>
+        public string StatusText { get; private set; } = string.Empty;
+
+        public string SitrepText { get; private set; } = string.Empty;
+
+        public string SummaryText { get; private set; } = string.Empty;
+
+        /// <summary>Sector seleccionado en el detalle (identificador de sector).</summary>
+        public string SelectedId { get; private set; } = string.Empty;
+
+        public PerimeterSectorRow Selected { get; private set; }
+
+        public IReadOnlyList<PerimeterSectorRow> Sectors => _sectors;
+
+        public IReadOnlyList<PerimeterApproachRow> Approaches => _approaches;
+
+        public IReadOnlyList<PerimeterPositionRow> Positions => _positions;
+
+        /// <summary>Contactos recientes en texto: "HACE 40 MIN · HC · PARQUE DEL PABELLÓN ESTE · GRUPO DE 12 · CORTA DISTANCIA · DAÑOS: ...".</summary>
+        public IReadOnlyList<string> Contacts => _contacts;
+
+        public IReadOnlyList<bool> ContactClose => _contactClose;
+
+        public int StructureRevision { get; private set; }
+
+        /// <summary>Selecciona el sector del detalle (solo presentación).</summary>
+        public void Select(string sectorId)
+        {
+            if (string.IsNullOrEmpty(sectorId) || sectorId == SelectedId) return;
+            SelectedId = sectorId;
+        }
+
+        public void Refresh(GameManager game)
+        {
+            PerimeterState state;
+            EconomyState economy;
+            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Sectors.Count == 0 || !state.Active)
+            {
+                Visible = false;
+                return;
+            }
+
+            Visible = true;
+            ISectorSupply supply;
+            game.Context.Services.TryGet(out supply);
+            if (state.Find(SelectedId) == null) SelectedId = state.Sectors[0].Sector.Id;
+
+            int weak = 0, exposed = 0, disabled = 0;
+            FrontSector weakest = state.Weakest;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                FrontSector s = state.Sectors[i];
+                if (s.Weak) weak++;
+                if (s.FlankExposed) exposed++;
+                for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
+            }
+
+            var sb = new StringBuilder("PERÍMETRO: ");
+            sb.Append(state.Sectors.Count).Append(" SECTORES · ").Append(Thousands(state.FrontageM)).Append(" M DE FRENTE · ").Append(state.BuiltCount).Append(" DE ")
+                .Append(state.PositionCount).Append(" POSICIONES CONSTRUIDAS · MÁS DÉBIL ").Append(weakest.Callsign).Append(" (").Append(PerimeterState.Percent(weakest.Solidity)).Append(')');
+            if (weak > 0) sb.Append(" · ").Append(weak).Append(weak == 1 ? " SECTOR DÉBIL" : " SECTORES DÉBILES");
+            if (exposed > 0) sb.Append(" · ").Append(exposed).Append(exposed == 1 ? " CON FLANCO EXPUESTO" : " CON FLANCOS EXPUESTOS");
+            if (disabled > 0) sb.Append(" · ").Append(disabled).Append(disabled == 1 ? " POSICIÓN INUTILIZADA" : " POSICIONES INUTILIZADAS");
+            StatusText = sb.ToString();
+            Alert = weak > 0 || exposed > 0 || disabled > 0;
+            SitrepText = state.LastSitrep.Length > 0 ? state.LastSitrep : "SIN PARTE DE SITUACIÓN: EL PRIMERO SE EMITE A LAS 0600 O A LAS 1800";
+            SummaryText = "DESDE EL ENLACE: " + state.TotalContacts + (state.TotalContacts == 1 ? " CONTACTO" : " CONTACTOS") + " (" + state.TotalClose + " A CORTA DISTANCIA) · "
+                + state.TotalInfected + " INFECTADOS ABATIDOS · " + Thousands(state.TotalWear) + " PUNTOS DE INTEGRIDAD PERDIDOS · " + Thousands(state.TotalRepaired) + " REPUESTOS · "
+                + state.TotalBuilt + (state.TotalBuilt == 1 ? " POSICIÓN CONSTRUIDA · " : " POSICIONES CONSTRUIDAS · ") + state.TotalDisabled
+                + (state.TotalDisabled == 1 ? " INUTILIZADA · " : " INUTILIZADAS · ") + state.TotalSitreps + (state.TotalSitreps == 1 ? " PARTE DE SITUACIÓN" : " PARTES DE SITUACIÓN");
+
+            double threat = Math.Max(0, game.Context.Modifiers.Factor(StatKeys.CombatThreat));
+            while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
+            while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
+            FrontSector selected = null;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                FrontSector s = state.Sectors[i];
+                PerimeterSectorRow row = _sectors[i];
+                BindSector(row, s, state, supply, threat);
+                row.Selected = s.Sector.Id == SelectedId;
+                if (row.Selected)
+                {
+                    selected = s;
+                    Selected = row;
+                }
+            }
+
+            BindDetail(game, state, economy, selected);
+            BindContacts(state);
+
+            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count;
+            if (shape == _shape) return;
+            _shape = shape;
+            StructureRevision++;
+        }
+
+        private static void BindSector(PerimeterSectorRow row, FrontSector s, PerimeterState state, ISectorSupply supply, double threat)
+        {
+            PerimeterDefinition d = s.Definition;
+            row.Id = s.Sector.Id;
+            row.Callsign = s.Callsign;
+            row.Title = s.Callsign + " · " + s.Sector.Name;
+            int engineers = d.Engineers + state.ExtraCrews;
+            row.SpecText = d.RoleText + " · FRENTE " + Thousands(d.FrontageM) + " M · " + s.Approaches.Count + " ACCESOS · " + s.BuiltCount + " DE " + s.Positions.Count
+                + " POSICIONES · " + engineers + (engineers == 1 ? " SECCIÓN DE ZAPADORES" : " SECCIONES DE ZAPADORES");
+            row.Solidity = s.Solidity;
+            row.Integrity = s.Integrity;
+            row.SolidityText = "SOLIDEZ " + PerimeterState.Percent(s.Solidity) + " · INTEGRIDAD " + PerimeterState.Percent(s.Integrity);
+            row.Weak = s.Weak;
+            row.FlankExposed = s.FlankExposed;
+            var flank = new StringBuilder();
+            if (s.Weak) flank.Append("SECTOR DÉBIL: EXPONE LOS FLANCOS DE ").Append(s.Left.Callsign).Append(" Y ").Append(s.Right.Callsign);
+            if (s.Left != null && s.Left.Weak)
+            {
+                if (flank.Length > 0) flank.Append(" · ");
+                flank.Append("FLANCO IZQUIERDO EXPUESTO (").Append(s.Left.Callsign).Append(')');
+            }
+
+            if (s.Right != null && s.Right.Weak)
+            {
+                if (flank.Length > 0) flank.Append(" · ");
+                flank.Append("FLANCO DERECHO EXPUESTO (").Append(s.Right.Callsign).Append(')');
+            }
+
+            row.FlankText = flank.Length > 0 ? flank.ToString() : "FLANCOS CUBIERTOS (" + s.Left.Callsign + " · " + s.Right.Callsign + ")";
+            row.Posture = s.Posture;
+            row.PostureText = PerimeterState.Label(s.Posture);
+            row.PostureEffects = SetSectorPostureCommand.Effects(s.Posture);
+            row.AutoRepair = s.AutoRepair;
+            row.AutoText = s.AutoRepair
+                ? "MANTENIMIENTO AUTOMÁTICO: REPARA POR DEBAJO DEL " + PerimeterState.Percent(PerimeterState.AutoRepairBelow)
+                : "MANTENIMIENTO AUTOMÁTICO SUSPENDIDO";
+            if (supply != null && supply.SupplyActive)
+            {
+                double days = supply.AutonomyOf(s.Sector);
+                string critical = supply.CriticalOf(s.Sector) ?? string.Empty;
+                row.SupplyText = "AUTONOMÍA " + (double.IsInfinity(days) || days > 99 ? "SIN CONSUMO" : days.ToString("0.0", CultureInfo.InvariantCulture) + " DÍAS")
+                    + (critical.Length > 0 ? " · CRÍTICO: " + critical : string.Empty);
+                row.SupplyCritical = critical.Length > 0 || days < 1;
+            }
+            else
+            {
+                row.SupplyText = "SIN SERVICIO DE ABASTECIMIENTO DE PUESTOS";
+                row.SupplyCritical = false;
+            }
+
+            var contacts = new StringBuilder("CONTACTOS ").Append(s.Contacts);
+            if (s.Contacts > 0)
+            {
+                contacts.Append(" (").Append(s.CloseContacts).Append(" A CORTA DISTANCIA) · ").Append(s.Infected).Append(" INFECTADOS ABATIDOS");
+                if (s.LastContact >= 0) contacts.Append(" · ÚLTIMO HACE ").Append(Ago(state.Minute - s.LastContact));
+            }
+
+            row.ContactsText = contacts.ToString();
+            int working = 0;
+            for (int k = 0; k < s.Jobs.Count; k++) if (s.Jobs[k].Working || s.Jobs[k].InTransit) working++;
+            row.JobsText = s.Jobs.Count == 0
+                ? "SIN OBRAS"
+                : "OBRAS " + s.Jobs.Count + ": " + working + " EN CURSO, " + (s.Jobs.Count - working) + " EN COLA";
+            double day = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Day, threat);
+            double night = PerimeterSystem.ContactChance(s, Core.Timing.DayPhase.Night, threat);
+            row.ThreatText = "AMENAZA " + s.Sector.ThreatLevel.ToString("0.0#", CultureInfo.InvariantCulture) + " · CONTACTO PREVISTO CADA " + Every(day) + " DE DÍA, " + Every(night) + " DE NOCHE";
+            int disabled = 0;
+            for (int k = 0; k < s.Positions.Count; k++) if (s.Positions[k].Disabled) disabled++;
+            row.Disabled = disabled;
+        }
+
+        private void BindDetail(GameManager game, PerimeterState state, EconomyState economy, FrontSector s)
+        {
+            if (s == null)
+            {
+                _approaches.Clear();
+                _positions.Clear();
+                return;
+            }
+
+            while (_approaches.Count < s.Approaches.Count) _approaches.Add(new PerimeterApproachRow());
+            while (_approaches.Count > s.Approaches.Count) _approaches.RemoveAt(_approaches.Count - 1);
+            for (int i = 0; i < s.Approaches.Count; i++)
+            {
+                FrontApproach a = s.Approaches[i];
+                PerimeterApproachRow row = _approaches[i];
+                ApproachDefinition d = a.Definition;
+                row.Id = d.Id;
+                row.Title = a.Name + " · " + KindLabel(d.Kind) + (d.Flank < 0 ? " · FLANCO IZQUIERDO" : d.Flank > 0 ? " · FLANCO DERECHO" : string.Empty);
+                row.SpecText = "ANCHO " + Thousands(d.WidthM) + " M · EXPOSICIÓN " + PerimeterState.Percent(d.Exposure) + " · CUBIERTA PARA EL ENEMIGO " + PerimeterState.Percent(d.Cover);
+                row.ValuesText = "FUEGO " + PerimeterState.Percent(a.Defense) + " · OBSTÁCULO " + PerimeterState.Percent(a.Obstacle) + " · VIGILANCIA " + PerimeterState.Percent(a.Watch)
+                    + " DÍA / " + PerimeterState.Percent(a.NightWatch) + " NOCHE" + (a.Lighting > 0 ? " · ILUMINACIÓN " + PerimeterState.Percent(a.Lighting) : " · SIN ILUMINACIÓN");
+                row.Strength = a.Strength;
+                row.Weakest = a == s.Weakest;
+                row.FlankExposed = a.FlankExposed;
+                row.Breached = a.Strength <= 1e-9;
+                row.StrengthText = "SOLIDEZ " + PerimeterState.Percent(a.Strength) + (row.Breached ? " · SIN POSICIONES EN SERVICIO" : string.Empty) + " · CONTACTOS " + a.Contacts
+                    + (a.Contacts > 0 ? " (" + a.CloseContacts + " A CORTA DISTANCIA)" : string.Empty) + (a.FlankExposed ? " · FLANCO EXPUESTO: MÁS PRESIÓN" : string.Empty);
+            }
+
+            IUnlockQuery unlocks;
+            game.Context.Services.TryGet(out unlocks);
+            while (_positions.Count < s.Positions.Count) _positions.Add(new PerimeterPositionRow());
+            while (_positions.Count > s.Positions.Count) _positions.RemoveAt(_positions.Count - 1);
+            bool running = game.State == GameState.Running;
+            for (int i = 0; i < s.Positions.Count; i++)
+            {
+                FieldPosition p = s.Positions[i];
+                PerimeterPositionRow row = _positions[i];
+                FieldPositionDefinition d = p.Definition;
+                row.Id = d.Id;
+                row.Name = p.Name;
+                row.SpecText = KindLabel(d.Kind) + " · " + RoleLabel(p.Role) + " · " + p.Approach.Name + " · VALOR " + PerimeterState.Percent(d.Rating);
+                row.Built = p.Built;
+                row.Disabled = p.Disabled;
+                row.Condition = p.Condition;
+                row.StateText = !p.Built
+                    ? "SIN CONSTRUIR"
+                    : p.Disabled
+                        ? "INUTILIZADA · INTEGRIDAD 0/" + Thousands(p.MaxIntegrity)
+                        : "INTEGRIDAD " + Thousands(p.Integrity) + "/" + Thousands(p.MaxIntegrity) + " (" + PerimeterState.Percent(p.Condition) + ")";
+                row.CostText = p.Built ? string.Empty : "MATERIAL: " + d.Cost.Describe(economy.Catalog) + " · " + OrderFortificationCommand.Hours(d.BuildHours * 60) + " DE TRABAJO";
+                FortificationJob job = p.Job;
+                row.HasJob = job != null;
+                row.JobId = job != null ? job.Id : 0;
+                row.Working = job != null && job.Working;
+                row.InTransit = job != null && job.InTransit;
+                row.JobFraction = job != null ? job.Fraction : 0;
+                row.JobText = job == null ? string.Empty : JobText(s, job);
+                row.CanCancel = running && job != null;
+
+                string block = string.Empty;
+                if (!running) block = "SIMULACIÓN DETENIDA";
+                else if (d.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(d.Unlock))) block = "REQUIERE AUTORIZACIÓN";
+                else if (!p.Built && job != null) block = "CONSTRUCCIÓN YA ORDENADA";
+                else if (!p.Built && !economy.Base.CanAfford(d.Cost)) block = "FALTA EN BASE CENTRAL: " + OrderFortificationCommand.MissingText(economy, d.Cost);
+                else if (p.Built && job == null && p.Condition >= 1 - 1e-9) block = "POSICIÓN INTACTA";
+                else if (p.Built && job != null && s.Jobs.Count > 0 && s.Jobs[0] == job) block = "YA ES LA PRIMERA OBRA DEL SECTOR";
+                row.OrderBlock = block;
+                row.CanOrder = block.Length == 0;
+                row.OrderLabel = !p.Built ? "CONSTRUIR" : job != null ? "PRIORIZAR" : "REPARAR";
+            }
+        }
+
+        private static string JobText(FrontSector s, FortificationJob job)
+        {
+            int index = 0;
+            for (int k = 0; k < s.Jobs.Count; k++) if (s.Jobs[k] == job) index = k;
+            string auto = job.Auto ? " (AUTOMÁTICA)" : string.Empty;
+            if (job.Kind == FortificationJobKind.Build)
+            {
+                if (job.InTransit) return "CONSTRUCCIÓN: MATERIAL EN CAMINO, LLEGA EN " + OrderFortificationCommand.Hours(job.TransitMinutes);
+                if (!job.Working) return "CONSTRUCCIÓN AL " + PerimeterState.Percent(job.Fraction) + " · EN COLA (" + (index + 1) + "ª OBRA DEL SECTOR)";
+                return "CONSTRUCCIÓN AL " + PerimeterState.Percent(job.Fraction) + " · RESTAN " + OrderFortificationCommand.Hours(Math.Max(0, job.Total - job.Progress)) + " DE TRABAJO";
+            }
+
+            return job.Working
+                ? "REPARACIÓN EN CURSO" + auto + " · RESTAN " + Thousands(Math.Max(0, job.Position.MaxIntegrity - job.Position.Integrity)) + " PUNTOS"
+                : "REPARACIÓN EN COLA" + auto + " (" + (index + 1) + "ª OBRA DEL SECTOR)";
+        }
+
+        private void BindContacts(PerimeterState state)
+        {
+            _contacts.Clear();
+            _contactClose.Clear();
+            for (int i = 0; i < state.RecentContacts.Count && i < ContactLines; i++)
+            {
+                PerimeterContact c = state.RecentContacts[i];
+                _contacts.Add("HACE " + Ago(state.Minute - c.Minute) + " · " + c.Sector + " · " + c.Approach + " · GRUPO DE " + c.Size + (c.Close ? " · CORTA DISTANCIA" : " · DETECTADO A DISTANCIA")
+                    + " · " + c.Damage);
+                _contactClose.Add(c.Close);
+            }
+        }
+
+        // ---------------------------------------------------------------- Órdenes
+
+        public static SetSectorPostureCommand SetPosture(GameManager game, PerimeterSectorRow row, SectorPosture posture)
+        {
+            if (game == null || row == null || row.Posture == posture || game.State != GameState.Running) return null;
+            var cmd = new SetSectorPostureCommand(row.Id, posture);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static SetAutoRepairCommand ToggleAuto(GameManager game, PerimeterSectorRow row)
+        {
+            if (game == null || row == null || game.State != GameState.Running) return null;
+            var cmd = new SetAutoRepairCommand(row.Id, !row.AutoRepair);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static OrderFortificationCommand Order(GameManager game, PerimeterPositionRow row)
+        {
+            if (game == null || row == null || !row.CanOrder || game.State != GameState.Running) return null;
+            var cmd = new OrderFortificationCommand(row.Id);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static CancelFortificationCommand Cancel(GameManager game, PerimeterPositionRow row)
+        {
+            if (game == null || row == null || !row.CanCancel || row.JobId <= 0 || game.State != GameState.Running) return null;
+            var cmd = new CancelFortificationCommand(row.JobId);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        // ---------------------------------------------------------------- Textos
+
+        public static string KindLabel(FieldPositionKind kind)
+        {
+            switch (kind)
+            {
+                case FieldPositionKind.Trench: return "TRINCHERA";
+                case FieldPositionKind.Sandbags: return "PARAPETO DE SACOS";
+                case FieldPositionKind.Bunker: return "BÚNKER";
+                case FieldPositionKind.Wire: return "ALAMBRADA";
+                case FieldPositionKind.Barricade: return "BARRICADA";
+                case FieldPositionKind.Wall: return "MURO";
+                case FieldPositionKind.Tower: return "TORRE DE VIGILANCIA";
+                default: return "PROYECTOR";
+            }
+        }
+
+        public static string KindLabel(ApproachKind kind)
+        {
+            switch (kind)
+            {
+                case ApproachKind.Road: return "CARRETERA";
+                case ApproachKind.Bridge: return "PUENTE";
+                case ApproachKind.Riverbank: return "RIBERA";
+                case ApproachKind.Rail: return "VÍA FÉRREA";
+                case ApproachKind.Street: return "CALLE";
+                case ApproachKind.Building: return "EDIFICACIÓN";
+                case ApproachKind.Sewer: return "ALCANTARILLADO";
+                case ApproachKind.Runway: return "PISTA";
+                case ApproachKind.Fence: return "VALLADO";
+                default: return "CAMPO ABIERTO";
+            }
+        }
+
+        public static string RoleLabel(FieldPositionRole role)
+        {
+            switch (role)
+            {
+                case FieldPositionRole.Obstacle: return "OBSTÁCULO";
+                case FieldPositionRole.Watch: return "VIGILANCIA";
+                default: return "FUEGO";
+            }
+        }
+
+        private static string Every(double chancePerMinute)
+        {
+            if (chancePerMinute <= 1e-12) return "—";
+            double hours = 1 / chancePerMinute / 60;
+            return hours.ToString(hours < 10 ? "0.0" : "0", CultureInfo.InvariantCulture) + " H";
+        }
+
+        public static string Ago(long minutes)
+        {
+            minutes = Math.Max(0, minutes);
+            if (minutes < 60) return minutes + " MIN";
+            long h = minutes / 60, m = minutes % 60;
+            return m == 0 ? h + " H" : h + " H " + m + " MIN";
+        }
+
+        public static string Thousands(double value) => Math.Round(value).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
+    }
+}

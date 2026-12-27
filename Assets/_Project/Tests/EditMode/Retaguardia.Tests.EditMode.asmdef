@@ -13,7 +13,8 @@
         "Retaguardia.SaveSystem",
         "Retaguardia.Presentation",
         "Retaguardia.Industry",
-        "Retaguardia.Logistics"
+        "Retaguardia.Logistics",
+        "Retaguardia.Combat"
     ],
     "includePlatforms": [
         "Editor"

@@ -321,6 +321,19 @@
       "description": "Mapa táctico de rutas: Base Central, depósitos intermedios y puestos avanzados. Bloqueos, firmes dañados, actividad hostil, zapadores y criterio de ruta."
     },
     {
+      "id": "unl.tab.front",
+      "name": "ENLACE CON LOS SECTORES",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "unlock": "unl.routes"
+        }
+      ],
+      "order": 84,
+      "message": "ESTABLECIDO EL ENLACE CON LAS GUARNICIONES DEL PERÍMETRO. SECCIÓN FRENTE ABIERTA: ACCESOS, POSICIONES DE FORTIFICACIÓN, OBRAS DE LOS ZAPADORES Y POSTURA DE CADA SECTOR",
+      "description": "Sección FRENTE: los seis sectores del perímetro con sus accesos, posiciones de fortificación e integridad, obras de los zapadores, postura de la guarnición, flancos y contactos en los accesos."
+    },
+    {
       "id": "unl.fleet.armored",
       "name": "CAMIONES BLINDADOS",
       "kind": "Feature",

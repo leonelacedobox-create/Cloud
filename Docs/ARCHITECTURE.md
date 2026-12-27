@@ -11,7 +11,7 @@
         │
  Composición (C# puro)   Composition                       único punto que conoce todos los módulos
         │
- Módulos de juego        Simulation · Economy · Progression · Industry · Logistics · (Combat...)
+ Módulos de juego        Simulation · Economy · Progression · Industry · Logistics · Combat
         │
  Datos (C# puro + JSON)  Data                              catálogo validado, definiciones inmutables
         │
@@ -24,19 +24,20 @@ Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
 <!-- ASSEMBLIES:BEGIN -->
 | Ensamblado | Motor | Carpeta | Depende de |
 |---|---|---|---|
-| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression, Industry, Logistics |
+| `Retaguardia.Composition` | no | `Scripts/Bootstrap/Composition` | Core, Data, Simulation, Economy, Progression, Industry, Logistics, Combat |
 | `Retaguardia.Bootstrap` | sí | `Scripts/Bootstrap/Runtime` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem |
+| `Retaguardia.Combat` | no | `Scripts/Combat` | Core, Data, Economy |
 | `Retaguardia.Core` | no | `Scripts/Core` | — |
 | `Retaguardia.Data` | no | `Scripts/Data` | Core |
 | `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
 | `Retaguardia.Industry` | no | `Scripts/Industry` | Core, Data, Economy |
 | `Retaguardia.Logistics` | no | `Scripts/Logistics` | Core, Data, Economy |
-| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry, Logistics |
+| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry, Logistics, Combat |
 | `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
 | `Retaguardia.SaveSystem` | no | `Scripts/SaveSystem` | Core, Data, Economy |
 | `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
-| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap, Industry, Logistics |
-| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation, Industry, Logistics |
+| `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap, Industry, Logistics, Combat |
+| `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation, Industry, Logistics, Combat |
 <!-- ASSEMBLIES:END -->
 
 Reglas:
@@ -58,7 +59,7 @@ Reglas:
 ## 2. Datos de diseño (catálogo JSON)
 
 - Fuente única de verdad: `Assets/_Project/Resources/Retaguardia/Catalog/*.json`
-  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`, `lines`, `power`, `plants`, `motorpool`, `routenodes`, `routes`). Cada documento es
+  (`items`, `calibers`, `vehicles`, `sectors`, `upgrades`, `unlocks`, `recipes`, `storage`, `lines`, `power`, `plants`, `motorpool`, `routenodes`, `routes`, `cargo`, `depots`, `roadworks`, `salvage`, `radio`, `perimeter`). Cada documento es
   `{"schema": 1, "entries": [...]}`. No hay listas paralelas en código: la lógica solo
   conoce claves estables (`ItemKeys`, `StatKeys`).
 - `CatalogLoader` construye `GameCatalog` (inmutable) y **acumula todos los errores** de
@@ -199,6 +200,15 @@ Reglas:
   salvamento y taller, altas de vehículos) solo en lo delegado, sobre sus propias órdenes, y anota
   cada decisión; las bajas del mando quedan vetadas. El combustible de los puestos corre a cargo
   del Alto Mando hasta el gasóleo propio (`OutpostState.FuelCharged`).
+- Estructura del perímetro (0.0.41, módulo Combate): `PerimeterSystem` (fase Frontline, orden
+  10) mantiene los seis sectores con sus accesos y posiciones de fortificación: intemperie, obras
+  de los zapadores, mantenimiento automático, debilidad con histéresis y flancos, contactos en los
+  accesos (flujo `cmb.perimeter`) y partes de situación. Combate no conoce Logística: lee el
+  abastecimiento de cada sector por `Economy.ISectorSupply` (lo publica `OutpostState` con
+  `Services.Alias`) y publica la postura de cada guarnición como modificador sobre
+  `sector.upkeep.<sector>`, que el puesto aplica a su consumo diario. Los valores derivados
+  (solidez, vigilancia, flancos) se recalculan desde el estado guardado; la debilidad, que tiene
+  histéresis, se guarda y solo la cambia el sistema, para que una carga no altere la evolución.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -337,6 +347,8 @@ Reglas:
   capa RADIO del plano con anillos de alcance y niebla de guerra),
   `SupplyChainModel` (0.0.40: estado logístico, artículos con caudales y cobertura por eslabón,
   partes logísticos y Jefatura con delegaciones, vetos y diario),
+  `PerimeterModel` (0.0.41: pestaña FRENTE con tarjetas de sector, accesos y posiciones del sector
+  seleccionado con sus órdenes, parte de situación y contactos recientes),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -457,7 +469,9 @@ D+0 20:00 P PRIORITARIO MANDO        CENTRO DE OPERACIONES: NOCHE CERRADA. ACTIV
 2. Subsistemas derivados de `SimulationSystemBase` con `Id` estable, fase y orden.
 3. Un `IGameModule` que los registre; añadirlo en `GameComposition.CreateDefaultModules()`.
 4. `.csproj` espejo en `Tools/Dotnet/<Módulo>/`, añadido a `Retaguardia.sln` y referenciado
-   desde `Composition` y `Tests`.
+   desde `Composition` y `Tests` (y desde `Presentation` y `UnityLayer/UI` si tiene panel).
+   Un módulo que necesite datos de otro lo hace por un contrato en un ensamblado común
+   (p. ej. `Economy.ISectorSupply`), nunca con una referencia directa entre módulos.
 5. `python3 Tools/unity_meta.py` para generar los `.meta`; `Tools/verify.sh` debe quedar en verde.
 
 ## 10. Versionado
