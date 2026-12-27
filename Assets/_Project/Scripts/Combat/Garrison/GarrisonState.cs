@@ -7,6 +7,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 
@@ -28,7 +29,10 @@ namespace Retaguardia.Combat.Garrison
     /// Guarniciones del perímetro (0.0.42): escuadras de cada sector con su puesto, los hombres de
     /// la guarnición por plaza, los heridos en el puesto de socorro y la reserva de reemplazos de Base
     /// Central que alimenta el Alto Mando. Las escuadras en posición dan el fuego de los accesos que
-    /// evalúa <see cref="PerimeterState"/>; las bajas las causan los contactos del perímetro.
+    /// evalúa <see cref="PerimeterState"/>; las bajas las causan los contactos del perímetro. Desde
+    /// 0.0.43 cada hombre tiene nombre, empleo y experiencia (flujo <c>cmb.personnel</c>), la
+    /// relación de bajas guarda cada baja con su filiación, y la junta diaria asciende en campaña a
+    /// quien tiene la experiencia y una plaza de más empleo.
     /// </summary>
     public sealed class GarrisonState : ISaveParticipant, IStateHashContributor
     {
@@ -72,17 +76,47 @@ namespace Retaguardia.Combat.Garrison
         /// <summary>Minutos entre asignaciones automáticas de reemplazos.</summary>
         public const int AllocateEvery = 15;
 
+        /// <summary>Flujo de azar de la filiación (nombres y experiencia inicial).</summary>
+        public const string PersonnelStream = "cmb.personnel";
+
+        /// <summary>Experiencia por combate a corta distancia o infiltración en posición.</summary>
+        public const double CloseGain = 1.0;
+
+        /// <summary>Experiencia por contacto detectado a distancia en el acceso.</summary>
+        public const double DistantGain = 0.25;
+
+        /// <summary>Experiencia de los morteros por contacto en su sector.</summary>
+        public const double SupportGain = 0.25;
+
+        /// <summary>Experiencia por jornada en línea (06:00).</summary>
+        public const double DailyGain = 0.5;
+
+        /// <summary>Hora de la junta de ascensos en campaña.</summary>
+        public const int PromotionHour = 18;
+
+        /// <summary>Asientos de la relación de bajas que se conservan (los heridos leves más antiguos salen primero).</summary>
+        public const int RegisterCap = 500;
+
+        /// <summary>Cabos en cada remesa diaria sin mejoras.</summary>
+        public const double BaseNcos = 1;
+
+        /// <summary>Lugar de las bajas de una infiltración.</summary>
+        public const string InsideSector = "INTERIOR DEL SECTOR";
+
         private readonly List<Squad> _squads = new List<Squad>();
         private readonly List<Soldier> _soldiers = new List<Soldier>();
         private readonly int[] _dispatch;
         private readonly double[] _dispatchEta;
         private readonly ModifierRegistry _modifiers;
+        private readonly List<CasualtyRecord> _register = new List<CasualtyRecord>();
+        private readonly DeterministicRandom _rng;
 
-        public GarrisonState(GameCatalog catalog, PerimeterState perimeter, ModifierRegistry modifiers = null)
+        public GarrisonState(GameCatalog catalog, PerimeterState perimeter, ModifierRegistry modifiers = null, DeterministicRandom personnel = null)
         {
             Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             Perimeter = perimeter ?? throw new ArgumentNullException(nameof(perimeter));
             _modifiers = modifiers;
+            _rng = personnel ?? DeterministicRandom.CreateStream(0x5EED, PersonnelStream);
             _dispatch = new int[perimeter.Sectors.Count];
             _dispatchEta = new double[perimeter.Sectors.Count];
             Muster();
@@ -129,6 +163,27 @@ namespace Retaguardia.Combat.Garrison
         public int TotalFormed { get; internal set; }
 
         public int TotalWithdrawn { get; internal set; }
+
+        /// <summary>Ascensos en campaña concedidos por la junta diaria.</summary>
+        public int TotalPromoted { get; internal set; }
+
+        /// <summary>Veces que un hombre asumió el mando de su escuadra al caer su jefe.</summary>
+        public int TotalSuccessions { get; internal set; }
+
+        /// <summary>Relación de bajas, de la más antigua a la más reciente.</summary>
+        public IReadOnlyList<CasualtyRecord> Register => _register;
+
+        /// <summary>
+        /// Algún hombre ha cambiado de veteranía en un contacto: el perímetro debe reevaluarse en el
+        /// acto. Quien lo consume lo deja a false; no se guarda porque nunca queda activo entre ciclos.
+        /// </summary>
+        internal bool VeterancyChanged { get; set; }
+
+        /// <summary>Cabos en cada remesa diaria de reemplazos.</summary>
+        public int DailyNcos => (int)Math.Round(Math.Max(0, _modifiers != null ? _modifiers.Apply(StatKeys.ReplacementNcos, BaseNcos) : BaseNcos));
+
+        /// <summary>Experiencia con la que se incorporan los reemplazos del Alto Mando.</summary>
+        public double ReplacementExperience => Math.Max(0, _modifiers != null ? _modifiers.Apply(StatKeys.ReplacementTraining, 0) : 0);
 
         public int Revision { get; private set; }
 
@@ -236,12 +291,42 @@ namespace Retaguardia.Combat.Garrison
                 {
                     FrontApproach post = g.Approach != null ? Approach(s, g.Approach.Id) : null;
                     Squad q = Create(g.Squad, s, post, SquadStatus.Posted, 0);
-                    for (int k = 0; k < q.Members.Length; k++) Place(NewSoldier(), q, k, SoldierStatus.Fit, 0);
+                    for (int k = 0; k < q.Members.Length; k++)
+                    {
+                        CrewSlotDefinition slot = q.Definition.Slots[k];
+                        bool key = slot.Role == CrewRole.Leader || slot.Role == CrewRole.Gunner;
+                        double experience = Math.Round(key ? _rng.Range(12, 34) : _rng.Range(2, 26), 1);
+                        Place(NewSoldier(RankFor(slot.Rank, experience), experience), q, k, SoldierStatus.Fit, 0);
+                    }
+
+                    q.Evaluate();
                 }
             }
 
-            for (int i = 0; i < InitialReserve; i++) NewSoldier();
+            RankDefinition ncos = Catalog.FirstCommandRank;
+            for (int i = 0; i < InitialReserve; i++)
+            {
+                double experience = Math.Round(i == 0 ? _rng.Range(10, 14) : _rng.Range(0, 3), 1);
+                NewSoldier(i == 0 ? ncos : LowestRank, experience);
+            }
+
             Perimeter.Reassess();
+        }
+
+        private RankDefinition LowestRank => Catalog.Ranks.Count > 0 ? Catalog.Ranks[0] : null;
+
+        /// <summary>Empleo más alto que permite la experiencia sin pasar del de plantilla de la plaza.</summary>
+        public RankDefinition RankFor(RankDefinition cap, double experience)
+        {
+            RankDefinition best = LowestRank;
+            for (int i = 0; i < Catalog.Ranks.Count; i++)
+            {
+                RankDefinition r = Catalog.Ranks[i];
+                if (cap != null && r.Grade > cap.Grade) break;
+                if (r.Experience <= experience + 1e-9) best = r;
+            }
+
+            return best;
         }
 
         private static FrontApproach Approach(FrontSector s, string id)
@@ -252,11 +337,22 @@ namespace Retaguardia.Combat.Garrison
 
         // ---------------------------------------------------------------- Mutaciones
 
-        internal Soldier NewSoldier()
+        internal Soldier NewSoldier(RankDefinition rank, double experience)
         {
-            var s = new Soldier(NextSerial++) { Status = SoldierStatus.Reserve };
+            IReadOnlyList<string> given = Catalog.GivenNames, surnames = Catalog.Surnames;
+            string g = given.Count > 0 ? given[_rng.NextInt(given.Count)] : string.Empty;
+            string a = surnames.Count > 0 ? surnames[_rng.NextInt(surnames.Count)] : string.Empty;
+            string b = surnames.Count > 1 ? surnames[_rng.NextInt(surnames.Count)] : string.Empty;
+            if (b == a && surnames.Count > 1) b = surnames[(IndexOf(surnames, a) + 1) % surnames.Count];
+            var s = new Soldier(NextSerial++, g, a, b, rank ?? LowestRank) { Status = SoldierStatus.Reserve, Experience = Math.Max(0, experience) };
             _soldiers.Add(s);
             return s;
+        }
+
+        private static int IndexOf(IReadOnlyList<string> list, string value)
+        {
+            for (int i = 0; i < list.Count; i++) if (list[i] == value) return i;
+            return 0;
         }
 
         /// <summary>Primer hombre de la reserva por filiación, o null.</summary>
@@ -265,6 +361,28 @@ namespace Retaguardia.Combat.Garrison
             for (int i = 0; i < _soldiers.Count; i++) if (_soldiers[i].Status == SoldierStatus.Reserve) return _soldiers[i];
             return null;
         }
+
+        /// <summary>
+        /// Hombre de la reserva para una plaza: a las de jefe, tirador o empleo de mando, el de más
+        /// empleo y experiencia; al resto, el de menos empleo (los cabos se guardan para mandar). A
+        /// igualdad, el de menor filiación.
+        /// </summary>
+        internal Soldier TakeReserve(CrewSlotDefinition slot)
+        {
+            bool senior = slot.Role == CrewRole.Leader || slot.Role == CrewRole.Gunner || (slot.Rank != null && slot.Rank.Command);
+            Soldier best = null;
+            for (int i = 0; i < _soldiers.Count; i++)
+            {
+                Soldier s = _soldiers[i];
+                if (s.Status != SoldierStatus.Reserve) continue;
+                if (best == null) best = s;
+                else if (senior ? Squad.Senior(s, best) : Grade(s) < Grade(best)) best = s;
+            }
+
+            return best;
+        }
+
+        private static int Grade(Soldier s) => s.Rank != null ? s.Rank.Grade : 0;
 
         internal void Place(Soldier soldier, Squad squad, int slot, SoldierStatus status, long due)
         {
@@ -315,11 +433,15 @@ namespace Retaguardia.Combat.Garrison
             }
         }
 
+        /// <summary>Asigna el puesto. Las escuadras de un acceso van siempre por identificador, para que una partida cargada evolucione igual.</summary>
         internal void SetPost(Squad q, FrontApproach post)
         {
             if (q.Post != null) q.Post.SquadList.Remove(q);
             q.Post = post;
-            if (post != null) post.SquadList.Add(q);
+            if (post == null) return;
+            int at = 0;
+            while (at < post.SquadList.Count && post.SquadList[at].Id < q.Id) at++;
+            post.SquadList.Insert(at, q);
         }
 
         /// <summary>Saca la escuadra del sector: deja de ocupar plaza y puesto.</summary>
@@ -369,9 +491,10 @@ namespace Retaguardia.Combat.Garrison
         /// <paramref name="losses"/> y los avisos de armas sin servidores en <paramref name="alerts"/>.
         /// </summary>
         internal int Inflict(FrontSector s, FrontApproach a, int size, bool close, bool breach, double fire, DeterministicRandom rng, long minute,
-            StringBuilder losses, StringBuilder alerts, out int killed)
+            StringBuilder losses, StringBuilder alerts, out int killed, long when = 0)
         {
             killed = 0;
+            Engage(s, a, close, breach);
             double exposure = breach ? BreachExposure : close ? 1 : DistantExposure;
             double expected = size * CasualtyRate * exposure * (1 - a.Defense * 0.6) * (1 - fire * 0.5) * CasualtyFactor;
             if (expected <= 0 || Targets(s, a, breach) == 0) return 0;
@@ -388,11 +511,12 @@ namespace Retaguardia.Combat.Garrison
                 CasualtyKind kind = roll < kia ? CasualtyKind.Killed : roll < kia + EvacuatedShare ? CasualtyKind.Evacuated : CasualtyKind.Wounded;
                 Squad q = victim.Squad;
                 string role = victim.Post.Name;
-                Casualty(victim, kind, minute);
+                Record(victim, role, q, breach ? InsideSector : a.Name, when, kind);
+                if (losses.Length > 0) losses.Append(", ");
+                losses.Append(victim.Name).Append(" (").Append(role).Append(" DE ").Append(q.Callsign).Append(") ").Append(KindText(kind));
+                Casualty(victim, kind, minute, alerts);
                 if (kind == CasualtyKind.Killed) killed++;
                 done++;
-                if (losses.Length > 0) losses.Append(", ");
-                losses.Append(role).Append(" DE ").Append(q.Callsign).Append(' ').Append(KindText(kind));
                 q.Evaluate();
                 if (q.Present == 0 && !q.Emptied)
                 {
@@ -413,20 +537,23 @@ namespace Retaguardia.Combat.Garrison
             return done;
         }
 
-        internal void Casualty(Soldier victim, CasualtyKind kind, long minute)
+        internal void Casualty(Soldier victim, CasualtyKind kind, long minute, StringBuilder alerts = null)
         {
             Squad q = victim.Squad;
+            int slot = victim.Slot;
             switch (kind)
             {
                 case CasualtyKind.Killed:
                     q.Killed++;
                     TotalKilled++;
                     Remove(victim);
+                    Succeed(q, slot, alerts);
                     break;
                 case CasualtyKind.Evacuated:
                     q.Wounded++;
                     TotalEvacuated++;
                     Remove(victim);
+                    Succeed(q, slot, alerts);
                     break;
                 default:
                     q.Wounded++;
@@ -434,6 +561,211 @@ namespace Retaguardia.Combat.Garrison
                     victim.Status = SoldierStatus.Wounded;
                     victim.Due = minute + (long)Math.Ceiling(RecoveryMinutes);
                     break;
+            }
+        }
+
+        /// <summary>
+        /// Sucesión en el mando: si la plaza que queda vacante es la del jefe, la ocupa el hombre apto
+        /// de más empleo con mando accidental que no sirve el arma; su plaza queda para un reemplazo.
+        /// </summary>
+        private void Succeed(Squad q, int slot, StringBuilder alerts)
+        {
+            if (slot < 0 || slot >= q.Members.Length || q.Definition.Slots[slot].Role != CrewRole.Leader || q.Members[slot] != null) return;
+            Soldier heir = null;
+            for (int k = 0; k < q.Members.Length; k++)
+            {
+                Soldier m = q.Members[k];
+                CrewRole role = q.Definition.Slots[k].Role;
+                if (m == null || m.Status != SoldierStatus.Fit || role == CrewRole.Gunner || role == CrewRole.Loader || role == CrewRole.Leader) continue;
+                if (m.Rank == null || !m.Rank.Command) continue;
+                if (heir == null || Squad.Senior(m, heir)) heir = m;
+            }
+
+            if (heir == null)
+            {
+                if (alerts == null) return;
+                Soldier acting = null;
+                for (int k = 0; k < q.Members.Length; k++)
+                {
+                    Soldier m = q.Members[k];
+                    if (m == null || m.Status != SoldierStatus.Fit || m.Rank == null || !m.Rank.Command) continue;
+                    if (acting == null || Squad.Senior(m, acting)) acting = m;
+                }
+
+                if (alerts.Length > 0) alerts.Append(". ");
+                alerts.Append(q.Callsign).Append(": ");
+                if (acting != null) alerts.Append(acting.Name).Append(" ASUME EL MANDO ACCIDENTAL SIN DEJAR SU PUESTO");
+                else alerts.Append("SIN MANDO: NINGÚN CABO EN PIE EN LA ESCUADRA");
+                return;
+            }
+
+            q.Members[heir.Slot] = null;
+            q.Members[slot] = heir;
+            heir.Slot = slot;
+            TotalSuccessions++;
+            if (alerts == null) return;
+            if (alerts.Length > 0) alerts.Append(". ");
+            alerts.Append(q.Callsign).Append(": ").Append(heir.Name).Append(" ASUME EL MANDO DE LA ESCUADRA");
+        }
+
+        /// <summary>Experiencia de los hombres en posición que reciben el contacto (y de los morteros del sector).</summary>
+        private void Engage(FrontSector s, FrontApproach a, bool close, bool breach)
+        {
+            double gain = close || breach ? CloseGain : DistantGain;
+            IReadOnlyList<Squad> pool = breach ? (IReadOnlyList<Squad>)s.SquadList : a.SquadList;
+            for (int i = 0; i < pool.Count; i++) Gain(pool[i], gain, close || breach);
+            if (breach) return;
+            for (int i = 0; i < s.SquadList.Count; i++)
+            {
+                Squad q = s.SquadList[i];
+                if (q.IsIndirect) Gain(q, SupportGain, false);
+            }
+        }
+
+        private void Gain(Squad q, double gain, bool engaged)
+        {
+            if (q.Status != SquadStatus.Posted) return;
+            bool changed = false;
+            for (int k = 0; k < q.Members.Length; k++)
+            {
+                Soldier m = q.Members[k];
+                if (m == null || m.Status != SoldierStatus.Fit) continue;
+                Veterancy before = m.Veterancy;
+                m.Experience += gain;
+                if (engaged) m.Engagements++;
+                changed |= m.Veterancy != before;
+            }
+
+            if (!changed) return;
+            q.Evaluate();
+            VeterancyChanged = true;
+        }
+
+        /// <summary>Jornada en línea (06:00): experiencia de todos los hombres aptos en posición. Devuelve si cambió alguna veteranía.</summary>
+        internal bool Daily()
+        {
+            VeterancyChanged = false;
+            for (int i = 0; i < _squads.Count; i++) Gain(_squads[i], DailyGain, false);
+            bool changed = VeterancyChanged;
+            VeterancyChanged = false;
+            return changed;
+        }
+
+        private void Record(Soldier victim, string role, Squad q, string place, long when, CasualtyKind kind)
+        {
+            _register.Add(new CasualtyRecord(victim.Serial, victim.Name, role, q.Callsign, q.Sector.Callsign, place, when, kind, victim.Veterancy));
+            if (_register.Count <= RegisterCap) return;
+            int drop = 0;
+            for (int i = 0; i < _register.Count; i++)
+            {
+                if (_register[i].Kind != CasualtyKind.Wounded) continue;
+                drop = i;
+                break;
+            }
+
+            _register.RemoveAt(drop);
+        }
+
+        /// <summary>Anota el alta de un herido leve en su asiento de la relación de bajas.</summary>
+        internal void MarkRecovered(Soldier soldier)
+        {
+            for (int i = _register.Count - 1; i >= 0; i--)
+            {
+                CasualtyRecord r = _register[i];
+                if (r.Serial != soldier.Serial || r.Kind != CasualtyKind.Wounded || r.Returned) continue;
+                r.Returned = true;
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Junta de ascensos en campaña: cada hombre apto en una escuadra asciende un empleo si tiene
+        /// la experiencia que exige y su plaza es de ese empleo o superior. Devuelve los ascensos y los
+        /// describe en <paramref name="text"/> (los doce primeros).
+        /// </summary>
+        internal int Promote(StringBuilder text)
+        {
+            int promoted = 0;
+            for (int i = 0; i < _soldiers.Count; i++)
+            {
+                Soldier m = _soldiers[i];
+                if (m.Status != SoldierStatus.Fit || m.Squad == null) continue;
+                CrewSlotDefinition slot = m.Post;
+                RankDefinition next = Catalog.NextRank(m.Rank);
+                if (slot == null || next == null || slot.Rank == null || next.Grade > slot.Rank.Grade || m.Experience + 1e-9 < next.Experience) continue;
+                string before = m.Name;
+                m.Rank = next;
+                promoted++;
+                if (promoted <= 12)
+                {
+                    if (promoted > 1) text.Append("; ");
+                    text.Append(before).Append(" (").Append(m.Squad.Callsign).Append(") A ").Append(next.Name);
+                }
+            }
+
+            if (promoted > 12) text.Append("; Y ").Append(promoted - 12).Append(" MÁS");
+            if (promoted > 0)
+            {
+                TotalPromoted += promoted;
+                for (int i = 0; i < _squads.Count; i++) _squads[i].Evaluate();
+                Touch();
+            }
+
+            return promoted;
+        }
+
+        /// <summary>
+        /// Relación de bajas de las últimas 24 h hasta <paramref name="now"/> (segundos de campaña):
+        /// muertos y evacuados con su filiación, heridos leves en número. Devuelve los muertos.
+        /// </summary>
+        internal int DailyCasualties(long now, StringBuilder text)
+        {
+            long from = now - CampaignTime.SecondsPerDay;
+            int killed = 0, evacuated = 0, wounded = 0;
+            for (int i = 0; i < _register.Count; i++)
+            {
+                CasualtyRecord r = _register[i];
+                if (r.Time <= from || r.Time > now) continue;
+                if (r.Kind == CasualtyKind.Killed) killed++;
+                else if (r.Kind == CasualtyKind.Evacuated) evacuated++;
+                else wounded++;
+            }
+
+            text.Append("RELACIÓN DE BAJAS DE LAS ÚLTIMAS 24 H: ");
+            if (killed + evacuated + wounded == 0)
+            {
+                text.Append("SIN BAJAS");
+                return 0;
+            }
+
+            AppendKind(text, from, now, CasualtyKind.Killed, killed, killed == 1 ? " MUERTO" : " MUERTOS");
+            if (evacuated > 0)
+            {
+                if (killed > 0) text.Append(". ");
+                AppendKind(text, from, now, CasualtyKind.Evacuated, evacuated, evacuated == 1 ? " HERIDO GRAVE EVACUADO" : " HERIDOS GRAVES EVACUADOS");
+            }
+
+            if (wounded > 0)
+            {
+                if (killed + evacuated > 0) text.Append(". ");
+                text.Append(wounded).Append(wounded == 1 ? " HERIDO LEVE EN EL PUESTO DE SOCORRO" : " HERIDOS LEVES EN EL PUESTO DE SOCORRO");
+            }
+
+            return killed;
+        }
+
+        private void AppendKind(StringBuilder text, long from, long now, CasualtyKind kind, int count, string label)
+        {
+            if (count == 0) return;
+            text.Append(count).Append(label).Append(": ");
+            bool lead = true;
+            for (int i = 0; i < _register.Count; i++)
+            {
+                CasualtyRecord r = _register[i];
+                if (r.Kind != kind || r.Time <= from || r.Time > now) continue;
+                if (!lead) text.Append("; ");
+                lead = false;
+                text.Append(r.Name).Append(", ").Append(r.Squad);
             }
         }
 
@@ -504,11 +836,11 @@ namespace Retaguardia.Combat.Garrison
             }
 
             int sent = 0;
-            Soldier next = TakeReserve();
+            int available = ReserveCount;
             FrontSector first = only ?? Priority;
-            for (int level = 0; level <= 5 && next != null; level++)
+            for (int level = 0; level <= 5 && available > 0; level++)
             {
-                for (int order = -1; order < Perimeter.Sectors.Count && next != null; order++)
+                for (int order = -1; order < Perimeter.Sectors.Count && available > 0; order++)
                 {
                     FrontSector s;
                     if (order < 0)
@@ -524,22 +856,28 @@ namespace Retaguardia.Combat.Garrison
                     }
 
                     double transit = TransitMinutes(s);
-                    for (int k = 0; k < s.SquadList.Count && next != null; k++)
+                    for (int k = 0; k < s.SquadList.Count && available > 0; k++)
                     {
                         Squad q = s.SquadList[k];
                         if (q.Status == SquadStatus.Forming || q.Status == SquadStatus.Withdrawing) continue;
-                        for (int m = 0; m < q.Members.Length && next != null; m++)
+                        for (int m = 0; m < q.Members.Length && available > 0; m++)
                         {
                             if (Criticality(q.Definition.Slots[m].Role) != level) continue;
                             Soldier held = q.Members[m];
                             if (held != null && held.Status != SoldierStatus.Wounded) continue;
+                            Soldier next = TakeReserve(q.Definition.Slots[m]);
+                            if (next == null)
+                            {
+                                available = 0;
+                                break;
+                            }
+
+                            available--;
                             Place(next, q, m, SoldierStatus.InTransit, minute + (long)transit);
                             q.Evaluate();
                             sent++;
                             _dispatch[s.Definition.Index]++;
                             _dispatchEta[s.Definition.Index] = transit;
-
-                            next = TakeReserve();
                         }
                     }
                 }
@@ -570,7 +908,14 @@ namespace Retaguardia.Combat.Garrison
             int room = Math.Max(0, ReserveCap - ReserveCount);
             int received = Math.Min(incoming, room);
             turnedAway = incoming - received;
-            for (int i = 0; i < received; i++) NewSoldier();
+            int ncos = DailyNcos;
+            double training = ReplacementExperience;
+            RankDefinition corporal = Catalog.FirstCommandRank;
+            for (int i = 0; i < received; i++)
+            {
+                if (i < ncos) NewSoldier(corporal, Math.Round((corporal != null ? corporal.Experience : 0) + training + _rng.Range(0, 2), 1));
+                else NewSoldier(LowestRank, Math.Round(training + _rng.Range(0, 2), 1));
+            }
             TotalReceived += received;
             TotalTurnedAway += turnedAway;
             if (incoming > 0) Touch();
@@ -605,6 +950,8 @@ namespace Retaguardia.Combat.Garrison
             root.Set("dispatched", TotalDispatched);
             root.Set("formed", TotalFormed);
             root.Set("withdrawn", TotalWithdrawn);
+            root.Set("promoted", TotalPromoted);
+            root.Set("successions", TotalSuccessions);
             var squads = new JsonArray();
             foreach (Squad q in _squads)
             {
@@ -618,10 +965,19 @@ namespace Retaguardia.Combat.Garrison
             foreach (Soldier s in _soldiers)
             {
                 soldiers.Add(new JsonObject().Set("n", s.Serial).Set("s", (int)s.Status).Set("q", s.Squad != null ? s.Squad.Id : 0).Set("k", s.Slot).Set("d", s.Due)
-                    .Set("r", s.Returning));
+                    .Set("r", s.Returning).Set("g", s.Given).Set("a", s.Surname).Set("b", s.Surname2).Set("rk", s.Rank != null ? s.Rank.Id : string.Empty)
+                    .Set("x", s.Experience).Set("e", s.Engagements));
             }
 
             root.Set("soldiers", soldiers);
+            var register = new JsonArray();
+            foreach (CasualtyRecord r in _register)
+            {
+                register.Add(new JsonObject().Set("n", r.Serial).Set("w", r.Name).Set("f", r.Role).Set("q", r.Squad).Set("s", r.Sector).Set("p", r.Place).Set("t", r.Time)
+                    .Set("k", (int)r.Kind).Set("v", (int)r.Veterancy).Set("r", r.Returned));
+            }
+
+            root.Set("register", register);
             return root;
         }
 
@@ -630,6 +986,8 @@ namespace Retaguardia.Combat.Garrison
             foreach (Squad q in _squads) Detach(q);
             _squads.Clear();
             _soldiers.Clear();
+            _register.Clear();
+            VeterancyChanged = false;
             AutoReplace = state.GetBool("auto", true);
             Priority = Perimeter.Find(state.GetString("priority", string.Empty));
             NextSerial = Math.Max(1, state.GetInt("nextSerial", 1));
@@ -643,6 +1001,8 @@ namespace Retaguardia.Combat.Garrison
             TotalDispatched = Math.Max(0, state.GetInt("dispatched", 0));
             TotalFormed = Math.Max(0, state.GetInt("formed", 0));
             TotalWithdrawn = Math.Max(0, state.GetInt("withdrawn", 0));
+            TotalPromoted = Math.Max(0, state.GetInt("promoted", 0));
+            TotalSuccessions = Math.Max(0, state.GetInt("successions", 0));
             JsonArray squads = state.GetArray("squads", true);
             for (int i = 0; i < squads.Count; i++)
             {
@@ -685,7 +1045,16 @@ namespace Retaguardia.Combat.Garrison
                 JsonObject o = soldiers[i].AsObject();
                 int serial = o.GetInt("n", 0);
                 if (serial <= 0) continue;
-                var s = new Soldier(serial);
+                string given = o.GetString("g", string.Empty), surname = o.GetString("a", string.Empty), surname2 = o.GetString("b", string.Empty);
+                if (surname.Length == 0) Filiate(serial, out given, out surname, out surname2);
+                string rankId = o.GetString("rk", string.Empty);
+                RankDefinition rank;
+                if (!Catalog.Ranks.TryGet(rankId, out rank)) rank = LowestRank;
+                var s = new Soldier(serial, given, surname, surname2, rank)
+                {
+                    Experience = Math.Max(0, o.GetDouble("x", 0)),
+                    Engagements = Math.Max(0, o.GetInt("e", 0)),
+                };
                 NextSerial = Math.Max(NextSerial, serial + 1);
                 int status = o.GetInt("s", 0);
                 s.Status = status >= 0 && status <= (int)SoldierStatus.Wounded ? (SoldierStatus)status : SoldierStatus.Reserve;
@@ -710,14 +1079,38 @@ namespace Retaguardia.Combat.Garrison
             }
 
             _soldiers.Sort((x, y) => x.Serial.CompareTo(y.Serial));
+            JsonArray register = state.GetArray("register", true);
+            for (int i = 0; i < register.Count; i++)
+            {
+                JsonObject o = register[i].AsObject();
+                int kind = o.GetInt("k", (int)CasualtyKind.Wounded);
+                if (kind < 0 || kind > (int)CasualtyKind.Wounded) kind = (int)CasualtyKind.Wounded;
+                int vet = o.GetInt("v", 0);
+                if (vet < 0 || vet > (int)Veterancy.Veteran) vet = 0;
+                _register.Add(new CasualtyRecord(o.GetInt("n", 0), o.GetString("w", string.Empty), o.GetString("f", string.Empty), o.GetString("q", string.Empty),
+                    o.GetString("s", string.Empty), o.GetString("p", string.Empty), Math.Max(0, o.GetLong("t", 0)), (CasualtyKind)kind, (Veterancy)vet)
+                { Returned = o.GetBool("r", false) });
+            }
+
             Perimeter.Evaluate();
             Touch();
+        }
+
+        /// <summary>Filiación para un hombre guardado sin ella (partidas anteriores a 0.0.43), derivada de su número sin tocar el flujo de azar.</summary>
+        private void Filiate(int serial, out string given, out string surname, out string surname2)
+        {
+            var rng = new DeterministicRandom((ulong)serial * 0x9E3779B97F4A7C15UL + 0x43);
+            IReadOnlyList<string> g = Catalog.GivenNames, s = Catalog.Surnames;
+            given = g.Count > 0 ? g[rng.NextInt(g.Count)] : string.Empty;
+            surname = s.Count > 0 ? s[rng.NextInt(s.Count)] : "SIN FILIACIÓN";
+            surname2 = s.Count > 1 ? s[rng.NextInt(s.Count)] : string.Empty;
         }
 
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(AutoReplace).Add(Priority != null ? Priority.Sector.Id : string.Empty).Add(NextSerial).Add(NextSquadId).Add(TotalKilled).Add(TotalWounded)
-                .Add(TotalEvacuated).Add(TotalRecovered).Add(TotalReceived).Add(TotalTurnedAway).Add(TotalDispatched).Add(TotalFormed).Add(TotalWithdrawn);
+                .Add(TotalEvacuated).Add(TotalRecovered).Add(TotalReceived).Add(TotalTurnedAway).Add(TotalDispatched).Add(TotalFormed).Add(TotalWithdrawn)
+                .Add(TotalPromoted).Add(TotalSuccessions);
             hasher.Add(_squads.Count);
             for (int i = 0; i < _squads.Count; i++)
             {
@@ -730,7 +1123,15 @@ namespace Retaguardia.Combat.Garrison
             for (int i = 0; i < _soldiers.Count; i++)
             {
                 Soldier s = _soldiers[i];
-                hasher.Add(s.Serial).Add((int)s.Status).Add(s.Squad != null ? s.Squad.Id : 0).Add(s.Slot).Add(s.Due).Add(s.Returning);
+                hasher.Add(s.Serial).Add((int)s.Status).Add(s.Squad != null ? s.Squad.Id : 0).Add(s.Slot).Add(s.Due).Add(s.Returning)
+                    .Add(s.Rank != null ? s.Rank.Index : -1).Add(s.Experience).Add(s.Engagements).Add(s.Surname).Add(s.Surname2).Add(s.Given);
+            }
+
+            hasher.Add(_register.Count);
+            for (int i = 0; i < _register.Count; i++)
+            {
+                CasualtyRecord r = _register[i];
+                hasher.Add(r.Serial).Add(r.Name).Add(r.Squad).Add(r.Time).Add((int)r.Kind).Add((int)r.Veterancy).Add(r.Returned);
             }
         }
     }

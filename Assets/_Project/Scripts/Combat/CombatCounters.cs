@@ -44,5 +44,11 @@ namespace Retaguardia.Combat
 
         /// <summary>Escuadras formadas en Base Central por orden del mando.</summary>
         public const string SquadsFormed = "cmb.squads.formed";
+
+        /// <summary>Ascensos en campaña (0.0.43).</summary>
+        public const string Promotions = "cmb.promotions";
+
+        /// <summary>Hombres que asumieron el mando de su escuadra al caer su jefe (0.0.43).</summary>
+        public const string Successions = "cmb.successions";
     }
 }

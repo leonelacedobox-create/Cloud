@@ -54,7 +54,8 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   (152 hombres) y 12 hombres de reserva en Base Central; el parque de HC empieza sin guarnecer.
 - Eficacia de una escuadra en posición: fusileros, presentes / plantilla; equipo de arma, el arma
   (1 con tirador y cargador, `crewPenalty` con uno, la mitad sin ninguno) × apoyo
-  `0.8 + 0.2 × resto presente / resto`. Sin jefe, ×0.85. Fuera de posición no tira.
+  `0.8 + 0.2 × resto presente / resto`. Sin jefe, ×0.85 (desde 0.0.43, según el mando y la
+  veteranía: véase la filiación). Fuera de posición no tira.
 - Fuego de un acceso: `(1 − (1 − mortero) × Π(1 − eficacia × fuego de la escuadra)) × (0.5 + 0.5 ×
   protección)`; contra masas (grupos de 15 o más), con el fuego contra masas. Los morteros del
   sector apoyan todos sus accesos (×0.6). Sin hombres en posición o sin posiciones de tiro en
@@ -72,3 +73,31 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   Base Central y marcha al sector; ocupa una plaza en el acto. Cambiar de puesto tarda 20 min; el
   acceso de origen pierde el fuego al momento. Replegarla libera la plaza, devuelve el material al
   llegar a Base Central y los hombres a la reserva.
+
+## Reglas de la filiación (0.0.43)
+- Cada hombre tiene nombre y dos apellidos distintos (`names.json`), empleo (`ranks.json`),
+  experiencia y combates. La filiación sale del flujo `cmb.personnel`, que se guarda y entra en la
+  huella: la misma semilla da la misma guarnición.
+- Empleo inicial: el mejor que permite su experiencia sin pasar del empleo de su plaza
+  (`squads.json`, `rank` de cada plaza). Jefes y tiradores empiezan con experiencia 12–34; el
+  resto, 2–26. La reserva inicial: un cabo y once soldados bisoños.
+- Veteranía: NOVATO (< 4), FOGUEADO (4–15) y VETERANO (≥ 15). La eficacia de una escuadra se
+  multiplica por la media de sus hombres aptos (×0.9, ×1.0 y ×1.1).
+- Experiencia: +1 por combate a corta distancia o infiltración, +0.25 por contacto a distancia en
+  su acceso, +0.25 a los morteros del sector por cada contacto y +0.5 por jornada en línea a las
+  0600. Solo suman los aptos de las escuadras en posición.
+- Mando: con un jefe apto con empleo de cabo o superior, la escuadra rinde al 100 %. Si cae o es
+  evacuado, el hombre apto de más empleo que no sirve el arma pasa a la plaza de jefe (relevo en el
+  mando, parte prioritario). Si no lo hay, manda con carácter accidental el de más empleo aunque
+  sirva el arma: la escuadra rinde al 93 %. Sin ningún cabo en pie, al 85 %.
+- Antigüedad: más empleo, luego más experiencia, luego menor número de serie.
+- Reserva: a las plazas de jefe, de tirador y con empleo de mando va el hombre más antiguo; al
+  resto, el de menos empleo.
+- Junta de ascensos a las 1800: asciende un empleo a quien reúne la experiencia del siguiente, sin
+  pasar del empleo de su plaza.
+- Relación de bajas: cada baja queda asentada con filiación, plaza, escuadra, sector, lugar, grupo
+  fecha-hora y desenlace; el herido leve se marca de alta al volver. Guarda los 500 últimos
+  asientos (salen primero los leves más antiguos). A las 0600, relación de las últimas 24 h con los
+  muertos y evacuados por su nombre (prioritaria si hay muertos).
+- Reemplazos: los primeros `personnel.ncos` de cada remesa (1) son cabos; el resto, soldados. Su
+  experiencia es `personnel.training` (0) + 0–2; la del cabo, la de su empleo + entrenamiento.

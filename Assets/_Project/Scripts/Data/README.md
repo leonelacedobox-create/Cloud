@@ -100,6 +100,17 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   de firme. Nueva estadística `StatKeys.RoadWorksSpeed` (`log.works.speed`, RITMO DE OBRAS DE
   VÍAS), autorización `unl.roadworks` (OBRAS DE VÍAS: `unl.routes` y `log.routes.cleared` ≥ 3)
   y obras `upg.roads.sappers` y `upg.roads.plant`.
+- Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
+  tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
+  (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`
+  (`NamePoolDefinition`, prefijo `nms.`, `NamePoolKind` `Given`/`Surname`) da 73 nombres y 127
+  apellidos. Cada plaza de `squads.json` lleva `rank`, el empleo de plantilla. `PersonnelValidator`
+  exige una escala no vacía, grados sin repetir, experiencia no decreciente con el grado y nula en
+  el empleo más bajo, algún empleo con mando, al menos 20 nombres y 20 apellidos en mayúsculas sin
+  repetir, y empleo con mando en la plaza de jefe. `GameCatalog` añade `Ranks`, `GivenNames`,
+  `Surnames`, `NextRank` y `FirstCommandRank`. Nuevas estadísticas `personnel.training`
+  (EXPERIENCIA DE LOS REEMPLAZOS) y `personnel.ncos` (CABOS EN CADA REMESA DE REEMPLAZOS) y mejoras
+  `upg.front.training` y `upg.front.ncos`.
 - Desde 0.0.42 `squads.json` (`SquadDefinition`, prefijo `sqd.`, enum `SquadKind`: `Rifle`,
   `MachineGun`, `HeavyMachineGun`, `AntiTank`, `Mortar`) define las escuadras tipo: nombre,
   abreviatura, arma y calibre, plantilla por papel (`CrewRole`: jefe, fusilero, tirador selecto,

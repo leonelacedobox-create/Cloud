@@ -29,6 +29,7 @@ namespace Retaguardia.Combat.Perimeter
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
+        private long _now;
 
         public override string Id => SystemId;
 
@@ -64,6 +65,7 @@ namespace Retaguardia.Combat.Perimeter
             }
 
             _state.Minute++;
+            _now = tick.CampaignTime.TotalSeconds;
             DayPhase phase = tick.DayPhase;
             Weather();
             Works(phase);
@@ -418,13 +420,21 @@ namespace Retaguardia.Combat.Perimeter
             int killed = 0, casualties = 0;
             if (_garrison != null)
             {
-                int wounded = _garrison.TotalWounded, evacuated = _garrison.TotalEvacuated;
-                casualties = _garrison.Inflict(s, a, size, close, breach, fire, rng, _state.Minute, _losses, _alerts, out killed);
+                int wounded = _garrison.TotalWounded, evacuated = _garrison.TotalEvacuated, successions = _garrison.TotalSuccessions;
+                casualties = _garrison.Inflict(s, a, size, close, breach, fire, rng, _state.Minute, _losses, _alerts, out killed, _now);
+                if (casualties == 0 && _garrison.VeterancyChanged)
+                {
+                    _garrison.VeterancyChanged = false;
+                    _state.Evaluate();
+                }
+
                 if (casualties > 0)
                 {
+                    _garrison.VeterancyChanged = false;
                     Context.Counters.Add(CombatCounters.Killed, killed);
                     Context.Counters.Add(CombatCounters.Wounded, _garrison.TotalWounded - wounded);
                     Context.Counters.Add(CombatCounters.Evacuated, _garrison.TotalEvacuated - evacuated);
+                    if (_garrison.TotalSuccessions > successions) Context.Counters.Add(CombatCounters.Successions, _garrison.TotalSuccessions - successions);
                     _state.Evaluate();
                 }
             }

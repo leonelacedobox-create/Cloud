@@ -140,7 +140,7 @@ namespace Retaguardia.Combat.Garrison
             }
 
             Squad q = state.Create(def, sector, post, SquadStatus.Forming, def.FormHours * 60);
-            for (int k = 0; k < def.Men; k++) state.Place(state.TakeReserve(), q, k, SoldierStatus.Fit, 0);
+            for (int k = 0; k < def.Men; k++) state.Place(state.TakeReserve(def.Slots[k]), q, k, SoldierStatus.Fit, 0);
             q.Evaluate();
             state.TotalFormed++;
             state.Touch();

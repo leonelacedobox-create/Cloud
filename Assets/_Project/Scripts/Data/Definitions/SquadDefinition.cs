@@ -41,6 +41,9 @@ namespace Retaguardia.Data.Definitions
 
         public int Count { get; internal set; }
 
+        /// <summary>Empleo de plantilla de la plaza: tope del ascenso en campaña (0.0.43).</summary>
+        public RankDefinition Rank { get; internal set; }
+
         public int Index { get; internal set; }
     }
 

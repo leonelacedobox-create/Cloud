@@ -12,17 +12,26 @@
         {
           "role": "Leader",
           "name": "JEFE DE ESCUADRA",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.sergeant"
+        },
+        {
+          "role": "Rifleman",
+          "name": "JEFE DE EQUIPO",
+          "count": 1,
+          "rank": "rnk.corporal1"
         },
         {
           "role": "Rifleman",
           "name": "FUSILERO",
-          "count": 6
+          "count": 5,
+          "rank": "rnk.private1"
         },
         {
           "role": "Marksman",
           "name": "TIRADOR SELECTO",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal"
         }
       ],
       "firepower": 0.42,
@@ -52,22 +61,26 @@
         {
           "role": "Leader",
           "name": "JEFE DE EQUIPO",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal1"
         },
         {
           "role": "Gunner",
           "name": "TIRADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal"
         },
         {
           "role": "Loader",
           "name": "CARGADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.private1"
         },
         {
           "role": "Bearer",
           "name": "PROVEEDOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.private1"
         }
       ],
       "firepower": 0.55,
@@ -98,12 +111,14 @@
         {
           "role": "Gunner",
           "name": "TIRADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal1"
         },
         {
           "role": "Loader",
           "name": "CARGADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal"
         }
       ],
       "firepower": 0.6,
@@ -134,17 +149,20 @@
         {
           "role": "Leader",
           "name": "JEFE DE EQUIPO",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal1"
         },
         {
           "role": "Gunner",
           "name": "TIRADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal"
         },
         {
           "role": "Loader",
           "name": "CARGADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.private1"
         }
       ],
       "firepower": 0.22,
@@ -176,22 +194,26 @@
         {
           "role": "Leader",
           "name": "JEFE DE PIEZA",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.sergeant"
         },
         {
           "role": "Gunner",
           "name": "APUNTADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.corporal1"
         },
         {
           "role": "Loader",
           "name": "CARGADOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.private1"
         },
         {
           "role": "Bearer",
           "name": "PROVEEDOR",
-          "count": 1
+          "count": 1,
+          "rank": "rnk.private1"
         }
       ],
       "firepower": 0.24,

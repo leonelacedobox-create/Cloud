@@ -144,6 +144,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Bajas de la guarnición en los contactos (multiplicador; 0.0.42).</summary>
         public const string CombatCasualties = "combat.casualties";
+
+        /// <summary>Experiencia con la que se incorporan los reemplazos del Alto Mando (base 0; 0.0.43).</summary>
+        public const string ReplacementTraining = "personnel.training";
+
+        /// <summary>Cabos en cada remesa diaria de reemplazos (base 1; 0.0.43).</summary>
+        public const string ReplacementNcos = "personnel.ncos";
         public const string SalvageYield = "eco.salvage.yield";
         public const string ResearchSpeed = "research.speed";
 

@@ -1,5 +1,66 @@
 # Registro de cambios
 
+## 0.0.43: Nombres y Empleos
+
+- **Filiación individual**: cada hombre del perímetro tiene nombre y dos apellidos, número de
+  serie, empleo, experiencia y combates ("SGTO. MARTÍN LÓPEZ, A."). La filiación sale de la semilla
+  de la campaña: la misma semilla da la misma guarnición.
+- **Escala de empleos** (`ranks.json`, validado): SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO,
+  SARGENTO y SARGENTO PRIMERO, con la experiencia de cada ascenso y el mando desde cabo.
+  - Cada plaza de las escuadras tipo tiene su empleo de plantilla: sargento al frente de los
+    fusileros, cabo primero en el jefe de equipo, cabo en el tirador selecto, cabos en las armas.
+  - Listas de nombres y apellidos (`names.json`, validadas: 73 y 127, en mayúsculas, sin repetir).
+- **Experiencia y veteranía**:
+  - +1 por combate a corta distancia, +0.25 por contacto a distancia, +0.25 a los morteros que
+    apoyan y +0.5 por jornada en línea a las 0600.
+  - NOVATO (< 4), FOGUEADO y VETERANO (≥ 15): la eficacia de cada escuadra se multiplica por la
+    media de sus hombres (×0.9 a ×1.1).
+- **Mando**:
+  - Si cae el jefe, el hombre de más empleo que no sirve el arma ocupa su plaza: relevo en el
+    mando, con parte prioritario.
+  - Si no lo hay, manda con carácter accidental el de más empleo aunque sirva el arma (rinde al
+    93 %). Sin ningún cabo en pie, la escuadra queda sin mando (85 %).
+  - La reserva envía su hombre más antiguo a las plazas de jefe, de tirador y de cabo.
+- **Junta de ascensos a las 1800**: un empleo por junta a quien reúne la experiencia, sin pasar
+  del empleo de su plaza. Parte con cada ascenso por su nombre.
+- **Relación de bajas**:
+  - Cada baja queda asentada con filiación, plaza, escuadra, sector, lugar, grupo fecha-hora y
+    desenlace. El herido leve se marca de alta al volver.
+  - Los partes de contacto nombran a cada baja: "SDO. 1.º FLORES GALLARDO, E. (FUSILERO DE
+    FUS-5/CE) MUERTO".
+  - A las 0600, relación de las últimas 24 h con los muertos y evacuados por su nombre
+    (prioritaria si hay muertos).
+- **Reemplazos**: cada remesa del Alto Mando trae un cabo y soldados bisoños. El estadillo y el
+  parte de llegada dan los cabos y la veteranía.
+- **Mejoras de instrucción** (FRENTE):
+  - CAMPO DE TIRO DE INSTRUCCIÓN: +3 de experiencia a los reemplazos por nivel (dos niveles).
+  - CURSO DE CABOS: +1 cabo por remesa por nivel (dos niveles).
+- **Pestaña FRENTE**:
+  - Reserva desglosada por empleo y veteranía, con la instrucción de los reemplazos.
+  - Cada escuadra muestra quién la manda (ámbar con mando accidental o sin mando) y su veteranía
+    con el rendimiento.
+  - Cada plaza muestra el empleo y apellido de su hombre; su ficha completa (filiación, número,
+    veteranía, experiencia, combates) en la línea de ayuda.
+  - Panel RELACIÓN DE BAJAS con totales, ascensos, relevos y los 14 últimos asientos (rojo
+    muerto, ámbar evacuado, en negrita los del sector seleccionado).
+- **Corrección**: las escuadras de cada acceso se ordenan por identificador, para que una partida
+  cargada tras cambios de puesto evolucione igual que la original.
+- **Guardado**: nombre, empleo, experiencia y combates de cada hombre, relación de bajas, ascensos,
+  relevos y el flujo de filiación. Todo entra en la huella.
+- **Contadores nuevos**: ascensos en campaña y relevos en el mando.
+- **Verificado en flujo real** (tres campañas de seis días con amenaza ×2 y la misma semilla):
+  - Enlace: 164 hombres con 164 filiaciones distintas, 57 cabos y suboficiales, 79 veteranos y 29
+    novatos; experiencia media en posición 15.9.
+  - BRUTA: 23 muertos, todos asentados y nombrados en su parte. 70 ascensos en 6 juntas.
+    Experiencia media en posición 29.6 al cierre; rendimiento medio por veteranía ×1.071.
+    Remesas con 1 cabo y soldados con experiencia media de 0.4 a 1.
+  - INSTRUIDA (campo de tiro y curso de cabos al máximo): remesas con 3 cabos y soldados con
+    experiencia media de 6.1 a 7.6, que llegan fogueados. Ningún novato en posición al cierre;
+    rendimiento ×1.075.
+  - Relevos en el mando, mando accidental en equipos de arma y escuadras sin mando, con su parte.
+  - Gemela guardada a mitad de campaña con 31 asientos y 40 ascensos, idéntica hasta el final.
+  - Coste: 9 µs y 16 B por ciclo; refresco de la pestaña en 0.2 ms.
+
 ## 0.0.42: Guarniciones y Escuadras
 
 - **Escuadras tipo** (`squads.json`, validado), cada una con arma, calibre, plantilla por papel,

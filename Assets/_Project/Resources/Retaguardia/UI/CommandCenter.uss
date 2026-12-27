@@ -5687,3 +5687,12 @@
     min-width: 80px;
     font-size: 9px;
 }
+
+/* 0.0.43: relación de bajas */
+.front__msg--killed {
+    color: var(--c-red);
+}
+
+.front__msg--local {
+    -unity-font-style: bold;
+}

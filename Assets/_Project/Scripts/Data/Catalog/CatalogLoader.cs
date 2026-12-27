@@ -38,7 +38,13 @@ namespace Retaguardia.Data.Catalog
 
         public const string Squads = "squads";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads };
+        /// <summary>Empleos de tropa y suboficiales (0.0.43).</summary>
+        public const string Ranks = "ranks";
+
+        /// <summary>Relaciones de nombres y apellidos para la filiación (0.0.43).</summary>
+        public const string Names = "names";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names };
     }
 
     /// <summary>
@@ -88,7 +94,11 @@ namespace Retaguardia.Data.Catalog
             var works = reader.ParseAll(CatalogDocuments.RoadWorks, true, o => ParseRoadWork(reader, o, routes));
             var salvage = reader.ParseAll(CatalogDocuments.Salvage, true, o => ParseSalvageKind(reader, o));
             var radio = reader.ParseAll(CatalogDocuments.Radio, true, o => ParseRadioSite(reader, o, nodes));
-            var squads = reader.ParseAll(CatalogDocuments.Squads, true, o => ParseSquad(reader, o, calibers));
+            var ranks = reader.ParseAll(CatalogDocuments.Ranks, true, ParseRank);
+            ranks.Sort((a, b) => a.Grade != b.Grade ? a.Grade.CompareTo(b.Grade) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < ranks.Count; i++) ranks[i].Index = i;
+            var names = reader.ParseAll(CatalogDocuments.Names, true, ParseNamePool);
+            var squads = reader.ParseAll(CatalogDocuments.Squads, true, o => ParseSquad(reader, o, calibers, ranks));
             var perimeters = reader.ParseAll(CatalogDocuments.Perimeter, true, o => ParsePerimeter(reader, o, sectors, squads));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
@@ -108,6 +118,7 @@ namespace Retaguardia.Data.Catalog
             RadioValidator.Validate(reader, unlocks, radio);
             PerimeterValidator.Validate(reader, unlocks, sectors, perimeters);
             SquadValidator.Validate(reader, unlocks, squads, perimeters);
+            PersonnelValidator.Validate(reader, ranks, names, squads);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -129,6 +140,7 @@ namespace Retaguardia.Data.Catalog
             salvage.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             radio.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             perimeters.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            names.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             squads.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < squads.Count; i++) squads[i].Index = i;
             for (int i = 0; i < nodes.Count; i++) nodes[i].Index = i;
@@ -160,7 +172,9 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<SalvageKindDefinition>(salvage, "Clase de restos"),
                 new DefinitionTable<RadioSiteDefinition>(radio, "Emplazamiento de radio"),
                 new DefinitionTable<PerimeterDefinition>(perimeters, "Perímetro de sector"),
-                new DefinitionTable<SquadDefinition>(squads, "Escuadra tipo"));
+                new DefinitionTable<SquadDefinition>(squads, "Escuadra tipo"),
+                new DefinitionTable<RankDefinition>(ranks, "Empleo"),
+                new DefinitionTable<NamePoolDefinition>(names, "Relación de nombres"));
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)
@@ -352,7 +366,41 @@ namespace Retaguardia.Data.Catalog
             };
         }
 
-        private static SquadDefinition ParseSquad(CatalogReader r, JsonObject o, List<CaliberDefinition> calibers)
+        private static RankDefinition ParseRank(JsonObject o)
+        {
+            return new RankDefinition
+            {
+                Id = CatalogReader.Id(o, "rnk."),
+                Name = CatalogReader.Label(o, "name"),
+                Short = CatalogReader.Label(o, "short"),
+                Grade = CatalogReader.Integer(o, "grade", 1, 30),
+                Experience = CatalogReader.Number(o, "experience", 0, 1000),
+                Command = o.GetBool("command", false),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+            };
+        }
+
+        private static NamePoolDefinition ParseNamePool(JsonObject o)
+        {
+            JsonArray array = o.GetArray("names");
+            var list = new List<string>(array.Count);
+            for (int i = 0; i < array.Count; i++)
+            {
+                string name = array[i].AsString();
+                if (string.IsNullOrWhiteSpace(name)) throw new JsonException(o.Path + ".names[" + i + "]: nombre vacío.");
+                list.Add(name.Trim());
+            }
+
+            return new NamePoolDefinition
+            {
+                Id = CatalogReader.Id(o, "nms."),
+                Kind = o.GetEnum<NamePoolKind>("kind"),
+                Names = list,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+            };
+        }
+
+        private static SquadDefinition ParseSquad(CatalogReader r, JsonObject o, List<CaliberDefinition> calibers, List<RankDefinition> ranks)
         {
             string caliberId = o.GetString("caliber");
             CaliberDefinition caliber = calibers.Find(c => c.Id == caliberId);
@@ -365,11 +413,16 @@ namespace Retaguardia.Data.Catalog
             for (int i = 0; i < crewArray.Count; i++)
             {
                 JsonObject c = crewArray[i].AsObject();
+                string rankId = c.GetString("rank");
+                RankDefinition rank = ranks.Find(x => x.Id == rankId);
+                if (rank == null && r.Omitted(rankId)) return null;
+                if (rank == null) throw new JsonException(c.Path + ".rank: empleo desconocido '" + rankId + "'.");
                 var slot = new CrewSlotDefinition
                 {
                     Role = c.GetEnum<CrewRole>("role"),
                     Name = CatalogReader.Label(c, "name"),
                     Count = CatalogReader.Integer(c, "count", 1, 12, 1),
+                    Rank = rank,
                     Index = i,
                 };
                 men += slot.Count;

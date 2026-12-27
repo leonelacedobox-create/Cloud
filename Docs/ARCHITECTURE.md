@@ -216,6 +216,13 @@ Reglas:
   las posiciones; `PerimeterSystem` causa las bajas en cada contacto (flujo `cmb.perimeter`) y las
   anota en el contacto. Los valores derivados (eficacia, hombres en posición, fuego) se recalculan
   al cargar; las alertas de escuadra sin efectivos o sin dotación se guardan.
+- Filiación (0.0.43): cada `Soldier` lleva nombre, empleo, experiencia y combates, sacados del
+  flujo `cmb.personnel` (guardado). `GarrisonState` suma experiencia en cada contacto y a las
+  0600, resuelve la sucesión en el mando, convoca la junta de ascensos de las 1800 y lleva la
+  relación de bajas (`CasualtyRecord`, 500 asientos). `Squad.Evaluate` decide el mando (en
+  propiedad, accidental o ninguno) y la media de veteranía que multiplica la eficacia. Las
+  escuadras de cada acceso se ordenan por identificador, para que una partida cargada evolucione
+  igual que la original.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -356,7 +363,9 @@ Reglas:
   partes logísticos y Jefatura con delegaciones, vetos y diario),
   `PerimeterModel` (0.0.41: pestaña FRENTE con tarjetas de sector, accesos y posiciones del sector
   seleccionado con sus órdenes, parte de situación y contactos recientes; desde 0.0.42 con
-  `GarrisonPanel`: reserva, escuadras del sector con su plantilla y órdenes de formación),
+  `GarrisonPanel`: reserva, escuadras del sector con su plantilla y órdenes de formación; desde
+  0.0.43 con la composición de la reserva, el mando y la veteranía de cada escuadra, el hombre de
+  cada plaza con su ficha y la relación de bajas),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

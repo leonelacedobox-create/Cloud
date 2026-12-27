@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rnk.private",
+      "name": "SOLDADO",
+      "short": "SDO.",
+      "grade": 1,
+      "experience": 0,
+      "command": false,
+      "order": 10
+    },
+    {
+      "id": "rnk.private1",
+      "name": "SOLDADO DE PRIMERA",
+      "short": "SDO. 1.º",
+      "grade": 2,
+      "experience": 6,
+      "command": false,
+      "order": 20
+    },
+    {
+      "id": "rnk.corporal",
+      "name": "CABO",
+      "short": "CBO.",
+      "grade": 3,
+      "experience": 10,
+      "command": true,
+      "order": 30
+    },
+    {
+      "id": "rnk.corporal1",
+      "name": "CABO PRIMERO",
+      "short": "CBO. 1.º",
+      "grade": 4,
+      "experience": 16,
+      "command": true,
+      "order": 40
+    },
+    {
+      "id": "rnk.sergeant",
+      "name": "SARGENTO",
+      "short": "SGTO.",
+      "grade": 5,
+      "experience": 22,
+      "command": true,
+      "order": 50
+    },
+    {
+      "id": "rnk.sergeant1",
+      "name": "SARGENTO PRIMERO",
+      "short": "SGTO. 1.º",
+      "grade": 6,
+      "experience": 35,
+      "command": true,
+      "order": 60
+    }
+  ]
+}

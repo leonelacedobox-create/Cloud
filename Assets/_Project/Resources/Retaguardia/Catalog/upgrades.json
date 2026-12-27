@@ -1172,6 +1172,64 @@
       "unlock": "unl.tab.front",
       "order": 310,
       "description": "Barracón calefactado y cocina de campaña en Base Central. +20 plazas en la reserva de reemplazos."
+    },
+    {
+      "id": "upg.front.training",
+      "name": "CAMPO DE TIRO DE INSTRUCCIÓN",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "box.556",
+          "amount": 6
+        },
+        {
+          "item": "res.fuel",
+          "amount": 40
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "personnel.training",
+          "kind": "Add",
+          "value": 3
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 312,
+      "description": "Galería de tiro y pista de combate en Base Central. Los reemplazos se incorporan con 3 puntos más de experiencia por nivel; con dos niveles llegan fogueados."
+    },
+    {
+      "id": "upg.front.ncos",
+      "name": "CURSO DE CABOS",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.parts",
+          "amount": 20
+        },
+        {
+          "item": "res.fuel",
+          "amount": 30
+        },
+        {
+          "item": "box.556",
+          "amount": 2
+        }
+      ],
+      "costGrowth": 1.7,
+      "effects": [
+        {
+          "stat": "personnel.ncos",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 314,
+      "description": "Curso abreviado de jefes de equipo en Base Central. Un cabo más en cada remesa diaria de reemplazos por nivel."
     }
   ]
 }

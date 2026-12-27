@@ -105,7 +105,16 @@ namespace Retaguardia.Tests
             if (q.Status != SquadStatus.Posted || q.Present == 0) return 0;
             SquadDefinition d = q.Definition;
             bool leaderSlot = d.CountOf(CrewRole.Leader) > 0;
-            double lead = leaderSlot && !q.HasLeader ? 0.85 : 1;
+            Soldier chief = null;
+            for (int k = 0; k < d.Men; k++)
+            {
+                Soldier m = q.MemberAt(k);
+                if (d.Slots[k].Role == CrewRole.Leader && m != null && m.Status == SoldierStatus.Fit) chief = m;
+            }
+
+            bool chiefCommands = chief != null && chief.Rank.Command;
+            bool acting = q.Commander != null && q.Commander.Rank.Command;
+            double lead = !leaderSlot || chiefCommands ? 1 : acting || chief != null ? Squad.ActingLead : Squad.NoLead;
             if (!d.WeaponTeam) return lead * q.Present / d.Men;
             int others = 0, othersPresent = 0;
             for (int k = 0; k < d.Men; k++)
@@ -157,7 +166,7 @@ namespace Retaguardia.Tests
             }
 
             Assert.AreEqual(26, squads);
-            StringAssert.EndsWith("5 ESCUADRAS TIPO", _catalog.Summary());
+            StringAssert.EndsWith("5 ESCUADRAS TIPO, 6 EMPLEOS", _catalog.Summary());
         }
 
         [Test]
@@ -166,7 +175,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains("un tirador y un cargador", Rejects(CatalogDocuments.Squads, e =>
             {
                 JsonObject hmg = Entry(e, "sqd.hmg");
-                hmg.Set("crew", new JsonArray().Add(new JsonObject().Set("role", "Gunner").Set("name", "TIRADOR")));
+                hmg.Set("crew", new JsonArray().Add(new JsonObject().Set("role", "Gunner").Set("name", "TIRADOR").Set("rank", "rnk.corporal")));
             }));
             StringAssert.Contains("no corresponde a una escuadra", Rejects(CatalogDocuments.Squads, e => Entry(e, "sqd.hmg").Set("caliber", "cal.556")));
             StringAssert.Contains("solo los morteros", Rejects(CatalogDocuments.Squads, e => Entry(e, "sqd.mg").Set("indirect", true)));
@@ -229,7 +238,8 @@ namespace Retaguardia.Tests
                     Assert.AreEqual(SquadStatus.Posted, q.Status);
                     Assert.IsTrue(q.IsComplete, q.Callsign);
                     Assert.AreEqual(1.0, q.Manning, 1e-12, q.Callsign);
-                    Assert.AreEqual(q.Definition.Firepower, q.Effective, 1e-12);
+                    Assert.AreEqual(q.Definition.Firepower * q.VeteranFactor, q.Effective, 1e-12);
+                    Assert.IsNotNull(q.Commander, q.Callsign);
                     StringAssert.EndsWith("/" + s.Callsign, q.Callsign);
                 }
 
@@ -280,7 +290,7 @@ namespace Retaguardia.Tests
             foreach (Squad q in _garrison.Squads)
             {
                 Assert.AreEqual(ExpectedManning(q), q.Manning, 1e-9, q.Callsign);
-                Assert.AreEqual(q.Definition.Firepower * q.Manning, q.Effective, 1e-12);
+                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor, q.Effective, 1e-12);
                 Assert.AreEqual(q.Definition.Men, q.Present + q.Absent + q.Inbound);
             }
 

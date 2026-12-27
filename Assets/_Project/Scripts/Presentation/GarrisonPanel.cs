@@ -19,11 +19,25 @@ namespace Retaguardia.Presentation
         Vacant = 3,
     }
 
+    /// <summary>Asiento de la relación de bajas en la pestaña FRENTE (0.0.43).</summary>
+    public sealed class CasualtyRow
+    {
+        /// <summary>"D+2 03:14 · SDO. GARCÍA RUIZ, J. · FUSILERO DE FUS-1/HC · HC · RIBERA ESTE · MUERTO".</summary>
+        public string Text { get; internal set; } = string.Empty;
+
+        public CasualtyKind Kind { get; internal set; }
+
+        /// <summary>Del sector seleccionado.</summary>
+        public bool Local { get; internal set; }
+    }
+
     /// <summary>Escuadra del sector seleccionado.</summary>
     public sealed class GarrisonSquadRow
     {
         private readonly List<string> _slotNames = new List<string>();
         private readonly List<CrewSlotState> _slotStates = new List<CrewSlotState>();
+        private readonly List<string> _slotMen = new List<string>();
+        private readonly List<string> _slotHints = new List<string>();
 
         public int Id { get; internal set; }
 
@@ -65,13 +79,32 @@ namespace Retaguardia.Presentation
 
         public bool CanWithdraw { get; internal set; }
 
+        /// <summary>"AL MANDO: SGTO. MARTÍN LÓPEZ, A. · VETERANO" / "MANDO ACCIDENTAL: CBO. 1.º PÉREZ ..." / "SIN MANDO".</summary>
+        public string CommandText { get; internal set; } = string.Empty;
+
+        /// <summary>Mando accidental o escuadra sin mando.</summary>
+        public bool CommandAlert { get; internal set; }
+
+        /// <summary>"VETERANÍA: 3 VETERANOS · 4 FOGUEADOS · 1 NOVATO · RENDIMIENTO ×1.03".</summary>
+        public string VeterancyText { get; internal set; } = string.Empty;
+
         public IReadOnlyList<string> SlotNames => _slotNames;
 
         public IReadOnlyList<CrewSlotState> SlotStates => _slotStates;
 
+        /// <summary>Empleo y primer apellido de quien ocupa cada plaza ("SGTO. MARTÍN"), o "VACANTE".</summary>
+        public IReadOnlyList<string> SlotMen => _slotMen;
+
+        /// <summary>Ficha de cada plaza: función, filiación, veteranía, experiencia, combates y situación.</summary>
+        public IReadOnlyList<string> SlotHints => _slotHints;
+
         internal List<string> SlotNameList => _slotNames;
 
         internal List<CrewSlotState> SlotStateList => _slotStates;
+
+        internal List<string> SlotMenList => _slotMen;
+
+        internal List<string> SlotHintList => _slotHints;
     }
 
     /// <summary>Escuadra tipo que se puede formar para el sector seleccionado.</summary>
@@ -107,8 +140,12 @@ namespace Retaguardia.Presentation
     /// </summary>
     public sealed class GarrisonPanel
     {
+        /// <summary>Asientos de la relación de bajas que se muestran, del más reciente al más antiguo.</summary>
+        public const int RegisterRows = 14;
+
         private readonly List<GarrisonSquadRow> _squads = new List<GarrisonSquadRow>();
         private readonly List<GarrisonFormRow> _forms = new List<GarrisonFormRow>();
+        private readonly List<CasualtyRow> _register = new List<CasualtyRow>();
 
         public bool Visible { get; private set; }
 
@@ -138,6 +175,15 @@ namespace Retaguardia.Presentation
 
         public string ReplaceBlock { get; private set; } = string.Empty;
 
+        /// <summary>"EN LA RESERVA: 1 CABO Y 11 SOLDADOS · 11 NOVATOS, 1 FOGUEADO · REEMPLAZOS CON EXPERIENCIA 0 Y 1 CABO POR REMESA".</summary>
+        public string ReserveMenText { get; private set; } = string.Empty;
+
+        /// <summary>"RELACIÓN DE BAJAS: 3 MUERTOS · 1 EVACUADO · 5 HERIDOS LEVES (2 DE ALTA) · 4 ASCENSOS EN CAMPAÑA · 1 RELEVO EN EL MANDO".</summary>
+        public string RegisterText { get; private set; } = string.Empty;
+
+        /// <summary>Asientos más recientes de la relación de bajas (hasta <see cref="RegisterRows"/>).</summary>
+        public IReadOnlyList<CasualtyRow> Register => _register;
+
         public IReadOnlyList<GarrisonSquadRow> Squads => _squads;
 
         public IReadOnlyList<GarrisonFormRow> Forms => _forms;
@@ -151,6 +197,7 @@ namespace Retaguardia.Presentation
                 Visible = false;
                 _squads.Clear();
                 _forms.Clear();
+                _register.Clear();
                 return;
             }
 
@@ -163,6 +210,8 @@ namespace Retaguardia.Presentation
                 + " HERIDOS (" + state.TotalEvacuated + (state.TotalEvacuated == 1 ? " GRAVE EVACUADO" : " GRAVES EVACUADOS") + " A RETAGUARDIA) · " + state.TotalRecovered
                 + (state.TotalRecovered == 1 ? " ALTA · " : " ALTAS · ") + state.TotalDispatched + " REEMPLAZOS ENVIADOS · " + state.TotalFormed + " ESCUADRAS FORMADAS · "
                 + state.TotalWithdrawn + " REPLEGADAS";
+            ReserveMenText = ReserveMen(state);
+            BindRegister(state, s);
             AutoReplace = state.AutoReplace;
             AutoText = state.AutoReplace
                 ? "COBERTURA AUTOMÁTICA: LA RESERVA CUBRE LAS PLAZAS VACANTES CADA " + GarrisonState.AllocateEvery + " MIN"
@@ -245,6 +294,17 @@ namespace Retaguardia.Presentation
                 + PerimeterState.Percent(q.Status == SquadStatus.Posted ? q.MassEffective : d.MassFire) + (q.Status == SquadStatus.Posted ? string.Empty : " AL LLEGAR");
             row.SlotNameList.Clear();
             row.SlotStateList.Clear();
+            row.SlotMenList.Clear();
+            row.SlotHintList.Clear();
+            Soldier commander = q.Commander;
+            row.CommandText = commander == null
+                ? "SIN MANDO: NADIE CON EMPLEO DE CABO O SUPERIOR EN LA ESCUADRA"
+                : (q.ActingCommand ? "MANDO ACCIDENTAL: " : "AL MANDO: ") + commander.Name + " · " + Soldier.VeterancyText(commander.Veterancy) + (q.UnderRanked ? " · EN PLAZA DE " + LeaderRank(d) : string.Empty);
+            row.CommandAlert = commander == null || q.ActingCommand;
+            row.VeterancyText = q.Present == 0
+                ? "VETERANÍA: SIN HOMBRES PRESENTES"
+                : "VETERANÍA: " + Count(q.Veterans, " VETERANO", " VETERANOS") + " · " + Count(q.Seasoned, " FOGUEADO", " FOGUEADOS") + " · " + Count(q.Novices, " NOVATO", " NOVATOS")
+                    + " · RENDIMIENTO ×" + q.VeteranFactor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
             var crew = new StringBuilder();
             for (int k = 0; k < d.Men; k++)
             {
@@ -255,8 +315,10 @@ namespace Retaguardia.Presentation
                     : CrewSlotState.Wounded;
                 row.SlotNameList.Add(d.Slots[k].Name);
                 row.SlotStateList.Add(st);
+                row.SlotMenList.Add(m == null ? "VACANTE" : (m.Rank != null ? m.Rank.Short + " " : string.Empty) + m.Surname);
+                row.SlotHintList.Add(SlotHint(d.Slots[k], m, st));
                 if (crew.Length > 0) crew.Append(" · ");
-                crew.Append(d.Slots[k].Name).Append(' ').Append(SlotLabel(st));
+                crew.Append(d.Slots[k].Name).Append(' ').Append(m != null ? m.Name + " " : string.Empty).Append(SlotLabel(st));
             }
 
             row.CrewText = crew.ToString();
@@ -266,6 +328,80 @@ namespace Retaguardia.Presentation
             row.Alert = q.Absent > 0 || q.Silenced || q.Emptied;
             row.CanRedeploy = running && !d.Indirect && q.Status != SquadStatus.Withdrawing;
             row.CanWithdraw = running && q.Status != SquadStatus.Withdrawing;
+        }
+
+        private static string LeaderRank(SquadDefinition d)
+        {
+            for (int k = 0; k < d.Slots.Count; k++) if (d.Slots[k].Role == CrewRole.Leader && d.Slots[k].Rank != null) return d.Slots[k].Rank.Name;
+            return string.Empty;
+        }
+
+        private static string Count(int n, string one, string many) => n + (n == 1 ? one : many);
+
+        /// <summary>Ficha de una plaza: "TIRADOR · CBO. PÉREZ LÓPEZ, M. (MIGUEL PÉREZ LÓPEZ, N.º 0042) · VETERANO, EXPERIENCIA 18.5, 6 COMBATES · PLAZA DE CABO · APTO".</summary>
+        public static string SlotHint(CrewSlotDefinition slot, Soldier m, CrewSlotState st)
+        {
+            if (m == null) return slot.Name + " · VACANTE: LA CUBRE LA RESERVA" + (slot.Rank != null ? " · PLAZA DE " + slot.Rank.Name : string.Empty);
+            return slot.Name + " · " + m.Name + " (" + m.FullName + ", N.º " + m.Serial.ToString("0000", System.Globalization.CultureInfo.InvariantCulture) + ") · "
+                + Soldier.VeterancyText(m.Veterancy) + ", EXPERIENCIA " + m.Experience.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + ", " + m.Engagements
+                + (m.Engagements == 1 ? " COMBATE" : " COMBATES") + (slot.Rank != null ? " · PLAZA DE " + slot.Rank.Name : string.Empty) + " · " + SlotLabel(st);
+        }
+
+        private static string ReserveMen(GarrisonState state)
+        {
+            int ncos = 0, men = 0, novices = 0, seasoned = 0, veterans = 0;
+            for (int i = 0; i < state.Soldiers.Count; i++)
+            {
+                Soldier m = state.Soldiers[i];
+                if (m.Status != SoldierStatus.Reserve) continue;
+                men++;
+                if (m.Rank != null && m.Rank.Command) ncos++;
+                Veterancy v = m.Veterancy;
+                if (v == Veterancy.Veteran) veterans++;
+                else if (v == Veterancy.Seasoned) seasoned++;
+                else novices++;
+            }
+
+            int ncoBatch = state.DailyNcos;
+            string head = men == 0
+                ? "EN LA RESERVA: NADIE"
+                : "EN LA RESERVA: " + Count(ncos, " CABO O SUBOFICIAL", " CABOS O SUBOFICIALES") + " Y " + Count(men - ncos, " SOLDADO", " SOLDADOS") + " · "
+                    + Count(novices, " NOVATO", " NOVATOS") + ", " + Count(seasoned, " FOGUEADO", " FOGUEADOS") + ", " + Count(veterans, " VETERANO", " VETERANOS");
+            return head + " · REEMPLAZOS CON EXPERIENCIA " + state.ReplacementExperience.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " Y "
+                + Count(ncoBatch, " CABO", " CABOS") + " POR REMESA";
+        }
+
+        private void BindRegister(GarrisonState state, FrontSector s)
+        {
+            int killed = 0, evacuated = 0, wounded = 0, returned = 0;
+            IReadOnlyList<CasualtyRecord> list = state.Register;
+            for (int i = 0; i < list.Count; i++)
+            {
+                CasualtyRecord r = list[i];
+                if (r.Kind == CasualtyKind.Killed) killed++;
+                else if (r.Kind == CasualtyKind.Evacuated) evacuated++;
+                else
+                {
+                    wounded++;
+                    if (r.Returned) returned++;
+                }
+            }
+
+            RegisterText = "RELACIÓN DE BAJAS: " + Count(killed, " MUERTO", " MUERTOS") + " · " + Count(evacuated, " EVACUADO", " EVACUADOS") + " · "
+                + Count(wounded, " HERIDO LEVE", " HERIDOS LEVES") + " (" + returned + " DE ALTA) · " + Count(state.TotalPromoted, " ASCENSO EN CAMPAÑA", " ASCENSOS EN CAMPAÑA")
+                + " · " + Count(state.TotalSuccessions, " RELEVO EN EL MANDO", " RELEVOS EN EL MANDO");
+            int rows = Math.Min(RegisterRows, list.Count);
+            while (_register.Count < rows) _register.Add(new CasualtyRow());
+            while (_register.Count > rows) _register.RemoveAt(_register.Count - 1);
+            for (int i = 0; i < rows; i++)
+            {
+                CasualtyRecord r = list[list.Count - 1 - i];
+                CasualtyRow row = _register[i];
+                row.Kind = r.Kind;
+                row.Local = r.Sector == s.Callsign;
+                row.Text = r.When + " · " + r.Name + " · " + r.Role + " DE " + r.Squad + " · " + r.Place + " · "
+                    + (r.Kind == CasualtyKind.Wounded ? (r.Returned ? "HERIDO, DE ALTA" : "HERIDO, EN EL PUESTO DE SOCORRO") : GarrisonState.KindText(r.Kind));
+            }
         }
 
         public static string SlotLabel(CrewSlotState state)
@@ -296,7 +432,7 @@ namespace Retaguardia.Presentation
         /// <summary>Forma de la estructura para reconstruir la vista.</summary>
         internal string Shape()
         {
-            var sb = new StringBuilder(SectorId).Append('|').Append(_forms.Count);
+            var sb = new StringBuilder(SectorId).Append('|').Append(_forms.Count).Append('|').Append(_register.Count);
             for (int i = 0; i < _squads.Count; i++) sb.Append('|').Append(_squads[i].Id).Append(':').Append(_squads[i].SlotNames.Count);
             return sb.ToString();
         }

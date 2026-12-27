@@ -38,7 +38,9 @@ namespace Retaguardia.Data
             DefinitionTable<SalvageKindDefinition> salvageKinds = null,
             DefinitionTable<RadioSiteDefinition> radioSites = null,
             DefinitionTable<PerimeterDefinition> perimeters = null,
-            DefinitionTable<SquadDefinition> squads = null)
+            DefinitionTable<SquadDefinition> squads = null,
+            DefinitionTable<RankDefinition> ranks = null,
+            DefinitionTable<NamePoolDefinition> names = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -62,6 +64,13 @@ namespace Retaguardia.Data
             RadioSites = radioSites ?? DefinitionTable<RadioSiteDefinition>.Empty("Emplazamiento de radio");
             Perimeters = perimeters ?? DefinitionTable<PerimeterDefinition>.Empty("Perímetro de sector");
             Squads = squads ?? DefinitionTable<SquadDefinition>.Empty("Escuadra tipo");
+            Ranks = ranks ?? DefinitionTable<RankDefinition>.Empty("Empleo");
+            NamePools = names ?? DefinitionTable<NamePoolDefinition>.Empty("Relación de nombres");
+            var given = new List<string>();
+            var surnames = new List<string>();
+            foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
+            GivenNames = given;
+            Surnames = surnames;
             _perimeterBySector = new PerimeterDefinition[Sectors.Count];
             foreach (PerimeterDefinition p in Perimeters)
             {
@@ -146,6 +155,31 @@ namespace Retaguardia.Data
 
         /// <summary>Escuadras tipo de las guarniciones (squads.json, 0.0.42).</summary>
         public DefinitionTable<SquadDefinition> Squads { get; }
+
+        /// <summary>Escala de empleos de tropa y suboficiales, de menor a mayor grado (ranks.json, 0.0.43).</summary>
+        public DefinitionTable<RankDefinition> Ranks { get; }
+
+        /// <summary>Relaciones de nombres de la filiación (names.json, 0.0.43).</summary>
+        public DefinitionTable<NamePoolDefinition> NamePools { get; }
+
+        /// <summary>Nombres de pila de todas las relaciones, en orden.</summary>
+        public IReadOnlyList<string> GivenNames { get; }
+
+        /// <summary>Apellidos de todas las relaciones, en orden.</summary>
+        public IReadOnlyList<string> Surnames { get; }
+
+        /// <summary>Empleo inmediatamente superior, o null en lo alto de la escala.</summary>
+        public RankDefinition NextRank(RankDefinition rank) => rank != null && rank.Index + 1 < Ranks.Count ? Ranks[rank.Index + 1] : null;
+
+        /// <summary>Primer empleo con mando accidental (el cabo), o el más alto si ninguno lo tiene.</summary>
+        public RankDefinition FirstCommandRank
+        {
+            get
+            {
+                for (int i = 0; i < Ranks.Count; i++) if (Ranks[i].Command) return Ranks[i];
+                return Ranks.Count > 0 ? Ranks[Ranks.Count - 1] : null;
+            }
+        }
 
         private readonly PerimeterDefinition[] _perimeterBySector;
 
@@ -287,7 +321,8 @@ namespace Retaguardia.Data
                 .Append(SalvageKinds.Count).Append(" CLASES DE RESTOS EN RUTA, ")
                 .Append(RadioSites.Count).Append(" EMPLAZAMIENTOS DE RADIO, ")
                 .Append(FieldPositions).Append(" POSICIONES DEL PERÍMETRO, ")
-                .Append(Squads.Count).Append(" ESCUADRAS TIPO");
+                .Append(Squads.Count).Append(" ESCUADRAS TIPO, ")
+                .Append(Ranks.Count).Append(" EMPLEOS");
             return sb.ToString();
         }
     }

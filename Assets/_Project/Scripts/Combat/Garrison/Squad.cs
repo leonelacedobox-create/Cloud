@@ -1,3 +1,4 @@
+using System.Text;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Data.Definitions;
 
@@ -35,19 +36,93 @@ namespace Retaguardia.Combat.Garrison
         Wounded = 3,
     }
 
+    /// <summary>Veteranía de un hombre según su experiencia de combate (0.0.43).</summary>
+    public enum Veterancy : byte
+    {
+        /// <summary>Sin fogueo: rinde un 10 % menos.</summary>
+        Novice = 0,
+
+        Seasoned = 1,
+
+        /// <summary>Veterano: rinde un 10 % más.</summary>
+        Veteran = 2,
+    }
+
     /// <summary>
-    /// Hombre de la guarnición (0.0.42): número de filiación, situación, escuadra y plaza. Un herido
-    /// conserva su plaza hasta que la cubre un reemplazo; entonces recibe el alta en la reserva.
+    /// Hombre de la guarnición: número de filiación, situación, escuadra y plaza (0.0.42); nombre,
+    /// empleo, experiencia de combate y combates a corta distancia (0.0.43). Un herido conserva su
+    /// plaza hasta que la cubre un reemplazo; entonces recibe el alta en la reserva.
     /// </summary>
     public sealed class Soldier
     {
-        internal Soldier(int serial)
+        /// <summary>Experiencia a partir de la cual un hombre está fogueado.</summary>
+        public const double SeasonedAt = 4;
+
+        /// <summary>Experiencia a partir de la cual un hombre es veterano.</summary>
+        public const double VeteranAt = 15;
+
+        private RankDefinition _rank;
+        private string _name = string.Empty;
+
+        internal Soldier(int serial, string given, string surname, string surname2, RankDefinition rank)
         {
             Serial = serial;
+            Given = given ?? string.Empty;
+            Surname = surname ?? string.Empty;
+            Surname2 = surname2 ?? string.Empty;
+            Rank = rank;
         }
 
         /// <summary>Número de filiación, único en la campaña.</summary>
         public int Serial { get; }
+
+        public string Given { get; }
+
+        public string Surname { get; }
+
+        public string Surname2 { get; }
+
+        /// <summary>Empleo actual.</summary>
+        public RankDefinition Rank
+        {
+            get => _rank;
+            internal set
+            {
+                _rank = value;
+                _name = Compose(value, Surname, Surname2, Given);
+            }
+        }
+
+        /// <summary>Empleo y nombre en formato de parte ("SGTO. MARTÍN LÓPEZ, A.").</summary>
+        public string Name => _name;
+
+        /// <summary>Nombre completo sin empleo ("ANTONIO MARTÍN LÓPEZ").</summary>
+        public string FullName => Given + " " + Surname + " " + Surname2;
+
+        /// <summary>Experiencia de combate acumulada (contactos y jornadas en línea).</summary>
+        public double Experience { get; internal set; }
+
+        /// <summary>Combates a corta distancia o infiltraciones en los que ha estado en posición.</summary>
+        public int Engagements { get; internal set; }
+
+        public Veterancy Veterancy => VeterancyOf(Experience);
+
+        public static Veterancy VeterancyOf(double experience) => experience >= VeteranAt ? Veterancy.Veteran : experience >= SeasonedAt ? Veterancy.Seasoned : Veterancy.Novice;
+
+        /// <summary>Rendimiento por veteranía: novato ×0.9, fogueado ×1, veterano ×1.1.</summary>
+        public static double Factor(Veterancy v) => v == Veterancy.Veteran ? 1.1 : v == Veterancy.Seasoned ? 1.0 : 0.9;
+
+        public static string VeterancyText(Veterancy v) => v == Veterancy.Veteran ? "VETERANO" : v == Veterancy.Seasoned ? "FOGUEADO" : "NOVATO";
+
+        public static string Compose(RankDefinition rank, string surname, string surname2, string given)
+        {
+            var sb = new StringBuilder(40);
+            if (rank != null) sb.Append(rank.Short).Append(' ');
+            sb.Append(surname);
+            if (surname2.Length > 0) sb.Append(' ').Append(surname2);
+            if (given.Length > 0) sb.Append(", ").Append(given[0]).Append('.');
+            return sb.ToString();
+        }
 
         public SoldierStatus Status { get; internal set; }
 
@@ -148,6 +223,31 @@ namespace Retaguardia.Combat.Garrison
 
         public bool HasLeader { get; private set; }
 
+        /// <summary>Quien manda la escuadra: su jefe apto, o el de más empleo con mando accidental; null sin mando.</summary>
+        public Soldier Commander { get; private set; }
+
+        /// <summary>La escuadra está al mando de quien no es su jefe titular con empleo de plantilla.</summary>
+        public bool ActingCommand { get; private set; }
+
+        /// <summary>El jefe manda con un empleo inferior al de la plaza (un cabo primero en plaza de sargento): rinde igual, pero la junta lo propone para el ascenso.</summary>
+        public bool UnderRanked { get; private set; }
+
+        /// <summary>Rendimiento medio por la veteranía de los hombres presentes (0.9–1.1).</summary>
+        public double VeteranFactor { get; private set; } = 1;
+
+        /// <summary>Hombres presentes por veteranía (novatos, fogueados, veteranos).</summary>
+        public int Novices { get; private set; }
+
+        public int Seasoned { get; private set; }
+
+        public int Veterans { get; private set; }
+
+        /// <summary>Rendimiento con mando accidental o con un jefe sin empleo de mando.</summary>
+        public const double ActingLead = 0.93;
+
+        /// <summary>Rendimiento sin nadie que mande la escuadra.</summary>
+        public const double NoLead = 0.85;
+
         public bool IsIndirect => Definition.Indirect;
 
         public bool IsComplete => Absent == 0 && Inbound == 0;
@@ -156,13 +256,26 @@ namespace Retaguardia.Combat.Garrison
         internal void Evaluate()
         {
             SquadDefinition def = Definition;
-            int present = 0, absent = 0, inbound = 0, held = 0, others = 0, othersPresent = 0;
+            int present = 0, absent = 0, inbound = 0, held = 0, others = 0, othersPresent = 0, novices = 0, seasoned = 0, veterans = 0;
             bool leaderSlot = false, leader = false, gunner = false, loader = false;
+            Soldier chief = null, acting = null;
+            int leaderIndex = -1;
+            double vet = 0;
             for (int i = 0; i < Members.Length; i++)
             {
                 Soldier m = Members[i];
                 bool fit = m != null && m.Status == SoldierStatus.Fit;
-                if (fit) present++;
+                if (fit)
+                {
+                    present++;
+                    Veterancy v = m.Veterancy;
+                    vet += Soldier.Factor(v);
+                    if (v == Veterancy.Veteran) veterans++;
+                    else if (v == Veterancy.Seasoned) seasoned++;
+                    else novices++;
+                    if (def.Slots[i].Role == CrewRole.Leader) chief = m;
+                    else if (m.Rank != null && m.Rank.Command && (acting == null || Senior(m, acting))) acting = m;
+                }
                 else if (m == null) absent++;
                 else if (m.Status == SoldierStatus.InTransit) inbound++;
                 else
@@ -175,6 +288,7 @@ namespace Retaguardia.Combat.Garrison
                 {
                     case CrewRole.Leader:
                         leaderSlot = true;
+                        leaderIndex = i;
                         leader |= fit;
                         break;
                     case CrewRole.Gunner:
@@ -197,6 +311,14 @@ namespace Retaguardia.Combat.Garrison
             HasGunner = gunner;
             HasLoader = loader;
             HasLeader = leader;
+            Novices = novices;
+            Seasoned = seasoned;
+            Veterans = veterans;
+            VeteranFactor = present > 0 ? vet / present : 1;
+            bool chiefCommands = chief != null && chief.Rank != null && chief.Rank.Command;
+            Commander = chiefCommands ? chief : acting ?? chief;
+            ActingCommand = Commander != null && leaderIndex >= 0 && !chiefCommands;
+            UnderRanked = chiefCommands && def.Slots[leaderIndex].Rank != null && chief.Rank.Grade < def.Slots[leaderIndex].Rank.Grade;
             if (present > 0) Emptied = false;
             if (gunner || loader) Silenced = false;
             bool posted = Status == SquadStatus.Posted;
@@ -204,7 +326,7 @@ namespace Retaguardia.Combat.Garrison
             double manning = 0;
             if (posted && present > 0)
             {
-                double lead = leaderSlot && !leader ? 0.85 : 1;
+                double lead = !leaderSlot ? 1 : chiefCommands ? 1 : Commander != null && Commander.Rank != null && Commander.Rank.Command ? ActingLead : chief != null ? ActingLead : NoLead;
                 if (!def.WeaponTeam) manning = lead * present / def.Men;
                 else
                 {
@@ -215,8 +337,17 @@ namespace Retaguardia.Combat.Garrison
             }
 
             Manning = manning;
-            Effective = def.Firepower * manning;
-            MassEffective = def.MassFire * manning;
+            Effective = def.Firepower * manning * VeteranFactor;
+            MassEffective = def.MassFire * manning * VeteranFactor;
+        }
+
+        /// <summary>Precedencia en el mando: más empleo, después más experiencia y, a igualdad, menor filiación.</summary>
+        public static bool Senior(Soldier a, Soldier b)
+        {
+            int ga = a.Rank != null ? a.Rank.Grade : 0, gb = b.Rank != null ? b.Rank.Grade : 0;
+            if (ga != gb) return ga > gb;
+            if (a.Experience != b.Experience) return a.Experience > b.Experience;
+            return a.Serial < b.Serial;
         }
 
         public override string ToString() => Callsign;

@@ -74,6 +74,11 @@ namespace Retaguardia.UI
         private readonly Label _summary;
         private readonly Label _gReserve;
         private readonly Label _gTotals;
+        private readonly Label _gReserveMen;
+        private readonly Label _registerText;
+        private readonly Label _noRegister;
+        private readonly VisualElement _registerHost;
+        private readonly List<Label> _registerLines = new List<Label>();
         private readonly Button _gAuto;
         private readonly Button _gPriority;
         private readonly Button _gReplace;
@@ -182,6 +187,9 @@ namespace Retaguardia.UI
             _gReserve = Ui.Text(string.Empty, "front__line");
             hints.Attach(_gReserve, () => "EL ALTO MANDO ENVÍA LOS REEMPLAZOS A BASE CENTRAL A LAS 0600 HASTA EL TOPE DE LA RESERVA. LOS HERIDOS LEVES VUELVEN A SU ESCUADRA AL RECIBIR EL ALTA; SI SU PLAZA YA SE CUBRIÓ, PASAN A LA RESERVA. LOS GRAVES SON EVACUADOS A RETAGUARDIA.");
             garrison.Add(_gReserve);
+            _gReserveMen = Ui.Text(string.Empty, "front__note");
+            hints.Attach(_gReserveMen, () => "A LAS PLAZAS DE JEFE, DE TIRADOR Y DE EMPLEO DE CABO VA EL HOMBRE DE MÁS EMPLEO Y EXPERIENCIA DE LA RESERVA; AL RESTO, LOS SOLDADOS. LOS NOVATOS RINDEN UN 10 % MENOS Y LOS VETERANOS UN 10 % MÁS.");
+            garrison.Add(_gReserveMen);
             _gTotals = Ui.Text(string.Empty, "front__note");
             garrison.Add(_gTotals);
             VisualElement policy = Ui.Box("front__postures");
@@ -207,6 +215,17 @@ namespace Retaguardia.UI
             garrison.Add(Ui.Text("FORMAR ESCUADRA", "front__heading"));
             _formHost = Ui.Box("front__rows");
             garrison.Add(_formHost);
+
+            VisualElement register;
+            VisualElement registerPanel = Ui.Panel("RELACIÓN DE BAJAS", out register, "front__panel");
+            right.Add(registerPanel);
+            _registerText = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_registerText, () => "CADA BAJA QUEDA ASENTADA CON SU FILIACIÓN, PLAZA, ESCUADRA, LUGAR Y GRUPO FECHA-HORA. LA JEFATURA DE PERSONAL DA LA RELACIÓN DE LAS ÚLTIMAS 24 H A LAS 0600 Y LA JUNTA DE ASCENSOS SE REÚNE A LAS 1800.");
+            register.Add(_registerText);
+            _noRegister = Ui.Text("SIN BAJAS DESDE EL ENLACE", "front__note");
+            register.Add(_noRegister);
+            _registerHost = Ui.Box("front__contacts");
+            register.Add(_registerHost);
 
             VisualElement report;
             VisualElement reportPanel = Ui.Panel("PARTE DE SITUACIÓN DEL PERÍMETRO", out report, "front__panel");
@@ -270,6 +289,7 @@ namespace Retaguardia.UI
             {
                 Ui.SetText(_gReserve, g.ReserveText);
                 Ui.SetText(_gTotals, g.TotalsText);
+                Ui.SetText(_gReserveMen, g.ReserveMenText);
                 string auto = g.AutoReplace ? "SUSPENDER COBERTURA AUTOMÁTICA" : "REANUDAR COBERTURA AUTOMÁTICA";
                 if (_gAuto.text != auto) _gAuto.text = auto;
                 string priority = g.IsPriority ? "RETIRAR PRIORIDAD" : "PRIORIZAR REEMPLAZOS AQUÍ";
@@ -281,6 +301,16 @@ namespace Retaguardia.UI
                 Ui.Toggle(_gSector, "front__line--critical", g.Vacancies > 0);
                 for (int i = 0; i < _squads.Count && i < g.Squads.Count; i++) _squads[i].Bind(g.Squads[i]);
                 for (int i = 0; i < _forms.Count && i < g.Forms.Count; i++) _forms[i].Bind(g.Forms[i]);
+                Ui.SetText(_registerText, g.RegisterText);
+                _noRegister.style.display = g.Register.Count == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                for (int i = 0; i < _registerLines.Count && i < g.Register.Count; i++)
+                {
+                    CasualtyRow r = g.Register[i];
+                    Ui.SetText(_registerLines[i], r.Text);
+                    Ui.Toggle(_registerLines[i], "front__msg--killed", r.Kind == CasualtyKind.Killed);
+                    Ui.Toggle(_registerLines[i], "front__msg--close", r.Kind == CasualtyKind.Evacuated);
+                    Ui.Toggle(_registerLines[i], "front__msg--local", r.Local);
+                }
             }
 
             Ui.SetText(_sitrep, _model.SitrepText);
@@ -345,6 +375,15 @@ namespace Retaguardia.UI
                 var block = new FormBlock(() => index < _model.Garrison.Forms.Count ? _model.Garrison.Forms[index] : null, _actions, _hints);
                 _forms.Add(block);
                 _formHost.Add(block.Root);
+            }
+
+            _registerHost.Clear();
+            _registerLines.Clear();
+            for (int i = 0; i < g.Register.Count; i++)
+            {
+                Label line = Ui.Text(string.Empty, "front__msg");
+                _registerLines.Add(line);
+                _registerHost.Add(line);
             }
 
             _contactHost.Clear();
@@ -455,6 +494,8 @@ namespace Retaguardia.UI
             private readonly Label _post;
             private readonly Label _status;
             private readonly Label _strength;
+            private readonly Label _command;
+            private readonly Label _veterancy;
             private readonly VisualElement _fill;
             private readonly Label _casualties;
             private readonly Button _withdraw;
@@ -484,10 +525,24 @@ namespace Retaguardia.UI
                 VisualElement bar = Ui.Box("front__bar");
                 _fill = Ui.Box("front__fill");
                 bar.Add(_fill);
+                _command = Ui.Text(string.Empty, "front__state");
+                hints.Attach(_command, () => "SI CAE EL JEFE DE LA ESCUADRA, ASUME EL MANDO EL HOMBRE APTO DE MÁS EMPLEO DESDE CABO QUE NO SIRVE EL ARMA. CON MANDO ACCIDENTAL LA ESCUADRA RINDE "
+                    + PerimeterState.Percent(Squad.ActingLead) + "; SIN NADIE QUE LA MANDE, " + PerimeterState.Percent(Squad.NoLead) + ".");
+                _veterancy = Ui.Text(string.Empty, "front__note");
+                hints.Attach(_veterancy, () => "EXPERIENCIA: " + GarrisonState.CloseGain.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " POR COMBATE A CORTA DISTANCIA, "
+                    + GarrisonState.DistantGain.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " POR CONTACTO A DISTANCIA Y "
+                    + GarrisonState.DailyGain.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " POR JORNADA EN LÍNEA. FOGUEADO DESDE "
+                    + Soldier.SeasonedAt.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ", VETERANO DESDE " + Soldier.VeteranAt.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ".");
                 VisualElement crew = Ui.Box("front__crew");
                 for (int i = 0; i < slots; i++)
                 {
+                    int slot = i;
                     Label chip = Ui.Text(string.Empty, "front__chip");
+                    hints.Attach(chip, () =>
+                    {
+                        GarrisonSquadRow row = current();
+                        return row != null && slot < row.SlotHints.Count ? row.SlotHints[slot] : string.Empty;
+                    });
                     _chips.Add(chip);
                     crew.Add(chip);
                 }
@@ -498,6 +553,8 @@ namespace Retaguardia.UI
                 Root.Add(_status);
                 Root.Add(_strength);
                 Root.Add(bar);
+                Root.Add(_command);
+                Root.Add(_veterancy);
                 Root.Add(crew);
                 Root.Add(_casualties);
                 _redeployRow = Ui.Box("front__redeploy");
@@ -530,11 +587,14 @@ namespace Retaguardia.UI
                 Ui.SetText(_status, row.StatusText);
                 Ui.SetText(_strength, row.StrengthText);
                 Ui.SetWidthPercent(_fill, row.Manning);
+                Ui.SetText(_command, row.CommandText);
+                Ui.Toggle(_command, "front__card-line--alert", row.CommandAlert);
+                Ui.SetText(_veterancy, row.VeterancyText);
                 Ui.Toggle(_fill, "front__fill--weak", row.Status == SquadStatus.Posted && row.Manning < 0.5);
                 for (int i = 0; i < _chips.Count && i < row.SlotNames.Count; i++)
                 {
                     CrewSlotState st = row.SlotStates[i];
-                    Ui.SetText(_chips[i], row.SlotNames[i] + " · " + GarrisonPanel.SlotLabel(st));
+                    Ui.SetText(_chips[i], i < row.SlotMen.Count ? row.SlotMen[i] : row.SlotNames[i]);
                     Ui.Toggle(_chips[i], "front__chip--inbound", st == CrewSlotState.Inbound);
                     Ui.Toggle(_chips[i], "front__chip--wounded", st == CrewSlotState.Wounded);
                     Ui.Toggle(_chips[i], "front__chip--vacant", st == CrewSlotState.Vacant);

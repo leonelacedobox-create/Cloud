@@ -96,7 +96,7 @@ namespace Retaguardia.Tests
         {
             Assert.AreEqual(6, _catalog.Perimeters.Count);
             Assert.AreEqual(44, _catalog.FieldPositions);
-            StringAssert.EndsWith("44 POSICIONES DEL PERÍMETRO, 5 ESCUADRAS TIPO", _catalog.Summary());
+            StringAssert.EndsWith("44 POSICIONES DEL PERÍMETRO, 5 ESCUADRAS TIPO, 6 EMPLEOS", _catalog.Summary());
             foreach (SectorDefinition sector in _catalog.Sectors)
             {
                 PerimeterDefinition p = _catalog.PerimeterOf(sector);
@@ -118,7 +118,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(FieldPositionRole.Watch, FieldPositionDefinition.RoleOf(FieldPositionKind.Searchlight));
             Assert.AreEqual(FieldPositionRole.Fire, FieldPositionDefinition.RoleOf(FieldPositionKind.Bunker));
             Assert.IsTrue(_catalog.Unlocks.Contains(PerimeterState.Unlock));
-            Assert.AreEqual(6, _catalog.Upgrades.Count(u => u.RequiredUnlock == PerimeterState.Unlock));
+            Assert.AreEqual(8, _catalog.Upgrades.Count(u => u.RequiredUnlock == PerimeterState.Unlock));
         }
 
         [Test]
