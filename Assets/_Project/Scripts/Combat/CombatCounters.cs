@@ -59,5 +59,14 @@ namespace Retaguardia.Combat
 
         /// <summary>Oleadas de horda lanzadas sobre el perímetro (0.0.44).</summary>
         public const string Waves = "cmb.waves";
+
+        /// <summary>Cambios de estado de los sectores (0.0.46).</summary>
+        public const string StatusChanges = "cmb.status.changes";
+
+        /// <summary>Sectores caídos (0.0.46).</summary>
+        public const string SectorFalls = "cmb.sector.falls";
+
+        /// <summary>Puntos de control del interior perdidos por infiltraciones (0.0.46).</summary>
+        public const string ControlLost = "cmb.control.lost";
     }
 }

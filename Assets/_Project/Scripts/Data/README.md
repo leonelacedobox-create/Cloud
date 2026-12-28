@@ -119,6 +119,18 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   `DryFire`, `HeavyOnly`, `Sidearm`, `SideLoad` y `SideBurst`. `SquadValidator` exige una dotación
   que alcance para una ráfaga (también la del arma personal), un arma personal de calibre distinto
   del principal, `dryFire` solo con arma personal y `heavyOnly` solo en el equipo contracarro.
+- Desde 0.0.46 `integrity.json` (`IntegrityFactorDefinition`, prefijo `int.`, `IntegrityFactor`
+  `Solidity`/`Positions`/`Manning`/`Ammunition`/`Supply`) da los cinco factores del índice de
+  integridad con su peso y su referencia, y `sectorstatus.json` (`SectorStatusDefinition`, prefijo
+  `sts.`, `SectorStatus` `Green`/`Amber`/`Red`/`Fallen`) los estados: suelo del índice, margen de
+  vuelta, recuperación del control por hora, pérdida por infectado infiltrado y tope por infiltración,
+  precedencia del parte y, en el estado CAÍDO, bajas del repliegue (`routLoss`), pérdida de control
+  sin nadie en posición (`abandonPerHour`), presión sobre cada vecino (`pressure`) y peso de los
+  accesos de flanco (`flank`). `SectorStatusValidator` exige los cinco factores sin repetir con pesos
+  que sumen 1, los cuatro estados, suelos que bajen de verde a rojo con el rojo desde 0, márgenes en
+  verde y ámbar que no solapen el suelo superior, recuperación y pérdida monótonas, un tope por
+  infiltración por debajo de 100 y una caída de precedencia inmediata o flash. `GameCatalog` añade
+  `IntegrityFactors`, `SectorStatuses` y `StatusOf`.
 - Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
   tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
   (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`

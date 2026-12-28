@@ -70,7 +70,7 @@ namespace Retaguardia.Logistics.Outposts
             if (!_state.Initialized) Endow(factor);
             if (!_state.CombatSeeded && factor > 0 && _state.Expenditure != null && _state.Expenditure.ExpenditureActive) SeedCombat();
 
-            for (int i = 0; i < _state.Outposts.Count; i++) Consume(_state.Outposts[i], factor);
+            for (int i = 0; i < _state.Outposts.Count; i++) if (!_state.Outposts[i].Fallen) Consume(_state.Outposts[i], factor);
             if (_state.Minute % OutpostState.ReportMinutes == 0) PeriodicReport(factor);
         }
 

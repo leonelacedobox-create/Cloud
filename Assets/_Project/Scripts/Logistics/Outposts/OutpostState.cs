@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
@@ -114,7 +115,13 @@ namespace Retaguardia.Logistics.Outposts
         /// Consumo por día de la línea: la asignación con el factor general <c>log.upkeep</c> o, si es
         /// mayor, el gasto medido de las guarniciones del sector (0.0.45).
         /// </summary>
-        public double RateOf(OutpostUpkeepLine line, double factor) => factor > 0 ? Math.Max(line.PerDay * factor, line.CombatPerDay) : 0;
+        public double RateOf(OutpostUpkeepLine line, double factor) => factor > 0 && !Fallen ? Math.Max(line.PerDay * factor, line.CombatPerDay) : 0;
+
+        /// <summary>
+        /// El puesto se perdió con la caída de su sector (0.0.46): sin consumo, sin depósito y sin
+        /// recepción de convoyes ni vuelos.
+        /// </summary>
+        public bool Fallen { get; internal set; }
 
         public SectorDefinition Sector { get; }
 
@@ -140,6 +147,7 @@ namespace Retaguardia.Logistics.Outposts
         /// <summary>Autonomía del puesto: los días del artículo que antes se agota.</summary>
         public double Autonomy(double factor)
         {
+            if (Fallen) return 0;
             double min = double.PositiveInfinity;
             for (int i = 0; i < _lines.Count; i++) min = Math.Min(min, DaysOf(_lines[i], factor));
             return min;
@@ -270,7 +278,7 @@ namespace Retaguardia.Logistics.Outposts
         public int Draw(SectorDefinition sector, ItemId item, int units, int counted = 0)
         {
             Outpost o = Of(sector);
-            OutpostUpkeepLine line = o != null && units > 0 ? o.LineOf(item) : null;
+            OutpostUpkeepLine line = o != null && units > 0 && !o.Fallen ? o.LineOf(item) : null;
             if (line == null || !line.Charged) return 0;
             int take = Math.Min(units, (int)Math.Floor(o.Stock.Get(item) + 1e-9));
             if (take < units)
@@ -297,6 +305,59 @@ namespace Retaguardia.Logistics.Outposts
 
         /// <summary>Cajas retiradas por las escuadras del frente (0.0.45).</summary>
         public double CombatBoxes { get; internal set; }
+
+        /// <summary>Unidades perdidas con los depósitos de los puestos caídos (0.0.46).</summary>
+        public double LostUnits { get; internal set; }
+
+        public bool IsAbandoned(SectorDefinition sector)
+        {
+            Outpost o = Of(sector);
+            return o != null && o.Fallen;
+        }
+
+        public int AbandonedCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < _outposts.Count; i++) if (_outposts[i].Fallen) n++;
+                return n;
+            }
+        }
+
+        /// <summary>
+        /// Caída del sector (0.0.46): el puesto queda abandonado y todo su depósito se pierde. Las
+        /// líneas de sostenimiento quedan sin pendientes. Devuelve lo perdido.
+        /// </summary>
+        public ItemBundle Abandon(SectorDefinition sector)
+        {
+            Outpost o = Of(sector);
+            if (o == null || o.Fallen) return ItemBundle.Empty;
+            o.Fallen = true;
+            var lost = new List<ItemAmount>();
+            if (o.Stock != null)
+            {
+                for (int i = 0; i < Catalog.Items.Count; i++)
+                {
+                    var item = new ItemId(i);
+                    double amount = o.Stock.Get(item);
+                    if (amount <= 1e-9) continue;
+                    lost.Add(new ItemAmount(item, amount));
+                    o.Stock.Remove(item, amount);
+                    LostUnits += amount;
+                }
+            }
+
+            for (int k = 0; k < o.Lines.Count; k++)
+            {
+                OutpostUpkeepLine line = o.Lines[k];
+                line.Pending = line.Credit = line.ShortDraw = 0;
+                line.Low = line.Dry = false;
+            }
+
+            Revision++;
+            return new ItemBundle(lost);
+        }
 
         /// <summary>Contadores de campaña (los enlaza el sistema de sostenimiento; no se guarda).</summary>
         internal CampaignCounters Counters { get; set; }
@@ -415,6 +476,15 @@ namespace Retaguardia.Logistics.Outposts
             root.Set("dryDays", DryDays);
             root.Set("combatBoxes", CombatBoxes);
             root.Set("combatSeeded", CombatSeeded);
+            var fallen = new StringBuilder();
+            for (int i = 0; i < _outposts.Count; i++)
+            {
+                if (!_outposts[i].Fallen) continue;
+                if (fallen.Length > 0) fallen.Append(',');
+                fallen.Append(_outposts[i].Sector.Id);
+            }
+
+            if (fallen.Length > 0) root.Set("fallen", fallen.ToString()).Set("lostUnits", LostUnits);
             var list = new JsonArray();
             for (int i = 0; i < _outposts.Count; i++)
             {
@@ -453,8 +523,11 @@ namespace Retaguardia.Logistics.Outposts
             DryDays = Math.Max(0, Finite(state.GetDouble("dryDays", 0)));
             CombatBoxes = Math.Max(0, Finite(state.GetDouble("combatBoxes", 0)));
             CombatSeeded = state.GetBool("combatSeeded", false);
+            LostUnits = Math.Max(0, Finite(state.GetDouble("lostUnits", 0)));
+            string fallen = "," + state.GetString("fallen", string.Empty) + ",";
             for (int i = 0; i < _outposts.Count; i++)
             {
+                _outposts[i].Fallen = fallen.IndexOf("," + _outposts[i].Sector.Id + ",", StringComparison.Ordinal) >= 0;
                 foreach (OutpostUpkeepLine line in _outposts[i].Lines)
                 {
                     line.Pending = line.Consumed = line.Unmet = line.Credit = line.ShortDraw = 0;
@@ -486,11 +559,11 @@ namespace Retaguardia.Logistics.Outposts
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(_outposts.Count);
+            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(LostUnits).Add(_outposts.Count);
             for (int i = 0; i < _outposts.Count; i++)
             {
                 Outpost o = _outposts[i];
-                hasher.Add(o.Sector.Id).Add(o.Lines.Count);
+                hasher.Add(o.Sector.Id).Add(o.Fallen).Add(o.Lines.Count);
                 for (int k = 0; k < o.Lines.Count; k++)
                 {
                     OutpostUpkeepLine line = o.Lines[k];

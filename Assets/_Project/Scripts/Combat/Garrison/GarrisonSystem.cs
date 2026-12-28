@@ -120,11 +120,13 @@ namespace Retaguardia.Combat.Garrison
                         break;
                     case SquadStatus.Withdrawing:
                         int men = q.Present;
+                        bool abandoned = q.Abandoned;
                         _state.Disband(q);
                         _state.TotalWithdrawn++;
-                        if (_economy != null) _economy.Base.AddAll(q.Definition.FormCost);
+                        // Tras la caída del sector (0.0.46) el arma de dotación y el material quedaron atrás.
+                        if (_economy != null && !abandoned) _economy.Base.AddAll(q.Definition.FormCost);
                         Report(LogChannel.Combat, Precedence.Routine, q.Callsign + " REPLEGADA EN BASE CENTRAL Y DISUELTA: " + men + (men == 1 ? " HOMBRE PASA" : " HOMBRES PASAN")
-                            + " A LA RESERVA; " + q.Definition.Weapon + " DE VUELTA AL PARQUE");
+                            + " A LA RESERVA; " + q.Definition.Weapon + (abandoned ? " ABANDONADA EN EL SECTOR CAÍDO" : " DE VUELTA AL PARQUE"));
                         break;
                 }
             }

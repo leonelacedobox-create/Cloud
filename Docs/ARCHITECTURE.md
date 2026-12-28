@@ -239,6 +239,18 @@ Reglas:
   `Economy.ISectorSupply.Draw` (que implementa `OutpostState`). `Squad.Evaluate` aplica el factor
   de munición: fuego ordinario (con el contracarro, el de su arma personal) y fuego contra masas y
   acorazados por separado.
+- Estado de sector (0.0.46): `SectorIntegrityState` (servicio, guardado `cmb.integrity`) lleva por
+  sector el índice de integridad, el estado con histéresis, el control del interior y el anillo de
+  24 h; `SectorIntegritySystem` (Frontline, orden 25, tras munición y guarnición) mide los cinco
+  factores sobre el estado ya resuelto del minuto. `PerimeterSystem` le comunica cada infiltración
+  (`Breach`) y lleva el control al parte. La caída la resuelve el sistema de integridad con piezas
+  de cada dueño: `GarrisonState.Rout` (repliegue con bajas y armas abandonadas),
+  `PerimeterState.Overrun` (posiciones arrasadas) y `EvaluateFlanks` (presión de los vecinos y peso
+  de los accesos de flanco), y, sin referenciar Logística, `Economy.ISectorSupply.Abandon` (depósito
+  del puesto perdido), cuyo `IsAbandoned` consultan convoyes, órdenes de ruta y puente aéreo.
+  `ThreatSystem` y `PerimeterSystem` excluyen al sector caído y desvían sus grupos pendientes al
+  vecino en pie más débil. Al cargar, el índice se mide de nuevo con la guarnición, la munición y
+  los puestos ya restaurados (Logística se restaura antes que Combate).
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -385,7 +397,9 @@ Reglas:
   composición, picos, hordas, preaviso, plan de alerta, registro de la Sección y archivo de
   hordas, y la marca de inteligencia de cada sector; desde 0.0.45 con `AmmunitionPanel`: munición
   a mano, gasto de 24 h, depósito y días al gasto por calibre del sector seleccionado, y el estado
-  de munición de cada escuadra y de cada sector),
+  de munición de cada escuadra y de cada sector; desde 0.0.46 con `SectorStatusPanel`: estado,
+  índice con sus umbrales, factores con el limitante, control del interior, riesgo de caída,
+  historial de 24 h y balance de la caída, y el estado de cada tarjeta),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

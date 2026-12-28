@@ -364,7 +364,7 @@ namespace Retaguardia.Combat.Threat
         /// <summary>Eleva la postura del sector según el plan. Devuelve la postura impuesta o null si no cambia.</summary>
         internal SectorPosture? Raise(FrontSector s)
         {
-            if (Plan == AlertPlan.Off) return null;
+            if (Plan == AlertPlan.Off || s.Fallen) return null;
             SectorPosture target = PostureOf(Plan);
             if (s.Posture >= target) return null;
             int at = _raised.IndexOf(s.Index);

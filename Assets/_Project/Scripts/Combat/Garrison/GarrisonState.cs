@@ -10,6 +10,7 @@ using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Economy;
 
 namespace Retaguardia.Combat.Garrison
 {
@@ -471,6 +472,90 @@ namespace Retaguardia.Combat.Garrison
         }
 
         internal void ClearSlot(Squad q, int slot) => q.Members[slot] = null;
+
+        /// <summary>Lugar de las bajas del repliegue bajo presión en la relación de bajas (0.0.46).</summary>
+        public const string RoutPlace = "REPLIEGUE BAJO PRESIÓN";
+
+        /// <summary>
+        /// Caída del sector (0.0.46): toda su guarnición se repliega a Base Central bajo presión. Cada
+        /// hombre en posición se pierde con la probabilidad <paramref name="loss"/> (muerto o evacuado a
+        /// partes iguales); las escuadras posadas abandonan su arma de dotación; las que iban de camino
+        /// dan la vuelta con su material; las que se formaban se disuelven y su material vuelve al
+        /// parque (<paramref name="park"/>). Los reemplazos en camino vuelven a la reserva y los heridos
+        /// reciben el alta en ella. Devuelve las escuadras que se repliegan.
+        /// </summary>
+        internal int Rout(FrontSector s, double loss, DeterministicRandom rng, long minute, long when, Stockpile park, out int killed, out int evacuated, out int abandoned, StringBuilder names)
+        {
+            killed = evacuated = abandoned = 0;
+            int routed = 0;
+            var squads = new List<Squad>();
+            for (int i = 0; i < _squads.Count; i++) if (_squads[i].Sector == s) squads.Add(_squads[i]);
+            for (int i = 0; i < squads.Count; i++)
+            {
+                Squad q = squads[i];
+                switch (q.Status)
+                {
+                    case SquadStatus.Withdrawing:
+                        continue;
+                    case SquadStatus.Forming:
+                        Disband(q);
+                        TotalWithdrawn++;
+                        park?.AddAll(q.Definition.FormCost);
+                        continue;
+                    case SquadStatus.Moving:
+                        // Aún de camino: da la vuelta con su material.
+                        Detach(q);
+                        q.Status = SquadStatus.Withdrawing;
+                        q.Remaining = Math.Max(1, TransitMinutes(s) - q.Remaining);
+                        q.Evaluate();
+                        routed++;
+                        continue;
+                }
+
+                for (int k = 0; k < q.Members.Length; k++)
+                {
+                    Soldier m = q.Members[k];
+                    if (m == null || m.Status != SoldierStatus.Fit || loss <= 0 || rng.NextDouble() >= loss) continue;
+                    CasualtyKind kind = rng.NextDouble() < 0.5 ? CasualtyKind.Killed : CasualtyKind.Evacuated;
+                    Record(m, m.Post != null ? m.Post.Name : "TIRADOR", q, RoutPlace, when, kind);
+                    if (names != null)
+                    {
+                        if (names.Length > 0) names.Append(", ");
+                        names.Append(m.Name).Append(" (").Append(q.Callsign).Append(") ").Append(KindText(kind));
+                    }
+
+                    Casualty(m, kind, minute);
+                    if (kind == CasualtyKind.Killed) killed++;
+                    else evacuated++;
+                }
+
+                for (int k = 0; k < q.Definition.Men; k++)
+                {
+                    Soldier m = q.MemberAt(k);
+                    if (m == null) continue;
+                    if (m.Status == SoldierStatus.InTransit) ToReserve(m);
+                    else if (m.Status == SoldierStatus.Wounded)
+                    {
+                        m.Squad = null;
+                        m.Slot = -1;
+                        ClearSlot(q, k);
+                    }
+                }
+
+                FrontApproach post = q.Post;
+                Detach(q);
+                q.Post = post;
+                q.Status = SquadStatus.Withdrawing;
+                q.Remaining = TransitMinutes(s);
+                q.Abandoned = true;
+                q.Evaluate();
+                abandoned++;
+                routed++;
+            }
+
+            Touch();
+            return routed;
+        }
 
         private void Remove(Soldier soldier)
         {
@@ -965,6 +1050,7 @@ namespace Retaguardia.Combat.Garrison
                 if (q.AmmoReported != AmmoStatus.Normal) so.Set("ammo", (int)q.AmmoReported);
                 if (q.Owed != 0) so.Set("owed", q.Owed);
                 if (q.SideOwed != 0) so.Set("sideOwed", q.SideOwed);
+                if (q.Abandoned) so.Set("abandoned", true);
                 squads.Add(so);
             }
 
@@ -1041,10 +1127,17 @@ namespace Retaguardia.Combat.Garrison
                     AmmoReported = (AmmoStatus)Math.Max(0, Math.Min((int)AmmoStatus.Dry, o.GetInt("ammo", 0))),
                     Owed = Math.Max(0, o.GetInt("owed", 0)),
                     SideOwed = Math.Max(0, o.GetInt("sideOwed", 0)),
+                    Abandoned = o.GetBool("abandoned", false),
                 };
                 NextSquadId = Math.Max(NextSquadId, id + 1);
                 _squads.Add(q);
-                if (q.Status == SquadStatus.Withdrawing) continue;
+                if (q.Status == SquadStatus.Withdrawing)
+                {
+                    // De camino a Base Central: fuera de las listas del sector, conserva el acceso que dejó (partes y huella).
+                    q.Post = def.Indirect ? null : Approach(sector, o.GetString("post", string.Empty));
+                    continue;
+                }
+
                 int at = 0;
                 while (at < sector.SquadList.Count && sector.SquadList[at].Number < q.Number) at++;
                 sector.SquadList.Insert(at, q);
@@ -1130,7 +1223,7 @@ namespace Retaguardia.Combat.Garrison
             {
                 Squad q = _squads[i];
                 hasher.Add(q.Id).Add(q.Definition.Id).Add(q.Sector.Sector.Id).Add(q.Number).Add(q.Post != null ? q.Post.Definition.Id : string.Empty).Add((int)q.Status)
-                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed);
+                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed).Add(q.Abandoned);
             }
 
             hasher.Add(_soldiers.Count);

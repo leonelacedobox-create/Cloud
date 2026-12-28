@@ -305,6 +305,10 @@ namespace Retaguardia.Logistics.Convoys
         private void Deliver(Convoy c)
         {
             Stockpile depot = _state.Depot(c.Sector);
+            // Puesto perdido con la caída del sector (0.0.46): no hay dónde descargar y toda la carga vuelve.
+            ISectorSupply supply;
+            bool lost = c.Sector != null && Context.Services.TryGet(out supply) && supply.IsAbandoned(c.Sector);
+            if (lost) depot = null;
             GameCatalog catalog = _state.Catalog;
             ItemCatalog items = catalog.Items;
             c.Backload.Clear();
@@ -410,7 +414,7 @@ namespace Retaguardia.Logistics.Convoys
                 any = true;
             }
 
-            if (!any) sb.Append("NADA ENTREGADO");
+            if (!any) sb.Append(lost ? "SECTOR CAÍDO, PUESTO ABANDONADO. NADA ENTREGADO" : "NADA ENTREGADO");
             double frames = _dock != null && _dock.HasFrames ? Amount(c.Backload, _dock.EmptyPallet) : 0;
             bool cans = c.TareKg > 1e-9;
             if (frames > 0 || cans)

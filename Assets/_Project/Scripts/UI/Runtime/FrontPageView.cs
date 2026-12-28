@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Presentation;
 using UnityEngine.UIElements;
 
@@ -99,6 +100,23 @@ namespace Retaguardia.UI
         private readonly List<ApproachBlock> _approaches = new List<ApproachBlock>();
         private readonly List<PositionBlock> _positions = new List<PositionBlock>();
         private readonly List<Label> _contactLines = new List<Label>();
+        private readonly Label _statusSummary;
+        private readonly VisualElement _stsPanel;
+        private readonly Label _sStatus;
+        private readonly VisualElement _sIndexFill;
+        private readonly VisualElement _sGreenMark;
+        private readonly VisualElement _sAmberMark;
+        private readonly Label _sThresholds;
+        private readonly VisualElement _factorHost;
+        private readonly List<FactorBlock> _factorBlocks = new List<FactorBlock>();
+        private readonly Label _sControl;
+        private readonly VisualElement _sControlFill;
+        private readonly Label _sBreach;
+        private readonly Label _sHistory;
+        private readonly Label _sHours;
+        private readonly VisualElement[] _hourCells = new VisualElement[Retaguardia.Combat.Integrity.SectorIntegrityState.Window];
+        private readonly Label _sFall;
+        private readonly Label _sTotals;
         private readonly VisualElement _ammoPanel;
         private readonly Label _aStatus;
         private readonly Label _aSource;
@@ -133,6 +151,10 @@ namespace Retaguardia.UI
             hints.Attach(_status, () => "SOLIDEZ: FUEGO PROTEGIDO (60 %) Y OBSTÁCULOS (40 %) DE CADA ACCESO, PONDERADOS POR SU EXPOSICIÓN. UN SECTOR POR DEBAJO DEL "
                 + PerimeterState.Percent(PerimeterState.WeakSolidity) + " EXPONE LOS FLANCOS DE SUS VECINOS.");
             Root.Add(_status);
+            _statusSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
+            hints.Attach(_statusSummary, () => "ESTADO DE CADA SECTOR POR SU ÍNDICE DE INTEGRIDAD: SOLIDEZ, POSICIONES, DOTACIÓN, MUNICIÓN Y AUTONOMÍA DEL PUESTO. UN SECTOR CAE AL PERDER EL CONTROL"
+                + " DE SU INTERIOR: LAS INFILTRACIONES LO REBAJAN SEGÚN EL ESTADO Y SOLO SE RECUPERA TRAS UNA HORA SIN ELLAS.");
+            Root.Add(_statusSummary);
             _inactive = Ui.Text("SIN ENLACE CON LAS GUARNICIONES DEL PERÍMETRO", "front__note");
             Root.Add(_inactive);
 
@@ -244,6 +266,54 @@ namespace Retaguardia.UI
             _formHost = Ui.Box("front__rows");
             garrison.Add(_formHost);
 
+            VisualElement sts;
+            _stsPanel = Ui.Panel("ESTADO DEL SECTOR", out sts, "front__panel");
+            right.Add(_stsPanel);
+            _sStatus = Ui.Text(string.Empty, "front__title");
+            hints.Attach(_sStatus, () => "VERDE, ÁMBAR O ROJO SEGÚN EL ÍNDICE DE INTEGRIDAD, CON MARGEN PARA VOLVER A UN ESTADO MEJOR. EL ESTADO FIJA LO QUE CUESTA CADA INFECTADO QUE SE INFILTRA"
+                + " Y LO DEPRISA QUE SE RECUPERA EL CONTROL DEL INTERIOR.");
+            sts.Add(_sStatus);
+            VisualElement indexBar = Ui.Box("front__bar", "front__bar--index");
+            _sIndexFill = Ui.Box("front__fill", "front__fill--index");
+            indexBar.Add(_sIndexFill);
+            _sAmberMark = Ui.Box("front__mark", "front__mark--amber");
+            indexBar.Add(_sAmberMark);
+            _sGreenMark = Ui.Box("front__mark", "front__mark--green");
+            indexBar.Add(_sGreenMark);
+            sts.Add(indexBar);
+            _sThresholds = Ui.Text(string.Empty, "front__note");
+            sts.Add(_sThresholds);
+            sts.Add(Ui.Text("FACTORES DEL ÍNDICE", "front__heading"));
+            _factorHost = Ui.Box("front__rows");
+            sts.Add(_factorHost);
+            sts.Add(Ui.Text("CONTROL DEL INTERIOR", "front__heading"));
+            VisualElement controlBar = Ui.Box("front__bar");
+            _sControlFill = Ui.Box("front__fill", "front__fill--control");
+            controlBar.Add(_sControlFill);
+            sts.Add(controlBar);
+            _sControl = Ui.Text(string.Empty, "front__state");
+            hints.Attach(_sControl, () => "CON EL CONTROL DEL INTERIOR A CERO EL SECTOR CAE: LA GUARNICIÓN SE REPLIEGA BAJO PRESIÓN Y ABANDONA SUS ARMAS DE DOTACIÓN, LAS POSICIONES QUEDAN ARRASADAS"
+                + " Y EL DEPÓSITO DEL PUESTO SE PIERDE.");
+            sts.Add(_sControl);
+            _sBreach = Ui.Text(string.Empty, "front__note");
+            sts.Add(_sBreach);
+            _sHistory = Ui.Text(string.Empty, "front__note");
+            sts.Add(_sHistory);
+            VisualElement hours = Ui.Box("front__hours");
+            for (int i = 0; i < _hourCells.Length; i++)
+            {
+                _hourCells[i] = Ui.Box("front__hour");
+                hours.Add(_hourCells[i]);
+            }
+
+            sts.Add(hours);
+            _sHours = Ui.Text(string.Empty, "front__note");
+            sts.Add(_sHours);
+            _sFall = Ui.Text(string.Empty, "front__note");
+            sts.Add(_sFall);
+            _sTotals = Ui.Text(string.Empty, "front__note");
+            sts.Add(_sTotals);
+
             VisualElement register;
             VisualElement ammo;
             _ammoPanel = Ui.Panel("MUNICIÓN DEL SECTOR", out ammo, "front__panel");
@@ -348,7 +418,10 @@ namespace Retaguardia.UI
             if (!_model.Visible) return;
             Ui.SetText(_status, _model.StatusText);
             Ui.Toggle(_status, "front__status--alert", _model.Alert);
+            Ui.SetText(_statusSummary, _model.StatusSummary);
+            _statusSummary.style.display = _model.StatusSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (_structure != _model.StructureRevision) Rebuild();
+            BindStatusPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
             PerimeterSectorRow s = _model.Selected;
@@ -530,6 +603,15 @@ namespace Retaguardia.UI
                 _registerHost.Add(line);
             }
 
+            _factorHost.Clear();
+            _factorBlocks.Clear();
+            for (int i = 0; i < _model.SectorStatus.Factors.Count; i++)
+            {
+                var block = new FactorBlock();
+                _factorBlocks.Add(block);
+                _factorHost.Add(block.Root);
+            }
+
             _ammoHost.Clear();
             _ammoBlocks.Clear();
             for (int i = 0; i < _model.Ammunition.Rows.Count; i++)
@@ -567,6 +649,78 @@ namespace Retaguardia.UI
             }
         }
 
+        /// <summary>Clase de estilo del estado de sector (0.0.46): una sola de las cuatro.</summary>
+        internal static void SetStatusClass(VisualElement e, SectorStatus status, bool on)
+        {
+            Ui.Toggle(e, "front__sts--green", on && status == SectorStatus.Green);
+            Ui.Toggle(e, "front__sts--amber", on && status == SectorStatus.Amber);
+            Ui.Toggle(e, "front__sts--red", on && status == SectorStatus.Red);
+            Ui.Toggle(e, "front__sts--fallen", on && status == SectorStatus.Fallen);
+        }
+
+        private void BindStatusPanel()
+        {
+            SectorStatusPanel p = _model.SectorStatus;
+            _stsPanel.style.display = p.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!p.Visible) return;
+            Ui.SetText(_sStatus, p.StatusText);
+            SetStatusClass(_sStatus, p.Status, true);
+            Ui.SetWidthPercent(_sIndexFill, p.Index);
+            SetStatusClass(_sIndexFill, p.Status, true);
+            _sAmberMark.style.left = new Length((float)(p.AmberFloor * 100), LengthUnit.Percent);
+            _sGreenMark.style.left = new Length((float)(p.GreenFloor * 100), LengthUnit.Percent);
+            Ui.SetText(_sThresholds, p.ThresholdText);
+            for (int i = 0; i < _factorBlocks.Count && i < p.Factors.Count; i++) _factorBlocks[i].Bind(p.Factors[i]);
+            Ui.SetWidthPercent(_sControlFill, p.Control);
+            Ui.Toggle(_sControlFill, "front__fill--weak", p.Control < 0.4);
+            Ui.SetText(_sControl, p.ControlText);
+            Ui.Toggle(_sControl, "front__card-line--alert", p.Control < 0.4);
+            Ui.SetText(_sBreach, p.BreachText);
+            Ui.SetText(_sHistory, p.HistoryText);
+            for (int i = 0; i < _hourCells.Length && i < p.Hours.Count; i++)
+            {
+                int h = p.Hours[i];
+                SetStatusClass(_hourCells[i], (SectorStatus)Math.Max(0, h), h >= 0);
+                Ui.Toggle(_hourCells[i], "front__hour--empty", h < 0);
+            }
+
+            Ui.SetText(_sHours, p.HoursText);
+            Ui.SetText(_sFall, p.FallText);
+            Ui.Toggle(_sFall, "front__card-line--alert", p.Fallen);
+            Ui.SetText(_sTotals, p.TotalsText);
+        }
+
+        private sealed class FactorBlock
+        {
+            private readonly Label _title;
+            private readonly VisualElement _fill;
+            private readonly Label _value;
+
+            public FactorBlock()
+            {
+                Root = Ui.Box("front__row");
+                _title = Ui.Text(string.Empty, "front__name");
+                VisualElement bar = Ui.Box("front__bar");
+                _fill = Ui.Box("front__fill", "front__fill--factor");
+                bar.Add(_fill);
+                _value = Ui.Text(string.Empty, "front__note");
+                Root.Add(_title);
+                Root.Add(bar);
+                Root.Add(_value);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(IntegrityFactorRow row)
+            {
+                Ui.SetText(_title, row.Title + (row.Limiting ? " · LIMITA" : string.Empty));
+                Ui.SetWidthPercent(_fill, row.Value);
+                Ui.Toggle(_fill, "front__fill--weak", row.Low);
+                Ui.SetText(_value, row.ValueText);
+                Ui.Toggle(Root, "front__row--weak", row.Limiting);
+            }
+        }
+
         private sealed class SectorCard
         {
             private readonly Label _title;
@@ -576,11 +730,18 @@ namespace Retaguardia.UI
             private readonly Label _garrison;
             private readonly Label _intel;
             private readonly Label _ammo;
+            private readonly Label _chip;
+            private readonly Label _statusLine;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
             {
                 Root = Ui.Box("front__card");
+                VisualElement head = Ui.Box("front__card-head");
                 _title = Ui.Text(string.Empty, "front__card-title");
+                _chip = Ui.Text(string.Empty, "front__sts");
+                head.Add(_title);
+                head.Add(_chip);
+                _statusLine = Ui.Text(string.Empty, "front__card-line");
                 _solidity = Ui.Text(string.Empty, "front__card-line");
                 VisualElement bar = Ui.Box("front__bar");
                 _fill = Ui.Box("front__fill");
@@ -588,7 +749,8 @@ namespace Retaguardia.UI
                 _state = Ui.Text(string.Empty, "front__card-line");
                 _garrison = Ui.Text(string.Empty, "front__card-line");
                 _intel = Ui.Text(string.Empty, "front__card-line", "front__card-line--intel");
-                Root.Add(_title);
+                Root.Add(head);
+                Root.Add(_statusLine);
                 Root.Add(_solidity);
                 Root.Add(bar);
                 Root.Add(_state);
@@ -626,6 +788,14 @@ namespace Retaguardia.UI
                 _ammo.style.display = row.AmmoText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 Ui.Toggle(_ammo, "front__card-line--alert", row.AmmoAlert);
                 Ui.Toggle(_ammo, "front__card-line--ammo", !row.AmmoAlert);
+                bool tracked = row.StatusLabel.Length > 0;
+                Ui.SetText(_chip, row.StatusLabel);
+                _chip.style.display = tracked ? DisplayStyle.Flex : DisplayStyle.None;
+                SetStatusClass(_chip, row.Status, tracked);
+                Ui.SetText(_statusLine, row.StatusLine);
+                _statusLine.style.display = tracked ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.Toggle(_statusLine, "front__card-line--alert", row.Status >= SectorStatus.Red);
+                Ui.Toggle(Root, "front__card--fallen", row.Fallen);
             }
         }
 

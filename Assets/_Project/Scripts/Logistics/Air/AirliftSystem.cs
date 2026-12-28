@@ -174,6 +174,20 @@ namespace Retaguardia.Logistics.Air
         /// <summary>Llega sobre el puesto: tirada de fuego antiaéreo y comienzo de la descarga o de la pasada.</summary>
         private void ArriveOver(AirSortie s)
         {
+            if (ConvoyNodes.Lost(Context, s.Target))
+            {
+                // Puesto perdido con la caída del sector durante el vuelo (0.0.46): sin toma ni pasada, regresa con la carga.
+                s.Arrived = _state.Minute;
+                s.Aborted = true;
+                _state.TotalAborted++;
+                Context.Counters.Increment(LogisticsCounters.AirAborted);
+                s.Backload.AddRange(s.Cargo);
+                s.BackKg = s.LoadKg;
+                Report(LogChannel.Logistics, Precedence.Priority, s.Label + " SOBRE " + s.Sector.Name + " (" + s.Sector.Callsign + "): SECTOR CAÍDO, SIN GUARNICIÓN QUE RECIBA. REGRESA CON LA CARGA");
+                StartReturn(s);
+                return;
+            }
+
             s.Arrived = _state.Minute;
             s.Phase = AirPhase.OverTarget;
             s.PhaseMinutes = s.HandlingMinutes;
@@ -464,6 +478,12 @@ namespace Retaguardia.Logistics.Air
                 Outpost o = _outposts.Outposts[i];
                 RouteNodeDefinition node = o.Node;
                 if (node == null || o.Lines.Count == 0) continue;
+                if (o.Fallen)
+                {
+                    _state.SetAutoHold(node, string.Empty);
+                    continue;
+                }
+
                 if (_state.InboundTo(node) > 0)
                 {
                     _state.SetAutoHold(node, string.Empty);

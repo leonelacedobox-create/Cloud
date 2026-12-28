@@ -1,5 +1,64 @@
 # Registro de cambios
 
+## 0.0.46: Estado de Sector
+
+- **Índice de integridad** de cada sector (`integrity.json`, validado), medido cada minuto sobre cinco
+  factores con su peso:
+  - Solidez del frente: 35 %, sobre una referencia del 40 %.
+  - Integridad de las posiciones: 15 %.
+  - Dotación en posición frente a la plantilla: 20 %.
+  - Munición a mano del arma principal: 20 %. Una escuadra sin munición cuenta cero.
+  - Autonomía del puesto: 10 %, sobre 3 días.
+  - El factor que más resta se da como limitante en los partes y en el panel.
+- **Estado del sector** (`sectorstatus.json`, validado):
+  - VERDE desde el 70 % del índice, ÁMBAR desde el 45 %, ROJO por debajo.
+  - Para volver a un estado mejor hace falta su suelo más 5 puntos de margen.
+  - Al empeorar, parte con el factor limitante: ámbar prioritario, rojo inmediato.
+- **Control del interior**, de 100 puntos:
+  - Cada infectado infiltrado resta 1 punto en verde, 1.5 en ámbar y 2.5 en rojo, con un tope de
+    20, 25 y 35 por infiltración. Ninguna infiltración sola tumba un sector con el control completo.
+  - Tras una hora sin infiltraciones se recupera 6, 3 o 0.5 puntos por hora según el estado.
+  - Sin nadie en posición se pierden 10 puntos por hora.
+  - El parte de infiltración lleva el control que queda y avisa del riesgo de caída por debajo del
+    40 %.
+- **Caída del sector**, con el control a cero (parte flash):
+  - La guarnición se repliega a Base Central bajo presión con el 15 % de bajas, asentadas por su
+    nombre, y abandona las armas de dotación.
+  - Las posiciones quedan arrasadas, las obras canceladas y el depósito del puesto perdido.
+  - El sector caído no tiene contactos propios. Sus grupos pendientes cargan sobre el vecino en pie
+    más débil.
+  - Cada vecino recibe contactos ×1.5 y sus accesos de flanco que dan al caído pesan ×2.
+  - No admite guarnición, postura ni obras. Convoyes y vuelos al puesto se rechazan; los que van en
+    camino vuelven con la carga y las órdenes permanentes quedan en espera.
+- **Pestaña FRENTE**:
+  - Bajo el estado del perímetro, ESTADO DE LOS SECTORES: cuántos en cada estado y el peor.
+  - Cada tarjeta lleva el chip de estado con su integridad y control. La del sector caído, apagada y
+    con la fecha de la caída.
+  - Panel ESTADO DEL SECTOR:
+    - Estado con su antigüedad y el factor limitante; barra del índice con las marcas de los suelos.
+    - Factores del índice con lo que aporta cada uno.
+    - Control del interior con barra, recuperación, coste de cada infiltración y riesgo de caída.
+    - Franja de las últimas 24 h con el peor estado de cada hora.
+    - Consecuencias de una caída o, si cayó, su balance.
+  - El parte de situación incluye el estado de cada sector.
+- **Corrección**: las escuadras en repliegue conservan su puesto al cargar la partida. Antes la
+  gemela divergía cuando una escuadra se replegaba durante el guardado.
+- **Guardado**: estado, control, última infiltración, anillo de 24 h y balance de la caída de cada
+  sector, y los puestos abandonados. Al cargar, el índice se mide de nuevo con la guarnición, la
+  munición y los puestos ya restaurados.
+- **Verificado en flujo real** (tres campañas de once días con amenaza natural, la misma semilla y
+  convoyes cada 6 h):
+  - Con los convoyes, ZI no baja del ámbar y conserva el control completo.
+  - Sin convoyes a ZI desde el día 3: ámbar el día 6 (limita la autonomía del puesto), rojo el día 8
+    (limita la solidez del frente) y caída el día 10 tras 6 infiltraciones con 125 infectados.
+  - En la caída, 5 escuadras se repliegan con 1 muerto y 1 evacuado, 5 armas de dotación
+    abandonadas, 5 posiciones arrasadas y 126 L de combustible perdidos con el depósito.
+  - Contactos en los vecinos de ZI desde la caída: 70 frente a 46 con ZI en pie (×1.52).
+  - El sector caído rechaza convoyes y guarnición.
+  - HC, el sector más débil y sin obras de fortificación, cae el día 12 en ambas campañas.
+  - Gemela guardada con ZI caído, idéntica hasta el final.
+  - Coste: 15.8 µs y 21.6 B por ciclo; refresco de la pestaña en 0.3 ms.
+
 ## 0.0.45: Munición por Arma
 
 - **Dotación por arma** (`squads.json`, bloque `ammo`, validado):

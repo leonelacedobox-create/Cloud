@@ -335,6 +335,13 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   y la usan la autonomía, los avisos, el parte de sostenimiento, la demanda de las órdenes de ruta
   y el puente aéreo.
 
+- **Puesto abandonado (0.0.46)**: al caer un sector, `ISectorSupply.Abandon` vacía el depósito del
+  puesto (`LostUnits`) y lo marca caído (`Outpost.Fallen`, guardado en `fallen`): sin consumo,
+  autonomía cero y sin retiradas. `ISectorSupply.IsAbandoned` lo publica para Logística:
+  `DispatchConvoyCommand` y `LaunchAirliftCommand` lo rechazan (`SECTOR CAÍDO`); un convoy en ruta
+  vuelve con toda la carga («SECTOR CAÍDO, PUESTO ABANDONADO. NADA ENTREGADO»), un vuelo aborta y
+  regresa con ella, las órdenes permanentes quedan en espera y el puente aéreo automático lo salta.
+
 ## Órdenes permanentes de ruta (`Orders/`, 0.0.33)
 - **Autorización** `unl.orders` (ÓRDENES PERMANENTES): centro de rutas y 15 convoyes cumplidos.
   Hasta 12 órdenes, una por origen, destino y carga.

@@ -1,7 +1,8 @@
 # Módulo COMBATE
 
 **Estado:** operativo desde 0.0.41 (estructura del perímetro); guarniciones y escuadras desde 0.0.42;
-filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleadas desde 0.0.44.
+filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleadas desde 0.0.44;
+munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -20,8 +21,8 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 ## Piezas
 | Archivo | Función |
 |---|---|
-| `CombatModule` | Registra `PerimeterState`, `GarrisonState`, `ThreatState`, `AmmunitionState` (también como `ISectorExpenditure`), `ThreatSystem`, `PerimeterSystem`, `AmmunitionSystem` y `GarrisonSystem`. |
-| `CombatCounters` | Contadores `cmb.*`: contactos, corta distancia, infectados, desgaste, reparado, construidas, inutilizadas, partes de situación; desde 0.0.42 muertos, heridos, evacuados, reemplazos recibidos y enviados y escuadras formadas; desde 0.0.43 ascensos y relevos en el mando; desde 0.0.44 picos (`cmb.peaks`), hordas (`cmb.hordes`) y oleadas (`cmb.waves`). |
+| `CombatModule` | Registra `PerimeterState`, `GarrisonState`, `ThreatState`, `AmmunitionState` (también como `ISectorExpenditure`), `SectorIntegrityState`, `ThreatSystem`, `PerimeterSystem`, `AmmunitionSystem`, `GarrisonSystem` y `SectorIntegritySystem`. |
+| `CombatCounters` | Contadores `cmb.*`: contactos, corta distancia, infectados, desgaste, reparado, construidas, inutilizadas, partes de situación; desde 0.0.42 muertos, heridos, evacuados, reemplazos recibidos y enviados y escuadras formadas; desde 0.0.43 ascensos y relevos en el mando; desde 0.0.44 picos (`cmb.peaks`), hordas (`cmb.hordes`) y oleadas (`cmb.waves`); desde 0.0.46 cambios de estado (`cmb.status.changes`), sectores caídos (`cmb.sector.falls`) y puntos de control perdidos (`cmb.control.lost`). |
 | `Perimeter/PerimeterState` | Seis `FrontSector` con sus `FrontApproach` y `FieldPosition`, obras (`FortificationJob`), postura (`SectorPosture`), mantenimiento automático, debilidad con histéresis, contactos recientes y totales. Calcula por acceso fuego protegido, obstáculo, vigilancia de día y de noche, iluminación y solidez; por sector, solidez, integridad, acceso más débil, secciones de zapadores y flancos. Guardado `cmb.perimeter` y huella. |
 | `Perimeter/PerimeterSystem` | MANDO DEL PERÍMETRO (Frontline, orden 10), cada minuto con el enlace (`unl.tab.front`): intemperie, obras de los zapadores (traslado del material, construcción, reparación), mantenimiento cada 30 min, debilidad y flancos, contactos en los accesos (flujo `cmb.perimeter`) y parte de situación a las 0600 y 1800. |
 | `Garrison/Squad` | Escuadra (`Squad`: indicativo `AMP-1/PN`, puesto, estado `SquadStatus`, plantilla de `Soldier` por plaza) y soldado (`Soldier`: número de serie, estado `SoldierStatus`, escuadra y plaza, alta o llegada). `Evaluate` calcula presentes, ausentes, en camino, eficacia y fuego contra masas. |
@@ -33,6 +34,8 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Threat/ThreatCommands` | `SetAlertPlanCommand` (sin plan, alerta reforzada o máxima alerta). |
 | `Ammunition/AmmunitionState` | Municionamiento de las guarniciones (0.0.45): un `AmmoCaliber` por calibre en uso (disparos por hora y sector en una ventana de 24 h, cajas retiradas del depósito, entregadas por el Alto Mando y desatendidas), gasto de cada contacto (`Engage`), fuego de posición (`Watch`), cambios de estado con su parte (`Settle`), gasto previsto y medido por sector (`ISectorExpenditure.PerDayOf`) y cláusula del parte de situación. Guardado `cmb.ammo` y huella. |
 | `Ammunition/AmmunitionSystem` | MUNICIONAMIENTO (Frontline, orden 15, entre el mando del perímetro y la jefatura de personal), cada minuto con el enlace: fuego de posición de las escuadras en posición, ventana horaria y reposición cada 20 min por cajas enteras del depósito del puesto (`ISectorSupply.Draw`) o del Alto Mando sin sostenimiento de los puestos, con partes de depósito sin cajas y de recuperación. |
+| `Integrity/SectorIntegrityState` | Integridad de los sectores (0.0.46): un `SectorIntegrity` por sector con los cinco factores medidos, el índice, el factor que más resta, el estado (`SectorStatus`), el control del interior, la última infiltración, el anillo de 24 h con el peor estado de cada hora, el riesgo de caída y el balance de la caída. `StatusFor` (con histéresis), `Breach` (pérdida de control por infiltración), cláusula del parte de situación y totales. Guardado `cmb.integrity` y huella; al cargar mide de nuevo el índice. |
+| `Integrity/SectorIntegritySystem` | MANDO DEL PERÍMETRO (Frontline, orden 25, tras la jefatura de personal), cada minuto con el enlace: mide los factores, cambia el estado con su parte, lleva el control del interior (recuperación tras una hora sin infiltraciones, pérdida sin nadie en posición) y resuelve la caída: repliegue bajo presión (`GarrisonState.Rout`, flujo `cmb.integrity`), posiciones arrasadas (`PerimeterState.Overrun`), depósito del puesto perdido (`ISectorSupply.Abandon`) y presión sobre los vecinos (`EvaluateFlanks`). |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -144,6 +147,33 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   previsto y el medido en 24 h.
 - El parte de situación de las 0600 y las 1800 añade el estado de la munición y el gasto de 24 h
   por calibre.
+
+## Reglas del estado de sector (0.0.46)
+- Índice de integridad: suma ponderada de cinco factores (`integrity.json`), cada uno limitado a
+  [0, 1] sobre su referencia: solidez del frente (35 %, sobre el 40 %), integridad de las posiciones
+  (15 %), dotación en posición frente a la plantilla del catálogo (20 %), munición a mano del arma
+  principal de las escuadras en posición (20 %; sin munición cuenta cero) y autonomía del puesto
+  (10 %, sobre 3 días; sin servicio de abastecimiento cuenta completa). Limita el factor que más
+  resta (peso × hueco).
+- Estado (`sectorstatus.json`): VERDE desde el 70 %, ÁMBAR desde el 45 %, ROJO por debajo. Se baja
+  al cruzar el suelo; se vuelve a un estado mejor al pasar su suelo más el margen (5 puntos). Un
+  cambio a peor da parte con el factor limitante (ámbar prioritario, rojo inmediato); a mejor, de
+  rutina. Al enlazar, el estado sale del índice sin histéresis.
+- Control del interior, de 100: cada infectado que se infiltra resta 1 punto en verde, 1.5 en ámbar
+  y 2.5 en rojo, con un tope por infiltración de 20, 25 y 35 (ninguna sola tumba un sector con el
+  control completo). Tras una hora sin infiltraciones se recupera 6, 3 o 0.5 puntos por hora. Sin
+  nadie en posición pierde 10 puntos por hora. El parte de infiltración lleva el control y el riesgo
+  de caída al bajar del 40 %.
+- Caída, con el control a cero (parte flash): la guarnición se repliega a Base Central bajo presión
+  (15 % de bajas de los presentes, mitad muertos y mitad evacuados, con su asiento en la relación),
+  abandona las armas de dotación y el material de formación; las escuadras en formación se disuelven
+  y las que marchaban dan la vuelta. Las posiciones quedan arrasadas, las obras canceladas y el
+  depósito del puesto perdido; el puesto deja de consumir.
+- Sector caído: sin contactos propios ni picos u hordas sobre él; los grupos que tenía pendientes
+  cargan sobre el vecino en pie más débil. Cada vecino recibe contactos ×1.5 y sus accesos de flanco
+  que dan al caído pesan ×2 (×1.5 con un vecino solo débil). No admite guarnición, postura ni obras;
+  los convoyes y vuelos al puesto vuelven con la carga y las órdenes de ruta quedan en espera.
+- El parte de situación de las 0600 y las 1800 añade el estado de cada sector.
 
 ## Reglas de la filiación (0.0.43)
 - Cada hombre tiene nombre y dos apellidos distintos (`names.json`), empleo (`ranks.json`),

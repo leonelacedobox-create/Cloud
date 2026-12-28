@@ -151,6 +151,12 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>El acceso da a un flanco cuyo sector está débil.</summary>
         public bool FlankExposed { get; internal set; }
 
+        /// <summary>El sector del flanco al que da el acceso ha caído (0.0.46): presión mucho mayor.</summary>
+        public bool FlankFallen { get; internal set; }
+
+        /// <summary>Multiplicador del peso del acceso en el reparto de los contactos por su flanco (1 sin exposición).</summary>
+        public double FlankFactor { get; internal set; } = 1;
+
         public int Contacts { get; internal set; }
 
         public int CloseContacts { get; internal set; }
@@ -311,6 +317,15 @@ namespace Retaguardia.Combat.Perimeter
         /// </summary>
         public bool Weak { get; internal set; }
 
+        /// <summary>Estado del sector (0.0.46): lo fija el estado de integridad de los sectores.</summary>
+        public SectorStatus Status { get; internal set; }
+
+        /// <summary>Sector caído: sin guarnición, sin contactos propios y con los flancos de sus vecinos expuestos.</summary>
+        public bool Fallen => Status == SectorStatus.Fallen;
+
+        /// <summary>Multiplicador de los contactos del sector por la presión de sus vecinos caídos (1 sin ninguno).</summary>
+        public double Pressure { get; internal set; } = 1;
+
         /// <summary>Sectores vecinos (izquierdo y derecho mirando hacia fuera).</summary>
         public FrontSector Left { get; internal set; }
 
@@ -381,6 +396,9 @@ namespace Retaguardia.Combat.Perimeter
 
         /// <summary>Solidez con la que un sector débil vuelve a cubrir los flancos de sus vecinos.</summary>
         public const double WeakRecovery = 0.24;
+
+        /// <summary>Multiplicador del peso de un acceso que da al flanco de un sector débil.</summary>
+        public const double WeakFlank = 1.5;
 
         /// <summary>Los zapadores reparan solos las posiciones por debajo de este estado.</summary>
         public const double AutoRepairBelow = 0.7;
@@ -735,22 +753,57 @@ namespace Retaguardia.Combat.Perimeter
             EvaluateFlanks();
         }
 
+        /// <summary>
+        /// Caída del sector (0.0.46): los infectados arrasan sus posiciones (integridad a cero, siguen
+        /// construidas para la reconstrucción) y las obras en curso se pierden con su material.
+        /// Devuelve las posiciones arrasadas.
+        /// </summary>
+        internal int Overrun(FrontSector s)
+        {
+            for (int k = 0; k < s.JobList.Count; k++) s.JobList[k].Position.Job = null;
+            s.JobList.Clear();
+            int lost = 0;
+            for (int k = 0; k < s.Positions.Count; k++)
+            {
+                FieldPosition p = s.Positions[k];
+                if (!p.Built || p.Integrity <= 0) continue;
+                p.TotalWear += p.Integrity;
+                p.Integrity = 0;
+                p.Warned = true;
+                lost++;
+            }
+
+            s.Weak = true;
+            Evaluate();
+            Touch();
+            return lost;
+        }
+
         /// <summary>Secciones de zapadores añadidas por las mejoras a cada sector.</summary>
         public int ExtraCrews => _modifiers != null ? (int)Math.Round(Math.Max(0, _modifiers.Apply(StatKeys.CombatEngineers, 0))) : 0;
 
         /// <summary>Exposición de los flancos según la debilidad de los sectores vecinos.</summary>
         internal void EvaluateFlanks()
         {
+            SectorStatusDefinition fallen = Catalog != null ? Catalog.StatusOf(SectorStatus.Fallen) : null;
+            double pressure = fallen != null ? fallen.Pressure : 0;
+            double flank = fallen != null ? fallen.Flank : WeakFlank;
             for (int i = 0; i < _sectors.Count; i++)
             {
                 FrontSector s = _sectors[i];
-                bool leftWeak = s.Left != null && s.Left.Weak;
-                bool rightWeak = s.Right != null && s.Right.Weak;
+                // Un sector caído (0.0.46) deja los flancos de sus vecinos expuestos sea cual sea su solidez.
+                bool leftFallen = s.Left != null && s.Left.Fallen;
+                bool rightFallen = s.Right != null && s.Right.Fallen;
+                bool leftWeak = s.Left != null && (s.Left.Weak || leftFallen);
+                bool rightWeak = s.Right != null && (s.Right.Weak || rightFallen);
                 s.FlankExposed = leftWeak || rightWeak;
+                s.Pressure = 1 + pressure * ((leftFallen ? 1 : 0) + (rightFallen ? 1 : 0));
                 for (int k = 0; k < s.Approaches.Count; k++)
                 {
                     FrontApproach a = s.Approaches[k];
                     a.FlankExposed = (a.Definition.Flank < 0 && leftWeak) || (a.Definition.Flank > 0 && rightWeak);
+                    a.FlankFallen = (a.Definition.Flank < 0 && leftFallen) || (a.Definition.Flank > 0 && rightFallen);
+                    a.FlankFactor = a.FlankFallen ? flank : a.FlankExposed ? WeakFlank : 1;
                 }
             }
         }

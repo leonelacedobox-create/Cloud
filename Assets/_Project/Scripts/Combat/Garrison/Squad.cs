@@ -234,6 +234,12 @@ namespace Retaguardia.Combat.Garrison
         /// <summary>Fracción de disparo de fuego de posición pendiente (se gastan disparos enteros).</summary>
         public double WatchDebt { get; internal set; }
 
+        /// <summary>
+        /// Repliegue bajo presión tras la caída del sector (0.0.46): la escuadra abandona su arma de
+        /// dotación y su material, que no vuelven al parque.
+        /// </summary>
+        public bool Abandoned { get; internal set; }
+
         /// <summary>Cajas del arma principal pedidas y no servidas, ya anotadas como desatendidas (0.0.45).</summary>
         public int Owed { get; internal set; }
 

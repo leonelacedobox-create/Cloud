@@ -16,6 +16,9 @@ namespace Retaguardia.Combat.Perimeter
         NoChange = 2,
         NoMaterial = 3,
         Done = 4,
+
+        /// <summary>El sector ha caído (0.0.46): sin guarnición ni posiciones que mandar.</summary>
+        Fallen = 5,
     }
 
     public static class PerimeterResults
@@ -28,6 +31,7 @@ namespace Retaguardia.Combat.Perimeter
                 case PerimeterResult.NoChange: return "SIN CAMBIOS";
                 case PerimeterResult.NoMaterial: return "MATERIAL INSUFICIENTE EN BASE CENTRAL";
                 case PerimeterResult.Done: return "ORDEN CURSADA";
+                case PerimeterResult.Fallen: return "SECTOR CAÍDO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -67,6 +71,12 @@ namespace Retaguardia.Combat.Perimeter
             if (!state.Active)
             {
                 Result = PerimeterResult.Locked;
+                return;
+            }
+
+            if (sector.Fallen)
+            {
+                Result = PerimeterResult.Fallen;
                 return;
             }
 
@@ -140,6 +150,12 @@ namespace Retaguardia.Combat.Perimeter
             }
 
             FrontSector sector = position.Sector;
+            if (sector.Fallen)
+            {
+                Result = PerimeterResult.Fallen;
+                return;
+            }
+
             string origin = PerimeterState.Callsign;
             if (!position.Built)
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
@@ -80,6 +81,18 @@ namespace Retaguardia.Presentation
 
         /// <summary>Alguna escuadra del sector sin munición.</summary>
         public bool AmmoAlert { get; internal set; }
+
+        /// <summary>Estado del sector (0.0.46).</summary>
+        public SectorStatus Status { get; internal set; }
+
+        /// <summary>"ÁMBAR" (vacío sin seguimiento de integridad).</summary>
+        public string StatusLabel { get; internal set; } = string.Empty;
+
+        /// <summary>"INTEGRIDAD 62 % · CONTROL 100 %" / "CAÍDO EL DÍA 9 A LAS 03:12".</summary>
+        public string StatusLine { get; internal set; } = string.Empty;
+
+        /// <summary>Sector caído.</summary>
+        public bool Fallen { get; internal set; }
 
         public bool UnderPeak { get; internal set; }
 
@@ -224,6 +237,12 @@ namespace Retaguardia.Presentation
         /// <summary>Munición del sector seleccionado (0.0.45).</summary>
         public AmmunitionPanel Ammunition { get; } = new AmmunitionPanel();
 
+        /// <summary>Estado e integridad del sector seleccionado (0.0.46).</summary>
+        public SectorStatusPanel SectorStatus { get; } = new SectorStatusPanel();
+
+        /// <summary>"ESTADO DE LOS SECTORES: 4 VERDE · 1 ÁMBAR · 1 ROJO · 0 CAÍDOS · PEOR ZI (ROJO, 38 %)" (vacío sin seguimiento).</summary>
+        public string StatusSummary { get; private set; } = string.Empty;
+
         public int StructureRevision { get; private set; }
 
         /// <summary>Selecciona el sector del detalle (solo presentación).</summary>
@@ -266,6 +285,19 @@ namespace Retaguardia.Presentation
             if (disabled > 0) sb.Append(" · ").Append(disabled).Append(disabled == 1 ? " POSICIÓN INUTILIZADA" : " POSICIONES INUTILIZADAS");
             StatusText = sb.ToString();
             Alert = weak > 0 || exposed > 0 || disabled > 0;
+            SectorIntegrityState integrity;
+            if (game.Context.Services.TryGet(out integrity) && integrity.Active)
+            {
+                SectorIntegrity worst = integrity.Worst;
+                StatusSummary = "ESTADO DE LOS SECTORES: " + integrity.CountsText()
+                    + (worst != null ? " · PEOR " + worst.Callsign + " (" + integrity.Label(worst.Status) + ", " + SectorIntegrityState.IndexPercent(worst.Index) + ")" : string.Empty);
+                if (integrity.CountOf(Data.Definitions.SectorStatus.Red) + integrity.CountOf(Data.Definitions.SectorStatus.Fallen) > 0) Alert = true;
+            }
+            else
+            {
+                integrity = null;
+                StatusSummary = string.Empty;
+            }
             SitrepText = state.LastSitrep.Length > 0 ? state.LastSitrep : "SIN PARTE DE SITUACIÓN: EL PRIMERO SE EMITE A LAS 0600 O A LAS 1800";
             SummaryText = "DESDE EL ENLACE: " + state.TotalContacts + (state.TotalContacts == 1 ? " CONTACTO" : " CONTACTOS") + " (" + state.TotalClose + " A CORTA DISTANCIA) · "
                 + state.TotalInfected + " INFECTADOS ABATIDOS · " + Thousands(state.TotalWear) + " PUNTOS DE INTEGRIDAD PERDIDOS · " + Thousands(state.TotalRepaired) + " REPUESTOS · "
@@ -283,6 +315,7 @@ namespace Retaguardia.Presentation
                 FrontSector s = state.Sectors[i];
                 PerimeterSectorRow row = _sectors[i];
                 BindSector(row, s, state, supply, threat, intel);
+                BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -297,8 +330,10 @@ namespace Retaguardia.Presentation
             Threat.Refresh(game);
             if (Threat.Alert) Alert = true;
             Ammunition.Refresh(game, selected);
+            SectorStatus.Refresh(game, selected);
 
-            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape();
+            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
+                + "|" + SectorStatus.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -397,6 +432,30 @@ namespace Retaguardia.Presentation
                 ? string.Empty
                 : "MUNICIÓN: " + (dry > 0 ? dry + " SIN MUNICIÓN" : string.Empty) + (dry > 0 && scarce > 0 ? " · " : string.Empty) + (scarce > 0 ? scarce + (scarce == 1 ? " ESCASA" : " ESCASAS") : string.Empty);
             row.AmmoAlert = dry > 0;
+        }
+
+        private static void BindStatus(PerimeterSectorRow row, SectorIntegrity s, SectorIntegrityState state)
+        {
+            if (s == null)
+            {
+                row.Status = Data.Definitions.SectorStatus.Green;
+                row.StatusLabel = string.Empty;
+                row.StatusLine = string.Empty;
+                row.Fallen = false;
+                return;
+            }
+
+            row.Status = s.Status;
+            row.Fallen = s.Fallen;
+            row.StatusLabel = state.Label(s.Status);
+            if (s.Fallen)
+            {
+                row.StatusLine = s.FallText.Length > 0 ? s.FallText.Substring(0, Math.Max(0, s.FallText.IndexOf('.'))) : row.StatusLabel;
+                row.FlankText = "SECTOR CAÍDO: FLANCOS DE " + s.Front.Left.Callsign + " Y " + s.Front.Right.Callsign + " EXPUESTOS";
+                return;
+            }
+
+            row.StatusLine = "INTEGRIDAD " + SectorIntegrityState.IndexPercent(s.Index) + " · CONTROL " + SectorIntegrityState.Points(s.Control);
         }
 
         private void BindDetail(GameManager game, PerimeterState state, EconomyState economy, FrontSector s)

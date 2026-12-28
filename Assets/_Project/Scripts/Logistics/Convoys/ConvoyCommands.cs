@@ -70,6 +70,9 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>El depósito avanzado de origen o destino no está operativo.</summary>
         DepotNotReady = 17,
+
+        /// <summary>El puesto de destino se perdió con la caída de su sector (0.0.46).</summary>
+        SectorLost = 18,
     }
 
     /// <summary>Texto de mando de los resultados de las órdenes de convoy.</summary>
@@ -96,6 +99,7 @@ namespace Retaguardia.Logistics.Convoys
                 case ConvoyOrderResult.WrongNode: return "ORIGEN O DESTINO NO ADMITIDO";
                 case ConvoyOrderResult.GarrisonFull: return "GUARNICIÓN COMPLETA";
                 case ConvoyOrderResult.DepotNotReady: return "DEPÓSITO AVANZADO NO OPERATIVO";
+                case ConvoyOrderResult.SectorLost: return "SECTOR CAÍDO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -192,6 +196,7 @@ namespace Retaguardia.Logistics.Convoys
             if (origin == null || target == null) return ConvoyOrderResult.Invalid;
             if (origin == target || origin.Kind == RouteNodeKind.Outpost || (Relocate && target.Kind == RouteNodeKind.Outpost)) return ConvoyOrderResult.WrongNode;
             if (!ConvoyNodes.Open(depots, origin) || !ConvoyNodes.Open(depots, target)) return ConvoyOrderResult.DepotNotReady;
+            if (ConvoyNodes.Lost(context, target)) return ConvoyOrderResult.SectorLost;
             Stockpile stock = ConvoyNodes.StockAt(depots, economy, origin);
             if (stock == null) return ConvoyOrderResult.DepotNotReady;
             if (state.Convoys.Count >= ConvoyState.MaxConvoys) return ConvoyOrderResult.TooMany;
@@ -408,6 +413,13 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             return null;
+        }
+
+        /// <summary>El nudo es el puesto de un sector caído (0.0.46): no recibe convoyes ni vuelos.</summary>
+        public static bool Lost(SimulationContext context, RouteNodeDefinition node)
+        {
+            ISectorSupply supply;
+            return node != null && node.Kind == RouteNodeKind.Outpost && node.Sector != null && context.Services.TryGet(out supply) && supply.IsAbandoned(node.Sector);
         }
 
         /// <summary>El nudo admite convoyes: Base Central, un puesto avanzado o un depósito avanzado operativo.</summary>

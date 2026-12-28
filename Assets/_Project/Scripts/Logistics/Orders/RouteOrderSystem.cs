@@ -95,6 +95,15 @@ namespace Retaguardia.Logistics.Orders
                 return;
             }
 
+            if (ConvoyNodes.Lost(Context, o.Target))
+            {
+                // Puesto perdido con la caída del sector (0.0.46): la orden queda en espera sin vencer.
+                o.DueSince = -1;
+                o.Escalated = false;
+                Hold(o, RouteOrderHold.Closed, HoldText(o.Target, true));
+                return;
+            }
+
             bool due = o.Trigger == RouteOrderTrigger.Interval ? _state.Minute >= o.NextDue : o.Fill + 1e-9 < o.Threshold || partsDays < OutpostState.LowDays;
             if (!due)
             {
@@ -126,7 +135,7 @@ namespace Retaguardia.Logistics.Orders
             if (!ConvoyNodes.Open(_depots, o.Origin) || !ConvoyNodes.Open(_depots, o.Target))
             {
                 RouteNodeDefinition closed = !ConvoyNodes.Open(_depots, o.Origin) ? o.Origin : o.Target;
-                Hold(o, RouteOrderHold.Closed, "DEPÓSITO AVANZADO DE " + closed.Callsign + " NO OPERATIVO");
+                Hold(o, RouteOrderHold.Closed, HoldText(closed, false));
                 return;
             }
 
@@ -327,6 +336,20 @@ namespace Retaguardia.Logistics.Orders
 
             return false;
         }
+
+        /// <summary>Texto de espera por nudo cerrado o perdido, compuesto una vez (las órdenes se evalúan cada minuto).</summary>
+        private string HoldText(RouteNodeDefinition node, bool lost)
+        {
+            Dictionary<string, string> cache = lost ? _lostText : _closedText;
+            string text;
+            if (cache.TryGetValue(node.Id, out text)) return text;
+            text = lost ? "SECTOR " + node.Callsign + " CAÍDO, PUESTO ABANDONADO" : "DEPÓSITO AVANZADO DE " + node.Callsign + " NO OPERATIVO";
+            cache[node.Id] = text;
+            return text;
+        }
+
+        private readonly Dictionary<string, string> _lostText = new Dictionary<string, string>();
+        private readonly Dictionary<string, string> _closedText = new Dictionary<string, string>();
 
         private void Hold(StandingRouteOrder o, RouteOrderHold hold, string detail)
         {

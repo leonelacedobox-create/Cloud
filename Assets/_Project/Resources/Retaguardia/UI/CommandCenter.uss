@@ -5732,3 +5732,136 @@
 .front__card-line--ammo {
     color: var(--c-amber);
 }
+
+/* 0.0.46: integridad y estado de sector */
+.front__status--sectors {
+    border-color: var(--c-line-bright);
+}
+
+.front__card-head {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.front__card--fallen {
+    border-left-color: var(--c-red);
+    background-color: var(--c-bg);
+    opacity: 0.8;
+}
+
+.front__sts {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 10px;
+    padding: 0 4px;
+    border-width: 1px;
+    border-color: var(--c-line-bright);
+}
+
+.front__sts--green {
+    color: var(--c-green);
+    border-color: var(--c-green);
+}
+
+.front__sts--amber {
+    color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.front__sts--red {
+    color: var(--c-red);
+    border-color: var(--c-red);
+}
+
+.front__sts--fallen {
+    color: var(--c-dim);
+    border-color: var(--c-red);
+    background-color: #3A1414;
+}
+
+.front__fill.front__sts--green {
+    background-color: var(--c-green);
+}
+
+.front__fill.front__sts--amber {
+    background-color: var(--c-amber);
+}
+
+.front__fill.front__sts--red,
+.front__fill.front__sts--fallen {
+    background-color: var(--c-red);
+}
+
+.front__title.front__sts--green,
+.front__title.front__sts--amber,
+.front__title.front__sts--red,
+.front__title.front__sts--fallen {
+    border-width: 0 0 0 3px;
+    padding-left: 4px;
+}
+
+.front__bar--index {
+    height: 8px;
+    position: relative;
+}
+
+.front__mark {
+    position: absolute;
+    top: -2px;
+    width: 1px;
+    height: 12px;
+    background-color: var(--c-line-bright);
+}
+
+.front__mark--amber {
+    background-color: var(--c-amber);
+}
+
+.front__mark--green {
+    background-color: var(--c-green);
+}
+
+.front__fill--factor {
+    background-color: #7F9A7A;
+}
+
+.front__fill--control {
+    background-color: #8FA3B8;
+}
+
+.front__fill--control.front__fill--weak,
+.front__fill--factor.front__fill--weak {
+    background-color: var(--c-red);
+}
+
+.front__hours {
+    flex-direction: row;
+    height: 8px;
+    margin: 3px 0;
+}
+
+.front__hour {
+    flex-grow: 1;
+    margin-right: 1px;
+    background-color: var(--c-bg);
+}
+
+.front__hour.front__sts--green {
+    background-color: var(--c-green);
+}
+
+.front__hour.front__sts--amber {
+    background-color: var(--c-amber);
+}
+
+.front__hour.front__sts--red {
+    background-color: var(--c-red);
+}
+
+.front__hour.front__sts--fallen {
+    background-color: #3A1414;
+}
+
+.front__hour--empty {
+    background-color: var(--c-panel-2);
+}

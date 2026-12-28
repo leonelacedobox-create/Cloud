@@ -123,6 +123,12 @@ namespace Retaguardia.Combat.Threat
                 }
 
                 FrontSector s = PickSector(rng, false);
+                if (s == null)
+                {
+                    _state.NextPeakAt = -1;
+                    return;
+                }
+
                 long start = Math.Max(_state.NextPeakAt, now + 1);
                 peak = new ActivityPeak
                 {
@@ -175,6 +181,7 @@ namespace Retaguardia.Combat.Threat
                 _state.NextHordeDay = _state.Day + stage.HordeEvery;
                 if (threat <= 0) return;
                 FrontSector s = PickSector(rng, true);
+                if (s == null) return;
                 int total = Math.Max(ThreatState.GroupMin, (int)Math.Round(stage.HordeSize * s.Sector.ThreatLevel * threat));
                 long start = now - now % 1440 + ThreatState.HordeEarliest + rng.NextInt(ThreatState.HordeWindowMinutes + 1);
                 h = new Horde
@@ -297,11 +304,12 @@ namespace Retaguardia.Combat.Threat
 
         // ---------------------------------------------------------------- Selección de sector
 
-        /// <summary>Sector del pico (por su amenaza) o de la horda (por su amenaza y su debilidad).</summary>
+        /// <summary>Sector del pico (por su amenaza) o de la horda (por su amenaza y su debilidad); null si todos han caído.</summary>
         private FrontSector PickSector(DeterministicRandom rng, bool horde)
         {
             double total = 0;
             for (int i = 0; i < _perimeter.Sectors.Count; i++) total += SectorWeight(_perimeter.Sectors[i], horde);
+            if (total <= 0) return null;
             double pick = rng.NextDouble() * total;
             for (int i = 0; i < _perimeter.Sectors.Count; i++)
             {
@@ -309,12 +317,15 @@ namespace Retaguardia.Combat.Threat
                 if (pick <= 0) return _perimeter.Sectors[i];
             }
 
-            return _perimeter.Sectors[_perimeter.Sectors.Count - 1];
+            for (int i = _perimeter.Sectors.Count - 1; i >= 0; i--) if (!_perimeter.Sectors[i].Fallen) return _perimeter.Sectors[i];
+            return null;
         }
 
+        /// <summary>Peso del sector en el sorteo; un sector caído (0.0.46) no atrae picos ni hordas propios, sí la presión sobre sus vecinos.</summary>
         public static double SectorWeight(FrontSector s, bool horde)
         {
-            double w = s.Sector.ThreatLevel;
+            if (s.Fallen) return 0;
+            double w = s.Sector.ThreatLevel * s.Pressure;
             if (!horde) return w;
             return w * Math.Max(0.25, 1.4 - s.Solidity) * (s.FlankExposed ? 1.2 : 1);
         }

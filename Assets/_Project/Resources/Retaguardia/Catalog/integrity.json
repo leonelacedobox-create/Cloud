@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "int.solidity",
+      "name": "SOLIDEZ DEL FRENTE",
+      "short": "SOLIDEZ",
+      "factor": "Solidity",
+      "weight": 0.35,
+      "reference": 0.4,
+      "order": 10,
+      "description": "Fuego y retención de los accesos ponderados por su exposición. Cuenta entera a partir del 40 %, la solidez de un sector bien guarnecido con sus posiciones en servicio."
+    },
+    {
+      "id": "int.positions",
+      "name": "INTEGRIDAD DE LAS POSICIONES",
+      "short": "POSICIONES",
+      "factor": "Positions",
+      "weight": 0.15,
+      "reference": 1.0,
+      "order": 20,
+      "description": "Integridad de las posiciones construidas frente a la de proyecto."
+    },
+    {
+      "id": "int.manning",
+      "name": "DOTACIÓN EN POSICIÓN",
+      "short": "DOTACIÓN",
+      "factor": "Manning",
+      "weight": 0.2,
+      "reference": 1.0,
+      "order": 30,
+      "description": "Hombres en posición frente a la guarnición de plantilla del sector."
+    },
+    {
+      "id": "int.ammunition",
+      "name": "MUNICIÓN A MANO",
+      "short": "MUNICIÓN",
+      "factor": "Ammunition",
+      "weight": 0.2,
+      "reference": 1.0,
+      "order": 40,
+      "description": "Munición del arma principal de cada escuadra frente a su dotación; una escuadra sin munición cuenta cero."
+    },
+    {
+      "id": "int.supply",
+      "name": "AUTONOMÍA DEL PUESTO",
+      "short": "AUTONOMÍA",
+      "factor": "Supply",
+      "weight": 0.1,
+      "reference": 3.0,
+      "order": 50,
+      "description": "Días de autonomía del puesto avanzado del sector; cuenta entera con 3 días. Sin sostenimiento de los puestos, a cargo del Alto Mando, cuenta entera."
+    }
+  ]
+}

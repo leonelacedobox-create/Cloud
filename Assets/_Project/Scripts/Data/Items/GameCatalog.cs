@@ -42,7 +42,9 @@ namespace Retaguardia.Data
             DefinitionTable<RankDefinition> ranks = null,
             DefinitionTable<NamePoolDefinition> names = null,
             DefinitionTable<InfectedDefinition> infected = null,
-            DefinitionTable<ThreatStageDefinition> threatStages = null)
+            DefinitionTable<ThreatStageDefinition> threatStages = null,
+            DefinitionTable<IntegrityFactorDefinition> integrityFactors = null,
+            DefinitionTable<SectorStatusDefinition> sectorStatuses = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -70,6 +72,9 @@ namespace Retaguardia.Data
             NamePools = names ?? DefinitionTable<NamePoolDefinition>.Empty("Relación de nombres");
             Infected = infected ?? DefinitionTable<InfectedDefinition>.Empty("Clase de infectado");
             ThreatStages = threatStages ?? DefinitionTable<ThreatStageDefinition>.Empty("Fase de la amenaza");
+            IntegrityFactors = integrityFactors ?? DefinitionTable<IntegrityFactorDefinition>.Empty("Factor de integridad");
+            SectorStatuses = sectorStatuses ?? DefinitionTable<SectorStatusDefinition>.Empty("Estado de sector");
+            foreach (SectorStatusDefinition status in SectorStatuses) _statusByKind[(int)status.Status] = status;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -178,6 +183,21 @@ namespace Retaguardia.Data
             ThreatStageDefinition stage = null;
             for (int i = 0; i < ThreatStages.Count; i++) if (ThreatStages[i].FromDay <= day) stage = ThreatStages[i];
             return stage;
+        }
+
+        /// <summary>Factores del índice de integridad de sector, ordenados (0.0.46).</summary>
+        public DefinitionTable<IntegrityFactorDefinition> IntegrityFactors { get; }
+
+        /// <summary>Estados de sector, de mejor a peor (0.0.46).</summary>
+        public DefinitionTable<SectorStatusDefinition> SectorStatuses { get; }
+
+        private readonly SectorStatusDefinition[] _statusByKind = new SectorStatusDefinition[4];
+
+        /// <summary>Definición de un estado de sector (null si el catálogo no la tiene).</summary>
+        public SectorStatusDefinition StatusOf(SectorStatus status)
+        {
+            int i = (int)status;
+            return i >= 0 && i < _statusByKind.Length ? _statusByKind[i] : null;
         }
 
         /// <summary>Clase de infectado de un tipo (null si el catálogo no la tiene).</summary>

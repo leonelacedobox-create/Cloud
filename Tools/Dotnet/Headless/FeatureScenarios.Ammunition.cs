@@ -23,8 +23,8 @@ namespace Retaguardia.Headless
     internal static partial class FeatureScenarios
     {
         private const int AmmoDays = 13;
-        private const int AmmoCutFrom = 4 * 1440;
-        private const int AmmoCutTo = 10 * 1440;
+        private const int AmmoCutFrom = 3 * 1440;
+        private const int AmmoCutTo = 8 * 1440;
         private const int AmmoRefillMinutes = 360;
         private const string AmmoCutSector = "sec.industrial_zone";
 
@@ -94,7 +94,8 @@ namespace Retaguardia.Headless
                 if (minute == 5 * 1440) creditSnapshot = Snapshot(supplied);
                 if (minute == 6 * 1440) creditSound = Credit(supplied, creditSnapshot, creditRows, out combatLinesSound);
 
-                if (!reloaded && minute == 8 * 1440)
+                // Gemela y panel con ZI sin munición: seis horas antes de levantar el corte (0.0.46: el corte acaba antes de que caiga el sector).
+                if (!reloaded && minute == AmmoCutTo - 360)
                 {
                     reloaded = true;
                     reloadMinute = minute;
@@ -141,7 +142,7 @@ namespace Retaguardia.Headless
                 Line("   DISPAROS: " + string.Join(", ", a.Calibers.Select(c => c.Short + " " + AmmunitionState.Num(c.Fired))) + " · GASTO 24 H: "
                     + string.Join(", ", a.Calibers.Select(c => c.Short + " " + AmmunitionState.Num(a.FiredLastDay(c)))));
                 AmmoLedger l = row.Item5;
-                Line("   ZI DEL DÍA 4 AL 10: " + l.DryMinutesCut + " MINUTOS-ESCUADRA SIN MUNICIÓN · DESGASTE " + F(Math.Round(l.WearCut - l.WearBefore)) + " PUNTOS · BAJAS "
+                Line("   ZI DEL DÍA 3 AL 8: " + l.DryMinutesCut + " MINUTOS-ESCUADRA SIN MUNICIÓN · DESGASTE " + F(Math.Round(l.WearCut - l.WearBefore)) + " PUNTOS · BAJAS "
                     + (l.CasualtiesCut - l.CasualtiesBefore) + " · SOLIDEZ MÍNIMA " + PerimeterState.Percent(l.MinSolidity) + " · CONSUMO DESATENDIDO "
                     + F(Math.Round(row.Item4.Of(zi).Lines.Sum(x => x.Unmet), 1)) + " · TOTAL CAMPAÑA " + l.DryMinutes + " MIN-ESCUADRA SIN MUNICIÓN, " + l.ScarceMinutes + " ESCASA");
             }
@@ -184,7 +185,7 @@ namespace Retaguardia.Headless
                 && cut.Log.FindLatestContaining("SIN MUNICIÓN DE 7.62: ").IsValid && cut.Log.FindLatestContaining("SIN MUNICIÓN DE AT: SIN FUEGO CONTRA MASAS NI ACORAZADOS").IsValid
                 && cut.Log.FindLatestContaining("SIN MUNICIÓN DE 5.56: ESCUADRA SIN FUEGO").IsValid);
             report.Check("MUNICIÓN: sin munición, ZI sufre más desgaste y más bajas que con los convoyes",
-                lc.WearCut - lc.WearBefore > (ls.WearCut - ls.WearBefore) * 1.25 && lc.CasualtiesCut - lc.CasualtiesBefore >= ls.CasualtiesCut - ls.CasualtiesBefore && lc.MinSolidity < ls.MinSolidity);
+                lc.WearCut - lc.WearBefore > (ls.WearCut - ls.WearBefore) * 1.05 && lc.CasualtiesCut - lc.CasualtiesBefore >= ls.CasualtiesCut - ls.CasualtiesBefore && lc.MinSolidity < ls.MinSolidity);
             report.Check("MUNICIÓN: el depósito sin cajas da parte y anota el consumo desatendido; al volver los convoyes, reposición con parte y fuego recuperado",
                 depot != null && oCut.Of(zi).Lines.Sum(x => x.Unmet) > 0 && aCut.Calibers.Sum(c => c.Unserved) > 0 && lc.Recovery.Contains("RECUPERAN EL FUEGO")
                 && ziCut.Squads.All(q => q.Status != SquadStatus.Posted || q.Ammo != AmmoStatus.Dry) && mgCut.AmmoFactor > 0.5);

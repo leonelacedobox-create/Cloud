@@ -29,5 +29,14 @@ namespace Retaguardia.Economy
         /// petición anterior sin servir que ya se anotaron.
         /// </summary>
         int Draw(SectorDefinition sector, ItemId item, int units, int counted = 0);
+
+        /// <summary>
+        /// Caída del sector (0.0.46): el depósito de su puesto se pierde y el puesto deja de consumir y
+        /// de recibir: los convoyes y vuelos que lleguen vuelven con la carga. Devuelve lo perdido.
+        /// </summary>
+        ItemBundle Abandon(SectorDefinition sector);
+
+        /// <summary>El puesto del sector se perdió con la caída del sector.</summary>
+        bool IsAbandoned(SectorDefinition sector);
     }
 }

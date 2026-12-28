@@ -57,6 +57,9 @@ namespace Retaguardia.Logistics.Air
         NoChange = 11,
 
         Done = 12,
+
+        /// <summary>El puesto de destino se perdió con la caída de su sector (0.0.46).</summary>
+        SectorLost = 13,
     }
 
     public static class AirliftResults
@@ -77,6 +80,7 @@ namespace Retaguardia.Logistics.Air
                 case AirliftResult.NoStock: return "SIN EXISTENCIAS EN BASE CENTRAL";
                 case AirliftResult.NoChange: return "SIN CAMBIOS";
                 case AirliftResult.Done: return "CUMPLIDA";
+                case AirliftResult.SectorLost: return "SECTOR CAÍDO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -524,6 +528,7 @@ namespace Retaguardia.Logistics.Air
             if (!IsActive(context)) return AirliftResult.Locked;
             if (target == null) return AirliftResult.Invalid;
             if (target.Kind != RouteNodeKind.Outpost || target.Sector == null || convoys.Depot(target.Sector) == null) return AirliftResult.WrongNode;
+            if (ConvoyNodes.Lost(context, target)) return AirliftResult.SectorLost;
             SectorDefinition sector = target.Sector;
             if (mode == AirMode.Land && sector.Landing == LandingZone.None)
             {

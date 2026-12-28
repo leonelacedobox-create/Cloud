@@ -50,7 +50,13 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Fases de la amenaza (0.0.44).</summary>
         public const string Threat = "threat";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat };
+        /// <summary>Factores del índice de integridad de sector (0.0.46).</summary>
+        public const string Integrity = "integrity";
+
+        /// <summary>Estados de sector: umbrales, histéresis y control del interior (0.0.46).</summary>
+        public const string SectorStatus = "sectorstatus";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus };
     }
 
     /// <summary>
@@ -112,6 +118,12 @@ namespace Retaguardia.Data.Catalog
             var stages = reader.ParseAll(CatalogDocuments.Threat, true, o => ParseThreatStage(reader, o, infected));
             stages.Sort((a, b) => a.FromDay != b.FromDay ? a.FromDay.CompareTo(b.FromDay) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < stages.Count; i++) stages[i].Index = i;
+            var factors = reader.ParseAll(CatalogDocuments.Integrity, true, ParseIntegrityFactor);
+            factors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < factors.Count; i++) factors[i].Index = i;
+            var statuses = reader.ParseAll(CatalogDocuments.SectorStatus, true, ParseSectorStatus);
+            statuses.Sort((a, b) => a.Status != b.Status ? a.Status.CompareTo(b.Status) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < statuses.Count; i++) statuses[i].Index = i;
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -132,6 +144,7 @@ namespace Retaguardia.Data.Catalog
             SquadValidator.Validate(reader, unlocks, squads, perimeters);
             PersonnelValidator.Validate(reader, ranks, names, squads);
             ThreatValidator.Validate(reader, infected, stages);
+            SectorStatusValidator.Validate(reader, factors, statuses);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -189,7 +202,46 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RankDefinition>(ranks, "Empleo"),
                 new DefinitionTable<NamePoolDefinition>(names, "Relación de nombres"),
                 new DefinitionTable<InfectedDefinition>(infected, "Clase de infectado"),
-                new DefinitionTable<ThreatStageDefinition>(stages, "Fase de la amenaza"));
+                new DefinitionTable<ThreatStageDefinition>(stages, "Fase de la amenaza"),
+                new DefinitionTable<IntegrityFactorDefinition>(factors, "Factor de integridad"),
+                new DefinitionTable<SectorStatusDefinition>(statuses, "Estado de sector"));
+        }
+
+        private static IntegrityFactorDefinition ParseIntegrityFactor(JsonObject o)
+        {
+            return new IntegrityFactorDefinition
+            {
+                Id = CatalogReader.Id(o, "int."),
+                Name = CatalogReader.Label(o, "name"),
+                Short = CatalogReader.Label(o, "short"),
+                Factor = o.GetEnum<IntegrityFactor>("factor"),
+                Weight = CatalogReader.Number(o, "weight", 0.01, 1),
+                Reference = CatalogReader.Number(o, "reference", 0.01, 100),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static SectorStatusDefinition ParseSectorStatus(JsonObject o)
+        {
+            return new SectorStatusDefinition
+            {
+                Id = CatalogReader.Id(o, "sts."),
+                Name = CatalogReader.Label(o, "name"),
+                Status = o.GetEnum<SectorStatus>("status"),
+                Floor = CatalogReader.Number(o, "floor", 0, 0.99),
+                Margin = CatalogReader.Number(o, "margin", 0, 0.2, 0),
+                ControlPerHour = CatalogReader.Number(o, "controlPerHour", 0, 100, 0),
+                BreachLoss = CatalogReader.Number(o, "breachLoss", 0, 50, 0),
+                BreachCap = CatalogReader.Number(o, "breachCap", 0, 100, 0),
+                Precedence = CatalogReader.Integer(o, "precedence", 0, 3, 0),
+                RoutLoss = CatalogReader.Number(o, "routLoss", 0, 0.9, 0),
+                AbandonPerHour = CatalogReader.Number(o, "abandonPerHour", 0, 100, 0),
+                Pressure = CatalogReader.Number(o, "pressure", 0, 3, 0),
+                Flank = CatalogReader.Number(o, "flank", 1, 5, 1),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static CargoDefinition ParseCargo(CatalogReader r, JsonObject o)

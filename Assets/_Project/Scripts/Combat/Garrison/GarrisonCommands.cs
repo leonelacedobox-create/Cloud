@@ -18,6 +18,9 @@ namespace Retaguardia.Combat.Garrison
         NoMen = 4,
         NoMaterial = 5,
         Done = 6,
+
+        /// <summary>El sector ha caído (0.0.46): no admite guarnición hasta su recuperación.</summary>
+        Fallen = 7,
     }
 
     public static class GarrisonResults
@@ -32,6 +35,7 @@ namespace Retaguardia.Combat.Garrison
                 case GarrisonResult.NoMen: return "RESERVA INSUFICIENTE EN BASE CENTRAL";
                 case GarrisonResult.NoMaterial: return "MATERIAL INSUFICIENTE EN BASE CENTRAL";
                 case GarrisonResult.Done: return "ORDEN CURSADA";
+                case GarrisonResult.Fallen: return "SECTOR CAÍDO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -99,6 +103,12 @@ namespace Retaguardia.Combat.Garrison
             if (sector == null || !state.Catalog.Squads.Contains(SquadId) || !context.Services.TryGet(out economy))
             {
                 Result = GarrisonResult.Invalid;
+                return;
+            }
+
+            if (sector.Fallen)
+            {
+                Result = GarrisonResult.Fallen;
                 return;
             }
 
@@ -340,6 +350,12 @@ namespace Retaguardia.Combat.Garrison
             if (sector == null)
             {
                 Result = GarrisonResult.Invalid;
+                return;
+            }
+
+            if (sector.Fallen)
+            {
+                Result = GarrisonResult.Fallen;
                 return;
             }
 

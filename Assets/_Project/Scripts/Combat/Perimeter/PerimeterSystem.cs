@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
@@ -30,6 +31,7 @@ namespace Retaguardia.Combat.Perimeter
         private GarrisonState _garrison;
         private ThreatState _threat;
         private AmmunitionState _ammo;
+        private SectorIntegrityState _integrity;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -51,6 +53,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _garrison);
             Context.Services.TryGet(out _threat);
             Context.Services.TryGet(out _ammo);
+            Context.Services.TryGet(out _integrity);
             Context.Services.TryGet(out _economy);
         }
 
@@ -263,7 +266,7 @@ namespace Retaguardia.Combat.Perimeter
             for (int i = 0; i < _state.Sectors.Count; i++)
             {
                 FrontSector s = _state.Sectors[i];
-                if (!s.AutoRepair) continue;
+                if (!s.AutoRepair || s.Fallen) continue;
                 // Primero las inutilizadas, después el resto por debajo del umbral, en el orden del catálogo.
                 for (int pass = 0; pass < 2; pass++)
                 {
@@ -293,6 +296,8 @@ namespace Retaguardia.Combat.Perimeter
             for (int i = 0; i < _state.Sectors.Count; i++)
             {
                 FrontSector s = _state.Sectors[i];
+                // Un sector caído (0.0.46) sigue débil hasta su recuperación.
+                if (s.Fallen) continue;
                 if (!s.Weak && s.Solidity < PerimeterState.WeakSolidity)
                 {
                     s.Weak = true;
@@ -334,7 +339,8 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Probabilidad por minuto de un contacto en el sector.</summary>
         public static double ContactChance(FrontSector s, DayPhase phase, double threat)
         {
-            return PerimeterState.ContactsPerHour / 60.0 * s.Sector.ThreatLevel * threat * PhaseFactor(phase) * (s.FlankExposed ? 1.15 : 1);
+            if (s.Fallen) return 0;
+            return PerimeterState.ContactsPerHour / 60.0 * s.Sector.ThreatLevel * threat * PhaseFactor(phase) * (s.FlankExposed ? 1.15 : 1) * s.Pressure;
         }
 
         private void Contacts(DayPhase phase)
@@ -353,7 +359,11 @@ namespace Retaguardia.Combat.Perimeter
                 for (int i = 0; i < _threat.Pending.Count; i++)
                 {
                     Assault a = _threat.Pending[i];
-                    Contact(_state.Sectors[a.Sector], phase, rng, _state.Catalog.Infected[a.Infected], a.Size, a.Wave);
+                    FrontSector target = _state.Sectors[a.Sector];
+                    // La oleada que iba a un sector caído (0.0.46) carga sobre el vecino más expuesto.
+                    if (target.Fallen) target = Spill(target, rng);
+                    if (target == null) continue;
+                    Contact(target, phase, rng, _state.Catalog.Infected[a.Infected], a.Size, a.Wave);
                 }
 
                 _threat.ClearPending();
@@ -370,6 +380,16 @@ namespace Retaguardia.Combat.Perimeter
                     (int)Math.Round(rng.Range(3, 12) * s.Sector.ThreatLevel * (phase == DayPhase.Night ? 1.5 : 1) * scale));
                 Contact(s, phase, rng, kind, size, 0);
             }
+        }
+
+        /// <summary>Vecino que recibe lo que iba a un sector caído: el de menor solidez entre los que siguen en pie (null si ninguno).</summary>
+        private static FrontSector Spill(FrontSector fallen, DeterministicRandom rng)
+        {
+            FrontSector left = fallen.Left != null && !fallen.Left.Fallen ? fallen.Left : null;
+            FrontSector right = fallen.Right != null && !fallen.Right.Fallen ? fallen.Right : null;
+            if (left == null || right == null) return left ?? right;
+            if (Math.Abs(left.Solidity - right.Solidity) < 1e-9) return rng.NextDouble() < 0.5 ? left : right;
+            return left.Solidity < right.Solidity ? left : right;
         }
 
         /// <summary>Fuego efectivo de un acceso contra un grupo: masas, evasión, blindaje y saturación de la oleada.</summary>
@@ -486,6 +506,22 @@ namespace Retaguardia.Combat.Perimeter
                 }
             }
 
+            // Infiltración (0.0.46): el control del interior baja según el estado del sector.
+            string controlClause = string.Empty;
+            if (breach && _integrity != null && _integrity.Active)
+            {
+                SectorIntegrity si = _integrity.Of(s);
+                double before = si != null ? si.Control : 0;
+                double lost = _integrity.Breach(s, size);
+                if (lost > 0)
+                {
+                    Context.Counters.Add(CombatCounters.ControlLost, lost);
+                    controlClause = ". CONTROL DEL INTERIOR " + SectorIntegrityState.Points(si.Control) + " (−" + SectorIntegrityState.Points(lost) + ")";
+                    if (si.Control <= 1e-9) controlClause += ": EL SECTOR NO SOSTIENE EL INTERIOR";
+                    else if (si.Control < SectorIntegrityState.DangerControl && before >= SectorIntegrityState.DangerControl) controlClause += ": RIESGO DE CAÍDA DEL SECTOR";
+                }
+            }
+
             string lossText = casualties > 0 ? _losses.ToString() : string.Empty;
             string what = GroupText(kind, size);
             _state.Record(new PerimeterContact(_state.Minute, s.Callsign, a.Name, size, close || breach, damageText, lossText, what, wave));
@@ -495,7 +531,7 @@ namespace Retaguardia.Combat.Perimeter
             if (breach)
             {
                 Report(LogChannel.Combat, Precedence.Priority, head + "INFILTRACIÓN POR " + a.Name + (unmanned ? ", ACCESO SIN GUARNECER. " : ", ACCESO SIN POSICIONES EN SERVICIO. ")
-                    + what + " ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText + lossClause);
+                    + what + " ABATIDO EN EL INTERIOR DEL SECTOR. DAÑOS: " + damageText + lossClause + controlClause);
             }
             else if (close || casualties > 0 || wave > 0)
             {
@@ -515,7 +551,7 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Peso de un acceso en el reparto de los contactos. La horda carga sobre los accesos más débiles.</summary>
         private static double Weight(FrontApproach a, bool horde = false)
         {
-            double w = a.Definition.Exposure * (a.FlankExposed ? 1.5 : 1);
+            double w = a.Definition.Exposure * a.FlankFactor;
             return horde ? w * Math.Max(0.1, 1.6 - a.Strength) : w;
         }
 
@@ -606,6 +642,7 @@ namespace Retaguardia.Combat.Perimeter
             }
             if (_threat != null && _threat.Active) sb.Append(". AMENAZA: ").Append(_threat.SitrepClause());
             if (_ammo != null && _ammo.Active) sb.Append(". ").Append(_ammo.SitrepClause());
+            if (_integrity != null && _integrity.Active) sb.Append(". ").Append(_integrity.SitrepClause());
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;
