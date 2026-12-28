@@ -62,7 +62,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Niveles del tiempo restante de combate (0.0.48).</summary>
         public const string Endurance = "endurance";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance };
+        /// <summary>Misiones de fuego de las secciones de morteros (0.0.49).</summary>
+        public const string FireSupport = "firesupport";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport };
     }
 
     /// <summary>
@@ -136,6 +139,9 @@ namespace Retaguardia.Data.Catalog
             var endurance = reader.ParseAll(CatalogDocuments.Endurance, true, ParseEnduranceLevel);
             endurance.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < endurance.Count; i++) endurance[i].Index = i;
+            var missions = reader.ParseAll(CatalogDocuments.FireSupport, true, ParseFireMission);
+            missions.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < missions.Count; i++) missions[i].Index = i;
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -159,6 +165,7 @@ namespace Retaguardia.Data.Catalog
             SectorStatusValidator.Validate(reader, factors, statuses);
             RecoveryValidator.Validate(reader, unlocks, statuses, plans);
             EnduranceValidator.Validate(reader, endurance);
+            FireSupportValidator.Validate(reader, missions);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -220,7 +227,30 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<IntegrityFactorDefinition>(factors, "Factor de integridad"),
                 new DefinitionTable<SectorStatusDefinition>(statuses, "Estado de sector"),
                 new DefinitionTable<RecoveryPlanDefinition>(plans, "Plan de recaptura"),
-                new DefinitionTable<EnduranceLevelDefinition>(endurance, "Nivel de tiempo restante de combate"));
+                new DefinitionTable<EnduranceLevelDefinition>(endurance, "Nivel de tiempo restante de combate"),
+                new DefinitionTable<FireMissionDefinition>(missions, "Misión de fuego"));
+        }
+
+        private static FireMissionDefinition ParseFireMission(JsonObject o)
+        {
+            return new FireMissionDefinition
+            {
+                Id = CatalogReader.Id(o, "fms."),
+                Name = CatalogReader.Label(o, "name"),
+                Short = CatalogReader.Label(o, "short"),
+                Kind = o.GetEnum<FireMissionKind>("kind"),
+                Minutes = CatalogReader.Integer(o, "minutes", 0, 1440),
+                Rate = CatalogReader.Number(o, "rate", 0, 60, 0),
+                Salvo = CatalogReader.Integer(o, "salvo", 0, 16, 0),
+                Tubes = CatalogReader.Integer(o, "tubes", 0, 8),
+                Suppression = CatalogReader.Number(o, "suppression", 0, 1, 0),
+                Attrition = CatalogReader.Number(o, "attrition", 0, 1, 0),
+                Kill = CatalogReader.Number(o, "kill", 0, 10, 0),
+                WearCut = CatalogReader.Number(o, "wearCut", 0, 1, 0),
+                Reserve = CatalogReader.Integer(o, "reserve", 0, 100, 0),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static EnduranceLevelDefinition ParseEnduranceLevel(JsonObject o)

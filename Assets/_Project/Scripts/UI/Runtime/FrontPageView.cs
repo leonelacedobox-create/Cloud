@@ -47,6 +47,16 @@ namespace Retaguardia.UI
         public Action OrderRecapture;
 
         public Action CancelRecapture;
+
+        public Action<FireChoiceRow> SelectFireMission;
+
+        public Action<FireSourceRow> SelectFireSource;
+
+        public Action OrderFireMission;
+
+        public Action<FireMissionRow> CancelFireMission;
+
+        public Action ToggleFirePlan;
     }
 
     /// <summary>
@@ -131,6 +141,8 @@ namespace Retaguardia.UI
         private readonly Label _sTotals;
         private readonly VisualElement _rcvPanel;
         private readonly Label _enduranceSummary;
+        private readonly Label _fireSummary;
+        private readonly FirePanelView _fires;
         private readonly VisualElement _trcPanel;
         private readonly Label _tLevel;
         private readonly Label _tHeader;
@@ -222,6 +234,9 @@ namespace Retaguardia.UI
             hints.Attach(_enduranceSummary, () => "HORAS DE FUEGO QUE LE QUEDAN A CADA SECTOR AL CONSUMO ACTUAL, CONTANDO LA MUNICIÓN A MANO, EL DEPÓSITO DEL PUESTO Y LO QUE VA EN CAMINO."
                 + " LIMITA EL CALIBRE QUE ANTES SE AGOTA.");
             Root.Add(_enduranceSummary);
+            _fireSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
+            hints.Attach(_fireSummary, () => "PIEZAS DE MORTERO DE 81 MM EN POSICIÓN, SUS GRANADAS A MANO Y LAS MISIONES DE FUEGO EN CURSO. CADA SECCIÓN BATE SU SECTOR Y LOS VECINOS.");
+            Root.Add(_fireSummary);
             _inactive = Ui.Text("SIN ENLACE CON LAS GUARNICIONES DEL PERÍMETRO", "front__note");
             Root.Add(_inactive);
 
@@ -436,6 +451,10 @@ namespace Retaguardia.UI
             _tMethod = Ui.Text(string.Empty, "front__note");
             trc.Add(_tMethod);
 
+            // Apoyo de fuegos (0.0.49).
+            _fires = new FirePanelView(_model, hints, _actions);
+            right.Add(_fires.Root);
+
             // Recaptura del sector (0.0.47).
             VisualElement rcv;
             _rcvPanel = Ui.Panel("RECAPTURA DEL SECTOR", out rcv, "front__panel", "front__panel--recovery");
@@ -633,9 +652,12 @@ namespace Retaguardia.UI
             _statusSummary.style.display = _model.StatusSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.SetText(_enduranceSummary, _model.EnduranceSummary);
             _enduranceSummary.style.display = _model.EnduranceSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetText(_fireSummary, _model.FireSummary);
+            _fireSummary.style.display = _model.FireSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (_structure != _model.StructureRevision) Rebuild();
             BindStatusPanel();
             BindEndurancePanel();
+            _fires.Bind();
             BindRecoveryPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
@@ -855,6 +877,7 @@ namespace Retaguardia.UI
                 _tFrontHost.Add(line);
             }
 
+            _fires.Rebuild();
             RecoveryPanel rp = _model.Recovery;
             _rPlanHost.Clear();
             _planButtons.Clear();
@@ -1218,6 +1241,7 @@ namespace Retaguardia.UI
             private readonly Label _ammo;
             private readonly Label _chip;
             private readonly Label _trc;
+            private readonly Label _fire;
             private readonly Label _statusLine;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
@@ -1230,6 +1254,8 @@ namespace Retaguardia.UI
                 head.Add(_title);
                 head.Add(_chip);
                 head.Add(_trc);
+                _fire = Ui.Text(string.Empty, "front__sts", "front__sts--fire");
+                head.Add(_fire);
                 _statusLine = Ui.Text(string.Empty, "front__card-line");
                 _solidity = Ui.Text(string.Empty, "front__card-line");
                 VisualElement bar = Ui.Box("front__bar");
@@ -1289,6 +1315,10 @@ namespace Retaguardia.UI
                 Ui.SetText(_trc, row.EnduranceText);
                 _trc.style.display = trc ? DisplayStyle.Flex : DisplayStyle.None;
                 SetEnduranceClass(_trc, row.Endurance, trc);
+                bool fire = row.FireText.Length > 0;
+                Ui.SetText(_fire, row.FireText);
+                _fire.style.display = fire ? DisplayStyle.Flex : DisplayStyle.None;
+                FirePanelView.SetPressureClass(_fire, row.Pressure, fire);
             }
         }
 

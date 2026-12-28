@@ -1,5 +1,58 @@
 # Registro de cambios
 
+## 0.0.49: Apoyo de Fuegos
+
+- **Central de fuegos y secciones de morteros**:
+  - Las piezas de mortero de 81 mm en posición en cada sector forman su sección. La central entra
+    en servicio con el enlace; al inicio solo CE tiene sección, y cada pieza que se forma después
+    entra en la de su sector.
+  - Cada sección tira una sola misión a la vez sobre su sector (eficacia 100 %) o sobre un vecino
+    (70 %), sin sectores caídos de por medio. Las granadas salen de la munición a mano de las piezas:
+    el gasto cuenta en la munición, en el tiempo restante de combate y en el depósito del puesto.
+- **Presión por sector**, medida cada minuto:
+  - Infectados por hora previstos: contactos y grupo medio según amenaza, noche y fase, más la horda
+    anunciada sobre el sector repartida en 3 h. También se calcula lo que queda con el fuego en curso.
+  - Niveles: EMERGENCIA con horda anunciada o en curso, o con un pico en curso; ELEVADA con un pico
+    anunciado, con horda o pico en un vecino, o con un vecino caído; NORMAL en otro caso.
+- **Misiones de fuego** (`firesupport.json`, validado):
+  - HOSTIGAMIENTO (2 h, 6 granadas por pieza y hora, con una salva al romper el fuego): contactos
+    −35 % y cada grupo que llega −25 %, según la cobertura.
+  - BARRERA (requiere horda anunciada sobre el sector): 4 granadas por pieza sobre cada grupo de cada
+    oleada antes de que alcance los accesos. Un grupo batido entero no llega. La horda acredita lo
+    batido y su parte de cierre lo cita.
+  - PROTECCIÓN FINAL (1 h): 2 granadas por pieza sobre cada grupo a corta distancia; el desgaste de
+    las posiciones baja un 35 %.
+  - Rendimiento por clase de infectado: masas compactas ×1.6, corredores ×0.75 y acorazados ×0.49.
+- **Plan de fuegos automático** (apagado por defecto):
+  - Solo en sectores en EMERGENCIA: barrera ante la horda anunciada, hostigamiento durante el pico
+    en curso y protección final al primer contacto a corta distancia.
+  - Usa la sección propia o la vecina con más granadas de sobra y no baja de la reserva por pieza
+    (6, 4 y 2 granadas). Las misiones ordenadas por el mando tiran hasta la última granada.
+  - Sin granadas o sin piezas, el fuego se interrumpe con parte prioritario y se reanuda con la
+    reposición.
+- **Pestaña FRENTE**:
+  - Resumen APOYO DE FUEGOS en la cabecera y chip de presión y misión en cada tarjeta.
+  - Panel APOYO DE FUEGOS:
+    - Presión con su motivo y barra con lo que queda con el fuego en curso.
+    - Secciones en alcance con piezas, granadas, depósito, eficacia y misión (ELEGIR).
+    - Elección de misión con previsión de consumo y efecto; ORDENAR MISIÓN o el motivo del bloqueo.
+    - Misiones en curso con avance y SUSPENDER.
+    - PLAN DE FUEGOS AUTOMÁTICO, frente, historial y totales.
+- **Partes**: orden y cierre de cada misión, barrera por oleada, fuego interrumpido y reanudado, y
+  cláusula del apoyo de fuegos en el parte de situación.
+- **Guardado**: secciones, misiones en curso, efectos e historial.
+- **Verificado en flujo real** (tres campañas de 8 días con amenaza natural y la misma semilla; la
+  segunda pieza se forma en AD):
+  - La primera horda (126 infectados en 3 oleadas) cae sobre CE el D+3. SIN APOYO llegan los 126,
+    con 3 bajas y 501 de integridad perdida.
+  - PLAN AUTOMÁTICO: barrera de 28 granadas (8, 12 y 8 por oleada) que bate 36 infectados en la
+    aproximación. Llegan 90, sin bajas y con 271 de integridad perdida. El plan se detiene dos veces
+    en la reserva. En el pico sobre AD hostiga hasta su fin con 44 granadas.
+  - A ORDEN DEL MANDO, desde el panel: la misma barrera y un hostigamiento cumplido en AD. Se tira
+    hasta la última granada.
+  - Gemela guardada entre dos oleadas con la barrera en curso, idéntica hasta el final.
+  - Coste: 22.4 µs y 12 B por ciclo; refresco de la pestaña en 0.39 ms.
+
 ## 0.0.48: Tiempo Restante de Combate
 
 - **Tiempo restante de combate (TRC) por sector**, calculado cada minuto con el enlace:

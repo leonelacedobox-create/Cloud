@@ -257,6 +257,16 @@ Reglas:
   nivel con histéresis y da los partes. Publica `Economy.ISectorEndurance`, que lee la orden
   permanente de Logística con disparo por tiempo de combate: Combat no referencia Logística ni al
   revés.
+- Apoyo de fuegos (0.0.49): `FireSupportState` (servicio, guardado `cmb.fires`) agrupa las piezas
+  de mortero de `GarrisonState` en una sección por sector, mide la presión de cada sector con la
+  amenaza de `ThreatState` y lleva las misiones y su historial; tira con `AmmunitionState.Shoot`
+  (el gasto entra en la munición y en el tiempo restante de combate). `FireSupportSystem`
+  (Frontline, orden 8: tras la amenaza, que ya ha anunciado y lanzado sus grupos, y antes del mando
+  del perímetro, que los resuelve) abre las misiones del plan, tira y bate los grupos pendientes de
+  la oleada antes de que lleguen. `PerimeterSystem` consulta tres ganchos del servicio: el factor de
+  contacto (supresión del hostigamiento), la atrición de cada grupo corriente y el fuego de
+  protección final en el contacto a corta distancia, que devuelve el factor de desgaste. La horda
+  acredita lo batido (`ThreatState.Shelled`) y su parte de cierre lo cita.
 - Estado de sector (0.0.46): `SectorIntegrityState` (servicio, guardado `cmb.integrity`) lleva por
   sector el índice de integridad, el estado con histéresis, el control del interior y el anillo de
   24 h; `SectorIntegritySystem` (Frontline, orden 25, tras munición y guarnición) mide los cinco
@@ -423,7 +433,10 @@ Reglas:
   historial; la elección de plan y fuerza vive en el modelo y la orden sale de él; desde 0.0.48
   con `EndurancePanel`: tiempo restante de combate del sector con su nivel, umbrales, calibre que
   limita, previsión, calibres, escuadras, historial de 24 h y frente, y la marca TRC de cada
-  tarjeta),
+  tarjeta; desde 0.0.49 con `FireSupportPanel`: presión del sector con su motivo y la mitigada por
+  el fuego, secciones en alcance con la sugerida, elección de misión y sección con la previsión y el
+  bloqueo de la orden, misiones en curso, plan automático, frente e historial; la orden sale del
+  modelo, y la marca de fuego de cada tarjeta),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

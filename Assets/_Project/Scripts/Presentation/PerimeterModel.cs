@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
@@ -105,6 +106,12 @@ namespace Retaguardia.Presentation
 
         /// <summary>Nivel del tiempo restante de combate del sector.</summary>
         public EnduranceLevel Endurance { get; internal set; }
+
+        /// <summary>Marca del apoyo de fuegos (0.0.49): "EMERGENCIA · BARRERA" o vacío si la presión es normal y no hay fuego sobre el sector.</summary>
+        public string FireText { get; internal set; } = string.Empty;
+
+        /// <summary>Nivel de presión del sector.</summary>
+        public PressureLevel Pressure { get; internal set; }
 
         public bool Selected { get; internal set; }
     }
@@ -254,6 +261,12 @@ namespace Retaguardia.Presentation
         /// <summary>Panel del tiempo restante de combate del sector seleccionado (0.0.48).</summary>
         public EndurancePanel Endurance { get; } = new EndurancePanel();
 
+        /// <summary>Panel del apoyo de fuegos del sector seleccionado (0.0.49).</summary>
+        public FireSupportPanel FireSupport { get; } = new FireSupportPanel();
+
+        /// <summary>"APOYO DE FUEGOS: 1 PIEZA EN 1 SECCIÓN, 17 GRANADAS · 1 MISIÓN EN CURSO · EMERGENCIA EN CE · PLAN AUTOMÁTICO" o vacío.</summary>
+        public string FireSummary { get; private set; } = string.Empty;
+
         /// <summary>"TIEMPO RESTANTE DE COMBATE: 4 SOSTENIDO · 1 AJUSTADO · MENOR TIEMPO CE 31 H" o vacío.</summary>
         public string EnduranceSummary { get; private set; } = string.Empty;
 
@@ -330,6 +343,9 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out endurance) || !endurance.Active) endurance = null;
             EnduranceSummary = endurance != null ? Combat(endurance) : string.Empty;
             if (endurance != null && Worst(endurance) >= EnduranceLevel.Critical) Alert = true;
+            FireSupportState fires;
+            if (!game.Context.Services.TryGet(out fires) || !fires.Active) fires = null;
+            FireSummary = fires != null ? Fires(fires) : string.Empty;
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -340,6 +356,7 @@ namespace Retaguardia.Presentation
                 BindSector(row, s, state, supply, threat, intel);
                 BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity, recovery);
                 BindEndurance(row, endurance != null ? endurance.Of(s) : null, endurance);
+                BindFire(row, fires != null ? fires.Of(s) : null, fires);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -357,9 +374,10 @@ namespace Retaguardia.Presentation
             SectorStatus.Refresh(game, selected);
             Recovery.Refresh(game, selected);
             Endurance.Refresh(game, selected);
+            FireSupport.Refresh(game, selected);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -471,6 +489,51 @@ namespace Retaguardia.Presentation
 
             row.Endurance = e.Level;
             row.EnduranceText = "TRC " + EnduranceState.Duration(e.Hours) + " · " + state.Label(e.Level);
+        }
+
+        private static void BindFire(PerimeterSectorRow row, SectorFires f, FireSupportState state)
+        {
+            row.Pressure = f != null ? f.Level : PressureLevel.Normal;
+            if (f == null || f.Front.Fallen)
+            {
+                row.FireText = string.Empty;
+                return;
+            }
+
+            FireMission on = null;
+            for (int i = 0; i < state.Missions.Count && on == null; i++) if (state.Missions[i].Target == f.Front) on = state.Missions[i];
+            if (f.Level == PressureLevel.Normal && on == null)
+            {
+                row.FireText = string.Empty;
+                return;
+            }
+
+            row.FireText = FireSupportState.Label(f.Level) + (on != null ? " · " + on.Definition.Short : string.Empty);
+        }
+
+        private static string Fires(FireSupportState state)
+        {
+            int tubes = 0, units = 0, rounds = 0;
+            SectorFires worst = null;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorFires f = state.Sectors[i];
+                if (f.Unit.Tubes > 0)
+                {
+                    units++;
+                    tubes += f.Unit.Tubes;
+                    rounds += f.Unit.Rounds;
+                }
+
+                if (!f.Front.Fallen && f.Level > PressureLevel.Normal && (worst == null || f.Level > worst.Level || (f.Level == worst.Level && f.Pressure > worst.Pressure))) worst = f;
+            }
+
+            var sb = new StringBuilder("APOYO DE FUEGOS: ");
+            sb.Append(tubes).Append(tubes == 1 ? " PIEZA EN " : " PIEZAS EN ").Append(units).Append(units == 1 ? " SECCIÓN, " : " SECCIONES, ").Append(rounds).Append(" GRANADAS · ")
+                .Append(state.Missions.Count).Append(state.Missions.Count == 1 ? " MISIÓN EN CURSO" : " MISIONES EN CURSO");
+            if (worst != null) sb.Append(" · ").Append(FireSupportState.Label(worst.Level)).Append(" EN ").Append(worst.Front.Callsign);
+            sb.Append(state.Automatic ? " · PLAN AUTOMÁTICO" : " · A ORDEN DEL MANDO");
+            return sb.ToString();
         }
 
         private static EnduranceLevel Worst(EnduranceState state)

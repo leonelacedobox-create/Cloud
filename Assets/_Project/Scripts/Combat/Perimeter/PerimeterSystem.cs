@@ -34,6 +34,7 @@ namespace Retaguardia.Combat.Perimeter
         private SectorIntegrityState _integrity;
         private Recovery.RecoveryState _recovery;
         private Endurance.EnduranceState _endurance;
+        private FireSupport.FireSupportState _fires;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -58,6 +59,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _integrity);
             Context.Services.TryGet(out _recovery);
             Context.Services.TryGet(out _endurance);
+            Context.Services.TryGet(out _fires);
             Context.Services.TryGet(out _economy);
         }
 
@@ -377,11 +379,14 @@ namespace Retaguardia.Combat.Perimeter
             {
                 FrontSector s = _state.Sectors[i];
                 double factor = _threat != null ? _threat.SectorFactor(s) : 1;
+                // Hostigamiento de la central de fuegos (0.0.49): dispersa parte de los grupos antes de que alcancen los accesos.
+                if (_fires != null) factor *= _fires.ContactFactor(s);
                 if (rng.NextDouble() >= ContactChance(s, phase, threat) * factor) continue;
                 InfectedDefinition kind = _threat != null ? _threat.Pick(rng) : null;
                 double scale = kind != null ? kind.Size : 1;
                 int size = Math.Max(kind != null && kind.Kind == InfectedKind.Armored ? 1 : 2,
                     (int)Math.Round(rng.Range(3, 12) * s.Sector.ThreatLevel * (phase == DayPhase.Night ? 1.5 : 1) * scale));
+                if (_fires != null) size = _fires.Attrit(s, kind, size);
                 Contact(s, phase, rng, kind, size, 0);
             }
         }
@@ -428,9 +433,20 @@ namespace Retaguardia.Combat.Perimeter
 
             double detection = PerimeterState.WatchAt(a, phase) * (kind != null ? kind.Detection : 1);
             bool close = !rng.Chance(Math.Max(0.02, Math.Min(0.97, detection)));
+            // Protección final (0.0.49): la cortina de los morteros bate parte del grupo que llega a corta distancia y ahorra desgaste.
+            double shield = 1;
+            if (close && _fires != null)
+            {
+                bool shifted;
+                _alerts.Length = 0;
+                size = _fires.FinalFire(s, kind, size, wave > 0, _alerts, out shield, out shifted);
+                if (shifted) _state.Evaluate();
+                if (_alerts.Length > 0) Report(LogChannel.Combat, Precedence.Priority, _alerts.ToString() + ".");
+            }
+
             double fire = FireAgainst(a, kind, size, wave > 0 ? a.WaveHits : 0);
             if (wave > 0) a.WaveHits++;
-            double wear = size * (close ? 6.0 : 0.8) * (1 - fire * 0.6) * PerimeterState.WearFactor(s.Posture) * (kind != null ? kind.Wear : 1);
+            double wear = size * (close ? 6.0 : 0.8) * (1 - fire * 0.6) * PerimeterState.WearFactor(s.Posture) * (kind != null ? kind.Wear : 1) * shield;
 
             s.Contacts++;
             s.ShiftContacts++;
@@ -652,6 +668,8 @@ namespace Retaguardia.Combat.Perimeter
             if (recovery.Length > 0) sb.Append(". ").Append(recovery);
             string endurance = _endurance != null ? _endurance.SitrepClause() : string.Empty;
             if (endurance.Length > 0) sb.Append(". ").Append(endurance);
+            string fires = _fires != null ? _fires.SitrepClause() : string.Empty;
+            if (fires.Length > 0) sb.Append(". ").Append(fires);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

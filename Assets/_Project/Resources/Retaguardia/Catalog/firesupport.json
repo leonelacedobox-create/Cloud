@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fms.harass",
+      "name": "FUEGO DE HOSTIGAMIENTO",
+      "short": "HOSTIGAMIENTO",
+      "kind": "Harass",
+      "minutes": 120,
+      "rate": 6,
+      "salvo": 0,
+      "tubes": 2,
+      "suppression": 0.35,
+      "attrition": 0.25,
+      "kill": 0,
+      "wearCut": 0,
+      "reserve": 6,
+      "order": 10,
+      "description": "Fuego sostenido sobre las aproximaciones y los puntos de reunión del sector. Dispersa a los grupos antes de que alcancen los accesos: menos contactos y grupos más cortos mientras dura el pico de actividad."
+    },
+    {
+      "id": "fms.barrage",
+      "name": "BARRERA SOBRE LA HORDA",
+      "short": "BARRERA",
+      "kind": "Barrage",
+      "minutes": 360,
+      "rate": 0,
+      "salvo": 4,
+      "tubes": 2,
+      "suppression": 0,
+      "attrition": 0,
+      "kill": 0.9,
+      "wearCut": 0,
+      "reserve": 4,
+      "order": 20,
+      "description": "Concentraciones sobre cada grupo de la horda en su aproximación final. Las masas compactas pagan más por granada; los acorazados apenas se ven afectados. Solo con una horda anunciada sobre el sector."
+    },
+    {
+      "id": "fms.fpf",
+      "name": "FUEGO DE PROTECCIÓN FINAL",
+      "short": "PROTECCIÓN FINAL",
+      "kind": "FinalProtective",
+      "minutes": 60,
+      "rate": 0,
+      "salvo": 2,
+      "tubes": 1,
+      "suppression": 0,
+      "attrition": 0,
+      "kill": 1.2,
+      "wearCut": 0.35,
+      "reserve": 2,
+      "order": 30,
+      "description": "Cortina de fuego registrada delante de las posiciones. Cada grupo que alcanza un acceso a corta distancia recibe una salva por pieza: llegan menos y las posiciones sufren menos desgaste."
+    }
+  ]
+}

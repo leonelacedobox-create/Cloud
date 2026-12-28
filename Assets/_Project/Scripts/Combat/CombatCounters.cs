@@ -86,5 +86,14 @@ namespace Retaguardia.Combat
 
         /// <summary>Sectores que entran en tiempo restante crítico o agotándose (0.0.48).</summary>
         public const string EnduranceCritical = "cmb.endurance.critical";
+
+        /// <summary>Misiones de fuego ordenadas (0.0.49).</summary>
+        public const string FireMissions = "cmb.fires.missions";
+
+        /// <summary>Granadas tiradas en misiones de fuego (0.0.49).</summary>
+        public const string FireRounds = "cmb.fires.rounds";
+
+        /// <summary>Infectados batidos por las misiones de fuego antes de alcanzar los accesos (0.0.49).</summary>
+        public const string FireShelled = "cmb.fires.shelled";
     }
 }

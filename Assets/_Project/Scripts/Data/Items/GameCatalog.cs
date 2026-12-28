@@ -46,7 +46,8 @@ namespace Retaguardia.Data
             DefinitionTable<IntegrityFactorDefinition> integrityFactors = null,
             DefinitionTable<SectorStatusDefinition> sectorStatuses = null,
             DefinitionTable<RecoveryPlanDefinition> recoveryPlans = null,
-            DefinitionTable<EnduranceLevelDefinition> enduranceLevels = null)
+            DefinitionTable<EnduranceLevelDefinition> enduranceLevels = null,
+            DefinitionTable<FireMissionDefinition> fireMissions = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -80,6 +81,8 @@ namespace Retaguardia.Data
             foreach (SectorStatusDefinition status in SectorStatuses) _statusByKind[(int)status.Status] = status;
             EnduranceLevels = enduranceLevels ?? DefinitionTable<EnduranceLevelDefinition>.Empty("Nivel de tiempo restante de combate");
             foreach (EnduranceLevelDefinition level in EnduranceLevels) _enduranceByLevel[(int)level.Level] = level;
+            FireMissions = fireMissions ?? DefinitionTable<FireMissionDefinition>.Empty("Misión de fuego");
+            foreach (FireMissionDefinition mission in FireMissions) _missionByKind[(int)mission.Kind] = mission;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -205,6 +208,18 @@ namespace Retaguardia.Data
         public DefinitionTable<EnduranceLevelDefinition> EnduranceLevels { get; }
 
         private readonly EnduranceLevelDefinition[] _enduranceByLevel = new EnduranceLevelDefinition[5];
+
+        /// <summary>Misiones de fuego de las secciones de morteros (firesupport.json, 0.0.49).</summary>
+        public DefinitionTable<FireMissionDefinition> FireMissions { get; }
+
+        private readonly FireMissionDefinition[] _missionByKind = new FireMissionDefinition[3];
+
+        /// <summary>Definición de una clase de misión de fuego (null si el catálogo no la tiene).</summary>
+        public FireMissionDefinition MissionOf(FireMissionKind kind)
+        {
+            int i = (int)kind;
+            return i >= 0 && i < _missionByKind.Length ? _missionByKind[i] : null;
+        }
 
         /// <summary>Definición de un nivel del tiempo restante de combate (null si el catálogo no la tiene).</summary>
         public EnduranceLevelDefinition LevelOf(EnduranceLevel level)

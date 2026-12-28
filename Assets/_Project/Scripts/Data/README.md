@@ -149,6 +149,16 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   `EnduranceValidator` exige los cinco niveles sin repetir, el peor desde 0 h, suelos que bajen de
   nivel a nivel, márgenes en los niveles mejores que no lleven la vuelta por encima del suelo del
   nivel superior y precedencias que no bajen al empeorar. `GameCatalog` añade `EnduranceLevels`.
+- Desde 0.0.49 `firesupport.json` (`FireMissionDefinition`, prefijo `fms.`) define las misiones de
+  fuego de los morteros de sector: clase (`Harass`, `Barrage`, `FinalProtective`), nombre y forma
+  corta, duración en minutos, granadas por pieza y hora (hostigamiento), salva por pieza y grupo
+  (barrera y protección final), piezas que pide, supresión de contactos y atrición de grupos
+  (hostigamiento), infectados batidos por granada (`kill`), reducción del desgaste de las posiciones
+  (`wearCut`, protección final), reserva por pieza que respeta el plan automático, orden y
+  descripción. `FireSupportValidator` exige una misión de cada clase sin repetir, al menos una pieza,
+  al menos 30 min, reserva de 0 a 15, en el hostigamiento ritmo positivo y supresión o atrición en
+  (0, 1), en las demás salva y eficacia positivas, y en la protección final `wearCut` en (0, 1).
+  `GameCatalog` añade `FireMissions` y `MissionOf(FireMissionKind)`.
 - Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
   tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
   (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`

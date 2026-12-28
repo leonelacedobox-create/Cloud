@@ -262,6 +262,7 @@ namespace Retaguardia.Combat.Threat
             }
 
             if (!first) sb.Append(')');
+            if (h.Shelled > 0) sb.Append(", ").Append(h.Shelled).Append(" DE ELLOS POR EL FUEGO INDIRECTO EN LA APROXIMACIÓN");
             int wounded = h.Casualties - h.Dead;
             sb.Append(". BAJAS PROPIAS: ").Append(h.Casualties == 0 ? "NINGUNA" : h.Dead + (h.Dead == 1 ? " MUERTO, " : " MUERTOS, ") + wounded + (wounded == 1 ? " HERIDO" : " HERIDOS"));
             sb.Append(". ").Append(h.Breaches == 0 ? "SIN INFILTRACIONES" : h.Breaches + (h.Breaches == 1 ? " INFILTRACIÓN" : " INFILTRACIONES"));
@@ -270,7 +271,7 @@ namespace Retaguardia.Combat.Threat
             _state.Archive(new HordeRecord
             {
                 When = ThreatState.When(h.StartAt), Sector = h.Sector.Callsign, Total = h.Killed, Waves = h.Waves, Casualties = h.Casualties, Dead = h.Dead,
-                Breaches = h.Breaches, Text = text,
+                Breaches = h.Breaches, Shelled = h.Shelled, Text = text,
             });
             _perimeter.Touch();
             Tell(now, h.Dead > 0 || h.Breaches > 0 ? Precedence.Priority : Precedence.Routine, text, false);

@@ -86,6 +86,9 @@ namespace Retaguardia.Combat.Threat
 
         public int Contacts { get; internal set; }
 
+        /// <summary>Infectados batidos por el fuego indirecto antes de alcanzar los accesos (0.0.49).</summary>
+        public int Shelled { get; internal set; }
+
         internal int[] ByKind { get; set; }
 
         public bool Started => Wave > 0;
@@ -109,6 +112,9 @@ namespace Retaguardia.Combat.Threat
         public int Dead { get; internal set; }
 
         public int Breaches { get; internal set; }
+
+        /// <summary>Batidos por el fuego indirecto antes de llegar (0.0.49).</summary>
+        public int Shelled { get; internal set; }
 
         /// <summary>Resumen del parte de fin de horda.</summary>
         public string Text { get; internal set; } = string.Empty;
@@ -313,6 +319,31 @@ namespace Retaguardia.Combat.Threat
 
         internal void ClearPending() => _pending.Clear();
 
+        /// <summary>Grupo de la oleada mermado por el fuego indirecto antes de llegar (0.0.49).</summary>
+        internal void ReplacePending(int index, Assault a) => _pending[index] = a;
+
+        /// <summary>Grupo de la oleada deshecho por el fuego indirecto antes de llegar (0.0.49).</summary>
+        internal void RemovePending(int index) => _pending.RemoveAt(index);
+
+        /// <summary>Infectados batidos por el fuego indirecto en todo el frente (0.0.49).</summary>
+        public int TotalShelled { get; internal set; }
+
+        /// <summary>
+        /// Infectados batidos por el fuego indirecto antes de alcanzar los accesos (0.0.49): cuentan como
+        /// abatidos de su clase y, si eran de la horda, en su balance.
+        /// </summary>
+        internal void Shelled(InfectedDefinition kind, int killed, bool horde)
+        {
+            if (killed <= 0) return;
+            if (kind != null && kind.Index < _killedByKind.Length) _killedByKind[kind.Index] += killed;
+            TotalShelled += killed;
+            if (!horde || Horde == null) return;
+            Horde h = Horde;
+            h.Killed += killed;
+            h.Shelled += killed;
+            if (kind != null && h.ByKind != null && kind.Index < h.ByKind.Length) h.ByKind[kind.Index] += killed;
+        }
+
         /// <summary>Contacto resuelto por el mando del perímetro (ordinario o de una oleada).</summary>
         internal void Resolved(FrontSector s, InfectedDefinition kind, int size, int wave, int casualties, int killed, bool breach)
         {
@@ -477,6 +508,7 @@ namespace Retaguardia.Combat.Threat
             root.Set("waves", TotalWaves);
             root.Set("hordeInfected", TotalHordeInfected);
             root.Set("hordeBreaches", TotalHordeBreaches);
+            if (TotalShelled > 0) root.Set("shelled", TotalShelled);
             root.Set("stages", TotalStageChanges);
             root.Set("raisedTotal", TotalRaised);
             var killed = new JsonArray();
@@ -500,7 +532,7 @@ namespace Retaguardia.Combat.Threat
                 for (int i = 0; i < h.ByKind.Length; i++) kinds.Add(h.ByKind[i]);
                 root.Set("horde", new JsonObject().Set("s", h.Sector.Sector.Id).Set("d", h.Night).Set("w", h.WarnAt).Set("a", h.StartAt).Set("t", h.Total)
                     .Set("r", h.Remaining).Set("v", h.Waves).Set("i", h.Wave).Set("x", h.NextWaveAt).Set("on", h.Warned).Set("k", h.Killed)
-                    .Set("q", h.Casualties).Set("m", h.Dead).Set("b", h.Breaches).Set("c", h.Contacts).Set("by", kinds));
+                    .Set("q", h.Casualties).Set("m", h.Dead).Set("b", h.Breaches).Set("c", h.Contacts).Set("sh", h.Shelled).Set("by", kinds));
             }
 
             var pending = new JsonArray();
@@ -526,7 +558,7 @@ namespace Retaguardia.Combat.Threat
             {
                 HordeRecord r = _hordes[i];
                 hordes.Add(new JsonObject().Set("w", r.When).Set("s", r.Sector).Set("t", r.Total).Set("v", r.Waves).Set("q", r.Casualties).Set("m", r.Dead)
-                    .Set("b", r.Breaches).Set("x", r.Text));
+                    .Set("b", r.Breaches).Set("sh", r.Shelled).Set("x", r.Text));
             }
 
             root.Set("history", hordes);
@@ -559,6 +591,7 @@ namespace Retaguardia.Combat.Threat
             TotalWaves = Math.Max(0, state.GetInt("waves", 0));
             TotalHordeInfected = Math.Max(0, state.GetInt("hordeInfected", 0));
             TotalHordeBreaches = Math.Max(0, state.GetInt("hordeBreaches", 0));
+            TotalShelled = Math.Max(0, state.GetInt("shelled", 0));
             TotalStageChanges = Math.Max(0, state.GetInt("stages", 0));
             TotalRaised = Math.Max(0, state.GetInt("raisedTotal", 0));
             JsonArray kinds = state.GetArray("kinds", true);
@@ -601,7 +634,7 @@ namespace Retaguardia.Combat.Threat
                         Remaining = Math.Max(0, o.GetInt("r", 0)), Waves = Math.Max(1, o.GetInt("v", 1)), Wave = Math.Max(0, o.GetInt("i", 0)),
                         NextWaveAt = o.GetLong("x", 0), Warned = o.GetBool("on", false), Killed = Math.Max(0, o.GetInt("k", 0)),
                         Casualties = Math.Max(0, o.GetInt("q", 0)), Dead = Math.Max(0, o.GetInt("m", 0)), Breaches = Math.Max(0, o.GetInt("b", 0)),
-                        Contacts = Math.Max(0, o.GetInt("c", 0)), ByKind = NewKindCounts(),
+                        Contacts = Math.Max(0, o.GetInt("c", 0)), Shelled = Math.Max(0, o.GetInt("sh", 0)), ByKind = NewKindCounts(),
                     };
                     JsonArray by = o.GetArray("by", true);
                     for (int i = 0; i < by.Count && i < h.ByKind.Length; i++) h.ByKind[i] = Math.Max(0, by[i].AsInt());
@@ -643,7 +676,7 @@ namespace Retaguardia.Combat.Threat
                 _hordes.Add(new HordeRecord
                 {
                     When = o.GetString("w", string.Empty), Sector = o.GetString("s", string.Empty), Total = o.GetInt("t", 0), Waves = o.GetInt("v", 0),
-                    Casualties = o.GetInt("q", 0), Dead = o.GetInt("m", 0), Breaches = o.GetInt("b", 0), Text = o.GetString("x", string.Empty),
+                    Casualties = o.GetInt("q", 0), Dead = o.GetInt("m", 0), Breaches = o.GetInt("b", 0), Shelled = Math.Max(0, o.GetInt("sh", 0)), Text = o.GetString("x", string.Empty),
                 });
             }
         }
@@ -656,7 +689,7 @@ namespace Retaguardia.Combat.Threat
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(Active).Add(Now).Add(LinkDay).Add(Stage != null ? Stage.Id : string.Empty).Add((int)Plan).Add(NextPeakAt).Add(NextHordeDay).Add(TotalPeaks).Add(TotalHordes)
-                .Add(TotalWaves).Add(TotalHordeInfected).Add(TotalHordeBreaches).Add(TotalStageChanges).Add(TotalRaised);
+                .Add(TotalWaves).Add(TotalHordeInfected).Add(TotalHordeBreaches).Add(TotalStageChanges).Add(TotalRaised).Add(TotalShelled);
             for (int i = 0; i < _killedByKind.Length; i++) hasher.Add(_killedByKind[i]).Add(_contactsByKind[i]);
             if (Peak != null) hasher.Add(Peak.Sector.Index).Add(Peak.WarnAt).Add(Peak.StartAt).Add(Peak.EndAt).Add(Peak.Factor).Add(Peak.Started).Add(Peak.Contacts).Add(Peak.Infected);
             else hasher.Add(-1);
@@ -664,7 +697,7 @@ namespace Retaguardia.Combat.Threat
             {
                 Horde h = Horde;
                 hasher.Add(h.Sector.Index).Add(h.Night).Add(h.WarnAt).Add(h.StartAt).Add(h.Total).Add(h.Remaining).Add(h.Waves).Add(h.Wave).Add(h.NextWaveAt)
-                    .Add(h.Warned).Add(h.Killed).Add(h.Casualties).Add(h.Dead).Add(h.Breaches).Add(h.Contacts);
+                    .Add(h.Warned).Add(h.Killed).Add(h.Casualties).Add(h.Dead).Add(h.Breaches).Add(h.Contacts).Add(h.Shelled);
                 for (int i = 0; i < h.ByKind.Length; i++) hasher.Add(h.ByKind[i]);
             }
             else hasher.Add(-1);

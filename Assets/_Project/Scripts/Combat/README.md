@@ -4,7 +4,8 @@
 filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleadas desde 0.0.44;
 munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46;
 ocupación del sector caído y operaciones de recaptura desde 0.0.47; tiempo restante de combate
-por sector desde 0.0.48.
+por sector desde 0.0.48; apoyo de fuegos de las secciones de morteros, presión por sector y plan
+de fuegos desde 0.0.49.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -43,6 +44,9 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Recovery/RecoveryCommands` | `OrderRecaptureCommand` (sector caído, plan autorizado, 2–6 escuadras de tiro directo dentro de las plazas, hombres de la reserva y material del plan y de las armas) y `CancelRecaptureCommand` (en alistamiento disuelve y devuelve todo; en marcha da la vuelta; en asalto no se puede). `RecoveryResult` y sus etiquetas. |
 | `Endurance/EnduranceState` | Tiempo restante de combate (0.0.48, servicio, guardado `cmb.endurance`, implementa `ISectorEndurance`): por sector un `SectorEndurance` con una `EnduranceLine` por calibre (escuadras, munición a mano, depósito del puesto, lo que va en camino con el primer convoy o vuelo y su llegada, consumo medido en 18 tramos de 10 min, última hora, fuego de posición, consumo efectivo y horas en el sector, contando lo que llega y con el perfil de 24 h), el calibre que limita, el nivel con su histéresis, el historial de 24 h y los avisos. `Project` (consumo constante con lotes a su hora), la previsión hora a hora, `SquadMinutes`, `LevelFor`/`ImproveTo`, textos del detalle y la cláusula del parte. |
 | `Endurance/EnduranceSystem` | MUNICIONAMIENTO, tiempo de combate (Frontline, orden 35, tras la recuperación), cada minuto con la munición en seguimiento: anota los disparos del minuto, mide cada sector, cambia el nivel (empeora al momento con parte de la precedencia del nivel; mejora tras 60 min por encima del margen, con parte solo al salir de BAJO o peor) y anota el historial cada hora. Primera hora de asentamiento sin partes y resumen del frente al terminarla. |
+| `FireSupport/FireSupportState` | Apoyo de fuegos (0.0.49, servicio, guardado `cmb.fires`): por sector un `SectorFires` con su sección de morteros (`FireUnit`: piezas de 81 mm en posición, dotación, veteranía, granadas y dotación de carga, misión), la presión (probabilidad de contacto × 60 × grupo medio de la fase + horda anunciada entre 3 h), la presión con el fuego en curso, el nivel `PressureLevel` con su motivo, la supresión y la atrición del hostigamiento y lo batido; las misiones en curso (`FireMission`: número, definición, objetivo, sección, horas, plan o mando, granadas, batidos, grupos, contactos evitados, cobertura, fuego interrumpido) y el historial (`FireMissionRecord`, 12 últimas). Alcance (su sector y los vecinos, ninguno caído), eficacia (70 % sobre el vecino), rendimiento por clase de infectado, tiro por salvas con `AmmunitionState.Shoot` sin bajar de la reserva si la misión es del plan, `ContactFactor`, `Attrit` y `FinalFire` (ganchos del mando del perímetro), la cláusula del parte. |
+| `FireSupport/FireSupportSystem` | CENTRAL DE FUEGOS (Frontline, orden 8, tras la amenaza y antes del mando del perímetro), cada minuto con la munición y el perímetro en servicio: parte de servicio al enlazar, recompone las secciones, mide la presión, cierra las misiones (sector caído, sección perdida o sin piezas, horda rechazada, fin del pico para el hostigamiento del plan, cumplida), abre las del plan automático, tira el hostigamiento a su ritmo, reparte su efecto, bate con la barrera cada grupo de la oleada pendiente antes de que llegue (parte por sector y oleada), avisa del fuego interrumpido y de su reanudación, anota los contactos evitados y los contadores `cmb.fires.*`. |
+| `FireSupport/FireSupportCommands` | `OrderFireMissionCommand` (misión, sector objetivo y sector de la sección: alcance, piezas, granadas, sección libre, horda anunciada para la barrera, 12 misiones como máximo), `CancelFireMissionCommand` y `SetFirePlanCommand`. `FireResult` con sus etiquetas, `Check` y el texto de la orden. |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -180,6 +184,35 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   calibre que limita.
 - Las órdenes permanentes de palés a un puesto pueden disparar por tiempo restante de combate del
   sector bajo un mínimo de horas (6–72, 24 por defecto); sin seguimiento disparan por existencias.
+
+## Reglas del apoyo de fuegos (0.0.49)
+- Secciones: las piezas de mortero de 81 mm en posición de cada sector (dotación > 0, fuera de una
+  operación de recaptura) forman su sección; la que más granadas tiene tira primero. Una sección tira
+  una sola misión a la vez sobre su sector (eficacia 100 %) o sobre un vecino (70 %), sin sectores
+  caídos de por medio. Las granadas salen de la munición a mano de las piezas (el gasto cuenta en la
+  munición, el tiempo restante de combate y el depósito del puesto, que repone cada 20 min).
+- Presión de un sector: probabilidad de contacto por minuto × 60 × grupo medio (7.5 × nivel de
+  amenaza del sector × noche ×1.5 × tamaño medio de la fase) + infectados de la horda anunciada sobre
+  él entre 3 h. EMERGENCIA con horda anunciada o en curso o con un pico de actividad en curso;
+  ELEVADA con un pico anunciado, horda o pico en un vecino o un vecino caído; NORMAL en otro caso.
+- Misiones (`firesupport.json`): HOSTIGAMIENTO (2 h, 6 granadas por pieza y hora con una salva al
+  abrir, hasta 2 piezas): el sector recibe contactos −35 % y cada grupo corriente que llega −25 %
+  (al menos uno llega; los batidos cuentan como abatidos), por la cobertura (dotación sobre las piezas
+  pedidas × eficacia). BARRERA (con horda anunciada sobre el sector, hasta el fin de la horda o 6 h,
+  hasta 2 piezas): cada grupo de cada oleada recibe 4 granadas por pieza antes de alcanzar los
+  accesos; cada granada bate 0.9 × rendimiento de la clase × eficacia × veteranía; un grupo batido
+  entero no llega. PROTECCIÓN FINAL (1 h, 1 pieza): cada grupo que llega a corta distancia recibe 2
+  granadas por pieza (1.2 por granada) y el desgaste de las posiciones baja un 35 % × cobertura.
+- Rendimiento por clase: masas compactas ×1.6, corredores por su evasión (0.75), acorazados con su
+  blindaje al 40 % (0.49).
+- Plan de fuegos automático (apagado por defecto): en EMERGENCIA abre la barrera ante la horda
+  anunciada, el hostigamiento en el pico en curso (hasta su fin) y la protección final al primer
+  contacto a corta distancia, con la sección propia o la vecina con más granadas de sobra (la propia
+  cuenta doble); no baja de la reserva por pieza de cada misión (6, 4 y 2 granadas). Las misiones
+  ordenadas por el mando tiran hasta la última granada. Sin granadas por encima de la reserva o sin
+  piezas, el fuego se interrumpe con parte prioritario y se reanuda con la reposición.
+- La horda acredita los batidos en la aproximación como abatidos y el parte de cierre los cita. El
+  parte de situación lleva las misiones en curso y lo tirado y batido desde el enlace.
 
 ## Reglas de la recuperación de sector (0.0.47)
 - Ocupación: al caer, el sector se llena de infectados: 40 × nivel de amenaza del sector, más 2 por

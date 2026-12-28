@@ -5969,3 +5969,53 @@
 .front__fill--chance.front__fill--weak {
     background-color: var(--c-amber);
 }
+
+/* 0.0.49: apoyo de fuegos */
+.front__panel--fires.front__panel--alert {
+    border-color: var(--c-red);
+}
+
+.front__bar--pressure {
+    height: 6px;
+}
+
+.front__fill--pressure {
+    background-color: #8FA3B8;
+}
+
+.front__fill--mitigated {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #5E7A63;
+}
+
+.front__fill--rounds {
+    background-color: #8FA3B8;
+}
+
+.front__fire-source,
+.front__fire-mission {
+    margin: 2px 0;
+    padding: 2px 4px;
+    border-left-width: 2px;
+    border-left-color: var(--c-panel-2);
+}
+
+.front__fire-source--selected,
+.front__fire-mission--selected {
+    border-left-color: var(--c-line-bright);
+}
+
+.front__fire-source--busy .front__line {
+    color: var(--c-dim);
+}
+
+.front__button--locked {
+    color: var(--c-dim);
+    border-color: var(--c-panel-2);
+}
+
+.front__sts--fire {
+    margin-left: 4px;
+}

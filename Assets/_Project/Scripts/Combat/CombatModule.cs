@@ -1,5 +1,6 @@
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
@@ -20,7 +21,9 @@ namespace Retaguardia.Combat
     /// de alerta (0.0.44); munición por arma y ráfaga, con reposición desde los depósitos de los puestos
     /// (0.0.45); integridad y estado de cada sector (verde, ámbar, rojo, caído), control del interior y
     /// caída del sector (0.0.46); infestación de los sectores caídos, operaciones de recaptura con
-    /// reguarnición, consolidación del interior y reapertura del puesto (0.0.47). No depende de
+    /// reguarnición, consolidación del interior y reapertura del puesto (0.0.47); tiempo restante de
+    /// combate de cada sector (0.0.48); apoyo de fuegos de las secciones de morteros con la presión de
+    /// cada sector, misiones de fuego y plan de fuegos automático (0.0.49). No depende de
     /// Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
@@ -37,7 +40,7 @@ namespace Retaguardia.Combat
             var perimeter = new PerimeterState(catalog, game.Context.Modifiers);
             game.Context.Services.Register(perimeter);
             GarrisonState garrison = game.Context.Services.Register(new GarrisonState(catalog, perimeter, game.Context.Modifiers, game.Context.GetRandomStream(GarrisonState.PersonnelStream)));
-            game.Context.Services.Register(new ThreatState(catalog, perimeter, game.Context.Modifiers));
+            ThreatState threat = game.Context.Services.Register(new ThreatState(catalog, perimeter, game.Context.Modifiers));
             game.RegisterSystem(new ThreatSystem());
             game.RegisterSystem(new PerimeterSystem());
             game.RegisterSystem(new GarrisonSystem());
@@ -51,6 +54,8 @@ namespace Retaguardia.Combat
             EnduranceState endurance = game.Context.Services.Register(new EnduranceState(catalog, perimeter, ammo));
             game.Context.Services.Alias<ISectorEndurance>(endurance);
             game.RegisterSystem(new EnduranceSystem());
+            game.Context.Services.Register(new FireSupportState(catalog, perimeter, garrison, ammo, threat, endurance));
+            game.RegisterSystem(new FireSupportSystem());
         }
     }
 }
