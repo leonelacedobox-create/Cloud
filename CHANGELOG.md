@@ -1,5 +1,75 @@
 # Registro de cambios
 
+## 0.0.45: Munición por Arma
+
+- **Dotación por arma** (`squads.json`, bloque `ammo`, validado):
+  - Fusileros: 840 cartuchos de 5.56 en ráfagas de 12.
+  - Ametralladora: 1.200 de 7.62 en ráfagas de 25, más 90 de 9 mm de arma personal.
+  - Pesada: 300 de 12.7 en ráfagas de 10, más 60 de 9 mm.
+  - Contracarro: 6 cohetes, más 90 de 9 mm. Solo dispara cohetes contra masas y acorazados.
+  - Morteros: 16 granadas en salvas de 2.
+- **Estado de la munición** de cada escuadra:
+  - NORMAL.
+  - ESCASA, por debajo de la cuarta parte de la dotación: fuego racionado al 75 %.
+  - SIN MUNICIÓN, sin cartuchos para una ráfaga:
+    - La ametralladora sigue con las armas cortas al 20 % y la pesada al 15 %.
+    - El contracarro sin cohetes conserva su fuego ordinario, pero cae al 10 % contra masas y
+      acorazados: las amenazas pesadas rompen la línea.
+    - Los fusileros quedan sin fuego.
+- **Gasto**:
+  - En cada contacto, una ráfaga por infectado: ×1.5 a corta distancia y más contra acorazados.
+    Los morteros tiran una salva por cada 8 infectados a distancia y contra toda masa.
+  - Fuego de posición por hora: ×1.5 de noche y según la postura.
+- **MUNICIONAMIENTO**, en servicio con el enlace:
+  - Cada 20 min, cada escuadra repone su dotación por cajas enteras del depósito del puesto de su
+    sector.
+  - Si el depósito no tiene cajas, da parte y anota el consumo desatendido.
+  - Al reponer, parte de recuperación con las escuadras que recobran el fuego.
+  - Sin sostenimiento de los puestos, repone el Alto Mando.
+- **Cuenta de los puestos**:
+  - Lo que retiran las escuadras va a cuenta de la asignación diaria del puesto. El puesto gasta lo
+    mayor entre la asignación y el fuego real.
+  - Los calibres de las armas de dotación sin asignación tienen línea propia al gasto medido.
+  - El Alto Mando entrega 3 días al enlazar. La autonomía y los avisos siguen ese gasto.
+  - Una falta se anota como desatendida una sola vez, aunque la escuadra repita la petición cada
+    20 min.
+- **Órdenes de ruta y puente aéreo**:
+  - El medidor de las órdenes de palés incluye las líneas de combate con gasto: llenado sobre 7 días
+    de fuego.
+  - Los palés de esas líneas se piden hasta 7 días de gasto. Ningún puesto recibe calibres que no
+    dispara.
+  - El puente aéreo carga las líneas reales del puesto a su tasa. Un calibre de poco gasto conserva al
+    menos una caja, con palé entero si Base Central no tiene cajas sueltas.
+- **Pestaña FRENTE**:
+  - Cada escuadra muestra su munición a mano con barra, el efecto en el fuego y el arma personal.
+  - Las tarjetas de sector marcan las escuadras con munición escasa o sin munición.
+  - FORMAR ESCUADRA muestra la dotación, la ráfaga y el fuego sin munición.
+  - Panel MUNICIÓN DEL SECTOR:
+    - Estado de las escuadras y origen de la reposición.
+    - Por calibre: munición a mano frente a la dotación, gasto de 24 h frente al previsto, cajas en
+      el depósito y días al gasto.
+    - Totales del municionamiento.
+  - El parte de situación incluye el estado de la munición y el gasto de 24 h por calibre.
+- **Guardado**:
+  - Munición a mano de cada escuadra, gasto por hora y sector de las últimas 24 h, crédito y cajas de
+    combate de cada puesto, y totales. Todo entra en la huella.
+  - Formato compacto: series en texto, campos de escuadra solo si se apartan de la dotación y líneas
+    de puesto solo con movimiento. El archivo de la campaña de Fase 1 queda en 243 KB.
+- **Verificado en flujo real** (tres campañas de trece días con amenaza natural, la misma semilla y
+  convoyes cada 6 h):
+  - Gasto de 5.56 por hora: 412 de día, 808 de noche y 1.420 en horda.
+  - Los puestos gastan su asignación; las líneas de combate siguen el fuego (CE: 15 cajas de
+    mortero frente a una asignación de 8).
+  - Con convoyes, ZI estuvo 26 minutos-escuadra sin munición en seis días, en plena horda.
+  - Sin munición en ZI del día 4 al 10:
+    - 10.976 minutos-escuadra sin munición y 216 cajas desatendidas.
+    - Desgaste de 2.620 a 3.636 puntos; solidez mínima del 25 % al 9 %.
+    - Al volver los convoyes, munición repuesta y fuego recuperado.
+  - Gemela guardada con ZI sin munición, idéntica hasta el final.
+  - Órdenes permanentes sin demanda desatendida. Con puente aéreo, los dos puestos aislados acumulan
+    72 cajas desatendidas frente a 549 sin él.
+  - Coste: 16.4 µs y 19 B por ciclo; refresco de la pestaña en 0.2 ms.
+
 ## 0.0.44: Amenaza y Oleadas
 
 - **Clases de infectados** (`infected.json`, validado):

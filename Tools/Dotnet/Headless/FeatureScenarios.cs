@@ -66,10 +66,11 @@ namespace Retaguardia.Headless
                 (nameof(Garrison), Garrison),
                 (nameof(Personnel), Personnel),
                 (nameof(Threat), Threat),
+                (nameof(Ammunition), Ammunition),
             };
             foreach (var s in scenarios)
             {
-                if (only == null || string.Equals(only, s.Name, StringComparison.OrdinalIgnoreCase)) s.Run(report, seed);
+                if (only == null || Array.Exists(only.Split(','), n => string.Equals(n.Trim(), s.Name, StringComparison.OrdinalIgnoreCase))) s.Run(report, seed);
             }
         }
 

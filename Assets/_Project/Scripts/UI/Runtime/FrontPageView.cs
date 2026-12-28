@@ -99,6 +99,12 @@ namespace Retaguardia.UI
         private readonly List<ApproachBlock> _approaches = new List<ApproachBlock>();
         private readonly List<PositionBlock> _positions = new List<PositionBlock>();
         private readonly List<Label> _contactLines = new List<Label>();
+        private readonly VisualElement _ammoPanel;
+        private readonly Label _aStatus;
+        private readonly Label _aSource;
+        private readonly Label _aTotals;
+        private readonly VisualElement _ammoHost;
+        private readonly List<AmmoBlock> _ammoBlocks = new List<AmmoBlock>();
         private readonly VisualElement _intelPanel;
         private readonly Label _iStage;
         private readonly Label _iMix;
@@ -239,6 +245,22 @@ namespace Retaguardia.UI
             garrison.Add(_formHost);
 
             VisualElement register;
+            VisualElement ammo;
+            _ammoPanel = Ui.Panel("MUNICIÓN DEL SECTOR", out ammo, "front__panel");
+            right.Add(_ammoPanel);
+            _aStatus = Ui.Text(string.Empty, "front__title");
+            hints.Attach(_aStatus, () => "CON MENOS DE LA CUARTA PARTE DE SU DOTACIÓN UNA ESCUADRA RACIONA EL FUEGO (" + PerimeterState.Percent(Squad.Rationed)
+                + "). SIN MUNICIÓN DEL ARMA PRINCIPAL, LAS DOTACIONES DE ARMA SIGUEN CON SUS ARMAS CORTAS Y LOS FUSILEROS SE QUEDAN SIN FUEGO.");
+            ammo.Add(_aStatus);
+            _aSource = Ui.Text(string.Empty, "front__note");
+            hints.Attach(_aSource, () => "CADA ESCUADRA REPONE SU DOTACIÓN A MANO POR CAJAS ENTERAS. LAS CAJAS QUE RETIRAN DEL DEPÓSITO DEL PUESTO SE DESCUENTAN DE SU ASIGNACIÓN DIARIA:"
+                + " EL PUESTO GASTA LO MAYOR ENTRE LA ASIGNACIÓN Y EL FUEGO REAL. LA MUNICIÓN DE LAS ARMAS SIN ASIGNACIÓN LA LLEVA EL CONVOY SEGÚN EL GASTO MEDIDO.");
+            ammo.Add(_aSource);
+            _ammoHost = Ui.Box("front__contacts");
+            ammo.Add(_ammoHost);
+            _aTotals = Ui.Text(string.Empty, "front__note");
+            ammo.Add(_aTotals);
+
             VisualElement registerPanel = Ui.Panel("RELACIÓN DE BAJAS", out register, "front__panel");
             right.Add(registerPanel);
             _registerText = Ui.Text(string.Empty, "front__line");
@@ -388,6 +410,17 @@ namespace Retaguardia.UI
                 }
             }
 
+            AmmunitionPanel am = _model.Ammunition;
+            _ammoPanel.style.display = am.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (am.Visible)
+            {
+                Ui.SetText(_aStatus, am.StatusText);
+                Ui.Toggle(_aStatus, "front__line--critical", am.Alert);
+                Ui.SetText(_aSource, am.SourceText);
+                Ui.SetText(_aTotals, am.TotalsText);
+                for (int i = 0; i < _ammoBlocks.Count && i < am.Rows.Count; i++) _ammoBlocks[i].Bind(am.Rows[i]);
+            }
+
             ThreatPanel t = _model.Threat;
             _intelPanel.style.display = t.Visible ? DisplayStyle.Flex : DisplayStyle.None;
             if (t.Visible)
@@ -497,6 +530,15 @@ namespace Retaguardia.UI
                 _registerHost.Add(line);
             }
 
+            _ammoHost.Clear();
+            _ammoBlocks.Clear();
+            for (int i = 0; i < _model.Ammunition.Rows.Count; i++)
+            {
+                var block = new AmmoBlock();
+                _ammoBlocks.Add(block);
+                _ammoHost.Add(block.Root);
+            }
+
             _intelHost.Clear();
             _intelLines.Clear();
             for (int i = 0; i < _model.Threat.Reports.Count; i++)
@@ -533,6 +575,7 @@ namespace Retaguardia.UI
             private readonly Label _state;
             private readonly Label _garrison;
             private readonly Label _intel;
+            private readonly Label _ammo;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
             {
@@ -551,6 +594,8 @@ namespace Retaguardia.UI
                 Root.Add(_state);
                 Root.Add(_garrison);
                 Root.Add(_intel);
+                _ammo = Ui.Text(string.Empty, "front__card-line");
+                Root.Add(_ammo);
                 Root.RegisterCallback<ClickEvent>(e =>
                 {
                     PerimeterSectorRow row = current();
@@ -577,6 +622,10 @@ namespace Retaguardia.UI
                 Ui.Toggle(_intel, "front__card-line--horde", row.UnderHorde);
                 Ui.Toggle(Root, "front__card--peak", row.UnderPeak && !row.UnderHorde);
                 Ui.Toggle(Root, "front__card--horde", row.UnderHorde);
+                Ui.SetText(_ammo, row.AmmoText);
+                _ammo.style.display = row.AmmoText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.Toggle(_ammo, "front__card-line--alert", row.AmmoAlert);
+                Ui.Toggle(_ammo, "front__card-line--ammo", !row.AmmoAlert);
             }
         }
 
@@ -635,6 +684,8 @@ namespace Retaguardia.UI
             private readonly Label _veterancy;
             private readonly VisualElement _fill;
             private readonly Label _casualties;
+            private readonly Label _ammo;
+            private readonly VisualElement _ammoFill;
             private readonly Button _withdraw;
             private readonly VisualElement _redeployRow;
             private readonly List<Label> _chips = new List<Label>();
@@ -685,6 +736,12 @@ namespace Retaguardia.UI
                 }
 
                 _casualties = Ui.Text(string.Empty, "front__note");
+                _ammo = Ui.Text(string.Empty, "front__state");
+                hints.Attach(_ammo, () => "DOTACIÓN A MANO DEL ARMA PRINCIPAL Y, EN LAS DOTACIONES DE ARMA, DEL ARMA PERSONAL. SE GASTA UNA RÁFAGA POR INFECTADO EN CADA CONTACTO (×1.5 A CORTA DISTANCIA,"
+                    + " MÁS CONTRA ACORAZADOS) Y EN EL FUEGO DE POSICIÓN, MAYOR DE NOCHE Y EN ALERTA. EL CONTRACARRO RESERVA SUS COHETES PARA MASAS Y ACORAZADOS.");
+                VisualElement ammoBar = Ui.Box("front__bar");
+                _ammoFill = Ui.Box("front__fill", "front__fill--ammo");
+                ammoBar.Add(_ammoFill);
                 Root.Add(_weapon);
                 Root.Add(_post);
                 Root.Add(_status);
@@ -692,6 +749,8 @@ namespace Retaguardia.UI
                 Root.Add(bar);
                 Root.Add(_command);
                 Root.Add(_veterancy);
+                Root.Add(_ammo);
+                Root.Add(ammoBar);
                 Root.Add(crew);
                 Root.Add(_casualties);
                 _redeployRow = Ui.Box("front__redeploy");
@@ -738,6 +797,12 @@ namespace Retaguardia.UI
                 }
 
                 Ui.SetText(_casualties, row.CasualtiesText);
+                Ui.SetText(_ammo, row.AmmoText);
+                Ui.SetWidthPercent(_ammoFill, row.AmmoShare);
+                bool posted = row.Status == SquadStatus.Posted;
+                Ui.Toggle(_ammo, "front__card-line--alert", posted && row.Ammo == AmmoStatus.Dry);
+                Ui.Toggle(_ammo, "front__line--warning", posted && row.Ammo == AmmoStatus.Scarce);
+                Ui.Toggle(_ammoFill, "front__fill--weak", row.Ammo != AmmoStatus.Normal);
                 _withdraw.SetEnabled(row.CanWithdraw);
                 _redeployRow.style.display = row.Indirect ? DisplayStyle.None : DisplayStyle.Flex;
                 for (int i = 0; i < _moves.Count; i++)
@@ -749,6 +814,46 @@ namespace Retaguardia.UI
 
                 Ui.Toggle(Root, "front__row--weak", row.Alert);
                 Ui.Toggle(Root, "front__row--work", row.Status != SquadStatus.Posted);
+            }
+        }
+
+        private sealed class AmmoBlock
+        {
+            private readonly Label _title;
+            private readonly VisualElement _fill;
+            private readonly Label _hand;
+            private readonly Label _fire;
+            private readonly Label _depot;
+
+            public AmmoBlock()
+            {
+                Root = Ui.Box("front__row");
+                _title = Ui.Text(string.Empty, "front__name");
+                VisualElement bar = Ui.Box("front__bar");
+                _fill = Ui.Box("front__fill", "front__fill--ammo");
+                bar.Add(_fill);
+                _hand = Ui.Text(string.Empty, "front__state");
+                _fire = Ui.Text(string.Empty, "front__note");
+                _depot = Ui.Text(string.Empty, "front__note");
+                Root.Add(_title);
+                Root.Add(bar);
+                Root.Add(_hand);
+                Root.Add(_fire);
+                Root.Add(_depot);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(AmmoCaliberRow row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetWidthPercent(_fill, row.Share);
+                Ui.Toggle(_fill, "front__fill--weak", row.Alert || row.Warning);
+                Ui.SetText(_hand, row.HandText);
+                Ui.SetText(_fire, row.FireText);
+                Ui.SetText(_depot, row.DepotText);
+                Ui.Toggle(_depot, "front__card-line--alert", row.Alert);
+                Ui.Toggle(Root, "front__row--weak", row.Alert);
             }
         }
 

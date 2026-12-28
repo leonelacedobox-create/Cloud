@@ -56,6 +56,8 @@ namespace Retaguardia.Tests
         /// <summary>Centro de rutas y enlace con los sectores.</summary>
         private void Link()
         {
+            // Frente aislado: sin sostenimiento de los puestos, el Alto Mando repone la munición de las escuadras (0.0.45).
+            TestGames.NoUpkeep(_game);
             Grant(RouteNetworkState.Unlock);
             Grant(PerimeterState.Unlock);
             Until(() => _perimeter.Active, 3, "Enlace con las guarniciones.");
@@ -429,6 +431,7 @@ namespace Retaguardia.Tests
             {
                 Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
                 Assert.AreEqual(0, load.Warnings.Count, string.Join(" | ", load.Warnings));
+                TestGames.NoUpkeep(load.Game);
                 PerimeterState p = load.Game.Context.Services.Get<PerimeterState>();
                 Assert.IsTrue(p.Active);
                 Assert.AreEqual(_perimeter.Minute, p.Minute);

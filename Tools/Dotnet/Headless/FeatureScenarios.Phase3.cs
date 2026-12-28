@@ -190,7 +190,10 @@ namespace Retaguardia.Headless
                     // sin gasóleo propio lo repone el Alto Mando; con él, cisterna del Alto Mando y la cadena lo señala si no llega.
                     if (c.Discrete)
                     {
-                        if (!(made > 0 && (!c.Palletized || pal > 0) && del > 0 && con > 0)) cycle = false;
+                        // Calibres solo de combate (0.0.45): se gastan si las escuadras disparan; sin disparos, sin consumo que exigir.
+                        bool combatOnly = outposts.Outposts.All(o => o.LineOf(c.Item) == null || o.LineOf(c.Item).CombatOnly);
+                        if (combatOnly && con <= 0 && un <= 0) continue;
+                        if (combatOnly ? !(del > 0 && con > 0) : !(made > 0 && (!c.Palletized || pal > 0) && del > 0 && con > 0)) cycle = false;
                         l.CycleItems++;
                     }
                     else if (c.Charged)
@@ -282,7 +285,7 @@ namespace Retaguardia.Headless
             StandingRouteOrder suspended = staffedOrders.Find(ledgers[staffed].SuspendedId);
             string deletedKey = ledgers[staffed].DeletedKey;
 
-            report.Check("CICLO COMPLETO: en las dos campañas cada artículo a cargo de Base Central pasa por todos los eslabones (entradas, muelle si se paletiza, entrega y consumo)",
+            report.Check("CICLO COMPLETO: en las dos campañas cada artículo a cargo de Base Central pasa por todos los eslabones (entradas, muelle si se paletiza, entrega y consumo; los calibres solo de combate, entregados y gastados si se disparan)",
                 cycle && ledgers[staffed].CycleItems >= 6 && ledgers[manual].CycleItems >= 6);
             report.Check("COMBUSTIBLE: a cargo del Alto Mando hasta el gasóleo propio; después, primera cisterna entregada por el Alto Mando y la cadena señala el eslabón que no llega",
                 !ledgers[staffed].FuelFault && !ledgers[manual].FuelFault);

@@ -58,9 +58,9 @@ namespace Retaguardia.Headless
         /// </summary>
         private static void Threat(Report report, ulong seed)
         {
-            GameManager open = Program.CreateGame(seed);
-            GameManager alert = Program.CreateGame(seed);
-            GameManager twin = Program.CreateGame(seed);
+            GameManager open = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager alert = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager twin = Program.NoUpkeep(Program.CreateGame(seed));
             foreach (GameManager g in new[] { open, alert, twin })
             {
                 g.Start();
@@ -90,7 +90,7 @@ namespace Retaguardia.Headless
                         + " POR LLEGAR" : " · SIN HORDA") + " · " + tt.TotalPeaks + " PICOS · " + tt.TotalHordes + " HORDAS · " + tt.Reports.Count + " PARTES";
                     var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
                     saves.Save(twin, SaveReason.Manual);
-                    LoadOutcome load = saves.Load(cfg => Program.CreateGameUnstarted(cfg), twin.Config);
+                    LoadOutcome load = saves.Load(cfg => Program.NoUpkeep(Program.CreateGameUnstarted(cfg)), twin.Config);
                     ThreatState restored = load.Game != null ? load.Game.Context.Services.Get<ThreatState>() : null;
                     bool loaded = load.Status == LoadStatus.Loaded && load.Warnings.Count == 0;
                     bool sameHash = loaded && load.Game.ComputeStateHash() == twin.ComputeStateHash();

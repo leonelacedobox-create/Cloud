@@ -55,6 +55,8 @@ namespace Retaguardia.Tests
 
         private void Link()
         {
+            // Frente aislado: sin sostenimiento de los puestos, el Alto Mando repone la munición de las escuadras (0.0.45).
+            TestGames.NoUpkeep(_game);
             UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
             unlocks.GrantSilently(RouteNetworkState.Unlock);
             unlocks.GrantSilently(PerimeterState.Unlock);
@@ -238,7 +240,7 @@ namespace Retaguardia.Tests
                     Assert.AreEqual(SquadStatus.Posted, q.Status);
                     Assert.IsTrue(q.IsComplete, q.Callsign);
                     Assert.AreEqual(1.0, q.Manning, 1e-12, q.Callsign);
-                    Assert.AreEqual(q.Definition.Firepower * q.VeteranFactor, q.Effective, 1e-12);
+                    Assert.AreEqual(q.Definition.Firepower * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12);
                     Assert.IsNotNull(q.Commander, q.Callsign);
                     StringAssert.EndsWith("/" + s.Callsign, q.Callsign);
                 }
@@ -290,7 +292,7 @@ namespace Retaguardia.Tests
             foreach (Squad q in _garrison.Squads)
             {
                 Assert.AreEqual(ExpectedManning(q), q.Manning, 1e-9, q.Callsign);
-                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor, q.Effective, 1e-12);
+                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12);
                 Assert.AreEqual(q.Definition.Men, q.Present + q.Absent + q.Inbound);
             }
 
@@ -555,6 +557,7 @@ namespace Retaguardia.Tests
             {
                 Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
                 Assert.AreEqual(0, load.Warnings.Count, string.Join(" | ", load.Warnings));
+                TestGames.NoUpkeep(load.Game);
                 load.Game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 6) });
                 GarrisonState g = load.Game.Context.Services.Get<GarrisonState>();
                 Assert.AreEqual(_garrison.Squads.Count, g.Squads.Count);

@@ -4,6 +4,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Stats;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -36,6 +37,24 @@ namespace Retaguardia.Logistics.Outposts
         /// guarnición, 0.0.41). Sin el factor de consumo general (<c>log.upkeep</c>).
         /// </summary>
         public double PerDay => _owner != null ? CatalogPerDay * _owner.Intensity : CatalogPerDay;
+
+        /// <summary>
+        /// Gasto medido de las guarniciones del sector, en unidades por día (0.0.45; 0 sin enlace con el
+        /// frente). Las escuadras retiran del depósito las cajas que disparan.
+        /// </summary>
+        public double CombatPerDay => _owner != null && _owner.Expenditure != null && _owner.Expenditure.ExpenditureActive ? Math.Max(0, _owner.Expenditure.PerDayOf(_owner.Sector, Item)) : 0;
+
+        /// <summary>
+        /// Cajas retiradas por las escuadras a cuenta de la asignación diaria (0.0.45): el sostenimiento
+        /// fijo las descuenta, de modo que el puesto gasta lo mayor entre la asignación y el fuego real.
+        /// </summary>
+        public double Credit { get; internal set; }
+
+        /// <summary>Unidades que pidieron las escuadras y no encontraron en el depósito, pendientes de aviso (0.0.45).</summary>
+        public double ShortDraw { get; internal set; }
+
+        /// <summary>Línea solo de combate: munición de las armas de dotación sin sostenimiento de catálogo (0.0.45).</summary>
+        public bool CombatOnly { get; internal set; }
 
         /// <summary>Se consume por unidades enteras (cajas, lotes); el combustible es continuo.</summary>
         public bool Discrete { get; }
@@ -88,6 +107,15 @@ namespace Retaguardia.Logistics.Outposts
         /// </summary>
         public double Intensity => _modifiers != null ? Math.Max(0, _modifiers.Factor(_intensityStat)) : 1;
 
+        /// <summary>Gasto de munición del frente (0.0.45; null sin módulo de combate).</summary>
+        public ISectorExpenditure Expenditure { get; internal set; }
+
+        /// <summary>
+        /// Consumo por día de la línea: la asignación con el factor general <c>log.upkeep</c> o, si es
+        /// mayor, el gasto medido de las guarniciones del sector (0.0.45).
+        /// </summary>
+        public double RateOf(OutpostUpkeepLine line, double factor) => factor > 0 ? Math.Max(line.PerDay * factor, line.CombatPerDay) : 0;
+
         public SectorDefinition Sector { get; }
 
         /// <summary>Nodo del mapa del puesto (null si el sector no tiene puesto en la red).</summary>
@@ -105,7 +133,7 @@ namespace Retaguardia.Logistics.Outposts
         public double DaysOf(OutpostUpkeepLine line, double factor)
         {
             if (!line.Charged) return double.PositiveInfinity;
-            double rate = line.PerDay * Math.Max(0, factor);
+            double rate = RateOf(line, factor);
             return rate > 1e-12 ? Stock.Get(line.Item) / rate : double.PositiveInfinity;
         }
 
@@ -185,6 +213,18 @@ namespace Retaguardia.Logistics.Outposts
                     outpost.LineList.Add(new OutpostUpkeepLine(outpost, line.Item, line.Amount, def.StorageClass != StorageClass.Fuel));
                 }
 
+                // 0.0.45: munición de las armas de dotación de las guarniciones que no figura en el sostenimiento de catálogo.
+                if (catalog.PerimeterOf(sector) != null)
+                {
+                    for (int i = 0; i < catalog.Squads.Count * 2; i++)
+                    {
+                        SquadDefinition squad = catalog.Squads[i / 2];
+                        CaliberDefinition caliber = i % 2 == 0 ? squad.Caliber : squad.Sidearm;
+                        if (caliber == null || outpost.LineOf(caliber.BoxItem) != null) continue;
+                        outpost.LineList.Add(new OutpostUpkeepLine(outpost, caliber.BoxItem, 0, true) { CombatOnly = true });
+                    }
+                }
+
                 _outposts.Add(outpost);
             }
         }
@@ -193,8 +233,21 @@ namespace Retaguardia.Logistics.Outposts
 
         public IReadOnlyList<Outpost> Outposts => _outposts;
 
-        /// <summary>Contrato del frente: los puestos tienen dotación y sostenimiento.</summary>
-        public bool SupplyActive => Initialized && HasUpkeep;
+        /// <summary>Gasto de munición del frente (0.0.45): lo enlaza el sistema de sostenimiento al iniciarse.</summary>
+        public ISectorExpenditure Expenditure
+        {
+            get => _outposts.Count > 0 ? _outposts[0].Expenditure : null;
+            internal set
+            {
+                for (int i = 0; i < _outposts.Count; i++) _outposts[i].Expenditure = value;
+            }
+        }
+
+        /// <summary>
+        /// Contrato del frente: los puestos tienen dotación y sostenimiento. Con el consumo general anulado
+        /// (<c>log.upkeep</c> a cero) los puestos no sostienen a nadie y las escuadras las abastece el Alto Mando.
+        /// </summary>
+        public bool SupplyActive => Initialized && HasUpkeep && LiveFactor > 0;
 
         /// <summary>Factor de consumo general vigente (<c>log.upkeep</c>).</summary>
         private double LiveFactor => _modifiers != null ? Math.Max(0, _modifiers.Factor(StatKeys.OutpostUpkeep)) : 1;
@@ -210,6 +263,46 @@ namespace Retaguardia.Logistics.Outposts
             Outpost o = Of(sector);
             return o != null ? o.Autonomy(LiveFactor) : double.PositiveInfinity;
         }
+
+        /// <summary>Asignación diaria que el gasto de las escuadras puede descontar por adelantado (0.0.45).</summary>
+        public const double CreditDays = 0.5;
+
+        public int Draw(SectorDefinition sector, ItemId item, int units, int counted = 0)
+        {
+            Outpost o = Of(sector);
+            OutpostUpkeepLine line = o != null && units > 0 ? o.LineOf(item) : null;
+            if (line == null || !line.Charged) return 0;
+            int take = Math.Min(units, (int)Math.Floor(o.Stock.Get(item) + 1e-9));
+            if (take < units)
+            {
+                // Lo que las escuadras no encuentran en el depósito queda como consumo desatendido del puesto,
+                // una sola vez: la falta ya anotada en una petición anterior no se vuelve a contar.
+                int fresh = Math.Max(0, units - take - Math.Max(0, counted));
+                line.Unmet += fresh;
+                line.ShortDraw += units - take;
+                if (fresh > 0) Counters?.Add(LogisticsCounters.OutpostUnmet, fresh);
+                Revision++;
+            }
+
+            if (take <= 0) return 0;
+            o.Stock.Remove(item, take);
+            line.Consumed += take;
+            line.Credit = Math.Min(line.PerDay * LiveFactor * CreditDays, line.Credit + take);
+            TotalBoxes += take;
+            CombatBoxes += take;
+            Counters?.Add(LogisticsCounters.OutpostBoxes, take);
+            Revision++;
+            return take;
+        }
+
+        /// <summary>Cajas retiradas por las escuadras del frente (0.0.45).</summary>
+        public double CombatBoxes { get; internal set; }
+
+        /// <summary>Contadores de campaña (los enlaza el sistema de sostenimiento; no se guarda).</summary>
+        internal CampaignCounters Counters { get; set; }
+
+        /// <summary>El Alto Mando ya entregó la dotación inicial de la munición solo de combate (0.0.45).</summary>
+        public bool CombatSeeded { get; internal set; }
 
         public string CriticalOf(SectorDefinition sector)
         {
@@ -320,6 +413,8 @@ namespace Retaguardia.Logistics.Outposts
             root.Set("liters", TotalLiters);
             root.Set("parts", TotalParts);
             root.Set("dryDays", DryDays);
+            root.Set("combatBoxes", CombatBoxes);
+            root.Set("combatSeeded", CombatSeeded);
             var list = new JsonArray();
             for (int i = 0; i < _outposts.Count; i++)
             {
@@ -327,10 +422,14 @@ namespace Retaguardia.Logistics.Outposts
                 for (int k = 0; k < o.Lines.Count; k++)
                 {
                     OutpostUpkeepLine line = o.Lines[k];
+                    // Línea sin movimiento: la carga la deja en su estado inicial (0.0.45, archivo compacto).
+                    if (line.Pending == 0 && line.Credit == 0 && line.ShortDraw == 0 && line.Consumed == 0 && line.Unmet == 0 && !line.Low && !line.Dry) continue;
                     var e = new JsonObject();
                     e.Set("sector", o.Sector.Id);
                     e.Set("item", Catalog.Items.KeyOf(line.Item));
                     e.Set("pending", line.Pending);
+                    if (line.Credit != 0) e.Set("credit", line.Credit);
+                    if (line.ShortDraw != 0) e.Set("short", line.ShortDraw);
                     e.Set("consumed", line.Consumed);
                     e.Set("unmet", line.Unmet);
                     e.Set("low", line.Low);
@@ -352,11 +451,13 @@ namespace Retaguardia.Logistics.Outposts
             TotalLiters = Math.Max(0, Finite(state.GetDouble("liters", 0)));
             TotalParts = Math.Max(0, Finite(state.GetDouble("parts", 0)));
             DryDays = Math.Max(0, Finite(state.GetDouble("dryDays", 0)));
+            CombatBoxes = Math.Max(0, Finite(state.GetDouble("combatBoxes", 0)));
+            CombatSeeded = state.GetBool("combatSeeded", false);
             for (int i = 0; i < _outposts.Count; i++)
             {
                 foreach (OutpostUpkeepLine line in _outposts[i].Lines)
                 {
-                    line.Pending = line.Consumed = line.Unmet = 0;
+                    line.Pending = line.Consumed = line.Unmet = line.Credit = line.ShortDraw = 0;
                     line.Low = line.Dry = false;
                 }
             }
@@ -372,6 +473,8 @@ namespace Retaguardia.Logistics.Outposts
                 OutpostUpkeepLine line = outpost != null ? outpost.LineOf(item) : null;
                 if (line == null) continue;
                 line.Pending = Math.Max(0, Math.Min(1, Finite(e.GetDouble("pending", 0))));
+                line.Credit = Math.Max(0, Finite(e.GetDouble("credit", 0)));
+                line.ShortDraw = Math.Max(0, Finite(e.GetDouble("short", 0)));
                 line.Consumed = Math.Max(0, Finite(e.GetDouble("consumed", 0)));
                 line.Unmet = Math.Max(0, Finite(e.GetDouble("unmet", 0)));
                 line.Low = e.GetBool("low", false);
@@ -383,7 +486,7 @@ namespace Retaguardia.Logistics.Outposts
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(_outposts.Count);
+            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(_outposts.Count);
             for (int i = 0; i < _outposts.Count; i++)
             {
                 Outpost o = _outposts[i];
@@ -391,7 +494,7 @@ namespace Retaguardia.Logistics.Outposts
                 for (int k = 0; k < o.Lines.Count; k++)
                 {
                     OutpostUpkeepLine line = o.Lines[k];
-                    hasher.Add(line.Item.Index).Add(line.Pending).Add(line.Consumed).Add(line.Unmet).Add(line.Low).Add(line.Dry);
+                    hasher.Add(line.Item.Index).Add(line.Pending).Add(line.Credit).Add(line.ShortDraw).Add(line.Consumed).Add(line.Unmet).Add(line.Low).Add(line.Dry);
                 }
             }
         }

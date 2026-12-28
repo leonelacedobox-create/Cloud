@@ -478,6 +478,12 @@ namespace Retaguardia.Data.Catalog
             CaliberDefinition caliber = calibers.Find(c => c.Id == caliberId);
             if (caliber == null && r.Omitted(caliberId)) return null;
             if (caliber == null) throw new JsonException(o.Path + ".caliber: calibre desconocido '" + caliberId + "'.");
+            JsonObject ammo = o.Has("ammo") ? o.GetObject("ammo") : new JsonObject();
+            string sideId = ammo.GetString("sidearm", string.Empty);
+            CaliberDefinition sidearm = sideId.Length > 0 ? calibers.Find(c => c.Id == sideId) : null;
+            // Arma personal de un calibre descartado por otro error: la escuadra se carga sin ella.
+            bool sideLost = sideId.Length > 0 && sidearm == null && r.Omitted(sideId);
+            if (sideId.Length > 0 && sidearm == null && !sideLost) throw new JsonException(ammo.Path + ".sidearm: calibre desconocido '" + sideId + "'.");
             JsonArray crewArray = o.GetArray("crew", true);
             var crew = new List<CrewSlotDefinition>(crewArray.Count);
             var slots = new List<CrewSlotDefinition>();
@@ -517,6 +523,14 @@ namespace Retaguardia.Data.Catalog
                 MassFire = CatalogReader.Number(o, "massFire", 0, 0.95),
                 ArmorFire = CatalogReader.Number(o, "armorFire", 0, 0.95, 0),
                 Indirect = o.GetBool("indirect", false),
+                AmmoLoad = CatalogReader.Integer(ammo, "load", 1, 100000, 1),
+                Burst = CatalogReader.Integer(ammo, "burst", 1, 1000, 1),
+                WatchRounds = CatalogReader.Number(ammo, "watch", 0, 10000, 0),
+                DryFire = sideLost ? 0 : CatalogReader.Number(ammo, "dryFire", 0, 1, 0),
+                HeavyOnly = ammo.GetBool("heavyOnly", false),
+                Sidearm = sidearm,
+                SideLoad = sidearm != null ? CatalogReader.Integer(ammo, "sideLoad", 1, 100000) : 0,
+                SideBurst = sidearm != null ? CatalogReader.Integer(ammo, "sideBurst", 1, 1000) : 0,
                 CrewPenalty = CatalogReader.Number(o, "crewPenalty", 0.1, 1, 1),
                 FormCost = r.Bundle(o, "formCost", true),
                 FormHours = CatalogReader.Number(o, "formHours", 0.5, 500),

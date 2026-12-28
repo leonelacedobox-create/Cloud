@@ -5719,3 +5719,16 @@
 .front__line--warning {
     color: var(--c-amber);
 }
+
+/* 0.0.45: munición por arma y ráfaga */
+.front__fill--ammo {
+    background-color: #B8A659;
+}
+
+.front__fill--ammo.front__fill--weak {
+    background-color: var(--c-red);
+}
+
+.front__card-line--ammo {
+    color: var(--c-amber);
+}

@@ -230,6 +230,15 @@ Reglas:
   contactos ordinarios. El factor de contactos por sector (fase y pico) y la clase del contacto
   salen de `ThreatState`; el resultado de cada contacto vuelve a él (`Resolved`). El plan de
   alerta cambia la postura con `PerimeterState.ApplyPosture`, igual que la orden del mando.
+- Munición (0.0.45): `AmmunitionState` (servicio, guardado `cmb.ammo`) lleva la munición a mano de
+  cada escuadra (en `GarrisonState`), el gasto por calibre y sector en una ventana de 24 h y los
+  totales; `PerimeterSystem` le pide el gasto de cada contacto (`Engage`) antes de resolver las
+  bajas y reevalúa el perímetro si cambia el fuego. `AmmunitionSystem` (Frontline, orden 15)
+  carga el fuego de posición y repone cada 20 min. Combat no referencia Logistics: el gasto sale
+  hacia los puestos por `Economy.ISectorExpenditure` (que registra Combat) y las cajas entran por
+  `Economy.ISectorSupply.Draw` (que implementa `OutpostState`). `Squad.Evaluate` aplica el factor
+  de munición: fuego ordinario (con el contracarro, el de su arma personal) y fuego contra masas y
+  acorazados por separado.
 - Líneas automáticas (`lines.json`, 0.0.11): tipo de línea por puesto de receta (prensa,
   empaquetado; más adelante fundición, refinería, explosivos, taller) con coste de obra y de
   máquina creciente, máximos y tiempo de cambio de utillaje. Una línea ejecuta su receta en
@@ -374,7 +383,9 @@ Reglas:
   0.0.43 con la composición de la reserva, el mando y la veteranía de cada escuadra, el hombre de
   cada plaza con su ficha y la relación de bajas; desde 0.0.44 con `ThreatPanel`: fase,
   composición, picos, hordas, preaviso, plan de alerta, registro de la Sección y archivo de
-  hordas, y la marca de inteligencia de cada sector),
+  hordas, y la marca de inteligencia de cada sector; desde 0.0.45 con `AmmunitionPanel`: munición
+  a mano, gasto de 24 h, depósito y días al gasto por calibre del sector seleccionado, y el estado
+  de munición de cada escuadra y de cada sector),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

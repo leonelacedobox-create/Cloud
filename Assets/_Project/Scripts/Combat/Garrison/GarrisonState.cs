@@ -955,9 +955,17 @@ namespace Retaguardia.Combat.Garrison
             var squads = new JsonArray();
             foreach (Squad q in _squads)
             {
-                squads.Add(new JsonObject().Set("id", q.Id).Set("def", q.Definition.Id).Set("sector", q.Sector.Sector.Id).Set("number", q.Number)
+                JsonObject so = new JsonObject().Set("id", q.Id).Set("def", q.Definition.Id).Set("sector", q.Sector.Sector.Id).Set("number", q.Number)
                     .Set("post", q.Post != null ? q.Post.Definition.Id : string.Empty).Set("status", (int)q.Status).Set("remaining", q.Remaining)
-                    .Set("killed", q.Killed).Set("wounded", q.Wounded).Set("silenced", q.Silenced).Set("emptied", q.Emptied));
+                    .Set("killed", q.Killed).Set("wounded", q.Wounded).Set("silenced", q.Silenced).Set("emptied", q.Emptied);
+                // Munición (0.0.45): solo lo que se aparta de la dotación completa; la carga repone el resto por defecto.
+                if (q.Rounds != q.Definition.AmmoLoad) so.Set("rounds", q.Rounds);
+                if (q.SideRounds != q.Definition.SideLoad) so.Set("side", q.SideRounds);
+                if (q.WatchDebt != 0) so.Set("debt", q.WatchDebt);
+                if (q.AmmoReported != AmmoStatus.Normal) so.Set("ammo", (int)q.AmmoReported);
+                if (q.Owed != 0) so.Set("owed", q.Owed);
+                if (q.SideOwed != 0) so.Set("sideOwed", q.SideOwed);
+                squads.Add(so);
             }
 
             root.Set("squads", squads);
@@ -1027,6 +1035,12 @@ namespace Retaguardia.Combat.Garrison
                     Wounded = Math.Max(0, o.GetInt("wounded", 0)),
                     Silenced = o.GetBool("silenced", false),
                     Emptied = o.GetBool("emptied", false),
+                    Rounds = Math.Max(0, o.GetInt("rounds", def.AmmoLoad)),
+                    SideRounds = Math.Max(0, o.GetInt("side", def.SideLoad)),
+                    WatchDebt = Math.Max(0, Math.Min(1, o.GetDouble("debt", 0))),
+                    AmmoReported = (AmmoStatus)Math.Max(0, Math.Min((int)AmmoStatus.Dry, o.GetInt("ammo", 0))),
+                    Owed = Math.Max(0, o.GetInt("owed", 0)),
+                    SideOwed = Math.Max(0, o.GetInt("sideOwed", 0)),
                 };
                 NextSquadId = Math.Max(NextSquadId, id + 1);
                 _squads.Add(q);
@@ -1116,7 +1130,7 @@ namespace Retaguardia.Combat.Garrison
             {
                 Squad q = _squads[i];
                 hasher.Add(q.Id).Add(q.Definition.Id).Add(q.Sector.Sector.Id).Add(q.Number).Add(q.Post != null ? q.Post.Definition.Id : string.Empty).Add((int)q.Status)
-                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied);
+                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed);
             }
 
             hasher.Add(_soldiers.Count);

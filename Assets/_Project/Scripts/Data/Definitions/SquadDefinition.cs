@@ -88,6 +88,30 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Fuego indirecto: apoya todos los accesos del sector desde su asentamiento.</summary>
         public bool Indirect { get; internal set; }
 
+        /// <summary>Dotación a mano del arma principal, en disparos (0.0.45).</summary>
+        public int AmmoLoad { get; internal set; }
+
+        /// <summary>Disparos de una ráfaga (o salva) del arma principal de la escuadra.</summary>
+        public int Burst { get; internal set; }
+
+        /// <summary>Disparos por hora de fuego de posición en vigilancia normal (hostigamiento, barrido, comprobación).</summary>
+        public double WatchRounds { get; internal set; }
+
+        /// <summary>Fracción del fuego que conserva sin munición del arma principal, con el arma personal (0: se silencia).</summary>
+        public double DryFire { get; internal set; }
+
+        /// <summary>Solo dispara contra masas y acorazados (contracarro).</summary>
+        public bool HeavyOnly { get; internal set; }
+
+        /// <summary>Calibre del arma personal de la dotación (null si no lleva).</summary>
+        public CaliberDefinition Sidearm { get; internal set; }
+
+        /// <summary>Dotación a mano del arma personal, en disparos.</summary>
+        public int SideLoad { get; internal set; }
+
+        /// <summary>Disparos de una ráfaga del arma personal.</summary>
+        public int SideBurst { get; internal set; }
+
         /// <summary>Eficacia del arma servida por un solo hombre (falta el tirador o el cargador).</summary>
         public double CrewPenalty { get; internal set; }
 

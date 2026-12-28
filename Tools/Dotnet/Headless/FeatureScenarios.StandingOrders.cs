@@ -196,7 +196,9 @@ namespace Retaguardia.Headless
                 for (int i = 0; i < catalog.Items.Count; i++)
                 {
                     var item = new ItemId(i);
-                    if (catalog.Items[item].Category != ItemCategory.Supply || o.LineOf(item) != null) continue;
+                    // Calibre que el puesto no consume: sin línea o con línea de combate sin escuadras que lo disparen (0.0.45).
+                    OutpostUpkeepLine line = o.LineOf(item);
+                    if (catalog.Items[item].Category != ItemCategory.Supply || (line != null && o.RateOf(line, factor) > 1e-9)) continue;
                     s.Foreign += o.Stock.Get(item);
                 }
             }

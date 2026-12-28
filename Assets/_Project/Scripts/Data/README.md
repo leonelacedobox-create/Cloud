@@ -112,6 +112,13 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   `squads.json` lleva `armorFire`. `GameCatalog` añade `Infected`, `ThreatStages`, `StageForDay` e
   `InfectedOf`. Nueva estadística `combat.warning` (HORAS DE PREAVISO DE PICOS Y HORDAS) y mejora
   `upg.front.listening` (PUESTOS DE ESCUCHA AVANZADOS, dos niveles).
+- Desde 0.0.45 cada escuadra de `squads.json` lleva el bloque `ammo`: dotación a mano (`load`),
+  ráfaga (`burst`), fuego de posición por hora (`watch`), arma personal (`sidearm`, calibre, con
+  `sideLoad` y `sideBurst`), fuego sin munición del arma principal (`dryFire`) y `heavyOnly` (solo
+  contra masas y acorazados). `SquadDefinition` añade `AmmoLoad`, `Burst`, `WatchRounds`,
+  `DryFire`, `HeavyOnly`, `Sidearm`, `SideLoad` y `SideBurst`. `SquadValidator` exige una dotación
+  que alcance para una ráfaga (también la del arma personal), un arma personal de calibre distinto
+  del principal, `dryFire` solo con arma personal y `heavyOnly` solo en el equipo contracarro.
 - Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
   tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
   (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`

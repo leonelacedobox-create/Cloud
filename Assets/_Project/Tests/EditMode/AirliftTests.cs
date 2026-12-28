@@ -346,6 +346,8 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_air.RigsIssued);
             Assert.AreEqual(AirliftState.MaxRigs, _air.Rigs);
             StringAssert.Contains("EL ALTO MANDO ENTREGA 24 EQUIPOS DE LANZAMIENTO", Latest("EQUIPOS DE LANZAMIENTO").Message);
+            // Enlace con las guarniciones antes del vuelo: la entrega de las líneas de combate no se confunde con el lanzamiento.
+            Until(() => _outposts.CombatSeeded, 120, "Entrega de enlace de las líneas de combate.");
             FillPostExcept(Zi, "box.556", "box.127", "res.parts");
             SetBase(Rule("box.556").Pallet, 20);
             SetBase(Rule("box.127").Pallet, 20);
@@ -360,7 +362,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual(AirliftState.DropMinutes, s.HandlingMinutes, 1e-9);
             StringAssert.Contains("LANZAMIENTO EN PARACAÍDAS (" + s.Positions + " EQUIPOS)", Latest(s.Label + " EN PREPARACIÓN").Message);
             var cargo = s.Cargo.ToList();
-            double boxes0 = Post(Zi).Get(Item("box.556")) + Post(Zi).Get(Item("box.127"));
+            // Cajas del puesto (las líneas de catálogo y las de combate, que el lanzamiento también completa) más lo consumido.
+            Outpost zi = _outposts.Of(_catalog.Sectors.Require(Zi));
+            Func<double> boxes = () => zi.Lines.Where(l => _catalog.Items[l.Item].Id.StartsWith("box.", StringComparison.Ordinal)).Sum(l => Post(Zi).Get(l.Item) + l.Consumed);
+            double boxes0 = boxes();
             Until(() => s.Phase == AirPhase.Return, 60, "Pasada de lanzamiento.");
             Assert.AreEqual(s.Positions, s.Recovered + s.Scattered);
             Assert.AreEqual(s.Positions, _air.TotalDropped);
@@ -371,8 +376,8 @@ namespace Retaguardia.Tests
                 Assert.LessOrEqual(lost, line.Amount + 1e-9);
             }
 
-            double recoveredBoxes = Post(Zi).Get(Item("box.556")) + Post(Zi).Get(Item("box.127")) - boxes0;
-            Assert.AreEqual(s.DeliveredBoxes, recoveredBoxes, 2.0, "Cajas recuperadas en el depósito del puesto (menos el consumo).");
+            double recoveredBoxes = boxes() - boxes0;
+            Assert.AreEqual(s.DeliveredBoxes, recoveredBoxes, 1.0, "Cajas recuperadas en el depósito del puesto (más lo consumido entretanto).");
             StringAssert.Contains(s.Label + " LANZA SOBRE ZONA INDUSTRIAL (ZI): LA GUARNICIÓN RECUPERA " + s.Recovered + " DE " + s.Positions, Latest(" LANZA SOBRE ").Message);
             Assert.AreEqual(0, s.BackKg, 1e-9, "No vuelve carga ni palés vacíos.");
             int rigs = _air.Rigs;

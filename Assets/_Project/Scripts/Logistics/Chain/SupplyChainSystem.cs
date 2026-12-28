@@ -239,7 +239,7 @@ namespace Retaguardia.Logistics.Chain
                     atOutposts += o.Stock.Get(c.Item);
                     if (!line.Charged) continue;
                     charged = true;
-                    demand += line.PerDay * factor;
+                    demand += o.RateOf(line, factor);
                 }
 
                 c.Charged = charged;

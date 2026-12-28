@@ -1,4 +1,5 @@
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 
 namespace Retaguardia.Economy
 {
@@ -20,5 +21,13 @@ namespace Retaguardia.Economy
 
         /// <summary>Nombre del artículo que antes se agota (vacío sin consumo).</summary>
         string CriticalOf(SectorDefinition sector);
+
+        /// <summary>
+        /// Retira unidades enteras del depósito del puesto del sector para las escuadras (0.0.45) y las
+        /// asienta como consumo del puesto. Devuelve las retiradas (menos si no hay existencias). Lo que
+        /// falta se anota como demanda no atendida, salvo las <paramref name="counted"/> unidades de una
+        /// petición anterior sin servir que ya se anotaron.
+        /// </summary>
+        int Draw(SectorDefinition sector, ItemId item, int units, int counted = 0);
     }
 }

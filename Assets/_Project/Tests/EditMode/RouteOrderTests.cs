@@ -209,7 +209,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(32, PnStock.Get(Item("box.9mm")), 1.0001);
             Assert.AreEqual(90, PnStock.Get(Item(ItemKeys.Fuel)), 1e-9);
             Assert.AreEqual(4, PnStock.Get(Item(ItemKeys.SpareParts)), 1.0001);
-            Assert.AreEqual(2, PnOutpost.Autonomy(1), 0.05);
+            Assert.AreEqual(2, PnOutpost.DaysOf(PnOutpost.LineOf(Item("box.762")), 1), 0.05);
+            Assert.LessOrEqual(PnOutpost.Autonomy(1), 2.05, "La munición que gasta la guarnición sin sostenimiento asignado también cuenta (0.0.45).");
             Assert.Greater(_outposts.TotalBoxes, 6 * 50);
             Assert.AreEqual(_outposts.TotalBoxes, _game.Context.Counters.Get(LogisticsCounters.OutpostBoxes), 1e-6);
             Assert.AreEqual(_outposts.TotalLiters, _game.Context.Counters.Get(LogisticsCounters.OutpostFuel), 1e-6);
@@ -398,7 +399,7 @@ namespace Retaguardia.Tests
             Assert.That(o.Hold, Is.EqualTo(RouteOrderHold.InFlight).Or.EqualTo(RouteOrderHold.NotDue));
             Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
             Assert.Greater(PnStock.Get(r9.Box), 48);
-            Assert.AreEqual(0, o.Convoys.Count, "El convoy de regreso deja de contar para la orden.");
+            CollectionAssert.DoesNotContain(o.Convoys, c.Number, "El convoy de regreso deja de contar para la orden.");
         }
 
         [Test]
@@ -434,6 +435,8 @@ namespace Retaguardia.Tests
             SetPn("box.762", PnStock.Capacity(Item("box.762")));
             SetPn("box.9mm", PnStock.Capacity(Item("box.9mm")));
             SetPn(ItemKeys.SpareParts, PnStock.Capacity(Item(ItemKeys.SpareParts)));
+            // Calibres de las armas de dotación sin asignación (0.0.45): también a tope.
+            foreach (OutpostUpkeepLine line in PnOutpost.Lines.Where(l => l.CombatOnly)) SetStock(PnStock, line.Item, PnStock.Capacity(line.Item));
             long due = o.NextDue;
             Until(() => _orders.Minute >= due + 1, 120, "Vence el servicio siguiente.");
             Assert.AreEqual(3, o.Dispatched, "Puesto lleno: no sale convoy.");

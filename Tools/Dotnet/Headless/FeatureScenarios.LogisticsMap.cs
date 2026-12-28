@@ -370,6 +370,16 @@ namespace Retaguardia.Headless
             if (minute == MapCutMinute)
             {
                 foreach (string route in AirCutRoutes) g.Enqueue(new SetRouteClosedCommand(route, true));
+                // El corte llega tras un combate que vacía los depósitos de PN y ZI hasta un día de consumo:
+                // con las órdenes de ruta al gasto de combate (0.0.45) estaban cubiertos y el puente no volaría.
+                Retaguardia.Logistics.Outposts.OutpostState outposts = g.Context.Services.Get<Retaguardia.Logistics.Outposts.OutpostState>();
+                double factor = Retaguardia.Logistics.Outposts.OutpostSystem.Factor(g.Context);
+                foreach (string id in AirIsolated)
+                {
+                    Retaguardia.Logistics.Outposts.Outpost o = outposts.Of(catalog.Sectors.Require(id));
+                    foreach (Retaguardia.Logistics.Outposts.OutpostUpkeepLine line in o.Lines)
+                        o.Stock.SetAmount(line.Item, Math.Min(o.Stock.Get(line.Item), Math.Floor(o.RateOf(line, factor))));
+                }
             }
 
             if (minute > MapCutMinute && (minute - MapCutMinute) % 240 == 20) g.Enqueue(new LaunchAirliftCommand("sec.north_bridge", AirMode.Land));

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core;
@@ -67,6 +68,14 @@ namespace Retaguardia.Presentation
 
         /// <summary>"BAJAS: 1 MUERTO, 2 HERIDOS" / "SIN BAJAS".</summary>
         public string CasualtiesText { get; internal set; } = string.Empty;
+
+        /// <summary>"MUNICIÓN: 7.62 840/1.200 · NORMAL · ARMA PERSONAL 9MM 90/90" (0.0.45).</summary>
+        public string AmmoText { get; internal set; } = string.Empty;
+
+        public AmmoStatus Ammo { get; internal set; }
+
+        /// <summary>Munición del arma principal a mano respecto de la dotación (0–1).</summary>
+        public double AmmoShare { get; internal set; }
 
         public double Manning { get; internal set; }
 
@@ -246,7 +255,9 @@ namespace Retaguardia.Presentation
                 row.Title = d.Name + " (" + d.Short + ")";
                 row.SpecText = d.Men + (d.Men == 1 ? " HOMBRE: " : " HOMBRES: ") + Crew(d) + " · " + d.Weapon;
                 row.FireText = "EFICACIA " + PerimeterState.Percent(d.Firepower) + " · CONTRA MASAS " + PerimeterState.Percent(d.MassFire)
-                    + (d.WeaponTeam ? " · SIN TIRADOR O CARGADOR " + PerimeterState.Percent(d.CrewPenalty) : string.Empty) + (d.Indirect ? " · FUEGO INDIRECTO SOBRE TODOS LOS ACCESOS" : string.Empty);
+                    + (d.WeaponTeam ? " · SIN TIRADOR O CARGADOR " + PerimeterState.Percent(d.CrewPenalty) : string.Empty) + (d.Indirect ? " · FUEGO INDIRECTO SOBRE TODOS LOS ACCESOS" : string.Empty)
+                    + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? "DISPARO A DISPARO" : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
+                    + (d.Sidearm != null ? " · SIN ELLA, ARMAS CORTAS " + PerimeterState.Percent(d.DryFire) : string.Empty);
                 row.CostText = "MATERIAL: " + d.FormCost.Describe(economy.Catalog) + " · INSTRUCCIÓN " + GarrisonState.Minutes(d.FormHours * 60) + " · MARCHA "
                     + GarrisonState.Minutes(GarrisonState.TransitMinutes(s));
                 row.PostText = d.Indirect ? "PUESTO PREVISTO: ASENTAMIENTO DE MORTEROS DEL SECTOR" : "PUESTO PREVISTO: " + (post != null ? post.Name : "—");
@@ -325,7 +336,10 @@ namespace Retaguardia.Presentation
             row.CasualtiesText = q.Killed == 0 && q.Wounded == 0
                 ? "SIN BAJAS"
                 : "BAJAS: " + q.Killed + (q.Killed == 1 ? " MUERTO, " : " MUERTOS, ") + q.Wounded + (q.Wounded == 1 ? " HERIDO" : " HERIDOS");
-            row.Alert = q.Absent > 0 || q.Silenced || q.Emptied;
+            row.Ammo = q.Ammo;
+            row.AmmoShare = d.AmmoLoad > 0 ? Math.Min(1, q.Rounds / (double)d.AmmoLoad) : 0;
+            row.AmmoText = AmmoText(q);
+            row.Alert = q.Absent > 0 || q.Silenced || q.Emptied || (q.Status == SquadStatus.Posted && q.Ammo == AmmoStatus.Dry);
             row.CanRedeploy = running && !d.Indirect && q.Status != SquadStatus.Withdrawing;
             row.CanWithdraw = running && q.Status != SquadStatus.Withdrawing;
         }
@@ -337,6 +351,22 @@ namespace Retaguardia.Presentation
         }
 
         private static string Count(int n, string one, string many) => n + (n == 1 ? one : many);
+
+        /// <summary>"MUNICIÓN: 7.62 840/1.200 · NORMAL · ARMA PERSONAL 9MM 90/90 · 1,4 DÍAS DE FUEGO DE POSICIÓN".</summary>
+        public static string AmmoText(Squad q)
+        {
+            SquadDefinition d = q.Definition;
+            var sb = new StringBuilder("MUNICIÓN: ").Append(AmmunitionState.LoadText(q)).Append(" · ");
+            switch (q.Ammo)
+            {
+                case AmmoStatus.Scarce: sb.Append("ESCASA, FUEGO RACIONADO ").Append(PerimeterState.Percent(Squad.Rationed)); break;
+                case AmmoStatus.Dry: sb.Append(AmmunitionState.DryText(q)); break;
+                default: sb.Append("NORMAL"); break;
+            }
+
+            if (d.Sidearm != null) sb.Append(" · ARMA PERSONAL ").Append(d.Sidearm.ShortName).Append(' ').Append(AmmunitionState.Num(q.SideRounds)).Append('/').Append(AmmunitionState.Num(d.SideLoad));
+            return sb.ToString();
+        }
 
         /// <summary>Ficha de una plaza: "TIRADOR · CBO. PÉREZ LÓPEZ, M. (MIGUEL PÉREZ LÓPEZ, N.º 0042) · VETERANO, EXPERIENCIA 18.5, 6 COMBATES · PLAZA DE CABO · APTO".</summary>
         public static string SlotHint(CrewSlotDefinition slot, Soldier m, CrewSlotState st)

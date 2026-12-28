@@ -109,7 +109,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ChainStartsWithTheConvoyCenterAndFollowsEveryUpkeepItem()
         {
-            Assert.AreEqual(7, _chain.Items.Count, "Combustible, repuestos y cinco calibres de caja.");
+            Assert.AreEqual(8, _chain.Items.Count, "Combustible, repuestos y las seis cajas: cinco del sostenimiento y la de cohetes de las armas de dotación (0.0.45).");
             Minutes(30);
             Assert.IsFalse(_chain.Started, "Sin centro de convoyes no hay cadena.");
             Form();
@@ -137,7 +137,7 @@ namespace Retaguardia.Tests
             {
                 double delivered = c.Reading(ChainProbe.Delivered);
                 double consumed = c.Reading(ChainProbe.Consumed);
-                Assert.Greater(delivered, 0, c.Label + ": dotación inicial.");
+                if (c.Demand > 0) Assert.Greater(delivered, 0, c.Label + ": dotación inicial.");
                 Assert.AreEqual(delivered - consumed, c.AtOutposts, 1e-6, c.Label + ": entregado = consumido + lo que queda.");
             }
 
@@ -335,7 +335,7 @@ namespace Retaguardia.Tests
             Minutes(SupplyChainState.AnalysisMinutes);
             model.Refresh(_game);
             Assert.IsTrue(model.Visible);
-            Assert.AreEqual(7, model.Items.Count);
+            Assert.AreEqual(8, model.Items.Count);
             StringAssert.StartsWith("ESTADO LOGÍSTICO VERDE", model.StatusText);
             ChainItemRow fuel = model.Items.First(r => r.Label == _eco.Catalog[Item(ItemKeys.Fuel)].Name);
             Assert.AreEqual("A CARGO DEL ALTO MANDO", fuel.DemandText);

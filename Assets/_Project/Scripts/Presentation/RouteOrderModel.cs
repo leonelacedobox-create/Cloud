@@ -227,7 +227,7 @@ namespace Retaguardia.Presentation
             BindShape(outposts, orders);
             double factor = OutpostSystem.Factor(context);
             bool alert = BindOutposts(outposts, orders, factor);
-            alert |= BindOrders(orders, convoys, depots, dock, fleet);
+            alert |= BindOrders(orders, convoys, depots, dock, fleet, outposts);
             Alert = alert;
             double completed = context.Counters.Get(LogisticsCounters.ConvoysCompleted);
             LockedText = OrdersUnlocked ? string.Empty
@@ -337,7 +337,7 @@ namespace Retaguardia.Presentation
             return sb.Length > 0 ? sb.ToString() : "SIN ORDEN PERMANENTE";
         }
 
-        private bool BindOrders(RouteOrderState state, ConvoyState convoys, DepotState depots, DockState dock, FleetState fleet)
+        private bool BindOrders(RouteOrderState state, ConvoyState convoys, DepotState depots, DockState dock, FleetState fleet, OutpostState outposts)
         {
             bool alert = false;
             int waiting = 0;
@@ -359,7 +359,7 @@ namespace Retaguardia.Presentation
                         + (o.Origin.Kind == RouteNodeKind.Depot ? " MÁS LA DE LA GUARNICIÓN" : string.Empty)
                     : o.Target.Kind == RouteNodeKind.Outpost ? "PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA " + RouteOrderState.PartsDays + " DÍAS" : "PALÉS DE LA ORDEN RÁPIDA";
                 ItemId critical;
-                r.Fill = RouteOrderSystem.Gauge.Measure(convoys, depots, dock, fleet, o.Target, o.Kind, out critical);
+                r.Fill = RouteOrderSystem.Gauge.Measure(convoys, depots, dock, fleet, o.Target, o.Kind, out critical, outposts);
                 r.Threshold = o.Threshold;
                 string reading = "EXISTENCIA CON LO QUE VA EN CAMINO: " + FleetSystem.Percent(r.Fill)
                     + (o.Kind == ConvoyKind.Pallets && o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid ? " (" + state.Catalog.Items[critical].Name + ")" : string.Empty);

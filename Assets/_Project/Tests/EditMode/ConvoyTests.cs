@@ -371,6 +371,8 @@ namespace Retaguardia.Tests
             SetStock("plt.762", 6);
             Assert.AreEqual(ConvoyOrderResult.Done, Run(new DispatchConvoyCommand("sec.central_hospital", new[] { Unit("TTE-01").Serial, Unit("LIG-01").Serial }, Cargo(("plt.762", 6)))).Result);
             Until(() => _convoys.Find(1).Leg != null && _convoys.Find(1).LegKm > 2, 60, "En marcha.");
+            // HC guarnece una ametralladora de 7.62 sin sostenimiento asignado: el Alto Mando ya entregó su munición (0.0.45).
+            double before = Depot("sec.central_hospital").LifetimeIn(Item("box.762"));
             var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
             Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
             LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
@@ -386,7 +388,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyPhase.Outbound, c.Phase);
             Assert.AreSame(c, _convoys.Of(Unit("LIG-01").Serial));
             Until(() => _convoys.Convoys.Count == 0, 400, "Completa el ciclo tras cargar la partida.");
-            Assert.AreEqual(6 * 24, Depot("sec.central_hospital").Get(Item("box.762")), 1e-9);
+            Assert.AreEqual(6 * 24, Depot("sec.central_hospital").LifetimeIn(Item("box.762")) - before, 1e-9, "Seis palés entregados.");
             Assert.AreEqual(FleetUnitStatus.InBase, Unit("LIG-01").Status);
         }
 

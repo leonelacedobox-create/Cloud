@@ -6,6 +6,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
+using Retaguardia.Economy;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Fleet;
 
@@ -42,6 +43,9 @@ namespace Retaguardia.Logistics.Outposts
         {
             _state = Context.Services.Get<OutpostState>();
             Context.Services.TryGet(out _fleet);
+            ISectorExpenditure expenditure;
+            if (Context.Services.TryGet(out expenditure)) _state.Expenditure = expenditure;
+            _state.Counters = Context.Counters;
         }
 
         /// <summary>Factor de consumo vigente (modificador <c>log.upkeep</c>).</summary>
@@ -64,8 +68,39 @@ namespace Retaguardia.Logistics.Outposts
             bool own = FleetSystem.OwnFuel(Context);
             if (own != _state.FuelCharged) ChargeFuel(own, factor);
             if (!_state.Initialized) Endow(factor);
+            if (!_state.CombatSeeded && factor > 0 && _state.Expenditure != null && _state.Expenditure.ExpenditureActive) SeedCombat();
+
             for (int i = 0; i < _state.Outposts.Count; i++) Consume(_state.Outposts[i], factor);
             if (_state.Minute % OutpostState.ReportMinutes == 0) PeriodicReport(factor);
+        }
+
+        /// <summary>
+        /// Con el enlace con las guarniciones el Alto Mando entrega a los puestos la munición de las armas
+        /// de dotación que no figura en su sostenimiento: tres días al gasto previsto de la guarnición.
+        /// </summary>
+        private void SeedCombat()
+        {
+            _state.CombatSeeded = true;
+            _state.Touch();
+            var sb = new StringBuilder();
+            for (int i = 0; i < _state.Outposts.Count; i++)
+            {
+                Outpost o = _state.Outposts[i];
+                int before = sb.Length;
+                for (int k = 0; k < o.Lines.Count; k++)
+                {
+                    OutpostUpkeepLine line = o.Lines[k];
+                    if (!line.CombatOnly) continue;
+                    double amount = Math.Ceiling(line.CombatPerDay * OutpostState.InitialDays - 1e-9);
+                    if (amount <= 0) continue;
+                    o.Stock.Add(line.Item, amount);
+                    sb.Append(sb.Length > before ? ", " : sb.Length > 0 ? "; " + o.Callsign + " " : o.Callsign + " ").Append(Amount(_state.Catalog, line, amount));
+                }
+            }
+
+            if (sb.Length == 0) return;
+            Report(LogChannel.Logistics, Precedence.Routine, "ENLACE CON LAS GUARNICIONES: LAS ESCUADRAS RETIRAN DE LOS PUESTOS LA MUNICIÓN QUE DISPARAN. EL ALTO MANDO ENTREGA LA DE LAS ARMAS DE DOTACIÓN"
+                + " SIN SOSTENIMIENTO ASIGNADO, " + Days(OutpostState.InitialDays) + " AL GASTO PREVISTO: " + sb + ". SU REPOSICIÓN CORRE A CARGO DE BASE CENTRAL");
         }
 
         private void Endow(double factor)
@@ -80,7 +115,7 @@ namespace Retaguardia.Logistics.Outposts
                 for (int k = 0; k < o.Lines.Count; k++)
                 {
                     OutpostUpkeepLine line = o.Lines[k];
-                    double amount = line.PerDay * factor * OutpostState.InitialDays;
+                    double amount = o.RateOf(line, factor) * OutpostState.InitialDays;
                     if (line.Discrete) amount = Math.Floor(amount + 1e-9);
                     if (amount > 0) o.Stock.Add(line.Item, amount);
                 }
@@ -127,6 +162,14 @@ namespace Retaguardia.Logistics.Outposts
                 OutpostUpkeepLine line = o.Lines[k];
                 if (!line.Charged) continue;
                 double demand = line.PerDay * factor / 1440.0;
+                if (line.Credit > 0)
+                {
+                    // Cajas que ya retiraron las escuadras a cuenta de la asignación (0.0.45).
+                    double offset = Math.Min(line.Credit, demand);
+                    line.Credit -= offset;
+                    demand -= offset;
+                }
+
                 double want;
                 if (line.Discrete)
                 {
@@ -141,6 +184,14 @@ namespace Retaguardia.Logistics.Outposts
 
                 double got = want > 0 ? o.Stock.Remove(line.Item, want) : 0;
                 double unmet = Math.Max(0, want - got);
+                bool shortDraw = line.ShortDraw > 0;
+                if (shortDraw)
+                {
+                    // Cajas que las escuadras no encontraron (ya asentadas como desatendidas por el puesto).
+                    dryMinute = true;
+                    line.ShortDraw = 0;
+                }
+
                 if (got > 0)
                 {
                     line.Consumed += got;
@@ -154,7 +205,7 @@ namespace Retaguardia.Logistics.Outposts
                     Context.Counters.Add(LogisticsCounters.OutpostUnmet, unmet);
                 }
 
-                Alerts(o, line, factor, unmet > 1e-9);
+                Alerts(o, line, factor, unmet > 1e-9 || shortDraw);
             }
 
             if (dryMinute) _state.DryDays += 1.0 / 1440.0;
@@ -190,11 +241,11 @@ namespace Retaguardia.Logistics.Outposts
                 line.Low = true;
                 _state.Touch();
                 Report(LogChannel.Logistics, Precedence.Priority, "PUESTO " + o.Callsign + " (" + o.Sector.Name + ") AGOTA " + catalog.Items[line.Item].Name
-                    + ": CONSUMO DE " + Amount(catalog, line, line.PerDay * factor) + " POR DÍA DESATENDIDO. DESPACHE CONVOY DE INMEDIATO");
+                    + ": CONSUMO DE " + Amount(catalog, line, o.RateOf(line, factor)) + " POR DÍA DESATENDIDO. DESPACHE CONVOY DE INMEDIATO");
                 return;
             }
 
-            if (line.Dry && stock >= Math.Max(1, line.PerDay * factor / 1440.0))
+            if (line.Dry && stock >= Math.Max(1, o.RateOf(line, factor) / 1440.0))
             {
                 line.Dry = false;
                 line.Low = days < OutpostState.RecoverDays;
@@ -208,7 +259,7 @@ namespace Retaguardia.Logistics.Outposts
                 line.Low = true;
                 _state.Touch();
                 Report(LogChannel.Logistics, Precedence.Priority, "PUESTO " + o.Callsign + " (" + o.Sector.Name + ") CON " + Amount(catalog, line, stock)
-                    + ": MENOS DE " + Days(OutpostState.LowDays) + " AL CONSUMO DE " + Amount(catalog, line, line.PerDay * factor) + " POR DÍA");
+                    + ": MENOS DE " + Days(OutpostState.LowDays) + " AL CONSUMO DE " + Amount(catalog, line, o.RateOf(line, factor)) + " POR DÍA");
                 return;
             }
 
@@ -251,8 +302,10 @@ namespace Retaguardia.Logistics.Outposts
             var sb = new StringBuilder();
             for (int k = 0; k < o.Lines.Count; k++)
             {
+                double rate = o.RateOf(o.Lines[k], factor);
+                if (o.Lines[k].CombatOnly && rate <= 1e-9) continue;
                 if (sb.Length > 0) sb.Append(" · ");
-                sb.Append(Amount(catalog, o.Lines[k], o.Lines[k].PerDay * factor));
+                sb.Append(Amount(catalog, o.Lines[k], rate));
             }
 
             return sb.ToString();

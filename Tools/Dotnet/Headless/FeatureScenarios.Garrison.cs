@@ -60,10 +60,10 @@ namespace Retaguardia.Headless
         /// </summary>
         private static void Garrison(Report report, ulong seed)
         {
-            GameManager baseline = Program.CreateGame(seed);
-            GameManager loose = Program.CreateGame(seed);
-            GameManager managed = Program.CreateGame(seed);
-            GameManager twin = Program.CreateGame(seed);
+            GameManager baseline = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager loose = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager managed = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager twin = Program.NoUpkeep(Program.CreateGame(seed));
             var threat = new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 2.0) };
             foreach (GameManager g in new[] { baseline, loose, managed, twin })
             {
@@ -141,7 +141,7 @@ namespace Retaguardia.Headless
                         saves.Save(twin, SaveReason.Manual);
                         LoadOutcome load = saves.Load(cfg =>
                         {
-                            GameManager fresh = Program.CreateGameUnstarted(cfg);
+                            GameManager fresh = Program.NoUpkeep(Program.CreateGameUnstarted(cfg));
                             fresh.Context.Modifiers.SetSource("scenario.threat", threat);
                             return fresh;
                         }, twin.Config);

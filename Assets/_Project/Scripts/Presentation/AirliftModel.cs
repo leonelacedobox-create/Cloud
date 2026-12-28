@@ -382,7 +382,10 @@ namespace Retaguardia.Presentation
             int positions = mode == AirMode.Drop ? Math.Min(type.CargoSlots, Math.Max(0, air.Rigs)) : type.CargoSlots;
             if (mode == AirMode.Drop && positions == 0) positions = type.CargoSlots;
             bool needed;
-            var loads = AirPlanner.Compose(air.Catalog, dock, convoys, air, fleet, economy.Base, node, OutpostSystem.Factor(context), positions, type.PayloadKg, out needed);
+            OutpostState outposts;
+            context.Services.TryGet(out outposts);
+            var loads = AirPlanner.Compose(air.Catalog, dock, convoys, air, fleet, economy.Base, node, OutpostSystem.Factor(context), positions, type.PayloadKg, out needed,
+                outposts != null && node.Sector != null ? outposts.Of(node.Sector) : null);
             if (loads.Count > 0) return "PRÓXIMO VUELO (" + AirliftResults.ModeLabel(mode) + "): " + AirPlanner.CargoText(air.Catalog, loads);
             return needed ? "BASE CENTRAL SIN EXISTENCIAS DE LO QUE CONSUME EL PUESTO" : "PUESTO CUBIERTO PARA " + OutpostSystem.Days(AirliftState.TargetDays);
         }

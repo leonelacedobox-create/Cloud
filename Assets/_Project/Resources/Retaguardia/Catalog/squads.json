@@ -37,6 +37,12 @@
       "firepower": 0.42,
       "massFire": 0.18,
       "armorFire": 0.03,
+      "ammo": {
+        "load": 840,
+        "burst": 12,
+        "watch": 24,
+        "dryFire": 0
+      },
       "formCost": [
         {
           "item": "res.parts",
@@ -87,6 +93,15 @@
       "firepower": 0.55,
       "massFire": 0.45,
       "armorFire": 0.08,
+      "ammo": {
+        "load": 1200,
+        "burst": 25,
+        "watch": 80,
+        "dryFire": 0.2,
+        "sidearm": "cal.9mm",
+        "sideLoad": 90,
+        "sideBurst": 6
+      },
       "crewPenalty": 0.4,
       "formCost": [
         {
@@ -126,6 +141,15 @@
       "firepower": 0.6,
       "massFire": 0.62,
       "armorFire": 0.38,
+      "ammo": {
+        "load": 300,
+        "burst": 10,
+        "watch": 24,
+        "dryFire": 0.15,
+        "sidearm": "cal.9mm",
+        "sideLoad": 60,
+        "sideBurst": 4
+      },
       "crewPenalty": 0.25,
       "formCost": [
         {
@@ -171,6 +195,16 @@
       "firepower": 0.22,
       "massFire": 0.68,
       "armorFire": 0.72,
+      "ammo": {
+        "load": 6,
+        "burst": 1,
+        "watch": 0,
+        "dryFire": 0.1,
+        "heavyOnly": true,
+        "sidearm": "cal.9mm",
+        "sideLoad": 90,
+        "sideBurst": 6
+      },
       "crewPenalty": 0.35,
       "formCost": [
         {
@@ -223,6 +257,12 @@
       "firepower": 0.24,
       "massFire": 0.5,
       "armorFire": 0.34,
+      "ammo": {
+        "load": 16,
+        "burst": 2,
+        "watch": 0.5,
+        "dryFire": 0
+      },
       "crewPenalty": 0.45,
       "formCost": [
         {

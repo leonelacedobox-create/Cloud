@@ -195,7 +195,9 @@ namespace Retaguardia.Headless
                 s.Unmet += unmet;
                 double days = o.Autonomy(factor);
                 s.EndAutonomy = Math.Min(s.EndAutonomy, days);
-                parts.Add(o.Callsign + " DESATENDIDO " + F(unmet) + ", AUTONOMÍA AL CIERRE " + OutpostSystem.Days(days));
+                OutpostUpkeepLine critical = o.Critical(factor);
+                parts.Add(o.Callsign + " DESATENDIDO " + F(unmet) + ", AUTONOMÍA AL CIERRE " + OutpostSystem.Days(days)
+                    + (critical != null ? " (" + catalog.Items[critical.Item].Name + " " + F(o.Stock.Get(critical.Item)) + ", BASE " + F(g.Context.Services.Get<EconomyState>().Base.Get(critical.Item)) + ")" : string.Empty));
             }
 
             s.Text = string.Join(" · ", parts);

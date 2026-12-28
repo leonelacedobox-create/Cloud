@@ -20,6 +20,19 @@ namespace Retaguardia.Combat.Garrison
         Withdrawing = 3,
     }
 
+    /// <summary>Estado de la munición del arma principal de una escuadra (0.0.45).</summary>
+    public enum AmmoStatus : byte
+    {
+        /// <summary>Dotación suficiente: fuego normal.</summary>
+        Normal = 0,
+
+        /// <summary>Por debajo de la cuarta parte de la dotación: fuego racionado.</summary>
+        Scarce = 1,
+
+        /// <summary>Sin munición para una ráfaga del arma principal: armas cortas o silencio.</summary>
+        Dry = 2,
+    }
+
     /// <summary>Situación de un hombre de la guarnición.</summary>
     public enum SoldierStatus : byte
     {
@@ -157,6 +170,8 @@ namespace Retaguardia.Combat.Garrison
             Number = number;
             Members = new Soldier[definition.Men];
             Callsign = definition.Short + "-" + number + "/" + sector.Callsign;
+            Rounds = definition.AmmoLoad;
+            SideRounds = definition.SideLoad;
         }
 
         public int Id { get; }
@@ -209,6 +224,56 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>Fuego contra acorazados efectivo (0.0.44).</summary>
         public double ArmorEffective { get; private set; }
+
+        /// <summary>Disparos del arma principal a mano (0.0.45).</summary>
+        public int Rounds { get; internal set; }
+
+        /// <summary>Disparos del arma personal de la dotación a mano.</summary>
+        public int SideRounds { get; internal set; }
+
+        /// <summary>Fracción de disparo de fuego de posición pendiente (se gastan disparos enteros).</summary>
+        public double WatchDebt { get; internal set; }
+
+        /// <summary>Cajas del arma principal pedidas y no servidas, ya anotadas como desatendidas (0.0.45).</summary>
+        public int Owed { get; internal set; }
+
+        /// <summary>Cajas del arma personal pedidas y no servidas, ya anotadas como desatendidas.</summary>
+        public int SideOwed { get; internal set; }
+
+        /// <summary>Estado de la munición del arma principal.</summary>
+        public AmmoStatus Ammo => AmmoOf(Definition, Rounds);
+
+        /// <summary>Último estado de munición del que se dio parte.</summary>
+        public AmmoStatus AmmoReported { get; internal set; }
+
+        /// <summary>Multiplicador del fuego contra masas y acorazados por la munición (1 normal, racionado o el de las armas cortas).</summary>
+        public double AmmoFactor { get; private set; } = 1;
+
+        /// <summary>Multiplicador del fuego contra grupos corrientes por la munición (el contracarro tira con el arma personal).</summary>
+        public double LightFactor { get; private set; } = 1;
+
+        /// <summary>Clave del estado de munición que pesa en el fuego: arma principal y arma personal.</summary>
+        internal int AmmoKey => (int)Ammo * 2 + (Definition.Sidearm != null && SideRounds >= Definition.SideBurst ? 1 : 0);
+
+        private int _evaluatedKey = -1;
+
+        /// <summary>La munición ha cambiado el fuego desde el último cálculo.</summary>
+        internal bool AmmoStale => AmmoKey != _evaluatedKey;
+
+        /// <summary>Sin munición del arma principal, la dotación sigue con el arma personal.</summary>
+        public bool SidearmOnly => Ammo == AmmoStatus.Dry && Definition.Sidearm != null && SideRounds >= Definition.SideBurst;
+
+        /// <summary>Cuarta parte de la dotación por debajo de la cual la munición es escasa.</summary>
+        public const double ScarceShare = 0.25;
+
+        /// <summary>Fuego que conserva una escuadra con la munición racionada.</summary>
+        public const double Rationed = 0.75;
+
+        public static AmmoStatus AmmoOf(SquadDefinition def, int rounds)
+        {
+            if (rounds < def.Burst) return AmmoStatus.Dry;
+            return rounds < def.AmmoLoad * ScarceShare ? AmmoStatus.Scarce : AmmoStatus.Normal;
+        }
 
         /// <summary>El equipo de arma ha perdido tirador y cargador (aviso emitido).</summary>
         public bool Silenced { get; internal set; }
@@ -340,9 +405,17 @@ namespace Retaguardia.Combat.Garrison
             }
 
             Manning = manning;
-            Effective = def.Firepower * manning * VeteranFactor;
-            MassEffective = def.MassFire * manning * VeteranFactor;
-            ArmorEffective = def.ArmorFire * manning * VeteranFactor;
+            AmmoStatus ammo = Ammo;
+            bool side = def.Sidearm != null && SideRounds >= def.SideBurst;
+            double heavy = ammo == AmmoStatus.Normal ? 1 : ammo == AmmoStatus.Scarce ? Rationed : side ? def.DryFire : 0;
+            // El contracarro reserva sus cohetes para masas y acorazados: contra grupos corrientes tira con el arma personal.
+            double light = def.HeavyOnly ? (def.Sidearm == null || side ? 1 : 0) : heavy;
+            AmmoFactor = heavy;
+            LightFactor = light;
+            _evaluatedKey = AmmoKey;
+            Effective = def.Firepower * manning * VeteranFactor * light;
+            MassEffective = def.MassFire * manning * VeteranFactor * heavy;
+            ArmorEffective = def.ArmorFire * manning * VeteranFactor * heavy;
         }
 
         /// <summary>Precedencia en el mando: más empleo, después más experiencia y, a igualdad, menor filiación.</summary>

@@ -31,6 +31,11 @@ namespace Retaguardia.Data.Catalog
                 if (s.Caliber != null && s.Caliber.WeaponClass != ClassOf(s.Kind))
                     r.Error(where + "el calibre " + s.Caliber.Id + " no corresponde a una escuadra de clase " + s.Kind + ".");
                 if (s.FormCost.Count == 0) r.Error(where + "formar una escuadra exige material.");
+                if (s.AmmoLoad < s.Burst) r.Error(where + "la dotación a mano no alcanza para una ráfaga.");
+                if (s.Sidearm != null && s.Caliber != null && s.Sidearm.Id == s.Caliber.Id) r.Error(where + "el arma personal no puede ser del calibre del arma principal.");
+                if (s.Sidearm != null && s.SideLoad < s.SideBurst) r.Error(where + "la dotación del arma personal no alcanza para una ráfaga.");
+                if (s.Sidearm == null && s.DryFire > 0) r.Error(where + "sin arma personal, una escuadra sin munición no conserva fuego.");
+                if (s.HeavyOnly && s.Kind != SquadKind.AntiTank) r.Error(where + "solo el equipo contracarro reserva el fuego para masas y acorazados.");
                 if (s.Unlock.Length > 0 && !unlockIds.Contains(s.Unlock)) r.Error(where + "autorización desconocida '" + s.Unlock + "'.");
             }
 

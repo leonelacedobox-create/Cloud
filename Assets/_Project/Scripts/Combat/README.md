@@ -20,7 +20,7 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 ## Piezas
 | Archivo | Función |
 |---|---|
-| `CombatModule` | Registra `PerimeterState`, `GarrisonState`, `ThreatState`, `ThreatSystem`, `PerimeterSystem` y `GarrisonSystem`. |
+| `CombatModule` | Registra `PerimeterState`, `GarrisonState`, `ThreatState`, `AmmunitionState` (también como `ISectorExpenditure`), `ThreatSystem`, `PerimeterSystem`, `AmmunitionSystem` y `GarrisonSystem`. |
 | `CombatCounters` | Contadores `cmb.*`: contactos, corta distancia, infectados, desgaste, reparado, construidas, inutilizadas, partes de situación; desde 0.0.42 muertos, heridos, evacuados, reemplazos recibidos y enviados y escuadras formadas; desde 0.0.43 ascensos y relevos en el mando; desde 0.0.44 picos (`cmb.peaks`), hordas (`cmb.hordes`) y oleadas (`cmb.waves`). |
 | `Perimeter/PerimeterState` | Seis `FrontSector` con sus `FrontApproach` y `FieldPosition`, obras (`FortificationJob`), postura (`SectorPosture`), mantenimiento automático, debilidad con histéresis, contactos recientes y totales. Calcula por acceso fuego protegido, obstáculo, vigilancia de día y de noche, iluminación y solidez; por sector, solidez, integridad, acceso más débil, secciones de zapadores y flancos. Guardado `cmb.perimeter` y huella. |
 | `Perimeter/PerimeterSystem` | MANDO DEL PERÍMETRO (Frontline, orden 10), cada minuto con el enlace (`unl.tab.front`): intemperie, obras de los zapadores (traslado del material, construcción, reparación), mantenimiento cada 30 min, debilidad y flancos, contactos en los accesos (flujo `cmb.perimeter`) y parte de situación a las 0600 y 1800. |
@@ -31,6 +31,8 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Threat/ThreatState` | Amenaza del perímetro (0.0.44): fase vigente, plan de alerta (`AlertPlan`), pico de actividad (`ActivityPeak`) y horda (`Horde`) en curso o anunciados, grupos de la oleada pendientes (`Assault`), registro de la Sección (`IntelReport`, 10), archivo de hordas (`HordeRecord`, 6), abatidos y contactos por clase, sectores elevados por el plan y totales. Reloj propio en minutos absolutos de campaña y día del enlace. Guardado `cmb.threat` y huella. |
 | `Threat/ThreatSystem` | SECCIÓN DE INTELIGENCIA (Frontline, orden 5, antes del mando del perímetro), cada minuto con el enlace: fase por día, programación, preaviso, inicio y fin de los picos; decisión de la horda a las 1800, preaviso, oleadas y parte de horda rechazada; plan de alerta (flujo `cmb.threat`). |
 | `Threat/ThreatCommands` | `SetAlertPlanCommand` (sin plan, alerta reforzada o máxima alerta). |
+| `Ammunition/AmmunitionState` | Municionamiento de las guarniciones (0.0.45): un `AmmoCaliber` por calibre en uso (disparos por hora y sector en una ventana de 24 h, cajas retiradas del depósito, entregadas por el Alto Mando y desatendidas), gasto de cada contacto (`Engage`), fuego de posición (`Watch`), cambios de estado con su parte (`Settle`), gasto previsto y medido por sector (`ISectorExpenditure.PerDayOf`) y cláusula del parte de situación. Guardado `cmb.ammo` y huella. |
+| `Ammunition/AmmunitionSystem` | MUNICIONAMIENTO (Frontline, orden 15, entre el mando del perímetro y la jefatura de personal), cada minuto con el enlace: fuego de posición de las escuadras en posición, ventana horaria y reposición cada 20 min por cajas enteras del depósito del puesto (`ISectorSupply.Draw`) o del Alto Mando sin sostenimiento de los puestos, con partes de depósito sin cajas y de recuperación. |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -111,6 +113,37 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 - Plan de alerta: con el preaviso, el sector amenazado pasa a la postura del plan si estaba por
   debajo; al cesar la amenaza vuelve a la anterior, salvo que el mando la haya cambiado.
 - Sin amenaza (`combat.threat` = 0) no hay picos ni hordas; las fases avanzan igualmente.
+
+## Reglas de la munición (0.0.45)
+- Cada escuadra tipo lleva su dotación a mano (`ammo` en `squads.json`): fusileros 840 cartuchos de
+  5.56 (ráfaga 12), ametralladora 1.200 de 7.62 (ráfaga 25), pesada 300 de 12.7 (ráfaga 10),
+  contracarro 6 cohetes (de uno en uno) y morteros 16 granadas (salvas de 2). Las dotaciones de
+  arma (ametralladora, pesada y contracarro) llevan además 9 mm de arma personal.
+- Estado: NORMAL; ESCASA por debajo de la cuarta parte de la dotación (fuego racionado al 75 %);
+  SIN MUNICIÓN sin cartuchos para una ráfaga. Sin munición del arma principal, la ametralladora
+  sigue con sus armas cortas al 20 %, la pesada al 15 % y el contracarro, sin cohetes, conserva su
+  fuego ordinario pero cae al 10 % contra masas y acorazados; los fusileros quedan sin fuego. Sin
+  munición del arma personal, la dotación de arma queda sin fuego.
+- Gasto por contacto, sobre las escuadras del acceso en posición: una ráfaga por infectado × la
+  dotación presente, ×1.5 a corta distancia o con infiltración y × (1 + 2 × blindaje) de la clase;
+  como mínimo una ráfaga. El contracarro solo tira cohetes contra masas y acorazados (uno por
+  acorazado; uno por cada 15 de masa) y contra el resto tira con el arma personal. Los morteros del
+  sector tiran una salva por cada 8 infectados en los contactos a distancia y en toda masa.
+- Fuego de posición: `watch` cartuchos por hora (fusileros 24, ametralladora 80, pesada 24,
+  morteros 0.5) × 1.5 de noche × el gasto de la postura × la dotación presente; a la mitad con
+  munición escasa y nada sin munición.
+- Reposición cada 20 min hasta la dotación, por cajas enteras, del depósito del puesto del sector.
+  Lo que no hay queda desatendido (`log.outposts.unmet`) con un aviso por calibre y sector; al
+  reponer, parte de recuperación con las escuadras que recobran el fuego. Sin sostenimiento de
+  los puestos (`log.upkeep` = 0) repone el Alto Mando sin límite.
+- Cuenta del puesto: las cajas que retiran las escuadras de un artículo con asignación diaria se
+  descuentan de esa asignación (crédito de hasta medio día); el puesto gasta lo mayor entre la
+  asignación y el fuego real. Los calibres de las armas de dotación sin asignación en el puesto
+  tienen línea solo de combate: el Alto Mando entrega 3 días al gasto previsto al enlazar y la
+  autonomía y la demanda de las órdenes de ruta y del puente aéreo siguen el mayor entre el gasto
+  previsto y el medido en 24 h.
+- El parte de situación de las 0600 y las 1800 añade el estado de la munición y el gasto de 24 h
+  por calibre.
 
 ## Reglas de la filiación (0.0.43)
 - Cada hombre tiene nombre y dos apellidos distintos (`names.json`), empleo (`ranks.json`),

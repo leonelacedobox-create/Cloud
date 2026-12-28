@@ -75,6 +75,12 @@ namespace Retaguardia.Presentation
         /// <summary>Marca de inteligencia: pico de actividad, horda o plan de alerta sobre el sector (0.0.44).</summary>
         public string IntelText { get; internal set; } = string.Empty;
 
+        /// <summary>"MUNICIÓN: 1 SIN MUNICIÓN · 2 ESCASAS" (vacío con las dotaciones en orden; 0.0.45).</summary>
+        public string AmmoText { get; internal set; } = string.Empty;
+
+        /// <summary>Alguna escuadra del sector sin munición.</summary>
+        public bool AmmoAlert { get; internal set; }
+
         public bool UnderPeak { get; internal set; }
 
         public bool UnderHorde { get; internal set; }
@@ -215,6 +221,9 @@ namespace Retaguardia.Presentation
         /// <summary>Inteligencia y amenaza (0.0.44).</summary>
         public ThreatPanel Threat { get; } = new ThreatPanel();
 
+        /// <summary>Munición del sector seleccionado (0.0.45).</summary>
+        public AmmunitionPanel Ammunition { get; } = new AmmunitionPanel();
+
         public int StructureRevision { get; private set; }
 
         /// <summary>Selecciona el sector del detalle (solo presentación).</summary>
@@ -287,8 +296,9 @@ namespace Retaguardia.Presentation
             Garrison.Refresh(game, selected);
             Threat.Refresh(game);
             if (Threat.Alert) Alert = true;
+            Ammunition.Refresh(game, selected);
 
-            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape();
+            string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -374,6 +384,19 @@ namespace Retaguardia.Presentation
                 + (vacancies > 0 ? " · " + vacancies + (vacancies == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR") : string.Empty)
                 + (unmanned > 0 ? " · " + unmanned + (unmanned == 1 ? " ACCESO SIN GUARNECER" : " ACCESOS SIN GUARNECER") : string.Empty);
             row.Undermanned = vacancies > 0 || unmanned > 0;
+            int scarce = 0, dry = 0;
+            for (int k = 0; k < s.Squads.Count; k++)
+            {
+                Squad q = s.Squads[k];
+                if (q.Status != SquadStatus.Posted) continue;
+                if (q.Ammo == AmmoStatus.Scarce) scarce++;
+                else if (q.Ammo == AmmoStatus.Dry) dry++;
+            }
+
+            row.AmmoText = scarce + dry == 0
+                ? string.Empty
+                : "MUNICIÓN: " + (dry > 0 ? dry + " SIN MUNICIÓN" : string.Empty) + (dry > 0 && scarce > 0 ? " · " : string.Empty) + (scarce > 0 ? scarce + (scarce == 1 ? " ESCASA" : " ESCASAS") : string.Empty);
+            row.AmmoAlert = dry > 0;
         }
 
         private void BindDetail(GameManager game, PerimeterState state, EconomyState economy, FrontSector s)

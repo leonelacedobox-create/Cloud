@@ -323,6 +323,17 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   - Cada 12 h, PARTE DE SOSTENIMIENTO DE PUESTOS con la autonomía de cada puesto (PRIORITARIO si
     alguno está bajo).
 - **Contadores**: `log.outposts.boxes`, `log.outposts.fuel`, `log.outposts.unmet`.
+- **Municionamiento de las guarniciones (0.0.45)**: `OutpostState` implementa
+  `ISectorSupply.Draw`, por el que las escuadras retiran cajas enteras del depósito del puesto
+  (consumo, cajas de combate y contador `log.outposts.boxes`; lo que falta, demanda no atendida y
+  aviso). Lo retirado de un artículo con asignación diaria se descuenta de ella (`Credit`, hasta
+  medio día): el puesto gasta lo mayor entre la asignación y el fuego real. Cada puesto con
+  perímetro tiene además líneas solo de combate (`CombatOnly`) para los calibres de sus armas de
+  dotación sin asignación; su tasa es el gasto que da `ISectorExpenditure` (el mayor entre el
+  previsto y el medido en 24 h) y, al enlazar las guarniciones, el Alto Mando entrega 3 días.
+  `Outpost.RateOf` da la tasa de cada línea (asignación × consumo o gasto de combate, la mayor)
+  y la usan la autonomía, los avisos, el parte de sostenimiento, la demanda de las órdenes de ruta
+  y el puente aéreo.
 
 ## Órdenes permanentes de ruta (`Orders/`, 0.0.33)
 - **Autorización** `unl.orders` (ÓRDENES PERMANENTES): centro de rutas y 15 convoyes cumplidos.

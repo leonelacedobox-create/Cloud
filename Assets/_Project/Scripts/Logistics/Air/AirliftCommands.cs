@@ -289,7 +289,7 @@ namespace Retaguardia.Logistics.Air
             for (int i = 0; i < outpost.Lines.Count; i++)
             {
                 OutpostUpkeepLine line = outpost.Lines[i];
-                double rate = line.PerDay * Math.Max(0, factor);
+                double rate = outpost.RateOf(line, factor);
                 if (rate <= 1e-12) continue;
                 min = Math.Min(min, (outpost.Stock.Get(line.Item) + IncomingAll(convoys, air, dock, outpost.Node, line.Item)) / rate);
             }
@@ -320,7 +320,7 @@ namespace Retaguardia.Logistics.Air
         /// reserva de Base Central. <paramref name="needed"/> dice si al puesto le falta algo.
         /// </summary>
         public static List<ConvoyLoad> Compose(GameCatalog catalog, DockState dock, ConvoyState convoys, AirliftState air, FleetState fleet, Stockpile origin,
-            RouteNodeDefinition target, double factor, int maxPositions, double payloadKg, out bool needed)
+            RouteNodeDefinition target, double factor, int maxPositions, double payloadKg, out bool needed, Outpost outpost = null)
         {
             needed = false;
             var result = new List<ConvoyLoad>();
@@ -329,18 +329,21 @@ namespace Retaguardia.Logistics.Air
             if (post == null) return result;
             ItemCatalog items = catalog.Items;
             ItemBundle upkeep = target.Sector.Upkeep;
-            var lines = new List<AirLine>(upkeep.Count);
-            for (int i = 0; i < upkeep.Count; i++)
+            // Con el puesto, sus líneas reales a su tasa (asignación o gasto de combate, la mayor; 0.0.45); sin él, el catálogo.
+            int count = outpost != null ? outpost.Lines.Count : upkeep.Count;
+            var lines = new List<AirLine>(count);
+            for (int i = 0; i < count; i++)
             {
-                ItemId item = upkeep[i].Item;
-                double perDay = upkeep[i].Amount * Math.Max(0, factor);
+                ItemId item = outpost != null ? outpost.Lines[i].Item : upkeep[i].Item;
+                double perDay = outpost != null ? outpost.RateOf(outpost.Lines[i], factor) : upkeep[i].Amount * Math.Max(0, factor);
                 if (perDay <= 1e-12) continue;
                 CargoDefinition packing = catalog.CargoOf(item);
                 if (packing == null) continue;
                 double have = post.Get(item) + IncomingAll(convoys, air, dock, target, item);
                 double cap = post.Capacity(item);
-                double want = Math.Min(AirliftState.TargetDays * perDay, cap) - have;
                 double step = packing.Liquid ? AirliftState.FuelStep : 1;
+                // Objetivo de días de cobertura; un calibre de poco gasto conserva al menos una unidad en el depósito (0.0.45).
+                double want = Math.Min(Math.Max(AirliftState.TargetDays * perDay, packing.Liquid ? 0 : 1), cap) - have;
                 if (want < step - 1e-9) continue;
                 needed = true;
                 var line = new AirLine
@@ -425,7 +428,9 @@ namespace Retaguardia.Logistics.Air
             if (rule != null && rule.BoxesPerPallet > 0)
             {
                 double bpp = rule.BoxesPerPallet;
-                if (line.Pallets - line.LoadedPallets >= 1 - 1e-9 && room + 1e-9 >= bpp && want + 1e-9 >= bpp / 2 && line.PalletKg <= freeKg + 1e-9)
+                // Medio palé de falta basta; sin cajas sueltas en Base Central, va el palé entero aunque falte menos (0.0.45: calibres de poco gasto).
+                bool loose = line.Available - line.LoadedLoose >= 1 - 1e-9;
+                if (line.Pallets - line.LoadedPallets >= 1 - 1e-9 && room + 1e-9 >= bpp && (want + 1e-9 >= bpp / 2 || !loose) && line.PalletKg <= freeKg + 1e-9)
                 {
                     line.LoadedPallets += 1;
                     line.Loaded += bpp;
@@ -549,7 +554,10 @@ namespace Retaguardia.Logistics.Air
             VehicleDefinition def = unit.Definition;
             int maxPositions = mode == AirMode.Drop ? Math.Min(def.CargoSlots, air.Rigs) : def.CargoSlots;
             bool needed;
-            List<ConvoyLoad> loads = AirPlanner.Compose(air.Catalog, dock, convoys, air, fleet, origin, target, OutpostSystem.Factor(context), maxPositions, def.PayloadKg, out needed);
+            OutpostState outposts;
+            context.Services.TryGet(out outposts);
+            List<ConvoyLoad> loads = AirPlanner.Compose(air.Catalog, dock, convoys, air, fleet, origin, target, OutpostSystem.Factor(context), maxPositions, def.PayloadKg, out needed,
+                outposts != null ? outposts.Of(sector) : null);
             if (loads.Count == 0)
             {
                 detail = needed

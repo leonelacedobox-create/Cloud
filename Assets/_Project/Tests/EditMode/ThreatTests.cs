@@ -48,6 +48,8 @@ namespace Retaguardia.Tests
 
         private void Link()
         {
+            // Frente aislado: sin sostenimiento de los puestos, el Alto Mando repone la munición de las escuadras (0.0.45).
+            TestGames.NoUpkeep(_game);
             UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
             unlocks.GrantSilently(RouteNetworkState.Unlock);
             unlocks.GrantSilently(PerimeterState.Unlock);
@@ -386,6 +388,7 @@ namespace Retaguardia.Tests
             {
                 Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
                 Assert.AreEqual(0, load.Warnings.Count, string.Join(" | ", load.Warnings));
+                TestGames.NoUpkeep(load.Game);
                 ThreatState t = load.Game.Context.Services.Get<ThreatState>();
                 Assert.AreEqual(AlertPlan.Maximum, t.Plan);
                 Assert.AreEqual(_threat.Stage.Id, t.Stage.Id);

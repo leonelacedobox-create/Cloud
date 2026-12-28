@@ -53,6 +53,8 @@ namespace Retaguardia.Tests
         private void Link(GameManager game = null)
         {
             game = game ?? _game;
+            // Frente aislado: sin sostenimiento de los puestos, el Alto Mando repone la munición de las escuadras (0.0.45).
+            TestGames.NoUpkeep(game);
             UnlockState unlocks = game.Context.Services.Get<UnlockState>();
             unlocks.GrantSilently(RouteNetworkState.Unlock);
             unlocks.GrantSilently(PerimeterState.Unlock);
@@ -225,7 +227,7 @@ namespace Retaguardia.Tests
                 }
 
                 Assert.AreEqual(mean / n, q.VeteranFactor, 1e-12, q.Callsign);
-                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor, q.Effective, 1e-12);
+                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12);
                 Assert.AreEqual(n, q.Novices + q.Seasoned + q.Veterans);
             }
         }
@@ -271,7 +273,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(veterans.Any(m => m.Engagements > 0));
             Squad mortar = _garrison.Squads.First(q => q.IsIndirect);
             Assert.Greater(mortar.MemberAt(0).Experience, before[mortar.MemberAt(0).Serial] + GarrisonState.SupportGain - 1e-9, "Los morteros apoyan los contactos del sector.");
-            foreach (Squad q in _garrison.Squads) Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor, q.Effective, 1e-12, "Veteranía al día: " + q.Callsign);
+            foreach (Squad q in _garrison.Squads) Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12, "Veteranía al día: " + q.Callsign);
         }
 
         [Test]
@@ -474,6 +476,7 @@ namespace Retaguardia.Tests
             {
                 Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
                 Assert.AreEqual(0, load.Warnings.Count, string.Join(" | ", load.Warnings));
+                TestGames.NoUpkeep(load.Game);
                 GarrisonState g = load.Game.Context.Services.Get<GarrisonState>();
                 CollectionAssert.AreEqual(_garrison.Soldiers.Select(s => s.Serial + " " + s.Name + " " + s.Experience + " " + s.Engagements).ToArray(),
                     g.Soldiers.Select(s => s.Serial + " " + s.Name + " " + s.Experience + " " + s.Engagements).ToArray());

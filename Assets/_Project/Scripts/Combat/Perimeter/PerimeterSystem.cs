@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Determinism;
@@ -28,6 +29,7 @@ namespace Retaguardia.Combat.Perimeter
         private PerimeterState _state;
         private GarrisonState _garrison;
         private ThreatState _threat;
+        private AmmunitionState _ammo;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -48,6 +50,7 @@ namespace Retaguardia.Combat.Perimeter
             _state = Context.Services.Get<PerimeterState>();
             Context.Services.TryGet(out _garrison);
             Context.Services.TryGet(out _threat);
+            Context.Services.TryGet(out _ammo);
             Context.Services.TryGet(out _economy);
         }
 
@@ -459,6 +462,8 @@ namespace Retaguardia.Combat.Perimeter
             string damageText = damage.Length > 0 ? damage.ToString() : "SIN DAÑOS";
             _losses.Length = 0;
             _alerts.Length = 0;
+            // Gasto de munición del contacto (0.0.45): si alguna escuadra se queda corta, el siguiente grupo encuentra menos fuego.
+            if (_ammo != null && _ammo.Engage(s, a, kind, size, close || breach, _alerts)) _state.Evaluate();
             int killed = 0, casualties = 0;
             if (_garrison != null)
             {
@@ -600,6 +605,7 @@ namespace Retaguardia.Combat.Perimeter
                     .Append(_garrison.TotalWounded + _garrison.TotalEvacuated).Append(" HERIDOS");
             }
             if (_threat != null && _threat.Active) sb.Append(". AMENAZA: ").Append(_threat.SitrepClause());
+            if (_ammo != null && _ammo.Active) sb.Append(". ").Append(_ammo.SitrepClause());
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

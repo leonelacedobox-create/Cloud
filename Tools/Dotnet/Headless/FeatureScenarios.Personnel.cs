@@ -55,9 +55,9 @@ namespace Retaguardia.Headless
         /// </summary>
         private static void Personnel(Report report, ulong seed)
         {
-            GameManager raw = Program.CreateGame(seed);
-            GameManager trained = Program.CreateGame(seed);
-            GameManager twin = Program.CreateGame(seed);
+            GameManager raw = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager trained = Program.NoUpkeep(Program.CreateGame(seed));
+            GameManager twin = Program.NoUpkeep(Program.CreateGame(seed));
             var threat = new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 2.0) };
             foreach (GameManager g in new[] { raw, trained, twin })
             {
@@ -175,7 +175,7 @@ namespace Retaguardia.Headless
                     saves.Save(twin, SaveReason.Manual);
                     LoadOutcome load = saves.Load(cfg =>
                     {
-                        GameManager fresh = Program.CreateGameUnstarted(cfg);
+                        GameManager fresh = Program.NoUpkeep(Program.CreateGameUnstarted(cfg));
                         fresh.Context.Modifiers.SetSource("scenario.threat", threat);
                         return fresh;
                     }, twin.Config);
