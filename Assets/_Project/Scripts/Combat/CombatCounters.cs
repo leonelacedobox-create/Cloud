@@ -68,5 +68,17 @@ namespace Retaguardia.Combat
 
         /// <summary>Puntos de control del interior perdidos por infiltraciones (0.0.46).</summary>
         public const string ControlLost = "cmb.control.lost";
+
+        /// <summary>Operaciones de recaptura ordenadas (0.0.47).</summary>
+        public const string RecapturesOrdered = "cmb.recapture.ordered";
+
+        /// <summary>Sectores recuperados por asalto (0.0.47).</summary>
+        public const string SectorsRecaptured = "cmb.recapture.won";
+
+        /// <summary>Asaltos de recaptura rechazados (0.0.47).</summary>
+        public const string RecapturesRepulsed = "cmb.recapture.repulsed";
+
+        /// <summary>Infectados batidos en los asaltos de recaptura (0.0.47).</summary>
+        public const string InfectedCleared = "cmb.recapture.cleared";
     }
 }

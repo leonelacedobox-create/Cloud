@@ -56,7 +56,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Estados de sector: umbrales, histéresis y control del interior (0.0.46).</summary>
         public const string SectorStatus = "sectorstatus";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus };
+        /// <summary>Planes de recaptura de los sectores caídos (0.0.47).</summary>
+        public const string Recovery = "recovery";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery };
     }
 
     /// <summary>
@@ -124,6 +127,9 @@ namespace Retaguardia.Data.Catalog
             var statuses = reader.ParseAll(CatalogDocuments.SectorStatus, true, ParseSectorStatus);
             statuses.Sort((a, b) => a.Status != b.Status ? a.Status.CompareTo(b.Status) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < statuses.Count; i++) statuses[i].Index = i;
+            var plans = reader.ParseAll(CatalogDocuments.Recovery, true, o => ParseRecoveryPlan(reader, o));
+            plans.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < plans.Count; i++) plans[i].Index = i;
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -145,6 +151,7 @@ namespace Retaguardia.Data.Catalog
             PersonnelValidator.Validate(reader, ranks, names, squads);
             ThreatValidator.Validate(reader, infected, stages);
             SectorStatusValidator.Validate(reader, factors, statuses);
+            RecoveryValidator.Validate(reader, unlocks, statuses, plans);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -204,7 +211,38 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<InfectedDefinition>(infected, "Clase de infectado"),
                 new DefinitionTable<ThreatStageDefinition>(stages, "Fase de la amenaza"),
                 new DefinitionTable<IntegrityFactorDefinition>(factors, "Factor de integridad"),
-                new DefinitionTable<SectorStatusDefinition>(statuses, "Estado de sector"));
+                new DefinitionTable<SectorStatusDefinition>(statuses, "Estado de sector"),
+                new DefinitionTable<RecoveryPlanDefinition>(plans, "Plan de recaptura"));
+        }
+
+        private static RecoveryPlanDefinition ParseRecoveryPlan(CatalogReader r, JsonObject o)
+        {
+            return new RecoveryPlanDefinition
+            {
+                Id = CatalogReader.Id(o, "rcv."),
+                Name = CatalogReader.Label(o, "name"),
+                Short = CatalogReader.Label(o, "short"),
+                MinSquads = CatalogReader.Integer(o, "minSquads", 1, 12),
+                MaxSquads = CatalogReader.Integer(o, "maxSquads", 1, 12),
+                PrepHours = CatalogReader.Number(o, "prepHours", 0, 48),
+                AssaultHours = CatalogReader.Number(o, "assaultHours", 0.25, 24),
+                Power = CatalogReader.Number(o, "power", 0.1, 1000),
+                Cost = r.Bundle(o, "cost", true),
+                AmmoShare = CatalogReader.Number(o, "ammoShare", 0, 1),
+                SuccessLoss = CatalogReader.Number(o, "successLoss", 0, 0.9),
+                FailLoss = CatalogReader.Number(o, "failLoss", 0, 0.9),
+                Spread = CatalogReader.Number(o, "spread", 0.05, 0.95),
+                Control = CatalogReader.Number(o, "control", 1, 100),
+                ConsolidateHours = CatalogReader.Number(o, "consolidateHours", 0, 72, 0),
+                ConsolidatePerHour = CatalogReader.Number(o, "consolidatePerHour", 0, 50, 0),
+                Shield = CatalogReader.Number(o, "shield", 0, 0.9, 0),
+                Restore = CatalogReader.Number(o, "restore", 0, 0.8, 0),
+                Repulse = CatalogReader.Number(o, "repulse", 0, 1),
+                MaxRepulse = CatalogReader.Number(o, "maxRepulse", 0, 1),
+                Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static IntegrityFactorDefinition ParseIntegrityFactor(JsonObject o)
@@ -239,6 +277,9 @@ namespace Retaguardia.Data.Catalog
                 AbandonPerHour = CatalogReader.Number(o, "abandonPerHour", 0, 100, 0),
                 Pressure = CatalogReader.Number(o, "pressure", 0, 3, 0),
                 Flank = CatalogReader.Number(o, "flank", 1, 5, 1),
+                InfestStart = CatalogReader.Number(o, "infestStart", 0, 10000, 0),
+                InfestPerHour = CatalogReader.Number(o, "infestPerHour", 0, 1000, 0),
+                InfestCap = CatalogReader.Number(o, "infestCap", 0, 100000, 0),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

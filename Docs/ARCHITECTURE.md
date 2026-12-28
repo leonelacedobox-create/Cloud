@@ -239,6 +239,16 @@ Reglas:
   `Economy.ISectorSupply.Draw` (que implementa `OutpostState`). `Squad.Evaluate` aplica el factor
   de munición: fuego ordinario (con el contracarro, el de su arma personal) y fuego contra masas y
   acorazados por separado.
+- Recuperación de sector (0.0.47): `RecoveryState` (servicio, guardado `cmb.recovery`) lleva la
+  ocupación de cada sector caído, las operaciones de recaptura y su historial; `RecoverySystem`
+  (Frontline, orden 30, tras la integridad) hace crecer la infestación, lleva las fases de cada
+  operación y la resuelve con el flujo `cmb.recovery`. Las escuadras de la fuerza son escuadras de
+  `GarrisonState` marcadas con la operación (`Squad.Operation`): la guarnición no las asigna ni las
+  mueve, y al recuperar el sector quedan de guarnición. La recaptura usa piezas de cada dueño:
+  `SectorIntegrityState.Recover` (rojo con el control y la contención del plan) y `Remeasure`,
+  `PerimeterState.Restore` (ruinas acondicionadas) y `EvaluateFlanks`, `GarrisonState.Assault`
+  (bajas con su asiento) y `BeginWithdrawal`, y, sin referenciar Logística,
+  `Economy.ISectorSupply.Reopen` (puesto reabierto).
 - Estado de sector (0.0.46): `SectorIntegrityState` (servicio, guardado `cmb.integrity`) lleva por
   sector el índice de integridad, el estado con histéresis, el control del interior y el anillo de
   24 h; `SectorIntegritySystem` (Frontline, orden 25, tras munición y guarnición) mide los cinco
@@ -399,7 +409,10 @@ Reglas:
   a mano, gasto de 24 h, depósito y días al gasto por calibre del sector seleccionado, y el estado
   de munición de cada escuadra y de cada sector; desde 0.0.46 con `SectorStatusPanel`: estado,
   índice con sus umbrales, factores con el limitante, control del interior, riesgo de caída,
-  historial de 24 h y balance de la caída, y el estado de cada tarjeta),
+  historial de 24 h y balance de la caída, y el estado de cada tarjeta; desde 0.0.47 con
+  `RecoveryPanel`: infestación, planes, composición de la fuerza con la fuerza propuesta,
+  estimación de la relación de fuerzas y la probabilidad, operación en curso, consolidación e
+  historial; la elección de plan y fuerza vive en el modelo y la orden sale de él),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

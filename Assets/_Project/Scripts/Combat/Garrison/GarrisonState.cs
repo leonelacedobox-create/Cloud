@@ -557,6 +557,101 @@ namespace Retaguardia.Combat.Garrison
             return routed;
         }
 
+        /// <summary>Lugar de las bajas del asalto de recaptura en la relación de bajas (0.0.47).</summary>
+        public const string AssaultPlace = "ASALTO DE RECAPTURA";
+
+        /// <summary>
+        /// Asalto de recaptura (0.0.47): cada hombre apto de la escuadra cae con la probabilidad
+        /// <paramref name="loss"/> (muerto, evacuado o herido leve en las proporciones del contacto a corta
+        /// distancia) y los que siguen en pie ganan la experiencia <paramref name="gain"/> y un combate.
+        /// Suma las bajas en los contadores y las describe en <paramref name="names"/>.
+        /// </summary>
+        internal void Assault(Squad q, double loss, double gain, DeterministicRandom rng, long minute, long when, StringBuilder names, ref int killed, ref int evacuated, ref int wounded)
+        {
+            for (int k = 0; k < q.Members.Length; k++)
+            {
+                Soldier m = q.Members[k];
+                if (m == null || m.Status != SoldierStatus.Fit) continue;
+                if (loss > 0 && rng.NextDouble() < loss)
+                {
+                    double roll = rng.NextDouble();
+                    CasualtyKind kind = roll < KilledShare ? CasualtyKind.Killed : roll < KilledShare + EvacuatedShare ? CasualtyKind.Evacuated : CasualtyKind.Wounded;
+                    Record(m, m.Post != null ? m.Post.Name : "TIRADOR", q, AssaultPlace, when, kind);
+                    if (names != null)
+                    {
+                        if (names.Length > 0) names.Append(", ");
+                        names.Append(m.Name).Append(" (").Append(q.Callsign).Append(") ").Append(KindText(kind));
+                    }
+
+                    Casualty(m, kind, minute);
+                    if (kind == CasualtyKind.Killed) killed++;
+                    else if (kind == CasualtyKind.Evacuated) evacuated++;
+                    else wounded++;
+                    continue;
+                }
+
+                m.Experience += gain;
+                m.Engagements++;
+            }
+
+            q.Evaluate();
+            Touch();
+        }
+
+        /// <summary>
+        /// Inicia el repliegue de una escuadra a Base Central con los hombres que tiene en pie: los
+        /// reemplazos en camino vuelven a la reserva y los heridos reciben el alta en ella. Conserva el
+        /// acceso que deja para los partes. Devuelve los reemplazos devueltos a la reserva.
+        /// </summary>
+        internal int BeginWithdrawal(Squad q, double minutes)
+        {
+            int recalled = 0;
+            for (int k = 0; k < q.Definition.Men; k++)
+            {
+                Soldier m = q.MemberAt(k);
+                if (m == null) continue;
+                if (m.Status == SoldierStatus.InTransit)
+                {
+                    ToReserve(m);
+                    recalled++;
+                }
+                else if (m.Status == SoldierStatus.Wounded)
+                {
+                    m.Squad = null;
+                    m.Slot = -1;
+                    ClearSlot(q, k);
+                }
+            }
+
+            FrontApproach post = q.Post;
+            Detach(q);
+            q.Post = post;
+            q.Status = SquadStatus.Withdrawing;
+            q.Remaining = Math.Max(1, minutes);
+            q.Evaluate();
+            Touch();
+            return recalled;
+        }
+
+        /// <summary>Media del factor de veteranía de los hombres de la reserva (0.9 si no queda nadie).</summary>
+        public double ReserveFactor
+        {
+            get
+            {
+                double sum = 0;
+                int n = 0;
+                for (int i = 0; i < _soldiers.Count; i++)
+                {
+                    Soldier m = _soldiers[i];
+                    if (m.Status != SoldierStatus.Reserve) continue;
+                    sum += Soldier.Factor(m.Veterancy);
+                    n++;
+                }
+
+                return n > 0 ? sum / n : Soldier.Factor(Veterancy.Novice);
+            }
+        }
+
         private void Remove(Soldier soldier)
         {
             if (soldier.Squad != null && soldier.Slot >= 0 && soldier.Squad.Members[soldier.Slot] == soldier) soldier.Squad.Members[soldier.Slot] = null;
@@ -944,7 +1039,7 @@ namespace Retaguardia.Combat.Garrison
                     for (int k = 0; k < s.SquadList.Count && available > 0; k++)
                     {
                         Squad q = s.SquadList[k];
-                        if (q.Status == SquadStatus.Forming || q.Status == SquadStatus.Withdrawing) continue;
+                        if (q.Status == SquadStatus.Forming || q.Status == SquadStatus.Withdrawing || q.InOperation) continue;
                         for (int m = 0; m < q.Members.Length && available > 0; m++)
                         {
                             if (Criticality(q.Definition.Slots[m].Role) != level) continue;
@@ -1051,6 +1146,7 @@ namespace Retaguardia.Combat.Garrison
                 if (q.Owed != 0) so.Set("owed", q.Owed);
                 if (q.SideOwed != 0) so.Set("sideOwed", q.SideOwed);
                 if (q.Abandoned) so.Set("abandoned", true);
+                if (q.Operation != 0) so.Set("op", q.Operation);
                 squads.Add(so);
             }
 
@@ -1112,7 +1208,7 @@ namespace Retaguardia.Combat.Garrison
 
                 SquadDefinition def = Catalog.Squads.Require(defId);
                 int status = o.GetInt("status", (int)SquadStatus.Posted);
-                if (status < 0 || status > (int)SquadStatus.Withdrawing) status = (int)SquadStatus.Posted;
+                if (status < 0 || status > (int)SquadStatus.Assaulting) status = (int)SquadStatus.Posted;
                 var q = new Squad(id, def, sector, Math.Max(1, o.GetInt("number", 1)))
                 {
                     Status = (SquadStatus)status,
@@ -1128,6 +1224,7 @@ namespace Retaguardia.Combat.Garrison
                     Owed = Math.Max(0, o.GetInt("owed", 0)),
                     SideOwed = Math.Max(0, o.GetInt("sideOwed", 0)),
                     Abandoned = o.GetBool("abandoned", false),
+                    Operation = Math.Max(0, o.GetInt("op", 0)),
                 };
                 NextSquadId = Math.Max(NextSquadId, id + 1);
                 _squads.Add(q);
@@ -1223,7 +1320,7 @@ namespace Retaguardia.Combat.Garrison
             {
                 Squad q = _squads[i];
                 hasher.Add(q.Id).Add(q.Definition.Id).Add(q.Sector.Sector.Id).Add(q.Number).Add(q.Post != null ? q.Post.Definition.Id : string.Empty).Add((int)q.Status)
-                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed).Add(q.Abandoned);
+                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed).Add(q.Abandoned).Add(q.Operation);
             }
 
             hasher.Add(_soldiers.Count);

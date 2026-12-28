@@ -286,13 +286,20 @@ namespace Retaguardia.Presentation
             switch (q.Status)
             {
                 case SquadStatus.Forming:
-                    row.StatusText = "EN FORMACIÓN EN BASE CENTRAL · INSTRUCCIÓN RESTANTE " + GarrisonState.Minutes(q.Remaining);
+                    row.StatusText = q.InOperation
+                        ? "FUERZA DE RECAPTURA EN ALISTAMIENTO EN BASE CENTRAL · " + GarrisonState.Minutes(q.Remaining)
+                        : "EN FORMACIÓN EN BASE CENTRAL · INSTRUCCIÓN RESTANTE " + GarrisonState.Minutes(q.Remaining);
                     break;
                 case SquadStatus.Moving:
-                    row.StatusText = "EN MARCHA · EN POSICIÓN EN " + GarrisonState.Minutes(q.Remaining);
+                    row.StatusText = q.InOperation
+                        ? "FUERZA DE RECAPTURA EN MARCHA · BASE DE PARTIDA EN " + GarrisonState.Minutes(q.Remaining)
+                        : "EN MARCHA · EN POSICIÓN EN " + GarrisonState.Minutes(q.Remaining);
                     break;
                 case SquadStatus.Withdrawing:
                     row.StatusText = "EN REPLIEGUE A BASE CENTRAL · " + GarrisonState.Minutes(q.Remaining);
+                    break;
+                case SquadStatus.Assaulting:
+                    row.StatusText = "EN ASALTO DE RECAPTURA · RESOLUCIÓN EN " + GarrisonState.Minutes(q.Remaining);
                     break;
                 default:
                     row.StatusText = q.Emptied ? "SIN EFECTIVOS EN POSICIÓN" : q.Silenced ? "EN POSICIÓN · ARMA SIN TIRADOR NI CARGADOR" : "EN POSICIÓN";
@@ -340,8 +347,8 @@ namespace Retaguardia.Presentation
             row.AmmoShare = d.AmmoLoad > 0 ? Math.Min(1, q.Rounds / (double)d.AmmoLoad) : 0;
             row.AmmoText = AmmoText(q);
             row.Alert = q.Absent > 0 || q.Silenced || q.Emptied || (q.Status == SquadStatus.Posted && q.Ammo == AmmoStatus.Dry);
-            row.CanRedeploy = running && !d.Indirect && q.Status != SquadStatus.Withdrawing;
-            row.CanWithdraw = running && q.Status != SquadStatus.Withdrawing;
+            row.CanRedeploy = running && !d.Indirect && q.Status != SquadStatus.Withdrawing && !q.InOperation;
+            row.CanWithdraw = running && q.Status != SquadStatus.Withdrawing && !q.InOperation;
         }
 
         private static string LeaderRank(SquadDefinition d)

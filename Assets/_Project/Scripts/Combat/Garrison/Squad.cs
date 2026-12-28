@@ -18,6 +18,9 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>Replegándose a Base Central para su disolución.</summary>
         Withdrawing = 3,
+
+        /// <summary>Asaltando un sector caído con su fuerza de recaptura (0.0.47).</summary>
+        Assaulting = 4,
     }
 
     /// <summary>Estado de la munición del arma principal de una escuadra (0.0.45).</summary>
@@ -239,6 +242,15 @@ namespace Retaguardia.Combat.Garrison
         /// dotación y su material, que no vuelven al parque.
         /// </summary>
         public bool Abandoned { get; internal set; }
+
+        /// <summary>
+        /// Operación de recaptura a la que pertenece la escuadra (0.0.47; 0 si ninguna). Mientras dura,
+        /// la operación lleva su alistamiento, su marcha y su asalto, y la escuadra no admite órdenes.
+        /// </summary>
+        public int Operation { get; internal set; }
+
+        /// <summary>La escuadra va con una fuerza de recaptura y aún no ha quedado de guarnición ni de vuelta.</summary>
+        public bool InOperation => Operation != 0 && Status != SquadStatus.Withdrawing;
 
         /// <summary>Cajas del arma principal pedidas y no servidas, ya anotadas como desatendidas (0.0.45).</summary>
         public int Owed { get; internal set; }

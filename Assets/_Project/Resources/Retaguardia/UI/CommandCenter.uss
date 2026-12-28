@@ -5865,3 +5865,52 @@
 .front__hour--empty {
     background-color: var(--c-panel-2);
 }
+
+/* 0.0.47: recaptura del sector */
+.front__panel--recovery.front__panel--alert {
+    border-color: var(--c-red);
+}
+
+.front__buttons {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.front__button--active {
+    border-color: var(--c-green);
+    color: var(--c-green);
+}
+
+.front__button--step {
+    min-width: 26px;
+    margin: 2px 2px 0 2px;
+}
+
+.front__force {
+    justify-content: space-between;
+    margin: 1px 0;
+}
+
+.front__force .front__name {
+    flex-grow: 1;
+}
+
+.front__count {
+    min-width: 24px;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    color: var(--c-amber);
+}
+
+.front__fill--infest {
+    background-color: var(--c-red);
+}
+
+.front__fill--chance {
+    background-color: var(--c-green);
+}
+
+.front__fill--chance.front__fill--weak {
+    background-color: var(--c-amber);
+}

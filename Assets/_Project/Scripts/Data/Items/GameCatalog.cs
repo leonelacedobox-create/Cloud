@@ -44,7 +44,8 @@ namespace Retaguardia.Data
             DefinitionTable<InfectedDefinition> infected = null,
             DefinitionTable<ThreatStageDefinition> threatStages = null,
             DefinitionTable<IntegrityFactorDefinition> integrityFactors = null,
-            DefinitionTable<SectorStatusDefinition> sectorStatuses = null)
+            DefinitionTable<SectorStatusDefinition> sectorStatuses = null,
+            DefinitionTable<RecoveryPlanDefinition> recoveryPlans = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -74,6 +75,7 @@ namespace Retaguardia.Data
             ThreatStages = threatStages ?? DefinitionTable<ThreatStageDefinition>.Empty("Fase de la amenaza");
             IntegrityFactors = integrityFactors ?? DefinitionTable<IntegrityFactorDefinition>.Empty("Factor de integridad");
             SectorStatuses = sectorStatuses ?? DefinitionTable<SectorStatusDefinition>.Empty("Estado de sector");
+            RecoveryPlans = recoveryPlans ?? DefinitionTable<RecoveryPlanDefinition>.Empty("Plan de recaptura");
             foreach (SectorStatusDefinition status in SectorStatuses) _statusByKind[(int)status.Status] = status;
             var given = new List<string>();
             var surnames = new List<string>();
@@ -190,6 +192,9 @@ namespace Retaguardia.Data
 
         /// <summary>Estados de sector, de mejor a peor (0.0.46).</summary>
         public DefinitionTable<SectorStatusDefinition> SectorStatuses { get; }
+
+        /// <summary>Planes de recaptura de los sectores caídos (recovery.json, 0.0.47).</summary>
+        public DefinitionTable<RecoveryPlanDefinition> RecoveryPlans { get; }
 
         private readonly SectorStatusDefinition[] _statusByKind = new SectorStatusDefinition[4];
 

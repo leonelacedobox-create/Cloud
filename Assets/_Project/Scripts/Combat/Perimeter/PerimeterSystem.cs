@@ -32,6 +32,7 @@ namespace Retaguardia.Combat.Perimeter
         private ThreatState _threat;
         private AmmunitionState _ammo;
         private SectorIntegrityState _integrity;
+        private Recovery.RecoveryState _recovery;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -54,6 +55,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _threat);
             Context.Services.TryGet(out _ammo);
             Context.Services.TryGet(out _integrity);
+            Context.Services.TryGet(out _recovery);
             Context.Services.TryGet(out _economy);
         }
 
@@ -516,7 +518,8 @@ namespace Retaguardia.Combat.Perimeter
                 if (lost > 0)
                 {
                     Context.Counters.Add(CombatCounters.ControlLost, lost);
-                    controlClause = ". CONTROL DEL INTERIOR " + SectorIntegrityState.Points(si.Control) + " (−" + SectorIntegrityState.Points(lost) + ")";
+                    controlClause = ". CONTROL DEL INTERIOR " + SectorIntegrityState.Points(si.Control) + " (−" + SectorIntegrityState.Points(lost)
+                        + (si.Shielding(_integrity.Minute) ? ", CONTENIDA EN PARTE POR LA FUERZA DE RECAPTURA" : string.Empty) + ")";
                     if (si.Control <= 1e-9) controlClause += ": EL SECTOR NO SOSTIENE EL INTERIOR";
                     else if (si.Control < SectorIntegrityState.DangerControl && before >= SectorIntegrityState.DangerControl) controlClause += ": RIESGO DE CAÍDA DEL SECTOR";
                 }
@@ -643,6 +646,8 @@ namespace Retaguardia.Combat.Perimeter
             if (_threat != null && _threat.Active) sb.Append(". AMENAZA: ").Append(_threat.SitrepClause());
             if (_ammo != null && _ammo.Active) sb.Append(". ").Append(_ammo.SitrepClause());
             if (_integrity != null && _integrity.Active) sb.Append(". ").Append(_integrity.SitrepClause());
+            string recovery = _recovery != null ? _recovery.SitrepClause() : string.Empty;
+            if (recovery.Length > 0) sb.Append(". ").Append(recovery);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

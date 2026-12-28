@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recovery;
 using Retaguardia.Core;
 using Retaguardia.Data.Definitions;
 
@@ -142,11 +143,18 @@ namespace Retaguardia.Presentation
             if (s.Fallen)
             {
                 StatusText = StatusLabel + " DESDE HACE " + Ago(since) + ". SIN GUARNICIÓN, SIN POSICIONES Y SIN PUESTO: LA PRESIÓN DEL SECTOR CARGA SOBRE SUS VECINOS";
+                RecoveryState recovery;
+                SectorInfestation inf;
+                if (game.Context.Services.TryGet(out recovery) && recovery.Configured && (inf = recovery.Of(front)) != null && inf.Active)
+                {
+                    StatusText += ". " + RecoveryState.Count(inf.Infected) + " INFECTADOS OCUPAN EL INTERIOR";
+                }
             }
             else
             {
                 StatusText = StatusLabel + (s.Changes > 0 ? " DESDE HACE " + Ago(since) : " DESDE EL ENLACE") + " · INTEGRIDAD " + SectorIntegrityState.IndexPercent(s.Index)
-                    + (limiting != null ? " · LIMITA: " + SectorIntegritySystem.FactorText(limiting, s) : string.Empty);
+                    + (limiting != null ? " · LIMITA: " + SectorIntegritySystem.FactorText(limiting, s) : string.Empty)
+                    + (s.Recoveries > 0 ? " · RECUPERADO " + (s.Recoveries == 1 ? "UNA VEZ" : s.Recoveries + " VECES") : string.Empty);
             }
 
             if (s.Fallen)
@@ -201,7 +209,8 @@ namespace Retaguardia.Presentation
                   + " CONTACTOS ×" + Num2(1 + fallen.Pressure) + " EN CADA VECINO Y ACCESOS DE FLANCO ×" + Num2(fallen.Flank) + ". CAE CON EL CONTROL DEL INTERIOR A CERO";
             TotalsText = state.CountsText() + " · DESDE EL ENLACE: " + state.TotalChanges + (state.TotalChanges == 1 ? " CAMBIO DE ESTADO, " : " CAMBIOS DE ESTADO, ")
                 + state.TotalBreaches + (state.TotalBreaches == 1 ? " INFILTRACIÓN, " : " INFILTRACIONES, ") + state.TotalFalls + (state.TotalFalls == 1 ? " SECTOR CAÍDO" : " SECTORES CAÍDOS")
-                + (state.TotalFalls > 0 ? " (" + state.TotalRoutLosses + " BAJAS EN LOS REPLIEGUES, " + Num(state.TotalDepotLost) + " UNIDADES PERDIDAS CON LOS DEPÓSITOS)" : string.Empty);
+                + (state.TotalFalls > 0 ? " (" + state.TotalRoutLosses + " BAJAS EN LOS REPLIEGUES, " + Num(state.TotalDepotLost) + " UNIDADES PERDIDAS CON LOS DEPÓSITOS)" : string.Empty)
+                + (state.TotalRecoveries > 0 ? ", " + state.TotalRecoveries + (state.TotalRecoveries == 1 ? " RECUPERADO" : " RECUPERADOS") : string.Empty);
         }
 
         /// <summary>Lo medido sin el nombre del factor: "16 %", "28 DE 31 HOMBRES", "A CARGO DEL ALTO MANDO".</summary>

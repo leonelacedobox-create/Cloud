@@ -2,7 +2,8 @@
 
 **Estado:** operativo desde 0.0.41 (estructura del perímetro); guarniciones y escuadras desde 0.0.42;
 filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleadas desde 0.0.44;
-munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46.
+munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46;
+ocupación del sector caído y operaciones de recaptura desde 0.0.47.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -36,6 +37,9 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Ammunition/AmmunitionSystem` | MUNICIONAMIENTO (Frontline, orden 15, entre el mando del perímetro y la jefatura de personal), cada minuto con el enlace: fuego de posición de las escuadras en posición, ventana horaria y reposición cada 20 min por cajas enteras del depósito del puesto (`ISectorSupply.Draw`) o del Alto Mando sin sostenimiento de los puestos, con partes de depósito sin cajas y de recuperación. |
 | `Integrity/SectorIntegrityState` | Integridad de los sectores (0.0.46): un `SectorIntegrity` por sector con los cinco factores medidos, el índice, el factor que más resta, el estado (`SectorStatus`), el control del interior, la última infiltración, el anillo de 24 h con el peor estado de cada hora, el riesgo de caída y el balance de la caída. `StatusFor` (con histéresis), `Breach` (pérdida de control por infiltración), cláusula del parte de situación y totales. Guardado `cmb.integrity` y huella; al cargar mide de nuevo el índice. |
 | `Integrity/SectorIntegritySystem` | MANDO DEL PERÍMETRO (Frontline, orden 25, tras la jefatura de personal), cada minuto con el enlace: mide los factores, cambia el estado con su parte, lleva el control del interior (recuperación tras una hora sin infiltraciones, pérdida sin nadie en posición) y resuelve la caída: repliegue bajo presión (`GarrisonState.Rout`, flujo `cmb.integrity`), posiciones arrasadas (`PerimeterState.Overrun`), depósito del puesto perdido (`ISectorSupply.Abandon`) y presión sobre los vecinos (`EvaluateFlanks`). |
+| `Recovery/RecoveryState` | Recuperación de sectores (0.0.47, servicio, guardado `cmb.recovery`): por sector un `SectorInfestation` (ocupación, infectados en el interior, máximo, tope, consolidación en curso, ganados y rechazos), las operaciones de recaptura (`RecaptureOperation`: plan, escuadras, fase `Staging`/`March`/`Assault`, minutos restantes, potencia, infectados empeñados, relación de fuerzas y probabilidad) y el historial (`RecaptureRecord`, 12 últimos). Calcula la infestación inicial, su tope y su ritmo (amenaza, fase y sector), la proyección al asalto, la potencia de una escuadra (presentes × veteranía × (fuego + fuego contra masas)), la relación de fuerzas, la probabilidad (fortuna del combate uniforme en 1 ± dispersión), su inversa (potencia para una probabilidad) y el factor de bajas; y la cláusula del parte de situación. |
+| `Recovery/RecoverySystem` | RECUPERACIÓN DE SECTORES (Frontline, orden 30, tras el mando del perímetro), cada minuto con el enlace: ocupa el sector al caer (parte prioritario con la estimación de inteligencia) y hace crecer la infestación hasta su tope (salvo durante el asalto); lleva las fases de cada operación (alistamiento, marcha, asalto con gasto de munición) y la resuelve con una tirada del flujo `cmb.recovery`: recaptura (estado rojo con el control del plan, contención y consolidación, ruinas acondicionadas, guarnición, puesto reabierto, flancos, parte flash) o rechazo (bajas, infestación batida, repliegue, parte inmediato). |
+| `Recovery/RecoveryCommands` | `OrderRecaptureCommand` (sector caído, plan autorizado, 2–6 escuadras de tiro directo dentro de las plazas, hombres de la reserva y material del plan y de las armas) y `CancelRecaptureCommand` (en alistamiento disuelve y devuelve todo; en marcha da la vuelta; en asalto no se puede). `RecoveryResult` y sus etiquetas. |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -147,6 +151,36 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   previsto y el medido en 24 h.
 - El parte de situación de las 0600 y las 1800 añade el estado de la munición y el gasto de 24 h
   por calibre.
+
+## Reglas de la recuperación de sector (0.0.47)
+- Ocupación: al caer, el sector se llena de infectados: 40 × nivel de amenaza del sector, más 2 por
+  hora × nivel × amenaza global × fase del día (×1.8 de noche) × factor del sector, hasta 240 ×
+  nivel (`sectorstatus.json`, estado CAÍDO). Durante el asalto no entra nadie. Parte al ocupar y al
+  llegar al tope.
+- Planes (`recovery.json`): ASALTO INMEDIATO (alistamiento 1 h, asalto 1 h 30 min, 10 infectados
+  por punto de potencia, fortuna ±60 %, 2–6 escuadras, 120 L de combustible, vuelve con el 30 % de
+  control, ruinas al 20 %, 8 h de consolidación a +4/h conteniendo el 60 % de cada infiltración) y
+  ASALTO DELIBERADO (6 h, 3 h, 13 por punto, ±45 %, 3–6 escuadras, 160 L y 60 kg de explosivo,
+  45 %, ruinas al 40 %, 12 h a +4/h conteniendo el 75 %). Las escuadras se forman con hombres de la
+  reserva y su material; los morteros no asaltan; el total cabe en las plazas del sector.
+- Potencia de una escuadra: presentes × veteranía × (fuego + fuego contra masas). Relación de
+  fuerzas R = potencia × infectados por punto / infectados al asalto. La fortuna del combate es
+  uniforme en 1 ± dispersión: éxito si R × fortuna ≥ 1, así que con R ≥ 1/(1 − d) el éxito es
+  seguro y con R ≤ 1/(1 + d) imposible. El asalto gasta munición del arma principal y de la personal
+  (50 % de la dotación en el inmediato, 35 % en el deliberado).
+- Recaptura: la infestación se limpia, las escuadras quedan de guarnición en sus puestos, el sector
+  vuelve en ROJO con el control del plan y se mide de nuevo; la fuerza acondiciona las ruinas
+  (cada posición construida queda al menos con la integridad del plan, en servicio) y los zapadores
+  siguen; el puesto se reabre con el depósito vacío y los convoyes se reanudan; los flancos de los
+  vecinos vuelven a cubrirse. Durante la consolidación el control sube por hora y cada infiltración
+  cuesta la parte de contención menos. Bajas: pérdida del plan (12 % / 7 % por hombre) por un factor
+  1.5 / (0.5 + R) entre 0.5 y 2.
+- Rechazo: bajas mayores (35 % / 25 %), la infestación baja min(máximo, rechazo × R) (30 %·R hasta el
+  50 %; 35 %·R hasta el 60 %) y la fuerza se repliega a Base Central, donde se disuelve.
+- Suspender: en alistamiento la fuerza se disuelve y vuelve todo el material; en marcha da la vuelta
+  (el material del plan se da por consumido); en pleno asalto no se puede.
+- El parte de situación lleva los sectores caídos con su infestación y operación, y los recuperados
+  en consolidación.
 
 ## Reglas del estado de sector (0.0.46)
 - Índice de integridad: suma ponderada de cinco factores (`integrity.json`), cada uno limitado a

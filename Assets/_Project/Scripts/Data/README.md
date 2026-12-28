@@ -131,6 +131,18 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   verde y ámbar que no solapen el suelo superior, recuperación y pérdida monótonas, un tope por
   infiltración por debajo de 100 y una caída de precedencia inmediata o flash. `GameCatalog` añade
   `IntegrityFactors`, `SectorStatuses` y `StatusOf`.
+- Desde 0.0.47 el estado CAÍDO de `sectorstatus.json` lleva la ocupación (`infestStart`,
+  `infestPerHour`, `infestCap`, por nivel de amenaza del sector) y `recovery.json`
+  (`RecoveryPlanDefinition`, prefijo `rcv.`) los planes de recaptura: escuadras mínimas y máximas,
+  horas de alistamiento y de asalto, infectados por punto de potencia (`power`), coste del plan,
+  parte de la dotación que gasta el asalto (`ammoShare`), bajas con éxito y rechazado, dispersión de
+  la fortuna del combate (`spread`), control con que vuelve el sector, consolidación (horas y puntos
+  por hora), contención de las infiltraciones al consolidar (`shield`), acondicionamiento de las
+  ruinas (`restore`), infestación batida al ser rechazado (`repulse`, `maxRepulse`) y autorización.
+  `RecoveryValidator` exige la ocupación del estado caído con un tope no menor que la inicial, mínimas
+  no mayores que las máximas, un rechazo más costoso que un éxito, control por debajo de 100,
+  consolidación con horas y ritmo o ninguno, contención solo con consolidación, rechazo en (0, 1),
+  autorizaciones conocidas y costes sin artículos repetidos. `GameCatalog` añade `RecoveryPlans`.
 - Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
   tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
   (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`

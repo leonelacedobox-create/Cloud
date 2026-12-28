@@ -779,6 +779,34 @@ namespace Retaguardia.Combat.Perimeter
             return lost;
         }
 
+        /// <summary>
+        /// Recaptura (0.0.47): la fuerza acondiciona las ruinas y deja cada posición construida al menos con
+        /// <paramref name="fraction"/> de su integridad máxima. Devuelve las posiciones acondicionadas.
+        /// </summary>
+        internal int Restore(FrontSector s, double fraction)
+        {
+            fraction = Math.Max(0, Math.Min(1, fraction));
+            if (fraction <= 0) return 0;
+            int restored = 0;
+            for (int k = 0; k < s.Positions.Count; k++)
+            {
+                FieldPosition p = s.Positions[k];
+                double floor = p.MaxIntegrity * fraction;
+                if (!p.Built || p.Integrity >= floor - 1e-9) continue;
+                p.Integrity = floor;
+                p.Warned = p.Condition < 0.5;
+                restored++;
+            }
+
+            if (restored > 0)
+            {
+                Evaluate();
+                Touch();
+            }
+
+            return restored;
+        }
+
         /// <summary>Secciones de zapadores añadidas por las mejoras a cada sector.</summary>
         public int ExtraCrews => _modifiers != null ? (int)Math.Round(Math.Max(0, _modifiers.Apply(StatKeys.CombatEngineers, 0))) : 0;
 

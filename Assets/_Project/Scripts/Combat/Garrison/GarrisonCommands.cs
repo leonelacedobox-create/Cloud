@@ -21,6 +21,9 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>El sector ha caído (0.0.46): no admite guarnición hasta su recuperación.</summary>
         Fallen = 7,
+
+        /// <summary>La escuadra va con una fuerza de recaptura (0.0.47).</summary>
+        Operation = 8,
     }
 
     public static class GarrisonResults
@@ -36,6 +39,7 @@ namespace Retaguardia.Combat.Garrison
                 case GarrisonResult.NoMaterial: return "MATERIAL INSUFICIENTE EN BASE CENTRAL";
                 case GarrisonResult.Done: return "ORDEN CURSADA";
                 case GarrisonResult.Fallen: return "SECTOR CAÍDO";
+                case GarrisonResult.Operation: return "ESCUADRA EN OPERACIÓN DE RECAPTURA";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -204,6 +208,12 @@ namespace Retaguardia.Combat.Garrison
                 return;
             }
 
+            if (q.InOperation)
+            {
+                Result = GarrisonResult.Operation;
+                return;
+            }
+
             if (q.Post == post)
             {
                 Result = GarrisonResult.NoChange;
@@ -271,6 +281,12 @@ namespace Retaguardia.Combat.Garrison
                 return;
             }
 
+            if (q.InOperation)
+            {
+                Result = GarrisonResult.Operation;
+                return;
+            }
+
             FrontApproach post = q.Post;
             EconomyState economy;
             if (q.Status == SquadStatus.Forming)
@@ -285,31 +301,8 @@ namespace Retaguardia.Combat.Garrison
                 return;
             }
 
-            int recalled = 0;
-            for (int k = 0; k < q.Definition.Men; k++)
-            {
-                Soldier m = q.MemberAt(k);
-                if (m == null) continue;
-                if (m.Status == SoldierStatus.InTransit)
-                {
-                    state.ToReserve(m);
-                    recalled++;
-                }
-                else if (m.Status == SoldierStatus.Wounded)
-                {
-                    // El herido recibe el alta en la reserva.
-                    m.Squad = null;
-                    m.Slot = -1;
-                    state.ClearSlot(q, k);
-                }
-            }
-
-            state.Detach(q);
-            q.Post = post;
-            q.Status = SquadStatus.Withdrawing;
-            q.Remaining = GarrisonState.TransitMinutes(q.Sector);
-            q.Evaluate();
-            state.Touch();
+            // Los heridos reciben el alta en la reserva y los reemplazos en camino vuelven a ella.
+            int recalled = state.BeginWithdrawal(q, GarrisonState.TransitMinutes(q.Sector));
             state.Perimeter.Evaluate();
             string text = q.Sector.Callsign + ": " + q.Callsign + " SE REPLIEGA A BASE CENTRAL CON " + q.Present + (q.Present == 1 ? " HOMBRE" : " HOMBRES") + ", LLEGADA EN "
                 + GarrisonState.Minutes(q.Remaining) + (recalled > 0 ? ". " + recalled + " REEMPLAZOS EN CAMINO VUELVEN A LA RESERVA" : string.Empty)

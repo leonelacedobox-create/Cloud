@@ -84,6 +84,27 @@ namespace Retaguardia.Combat.Integrity
         /// <summary>Balance de la caída para los paneles (vacío si no ha caído).</summary>
         public string FallText { get; internal set; } = string.Empty;
 
+        /// <summary>Minuto de la última recaptura (−1 si nunca se ha recuperado; 0.0.47).</summary>
+        public long RecoveredAt { get; internal set; } = -1;
+
+        /// <summary>Veces que se ha recuperado el sector tras caer (0.0.47).</summary>
+        public int Recoveries { get; internal set; }
+
+        /// <summary>Balance de la última recaptura para los paneles (vacío si nunca se ha recuperado).</summary>
+        public string RecoveryText { get; internal set; } = string.Empty;
+
+        /// <summary>Contención tras la recaptura: parte del control que no cuesta cada infiltración (0.0.47).</summary>
+        public double Shield { get; internal set; }
+
+        /// <summary>Minuto en que termina la contención (−1 sin ella).</summary>
+        public long ShieldUntil { get; internal set; } = -1;
+
+        /// <summary>Puntos de control que la contención ha evitado perder.</summary>
+        public double Shielded { get; internal set; }
+
+        /// <summary>Contención en vigor en el minuto dado.</summary>
+        public bool Shielding(long minute) => Shield > 0 && ShieldUntil > minute && !Fallen;
+
         /// <summary>Lo que acerca el sector a la caída si nada cambia (vacío sin riesgo).</summary>
         public string RiskText { get; internal set; } = string.Empty;
 
@@ -180,6 +201,9 @@ namespace Retaguardia.Combat.Integrity
 
         /// <summary>Unidades perdidas con los depósitos de los puestos caídos.</summary>
         public double TotalDepotLost { get; internal set; }
+
+        /// <summary>Sectores recuperados tras caer (0.0.47).</summary>
+        public int TotalRecoveries { get; internal set; }
 
         public int Revision { get; private set; }
 
@@ -292,7 +316,16 @@ namespace Retaguardia.Combat.Integrity
             SectorIntegrity s = Of(front);
             if (!Active || s == null || s.Fallen || size <= 0) return 0;
             SectorStatusDefinition d = Catalog.StatusOf(s.Status);
-            double loss = d != null ? Math.Min(s.Control, Math.Min(d.BreachCap, size * d.BreachLoss)) : 0;
+            double loss = d != null ? Math.Min(d.BreachCap, size * d.BreachLoss) : 0;
+            if (s.Shielding(Minute))
+            {
+                // La fuerza de recaptura barre el interior: contiene parte de la infiltración.
+                double saved = Math.Min(s.Control, loss * s.Shield);
+                s.Shielded += saved;
+                loss -= saved;
+            }
+
+            loss = Math.Min(s.Control, loss);
             s.Control -= loss;
             s.LastBreach = Minute;
             s.Breaches++;
@@ -302,6 +335,42 @@ namespace Retaguardia.Combat.Integrity
             TotalControlLost += loss;
             Touch();
             return loss;
+        }
+
+        // ---------------------------------------------------------------- Recaptura
+
+        /// <summary>
+        /// Recaptura de un sector caído (0.0.47): vuelve en rojo con el control del interior
+        /// <paramref name="control"/>. Quien recupera el sector lo mide de nuevo (<see cref="Remeasure"/>)
+        /// cuando su guarnición y sus flancos ya están evaluados.
+        /// </summary>
+        internal void Recover(SectorIntegrity s, double control, string text, double shield = 0, long shieldUntil = -1)
+        {
+            if (s == null || !s.Fallen) return;
+            s.Status = SectorStatus.Red;
+            s.Front.Status = SectorStatus.Red;
+            s.Control = Math.Max(0, Math.Min(FullControl, control));
+            s.Since = Minute;
+            s.RecoveredAt = Minute;
+            s.Recoveries++;
+            s.Changes++;
+            s.RiskText = string.Empty;
+            s.RiskKey = 0;
+            s.RecoveryText = text ?? string.Empty;
+            s.Shield = shieldUntil > Minute ? Math.Max(0, Math.Min(0.9, shield)) : 0;
+            s.ShieldUntil = s.Shield > 0 ? shieldUntil : -1;
+            TotalChanges++;
+            TotalRecoveries++;
+            Mark(s);
+            Touch();
+        }
+
+        /// <summary>Mide de nuevo los factores y el índice del sector (0.0.47).</summary>
+        internal void Remeasure(SectorIntegrity s)
+        {
+            if (s == null || s.Fallen || Factors == null) return;
+            SectorIntegritySystem.Measure(s, Factors, Supply);
+            Touch();
         }
 
         // ---------------------------------------------------------------- Partes
@@ -346,6 +415,7 @@ namespace Retaguardia.Combat.Integrity
             root.Set("lost", TotalControlLost);
             root.Set("rout", TotalRoutLosses);
             root.Set("depot", TotalDepotLost);
+            if (TotalRecoveries > 0) root.Set("recoveries", TotalRecoveries);
             var list = new JsonArray();
             for (int i = 0; i < _sectors.Count; i++)
             {
@@ -359,6 +429,9 @@ namespace Retaguardia.Combat.Integrity
                 if (s.Changes > 0) o.Set("changes", s.Changes);
                 if (s.Breaches > 0) o.Set("breaches", s.Breaches).Set("infected", s.BreachedInfected).Set("lost", s.ControlLost);
                 if (s.FallText.Length > 0) o.Set("fall", s.FallText);
+                if (s.Recoveries > 0) o.Set("recovered", s.RecoveredAt).Set("recoveries", s.Recoveries).Set("recovery", s.RecoveryText);
+                if (s.ShieldUntil >= 0) o.Set("shield", s.Shield).Set("shieldUntil", s.ShieldUntil);
+                if (s.Shielded > 0) o.Set("shielded", s.Shielded);
                 list.Add(o);
             }
 
@@ -376,6 +449,7 @@ namespace Retaguardia.Combat.Integrity
             TotalControlLost = Math.Max(0, state.GetDouble("lost", 0));
             TotalRoutLosses = Math.Max(0, state.GetInt("rout", 0));
             TotalDepotLost = Math.Max(0, state.GetDouble("depot", 0));
+            TotalRecoveries = Math.Max(0, state.GetInt("recoveries", 0));
             for (int i = 0; i < _sectors.Count; i++)
             {
                 SectorIntegrity s = _sectors[i];
@@ -388,6 +462,12 @@ namespace Retaguardia.Combat.Integrity
                 s.BreachedInfected = 0;
                 s.ControlLost = 0;
                 s.FallText = string.Empty;
+                s.RecoveredAt = -1;
+                s.Recoveries = 0;
+                s.RecoveryText = string.Empty;
+                s.Shield = 0;
+                s.ShieldUntil = -1;
+                s.Shielded = 0;
                 s.RiskText = string.Empty;
                 s.RiskKey = 0;
                 s.Index = 0;
@@ -422,6 +502,12 @@ namespace Retaguardia.Combat.Integrity
                 s.BreachedInfected = Math.Max(0, o.GetLong("infected", 0));
                 s.ControlLost = Math.Max(0, o.GetDouble("lost", 0));
                 s.FallText = o.GetString("fall", string.Empty);
+                s.RecoveredAt = Math.Max(-1, o.GetLong("recovered", -1));
+                s.Recoveries = Math.Max(0, o.GetInt("recoveries", 0));
+                s.RecoveryText = o.GetString("recovery", string.Empty);
+                s.ShieldUntil = Math.Max(-1, o.GetLong("shieldUntil", -1));
+                s.Shield = s.ShieldUntil >= 0 ? Math.Max(0, Math.Min(0.9, o.GetDouble("shield", 0))) : 0;
+                s.Shielded = Math.Max(0, o.GetDouble("shielded", 0));
                 string hours = o.GetString("hours", string.Empty);
                 for (int k = 0; k < hours.Length && k < s.Hours.Length; k++)
                 {
@@ -450,12 +536,12 @@ namespace Retaguardia.Combat.Integrity
         /// </summary>
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Active).Add(Minute).Add(TotalChanges).Add(TotalFalls).Add(TotalBreaches).Add(TotalControlLost).Add(TotalRoutLosses).Add(TotalDepotLost).Add(_sectors.Count);
+            hasher.Add(Active).Add(Minute).Add(TotalChanges).Add(TotalFalls).Add(TotalBreaches).Add(TotalControlLost).Add(TotalRoutLosses).Add(TotalDepotLost).Add(TotalRecoveries).Add(_sectors.Count);
             for (int i = 0; i < _sectors.Count; i++)
             {
                 SectorIntegrity s = _sectors[i];
                 hasher.Add(s.Sector.Id).Add((int)s.Status).Add(s.Control).Add(s.Since).Add(s.LastBreach).Add(s.FallenAt).Add(s.Changes).Add(s.Breaches).Add(s.BreachedInfected).Add(s.ControlLost)
-                    .Add(s.FallText);
+                    .Add(s.FallText).Add(s.RecoveredAt).Add(s.Recoveries).Add(s.RecoveryText).Add(s.Shield).Add(s.ShieldUntil).Add(s.Shielded);
                 for (int k = 0; k < s.Hours.Length; k++) hasher.Add(s.Hours[k]);
             }
         }

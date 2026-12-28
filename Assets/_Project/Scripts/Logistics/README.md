@@ -341,6 +341,10 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   `DispatchConvoyCommand` y `LaunchAirliftCommand` lo rechazan (`SECTOR CAÍDO`); un convoy en ruta
   vuelve con toda la carga («SECTOR CAÍDO, PUESTO ABANDONADO. NADA ENTREGADO»), un vuelo aborta y
   regresa con ella, las órdenes permanentes quedan en espera y el puente aéreo automático lo salta.
+- **Puesto reabierto (0.0.47)**: al recuperar el sector, `ISectorSupply.Reopen` quita la marca de
+  caído y deja el puesto con el depósito vacío y sus líneas de sostenimiento de nuevo en marcha
+  (`Outpost.Reopened` guardado en `reopened`; `lostUnits` se guarda aunque no quede ningún puesto
+  caído). Convoyes, vuelos y órdenes permanentes vuelven a servirlo.
 
 ## Órdenes permanentes de ruta (`Orders/`, 0.0.33)
 - **Autorización** `unl.orders` (ÓRDENES PERMANENTES): centro de rutas y 15 convoyes cumplidos.

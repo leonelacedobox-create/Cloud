@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recovery;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
@@ -240,6 +241,9 @@ namespace Retaguardia.Presentation
         /// <summary>Estado e integridad del sector seleccionado (0.0.46).</summary>
         public SectorStatusPanel SectorStatus { get; } = new SectorStatusPanel();
 
+        /// <summary>Recaptura del sector seleccionado si cayó, operación en curso o consolidación (0.0.47).</summary>
+        public RecoveryPanel Recovery { get; } = new RecoveryPanel();
+
         /// <summary>"ESTADO DE LOS SECTORES: 4 VERDE · 1 ÁMBAR · 1 ROJO · 0 CAÍDOS · PEOR ZI (ROJO, 38 %)" (vacío sin seguimiento).</summary>
         public string StatusSummary { get; private set; } = string.Empty;
 
@@ -307,6 +311,8 @@ namespace Retaguardia.Presentation
             double threat = Math.Max(0, game.Context.Modifiers.Factor(StatKeys.CombatThreat));
             ThreatState intel;
             game.Context.Services.TryGet(out intel);
+            RecoveryState recovery;
+            game.Context.Services.TryGet(out recovery);
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -315,7 +321,7 @@ namespace Retaguardia.Presentation
                 FrontSector s = state.Sectors[i];
                 PerimeterSectorRow row = _sectors[i];
                 BindSector(row, s, state, supply, threat, intel);
-                BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity);
+                BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity, recovery);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -331,9 +337,10 @@ namespace Retaguardia.Presentation
             if (Threat.Alert) Alert = true;
             Ammunition.Refresh(game, selected);
             SectorStatus.Refresh(game, selected);
+            Recovery.Refresh(game, selected);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -434,7 +441,7 @@ namespace Retaguardia.Presentation
             row.AmmoAlert = dry > 0;
         }
 
-        private static void BindStatus(PerimeterSectorRow row, SectorIntegrity s, SectorIntegrityState state)
+        private static void BindStatus(PerimeterSectorRow row, SectorIntegrity s, SectorIntegrityState state, RecoveryState recovery)
         {
             if (s == null)
             {
@@ -451,11 +458,21 @@ namespace Retaguardia.Presentation
             if (s.Fallen)
             {
                 row.StatusLine = s.FallText.Length > 0 ? s.FallText.Substring(0, Math.Max(0, s.FallText.IndexOf('.'))) : row.StatusLabel;
+                SectorInfestation inf = recovery != null && recovery.Configured ? recovery.Of(s.Front) : null;
+                if (inf != null && inf.Active)
+                {
+                    RecaptureOperation op = recovery.OperationIn(s.Front);
+                    row.StatusLine += " · " + RecoveryState.Count(inf.Infected) + " INFECTADOS EN EL INTERIOR · "
+                        + (op != null ? "RECAPTURA: " + RecoveryState.PhaseText(op.Phase) : "SIN OPERACIÓN DE RECAPTURA");
+                }
+
                 row.FlankText = "SECTOR CAÍDO: FLANCOS DE " + s.Front.Left.Callsign + " Y " + s.Front.Right.Callsign + " EXPUESTOS";
                 return;
             }
 
             row.StatusLine = "INTEGRIDAD " + SectorIntegrityState.IndexPercent(s.Index) + " · CONTROL " + SectorIntegrityState.Points(s.Control);
+            SectorInfestation held = recovery != null && recovery.Configured ? recovery.Of(s.Front) : null;
+            if (held != null && held.Consolidating(state.Minute)) row.StatusLine += " · EN CONSOLIDACIÓN";
         }
 
         private void BindDetail(GameManager game, PerimeterState state, EconomyState economy, FrontSector s)

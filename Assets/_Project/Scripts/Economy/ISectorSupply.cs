@@ -38,5 +38,11 @@ namespace Retaguardia.Economy
 
         /// <summary>El puesto del sector se perdió con la caída del sector.</summary>
         bool IsAbandoned(SectorDefinition sector);
+
+        /// <summary>
+        /// Recaptura del sector (0.0.47): el puesto abandonado se reabre con el depósito vacío y vuelve
+        /// a consumir y a recibir convoyes y vuelos. Devuelve si estaba abandonado.
+        /// </summary>
+        bool Reopen(SectorDefinition sector);
     }
 }

@@ -111,6 +111,15 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Caído: multiplicador del peso de los accesos de los vecinos en el flanco que da al sector caído.</summary>
         public double Flank { get; internal set; }
 
+        /// <summary>Caído (0.0.47): infectados que ocupan el sector al caer, por el nivel de amenaza del sector.</summary>
+        public double InfestStart { get; internal set; }
+
+        /// <summary>Caído (0.0.47): infectados que entran por hora, por el nivel de amenaza, la amenaza de campaña y la fase del día.</summary>
+        public double InfestPerHour { get; internal set; }
+
+        /// <summary>Caído (0.0.47): tope de la infestación, por el nivel de amenaza del sector.</summary>
+        public double InfestCap { get; internal set; }
+
         public int Order { get; internal set; }
 
         public int Index { get; internal set; }

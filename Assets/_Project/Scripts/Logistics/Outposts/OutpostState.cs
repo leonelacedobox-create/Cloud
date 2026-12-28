@@ -359,6 +359,30 @@ namespace Retaguardia.Logistics.Outposts
             return new ItemBundle(lost);
         }
 
+        /// <summary>
+        /// Recaptura del sector (0.0.47): el puesto se reabre con el depósito vacío; sus líneas de
+        /// sostenimiento vuelven a consumir y a pedir desde cero.
+        /// </summary>
+        public bool Reopen(SectorDefinition sector)
+        {
+            Outpost o = Of(sector);
+            if (o == null || !o.Fallen) return false;
+            o.Fallen = false;
+            for (int k = 0; k < o.Lines.Count; k++)
+            {
+                OutpostUpkeepLine line = o.Lines[k];
+                line.Pending = line.Credit = line.ShortDraw = 0;
+                line.Low = line.Dry = false;
+            }
+
+            Reopened++;
+            Revision++;
+            return true;
+        }
+
+        /// <summary>Puestos reabiertos tras la recaptura de su sector (0.0.47).</summary>
+        public int Reopened { get; internal set; }
+
         /// <summary>Contadores de campaña (los enlaza el sistema de sostenimiento; no se guarda).</summary>
         internal CampaignCounters Counters { get; set; }
 
@@ -484,7 +508,10 @@ namespace Retaguardia.Logistics.Outposts
                 fallen.Append(_outposts[i].Sector.Id);
             }
 
-            if (fallen.Length > 0) root.Set("fallen", fallen.ToString()).Set("lostUnits", LostUnits);
+            if (fallen.Length > 0) root.Set("fallen", fallen.ToString());
+            // Lo perdido y los puestos reabiertos (0.0.47) se conservan aunque ya no quede ningún puesto abandonado.
+            if (LostUnits > 0) root.Set("lostUnits", LostUnits);
+            if (Reopened > 0) root.Set("reopened", Reopened);
             var list = new JsonArray();
             for (int i = 0; i < _outposts.Count; i++)
             {
@@ -524,6 +551,7 @@ namespace Retaguardia.Logistics.Outposts
             CombatBoxes = Math.Max(0, Finite(state.GetDouble("combatBoxes", 0)));
             CombatSeeded = state.GetBool("combatSeeded", false);
             LostUnits = Math.Max(0, Finite(state.GetDouble("lostUnits", 0)));
+            Reopened = Math.Max(0, state.GetInt("reopened", 0));
             string fallen = "," + state.GetString("fallen", string.Empty) + ",";
             for (int i = 0; i < _outposts.Count; i++)
             {
@@ -559,7 +587,7 @@ namespace Retaguardia.Logistics.Outposts
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(LostUnits).Add(_outposts.Count);
+            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(LostUnits).Add(Reopened).Add(_outposts.Count);
             for (int i = 0; i < _outposts.Count; i++)
             {
                 Outpost o = _outposts[i];

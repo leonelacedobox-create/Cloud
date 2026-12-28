@@ -1,5 +1,68 @@
 # Registro de cambios
 
+## 0.0.47: Recuperación de Sector
+
+- **Ocupación del sector caído** (`sectorstatus.json`, estado CAÍDO, validado):
+  - Al caer, el sector se llena de infectados: 40 por nivel de amenaza del sector (54 en ZI).
+  - Entran más cada hora según la amenaza, la fase del día (×1.8 de noche) y el sector, hasta un tope
+    de 240 por nivel (324 en ZI). Durante un asalto no entra nadie.
+  - Parte prioritario al ocupar, con la estimación de inteligencia, y parte al llegar al tope.
+- **Planes de recaptura** (`recovery.json`, validado):
+  - ASALTO INMEDIATO: alistamiento de 1 h, asalto de 1 h 30 min, 10 infectados por punto de potencia,
+    fortuna del combate ±60 %, 2–6 escuadras y 120 L de combustible. El sector vuelve con el 30 % de
+    control y las ruinas al 20 %; consolida 8 h a +4 puntos por hora y contiene el 60 % de cada
+    infiltración.
+  - ASALTO DELIBERADO: alistamiento de 6 h con reconocimiento y cargas de demolición (160 L y 60 kg de
+    explosivo), asalto de 3 h, 13 infectados por punto, ±45 %, 3–6 escuadras. Vuelve con el 45 % de
+    control y las ruinas al 40 %; consolida 12 h a +4 por hora y contiene el 75 %.
+- **Orden de recaptura**:
+  - La fuerza se forma con hombres de la reserva y el material de sus armas. Solo escuadras de tiro
+    directo (el mortero no asalta) y dentro de las plazas del sector.
+  - La operación se alista en Base Central, marcha a la base de partida y asalta, gastando munición.
+  - La guarnición no asigna ni mueve las escuadras en operación.
+- **Resolución por relación de fuerzas**:
+  - Potencia de una escuadra: presentes × veteranía × (fuego + fuego contra masas).
+  - La relación de fuerzas enfrenta la potencia del plan con los infectados al asalto. La fortuna del
+    combate da el éxito seguro con una relación alta y el rechazo con una baja.
+  - Bajas en función del plan y de la relación de fuerzas, asentadas por su nombre.
+- **Recaptura** (parte flash):
+  - El sector vuelve en rojo con el control del plan y la fuerza queda de guarnición.
+  - La fuerza acondiciona las ruinas: las posiciones vuelven al servicio con parte de su integridad y
+    los zapadores siguen.
+  - El puesto se reabre con el depósito vacío; convoyes y vuelos se reanudan.
+  - Los flancos de los vecinos vuelven a quedar cubiertos.
+  - Durante la consolidación, el control sube cada hora y cada infiltración cuesta menos control.
+- **Rechazo** (parte inmediato): bajas mayores; la infestación baja en lo batido y la fuerza se
+  repliega a Base Central.
+- **Suspender**: en alistamiento, la fuerza se disuelve y todo el material vuelve al parque; en
+  marcha, da la vuelta. En pleno asalto no se puede.
+- **Pestaña FRENTE**, panel RECAPTURA DEL SECTOR:
+  - Infestación con barra, ritmo y tope.
+  - Planes con sus tiempos y efectos.
+  - Fuerza por escuadra tipo con −/+ y FUERZA PROPUESTA: la menor que alcanza el 85 % con la
+    infestación prevista al asalto.
+  - Relación de fuerzas, barra de probabilidad, potencia necesaria para el 50 %, el 90 % y el éxito
+    seguro, material y reserva, consecuencias y ORDENAR RECAPTURA con su bloqueo.
+  - Operación en curso con fase, barra de avance y SUSPENDER.
+  - Tras la recaptura: consolidación con la contención, balance y asientos de las operaciones.
+  - Las tarjetas y el panel de estado muestran la infestación, la operación y la consolidación.
+  - El parte de situación incluye los sectores caídos y los recuperados en consolidación.
+- **Guardado**: infestación, operaciones con sus escuadras, historial, contención y recapturas de
+  cada sector, y puestos reabiertos.
+- **Verificado en flujo real** (tres campañas con amenaza natural, la misma semilla y ZI sin convoyes
+  hasta recuperarlo):
+  - ZI cae el día 9 a las 20:31 y queda ocupado con 54 infectados.
+  - PRONTA retiene la reserva y compara los dos planes en el panel. El inmediato daba el 83 % con 22
+    hombres; ordena el deliberado a las 22:00 con 4 escuadras y el 100 %. Recupera ZI el día 10 a las
+    08:21 contra 113 infectados, con 1 herido leve.
+  - ZI consolida hasta el 100 % de control, forma 2 escuadras más y termina en VERDE (89 %) con 6
+    escuadras.
+  - TARDÍA espera a que dos escuadras de fusileros no tengan ninguna opción y las manda igualmente.
+    El asalto se rechaza contra 165 infectados con 2 muertos y 5 heridos, y bate 30. Después, un
+    asalto deliberado con el 53 % recupera ZI.
+  - Gemela guardada con la fuerza en marcha, idéntica hasta el final.
+  - Coste: 13.9 µs y 28.3 B por ciclo; refresco de la pestaña en 0.23 ms.
+
 ## 0.0.46: Estado de Sector
 
 - **Índice de integridad** de cada sector (`integrity.json`, validado), medido cada minuto sobre cinco

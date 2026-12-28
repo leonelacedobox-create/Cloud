@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rcv.hasty",
+      "name": "ASALTO INMEDIATO",
+      "short": "INMEDIATO",
+      "minSquads": 2,
+      "maxSquads": 6,
+      "prepHours": 1.0,
+      "assaultHours": 1.5,
+      "power": 10.0,
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 120
+        }
+      ],
+      "ammoShare": 0.5,
+      "successLoss": 0.12,
+      "failLoss": 0.35,
+      "spread": 0.6,
+      "control": 30.0,
+      "consolidateHours": 8.0,
+      "consolidatePerHour": 4.0,
+      "shield": 0.6,
+      "restore": 0.2,
+      "repulse": 0.3,
+      "maxRepulse": 0.5,
+      "order": 10,
+      "description": "Fuerza de reacción alistada en una hora y lanzada sobre el sector sin reconocimiento previo. Llega antes de que la infestación crezca, pero cada punto de potencia bate menos infectados y las bajas son mayores. El sector vuelve con un control del interior escaso y las ruinas de las posiciones apenas acondicionadas; durante la consolidación la fuerza barre el interior y contiene parte de cada infiltración."
+    },
+    {
+      "id": "rcv.deliberate",
+      "name": "ASALTO DELIBERADO",
+      "short": "DELIBERADO",
+      "minSquads": 3,
+      "maxSquads": 6,
+      "prepHours": 6.0,
+      "assaultHours": 3.0,
+      "power": 13.0,
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 160
+        },
+        {
+          "item": "res.explosive",
+          "amount": 60
+        }
+      ],
+      "ammoShare": 0.35,
+      "successLoss": 0.07,
+      "failLoss": 0.25,
+      "spread": 0.45,
+      "control": 45.0,
+      "consolidateHours": 12.0,
+      "consolidatePerHour": 4.0,
+      "shield": 0.75,
+      "restore": 0.4,
+      "repulse": 0.35,
+      "maxRepulse": 0.6,
+      "order": 20,
+      "description": "Seis horas de reconocimiento, plan de fuegos y cargas de demolición para abrir los edificios ocupados. La infestación crece mientras tanto, pero la fuerza rinde más por hombre, sufre menos bajas y deja el interior mejor asegurado: vuelve con más control, acondiciona mejor las ruinas de las posiciones y contiene mejor las infiltraciones durante la consolidación."
+    }
+  ]
+}

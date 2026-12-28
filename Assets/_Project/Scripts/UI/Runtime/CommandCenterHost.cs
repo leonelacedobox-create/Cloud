@@ -348,6 +348,12 @@ namespace Retaguardia.UI
                     ToggleAutoReplace = () => { GarrisonPanel.ToggleAuto(Game, _model.Front.Garrison); _nextSlow = 0f; },
                     TogglePriority = () => { GarrisonPanel.TogglePriority(Game, _model.Front.Garrison); _nextSlow = 0f; },
                     SetPlan = plan => { ThreatPanel.SetPlan(Game, plan); _nextSlow = 0f; },
+                    SelectRecoveryPlan = row => { _model.Front.Recovery.SelectPlan(row.Id); _nextSlow = 0f; },
+                    AddToForce = row => { _model.Front.Recovery.Add(row.Id); _nextSlow = 0f; },
+                    RemoveFromForce = row => { _model.Front.Recovery.Remove(row.Id); _nextSlow = 0f; },
+                    SuggestForce = () => { _model.Front.Recovery.Suggest(); _nextSlow = 0f; },
+                    OrderRecapture = () => { RecoveryPanel.Order(Game, _model.Front.Recovery); _nextSlow = 0f; },
+                    CancelRecapture = () => { RecoveryPanel.Cancel(Game, _model.Front.Recovery); _nextSlow = 0f; },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

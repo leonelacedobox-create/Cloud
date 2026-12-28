@@ -2,6 +2,7 @@ using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recovery;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Data;
@@ -17,7 +18,9 @@ namespace Retaguardia.Combat
     /// amenaza con fases, clases de infectados, picos de actividad, hordas nocturnas en oleadas y plan
     /// de alerta (0.0.44); munición por arma y ráfaga, con reposición desde los depósitos de los puestos
     /// (0.0.45); integridad y estado de cada sector (verde, ámbar, rojo, caído), control del interior y
-    /// caída del sector (0.0.46). No depende de Logística: lee el abastecimiento de los sectores por el contrato
+    /// caída del sector (0.0.46); infestación de los sectores caídos, operaciones de recaptura con
+    /// reguarnición, consolidación del interior y reapertura del puesto (0.0.47). No depende de
+    /// Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
     /// </summary>
@@ -40,8 +43,10 @@ namespace Retaguardia.Combat
             AmmunitionState ammo = game.Context.Services.Register(new AmmunitionState(catalog, perimeter, garrison));
             game.Context.Services.Alias<ISectorExpenditure>(ammo);
             game.RegisterSystem(new AmmunitionSystem());
-            game.Context.Services.Register(new SectorIntegrityState(catalog, perimeter));
+            SectorIntegrityState integrity = game.Context.Services.Register(new SectorIntegrityState(catalog, perimeter));
             game.RegisterSystem(new SectorIntegritySystem());
+            game.Context.Services.Register(new RecoveryState(catalog, perimeter, garrison, integrity));
+            game.RegisterSystem(new RecoverySystem());
         }
     }
 }

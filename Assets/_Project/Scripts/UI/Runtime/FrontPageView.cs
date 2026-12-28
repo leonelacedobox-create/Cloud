@@ -35,6 +35,18 @@ namespace Retaguardia.UI
         public Action TogglePriority;
 
         public Action<AlertPlan> SetPlan;
+
+        public Action<RecoveryPlanRow> SelectRecoveryPlan;
+
+        public Action<RecoveryForceRow> AddToForce;
+
+        public Action<RecoveryForceRow> RemoveFromForce;
+
+        public Action SuggestForce;
+
+        public Action OrderRecapture;
+
+        public Action CancelRecapture;
     }
 
     /// <summary>
@@ -117,6 +129,34 @@ namespace Retaguardia.UI
         private readonly VisualElement[] _hourCells = new VisualElement[Retaguardia.Combat.Integrity.SectorIntegrityState.Window];
         private readonly Label _sFall;
         private readonly Label _sTotals;
+        private readonly VisualElement _rcvPanel;
+        private readonly Label _rInfest;
+        private readonly VisualElement _rInfestBar;
+        private readonly VisualElement _rInfestFill;
+        private readonly VisualElement _rPlanning;
+        private readonly VisualElement _rPlanHost;
+        private readonly List<Button> _planButtons = new List<Button>();
+        private readonly Label _rPlanText;
+        private readonly VisualElement _rForceHost;
+        private readonly List<ForceBlock> _forceBlocks = new List<ForceBlock>();
+        private readonly Label _rForce;
+        private readonly VisualElement _rChanceFill;
+        private readonly Label _rOdds;
+        private readonly Label _rGuide;
+        private readonly Label _rCost;
+        private readonly Label _rOutcome;
+        private readonly Label _rBlock;
+        private readonly Button _rOrder;
+        private readonly VisualElement _rOperation;
+        private readonly Label _rOpText;
+        private readonly VisualElement _rProgressFill;
+        private readonly Label _rOpForce;
+        private readonly Button _rCancel;
+        private readonly Label _rConsolidation;
+        private readonly Label _rRecovery;
+        private readonly VisualElement _rHistoryHost;
+        private readonly List<Label> _rHistoryLines = new List<Label>();
+        private readonly Label _rTotals;
         private readonly VisualElement _ammoPanel;
         private readonly Label _aStatus;
         private readonly Label _aSource;
@@ -314,6 +354,95 @@ namespace Retaguardia.UI
             _sTotals = Ui.Text(string.Empty, "front__note");
             sts.Add(_sTotals);
 
+            // Recaptura del sector (0.0.47).
+            VisualElement rcv;
+            _rcvPanel = Ui.Panel("RECAPTURA DEL SECTOR", out rcv, "front__panel", "front__panel--recovery");
+            right.Add(_rcvPanel);
+            _rInfest = Ui.Text(string.Empty, "front__title");
+            hints.Attach(_rInfest, () => "UN SECTOR CAÍDO SE INFESTA: CADA HORA ENTRAN INFECTADOS SEGÚN LA AMENAZA, LA FASE DE LA CAMPAÑA Y LA HORA DEL DÍA, HASTA UN TOPE. CUANTO MÁS SE TARDA,"
+                + " MÁS FUERZA EXIGE LA RECAPTURA. DURANTE EL ASALTO NO ENTRA NADIE MÁS.");
+            rcv.Add(_rInfest);
+            _rInfestBar = Ui.Box("front__bar");
+            _rInfestFill = Ui.Box("front__fill", "front__fill--infest");
+            _rInfestBar.Add(_rInfestFill);
+            rcv.Add(_rInfestBar);
+            _rConsolidation = Ui.Text(string.Empty, "front__state");
+            hints.Attach(_rConsolidation, () => "TRAS LA RECAPTURA, LA FUERZA LIMPIA Y ASEGURA EL INTERIOR: EL CONTROL SUBE CADA HORA AUNQUE HAYA INFILTRACIONES RECIENTES.");
+            rcv.Add(_rConsolidation);
+
+            _rPlanning = Ui.Box("front__rows");
+            _rPlanning.Add(Ui.Text("PLAN DE RECAPTURA", "front__heading"));
+            _rPlanHost = Ui.Box("front__buttons");
+            _rPlanning.Add(_rPlanHost);
+            _rPlanText = Ui.Text(string.Empty, "front__note");
+            _rPlanning.Add(_rPlanText);
+            VisualElement forceHead = Ui.Box("front__head");
+            forceHead.Add(Ui.Text("FUERZA DE RECAPTURA", "front__heading"));
+            Button suggest = Ui.Command("FUERZA PROPUESTA", () => _actions.SuggestForce?.Invoke(), "front__button");
+            hints.Attach(suggest, () => "LA MENOR FUERZA QUE ALCANZA EL " + PerimeterState.Percent(RecoveryPanel.SuggestedChance) + " DE ÉXITO CON LA INFESTACIÓN PREVISTA AL ASALTO,"
+                + " DENTRO DE LAS PLAZAS DEL SECTOR Y DE LA RESERVA.");
+            forceHead.Add(suggest);
+            _rPlanning.Add(forceHead);
+            _rForceHost = Ui.Box("front__rows");
+            _rPlanning.Add(_rForceHost);
+            _rForce = Ui.Text(string.Empty, "front__state");
+            _rPlanning.Add(_rForce);
+            VisualElement chanceBar = Ui.Box("front__bar");
+            _rChanceFill = Ui.Box("front__fill", "front__fill--chance");
+            chanceBar.Add(_rChanceFill);
+            _rPlanning.Add(chanceBar);
+            _rOdds = Ui.Text(string.Empty, "front__state");
+            hints.Attach(_rOdds, () => "RELACIÓN DE FUERZAS: INFECTADOS QUE BATE LA FUERZA ENTRE LOS QUE OCUPAN EL SECTOR AL ASALTO. LA FORTUNA DEL COMBATE LA APARTA HASTA LA DISPERSIÓN DEL PLAN:"
+                + " CON UNA RELACIÓN ALTA EL ÉXITO ES SEGURO; CON UNA BAJA, EL RECHAZO.");
+            _rPlanning.Add(_rOdds);
+            _rGuide = Ui.Text(string.Empty, "front__note");
+            _rPlanning.Add(_rGuide);
+            _rCost = Ui.Text(string.Empty, "front__note");
+            _rPlanning.Add(_rCost);
+            _rOutcome = Ui.Text(string.Empty, "front__note");
+            _rPlanning.Add(_rOutcome);
+            VisualElement orderRow = Ui.Box("front__head");
+            _rBlock = Ui.Text(string.Empty, "front__note");
+            orderRow.Add(_rBlock);
+            _rOrder = Ui.Command("ORDENAR RECAPTURA", () =>
+            {
+                if (_model.Recovery.CanOrder) _actions.OrderRecapture?.Invoke();
+            }, "front__button", "front__button--wide");
+            hints.Attach(_rOrder, () => _model.Recovery.CanOrder
+                ? "FORMA LA FUERZA CON HOMBRES DE LA RESERVA Y MATERIAL DE BASE CENTRAL: SE ALISTA, MARCHA AL SECTOR Y ASALTA. " + _model.Recovery.OddsText + "."
+                : _model.Recovery.OrderBlock + ".");
+            orderRow.Add(_rOrder);
+            _rPlanning.Add(orderRow);
+            rcv.Add(_rPlanning);
+
+            _rOperation = Ui.Box("front__rows");
+            _rOperation.Add(Ui.Text("OPERACIÓN EN CURSO", "front__heading"));
+            _rOpText = Ui.Text(string.Empty, "front__state");
+            _rOperation.Add(_rOpText);
+            VisualElement progressBar = Ui.Box("front__bar");
+            _rProgressFill = Ui.Box("front__fill", "front__fill--chance");
+            progressBar.Add(_rProgressFill);
+            _rOperation.Add(progressBar);
+            _rOpForce = Ui.Text(string.Empty, "front__note");
+            _rOperation.Add(_rOpForce);
+            _rCancel = Ui.Command("SUSPENDER", () =>
+            {
+                if (_model.Recovery.CanCancel) _actions.CancelRecapture?.Invoke();
+            }, "front__button");
+            hints.Attach(_rCancel, () => _model.Recovery.CanCancel
+                ? "EN ALISTAMIENTO, LA FUERZA SE DISUELVE Y TODO EL MATERIAL VUELVE AL PARQUE. EN MARCHA, DA LA VUELTA CON SUS ARMAS: EL MATERIAL DEL PLAN SE DA POR CONSUMIDO."
+                : _model.Recovery.CancelBlock + ".");
+            _rOperation.Add(_rCancel);
+            rcv.Add(_rOperation);
+
+            _rRecovery = Ui.Text(string.Empty, "front__note");
+            rcv.Add(_rRecovery);
+            rcv.Add(Ui.Text("OPERACIONES DE RECAPTURA", "front__heading"));
+            _rHistoryHost = Ui.Box("front__contacts");
+            rcv.Add(_rHistoryHost);
+            _rTotals = Ui.Text(string.Empty, "front__note");
+            rcv.Add(_rTotals);
+
             VisualElement register;
             VisualElement ammo;
             _ammoPanel = Ui.Panel("MUNICIÓN DEL SECTOR", out ammo, "front__panel");
@@ -422,6 +551,7 @@ namespace Retaguardia.UI
             _statusSummary.style.display = _model.StatusSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (_structure != _model.StructureRevision) Rebuild();
             BindStatusPanel();
+            BindRecoveryPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
             PerimeterSectorRow s = _model.Selected;
@@ -612,6 +742,40 @@ namespace Retaguardia.UI
                 _factorHost.Add(block.Root);
             }
 
+            RecoveryPanel rp = _model.Recovery;
+            _rPlanHost.Clear();
+            _planButtons.Clear();
+            for (int i = 0; i < rp.Plans.Count; i++)
+            {
+                int index = i;
+                Button b = Ui.Command(rp.Plans[i].Name, () =>
+                {
+                    if (index < _model.Recovery.Plans.Count) _actions.SelectRecoveryPlan?.Invoke(_model.Recovery.Plans[index]);
+                }, "front__button");
+                _hints.Attach(b, () => index < _model.Recovery.Plans.Count ? _model.Recovery.Plans[index].Description : string.Empty);
+                _planButtons.Add(b);
+                _rPlanHost.Add(b);
+            }
+
+            _rForceHost.Clear();
+            _forceBlocks.Clear();
+            for (int i = 0; i < rp.Force.Count; i++)
+            {
+                int index = i;
+                var block = new ForceBlock(() => index < _model.Recovery.Force.Count ? _model.Recovery.Force[index] : null, _actions, _hints);
+                _forceBlocks.Add(block);
+                _rForceHost.Add(block.Root);
+            }
+
+            _rHistoryHost.Clear();
+            _rHistoryLines.Clear();
+            for (int i = 0; i < rp.History.Count; i++)
+            {
+                Label line = Ui.Text(string.Empty, "front__contact");
+                _rHistoryLines.Add(line);
+                _rHistoryHost.Add(line);
+            }
+
             _ammoHost.Clear();
             _ammoBlocks.Clear();
             for (int i = 0; i < _model.Ammunition.Rows.Count; i++)
@@ -688,6 +852,111 @@ namespace Retaguardia.UI
             Ui.SetText(_sFall, p.FallText);
             Ui.Toggle(_sFall, "front__card-line--alert", p.Fallen);
             Ui.SetText(_sTotals, p.TotalsText);
+        }
+
+        private void BindRecoveryPanel()
+        {
+            RecoveryPanel p = _model.Recovery;
+            bool history = p.History.Count > 0;
+            bool show = p.Visible || history || p.RecoveryText.Length > 0;
+            _rcvPanel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!show) return;
+            Ui.Toggle(_rcvPanel, "front__panel--alert", p.Alert);
+            bool infested = p.InfestationText.Length > 0;
+            Ui.SetText(_rInfest, infested ? p.InfestationText : p.Visible ? string.Empty : "SIN SECTORES CAÍDOS EN ESTE TRAMO DEL PERÍMETRO");
+            _rInfest.style.display = infested || !p.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.Toggle(_rInfest, "front__card-line--alert", infested);
+            _rInfestBar.style.display = infested ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetWidthPercent(_rInfestFill, p.Infestation);
+            Ui.SetText(_rConsolidation, p.ConsolidationText);
+            _rConsolidation.style.display = p.ConsolidationText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+
+            bool planning = p.Visible && p.Mode == RecoveryMode.Planning;
+            _rPlanning.style.display = planning ? DisplayStyle.Flex : DisplayStyle.None;
+            if (planning)
+            {
+                string planText = string.Empty;
+                for (int i = 0; i < _planButtons.Count && i < p.Plans.Count; i++)
+                {
+                    RecoveryPlanRow row = p.Plans[i];
+                    Ui.Toggle(_planButtons[i], "front__button--active", row.Selected);
+                    _planButtons[i].SetEnabled(!row.Locked);
+                    if (row.Selected) planText = row.Text;
+                }
+
+                Ui.SetText(_rPlanText, planText);
+                for (int i = 0; i < _forceBlocks.Count && i < p.Force.Count; i++) _forceBlocks[i].Bind(p.Force[i]);
+                Ui.SetText(_rForce, p.ForceText);
+                Ui.SetWidthPercent(_rChanceFill, p.Chance);
+                Ui.Toggle(_rChanceFill, "front__fill--weak", p.Chance < 0.5);
+                Ui.SetText(_rOdds, p.OddsText);
+                Ui.Toggle(_rOdds, "front__card-line--alert", p.Chance < 0.5);
+                Ui.SetText(_rGuide, p.GuideText);
+                Ui.SetText(_rCost, p.CostText);
+                Ui.SetText(_rOutcome, p.OutcomeText);
+                Ui.SetText(_rBlock, p.OrderBlock);
+                _rBlock.style.display = p.OrderBlock.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                _rOrder.SetEnabled(p.CanOrder);
+            }
+
+            bool operation = p.Visible && p.Mode == RecoveryMode.Operation;
+            _rOperation.style.display = operation ? DisplayStyle.Flex : DisplayStyle.None;
+            if (operation)
+            {
+                Ui.SetText(_rOpText, p.OperationText);
+                Ui.SetWidthPercent(_rProgressFill, p.Progress);
+                Ui.SetText(_rOpForce, p.OperationForce);
+                _rCancel.SetEnabled(p.CanCancel);
+            }
+
+            Ui.SetText(_rRecovery, p.RecoveryText);
+            _rRecovery.style.display = p.RecoveryText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int i = 0; i < _rHistoryLines.Count && i < p.History.Count; i++) Ui.SetText(_rHistoryLines[i], p.History[i]);
+            Ui.SetText(_rTotals, p.TotalsText);
+        }
+
+        private sealed class ForceBlock
+        {
+            private readonly Label _title;
+            private readonly Label _count;
+            private readonly Button _add;
+            private readonly Button _remove;
+
+            public ForceBlock(Func<RecoveryForceRow> current, FrontActions actions, HintLine hints)
+            {
+                Root = Ui.Box("front__head", "front__force");
+                _title = Ui.Text(string.Empty, "front__name");
+                Root.Add(_title);
+                _remove = Ui.Command("−", () =>
+                {
+                    RecoveryForceRow row = current();
+                    if (row != null && row.CanRemove) actions.RemoveFromForce?.Invoke(row);
+                }, "front__button", "front__button--step");
+                Root.Add(_remove);
+                _count = Ui.Text(string.Empty, "front__count");
+                Root.Add(_count);
+                _add = Ui.Command("+", () =>
+                {
+                    RecoveryForceRow row = current();
+                    if (row != null && row.CanAdd) actions.AddToForce?.Invoke(row);
+                }, "front__button", "front__button--step");
+                hints.Attach(_add, () =>
+                {
+                    RecoveryForceRow row = current();
+                    return row == null ? string.Empty : row.CanAdd ? "AÑADE UNA ESCUADRA DE ESTE TIPO A LA FUERZA." : row.AddBlock + ".";
+                });
+                Root.Add(_add);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(RecoveryForceRow row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetText(_count, row.Count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                _add.SetEnabled(row.CanAdd);
+                _remove.SetEnabled(row.CanRemove);
+            }
         }
 
         private sealed class FactorBlock

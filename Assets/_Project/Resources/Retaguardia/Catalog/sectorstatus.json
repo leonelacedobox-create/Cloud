@@ -53,8 +53,11 @@
       "abandonPerHour": 10.0,
       "pressure": 0.5,
       "flank": 2.0,
+      "infestStart": 40.0,
+      "infestPerHour": 2.0,
+      "infestCap": 240.0,
       "order": 40,
-      "description": "Control del interior perdido. La guarnición se repliega a Base Central bajo presión y abandona las armas de dotación, el depósito del puesto se pierde, las posiciones quedan arrasadas y los vecinos reciben la presión del sector con el flanco expuesto. Un sector sin nadie en posición pierde el control en horas."
+      "description": "Control del interior perdido. La guarnición se repliega a Base Central bajo presión y abandona las armas de dotación, el depósito del puesto se pierde, las posiciones quedan arrasadas y los vecinos reciben la presión del sector con el flanco expuesto. Un sector sin nadie en posición pierde el control en horas. Mientras está caído, el sector se infesta: entran infectados cada hora hasta un tope, y cuanto más se tarda en recuperarlo, más fuerza hace falta."
     }
   ]
 }
