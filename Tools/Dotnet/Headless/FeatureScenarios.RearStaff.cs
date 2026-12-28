@@ -42,7 +42,7 @@ namespace Retaguardia.Headless
         /// 0.0.56: personal de retaguardia y raciones. Tres partidas con la misma semilla; el Alto Mando suspende
         /// el cupo de intendencia durante seis días y medio. GESTIONADA ajusta cada mañana la orden de
         /// racionamiento a lo que queda en la cámara hasta el fin del corte, vuelve a ración normal al día siguiente
-        /// y pide dos operadores de radio en cuanto vuelve el cupo; PASIVA no toca nada; la gemela sigue a la
+        /// y pide dos operadores de radio titulares, trasladados de otra unidad, en cuanto vuelve el cupo; PASIVA no toca nada; la gemela sigue a la
         /// gestionada y se guarda y carga a mitad del corte. Comprueba la plantilla inicial neutra, el cuadre de
         /// cada parte diario con las existencias, el hambre y las retiradas de la pasiva, que la gestionada
         /// aguanta el corte a media ración sin perder a nadie, la recuperación, la llegada de los operadores y
@@ -152,9 +152,9 @@ namespace Retaguardia.Headless
             report.Check("RECUPERACIÓN: vuelto el cupo, las dos columnas recuperan la ración completa y el rendimiento en 48 h",
                 lm.RecoveredAt > RsCrisisEnd && lp.RecoveredAt > RsCrisisEnd && lm.RecoveredAt - RsCrisisEnd <= 2880 && lp.RecoveredAt - RsCrisisEnd <= 2880
                 && rm.Rosters.All(r => r.State == 0) && rp.Rosters.All(r => r.State == 0));
-            report.Check("PETICIONES: los dos operadores pedidos llegan a las 24 h y, con ración completa, abren un segundo puesto en la red de tránsito",
-                lm.RequestedAt > 0 && lm.ArrivedAt - lm.RequestedAt >= 1439 && lm.ArrivedAt - lm.RequestedAt <= 1441 && lm.RadioPosts == 2 && lp.RadioPosts == 1
-                && rm.Heads == 30 - (lm.Discharged ? 1 : 0) + 3 && rm.TotalArrivals == 3);
+            report.Check("PETICIONES: los dos operadores titulares trasladados de otra unidad (todo el cupo del día) llegan a las 48 h y, con ración completa, abren un segundo puesto en la red de tránsito",
+                lm.RequestedAt > 0 && lm.ArrivedAt - lm.RequestedAt >= 2879 && lm.ArrivedAt - lm.RequestedAt <= 2881 && lm.RadioPosts == 2 && lp.RadioPosts == 1
+                && rm.Heads == 30 - (lm.Discharged ? 1 : 0) + 2 && rm.TotalArrivals == 2 && rm.TotalAccidents == 0);
             report.Check("PESTAÑA PERSONAL: el modelo lee las plantillas y la cámara sin alterar la partida",
                 lp.Refreshes > 0 && lm.ReadOnlyBreaks == 0 && lp.ReadOnlyBreaks == 0 && lp.Tab.Trades.Count == 5 && lp.Tab.Staff.Count == rp.Heads);
             report.Check("PERSONAL: gemela guardada a mitad del corte, idéntica hasta el final", reloadMatches && twinSame);
@@ -178,7 +178,7 @@ namespace Retaguardia.Headless
         /// Mando gestionado: al conocer el corte calcula las comidas que faltan hasta el primer cupo restablecido
         /// (la 0600 siguiente al levantamiento) y, si ni la ración mínima llega, da de baja a un operario de
         /// salvamento, el oficio que más come; cada mañana a las 0630 elige la orden más generosa con la que la
-        /// cámara llega a ese cupo; vuelto el cupo, ración normal y dos operadores de radio y un operario pedidos.
+        /// cámara llega a ese cupo; vuelto el cupo, ración normal y dos operadores de radio titulares pedidos por traslado (todo el cupo del día).
         /// </summary>
         private static void RearStaffOrders(GameManager g, int minute, RearStaffLedger l)
         {
@@ -186,8 +186,7 @@ namespace Retaguardia.Headless
             bool morning = s.Now >= 0 && s.Now % 1440 == 390;
             if (minute == RsCrisisEnd + 1)
             {
-                g.Enqueue(new RequestRearStaffCommand(RearTrade.RadioOperators, 2));
-                g.Enqueue(new RequestRearStaffCommand(RearTrade.Salvage, 1));
+                g.Enqueue(new RequestRearStaffCommand(RearTrade.RadioOperators, 2, true));
                 l.RequestedAt = minute;
             }
 

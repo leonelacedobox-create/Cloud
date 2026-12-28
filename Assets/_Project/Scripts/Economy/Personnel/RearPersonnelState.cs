@@ -23,6 +23,9 @@ namespace Retaguardia.Economy.Personnel
 
         /// <summary>Reconvertido desde otro oficio.</summary>
         Retrained = 2,
+
+        /// <summary>Titular trasladado de otra unidad por el Alto Mando (0.0.57).</summary>
+        Transfer = 3,
     }
 
     /// <summary>Un efectivo del personal de retaguardia, con nombre y antigüedad en su oficio.</summary>
@@ -61,6 +64,22 @@ namespace Retaguardia.Economy.Personnel
         public long TrainingUntil { get; internal set; } = -1;
 
         public bool InTraining(long now) => TrainingUntil > now;
+
+        /// <summary>Experiencia en el oficio actual, en minutos de servicio (0.0.57); crece más deprisa con instrucción intensiva.</summary>
+        public double Experience { get; internal set; }
+
+        public double ExperienceDays => Experience / 1440.0;
+
+        /// <summary>Escalón de veteranía en vigor (0 bisoño … 3 decano), recalculado cada hora.</summary>
+        public int Grade { get; internal set; } = 1;
+
+        /// <summary>Minuto del alta de enfermería tras un accidente de servicio; −1 si no está herido.</summary>
+        public long InjuredUntil { get; internal set; } = -1;
+
+        public bool Injured(long now) => InjuredUntil > now;
+
+        /// <summary>En su puesto: ni en instrucción de reconversión ni en enfermería.</summary>
+        public bool OnDuty(long now) => !InTraining(now) && !Injured(now);
     }
 
     /// <summary>Petición de personal en curso ante el Alto Mando.</summary>
@@ -75,6 +94,9 @@ namespace Retaguardia.Economy.Personnel
         public long RequestedAt { get; internal set; }
 
         public long ArrivesAt { get; internal set; }
+
+        /// <summary>Titulares trasladados de otra unidad (0.0.57): llegan con experiencia y tardan más.</summary>
+        public bool Seasoned { get; internal set; }
     }
 
     public enum RearEntryKind : byte
@@ -90,6 +112,10 @@ namespace Retaguardia.Economy.Personnel
         Order = 8,
         Request = 9,
         Report = 10,
+        Promotion = 11,
+        Accident = 12,
+        Recovered = 13,
+        Instruction = 14,
     }
 
     public sealed class RearEntry
@@ -129,6 +155,18 @@ namespace Retaguardia.Economy.Personnel
 
         public int State { get; internal set; }
 
+        /// <summary>Accidentes de servicio en las 24 h del parte (0.0.57).</summary>
+        public int Accidents { get; internal set; }
+
+        /// <summary>Ascensos de grado de veteranía en las 24 h del parte.</summary>
+        public int Promotions { get; internal set; }
+
+        /// <summary>Efectivos en enfermería al dar el parte.</summary>
+        public int Injured { get; internal set; }
+
+        /// <summary>Efectivos por grado de veteranía al dar el parte (bisoños … decanos).</summary>
+        public int[] Grades { get; internal set; } = new int[4];
+
         public string Text { get; internal set; } = string.Empty;
     }
 
@@ -142,6 +180,7 @@ namespace Retaguardia.Economy.Personnel
             Definition = definition;
             Source = "per." + (definition.Id.StartsWith("trd.", StringComparison.Ordinal) ? definition.Id.Substring(4) : definition.Id);
             Values = new double[definition.Effects.Count];
+            ProficiencyValues = new double[definition.Proficiency.Count];
             Reset();
         }
 
@@ -157,7 +196,37 @@ namespace Retaguardia.Economy.Personnel
 
         public int Training { get; internal set; }
 
-        public int OnDuty => Present - Training;
+        /// <summary>Efectivos en enfermería por accidente de servicio (0.0.57).</summary>
+        public int Injured { get; internal set; }
+
+        public int OnDuty => Present - Training - Injured;
+
+        /// <summary>Efectivos de cada grado de veteranía en la plantilla (bisoños … decanos), en servicio o no.</summary>
+        public readonly int[] Grades = new int[4];
+
+        /// <summary>Bisoños en su puesto.</summary>
+        public int Greens { get; internal set; }
+
+        /// <summary>Titulares o más en su puesto: los que pueden instruir.</summary>
+        public int Tutors { get; internal set; }
+
+        /// <summary>Suma del rendimiento por grado de los bisoños en su puesto.</summary>
+        public double GreenSkill { get; internal set; }
+
+        /// <summary>Suma del rendimiento por grado de los titulares o más en su puesto.</summary>
+        public double TutorSkill { get; internal set; }
+
+        /// <summary>Pericia del oficio: rendimiento medio por grado de quien está en su puesto (1 = todos titulares).</summary>
+        public double Proficiency => OnDuty > 0 ? (GreenSkill + TutorSkill) / OnDuty : 1;
+
+        /// <summary>Orden del mando de instrucción intensiva de los bisoños del oficio.</summary>
+        public bool Instruction { get; internal set; }
+
+        /// <summary>Instrucción en curso: hay orden, bisoños en su puesto y titulares que los instruyan.</summary>
+        public bool Instructing => Instruction && Greens > 0 && Tutors > 0;
+
+        /// <summary>Parte de los bisoños con instructor suficiente (0–1).</summary>
+        public double Coverage { get; internal set; }
 
         /// <summary>Efectivos pedidos al Alto Mando y aún en camino.</summary>
         public int Inbound { get; internal set; }
@@ -179,14 +248,26 @@ namespace Retaguardia.Economy.Personnel
         /// <summary>Rendimiento por ración (1 = pleno).</summary>
         public double Efficiency { get; internal set; } = 1;
 
-        /// <summary>Fuerza efectiva: efectivos en servicio por su rendimiento.</summary>
-        public double Effective => OnDuty * Efficiency;
+        /// <summary>
+        /// Fuerza efectiva: rendimiento por grado de quien está en su puesto (menos lo que cuesta la instrucción
+        /// a los instructores) por el rendimiento por ración.
+        /// </summary>
+        public double Effective { get; internal set; }
 
         /// <summary>Primer minuto de la racha sin ración; −1 si come.</summary>
         public long HungrySince { get; internal set; } = -1;
 
         /// <summary>Valor de cada efecto en vigor (factor o puestos), en el orden del catálogo.</summary>
         public double[] Values { get; }
+
+        /// <summary>Valor de cada efecto de pericia en vigor (factor), en el orden del catálogo.</summary>
+        public double[] ProficiencyValues { get; }
+
+        public int TotalAccidents { get; internal set; }
+
+        public int TotalEvacuated { get; internal set; }
+
+        public int TotalPromotions { get; internal set; }
 
         public double DayRations { get; internal set; }
 
@@ -204,8 +285,17 @@ namespace Retaguardia.Economy.Personnel
         {
             Present = 0;
             Training = 0;
+            Injured = 0;
             Inbound = 0;
             Priority = false;
+            Instruction = false;
+            Greens = 0;
+            Tutors = 0;
+            GreenSkill = 0;
+            TutorSkill = 0;
+            Coverage = 0;
+            Effective = 0;
+            for (int i = 0; i < Grades.Length; i++) Grades[i] = 0;
             for (int i = 0; i < Ring.Length; i++) Ring[i] = 1;
             RingNext = 0;
             Fraction = 1;
@@ -213,6 +303,10 @@ namespace Retaguardia.Economy.Personnel
             Efficiency = 1;
             HungrySince = -1;
             for (int i = 0; i < Values.Length; i++) Values[i] = Definition.Effects[i].Kind == TradeEffectKind.Factor ? 1 : 0;
+            for (int i = 0; i < ProficiencyValues.Length; i++) ProficiencyValues[i] = 1;
+            TotalAccidents = 0;
+            TotalEvacuated = 0;
+            TotalPromotions = 0;
             DayRations = 0;
             TotalReceived = 0;
             TotalDischarged = 0;
@@ -341,6 +435,80 @@ namespace Retaguardia.Economy.Personnel
 
         /// <summary>Aviso de raciones para menos de 24 h ya dado (se rearma al recuperarse).</summary>
         public bool LowWarned { get; internal set; }
+
+        /// <summary>Hay grados de veteranía, instrucción, accidentes y servicio en el catálogo (0.0.57).</summary>
+        public bool HasExperience => Catalog.HasExperience;
+
+        public int DayAccidents { get; internal set; }
+
+        public int DayPromotions { get; internal set; }
+
+        public int TotalAccidents { get; internal set; }
+
+        public int TotalEvacuated { get; internal set; }
+
+        public int TotalPromotions { get; internal set; }
+
+        public int InInfirmary
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < _rosters.Count; i++) n += _rosters[i].Injured;
+                return n;
+            }
+        }
+
+        /// <summary>Efectivos de un grado de veteranía en toda la base.</summary>
+        public int HeadsOfGrade(int level)
+        {
+            int n = 0;
+            if (level < 0 || level >= 4) return 0;
+            for (int i = 0; i < _rosters.Count; i++) n += _rosters[i].Grades[level];
+            return n;
+        }
+
+        /// <summary>Pericia media de la base: rendimiento medio por grado de quien está en su puesto.</summary>
+        public double OverallProficiency
+        {
+            get
+            {
+                double sum = 0;
+                int n = 0;
+                for (int i = 0; i < _rosters.Count; i++)
+                {
+                    sum += _rosters[i].GreenSkill + _rosters[i].TutorSkill;
+                    n += _rosters[i].OnDuty;
+                }
+
+                return n > 0 ? sum / n : 1;
+            }
+        }
+
+        public string GradeName(int level)
+        {
+            ExperienceDefinition g = Catalog.GradeOf(level);
+            return g != null ? g.Name : "TITULAR";
+        }
+
+        public string GradePlural(int level)
+        {
+            ExperienceDefinition g = Catalog.GradeOf(level);
+            return g != null ? g.Plural : "TITULARES";
+        }
+
+        public string GradeAbbr(int level)
+        {
+            ExperienceDefinition g = Catalog.GradeOf(level);
+            return g != null ? g.Abbr : "TIT";
+        }
+
+        /// <summary>Días de experiencia que faltan para el grado siguiente a ritmo normal (−1 en el último grado).</summary>
+        public double DaysToNextGrade(RearStaffMember m)
+        {
+            ExperienceDefinition next = Catalog.GradeOf(m.Grade + 1);
+            return next != null ? Math.Max(0, next.FromDays - m.ExperienceDays) : -1;
+        }
 
         public long Revision { get; private set; }
 
@@ -499,14 +667,57 @@ namespace Retaguardia.Economy.Personnel
             return new StatModifier(e.Stat, e.Kind == TradeEffectKind.Factor ? ModifierKind.Multiply : ModifierKind.Add, value);
         }
 
+        /// <summary>
+        /// Factor de un efecto de pericia (0.0.57): AtZero con todos bisoños, 1 con todos titulares, AtMax con
+        /// todos decanos; lineal entre medias según el rendimiento medio por grado.
+        /// </summary>
+        public static double ProficiencyValue(TradeEffect e, double proficiency, double min, double max)
+        {
+            if (proficiency <= 1)
+            {
+                if (min >= 1 - 1e-9) return 1;
+                double t = Math.Max(0, Math.Min(1, (1 - proficiency) / (1 - min)));
+                return 1 + (e.AtZero - 1) * t;
+            }
+
+            if (max <= 1 + 1e-9) return 1;
+            double u = Math.Max(0, Math.Min(1, (proficiency - 1) / (max - 1)));
+            return 1 + (e.AtMax - 1) * u;
+        }
+
+        /// <summary>Rendimiento por grado del grado más bajo y del más alto (1 y 1 sin catálogo de veteranía).</summary>
+        public double MinGradeEfficiency => Catalog.GradeOf(0) != null ? Catalog.GradeOf(0).Efficiency : 1;
+
+        public double MaxGradeEfficiency => Catalog.GradeOf(3) != null ? Catalog.GradeOf(3).Efficiency : 1;
+
+        /// <summary>Instructores necesarios para un número de bisoños.</summary>
+        public int TutorsNeeded(int greens)
+        {
+            ExperienceDefinition ins = Catalog.Instruction;
+            int per = ins != null ? ins.TutorsPerThree : 1;
+            return greens <= 0 ? 0 : (greens * per + 2) / 3;
+        }
+
         /// <summary>Recalcula estados de ración, rendimientos y efectos y los pone en el registro de modificadores.</summary>
         internal void Apply()
         {
+            ExperienceDefinition ins = Catalog.Instruction;
+            double min = MinGradeEfficiency, max = MaxGradeEfficiency;
             for (int i = 0; i < _rosters.Count; i++)
             {
                 TradeRoster r = _rosters[i];
                 RationingDefinition state = Catalog.RationStateOf(r.State);
                 r.Efficiency = state != null ? state.Efficiency : 1;
+                int needed = TutorsNeeded(r.Greens);
+                r.Coverage = r.Instructing && needed > 0 ? Math.Min(1, (double)r.Tutors / needed) : 0;
+                double tutors = r.TutorSkill;
+                if (r.Instructing && ins != null && r.Tutors > 0)
+                {
+                    int engaged = Math.Min(r.Tutors, needed);
+                    tutors -= ins.TutorCost * engaged * (r.TutorSkill / r.Tutors);
+                }
+
+                r.Effective = r.Efficiency * (tutors + r.GreenSkill);
                 _scratch.Clear();
                 for (int k = 0; k < r.Definition.Effects.Count; k++)
                 {
@@ -516,27 +727,68 @@ namespace Retaguardia.Economy.Personnel
                     if (!IsNeutral(e, v)) _scratch.Add(ModifierOf(e, v));
                 }
 
+                double p = r.Proficiency;
+                for (int k = 0; k < r.Definition.Proficiency.Count; k++)
+                {
+                    TradeEffect e = r.Definition.Proficiency[k];
+                    double v = ProficiencyValue(e, p, min, max);
+                    r.ProficiencyValues[k] = v;
+                    if (!IsNeutral(e, v)) _scratch.Add(ModifierOf(e, v));
+                }
+
                 if (_modifiers == null) continue;
                 if (_scratch.Count == 0) _modifiers.ClearSource(r.Source);
                 else _modifiers.SetSource(r.Source, _scratch);
             }
         }
 
-        /// <summary>Recuenta presentes y en instrucción a partir de la filiación.</summary>
+        /// <summary>Recuenta presentes, en instrucción, en enfermería y por grado a partir de la filiación.</summary>
         internal void Recount(long now)
         {
             for (int i = 0; i < _rosters.Count; i++)
             {
-                _rosters[i].Present = 0;
-                _rosters[i].Training = 0;
+                TradeRoster r = _rosters[i];
+                r.Present = 0;
+                r.Training = 0;
+                r.Injured = 0;
+                r.Greens = 0;
+                r.Tutors = 0;
+                r.GreenSkill = 0;
+                r.TutorSkill = 0;
+                for (int k = 0; k < r.Grades.Length; k++) r.Grades[k] = 0;
             }
 
             for (int i = 0; i < _staff.Count; i++)
             {
-                TradeRoster r = Of(_staff[i].Trade);
+                RearStaffMember m = _staff[i];
+                TradeRoster r = Of(m.Trade);
                 if (r == null) continue;
                 r.Present++;
-                if (_staff[i].InTraining(now)) r.Training++;
+                if (m.Grade >= 0 && m.Grade < r.Grades.Length) r.Grades[m.Grade]++;
+                if (m.InTraining(now))
+                {
+                    r.Training++;
+                    continue;
+                }
+
+                if (m.Injured(now))
+                {
+                    r.Injured++;
+                    continue;
+                }
+
+                ExperienceDefinition g = Catalog.GradeOf(m.Grade);
+                double skill = g != null ? g.Efficiency : 1;
+                if (m.Grade == 0 && g != null)
+                {
+                    r.Greens++;
+                    r.GreenSkill += skill;
+                }
+                else
+                {
+                    r.Tutors++;
+                    r.TutorSkill += skill;
+                }
             }
 
             for (int i = 0; i < _rosters.Count; i++) _rosters[i].Inbound = 0;
@@ -551,17 +803,45 @@ namespace Retaguardia.Economy.Personnel
 
         private void Seed()
         {
+            ExperienceDefinition service = Catalog.Service;
             for (int i = 0; i < _rosters.Count; i++)
             {
                 TradeRoster r = _rosters[i];
                 for (int k = 0; k < r.Definition.Initial; k++)
                 {
-                    long since = -_rng.NextInt(InitialSeniorityMinutes);
-                    _staff.Add(NewMember(r.Trade, RearOrigin.Initial, since));
+                    long since;
+                    double experience;
+                    if (service != null && HasExperience)
+                    {
+                        // 0.0.57: la dotación inicial lleva en su oficio entre los días mínimo y máximo del servicio,
+                        // todos titulares; una sola tirada por efectivo, como antes.
+                        int lo = (int)Math.Round(service.InitialMinDays * 1440), span = Math.Max(1, (int)Math.Round((service.InitialMaxDays - service.InitialMinDays) * 1440));
+                        experience = lo + _rng.NextInt(span);
+                        since = -(long)experience;
+                    }
+                    else
+                    {
+                        since = -_rng.NextInt(InitialSeniorityMinutes);
+                        experience = -since;
+                    }
+
+                    RearStaffMember m = NewMember(r.Trade, RearOrigin.Initial, since);
+                    SetExperience(m, experience);
+                    _staff.Add(m);
                 }
             }
 
             Recount(0);
+        }
+
+        /// <summary>Fija la experiencia de un efectivo y su grado. Devuelve si el grado cambió.</summary>
+        internal bool SetExperience(RearStaffMember m, double minutes)
+        {
+            m.Experience = Math.Max(0, minutes);
+            int g = HasExperience ? Catalog.GradeFor(m.ExperienceDays) : GameCatalog.NeutralGrade;
+            bool changed = g != m.Grade;
+            m.Grade = g;
+            return changed;
         }
 
         internal RearStaffMember NewMember(RearTrade trade, RearOrigin origin, long joined)
@@ -574,9 +854,17 @@ namespace Retaguardia.Economy.Personnel
 
         internal void AddMember(RearStaffMember m) => _staff.Add(m);
 
+        /// <summary>Tirada uniforme en [0, 1) del flujo aleatorio de la jefatura.</summary>
+        internal double Roll() => _rng.NextDouble();
+
+        internal int RollInt(int n) => n <= 1 ? 0 : _rng.NextInt(n);
+
         internal void RemoveMember(RearStaffMember m) => _staff.Remove(m);
 
-        /// <summary>El más moderno del oficio (el último en llegar a él), en servicio si se pide.</summary>
+        /// <summary>
+        /// El de menos experiencia del oficio (el más moderno a igualdad), en su puesto si se pide: es quien
+        /// causa baja, se reconvierte o retira el Alto Mando, para no perder veteranos.
+        /// </summary>
         internal RearStaffMember Newest(RearTrade trade, bool onDutyOnly, long now)
         {
             RearStaffMember best = null;
@@ -584,16 +872,17 @@ namespace Retaguardia.Economy.Personnel
             {
                 RearStaffMember m = _staff[i];
                 if (m.Trade != trade) continue;
-                if (onDutyOnly && m.InTraining(now)) continue;
-                if (best == null || m.Since > best.Since || (m.Since == best.Since && m.Serial > best.Serial)) best = m;
+                if (onDutyOnly && !m.OnDuty(now)) continue;
+                if (best == null || m.Experience < best.Experience - 1e-9
+                    || (Math.Abs(m.Experience - best.Experience) <= 1e-9 && (m.Since > best.Since || (m.Since == best.Since && m.Serial > best.Serial)))) best = m;
             }
 
             return best;
         }
 
-        internal RearRequest AddRequest(RearTrade trade, int count, long now, long arrives)
+        internal RearRequest AddRequest(RearTrade trade, int count, long now, long arrives, bool seasoned = false)
         {
-            var r = new RearRequest { Number = NextRequest++, Trade = trade, Count = count, RequestedAt = now, ArrivesAt = arrives };
+            var r = new RearRequest { Number = NextRequest++, Trade = trade, Count = count, RequestedAt = now, ArrivesAt = arrives, Seasoned = seasoned };
             _requests.Add(r);
             return r;
         }
@@ -637,6 +926,8 @@ namespace Retaguardia.Economy.Personnel
             DayLost = 0;
             DayShort = 0;
             DayRequested = 0;
+            DayAccidents = 0;
+            DayPromotions = 0;
             for (int i = 0; i < _rosters.Count; i++) _rosters[i].DayRations = 0;
         }
 
@@ -673,6 +964,7 @@ namespace Retaguardia.Economy.Personnel
             {
                 case RearOrigin.Request: return "INCORPORADO POR PETICIÓN";
                 case RearOrigin.Retrained: return "RECONVERTIDO";
+                case RearOrigin.Transfer: return "TRASLADADO DE OTRA UNIDAD";
                 default: return "DOTACIÓN INICIAL";
             }
         }
@@ -689,7 +981,8 @@ namespace Retaguardia.Economy.Personnel
                 .Set("dayConsumed", DayConsumed).Set("dayReceived", DayReceived).Set("dayLost", DayLost).Set("dayShort", DayShort)
                 .Set("consumed", TotalConsumed).Set("received", TotalReceived).Set("lost", TotalLost).Set("short", TotalShort)
                 .Set("arrivals", TotalArrivals).Set("discharges", TotalDischarges).Set("retrained", TotalRetrained).Set("withdrawn", TotalWithdrawn)
-                .Set("meals", TotalMeals).Set("shortMeals", TotalShortMeals).Set("lowWarned", LowWarned);
+                .Set("meals", TotalMeals).Set("shortMeals", TotalShortMeals).Set("lowWarned", LowWarned)
+                .Set("dayAcc", DayAccidents).Set("dayProm", DayPromotions).Set("acc", TotalAccidents).Set("evac", TotalEvacuated).Set("prom", TotalPromotions);
             var rosters = new JsonArray();
             for (int i = 0; i < _rosters.Count; i++)
             {
@@ -698,7 +991,8 @@ namespace Retaguardia.Economy.Personnel
                 for (int k = 0; k < r.Ring.Length; k++) ring.Add(r.Ring[k]);
                 rosters.Add(new JsonObject().Set("id", r.Definition.Id).Set("priority", r.Priority).Set("ring", ring).Set("next", r.RingNext).Set("state", r.State)
                     .Set("hungry", r.HungrySince).Set("day", r.DayRations).Set("in", r.TotalReceived).Set("out", r.TotalDischarged).Set("rin", r.TotalRetrainedIn)
-                    .Set("rout", r.TotalRetrainedOut).Set("wd", r.TotalWithdrawn));
+                    .Set("rout", r.TotalRetrainedOut).Set("wd", r.TotalWithdrawn).Set("ins", r.Instruction).Set("acc", r.TotalAccidents).Set("evac", r.TotalEvacuated)
+                    .Set("prom", r.TotalPromotions));
             }
 
             root.Set("rosters", rosters);
@@ -707,7 +1001,7 @@ namespace Retaguardia.Economy.Personnel
             {
                 RearStaffMember m = _staff[i];
                 staff.Add(new JsonObject().Set("n", m.Serial).Set("g", m.Given).Set("s", m.Surname).Set("t", (int)m.Trade).Set("o", (int)m.Origin).Set("j", m.Joined)
-                    .Set("since", m.Since).Set("tr", m.TrainingUntil));
+                    .Set("since", m.Since).Set("tr", m.TrainingUntil).Set("x", m.Experience).Set("inj", m.InjuredUntil));
             }
 
             root.Set("staff", staff);
@@ -715,7 +1009,7 @@ namespace Retaguardia.Economy.Personnel
             for (int i = 0; i < _requests.Count; i++)
             {
                 RearRequest r = _requests[i];
-                requests.Add(new JsonObject().Set("n", r.Number).Set("t", (int)r.Trade).Set("c", r.Count).Set("at", r.RequestedAt).Set("eta", r.ArrivesAt));
+                requests.Add(new JsonObject().Set("n", r.Number).Set("t", (int)r.Trade).Set("c", r.Count).Set("at", r.RequestedAt).Set("eta", r.ArrivesAt).Set("sea", r.Seasoned));
             }
 
             root.Set("requests", requests);
@@ -728,11 +1022,18 @@ namespace Retaguardia.Economy.Personnel
                 RearReport r = _reports[i];
                 reports.Add(new JsonObject().Set("d", r.Day).Set("m", r.Minute).Set("h", r.Heads).Set("tr", r.Training).Set("in", r.Inbound).Set("c", r.Consumed)
                     .Set("r", r.Received).Set("l", r.Lost).Set("sh", r.Short).Set("st", r.Stock).Set("days", double.IsInfinity(r.Days) ? -1 : r.Days).Set("s", r.State)
-                    .Set("x", r.Text));
+                    .Set("acc", r.Accidents).Set("prom", r.Promotions).Set("inj", r.Injured).Set("g", GradesArray(r.Grades)).Set("x", r.Text));
             }
 
             root.Set("reports", reports);
             return root;
+        }
+
+        private static JsonArray GradesArray(int[] grades)
+        {
+            var a = new JsonArray();
+            for (int i = 0; i < grades.Length; i++) a.Add(grades[i]);
+            return a;
         }
 
         public void RestoreState(JsonObject state, RestoreContext context)
@@ -774,6 +1075,11 @@ namespace Retaguardia.Economy.Personnel
             TotalMeals = Math.Max(0, state.GetInt("meals", 0));
             TotalShortMeals = Math.Max(0, state.GetInt("shortMeals", 0));
             LowWarned = state.GetBool("lowWarned", false);
+            DayAccidents = Math.Max(0, state.GetInt("dayAcc", 0));
+            DayPromotions = Math.Max(0, state.GetInt("dayProm", 0));
+            TotalAccidents = Math.Max(0, state.GetInt("acc", 0));
+            TotalEvacuated = Math.Max(0, state.GetInt("evac", 0));
+            TotalPromotions = Math.Max(0, state.GetInt("prom", 0));
 
             JsonArray rosters = state.GetArray("rosters", true);
             for (int i = 0; rosters != null && i < rosters.Count; i++)
@@ -798,6 +1104,10 @@ namespace Retaguardia.Economy.Personnel
                 r.TotalRetrainedIn = Math.Max(0, o.GetInt("rin", 0));
                 r.TotalRetrainedOut = Math.Max(0, o.GetInt("rout", 0));
                 r.TotalWithdrawn = Math.Max(0, o.GetInt("wd", 0));
+                r.Instruction = o.GetBool("ins", false);
+                r.TotalAccidents = Math.Max(0, o.GetInt("acc", 0));
+                r.TotalEvacuated = Math.Max(0, o.GetInt("evac", 0));
+                r.TotalPromotions = Math.Max(0, o.GetInt("prom", 0));
             }
 
             JsonArray staff = state.GetArray("staff", true);
@@ -807,11 +1117,17 @@ namespace Retaguardia.Economy.Personnel
                 int t = o.GetInt("t", 0);
                 if (t < 0 || t >= _byTrade.Length || _byTrade[t] == null) continue;
                 var m = new RearStaffMember(o.GetInt("n", 0), o.GetString("g", string.Empty), o.GetString("s", string.Empty), (RearTrade)t,
-                    (RearOrigin)Math.Max(0, Math.Min(2, o.GetInt("o", 0))), o.GetLong("j", 0))
+                    (RearOrigin)Math.Max(0, Math.Min(3, o.GetInt("o", 0))), o.GetLong("j", 0))
                 {
                     Since = o.GetLong("since", 0),
                     TrainingUntil = o.GetLong("tr", -1),
+                    InjuredUntil = o.GetLong("inj", -1),
                 };
+
+                // Partida de la 0.0.56: la experiencia es el tiempo en el oficio (fuera de la instrucción de reconversión).
+                long start = m.TrainingUntil >= 0 ? Math.Max(m.Since, m.TrainingUntil) : m.Since;
+                double experience = o.Has("x") ? o.GetDouble("x", 0) : Math.Max(0, Math.Max(0, Now) - start);
+                SetExperience(m, experience);
                 _staff.Add(m);
             }
 
@@ -824,6 +1140,7 @@ namespace Retaguardia.Economy.Personnel
                 _requests.Add(new RearRequest
                 {
                     Number = o.GetInt("n", 0), Trade = (RearTrade)t, Count = Math.Max(1, o.GetInt("c", 1)), RequestedAt = o.GetLong("at", 0), ArrivesAt = o.GetLong("eta", 0),
+                    Seasoned = o.GetBool("sea", false),
                 });
             }
 
@@ -839,8 +1156,12 @@ namespace Retaguardia.Economy.Personnel
             {
                 JsonObject o = reports[i].AsObject();
                 double days = o.GetDouble("days", -1);
+                var grades = new int[4];
+                JsonArray g = o.GetArray("g", true);
+                for (int k = 0; g != null && k < g.Count && k < grades.Length; k++) grades[k] = Math.Max(0, g[k].AsInt());
                 _reports.Add(new RearReport
                 {
+                    Accidents = Math.Max(0, o.GetInt("acc", 0)), Promotions = Math.Max(0, o.GetInt("prom", 0)), Injured = Math.Max(0, o.GetInt("inj", 0)), Grades = grades,
                     Day = o.GetLong("d", 0), Minute = o.GetLong("m", 0), Heads = o.GetInt("h", 0), Training = o.GetInt("tr", 0), Inbound = o.GetInt("in", 0),
                     Consumed = o.GetDouble("c", 0), Received = o.GetDouble("r", 0), Lost = o.GetDouble("l", 0), Short = o.GetDouble("sh", 0), Stock = o.GetDouble("st", 0),
                     Days = days < 0 ? double.PositiveInfinity : days, State = o.GetInt("s", 0), Text = o.GetString("x", string.Empty),
@@ -857,12 +1178,14 @@ namespace Retaguardia.Economy.Personnel
             if (!Configured) return;
             hasher.Add(Now).Add(RationOrder).Add(NextSerial).Add(NextRequest).Add(DayRequested).Add(DayConsumed).Add(DayReceived).Add(DayLost).Add(DayShort)
                 .Add(TotalConsumed).Add(TotalReceived).Add(TotalLost).Add(TotalShort).Add(TotalArrivals).Add(TotalDischarges).Add(TotalRetrained).Add(TotalWithdrawn)
-                .Add(TotalMeals).Add(TotalShortMeals).Add(LowWarned);
+                .Add(TotalMeals).Add(TotalShortMeals).Add(LowWarned).Add(DayAccidents).Add(DayPromotions).Add(TotalAccidents).Add(TotalEvacuated).Add(TotalPromotions);
             for (int i = 0; i < _rosters.Count; i++)
             {
                 TradeRoster r = _rosters[i];
                 hasher.Add(r.Definition.Id).Add(r.Present).Add(r.Training).Add(r.Inbound).Add(r.Priority).Add(r.RingNext).Add(r.State).Add(r.HungrySince).Add(r.DayRations)
-                    .Add(r.TotalReceived).Add(r.TotalDischarged).Add(r.TotalRetrainedIn).Add(r.TotalRetrainedOut).Add(r.TotalWithdrawn);
+                    .Add(r.TotalReceived).Add(r.TotalDischarged).Add(r.TotalRetrainedIn).Add(r.TotalRetrainedOut).Add(r.TotalWithdrawn).Add(r.Injured).Add(r.Instruction)
+                    .Add(r.TotalAccidents).Add(r.TotalEvacuated).Add(r.TotalPromotions);
+                for (int k = 0; k < r.Grades.Length; k++) hasher.Add(r.Grades[k]);
                 for (int k = 0; k < r.Ring.Length; k++) hasher.Add(r.Ring[k]);
             }
 
@@ -870,11 +1193,17 @@ namespace Retaguardia.Economy.Personnel
             for (int i = 0; i < _staff.Count; i++)
             {
                 RearStaffMember m = _staff[i];
-                hasher.Add(m.Serial).Add(m.Given).Add(m.Surname).Add((int)m.Trade).Add((int)m.Origin).Add(m.Joined).Add(m.Since).Add(m.TrainingUntil);
+                hasher.Add(m.Serial).Add(m.Given).Add(m.Surname).Add((int)m.Trade).Add((int)m.Origin).Add(m.Joined).Add(m.Since).Add(m.TrainingUntil).Add(m.Experience)
+                    .Add(m.Grade).Add(m.InjuredUntil);
             }
 
             hasher.Add(_requests.Count);
-            for (int i = 0; i < _requests.Count; i++) hasher.Add(_requests[i].Number).Add((int)_requests[i].Trade).Add(_requests[i].Count).Add(_requests[i].RequestedAt).Add(_requests[i].ArrivesAt);
+            for (int i = 0; i < _requests.Count; i++)
+            {
+                hasher.Add(_requests[i].Number).Add((int)_requests[i].Trade).Add(_requests[i].Count).Add(_requests[i].RequestedAt).Add(_requests[i].ArrivesAt)
+                    .Add(_requests[i].Seasoned);
+            }
+
             hasher.Add(_journal.Count).Add(_reports.Count);
         }
     }

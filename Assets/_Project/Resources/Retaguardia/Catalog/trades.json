@@ -33,6 +33,23 @@
           "atMax": 1.1
         }
       ],
+      "proficiency": [
+        {
+          "stat": "manual.press.yield",
+          "atZero": 0.9,
+          "atMax": 1.05
+        },
+        {
+          "stat": "manual.scrap.yield",
+          "atZero": 0.92,
+          "atMax": 1.04
+        },
+        {
+          "stat": "ind.wear",
+          "atZero": 1.25,
+          "atMax": 0.85
+        }
+      ],
       "order": 10,
       "description": "Ajuste y reglaje de prensas, utillaje de calibres y puestos manuales de recarga. Sin armeros las prensas trabajan con matrices desajustadas y a media cadencia."
     },
@@ -65,6 +82,13 @@
           "stat": "log.engineers",
           "kind": "Surplus",
           "per": 3
+        }
+      ],
+      "proficiency": [
+        {
+          "stat": "ind.power.fuel",
+          "atZero": 1.12,
+          "atMax": 0.92
         }
       ],
       "order": 20,
@@ -102,6 +126,18 @@
           "atMax": 1.1
         }
       ],
+      "proficiency": [
+        {
+          "stat": "log.fuel.use",
+          "atZero": 1.12,
+          "atMax": 0.92
+        },
+        {
+          "stat": "fleet.wear",
+          "atZero": 1.2,
+          "atMax": 0.88
+        }
+      ],
       "order": 30,
       "description": "Conductores de convoy y primer escalón de mantenimiento. Sin relevos los camiones ruedan más despacio, se averían más y llegan peor al taller."
     },
@@ -130,6 +166,13 @@
           "per": 2
         }
       ],
+      "proficiency": [
+        {
+          "stat": "log.radio.warning",
+          "atZero": 0.8,
+          "atMax": 1.15
+        }
+      ],
       "order": 40,
       "description": "Guardia de escucha de la red de tránsito. Sin turnos completos baja la cobertura; cada dos por encima de la plantilla abren otro puesto de operador. Reconversión larga: procedimiento y cifra."
     },
@@ -156,6 +199,18 @@
           "stat": "log.salvage.teams",
           "kind": "Surplus",
           "per": 3
+        }
+      ],
+      "proficiency": [
+        {
+          "stat": "eco.salvage.yield",
+          "atZero": 0.85,
+          "atMax": 1.1
+        },
+        {
+          "stat": "log.salvage.eod",
+          "atZero": 0.8,
+          "atMax": 1.15
         }
       ],
       "order": 50,

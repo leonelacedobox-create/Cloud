@@ -62,12 +62,27 @@ namespace Retaguardia.Economy.Personnel
         /// <summary>Efectivos que aún se pueden pedir hoy al Alto Mando.</summary>
         public static int QuotaLeft(RearPersonnelState s) => Math.Max(0, s.Commissary.Quota - s.DayRequested);
 
-        public static RearResult CanRequest(RearPersonnelState s, RearTrade trade, int count)
+        /// <summary>Plazas del cupo diario que consume una petición (los titulares trasladados cuentan más).</summary>
+        public static int QuotaCost(RearPersonnelState s, int count, bool seasoned)
+        {
+            int per = seasoned && s.Catalog.Service != null ? s.Catalog.Service.TransferQuota : 1;
+            return count * per;
+        }
+
+        /// <summary>Horas hasta la llegada de una petición del oficio (los titulares trasladados tardan más).</summary>
+        public static int ArrivalHours(RearPersonnelState s, TradeRoster r, bool seasoned)
+        {
+            int delay = seasoned && s.Catalog.Service != null ? s.Catalog.Service.TransferDelay : 1;
+            return r.Definition.ArrivalHours * delay;
+        }
+
+        public static RearResult CanRequest(RearPersonnelState s, RearTrade trade, int count, bool seasoned = false)
         {
             TradeRoster r = s.Of(trade);
             if (r == null || count < 1 || count > RearPersonnelState.MaxRequestHeads) return RearResult.Invalid;
+            if (seasoned && !s.HasExperience) return RearResult.Invalid;
             if (r.Present + r.Inbound + count > r.Definition.Max) return RearResult.AtMax;
-            if (count > QuotaLeft(s)) return RearResult.NoQuota;
+            if (QuotaCost(s, count, seasoned) > QuotaLeft(s)) return RearResult.NoQuota;
             return RearResult.Ok;
         }
 
@@ -105,18 +120,25 @@ namespace Retaguardia.Economy.Personnel
         }
     }
 
-    /// <summary>Petición de personal al Alto Mando: llega a la base tras la demora del oficio.</summary>
+    /// <summary>
+    /// Petición de personal al Alto Mando: llega a la base tras la demora del oficio. Desde la 0.0.57 llegan
+    /// bisoños; con <see cref="Seasoned"/>, titulares trasladados de otra unidad, que tardan más y consumen
+    /// más cupo.
+    /// </summary>
     public sealed class RequestRearStaffCommand : ISimCommand
     {
-        public RequestRearStaffCommand(RearTrade trade, int count = 1)
+        public RequestRearStaffCommand(RearTrade trade, int count = 1, bool seasoned = false)
         {
             Trade = trade;
             Count = count;
+            Seasoned = seasoned;
         }
 
         public RearTrade Trade { get; }
 
         public int Count { get; }
+
+        public bool Seasoned { get; }
 
         public string Name => "PETICIÓN DE PERSONAL";
 
@@ -132,14 +154,14 @@ namespace Retaguardia.Economy.Personnel
                 return;
             }
 
-            Result = RearPersonnelActions.CanRequest(s, Trade, Count);
+            Result = RearPersonnelActions.CanRequest(s, Trade, Count, Seasoned);
             if (Result != RearResult.Ok) return;
             long now = RearPersonnelActions.Now(s, tick);
             TradeRoster r = s.Of(Trade);
-            RearRequest q = s.AddRequest(Trade, Count, now, now + r.Definition.ArrivalHours * 60L);
-            s.DayRequested += Count;
+            RearRequest q = s.AddRequest(Trade, Count, now, now + RearPersonnelActions.ArrivalHours(s, r, Seasoned) * 60L, Seasoned);
+            s.DayRequested += RearPersonnelActions.QuotaCost(s, Count, Seasoned);
             RearPersonnelActions.Say(context, s, now, RearEntryKind.Request, "PETICIÓN " + q.Number + " AL ALTO MANDO: " + RearPersonnelState.HeadsText(r.Definition, Count)
-                + ". INCORPORACIÓN PREVISTA " + RearPersonnelState.When(q.ArrivesAt) + ". CONSUMO TRAS LA LLEGADA: "
+                + (s.HasExperience ? Seasoned ? ", TRASLADO DE TITULARES DE OTRA UNIDAD" : ", REEMPLAZO SIN EXPERIENCIA" : string.Empty) + ". INCORPORACIÓN PREVISTA " + RearPersonnelState.When(q.ArrivesAt) + ". CONSUMO TRAS LA LLEGADA: "
                 + RearPersonnelState.Amount(s.DailyNeed + Count * r.Definition.Rations * s.Share) + " RACIONES DIARIAS.");
             RearPersonnelActions.Refresh(s, now);
         }
@@ -231,15 +253,17 @@ namespace Retaguardia.Economy.Personnel
             s.RemoveMember(m);
             r.TotalDischarged++;
             s.TotalDischarges++;
-            RearPersonnelActions.Say(context, s, now, RearEntryKind.Discharge, "BAJA EN LA PLANTILLA: " + m.Name + ", " + r.Definition.Singular + " CON "
+            RearPersonnelActions.Say(context, s, now, RearEntryKind.Discharge, "BAJA EN LA PLANTILLA: " + m.Name + ", " + r.Definition.Singular
+                + (s.HasExperience ? " " + s.GradeName(m.Grade) : string.Empty) + " CON "
                 + s.DaysInTrade(m) + " DÍAS EN EL OFICIO, PASA A LA RESERVA DEL ALTO MANDO. " + r.Definition.Name + ": " + (r.Present - 1) + " DE " + r.Definition.Establishment + ".");
             RearPersonnelActions.Refresh(s, now);
         }
     }
 
     /// <summary>
-    /// Reconversión: el efectivo en servicio más moderno de un oficio pasa a otro y queda en instrucción las
-    /// horas del oficio de destino; mientras tanto come pero no rinde, y empieza de cero su antigüedad.
+    /// Reconversión: el efectivo en su puesto con menos experiencia de un oficio pasa a otro y queda en
+    /// instrucción las horas del oficio de destino; mientras tanto come pero no rinde, empieza de cero su
+    /// antigüedad y conserva solo la parte de su experiencia que fija el servicio (0.0.57).
     /// </summary>
     public sealed class RetrainRearStaffCommand : ISimCommand
     {
@@ -282,12 +306,70 @@ namespace Retaguardia.Economy.Personnel
             m.Origin = RearOrigin.Retrained;
             m.Since = now;
             m.TrainingUntil = now + b.Definition.RetrainHours * 60L;
+            ExperienceDefinition service = s.Catalog.Service;
+            s.SetExperience(m, m.Experience * (service != null ? service.RetainShare : 0));
             a.TotalRetrainedOut++;
             b.TotalRetrainedIn++;
             s.TotalRetrained++;
             RearPersonnelActions.Say(context, s, now, RearEntryKind.Retrain, "RECONVERSIÓN: " + m.Name + " DEJA " + a.Definition.Name + " Y PASA A " + b.Definition.Name
-                + "; EN INSTRUCCIÓN HASTA " + RearPersonnelState.When(m.TrainingUntil) + ".");
+                + "; EN INSTRUCCIÓN HASTA " + RearPersonnelState.When(m.TrainingUntil) + (s.HasExperience ? ". SE INCORPORA COMO " + s.GradeName(m.Grade) : string.Empty) + ".");
             RearPersonnelActions.Refresh(s, now);
+        }
+    }
+
+    /// <summary>
+    /// Instrucción intensiva de los bisoños de un oficio (0.0.57): aprenden más deprisa y con menos
+    /// accidentes, a costa del rendimiento de los titulares que los instruyen.
+    /// </summary>
+    public sealed class SetTradeInstructionCommand : ISimCommand
+    {
+        public SetTradeInstructionCommand(RearTrade trade, bool on)
+        {
+            Trade = trade;
+            On = on;
+        }
+
+        public RearTrade Trade { get; }
+
+        public bool On { get; }
+
+        public string Name => "INSTRUCCIÓN INTENSIVA";
+
+        public RearResult Result { get; private set; }
+
+        public void Execute(SimulationContext context, in TickContext tick)
+        {
+            RearPersonnelState s;
+            RearResult result;
+            if (!RearPersonnelActions.Ready(context, out s, out result))
+            {
+                Result = result;
+                return;
+            }
+
+            TradeRoster r = s.Of(Trade);
+            ExperienceDefinition ins = s.Catalog.Instruction;
+            if (r == null || ins == null || !s.HasExperience)
+            {
+                Result = RearResult.Invalid;
+                return;
+            }
+
+            if (r.Instruction == On)
+            {
+                Result = RearResult.Unchanged;
+                return;
+            }
+
+            long now = RearPersonnelActions.Now(s, tick);
+            r.Instruction = On;
+            RearPersonnelActions.Refresh(s, now);
+            string text = On
+                ? ins.Name + " EN " + r.Definition.Name + ": " + r.Greens + " BISOÑOS EN SU PUESTO, " + r.Tutors + " INSTRUCTORES DISPONIBLES. APRENDIZAJE x"
+                  + ins.LearnRate.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + ", RENDIMIENTO DE LOS INSTRUCTORES −" + Math.Round(ins.TutorCost * 100) + " %."
+                : "FIN DE LA " + ins.Name + " EN " + r.Definition.Name + ": LOS TITULARES VUELVEN A JORNADA COMPLETA.";
+            RearPersonnelActions.Say(context, s, now, RearEntryKind.Instruction, text);
+            Result = RearResult.Ok;
         }
     }
 

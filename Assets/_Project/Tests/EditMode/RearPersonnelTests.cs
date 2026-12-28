@@ -24,6 +24,9 @@ namespace Retaguardia.Tests
     /// </summary>
     public sealed class RearPersonnelTests
     {
+        /// <summary>Rendimiento por cabeza de un bisoño (experience.json, 0.0.57).</summary>
+        private const double Green = 0.75;
+
         private GameManager _game;
         private RearPersonnelState _rear;
         private EconomyState _eco;
@@ -309,15 +312,16 @@ namespace Retaguardia.Tests
             Assert.AreEqual(10, drv.Present);
             Assert.AreEqual(0, drv.Inbound);
             Assert.AreEqual(2, _rear.Staff.Count(m => m.Origin == RearOrigin.Request && m.Trade == RearTrade.Drivers));
-            Assert.AreEqual(1 + 0.06 * 2 / 8, Effect(RearTrade.Drivers, "log.speed"), 1e-9);
-            Assert.AreEqual(1 - 0.15 * 2 / 8, Effect(RearTrade.Drivers, "log.breakdown"), 1e-9);
+            Assert.IsTrue(_rear.Staff.Where(m => m.Origin == RearOrigin.Request).All(m => m.Grade == 0), "Los reemplazos llegan bisoños (0.0.57).");
+            Assert.AreEqual(1 + 0.06 * 2 * Green / 8, Effect(RearTrade.Drivers, "log.speed"), 1e-9);
+            Assert.AreEqual(1 - 0.15 * 2 * Green / 8, Effect(RearTrade.Drivers, "log.breakdown"), 1e-9);
             Assert.AreEqual(36.5, _rear.DailyNeed, 1e-9, "Los nuevos comen desde que llegan.");
 
             Minutes(12 * 60);
             TradeRoster radio = Roster(RearTrade.RadioOperators);
             Assert.AreEqual(6, radio.Present);
-            Assert.AreEqual(2, TransitRadio.Operators(_game.Context), "Dos operadores sobre la plantilla abren otro puesto.");
-            Assert.AreEqual(1 + 0.1 * 2 / 4, Effect(RearTrade.RadioOperators, "log.radio.range"), 1e-9);
+            Assert.AreEqual(1, TransitRadio.Operators(_game.Context), "Dos bisoños sobre la plantilla rinden 1,5 operadores: no basta para otro puesto.");
+            Assert.AreEqual(1 + 0.1 * 2 * Green / 4, Effect(RearTrade.RadioOperators, "log.radio.range"), 1e-9);
 
             ToMinuteOfDay(360);
             Assert.AreEqual(4, RearPersonnelActions.QuotaLeft(_rear), "El cupo se renueva a las 0600.");
@@ -354,7 +358,8 @@ namespace Retaguardia.Tests
 
             Minutes(72 * 60 + 1);
             Assert.AreEqual(0, radio.Training);
-            Assert.AreEqual(1 + 0.1 * 1 / 4, Effect(RearTrade.RadioOperators, "log.radio.range"), 1e-9);
+            double skill = moved.Grade == 0 ? Green : 1;
+            Assert.AreEqual(1 + 0.1 * skill / 4, Effect(RearTrade.RadioOperators, "log.radio.range"), 1e-9);
             Assert.AreEqual(1, TransitRadio.Operators(_game.Context), "Uno sobre la plantilla no basta para otro puesto.");
             Assert.IsNotNull(_game.Log.FindLatestContaining("FIN DE LA INSTRUCCIÓN: " + moved.Name));
 

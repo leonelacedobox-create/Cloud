@@ -172,6 +172,20 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   exige un escalón por clase, el más bajo desde 0 y umbrales estrictamente crecientes de BAJA a MUY
   ALTA (HORDA no tiene umbral: la marca la horda anunciada). `GameCatalog` añade `ThreatBands` y
   `BandOf(ThreatBand)`.
+- Desde 0.0.57 `experience.json` (`ExperienceDefinition`, prefijo `exp.`) define la veteranía del
+  personal de retaguardia: cuatro grados (`Grade`: días de oficio desde los que rigen, rendimiento
+  por cabeza y riesgo de accidente al día, que baja dentro del grado hasta el del siguiente), la
+  instrucción intensiva (`Instruction`: aprendizaje, coste para los instructores, factor de
+  accidentes e instructores por cada tres bisoños), los accidentes de servicio (`Accidents`: horas
+  de enfermería, parte de evacuados y efecto del hambre) y el servicio (`Service`: experiencia de la
+  dotación inicial, de los titulares trasladados, su demora y cupo, y la parte que conserva un
+  reconvertido). Cada oficio de `trades.json` añade su `proficiency`: factores que valen `atZero`
+  con todos bisoños, 1 con todos titulares y `atMax` con todos decanos. `RearPersonnelValidator`
+  exige cuatro grados con días y rendimientos que suben, el primero desde 0, el titular a 1 y sin
+  accidentes, riesgos que no suben, horas de enfermería ordenadas, una dotación inicial y unos
+  traslados dentro del grado de titular, y que la pericia pase por 1 sin repetir estadísticas de
+  los efectos. `GameCatalog` expone `GradeOf`, `GradeFor`, `GradeEfficiency`, `AccidentRate`,
+  `Instruction`, `Accidents` y `Service`.
 - Desde 0.0.56 `trades.json` (`TradeDefinition`, prefijo `trd.`) define los cinco oficios de
   retaguardia (`RearTrade`: `Armorers`, `Engineers`, `Drivers`, `RadioOperators`, `Salvage`) con
   nombre, singular y abreviatura, plantilla inicial, plantilla (`establishment`) y tope, raciones

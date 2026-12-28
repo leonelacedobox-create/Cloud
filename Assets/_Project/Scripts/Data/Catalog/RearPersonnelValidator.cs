@@ -33,6 +33,15 @@ namespace Retaguardia.Data.Catalog
                     if (t.Establishment > t.Max) r.Error("trades.json [" + t.Id + "]: la plantilla (" + t.Establishment + ") no puede pasar del tope (" + t.Max + ").");
                     if (t.Initial > t.Max) r.Error("trades.json [" + t.Id + "]: la dotación inicial (" + t.Initial + ") no puede pasar del tope (" + t.Max + ").");
                     var seen = new HashSet<string>();
+                    for (int k = 0; k < t.Proficiency.Count; k++)
+                    {
+                        TradeEffect e = t.Proficiency[k];
+                        if (!seen.Add(e.Stat)) r.Error("trades.json [" + t.Id + "]: estadística repetida '" + e.Stat + "'.");
+                        bool improves = e.AtZero <= 1 && e.AtMax >= 1;
+                        bool worsens = e.AtZero >= 1 && e.AtMax <= 1;
+                        if (!improves && !worsens) r.Error("trades.json [" + t.Id + "]: la pericia sobre '" + e.Stat + "' tiene que pasar por 1 con todos titulares (bisoños " + e.AtZero + ", decanos " + e.AtMax + ").");
+                    }
+
                     for (int k = 0; k < t.Effects.Count; k++)
                     {
                         TradeEffect e = t.Effects[k];
@@ -121,5 +130,79 @@ namespace Retaguardia.Data.Catalog
                 }
             }
         }
-    }
+    
+        /// <summary>
+        /// Validación de experience.json (0.0.57): cuatro grados, uno por escalón, el primero desde 0 días, con
+        /// días y rendimientos que suben, el titular (escalón 1) con rendimiento 1 y sin accidentes y riesgos que
+        /// no suben; una instrucción, unos accidentes con horas de enfermería ordenadas y un servicio cuya
+        /// dotación inicial queda entera dentro del grado de titular y cuyos traslados llegan como titulares.
+        /// </summary>
+        public static void ValidateExperience(CatalogReader r, List<TradeDefinition> trades, List<ExperienceDefinition> experience)
+        {
+            if (experience.Count == 0) return;
+            var grades = new ExperienceDefinition[GameCatalog.GradeCount];
+            ExperienceDefinition instruction = null, accidents = null, service = null;
+            foreach (ExperienceDefinition d in experience)
+            {
+                switch (d.Kind)
+                {
+                    case ExperienceKind.Grade:
+                        if (d.Level >= grades.Length) r.Error("experience.json [" + d.Id + "]: grado fuera de escala (" + d.Level + ").");
+                        else if (grades[d.Level] != null) r.Error("experience.json [" + d.Id + "]: grado repetido en el escalón " + d.Level + ".");
+                        else grades[d.Level] = d;
+                        break;
+                    case ExperienceKind.Instruction:
+                        if (instruction != null) r.Error("experience.json [" + d.Id + "]: instrucción repetida.");
+                        instruction = d;
+                        break;
+                    case ExperienceKind.Accidents:
+                        if (accidents != null) r.Error("experience.json [" + d.Id + "]: accidentes repetidos.");
+                        accidents = d;
+                        break;
+                    case ExperienceKind.Service:
+                        if (service != null) r.Error("experience.json [" + d.Id + "]: servicio repetido.");
+                        service = d;
+                        break;
+                }
+            }
+
+            for (int i = 0; i < grades.Length; i++)
+            {
+                if (grades[i] == null)
+                {
+                    r.Error("experience.json: falta el grado del escalón " + i + ".");
+                    continue;
+                }
+
+                if (i == 0 && grades[i].FromDays > 1e-9) r.Error("experience.json [" + grades[i].Id + "]: el primer grado tiene que regir desde 0 días.");
+                if (i == 0) continue;
+                ExperienceDefinition prev = grades[i - 1];
+                if (prev == null) continue;
+                if (grades[i].FromDays <= prev.FromDays) r.Error("experience.json [" + grades[i].Id + "]: los días de los grados suben (" + prev.FromDays + " → " + grades[i].FromDays + ").");
+                if (grades[i].Efficiency <= prev.Efficiency) r.Error("experience.json [" + grades[i].Id + "]: el rendimiento de los grados sube (" + prev.Efficiency + " → " + grades[i].Efficiency + ").");
+                if (grades[i].Accidents > prev.Accidents + 1e-12) r.Error("experience.json [" + grades[i].Id + "]: el riesgo de accidente no sube con la veteranía.");
+            }
+
+            ExperienceDefinition neutral = grades[GameCatalog.NeutralGrade];
+            if (neutral != null)
+            {
+                if (System.Math.Abs(neutral.Efficiency - 1) > 1e-9) r.Error("experience.json [" + neutral.Id + "]: el titular rinde 1 (" + neutral.Efficiency + ").");
+                if (neutral.Accidents > 1e-12) r.Error("experience.json [" + neutral.Id + "]: el titular no tiene riesgo de accidente propio.");
+            }
+
+            if (instruction == null) r.Error("experience.json: falta la instrucción (kind Instruction).");
+            if (accidents == null) r.Error("experience.json: faltan los accidentes (kind Accidents).");
+            else if (accidents.InjuryHoursMax < accidents.InjuryHoursMin || accidents.InjuryHoursMin < 1)
+                r.Error("experience.json [" + accidents.Id + "]: horas de enfermería no válidas (" + accidents.InjuryHoursMin + "–" + accidents.InjuryHoursMax + ").");
+            if (service == null) r.Error("experience.json: falta el servicio (kind Service).");
+            else if (neutral != null && grades[GameCatalog.NeutralGrade + 1] != null)
+            {
+                ExperienceDefinition veteran = grades[GameCatalog.NeutralGrade + 1];
+                if (service.InitialMinDays < neutral.FromDays || service.InitialMaxDays >= veteran.FromDays || service.InitialMaxDays < service.InitialMinDays)
+                    r.Error("experience.json [" + service.Id + "]: la dotación inicial tiene que quedar entera entre los " + neutral.FromDays + " y los " + veteran.FromDays + " días (titulares).");
+                if (service.TransferDays < neutral.FromDays || service.TransferDays >= veteran.FromDays)
+                    r.Error("experience.json [" + service.Id + "]: un titular trasladado llega con días de titular (" + service.TransferDays + ").");
+            }
+        }
+}
 }

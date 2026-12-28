@@ -10,6 +10,8 @@ namespace Retaguardia.UI
     internal sealed class PersonnelActions
     {
         public Action<PersonnelTradeRow> Request;
+        public Action<PersonnelTradeRow> RequestSeasoned;
+        public Action<PersonnelTradeRow> ToggleInstruction;
         public Action<PersonnelTradeRow> Discharge;
         public Action<PersonnelTradeRow> TogglePriority;
         public Action<RearTrade, RearTrade> Retrain;
@@ -22,8 +24,10 @@ namespace Retaguardia.UI
     /// balance, estado de ración, próxima comida, cupo de incorporaciones), orden de racionamiento y la plantilla
     /// de cada oficio con barra hasta el tope y marca de plantilla, ración, efectos en vigor y las órdenes PEDIR,
     /// BAJA, CEDER/RECIBIR (reconversión en dos pasos) y PRIORIDAD EN RACIONES. Columna derecha: peticiones en
-    /// curso con ANULAR, filiación por oficio, último parte de personal con los anteriores y diario. Solo lee
-    /// <see cref="PersonnelModel"/>.
+    /// curso con ANULAR, filiación por oficio, último parte de personal con los anteriores y diario.
+    /// Desde la 0.0.57: panel de VETERANÍA (grados, pericia media, accidentes, enfermería y ascensos) y, en cada
+    /// oficio, grados con su pericia y efectos, próximo ascenso, INSTRUCCIÓN INTENSIVA y PEDIR TITULAR; la
+    /// filiación muestra grado, días de oficio y enfermería. Solo lee <see cref="PersonnelModel"/>.
     /// </summary>
     internal sealed class PersonnelPageView
     {
@@ -55,6 +59,11 @@ namespace Retaguardia.UI
         private readonly VisualElement _journalHost;
         private readonly List<Label> _journal = new List<Label>();
         private readonly Label _totals;
+        private readonly VisualElement _veteranPanel;
+        private readonly Label _veteran;
+        private readonly VisualElement _gradeHost;
+        private readonly List<Label> _grades = new List<Label>();
+        private readonly Label _service;
         private string _shape = string.Empty;
         private bool _giving;
         private RearTrade _giveFrom;
@@ -95,6 +104,24 @@ namespace Retaguardia.UI
             body.Add(_orderHost);
             _orderNote = Ui.Text(string.Empty, "front__note");
             body.Add(_orderNote);
+
+            _veteranPanel = Ui.Panel("VETERANÍA Y PERICIA", out body, "front__panel", "personnel__panel");
+            host.Add(_veteranPanel);
+            _veteran = Ui.Text(string.Empty, "front__heading");
+            hints.Attach(_veteran, () => "CADA EFECTIVO GANA EXPERIENCIA EN SU OFICIO CON CADA HORA EN SU PUESTO. BISOÑO HASTA LOS 7 DÍAS (RINDE 75 %), TITULAR (100 %), VETERANO DESDE LOS 45 (110 %) Y DECANO DESDE LOS 120 (120 %). LA PERICIA DEL OFICIO REDUCE EL DESPERDICIO DE MATERIAL, EL CONSUMO Y EL DESGASTE.");
+            body.Add(_veteran);
+            _gradeHost = Ui.Box("personnel__grades");
+            for (int i = 0; i < 4; i++)
+            {
+                Label g = Ui.Text(string.Empty, "personnel__grade");
+                _grades.Add(g);
+                _gradeHost.Add(g);
+            }
+
+            body.Add(_gradeHost);
+            _service = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_service, () => "LOS BISOÑOS SUFREN ACCIDENTES DE SERVICIO: EL RIESGO BAJA CON LA EXPERIENCIA, SE REDUCE A LA MITAD CON INSTRUCCIÓN INTENSIVA Y SE MULTIPLICA CON EL HAMBRE. EL HERIDO PASA DE 24 A 72 H EN ENFERMERÍA; UNO DE CADA DIEZ SE EVACÚA.");
+            body.Add(_service);
 
             host.Add(Ui.Panel("PLANTILLAS POR OFICIO", out body, "front__panel"));
             body.Add(Ui.Text("CON LA PLANTILLA JUSTA Y RACIÓN COMPLETA EL OFICIO NO ALTERA NADA. POR DEBAJO SE PIERDE CADENCIA, ALCANCE O CAPACIDAD; POR ENCIMA, HASTA EL TOPE, SE GANA ALGO MÁS O SE ABREN PUESTOS.", "front__note"));
@@ -207,6 +234,23 @@ namespace Retaguardia.UI
             Level(_state, m.StateLevel >= 3 ? 2 : m.StateLevel >= 1 ? 1 : 0);
             Ui.SetText(_meal, m.NextMealText);
             Ui.SetText(_quota, m.QuotaText);
+            _veteranPanel.style.display = m.HasExperience ? DisplayStyle.Flex : DisplayStyle.None;
+            if (m.HasExperience)
+            {
+                Ui.SetText(_veteran, m.VeteranSummary);
+                int heads = 0;
+                for (int i = 0; i < m.Grades.Length; i++) heads += m.Grades[i];
+                for (int i = 0; i < _grades.Count && i < m.Grades.Length; i++)
+                {
+                    Ui.SetText(_grades[i], GradeNames[i] + " " + m.Grades[i]);
+                    _grades[i].style.flexGrow = heads > 0 ? Math.Max(0.15f, (float)m.Grades[i] / heads * 4) : 1;
+                    Ui.Toggle(_grades[i], "personnel__grade--" + i, true);
+                }
+
+                Ui.SetText(_service, m.ServiceSummary);
+                Level(_service, m.ServiceLevel);
+            }
+
             for (int i = 0; i < _orders.Count && i < m.Orders.Count; i++)
             {
                 Ui.Toggle(_orders[i], "front__posture--on", m.Orders[i].Active);
@@ -231,8 +275,9 @@ namespace Retaguardia.UI
             for (int i = 0; i < _staff.Count && i < m.Staff.Count; i++)
             {
                 PersonnelStaffRow r = m.Staff[i];
-                Ui.SetText(_staff[i], r.Name + " · " + r.Trade + " · " + r.Situation);
-                Ui.Toggle(_staff[i], "front__sts--amber", r.Training);
+                Ui.SetText(_staff[i], r.Name + " · " + r.Trade + (r.GradeText.Length > 0 ? " · " + r.GradeText : string.Empty) + " · " + r.Situation);
+                Ui.Toggle(_staff[i], "front__sts--amber", r.Training || (r.Grade == 0 && m.HasExperience));
+                Ui.Toggle(_staff[i], "front__sts--red", r.Injured);
             }
 
             Ui.SetText(_reportTitle, m.ReportTitle);
@@ -261,6 +306,8 @@ namespace Retaguardia.UI
             _giving = false;
         }
 
+        private static readonly string[] GradeNames = { "BIS", "TIT", "VET", "DEC" };
+
         private static void Level(VisualElement e, int level)
         {
             Ui.Toggle(e, "front__sts--green", level == 0);
@@ -277,7 +324,13 @@ namespace Retaguardia.UI
             private readonly VisualElement _mark;
             private readonly Label _ration;
             private readonly Label _effects;
+            private readonly Label _veteran;
+            private readonly Label _proficiency;
+            private readonly Label _promotion;
+            private readonly Label _instruction;
             private readonly Button _request;
+            private readonly Button _seasoned;
+            private readonly Button _instruct;
             private readonly Button _discharge;
             private readonly Button _give;
             private readonly Button _take;
@@ -305,6 +358,19 @@ namespace Retaguardia.UI
                 Root.Add(_ration);
                 _effects = Ui.Text(string.Empty, "front__line");
                 Root.Add(_effects);
+                _veteran = Ui.Text(string.Empty, "front__note", "personnel__veteran");
+                view._hints.Attach(_veteran, () =>
+                {
+                    PersonnelTradeRow r = _current();
+                    return r != null ? "BISOÑOS · TITULARES · VETERANOS · DECANOS DEL OFICIO. " + r.ProficiencyRange + " " + r.ServiceText + "." : string.Empty;
+                });
+                Root.Add(_veteran);
+                _proficiency = Ui.Text(string.Empty, "front__line");
+                Root.Add(_proficiency);
+                _promotion = Ui.Text(string.Empty, "front__note");
+                Root.Add(_promotion);
+                _instruction = Ui.Text(string.Empty, "front__note", "front__sts--amber");
+                Root.Add(_instruction);
                 VisualElement buttons = Ui.Box("front__postures");
                 _request = Ui.Command("PEDIR 1", () =>
                 {
@@ -317,19 +383,37 @@ namespace Retaguardia.UI
                     return r != null ? r.RequestText + ". EL ALTO MANDO ATIENDE UN NÚMERO LIMITADO DE INCORPORACIONES AL DÍA; CADA NUEVO EFECTIVO COME DESDE QUE LLEGA." : string.Empty;
                 });
                 buttons.Add(_request);
+                _seasoned = Ui.Command("PEDIR TITULAR", () =>
+                {
+                    PersonnelTradeRow r = _current();
+                    if (r != null && r.CanRequestSeasoned) view._actions.RequestSeasoned?.Invoke(r);
+                }, "front__button");
+                view._hints.Attach(_seasoned, () =>
+                {
+                    PersonnelTradeRow r = _current();
+                    return r != null ? r.SeasonedText + ". EL ALTO MANDO TRASLADA UN TITULAR CON DIEZ DÍAS DE OFICIO DESDE OTRA UNIDAD: RINDE DESDE QUE LLEGA, PERO TARDA EL DOBLE Y CUENTA DOBLE EN EL CUPO." : string.Empty;
+                });
+                buttons.Add(_seasoned);
+                _instruct = Ui.Command("INSTRUCCIÓN INTENSIVA", () =>
+                {
+                    PersonnelTradeRow r = _current();
+                    if (r != null && r.HasExperience) view._actions.ToggleInstruction?.Invoke(r);
+                }, "front__button");
+                view._hints.Attach(_instruct, () => "LOS TITULARES DEL OFICIO INSTRUYEN A LOS BISOÑOS (UNO POR CADA TRES): APRENDEN AL DOBLE DE RITMO Y CON LA MITAD DE ACCIDENTES, PERO LOS INSTRUCTORES RINDEN UN 20 % MENOS MIENTRAS HAYA BISOÑOS.");
+                buttons.Add(_instruct);
                 _discharge = Ui.Command("BAJA", () =>
                 {
                     PersonnelTradeRow r = _current();
                     if (r != null && r.CanDischarge) view._actions.Discharge?.Invoke(r);
                 }, "front__button", "front__button--danger");
-                view._hints.Attach(_discharge, () => "EL MÁS MODERNO DEL OFICIO PASA A LA RESERVA DEL ALTO MANDO Y DEJA DE CONSUMIR RACIONES.");
+                view._hints.Attach(_discharge, () => "EL DE MENOS EXPERIENCIA DEL OFICIO PASA A LA RESERVA DEL ALTO MANDO Y DEJA DE CONSUMIR RACIONES.");
                 buttons.Add(_discharge);
                 _give = Ui.Command("CEDER UNO", () =>
                 {
                     PersonnelTradeRow r = _current();
                     if (r != null && (r.CanGive || (view._giving && view._giveFrom == r.Trade))) view.Give(r.Trade);
                 }, "front__button");
-                view._hints.Attach(_give, () => "RECONVERSIÓN: EL MÁS MODERNO EN SERVICIO PASA A OTRO OFICIO Y QUEDA EN INSTRUCCIÓN LAS HORAS DEL OFICIO DE DESTINO; COME PERO NO RINDE HASTA TERMINAR.");
+                view._hints.Attach(_give, () => "RECONVERSIÓN: EL DE MENOS EXPERIENCIA EN SU PUESTO PASA A OTRO OFICIO Y QUEDA EN INSTRUCCIÓN LAS HORAS DEL OFICIO DE DESTINO; COME PERO NO RINDE HASTA TERMINAR Y CONSERVA LA CUARTA PARTE DE SU EXPERIENCIA.");
                 buttons.Add(_give);
                 _take = Ui.Command("RECIBIR", () =>
                 {
@@ -360,6 +444,25 @@ namespace Retaguardia.UI
                 _mark.style.left = new Length((float)(r.Mark * 100), LengthUnit.Percent);
                 Ui.SetText(_ration, r.RationText);
                 Ui.SetText(_effects, r.EffectsText);
+                DisplayStyle vet = r.HasExperience ? DisplayStyle.Flex : DisplayStyle.None;
+                _veteran.style.display = vet;
+                _proficiency.style.display = vet;
+                _promotion.style.display = vet;
+                _seasoned.style.display = vet;
+                _instruct.style.display = vet;
+                _instruction.style.display = r.HasExperience && r.InstructionText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                if (r.HasExperience)
+                {
+                    Ui.SetText(_veteran, r.VeteranText);
+                    Ui.SetText(_proficiency, r.ProficiencyText);
+                    Level(_proficiency, r.Proficiency < 0.9 ? 2 : r.Proficiency < 0.999 ? 1 : 0);
+                    Ui.SetText(_promotion, r.NextPromotion);
+                    Ui.SetText(_instruction, r.InstructionText);
+                    _seasoned.SetEnabled(r.CanRequestSeasoned);
+                    _instruct.text = r.InstructionLabel;
+                    Ui.Toggle(_instruct, "front__button--active", r.Instruction);
+                }
+
                 _request.SetEnabled(r.CanRequest);
                 _discharge.SetEnabled(r.CanDischarge);
                 bool giving = _view._giving;

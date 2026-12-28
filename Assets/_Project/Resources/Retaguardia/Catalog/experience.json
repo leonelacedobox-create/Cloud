@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "exp.green",
+      "kind": "Grade",
+      "level": 0,
+      "name": "BISOÑO",
+      "plural": "BISOÑOS",
+      "abbr": "BIS",
+      "fromDays": 0,
+      "efficiency": 0.75,
+      "accidents": 0.06,
+      "order": 10,
+      "description": "Recién llegado al oficio. Rinde tres cuartas partes de un titular, desperdicia material y es quien sufre los accidentes de servicio; el riesgo baja a medida que gana horas en el puesto."
+    },
+    {
+      "id": "exp.regular",
+      "kind": "Grade",
+      "level": 1,
+      "name": "TITULAR",
+      "plural": "TITULARES",
+      "abbr": "TIT",
+      "fromDays": 7,
+      "efficiency": 1.0,
+      "accidents": 0,
+      "order": 20,
+      "description": "Una semana en el oficio: domina el puesto y rinde lo que se espera de la plantilla."
+    },
+    {
+      "id": "exp.veteran",
+      "kind": "Grade",
+      "level": 2,
+      "name": "VETERANO",
+      "plural": "VETERANOS",
+      "abbr": "VET",
+      "fromDays": 45,
+      "efficiency": 1.1,
+      "accidents": 0,
+      "precedence": "Routine",
+      "order": 30,
+      "description": "Mes y medio en el oficio: trabaja más rápido, aprovecha mejor el material y desgasta menos el equipo."
+    },
+    {
+      "id": "exp.senior",
+      "kind": "Grade",
+      "level": 3,
+      "name": "DECANO",
+      "plural": "DECANOS",
+      "abbr": "DEC",
+      "fromDays": 120,
+      "efficiency": 1.2,
+      "accidents": 0,
+      "precedence": "Priority",
+      "order": 40,
+      "description": "Cuatro meses en el oficio: referencia del taller; rinde por encima de cualquier otro y apenas desperdicia."
+    },
+    {
+      "id": "exp.instruction",
+      "kind": "Instruction",
+      "name": "INSTRUCCIÓN INTENSIVA",
+      "learnRate": 2.0,
+      "tutorCost": 0.2,
+      "accidentFactor": 0.5,
+      "tutorsPerThree": 1,
+      "order": 50,
+      "description": "Los titulares del oficio dedican parte de la jornada a instruir a los bisoños: aprenden al doble de ritmo y con la mitad de accidentes, pero los instructores rinden un 20 % menos mientras dura."
+    },
+    {
+      "id": "exp.accidents",
+      "kind": "Accidents",
+      "name": "ACCIDENTES DE SERVICIO",
+      "injuryHoursMin": 24,
+      "injuryHoursMax": 72,
+      "severe": 0.1,
+      "hunger": 2.0,
+      "precedence": "Priority",
+      "order": 60,
+      "description": "Atrapamientos en prensas, vuelcos en maniobra, descargas en los equipos y cargas mal estibadas. El herido pasa a enfermería; uno de cada diez se evacúa fuera de la base. El hambre multiplica el riesgo."
+    },
+    {
+      "id": "exp.service",
+      "kind": "Service",
+      "name": "SERVICIO DE RETAGUARDIA",
+      "initialMinDays": 10,
+      "initialMaxDays": 30,
+      "transferDays": 10,
+      "transferDelay": 2,
+      "transferQuota": 2,
+      "retainShare": 0.25,
+      "order": 70,
+      "description": "La dotación inicial lleva entre diez y treinta días en sus oficios. El Alto Mando puede trasladar titulares con diez días de oficio: tardan el doble en llegar y cuentan doble en el cupo de incorporaciones. Un reconvertido conserva la cuarta parte de su experiencia."
+    }
+  ]
+}

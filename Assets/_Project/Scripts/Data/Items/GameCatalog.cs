@@ -57,7 +57,8 @@ namespace Retaguardia.Data
             DefinitionTable<FrontAssessmentDefinition> frontAssessments = null,
             DefinitionTable<TensionFactorDefinition> tensionFactors = null,
             DefinitionTable<TradeDefinition> trades = null,
-            DefinitionTable<RationingDefinition> rationing = null)
+            DefinitionTable<RationingDefinition> rationing = null,
+            DefinitionTable<ExperienceDefinition> experience = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -115,6 +116,15 @@ namespace Retaguardia.Data
                 if (r.Kind == RationingKind.Commissary) Commissary = r;
                 else if (r.Kind == RationingKind.Order && r.Level < _rationOrders.Length) _rationOrders[r.Level] = r;
                 else if (r.Kind == RationingKind.State && r.Level < _rationStates.Length) _rationStates[r.Level] = r;
+            }
+
+            Experience = experience ?? DefinitionTable<ExperienceDefinition>.Empty("Veteranía");
+            foreach (ExperienceDefinition e in Experience)
+            {
+                if (e.Kind == ExperienceKind.Grade && e.Level >= 0 && e.Level < _grades.Length) _grades[e.Level] = e;
+                else if (e.Kind == ExperienceKind.Instruction) Instruction = e;
+                else if (e.Kind == ExperienceKind.Accidents) Accidents = e;
+                else if (e.Kind == ExperienceKind.Service) Service = e;
             }
             var given = new List<string>();
             var surnames = new List<string>();
@@ -318,6 +328,68 @@ namespace Retaguardia.Data
         private readonly TradeDefinition[] _tradeByTrade = new TradeDefinition[5];
         private readonly RationingDefinition[] _rationOrders = new RationingDefinition[3];
         private readonly RationingDefinition[] _rationStates = new RationingDefinition[4];
+        private readonly ExperienceDefinition[] _grades = new ExperienceDefinition[GradeCount];
+
+        /// <summary>Grados de veteranía del personal de retaguardia (0.0.57).</summary>
+        public const int GradeCount = 4;
+
+        /// <summary>Escalón del grado que rinde 1 (TITULAR).</summary>
+        public const int NeutralGrade = 1;
+
+        /// <summary>Grados, instrucción, accidentes y servicio de la veteranía (0.0.57).</summary>
+        public DefinitionTable<ExperienceDefinition> Experience { get; }
+
+        public ExperienceDefinition Instruction { get; private set; }
+
+        public ExperienceDefinition Accidents { get; private set; }
+
+        public ExperienceDefinition Service { get; private set; }
+
+        /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
+        public bool HasExperience
+        {
+            get
+            {
+                for (int i = 0; i < _grades.Length; i++) if (_grades[i] == null) return false;
+                return Instruction != null && Accidents != null && Service != null;
+            }
+        }
+
+        /// <summary>Grado de veteranía por escalón (0 bisoño … 3 decano).</summary>
+        public ExperienceDefinition GradeOf(int level) => level >= 0 && level < _grades.Length ? _grades[level] : null;
+
+        /// <summary>Escalón del grado que rige con los días de experiencia indicados (titular sin catálogo de veteranía).</summary>
+        public int GradeFor(double days)
+        {
+            if (_grades[0] == null) return NeutralGrade;
+            for (int i = _grades.Length - 1; i >= 0; i--)
+            {
+                if (_grades[i] != null && days >= _grades[i].FromDays - 1e-9) return i;
+            }
+
+            return 0;
+        }
+
+        /// <summary>Rendimiento por cabeza con los días de experiencia indicados (1 sin catálogo de veteranía).</summary>
+        public double GradeEfficiency(double days)
+        {
+            ExperienceDefinition g = GradeOf(GradeFor(days));
+            return g != null ? g.Efficiency : 1;
+        }
+
+        /// <summary>
+        /// Riesgo de accidente al día con los días de experiencia indicados: el del grado al entrar en él,
+        /// bajando linealmente hasta el del grado siguiente (0 sin catálogo de veteranía).
+        /// </summary>
+        public double AccidentRate(double days)
+        {
+            int level = GradeFor(days);
+            ExperienceDefinition g = GradeOf(level), next = GradeOf(level + 1);
+            if (g == null) return 0;
+            if (next == null || next.FromDays <= g.FromDays) return g.Accidents;
+            double t = Math.Max(0, Math.Min(1, (days - g.FromDays) / (next.FromDays - g.FromDays)));
+            return g.Accidents + (next.Accidents - g.Accidents) * t;
+        }
 
         /// <summary>Oficios del personal de retaguardia (0.0.56), en el orden de <see cref="RearTrade"/>.</summary>
         public DefinitionTable<TradeDefinition> Trades { get; }

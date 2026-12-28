@@ -61,6 +61,42 @@ namespace Retaguardia.Presentation
         public bool CanTake { get; internal set; }
 
         public int RetrainHours { get; internal set; }
+
+        /// <summary>Efectivos por grado de veteranía (bisoños … decanos), 0.0.57.</summary>
+        public int[] Grades { get; } = new int[4];
+
+        /// <summary>"2 BIS · 4 TIT · 0 VET · 0 DEC · PERICIA 94 %" (vacío sin veteranía).</summary>
+        public string VeteranText { get; internal set; } = string.Empty;
+
+        /// <summary>Pericia del oficio sobre 1 (todos titulares).</summary>
+        public double Proficiency { get; internal set; } = 1;
+
+        /// <summary>"RENDIMIENTO DE PRENSA MANUAL −5% · DESGASTE DE MAQUINARIA +12%" o "PERICIA NEUTRA: TODOS TITULARES".</summary>
+        public string ProficiencyText { get; internal set; } = string.Empty;
+
+        /// <summary>Pericia con todos bisoños y con todos decanos.</summary>
+        public string ProficiencyRange { get; internal set; } = string.Empty;
+
+        /// <summary>"PRÓXIMO ASCENSO: 0031 JUAN PÉREZ A TITULAR EN 3 DÍAS".</summary>
+        public string NextPromotion { get; internal set; } = string.Empty;
+
+        public bool HasExperience { get; internal set; }
+
+        public bool Instruction { get; internal set; }
+
+        /// <summary>"INSTRUCCIÓN INTENSIVA" o "FIN DE LA INSTRUCCIÓN".</summary>
+        public string InstructionLabel { get; internal set; } = string.Empty;
+
+        /// <summary>"INSTRUCCIÓN EN CURSO: 2 BISOÑOS, 4 INSTRUCTORES (COBERTURA 100 %)" o la orden sin efecto.</summary>
+        public string InstructionText { get; internal set; } = string.Empty;
+
+        public bool CanRequestSeasoned { get; internal set; }
+
+        /// <summary>"PEDIR TITULAR (48 H, 2 DE CUPO)" o el motivo por el que no se puede.</summary>
+        public string SeasonedText { get; internal set; } = string.Empty;
+
+        /// <summary>Accidentes, evacuados y ascensos del oficio en la campaña.</summary>
+        public string ServiceText { get; internal set; } = string.Empty;
     }
 
     /// <summary>Un efectivo en la filiación de retaguardia.</summary>
@@ -77,6 +113,15 @@ namespace Retaguardia.Presentation
         public string Situation { get; internal set; } = string.Empty;
 
         public bool Training { get; internal set; }
+
+        /// <summary>En enfermería por accidente de servicio (0.0.57).</summary>
+        public bool Injured { get; internal set; }
+
+        /// <summary>Escalón de veteranía (0 bisoño … 3 decano).</summary>
+        public int Grade { get; internal set; } = 1;
+
+        /// <summary>"BISOÑO · 3.5 DÍAS · TITULAR EN 3.5" (vacío sin veteranía).</summary>
+        public string GradeText { get; internal set; } = string.Empty;
     }
 
     /// <summary>Una petición en curso ante el Alto Mando.</summary>
@@ -103,8 +148,9 @@ namespace Retaguardia.Presentation
     /// <summary>
     /// Modelo de la pestaña PERSONAL (0.0.56): cámara de víveres (existencias, días, cupo y consumo), orden de
     /// racionamiento, estado de ración, plantillas por oficio con sus efectos y acciones, peticiones en curso,
-    /// filiación, último parte y diario. Solo lee <see cref="RearPersonnelState"/>; las órdenes se encolan con
-    /// los métodos estáticos.
+    /// filiación, último parte y diario. Desde la 0.0.57, veteranía por oficio (grados, pericia y sus efectos,
+    /// próximo ascenso), instrucción intensiva, traslado de titulares, enfermería y accidentes de servicio.
+    /// Solo lee <see cref="RearPersonnelState"/>; las órdenes se encolan con los métodos estáticos.
     /// </summary>
     public sealed class PersonnelModel
     {
@@ -154,6 +200,21 @@ namespace Retaguardia.Presentation
 
         public int OrderLevel { get; private set; }
 
+        /// <summary>Hay grados de veteranía en el catálogo (0.0.57).</summary>
+        public bool HasExperience { get; private set; }
+
+        /// <summary>"VETERANÍA: 4 BISOÑOS · 26 TITULARES · 2 VETERANOS · 0 DECANOS · PERICIA MEDIA 101 %".</summary>
+        public string VeteranSummary { get; private set; } = string.Empty;
+
+        /// <summary>"ACCIDENTES DE SERVICIO: 3 (1 EVACUADO) · 1 EN ENFERMERÍA · 5 ASCENSOS".</summary>
+        public string ServiceSummary { get; private set; } = string.Empty;
+
+        /// <summary>0 sin incidencias, 1 con bisoños o heridos, 2 con evacuados en las últimas 24 h.</summary>
+        public int ServiceLevel { get; private set; }
+
+        /// <summary>Efectivos por grado de veteranía en toda la base.</summary>
+        public int[] Grades { get; } = new int[4];
+
         public IReadOnlyList<PersonnelTradeRow> Trades => _trades;
 
         public IReadOnlyList<PersonnelStaffRow> Staff => _staff;
@@ -185,8 +246,24 @@ namespace Retaguardia.Presentation
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            int inbound = s.Inbound, training = s.InTraining;
-            Summary = s.Heads + " EFECTIVOS EN LA BASE" + (training > 0 ? " · " + training + " EN INSTRUCCIÓN" : string.Empty) + (inbound > 0 ? " · " + inbound + " EN CAMINO" : string.Empty);
+            int inbound = s.Inbound, training = s.InTraining, injured = s.InInfirmary;
+            Summary = s.Heads + " EFECTIVOS EN LA BASE" + (training > 0 ? " · " + training + " EN INSTRUCCIÓN" : string.Empty)
+                + (injured > 0 ? " · " + injured + " EN ENFERMERÍA" : string.Empty) + (inbound > 0 ? " · " + inbound + " EN CAMINO" : string.Empty);
+            HasExperience = s.HasExperience;
+            var vet = new StringBuilder();
+            for (int i = 0; i < Grades.Length; i++)
+            {
+                Grades[i] = s.HeadsOfGrade(i);
+                if (!HasExperience) continue;
+                vet.Append(i == 0 ? "VETERANÍA: " : " · ").Append(Grades[i]).Append(' ').Append(Grades[i] == 1 ? s.GradeName(i) : s.GradePlural(i));
+            }
+
+            VeteranSummary = HasExperience ? vet.Append(" · PERICIA MEDIA ").Append(Percent(s.OverallProficiency)).ToString() : string.Empty;
+            ServiceSummary = HasExperience
+                ? "ACCIDENTES DE SERVICIO: " + s.TotalAccidents + (s.TotalEvacuated > 0 ? " (" + s.TotalEvacuated + (s.TotalEvacuated == 1 ? " EVACUADO)" : " EVACUADOS)") : string.Empty)
+                  + " · " + injured + " EN ENFERMERÍA · " + s.TotalPromotions + (s.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS") + " DE VETERANÍA"
+                : string.Empty;
+            ServiceLevel = !HasExperience ? 0 : s.DayAccidents > 0 || injured > 0 ? 2 : Grades[0] > 0 ? 1 : 0;
             double days = s.DaysLeft;
             StockText = "RACIONES " + RearPersonnelState.Amount(s.Stock) + " · " + RearPersonnelState.Days(days);
             StockFill = double.IsInfinity(days) ? 1 : Math.Max(0, Math.Min(1, days / 7));
@@ -222,7 +299,8 @@ namespace Retaguardia.Presentation
                 {
                     Number = q.Number,
                     Text = "PETICIÓN " + q.Number + " · " + (r != null ? RearPersonnelState.HeadsText(r.Definition, q.Count) : q.Count.ToString(CultureInfo.InvariantCulture))
-                        + " · LLEGAN " + RearPersonnelState.When(q.ArrivesAt) + " (EN " + Hours(q.ArrivesAt - now) + ")",
+                        + " · LLEGAN " + RearPersonnelState.When(q.ArrivesAt) + " (EN " + Hours(q.ArrivesAt - now) + ")"
+                        + (HasExperience ? q.Seasoned ? " · TRASLADO DE TITULARES" : " · REEMPLAZO SIN EXPERIENCIA" : string.Empty),
                 });
             }
 
@@ -230,23 +308,32 @@ namespace Retaguardia.Presentation
             for (int t = 0; t < s.Rosters.Count; t++)
             {
                 TradeRoster r = s.Rosters[t];
-                for (int i = 0; i < s.Staff.Count && _staff.Count < MaxStaffRows; i++)
+                _members.Clear();
+                for (int i = 0; i < s.Staff.Count; i++) if (s.Staff[i].Trade == r.Trade) _members.Add(s.Staff[i]);
+                _members.Sort(ByExperience);
+                for (int i = 0; i < _members.Count && _staff.Count < MaxStaffRows; i++)
                 {
-                    RearStaffMember m = s.Staff[i];
-                    if (m.Trade != r.Trade) continue;
-                    bool tr = m.InTraining(now);
+                    RearStaffMember m = _members[i];
+                    bool tr = m.InTraining(now), inj = !tr && m.Injured(now);
                     _staff.Add(new PersonnelStaffRow
                     {
                         Serial = m.Serial,
                         Name = m.Serial.ToString("0000", CultureInfo.InvariantCulture) + " " + m.Name,
                         Trade = r.Definition.Singular,
                         Training = tr,
+                        Injured = inj,
+                        Grade = m.Grade,
+                        GradeText = HasExperience ? GradeText(s, m) : string.Empty,
                         Situation = tr
                             ? "EN INSTRUCCIÓN HASTA " + RearPersonnelState.When(m.TrainingUntil)
-                            : "EN SERVICIO · " + s.DaysInTrade(m) + (s.DaysInTrade(m) == 1 ? " DÍA" : " DÍAS") + " EN EL OFICIO · " + s.OriginName(m.Origin),
+                            : inj
+                                ? "EN ENFERMERÍA HASTA " + RearPersonnelState.When(m.InjuredUntil)
+                                : "EN SERVICIO · " + s.DaysInTrade(m) + (s.DaysInTrade(m) == 1 ? " DÍA" : " DÍAS") + " EN EL OFICIO · " + s.OriginName(m.Origin),
                     });
                 }
             }
+
+            _members.Clear();
 
             _journal.Clear();
             for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + "  " + s.Journal[i].Text);
@@ -274,7 +361,25 @@ namespace Retaguardia.Presentation
             Totals = "TOTALES: " + RearPersonnelState.Amount(s.TotalConsumed) + " RACIONES CONSUMIDAS, " + RearPersonnelState.Amount(s.TotalReceived) + " RECIBIDAS"
                 + (s.TotalLost > 1e-6 ? ", " + RearPersonnelState.Amount(s.TotalLost) + " PERDIDAS" : string.Empty)
                 + (s.TotalShortMeals > 0 ? "; " + s.TotalShortMeals + " COMIDAS INCOMPLETAS (" + RearPersonnelState.Amount(s.TotalShort) + " RACIONES)" : string.Empty)
-                + ". " + s.TotalArrivals + " INCORPORADOS, " + s.TotalDischarges + " BAJAS, " + s.TotalRetrained + " RECONVERSIONES, " + s.TotalWithdrawn + " RETIRADOS POR EL ALTO MANDO.";
+                + ". " + s.TotalArrivals + " INCORPORADOS, " + s.TotalDischarges + " BAJAS, " + s.TotalRetrained + " RECONVERSIONES, " + s.TotalWithdrawn + " RETIRADOS POR EL ALTO MANDO"
+                + (HasExperience ? ", " + s.TotalAccidents + " ACCIDENTES DE SERVICIO, " + s.TotalEvacuated + " EVACUADOS, " + s.TotalPromotions + " ASCENSOS" : string.Empty) + ".";
+        }
+
+        private readonly List<RearStaffMember> _members = new List<RearStaffMember>();
+
+        private static readonly Comparison<RearStaffMember> ByExperience = (a, b) =>
+            a.Experience != b.Experience ? b.Experience.CompareTo(a.Experience) : a.Serial.CompareTo(b.Serial);
+
+        private static string Percent(double v) => Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %";
+
+        private static string Days1(double d) => (Math.Floor(d * 10) / 10).ToString("0.#", CultureInfo.InvariantCulture);
+
+        private static string GradeText(RearPersonnelState s, RearStaffMember m)
+        {
+            string text = s.GradeName(m.Grade) + " · " + Days1(m.ExperienceDays) + " DÍAS DE OFICIO";
+            double left = s.DaysToNextGrade(m);
+            if (left >= 0) text += " · " + s.GradeName(m.Grade + 1) + " EN " + Days1(Math.Ceiling(left * 10) / 10) + " DÍAS";
+            return text;
         }
 
         private static PersonnelTradeRow TradeRow(RearPersonnelState s, TradeRoster r)
@@ -295,13 +400,14 @@ namespace Retaguardia.Presentation
             };
             var mv = new StringBuilder();
             if (r.Training > 0) mv.Append(r.Training).Append(" EN INSTRUCCIÓN");
+            if (r.Injured > 0) mv.Append(mv.Length > 0 ? " · " : string.Empty).Append(r.Injured).Append(" EN ENFERMERÍA");
             if (r.Inbound > 0) mv.Append(mv.Length > 0 ? " · " : string.Empty).Append(r.Inbound).Append(" EN CAMINO");
             row.Movement = mv.ToString();
             row.Level = r.OnDuty * 2 <= d.Establishment || r.State >= 3 ? 2 : r.OnDuty < d.Establishment || r.State >= 1 ? 1 : 0;
             RationingDefinition st = s.Catalog.RationStateOf(r.State);
             row.RationText = d.Rations.ToString("0.##", CultureInfo.InvariantCulture) + " RACIONES POR CABEZA · " + RearPersonnelState.Amount(s.NeedOf(r)) + " AL DÍA · "
                 + (st != null ? st.Name : "—") + ", RENDIMIENTO " + Math.Round(r.Efficiency * 100).ToString(CultureInfo.InvariantCulture) + " %";
-            row.EffectsText = Effects(d, r.Values, "EFECTOS NEUTROS: PLANTILLA JUSTA Y RACIÓN COMPLETA");
+            row.EffectsText = Effects(d.Effects, r.Values, "EFECTOS NEUTROS: PLANTILLA JUSTA Y RACIÓN COMPLETA");
             var zero = new double[d.Effects.Count];
             var max = new double[d.Effects.Count];
             for (int k = 0; k < d.Effects.Count; k++)
@@ -310,22 +416,85 @@ namespace Retaguardia.Presentation
                 max[k] = RearPersonnelState.EffectValue(d.Effects[k], d, d.Max);
             }
 
-            row.RangeText = "SIN NADIE: " + Effects(d, zero, "SIN EFECTO") + ". AL TOPE: " + Effects(d, max, "SIN EFECTO") + ".";
+            row.RangeText = "SIN NADIE: " + Effects(d.Effects, zero, "SIN EFECTO") + ". AL TOPE: " + Effects(d.Effects, max, "SIN EFECTO") + ".";
             RearResult can = RearPersonnelActions.CanRequest(s, r.Trade, 1);
             row.CanRequest = can == RearResult.Ok;
             row.RequestText = row.CanRequest ? "PEDIR 1 (LLEGA EN " + d.ArrivalHours + " H)" : "PEDIR: " + RearPersonnelActions.Describe(can);
             row.CanDischarge = RearPersonnelActions.CanDischarge(s, r.Trade) == RearResult.Ok;
             row.CanGive = r.OnDuty > 0;
             row.CanTake = r.Present + r.Inbound < d.Max;
+            Veterancy(s, r, row);
             return row;
         }
 
-        private static string Effects(TradeDefinition d, double[] values, string none)
+        /// <summary>Grados, pericia, instrucción, traslados y servicio del oficio (0.0.57).</summary>
+        private static void Veterancy(RearPersonnelState s, TradeRoster r, PersonnelTradeRow row)
+        {
+            TradeDefinition d = r.Definition;
+            row.HasExperience = s.HasExperience;
+            for (int i = 0; i < row.Grades.Length; i++) row.Grades[i] = r.Grades[i];
+            row.Proficiency = r.Proficiency;
+            row.Instruction = r.Instruction;
+            if (!s.HasExperience) return;
+            var vet = new StringBuilder();
+            for (int i = 0; i < row.Grades.Length; i++) vet.Append(i == 0 ? string.Empty : " · ").Append(row.Grades[i]).Append(' ').Append(s.GradeAbbr(i));
+            row.VeteranText = vet.Append(" · PERICIA ").Append(Percent(r.Proficiency)).ToString();
+            row.ProficiencyText = Effects(d.Proficiency, r.ProficiencyValues, "PERICIA NEUTRA: TODOS TITULARES");
+            double min = s.MinGradeEfficiency, max = s.MaxGradeEfficiency;
+            var low = new double[d.Proficiency.Count];
+            var high = new double[d.Proficiency.Count];
+            for (int k = 0; k < d.Proficiency.Count; k++)
+            {
+                low[k] = RearPersonnelState.ProficiencyValue(d.Proficiency[k], min, min, max);
+                high[k] = RearPersonnelState.ProficiencyValue(d.Proficiency[k], max, min, max);
+            }
+
+            row.ProficiencyRange = d.Proficiency.Count > 0
+                ? "TODOS " + s.GradePlural(0) + ": " + Effects(d.Proficiency, low, "SIN EFECTO") + ". TODOS " + s.GradePlural(3) + ": " + Effects(d.Proficiency, high, "SIN EFECTO") + "."
+                : string.Empty;
+
+            RearStaffMember next = null;
+            double best = double.MaxValue;
+            long now = Math.Max(0, s.Now);
+            for (int i = 0; i < s.Staff.Count; i++)
+            {
+                RearStaffMember m = s.Staff[i];
+                if (m.Trade != r.Trade || !m.OnDuty(now)) continue;
+                double left = s.DaysToNextGrade(m);
+                if (left < 0 || left >= best) continue;
+                best = left;
+                next = m;
+            }
+
+            row.NextPromotion = next != null
+                ? "PRÓXIMO ASCENSO: " + next.Name + " A " + s.GradeName(next.Grade + 1) + " EN " + Days1(Math.Ceiling(best * 10) / 10) + " DÍAS DE SERVICIO"
+                : "SIN ASCENSOS PENDIENTES EN SU PUESTO";
+
+            ExperienceDefinition ins = s.Catalog.Instruction;
+            row.InstructionLabel = r.Instruction ? "FIN DE LA INSTRUCCIÓN" : ins != null ? ins.Name : "INSTRUCCIÓN INTENSIVA";
+            if (!r.Instruction) row.InstructionText = string.Empty;
+            else if (r.Instructing)
+                row.InstructionText = "INSTRUCCIÓN EN CURSO: " + r.Greens + (r.Greens == 1 ? " BISOÑO, " : " BISOÑOS, ") + Math.Min(r.Tutors, s.TutorsNeeded(r.Greens))
+                    + " INSTRUCTORES (COBERTURA " + Percent(r.Coverage) + ")";
+            else row.InstructionText = r.Greens == 0 ? "INSTRUCCIÓN ORDENADA: SIN BISOÑOS EN SU PUESTO" : "INSTRUCCIÓN ORDENADA: SIN TITULARES QUE INSTRUYAN";
+
+            ExperienceDefinition service = s.Catalog.Service;
+            RearResult can = RearPersonnelActions.CanRequest(s, r.Trade, 1, true);
+            row.CanRequestSeasoned = can == RearResult.Ok;
+            row.SeasonedText = row.CanRequestSeasoned
+                ? "PEDIR TITULAR (" + RearPersonnelActions.ArrivalHours(s, r, true) + " H, " + RearPersonnelActions.QuotaCost(s, 1, true) + " DE CUPO)"
+                : "TITULAR: " + RearPersonnelActions.Describe(can);
+            if (service == null) row.CanRequestSeasoned = false;
+            row.ServiceText = r.TotalAccidents + (r.TotalAccidents == 1 ? " ACCIDENTE" : " ACCIDENTES") + (r.TotalEvacuated > 0 ? " (" + r.TotalEvacuated + " EVACUADOS)" : string.Empty)
+                + " · " + r.TotalPromotions + (r.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS");
+        }
+
+        private static string Effects(IReadOnlyList<TradeEffect> effects, double[] values, string none)
         {
             var sb = new StringBuilder();
-            for (int k = 0; k < d.Effects.Count && k < values.Length; k++)
+            for (int k = 0; k < effects.Count && k < values.Length; k++)
             {
-                TradeEffect e = d.Effects[k];
+                TradeEffect e = effects[k];
                 if (RearPersonnelState.IsNeutral(e, values[k])) continue;
                 if (sb.Length > 0) sb.Append(" · ");
                 sb.Append(StatLabels.DescribeEffect(RearPersonnelState.ModifierOf(e, values[k])));
@@ -363,6 +532,24 @@ namespace Retaguardia.Presentation
         {
             if (game == null || row == null) return null;
             var cmd = new RequestRearStaffCommand(row.Trade, 1);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Pide un titular trasladado de otra unidad (0.0.57).</summary>
+        public static RequestRearStaffCommand RequestSeasoned(GameManager game, PersonnelTradeRow row)
+        {
+            if (game == null || row == null) return null;
+            var cmd = new RequestRearStaffCommand(row.Trade, 1, true);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Ordena o retira la instrucción intensiva de los bisoños del oficio (0.0.57).</summary>
+        public static SetTradeInstructionCommand ToggleInstruction(GameManager game, PersonnelTradeRow row)
+        {
+            if (game == null || row == null) return null;
+            var cmd = new SetTradeInstructionCommand(row.Trade, !row.Instruction);
             game.Enqueue(cmd);
             return cmd;
         }

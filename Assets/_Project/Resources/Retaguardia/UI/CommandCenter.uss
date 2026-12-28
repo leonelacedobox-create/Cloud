@@ -6707,3 +6707,41 @@
     align-items: center;
     justify-content: space-between;
 }
+
+/* 0.0.57: veteranía del personal de retaguardia */
+.personnel__grades {
+    flex-direction: row;
+    height: 16px;
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+.personnel__grade {
+    flex-basis: 0;
+    flex-grow: 1;
+    font-size: 10px;
+    -unity-text-align: middle-center;
+    color: #10140C;
+    margin-right: 1px;
+    overflow: hidden;
+}
+
+.personnel__grade--0 {
+    background-color: var(--c-amber);
+}
+
+.personnel__grade--1 {
+    background-color: #8FA36B;
+}
+
+.personnel__grade--2 {
+    background-color: #6E8A4E;
+}
+
+.personnel__grade--3 {
+    background-color: #C9B77A;
+}
+
+.personnel__veteran {
+    color: var(--c-text);
+}

@@ -84,6 +84,13 @@ namespace Retaguardia.Data.Definitions
 
         public IReadOnlyList<TradeEffect> Effects { get; internal set; } = new TradeEffect[0];
 
+        /// <summary>
+        /// Efectos de la pericia del oficio (0.0.57), siempre factores: <see cref="TradeEffect.AtZero"/> con
+        /// todos bisoños, 1 con todos titulares y <see cref="TradeEffect.AtMax"/> con todos decanos. Recogen
+        /// el desperdicio de material, el consumo y el desgaste que depende de la mano del oficio.
+        /// </summary>
+        public IReadOnlyList<TradeEffect> Proficiency { get; internal set; } = new TradeEffect[0];
+
         public int Order { get; internal set; }
 
         public string Description { get; internal set; }
@@ -144,6 +151,108 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Intendencia: horas seguidas sin ración tras las que el Alto Mando retira a un efectivo cada día.</summary>
         public int WithdrawHours { get; internal set; }
+
+        public int Order { get; internal set; }
+
+        public string Description { get; internal set; }
+
+        public override string ToString() => Id;
+    }
+
+    /// <summary>Clase de entrada del documento de veteranía (experience.json, 0.0.57).</summary>
+    public enum ExperienceKind : byte
+    {
+        /// <summary>Grado de veteranía en el oficio: días desde los que rige, rendimiento y riesgo de accidente.</summary>
+        Grade = 0,
+
+        /// <summary>Instrucción intensiva de los bisoños por los titulares del oficio.</summary>
+        Instruction = 1,
+
+        /// <summary>Accidentes de servicio: horas de enfermería, gravedad y efecto del hambre.</summary>
+        Accidents = 2,
+
+        /// <summary>Servicio: antigüedad de la dotación inicial, traslados de titulares y reconversiones.</summary>
+        Service = 3,
+    }
+
+    /// <summary>
+    /// Entrada de experience.json (0.0.57). Los grados (BISOÑO, TITULAR, VETERANO, DECANO) rigen desde unos días
+    /// de experiencia en el oficio; cada uno da un rendimiento por cabeza (el titular rinde 1) y un riesgo de
+    /// accidente al día que, dentro del grado, baja linealmente hasta el del grado siguiente. La instrucción
+    /// intensiva acelera el aprendizaje de los bisoños a costa del rendimiento de quien los instruye. Los
+    /// accidentes llevan a enfermería unas horas y, a veces, a la evacuación. El servicio fija la antigüedad de
+    /// la dotación inicial, cómo llegan los titulares trasladados y qué parte de su experiencia conserva un
+    /// reconvertido.
+    /// </summary>
+    public sealed class ExperienceDefinition : IDefinition
+    {
+        public string Id { get; internal set; }
+
+        public string Name { get; internal set; }
+
+        /// <summary>Grado: "BISOÑOS".</summary>
+        public string Plural { get; internal set; }
+
+        /// <summary>Grado: "BIS".</summary>
+        public string Abbr { get; internal set; }
+
+        public ExperienceKind Kind { get; internal set; }
+
+        /// <summary>Grado: escalón, 0 el menos experto.</summary>
+        public int Level { get; internal set; }
+
+        /// <summary>Grado: días de experiencia en el oficio desde los que rige.</summary>
+        public double FromDays { get; internal set; }
+
+        /// <summary>Grado: rendimiento por cabeza (el titular, 1).</summary>
+        public double Efficiency { get; internal set; } = 1;
+
+        /// <summary>Grado: probabilidad de accidente de servicio al día al entrar en el grado.</summary>
+        public double Accidents { get; internal set; }
+
+        /// <summary>Instrucción: multiplicador del aprendizaje de los bisoños.</summary>
+        public double LearnRate { get; internal set; } = 1;
+
+        /// <summary>Instrucción: rendimiento que pierden los instructores mientras dura.</summary>
+        public double TutorCost { get; internal set; }
+
+        /// <summary>Instrucción: factor del riesgo de accidente de los bisoños instruidos.</summary>
+        public double AccidentFactor { get; internal set; } = 1;
+
+        /// <summary>Instrucción: titulares o más en servicio necesarios por cada tres bisoños para instruirlos a pleno ritmo.</summary>
+        public int TutorsPerThree { get; internal set; } = 1;
+
+        /// <summary>Accidentes: horas mínimas de enfermería.</summary>
+        public int InjuryHoursMin { get; internal set; }
+
+        /// <summary>Accidentes: horas máximas de enfermería.</summary>
+        public int InjuryHoursMax { get; internal set; }
+
+        /// <summary>Accidentes: parte de los accidentes que evacúan al herido fuera de la base.</summary>
+        public double Severe { get; internal set; }
+
+        /// <summary>Accidentes: aumento del riesgo por cada punto de rendimiento perdido por el hambre (2 = el doble a media ración perdida).</summary>
+        public double Hunger { get; internal set; }
+
+        /// <summary>Servicio: experiencia mínima de la dotación inicial, en días.</summary>
+        public double InitialMinDays { get; internal set; }
+
+        /// <summary>Servicio: experiencia máxima de la dotación inicial, en días.</summary>
+        public double InitialMaxDays { get; internal set; }
+
+        /// <summary>Servicio: experiencia con la que llega un titular trasladado, en días.</summary>
+        public double TransferDays { get; internal set; }
+
+        /// <summary>Servicio: multiplicador de la demora de llegada de un titular trasladado.</summary>
+        public int TransferDelay { get; internal set; } = 1;
+
+        /// <summary>Servicio: plazas del cupo diario de incorporaciones que consume cada titular trasladado.</summary>
+        public int TransferQuota { get; internal set; } = 1;
+
+        /// <summary>Servicio: parte de la experiencia que conserva un reconvertido en su nuevo oficio.</summary>
+        public double RetainShare { get; internal set; }
+
+        public Precedence Precedence { get; internal set; } = Precedence.Routine;
 
         public int Order { get; internal set; }
 

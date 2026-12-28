@@ -79,6 +79,8 @@ namespace Retaguardia.Presentation
                 case "log.radio.crews": return "EQUIPOS DE ENLACE DE LA RED DE TRÁNSITO";
                 case "log.salvage.teams": return "CUADRILLAS DE SALVAMENTO";
                 case "log.salvage.capacity": return "CAPACIDAD DE SALVAMENTO";
+                case "log.salvage.eod": return "DETECCIÓN DE ARTEFACTOS EN SALVAMENTO";
+                case "log.radio.warning": return "AVISOS DE EMBOSCADA DE LA RED DE TRÁNSITO";
                 default:
                     if (stat.StartsWith("sector.upkeep.", System.StringComparison.Ordinal)) return "CONSUMO DEL PUESTO " + stat.Substring("sector.upkeep.".Length).ToUpperInvariant();
                     return LineStatName(stat) ?? stat.ToUpperInvariant();

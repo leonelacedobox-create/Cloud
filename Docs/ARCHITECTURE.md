@@ -357,6 +357,20 @@ Reglas:
   extra por excedente (zapadores de obra, puestos de radio, equipos de salvamento); con la plantilla
   justa y ración completa no aporta ninguno, de modo que la partida existente queda igual. Los
   modificadores no se guardan: se recalculan al cargar.
+- Especialización y experiencia del personal de retaguardia (0.0.57): cada efectivo lleva su
+  experiencia en el oficio (minutos de servicio) y su grado (BISOÑO, TITULAR, VETERANO, DECANO, de
+  `experience.json`), y la fecha de alta si está en enfermería. `RearPersonnelSystem` suma cada hora
+  la experiencia de quien está en su puesto (por el rendimiento de ración; con INSTRUCCIÓN INTENSIVA
+  del oficio y un titular por cada tres bisoños, al doble), asciende de grado, tira los accidentes de
+  servicio de los bisoños (riesgo que baja con los días, a la mitad con instrucción y mayor con
+  hambre: enfermería de 24 a 72 h o evacuación) y da las altas. La fuerza efectiva del oficio suma el
+  rendimiento por grado de quien está en su puesto (menos lo que cuesta instruir) y la pericia (su
+  media) añade a la misma fuente factores de desperdicio, consumo y desgaste (prensa manual,
+  recuperación, maquinaria, gasóleo de los grupos, combustible y desgaste de la flota, avisos de
+  emboscada, salvamento): neutros con todos titulares, como abre la base (10 a 30 días de oficio).
+  Las peticiones llegan bisoñas; los traslados de titulares tardan el doble y cuentan doble en el
+  cupo; bajas, retiradas y reconversiones toman al de menos experiencia y el reconvertido conserva
+  la cuarta parte. Una partida anterior deriva la experiencia del tiempo en el oficio.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -560,7 +574,9 @@ Reglas:
   `PersonnelModel` (0.0.56, pestaña PERSONAL: cámara de víveres con barra, balance diario, estado de
   ración y próxima comida; una fila por oficio con plantilla, barra con la marca de la plantilla,
   rendimiento, efectos vigentes y su horquilla, y PEDIR, BAJA, CEDER/RECIBIR y PRIORIDAD; peticiones
-  con ANULAR, órdenes de racionamiento, último parte, filiación y diario),
+  con ANULAR, órdenes de racionamiento, último parte, filiación y diario; desde 0.0.57, veteranía por
+  grado, pericia y sus efectos, próximo ascenso, instrucción, traslados de titulares, enfermería y
+  accidentes),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

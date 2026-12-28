@@ -4,6 +4,7 @@ using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data;
 
 namespace Retaguardia.Economy.Personnel
 {
@@ -14,6 +15,10 @@ namespace Retaguardia.Economy.Personnel
     /// ración, el parte de personal y el cupo de intendencia del Alto Mando. Tras cada cambio recalcula
     /// rendimientos y efectos sobre las estadísticas. Va en la fase de entorno, antes de que producción,
     /// logística y frente lean sus estadísticas.
+    /// Desde la 0.0.57, cada hora: experiencia de quien está en su puesto (más deprisa con instrucción
+    /// intensiva, más despacio con hambre), ascensos de grado de veteranía, accidentes de servicio de los
+    /// bisoños y altas de enfermería. La pericia del oficio (rendimiento medio por grado) ajusta el
+    /// desperdicio, el consumo y el desgaste que dependen de su mano.
     /// </summary>
     public sealed class RearPersonnelSystem : SimulationSystemBase
     {
@@ -57,6 +62,7 @@ namespace Retaguardia.Economy.Personnel
             bool changed = first;
             if (Arrivals(now)) changed = true;
             if (Trained(now)) changed = true;
+            if (!first && now % 60 == 0 && _state.HasExperience && Hourly(now)) changed = true;
             RationingDefinition c = _state.Commissary;
             int mod = (int)(now % 1440);
             if (mod == c.AllotmentMinute)
@@ -91,9 +97,11 @@ namespace Retaguardia.Economy.Personnel
                 any = true;
                 if (roster == null) continue;
                 var names = new StringBuilder();
+                double days = r.Seasoned && _state.Catalog.Service != null ? _state.Catalog.Service.TransferDays : 0;
                 for (int k = 0; k < r.Count; k++)
                 {
-                    RearStaffMember m = _state.NewMember(r.Trade, RearOrigin.Request, now);
+                    RearStaffMember m = _state.NewMember(r.Trade, r.Seasoned ? RearOrigin.Transfer : RearOrigin.Request, now);
+                    _state.SetExperience(m, days * 1440);
                     _state.AddMember(m);
                     if (names.Length > 0) names.Append(", ");
                     names.Append(m.Name);
@@ -101,7 +109,8 @@ namespace Retaguardia.Economy.Personnel
 
                 roster.TotalReceived += r.Count;
                 _state.TotalArrivals += r.Count;
-                string text = "INCORPORADOS " + RearPersonnelState.HeadsText(roster.Definition, r.Count) + " (PETICIÓN " + r.Number + "): " + names + ".";
+                string text = "INCORPORADOS " + RearPersonnelState.HeadsText(roster.Definition, r.Count) + " (PETICIÓN " + r.Number
+                    + (_state.HasExperience ? r.Seasoned ? ", TRASLADO DE OTRA UNIDAD CON " + (int)Math.Round(days) + " DÍAS DE OFICIO" : ", REEMPLAZO SIN EXPERIENCIA" : string.Empty) + "): " + names + ".";
                 _state.Record(now, RearEntryKind.Arrival, text);
                 Report(LogChannel.Command, Precedence.Routine, text);
             }
@@ -126,6 +135,100 @@ namespace Retaguardia.Economy.Personnel
             }
 
             return any;
+        }
+
+        /// <summary>
+        /// Hora de servicio (0.0.57): altas de enfermería, experiencia y ascensos de quien está en su puesto y
+        /// accidentes de los bisoños. Devuelve si algo cambió el recuento o los grados.
+        /// </summary>
+        private bool Hourly(long now)
+        {
+            bool any = false;
+            GameCatalog catalog = _state.Catalog;
+            ExperienceDefinition ins = catalog.Instruction, acc = catalog.Accidents;
+            IReadOnlyList<RearStaffMember> staff = _state.Staff;
+            for (int i = 0; i < staff.Count; i++)
+            {
+                RearStaffMember m = staff[i];
+                if (m.InjuredUntil < 0 || m.InjuredUntil > now) continue;
+                m.InjuredUntil = -1;
+                any = true;
+                TradeRoster r = _state.Of(m.Trade);
+                string text = "ALTA DE ENFERMERÍA: " + m.Name + ", " + (r != null ? r.Definition.Singular : m.Trade.ToString()) + ", VUELVE A SU PUESTO.";
+                _state.Record(now, RearEntryKind.Recovered, text);
+                Report(LogChannel.Command, Precedence.Routine, text);
+            }
+
+            if (any)
+            {
+                _state.Recount(now);
+                _state.Apply();
+            }
+
+            for (int i = staff.Count - 1; i >= 0; i--)
+            {
+                RearStaffMember m = staff[i];
+                if (!m.OnDuty(now)) continue;
+                TradeRoster r = _state.Of(m.Trade);
+                if (r == null) continue;
+                bool green = m.Grade == 0;
+                double coverage = green ? r.Coverage : 0;
+                double learn = 60 * r.Efficiency * (ins != null ? 1 + (ins.LearnRate - 1) * coverage : 1);
+                double days = m.ExperienceDays;
+                int before = m.Grade;
+                if (_state.SetExperience(m, m.Experience + learn) && m.Grade > before)
+                {
+                    any = true;
+                    Promote(m, r, now);
+                }
+
+                if (!green || acc == null) continue;
+                double p = catalog.AccidentRate(days) / 24.0;
+                if (p <= 0) continue;
+                if (ins != null) p *= 1 - (1 - ins.AccidentFactor) * coverage;
+                p *= 1 + acc.Hunger * Math.Max(0, 1 - r.Efficiency);
+                if (_state.Roll() >= p) continue;
+                any = true;
+                Accident(m, r, now, acc);
+            }
+
+            return any;
+        }
+
+        private void Promote(RearStaffMember m, TradeRoster r, long now)
+        {
+            ExperienceDefinition g = _state.Catalog.GradeOf(m.Grade);
+            r.TotalPromotions++;
+            _state.TotalPromotions++;
+            _state.DayPromotions++;
+            string text = "VETERANÍA: " + m.Name + ", " + r.Definition.Singular + ", PASA A " + (g != null ? g.Name : "TITULAR") + " CON "
+                + Math.Floor(m.ExperienceDays) + " DÍAS EN EL OFICIO.";
+            _state.Record(now, RearEntryKind.Promotion, text);
+            Report(LogChannel.Command, g != null ? g.Precedence : Precedence.Routine, text);
+        }
+
+        private void Accident(RearStaffMember m, TradeRoster r, long now, ExperienceDefinition acc)
+        {
+            r.TotalAccidents++;
+            _state.TotalAccidents++;
+            _state.DayAccidents++;
+            string text;
+            if (_state.Roll() < acc.Severe)
+            {
+                _state.RemoveMember(m);
+                r.TotalEvacuated++;
+                _state.TotalEvacuated++;
+                text = "ACCIDENTE DE SERVICIO EN " + r.Definition.Name + ": " + m.Name + ", BISOÑO, HERIDO DE GRAVEDAD Y EVACUADO FUERA DE LA BASE. BAJA EN LA PLANTILLA.";
+            }
+            else
+            {
+                int hours = acc.InjuryHoursMin + _state.RollInt(acc.InjuryHoursMax - acc.InjuryHoursMin + 1);
+                m.InjuredUntil = now + hours * 60L;
+                text = "ACCIDENTE DE SERVICIO EN " + r.Definition.Name + ": " + m.Name + ", BISOÑO, A ENFERMERÍA " + hours + " H. ALTA PREVISTA " + RearPersonnelState.When(m.InjuredUntil) + ".";
+            }
+
+            _state.Record(now, RearEntryKind.Accident, text);
+            Report(LogChannel.Command, acc.Precedence, text);
         }
 
         /// <summary>Reparto de una comida: primero los oficios con prioridad, después el resto, a prorrata.</summary>
@@ -207,6 +310,7 @@ namespace Retaguardia.Economy.Personnel
             Withdraw(now);
             _state.Recount(now);
             double consumed = _state.DayConsumed, lacking = _state.DayShort;
+            int accidents = _state.DayAccidents, promotions = _state.DayPromotions;
             _state.ResetDay();
             int allotment = _state.Allotment;
             double accepted = allotment > 0 && _state.HasRations ? _state.Economy.Base.Add(_state.Rations, allotment) : 0;
@@ -235,7 +339,11 @@ namespace Retaguardia.Economy.Personnel
                 Stock = _state.Stock,
                 Days = _state.DaysLeft,
                 State = _state.OverallState,
+                Accidents = accidents,
+                Promotions = promotions,
+                Injured = _state.InInfirmary,
             };
+            for (int i = 0; i < r.Grades.Length; i++) r.Grades[i] = _state.HeadsOfGrade(i);
             var sb = new StringBuilder("PARTE DE PERSONAL DE RETAGUARDIA ").Append(RearPersonnelState.When(now)).Append(": ").Append(r.Heads).Append(" EFECTIVOS EN LA BASE");
             if (r.Training > 0) sb.Append(" (").Append(r.Training).Append(" EN INSTRUCCIÓN)");
             if (r.Inbound > 0) sb.Append(", ").Append(r.Inbound).Append(" EN CAMINO");
@@ -254,6 +362,17 @@ namespace Retaguardia.Economy.Personnel
             }
 
             sb.Append('.');
+            if (_state.HasExperience)
+            {
+                sb.Append(" VETERANÍA:");
+                for (int i = 0; i < r.Grades.Length; i++) sb.Append(i == 0 ? " " : ", ").Append(r.Grades[i]).Append(' ').Append(_state.GradeAbbr(i));
+                sb.Append("; PERICIA ").Append(Math.Round(_state.OverallProficiency * 100)).Append(" %");
+                if (accidents > 0) sb.Append("; ").Append(accidents).Append(accidents == 1 ? " ACCIDENTE DE SERVICIO" : " ACCIDENTES DE SERVICIO");
+                if (r.Injured > 0) sb.Append("; ").Append(r.Injured).Append(" EN ENFERMERÍA");
+                if (promotions > 0) sb.Append("; ").Append(promotions).Append(promotions == 1 ? " ASCENSO" : " ASCENSOS");
+                sb.Append('.');
+            }
+
             r.Text = sb.ToString();
             _state.AddReport(r);
             _state.Record(now, RearEntryKind.Report, r.Text);

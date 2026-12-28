@@ -1,5 +1,101 @@
 # Registro de cambios
 
+## 0.0.57: Especialización y experiencia del personal de retaguardia
+
+- **Veteranía por efectivo** (`experience.json`): cada efectivo de retaguardia gana experiencia en su
+  oficio con cada hora en su puesto. La ración también cuenta: quien come poco aprende más despacio.
+
+  | Grado | Desde | Rendimiento por cabeza | Riesgo de accidente |
+  |---|---|---|---|
+  | BISOÑO | 0 días | 75 % | 6 % al día, que baja hasta 0 a los 7 días |
+  | TITULAR | 7 días | 100 % | — |
+  | VETERANO | 45 días | 110 % | — |
+  | DECANO | 120 días | 120 % | — |
+
+  La base abre con su dotación entre 10 y 30 días de oficio, toda titular. Los efectos de arranque
+  siguen neutros y la partida existente queda igual hasta que aparecen los primeros veteranos, a
+  partir del día 15.
+- **Fuerza efectiva por grado**: cada efectivo en su puesto suma a los efectos del oficio su
+  rendimiento por grado. Dos bisoños valen 1,5 titulares, y seis veteranos, 6,6.
+- **Pericia del oficio** (rendimiento medio por grado). Añade factores de desperdicio, consumo y
+  desgaste. Los valores van de todos bisoños a todos decanos y son neutros con todos titulares:
+
+  | Oficio | Efectos de la pericia |
+  |---|---|
+  | ARMEROS | rendimiento de prensa manual ×0,9 → ×1,05; recuperación ×0,92 → ×1,04; desgaste de maquinaria ×1,25 → ×0,85 |
+  | INGENIEROS | gasóleo de los grupos electrógenos ×1,12 → ×0,92 |
+  | CONDUCTORES | consumo de la flota ×1,12 → ×0,92; desgaste de la flota ×1,2 → ×0,88 |
+  | OPERADORES DE RADIO | avisos de emboscada de la red de tránsito ×0,8 → ×1,15 |
+  | EQUIPOS DE SALVAMENTO | rendimiento de salvamento ×0,85 → ×1,1; detección de artefactos ×0,8 → ×1,15 |
+
+- **Accidentes de servicio**: solo los sufren los bisoños en su puesto. El hambre multiplica el
+  riesgo, hasta casi el doble sin ración.
+  - El herido pasa de 24 a 72 h en ENFERMERÍA y no rinde mientras tanto.
+  - Uno de cada diez queda herido de gravedad, se evacúa fuera de la base y causa baja.
+  - Al cumplir el plazo recibe el ALTA DE ENFERMERÍA y vuelve a su puesto.
+- **INSTRUCCIÓN INTENSIVA** por oficio: los titulares instruyen a los bisoños, a razón de un
+  instructor por cada tres.
+  - Los bisoños aprenden al doble de ritmo y tienen la mitad de accidentes.
+  - Cada instructor rinde un 20 % menos mientras quedan bisoños en su puesto.
+  - Cuando ya no hay bisoños, los instructores vuelven solos a jornada completa.
+- **Altas y bajas de personal**:
+  - Las peticiones al Alto Mando llegan ahora como reemplazos SIN EXPERIENCIA, es decir, bisoños.
+  - PEDIR TITULAR solicita el traslado de un titular de otra unidad, con 10 días de oficio. Tarda el
+    doble y cuenta doble en el cupo diario de incorporaciones.
+  - BAJA, la retirada por hambre y la reconversión toman al efectivo con menos experiencia.
+  - El reconvertido conserva la cuarta parte de su experiencia en el nuevo oficio.
+- **Parte de personal**: se añade la línea VETERANÍA, con efectivos por grado, pericia media,
+  accidentes del día, efectivos en enfermería y ascensos. Los ascensos (PASA A VETERANO, PASA A
+  DECANO) y los accidentes van a la radio y al diario.
+- **Pestaña PERSONAL**:
+  - Panel nuevo VETERANÍA Y PERICIA: resumen por grado, banda de grados, accidentes, enfermería y
+    ascensos.
+  - Por oficio: grados y pericia, efectos de pericia y su horquilla, próximo ascenso, INSTRUCCIÓN
+    INTENSIVA con su cobertura y PEDIR TITULAR con plazo y cupo.
+  - La filiación se ordena de más a menos experiencia y muestra grado, días de oficio, días que
+    faltan para el grado siguiente y enfermería.
+- **Arquitectura**:
+  - Datos en `experience.json` y en la pericia (`proficiency`) de `trades.json`, validados por
+    `RearPersonnelValidator`.
+  - Simulación en Economía, sin MonoBehaviour: paso horario de experiencia, ascensos, accidentes y
+    altas.
+  - Órdenes nuevas: `SetTradeInstructionCommand` y la petición de traslado.
+  - Guardado `eco.rear` y huella ampliados. Las partidas de la 0.0.56 derivan la experiencia del
+    tiempo en el oficio.
+
+**Escenario `RearVeterancy`** (10/10 conformes):
+
+- **Planteamiento**: en cada oficio la mitad de la plantilla se releva por bisoños, lo que da 15
+  bisoños y 15 titulares. Con eso la pericia baja al 87,5 %, la prensa manual a ×0,95 y el desgaste
+  de maquinaria sube a ×1,125.
+- **Comparación**: cuatro semillas, con y sin instrucción, durante 12 días:
+
+  | Columna | Sin bisoños a las (media) | Accidentes (4 semillas) | Evacuados | Pericia media 12 días | Fuerza de armeros el día 1 |
+  |---|---|---|---|---|---|
+  | INSTRUIDA | 106 h (84 h sin heridos) | 2 | 0 | 96,4 % | 5,05 |
+  | SIN INSTRUIR | 212 h | 9 | 2 | 92,7 % | 5,25 |
+
+- **Enfermería**: nadie pasa en ella más de 72 h; la estancia más larga fue de 56 h. Solo los
+  evacuados causan baja.
+- **Dotación estable** (50 días): el primer ascenso llega el día 15 y el día 35 los 30 efectivos son
+  ya veteranos. La pericia sube al 110 % y los factores quedan así:
+  - desgaste de maquinaria ×0,925;
+  - consumo de la flota ×0,96;
+  - desgaste de la flota ×0,94;
+  - avisos de emboscada ×1,075;
+  - prensa manual ×1,025;
+  - cadencia manual ×1,015.
+- La gemela de la columna instruida, guardada con 15 bisoños, es idéntica hasta el final.
+- La pestaña solo lee.
+- Coste: unos 4,4 µs y 1,1 B por ciclo.
+
+**Escenario `RearStaff`**: tras el corte, la columna gestionada pide dos operadores de radio
+titulares por traslado, que ocupan todo el cupo del día. Llegan a las 48 h y abren el segundo puesto
+de radio sin riesgo de accidentes. 22/22 conformes.
+
+**Pruebas:** 767/767, de ellas 11 nuevas de veteranía. Las de personal de retaguardia se ajustan a
+los reemplazos bisoños.
+
 ## 0.0.56: Personal de retaguardia y raciones (apertura de la fase 5)
 
 - **Cinco oficios de retaguardia** (`trades.json`), cada uno con su filiación nominal (número, nombre,

@@ -407,6 +407,8 @@ namespace Retaguardia.UI
                 new PersonnelActions
                 {
                     Request = row => { PersonnelModel.Request(Game, row); _nextSlow = 0f; },
+                    RequestSeasoned = row => { PersonnelModel.RequestSeasoned(Game, row); _nextSlow = 0f; },
+                    ToggleInstruction = row => { PersonnelModel.ToggleInstruction(Game, row); _nextSlow = 0f; },
                     Discharge = row => { PersonnelModel.Discharge(Game, row); _nextSlow = 0f; },
                     TogglePriority = row => { PersonnelModel.TogglePriority(Game, row); _nextSlow = 0f; },
                     Retrain = (from, to) => { PersonnelModel.Retrain(Game, from, to); _nextSlow = 0f; },
