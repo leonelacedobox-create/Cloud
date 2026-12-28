@@ -145,6 +145,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Bajas de la guarnición en los contactos (multiplicador; 0.0.42).</summary>
         public const string CombatCasualties = "combat.casualties";
 
+        /// <summary>
+        /// Parte de las bajas en combate que mueren (multiplicador de la parte de muertos; 0.0.51): los que
+        /// salva la atención sanitaria quedan evacuados.
+        /// </summary>
+        public const string CombatLethality = "combat.lethality";
+
         /// <summary>Experiencia con la que se incorporan los reemplazos del Alto Mando (base 0; 0.0.43).</summary>
         public const string ReplacementTraining = "personnel.training";
 

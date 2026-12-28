@@ -242,6 +242,9 @@ namespace Retaguardia.Headless
                 return;
             }
 
+            // 0.0.51: ZI en explotación intensiva en las tres columnas (con CE sostenido su consumo vuelve a pesar).
+            HoldIntensive(g, EnSector);
+
             // La orden se registra con el tiempo de combate ya asentado: todos sus convoyes salen por él.
             if (minute == EnduranceState.SettleMinutes + 10 && orders)
             {

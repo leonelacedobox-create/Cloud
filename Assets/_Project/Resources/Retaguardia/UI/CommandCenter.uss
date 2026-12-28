@@ -6055,3 +6055,57 @@
 .front__sts--fatigue {
     margin-left: 4px;
 }
+
+/* Sector sostenido (0.0.51) */
+.front__panel--held.front__panel--alert {
+    border-color: var(--c-red);
+}
+
+.front__fill--held {
+    background-color: var(--c-green);
+}
+
+.front__button--warning {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+.front__held-hours {
+    flex-direction: row;
+    height: 28px;
+    margin: 2px 0;
+    align-items: flex-end;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--c-panel-2);
+}
+
+.front__held-hour {
+    flex-grow: 1;
+    height: 100%;
+    margin: 0 1px;
+    justify-content: flex-end;
+}
+
+.front__held-hour-fill {
+    width: 100%;
+    background-color: #5E7A63;
+}
+
+.front__held-sector {
+    margin: 1px 0;
+    padding: 1px 4px;
+    border-left-width: 2px;
+    border-left-color: var(--c-panel-2);
+}
+
+.front__held-sector--selected {
+    border-left-color: var(--c-line-bright);
+}
+
+.front__held-sector--fallen .front__line {
+    color: var(--c-dim);
+}
+
+.front__sts--held {
+    margin-left: 4px;
+}

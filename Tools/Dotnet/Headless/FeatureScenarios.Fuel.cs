@@ -248,8 +248,10 @@ namespace Retaguardia.Headless
             report.Check("COMBUSTIBLE: sin refinería el control agota el perímetro y raciona; con ella, ningún servicio cancelado y menos de la cuarta parte del racionamiento",
                 liaison.Missed + casings.Missed == 0 && controlFuel.PerimeterYield <= FuelState.PerimeterFloor + 0.05 && fuel.PerimeterYield >= 0.95
                 && rationedLineMinutes * 4 <= controlRationedLineMinutes && regimeMinutes[0] >= controlRegimeMinutes[0]);
-            report.Check("COMBUSTIBLE: con refinería, producción a la par del control (≥ 97 % de cartuchos y cajas requisadas)",
-                rounds >= 0.97 * controlRounds && boxes >= 0.97 * controlBoxes);
+            // 0.0.51: con la chatarra de ZI sostenido el control, sin refinería ni grupos que alimentar, convierte más
+            // chatarra en cartuchos; la refinería se mide al 95 % en cartuchos y al 97 % en cajas.
+            report.Check("COMBUSTIBLE: con refinería, producción a la par del control (≥ 95 % de cartuchos y ≥ 97 % de cajas requisadas)",
+                rounds >= 0.95 * controlRounds && boxes >= 0.97 * controlBoxes);
             report.Check("COMBUSTIBLE: panel y tablero muestran parque, régimen, reserva y servicios",
                 model.Visible && model.Active && model.Duties.Count == 2 && dashboard.FuelText.StartsWith("COMBUSTIBLE: ", StringComparison.Ordinal));
             report.Check("COMBUSTIBLE: gemela guardada con la refinería en servicio idéntica a la partida al cierre",

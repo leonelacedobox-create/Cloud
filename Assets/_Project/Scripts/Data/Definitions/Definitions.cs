@@ -224,8 +224,14 @@ namespace Retaguardia.Data.Definitions
 
         public bool StartsHeld { get; internal set; }
 
-        /// <summary>Bonificación estratégica mientras el sector se mantenga.</summary>
+        /// <summary>
+        /// Bonificación estratégica mientras el sector se mantenga, a plena bonificación (0.0.51: se aplica
+        /// escalada por el grado de sostenimiento, el estado y la explotación del sector).
+        /// </summary>
         public IReadOnlyList<StatModifier> HeldBonus { get; internal set; }
+
+        /// <summary>Producción por hora que el sector sostenido entrega a Base Central a plena bonificación (0.0.51).</summary>
+        public ItemBundle HeldOutput { get; internal set; } = ItemBundle.Empty;
 
         /// <summary>
         /// Consumo de sostenimiento del puesto avanzado por día (0.0.33): cajas de suministro,

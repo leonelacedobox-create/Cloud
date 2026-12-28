@@ -158,6 +158,19 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   margen positivo en los niveles peores que no lleve la vuelta por debajo del suelo del nivel
   anterior, efectos y caídas que no mejoren al empeorar y precedencias que no bajen.
   `GameCatalog` añade `FatigueLevels` y `FatigueOf(FatigueLevel)`.
+- Desde 0.0.51 `holdgrades.json` (`HoldGradeDefinition`, prefijo `hld.`) define los tres grados de
+  un sector sostenido (`HoldGrade`: `Initial`, `Established`, `Consolidated`) con las horas
+  sostenido desde las que rigen, el factor de la bonificación, la precedencia del parte, orden y
+  descripción; `exploitation.json` (`ExploitationDefinition`, prefijo `exp.`) los tres niveles de
+  explotación (`ExploitationLevel`: `Restricted`, `Normal`, `Intensive`) con el factor de la
+  bonificación, la atracción de infectados y el peor estado en que rige (`worstStatus`).
+  `sectorstatus.json` añade `hold` (fracción de la bonificación en cada estado) y `sectors.json`
+  añade `output` (producción por hora del sector sostenido a Base Central, `SectorDefinition.HeldOutput`).
+  `StrategicValidator` exige un grado por clase con el inicial desde 0 h, horas, factores y
+  precedencias crecientes y el último al 100 %; la explotación ordinaria neutra y vigente en ROJO,
+  la restringida por debajo y la intensiva por encima, ninguna en CAÍDO; y el `hold` de VERDE 1, de
+  CAÍDO 0 y sin subir al empeorar. `GameCatalog` añade `HoldGrades`, `GradeOf`, `Exploitations` y
+  `ExploitationOf`.
 - Desde 0.0.49 `firesupport.json` (`FireMissionDefinition`, prefijo `fms.`) define las misiones de
   fuego de los morteros de sector: clase (`Harass`, `Barrage`, `FinalProtective`), nombre y forma
   corta, duración en minutos, granadas por pieza y hora (hostigamiento), salva por pieza y grupo

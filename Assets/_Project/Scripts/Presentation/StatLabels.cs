@@ -69,6 +69,7 @@ namespace Retaguardia.Presentation
                 case "personnel.ncos": return "CABOS EN CADA REMESA DE REEMPLAZOS";
                 case "combat.warning": return "HORAS DE PREAVISO DE PICOS Y HORDAS";
                 case "combat.casualties": return "BAJAS EN COMBATE";
+                case "combat.lethality": return "MUERTOS EN COMBATE";
                 case "eco.salvage.yield": return "RENDIMIENTO DE SALVAMENTO";
                 case "research.speed": return "VELOCIDAD DE ESTUDIO";
                 default:

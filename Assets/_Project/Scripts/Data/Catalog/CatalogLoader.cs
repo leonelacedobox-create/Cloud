@@ -68,7 +68,13 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Niveles de fatiga de las escuadras del frente (0.0.50).</summary>
         public const string Fatigue = "fatigue";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue };
+        /// <summary>Grados de sostenimiento de los sectores (0.0.51).</summary>
+        public const string HoldGrades = "holdgrades";
+
+        /// <summary>Niveles de explotación de los sectores sostenidos (0.0.51).</summary>
+        public const string Exploitation = "exploitation";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation };
     }
 
     /// <summary>
@@ -148,6 +154,10 @@ namespace Retaguardia.Data.Catalog
             var fatigue = reader.ParseAll(CatalogDocuments.Fatigue, true, ParseFatigueLevel);
             fatigue.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < fatigue.Count; i++) fatigue[i].Index = i;
+            var grades = reader.ParseAll(CatalogDocuments.HoldGrades, true, ParseHoldGrade);
+            grades.Sort((a, b) => a.Grade != b.Grade ? a.Grade.CompareTo(b.Grade) : string.CompareOrdinal(a.Id, b.Id));
+            var exploitation = reader.ParseAll(CatalogDocuments.Exploitation, true, ParseExploitation);
+            exploitation.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -173,6 +183,7 @@ namespace Retaguardia.Data.Catalog
             EnduranceValidator.Validate(reader, endurance);
             FireSupportValidator.Validate(reader, missions);
             FatigueValidator.Validate(reader, fatigue);
+            StrategicValidator.Validate(reader, grades, exploitation, statuses);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -236,7 +247,39 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RecoveryPlanDefinition>(plans, "Plan de recaptura"),
                 new DefinitionTable<EnduranceLevelDefinition>(endurance, "Nivel de tiempo restante de combate"),
                 new DefinitionTable<FireMissionDefinition>(missions, "Misión de fuego"),
-                new DefinitionTable<FatigueLevelDefinition>(fatigue, "Nivel de fatiga"));
+                new DefinitionTable<FatigueLevelDefinition>(fatigue, "Nivel de fatiga"),
+                new DefinitionTable<HoldGradeDefinition>(grades, "Grado de sostenimiento"),
+                new DefinitionTable<ExploitationDefinition>(exploitation, "Nivel de explotación"));
+        }
+
+        private static HoldGradeDefinition ParseHoldGrade(JsonObject o)
+        {
+            return new HoldGradeDefinition
+            {
+                Id = CatalogReader.Id(o, "hld."),
+                Name = CatalogReader.Label(o, "name"),
+                Grade = o.GetEnum<HoldGrade>("grade"),
+                Hours = CatalogReader.Number(o, "hours", 0, 24 * 30),
+                Factor = CatalogReader.Number(o, "factor", 0.01, 1),
+                Precedence = CatalogReader.Integer(o, "precedence", 0, 3, 0),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static ExploitationDefinition ParseExploitation(JsonObject o)
+        {
+            return new ExploitationDefinition
+            {
+                Id = CatalogReader.Id(o, "exp."),
+                Name = CatalogReader.Label(o, "name"),
+                Level = o.GetEnum<ExploitationLevel>("level"),
+                Bonus = CatalogReader.Number(o, "bonus", 0.05, 3),
+                Attraction = CatalogReader.Number(o, "attraction", 0.5, 2),
+                WorstStatus = o.GetEnum("worstStatus", SectorStatus.Red),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static FatigueLevelDefinition ParseFatigueLevel(JsonObject o)
@@ -360,6 +403,7 @@ namespace Retaguardia.Data.Catalog
                 InfestStart = CatalogReader.Number(o, "infestStart", 0, 10000, 0),
                 InfestPerHour = CatalogReader.Number(o, "infestPerHour", 0, 1000, 0),
                 InfestCap = CatalogReader.Number(o, "infestCap", 0, 100000, 0),
+                Hold = CatalogReader.Number(o, "hold", 0, 1, 1),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
@@ -1056,6 +1100,7 @@ namespace Retaguardia.Data.Catalog
                 DistanceKm = CatalogReader.Number(o, "distanceKm", 0.1, 5000),
                 StartsHeld = o.GetBool("startsHeld", true),
                 HeldBonus = CatalogReader.Modifiers(o, "bonus"),
+                HeldOutput = r.Bundle(o, "output", true),
                 Upkeep = ParseUpkeep(r, o),
                 Landing = o.GetEnum("landing", LandingZone.None),
                 AirThreat = CatalogReader.Number(o, "airThreat", 0, 0.5, 0.05),

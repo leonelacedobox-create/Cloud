@@ -149,6 +149,12 @@ namespace Retaguardia.Combat.Garrison
 
         public int TotalEvacuated { get; internal set; }
 
+        /// <summary>
+        /// Bajas que habrían muerto y salvó la atención sanitaria (0.0.51: la letalidad rebajada por el
+        /// hospital de campaña sostenido); cuentan también como evacuadas.
+        /// </summary>
+        public int TotalSaved { get; internal set; }
+
         /// <summary>Heridos leves que recibieron el alta.</summary>
         public int TotalRecovered { get; internal set; }
 
@@ -224,6 +230,27 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>Multiplicador de bajas de las mejoras.</summary>
         public double CasualtyFactor => Math.Max(0, _modifiers != null ? _modifiers.Factor(StatKeys.CombatCasualties) : 1);
+
+        /// <summary>Multiplicador de la parte de muertos de las bajas (0.0.51; 1 sin hospital sostenido).</summary>
+        public double Lethality => Math.Max(0, Math.Min(2, _modifiers != null ? _modifiers.Factor(StatKeys.CombatLethality) : 1));
+
+        /// <summary>
+        /// Clase de una baja por la tirada <paramref name="roll"/> con la parte de muertos <paramref name="kia"/>
+        /// (0.0.51): la letalidad rebaja la parte de muertos y los que se salvan quedan evacuados; el resto
+        /// de la tirada no cambia (mismas tiradas, mismo reparto sin hospital).
+        /// </summary>
+        public CasualtyKind Split(double roll, double kia, out bool saved)
+        {
+            saved = false;
+            if (roll < kia * Lethality) return CasualtyKind.Killed;
+            if (roll < kia)
+            {
+                saved = true;
+                return CasualtyKind.Evacuated;
+            }
+
+            return roll < kia + EvacuatedShare ? CasualtyKind.Evacuated : CasualtyKind.Wounded;
+        }
 
         /// <summary>Minutos de marcha entre Base Central y el sector.</summary>
         public static double TransitMinutes(FrontSector sector) => Math.Ceiling(sector.Sector.DistanceKm / PerimeterState.TransitKmh * 60);
@@ -577,8 +604,8 @@ namespace Retaguardia.Combat.Garrison
                 if (m == null || m.Status != SoldierStatus.Fit) continue;
                 if (loss > 0 && rng.NextDouble() < loss)
                 {
-                    double roll = rng.NextDouble();
-                    CasualtyKind kind = roll < KilledShare ? CasualtyKind.Killed : roll < KilledShare + EvacuatedShare ? CasualtyKind.Evacuated : CasualtyKind.Wounded;
+                    CasualtyKind kind = Split(rng.NextDouble(), KilledShare, out bool saved);
+                    if (saved) TotalSaved++;
                     Record(m, m.Post != null ? m.Post.Name : "TIRADOR", q, AssaultPlace, when, kind);
                     if (names != null)
                     {
@@ -689,9 +716,8 @@ namespace Retaguardia.Combat.Garrison
                 int pool = Targets(s, a, breach);
                 if (pool == 0) break;
                 Soldier victim = Target(s, a, breach, rng.NextInt(pool));
-                double roll = rng.NextDouble();
-                double kia = breach ? BreachKilledShare : KilledShare;
-                CasualtyKind kind = roll < kia ? CasualtyKind.Killed : roll < kia + EvacuatedShare ? CasualtyKind.Evacuated : CasualtyKind.Wounded;
+                CasualtyKind kind = Split(rng.NextDouble(), breach ? BreachKilledShare : KilledShare, out bool saved);
+                if (saved) TotalSaved++;
                 Squad q = victim.Squad;
                 string role = victim.Post.Name;
                 Record(victim, role, q, breach ? InsideSector : a.Name, when, kind);
@@ -1174,6 +1200,7 @@ namespace Retaguardia.Combat.Garrison
             root.Set("killed", TotalKilled);
             root.Set("wounded", TotalWounded);
             root.Set("evacuated", TotalEvacuated);
+            if (TotalSaved > 0) root.Set("saved", TotalSaved);
             root.Set("recovered", TotalRecovered);
             root.Set("received", TotalReceived);
             root.Set("turnedAway", TotalTurnedAway);
@@ -1244,6 +1271,7 @@ namespace Retaguardia.Combat.Garrison
             TotalKilled = Math.Max(0, state.GetInt("killed", 0));
             TotalWounded = Math.Max(0, state.GetInt("wounded", 0));
             TotalEvacuated = Math.Max(0, state.GetInt("evacuated", 0));
+            TotalSaved = Math.Max(0, state.GetInt("saved", 0));
             TotalRecovered = Math.Max(0, state.GetInt("recovered", 0));
             TotalReceived = Math.Max(0, state.GetInt("received", 0));
             TotalTurnedAway = Math.Max(0, state.GetInt("turnedAway", 0));
@@ -1381,7 +1409,7 @@ namespace Retaguardia.Combat.Garrison
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(AutoReplace).Add(Priority != null ? Priority.Sector.Id : string.Empty).Add(NextSerial).Add(NextSquadId).Add(TotalKilled).Add(TotalWounded)
-                .Add(TotalEvacuated).Add(TotalRecovered).Add(TotalReceived).Add(TotalTurnedAway).Add(TotalDispatched).Add(TotalFormed).Add(TotalWithdrawn)
+                .Add(TotalEvacuated).Add(TotalSaved).Add(TotalRecovered).Add(TotalReceived).Add(TotalTurnedAway).Add(TotalDispatched).Add(TotalFormed).Add(TotalWithdrawn)
                 .Add(TotalPromoted).Add(TotalSuccessions).Add(TotalCollapsed);
             hasher.Add(_squads.Count);
             for (int i = 0; i < _squads.Count; i++)

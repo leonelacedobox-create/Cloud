@@ -92,7 +92,9 @@ namespace Retaguardia.Tests
         {
             Grant(RouteNetworkState.Unlock);
             Grant(RoadWorksState.Unlock);
-            Minutes(1);
+            // Tres minutos: las bonificaciones de los sectores sostenidos (0.0.51) entran en vigor con el enlace
+            // y la red de rutas las recoge al minuto siguiente; las medidas de referencia ya las incluyen.
+            Minutes(3);
             if (supply) Supply(_eco);
         }
 

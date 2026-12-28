@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "hld.initial",
+      "name": "INICIAL",
+      "grade": "Initial",
+      "hours": 0,
+      "factor": 0.4,
+      "precedence": 0,
+      "order": 10,
+      "description": "Sector recién enlazado o recuperado: la guarnición asegura los accesos y la explotación de sus servicios apenas empieza."
+    },
+    {
+      "id": "hld.established",
+      "name": "ESTABLECIDO",
+      "grade": "Established",
+      "hours": 12,
+      "factor": 0.75,
+      "precedence": 0,
+      "order": 20,
+      "description": "Sector sostenido doce horas sin caer: servicios del sector en marcha con turnos regulares."
+    },
+    {
+      "id": "hld.consolidated",
+      "name": "CONSOLIDADO",
+      "grade": "Consolidated",
+      "hours": 48,
+      "factor": 1.0,
+      "precedence": 0,
+      "order": 30,
+      "description": "Sector sostenido de forma continuada: el sector rinde todo lo que puede dar a la retaguardia."
+    }
+  ]
+}

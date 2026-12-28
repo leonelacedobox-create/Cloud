@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Fatigue;
+using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
@@ -119,6 +120,14 @@ namespace Retaguardia.Presentation
 
         /// <summary>Nivel de la peor escuadra en posición del sector.</summary>
         public FatigueLevel FatigueLevel { get; internal set; }
+
+        /// <summary>Marca del sector sostenido (0.0.51): "CONSOLIDADO 100 %", "ESTABLECIDO 53 % · INTENSIVA", o vacío si el sector ha caído.</summary>
+        public string HoldText { get; internal set; } = string.Empty;
+
+        public HoldGrade HoldGrade { get; internal set; }
+
+        /// <summary>Bonificación en vigor del sector (0–1,5).</summary>
+        public double HoldFactor { get; internal set; }
 
         public bool Selected { get; internal set; }
     }
@@ -274,6 +283,12 @@ namespace Retaguardia.Presentation
         /// <summary>Panel de fatiga y rotación de las escuadras del sector seleccionado (0.0.50).</summary>
         public FatiguePanel Fatigue { get; } = new FatiguePanel();
 
+        /// <summary>Panel del sector sostenido y sus bonificaciones estratégicas (0.0.51).</summary>
+        public StrategicPanel Strategic { get; } = new StrategicPanel();
+
+        /// <summary>"SECTORES SOSTENIDOS: 6 DE 6 · 2 CONSOLIDADOS · BONIFICACIÓN MEDIA 83 % · 312 KG DE CHATARRA DE ZI ENTREGADOS" o vacío.</summary>
+        public string StrategicSummary { get; private set; } = string.Empty;
+
         /// <summary>"FATIGA: 18 OPERATIVAS O MEJOR · 3 CANSADAS · 1 AGOTADA · 2 EN DESCANSO · PEOR HC 74 · ROTACIÓN EN 4 SECTORES" o vacío.</summary>
         public string FatigueSummary { get; private set; } = string.Empty;
 
@@ -362,6 +377,9 @@ namespace Retaguardia.Presentation
             FatigueState fatigue;
             if (!game.Context.Services.TryGet(out fatigue) || !fatigue.Active) fatigue = null;
             FatigueSummary = fatigue != null ? FatigueLine(fatigue) : string.Empty;
+            StrategicState strategic;
+            if (!game.Context.Services.TryGet(out strategic) || !strategic.Active) strategic = null;
+            StrategicSummary = strategic != null ? StrategicLine(strategic) : string.Empty;
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -374,6 +392,7 @@ namespace Retaguardia.Presentation
                 BindEndurance(row, endurance != null ? endurance.Of(s) : null, endurance);
                 BindFire(row, fires != null ? fires.Of(s) : null, fires);
                 BindFatigue(row, s, fatigue);
+                BindHold(row, strategic != null ? strategic.Of(s) : null, strategic);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -393,9 +412,10 @@ namespace Retaguardia.Presentation
             Endurance.Refresh(game, selected);
             FireSupport.Refresh(game, selected);
             Fatigue.Refresh(game, selected);
+            Strategic.Refresh(game, selected);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -534,6 +554,38 @@ namespace Retaguardia.Presentation
             Squad worst = state != null && !s.Fallen ? FatigueState.Worst(s) : null;
             row.FatigueLevel = worst != null ? worst.FatigueLevel : FatigueLevel.Rested;
             row.FatigueText = worst != null && worst.FatigueLevel >= FatigueLevel.Tired ? state.LevelName(worst) + " " + FatigueState.Points(worst.Fatigue) : string.Empty;
+        }
+
+        private static void BindHold(PerimeterSectorRow row, SectorHold h, StrategicState state)
+        {
+            if (h == null || h.Front.Fallen)
+            {
+                row.HoldText = string.Empty;
+                row.HoldGrade = HoldGrade.Initial;
+                row.HoldFactor = 0;
+                return;
+            }
+
+            row.HoldGrade = h.Grade;
+            row.HoldFactor = h.Factor;
+            HoldGradeDefinition g = state.Def(h.Grade);
+            string text = (g != null ? g.Name : h.Grade.ToString()) + " " + StrategicState.Percent(h.Factor);
+            if (h.Effective != ExploitationLevel.Normal) text += " · " + state.Def(h.Effective)?.Name;
+            else if (h.Exploitation != ExploitationLevel.Normal) text += " · " + state.Def(h.Exploitation)?.Name + " SUSPENDIDA";
+            row.HoldText = text;
+        }
+
+        private static string StrategicLine(StrategicState state)
+        {
+            int n = state.Sectors.Count, consolidated = state.CountGrade(HoldGrade.Consolidated);
+            var sb = new StringBuilder("SECTORES SOSTENIDOS: ", 200);
+            sb.Append(state.CountHeld()).Append(" DE ").Append(n);
+            if (consolidated > 0) sb.Append(" · ").Append(consolidated).Append(consolidated == 1 ? " CONSOLIDADO" : " CONSOLIDADOS");
+            sb.Append(" · BONIFICACIÓN MEDIA ").Append(StrategicState.Percent(state.MeanFactor()));
+            string delivered = state.DeliveredText();
+            if (delivered.Length > 0) sb.Append(" · ").Append(delivered).Append(" ENTREGADOS");
+            if (state.Saved > 0) sb.Append(" · ").Append(state.Saved).Append(state.Saved == 1 ? " VIDA SALVADA" : " VIDAS SALVADAS");
+            return sb.ToString();
         }
 
         private static string FatigueLine(FatigueState state)

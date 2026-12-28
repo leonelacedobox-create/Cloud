@@ -363,6 +363,7 @@ namespace Retaguardia.UI
                     ReturnSquad = row => { FatiguePanel.Return(Game, row); _nextSlow = 0f; },
                     RelieveSquad = row => { FatiguePanel.Relieve(Game, row); _nextSlow = 0f; },
                     ToggleRotation = () => { FatiguePanel.ToggleRotation(Game, _model.Front.Fatigue); _nextSlow = 0f; },
+                    SetExploitation = row => { StrategicPanel.SetExploitation(Game, _model.Front.Strategic, row); _nextSlow = 0f; },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

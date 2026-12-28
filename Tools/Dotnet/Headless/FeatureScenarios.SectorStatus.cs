@@ -337,6 +337,8 @@ namespace Retaguardia.Headless
                 return;
             }
 
+            // 0.0.51: ZI en explotación intensiva en las tres columnas (con CE sostenido el corte vuelve a pesar).
+            HoldIntensive(g, SsCutSector);
             if (minute % SsRefillMinutes != 0) return;
             OutpostState outposts = g.Context.Services.Get<OutpostState>();
             if (!outposts.Initialized) return;

@@ -274,7 +274,8 @@ namespace Retaguardia.Tests
         public void HarassUnderHeavyThreatBatsGroupsAndFinalProtectiveFireCutsWear()
         {
             Link();
-            Threat(4);
+            // Amenaza alta: ×5 sobre la presión de CE, que ya lleva la rebaja de su propia bonificación sostenida (0.0.51).
+            Threat(5);
             FireMission harass = Run(new OrderFireMissionCommand("fms.harass", Ce, Ce)).Mission;
             int before = Sector(Ce).Contacts;
             Until(() => Sector(Ce).Contacts > before + 2, 240, "Contactos sobre CE con la amenaza alta.");

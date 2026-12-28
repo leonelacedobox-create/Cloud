@@ -37,7 +37,7 @@
           "amount": 2
         }
       ],
-      "bonusText": "RIESGO EN RUTAS -10%",
+      "bonusText": "RIESGO EN RUTAS −10 %",
       "order": 10,
       "description": "Paso obligado sobre el río. Su pérdida abre el flanco norte de la retaguardia."
     },
@@ -56,7 +56,12 @@
         {
           "stat": "log.speed",
           "kind": "Percent",
-          "value": 0.1
+          "value": 0.12
+        },
+        {
+          "stat": "log.dock.speed",
+          "kind": "Percent",
+          "value": 0.15
         }
       ],
       "upkeep": [
@@ -77,7 +82,7 @@
           "amount": 2
         }
       ],
-      "bonusText": "VELOCIDAD DE CONVOY +10%",
+      "bonusText": "VELOCIDAD DE CONVOY +12 %, CADENCIA DEL MUELLE +15 %",
       "order": 20,
       "description": "Playa de vías y almacenes. Nudo de transbordo hacia los sectores orientales."
     },
@@ -97,6 +102,11 @@
           "stat": "personnel.recovery",
           "kind": "Percent",
           "value": 0.25
+        },
+        {
+          "stat": "combat.lethality",
+          "kind": "Percent",
+          "value": -0.35
         }
       ],
       "upkeep": [
@@ -117,7 +127,7 @@
           "amount": 2
         }
       ],
-      "bonusText": "RECUPERACIÓN DE BAJAS +25%",
+      "bonusText": "RECUPERACIÓN DE HERIDOS +25 %, MUERTOS EN COMBATE −35 %",
       "order": 30,
       "description": "Último hospital operativo. Combate urbano a corta distancia; predominio de corredoras."
     },
@@ -139,6 +149,12 @@
           "value": 0.25
         }
       ],
+      "output": [
+        {
+          "item": "res.scrap",
+          "amount": 12
+        }
+      ],
       "upkeep": [
         {
           "item": "box.556",
@@ -157,7 +173,7 @@
           "amount": 3
         }
       ],
-      "bonusText": "RENDIMIENTO DE SALVAMENTO +25%",
+      "bonusText": "CHATARRA 12 KG/H A BASE CENTRAL, RENDIMIENTO DE SALVAMENTO +25 %",
       "order": 40,
       "description": "Naves y talleres. Fuente principal de chatarra y maquinaria recuperable."
     },
@@ -197,7 +213,7 @@
           "amount": 4
         }
       ],
-      "bonusText": "PUENTE AÉREO HABILITADO. CONSUMO AÉREO -15%",
+      "bonusText": "CONSUMO DEL PUENTE AÉREO −15 %",
       "order": 50,
       "description": "Pista y hangares. Condición para operar el puente aéreo."
     },
@@ -241,7 +257,7 @@
           "amount": 4
         }
       ],
-      "bonusText": "PRESIÓN ENEMIGA GLOBAL -10%",
+      "bonusText": "PRESIÓN ENEMIGA GLOBAL −10 %",
       "order": 60,
       "description": "Línea de contención en campo abierto frente al foco de infección. Recibe las mayores oleadas."
     }

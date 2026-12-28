@@ -5,7 +5,8 @@ filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleada
 munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46;
 ocupación del sector caído y operaciones de recaptura desde 0.0.47; tiempo restante de combate
 por sector desde 0.0.48; apoyo de fuegos de las secciones de morteros, presión por sector y plan
-de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación automática desde 0.0.50.
+de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación automática desde 0.0.50;
+bonificaciones estratégicas por sector sostenido, grados, explotación y producción desde 0.0.51.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -50,6 +51,9 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Fatigue/FatigueState` | Fatiga y rotación (0.0.50, servicio, guardado `cmb.fatigue`; la fatiga de cada escuadra se guarda con la guarnición): equilibrio por postura y noche, ritmo de cada escuadra (sube o baja hacia el equilibrio en su puesto, recupera en descanso, más lento con contacto reciente), carga de los contactos (`ContactLoad`, `SupportLoadFor`), nivel con histéresis (`LevelFor`), relevos en curso (`ReliefOperation`), rotación automática por sector (`SectorRotation`), historial, minutos-escuadra cansadas y agotadas, totales y cláusula del parte de situación. |
 | `Fatigue/FatigueSystem` | ROTACIÓN Y FATIGA DE LA GUARNICIÓN (Frontline, orden 22, tras la guarnición y antes del mando del perímetro), cada minuto con el perímetro en servicio: parte de servicio al enlazar (escuadras al equilibrio de su postura), avanza la fatiga, cambia el nivel con parte (la precedencia la da el nivel; AGOTADA o peor solicita relevo con la escuadra disponible o sin ella), caídas por agotamiento de EXTENUADA (azar `cmb.fatigue`), termina los relevos y cada 10 min aplica la rotación automática de los sectores que la tienen. `IRestoreFinalizer`: tras cargar reaplica los efectos y recompone el fuego. |
 | `Fatigue/FatigueCommands` | `RestSquadCommand`, `ReturnSquadCommand`, `RelieveSquadCommand` (relevo con la escuadra indicada o con la mejor en descanso del sector) y `SetRotationCommand` (un sector o todos). `RotationResult` con sus etiquetas. |
+| `Strategic/StrategicState` | Sectores sostenidos (0.0.51, servicio, guardado `cmb.strategic`): por sector (`SectorHold`) si se sostiene, minutos sostenido sin caer, grado (`HoldGrade`), explotación ordenada y en vigor, factor (grado × estado × explotación), atracción de infectados, producción pendiente, entregada, del día y sin sitio por línea, pérdidas, recuperaciones, anillo de factor de 24 h; mide (`Measure`) y aplica (`Apply`: fuente de modificadores `cmb.strategic.<sector>` con la bonificación escalada y la atracción del `FrontSector`), historial, totales, vidas salvadas (`GarrisonState.TotalSaved`), textos del frente, de la entrega y del parte de situación. |
+| `Strategic/StrategicSystem` | SECTORES SOSTENIDOS (Frontline, orden 27, tras la integridad y antes de la recuperación), cada minuto con el perímetro en servicio: al enlazar acredita 24 h a los sectores sostenidos; cuenta las horas sostenido (no en ROJO), asciende de grado con parte, pierde la bonificación con la caída y la recupera en grado inicial con la recaptura, suspende y reanuda la explotación intensiva por el estado, acumula y entrega cada hora la producción en Base Central y a las 0600 da el parte diario. `IRestoreFinalizer`: tras cargar reaplica las fuentes y la atracción. |
+| `Strategic/StrategicCommands` | `SetExploitationCommand` (RESTRINGIDA, ORDINARIA, INTENSIVA por sector) con `ExploitationResult` y sus etiquetas. |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -214,6 +218,28 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   DESCANSADAS, o antes con el puesto vacío, y todas las que no estén AGOTADAS ante una alarma.
 - El parte de situación lleva la fatiga de la guarnición por niveles, las escuadras en descanso,
   los relevos y descansos desde el enlace, las bajas por agotamiento y los sectores con rotación.
+
+## Reglas de los sectores sostenidos (0.0.51)
+- Cada sector en nuestras manos da su bonificación (`sectors.json`: `bonus` y, desde 0.0.51,
+  `output`) escalada por un factor = grado × estado × explotación. Grados (`holdgrades.json`):
+  INICIAL desde 0 h (40 %), ESTABLECIDO desde 12 h (75 %) y CONSOLIDADO desde 48 h (100 %) sostenido
+  sin caer. Estado (`sectorstatus.json`, campo `hold`): VERDE 100 %, ÁMBAR 70 %, ROJO 30 %, CAÍDO 0.
+  En ROJO las horas sostenido no cuentan.
+- Al enlazar con el perímetro los sectores sostenidos reciben 24 h de crédito: entran ESTABLECIDOS.
+- Bonificaciones: PN riesgo en rutas −10 %; DF velocidad de convoy +12 % y cadencia del muelle +15 %;
+  HC recuperación de heridos +25 % y muertos en combate −35 % (los que salva pasan a heridos graves
+  evacuados con la misma tirada: `GarrisonState.Split`); ZI 12 kg/h de chatarra a Base Central y
+  rendimiento de salvamento +25 %; AD consumo del puente aéreo −15 %; CE presión enemiga −10 %. Las
+  porcentuales se escalan por el factor y las multiplicativas se elevan a él.
+- Explotación (`exploitation.json`) por sector: RESTRINGIDA (bonificación ×0.5, atracción de
+  infectados ×0.85), ORDINARIA (neutra) e INTENSIVA (×1.5, atracción ×1.25, suspendida en ROJO). La
+  atracción multiplica la probabilidad de contacto del sector y su peso en picos y hordas.
+- La caída pierde la bonificación, la producción pendiente y las horas sostenido; la recaptura la
+  devuelve en grado INICIAL. La producción se acumula cada minuto y se entrega cada hora en Base
+  Central; lo que no cabe se registra sin sitio.
+- Partes: servicio al enlazar, ascenso de grado, pérdida y recuperación, suspensión y reanudación
+  de la explotación, orden de explotación y parte diario a las 0600 (grados, bonificación media,
+  producción de 24 h y vidas salvadas). El parte de situación lleva los sectores sostenidos.
 
 ## Reglas del apoyo de fuegos (0.0.49)
 - Secciones: las piezas de mortero de 81 mm en posición de cada sector (dotación > 0, fuera de una

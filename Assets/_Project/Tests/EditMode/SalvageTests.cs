@@ -242,7 +242,8 @@ namespace Retaguardia.Tests
             Assert.IsTrue(Logged("RESTOS RECUPERADOS POR COMPLETO"));
             Assert.AreEqual(0, _salvage.Sites.Count, "Restos cargados por completo.");
             Until(() => team.Phase == SalvageTeamPhase.Idle, 240, "Vuelve a Base Central.");
-            Assert.AreEqual(scrap, Stock(ItemKeys.Scrap), 1e-9);
+            // Más la chatarra que la Zona Industrial sostenida entrega cada hora a Base Central (0.0.51).
+            Assert.AreEqual(scrap + _game.Context.Services.Get<Retaguardia.Combat.Strategic.StrategicState>().DeliveredOf(_catalog.Items.Require(ItemKeys.Scrap)), Stock(ItemKeys.Scrap), 1e-9);
             Assert.AreEqual(parts, Stock(ItemKeys.SpareParts), 1e-9);
             Assert.AreEqual(1, _salvage.TotalMissions);
             Assert.AreEqual(scrap * 1 + parts * 4, _salvage.TotalRecoveredKg, 1e-6);

@@ -404,6 +404,54 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ReadingsAndRestrictedFeedHoldRightAfterLoadBeforeTheFirstCycle()
+        {
+            Grant("unl.power.grid");
+            Funds();
+            Generator ge = null;
+            Assert.AreEqual(LineOrderStatus.Done, Run(new BuildGeneratorCommand("gen.diesel.60")).Status);
+            Assert.IsTrue(_grid.TryGet("gen.diesel.60#1", out ge));
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Refinery();
+            SetAmount(ItemKeys.Fuel, 100);
+            Seconds(30);
+            Assert.IsTrue(_grid.CivilRestricted);
+            Assert.Greater(_grid.FuelPerHour, 0);
+
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                PowerGridState grid = load.Game.Context.Services.Get<PowerGridState>();
+                // Sin ningún ciclo tras la carga: quien lee la red (panel, dirección) ve lo mismo que al guardar.
+                Assert.AreEqual(45, grid.Generators[0].CapacityKw, 1e-12, "La acometida restringida rige desde la carga.");
+                Assert.AreEqual(_grid.InstalledKw, grid.InstalledKw, 1e-12);
+                Assert.AreEqual(_grid.CapacityKw, grid.CapacityKw, 1e-12);
+                Assert.AreEqual(_grid.DemandKw, grid.DemandKw, 1e-12);
+                Assert.AreEqual(_grid.ServedKw, grid.ServedKw, 1e-12);
+                Assert.AreEqual(_grid.FuelPerHour, grid.FuelPerHour, 1e-12);
+                Assert.AreEqual(_grid.ProjectedFuelPerHour, grid.ProjectedFuelPerHour, 1e-12);
+                Generator twin;
+                Assert.IsTrue(grid.TryGet(ge.Key, out twin));
+                Assert.AreEqual(ge.OutputKw, twin.OutputKw, 1e-12);
+                var before = new PowerModel();
+                before.Refresh(_game);
+                var after = new PowerModel();
+                after.Refresh(load.Game);
+                Assert.AreEqual(before.Sources[0].StatusText, after.Sources[0].StatusText);
+                Assert.AreEqual(before.Sources[1].StatusText, after.Sources[1].StatusText);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        [Test]
         public void BlackoutSurvivesSaveLoadWithIdenticalHash()
         {
             ProductionLine a, b;

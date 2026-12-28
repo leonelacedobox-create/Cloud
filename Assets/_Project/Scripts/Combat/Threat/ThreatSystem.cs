@@ -326,7 +326,7 @@ namespace Retaguardia.Combat.Threat
         public static double SectorWeight(FrontSector s, bool horde)
         {
             if (s.Fallen) return 0;
-            double w = s.Sector.ThreatLevel * s.Pressure;
+            double w = s.Sector.ThreatLevel * s.Pressure * s.Attraction;
             if (!horde) return w;
             return w * Math.Max(0.25, 1.4 - s.Solidity) * (s.FlankExposed ? 1.2 : 1);
         }

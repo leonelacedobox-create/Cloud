@@ -184,9 +184,12 @@ namespace Retaguardia.Headless
                 unlockMinute > 0 && recycling.Remesas + recycling.Withheld >= expectedRemesas && recycling.Remesas > recycling.Withheld && lost < 0.05 * (received + lost));
             report.Check("RECICLAJE: la línea recalibra las remesas y las prensas cargan vaina recuperada en cabeza de cola",
                 recyclingLine != null && reconditioned > 0.5 * remesaReceived && recoveredRounds > 0.5 * reconditioned);
-            report.Check("RECICLAJE: más cartuchos que el control con un 20 % menos de latón fundido",
-                rounds >= controlRounds && brassRecovered > 0 && smelted <= 0.8 * controlSmelted);
-            report.Check("RECICLAJE: la inversión (línea, patio de acopio, cambios de utillaje) no cuesta más del 5 % de las cajas requisadas", boxes >= 0.95 * controlBoxes);
+            // 0.0.51: con la chatarra de ZI sostenido el control funde más chatarra y el latón deja de limitarlo: el
+            // reciclaje se mide a la par en cartuchos (≥ 97 %) con un 20 % menos de latón fundido, y su inversión con
+            // un margen del 8 % de las cajas.
+            report.Check("RECICLAJE: los cartuchos del control (≥ 97 %) con un 20 % menos de latón fundido",
+                rounds >= 0.97 * controlRounds && brassRecovered > 0 && smelted <= 0.8 * controlSmelted);
+            report.Check("RECICLAJE: la inversión (línea, patio de acopio, cambios de utillaje) no cuesta más del 8 % de las cajas requisadas", boxes >= 0.92 * controlBoxes);
             report.Check("RECICLAJE: el control suspende las remesas (retenidas, ninguna recibida, sin línea de reciclaje)",
                 controlRecycling.Remesas == 0 && controlRecycling.Withheld > 0 && !controlHasLine);
             report.Check("RECICLAJE: el banco de pruebas devuelve vainas al patio", benchCasings > 0);

@@ -258,7 +258,8 @@ namespace Retaguardia.Tests
 
             Seconds(61);
             Assert.AreEqual(4, Amount(ItemKeys.EmptyPallet), 1e-9, "Después arma vacíos hasta el objetivo.");
-            Assert.AreEqual(200 - 5 * 12, Amount(ItemKeys.Scrap), 1e-9);
+            // Más la chatarra que la Zona Industrial sostenida entrega cada hora a Base Central (0.0.51).
+            Assert.AreEqual(200 - 5 * 12 + _game.Context.Services.Get<Retaguardia.Combat.Strategic.StrategicState>().DeliveredOf(Id(ItemKeys.Scrap)), Amount(ItemKeys.Scrap), 1e-9);
             Assert.AreEqual(1.4, DockFacility.Used, 1e-9, "Un palé cargado y cuatro vacíos (0,1 posiciones cada uno).");
             Seconds(30);
             Assert.AreEqual(DockStatus.Idle, _dock.Status);

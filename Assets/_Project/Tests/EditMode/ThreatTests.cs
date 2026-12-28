@@ -288,7 +288,8 @@ namespace Retaguardia.Tests
             Horde h = _threat.Horde;
             Assert.IsNotNull(h, "A las 1800 la Sección decide la horda de la noche.");
             Assert.AreEqual(_threat.Stage.HordeWaves, h.Waves);
-            Assert.AreEqual(Math.Max(ThreatState.GroupMin, (int)Math.Round(_threat.Stage.HordeSize * h.Sector.Sector.ThreatLevel)), h.Total);
+            // La presión enemiga incluye la bonificación de CE sostenido (0.0.51).
+            Assert.AreEqual(Math.Max(ThreatState.GroupMin, (int)Math.Round(_threat.Stage.HordeSize * h.Sector.Sector.ThreatLevel * _threat.ThreatFactor)), h.Total);
             long dayStart = h.Night * 1440L;
             Assert.GreaterOrEqual(h.StartAt, dayStart + ThreatState.HordeEarliest);
             Assert.LessOrEqual(h.StartAt, dayStart + ThreatState.HordeEarliest + ThreatState.HordeWindowMinutes);
@@ -327,7 +328,8 @@ namespace Retaguardia.Tests
             Minutes(61);
             Horde h = _threat.Horde;
             Assert.IsNotNull(h);
-            Assert.AreEqual((int)Math.Round(_threat.Stage.HordeSize * h.Sector.Sector.ThreatLevel * 2), h.Total);
+            Assert.AreEqual((int)Math.Round(_threat.Stage.HordeSize * h.Sector.Sector.ThreatLevel * _threat.ThreatFactor), h.Total);
+            Assert.That(_threat.ThreatFactor, Is.InRange(1.8, 2.0), "Amenaza doble con la bonificación de CE sostenido (−10 % a pleno).");
 
             FrontApproach a = h.Sector.Approaches.First(x => x.Fire > 0.2);
             InfectedDefinition walker = _catalog.InfectedOf(InfectedKind.Walker), armored = _catalog.InfectedOf(InfectedKind.Armored);

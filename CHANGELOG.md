@@ -1,5 +1,106 @@
 # Registro de cambios
 
+## 0.0.51: Bonificaciones Estratégicas por Sector Sostenido
+
+- **Cada sector en nuestras manos da su bonificación a la retaguardia.** Antes de esta versión solo
+  se mostraba. Ahora se aplica como fuente de modificadores y se escala por un factor:
+  grado × estado × explotación.
+  - Bonificaciones:
+    - **HC**: recuperación de heridos +25 % y muertos en combate −35 %. Los que salva pasan a heridos
+      graves evacuados, con la misma tirada.
+    - **ZI**: 12 kg/h de chatarra entregados cada hora en Base Central y rendimiento de salvamento
+      +25 %.
+    - **DF**: velocidad de convoy +12 % y cadencia del muelle +15 %.
+    - **PN**: riesgo en rutas −10 %.
+    - **AD**: consumo del puente aéreo −15 %.
+    - **CE**: presión enemiga global −10 %.
+  - Grados (`holdgrades.json`), según las horas sostenido sin caer:
+    - INICIAL desde 0 h, al 40 %.
+    - ESTABLECIDO desde 12 h, al 75 %.
+    - CONSOLIDADO desde 48 h, al 100 %.
+  - Al enlazar con el perímetro, los sectores sostenidos reciben 24 h de crédito y entran
+    ESTABLECIDOS.
+  - Estado del sector (`hold` en `sectorstatus.json`): VERDE 100 %, ÁMBAR 70 %, ROJO 30 %, CAÍDO 0.
+    En ROJO las horas sostenido no cuentan.
+- **Explotación por sector** (`exploitation.json`), a elegir según el riesgo:
+  - RESTRINGIDA: bonificación ×0.5 y atracción de infectados ×0.85.
+  - ORDINARIA: sin cambios.
+  - INTENSIVA: bonificación ×1.5 y atracción ×1.25. Se suspende en ROJO y se reanuda al salir.
+  - La atracción multiplica la probabilidad de contacto del sector y su peso en picos y hordas.
+- **Caída y recaptura**:
+  - La caída pierde la bonificación, la producción pendiente y las horas sostenido.
+  - La recaptura devuelve la bonificación en grado INICIAL.
+- **Partes**:
+  - Servicio al enlazar, ascensos de grado, pérdida y recuperación, suspensión y reanudación de la
+    explotación, y órdenes de explotación.
+  - Parte diario a las 0600: grados, bonificación media, producción de 24 h y vidas salvadas.
+  - El parte de situación lleva los sectores sostenidos.
+- **Pestaña FRENTE**:
+  - Marca del grado y de la bonificación en vigor en cada tarjeta.
+  - Panel SECTOR SOSTENIDO:
+    - Grado y progreso, con las marcas de ESTABLECIDO y CONSOLIDADO.
+    - Factor desglosado.
+    - Bonificaciones completas y en vigor.
+    - Producción hacia Base Central y efectos medidos (vidas salvadas).
+    - Órdenes RESTRINGIDA, ORDINARIA e INTENSIVA.
+    - Factor de las últimas 24 h, frente, historial y totales.
+- **Guardado**: horas, grado, explotación, producción pendiente, entregas, historial y totales. Las
+  fuentes de modificadores y la atracción se reaplican al cargar.
+- **Corrección de la red eléctrica al cargar una partida**:
+  - Antes, hasta el primer ciclo tras la carga:
+    - La acometida civil restringida volvía a su capacidad completa.
+    - Las lecturas de capacidad, demanda, servicio y consumo quedaban a cero.
+    - Por eso la gemela del escenario TALLER divergía de su original.
+  - Ahora `PowerGridState` guarda esas lecturas y la carga de cada grupo, y restituye la restricción
+    al cargar. Una prueba nueva comprueba que, sin ningún ciclo tras la carga, la red y el panel
+    leen lo mismo que al guardar.
+- **Capacidades de Base Central**: `EconomyState` solo cambia la capacidad de un artículo cuando
+  cambia la capacidad calculada. Así los modificadores ajenos al almacenamiento no la tocan.
+- **Verificado en flujo real** (escenario SECTORES SOSTENIDOS):
+  - Cinco campañas de 5 días con la misma semilla:
+    - ORDINARIA: bonificación media 95 %, red ×1.11 en velocidad y ×0.91 en riesgo, y 1.367 kg de
+      chatarra de ZI sin pérdidas por falta de sitio.
+    - INTENSIVA en ZI y DF: 111 %, ×1.17 y 2.051 kg, a cambio de 35 contactos en ZI frente a 29.
+    - RESTRINGIDA en los seis sectores: 48 %, ×1.06 y 684 kg.
+    - ABANDONO DE PN: PN cae en el minuto 2039 y el riesgo en rutas vuelve a ×0.98.
+    - GEMELA de la intensiva: guardada con chatarra pendiente, idéntica hasta el final.
+  - Coste: 18.4 µs y 13.7 B por ciclo; refresco de la pestaña en 0.29 ms.
+- **Escenarios anteriores ajustados a las bonificaciones**:
+  - Con la Fase 2 y la Fase 3 el frente se enlaza solo, así que las bonificaciones ya actúan en esos
+    escenarios.
+  - Los que medían el combate tal como era antes de la 0.0.51 pierden contactos con CE sostenido.
+    Por eso usan la explotación intensiva, en todas sus columnas, sobre el sector que someten a
+    prueba: ZI en MUNICIÓN, ESTADO DE SECTOR y TRC, y HC en FATIGA.
+  - Con esa medida: MUNICIÓN deja ZI 10.477 min-escuadra sin munición en el corte, frente a 12; TRC
+    se desvía +31.4 h desde BAJO y +20.0 h desde CRÍTICO. En FATIGA, sin rotación hay 179
+    h-escuadra AGOTADAS o peor; con rotación automática, 26; a orden del mando, 25.
+  - MUNICIÓN: el pico de gasto en horda se mide con todas las armas de tiro directo, porque la horda
+    puede caer sobre un sector armado sobre todo con 7.62 o 12.7 (×1.76 sobre la noche).
+  - RECUPERACIÓN: la presión que devuelve la recaptura se mide por el flanco de ZI. Otro sector
+    puede caer en la campaña sin que eso cuente contra la recaptura.
+  - GESTIONADA: el alta acelerada suma la del hospital sostenido.
+  - PLANTAS: con la chatarra de ZI el control deja de estar limitado por material. La reforma se mide
+    a la par del control (≥ 98 %).
+  - FASE 2: la dirección acopia y construye antes que el operador completo. Su última jornada, una
+    sola muestra de unas 120 cajas, se exige al 90 %; la campaña sigue al 95 %.
+  - OBRAS: con DF y PN sostenidos la columna sin obras atiende mejor sus puestos. El margen de
+    demanda desatendida con obras pasa al 10 %.
+  - Comparaciones de una sola semilla en la industria. La chatarra de ZI relaja el límite de material
+    de la columna de control y cambia cuál de las dos columnas va por delante:
+    - COLAS: cajas al 95 % y cartuchos al 97 %.
+    - RECICLAJE: cartuchos a la par (≥ 97 %), con un 20 % menos de latón fundido; la inversión, con
+      un margen del 8 % de las cajas.
+    - PALETIZADO: cajas expedidas a la par (≥ 95 %). Sigue exigiendo el polvorín más vacío y menos
+      empaquetado topado.
+    - COMBUSTIBLE: cartuchos al 95 % y cajas al 97 %.
+  - SECCIONES: el ejercicio de almacenamiento reequipa a 7.62 una empaquetadora si la copia de las
+    120 h no tiene ninguna con ese utillaje (su cola puede estar en otro calibre), y le da material
+    para las 6 h.
+  - JEFATURA FRENTE AL MANDO: el servicio de una sola semilla oscila varios puntos entre columnas.
+    Sin la chatarra de ZI da 99 % frente a 96 %; con ella, 94 % frente a 98 %. El margen pasa a 5
+    puntos.
+- **Pruebas**: 695 en verde (11 nuevas de sectores sostenidos y 1 de la red eléctrica tras la carga).
+
 ## 0.0.50: Rotación y Fatiga
 
 - **Fatiga por escuadra** (0 a 100), medida cada minuto:

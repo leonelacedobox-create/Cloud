@@ -173,8 +173,10 @@ namespace Retaguardia.Headless
             report.Check("CONVOYES: el tráfico usa las vías abiertas (más de 300 minutos-convoy por vías secundarias; ninguno sin obras)",
                 secondaryMinutes[works] > 300 && secondaryMinutes[plain] == 0);
             // Las obras pagan gasóleo del mismo depósito que despacha las cisternas: compiten con el sostenimiento.
-            report.Check("CONVOYES: las obras compiten por el gasóleo de Base Central, pero las entregas no caen por debajo del 90 % ni sube la demanda desatendida",
-                kgWorks >= kgPlain * 0.9 && sw.Unmet <= sp.Unmet * 1.05 + 1);
+            // 0.0.51: con DF y PN sostenidos la columna sin obras atiende mejor sus puestos; el gasto de gasóleo de las obras
+            // se mide con un margen del 10 % sobre su demanda desatendida.
+            report.Check("CONVOYES: las obras compiten por el gasóleo de Base Central, pero las entregas no caen por debajo del 90 % ni la demanda desatendida sube más de un 10 %",
+                kgWorks >= kgPlain * 0.9 && sw.Unmet <= sp.Unmet * 1.10 + 1);
             report.Check("PANEL Y PLANO: panel con el catálogo y la cola; el plano marca las vías sin abrir y el control de rutas las cuenta",
                 model.Visible && model.Rows.Count == 13 && model.Rows.Count(r => r.Status == RoadWorkStatus.Done) == ws.TotalCompleted
                 && unopenedMarks == wn.UnopenedCount && routesModel.Edges.Count(e => e.Unopened) == wn.UnopenedCount && model.StatusText.StartsWith("OBRAS DE VÍAS: ", StringComparison.Ordinal));

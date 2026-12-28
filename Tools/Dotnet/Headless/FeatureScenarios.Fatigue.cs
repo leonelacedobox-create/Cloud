@@ -225,6 +225,9 @@ namespace Retaguardia.Headless
                 return;
             }
 
+            // 0.0.51: HC en explotación intensiva en las tres columnas (con CE sostenido la presión baja y su
+            // ametralladora vuelve a cargar con los contactos que la llevan a AGOTADA).
+            HoldIntensive(g, "sec.central_hospital");
             if (minute % FtRefillMinutes == 0)
             {
                 OutpostState outposts = g.Context.Services.Get<OutpostState>();

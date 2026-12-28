@@ -65,6 +65,8 @@ namespace Retaguardia.UI
         public Action<FatigueSquadRow> RelieveSquad;
 
         public Action ToggleRotation;
+
+        public Action<StrategicExploitationRow> SetExploitation;
     }
 
     /// <summary>
@@ -153,6 +155,8 @@ namespace Retaguardia.UI
         private readonly FirePanelView _fires;
         private readonly FatiguePanelView _fatigue;
         private readonly Label _fatigueSummary;
+        private readonly StrategicPanelView _strategic;
+        private readonly Label _strategicSummary;
         private readonly VisualElement _trcPanel;
         private readonly Label _tLevel;
         private readonly Label _tHeader;
@@ -250,6 +254,9 @@ namespace Retaguardia.UI
             _fatigueSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
             hints.Attach(_fatigueSummary, () => "FATIGA DE LAS ESCUADRAS EN POSICIÓN EN TODO EL PERÍMETRO, LAS QUE ESTÁN EN DESCANSO Y LOS SECTORES CON ROTACIÓN AUTOMÁTICA.");
             Root.Add(_fatigueSummary);
+            _strategicSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
+            hints.Attach(_strategicSummary, () => "SECTORES EN NUESTRAS MANOS Y LA BONIFICACIÓN QUE DAN A LA RETAGUARDIA SEGÚN SU GRADO DE SOSTENIMIENTO, SU ESTADO Y SU EXPLOTACIÓN; LA PRODUCCIÓN ENTREGADA Y LAS VIDAS SALVADAS.");
+            Root.Add(_strategicSummary);
             _inactive = Ui.Text("SIN ENLACE CON LAS GUARNICIONES DEL PERÍMETRO", "front__note");
             Root.Add(_inactive);
 
@@ -472,6 +479,10 @@ namespace Retaguardia.UI
             _fatigue = new FatiguePanelView(_model, hints, _actions);
             right.Add(_fatigue.Root);
 
+            // Sector sostenido y bonificaciones estratégicas (0.0.51).
+            _strategic = new StrategicPanelView(_model, hints, _actions);
+            right.Add(_strategic.Root);
+
             // Recaptura del sector (0.0.47).
             VisualElement rcv;
             _rcvPanel = Ui.Panel("RECAPTURA DEL SECTOR", out rcv, "front__panel", "front__panel--recovery");
@@ -673,11 +684,14 @@ namespace Retaguardia.UI
             _fireSummary.style.display = _model.FireSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.SetText(_fatigueSummary, _model.FatigueSummary);
             _fatigueSummary.style.display = _model.FatigueSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetText(_strategicSummary, _model.StrategicSummary);
+            _strategicSummary.style.display = _model.StrategicSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (_structure != _model.StructureRevision) Rebuild();
             BindStatusPanel();
             BindEndurancePanel();
             _fires.Bind();
             _fatigue.Bind();
+            _strategic.Bind();
             BindRecoveryPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
@@ -899,6 +913,7 @@ namespace Retaguardia.UI
 
             _fires.Rebuild();
             _fatigue.Rebuild();
+            _strategic.Rebuild();
             RecoveryPanel rp = _model.Recovery;
             _rPlanHost.Clear();
             _planButtons.Clear();
@@ -1264,6 +1279,7 @@ namespace Retaguardia.UI
             private readonly Label _trc;
             private readonly Label _fire;
             private readonly Label _fatigue;
+            private readonly Label _held;
             private readonly Label _statusLine;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
@@ -1280,6 +1296,8 @@ namespace Retaguardia.UI
                 head.Add(_fire);
                 _fatigue = Ui.Text(string.Empty, "front__sts", "front__sts--fatigue");
                 head.Add(_fatigue);
+                _held = Ui.Text(string.Empty, "front__sts", "front__sts--held");
+                head.Add(_held);
                 _statusLine = Ui.Text(string.Empty, "front__card-line");
                 _solidity = Ui.Text(string.Empty, "front__card-line");
                 VisualElement bar = Ui.Box("front__bar");
@@ -1347,6 +1365,10 @@ namespace Retaguardia.UI
                 Ui.SetText(_fatigue, row.FatigueText);
                 _fatigue.style.display = tired ? DisplayStyle.Flex : DisplayStyle.None;
                 FatiguePanelView.SetLevelClass(_fatigue, row.FatigueLevel, tired);
+                bool held = row.HoldText.Length > 0;
+                Ui.SetText(_held, row.HoldText);
+                _held.style.display = held ? DisplayStyle.Flex : DisplayStyle.None;
+                StrategicPanelView.SetGradeClass(_held, row.HoldGrade, held);
             }
         }
 

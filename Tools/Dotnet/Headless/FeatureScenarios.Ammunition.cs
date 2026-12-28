@@ -150,7 +150,7 @@ namespace Retaguardia.Headless
 
             double nightRatio = (ls.NightRounds / Math.Max(1, ls.NightMinutes)) / Math.Max(1e-9, ls.DayRounds / Math.Max(1, ls.DayMinutes));
             double hordeRatio = (ls.HordeRounds / Math.Max(1, ls.HordeMinutes)) / Math.Max(1e-9, ls.NightRounds / Math.Max(1, ls.NightMinutes));
-            Line("GASTO DE 5.56 POR HORA (ABASTECIDA): DE DÍA " + F(Math.Round(ls.DayRounds * 60 / Math.Max(1, ls.DayMinutes))) + " · DE NOCHE " + F(Math.Round(ls.NightRounds * 60 / Math.Max(1, ls.NightMinutes)))
+            Line("DISPAROS DE TIRO DIRECTO POR HORA (ABASTECIDA): DE DÍA " + F(Math.Round(ls.DayRounds * 60 / Math.Max(1, ls.DayMinutes))) + " · DE NOCHE " + F(Math.Round(ls.NightRounds * 60 / Math.Max(1, ls.NightMinutes)))
                 + " (×" + F(Math.Round(nightRatio, 2)) + ") · EN HORDA " + F(Math.Round(ls.HordeRounds * 60 / Math.Max(1, ls.HordeMinutes))) + " (×" + F(Math.Round(hordeRatio, 2)) + " SOBRE LA NOCHE)");
             Line("CRÉDITO DEL DÍA 5 (ABASTECIDA): ");
             foreach (string r in creditRows) Line("   " + r);
@@ -293,8 +293,13 @@ namespace Retaguardia.Headless
             if (l.SeedText.Length == 0) l.SeedText = g.Log.FindLatestContaining("ENLACE CON LAS GUARNICIONES: LAS ESCUADRAS RETIRAN").Message ?? string.Empty;
             PerimeterState p = g.Context.Services.Get<PerimeterState>();
             FrontSector s = p.Find(zi.Id);
-            AmmoCaliber c556 = a.Calibers.First(c => c.Definition.Id == "cal.556");
-            long now = c556.Fired;
+            // 0.0.51: todas las armas de tiro directo; la horda puede caer sobre un sector armado sobre todo con 7.62 o 12.7.
+            long now = 0;
+            foreach (AmmoCaliber c in a.Calibers)
+            {
+                if (c.Definition.Id != "cal.at" && c.Definition.Id != "cal.mortar") now += c.Fired;
+            }
+
             long spent = l.Last556 > 0 ? now - l.Last556 : 0;
             l.Last556 = now;
             ThreatState t = g.Context.Services.Get<ThreatState>();
@@ -379,6 +384,9 @@ namespace Retaguardia.Headless
                 unlocks.GrantSilently(PerimeterState.Unlock);
                 return;
             }
+
+            // 0.0.51: ZI en explotación intensiva en las tres columnas (con CE sostenido el corte vuelve a pesar).
+            HoldIntensive(g, AmmoCutSector);
 
             if (minute % AmmoRefillMinutes != 0) return;
             OutpostState outposts = g.Context.Services.Get<OutpostState>();

@@ -120,6 +120,9 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Caído (0.0.47): tope de la infestación, por el nivel de amenaza del sector.</summary>
         public double InfestCap { get; internal set; }
 
+        /// <summary>Parte de la bonificación estratégica que da el sector en este estado (0.0.51): entera en VERDE, nula caído.</summary>
+        public double Hold { get; internal set; } = 1;
+
         public int Order { get; internal set; }
 
         public int Index { get; internal set; }

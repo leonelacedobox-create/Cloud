@@ -73,6 +73,17 @@ namespace Retaguardia.Headless
         /// la consolidación, la vuelta de los convoyes y de los zapadores, el rechazo con sus bajas y lo que
         /// baja la infestación, el panel, el parte de situación, la gemela y el coste.
         /// </summary>
+        /// <summary>
+        /// Si el vecino lleva presión atribuible a <paramref name="sector"/>. La de su otro flanco caído no cuenta
+        /// (0.0.51: otro sector puede caer en la campaña sin que la recaptura deje de devolver la presión).
+        /// </summary>
+        private static bool FlankPressureFrom(FrontSector sector, FrontSector neighbour, double step)
+        {
+            FrontSector other = neighbour.Left == sector ? neighbour.Right : neighbour.Left;
+            double expected = 1 + (other != null && other.Fallen ? step : 0);
+            return sector.Fallen || neighbour.Pressure > expected + 1e-9;
+        }
+
         private static void Recovery(Report report, ulong seed)
         {
             GameManager prompt = Program.CreateGame(seed);
@@ -199,10 +210,11 @@ namespace Retaguardia.Headless
                 + " la fuerza se alista, marcha y asalta en los tiempos del plan gastando munición",
                 p.Order != null && p.Order.Result == RecoveryResult.Done && p.ReserveAfter < p.ReserveBefore && p.FuelAfter <= p.FuelBefore - pplan.Cost.AmountOf(catalog.Items.Require("res.fuel")) + 1e-6
                 && Math.Abs(p.MarchAt - p.OrderAt - pplan.PrepHours * 60) <= 1 && Math.Abs(p.AssaultAt - p.MarchAt - transit) <= 1 && p.RoundsAtAssault < p.RoundsAtMarch && p.AssaultText.StartsWith("ZI: ASALTO DE RECAPTURA EN CURSO", StringComparison.Ordinal));
+            double fallenStep = catalog.StatusOf(Retaguardia.Data.Definitions.SectorStatus.Fallen).Pressure;
             report.Check("RECUPERACIÓN: ZI recuperado con parte flash; vuelve en rojo con el control del plan, la fuerza queda de guarnición, el puesto se reabre y la presión vuelve al sector",
                 p.First == RecaptureOutcome.Recaptured && p.ResultPrecedence == Precedence.Flash && p.ResultText.StartsWith("ZI: SECTOR RECUPERADO POR " + pplan.Name, StringComparison.Ordinal)
                 && p.ResultText.Contains("PUESTO REABIERTO CON EL DEPÓSITO VACÍO") && p.ResultText.Contains("RUINAS ACONDICIONADAS: ") && p.PositionsInService > 0 && p.ControlAtRecapture >= pplan.Control - 1e-9 && p.Force.Length > 0 && p.Force.All(q => zi.Squads.Contains(q))
-                && !op.IsAbandoned(zi.Sector) && op.Reopened == 1 && zi.Left.Pressure < 1 + 1e-9 && zi.Right.Pressure < 1 + 1e-9 && s.Recoveries == 1 && s.RecoveryText.StartsWith("RECUPERADO EL DÍA", StringComparison.Ordinal)
+                && !op.IsAbandoned(zi.Sector) && op.Reopened == 1 && !FlankPressureFrom(zi, zi.Left, fallenStep) && !FlankPressureFrom(zi, zi.Right, fallenStep) && s.Recoveries == 1 && s.RecoveryText.StartsWith("RECUPERADO EL DÍA", StringComparison.Ordinal)
                 && prompt.Context.Counters.Get(CombatCounters.SectorsRecaptured) == 1);
             report.Check("RECUPERACIÓN: ZI se sostiene toda la consolidación y sale de rojo; el convoy llega al puesto reabierto y el mando refuerza la guarnición con la reserva retenida",
                 p.ConsolidatedAt > p.ResolvedAt && (p.FallAgainAt < 0 || p.FallAgainAt > p.ConsolidatedAt) && p.ConsolidatedText.StartsWith("ZI: CONSOLIDACIÓN DEL INTERIOR TERMINADA", StringComparison.Ordinal)

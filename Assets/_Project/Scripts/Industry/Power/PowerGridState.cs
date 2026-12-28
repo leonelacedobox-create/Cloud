@@ -199,6 +199,7 @@ namespace Retaguardia.Industry.Power
                 o.Set("enabled", g.Enabled);
                 o.Set("energy", g.EnergyKwh);
                 o.Set("fuel", g.FuelUsed);
+                if (g.OutputKw > 0) o.Set("out", g.OutputKw);
                 gens.Add(o);
             }
 
@@ -213,6 +214,11 @@ namespace Retaguardia.Industry.Power
             root.Set("shedActive", ShedActive);
             root.Set("shedQuiet", ShedQuiet);
             root.Set("civilRestricted", CivilRestricted);
+            // Lecturas del último ciclo (0.0.51): derivadas, pero el panel y quien decide sobre la red las leen
+            // nada más cargar, antes del primer ciclo.
+            root.Set("cycle", new JsonObject().Set("cap", CapacityKw).Set("fixed", FixedKw).Set("demand", DemandKw).Set("high", HighDemandKw)
+                .Set("served", ServedKw).Set("fuelH", FuelPerHour).Set("projH", ProjectedFuelPerHour).Set("floor", FuelFloor).Set("rationed", RationedLines)
+                .Set("regime", (int)RationRegime).Set("shed", ShedLines).Set("unpowered", UnpoweredLines));
             return root;
         }
 
@@ -246,6 +252,7 @@ namespace Retaguardia.Industry.Power
 
                 g.EnergyKwh = Math.Max(0, o.GetDouble("energy", 0));
                 g.FuelUsed = Math.Max(0, o.GetDouble("fuel", 0));
+                g.OutputKw = Math.Max(0, Math.Min(g.CapacityKw, o.GetDouble("out", 0)));
             }
 
             Tripped = state.GetBool("tripped", false);
@@ -257,6 +264,26 @@ namespace Retaguardia.Industry.Power
             ShedActive = state.GetBool("shedActive", false);
             ShedQuiet = Math.Max(0, state.GetDouble("shedQuiet", 0));
             CivilRestricted = state.GetBool("civilRestricted", false);
+            // La acometida restringida rige desde la carga, no desde el primer ciclo (0.0.51).
+            for (int i = 0; i < _generators.Count; i++)
+            {
+                Generator g = _generators[i];
+                if (g.Fixed && g.Definition.HasRestriction) g.CapacityKw = CivilRestricted ? g.Definition.RestrictedKw : g.Definition.CapacityKw;
+            }
+
+            JsonObject cycle = state.Has("cycle") ? state.GetObject("cycle") : new JsonObject();
+            CapacityKw = Math.Max(0, cycle.GetDouble("cap", 0));
+            FixedKw = Math.Max(0, cycle.GetDouble("fixed", 0));
+            DemandKw = Math.Max(0, cycle.GetDouble("demand", 0));
+            HighDemandKw = Math.Max(0, cycle.GetDouble("high", 0));
+            ServedKw = Math.Max(0, cycle.GetDouble("served", 0));
+            FuelPerHour = Math.Max(0, cycle.GetDouble("fuelH", 0));
+            ProjectedFuelPerHour = Math.Max(0, cycle.GetDouble("projH", 0));
+            FuelFloor = Math.Max(0, cycle.GetDouble("floor", 0));
+            RationedLines = Math.Max(0, cycle.GetInt("rationed", 0));
+            RationRegime = (Fuel.FuelRegime)Math.Max(0, Math.Min(2, cycle.GetInt("regime", 0)));
+            ShedLines = Math.Max(0, cycle.GetInt("shed", 0));
+            UnpoweredLines = Math.Max(0, cycle.GetInt("unpowered", 0));
             Touch();
         }
 

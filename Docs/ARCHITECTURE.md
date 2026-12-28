@@ -276,6 +276,24 @@ Reglas:
   por agotamiento y la rotación automática; `PerimeterSystem` le pasa cada contacto resuelto
   (`FatigueState.Contact`) y su parte de situación añade la cláusula de fatiga. Una escuadra en
   descanso (`SquadStatus.Resting`) sigue en el sector pero no da fuego en su puesto.
+- Sectores sostenidos (0.0.51): `StrategicState` (servicio, guardado `cmb.strategic`) lleva por
+  sector las horas sostenido, el grado, la explotación y el factor de la bonificación (grado ×
+  estado × explotación), y la aplica como fuente de modificadores `cmb.strategic.<sector>` con las
+  bonificaciones del catálogo escaladas (las fuentes no se guardan: `StrategicSystem` las reaplica
+  al cargar). `StrategicSystem` (Frontline, orden 27: tras la integridad, que fija el estado del
+  minuto) cuenta las horas, asciende de grado, pierde y recupera la bonificación con la caída y la
+  recaptura y entrega cada hora la producción del sector (la chatarra de ZI) en Base Central. La
+  atracción de la explotación vive en `FrontSector.Attraction` y la leen `PerimeterSystem`
+  (probabilidad de contacto) y `ThreatSystem` (peso en picos y hordas). El hospital rebaja la
+  letalidad (`combat.lethality`): `GarrisonState.Split` reparte cada baja con la misma tirada y
+  cuenta las vidas salvadas. `RouteNetworkSystem` lee `log.speed` y `log.risk` cada minuto, así
+  que las bonificaciones de DF y PN rigen en la red al minuto siguiente. `EconomyState` solo
+  cambia la capacidad de un artículo de Base Central cuando cambia su capacidad calculada: los
+  modificadores ajenos al almacenamiento no la tocan.
+- Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
+  la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
+  alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
+  y la dirección de producción leen lo mismo antes y después de cargar.
 - Estado de sector (0.0.46): `SectorIntegrityState` (servicio, guardado `cmb.integrity`) lleva por
   sector el índice de integridad, el estado con histéresis, el control del interior y el anillo de
   24 h; `SectorIntegritySystem` (Frontline, orden 25, tras munición y guarnición) mide los cinco
@@ -448,7 +466,10 @@ Reglas:
   modelo, y la marca de fuego de cada tarjeta; desde 0.0.50 con `FatiguePanel`: peor escuadra,
   equilibrio de la postura, reserva de rotación, ficha por escuadra con nivel, ritmo, efectos y
   las órdenes de descanso, vuelta y relevo con su aviso, rotación automática, relevos en curso,
-  frente, historial y totales, y la marca de fatiga de cada tarjeta),
+  frente, historial y totales, y la marca de fatiga de cada tarjeta; desde 0.0.51 con
+  `StrategicPanel`: grado y progreso con sus marcas, factor desglosado, bonificaciones completas y en
+  vigor, producción, efectos medidos, explotación con sus órdenes, factor por hora, frente,
+  historial y totales; la orden sale del modelo, y la marca del grado de cada tarjeta),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

@@ -83,16 +83,28 @@ namespace Retaguardia.Economy
         /// </summary>
         public double ApplyBaseCapacities(ModifierRegistry modifiers)
         {
+            if (_appliedCapacity == null || _appliedCapacity.Length != Catalog.Count)
+            {
+                _appliedCapacity = new double[Catalog.Count];
+                for (int i = 0; i < _appliedCapacity.Length; i++) _appliedCapacity[i] = double.NaN;
+            }
+
             double wasted = 0;
             for (int i = 0; i < Catalog.Count; i++)
             {
                 ItemDefinition def = Catalog[i];
-                double capacity = modifiers.Apply(StatKeys.StorageCapacity(def.StorageClass), def.BaseCapacity);
-                wasted += Base.SetCapacity(new ItemId(i), System.Math.Max(capacity, def.BaseCapacity * 0.1));
+                double capacity = System.Math.Max(modifiers.Apply(StatKeys.StorageCapacity(def.StorageClass), def.BaseCapacity), def.BaseCapacity * 0.1);
+                // Solo cambia la capacidad de los artículos cuya familia de almacenamiento ha cambiado (0.0.51): otros
+                // modificadores (posturas, sectores sostenidos) no la tocan.
+                if (System.Math.Abs(capacity - _appliedCapacity[i]) < 1e-9) continue;
+                _appliedCapacity[i] = capacity;
+                wasted += Base.SetCapacity(new ItemId(i), capacity);
             }
 
             return wasted;
         }
+
+        private double[] _appliedCapacity;
 
         public double TotalOf(ItemId item)
         {

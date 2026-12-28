@@ -254,8 +254,8 @@ namespace Retaguardia.Headless
             report.Check("DESATENDIDA: sin cobertura automática las plazas vacantes se acumulan y la guarnición en posición cae por debajo de la gestionada",
                 ll.MaxVacancies > lm.MaxVacancies && pl.Sectors.Sum(s => GarrisonState.Vacancies(s)) > pm.Sectors.Sum(s => GarrisonState.Vacancies(s))
                 && ll.MannedAverage < lm.MannedAverage && ll.MinManned < lm.MinManned);
-            report.Check("GESTIONADA: cinco mejoras de personal compradas, reemplazos diarios 8, tope 60 y alta acelerada ×1.6; prioridad nocturna de reemplazos",
-                lm.Upgrades == PersonnelUpgrades.Length && gm.DailyReplacements == 8 && gm.ReserveCap == 60 && Math.Abs(gm.RecoveryMinutes - 72 * 60 / 1.6) < 1e-6
+            report.Check("GESTIONADA: cinco mejoras de personal compradas, reemplazos diarios 8, tope 60 y alta acelerada ×1.6 (más la del hospital sostenido); prioridad nocturna de reemplazos",
+                lm.Upgrades == PersonnelUpgrades.Length && gm.DailyReplacements == 8 && gm.ReserveCap == 60 && Math.Abs(gm.RecoveryMinutes - 72 * 60 / (1.6 + HeldPercent(managed, StatKeys.CasualtyRecovery))) < 1e-6
                 && lm.PriorityChanges >= 2 * (GarrisonDays - 1) && Math.Abs(gm.CasualtyFactor - 0.8) < 1e-12);
             report.Check("FORMACIÓN: pieza de ametralladora pesada para el parque de HC y equipo anticarro para AD formados, en marcha y en posición; el parque gana fuego",
                 lm.Formed.Count() == GarrisonForms.Length && lm.Formed.All(q => q.Status == SquadStatus.Posted) && gm.TotalFormed == GarrisonForms.Length

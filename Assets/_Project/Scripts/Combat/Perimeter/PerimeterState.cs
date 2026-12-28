@@ -326,6 +326,12 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Multiplicador de los contactos del sector por la presión de sus vecinos caídos (1 sin ninguno).</summary>
         public double Pressure { get; internal set; } = 1;
 
+        /// <summary>
+        /// Atracción de infectados por la explotación del sector sostenido (0.0.51; 1 la ordinaria): multiplica
+        /// los contactos del sector y su peso en el sorteo de picos y hordas.
+        /// </summary>
+        public double Attraction { get; internal set; } = 1;
+
         /// <summary>Sectores vecinos (izquierdo y derecho mirando hacia fuera).</summary>
         public FrontSector Left { get; internal set; }
 

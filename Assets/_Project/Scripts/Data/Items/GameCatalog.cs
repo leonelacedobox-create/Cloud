@@ -48,7 +48,9 @@ namespace Retaguardia.Data
             DefinitionTable<RecoveryPlanDefinition> recoveryPlans = null,
             DefinitionTable<EnduranceLevelDefinition> enduranceLevels = null,
             DefinitionTable<FireMissionDefinition> fireMissions = null,
-            DefinitionTable<FatigueLevelDefinition> fatigueLevels = null)
+            DefinitionTable<FatigueLevelDefinition> fatigueLevels = null,
+            DefinitionTable<HoldGradeDefinition> holdGrades = null,
+            DefinitionTable<ExploitationDefinition> exploitations = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -86,6 +88,10 @@ namespace Retaguardia.Data
             foreach (FireMissionDefinition mission in FireMissions) _missionByKind[(int)mission.Kind] = mission;
             FatigueLevels = fatigueLevels ?? DefinitionTable<FatigueLevelDefinition>.Empty("Nivel de fatiga");
             foreach (FatigueLevelDefinition level in FatigueLevels) _fatigueByLevel[(int)level.Level] = level;
+            HoldGrades = holdGrades ?? DefinitionTable<HoldGradeDefinition>.Empty("Grado de sostenimiento");
+            foreach (HoldGradeDefinition grade in HoldGrades) _gradeByGrade[(int)grade.Grade] = grade;
+            Exploitations = exploitations ?? DefinitionTable<ExploitationDefinition>.Empty("Nivel de explotación");
+            foreach (ExploitationDefinition level in Exploitations) _exploitationByLevel[(int)level.Level] = level;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -227,6 +233,30 @@ namespace Retaguardia.Data
         {
             int i = (int)level;
             return i >= 0 && i < _fatigueByLevel.Length ? _fatigueByLevel[i] : null;
+        }
+
+        /// <summary>Grados de sostenimiento de los sectores (0.0.51).</summary>
+        public DefinitionTable<HoldGradeDefinition> HoldGrades { get; }
+
+        private readonly HoldGradeDefinition[] _gradeByGrade = new HoldGradeDefinition[3];
+
+        /// <summary>Definición de un grado de sostenimiento (null si el catálogo no la tiene).</summary>
+        public HoldGradeDefinition GradeOf(HoldGrade grade)
+        {
+            int i = (int)grade;
+            return i >= 0 && i < _gradeByGrade.Length ? _gradeByGrade[i] : null;
+        }
+
+        /// <summary>Niveles de explotación de los sectores sostenidos (0.0.51).</summary>
+        public DefinitionTable<ExploitationDefinition> Exploitations { get; }
+
+        private readonly ExploitationDefinition[] _exploitationByLevel = new ExploitationDefinition[3];
+
+        /// <summary>Definición de un nivel de explotación (null si el catálogo no la tiene).</summary>
+        public ExploitationDefinition ExploitationOf(ExploitationLevel level)
+        {
+            int i = (int)level;
+            return i >= 0 && i < _exploitationByLevel.Length ? _exploitationByLevel[i] : null;
         }
 
         /// <summary>Definición de una clase de misión de fuego (null si el catálogo no la tiene).</summary>

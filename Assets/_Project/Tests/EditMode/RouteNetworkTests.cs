@@ -432,9 +432,9 @@ namespace Retaguardia.Tests
             Assert.AreEqual(RiskBand.High, model.Edges.Single(e => e.Id == "rt.containment").Band);
             StringAssert.Contains("CRITERIO SEGURA", RouteMapModel.DashboardText(_game));
 
-            // log.risk escala el riesgo de todas las rutas.
+            // log.risk escala el riesgo de todas las rutas (factor compuesto con la bonificación de PN sostenido, 0.0.51).
             double before = _routes.Risk(Edge("rt.n1"));
-            _game.Context.Modifiers.SetSource("test.risk", new[] { new StatModifier(StatKeys.LogisticsRisk, ModifierKind.Percent, -0.5) });
+            _game.Context.Modifiers.SetSource("test.risk", new[] { new StatModifier(StatKeys.LogisticsRisk, ModifierKind.Multiply, 0.5) });
             Minutes(1);
             Assert.AreEqual(before * 0.5, _routes.Risk(Edge("rt.n1")), 1e-12);
         }

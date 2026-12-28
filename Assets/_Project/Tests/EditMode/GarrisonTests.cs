@@ -366,7 +366,10 @@ namespace Retaguardia.Tests
             Run(new SetAutoReplaceCommand(false));
             Assert.AreEqual(4, _garrison.DailyReplacements);
             Assert.AreEqual(40, _garrison.ReserveCap);
-            Assert.AreEqual(72 * 60, _garrison.RecoveryMinutes, 1e-9);
+            // Con el Hospital de Campaña sostenido (0.0.51) la recuperación ya va más deprisa que la base de 72 h.
+            double held = _game.Context.Modifiers.Factor(StatKeys.CasualtyRecovery);
+            Assert.Greater(held, 1.1);
+            Assert.AreEqual(72 * 60 / held, _garrison.RecoveryMinutes, 1e-9);
             _game.Context.Modifiers.SetSource("test.cap", new[] { new StatModifier(StatKeys.ReplacementPool, ModifierKind.Add, -26) });
             Assert.AreEqual(14, _garrison.ReserveCap);
             Until(() => _garrison.TotalReceived + _garrison.TotalTurnedAway > 0, 1500, "Llegada de reemplazos.");
@@ -385,7 +388,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(Run(new PurchaseUpgradeCommand("upg.front.barracks")).Succeeded);
             Assert.AreEqual(6, _garrison.DailyReplacements);
             Assert.AreEqual(60, _garrison.ReserveCap);
-            Assert.AreEqual(72 * 60 / 1.3, _garrison.RecoveryMinutes, 1e-6);
+            Assert.AreEqual(72 * 60 / (held + 0.3), _garrison.RecoveryMinutes, 1e-6, "El puesto de socorro suma un 30 % a la del hospital.");
             Assert.AreEqual(0.9, _garrison.CasualtyFactor, 1e-12);
         }
 

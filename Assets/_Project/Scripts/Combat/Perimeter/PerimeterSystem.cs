@@ -36,6 +36,7 @@ namespace Retaguardia.Combat.Perimeter
         private Endurance.EnduranceState _endurance;
         private FireSupport.FireSupportState _fires;
         private Fatigue.FatigueState _fatigue;
+        private Strategic.StrategicState _strategic;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -62,6 +63,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _endurance);
             Context.Services.TryGet(out _fires);
             Context.Services.TryGet(out _fatigue);
+            Context.Services.TryGet(out _strategic);
             Context.Services.TryGet(out _economy);
         }
 
@@ -348,7 +350,7 @@ namespace Retaguardia.Combat.Perimeter
         public static double ContactChance(FrontSector s, DayPhase phase, double threat)
         {
             if (s.Fallen) return 0;
-            return PerimeterState.ContactsPerHour / 60.0 * s.Sector.ThreatLevel * threat * PhaseFactor(phase) * (s.FlankExposed ? 1.15 : 1) * s.Pressure;
+            return PerimeterState.ContactsPerHour / 60.0 * s.Sector.ThreatLevel * threat * PhaseFactor(phase) * (s.FlankExposed ? 1.15 : 1) * s.Pressure * s.Attraction;
         }
 
         private void Contacts(DayPhase phase)
@@ -676,6 +678,8 @@ namespace Retaguardia.Combat.Perimeter
             if (fires.Length > 0) sb.Append(". ").Append(fires);
             string fatigue = _fatigue != null ? _fatigue.SitrepClause() : string.Empty;
             if (fatigue.Length > 0) sb.Append(". ").Append(fatigue);
+            string held = _strategic != null ? _strategic.SitrepClause() : string.Empty;
+            if (held.Length > 0) sb.Append(". ").Append(held);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

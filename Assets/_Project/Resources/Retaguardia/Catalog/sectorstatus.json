@@ -11,6 +11,7 @@
       "breachLoss": 1.0,
       "breachCap": 20.0,
       "precedence": 0,
+      "hold": 1.0,
       "order": 10,
       "description": "Sector en condiciones: frente sólido, posiciones en servicio, guarnición completa y municionada. Recupera el control del interior con rapidez tras una infiltración."
     },
@@ -24,6 +25,7 @@
       "breachLoss": 1.5,
       "breachCap": 25.0,
       "precedence": 1,
+      "hold": 0.7,
       "order": 20,
       "description": "Sector degradado: algún factor por debajo de lo necesario. Sostiene el frente, pero el interior se recupera despacio."
     },
@@ -37,6 +39,7 @@
       "breachLoss": 2.5,
       "breachCap": 35.0,
       "precedence": 2,
+      "hold": 0.3,
       "order": 30,
       "description": "Sector en peligro: el frente no detiene a los grupos y el interior apenas se recupera. Cada infiltración acerca la caída."
     },
@@ -56,6 +59,7 @@
       "infestStart": 40.0,
       "infestPerHour": 2.0,
       "infestCap": 240.0,
+      "hold": 0.0,
       "order": 40,
       "description": "Control del interior perdido. La guarnición se repliega a Base Central bajo presión y abandona las armas de dotación, el depósito del puesto se pierde, las posiciones quedan arrasadas y los vecinos reciben la presión del sector con el flanco expuesto. Un sector sin nadie en posición pierde el control en horas. Mientras está caído, el sector se infesta: entran infectados cada hora hasta un tope, y cuanto más se tarda en recuperarlo, más fuerza hace falta."
     }

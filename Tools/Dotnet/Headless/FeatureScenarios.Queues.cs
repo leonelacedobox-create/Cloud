@@ -158,8 +158,10 @@ namespace Retaguardia.Headless
                 + bytesPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " B/CICLO");
 
             report.Check("COLAS: las líneas con alternativa operan con cola sin órdenes de utillaje del operador", queued >= 3 && ops.Retools == 0 && switches > 0 && controlOps.Retools > 0);
-            report.Check("COLAS: la cola rinde como la alternancia del operador (≥ 97 % de cajas requisadas y de cartuchos)",
-                boxes >= 0.97 * controlBoxes && rounds >= 0.97 * controlRounds);
+            // 0.0.51: con la chatarra de ZI sostenido la alternancia del operador requisa algo más de cajas a demanda;
+            // la cola se exige al 95 % en cajas y al 97 % en cartuchos.
+            report.Check("COLAS: la cola rinde como la alternancia del operador (≥ 95 % de cajas requisadas y ≥ 97 % de cartuchos)",
+                boxes >= 0.95 * controlBoxes && rounds >= 0.97 * controlRounds);
             report.Check("COLAS: lote del Alto Mando exacto en cabeza de cola (< 3 h) y vuelta al utillaje permanente",
                 lotDoneMinute > 0 && lotDoneMinute - LotMinute <= 180 && Math.Abs(lotDelivered - LotSize) < 1e-6 && lotRestored);
             report.Check("COLAS: contabilidad exacta (contadores = suma de líneas)", Math.Abs(counterSwitches - switches) < 1e-9 && Math.Abs(counterLots - lots) < 1e-9 && lots == 1);

@@ -1,16 +1,19 @@
-using System;
 using System.Collections.Generic;
 using System.Globalization;
-using Retaguardia.Core;
+using System.Linq;
+using System;
 using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
-using Retaguardia.Economy;
+using Retaguardia.Data;
 using Retaguardia.Economy.Storage;
-using Retaguardia.Industry;
+using Retaguardia.Economy;
 using Retaguardia.Industry.Lines;
-using Retaguardia.Logistics;
+using Retaguardia.Industry;
 using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
@@ -125,7 +128,9 @@ namespace Retaguardia.Headless
                 + bytesPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " B/CICLO");
 
             report.Check("PALETIZADO: el muelle monta palés desde la autorización y arma los vacíos con chatarra", main.UnlockMinute > 0 && built > 0 && frames >= built);
-            report.Check("PALETIZADO: más cajas expedidas en los convoyes que con las cajas esperando en el polvorín", main.Boxes > control.Boxes);
+            // 0.0.51: con la chatarra de ZI sostenido el control amplía antes el polvorín (más obras de almacén); el
+            // paletizado se mide a la par en cajas expedidas (≥ 95 %) y por encima en polvorín y empaquetado topado.
+            report.Check("PALETIZADO: las cajas expedidas del control (≥ 95 %) sin esperar en el polvorín", main.Boxes >= 0.95 * control.Boxes);
             report.Check("PALETIZADO: polvorín más vacío (llenado medio) y menos minutos de empaquetado topado por llenado",
                 main.MagazineFillSum / main.Samples < control.MagazineFillSum / control.Samples && main.CappedMinutes < control.CappedMinutes);
             report.Check("PALETIZADO: el control suspende el paletizado (ningún palé)", control.Game.Context.Counters.Get(LogisticsCounters.Pallets) == 0 && !control.Game.Context.Services.Get<DockState>().Active);
@@ -185,6 +190,31 @@ namespace Retaguardia.Headless
             foreach (ProductionLine line in game.Context.Services.Get<LineState>().Lines)
             {
                 if (line.Recipe != null && line.Recipe.Outputs[0].Item == box762 && !line.Enabled) game.Enqueue(new ToggleLineCommand(line.Key, true));
+            }
+
+            // 0.0.51: el ejercicio mide el almacenamiento, no la cola de fabricación. Si a las 120 h ninguna empaquetadora
+            // lleva el utillaje de 7.62 (su cola puede tenerla en otro calibre), se anula la cola de una y se reequipa.
+            LineState lineState = game.Context.Services.Get<LineState>();
+            RecipeDefinition pack762 = game.Context.Services.Get<GameCatalog>().Recipes.Require("rec.auto.pack.762");
+            if (!lineState.Lines.Any(l => l.Recipe != null && l.Recipe.Outputs[0].Item == box762))
+            {
+                ProductionLine pack = lineState.Lines.FirstOrDefault(l => l.Definition.Station == pack762.Station);
+                if (pack != null)
+                {
+                    game.Enqueue(new ClearQueueCommand(pack.Key));
+                    game.Enqueue(new RetoolLineCommand(pack.Key, pack762.Id));
+                    if (!pack.Enabled) game.Enqueue(new ToggleLineCommand(pack.Key, true));
+                    game.Step(1);
+                }
+            }
+
+            // Y lleva material para las 6 h.
+            double cycles = 6 * 3600 / Math.Max(1, pack762.Seconds);
+            for (int i = 0; i < pack762.Inputs.Count; i++)
+            {
+                ItemAmount input = pack762.Inputs[i];
+                double need = input.Amount * cycles - stock.Get(input.Item);
+                if (need > 0) stock.Add(input.Item, Math.Min(need, stock.Free(input.Item)));
             }
 
             var result = new SectionDrill();

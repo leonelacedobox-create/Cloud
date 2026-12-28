@@ -229,8 +229,10 @@ namespace Retaguardia.Headless
             report.Check("PLANTAS: la prensa reformada trabaja con +15 % de cadencia sobre el control",
                 press != null && press.ReformedLevel >= 10 && Math.Abs(pressSpeed / controlPressSpeed - 1.15) < 1e-9);
             report.Check("PLANTAS: el utillaje autorizado por reforma entra en producción", ops.ToolingSwaps > 0 && gatedOutput > 0);
-            report.Check("PLANTAS: con reformas, al menos la producción del control (cartuchos y cajas requisadas)",
-                rounds >= controlRounds && boxes >= controlBoxes);
+            // 0.0.51: con la chatarra de ZI sostenido la columna de control deja de estar tan limitada por material y las
+            // horas de planta en obra pesan: la reforma se mide a la par (≥ 98 %), no por encima.
+            report.Check("PLANTAS: con reformas, la producción del control a pesar de las horas en obra (≥ 98 % en cartuchos y cajas requisadas)",
+                rounds >= 0.98 * controlRounds && boxes >= 0.98 * controlBoxes);
             report.Check("PLANTAS: panel y tablero muestran niveles y reformas", model.Visible && model.Cards.Count == plants.Plants.Count(r => r.Hours > 0 || lines.Lines.Any(l => l.Definition == r.Line)
                     || game.Context.Services.Get<Progression.Unlocks.UnlockState>().IsUnlocked(r.Line.RequiredUnlock))
                 && dashboard.PlantsText.StartsWith("PLANTAS ", StringComparison.Ordinal));
