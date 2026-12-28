@@ -87,6 +87,15 @@ namespace Retaguardia.Combat.Integrity
         /// <summary>Minuto de la última recaptura (−1 si nunca se ha recuperado; 0.0.47).</summary>
         public long RecoveredAt { get; internal set; } = -1;
 
+        /// <summary>
+        /// Cesión ordenada (0.0.54): la evacuación total del sector ha sacado a su retaguardia y el
+        /// sector cae en el minuto siguiente, sin repliegue bajo presión y con las posiciones intactas.
+        /// </summary>
+        public bool CedePending { get; internal set; }
+
+        /// <summary>El sector caído se cedió tras su evacuación (0.0.54); se borra al recuperarlo.</summary>
+        public bool Ceded { get; internal set; }
+
         /// <summary>Veces que se ha recuperado el sector tras caer (0.0.47).</summary>
         public int Recoveries { get; internal set; }
 
@@ -353,6 +362,8 @@ namespace Retaguardia.Combat.Integrity
             s.Since = Minute;
             s.RecoveredAt = Minute;
             s.Recoveries++;
+            s.Ceded = false;
+            s.CedePending = false;
             s.Changes++;
             s.RiskText = string.Empty;
             s.RiskKey = 0;
@@ -431,6 +442,8 @@ namespace Retaguardia.Combat.Integrity
                 // El control perdido también crece sin infiltraciones (sector sin nadie en posición): se guarda aparte.
                 if (s.ControlLost > 0) o.Set("lost", s.ControlLost);
                 if (s.FallText.Length > 0) o.Set("fall", s.FallText);
+                if (s.CedePending) o.Set("cede", true);
+                if (s.Ceded) o.Set("ceded", true);
                 if (s.Recoveries > 0) o.Set("recovered", s.RecoveredAt).Set("recoveries", s.Recoveries).Set("recovery", s.RecoveryText);
                 if (s.ShieldUntil >= 0) o.Set("shield", s.Shield).Set("shieldUntil", s.ShieldUntil);
                 if (s.Shielded > 0) o.Set("shielded", s.Shielded);
@@ -467,6 +480,7 @@ namespace Retaguardia.Combat.Integrity
                 s.RecoveredAt = -1;
                 s.Recoveries = 0;
                 s.RecoveryText = string.Empty;
+                s.CedePending = s.Ceded = false;
                 s.Shield = 0;
                 s.ShieldUntil = -1;
                 s.Shielded = 0;
@@ -504,6 +518,8 @@ namespace Retaguardia.Combat.Integrity
                 s.BreachedInfected = Math.Max(0, o.GetLong("infected", 0));
                 s.ControlLost = Math.Max(0, o.GetDouble("lost", 0));
                 s.FallText = o.GetString("fall", string.Empty);
+                s.CedePending = o.GetBool("cede", false) && s.Status != SectorStatus.Fallen;
+                s.Ceded = o.GetBool("ceded", false) && s.Status == SectorStatus.Fallen;
                 s.RecoveredAt = Math.Max(-1, o.GetLong("recovered", -1));
                 s.Recoveries = Math.Max(0, o.GetInt("recoveries", 0));
                 s.RecoveryText = o.GetString("recovery", string.Empty);
@@ -543,7 +559,7 @@ namespace Retaguardia.Combat.Integrity
             {
                 SectorIntegrity s = _sectors[i];
                 hasher.Add(s.Sector.Id).Add((int)s.Status).Add(s.Control).Add(s.Since).Add(s.LastBreach).Add(s.FallenAt).Add(s.Changes).Add(s.Breaches).Add(s.BreachedInfected).Add(s.ControlLost)
-                    .Add(s.FallText).Add(s.RecoveredAt).Add(s.Recoveries).Add(s.RecoveryText).Add(s.Shield).Add(s.ShieldUntil).Add(s.Shielded);
+                    .Add(s.FallText).Add(s.RecoveredAt).Add(s.Recoveries).Add(s.RecoveryText).Add(s.Shield).Add(s.ShieldUntil).Add(s.Shielded).Add(s.CedePending).Add(s.Ceded);
                 for (int k = 0; k < s.Hours.Length; k++) hasher.Add(s.Hours[k]);
             }
         }

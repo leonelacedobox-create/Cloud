@@ -786,6 +786,27 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         /// <summary>
+        /// Cesión del sector tras su evacuación (0.0.54): las obras se suspenden, pero las posiciones
+        /// quedan como estaban, sin arrasar. Devuelve las posiciones construidas que siguen en servicio.
+        /// </summary>
+        internal int Cede(FrontSector s)
+        {
+            for (int k = 0; k < s.JobList.Count; k++) s.JobList[k].Position.Job = null;
+            s.JobList.Clear();
+            int intact = 0;
+            for (int k = 0; k < s.Positions.Count; k++)
+            {
+                FieldPosition p = s.Positions[k];
+                if (p.Built && p.Integrity > 0) intact++;
+            }
+
+            s.Weak = true;
+            Evaluate();
+            Touch();
+            return intact;
+        }
+
+        /// <summary>
         /// Recaptura (0.0.47): la fuerza acondiciona las ruinas y deja cada posición construida al menos con
         /// <paramref name="fraction"/> de su integridad máxima. Devuelve las posiciones acondicionadas.
         /// </summary>

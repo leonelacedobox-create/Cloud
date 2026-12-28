@@ -6575,3 +6575,44 @@
 .radio--quiet .radio__line--flash {
     opacity: 1;
 }
+
+/* Evacuación del sector (0.0.54) */
+.front__panel--evacuation.front__panel--alert {
+    border-color: var(--c-amber);
+}
+
+.front__fill--evacuation {
+    background-color: var(--c-amber);
+}
+
+.front__evac-plan {
+    flex-direction: column;
+    margin-bottom: 6px;
+    padding: 4px 6px;
+    border-width: 1px;
+    border-color: rgba(200, 190, 160, 0.25);
+}
+
+.front__evac-plan--blocked {
+    opacity: 0.6;
+}
+
+.front__evac-plan--cede {
+    border-color: var(--c-red);
+}
+
+.front__button--danger {
+    border-color: var(--c-red);
+    color: var(--c-red);
+}
+
+.monitor__evacuation {
+    margin-right: 4px;
+    color: #1A1A14;
+    background-color: var(--c-amber);
+}
+
+.monitor__evacuation--ceded {
+    color: #F0E0D0;
+    background-color: #4A4038;
+}

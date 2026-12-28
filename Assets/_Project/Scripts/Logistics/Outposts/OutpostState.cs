@@ -309,6 +309,25 @@ namespace Retaguardia.Logistics.Outposts
         /// <summary>Unidades perdidas con los depósitos de los puestos caídos (0.0.46).</summary>
         public double LostUnits { get; internal set; }
 
+        /// <summary>Unidades sacadas de los depósitos de los puestos por las evacuaciones (0.0.54).</summary>
+        public double EvacuatedUnits { get; internal set; }
+
+        /// <summary>
+        /// Evacuación del sector (0.0.54): retira del depósito del puesto hasta <paramref name="amount"/>
+        /// del artículo (nada si el puesto ya se perdió). Devuelve lo retirado.
+        /// </summary>
+        public double Evacuate(SectorDefinition sector, ItemId item, double amount)
+        {
+            Outpost o = Of(sector);
+            if (o == null || o.Fallen || o.Stock == null || !item.IsValid || amount <= 0) return 0;
+            double take = Math.Min(amount, o.Stock.Get(item));
+            if (take <= 1e-12) return 0;
+            take = o.Stock.Remove(item, take);
+            EvacuatedUnits += take;
+            Revision++;
+            return take;
+        }
+
         public bool IsAbandoned(SectorDefinition sector)
         {
             Outpost o = Of(sector);
@@ -511,6 +530,7 @@ namespace Retaguardia.Logistics.Outposts
             if (fallen.Length > 0) root.Set("fallen", fallen.ToString());
             // Lo perdido y los puestos reabiertos (0.0.47) se conservan aunque ya no quede ningún puesto abandonado.
             if (LostUnits > 0) root.Set("lostUnits", LostUnits);
+            if (EvacuatedUnits > 0) root.Set("evacuatedUnits", EvacuatedUnits);
             if (Reopened > 0) root.Set("reopened", Reopened);
             var list = new JsonArray();
             for (int i = 0; i < _outposts.Count; i++)
@@ -551,6 +571,7 @@ namespace Retaguardia.Logistics.Outposts
             CombatBoxes = Math.Max(0, Finite(state.GetDouble("combatBoxes", 0)));
             CombatSeeded = state.GetBool("combatSeeded", false);
             LostUnits = Math.Max(0, Finite(state.GetDouble("lostUnits", 0)));
+            EvacuatedUnits = Math.Max(0, Finite(state.GetDouble("evacuatedUnits", 0)));
             Reopened = Math.Max(0, state.GetInt("reopened", 0));
             string fallen = "," + state.GetString("fallen", string.Empty) + ",";
             for (int i = 0; i < _outposts.Count; i++)
@@ -587,7 +608,7 @@ namespace Retaguardia.Logistics.Outposts
 
         public void WriteStateHash(StateHasher hasher)
         {
-            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(LostUnits).Add(Reopened).Add(_outposts.Count);
+            hasher.Add(Initialized).Add(FuelCharged).Add(Minute).Add(TotalBoxes).Add(TotalLiters).Add(TotalParts).Add(DryDays).Add(CombatBoxes).Add(CombatSeeded).Add(LostUnits).Add(EvacuatedUnits).Add(Reopened).Add(_outposts.Count);
             for (int i = 0; i < _outposts.Count; i++)
             {
                 Outpost o = _outposts[i];

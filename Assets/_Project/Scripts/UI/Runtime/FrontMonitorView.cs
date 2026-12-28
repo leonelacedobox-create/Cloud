@@ -111,6 +111,7 @@ namespace Retaguardia.UI
             private readonly Button _title;
             private readonly Label _status;
             private readonly Label _alert;
+            private readonly Label _evacuation;
             private readonly Label _hold;
             private readonly Label _integrity;
             private readonly VisualElement _integrityFill;
@@ -144,6 +145,9 @@ namespace Retaguardia.UI
                 _alert = Ui.Text(string.Empty, "monitor__chip", "monitor__alert");
                 hints.Attach(_alert, () => "ALERTA SIN ACUSE DE RECIBO SOBRE EL SECTOR. SE ACUSA EN LA BANDA DE ALERTAS.");
                 head.Add(_alert);
+                _evacuation = Ui.Text(string.Empty, "monitor__chip", "monitor__evacuation");
+                hints.Attach(_evacuation, () => "EVACUACIÓN EN CURSO: PLAN, CARGA DEL DEPÓSITO YA SACADA Y ESCUADRAS EN REPLIEGUE. CEDIDO: EL SECTOR SE ENTREGÓ TRAS SU EVACUACIÓN, CON LAS POSICIONES INTACTAS PARA LA RECAPTURA.");
+                head.Add(_evacuation);
                 _status = Ui.Text(string.Empty, "front__sts", "monitor__chip");
                 head.Add(_status);
                 Root.Add(head);
@@ -236,6 +240,9 @@ namespace Retaguardia.UI
                 Ui.Toggle(Root, "monitor__card--alert", c.Alert);
                 Ui.Toggle(Root, "monitor__card--fallen", c.Fallen);
                 // 0.0.53: alerta sin acuse sobre el sector, con su precedencia.
+                Ui.SetText(_evacuation, c.EvacuationText);
+                _evacuation.style.display = c.EvacuationText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.Toggle(_evacuation, "monitor__evacuation--ceded", c.Fallen && c.EvacuationText.Length > 0);
                 Ui.SetText(_alert, c.AlertText);
                 _alert.style.display = c.AlertText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
                 Ui.Toggle(_alert, "alert--p", c.AlertPending == Precedence.Priority);

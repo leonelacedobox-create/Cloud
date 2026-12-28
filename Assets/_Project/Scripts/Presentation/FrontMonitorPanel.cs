@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Alerts;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
@@ -163,6 +164,9 @@ namespace Retaguardia.Presentation
         /// <summary>Alerta más grave sin acuse del sector ("Z 14 · MUNICIÓN AGOTÁNDOSE") o vacío.</summary>
         public string AlertText { get; internal set; } = string.Empty;
 
+        /// <summary>"EVACUANDO · TOTAL 40 %" con una evacuación en curso (0.0.54), "CEDIDO" si se cedió, o vacío.</summary>
+        public string EvacuationText { get; internal set; } = string.Empty;
+
         /// <summary>Sector en ROJO, con el tiempo de combate en BAJO o peor, una escuadra sin munición o una horda encima.</summary>
         public bool Alert { get; internal set; }
 
@@ -260,6 +264,8 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out strategic) || !strategic.Active) strategic = null;
             FrontAlertState alerts;
             if (!game.Context.Services.TryGet(out alerts) || !alerts.Active) alerts = null;
+            EvacuationState evacuation;
+            if (!game.Context.Services.TryGet(out evacuation) || !evacuation.Configured) evacuation = null;
             FleetState fleet;
             bool road = game.Context.Services.TryGet(out fleet) && ConvoySystem.IsUnlocked(game.Context, fleet);
             bool air = AirOps.IsActive(game.Context);
@@ -299,6 +305,7 @@ namespace Retaguardia.Presentation
                 BindResupply(game, card, s, road, air);
                 BindOrder(card);
                 BindAlert(card, s, alerts);
+                BindEvacuation(card, s, evacuation);
                 card.Alert = card.Status >= SectorStatus.Red || (e != null && e.Tracked && card.Endurance >= EnduranceLevel.Low) || card.Threat == ThreatBand.Horde
                     || AnyDry(card);
                 card.Urgency = Urgency(card, e);
@@ -373,6 +380,22 @@ namespace Retaguardia.Presentation
                 for (int i = 0; i < _cards.Count; i++) index[_cards[i]] = i;
                 _ordered.Sort((a, b) => b.Urgency != a.Urgency ? b.Urgency.CompareTo(a.Urgency) : index[a].CompareTo(index[b]));
             }
+        }
+
+        private static void BindEvacuation(MonitorCard card, FrontSector s, EvacuationState evacuation)
+        {
+            card.EvacuationText = string.Empty;
+            if (evacuation == null) return;
+            if (s.Fallen)
+            {
+                if (evacuation.IsCeded(s)) card.EvacuationText = "CEDIDO";
+                return;
+            }
+
+            EvacuationOperation op = evacuation.OperationIn(s);
+            if (op == null) return;
+            card.EvacuationText = "EVACUANDO · " + op.Plan.Short + (op.LiftingDepot ? " " + Math.Round(op.Progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : string.Empty)
+                + (op.Plan.Withdraw != EvacuationScope.None && op.Squads > 0 ? " · " + op.Squads + " FUERA" : string.Empty);
         }
 
         private static void BindAlert(MonitorCard card, FrontSector s, FrontAlertState alerts)

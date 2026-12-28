@@ -1,6 +1,7 @@
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Alerts;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
@@ -29,7 +30,9 @@ namespace Retaguardia.Combat
     /// cada sector, misiones de fuego y plan de fuegos automático (0.0.49); fatiga de las escuadras con
     /// sus efectos en el fuego, la munición y las bajas, descanso, relevo en el puesto y rotación
     /// automática por sector (0.0.50); bonificaciones estratégicas de los sectores sostenidos por grado de
-    /// sostenimiento, estado y explotación, con la producción de los sectores a Base Central (0.0.51). No depende de
+    /// sostenimiento, estado y explotación, con la producción de los sectores a Base Central (0.0.51); oficial de
+    /// guardia con alertas críticas, acuse de recibo y prioridad de radio (0.0.53); evacuación parcial o total de
+    /// los sectores, con la saca del depósito, el repliegue por escalones y la cesión del sector (0.0.54). No depende de
     /// Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
@@ -57,6 +60,9 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new SectorIntegritySystem());
             game.Context.Services.Register(new RecoveryState(catalog, perimeter, garrison, integrity));
             game.RegisterSystem(new RecoverySystem());
+            EvacuationState evacuation = game.Context.Services.Register(new EvacuationState(catalog, perimeter, garrison, integrity));
+            game.Context.Services.Alias<ISectorEvacuation>(evacuation);
+            game.RegisterSystem(new EvacuationSystem());
             EnduranceState endurance = game.Context.Services.Register(new EnduranceState(catalog, perimeter, ammo));
             game.Context.Services.Alias<ISectorEndurance>(endurance);
             game.RegisterSystem(new EnduranceSystem());

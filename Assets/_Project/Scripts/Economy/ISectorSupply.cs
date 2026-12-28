@@ -44,5 +44,11 @@ namespace Retaguardia.Economy
         /// a consumir y a recibir convoyes y vuelos. Devuelve si estaba abandonado.
         /// </summary>
         bool Reopen(SectorDefinition sector);
+
+        /// <summary>
+        /// Evacuación del sector (0.0.54): retira del depósito del puesto hasta <paramref name="amount"/>
+        /// del artículo para sacarlo a Base Central y lo asienta como evacuado. Devuelve lo retirado.
+        /// </summary>
+        double Evacuate(SectorDefinition sector, ItemId item, double amount);
     }
 }

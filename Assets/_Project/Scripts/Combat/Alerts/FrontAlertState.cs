@@ -338,6 +338,13 @@ namespace Retaguardia.Combat.Alerts
             Signal(a, a.Rule.Tone);
         }
 
+        /// <summary>Acuse de oficio (cesión ordenada, 0.0.54): no cuenta en la estadística de acuses del puesto.</summary>
+        internal void Standing(FrontAlert a, long now)
+        {
+            a.Acknowledged = true;
+            a.AcknowledgedAt = now;
+        }
+
         internal void Acknowledge(FrontAlert a, long now)
         {
             a.Acknowledged = true;

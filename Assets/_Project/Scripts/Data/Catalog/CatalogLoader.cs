@@ -81,7 +81,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Reglas de alerta crítica del oficial de guardia (0.0.53).</summary>
         public const string Alerts = "alerts";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts };
+        /// <summary>Planes de evacuación de los sectores (0.0.54).</summary>
+        public const string Evacuation = "evacuation";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation };
     }
 
     /// <summary>
@@ -197,6 +200,10 @@ namespace Retaguardia.Data.Catalog
             var alerts = reader.ParseAll(CatalogDocuments.Alerts, true, ParseAlertRule);
             alerts.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             AlertValidator.Validate(reader, alerts);
+            var evacuation = reader.ParseAll(CatalogDocuments.Evacuation, true, o => ParseEvacuationPlan(reader, o));
+            evacuation.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < evacuation.Count; i++) evacuation[i].Index = i;
+            EvacuationValidator.Validate(reader, unlocks, evacuation);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -264,7 +271,31 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<HoldGradeDefinition>(grades, "Grado de sostenimiento"),
                 new DefinitionTable<ExploitationDefinition>(exploitation, "Nivel de explotación"),
                 new DefinitionTable<ThreatBandDefinition>(bands, "Escalón de amenaza"),
-                new DefinitionTable<AlertRuleDefinition>(alerts, "Regla de alerta"));
+                new DefinitionTable<AlertRuleDefinition>(alerts, "Regla de alerta"),
+                new DefinitionTable<EvacuationPlanDefinition>(evacuation, "Plan de evacuación"));
+        }
+
+        private static EvacuationPlanDefinition ParseEvacuationPlan(CatalogReader r, JsonObject o)
+        {
+            return new EvacuationPlanDefinition
+            {
+                Id = CatalogReader.Id(o, "evp."),
+                Name = CatalogReader.Label(o, "name"),
+                Short = CatalogReader.Label(o, "short"),
+                Depot = o.GetBool("depot", false),
+                LiftKgPerHour = CatalogReader.Number(o, "liftKgPerHour", 0, 100000, 0),
+                AmmoReserve = CatalogReader.Number(o, "ammoReserve", 0, 1, 0),
+                Withdraw = o.GetEnum<EvacuationScope>("withdraw"),
+                EchelonMinutes = CatalogReader.Number(o, "echelonMinutes", 0, 240, 0),
+                Rearguard = CatalogReader.Integer(o, "rearguard", 0, 6, 0),
+                PressureLoss = CatalogReader.Number(o, "pressureLoss", 0, 0.5, 0),
+                Cede = o.GetBool("cede", false),
+                MinStatus = o.GetEnum<SectorStatus>("minStatus"),
+                Cost = r.Bundle(o, "cost", true),
+                Unlock = o.GetString("unlock", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static AlertRuleDefinition ParseAlertRule(JsonObject o)

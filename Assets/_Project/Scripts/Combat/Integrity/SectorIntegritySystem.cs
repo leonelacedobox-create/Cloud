@@ -84,7 +84,8 @@ namespace Retaguardia.Combat.Integrity
                 SectorStatus next = _state.StatusFor(s.Index, s.Status);
                 if (next != s.Status) Change(s, next);
                 Control(s);
-                if (s.Control <= 1e-9) Fall(s, now);
+                // Cesión ordenada tras la evacuación total (0.0.54): cae en el minuto siguiente a la salida de la retaguardia.
+                if (s.Control <= 1e-9 || s.CedePending) Fall(s, now);
                 else Risk(s);
                 _state.Mark(s);
             }
@@ -295,6 +296,9 @@ namespace Retaguardia.Combat.Integrity
             FrontSector f = s.Front;
             SectorStatus before = s.Status;
             SectorStatusDefinition d = _state.Definition(SectorStatus.Fallen);
+            bool ceded = s.CedePending;
+            s.CedePending = false;
+            s.Ceded = ceded;
             s.Status = SectorStatus.Fallen;
             f.Status = SectorStatus.Fallen;
             s.Control = 0;
@@ -318,7 +322,9 @@ namespace Retaguardia.Combat.Integrity
                 if (evacuated > 0) Context.Counters.Add(CombatCounters.Evacuated, evacuated);
             }
 
-            int overrun = _perimeter.Overrun(f);
+            // Cedido: las posiciones quedan en pie para la recaptura; caído a la fuerza: arrasadas.
+            int overrun = ceded ? 0 : _perimeter.Overrun(f);
+            int intact = ceded ? _perimeter.Cede(f) : 0;
             ItemBundle lost = _supply != null ? _supply.Abandon(f.Sector) : ItemBundle.Empty;
             double units = 0;
             for (int k = 0; k < lost.Count; k++) units += lost[k].Amount;
@@ -328,10 +334,17 @@ namespace Retaguardia.Combat.Integrity
             _perimeter.Touch();
             _state.Touch();
 
-            var sb = new StringBuilder(s.Callsign).Append(": SECTOR CAÍDO. CONTROL DEL INTERIOR PERDIDO (ANTES ").Append(_state.Label(before)).Append(", ")
-                .Append(s.Breaches).Append(s.Breaches == 1 ? " INFILTRACIÓN, " : " INFILTRACIONES, ").Append(s.BreachedInfected).Append(" INFECTADOS DENTRO). ");
+            var sb = new StringBuilder(s.Callsign);
+            if (ceded) sb.Append(": SECTOR CEDIDO TRAS SU EVACUACIÓN (ANTES ").Append(_state.Label(before)).Append("). ");
+            else
+            {
+                sb.Append(": SECTOR CAÍDO. CONTROL DEL INTERIOR PERDIDO (ANTES ").Append(_state.Label(before)).Append(", ")
+                    .Append(s.Breaches).Append(s.Breaches == 1 ? " INFILTRACIÓN, " : " INFILTRACIONES, ").Append(s.BreachedInfected).Append(" INFECTADOS DENTRO). ");
+            }
+
             var fall = new StringBuilder();
-            if (routed > 0)
+            if (ceded && routed == 0) fall.Append("GUARNICIÓN Y MATERIAL REPLEGADOS EN ORDEN");
+            else if (routed > 0)
             {
                 fall.Append(routed).Append(routed == 1 ? " ESCUADRA SE REPLIEGA" : " ESCUADRAS SE REPLIEGAN").Append(" A BASE CENTRAL BAJO PRESIÓN");
                 if (killed + evacuated > 0) fall.Append(": ").Append(killed).Append(killed == 1 ? " MUERTO, " : " MUERTOS, ").Append(evacuated).Append(evacuated == 1 ? " EVACUADO" : " EVACUADOS");
@@ -339,8 +352,9 @@ namespace Retaguardia.Combat.Integrity
             }
             else fall.Append("SIN GUARNICIÓN QUE REPLEGAR");
 
-            fall.Append(". POSICIONES ARRASADAS: ").Append(overrun);
-            fall.Append(". DEPÓSITO DEL PUESTO PERDIDO: ").Append(lost.IsEmpty ? "VACÍO" : LostText(lost));
+            if (ceded) fall.Append(". POSICIONES INTACTAS PARA LA RECAPTURA: ").Append(intact);
+            else fall.Append(". POSICIONES ARRASADAS: ").Append(overrun);
+            fall.Append(ceded ? ". DEPÓSITO DEL PUESTO DEJADO ATRÁS: " : ". DEPÓSITO DEL PUESTO PERDIDO: ").Append(lost.IsEmpty ? "VACÍO" : LostText(lost));
             sb.Append(fall);
             if (f.Left != null && f.Right != null && !f.Left.Fallen && !f.Right.Fallen)
             {
@@ -354,8 +368,9 @@ namespace Retaguardia.Combat.Integrity
 
             sb.Append(": LA PRESIÓN DEL SECTOR PASA A SUS VECINOS. CONVOYES Y VUELOS AL PUESTO VUELVEN CON LA CARGA");
             if (names.Length > 0) sb.Append(". BAJAS DEL REPLIEGUE: ").Append(names);
-            s.FallText = "CAÍDO EL DÍA " + (now.Day + 1) + " A LAS " + now.Hour.ToString("00", CultureInfo.InvariantCulture) + ":" + now.Minute.ToString("00", CultureInfo.InvariantCulture) + ". " + fall;
-            Report(LogChannel.Combat, (Precedence)d.Precedence, sb.ToString());
+            s.FallText = (ceded ? "CEDIDO EL DÍA " : "CAÍDO EL DÍA ") + (now.Day + 1) + " A LAS " + now.Hour.ToString("00", CultureInfo.InvariantCulture) + ":" + now.Minute.ToString("00", CultureInfo.InvariantCulture) + ". " + fall;
+            // La cesión es una orden del puesto de mando: sale como INMEDIATO, no como FLASH.
+            Report(LogChannel.Combat, ceded ? Precedence.Immediate : (Precedence)d.Precedence, sb.ToString());
         }
 
         /// <summary>"212 CAJAS, 1.900 L DE COMBUSTIBLE, 10 LOTES DE REPUESTOS" (por artículo, lo más abundante primero).</summary>

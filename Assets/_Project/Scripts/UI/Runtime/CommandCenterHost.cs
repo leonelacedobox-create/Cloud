@@ -389,6 +389,8 @@ namespace Retaguardia.UI
                     RelieveSquad = row => { FatiguePanel.Relieve(Game, row); _nextSlow = 0f; },
                     ToggleRotation = () => { FatiguePanel.ToggleRotation(Game, _model.Front.Fatigue); _nextSlow = 0f; },
                     SetExploitation = row => { StrategicPanel.SetExploitation(Game, _model.Front.Strategic, row); _nextSlow = 0f; },
+                    OrderEvacuation = row => { EvacuationPanel.Order(Game, _model.Front.Evacuation, row); _nextSlow = 0f; },
+                    SuspendEvacuation = () => { EvacuationPanel.Suspend(Game, _model.Front.Evacuation); _nextSlow = 0f; },
                     Resupply = (card, means) => { FrontMonitorPanel.Resupply(Game, _model.Front.Monitor, card, means); _nextSlow = 0f; },
                     ResupplyAlerted = () => { FrontMonitorPanel.ResupplyAlerted(Game, _model.Front.Monitor); _nextSlow = 0f; },
                     ToggleMonitorSort = () => { _model.Front.Monitor.ToggleSort(); _nextSlow = 0f; },

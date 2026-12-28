@@ -597,6 +597,19 @@ namespace Retaguardia.Combat.Garrison
         /// Suma las bajas en los contadores y las describe en <paramref name="names"/>.
         /// </summary>
         internal void Assault(Squad q, double loss, double gain, DeterministicRandom rng, long minute, long when, StringBuilder names, ref int killed, ref int evacuated, ref int wounded)
+            => UnderFire(q, loss, gain, true, AssaultPlace, rng, minute, when, names, ref killed, ref evacuated, ref wounded);
+
+        /// <summary>Lugar de las bajas de un escalón de evacuación en la relación de bajas (0.0.54).</summary>
+        public const string EchelonPlace = "REPLIEGUE ESCALONADO";
+
+        /// <summary>
+        /// Escalón de una evacuación que sale bajo la presión del sector (0.0.54): cada hombre apto cae con
+        /// la probabilidad <paramref name="loss"/>, en las proporciones del contacto a corta distancia.
+        /// </summary>
+        internal void Echelon(Squad q, double loss, DeterministicRandom rng, long minute, long when, StringBuilder names, ref int killed, ref int evacuated, ref int wounded)
+            => UnderFire(q, loss, 0, false, EchelonPlace, rng, minute, when, names, ref killed, ref evacuated, ref wounded);
+
+        private void UnderFire(Squad q, double loss, double gain, bool engage, string place, DeterministicRandom rng, long minute, long when, StringBuilder names, ref int killed, ref int evacuated, ref int wounded)
         {
             for (int k = 0; k < q.Members.Length; k++)
             {
@@ -606,7 +619,7 @@ namespace Retaguardia.Combat.Garrison
                 {
                     CasualtyKind kind = Split(rng.NextDouble(), KilledShare, out bool saved);
                     if (saved) TotalSaved++;
-                    Record(m, m.Post != null ? m.Post.Name : "TIRADOR", q, AssaultPlace, when, kind);
+                    Record(m, m.Post != null ? m.Post.Name : "TIRADOR", q, place, when, kind);
                     if (names != null)
                     {
                         if (names.Length > 0) names.Append(", ");
@@ -620,6 +633,7 @@ namespace Retaguardia.Combat.Garrison
                     continue;
                 }
 
+                if (!engage) continue;
                 m.Experience += gain;
                 m.Engagements++;
             }

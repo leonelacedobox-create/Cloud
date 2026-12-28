@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "evp.depot",
+      "name": "REPLIEGUE DEL DEPÓSITO",
+      "short": "DEPÓSITO",
+      "depot": true,
+      "liftKgPerHour": 1500,
+      "ammoReserve": 0.35,
+      "withdraw": "None",
+      "echelonMinutes": 0,
+      "rearguard": 0,
+      "pressureLoss": 0,
+      "cede": false,
+      "minStatus": "Amber",
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 60
+        }
+      ],
+      "order": 10,
+      "description": "La sección de transporte del puesto saca el depósito a Base Central por la pista de retaguardia, a 1,5 t por hora: primero la munición por encima de la reserva de combate (35 % de las cajas que había al ordenar), luego repuestos, combustible y el resto. Las órdenes permanentes dejan de reponer el puesto mientras dura. La guarnición sigue en sus posiciones con la reserva."
+    },
+    {
+      "id": "evp.heavy",
+      "name": "REPLIEGUE DE ARMAS PESADAS",
+      "short": "PESADAS",
+      "depot": true,
+      "liftKgPerHour": 1500,
+      "ammoReserve": 0.35,
+      "withdraw": "Heavy",
+      "echelonMinutes": 20,
+      "rearguard": 0,
+      "pressureLoss": 0.03,
+      "cede": false,
+      "minStatus": "Amber",
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 90
+        }
+      ],
+      "order": 20,
+      "description": "Morteros, anticarros, ametralladoras pesadas y medias salen por escalones cada 20 minutos con sus armas de dotación, que vuelven al parque; el depósito se repliega a la vez, con la reserva de combate para los fusileros. El sector pierde su fuego pesado y puede caer antes. Un escalón que sale con el sector en rojo pierde un 3 % de sus hombres (la mitad en ámbar)."
+    },
+    {
+      "id": "evp.full",
+      "name": "EVACUACIÓN TOTAL",
+      "short": "TOTAL",
+      "depot": true,
+      "liftKgPerHour": 2000,
+      "ammoReserve": 0,
+      "withdraw": "All",
+      "echelonMinutes": 15,
+      "rearguard": 1,
+      "pressureLoss": 0.03,
+      "cede": true,
+      "minStatus": "Red",
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 150
+        }
+      ],
+      "order": 30,
+      "description": "Repliegue de toda la guarnición por escalones cada 15 minutos, las armas pesadas primero, y del depósito completo a 2 t por hora. Una escuadra de fusileros cubre la salida como retaguardia y sale la última, con el depósito fuera. Con ella en marcha el sector se cede: sin repliegue bajo presión, sin armas abandonadas y con las posiciones intactas para la recaptura. Solo con el sector en rojo."
+    }
+  ]
+}

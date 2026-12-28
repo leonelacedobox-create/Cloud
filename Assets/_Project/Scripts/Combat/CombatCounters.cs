@@ -101,5 +101,17 @@ namespace Retaguardia.Combat
 
         /// <summary>Hombres caídos por agotamiento (0.0.50).</summary>
         public const string Collapses = "cmb.fatigue.collapses";
+
+        /// <summary>Evacuaciones de sector ordenadas (0.0.54).</summary>
+        public const string EvacuationsOrdered = "cmb.evacuation.ordered";
+
+        /// <summary>Hombres replegados por escalones de evacuación (0.0.54).</summary>
+        public const string EvacuatedMen = "cmb.evacuation.men";
+
+        /// <summary>Kilos sacados de los depósitos de los sectores a Base Central (0.0.54).</summary>
+        public const string EvacuatedKg = "cmb.evacuation.kg";
+
+        /// <summary>Sectores cedidos tras su evacuación total (0.0.54).</summary>
+        public const string SectorsCeded = "cmb.evacuation.ceded";
     }
 }

@@ -172,6 +172,16 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   exige un escalón por clase, el más bajo desde 0 y umbrales estrictamente crecientes de BAJA a MUY
   ALTA (HORDA no tiene umbral: la marca la horda anunciada). `GameCatalog` añade `ThreatBands` y
   `BandOf(ThreatBand)`.
+- Desde 0.0.54 `evacuation.json` (`EvacuationPlanDefinition`, prefijo `evp.`) define los planes de
+  evacuación de un sector: si saca el depósito (`depot`) y a qué ritmo (`liftKgPerHour`), la
+  reserva de munición que deja (`ammoReserve`), qué escuadras repliega (`EvacuationScope`: `None`,
+  `Heavy`, `All`), cada cuántos minutos sale un escalón (`echelonMinutes`), la retaguardia de
+  fusileros (`rearguard`), las bajas por hombre al salir en ROJO (`pressureLoss`, la mitad en ÁMBAR),
+  si cede el sector (`cede`), el estado mínimo (`minStatus`), el material, orden y descripción.
+  `EvacuationValidator` exige que el plan saque algo, ritmo con depósito, reserva por debajo de 1,
+  escalones de al menos 5 minutos con escuadras, retaguardia y cesión solo con toda la guarnición,
+  cesión con el depósito fuera y sin reserva, bajas entre 0 y 1 y un estado mínimo que no sea
+  CAÍDO. `GameCatalog` añade `EvacuationPlans`.
 - Desde 0.0.53 `alerts.json` (`AlertRuleDefinition`, prefijo `alr.`) define las reglas de alerta
   crítica del oficial de guardia: magnitud (`AlertKind`: `Endurance`, `Integrity`, `Threat`,
   `DrySquads`, `ExhaustedSquads`), umbral (nivel del TRC, estado, escalón de amenaza o número de

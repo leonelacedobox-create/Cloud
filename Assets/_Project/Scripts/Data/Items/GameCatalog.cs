@@ -52,7 +52,8 @@ namespace Retaguardia.Data
             DefinitionTable<HoldGradeDefinition> holdGrades = null,
             DefinitionTable<ExploitationDefinition> exploitations = null,
             DefinitionTable<ThreatBandDefinition> threatBands = null,
-            DefinitionTable<AlertRuleDefinition> alertRules = null)
+            DefinitionTable<AlertRuleDefinition> alertRules = null,
+            DefinitionTable<EvacuationPlanDefinition> evacuationPlans = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -97,6 +98,7 @@ namespace Retaguardia.Data
             ThreatBands = threatBands ?? DefinitionTable<ThreatBandDefinition>.Empty("Escalón de amenaza");
             foreach (ThreatBandDefinition band in ThreatBands) _bandByBand[(int)band.Band] = band;
             AlertRules = alertRules ?? DefinitionTable<AlertRuleDefinition>.Empty("Regla de alerta");
+            EvacuationPlans = evacuationPlans ?? DefinitionTable<EvacuationPlanDefinition>.Empty("Plan de evacuación");
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -271,6 +273,9 @@ namespace Retaguardia.Data
 
         /// <summary>Reglas de alerta crítica del oficial de guardia (0.0.53).</summary>
         public DefinitionTable<AlertRuleDefinition> AlertRules { get; }
+
+        /// <summary>Planes de evacuación de los sectores (0.0.54).</summary>
+        public DefinitionTable<EvacuationPlanDefinition> EvacuationPlans { get; }
 
         /// <summary>Definición de un escalón de amenaza (null si el catálogo no la tiene).</summary>
         public ThreatBandDefinition BandOf(ThreatBand band)

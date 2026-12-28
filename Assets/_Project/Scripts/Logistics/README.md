@@ -350,6 +350,12 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   vuelos del puente aéreo no abortados), en unidades del artículo con la hora prevista de llegada y
   el número del convoy o vuelo. Combat los cuenta en el tiempo restante de combate sin referenciar
   Logística.
+- **Evacuación del depósito (0.0.54)**: `ISectorSupply.Evacuate(sector, artículo, cantidad)` retira
+  del depósito del puesto lo que Combate saca a Base Central (`Outpost.EvacuatedUnits`, guardado en
+  `evacuatedUnits`). Mientras `Economy.ISectorEvacuation.IsLiftingDepot` diga que el depósito de un
+  puesto está en evacuación, `RouteOrderSystem` deja sus órdenes permanentes en espera CERRADO con
+  "SECTOR XX EN EVACUACIÓN: EL DEPÓSITO DEL PUESTO SE SACA A BASE CENTRAL", sin contar el plazo de
+  despacho; terminada la saca vuelven a reponer el puesto.
 
 ## Órdenes permanentes de ruta (`Orders/`, 0.0.33)
 - **Autorización** `unl.orders` (ÓRDENES PERMANENTES): centro de rutas y 15 convoyes cumplidos.

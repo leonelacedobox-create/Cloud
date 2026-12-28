@@ -69,6 +69,12 @@ namespace Retaguardia.UI
 
         public Action<StrategicExploitationRow> SetExploitation;
 
+        /// <summary>Ordena la evacuación del sector seleccionado con el plan de la fila (0.0.54).</summary>
+        public Action<EvacuationPlanRow> OrderEvacuation;
+
+        /// <summary>Suspende la evacuación en curso del sector seleccionado.</summary>
+        public Action SuspendEvacuation;
+
         /// <summary>Reabastecimiento urgente del sector de una tarjeta del monitor (0.0.52).</summary>
         public Action<MonitorCard, ResupplyMeans> Resupply;
 
@@ -168,6 +174,7 @@ namespace Retaguardia.UI
         private readonly FatiguePanelView _fatigue;
         private readonly Label _fatigueSummary;
         private readonly StrategicPanelView _strategic;
+        private readonly EvacuationPanelView _evacuation;
         private readonly Label _strategicSummary;
         private readonly VisualElement _trcPanel;
         private readonly Label _tLevel;
@@ -511,6 +518,10 @@ namespace Retaguardia.UI
             _strategic = new StrategicPanelView(_model, hints, _actions);
             right.Add(_strategic.Root);
 
+            // Evacuación del sector (0.0.54).
+            _evacuation = new EvacuationPanelView(_model, hints, _actions);
+            right.Add(_evacuation.Root);
+
             // Recaptura del sector (0.0.47).
             VisualElement rcv;
             _rcvPanel = Ui.Panel("RECAPTURA DEL SECTOR", out rcv, "front__panel", "front__panel--recovery");
@@ -734,6 +745,7 @@ namespace Retaguardia.UI
             _fires.Bind();
             _fatigue.Bind();
             _strategic.Bind();
+            _evacuation.Bind();
             BindRecoveryPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
@@ -956,6 +968,7 @@ namespace Retaguardia.UI
             _fires.Rebuild();
             _fatigue.Rebuild();
             _strategic.Rebuild();
+            _evacuation.Rebuild();
             RecoveryPanel rp = _model.Recovery;
             _rPlanHost.Clear();
             _planButtons.Clear();

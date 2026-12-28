@@ -315,6 +315,23 @@ Reglas:
   sin estado de audio en la partida. `AcknowledgeAlertCommand` (una o todas) detiene elevación y
   repetición y mide la espera. Sin servicios nuevos entre módulos: el oficial de guardia lee los
   estados de Combate que ya existen.
+- Evacuación de sectores (0.0.54): `EvacuationState` (`cmb.evacuation`) guarda las operaciones en
+  curso (plan, minuto de la orden, siguiente escalón, escalones, escuadras, armas pesadas, hombres,
+  bajas al salir, carga del depósito al inicio y sacada, cajas, crédito de transporte, reserva de
+  combate por artículo y fases: depósito fuera, bloqueado por falta de sitio, escuadras fuera,
+  retaguardia fuera, cesión ordenada), las 30 últimas cerradas y los totales. `EvacuationSystem`
+  (Frontline, orden 26, tras la integridad) saca cada minuto el depósito del puesto a Base Central
+  al ritmo del plan (la munición primero, por cajas enteras, respetando la reserva de combate y el
+  sitio de Base Central) y repliega las escuadras por escalones, las armas pesadas primero, con las
+  bajas bajo presión del estado del sector en cada salida; en la evacuación total la retaguardia de
+  fusileros espera a que salga el depósito y, con ella fuera, marca `CedePending` en la integridad,
+  que tumba el sector en el minuto siguiente como cedido: sin repliegue bajo presión ni armas
+  abandonadas y con las posiciones intactas para la recaptura (`PerimeterState.Cede`). Una caída a
+  mitad cierra la operación como interrumpida con lo ya salido. Combate y Logística siguen sin
+  conocerse: la saca pasa por `ISectorSupply.Evacuate`, y `ISectorEvacuation` (Economía) dice a
+  `RouteOrderSystem` qué puestos tienen el depósito en evacuación para dejar sus órdenes
+  permanentes en espera. El oficial de guardia calla el TRC de un sector con el depósito en
+  evacuación y acusa de oficio la alerta de un sector cedido.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -507,6 +524,10 @@ Reglas:
   remisión, estadística de acuses, señal sonora pendiente que se toma una vez, silencio del puesto y
   las órdenes de acuse; `AlertToneSynth` sintetiza los tres tonos en C# puro; `RadioConsoleModel.QuietRoutine`
   atenúa la rutina con una O o Z sin acuse),
+  `EvacuationPanel` (0.0.54, dentro de `PerimeterModel`: estado y riesgo de caída del sector,
+  previsión de cada plan con el depósito, las escuadras y el estado de ahora, lo que exige y por qué
+  no se puede ordenar; con la operación en curso, saca, escalones, siguiente en salir, bajas y
+  SUSPENDER; registro y totales; el monitor marca EVACUANDO o CEDIDO en la tarjeta),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

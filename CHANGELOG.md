@@ -1,5 +1,69 @@
 # Registro de cambios
 
+## 0.0.54: Operación de Evacuación Parcial
+
+- **Planes de evacuación** (`evacuation.json`, tres planes), que se ordenan en un sector en pie desde
+  el panel EVACUACIÓN DEL SECTOR de la pestaña FRENTE:
+
+  | Plan | Desde | Depósito | Guarnición | Sector | Coste |
+  |---|---|---|---|---|---|
+  | REPLIEGUE DEL DEPÓSITO | ÁMBAR | 1,5 T/h, deja el 35 % de la munición | sigue en posición | sigue en manos propias | 60 L de gasóleo |
+  | REPLIEGUE DE ARMAS PESADAS | ÁMBAR | 1,5 T/h, deja el 35 % de la munición | armas pesadas por escalones cada 20 min | sigue con los fusileros | 90 L |
+  | EVACUACIÓN TOTAL | ROJO | 2 T/h, entero | toda, cada 15 min, retaguardia de fusileros al final | se cede | 150 L |
+
+  El validador exige que el plan saque algo, escalones de al menos 5 minutos, retaguardia y cesión
+  solo con toda la guarnición, cesión sin reserva de munición, bajas entre 0 y 1 por hombre y un
+  estado mínimo que no sea CAÍDO.
+- **Orden**: exige el enlace, el estado mínimo del plan, ninguna otra evacuación ni fuerza de
+  recaptura en el sector, algo que evacuar y el combustible en Base Central. Fija la reserva de
+  combate del depósito y, con toda la guarnición en el alcance, disuelve las escuadras que se
+  formaban para el sector y devuelve su material al parque. Parte con la previsión completa.
+- **Saca del depósito**: cada minuto, al ritmo del plan, la munición primero y por cajas enteras, sin
+  pasar de la reserva ni del sitio de Base Central. Lo que no cabe se queda en el puesto y el parte lo
+  dice. Mientras sale, las órdenes permanentes al puesto esperan ("SECTOR ZI EN EVACUACIÓN: EL
+  DEPÓSITO DEL PUESTO SE SACA A BASE CENTRAL") y el oficial de guardia no da alertas de TRC del
+  sector.
+- **Repliegue por escalones**: una escuadra por escalón, cumplido el intervalo: morteros, contracarro,
+  ametralladora pesada, ametralladora y fusileros. La que venía de camino da la vuelta. En ÁMBAR cada
+  hombre que sale corre la mitad de las bajas del plan; en ROJO, todas. Las bajas van a la relación
+  con el lugar REPLIEGUE ESCALONADO.
+- **Cesión**: en la evacuación total la retaguardia cubre la saca del depósito y sale la última. Con
+  ella fuera, el sector cae como CEDIDO:
+  - sin repliegue bajo presión ni armas abandonadas;
+  - posiciones intactas para la recaptura;
+  - parte INMEDIATO "SECTOR CEDIDO TRAS SU EVACUACIÓN";
+  - alerta de sector perdido acusada de oficio por el puesto de mando, sin contar en la estadística
+    de acuses.
+- **Caída a mitad y suspensión**: si el sector cae antes de terminar, la operación queda
+  INTERRUMPIDA y se conserva lo que ya había salido. SUSPENDER detiene escalones y saca (lo que va en
+  marcha llega a Base Central), salvo con la cesión ya ordenada.
+- **Parte de situación**: cláusula "EVACUACIONES EN CURSO: ZI (TOTAL) DEPÓSITO 100 % 2 ESCALONES".
+- **Panel EVACUACIÓN DEL SECTOR**:
+  - Estado e índice del sector con su riesgo de caída.
+  - Cada plan con su previsión, calculada con el depósito, las escuadras y el estado de ahora: carga y
+    tiempo de la saca, escuadras y hombres, bajas por hombre al salir, duración y cesión.
+  - Lo que exige cada plan, por qué no se puede ordenar y ORDENAR; el plan que cede va en rojo.
+  - En curso: barra de la saca, escalones y hombres en marcha, siguiente en salir, bajas y
+    SUSPENDER.
+  - Registro de las 30 últimas evacuaciones y totales.
+  - En el monitor del frente la tarjeta marca EVACUANDO o CEDIDO.
+- **Arquitectura**: Combate y Logística siguen sin referenciarse. La saca pasa por
+  `ISectorSupply.Evacuate` y el nuevo contrato `ISectorEvacuation` (Economía) avisa a las órdenes
+  permanentes.
+
+**Escenario sin cabeza `Evacuation`** (ZI sin munición repuesta, 21/21 conformes):
+
+| Columna | Resultado |
+|---|---|
+| SIN EVACUAR | ZI cae el día 10: 5 escuadras abandonan su material, el depósito se pierde y las 5 posiciones quedan arrasadas. |
+| PARCIAL (en ÁMBAR) | Salen el contracarro y la ametralladora sin bajas y 129 kg del depósito; los fusileros sostienen ZI hasta el día 9. |
+| TOTAL (en ROJO) | Salen las 5 escuadras, la retaguardia la última, con 1 muerto; ZI se cede con las 5 posiciones en pie. |
+
+La gemela, guardada en plena evacuación, es idéntica hasta el final. Coste durante la operación:
+unos 25 µs y 71 B por ciclo.
+
+**Pruebas:** 732/732, de ellas 12 nuevas de evacuación.
+
 ## 0.0.53: Alertas Críticas y Prioridad de Radio
 
 - **OFICIAL DE GUARDIA**: entra en servicio con el enlace del perímetro y vigila cada minuto, en cada

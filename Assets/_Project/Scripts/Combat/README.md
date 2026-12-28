@@ -8,7 +8,8 @@ por sector desde 0.0.48; apoyo de fuegos de las secciones de morteros, presión 
 de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación automática desde 0.0.50;
 bonificaciones estratégicas por sector sostenido, grados, explotación y producción desde 0.0.51;
 contactos por hora previstos y escalón de amenaza de cada sector para el monitor del frente desde 0.0.52;
-alertas críticas del oficial de guardia, acuse de recibo, elevación y repetición desde 0.0.53.
+alertas críticas del oficial de guardia, acuse de recibo, elevación y repetición desde 0.0.53;
+evacuación parcial o total de sectores, saca del depósito, repliegue por escalones y cesión desde 0.0.54.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -394,3 +395,30 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   operador que acusa a los 6 minutos y pulsa los convoyes urgentes ante cada alerta de TRC, acuse
   medio 5,8 min, ninguna elevada ni repetida, 17 convoyes y ZI no pasa de BAJO.
 
+## Evacuación de sectores (0.0.54)
+- `OrderEvacuationCommand(sector, plan)` ordena uno de los planes de `evacuation.json` en un sector
+  en pie: REPLIEGUE DEL DEPÓSITO (desde ÁMBAR), REPLIEGUE DE ARMAS PESADAS (desde ÁMBAR) o
+  EVACUACIÓN TOTAL (desde ROJO). Exige el enlace, el estado mínimo del plan, ninguna otra evacuación
+  ni fuerza de recaptura consolidando el sector, algo que evacuar y el combustible del plan en Base
+  Central. Fija la reserva de combate del depósito (el 35 % de cada munición en los dos primeros
+  planes) y, con toda la guarnición en el alcance, disuelve las escuadras que se formaban para el
+  sector con su material de vuelta al parque. Da el parte con la previsión.
+- `EvacuationSystem` (MANDO DEL PERÍMETRO, Frontline, orden 26) saca el depósito al ritmo del plan
+  (1,5 o 2 T por hora): munición primero, por cajas enteras, sin pasar de la reserva ni del sitio de
+  Base Central. Lo que no cabe se queda y lo dice el parte. Mientras sale, las órdenes permanentes
+  al puesto quedan en espera y el oficial de guardia no da alertas de TRC del sector.
+- Las escuadras salen por escalones cada 15 o 20 minutos, la primera cumplido el intervalo: morteros,
+  contracarro, ametralladora pesada, ametralladora y fusileros, a igualdad por número. Una que venía
+  de camino da la vuelta. En ÁMBAR cada hombre que sale corre la mitad de las bajas del plan; en ROJO,
+  todas (`GarrisonState.Echelon`, lugar REPLIEGUE ESCALONADO en la relación de bajas).
+- En la EVACUACIÓN TOTAL la retaguardia (una escuadra de fusileros) cubre la saca del depósito y sale
+  la última; con ella fuera el sector se cede: "SECTOR CEDIDO TRAS SU EVACUACIÓN", sin repliegue bajo
+  presión ni armas abandonadas, posiciones intactas para la recaptura, parte INMEDIATO y alerta de
+  sector perdido acusada de oficio. Una caída a mitad interrumpe la operación conservando lo ya
+  salido. `SuspendEvacuationCommand` la detiene salvo con la cesión ordenada.
+- El parte de situación lleva "EVACUACIONES EN CURSO: ZI (TOTAL) DEPÓSITO 100 % 2 ESCALONES".
+- En el escenario sin cabeza `Evacuation` (ZI sin munición repuesta): sin evacuar, ZI cae el día 10
+  con 5 escuadras que abandonan su material, el depósito perdido y las 5 posiciones arrasadas; con el
+  repliegue de armas pesadas en ÁMBAR salen el contracarro y la ametralladora y 129 kg del depósito;
+  con la evacuación total en ROJO salen las 5 escuadras (la retaguardia la última) y el sector se cede
+  con las 5 posiciones en pie.

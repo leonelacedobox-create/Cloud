@@ -31,6 +31,7 @@ namespace Retaguardia.Combat.Alerts
         private SectorIntegrityState _integrity;
         private ThreatState _threat;
         private FireSupportState _fires;
+        private Evacuation.EvacuationState _evacuation;
         private readonly StringBuilder _text = new StringBuilder(256);
 
         public override string Id => SystemId;
@@ -51,6 +52,7 @@ namespace Retaguardia.Combat.Alerts
             Context.Services.TryGet(out _integrity);
             Context.Services.TryGet(out _threat);
             Context.Services.TryGet(out _fires);
+            Context.Services.TryGet(out _evacuation);
         }
 
         public override void Tick(in TickContext tick)
@@ -86,7 +88,7 @@ namespace Retaguardia.Combat.Alerts
                 a = _state.Open(s, kind, rule, now);
                 a.Value = value;
                 a.Detail = Detail(s, kind, phase);
-                Call(a, a.Precedence, "ALERTA " + a.Number + " · " + a.Title + ": " + a.Detail + ". ACUSE DE RECIBO REQUERIDO.");
+                Call(a, a.Precedence, "ALERTA " + a.Number + " · " + a.Title + ": " + a.Detail + Ack(a, s, now));
                 return;
             }
 
@@ -102,7 +104,7 @@ namespace Retaguardia.Combat.Alerts
             {
                 _state.Worsen(a, rule, now);
                 a.Detail = Detail(s, kind, phase);
-                Call(a, a.Precedence, "ALERTA " + a.Number + " AGRAVADA · " + a.Title + ": " + a.Detail + ". ACUSE DE RECIBO REQUERIDO.");
+                Call(a, a.Precedence, "ALERTA " + a.Number + " AGRAVADA · " + a.Title + ": " + a.Detail + Ack(a, s, now));
                 return;
             }
 
@@ -161,6 +163,17 @@ namespace Retaguardia.Combat.Alerts
 
         private void Call(FrontAlert a, Precedence p, string message) => Report(LogChannel.Combat, p, message);
 
+        /// <summary>
+        /// Cierre del parte de alta o agravamiento: un sector cedido tras su evacuación (0.0.54) lo cedió el
+        /// propio puesto de mando, que no tiene que acusar su pérdida; cualquier otra alerta exige acuse.
+        /// </summary>
+        private string Ack(FrontAlert a, FrontSector s, long now)
+        {
+            if (a.Kind != AlertKind.Integrity || !s.Fallen || _evacuation == null || !_evacuation.IsCeded(s)) return ". ACUSE DE RECIBO REQUERIDO.";
+            _state.Standing(a, now);
+            return ". ACUSE AUTOMÁTICO: CESIÓN ORDENADA POR EL PUESTO DE MANDO.";
+        }
+
         /// <summary>Valor de la magnitud en el sector (sin texto ni asignaciones).</summary>
         private int Measure(FrontSector s, AlertKind kind, DayPhase phase)
         {
@@ -168,8 +181,10 @@ namespace Retaguardia.Combat.Alerts
             {
                 case AlertKind.Endurance:
                 {
-                    // Durante el asentamiento tras el enlace el nivel aún no es fiable: no da alerta.
+                    // Durante el asentamiento tras el enlace el nivel aún no es fiable: no da alerta. Con el
+                    // depósito en evacuación (0.0.54) el tiempo baja por orden del mando: tampoco.
                     if (s.Fallen || _endurance == null || !_endurance.EnduranceActive) return 0;
+                    if (_evacuation != null && _evacuation.IsLiftingDepot(s.Sector)) return 0;
                     SectorEndurance e = _endurance.Find(s.Sector.Id);
                     return e != null && e.Tracked ? (int)e.Level : 0;
                 }
@@ -245,7 +260,7 @@ namespace Retaguardia.Combat.Alerts
                 {
                     if (s.Fallen)
                     {
-                        _text.Append("GUARNICIÓN PERDIDA · FLANCOS DE LOS VECINOS EXPUESTOS");
+                        _text.Append(_evacuation != null && _evacuation.IsCeded(s) ? "SECTOR CEDIDO TRAS SU EVACUACIÓN" : "GUARNICIÓN PERDIDA").Append(" · FLANCOS DE LOS VECINOS EXPUESTOS");
                         break;
                     }
 

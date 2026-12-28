@@ -40,6 +40,8 @@ namespace Retaguardia.Logistics.Orders
         private OutpostState _outposts;
         private EconomyState _economy;
         private ISectorEndurance _endurance;
+        private ISectorEvacuation _evacuation;
+        private readonly Dictionary<string, string> _evacText = new Dictionary<string, string>(StringComparer.Ordinal);
 
         public override string Id => SystemId;
 
@@ -62,6 +64,7 @@ namespace Retaguardia.Logistics.Orders
             Context.Services.TryGet(out _dock);
             Context.Services.TryGet(out _outposts);
             Context.Services.TryGet(out _endurance);
+            Context.Services.TryGet(out _evacuation);
         }
 
         /// <summary>Motivo de la cisterna parada: el depósito de origen no pasa de la reserva de la orden.</summary>
@@ -104,6 +107,15 @@ namespace Retaguardia.Logistics.Orders
                 o.DueSince = -1;
                 o.Escalated = false;
                 Hold(o, RouteOrderHold.Closed, HoldText(o.Target, true));
+                return;
+            }
+
+            if (_evacuation != null && o.Target.Kind == RouteNodeKind.Outpost && o.Target.Sector != null && _evacuation.IsLiftingDepot(o.Target.Sector))
+            {
+                // Evacuación del sector (0.0.54): su depósito se saca a Base Central; no se repone.
+                o.DueSince = -1;
+                o.Escalated = false;
+                Hold(o, RouteOrderHold.Closed, EvacText(o.Target));
                 return;
             }
 
@@ -358,6 +370,15 @@ namespace Retaguardia.Logistics.Orders
         }
 
         /// <summary>Texto de espera por nudo cerrado o perdido, compuesto una vez (las órdenes se evalúan cada minuto).</summary>
+        private string EvacText(RouteNodeDefinition node)
+        {
+            string text;
+            if (_evacText.TryGetValue(node.Id, out text)) return text;
+            text = "SECTOR " + node.Callsign + " EN EVACUACIÓN: EL DEPÓSITO DEL PUESTO SE SACA A BASE CENTRAL";
+            _evacText[node.Id] = text;
+            return text;
+        }
+
         private string HoldText(RouteNodeDefinition node, bool lost)
         {
             Dictionary<string, string> cache = lost ? _lostText : _closedText;
