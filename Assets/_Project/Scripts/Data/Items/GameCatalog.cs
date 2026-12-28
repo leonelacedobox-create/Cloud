@@ -47,7 +47,8 @@ namespace Retaguardia.Data
             DefinitionTable<SectorStatusDefinition> sectorStatuses = null,
             DefinitionTable<RecoveryPlanDefinition> recoveryPlans = null,
             DefinitionTable<EnduranceLevelDefinition> enduranceLevels = null,
-            DefinitionTable<FireMissionDefinition> fireMissions = null)
+            DefinitionTable<FireMissionDefinition> fireMissions = null,
+            DefinitionTable<FatigueLevelDefinition> fatigueLevels = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -83,6 +84,8 @@ namespace Retaguardia.Data
             foreach (EnduranceLevelDefinition level in EnduranceLevels) _enduranceByLevel[(int)level.Level] = level;
             FireMissions = fireMissions ?? DefinitionTable<FireMissionDefinition>.Empty("Misión de fuego");
             foreach (FireMissionDefinition mission in FireMissions) _missionByKind[(int)mission.Kind] = mission;
+            FatigueLevels = fatigueLevels ?? DefinitionTable<FatigueLevelDefinition>.Empty("Nivel de fatiga");
+            foreach (FatigueLevelDefinition level in FatigueLevels) _fatigueByLevel[(int)level.Level] = level;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -213,6 +216,18 @@ namespace Retaguardia.Data
         public DefinitionTable<FireMissionDefinition> FireMissions { get; }
 
         private readonly FireMissionDefinition[] _missionByKind = new FireMissionDefinition[3];
+
+        /// <summary>Niveles de fatiga de las escuadras, de mejor a peor (fatigue.json, 0.0.50).</summary>
+        public DefinitionTable<FatigueLevelDefinition> FatigueLevels { get; }
+
+        private readonly FatigueLevelDefinition[] _fatigueByLevel = new FatigueLevelDefinition[5];
+
+        /// <summary>Definición de un nivel de fatiga (null si el catálogo no la tiene).</summary>
+        public FatigueLevelDefinition FatigueOf(FatigueLevel level)
+        {
+            int i = (int)level;
+            return i >= 0 && i < _fatigueByLevel.Length ? _fatigueByLevel[i] : null;
+        }
 
         /// <summary>Definición de una clase de misión de fuego (null si el catálogo no la tiene).</summary>
         public FireMissionDefinition MissionOf(FireMissionKind kind)

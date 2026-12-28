@@ -147,8 +147,10 @@ namespace Retaguardia.Headless
                 fp.Average < fa.Average - 0.1 && fp.Overdue > fa.Overdue && wear[plain].DownHours > wear[shop].DownHours && wear[plain].Average < wear[shop].Average);
             report.Check("DESGASTE: el chasis desgastado y fuera de revisión eleva el riesgo de avería del parque (más de 1.2 veces sin taller)",
                 wear[plain].Risk > wear[shop].Risk * 1.2);
-            report.Check("TALLER: el sostenimiento no se resiente por los vehículos en el foso (entregas y demanda desatendida no peores)",
-                kgShop >= kgPlain * 0.97 && sa.Unmet <= sp.Unmet * 1.05 + 1);
+            // Las entregas siguen a la demanda de los puestos, que desde 0.0.50 depende también de la fatiga de cada
+            // guarnición: el sostenimiento se mide por la demanda desatendida y las entregas solo como margen.
+            report.Check("TALLER: el sostenimiento no se resiente por los vehículos en el foso (demanda desatendida no peor; entregas al menos el 95 %)",
+                kgShop >= kgPlain * 0.95 && sa.Unmet <= sp.Unmet * 1.05 + 1);
             report.Check("TALLER: panel con política, fosos, trabajos y unidades; tablero con el chasis medio y la marca de automático",
                 model.Visible && model.Policy == RepairPolicy.Below60 && model.Services && model.Units.Count + model.Jobs.Count == shop.Context.Services.Get<FleetState>().Units.Count
                 && RepairModel.DashboardText(shop).EndsWith(" · AUTOMÁTICO", StringComparison.Ordinal) && RepairModel.DashboardText(plain).Contains("CHASIS MEDIO"));

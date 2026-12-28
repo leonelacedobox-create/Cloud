@@ -299,7 +299,7 @@ namespace Retaguardia.Combat.Ammunition
             SquadDefinition def = q.Definition;
             AmmoStatus ammo = q.Ammo;
             if (def.WatchRounds <= 0 || ammo == AmmoStatus.Dry || q.Manning <= 0) return;
-            double rate = def.WatchRounds / 60.0 * (night ? NightWatch : 1) * PerimeterState.UpkeepFactor(q.Sector.Posture) * q.Manning;
+            double rate = def.WatchRounds / 60.0 * (night ? NightWatch : 1) * PerimeterState.UpkeepFactor(q.Sector.Posture) * q.Manning * q.FatigueAmmo;
             rate *= WatchShare(ammo);
             double debt = q.WatchDebt + rate;
             int whole = (int)Math.Floor(debt + 1e-9);
@@ -331,12 +331,13 @@ namespace Retaguardia.Combat.Ammunition
                 SquadDefinition def = q.Definition;
                 if (def.HeavyOnly)
                 {
-                    if (armored || mass) Shoot(q, Math.Max(1, armored ? size : (size + PerimeterSystem.MassSize - 1) / PerimeterSystem.MassSize));
-                    else Shoot(q, 0, Math.Max(1, (int)Math.Ceiling(size * 0.5 * q.Manning)));
+                    if (armored || mass) Shoot(q, Math.Max(1, (int)Math.Ceiling((armored ? size : (size + PerimeterSystem.MassSize - 1) / PerimeterSystem.MassSize) * q.FatigueAmmo - 1e-9)));
+                    else Shoot(q, 0, Math.Max(1, (int)Math.Ceiling(size * 0.5 * q.Manning * q.FatigueAmmo)));
                 }
                 else
                 {
-                    Shoot(q, Math.Max(1, (int)Math.Ceiling(size * (close ? CloseBursts : 1) * (1 + ArmorBursts * armor) * q.Manning - 1e-9)));
+                    // La fatiga (0.0.50) hace gastar más ráfagas por el mismo efecto.
+                    Shoot(q, Math.Max(1, (int)Math.Ceiling(size * (close ? CloseBursts : 1) * (1 + ArmorBursts * armor) * q.Manning * q.FatigueAmmo - 1e-9)));
                 }
 
                 changed |= Settle(q, alerts);
@@ -348,7 +349,7 @@ namespace Retaguardia.Combat.Ammunition
             {
                 Squad q = s.SquadList[i];
                 if (!q.Definition.Indirect || q.Status != SquadStatus.Posted || q.Manning <= 0) continue;
-                Shoot(q, Math.Max(1, (size + MortarGroup - 1) / MortarGroup));
+                Shoot(q, Math.Max(1, (int)Math.Ceiling((size + MortarGroup - 1) / MortarGroup * q.FatigueAmmo - 1e-9)));
                 changed |= Settle(q, alerts);
                 changed |= q.AmmoStale;
             }

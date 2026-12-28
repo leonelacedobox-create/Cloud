@@ -149,6 +149,15 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   `EnduranceValidator` exige los cinco niveles sin repetir, el peor desde 0 h, suelos que bajen de
   nivel a nivel, márgenes en los niveles mejores que no lleven la vuelta por encima del suelo del
   nivel superior y precedencias que no bajen al empeorar. `GameCatalog` añade `EnduranceLevels`.
+- Desde 0.0.50 `fatigue.json` (`FatigueLevelDefinition`, prefijo `fat.`) define los cinco niveles
+  de fatiga de las escuadras (`FatigueLevel`: `Rested`, `Fit`, `Tired`, `Exhausted`, `Spent`):
+  nombre, suelo en puntos, margen de vuelta al mejorar, factor de fuego, de consumo de munición y
+  de riesgo de bajas en contacto, probabilidad por hora de caída por agotamiento (`collapse`),
+  precedencia del parte al empeorar, orden y descripción. `FatigueValidator` exige los cinco niveles
+  sin repetir, el mejor desde 0 y sin efectos, suelos crecientes con el peor por debajo de 100,
+  margen positivo en los niveles peores que no lleve la vuelta por debajo del suelo del nivel
+  anterior, efectos y caídas que no mejoren al empeorar y precedencias que no bajen.
+  `GameCatalog` añade `FatigueLevels` y `FatigueOf(FatigueLevel)`.
 - Desde 0.0.49 `firesupport.json` (`FireMissionDefinition`, prefijo `fms.`) define las misiones de
   fuego de los morteros de sector: clase (`Harass`, `Barrage`, `FinalProtective`), nombre y forma
   corta, duración en minutos, granadas por pieza y hora (hostigamiento), salva por pieza y grupo

@@ -5,7 +5,7 @@ filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleada
 munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46;
 ocupación del sector caído y operaciones de recaptura desde 0.0.47; tiempo restante de combate
 por sector desde 0.0.48; apoyo de fuegos de las secciones de morteros, presión por sector y plan
-de fuegos desde 0.0.49.
+de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación automática desde 0.0.50.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -47,6 +47,9 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `FireSupport/FireSupportState` | Apoyo de fuegos (0.0.49, servicio, guardado `cmb.fires`): por sector un `SectorFires` con su sección de morteros (`FireUnit`: piezas de 81 mm en posición, dotación, veteranía, granadas y dotación de carga, misión), la presión (probabilidad de contacto × 60 × grupo medio de la fase + horda anunciada entre 3 h), la presión con el fuego en curso, el nivel `PressureLevel` con su motivo, la supresión y la atrición del hostigamiento y lo batido; las misiones en curso (`FireMission`: número, definición, objetivo, sección, horas, plan o mando, granadas, batidos, grupos, contactos evitados, cobertura, fuego interrumpido) y el historial (`FireMissionRecord`, 12 últimas). Alcance (su sector y los vecinos, ninguno caído), eficacia (70 % sobre el vecino), rendimiento por clase de infectado, tiro por salvas con `AmmunitionState.Shoot` sin bajar de la reserva si la misión es del plan, `ContactFactor`, `Attrit` y `FinalFire` (ganchos del mando del perímetro), la cláusula del parte. |
 | `FireSupport/FireSupportSystem` | CENTRAL DE FUEGOS (Frontline, orden 8, tras la amenaza y antes del mando del perímetro), cada minuto con la munición y el perímetro en servicio: parte de servicio al enlazar, recompone las secciones, mide la presión, cierra las misiones (sector caído, sección perdida o sin piezas, horda rechazada, fin del pico para el hostigamiento del plan, cumplida), abre las del plan automático, tira el hostigamiento a su ritmo, reparte su efecto, bate con la barrera cada grupo de la oleada pendiente antes de que llegue (parte por sector y oleada), avisa del fuego interrumpido y de su reanudación, anota los contactos evitados y los contadores `cmb.fires.*`. |
 | `FireSupport/FireSupportCommands` | `OrderFireMissionCommand` (misión, sector objetivo y sector de la sección: alcance, piezas, granadas, sección libre, horda anunciada para la barrera, 12 misiones como máximo), `CancelFireMissionCommand` y `SetFirePlanCommand`. `FireResult` con sus etiquetas, `Check` y el texto de la orden. |
+| `Fatigue/FatigueState` | Fatiga y rotación (0.0.50, servicio, guardado `cmb.fatigue`; la fatiga de cada escuadra se guarda con la guarnición): equilibrio por postura y noche, ritmo de cada escuadra (sube o baja hacia el equilibrio en su puesto, recupera en descanso, más lento con contacto reciente), carga de los contactos (`ContactLoad`, `SupportLoadFor`), nivel con histéresis (`LevelFor`), relevos en curso (`ReliefOperation`), rotación automática por sector (`SectorRotation`), historial, minutos-escuadra cansadas y agotadas, totales y cláusula del parte de situación. |
+| `Fatigue/FatigueSystem` | ROTACIÓN Y FATIGA DE LA GUARNICIÓN (Frontline, orden 22, tras la guarnición y antes del mando del perímetro), cada minuto con el perímetro en servicio: parte de servicio al enlazar (escuadras al equilibrio de su postura), avanza la fatiga, cambia el nivel con parte (la precedencia la da el nivel; AGOTADA o peor solicita relevo con la escuadra disponible o sin ella), caídas por agotamiento de EXTENUADA (azar `cmb.fatigue`), termina los relevos y cada 10 min aplica la rotación automática de los sectores que la tienen. `IRestoreFinalizer`: tras cargar reaplica los efectos y recompone el fuego. |
+| `Fatigue/FatigueCommands` | `RestSquadCommand`, `ReturnSquadCommand`, `RelieveSquadCommand` (relevo con la escuadra indicada o con la mejor en descanso del sector) y `SetRotationCommand` (un sector o todos). `RotationResult` con sus etiquetas. |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -184,6 +187,33 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   calibre que limita.
 - Las órdenes permanentes de palés a un puesto pueden disparar por tiempo restante de combate del
   sector bajo un mínimo de horas (6–72, 24 por defecto); sin seguimiento disparan por existencias.
+
+## Reglas de fatiga y rotación (0.0.50)
+- Fatiga de 0 a 100 por escuadra. En su puesto tiende al equilibrio de la postura del sector: 30 en
+  VIGILANCIA NORMAL, 48 en ALERTA REFORZADA y 66 en MÁXIMA ALERTA, +8 de noche; sube 2.5 por hora y
+  baja 1.2 por hora hacia él. En marcha +2 por hora; en asalto +8 por hora. En descanso en la
+  retaguardia del sector baja 9 por hora (7 de noche), a la mitad con un contacto en el sector en
+  los últimos 30 min.
+- Contactos: cada escuadra de tiro directo en posición en el acceso que recibe el contacto suma
+  0.8 + 0.06 por infectado a distancia, 2.5 + 0.22 a corta distancia y 4 + 0.3 en una infiltración
+  (a todo el sector), ×1.25 de noche y como mucho 14. Los morteros del sector suman 0.4 + 0.03 por
+  infectado en los contactos a distancia y contra masas.
+- Niveles (`fatigue.json`): DESCANSADA, OPERATIVA desde 25, CANSADA desde 50 (fuego −10 %, munición
+  +12 %, bajas en contacto +10 %), AGOTADA desde 70 (−22 %, +30 %, +25 %) y EXTENUADA desde 85 (−38 %,
+  +55 %, +50 % y 3 % por hora de que un hombre caiga por agotamiento: al puesto de socorro, alta en 8 h).
+  Al mejorar, cada nivel se deja 5 puntos por debajo de su suelo. El fuego de la escuadra, el de su
+  sección de morteros, su consumo de munición y su riesgo de bajas aplican el efecto del nivel.
+- Órdenes: DESCANSO (la escuadra sale de su puesto; avisa si el acceso queda sin guarnecer o el
+  sector sin mortero), VUELTA AL PUESTO (10 min) y RELEVO (15 min; la de relevo, en descanso, del
+  mismo sector y de la misma clase de fuego, toma el puesto y la relevada pasa a descanso). Ante un
+  contacto, una escuadra en descanso vuelve a su puesto vacío.
+- Rotación automática por sector (apagada por defecto), cada 10 min: releva la CANSADA o peor con
+  una escuadra en descanso OPERATIVA o mejor y al menos 25 puntos más fresca; sin contacto en 30 min
+  da descanso a la CANSADA si su puesto queda guarnecido por otra escuadra, y a la AGOTADA o peor
+  aunque no lo quede si el sector lleva 60 min tranquilo; devuelve las descansadas al quedar
+  DESCANSADAS, o antes con el puesto vacío, y todas las que no estén AGOTADAS ante una alarma.
+- El parte de situación lleva la fatiga de la guarnición por niveles, las escuadras en descanso,
+  los relevos y descansos desde el enlace, las bajas por agotamiento y los sectores con rotación.
 
 ## Reglas del apoyo de fuegos (0.0.49)
 - Secciones: las piezas de mortero de 81 mm en posición de cada sector (dotación > 0, fuera de una

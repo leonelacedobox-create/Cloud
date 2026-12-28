@@ -6019,3 +6019,39 @@
 .front__sts--fire {
     margin-left: 4px;
 }
+
+/* Fatiga y rotación (0.0.50) */
+.front__panel--fatigue.front__panel--alert {
+    border-color: var(--c-red);
+}
+
+.front__fill--fatigue {
+    background-color: var(--c-green);
+}
+
+.front__fatigue-squad {
+    margin: 2px 0;
+    padding: 2px 4px;
+    border-left-width: 2px;
+    border-left-color: var(--c-panel-2);
+}
+
+.front__fatigue-squad--alert {
+    border-left-color: var(--c-red);
+}
+
+.front__fatigue-squad--resting {
+    border-left-color: #5E7A63;
+}
+
+.front__fatigue-squad--resting .front__line {
+    color: var(--c-dim);
+}
+
+.front__fatigue-squad--relief {
+    border-left-color: var(--c-line-bright);
+}
+
+.front__sts--fatigue {
+    margin-left: 4px;
+}

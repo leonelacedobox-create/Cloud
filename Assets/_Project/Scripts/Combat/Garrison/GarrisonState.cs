@@ -171,6 +171,9 @@ namespace Retaguardia.Combat.Garrison
         /// <summary>Veces que un hombre asumió el mando de su escuadra al caer su jefe.</summary>
         public int TotalSuccessions { get; internal set; }
 
+        /// <summary>Hombres caídos por agotamiento al puesto de socorro desde el enlace (0.0.50).</summary>
+        public int TotalCollapsed { get; internal set; }
+
         /// <summary>Relación de bajas, de la más antigua a la más reciente.</summary>
         public IReadOnlyList<CasualtyRecord> Register => _register;
 
@@ -676,7 +679,7 @@ namespace Retaguardia.Combat.Garrison
             killed = 0;
             Engage(s, a, close, breach);
             double exposure = breach ? BreachExposure : close ? 1 : DistantExposure;
-            double expected = size * CasualtyRate * exposure * (1 - a.Defense * 0.6) * (1 - fire * 0.5) * CasualtyFactor * lethality;
+            double expected = size * CasualtyRate * exposure * (1 - a.Defense * 0.6) * (1 - fire * 0.5) * CasualtyFactor * lethality * FatigueRisk(s, a, breach);
             if (expected <= 0 || Targets(s, a, breach) == 0) return 0;
             int n = (int)expected;
             if (rng.NextDouble() < expected - n) n++;
@@ -715,6 +718,53 @@ namespace Retaguardia.Combat.Garrison
 
             if (done > 0) Touch();
             return done;
+        }
+
+        /// <summary>Riesgo de bajas por la fatiga (0.0.50): media de las escuadras en posición expuestas, por sus hombres presentes.</summary>
+        public static double FatigueRisk(FrontSector s, FrontApproach a, bool breach)
+        {
+            IReadOnlyList<Squad> pool = breach || a == null ? (IReadOnlyList<Squad>)s.SquadList : a.SquadList;
+            double men = 0, risk = 0;
+            for (int i = 0; i < pool.Count; i++)
+            {
+                Squad q = pool[i];
+                if (q.Status != SquadStatus.Posted || q.Present == 0) continue;
+                men += q.Present;
+                risk += q.Present * q.FatigueRisk;
+            }
+
+            return men > 0 ? risk / men : 1;
+        }
+
+        /// <summary>Fatiga máxima de una escuadra (0.0.50).</summary>
+        public const double MaxFatigue = 100;
+
+        /// <summary>Aplica a la escuadra los efectos de su nivel de fatiga según el catálogo (sin recalcular su fuego).</summary>
+        internal void ApplyFatigue(Squad q)
+        {
+            FatigueLevelDefinition def = Catalog.FatigueOf(q.FatigueLevel);
+            q.FatigueFire = def != null ? def.Fire : 1;
+            q.FatigueAmmo = def != null ? def.Ammo : 1;
+            q.FatigueRisk = def != null ? def.Risk : 1;
+        }
+
+        /// <summary>
+        /// Un hombre cae por agotamiento (0.0.50): pasa al puesto de socorro como herido leve sin asiento
+        /// en la relación de bajas y vuelve a su escuadra con el alta, a las <paramref name="minutes"/>.
+        /// </summary>
+        internal void Collapse(Soldier m, long minute, double minutes)
+        {
+            Squad q = m.Squad;
+            m.Status = SoldierStatus.Wounded;
+            m.Due = minute + (long)Math.Ceiling(minutes);
+            if (q != null)
+            {
+                q.Collapsed++;
+                q.Evaluate();
+            }
+
+            TotalCollapsed++;
+            Touch();
         }
 
         internal void Casualty(Soldier victim, CasualtyKind kind, long minute, StringBuilder alerts = null)
@@ -1132,6 +1182,7 @@ namespace Retaguardia.Combat.Garrison
             root.Set("withdrawn", TotalWithdrawn);
             root.Set("promoted", TotalPromoted);
             root.Set("successions", TotalSuccessions);
+            if (TotalCollapsed != 0) root.Set("collapsed", TotalCollapsed);
             var squads = new JsonArray();
             foreach (Squad q in _squads)
             {
@@ -1147,6 +1198,14 @@ namespace Retaguardia.Combat.Garrison
                 if (q.SideOwed != 0) so.Set("sideOwed", q.SideOwed);
                 if (q.Abandoned) so.Set("abandoned", true);
                 if (q.Operation != 0) so.Set("op", q.Operation);
+                // Fatiga (0.0.50).
+                if (q.Fatigue != 0) so.Set("fat", q.Fatigue);
+                if (q.FatigueLevel != FatigueLevel.Rested) so.Set("fl", (int)q.FatigueLevel);
+                if (q.LineSince != -1) so.Set("ls", q.LineSince);
+                if (q.LineContacts != 0) so.Set("lc", q.LineContacts);
+                if (q.RestSince != -1) so.Set("rs", q.RestSince);
+                if (q.Relieving != 0) so.Set("rl", q.Relieving);
+                if (q.Collapsed != 0) so.Set("cl", q.Collapsed);
                 squads.Add(so);
             }
 
@@ -1193,6 +1252,7 @@ namespace Retaguardia.Combat.Garrison
             TotalWithdrawn = Math.Max(0, state.GetInt("withdrawn", 0));
             TotalPromoted = Math.Max(0, state.GetInt("promoted", 0));
             TotalSuccessions = Math.Max(0, state.GetInt("successions", 0));
+            TotalCollapsed = Math.Max(0, state.GetInt("collapsed", 0));
             JsonArray squads = state.GetArray("squads", true);
             for (int i = 0; i < squads.Count; i++)
             {
@@ -1208,7 +1268,7 @@ namespace Retaguardia.Combat.Garrison
 
                 SquadDefinition def = Catalog.Squads.Require(defId);
                 int status = o.GetInt("status", (int)SquadStatus.Posted);
-                if (status < 0 || status > (int)SquadStatus.Assaulting) status = (int)SquadStatus.Posted;
+                if (status < 0 || status > (int)SquadStatus.Resting) status = (int)SquadStatus.Posted;
                 var q = new Squad(id, def, sector, Math.Max(1, o.GetInt("number", 1)))
                 {
                     Status = (SquadStatus)status,
@@ -1225,7 +1285,15 @@ namespace Retaguardia.Combat.Garrison
                     SideOwed = Math.Max(0, o.GetInt("sideOwed", 0)),
                     Abandoned = o.GetBool("abandoned", false),
                     Operation = Math.Max(0, o.GetInt("op", 0)),
+                    Fatigue = Math.Max(0, Math.Min(MaxFatigue, o.GetDouble("fat", 0))),
+                    FatigueLevel = (FatigueLevel)Math.Max(0, Math.Min((int)FatigueLevel.Spent, o.GetInt("fl", 0))),
+                    LineSince = Math.Max(-1, o.GetLong("ls", -1)),
+                    LineContacts = Math.Max(0, o.GetInt("lc", 0)),
+                    RestSince = Math.Max(-1, o.GetLong("rs", -1)),
+                    Relieving = Math.Max(0, o.GetInt("rl", 0)),
+                    Collapsed = Math.Max(0, o.GetInt("cl", 0)),
                 };
+                ApplyFatigue(q);
                 NextSquadId = Math.Max(NextSquadId, id + 1);
                 _squads.Add(q);
                 if (q.Status == SquadStatus.Withdrawing)
@@ -1314,13 +1382,14 @@ namespace Retaguardia.Combat.Garrison
         {
             hasher.Add(AutoReplace).Add(Priority != null ? Priority.Sector.Id : string.Empty).Add(NextSerial).Add(NextSquadId).Add(TotalKilled).Add(TotalWounded)
                 .Add(TotalEvacuated).Add(TotalRecovered).Add(TotalReceived).Add(TotalTurnedAway).Add(TotalDispatched).Add(TotalFormed).Add(TotalWithdrawn)
-                .Add(TotalPromoted).Add(TotalSuccessions);
+                .Add(TotalPromoted).Add(TotalSuccessions).Add(TotalCollapsed);
             hasher.Add(_squads.Count);
             for (int i = 0; i < _squads.Count; i++)
             {
                 Squad q = _squads[i];
                 hasher.Add(q.Id).Add(q.Definition.Id).Add(q.Sector.Sector.Id).Add(q.Number).Add(q.Post != null ? q.Post.Definition.Id : string.Empty).Add((int)q.Status)
-                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed).Add(q.Abandoned).Add(q.Operation);
+                    .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed).Add(q.Abandoned).Add(q.Operation)
+                    .Add(q.Fatigue).Add((int)q.FatigueLevel).Add(q.LineSince).Add(q.LineContacts).Add(q.RestSince).Add(q.Relieving).Add(q.Collapsed);
             }
 
             hasher.Add(_soldiers.Count);

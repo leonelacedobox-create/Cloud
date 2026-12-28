@@ -71,6 +71,7 @@ namespace Retaguardia.Headless
                 (nameof(Recovery), Recovery),
                 (nameof(Endurance), Endurance),
                 (nameof(FireSupport), FireSupport),
+                (nameof(Fatigue), Fatigue),
             };
             foreach (var s in scenarios)
             {

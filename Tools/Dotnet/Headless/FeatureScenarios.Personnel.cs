@@ -246,7 +246,7 @@ namespace Retaguardia.Headless
                         if (m != null && m.Experience + 1e-9 < m.Rank.Experience) return false;
                     }
 
-                    if (Math.Abs(q.Effective - q.Definition.Firepower * q.Manning * q.VeteranFactor) > 1e-12) return false;
+                    if (Math.Abs(q.Effective - q.Definition.Firepower * q.Manning * q.VeteranFactor * q.FatigueFire) > 1e-12) return false;
                     if (q.Status == SquadStatus.Posted && q.Present > 0 && (q.VeteranFactor < Soldier.Factor(Veterancy.Novice) - 1e-12 || q.VeteranFactor > Soldier.Factor(Veterancy.Veteran) + 1e-12)) return false;
                 }
 

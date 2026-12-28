@@ -1,5 +1,70 @@
 # Registro de cambios
 
+## 0.0.50: Rotación y Fatiga
+
+- **Fatiga por escuadra** (0 a 100), medida cada minuto:
+  - En su puesto tiende al equilibrio de la postura del sector: 30 en VIGILANCIA NORMAL, 48 en ALERTA
+    REFORZADA y 66 en MÁXIMA ALERTA, +8 de noche. Sube 2.5 por hora y baja 1.2 por hora hacia él.
+  - Cada contacto carga a las escuadras del acceso que lo recibe: más a corta distancia que a
+    distancia, a todo el sector en una infiltración y ×1.25 de noche. Los morteros cargan con los
+    contactos a distancia y contra masas que apoyan.
+  - En descanso en la retaguardia del sector baja 9 por hora (7 de noche), a la mitad con contacto
+    reciente.
+- **Niveles** (`fatigue.json`, validado), con histéresis de 5 puntos al mejorar:
+  - DESCANSADA y OPERATIVA (desde 25): sin efecto.
+  - CANSADA (desde 50): fuego −10 %, consumo de munición +12 %, bajas en contacto +10 %.
+  - AGOTADA (desde 70): fuego −22 %, munición +30 %, bajas +25 %. El parte solicita relevo con la
+    escuadra disponible en el sector, o avisa de que no la hay.
+  - EXTENUADA (desde 85): fuego −38 %, munición +55 %, bajas +50 % y riesgo de que un hombre caiga
+    por agotamiento (al puesto de socorro, alta en 8 h), con parte prioritario de relevo urgente.
+  - El efecto alcanza al fuego de la escuadra y al de su sección de morteros, a su consumo de munición
+    y a su riesgo de bajas.
+- **Órdenes**:
+  - DESCANSO: la escuadra sale de su puesto, con aviso si el acceso queda sin guarnecer o el sector
+    sin mortero.
+  - VUELTA AL PUESTO (10 min).
+  - RELEVO (15 min): una escuadra en descanso del mismo sector y la misma clase de fuego toma el
+    puesto, y la relevada pasa a descanso.
+  - Ante un contacto, una escuadra en descanso vuelve a su puesto si está vacío.
+- **Rotación automática** por sector (apagada por defecto), cada 10 min:
+  - Releva a la CANSADA o peor con una escuadra en descanso al menos 25 puntos más fresca.
+  - Sin contacto en 30 min, da descanso a la CANSADA si su puesto queda guarnecido. A la AGOTADA se lo
+    da aunque no lo quede, si el sector lleva una hora tranquilo.
+  - Devuelve las escuadras al puesto al quedar DESCANSADAS, antes si su puesto está vacío, y todas
+    ante una alarma.
+- **Pestaña FRENTE**:
+  - Resumen FATIGA en la cabecera, marca de la peor fatiga en cada tarjeta y línea de fatiga en cada
+    ficha de escuadra.
+  - Panel FATIGA Y ROTACIÓN:
+    - Peor escuadra y media del sector, equilibrio de la postura y reserva de rotación.
+    - Ficha por escuadra con barra y marcas de 50, 70 y 85, situación, ritmo, efectos y botones
+      DESCANSO, VOLVER AL PUESTO y RELEVAR.
+    - ROTACIÓN AUTOMÁTICA, relevos en curso, frente, historial y totales.
+- **Partes**: servicio, cambios de nivel, solicitud de relevo, descansos, relevos, vueltas y caídas
+  por agotamiento. El parte de situación lleva la fatiga de la guarnición y la rotación.
+- **Guardado**: fatiga, nivel y tiempo en posición de cada escuadra; relevos en curso, rotación,
+  historial y totales.
+- **Verificado en flujo real** (tres campañas de 8 días con amenaza natural y la misma semilla; el
+  mando forma una ametralladora media más en HC y otra en ZI):
+  - SIN ROTACIÓN: 483 h-escuadra CANSADAS o peor y 90 AGOTADAS o peor. AMT-2/HC llega a AGOTADA el
+    D+4 tras 119 h en posición y 22 contactos, y termina en 100. Hay 3 caídas por agotamiento.
+  - ROTACIÓN AUTOMÁTICA: 370 h-escuadra CANSADAS o peor y solo 6 AGOTADAS, con pico de 85. Hace 5
+    relevos, 10 descansos y 9 vueltas, sin ninguna caída por agotamiento.
+  - A ORDEN DEL MANDO, desde el panel cada 30 min: 24 órdenes, todas cursadas; 33 h-escuadra
+    AGOTADAS y ninguna caída.
+  - Gemela de la rotación guardada con una escuadra en descanso, idéntica hasta el final.
+  - Coste: 21.5 µs y 13 B por ciclo; refresco de la pestaña en 0.44 ms.
+- **Escenarios anteriores ajustados a la fatiga**:
+  - La eficacia esperada de cada escuadra incluye el factor de fatiga (guarnición y filiación).
+  - Munición: el parte del depósito vacío se anota al darse, porque en campaña larga el registro
+    rota. El crédito de la asignación tiene en cuenta lo retirado a cuenta el día anterior. La
+    comprobación de peticiones desatendidas con convoyes se ciñe a ZI, que es el sector que mide.
+  - Taller: el sostenimiento se mide por la demanda desatendida; las entregas, solo como margen del
+    95 %.
+  - Obras: presupuesto de asignaciones de 128 B por ciclo, el mismo de los escenarios con el frente
+    enlazado, por el mayor tráfico de órdenes y convoyes.
+- **Pruebas**: 683 en verde (12 nuevas de fatiga y rotación).
+
 ## 0.0.49: Apoyo de Fuegos
 
 - **Central de fuegos y secciones de morteros**:

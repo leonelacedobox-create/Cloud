@@ -65,7 +65,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Misiones de fuego de las secciones de morteros (0.0.49).</summary>
         public const string FireSupport = "firesupport";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport };
+        /// <summary>Niveles de fatiga de las escuadras del frente (0.0.50).</summary>
+        public const string Fatigue = "fatigue";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue };
     }
 
     /// <summary>
@@ -142,6 +145,9 @@ namespace Retaguardia.Data.Catalog
             var missions = reader.ParseAll(CatalogDocuments.FireSupport, true, ParseFireMission);
             missions.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < missions.Count; i++) missions[i].Index = i;
+            var fatigue = reader.ParseAll(CatalogDocuments.Fatigue, true, ParseFatigueLevel);
+            fatigue.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < fatigue.Count; i++) fatigue[i].Index = i;
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -166,6 +172,7 @@ namespace Retaguardia.Data.Catalog
             RecoveryValidator.Validate(reader, unlocks, statuses, plans);
             EnduranceValidator.Validate(reader, endurance);
             FireSupportValidator.Validate(reader, missions);
+            FatigueValidator.Validate(reader, fatigue);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -228,7 +235,27 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<SectorStatusDefinition>(statuses, "Estado de sector"),
                 new DefinitionTable<RecoveryPlanDefinition>(plans, "Plan de recaptura"),
                 new DefinitionTable<EnduranceLevelDefinition>(endurance, "Nivel de tiempo restante de combate"),
-                new DefinitionTable<FireMissionDefinition>(missions, "Misión de fuego"));
+                new DefinitionTable<FireMissionDefinition>(missions, "Misión de fuego"),
+                new DefinitionTable<FatigueLevelDefinition>(fatigue, "Nivel de fatiga"));
+        }
+
+        private static FatigueLevelDefinition ParseFatigueLevel(JsonObject o)
+        {
+            return new FatigueLevelDefinition
+            {
+                Id = CatalogReader.Id(o, "fat."),
+                Name = CatalogReader.Label(o, "name"),
+                Level = o.GetEnum<FatigueLevel>("level"),
+                Floor = CatalogReader.Number(o, "floor", 0, 100),
+                Margin = CatalogReader.Number(o, "margin", 0, 50, 0),
+                Fire = CatalogReader.Number(o, "fire", 0.05, 1, 1),
+                Ammo = CatalogReader.Number(o, "ammo", 1, 5, 1),
+                Risk = CatalogReader.Number(o, "risk", 1, 5, 1),
+                Collapse = CatalogReader.Number(o, "collapse", 0, 0.5, 0),
+                Precedence = CatalogReader.Integer(o, "precedence", 0, 3, 0),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static FireMissionDefinition ParseFireMission(JsonObject o)

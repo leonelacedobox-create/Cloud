@@ -267,6 +267,15 @@ Reglas:
   contacto (supresión del hostigamiento), la atrición de cada grupo corriente y el fuego de
   protección final en el contacto a corta distancia, que devuelve el factor de desgaste. La horda
   acredita lo batido (`ThreatState.Shelled`) y su parte de cierre lo cita.
+- Fatiga y rotación (0.0.50): la fatiga vive en cada `Squad` (guardada con la guarnición) y sus
+  efectos se aplican en `GarrisonState.ApplyFatigue`: el fuego efectivo de la escuadra (y el de
+  la sección de morteros en `FireSupportState`), el consumo de munición en `AmmunitionState` y el
+  riesgo de bajas en contacto. `FatigueState` (servicio, guardado `cmb.fatigue`) lleva relevos,
+  rotación por sector, historial y totales. `FatigueSystem` (Frontline, orden 22: tras la
+  guarnición y antes del mando de integridad) avanza la fatiga, da los partes de nivel, las caídas
+  por agotamiento y la rotación automática; `PerimeterSystem` le pasa cada contacto resuelto
+  (`FatigueState.Contact`) y su parte de situación añade la cláusula de fatiga. Una escuadra en
+  descanso (`SquadStatus.Resting`) sigue en el sector pero no da fuego en su puesto.
 - Estado de sector (0.0.46): `SectorIntegrityState` (servicio, guardado `cmb.integrity`) lleva por
   sector el índice de integridad, el estado con histéresis, el control del interior y el anillo de
   24 h; `SectorIntegritySystem` (Frontline, orden 25, tras munición y guarnición) mide los cinco
@@ -436,7 +445,10 @@ Reglas:
   tarjeta; desde 0.0.49 con `FireSupportPanel`: presión del sector con su motivo y la mitigada por
   el fuego, secciones en alcance con la sugerida, elección de misión y sección con la previsión y el
   bloqueo de la orden, misiones en curso, plan automático, frente e historial; la orden sale del
-  modelo, y la marca de fuego de cada tarjeta),
+  modelo, y la marca de fuego de cada tarjeta; desde 0.0.50 con `FatiguePanel`: peor escuadra,
+  equilibrio de la postura, reserva de rotación, ficha por escuadra con nivel, ritmo, efectos y
+  las órdenes de descanso, vuelta y relevo con su aviso, rotación automática, relevos en curso,
+  frente, historial y totales, y la marca de fatiga de cada tarjeta),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

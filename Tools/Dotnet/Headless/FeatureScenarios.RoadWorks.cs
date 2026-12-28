@@ -196,7 +196,9 @@ namespace Retaguardia.Headless
             Line("COSTE CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES: " + usPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " µS/CICLO · "
                 + bytesPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " B/CICLO · REFRESCO COMPLETO DEL PANEL (IMPACTOS RECALCULADOS) "
                 + msRefresh.ToString("0.00", CultureInfo.InvariantCulture) + " MS");
-            report.Check("OBRAS: coste estable (< 60 µs y < 96 B por ciclo; refresco completo del panel < 25 ms)", usPerTick < 60 && bytesPerTick < 96 && msRefresh < 25);
+            // Desde 0.0.50 el gasto de munición de las guarniciones cansadas mueve más órdenes y convoyes en la ventana
+            // medida: el presupuesto de asignaciones es el de los escenarios con el frente enlazado (128 B por ciclo).
+            report.Check("OBRAS: coste estable (< 60 µs y < 128 B por ciclo; refresco completo del panel < 25 ms)", usPerTick < 60 && bytesPerTick < 128 && msRefresh < 25);
             plain.Dispose();
             works.Dispose();
             twin.Dispose();

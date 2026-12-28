@@ -1,5 +1,6 @@
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
@@ -23,7 +24,9 @@ namespace Retaguardia.Combat
     /// caída del sector (0.0.46); infestación de los sectores caídos, operaciones de recaptura con
     /// reguarnición, consolidación del interior y reapertura del puesto (0.0.47); tiempo restante de
     /// combate de cada sector (0.0.48); apoyo de fuegos de las secciones de morteros con la presión de
-    /// cada sector, misiones de fuego y plan de fuegos automático (0.0.49). No depende de
+    /// cada sector, misiones de fuego y plan de fuegos automático (0.0.49); fatiga de las escuadras con
+    /// sus efectos en el fuego, la munición y las bajas, descanso, relevo en el puesto y rotación
+    /// automática por sector (0.0.50). No depende de
     /// Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
@@ -56,6 +59,8 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new EnduranceSystem());
             game.Context.Services.Register(new FireSupportState(catalog, perimeter, garrison, ammo, threat, endurance));
             game.RegisterSystem(new FireSupportSystem());
+            game.Context.Services.Register(new FatigueState(catalog, perimeter, garrison, threat));
+            game.RegisterSystem(new FatigueSystem());
         }
     }
 }

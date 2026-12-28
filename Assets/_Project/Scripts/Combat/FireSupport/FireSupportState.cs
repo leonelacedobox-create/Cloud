@@ -339,7 +339,7 @@ namespace Retaguardia.Combat.FireSupport
                     if (!q.Definition.Indirect || q.Status != SquadStatus.Posted || q.Manning <= 0 || q.InOperation) continue;
                     u.Squads.Add(q);
                     crew += Math.Min(1, q.Manning);
-                    skill += q.VeteranFactor;
+                    skill += q.VeteranFactor * q.FatigueFire;
                     rounds += q.Rounds;
                     load += q.Definition.AmmoLoad;
                 }

@@ -57,6 +57,14 @@ namespace Retaguardia.UI
         public Action<FireMissionRow> CancelFireMission;
 
         public Action ToggleFirePlan;
+
+        public Action<FatigueSquadRow> RestSquad;
+
+        public Action<FatigueSquadRow> ReturnSquad;
+
+        public Action<FatigueSquadRow> RelieveSquad;
+
+        public Action ToggleRotation;
     }
 
     /// <summary>
@@ -143,6 +151,8 @@ namespace Retaguardia.UI
         private readonly Label _enduranceSummary;
         private readonly Label _fireSummary;
         private readonly FirePanelView _fires;
+        private readonly FatiguePanelView _fatigue;
+        private readonly Label _fatigueSummary;
         private readonly VisualElement _trcPanel;
         private readonly Label _tLevel;
         private readonly Label _tHeader;
@@ -237,6 +247,9 @@ namespace Retaguardia.UI
             _fireSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
             hints.Attach(_fireSummary, () => "PIEZAS DE MORTERO DE 81 MM EN POSICIÓN, SUS GRANADAS A MANO Y LAS MISIONES DE FUEGO EN CURSO. CADA SECCIÓN BATE SU SECTOR Y LOS VECINOS.");
             Root.Add(_fireSummary);
+            _fatigueSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
+            hints.Attach(_fatigueSummary, () => "FATIGA DE LAS ESCUADRAS EN POSICIÓN EN TODO EL PERÍMETRO, LAS QUE ESTÁN EN DESCANSO Y LOS SECTORES CON ROTACIÓN AUTOMÁTICA.");
+            Root.Add(_fatigueSummary);
             _inactive = Ui.Text("SIN ENLACE CON LAS GUARNICIONES DEL PERÍMETRO", "front__note");
             Root.Add(_inactive);
 
@@ -455,6 +468,10 @@ namespace Retaguardia.UI
             _fires = new FirePanelView(_model, hints, _actions);
             right.Add(_fires.Root);
 
+            // Fatiga y rotación (0.0.50).
+            _fatigue = new FatiguePanelView(_model, hints, _actions);
+            right.Add(_fatigue.Root);
+
             // Recaptura del sector (0.0.47).
             VisualElement rcv;
             _rcvPanel = Ui.Panel("RECAPTURA DEL SECTOR", out rcv, "front__panel", "front__panel--recovery");
@@ -654,10 +671,13 @@ namespace Retaguardia.UI
             _enduranceSummary.style.display = _model.EnduranceSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.SetText(_fireSummary, _model.FireSummary);
             _fireSummary.style.display = _model.FireSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetText(_fatigueSummary, _model.FatigueSummary);
+            _fatigueSummary.style.display = _model.FatigueSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (_structure != _model.StructureRevision) Rebuild();
             BindStatusPanel();
             BindEndurancePanel();
             _fires.Bind();
+            _fatigue.Bind();
             BindRecoveryPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
@@ -878,6 +898,7 @@ namespace Retaguardia.UI
             }
 
             _fires.Rebuild();
+            _fatigue.Rebuild();
             RecoveryPanel rp = _model.Recovery;
             _rPlanHost.Clear();
             _planButtons.Clear();
@@ -1242,6 +1263,7 @@ namespace Retaguardia.UI
             private readonly Label _chip;
             private readonly Label _trc;
             private readonly Label _fire;
+            private readonly Label _fatigue;
             private readonly Label _statusLine;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
@@ -1256,6 +1278,8 @@ namespace Retaguardia.UI
                 head.Add(_trc);
                 _fire = Ui.Text(string.Empty, "front__sts", "front__sts--fire");
                 head.Add(_fire);
+                _fatigue = Ui.Text(string.Empty, "front__sts", "front__sts--fatigue");
+                head.Add(_fatigue);
                 _statusLine = Ui.Text(string.Empty, "front__card-line");
                 _solidity = Ui.Text(string.Empty, "front__card-line");
                 VisualElement bar = Ui.Box("front__bar");
@@ -1319,6 +1343,10 @@ namespace Retaguardia.UI
                 Ui.SetText(_fire, row.FireText);
                 _fire.style.display = fire ? DisplayStyle.Flex : DisplayStyle.None;
                 FirePanelView.SetPressureClass(_fire, row.Pressure, fire);
+                bool tired = row.FatigueText.Length > 0;
+                Ui.SetText(_fatigue, row.FatigueText);
+                _fatigue.style.display = tired ? DisplayStyle.Flex : DisplayStyle.None;
+                FatiguePanelView.SetLevelClass(_fatigue, row.FatigueLevel, tired);
             }
         }
 
@@ -1375,6 +1403,7 @@ namespace Retaguardia.UI
             private readonly Label _strength;
             private readonly Label _command;
             private readonly Label _veterancy;
+            private readonly Label _fatigue;
             private readonly VisualElement _fill;
             private readonly Label _casualties;
             private readonly Label _ammo;
@@ -1414,6 +1443,9 @@ namespace Retaguardia.UI
                     + GarrisonState.DistantGain.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " POR CONTACTO A DISTANCIA Y "
                     + GarrisonState.DailyGain.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + " POR JORNADA EN LÍNEA. FOGUEADO DESDE "
                     + Soldier.SeasonedAt.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ", VETERANO DESDE " + Soldier.VeteranAt.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + ".");
+                _fatigue = Ui.Text(string.Empty, "front__note");
+                hints.Attach(_fatigue, () => "FATIGA DE LA ESCUADRA (0.0.50): CANSADA DESDE 50, AGOTADA DESDE 70, EXTENUADA DESDE 85. LA FATIGADA TIRA PEOR, GASTA MÁS MUNICIÓN Y SUFRE MÁS BAJAS;"
+                    + " LA EXTENUADA PIERDE HOMBRES POR AGOTAMIENTO. DESCANSO Y RELEVO EN EL PANEL FATIGA Y ROTACIÓN.");
                 VisualElement crew = Ui.Box("front__crew");
                 for (int i = 0; i < slots; i++)
                 {
@@ -1442,6 +1474,7 @@ namespace Retaguardia.UI
                 Root.Add(bar);
                 Root.Add(_command);
                 Root.Add(_veterancy);
+                Root.Add(_fatigue);
                 Root.Add(_ammo);
                 Root.Add(ammoBar);
                 Root.Add(crew);
@@ -1479,6 +1512,9 @@ namespace Retaguardia.UI
                 Ui.SetText(_command, row.CommandText);
                 Ui.Toggle(_command, "front__card-line--alert", row.CommandAlert);
                 Ui.SetText(_veterancy, row.VeterancyText);
+                Ui.SetText(_fatigue, row.FatigueText);
+                _fatigue.style.display = row.FatigueText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                FatiguePanelView.SetLevelClass(_fatigue, row.FatigueLevel, row.FatigueText.Length > 0 && row.FatigueLevel >= Retaguardia.Data.Definitions.FatigueLevel.Tired);
                 Ui.Toggle(_fill, "front__fill--weak", row.Status == SquadStatus.Posted && row.Manning < 0.5);
                 for (int i = 0; i < _chips.Count && i < row.SlotNames.Count; i++)
                 {

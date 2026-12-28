@@ -227,7 +227,7 @@ namespace Retaguardia.Tests
                 }
 
                 Assert.AreEqual(mean / n, q.VeteranFactor, 1e-12, q.Callsign);
-                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12);
+                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor * q.FatigueFire, q.Effective, 1e-12);
                 Assert.AreEqual(n, q.Novices + q.Seasoned + q.Veterans);
             }
         }
@@ -273,7 +273,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(veterans.Any(m => m.Engagements > 0));
             Squad mortar = _garrison.Squads.First(q => q.IsIndirect);
             Assert.Greater(mortar.MemberAt(0).Experience, before[mortar.MemberAt(0).Serial] + GarrisonState.SupportGain - 1e-9, "Los morteros apoyan los contactos del sector.");
-            foreach (Squad q in _garrison.Squads) Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12, "Veteranía al día: " + q.Callsign);
+            foreach (Squad q in _garrison.Squads) Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor * q.FatigueFire, q.Effective, 1e-12, "Veteranía al día: " + q.Callsign);
         }
 
         [Test]

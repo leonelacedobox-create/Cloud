@@ -21,6 +21,9 @@ namespace Retaguardia.Combat.Garrison
 
         /// <summary>Asaltando un sector caído con su fuerza de recaptura (0.0.47).</summary>
         Assaulting = 4,
+
+        /// <summary>En descanso en la retaguardia del sector, fuera de su puesto (0.0.50).</summary>
+        Resting = 5,
     }
 
     /// <summary>Estado de la munición del arma principal de una escuadra (0.0.45).</summary>
@@ -252,6 +255,39 @@ namespace Retaguardia.Combat.Garrison
         /// <summary>La escuadra va con una fuerza de recaptura y aún no ha quedado de guarnición ni de vuelta.</summary>
         public bool InOperation => Operation != 0 && Status != SquadStatus.Withdrawing;
 
+        /// <summary>Puntos de fatiga (0.0.50): de 0 (descansada) a 100 (al límite).</summary>
+        public double Fatigue { get; internal set; }
+
+        /// <summary>Nivel de fatiga vigente, con histéresis.</summary>
+        public FatigueLevel FatigueLevel { get; internal set; }
+
+        /// <summary>Fuego que conserva la escuadra por su fatiga (1 sin efecto).</summary>
+        public double FatigueFire { get; internal set; } = 1;
+
+        /// <summary>Munición gastada por el mismo fuego por su fatiga (1 sin efecto).</summary>
+        public double FatigueAmmo { get; internal set; } = 1;
+
+        /// <summary>Multiplicador de las bajas en contacto por su fatiga (1 sin efecto).</summary>
+        public double FatigueRisk { get; internal set; } = 1;
+
+        /// <summary>Minuto desde el que está en línea sin descanso (−1 en descanso o sin medir).</summary>
+        public long LineSince { get; internal set; } = -1;
+
+        /// <summary>Contactos recibidos en línea desde su último descanso.</summary>
+        public int LineContacts { get; internal set; }
+
+        /// <summary>Minuto en que empezó su descanso (−1 si no descansa).</summary>
+        public long RestSince { get; internal set; } = -1;
+
+        /// <summary>Escuadra a la que va a relevar en su puesto (0 si ninguna).</summary>
+        public int Relieving { get; internal set; }
+
+        /// <summary>Hombres caídos por agotamiento desde su formación.</summary>
+        public int Collapsed { get; internal set; }
+
+        /// <summary>En el sector: en su puesto o en descanso en la retaguardia del sector.</summary>
+        public bool InSector => Status == SquadStatus.Posted || Status == SquadStatus.Resting;
+
         /// <summary>Cajas del arma principal pedidas y no servidas, ya anotadas como desatendidas (0.0.45).</summary>
         public int Owed { get; internal set; }
 
@@ -431,9 +467,11 @@ namespace Retaguardia.Combat.Garrison
             AmmoFactor = heavy;
             LightFactor = light;
             _evaluatedKey = AmmoKey;
-            Effective = def.Firepower * manning * VeteranFactor * light;
-            MassEffective = def.MassFire * manning * VeteranFactor * heavy;
-            ArmorEffective = def.ArmorFire * manning * VeteranFactor * heavy;
+            // La fatiga (0.0.50) quita precisión: menos fuego por el mismo tiempo en el arma.
+            double tired = FatigueFire;
+            Effective = def.Firepower * manning * VeteranFactor * light * tired;
+            MassEffective = def.MassFire * manning * VeteranFactor * heavy * tired;
+            ArmorEffective = def.ArmorFire * manning * VeteranFactor * heavy * tired;
         }
 
         /// <summary>Precedencia en el mando: más empleo, después más experiencia y, a igualdad, menor filiación.</summary>

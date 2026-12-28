@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Combat.Ammunition;
+using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core;
@@ -96,6 +97,16 @@ namespace Retaguardia.Presentation
 
         /// <summary>"VETERANÍA: 3 VETERANOS · 4 FOGUEADOS · 1 NOVATO · RENDIMIENTO ×1.03".</summary>
         public string VeterancyText { get; internal set; } = string.Empty;
+
+        /// <summary>"FATIGA 58 · CANSADA · FUEGO −10 %, CONSUMO DE MUNICIÓN +12 %, BAJAS EN CONTACTO +10 %" (0.0.50) o vacío sin control de fatiga.</summary>
+        public string FatigueText { get; internal set; } = string.Empty;
+
+        /// <summary>Fatiga de la escuadra (0–100).</summary>
+        public double Fatigue { get; internal set; }
+
+        public FatigueLevel FatigueLevel { get; internal set; }
+
+        public bool Resting { get; internal set; }
 
         public IReadOnlyList<string> SlotNames => _slotNames;
 
@@ -238,7 +249,9 @@ namespace Retaguardia.Presentation
 
             while (_squads.Count < s.Squads.Count) _squads.Add(new GarrisonSquadRow());
             while (_squads.Count > s.Squads.Count) _squads.RemoveAt(_squads.Count - 1);
-            for (int i = 0; i < s.Squads.Count; i++) BindSquad(_squads[i], s.Squads[i], running);
+            FatigueState fatigue;
+            if (!game.Context.Services.TryGet(out fatigue) || !fatigue.Active) fatigue = null;
+            for (int i = 0; i < s.Squads.Count; i++) BindSquad(_squads[i], s.Squads[i], running, fatigue);
 
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
@@ -272,7 +285,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static void BindSquad(GarrisonSquadRow row, Squad q, bool running)
+        private static void BindSquad(GarrisonSquadRow row, Squad q, bool running, FatigueState fatigue)
         {
             SquadDefinition d = q.Definition;
             row.Id = q.Id;
@@ -300,6 +313,10 @@ namespace Retaguardia.Presentation
                     break;
                 case SquadStatus.Assaulting:
                     row.StatusText = "EN ASALTO DE RECAPTURA · RESOLUCIÓN EN " + GarrisonState.Minutes(q.Remaining);
+                    break;
+                case SquadStatus.Resting:
+                    row.StatusText = "EN DESCANSO EN LA RETAGUARDIA DEL SECTOR" + (fatigue != null && q.RestSince >= 0 ? " · DESDE HACE " + FatigueState.Hours((fatigue.Now - q.RestSince) / 60.0) : string.Empty)
+                        + " · SIN FUEGO EN EL PUESTO";
                     break;
                 default:
                     row.StatusText = q.Emptied ? "SIN EFECTIVOS EN POSICIÓN" : q.Silenced ? "EN POSICIÓN · ARMA SIN TIRADOR NI CARGADOR" : "EN POSICIÓN";
@@ -347,6 +364,13 @@ namespace Retaguardia.Presentation
             row.AmmoShare = d.AmmoLoad > 0 ? Math.Min(1, q.Rounds / (double)d.AmmoLoad) : 0;
             row.AmmoText = AmmoText(q);
             row.Alert = q.Absent > 0 || q.Silenced || q.Emptied || (q.Status == SquadStatus.Posted && q.Ammo == AmmoStatus.Dry);
+            row.Resting = q.Status == SquadStatus.Resting;
+            row.Fatigue = q.Fatigue;
+            row.FatigueLevel = q.FatigueLevel;
+            row.FatigueText = fatigue != null
+                ? "FATIGA " + FatigueState.Points(q.Fatigue) + " · " + fatigue.LevelName(q) + " · " + FatigueSystem.Effects(fatigue.Def(q.FatigueLevel))
+                : string.Empty;
+            if (fatigue != null && q.FatigueLevel >= FatigueLevel.Exhausted && q.Status == SquadStatus.Posted) row.Alert = true;
             row.CanRedeploy = running && !d.Indirect && q.Status != SquadStatus.Withdrawing && !q.InOperation;
             row.CanWithdraw = running && q.Status != SquadStatus.Withdrawing && !q.InOperation;
         }

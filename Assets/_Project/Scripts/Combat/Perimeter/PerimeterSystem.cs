@@ -35,6 +35,7 @@ namespace Retaguardia.Combat.Perimeter
         private Recovery.RecoveryState _recovery;
         private Endurance.EnduranceState _endurance;
         private FireSupport.FireSupportState _fires;
+        private Fatigue.FatigueState _fatigue;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -60,6 +61,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _recovery);
             Context.Services.TryGet(out _endurance);
             Context.Services.TryGet(out _fires);
+            Context.Services.TryGet(out _fatigue);
             Context.Services.TryGet(out _economy);
         }
 
@@ -504,6 +506,8 @@ namespace Retaguardia.Combat.Perimeter
             _alerts.Length = 0;
             // Gasto de munición del contacto (0.0.45): si alguna escuadra se queda corta, el siguiente grupo encuentra menos fuego.
             if (_ammo != null && _ammo.Engage(s, a, kind, size, close || breach, _alerts)) _state.Evaluate();
+            // Fatiga (0.0.50): el contacto carga a las escuadras que lo reciben; su nivel lo revisa la jefatura de personal.
+            _fatigue?.Contact(s, a, size, close, breach, size >= MassSize || (kind != null && kind.Compact));
             int killed = 0, casualties = 0;
             if (_garrison != null)
             {
@@ -670,6 +674,8 @@ namespace Retaguardia.Combat.Perimeter
             if (endurance.Length > 0) sb.Append(". ").Append(endurance);
             string fires = _fires != null ? _fires.SitrepClause() : string.Empty;
             if (fires.Length > 0) sb.Append(". ").Append(fires);
+            string fatigue = _fatigue != null ? _fatigue.SitrepClause() : string.Empty;
+            if (fatigue.Length > 0) sb.Append(". ").Append(fatigue);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

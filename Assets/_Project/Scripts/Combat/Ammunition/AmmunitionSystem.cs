@@ -113,7 +113,8 @@ namespace Retaguardia.Combat.Ammunition
                 for (int k = 0; k < s.SquadList.Count; k++)
                 {
                     Squad q = s.SquadList[k];
-                    if (q.Status != SquadStatus.Posted) continue;
+                    // También se reponen las escuadras en descanso en el sector (0.0.50).
+                    if (!q.InSector) continue;
                     SquadDefinition def = q.Definition;
                     AmmoStatus before = q.AmmoReported;
                     int owed = q.Owed, sideOwed = q.SideOwed;

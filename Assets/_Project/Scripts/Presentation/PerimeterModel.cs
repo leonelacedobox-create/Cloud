@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
@@ -112,6 +113,12 @@ namespace Retaguardia.Presentation
 
         /// <summary>Nivel de presión del sector.</summary>
         public PressureLevel Pressure { get; internal set; }
+
+        /// <summary>Marca de fatiga (0.0.50): "CANSADA 58" de la peor escuadra en posición, o vacío si todas están operativas o mejor.</summary>
+        public string FatigueText { get; internal set; } = string.Empty;
+
+        /// <summary>Nivel de la peor escuadra en posición del sector.</summary>
+        public FatigueLevel FatigueLevel { get; internal set; }
 
         public bool Selected { get; internal set; }
     }
@@ -264,6 +271,12 @@ namespace Retaguardia.Presentation
         /// <summary>Panel del apoyo de fuegos del sector seleccionado (0.0.49).</summary>
         public FireSupportPanel FireSupport { get; } = new FireSupportPanel();
 
+        /// <summary>Panel de fatiga y rotación de las escuadras del sector seleccionado (0.0.50).</summary>
+        public FatiguePanel Fatigue { get; } = new FatiguePanel();
+
+        /// <summary>"FATIGA: 18 OPERATIVAS O MEJOR · 3 CANSADAS · 1 AGOTADA · 2 EN DESCANSO · PEOR HC 74 · ROTACIÓN EN 4 SECTORES" o vacío.</summary>
+        public string FatigueSummary { get; private set; } = string.Empty;
+
         /// <summary>"APOYO DE FUEGOS: 1 PIEZA EN 1 SECCIÓN, 17 GRANADAS · 1 MISIÓN EN CURSO · EMERGENCIA EN CE · PLAN AUTOMÁTICO" o vacío.</summary>
         public string FireSummary { get; private set; } = string.Empty;
 
@@ -346,6 +359,9 @@ namespace Retaguardia.Presentation
             FireSupportState fires;
             if (!game.Context.Services.TryGet(out fires) || !fires.Active) fires = null;
             FireSummary = fires != null ? Fires(fires) : string.Empty;
+            FatigueState fatigue;
+            if (!game.Context.Services.TryGet(out fatigue) || !fatigue.Active) fatigue = null;
+            FatigueSummary = fatigue != null ? FatigueLine(fatigue) : string.Empty;
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -357,6 +373,7 @@ namespace Retaguardia.Presentation
                 BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity, recovery);
                 BindEndurance(row, endurance != null ? endurance.Of(s) : null, endurance);
                 BindFire(row, fires != null ? fires.Of(s) : null, fires);
+                BindFatigue(row, s, fatigue);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -375,9 +392,10 @@ namespace Retaguardia.Presentation
             Recovery.Refresh(game, selected);
             Endurance.Refresh(game, selected);
             FireSupport.Refresh(game, selected);
+            Fatigue.Refresh(game, selected);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -509,6 +527,35 @@ namespace Retaguardia.Presentation
             }
 
             row.FireText = FireSupportState.Label(f.Level) + (on != null ? " · " + on.Definition.Short : string.Empty);
+        }
+
+        private static void BindFatigue(PerimeterSectorRow row, FrontSector s, FatigueState state)
+        {
+            Squad worst = state != null && !s.Fallen ? FatigueState.Worst(s) : null;
+            row.FatigueLevel = worst != null ? worst.FatigueLevel : FatigueLevel.Rested;
+            row.FatigueText = worst != null && worst.FatigueLevel >= FatigueLevel.Tired ? state.LevelName(worst) + " " + FatigueState.Points(worst.Fatigue) : string.Empty;
+        }
+
+        private static string FatigueLine(FatigueState state)
+        {
+            int good = state.CountPosted(FatigueLevel.Rested) + state.CountPosted(FatigueLevel.Fit), tired = state.CountPosted(FatigueLevel.Tired),
+                exhausted = state.CountPosted(FatigueLevel.Exhausted) + state.CountPosted(FatigueLevel.Spent), resting = state.CountResting(), auto = 0;
+            Squad worst = null;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorRotation r = state.Sectors[i];
+                if (r.Auto) auto++;
+                if (r.Front.Fallen) continue;
+                Squad w = FatigueState.Worst(r.Front);
+                if (w != null && (worst == null || w.Fatigue > worst.Fatigue + 1e-9)) worst = w;
+            }
+
+            var sb = new StringBuilder("FATIGA: ", 160);
+            sb.Append(good).Append(good == 1 ? " OPERATIVA O MEJOR · " : " OPERATIVAS O MEJOR · ").Append(tired).Append(tired == 1 ? " CANSADA · " : " CANSADAS · ").Append(exhausted)
+                .Append(exhausted == 1 ? " AGOTADA O PEOR · " : " AGOTADAS O PEOR · ").Append(resting).Append(" EN DESCANSO");
+            if (worst != null) sb.Append(" · PEOR ").Append(worst.Sector.Callsign).Append(' ').Append(FatigueState.Points(worst.Fatigue));
+            sb.Append(" · ROTACIÓN EN ").Append(auto).Append(auto == 1 ? " SECTOR" : " SECTORES");
+            return sb.ToString();
         }
 
         private static string Fires(FireSupportState state)

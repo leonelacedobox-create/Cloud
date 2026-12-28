@@ -240,7 +240,7 @@ namespace Retaguardia.Tests
                     Assert.AreEqual(SquadStatus.Posted, q.Status);
                     Assert.IsTrue(q.IsComplete, q.Callsign);
                     Assert.AreEqual(1.0, q.Manning, 1e-12, q.Callsign);
-                    Assert.AreEqual(q.Definition.Firepower * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12);
+                    Assert.AreEqual(q.Definition.Firepower * q.VeteranFactor * q.LightFactor * q.FatigueFire, q.Effective, 1e-12);
                     Assert.IsNotNull(q.Commander, q.Callsign);
                     StringAssert.EndsWith("/" + s.Callsign, q.Callsign);
                 }
@@ -292,7 +292,7 @@ namespace Retaguardia.Tests
             foreach (Squad q in _garrison.Squads)
             {
                 Assert.AreEqual(ExpectedManning(q), q.Manning, 1e-9, q.Callsign);
-                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor, q.Effective, 1e-12);
+                Assert.AreEqual(q.Definition.Firepower * q.Manning * q.VeteranFactor * q.LightFactor * q.FatigueFire, q.Effective, 1e-12);
                 Assert.AreEqual(q.Definition.Men, q.Present + q.Absent + q.Inbound);
             }
 

@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fat.rested",
+      "name": "DESCANSADA",
+      "level": "Rested",
+      "floor": 0,
+      "margin": 0,
+      "fire": 1,
+      "ammo": 1,
+      "risk": 1,
+      "collapse": 0,
+      "precedence": 0,
+      "order": 10,
+      "description": "Escuadra tras un descanso completo fuera de la línea. Lista para relevar a otra en su puesto."
+    },
+    {
+      "id": "fat.fit",
+      "name": "OPERATIVA",
+      "level": "Fit",
+      "floor": 25,
+      "margin": 5,
+      "fire": 1,
+      "ammo": 1,
+      "risk": 1,
+      "collapse": 0,
+      "precedence": 0,
+      "order": 20,
+      "description": "Desgaste normal del servicio en posición con turnos de guardia y descanso. Sin efecto en el combate."
+    },
+    {
+      "id": "fat.tired",
+      "name": "CANSADA",
+      "level": "Tired",
+      "floor": 50,
+      "margin": 5,
+      "fire": 0.9,
+      "ammo": 1.12,
+      "risk": 1.1,
+      "collapse": 0,
+      "precedence": 0,
+      "order": 30,
+      "description": "Falta de sueño y tensión acumulada. El tiro pierde precisión: menos fuego y más munición para el mismo efecto. Conviene preparar el relevo."
+    },
+    {
+      "id": "fat.exhausted",
+      "name": "AGOTADA",
+      "level": "Exhausted",
+      "floor": 70,
+      "margin": 5,
+      "fire": 0.78,
+      "ammo": 1.3,
+      "risk": 1.25,
+      "collapse": 0,
+      "precedence": 1,
+      "order": 40,
+      "description": "La escuadra necesita relevo o descanso. Falla mucho, gasta casi un tercio más de munición y sufre más bajas en contacto."
+    },
+    {
+      "id": "fat.spent",
+      "name": "EXTENUADA",
+      "level": "Spent",
+      "floor": 85,
+      "margin": 5,
+      "fire": 0.62,
+      "ammo": 1.55,
+      "risk": 1.5,
+      "collapse": 0.03,
+      "precedence": 2,
+      "order": 50,
+      "description": "Al límite de sus fuerzas. El fuego se desploma, la munición se va en ráfagas sin efecto y los hombres empiezan a caer por agotamiento al puesto de socorro."
+    }
+  ]
+}

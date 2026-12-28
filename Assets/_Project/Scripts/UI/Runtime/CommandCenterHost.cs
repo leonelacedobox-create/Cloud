@@ -359,6 +359,10 @@ namespace Retaguardia.UI
                     OrderFireMission = () => { FireSupportPanel.Order(Game, _model.Front.FireSupport); _nextSlow = 0f; },
                     CancelFireMission = row => { FireSupportPanel.Cancel(Game, row); _nextSlow = 0f; },
                     ToggleFirePlan = () => { FireSupportPanel.TogglePlan(Game, _model.Front.FireSupport); _nextSlow = 0f; },
+                    RestSquad = row => { FatiguePanel.Rest(Game, row); _nextSlow = 0f; },
+                    ReturnSquad = row => { FatiguePanel.Return(Game, row); _nextSlow = 0f; },
+                    RelieveSquad = row => { FatiguePanel.Relieve(Game, row); _nextSlow = 0f; },
+                    ToggleRotation = () => { FatiguePanel.ToggleRotation(Game, _model.Front.Fatigue); _nextSlow = 0f; },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

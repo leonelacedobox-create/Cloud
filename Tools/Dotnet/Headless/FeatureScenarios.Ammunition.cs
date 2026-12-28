@@ -42,6 +42,7 @@ namespace Retaguardia.Headless
             public long Last556;
             public string DryAlert = string.Empty;
             public string Recovery = string.Empty;
+            public string Depot = string.Empty;
             public bool AllDryInCut;
             public string LinkText = string.Empty;
             public string SeedText = string.Empty;
@@ -138,7 +139,7 @@ namespace Retaguardia.Headless
             {
                 AmmunitionState a = row.Item3;
                 Line(row.Item1 + ": " + a.TotalResupplies + " REPOSICIONES · " + a.Calibers.Sum(c => c.Drawn) + " CAJAS DE LOS DEPÓSITOS · " + a.Calibers.Sum(c => c.HighCommand) + " DEL ALTO MANDO · "
-                    + a.Calibers.Sum(c => c.Unserved) + " DESATENDIDAS · " + a.TotalScarce + " ESCASAS · " + a.TotalDry + " SIN MUNICIÓN (" + a.TotalSilenced + " SIN FUEGO)");
+                    + a.Calibers.Sum(c => c.Unserved) + " DESATENDIDAS (" + string.Join(" ", a.Calibers.Where(c => c.Unserved > 0).Select(c => c.Short + " " + c.Unserved)) + ") · " + a.TotalScarce + " ESCASAS · " + a.TotalDry + " SIN MUNICIÓN (" + a.TotalSilenced + " SIN FUEGO)");
                 Line("   DISPAROS: " + string.Join(", ", a.Calibers.Select(c => c.Short + " " + AmmunitionState.Num(c.Fired))) + " · GASTO 24 H: "
                     + string.Join(", ", a.Calibers.Select(c => c.Short + " " + AmmunitionState.Num(a.FiredLastDay(c)))));
                 AmmoLedger l = row.Item5;
@@ -157,7 +158,7 @@ namespace Retaguardia.Headless
             Line(lc.LinkText.Length > 0 ? lc.LinkText : "SIN PARTE DE MUNICIONAMIENTO EN MARCHA");
             Line(lc.SeedText.Length > 0 ? lc.SeedText : "SIN PARTE DE ENTREGA DEL ALTO MANDO");
             Line(lc.DryAlert.Length > 0 ? lc.DryAlert : "SIN PARTE DE ESCUADRA SIN MUNICIÓN EN ZI");
-            string depot = cut.Log.FindLatestContaining("ZI: EL DEPÓSITO DEL PUESTO NO TIENE CAJAS").Message;
+            string depot = lc.Depot.Length > 0 ? lc.Depot : null;
             Line(depot ?? "SIN PARTE DE DEPÓSITO SIN CAJAS");
             Line(lc.Recovery.Length > 0 ? lc.Recovery : "SIN PARTE DE RECUPERACIÓN");
             if (panelText != null) foreach (string t in panelText) Line("   " + t);
@@ -179,7 +180,7 @@ namespace Retaguardia.Headless
             report.Check("MUNICIÓN: fuego de posición mayor de noche y pico de gasto en las noches de horda",
                 nightRatio > 1.25 && hordeRatio > 1.5 && ls.HordeMinutes > 0);
             report.Check("MUNICIÓN: con los convoyes, ninguna escuadra de ZI sin munición más de lo que tarda una reposición",
-                ls.DryMinutesCut <= 3 * AmmunitionState.ResupplyMinutes && aSup.Calibers.Sum(c => c.Unserved) == 0);
+                ls.DryMinutesCut <= 3 * AmmunitionState.ResupplyMinutes && oSup.Of(zi).Lines.Sum(x => x.Unmet) == 0);
             report.Check("MUNICIÓN: sin cajas en ZI, la ametralladora a armas cortas (20 %), el contracarro sin fuego contra masas ni acorazados y los fusileros sin fuego",
                 lc.AllDryInCut && lc.DryAlert.Contains("SIN MUNICIÓN DE")
                 && cut.Log.FindLatestContaining("SIN MUNICIÓN DE 7.62: ").IsValid && cut.Log.FindLatestContaining("SIN MUNICIÓN DE AT: SIN FUEGO CONTRA MASAS NI ACORAZADOS").IsValid
@@ -217,12 +218,19 @@ namespace Retaguardia.Headless
 
         private static Dictionary<OutpostUpkeepLine, double> creditSnapshot;
 
+        /// <summary>Crédito de cada línea al tomar la instantánea: cajas ya retiradas a cuenta de la asignación.</summary>
+        private static readonly Dictionary<OutpostUpkeepLine, double> creditBefore = new Dictionary<OutpostUpkeepLine, double>();
+
         private static Dictionary<OutpostUpkeepLine, double> Snapshot(GameManager g)
         {
             var map = new Dictionary<OutpostUpkeepLine, double>();
             foreach (Outpost o in g.Context.Services.Get<OutpostState>().Outposts)
                 foreach (OutpostUpkeepLine l in o.Lines)
+                {
                     map[l] = l.Consumed;
+                    creditBefore[l] = l.Credit;
+                }
+
             return map;
         }
 
@@ -244,6 +252,10 @@ namespace Retaguardia.Headless
                     AmmoCaliber c = a.OfItem(l.Item);
                     if (c == null) continue;
                     double used = l.Consumed - before[l];
+
+                    // La asignación del día menos lo que ya se retiró a cuenta antes de la instantánea, más lo retirado
+                    // a cuenta del día siguiente: el crédito arrastrado no se gasta dos veces.
+                    double due = l.PerDay - creditBefore[l] + l.Credit;
                     double fired = a.FiredLastDay(s, c) / c.Definition.RoundsPerBox;
                     parts.Add(c.Short + (l.CombatOnly ? "*" : string.Empty) + " " + F(Math.Round(used, 1)) + (l.CombatOnly ? string.Empty : "/" + F(Math.Round(l.PerDay, 1))) + " (FUEGO " + F(Math.Round(fired, 1)) + ")");
                     if (l.CombatOnly)
@@ -253,9 +265,9 @@ namespace Retaguardia.Headless
                     }
                     else if (fired < 0.8 * l.PerDay)
                     {
-                        if (Math.Abs(used - l.PerDay) > 1.5) ok = false;
+                        if (Math.Abs(used - due) > 1.5) ok = false;
                     }
-                    else if (used < l.PerDay - 1.5)
+                    else if (used < due - 1.5)
                     {
                         ok = false;
                     }
@@ -337,6 +349,13 @@ namespace Retaguardia.Headless
             {
                 Core.Logging.LogEntry e = g.Log.FindLatestContaining(" SIN MUNICIÓN DE ");
                 if (e.IsValid && e.Message.StartsWith("ZI: ", StringComparison.Ordinal)) l.DryAlert = e.Message;
+            }
+
+            // El parte del depósito sin cajas se anota al darse: en una campaña larga el registro de radio rota.
+            if (l.Depot.Length == 0 && window)
+            {
+                string m = g.Log.FindLatestContaining("ZI: EL DEPÓSITO DEL PUESTO NO TIENE CAJAS").Message;
+                if (m != null) l.Depot = m;
             }
 
             if (l.Recovery.Length == 0 && minute > AmmoCutTo)

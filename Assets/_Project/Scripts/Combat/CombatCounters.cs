@@ -95,5 +95,11 @@ namespace Retaguardia.Combat
 
         /// <summary>Infectados batidos por las misiones de fuego antes de alcanzar los accesos (0.0.49).</summary>
         public const string FireShelled = "cmb.fires.shelled";
+
+        /// <summary>Relevos en el puesto completados (0.0.50).</summary>
+        public const string Reliefs = "cmb.fatigue.reliefs";
+
+        /// <summary>Hombres caídos por agotamiento (0.0.50).</summary>
+        public const string Collapses = "cmb.fatigue.collapses";
     }
 }

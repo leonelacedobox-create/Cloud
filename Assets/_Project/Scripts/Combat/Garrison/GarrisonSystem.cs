@@ -101,7 +101,8 @@ namespace Retaguardia.Combat.Garrison
                 if (i >= _state.Squads.Count) continue;
                 Squad q = _state.Squads[i];
                 // Las escuadras de una fuerza de recaptura (0.0.47) las mueve su operación.
-                if (q.Status == SquadStatus.Posted || q.InOperation) continue;
+                // En descanso (0.0.50) la escuadra sigue en el sector: lleva su descanso la jefatura de personal.
+                if (q.Status == SquadStatus.Posted || q.Status == SquadStatus.Resting || q.InOperation) continue;
                 q.Remaining -= 1;
                 if (q.Remaining > 1e-9) continue;
                 changed = true;
