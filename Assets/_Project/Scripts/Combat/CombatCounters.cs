@@ -113,5 +113,20 @@ namespace Retaguardia.Combat
 
         /// <summary>Sectores cedidos tras su evacuación total (0.0.54).</summary>
         public const string SectorsCeded = "cmb.evacuation.ceded";
+
+        /// <summary>Medidas tomadas por la Jefatura de Operaciones con competencia delegada (0.0.55).</summary>
+        public const string OperationsMeasures = "cmb.operations.measures";
+
+        /// <summary>Propuestas de la Jefatura de Operaciones al mando (0.0.55).</summary>
+        public const string OperationsProposals = "cmb.operations.proposals";
+
+        /// <summary>Propuestas aprobadas y cursadas (0.0.55).</summary>
+        public const string OperationsApproved = "cmb.operations.approved";
+
+        /// <summary>Partes diarios e inmediatos de operaciones (0.0.55).</summary>
+        public const string OperationsReports = "cmb.operations.reports";
+
+        /// <summary>Cambios de la valoración del frente (0.0.55).</summary>
+        public const string AssessmentChanges = "cmb.operations.assessment";
     }
 }

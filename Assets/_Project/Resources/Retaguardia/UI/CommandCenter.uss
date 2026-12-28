@@ -6616,3 +6616,43 @@
     color: #F0E0D0;
     background-color: #4A4038;
 }
+
+/* 0.0.55: Jefatura de Operaciones del frente. */
+.front__staff {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.front__panel--staff {
+    border-left-width: 3px;
+    border-left-color: var(--c-amber);
+}
+
+.front__fill--staff {
+    background-color: var(--c-amber);
+}
+
+.front__fill--staff.front__sts--green {
+    background-color: var(--c-green);
+}
+
+.front__fill--staff.front__sts--red {
+    background-color: var(--c-red);
+}
+
+.front__staff--overrun {
+    -unity-font-style: bold;
+}
+
+.front__staff-sector {
+    flex-direction: column;
+    margin-bottom: 6px;
+}
+
+.front__staff-sector--fallen {
+    opacity: 0.6;
+}
+
+.front__staff-delegated {
+    border-color: var(--c-green);
+}

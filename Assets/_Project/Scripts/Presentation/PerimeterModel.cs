@@ -289,6 +289,9 @@ namespace Retaguardia.Presentation
         /// <summary>Evacuación del sector seleccionado (0.0.54).</summary>
         public EvacuationPanel Evacuation { get; } = new EvacuationPanel();
 
+        /// <summary>Jefatura de Operaciones: valoración del frente, competencias, propuestas y parte diario (0.0.55).</summary>
+        public FrontOperationsPanel Operations { get; } = new FrontOperationsPanel();
+
         /// <summary>Monitor del frente: una tarjeta por sector (0.0.52).</summary>
         public FrontMonitorPanel Monitor { get; } = new FrontMonitorPanel();
 
@@ -421,9 +424,10 @@ namespace Retaguardia.Presentation
             Strategic.Refresh(game, selected);
             Evacuation.Refresh(game, selected);
             Monitor.Refresh(game, SelectedId);
+            Operations.Refresh(game);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape() + "|" + Evacuation.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape() + "|" + Evacuation.Shape() + "|" + Operations.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;

@@ -39,6 +39,7 @@ namespace Retaguardia.Combat.Perimeter
         private Strategic.StrategicState _strategic;
         private Alerts.FrontAlertState _frontAlerts;
         private Evacuation.EvacuationState _evacuation;
+        private Operations.FrontOperationsState _operations;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -68,6 +69,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _strategic);
             Context.Services.TryGet(out _frontAlerts);
             Context.Services.TryGet(out _evacuation);
+            Context.Services.TryGet(out _operations);
             Context.Services.TryGet(out _economy);
         }
 
@@ -688,6 +690,8 @@ namespace Retaguardia.Combat.Perimeter
             if (alerts.Length > 0) sb.Append(". ").Append(alerts);
             string evacuation = _evacuation != null ? _evacuation.SitrepClause() : string.Empty;
             if (evacuation.Length > 0) sb.Append(". ").Append(evacuation);
+            string operations = _operations != null ? _operations.SitrepClause() : string.Empty;
+            if (operations.Length > 0) sb.Append(". ").Append(operations);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

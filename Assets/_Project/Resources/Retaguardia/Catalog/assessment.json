@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "fas.stable",
+      "name": "ESTABLE",
+      "level": "Stable",
+      "from": 0,
+      "precedence": "Routine",
+      "order": 10,
+      "description": "Los sectores se sostienen con holgura: munición, plantillas y posiciones por encima de lo que exige la amenaza."
+    },
+    {
+      "id": "fas.tense",
+      "name": "TENSO",
+      "level": "Tense",
+      "from": 25,
+      "precedence": "Routine",
+      "order": 20,
+      "description": "Algún sector trabaja bajo presión o corto de medios: el frente aguanta, pero sin margen para un pico de actividad."
+    },
+    {
+      "id": "fas.critical",
+      "name": "CRÍTICO",
+      "level": "Critical",
+      "from": 45,
+      "precedence": "Priority",
+      "order": 30,
+      "description": "Sectores en ÁMBAR o ROJO con la munición o las plantillas agotándose: riesgo cierto de caída sin medidas del mando."
+    },
+    {
+      "id": "fas.overrun",
+      "name": "DESBORDADO",
+      "level": "Overrun",
+      "from": 65,
+      "precedence": "Immediate",
+      "order": 40,
+      "description": "El frente no se sostiene: sectores caídos o a punto de caer y los vecinos con los flancos expuestos."
+    }
+  ]
+}

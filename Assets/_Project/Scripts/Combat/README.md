@@ -9,7 +9,9 @@ de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación au
 bonificaciones estratégicas por sector sostenido, grados, explotación y producción desde 0.0.51;
 contactos por hora previstos y escalón de amenaza de cada sector para el monitor del frente desde 0.0.52;
 alertas críticas del oficial de guardia, acuse de recibo, elevación y repetición desde 0.0.53;
-evacuación parcial o total de sectores, saca del depósito, repliegue por escalones y cesión desde 0.0.54.
+evacuación parcial o total de sectores, saca del depósito, repliegue por escalones y cesión desde 0.0.54;
+Jefatura de Operaciones del frente, tensión por sector, valoración del frente, medidas delegadas,
+propuestas al mando y parte diario de operaciones desde 0.0.55 (cierre de la fase 4).
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -422,3 +424,37 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   repliegue de armas pesadas en ÁMBAR salen el contracarro y la ametralladora y 129 kg del depósito;
   con la evacuación total en ROJO salen las 5 escuadras (la retaguardia la última) y el sector se cede
   con las 5 posiciones en pie.
+
+## Jefatura de Operaciones del frente (0.0.55)
+- `FrontOperationsState` (`cmb.operations`, JEFATURA DE OPERACIONES) entra en servicio con el enlace
+  del perímetro. Cada minuto mide la tensión de cada sector (0–100) con los pesos de `tension.json`:
+  estado (VERDE, ÁMBAR, ROJO), nivel del TRC, escalón de amenaza, hombres en posición frente a la
+  plantilla (90, 75 y 50 %) y escuadras agotadas en la línea (hasta 3); un sector caído vale 100. El
+  índice del frente es el 60 % del sector más tenso y el 40 % de la media, y la valoración de
+  `assessment.json` (ESTABLE, TENSO, CRÍTICO, DESBORDADO) cambia cuando el nuevo escalón se mantiene
+  30 minutos, con su parte (INMEDIATO al desbordarse, rutina al mejorar).
+- Cada 30 minutos la Jefatura repasa siete medidas por sector: postura, rotación automática,
+  reposición de bajas, escuadra de refuerzo, obras, saca del depósito y evacuación total. Con la
+  competencia delegada (`SetFrontDelegationCommand`: DISPOSITIVO, FUERZAS, OBRAS, REPLIEGUE) cursa la
+  orden del mando que corresponde y da el parte "MEDIDA DE LA JEFATURA"; sin ella abre una propuesta
+  (hasta 12 pendientes) que el mando aprueba (`ApproveProposalCommand`, cursa la orden en el acto) o
+  desestima (`DeclineProposalCommand`, no vuelve en 12 h en ese sector). La que deja de proceder
+  queda SIN OBJETO. La evacuación total no es delegable: la Jefatura solo la propone.
+- Doctrina de la postura: sube con la tensión (TENSO, amenaza ALTA o ÁMBAR: REFORZADA; CRÍTICO, HORDA
+  o ROJO: MÁXIMA) y baja un grado tras 12 h de calma, sin pasar del techo del TRC: solo SOSTENIDO
+  admite MÁXIMA, AJUSTADO REFORZADA y BAJO o peor NORMAL, porque la alerta multiplica el consumo del
+  puesto (×1,25 y ×1,6). Con el TRC BAJO tampoco se forman refuerzos para el sector. Si el mando
+  cambia una postura que decidió la Jefatura, cuenta como veto y la Jefatura no la toca en 24 h.
+- La saca del depósito solo se propone en ROJO con riesgo de caída y con al menos 150 kg que sacar;
+  las obras, solo autorizadas y con el material en Base Central.
+- PARTE DIARIO DE OPERACIONES a las 0600 (o `RequestOperationsReportCommand`, PARTE INMEDIATO, sin
+  cerrar el libro): valoración e índice con la tendencia de 24 h, consumo (disparos y cajas de los
+  depósitos), contactos, infectados abatidos, bajas de la relación, alertas, sectores perdidos, tiempo
+  de cada sector en ÁMBAR, ROJO y CAÍDO, el más comprometido y la actividad de la Jefatura; por sector
+  guarda el balance de las 24 h. El parte de situación lleva "JEFATURA DE OPERACIONES: FRENTE TENSO
+  (ÍNDICE 35), CE EL MÁS COMPROMETIDO (49), 4 PROPUESTAS PENDIENTES".
+- Escenario sin cabeza `Phase4Campaign` (cierre de la fase 4), nueve días, ZI y CE sin reponer: con
+  el mando pasivo caen CE, ZI y HC y hay 132 bajas (46 por agotamiento); con las cuatro competencias
+  delegadas caen los mismos tres sectores (sin abastecimiento no hay doctrina que los sostenga) con 54
+  bajas (1 por agotamiento), 36 medidas y ninguna evacuación total. Cada parte diario cuadra con la
+  relación de bajas, el reloj de estados y las caídas, y las alertas de estado siguen al estado.

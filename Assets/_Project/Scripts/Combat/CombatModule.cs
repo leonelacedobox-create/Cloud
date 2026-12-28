@@ -6,6 +6,7 @@ using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
+using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Recovery;
 using Retaguardia.Combat.Strategic;
@@ -32,7 +33,9 @@ namespace Retaguardia.Combat
     /// automática por sector (0.0.50); bonificaciones estratégicas de los sectores sostenidos por grado de
     /// sostenimiento, estado y explotación, con la producción de los sectores a Base Central (0.0.51); oficial de
     /// guardia con alertas críticas, acuse de recibo y prioridad de radio (0.0.53); evacuación parcial o total de
-    /// los sectores, con la saca del depósito, el repliegue por escalones y la cesión del sector (0.0.54). No depende de
+    /// los sectores, con la saca del depósito, el repliegue por escalones y la cesión del sector (0.0.54); Jefatura de
+    /// Operaciones con la tensión de cada sector y la valoración del frente, medidas delegadas, propuestas al mando y
+    /// parte diario de operaciones (0.0.55). No depende de
     /// Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
@@ -68,12 +71,14 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new EnduranceSystem());
             game.Context.Services.Register(new FireSupportState(catalog, perimeter, garrison, ammo, threat, endurance));
             game.RegisterSystem(new FireSupportSystem());
-            game.Context.Services.Register(new FatigueState(catalog, perimeter, garrison, threat));
+            FatigueState fatigue = game.Context.Services.Register(new FatigueState(catalog, perimeter, garrison, threat));
             game.RegisterSystem(new FatigueSystem());
             game.Context.Services.Register(new StrategicState(catalog, perimeter, garrison, game.Context.Modifiers));
             game.RegisterSystem(new StrategicSystem());
-            game.Context.Services.Register(new FrontAlertState(catalog, perimeter));
+            FrontAlertState alerts = game.Context.Services.Register(new FrontAlertState(catalog, perimeter));
             game.RegisterSystem(new FrontAlertSystem());
+            game.Context.Services.Register(new FrontOperationsState(catalog, perimeter, garrison, integrity, ammo, endurance, threat, fatigue, alerts, evacuation));
+            game.RegisterSystem(new FrontOperationsSystem());
         }
     }
 }

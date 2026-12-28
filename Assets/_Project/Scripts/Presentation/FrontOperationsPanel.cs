@@ -1,0 +1,360 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Combat.Operations;
+using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Threat;
+using Retaguardia.Core;
+using Retaguardia.Data.Definitions;
+
+namespace Retaguardia.Presentation
+{
+    /// <summary>Un sector en la valoración de la Jefatura de Operaciones.</summary>
+    public sealed class OperationsSectorRow
+    {
+        public string Id { get; internal set; } = string.Empty;
+
+        public string Callsign { get; internal set; } = string.Empty;
+
+        public int Tension { get; internal set; }
+
+        /// <summary>Barra de tensión (0–1).</summary>
+        public double Fill { get; internal set; }
+
+        /// <summary>Escalón que regiría si el frente fuera solo este sector.</summary>
+        public FrontAssessment Level { get; internal set; }
+
+        /// <summary>"ESTADO +25 · TIEMPO DE COMBATE +10 · AMENAZA +6".</summary>
+        public string Breakdown { get; internal set; } = string.Empty;
+
+        /// <summary>"POSTURA REFORZADA · VETO DEL MANDO HASTA D+3 12:00".</summary>
+        public string PostureText { get; internal set; } = string.Empty;
+
+        public bool Fallen { get; internal set; }
+
+        /// <summary>El sector más tenso del frente.</summary>
+        public bool Worst { get; internal set; }
+    }
+
+    /// <summary>Competencia delegable con su estado.</summary>
+    public sealed class OperationsDelegationRow
+    {
+        public FrontDelegation Delegation { get; internal set; }
+
+        public string Name { get; internal set; } = string.Empty;
+
+        public string Text { get; internal set; } = string.Empty;
+
+        public bool On { get; internal set; }
+
+        /// <summary>"DELEGADA" o "EN EL MANDO".</summary>
+        public string StateText { get; internal set; } = string.Empty;
+
+        /// <summary>"DELEGAR" o "RETIRAR".</summary>
+        public string ToggleLabel { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>Propuesta pendiente del mando.</summary>
+    public sealed class OperationsProposalRow
+    {
+        public int Number { get; internal set; }
+
+        /// <summary>"PROPUESTA 12 · ZI · POSTURA".</summary>
+        public string Title { get; internal set; } = string.Empty;
+
+        public string Text { get; internal set; } = string.Empty;
+
+        public string Reason { get; internal set; } = string.Empty;
+
+        /// <summary>"HACE 40 MIN".</summary>
+        public string Age { get; internal set; } = string.Empty;
+
+        /// <summary>Saca del depósito o evacuación total: pide una decisión grave.</summary>
+        public bool Grave { get; internal set; }
+    }
+
+    /// <summary>Un sector en el balance de 24 h del último parte.</summary>
+    public sealed class OperationsBalanceRow
+    {
+        public string Callsign { get; internal set; } = string.Empty;
+
+        public SectorStatus Status { get; internal set; }
+
+        /// <summary>"VERDE 24 H" o "ÁMBAR 6 H · ROJO 2 H".</summary>
+        public string TimeText { get; internal set; } = string.Empty;
+
+        /// <summary>"TENSIÓN MEDIA 41, MÁXIMA 58".</summary>
+        public string TensionText { get; internal set; } = string.Empty;
+
+        /// <summary>"3 242 DISPAROS · 12 CONTACTOS (4 CERCANOS) · 120 ABATIDOS".</summary>
+        public string FightText { get; internal set; } = string.Empty;
+
+        /// <summary>"1 MUERTO · 2 HERIDOS · 3 ALERTAS" o "SIN BAJAS · SIN ALERTAS".</summary>
+        public string LossText { get; internal set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// Panel "JEFATURA DE OPERACIONES" de la pestaña FRENTE (0.0.55): valoración del frente con su índice y
+    /// tendencia, la tensión de cada sector con su desglose y su postura, las cuatro competencias
+    /// delegables con DELEGAR o RETIRAR, las propuestas pendientes con APROBAR y DESESTIMAR, el último parte
+    /// diario con el balance de 24 h por sector, los partes anteriores, el diario de la Jefatura y los
+    /// totales. Solo lee el estado: las órdenes salen por los métodos estáticos.
+    /// </summary>
+    public sealed class FrontOperationsPanel
+    {
+        private readonly List<OperationsSectorRow> _sectors = new List<OperationsSectorRow>();
+        private readonly List<OperationsDelegationRow> _delegations = new List<OperationsDelegationRow>();
+        private readonly List<OperationsProposalRow> _proposals = new List<OperationsProposalRow>();
+        private readonly List<OperationsBalanceRow> _balance = new List<OperationsBalanceRow>();
+        private readonly List<string> _journal = new List<string>();
+        private readonly List<string> _history = new List<string>();
+
+        public bool Visible { get; private set; }
+
+        public FrontAssessment Assessment { get; private set; }
+
+        /// <summary>"FRENTE TENSO · ÍNDICE 31 · HACE 24 H 24, AL ALZA".</summary>
+        public string AssessmentText { get; private set; } = string.Empty;
+
+        /// <summary>Descripción del escalón vigente.</summary>
+        public string Description { get; private set; } = string.Empty;
+
+        /// <summary>Índice del frente (0–1) para la barra.</summary>
+        public double IndexFill { get; private set; }
+
+        public IReadOnlyList<OperationsSectorRow> Sectors => _sectors;
+
+        public IReadOnlyList<OperationsDelegationRow> Delegations => _delegations;
+
+        public IReadOnlyList<OperationsProposalRow> Proposals => _proposals;
+
+        /// <summary>"2 PROPUESTAS PENDIENTES DEL MANDO" o "SIN PROPUESTAS PENDIENTES".</summary>
+        public string ProposalText { get; private set; } = string.Empty;
+
+        /// <summary>"PARTE DIARIO D+4 06:00" o "SIN PARTE DIARIO TODAVÍA: EL PRIMERO A LAS 0600".</summary>
+        public string ReportTitle { get; private set; } = string.Empty;
+
+        public string ReportText { get; private set; } = string.Empty;
+
+        public IReadOnlyList<OperationsBalanceRow> Balance => _balance;
+
+        /// <summary>Partes anteriores: "D+3 · TENSO 31 · 2 MUERTOS · 4 ALERTAS · ZI EL MÁS COMPROMETIDO".</summary>
+        public IReadOnlyList<string> History => _history;
+
+        /// <summary>Diario de la Jefatura: "D+3 12:30 · MEDIDA DE LA JEFATURA (DISPOSITIVO): …".</summary>
+        public IReadOnlyList<string> Journal => _journal;
+
+        /// <summary>"DESDE EL ENLACE: 12 MEDIDAS · 30 PROPUESTAS (8 APROBADAS, 3 DESESTIMADAS, 19 SIN OBJETO) · …".</summary>
+        public string TotalsText { get; private set; } = string.Empty;
+
+        /// <summary>"TIEMPO DEL FRENTE: ESTABLE 62 % · TENSO 25 % · CRÍTICO 9 % · DESBORDADO 4 %".</summary>
+        public string TimeText { get; private set; } = string.Empty;
+
+        public bool CanRequestReport { get; private set; }
+
+        /// <summary>Propuesta grave pendiente o frente CRÍTICO o peor.</summary>
+        public bool Alert { get; private set; }
+
+        public string Shape()
+        {
+            return Visible + ":" + _sectors.Count + ":" + _delegations.Count + ":" + _proposals.Count + ":" + _balance.Count + ":" + _history.Count + ":" + _journal.Count;
+        }
+
+        public void Refresh(GameManager game)
+        {
+            FrontOperationsState state;
+            if (game == null || !game.Context.Services.TryGet(out state) || !state.Configured || !state.Active)
+            {
+                Visible = false;
+                _sectors.Clear();
+                _delegations.Clear();
+                _proposals.Clear();
+                _balance.Clear();
+                _journal.Clear();
+                _history.Clear();
+                return;
+            }
+
+            Visible = true;
+            long now = state.Now;
+            Assessment = state.Assessment;
+            int previous = state.IndexAgo(24, now / 60);
+            AssessmentText = "FRENTE " + state.AssessmentName(state.Assessment) + " · ÍNDICE " + state.Index.ToString(CultureInfo.InvariantCulture)
+                + (previous >= 0 ? " · HACE 24 H " + previous.ToString(CultureInfo.InvariantCulture) + ", " + FrontOperationsState.Trend(state.Index, previous) : string.Empty)
+                + (state.Pending != state.Assessment ? " · TIENDE A " + state.AssessmentName(state.Pending) : string.Empty);
+            FrontAssessmentDefinition d = state.Catalog.AssessmentOf(state.Assessment);
+            Description = d != null ? d.Description : string.Empty;
+            IndexFill = state.Index / 100.0;
+
+            // Sectores de más a menos tensión; a igualdad, por su orden en el perímetro.
+            Resize(_sectors, state.Sectors.Count);
+            var order = new List<SectorOperations>(state.Sectors);
+            order.Sort((a, b) => a.Tension != b.Tension ? b.Tension.CompareTo(a.Tension) : a.Front.Index.CompareTo(b.Front.Index));
+            for (int i = 0; i < order.Count; i++)
+            {
+                SectorOperations s = order[i];
+                OperationsSectorRow row = _sectors[i];
+                row.Id = s.Front.Sector.Id;
+                row.Callsign = s.Callsign;
+                row.Tension = s.Tension;
+                row.Fill = s.Tension / 100.0;
+                row.Level = state.Catalog.AssessmentFor(s.Tension);
+                row.Fallen = s.Front.Fallen;
+                row.Breakdown = state.Breakdown(s);
+                row.Worst = i == 0 && s.Tension > 0;
+                row.PostureText = s.Front.Fallen ? "SIN GUARNICIÓN" : "POSTURA " + PerimeterState.Label(s.Front.Posture)
+                    + (s.VetoUntil > now ? " · VETO DEL MANDO HASTA " + ThreatState.When(s.VetoUntil) : string.Empty);
+            }
+
+            Resize(_delegations, FrontOperationsState.DelegationCount);
+            for (int i = 0; i < FrontOperationsState.DelegationCount; i++)
+            {
+                var del = (FrontDelegation)i;
+                OperationsDelegationRow row = _delegations[i];
+                row.Delegation = del;
+                row.Name = FrontOperationsState.DelegationName(del);
+                row.Text = FrontOperationsState.DelegationText(del);
+                row.On = state.IsDelegated(del);
+                row.StateText = row.On ? "DELEGADA EN LA JEFATURA" : "EN EL MANDO: LA JEFATURA PROPONE";
+                row.ToggleLabel = row.On ? "RETIRAR" : "DELEGAR";
+            }
+
+            int open = 0;
+            bool grave = false;
+            for (int i = 0; i < state.Proposals.Count; i++) if (state.Proposals[i].IsOpen) open++;
+            Resize(_proposals, open);
+            int k = 0;
+            for (int i = 0; i < state.Proposals.Count; i++)
+            {
+                OperationsProposal p = state.Proposals[i];
+                if (!p.IsOpen) continue;
+                OperationsProposalRow row = _proposals[k++];
+                row.Number = p.Number;
+                row.Title = "PROPUESTA " + p.Number.ToString(CultureInfo.InvariantCulture) + " · " + p.Sector.Callsign + " · " + FrontOperationsState.MeasureName(p.Measure);
+                row.Text = p.Text;
+                row.Reason = p.Reason;
+                row.Age = "HACE " + Retaguardia.Combat.Garrison.GarrisonState.Minutes(Math.Max(0, now - p.RaisedAt));
+                row.Grave = p.Measure == OperationsMeasure.Evacuate || p.Measure == OperationsMeasure.DepotLift;
+                grave |= row.Grave;
+            }
+
+            ProposalText = open == 0 ? "SIN PROPUESTAS PENDIENTES" : open + (open == 1 ? " PROPUESTA PENDIENTE DEL MANDO" : " PROPUESTAS PENDIENTES DEL MANDO");
+
+            OperationsReport last = state.Reports.Count > 0 ? state.Reports[0] : null;
+            if (last == null)
+            {
+                ReportTitle = "SIN PARTE DIARIO TODAVÍA: EL PRIMERO A LAS 0600";
+                ReportText = string.Empty;
+                Resize(_balance, 0);
+            }
+            else
+            {
+                ReportTitle = (last.Immediate ? "PARTE INMEDIATO " : "PARTE DIARIO ") + ThreatState.When(last.Minute);
+                ReportText = last.Text;
+                Resize(_balance, last.Rows.Count);
+                for (int i = 0; i < last.Rows.Count; i++) BindBalance(_balance[i], last.Rows[i]);
+            }
+
+            Resize(_history, Math.Max(0, state.Reports.Count - 1));
+            for (int i = 1; i < state.Reports.Count; i++)
+            {
+                OperationsReport r = state.Reports[i];
+                _history[i - 1] = ThreatState.When(r.Minute) + (r.Immediate ? " (INMEDIATO)" : string.Empty) + " · " + state.AssessmentName(r.Assessment) + " " + r.Index
+                    + " · " + FrontOperationsState.Count(r.Fired) + " DISPAROS · " + r.Killed + (r.Killed == 1 ? " MUERTO" : " MUERTOS") + " · " + r.Alerts + (r.Alerts == 1 ? " ALERTA" : " ALERTAS")
+                    + (r.Falls > 0 ? " · " + r.Falls + (r.Falls == 1 ? " SECTOR PERDIDO" : " SECTORES PERDIDOS") : string.Empty)
+                    + (r.Worst.Length > 0 ? " · " + r.Worst + " EL MÁS COMPROMETIDO" : string.Empty);
+            }
+
+            Resize(_journal, state.Journal.Count);
+            for (int i = 0; i < state.Journal.Count; i++) _journal[i] = ThreatState.When(state.Journal[i].Minute) + " · " + state.Journal[i].Text;
+
+            TotalsText = "DESDE EL ENLACE: " + state.TotalMeasures + (state.TotalMeasures == 1 ? " MEDIDA DE LA JEFATURA · " : " MEDIDAS DE LA JEFATURA · ")
+                + state.TotalProposals + (state.TotalProposals == 1 ? " PROPUESTA (" : " PROPUESTAS (") + state.TotalApproved + (state.TotalApproved == 1 ? " APROBADA, " : " APROBADAS, ")
+                + state.TotalDeclined + (state.TotalDeclined == 1 ? " DESESTIMADA, " : " DESESTIMADAS, ") + state.TotalLapsed + " SIN OBJETO) · " + state.TotalRefused
+                + (state.TotalRefused == 1 ? " NO CURSADA · " : " NO CURSADAS · ") + state.TotalVetoes + (state.TotalVetoes == 1 ? " VETO · " : " VETOS · ") + state.TotalChanges
+                + (state.TotalChanges == 1 ? " CAMBIO DE VALORACIÓN · " : " CAMBIOS DE VALORACIÓN · ") + state.TotalReports + (state.TotalReports == 1 ? " PARTE" : " PARTES");
+            long total = 0;
+            for (int i = 0; i < 4; i++) total += state.MinutesIn((FrontAssessment)i);
+            var sb = new StringBuilder("TIEMPO DEL FRENTE DESDE EL ENLACE:");
+            for (int i = 0; i < 4; i++)
+            {
+                double share = total > 0 ? state.MinutesIn((FrontAssessment)i) / (double)total : 0;
+                sb.Append(i == 0 ? " " : " · ").Append(state.AssessmentName((FrontAssessment)i)).Append(' ').Append(Math.Round(share * 100).ToString("0", CultureInfo.InvariantCulture)).Append(" %");
+            }
+
+            TimeText = sb.ToString();
+            CanRequestReport = !state.ReportRequested && game.State == GameState.Running;
+            Alert = grave || state.Assessment >= FrontAssessment.Critical;
+        }
+
+        private static void BindBalance(OperationsBalanceRow row, OperationsReportRow r)
+        {
+            row.Callsign = r.Callsign;
+            row.Status = r.Status;
+            string[] names = { "VERDE", "ÁMBAR", "ROJO", "CAÍDO" };
+            var sb = new StringBuilder();
+            for (int i = 0; i < 4; i++)
+            {
+                if (r.Minutes[i] <= 0) continue;
+                if (sb.Length > 0) sb.Append(" · ");
+                sb.Append(names[i]).Append(' ').Append(Retaguardia.Combat.Garrison.GarrisonState.Minutes(r.Minutes[i]));
+            }
+
+            row.TimeText = sb.Length > 0 ? sb.ToString() : names[(int)r.Status];
+            row.TensionText = "TENSIÓN MEDIA " + r.MeanTension + ", MÁXIMA " + r.MaxTension;
+            row.FightText = FrontOperationsState.Count(r.Fired) + " DISPAROS · " + r.Contacts + (r.Contacts == 1 ? " CONTACTO (" : " CONTACTOS (") + r.Close
+                + (r.Close == 1 ? " CERCANO) · " : " CERCANOS) · ") + FrontOperationsState.Count(r.Infected) + " ABATIDOS";
+            string losses = r.Killed + r.Wounded == 0 ? "SIN BAJAS" : r.Killed + (r.Killed == 1 ? " MUERTO · " : " MUERTOS · ") + r.Wounded + (r.Wounded == 1 ? " HERIDO" : " HERIDOS");
+            row.LossText = losses + " · " + (r.Alerts == 0 ? "SIN ALERTAS" : r.Alerts + (r.Alerts == 1 ? " ALERTA" : " ALERTAS"));
+        }
+
+        private static void Resize<T>(List<T> list, int count) where T : class, new()
+        {
+            while (list.Count > count) list.RemoveAt(list.Count - 1);
+            while (list.Count < count) list.Add(new T());
+        }
+
+        private static void Resize(List<string> list, int count)
+        {
+            while (list.Count > count) list.RemoveAt(list.Count - 1);
+            while (list.Count < count) list.Add(string.Empty);
+        }
+
+        // ---------------------------------------------------------------- Órdenes
+
+        /// <summary>Delega o retira la competencia de la fila.</summary>
+        public static SetFrontDelegationCommand Toggle(GameManager game, FrontOperationsPanel panel, OperationsDelegationRow row)
+        {
+            if (game == null || panel == null || row == null || !panel.Visible || game.State != GameState.Running) return null;
+            var cmd = new SetFrontDelegationCommand(row.Delegation, !row.On);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static ApproveProposalCommand Approve(GameManager game, FrontOperationsPanel panel, OperationsProposalRow row)
+        {
+            if (game == null || panel == null || row == null || !panel.Visible || game.State != GameState.Running) return null;
+            var cmd = new ApproveProposalCommand(row.Number);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        public static DeclineProposalCommand Decline(GameManager game, FrontOperationsPanel panel, OperationsProposalRow row)
+        {
+            if (game == null || panel == null || row == null || !panel.Visible || game.State != GameState.Running) return null;
+            var cmd = new DeclineProposalCommand(row.Number);
+            game.Enqueue(cmd);
+            return cmd;
+        }
+
+        /// <summary>Pide el parte inmediato de operaciones.</summary>
+        public static RequestOperationsReportCommand RequestReport(GameManager game, FrontOperationsPanel panel)
+        {
+            if (game == null || panel == null || !panel.Visible || !panel.CanRequestReport) return null;
+            var cmd = new RequestOperationsReportCommand();
+            game.Enqueue(cmd);
+            return cmd;
+        }
+    }
+}

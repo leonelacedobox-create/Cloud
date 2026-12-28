@@ -76,6 +76,7 @@ namespace Retaguardia.Headless
                 (nameof(FrontMonitor), FrontMonitor),
                 (nameof(Alerts), Alerts),
                 (nameof(Evacuation), Evacuation),
+                (nameof(Phase4Campaign), Phase4Campaign),
             };
             foreach (var s in scenarios)
             {

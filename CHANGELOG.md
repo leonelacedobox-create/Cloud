@@ -1,5 +1,87 @@
 # Registro de cambios
 
+## 0.0.55: Jefatura de Operaciones del Frente (cierre de la fase 4)
+
+- **Tensión por sector** (0–100), medida cada minuto con los pesos de `tension.json`:
+
+  | Magnitud | Pasos | Pesos |
+  |---|---|---|
+  | ESTADO | VERDE, ÁMBAR, ROJO | 0, 25, 50 |
+  | TIEMPO DE COMBATE | SOSTENIDO … AGOTÁNDOSE | 0, 4, 10, 16, 22 |
+  | AMENAZA | BAJA … HORDA | 0, 2, 6, 10, 14 |
+  | PLANTILLAS | ≥ 90 %, ≥ 75 %, ≥ 50 %, menos | 0, 3, 6, 8 |
+  | FATIGA | escuadras agotadas en la línea (0–3) | 0, 2, 4, 6 |
+
+  Un sector caído vale 100. El validador exige un peso por paso, sin negativos, sin bajar, el primero
+  en 0 y la suma de los peores sin pasar de 100.
+- **Valoración del frente** (`assessment.json`): índice = 60 % del sector más tenso + 40 % de la media.
+  ESTABLE desde 0, TENSO desde 25, CRÍTICO desde 45 (parte PRIORITARIO), DESBORDADO desde 65 (parte
+  INMEDIATO). Cambia cuando el nuevo escalón se mantiene 30 minutos; al mejorar, parte de rutina.
+- **Competencias delegables**, cada una con DELEGAR o RETIRAR:
+  - DISPOSITIVO: postura de los sectores.
+  - FUERZAS: rotación automática, reposición de bajas y escuadra de refuerzo.
+  - OBRAS: posiciones sin construir, solo autorizadas y con el material en Base Central.
+  - REPLIEGUE: saca del depósito en ROJO con riesgo de caída y al menos 150 kg que sacar.
+
+  Cada 30 minutos la Jefatura repasa las siete medidas de cada sector. Lo delegado lo cursa ella con
+  las mismas órdenes del mando y da el parte "MEDIDA DE LA JEFATURA". Lo demás lo propone (hasta 12
+  propuestas pendientes):
+  - APROBAR cursa la orden en el acto.
+  - DESESTIMAR la aparta 12 h en ese sector.
+  - La propuesta que deja de proceder queda SIN OBJETO.
+
+  La evacuación total no es delegable: la Jefatura solo la propone.
+- **Doctrina de la postura**: sube con la tensión, la amenaza o el estado y baja un grado tras 12 h de
+  calma, sin pasar del techo del tiempo restante de combate:
+  - SOSTENIDO admite MÁXIMA.
+  - AJUSTADO admite REFORZADA.
+  - BAJO o peor, NORMAL: la alerta multiplica el consumo del puesto (×1,25 y ×1,6) y un sector sin
+    munición cae antes por mucha alerta que tenga. La Jefatura rebaja la alerta para ahorrar
+    munición.
+
+  Con el TRC BAJO tampoco forma refuerzos para el sector. Si el mando cambia una postura que decidió
+  la Jefatura, cuenta como veto y no la toca en 24 h.
+- **Parte diario de operaciones** a las 0600, o PARTE INMEDIATO a petición sin cerrar el libro:
+  - Valoración e índice, con su tendencia de 24 h.
+  - Consumo: disparos y cajas de los depósitos.
+  - Contactos, infectados abatidos y bajas de la relación.
+  - Alertas y sectores perdidos.
+  - Tiempo de cada sector en ÁMBAR, ROJO y CAÍDO.
+  - El sector más comprometido y la actividad de la Jefatura.
+
+  Guarda el balance de 24 h de cada sector. El parte de situación lleva "JEFATURA DE OPERACIONES:
+  FRENTE TENSO (ÍNDICE 35), CE EL MÁS COMPROMETIDO (49), 4 PROPUESTAS PENDIENTES".
+- **Modo JEFATURA DE OPERACIONES** de la pestaña FRENTE (junto a MONITOR DEL FRENTE y DETALLE DEL
+  SECTOR); el botón se marca en ámbar con una propuesta de saca o de evacuación pendiente o con el
+  frente CRÍTICO o peor:
+  - Valoración con la barra del índice y el tiempo en cada escalón.
+  - Tensión de cada sector, del más al menos comprometido, con su desglose y su postura.
+  - Las cuatro competencias.
+  - Propuestas con su motivo, APROBAR y DESESTIMAR.
+  - Último parte con el balance por sector y PARTE INMEDIATO.
+  - Partes anteriores, diario de la Jefatura y totales.
+- **Arquitectura**: sin servicios nuevos entre módulos; la Jefatura lee los estados de Combate y
+  ordena con los comandos que ya existen. Guardado `cmb.operations` y huella completos. El repaso de
+  cada 30 minutos no asigna memoria: los textos solo se componen al cursar o proponer una medida.
+
+**Campaña integral de la fase 4 `Phase4Campaign`** (nueve días, puestos repuestos cada 6 h salvo ZI y
+CE, 23/23 conformes):
+
+| Columna | Sectores perdidos | Bajas (muertos, heridos, agotamiento) | Jefatura |
+|---|---|---|---|
+| MANDO PASIVO (sin delegar ni atender propuestas) | CE, ZI, HC | 132 (46 por agotamiento) | 43 propuestas, 37 sin objeto |
+| JEFATURA (las cuatro competencias delegadas) | CE, ZI, HC | 54 (1 por agotamiento) | 36 medidas, ninguna evacuación total |
+
+- Sin abastecimiento, ZI y CE caen con cualquier mando: es un problema logístico que ninguna doctrina
+  sostiene.
+- Cada uno de los 9 partes diarios de cada columna cuadra con la relación de bajas, el reloj de
+  estados y las caídas de sus 24 h.
+- Ninguna incoherencia entre el estado de los sectores y sus alertas en 12 960 comprobaciones.
+- La gemela, guardada el día 5, es idéntica hasta el final.
+- Coste: unos 25 µs y 34 B por ciclo con todo el frente en marcha.
+
+**Pruebas:** 743/743, de ellas 11 nuevas de la Jefatura de Operaciones.
+
 ## 0.0.54: Operación de Evacuación Parcial
 
 - **Planes de evacuación** (`evacuation.json`, tres planes), que se ordenan en un sector en pie desde

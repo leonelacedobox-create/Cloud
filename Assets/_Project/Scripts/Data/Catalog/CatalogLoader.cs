@@ -84,7 +84,13 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Planes de evacuación de los sectores (0.0.54).</summary>
         public const string Evacuation = "evacuation";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation };
+        /// <summary>Escalones de la valoración del frente (0.0.55).</summary>
+        public const string Assessment = "assessment";
+
+        /// <summary>Factores de tensión de los sectores (0.0.55).</summary>
+        public const string Tension = "tension";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension };
     }
 
     /// <summary>
@@ -204,6 +210,11 @@ namespace Retaguardia.Data.Catalog
             evacuation.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < evacuation.Count; i++) evacuation[i].Index = i;
             EvacuationValidator.Validate(reader, unlocks, evacuation);
+            var assessment = reader.ParseAll(CatalogDocuments.Assessment, true, ParseAssessment);
+            assessment.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
+            var tension = reader.ParseAll(CatalogDocuments.Tension, true, ParseTensionFactor);
+            tension.Sort((a, b) => a.Factor != b.Factor ? a.Factor.CompareTo(b.Factor) : string.CompareOrdinal(a.Id, b.Id));
+            OperationsValidator.Validate(reader, assessment, tension);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -272,7 +283,45 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ExploitationDefinition>(exploitation, "Nivel de explotación"),
                 new DefinitionTable<ThreatBandDefinition>(bands, "Escalón de amenaza"),
                 new DefinitionTable<AlertRuleDefinition>(alerts, "Regla de alerta"),
-                new DefinitionTable<EvacuationPlanDefinition>(evacuation, "Plan de evacuación"));
+                new DefinitionTable<EvacuationPlanDefinition>(evacuation, "Plan de evacuación"),
+                new DefinitionTable<FrontAssessmentDefinition>(assessment, "Valoración del frente"),
+                new DefinitionTable<TensionFactorDefinition>(tension, "Factor de tensión"));
+        }
+
+        private static FrontAssessmentDefinition ParseAssessment(JsonObject o)
+        {
+            return new FrontAssessmentDefinition
+            {
+                Id = CatalogReader.Id(o, "fas."),
+                Name = CatalogReader.Label(o, "name"),
+                Level = o.GetEnum<FrontAssessment>("level"),
+                From = CatalogReader.Integer(o, "from", 0, 100),
+                Precedence = o.GetEnum<Precedence>("precedence"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static TensionFactorDefinition ParseTensionFactor(JsonObject o)
+        {
+            JsonArray array = o.GetArray("weights");
+            var weights = new int[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                int w = array[i].AsInt();
+                if (w < -1000 || w > 100) throw new JsonException(o.Path + ".weights[" + i + "]: " + w + " fuera de rango [0, 100].");
+                weights[i] = w;
+            }
+
+            return new TensionFactorDefinition
+            {
+                Id = CatalogReader.Id(o, "ten."),
+                Name = CatalogReader.Label(o, "name"),
+                Factor = o.GetEnum<TensionFactor>("factor"),
+                Weights = weights,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static EvacuationPlanDefinition ParseEvacuationPlan(CatalogReader r, JsonObject o)

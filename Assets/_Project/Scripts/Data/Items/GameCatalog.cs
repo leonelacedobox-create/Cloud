@@ -53,7 +53,9 @@ namespace Retaguardia.Data
             DefinitionTable<ExploitationDefinition> exploitations = null,
             DefinitionTable<ThreatBandDefinition> threatBands = null,
             DefinitionTable<AlertRuleDefinition> alertRules = null,
-            DefinitionTable<EvacuationPlanDefinition> evacuationPlans = null)
+            DefinitionTable<EvacuationPlanDefinition> evacuationPlans = null,
+            DefinitionTable<FrontAssessmentDefinition> frontAssessments = null,
+            DefinitionTable<TensionFactorDefinition> tensionFactors = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -99,6 +101,10 @@ namespace Retaguardia.Data
             foreach (ThreatBandDefinition band in ThreatBands) _bandByBand[(int)band.Band] = band;
             AlertRules = alertRules ?? DefinitionTable<AlertRuleDefinition>.Empty("Regla de alerta");
             EvacuationPlans = evacuationPlans ?? DefinitionTable<EvacuationPlanDefinition>.Empty("Plan de evacuación");
+            FrontAssessments = frontAssessments ?? DefinitionTable<FrontAssessmentDefinition>.Empty("Valoración del frente");
+            foreach (FrontAssessmentDefinition level in FrontAssessments) _assessmentByLevel[(int)level.Level] = level;
+            TensionFactors = tensionFactors ?? DefinitionTable<TensionFactorDefinition>.Empty("Factor de tensión");
+            foreach (TensionFactorDefinition factor in TensionFactors) _factorByFactor[(int)factor.Factor] = factor;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -276,6 +282,29 @@ namespace Retaguardia.Data
 
         /// <summary>Planes de evacuación de los sectores (0.0.54).</summary>
         public DefinitionTable<EvacuationPlanDefinition> EvacuationPlans { get; }
+
+        private readonly FrontAssessmentDefinition[] _assessmentByLevel = new FrontAssessmentDefinition[4];
+        private readonly TensionFactorDefinition[] _factorByFactor = new TensionFactorDefinition[5];
+
+        /// <summary>Escalones de la valoración del frente de la Jefatura de Operaciones (0.0.55).</summary>
+        public DefinitionTable<FrontAssessmentDefinition> FrontAssessments { get; }
+
+        /// <summary>Factores de tensión de los sectores (0.0.55).</summary>
+        public DefinitionTable<TensionFactorDefinition> TensionFactors { get; }
+
+        /// <summary>Definición de un escalón de la valoración (null si el catálogo no la tiene).</summary>
+        public FrontAssessmentDefinition AssessmentOf(FrontAssessment level) => (int)level >= 0 && (int)level < _assessmentByLevel.Length ? _assessmentByLevel[(int)level] : null;
+
+        /// <summary>Escalón que rige con un índice de tensión del frente.</summary>
+        public FrontAssessment AssessmentFor(int index)
+        {
+            FrontAssessment level = FrontAssessment.Stable;
+            for (int i = 0; i < _assessmentByLevel.Length; i++) if (_assessmentByLevel[i] != null && index >= _assessmentByLevel[i].From) level = (FrontAssessment)i;
+            return level;
+        }
+
+        /// <summary>Definición de un factor de tensión (null si el catálogo no la tiene).</summary>
+        public TensionFactorDefinition FactorOf(TensionFactor factor) => (int)factor >= 0 && (int)factor < _factorByFactor.Length ? _factorByFactor[(int)factor] : null;
 
         /// <summary>Definición de un escalón de amenaza (null si el catálogo no la tiene).</summary>
         public ThreatBandDefinition BandOf(ThreatBand band)

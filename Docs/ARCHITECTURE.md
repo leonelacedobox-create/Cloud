@@ -332,6 +332,17 @@ Reglas:
   `RouteOrderSystem` qué puestos tienen el depósito en evacuación para dejar sus órdenes
   permanentes en espera. El oficial de guardia calla el TRC de un sector con el depósito en
   evacuación y acusa de oficio la alerta de un sector cedido.
+- Jefatura de Operaciones del frente (0.0.55, cierre de la fase 4): `FrontOperationsState`
+  (`cmb.operations`) guarda por sector la tensión y su desglose, los pasos de cada magnitud, la
+  postura que tomó la Jefatura, el veto del mando, la calma, el próximo repaso de cada medida y el
+  libro de 24 h (minutos en cada estado, tensión media y máxima, bases de disparos, contactos e
+  infectados, bajas y alertas); además la valoración con su permanencia, el anillo horario del índice,
+  las competencias delegadas, las propuestas (40), el diario (40), los partes (14), las medidas por
+  clase y los totales. `FrontOperationsSystem` (Frontline, orden 40, tras el oficial de guardia) mide
+  cada minuto la tensión con `tension.json` y la valoración con `assessment.json`, repasa cada 30
+  minutos las siete medidas por sector (cursa lo delegado con las órdenes del mando que ya existen,
+  propone lo demás) y da el parte diario a las 0600. La doctrina limita la postura y los refuerzos por
+  el TRC del sector. Sin servicios nuevos entre módulos: lee y ordena dentro de Combate.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -528,6 +539,10 @@ Reglas:
   previsión de cada plan con el depósito, las escuadras y el estado de ahora, lo que exige y por qué
   no se puede ordenar; con la operación en curso, saca, escalones, siguiente en salir, bajas y
   SUSPENDER; registro y totales; el monitor marca EVACUANDO o CEDIDO en la tarjeta),
+  `FrontOperationsPanel` (0.0.55, dentro de `PerimeterModel`: valoración e índice con tendencia,
+  tensión de cada sector ordenada, competencias con DELEGAR o RETIRAR, propuestas con APROBAR y
+  DESESTIMAR, último parte con el balance por sector, partes anteriores, diario, totales y tiempo por
+  escalón; las órdenes van por la cola de la partida),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

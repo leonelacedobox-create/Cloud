@@ -172,6 +172,15 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   exige un escalón por clase, el más bajo desde 0 y umbrales estrictamente crecientes de BAJA a MUY
   ALTA (HORDA no tiene umbral: la marca la horda anunciada). `GameCatalog` añade `ThreatBands` y
   `BandOf(ThreatBand)`.
+- Desde 0.0.55 `assessment.json` (`FrontAssessmentDefinition`, prefijo `fas.`) define los escalones de
+  la valoración del frente (`FrontAssessment`: `Stable`, `Tense`, `Critical`, `Overrun`) con el índice
+  desde el que rigen (`from`, 0–100) y la precedencia de su parte; `tension.json`
+  (`TensionFactorDefinition`, prefijo `ten.`) define los pesos de cada magnitud de la tensión de un
+  sector (`TensionFactor`: `Status` 3 pasos, `Endurance` y `Threat` 5, `Manning` y `Fatigue` 4).
+  `OperationsValidator` exige un escalón por clase, el primero desde 0, umbrales crecientes y
+  precedencia que no baja; un factor por magnitud con un peso por paso, sin negativos, sin bajar, el
+  primero en 0 y la suma de los peores sin pasar de 100. `GameCatalog` añade `FrontAssessments`,
+  `TensionFactors`, `AssessmentOf`, `AssessmentFor(índice)` y `FactorOf`.
 - Desde 0.0.54 `evacuation.json` (`EvacuationPlanDefinition`, prefijo `evp.`) define los planes de
   evacuación de un sector: si saca el depósito (`depot`) y a qué ritmo (`liftKgPerHour`), la
   reserva de munición que deja (`ammoReserve`), qué escuadras repliega (`EvacuationScope`: `None`,

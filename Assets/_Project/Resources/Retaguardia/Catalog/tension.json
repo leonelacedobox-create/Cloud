@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "ten.status",
+      "name": "ESTADO",
+      "factor": "Status",
+      "weights": [0, 25, 50],
+      "order": 10,
+      "description": "Estado del sector: VERDE, ÁMBAR, ROJO. Un sector caído vale 100."
+    },
+    {
+      "id": "ten.endurance",
+      "name": "TIEMPO DE COMBATE",
+      "factor": "Endurance",
+      "weights": [0, 4, 10, 16, 22],
+      "order": 20,
+      "description": "Nivel del tiempo restante de combate: SOSTENIDO, AJUSTADO, BAJO, CRÍTICO, AGOTÁNDOSE."
+    },
+    {
+      "id": "ten.threat",
+      "name": "AMENAZA",
+      "factor": "Threat",
+      "weights": [0, 2, 6, 10, 14],
+      "order": 30,
+      "description": "Escalón de amenaza sobre el sector: BAJA, MODERADA, ALTA, MUY ALTA, HORDA."
+    },
+    {
+      "id": "ten.manning",
+      "name": "PLANTILLAS",
+      "factor": "Manning",
+      "weights": [0, 3, 6, 8],
+      "order": 40,
+      "description": "Hombres en posición frente a las plazas de las escuadras del sector: al 90 % o más, al 75 %, al 50 %, por debajo."
+    },
+    {
+      "id": "ten.fatigue",
+      "name": "FATIGA",
+      "factor": "Fatigue",
+      "weights": [0, 2, 4, 6],
+      "order": 50,
+      "description": "Escuadras agotadas en la línea: ninguna, una, dos, tres o más."
+    }
+  ]
+}

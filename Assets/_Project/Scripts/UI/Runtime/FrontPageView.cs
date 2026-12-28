@@ -75,6 +75,18 @@ namespace Retaguardia.UI
         /// <summary>Suspende la evacuación en curso del sector seleccionado.</summary>
         public Action SuspendEvacuation;
 
+        /// <summary>Delega o retira una competencia en la Jefatura de Operaciones (0.0.55).</summary>
+        public Action<OperationsDelegationRow> ToggleDelegation;
+
+        /// <summary>Aprueba una propuesta de la Jefatura de Operaciones.</summary>
+        public Action<OperationsProposalRow> ApproveProposal;
+
+        /// <summary>Desestima una propuesta de la Jefatura de Operaciones.</summary>
+        public Action<OperationsProposalRow> DeclineProposal;
+
+        /// <summary>Pide el parte inmediato de operaciones.</summary>
+        public Action RequestOperationsReport;
+
         /// <summary>Reabastecimiento urgente del sector de una tarjeta del monitor (0.0.52).</summary>
         public Action<MonitorCard, ResupplyMeans> Resupply;
 
@@ -252,6 +264,9 @@ namespace Retaguardia.UI
         private readonly Button _modeMonitor;
         private readonly Button _modeDetail;
         private bool _detail;
+        private bool _staff;
+        private readonly Button _modeStaff;
+        private readonly FrontOperationsView _operations;
 
         public FrontPageView(PerimeterModel model, HintLine hints, FrontActions actions)
         {
@@ -291,9 +306,14 @@ namespace Retaguardia.UI
             _modeDetail = Ui.Command("DETALLE DEL SECTOR", () => SetDetail(true), "front__button", "front__mode");
             hints.Attach(_modeDetail, () => "POSICIONES, GUARNICIÓN, MUNICIÓN, FUEGOS, FATIGA, RECAPTURA Y SOSTENIMIENTO DEL SECTOR SELECCIONADO.");
             modes.Add(_modeDetail);
+            _modeStaff = Ui.Command("JEFATURA DE OPERACIONES", SetStaff, "front__button", "front__mode");
+            hints.Attach(_modeStaff, () => "VALORACIÓN Y TENSIÓN DEL FRENTE, COMPETENCIAS DELEGADAS, PROPUESTAS AL MANDO Y PARTE DIARIO DE OPERACIONES.");
+            modes.Add(_modeStaff);
             Root.Add(modes);
             _monitor = new FrontMonitorView(_model, hints, _actions) { Opened = _ => SetDetail(true) };
             Root.Add(_monitor.Root);
+            _operations = new FrontOperationsView(_model, hints, _actions);
+            Root.Add(_operations.Root);
 
             _body = Ui.Box("front__body");
             Root.Add(_body);
@@ -708,25 +728,40 @@ namespace Retaguardia.UI
         public VisualElement Root { get; }
 
         /// <summary>Muestra el detalle del sector seleccionado (o el monitor del frente).</summary>
+        /// <summary>Pasa al modo JEFATURA DE OPERACIONES (0.0.55).</summary>
+        public void SetStaff()
+        {
+            _staff = true;
+            _detail = false;
+            Refresh();
+        }
+
         public void SetDetail(bool detail)
         {
             _detail = detail;
+            _staff = false;
             Refresh();
         }
 
         public void Refresh()
         {
-            bool monitor = _model.Visible && _model.Monitor.Visible && !_detail;
+            bool staff = _model.Visible && _model.Operations.Visible && _staff;
+            bool monitor = _model.Visible && _model.Monitor.Visible && !_detail && !staff;
             _inactive.style.display = _model.Visible ? DisplayStyle.None : DisplayStyle.Flex;
-            _body.style.display = _model.Visible && !monitor ? DisplayStyle.Flex : DisplayStyle.None;
+            _body.style.display = _model.Visible && !monitor && !staff ? DisplayStyle.Flex : DisplayStyle.None;
             _status.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
             _modeMonitor.parent.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.Toggle(_modeMonitor, "front__button--active", monitor);
-            Ui.Toggle(_modeDetail, "front__button--active", !monitor);
+            Ui.Toggle(_modeDetail, "front__button--active", !monitor && !staff);
+            Ui.Toggle(_modeStaff, "front__button--active", staff);
+            Ui.Toggle(_modeStaff, "front__button--warning", !staff && _model.Operations.Alert);
+            _modeStaff.style.display = _model.Operations.Visible ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.Toggle(_modeMonitor, "front__button--warning", !monitor && _model.Monitor.Alerts > 0);
             if (!monitor) _monitor.Root.style.display = DisplayStyle.None;
+            if (!staff) _operations.Root.style.display = DisplayStyle.None;
             if (!_model.Visible) return;
             if (monitor) _monitor.Bind();
+            if (staff) _operations.Bind();
             Ui.SetText(_status, _model.StatusText);
             Ui.Toggle(_status, "front__status--alert", _model.Alert);
             Ui.SetText(_statusSummary, _model.StatusSummary);
