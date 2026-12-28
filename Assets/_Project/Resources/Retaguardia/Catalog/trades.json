@@ -1,0 +1,165 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "trd.armorers",
+      "name": "ARMEROS",
+      "singular": "ARMERO",
+      "abbr": "ARM",
+      "trade": "Armorers",
+      "initial": 6,
+      "establishment": 6,
+      "max": 12,
+      "rations": 1.0,
+      "arrivalHours": 24,
+      "retrainHours": 36,
+      "effects": [
+        {
+          "stat": "manual.speed",
+          "kind": "Factor",
+          "atZero": 0.6,
+          "atMax": 1.15
+        },
+        {
+          "stat": "ind.press.speed",
+          "kind": "Factor",
+          "atZero": 0.7,
+          "atMax": 1.1
+        },
+        {
+          "stat": "ind.heavy.speed",
+          "kind": "Factor",
+          "atZero": 0.7,
+          "atMax": 1.1
+        }
+      ],
+      "order": 10,
+      "description": "Ajuste y reglaje de prensas, utillaje de calibres y puestos manuales de recarga. Sin armeros las prensas trabajan con matrices desajustadas y a media cadencia."
+    },
+    {
+      "id": "trd.engineers",
+      "name": "INGENIEROS",
+      "singular": "INGENIERO",
+      "abbr": "ING",
+      "trade": "Engineers",
+      "initial": 6,
+      "establishment": 6,
+      "max": 12,
+      "rations": 1.25,
+      "arrivalHours": 36,
+      "retrainHours": 48,
+      "effects": [
+        {
+          "stat": "log.works.speed",
+          "kind": "Factor",
+          "atZero": 0.5,
+          "atMax": 1.2
+        },
+        {
+          "stat": "combat.fort.repair",
+          "kind": "Factor",
+          "atZero": 0.5,
+          "atMax": 1.25
+        },
+        {
+          "stat": "log.engineers",
+          "kind": "Surplus",
+          "per": 3
+        }
+      ],
+      "order": 20,
+      "description": "Dirección de obras de vías y de fortificación de los sectores. Trabajo pesado: ración reforzada. Cada tres por encima de la plantilla forman una sección de zapadores más."
+    },
+    {
+      "id": "trd.drivers",
+      "name": "CONDUCTORES",
+      "singular": "CONDUCTOR",
+      "abbr": "CDT",
+      "trade": "Drivers",
+      "initial": 8,
+      "establishment": 8,
+      "max": 16,
+      "rations": 1.0,
+      "arrivalHours": 12,
+      "retrainHours": 24,
+      "effects": [
+        {
+          "stat": "log.speed",
+          "kind": "Factor",
+          "atZero": 0.75,
+          "atMax": 1.06
+        },
+        {
+          "stat": "log.breakdown",
+          "kind": "Factor",
+          "atZero": 1.6,
+          "atMax": 0.85
+        },
+        {
+          "stat": "fleet.repair.speed",
+          "kind": "Factor",
+          "atZero": 0.8,
+          "atMax": 1.1
+        }
+      ],
+      "order": 30,
+      "description": "Conductores de convoy y primer escalón de mantenimiento. Sin relevos los camiones ruedan más despacio, se averían más y llegan peor al taller."
+    },
+    {
+      "id": "trd.radio",
+      "name": "OPERADORES DE RADIO",
+      "singular": "OPERADOR DE RADIO",
+      "abbr": "RAD",
+      "trade": "RadioOperators",
+      "initial": 4,
+      "establishment": 4,
+      "max": 8,
+      "rations": 1.0,
+      "arrivalHours": 24,
+      "retrainHours": 72,
+      "effects": [
+        {
+          "stat": "log.radio.range",
+          "kind": "Factor",
+          "atZero": 0.7,
+          "atMax": 1.1
+        },
+        {
+          "stat": "log.radio.operators",
+          "kind": "Surplus",
+          "per": 2
+        }
+      ],
+      "order": 40,
+      "description": "Guardia de escucha de la red de tránsito. Sin turnos completos baja la cobertura; cada dos por encima de la plantilla abren otro puesto de operador. Reconversión larga: procedimiento y cifra."
+    },
+    {
+      "id": "trd.salvage",
+      "name": "EQUIPOS DE SALVAMENTO",
+      "singular": "OPERARIO DE SALVAMENTO",
+      "abbr": "SLV",
+      "trade": "Salvage",
+      "initial": 6,
+      "establishment": 6,
+      "max": 12,
+      "rations": 1.5,
+      "arrivalHours": 24,
+      "retrainHours": 36,
+      "effects": [
+        {
+          "stat": "log.salvage.capacity",
+          "kind": "Factor",
+          "atZero": 0.5,
+          "atMax": 1.2
+        },
+        {
+          "stat": "log.salvage.teams",
+          "kind": "Surplus",
+          "per": 3
+        }
+      ],
+      "order": 50,
+      "description": "Grúas, cizallas y recuperación de carga en ruta. Trabajo pesado en exterior: ración y media. Cada tres por encima de la plantilla forman otra cuadrilla."
+    }
+  ]
+}

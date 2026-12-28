@@ -55,7 +55,9 @@ namespace Retaguardia.Data
             DefinitionTable<AlertRuleDefinition> alertRules = null,
             DefinitionTable<EvacuationPlanDefinition> evacuationPlans = null,
             DefinitionTable<FrontAssessmentDefinition> frontAssessments = null,
-            DefinitionTable<TensionFactorDefinition> tensionFactors = null)
+            DefinitionTable<TensionFactorDefinition> tensionFactors = null,
+            DefinitionTable<TradeDefinition> trades = null,
+            DefinitionTable<RationingDefinition> rationing = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -105,6 +107,15 @@ namespace Retaguardia.Data
             foreach (FrontAssessmentDefinition level in FrontAssessments) _assessmentByLevel[(int)level.Level] = level;
             TensionFactors = tensionFactors ?? DefinitionTable<TensionFactorDefinition>.Empty("Factor de tensión");
             foreach (TensionFactorDefinition factor in TensionFactors) _factorByFactor[(int)factor.Factor] = factor;
+            Trades = trades ?? DefinitionTable<TradeDefinition>.Empty("Oficio de retaguardia");
+            foreach (TradeDefinition trade in Trades) _tradeByTrade[(int)trade.Trade] = trade;
+            Rationing = rationing ?? DefinitionTable<RationingDefinition>.Empty("Racionamiento");
+            foreach (RationingDefinition r in Rationing)
+            {
+                if (r.Kind == RationingKind.Commissary) Commissary = r;
+                else if (r.Kind == RationingKind.Order && r.Level < _rationOrders.Length) _rationOrders[r.Level] = r;
+                else if (r.Kind == RationingKind.State && r.Level < _rationStates.Length) _rationStates[r.Level] = r;
+            }
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -304,6 +315,38 @@ namespace Retaguardia.Data
         }
 
         /// <summary>Definición de un factor de tensión (null si el catálogo no la tiene).</summary>
+        private readonly TradeDefinition[] _tradeByTrade = new TradeDefinition[5];
+        private readonly RationingDefinition[] _rationOrders = new RationingDefinition[3];
+        private readonly RationingDefinition[] _rationStates = new RationingDefinition[4];
+
+        /// <summary>Oficios del personal de retaguardia (0.0.56), en el orden de <see cref="RearTrade"/>.</summary>
+        public DefinitionTable<TradeDefinition> Trades { get; }
+
+        /// <summary>Intendencia, órdenes y estados de ración (0.0.56).</summary>
+        public DefinitionTable<RationingDefinition> Rationing { get; }
+
+        /// <summary>Intendencia de la base: cupo diario, cupo de incorporaciones y comidas (0.0.56).</summary>
+        public RationingDefinition Commissary { get; private set; }
+
+        public TradeDefinition TradeOf(RearTrade trade) => (int)trade >= 0 && (int)trade < _tradeByTrade.Length ? _tradeByTrade[(int)trade] : null;
+
+        /// <summary>Orden de racionamiento por escalón (0 normal, 1 reducida, 2 mínima).</summary>
+        public RationingDefinition RationOrderOf(int level) => level >= 0 && level < _rationOrders.Length ? _rationOrders[level] : null;
+
+        /// <summary>Estado de ración por escalón (0 completa … 3 sin ración).</summary>
+        public RationingDefinition RationStateOf(int level) => level >= 0 && level < _rationStates.Length ? _rationStates[level] : null;
+
+        /// <summary>Estado de ración que rige con la fracción de ración media indicada.</summary>
+        public int RationStateFor(double fraction)
+        {
+            for (int i = 0; i < _rationStates.Length; i++)
+            {
+                if (_rationStates[i] != null && fraction >= _rationStates[i].From - 1e-9) return i;
+            }
+
+            return _rationStates.Length - 1;
+        }
+
         public TensionFactorDefinition FactorOf(TensionFactor factor) => (int)factor >= 0 && (int)factor < _factorByFactor.Length ? _factorByFactor[(int)factor] : null;
 
         /// <summary>Definición de un escalón de amenaza (null si el catálogo no la tiene).</summary>

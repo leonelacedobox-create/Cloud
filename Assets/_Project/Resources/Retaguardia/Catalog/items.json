@@ -112,6 +112,20 @@
       "description": "Componentes mecánicos para mantenimiento de maquinaria y vehículos."
     },
     {
+      "id": "res.rations",
+      "name": "RACIONES",
+      "abbr": "RAC",
+      "unit": "u",
+      "category": "Provision",
+      "storage": "Provisions",
+      "massKg": 1.2,
+      "capacity": 1000,
+      "initial": 120,
+      "topBar": true,
+      "order": 65,
+      "description": "Ración individual de campaña para un día. Cupo diario del Alto Mando a las 0600; la consume el personal de retaguardia en tres comidas."
+    },
+    {
       "id": "res.dossiers",
       "name": "EXPEDIENTES DE DOCTRINA",
       "abbr": "EXD",

@@ -6656,3 +6656,54 @@
 .front__staff-delegated {
     border-color: var(--c-green);
 }
+
+/* ---------------------------------------------------------------- 0.0.56: personal de retaguardia */
+
+.personnel {
+    flex-grow: 1;
+}
+
+.personnel__column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 8px;
+}
+
+.personnel__panel {
+    border-left-width: 3px;
+    border-color: var(--c-dim);
+}
+
+.personnel__trade {
+    padding-bottom: 6px;
+}
+
+.personnel__bar {
+    position: relative;
+}
+
+.personnel__fill {
+    background-color: #8FA36B;
+}
+
+.personnel__fill.front__sts--amber {
+    background-color: var(--c-amber);
+}
+
+.personnel__fill.front__sts--red {
+    background-color: var(--c-red);
+}
+
+.personnel__mark {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--c-text);
+}
+
+.personnel__request {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+}

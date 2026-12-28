@@ -343,6 +343,20 @@ Reglas:
   minutos las siete medidas por sector (cursa lo delegado con las órdenes del mando que ya existen,
   propone lo demás) y da el parte diario a las 0600. La doctrina limita la postura y los refuerzos por
   el TRC del sector. Sin servicios nuevos entre módulos: lee y ordena dentro de Combate.
+- Personal de retaguardia y raciones (0.0.56, apertura de la fase 5): `RearPersonnelState`
+  (`eco.rear`, en Economía) guarda la filiación de cada efectivo (número, nombre, oficio, origen,
+  incorporación, antigüedad en el oficio e instrucción), las plantillas por oficio con las tres
+  últimas comidas, el estado de ración, el rendimiento y el hambre, las peticiones al Alto Mando, la
+  orden de racionamiento, la prioridad de cada oficio, el diario (80), los partes (7) y los totales.
+  `RearPersonnelSystem` (Environment, orden 50) incorpora peticiones y fines de instrucción cada
+  minuto, recibe el cupo de intendencia a las 0600 (con la retirada por 48 h sin ración y el parte
+  diario) y sirve tres comidas (0700, 1300, 2000) de la cámara de víveres, primero a los oficios con
+  prioridad y luego a prorrata. Cada oficio aporta modificadores por fuente (`per.<oficio>`):
+  factores que pasan por 1 con la plantilla justa (cadencia manual, prensas, obras, reparación de
+  posiciones, velocidad y averías de convoyes, alcance de radio, capacidad de salvamento) y puestos
+  extra por excedente (zapadores de obra, puestos de radio, equipos de salvamento); con la plantilla
+  justa y ración completa no aporta ninguno, de modo que la partida existente queda igual. Los
+  modificadores no se guardan: se recalculan al cargar.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -543,6 +557,10 @@ Reglas:
   tensión de cada sector ordenada, competencias con DELEGAR o RETIRAR, propuestas con APROBAR y
   DESESTIMAR, último parte con el balance por sector, partes anteriores, diario, totales y tiempo por
   escalón; las órdenes van por la cola de la partida),
+  `PersonnelModel` (0.0.56, pestaña PERSONAL: cámara de víveres con barra, balance diario, estado de
+  ración y próxima comida; una fila por oficio con plantilla, barra con la marca de la plantilla,
+  rendimiento, efectos vigentes y su horquilla, y PEDIR, BAJA, CEDER/RECIBIR y PRIORIDAD; peticiones
+  con ANULAR, órdenes de racionamiento, último parte, filiación y diario),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -558,7 +576,7 @@ Reglas:
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.
-- Atajos: F1–F7 pestañas (F4 MAPA desde 0.0.36), ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
+- Atajos: F1–F8 pestañas (F4 MAPA desde 0.0.36, F6 PERSONAL desde 0.0.56), ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
   INDUSTRIA. En ejecución UI Toolkit no
   muestra `tooltip`: la descripción del elemento bajo el puntero aparece en la cabecera de la
   consola de radio.

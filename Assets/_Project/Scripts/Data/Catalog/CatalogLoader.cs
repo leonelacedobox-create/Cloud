@@ -90,7 +90,13 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Factores de tensión de los sectores (0.0.55).</summary>
         public const string Tension = "tension";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension };
+        /// <summary>Oficios del personal de retaguardia (0.0.56).</summary>
+        public const string Trades = "trades";
+
+        /// <summary>Intendencia, órdenes y estados de ración (0.0.56).</summary>
+        public const string Rationing = "rationing";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing };
     }
 
     /// <summary>
@@ -215,6 +221,11 @@ namespace Retaguardia.Data.Catalog
             var tension = reader.ParseAll(CatalogDocuments.Tension, true, ParseTensionFactor);
             tension.Sort((a, b) => a.Factor != b.Factor ? a.Factor.CompareTo(b.Factor) : string.CompareOrdinal(a.Id, b.Id));
             OperationsValidator.Validate(reader, assessment, tension);
+            var trades = reader.ParseAll(CatalogDocuments.Trades, true, ParseTrade);
+            trades.Sort((a, b) => a.Trade != b.Trade ? a.Trade.CompareTo(b.Trade) : string.CompareOrdinal(a.Id, b.Id));
+            var rationing = reader.ParseAll(CatalogDocuments.Rationing, true, ParseRationing);
+            rationing.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
+            RearPersonnelValidator.Validate(reader, trades, rationing, itemCatalog);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -285,7 +296,83 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<AlertRuleDefinition>(alerts, "Regla de alerta"),
                 new DefinitionTable<EvacuationPlanDefinition>(evacuation, "Plan de evacuación"),
                 new DefinitionTable<FrontAssessmentDefinition>(assessment, "Valoración del frente"),
-                new DefinitionTable<TensionFactorDefinition>(tension, "Factor de tensión"));
+                new DefinitionTable<TensionFactorDefinition>(tension, "Factor de tensión"),
+                new DefinitionTable<TradeDefinition>(trades, "Oficio de retaguardia"),
+                new DefinitionTable<RationingDefinition>(rationing, "Racionamiento"));
+        }
+
+        private static TradeDefinition ParseTrade(JsonObject o)
+        {
+            JsonArray array = o.GetArray("effects");
+            var effects = new TradeEffect[array.Count];
+            for (int i = 0; i < array.Count; i++)
+            {
+                JsonObject e = array[i].AsObject();
+                string stat = e.GetString("stat");
+                if (!StatKeys.IsKnown(stat)) throw new JsonException(e.Path + ".stat: estadística desconocida '" + stat + "'.");
+                effects[i] = new TradeEffect
+                {
+                    Stat = stat,
+                    Kind = e.GetEnum<TradeEffectKind>("kind"),
+                    AtZero = CatalogReader.Number(e, "atZero", 0, 10, 1),
+                    AtMax = CatalogReader.Number(e, "atMax", 0, 10, 1),
+                    Per = CatalogReader.Integer(e, "per", 1, 100, 1),
+                };
+            }
+
+            return new TradeDefinition
+            {
+                Id = CatalogReader.Id(o, "trd."),
+                Name = CatalogReader.Label(o, "name"),
+                Singular = CatalogReader.Label(o, "singular"),
+                Abbr = CatalogReader.Label(o, "abbr"),
+                Trade = o.GetEnum<RearTrade>("trade"),
+                Initial = CatalogReader.Integer(o, "initial", 0, 100),
+                Establishment = CatalogReader.Integer(o, "establishment", 1, 100),
+                Max = CatalogReader.Integer(o, "max", 1, 200),
+                Rations = CatalogReader.Number(o, "rations", 0.1, 5),
+                ArrivalHours = CatalogReader.Integer(o, "arrivalHours", 1, 240),
+                RetrainHours = CatalogReader.Integer(o, "retrainHours", 1, 480),
+                Effects = effects,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static RationingDefinition ParseRationing(JsonObject o)
+        {
+            RationingKind kind = o.GetEnum<RationingKind>("kind");
+            var meals = new int[0];
+            if (kind == RationingKind.Commissary)
+            {
+                JsonArray array = o.GetArray("meals");
+                meals = new int[array.Count];
+                for (int i = 0; i < array.Count; i++)
+                {
+                    int m = array[i].AsInt();
+                    if (m < 0 || m >= 1440) throw new JsonException(o.Path + ".meals[" + i + "]: " + m + " fuera del día [0, 1439].");
+                    meals[i] = m;
+                }
+            }
+
+            return new RationingDefinition
+            {
+                Id = CatalogReader.Id(o, "rat."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = kind,
+                Level = CatalogReader.Integer(o, "level", 0, 10, 0),
+                Share = CatalogReader.Number(o, "share", 0.1, 1, 1),
+                From = CatalogReader.Number(o, "from", 0, 1, 0),
+                Efficiency = CatalogReader.Number(o, "efficiency", 0.1, 1, 1),
+                Precedence = o.Has("precedence") ? o.GetEnum<Precedence>("precedence") : Precedence.Routine,
+                Allotment = CatalogReader.Integer(o, "allotment", 0, 10000, 0),
+                AllotmentMinute = CatalogReader.Integer(o, "allotmentMinute", 0, 1439, 360),
+                Quota = CatalogReader.Integer(o, "quota", 0, 100, 0),
+                Meals = meals,
+                WithdrawHours = CatalogReader.Integer(o, "withdrawHours", 0, 720, 0),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static FrontAssessmentDefinition ParseAssessment(JsonObject o)

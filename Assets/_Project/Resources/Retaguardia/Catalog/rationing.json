@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rat.commissary",
+      "kind": "Commissary",
+      "name": "INTENDENCIA DE LA BASE",
+      "allotment": 40,
+      "allotmentMinute": 360,
+      "quota": 4,
+      "meals": [
+        420,
+        780,
+        1200
+      ],
+      "withdrawHours": 48,
+      "order": 0,
+      "description": "Cupo diario de raciones del Alto Mando a las 0600, incorporaciones que atiende al día y horas de comida (0700, 1300 y 2000)."
+    },
+    {
+      "id": "rat.order.normal",
+      "kind": "Order",
+      "level": 0,
+      "name": "RACIÓN NORMAL",
+      "share": 1.0,
+      "order": 10,
+      "description": "Ración completa de campaña en cada comida."
+    },
+    {
+      "id": "rat.order.reduced",
+      "kind": "Order",
+      "level": 1,
+      "name": "RACIÓN REDUCIDA",
+      "share": 0.75,
+      "order": 11,
+      "description": "Tres cuartos de ración: ahorra un 25 % de raciones a costa del rendimiento."
+    },
+    {
+      "id": "rat.order.minimum",
+      "kind": "Order",
+      "level": 2,
+      "name": "RACIÓN MÍNIMA",
+      "share": 0.5,
+      "order": 12,
+      "description": "Media ración: solo para estirar las existencias hasta el siguiente cupo."
+    },
+    {
+      "id": "rat.state.full",
+      "kind": "State",
+      "level": 0,
+      "name": "RACIÓN COMPLETA",
+      "from": 0.95,
+      "efficiency": 1.0,
+      "precedence": "Routine",
+      "order": 20,
+      "description": "El personal come lo debido y rinde al completo."
+    },
+    {
+      "id": "rat.state.reduced",
+      "kind": "State",
+      "level": 1,
+      "name": "RACIÓN REDUCIDA",
+      "from": 0.7,
+      "efficiency": 0.92,
+      "precedence": "Routine",
+      "order": 21,
+      "description": "Turnos más cortos y más pausas: rendimiento al 92 %."
+    },
+    {
+      "id": "rat.state.half",
+      "kind": "State",
+      "level": 2,
+      "name": "MEDIA RACIÓN",
+      "from": 0.45,
+      "efficiency": 0.8,
+      "precedence": "Priority",
+      "order": 22,
+      "description": "Fatiga y errores: rendimiento al 80 %."
+    },
+    {
+      "id": "rat.state.none",
+      "kind": "State",
+      "level": 3,
+      "name": "SIN RACIÓN",
+      "from": 0,
+      "efficiency": 0.55,
+      "precedence": "Priority",
+      "order": 23,
+      "description": "El personal trabaja sin comer: rendimiento al 55 %. Tras 48 h el Alto Mando retira un efectivo al día de cada oficio sin ración."
+    }
+  ]
+}

@@ -73,7 +73,7 @@ namespace Retaguardia.Headless
             foreach (string line in Capture(model)) Line(line);
 
             ResourceChip scrap = model.TopBar.Chips.FirstOrDefault(c => c.ItemKey == ItemKeys.Scrap);
-            report.Check("Puesto de mando: 7 indicadores de recursos", model.TopBar.Chips.Count == 7);
+            report.Check("Puesto de mando: 8 indicadores de recursos (raciones desde 0.0.56)", model.TopBar.Chips.Count == 8);
             report.Check("Puesto de mando: chatarra 420/500 en aviso ámbar", scrap != null && scrap.State == FillState.Warning);
             report.Check("Puesto de mando: reloj D+0 18:00 tras 3 min reales a x4", model.Clock.TimeText == "D+0 18:00" && model.Clock.Speed == SimSpeed.X4);
             report.Check("Puesto de mando: consola reconstruida solo con partes nuevos", radioRebuilds > 0 && radioRebuilds < Frames / 100);

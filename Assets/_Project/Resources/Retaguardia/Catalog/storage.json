@@ -57,6 +57,17 @@
       "description": "Estanterías para vainas, puntas, cuerpos de granada, cajas vacías y repuestos."
     },
     {
+      "id": "fac.base.commissary",
+      "name": "CÁMARA DE VÍVERES",
+      "abbr": "VÍV",
+      "location": "loc.base",
+      "storage": "Provisions",
+      "measure": "Mass",
+      "capacity": 1200,
+      "order": 42,
+      "description": "Cámara seca y frigorífica de la intendencia. Raciones de campaña del personal de retaguardia."
+    },
+    {
       "id": "fac.base.dock",
       "name": "MUELLE DE EXPEDICIÓN",
       "abbr": "MUE",

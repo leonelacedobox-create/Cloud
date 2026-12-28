@@ -18,6 +18,9 @@ namespace Retaguardia.Data.Items
         public const string SpareParts = "res.parts";
         public const string Dossiers = "res.dossiers";
 
+        /// <summary>Raciones de campaña del personal de retaguardia (0.0.56).</summary>
+        public const string Rations = "res.rations";
+
         public const string CasingLight = "cmp.casing.light";
         public const string CasingRifle = "cmp.casing.rifle";
         public const string CasingHeavy = "cmp.casing.heavy";

@@ -121,7 +121,7 @@ namespace Retaguardia.Headless
 
             Line("  " + model.SummaryText);
             Line(string.Format(CultureInfo.InvariantCulture, "  REFRESCO DE LOGÍSTICA: {0:0.0} µS", us));
-            report.Check("Almacenes: vista LOGÍSTICA con 7 depósitos (muelle y parque de combustibles incluidos) y refresco < 200 µs", model.Facilities.Count == 7 && us < 200);
+            report.Check("Almacenes: vista LOGÍSTICA con 8 depósitos (muelle, parque de combustibles y cámara de víveres incluidos) y refresco < 200 µs", model.Facilities.Count == 8 && us < 200);
             Line("  MERMA DE CHATARRA AL DETENERSE: " + F(wastedAtStop) + " KG");
             twin.Dispose();
             game.Dispose();

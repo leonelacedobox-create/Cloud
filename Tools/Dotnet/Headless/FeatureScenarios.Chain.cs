@@ -5,6 +5,7 @@ using Retaguardia.Core;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
@@ -36,6 +37,9 @@ namespace Retaguardia.Headless
                 wastedBefore[i] = b.LifetimeWasted(new ItemId(i));
             }
 
+            // Desde 0.0.56 las raciones entran por el cupo de intendencia y salen por las comidas de la retaguardia.
+            RearPersonnelState rear = game.Context.Services.Get<RearPersonnelState>();
+            double rearIn = rear.TotalReceived + rear.TotalLost, rearOut = rear.TotalConsumed;
             var cyclesBefore = new Dictionary<string, long>(StringComparer.Ordinal);
             foreach (ManualStation s in manual.Stations) cyclesBefore[s.Id] = s.CyclesCompleted;
 
@@ -80,6 +84,7 @@ namespace Retaguardia.Headless
                     expected += cycles * (r.Outputs.AmountOf(id) * s.YieldFactor - r.Inputs.AmountOf(id));
                 }
 
+                if (id == rear.Rations) expected += rear.TotalReceived + rear.TotalLost - rearIn - (rear.TotalConsumed - rearOut);
                 double actual = b.Get(id) - initial[i] + (b.LifetimeWasted(id) - wastedBefore[i]);
                 double error = Math.Abs(actual - expected);
                 if (error > worst)

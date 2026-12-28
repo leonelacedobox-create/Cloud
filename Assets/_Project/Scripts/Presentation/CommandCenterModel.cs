@@ -93,6 +93,9 @@ namespace Retaguardia.Presentation
         /// <summary>Estructura del perímetro de la pestaña FRENTE (0.0.41).</summary>
         public PerimeterModel Front { get; } = new PerimeterModel();
 
+        /// <summary>Personal de retaguardia y raciones (0.0.56).</summary>
+        public PersonnelModel Personnel { get; } = new PersonnelModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -164,6 +167,9 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Front:
                     Front.Refresh(game);
+                    break;
+                case CommandTab.Personnel:
+                    Personnel.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);

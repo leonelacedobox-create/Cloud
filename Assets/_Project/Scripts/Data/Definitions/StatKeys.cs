@@ -162,6 +162,9 @@ namespace Retaguardia.Data.Definitions
         public const string SalvageYield = "eco.salvage.yield";
         public const string ResearchSpeed = "research.speed";
 
+        /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
+        public const string RearAllotment = "personnel.rear.allotment";
+
         private static readonly string[] Families =
         {
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",

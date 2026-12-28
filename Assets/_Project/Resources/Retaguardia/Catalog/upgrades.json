@@ -1261,6 +1261,42 @@
       "unlock": "unl.tab.front",
       "order": 316,
       "description": "Parejas de observadores con radio a dos kilómetros de los accesos. Una hora más de preaviso de cada pico de actividad y de cada horda por nivel."
+    },
+    {
+      "id": "upg.rear.kitchen",
+      "name": "COCINA CENTRAL Y HUERTO DE LA BASE",
+      "category": "Logistics",
+      "maxLevel": 5,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 60
+        },
+        {
+          "item": "res.parts",
+          "amount": 6
+        },
+        {
+          "item": "res.fuel",
+          "amount": 20
+        }
+      ],
+      "costGrowth": 1.6,
+      "effects": [
+        {
+          "stat": "personnel.rear.allotment",
+          "kind": "Add",
+          "value": 8
+        },
+        {
+          "stat": "storage.cap.provisions",
+          "kind": "Percent",
+          "value": 0.2
+        }
+      ],
+      "unlock": "unl.lines.press",
+      "order": 290,
+      "description": "Cocina central con cámara frigorífica, huerto intensivo y granja en los patios de la base. +8 raciones diarias por nivel sobre el cupo del Alto Mando y +20 % de cámara de víveres."
     }
   ]
 }

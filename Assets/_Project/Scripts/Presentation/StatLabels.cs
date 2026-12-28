@@ -72,6 +72,13 @@ namespace Retaguardia.Presentation
                 case "combat.lethality": return "MUERTOS EN COMBATE";
                 case "eco.salvage.yield": return "RENDIMIENTO DE SALVAMENTO";
                 case "research.speed": return "VELOCIDAD DE ESTUDIO";
+                case "storage.cap.provisions": return "CAPACIDAD DE LA CÁMARA DE VÍVERES";
+                case "personnel.rear.allotment": return "RACIONES DIARIAS SOBRE EL CUPO";
+                case "log.radio.operators": return "PUESTOS DE OPERADOR DE LA RED DE TRÁNSITO";
+                case "log.radio.range": return "ALCANCE DE LA RED DE TRÁNSITO";
+                case "log.radio.crews": return "EQUIPOS DE ENLACE DE LA RED DE TRÁNSITO";
+                case "log.salvage.teams": return "CUADRILLAS DE SALVAMENTO";
+                case "log.salvage.capacity": return "CAPACIDAD DE SALVAMENTO";
                 default:
                     if (stat.StartsWith("sector.upkeep.", System.StringComparison.Ordinal)) return "CONSUMO DEL PUESTO " + stat.Substring("sector.upkeep.".Length).ToUpperInvariant();
                     return LineStatName(stat) ?? stat.ToUpperInvariant();

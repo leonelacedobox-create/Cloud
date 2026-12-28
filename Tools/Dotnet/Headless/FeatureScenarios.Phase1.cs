@@ -125,8 +125,9 @@ namespace Retaguardia.Headless
                 restarts == 3 && restartMatches == 3);
             report.Check("Fase 1: ausencia de 30 min reales computada y la producción avanza fuera de línea",
                 offline != null && offline.Ticks == 1800L * tps && cyclesAfterOffline > cyclesBeforeOffline && boxesBeforeOffline > 0);
-            report.Check("Fase 1: simulación estable (< 100 µs y < 64 B asignados por ciclo; archivo < 256 KB)",
-                usPerTick < 100 && bytesPerTick < 64 && saveBytes > 0 && saveBytes < 256 * 1024);
+            // Desde 0.0.56 el archivo va en JSON compacto: el tope baja de 256 KB (con sangría) a 160 KB.
+            report.Check("Fase 1: simulación estable (< 100 µs y < 64 B asignados por ciclo; archivo compacto < 160 KB)",
+                usPerTick < 100 && bytesPerTick < 64 && saveBytes > 0 && saveBytes < 160 * 1024);
             game.Dispose();
             control?.Dispose();
             try

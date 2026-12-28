@@ -45,6 +45,7 @@ namespace Retaguardia.UI
         private LogisticsPageView _logisticsPage;
         private MapPageView _mapPage;
         private FrontPageView _frontPage;
+        private PersonnelPageView _personnelPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -400,6 +401,18 @@ namespace Retaguardia.UI
                     ToggleMonitorSort = () => { _model.Front.Monitor.ToggleSort(); _nextSlow = 0f; },
                     OpenSector = card => { _model.Front.Select(card.Id); _nextSlow = 0f; },
                 });
+            _personnelPage = new PersonnelPageView(
+                _model.Personnel,
+                _hints,
+                new PersonnelActions
+                {
+                    Request = row => { PersonnelModel.Request(Game, row); _nextSlow = 0f; },
+                    Discharge = row => { PersonnelModel.Discharge(Game, row); _nextSlow = 0f; },
+                    TogglePriority = row => { PersonnelModel.TogglePriority(Game, row); _nextSlow = 0f; },
+                    Retrain = (from, to) => { PersonnelModel.Retrain(Game, from, to); _nextSlow = 0f; },
+                    SetOrder = level => { PersonnelModel.SetOrder(Game, level); _nextSlow = 0f; },
+                    Cancel = row => { PersonnelModel.Cancel(Game, row); _nextSlow = 0f; },
+                });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -508,6 +521,9 @@ namespace Retaguardia.UI
                 case CommandTab.Front:
                     _pageHost.Add(_frontPage.Root);
                     break;
+                case CommandTab.Personnel:
+                    _pageHost.Add(_personnelPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -536,6 +552,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Front:
                     _frontPage.Refresh();
+                    break;
+                case CommandTab.Personnel:
+                    _personnelPage.Refresh();
                     break;
             }
         }
@@ -639,8 +658,9 @@ namespace Retaguardia.UI
                 case KeyCode.F3: SelectTab(CommandTab.Logistics); break;
                 case KeyCode.F4: SelectTab(CommandTab.Map); break;
                 case KeyCode.F5: SelectTab(CommandTab.Front); break;
-                case KeyCode.F6: SelectTab(CommandTab.Doctrine); break;
-                case KeyCode.F7: SelectTab(CommandTab.Archive); break;
+                case KeyCode.F6: SelectTab(CommandTab.Personnel); break;
+                case KeyCode.F7: SelectTab(CommandTab.Doctrine); break;
+                case KeyCode.F8: SelectTab(CommandTab.Archive); break;
                 case KeyCode.P:
                     if (_model.Tabs.Selected != CommandTab.Industry) return;
                     ShowFactory(!_model.Factory.Shown);

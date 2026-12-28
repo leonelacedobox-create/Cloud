@@ -172,6 +172,24 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   exige un escalón por clase, el más bajo desde 0 y umbrales estrictamente crecientes de BAJA a MUY
   ALTA (HORDA no tiene umbral: la marca la horda anunciada). `GameCatalog` añade `ThreatBands` y
   `BandOf(ThreatBand)`.
+- Desde 0.0.56 `trades.json` (`TradeDefinition`, prefijo `trd.`) define los cinco oficios de
+  retaguardia (`RearTrade`: `Armorers`, `Engineers`, `Drivers`, `RadioOperators`, `Salvage`) con
+  nombre, singular y abreviatura, plantilla inicial, plantilla (`establishment`) y tope, raciones
+  diarias por cabeza, horas de llegada de una petición y de reconversión, y sus efectos
+  (`TradeEffect`): `Factor` interpola el valor de la estadística entre `atZero` (nadie en servicio),
+  1 (la plantilla justa) y `atMax` (el tope), y `Surplus` suma un puesto por cada `per` efectivos
+  sobre la plantilla. `rationing.json` (`RationingDefinition`, prefijo `rat.`) define la intendencia
+  (`Commissary`: cupo diario, minuto del cupo, peticiones por día, minutos de las comidas y horas sin
+  ración antes de la retirada), las órdenes de racionamiento (`Order`: parte de la ración) y los
+  estados de ración (`State`: fracción desde la que rigen, rendimiento y precedencia del parte).
+  `RearPersonnelValidator` exige un oficio por clase, plantillas dentro del tope, estadísticas
+  conocidas y sin repetir, factores que pasan por 1, una intendencia con comidas ordenadas y el ítem
+  `res.rations`, tres órdenes de parte decreciente (la primera 1) y cuatro estados de umbral y
+  rendimiento decrecientes, el último desde 0, con precedencia que no baja. `items.json` añade las
+  raciones (`StorageClass.Provisions`), `storage.json` la CÁMARA DE VÍVERES y `upgrades.json` la
+  COCINA CENTRAL Y HUERTO DE LA BASE (+8 al cupo diario y +20 % de cámara por nivel). `GameCatalog`
+  añade `Trades`, `Rationing`, `Commissary`, `TradeOf`, `RationOrderOf`, `RationStateOf` y
+  `RationStateFor(fracción)`.
 - Desde 0.0.55 `assessment.json` (`FrontAssessmentDefinition`, prefijo `fas.`) define los escalones de
   la valoración del frente (`FrontAssessment`: `Stable`, `Tense`, `Critical`, `Overrun`) con el índice
   desde el que rigen (`from`, 0–100) y la precedencia de su parte; `tension.json`

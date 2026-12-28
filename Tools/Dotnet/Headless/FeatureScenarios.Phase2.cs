@@ -261,8 +261,9 @@ namespace Retaguardia.Headless
                 restarts == 3 && restartMatches == 3);
             report.Check("FASE 2: ausencia de 30 min reales: la dirección gobierna sola las 30 h fuera de línea, idéntica a la gemela",
                 offline != null && offline.Ticks == 1800L * tps && offlineMatches && directorateMinuteAfter - directorateMinuteBefore == 1800 && roundsAfterOffline > roundsBeforeOffline);
-            report.Check("FASE 2: simulación estable (< 100 µs y < 64 B asignados por ciclo; archivo < 512 KB) y gemela idéntica al cierre",
-                usPerTick < 100 && bytesPerTick < 64 && saveBytes > 0 && saveBytes < 512 * 1024 && game.ComputeStateHash() == twin.ComputeStateHash());
+            // Desde 0.0.56 el archivo va en JSON compacto: el tope baja de 512 KB (con sangría) a 256 KB.
+            report.Check("FASE 2: simulación estable (< 100 µs y < 64 B asignados por ciclo; archivo compacto < 256 KB) y gemela idéntica al cierre",
+                usPerTick < 100 && bytesPerTick < 64 && saveBytes > 0 && saveBytes < 256 * 1024 && game.ComputeStateHash() == twin.ComputeStateHash());
             game.Dispose();
             twin.Dispose();
             scripted.Dispose();

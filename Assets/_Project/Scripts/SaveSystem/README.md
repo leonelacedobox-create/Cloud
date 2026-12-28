@@ -6,6 +6,8 @@
 - `save.json` versionado: `{format, schema, gameVersion, savedAtUtc, campaignTime, tick,
   seed, reason, checksum, game}`. `game` es la instantánea del núcleo
   (`Core.Persistence.GameSnapshot`): ciclo, flujos de azar, participantes, historial de radio.
+- Desde 0.0.56 el archivo se escribe en JSON compacto (sin sangría, unas 2,7 veces menor); los
+  archivos con sangría de versiones anteriores se leen igual.
 - Integridad: suma FNV-1a de la serialización compacta de `game`. Archivo alterado o
   truncado → se intenta `save.json.bak`; si también falla, se aparta como
   `save.corrupt.<fecha>.json` y se inicia campaña nueva sin destruir nada.

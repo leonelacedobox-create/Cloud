@@ -38,6 +38,9 @@ namespace Retaguardia.Data.Items
 
         /// <summary>Parque de combustibles: crudo de recuperación y gasóleo (0.0.22).</summary>
         Fuel = 6,
+
+        /// <summary>Cámara de víveres: raciones de campaña del personal de retaguardia (0.0.56).</summary>
+        Provisions = 7,
     }
 
     /// <summary>

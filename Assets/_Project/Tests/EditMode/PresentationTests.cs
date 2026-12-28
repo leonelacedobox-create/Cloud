@@ -38,7 +38,7 @@ namespace Retaguardia.Tests
         public void TopBarShowsMarkedResourcesWithFillStates()
         {
             _model.RefreshSlow(_game, null, null);
-            Assert.AreEqual(7, _model.TopBar.Chips.Count, "Recursos marcados topBar en el catálogo.");
+            Assert.AreEqual(8, _model.TopBar.Chips.Count, "Recursos marcados topBar en el catálogo (las raciones desde 0.0.56).");
             Assert.AreEqual("res.scrap", _model.TopBar.Chips[0].ItemKey);
             ResourceChip scrap = Chip(ItemKeys.Scrap);
             Assert.AreEqual(40, scrap.Amount);
@@ -156,7 +156,9 @@ namespace Retaguardia.Tests
             int revision = tabs.Revision;
             tabs.Refresh(unlocks);
             Assert.AreEqual(revision, tabs.Revision, "Sin cambios no hay nueva revisión.");
-            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
+            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
+            Assert.IsTrue(tabs.Get(CommandTab.Personnel).Available, "El personal de retaguardia sirve desde el primer día (0.0.56).");
+            Assert.AreEqual("PERSONAL", tabs.Tabs[5].Label, "Entre FRENTE y DOCTRINA.");
         }
 
         [Test]
@@ -305,7 +307,7 @@ namespace Retaguardia.Tests
             _model.RefreshSlow(_game, null, null);
 
             WarehouseModel w = _model.Warehouses;
-            Assert.AreEqual(7, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19) y el parque de combustibles (0.0.22).");
+            Assert.AreEqual(8, w.Facilities.Count, "Incluye el muelle de expedición (0.0.19), el parque de combustibles (0.0.22) y la cámara de víveres (0.0.56).");
             FacilityPanel yard = w.Facilities[0];
             Assert.AreEqual("PATIO DE ACOPIO", yard.Name);
             Assert.AreEqual("70 / 600 KG (12%)", yard.FillText, "60 kg chatarra + 10 kg latón.");

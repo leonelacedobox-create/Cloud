@@ -1,5 +1,89 @@
 # Registro de cambios
 
+## 0.0.56: Personal de retaguardia y raciones (apertura de la fase 5)
+
+- **Cinco oficios de retaguardia** (`trades.json`), cada uno con su filiación nominal (número, nombre,
+  origen, incorporación, días en el oficio):
+
+  | Oficio | Plantilla / tope | Raciones por cabeza | Llegada / reconversión | Efectos (sin nadie → tope) |
+  |---|---|---|---|---|
+  | ARMEROS | 6 / 12 | 1 | 24 h / 36 h | cadencia manual ×0,6 → ×1,15; prensas y línea pesada ×0,7 → ×1,1 |
+  | INGENIEROS | 6 / 12 | 1,25 | 36 h / 48 h | obras de vías ×0,5 → ×1,2; reparación de posiciones ×0,5 → ×1,25; +1 zapador de obra por cada 3 sobre la plantilla |
+  | CONDUCTORES | 8 / 16 | 1 | 12 h / 24 h | velocidad de convoyes ×0,75 → ×1,06; averías ×1,6 → ×0,85; taller ×0,8 → ×1,1 |
+  | OPERADORES DE RADIO | 4 / 8 | 1 | 24 h / 72 h | alcance de radio ×0,7 → ×1,1; +1 puesto de radio por cada 2 sobre la plantilla |
+  | EQUIPOS DE SALVAMENTO | 6 / 12 | 1,5 | 24 h / 36 h | capacidad de salvamento ×0,5 → ×1,2; +1 equipo por cada 3 sobre la plantilla |
+
+  Cada efecto pasa por 1 con la plantilla justa. La base abre con 30 efectivos en plantilla y ración
+  completa: no hay ningún modificador y la partida existente queda igual.
+- **Raciones y CÁMARA DE VÍVERES**: ítem nuevo RACIONES con su propio almacén (1200 de capacidad,
+  120 al empezar), para que no compita con las cajas.
+  - Cupo del Alto Mando: 40 raciones a las 0600. El consumo inicial es de 34,5 al día.
+  - Tres comidas (0700, 1300, 2000). Cada una sirve primero a los oficios con PRIORIDAD y después
+    reparte el resto a prorrata.
+  - El estado de ración de un oficio se calcula con la media de sus tres últimas comidas:
+
+    | Estado | Desde | Rendimiento |
+    |---|---|---|
+    | RACIÓN COMPLETA | 95 % | 100 % |
+    | RACIÓN REDUCIDA | 70 % | 92 % |
+    | MEDIA RACIÓN | 45 % | 80 % (parte PRIORITARIO) |
+    | SIN RACIÓN | 0 | 55 % (parte PRIORITARIO) |
+
+    El rendimiento multiplica los efectivos en servicio de cada efecto.
+  - Tras 48 h SIN RACIÓN, el Alto Mando retira cada mañana a un efectivo de cada oficio afectado.
+  - Aviso PRIORITARIO cuando quedan raciones para menos de 24 h.
+- **Órdenes del mando**:
+  - Racionamiento: NORMAL, REDUCIDA (75 %) o MÍNIMA (50 %).
+  - PEDIR efectivos al Alto Mando: 4 cabezas al día como máximo, llegan con el plazo de su oficio y
+    se pueden ANULAR mientras están en camino.
+  - BAJA del efectivo más moderno del oficio.
+  - Reconversión de un efectivo a otro oficio: no rinde mientras dura la instrucción.
+  - PRIORIDAD de ración por oficio.
+- **Parte de personal de retaguardia** a las 0600: efectivos, en instrucción y en camino; raciones
+  consumidas y las que faltaron; cupo; existencias y días de reserva; estado de ración y plantillas.
+  Se guardan los 7 últimos.
+- **Obra COCINA CENTRAL Y HUERTO DE LA BASE** (5 niveles, tras la prensa): +8 raciones al cupo diario
+  y +20 % de cámara por nivel.
+- **Pestaña PERSONAL** (F6; DOCTRINA pasa a F7 y ARCHIVO a F8):
+  - Cámara de víveres con barra, balance diario, estado y próxima comida, y los tres botones de
+    racionamiento.
+  - Una fila por oficio con plantilla y tope, barra con la marca de la plantilla, rendimiento, efectos
+    vigentes y su horquilla, y PEDIR 1, BAJA, CEDER UNO o RECIBIR y PRIORIDAD.
+  - Peticiones con ANULAR.
+  - Último parte y partes anteriores.
+  - Filiación de retaguardia y diario de personal con los totales.
+- **Arquitectura**: datos en `trades.json` y `rationing.json` con `RearPersonnelValidator`; simulación
+  en Economía (`RearPersonnelState` y `RearPersonnelSystem`, sin MonoBehaviour); seis órdenes nuevas
+  por la cola de la partida. Los efectos llegan al resto de módulos solo como modificadores, por
+  fuente y oficio, y se recalculan al cargar. Guardado `eco.rear` y huella completos.
+- **Archivo de campaña en JSON compacto**: el guardado se escribe sin sangría. Tras 72 h de la campaña de
+  la fase 1 ocupa 104,8 KB, frente a 266,8 KB con sangría, y cada autoguardado escribe menos. Las
+  partidas con sangría de versiones anteriores se leen igual. Los topes de tamaño de las campañas
+  bajan en consecuencia: fase 1 de 256 a 160 KB, fase 2 de 512 a 256 KB.
+- El balance exacto de la cadena de recetas cuenta ahora las raciones que entran por el cupo y salen
+  por las comidas. El puesto de mando muestra 8 indicadores (raciones) y la vista LOGÍSTICA 8
+  depósitos (cámara de víveres).
+
+**Escenario `RearStaff`** (nueve días; el Alto Mando suspende el cupo hasta la mañana del día 7;
+22/22 conformes):
+
+| Columna | Comidas cortas | Peor estado | Cadencia manual mínima | Retirados | Efectivos al final |
+|---|---|---|---|---|---|
+| PASIVA (no toca nada) | 11 de 27 | SIN RACIÓN | ×0,78 | 5, uno por oficio | 25 |
+| GESTIONADA (racionamiento ajustado cada mañana, una baja en salvamento, peticiones tras el corte) | 0 | MEDIA RACIÓN | ×0,92 | 0 | 32 |
+
+- La cámara de la columna pasiva se vacía a las 79 h del corte. La gestionada no llega a vaciarla.
+- Cada parte diario cuadra con las existencias: anteriores − consumidas + cupo.
+- Levantado el corte, las dos columnas vuelven a la ración completa a las 26 h, tras las tres comidas
+  del primer cupo.
+- Los dos operadores de radio pedidos llegan a las 24 h y, con ración completa, abren un segundo
+  puesto en la red de tránsito.
+- La pestaña solo lee.
+- La gemela, guardada a mitad del corte, es idéntica hasta el final.
+- Coste: unos 8–11 µs y 5 B por ciclo.
+
+**Pruebas:** 756/756, de ellas 13 nuevas de personal de retaguardia.
+
 ## 0.0.55: Jefatura de Operaciones del Frente (cierre de la fase 4)
 
 - **Tensión por sector** (0–100), medida cada minuto con los pesos de `tension.json`:
