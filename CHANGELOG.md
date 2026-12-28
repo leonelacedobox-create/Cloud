@@ -1,5 +1,61 @@
 # Registro de cambios
 
+## 0.0.52: Monitor del Frente
+
+- **La pestaña FRENTE se abre con el MONITOR DEL FRENTE**: una tarjeta por sector en una rejilla, con
+  todo lo que el mando necesita para decidir a dónde va la próxima carga. La barra de modos cambia
+  entre MONITOR DEL FRENTE y DETALLE DEL SECTOR; el título de cada tarjeta abre su detalle. Con
+  sectores en alerta, MONITOR DEL FRENTE se marca en ámbar desde el detalle.
+- **Cada tarjeta lleva**:
+  - Indicativo y nombre, chip de estado (VERDE, ÁMBAR, ROJO o CAÍDO), sostenimiento y barra de
+    integridad.
+  - **Nivel de amenaza** con su color: BAJA, MODERADA, ALTA, MUY ALTA u HORDA, con los contactos por
+    hora previstos, la fase del día, el pico o la horda y la presión de la central de fuegos.
+  - Tiempo restante de combate (TRC) con su nivel.
+  - **Una barra de reserva por calibre en uso**: relleno con lo que hay en el sector (escuadras y
+    depósito del puesto) sobre 72 h de fuego, un segmento con lo que va en camino, marcas de
+    SOSTENIDO, AJUSTADO, BAJO y CRÍTICO, horas y existencias. El calibre que limita va en ámbar.
+  - **Estado de las escuadras** en chips: indicativo, hombres presentes, situación (en marcha,
+    relevándose, en descanso), munición escasa o agotada, fatiga y alerta.
+  - **Botones rápidos de reabastecimiento**:
+    - CONVOY URGENTE, con el plan (palés por calibre y los que hay en el muelle) o CUBIERTO si lo
+      que va en camino ya basta.
+    - PUENTE AÉREO, con TOMA en los sectores con zona de toma y LANZAMIENTO en los demás.
+    - Lo que va en camino y la última orden cursada con su resultado.
+- **Cabecera del monitor**: sectores sostenidos y caídos, sectores en alerta, menor TRC y amenaza
+  máxima. Orden por ANILLO o por URGENCIA (estado, amenaza, TRC y escuadras en alerta). Botón
+  CONVOYES URGENTES A LOS SECTORES EN ALERTA (N): un convoy a cada sector con TRC en BAJO o peor y
+  palés que pedir, del más urgente al menos.
+- **Escalones de amenaza** (`threatbands.json`): BAJA desde 0, MODERADA desde 0.15, ALTA desde 0.3 y
+  MUY ALTA desde 0.6 contactos por hora. Un pico de actividad sube un escalón; una horda anunciada
+  o en curso marca HORDA. La previsión usa la misma regla que el tirador de contactos del
+  perímetro, con el hostigamiento de la central de fuegos.
+- **Reabastecimiento urgente** (Logística):
+  - El plan pide, por cada calibre que consume el puesto, los palés enteros que faltan para 72 h de
+    gasto, contando lo que ya va en camino y sin pasar del hueco del depósito.
+  - Por carretera sale un convoy real de palés con esa cuota y ese tope de palés. El convoy rápido
+    admite ahora un tope de palés propio, sin tocar la carga del centro de convoyes.
+  - Por aire, un vuelo con toma o lanzamiento según el sector.
+  - Rechazos con su motivo: sector perdido, servicio sin autorizar, cubierto con lo que va en
+    camino, sin palés en el muelle, sin vehículos o sin helicóptero.
+  - Cada orden da el parte prioritario `REABASTECIMIENTO URGENTE A XX` en el canal de logística y
+    cuenta en `log.urgent.convoys` o `log.urgent.flights`.
+- **Sin estado nuevo que guardar**: el monitor solo lee; la orden urgente es un convoy o un vuelo
+  corriente, que ya se guardan.
+- **Verificado en flujo real** (escenario MONITOR DEL FRENTE): tres campañas de 5 días con la misma
+  semilla, ZI en explotación intensiva y sin reposición de munición a ZI salvo la del monitor.
+  - SIN MONITOR: ZI llega a AGOTÁNDOSE, con 8.114 min-escuadra sin munición.
+  - MONITOR: un operador mira el monitor cada hora y pulsa el botón de convoyes urgentes. 13
+    convoyes con 43 palés, los 13 entregados; ZI no pasa de BAJO y ninguna escuadra se queda sin
+    munición.
+  - Previsión de contactos: 163.8 previstos frente a 169 reales sin horda (162.7 frente a 167 en la
+    otra campaña). La horda se marca HORDA todas las horas que dura.
+  - Con ZI agotada, el orden por urgencia la pone en cabeza.
+  - PUENTE AÉREO con ZI sin munición: lanzamiento de 6 cargas; el TRC de ZI pasa de 0 a 69 h.
+  - Gemela guardada con el primer convoy urgente en formación: idéntica hasta el final.
+  - Coste: 19.0 µs y 24.1 B por ciclo; refresco de la pestaña con el monitor en 0.47 ms.
+- **Pruebas**: 707 en verde (12 nuevas del monitor, los escalones y el reabastecimiento urgente).
+
 ## 0.0.51: Bonificaciones Estratégicas por Sector Sostenido
 
 - **Cada sector en nuestras manos da su bonificación a la retaguardia.** Antes de esta versión solo

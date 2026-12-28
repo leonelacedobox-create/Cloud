@@ -689,6 +689,23 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   artículo, demanda, caudales, existencias en cadena y barras de cobertura por eslabón; últimos
   partes; Jefatura con DELEGAR/RETIRAR por competencia, vetos del mando, diario y totales.
 
+## Reabastecimiento urgente (`Convoys/UrgentResupply.cs`, 0.0.52)
+- `UrgentResupply.Plan(contexto, sector)` recorre las reglas del muelle cuya caja es munición de un
+  calibre y que el puesto consume: falta lo que cubre 72 h de gasto (`TargetHours`) menos lo que hay
+  en el puesto y lo que ya va en camino (`RouteOrderSystem.Gauge.Incoming`); los palés son el techo
+  de lo que falta entre las cajas por palé, sin pasar del hueco del depósito. Cada línea lleva los
+  palés de ese calibre que hay en el muelle de Base Central.
+- `UrgentResupplyCommand(sector, medio)`: por carretera exige el centro de convoyes y despacha un
+  `QuickConvoyCommand` de palés con la cuota del plan por regla y el tope de palés del plan
+  (`QuickConvoyCommand.Pallets`, nuevo: 0 deja la carga del centro de convoyes); por aire exige el
+  puente aéreo y lanza `AirOps.Launch` con toma si el sector tiene zona de toma y con lanzamiento
+  si no. Resultados: `Invalid` (no es un puesto), `Locked`, `SectorLost` (puesto perdido),
+  `NoNeed` (cubierto con lo que va en camino), `Rejected` (sin palés en el muelle, sin vehículos o
+  sin helicóptero) y `Done`, que deja el parte prioritario `REABASTECIMIENTO URGENTE A XX: ...` en
+  el canal de logística y cuenta en `log.urgent.convoys` o `log.urgent.flights`.
+- El monitor del frente (Presentación) es quien lo ordena: un botón por tarjeta y medio y el botón
+  de convoyes urgentes a todos los sectores con tiempo de combate en BAJO o peor.
+
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
   artículo. La suma de secciones no supera el 90 %: siempre queda un 10 % de zona común.

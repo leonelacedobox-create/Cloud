@@ -4,6 +4,7 @@ using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Logistics.Convoys;
 using Retaguardia.Presentation;
 using UnityEngine.UIElements;
 
@@ -67,6 +68,17 @@ namespace Retaguardia.UI
         public Action ToggleRotation;
 
         public Action<StrategicExploitationRow> SetExploitation;
+
+        /// <summary>Reabastecimiento urgente del sector de una tarjeta del monitor (0.0.52).</summary>
+        public Action<MonitorCard, ResupplyMeans> Resupply;
+
+        /// <summary>Convoyes urgentes a todos los sectores en alerta con palés que pedir.</summary>
+        public Action ResupplyAlerted;
+
+        public Action ToggleMonitorSort;
+
+        /// <summary>Selecciona el sector de una tarjeta del monitor para el detalle.</summary>
+        public Action<MonitorCard> OpenSector;
     }
 
     /// <summary>
@@ -229,6 +241,10 @@ namespace Retaguardia.UI
         private readonly List<Label> _intelLines = new List<Label>();
         private readonly List<Label> _hordeLines = new List<Label>();
         private int _structure = -1;
+        private readonly FrontMonitorView _monitor;
+        private readonly Button _modeMonitor;
+        private readonly Button _modeDetail;
+        private bool _detail;
 
         public FrontPageView(PerimeterModel model, HintLine hints, FrontActions actions)
         {
@@ -259,6 +275,18 @@ namespace Retaguardia.UI
             Root.Add(_strategicSummary);
             _inactive = Ui.Text("SIN ENLACE CON LAS GUARNICIONES DEL PERÍMETRO", "front__note");
             Root.Add(_inactive);
+
+            // 0.0.52: monitor del frente (todas las tarjetas) o detalle del sector seleccionado.
+            VisualElement modes = Ui.Box("front__modes");
+            _modeMonitor = Ui.Command("MONITOR DEL FRENTE", () => SetDetail(false), "front__button", "front__mode");
+            hints.Attach(_modeMonitor, () => "UNA TARJETA POR SECTOR: ESTADO, AMENAZA, RESERVA DE MUNICIÓN POR CALIBRE, ESCUADRAS Y REABASTECIMIENTO URGENTE.");
+            modes.Add(_modeMonitor);
+            _modeDetail = Ui.Command("DETALLE DEL SECTOR", () => SetDetail(true), "front__button", "front__mode");
+            hints.Attach(_modeDetail, () => "POSICIONES, GUARNICIÓN, MUNICIÓN, FUEGOS, FATIGA, RECAPTURA Y SOSTENIMIENTO DEL SECTOR SELECCIONADO.");
+            modes.Add(_modeDetail);
+            Root.Add(modes);
+            _monitor = new FrontMonitorView(_model, hints, _actions) { Opened = _ => SetDetail(true) };
+            Root.Add(_monitor.Root);
 
             _body = Ui.Box("front__body");
             Root.Add(_body);
@@ -668,12 +696,26 @@ namespace Retaguardia.UI
 
         public VisualElement Root { get; }
 
+        /// <summary>Muestra el detalle del sector seleccionado (o el monitor del frente).</summary>
+        public void SetDetail(bool detail)
+        {
+            _detail = detail;
+            Refresh();
+        }
+
         public void Refresh()
         {
+            bool monitor = _model.Visible && _model.Monitor.Visible && !_detail;
             _inactive.style.display = _model.Visible ? DisplayStyle.None : DisplayStyle.Flex;
-            _body.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            _body.style.display = _model.Visible && !monitor ? DisplayStyle.Flex : DisplayStyle.None;
             _status.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            _modeMonitor.parent.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.Toggle(_modeMonitor, "front__button--active", monitor);
+            Ui.Toggle(_modeDetail, "front__button--active", !monitor);
+            Ui.Toggle(_modeMonitor, "front__button--warning", !monitor && _model.Monitor.Alerts > 0);
+            if (!monitor) _monitor.Root.style.display = DisplayStyle.None;
             if (!_model.Visible) return;
+            if (monitor) _monitor.Bind();
             Ui.SetText(_status, _model.StatusText);
             Ui.Toggle(_status, "front__status--alert", _model.Alert);
             Ui.SetText(_statusSummary, _model.StatusSummary);

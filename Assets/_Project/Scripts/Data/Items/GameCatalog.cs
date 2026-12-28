@@ -50,7 +50,8 @@ namespace Retaguardia.Data
             DefinitionTable<FireMissionDefinition> fireMissions = null,
             DefinitionTable<FatigueLevelDefinition> fatigueLevels = null,
             DefinitionTable<HoldGradeDefinition> holdGrades = null,
-            DefinitionTable<ExploitationDefinition> exploitations = null)
+            DefinitionTable<ExploitationDefinition> exploitations = null,
+            DefinitionTable<ThreatBandDefinition> threatBands = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -92,6 +93,8 @@ namespace Retaguardia.Data
             foreach (HoldGradeDefinition grade in HoldGrades) _gradeByGrade[(int)grade.Grade] = grade;
             Exploitations = exploitations ?? DefinitionTable<ExploitationDefinition>.Empty("Nivel de explotación");
             foreach (ExploitationDefinition level in Exploitations) _exploitationByLevel[(int)level.Level] = level;
+            ThreatBands = threatBands ?? DefinitionTable<ThreatBandDefinition>.Empty("Escalón de amenaza");
+            foreach (ThreatBandDefinition band in ThreatBands) _bandByBand[(int)band.Band] = band;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -257,6 +260,18 @@ namespace Retaguardia.Data
         {
             int i = (int)level;
             return i >= 0 && i < _exploitationByLevel.Length ? _exploitationByLevel[i] : null;
+        }
+
+        /// <summary>Escalones de amenaza del monitor del frente (0.0.52).</summary>
+        public DefinitionTable<ThreatBandDefinition> ThreatBands { get; }
+
+        private readonly ThreatBandDefinition[] _bandByBand = new ThreatBandDefinition[5];
+
+        /// <summary>Definición de un escalón de amenaza (null si el catálogo no la tiene).</summary>
+        public ThreatBandDefinition BandOf(ThreatBand band)
+        {
+            int i = (int)band;
+            return i >= 0 && i < _bandByBand.Length ? _bandByBand[i] : null;
         }
 
         /// <summary>Definición de una clase de misión de fuego (null si el catálogo no la tiene).</summary>

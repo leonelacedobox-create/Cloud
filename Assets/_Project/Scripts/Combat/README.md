@@ -6,7 +6,8 @@ munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector
 ocupación del sector caído y operaciones de recaptura desde 0.0.47; tiempo restante de combate
 por sector desde 0.0.48; apoyo de fuegos de las secciones de morteros, presión por sector y plan
 de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación automática desde 0.0.50;
-bonificaciones estratégicas por sector sostenido, grados, explotación y producción desde 0.0.51.
+bonificaciones estratégicas por sector sostenido, grados, explotación y producción desde 0.0.51;
+contactos por hora previstos y escalón de amenaza de cada sector para el monitor del frente desde 0.0.52.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -354,3 +355,17 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   muertos y evacuados por su nombre (prioritaria si hay muertos).
 - Reemplazos: los primeros `personnel.ncos` de cada remesa (1) son cabos; el resto, soldados. Su
   experiencia es `personnel.training` (0) + 0–2; la del cabo, la de su empleo + entrenamiento.
+
+## Escalón de amenaza del monitor del frente (0.0.52)
+- `ThreatState.ContactsPerHour(sector, fase, factor)` da los contactos por hora previstos con la
+  misma regla que el tirador de contactos de `PerimeterSystem`: `ContactChance` (frecuencia del
+  perímetro, amenaza del sector, presión enemiga global, fase del día, flanco expuesto, presión de
+  los vecinos caídos y atracción de la explotación) por `SectorFactor` (fase de la amenaza y pico
+  de actividad). El factor recoge lo que Amenaza no ve: el monitor pasa el hostigamiento de la
+  central de fuegos (`FireSupportState.ContactFactor`). Un sector caído da 0.
+- `ThreatState.BandOf(sector, contactos/h)` toma el escalón más alto de `threatbands.json` (BAJA,
+  MODERADA, ALTA, MUY ALTA) cuyo umbral alcanza; un pico de actividad sobre el sector lo sube un
+  escalón (sin pasar de MUY ALTA) y una horda anunciada o en curso lo deja en HORDA.
+- En el escenario sin cabeza `FrontMonitor` la previsión acumulada sobre 5 días queda a un 3 % de
+  los contactos reales sin horda.
+

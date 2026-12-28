@@ -166,6 +166,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   bonificación, la atracción de infectados y el peor estado en que rige (`worstStatus`).
   `sectorstatus.json` añade `hold` (fracción de la bonificación en cada estado) y `sectors.json`
   añade `output` (producción por hora del sector sostenido a Base Central, `SectorDefinition.HeldOutput`).
+- Desde 0.0.52 `threatbands.json` (`ThreatBandDefinition`, prefijo `thb.`) define los cinco escalones
+  de amenaza del monitor del frente (`ThreatBand`: `Low`, `Moderate`, `High`, `Severe`, `Horde`) con
+  los contactos por hora desde los que rigen (`perHour`), orden y descripción. `MonitorValidator`
+  exige un escalón por clase, el más bajo desde 0 y umbrales estrictamente crecientes de BAJA a MUY
+  ALTA (HORDA no tiene umbral: la marca la horda anunciada). `GameCatalog` añade `ThreatBands` y
+  `BandOf(ThreatBand)`.
   `StrategicValidator` exige un grado por clase con el inicial desde 0 h, horas, factores y
   precedencias crecientes y el último al 100 %; la explotación ordinaria neutra y vigente en ROJO,
   la restringida por debajo y la intensiva por encima, ninguna en CAÍDO; y el `hold` de VERDE 1, de

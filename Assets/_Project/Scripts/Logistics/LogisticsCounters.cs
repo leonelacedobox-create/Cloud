@@ -236,5 +236,11 @@ namespace Retaguardia.Logistics
 
         /// <summary>Altas de vehículos ordenadas por la Jefatura.</summary>
         public const string StaffVehicles = "log.staff.vehicles";
+
+        /// <summary>Convoyes urgentes despachados desde el monitor del frente (0.0.52).</summary>
+        public const string UrgentConvoys = "log.urgent.convoys";
+
+        /// <summary>Vuelos urgentes despachados desde el monitor del frente (0.0.52).</summary>
+        public const string UrgentFlights = "log.urgent.flights";
     }
 }

@@ -290,6 +290,18 @@ Reglas:
   que las bonificaciones de DF y PN rigen en la red al minuto siguiente. `EconomyState` solo
   cambia la capacidad de un artículo de Base Central cuando cambia su capacidad calculada: los
   modificadores ajenos al almacenamiento no la tocan.
+- Monitor del frente (0.0.52): sin estado nuevo que guardar. `ThreatState.ContactsPerHour`
+  calcula los contactos por hora previstos de un sector con la misma regla que el tirador de
+  `PerimeterSystem` (`ContactChance` por `SectorFactor`, más el hostigamiento de la central de
+  fuegos que pasa quien llama), y `ThreatState.BandOf` los traduce a un escalón del catálogo
+  (`threatbands.json`): HORDA con una horda anunciada sobre el sector y un escalón más con un pico.
+  El reabastecimiento urgente vive en Logística (`Convoys/UrgentResupply.cs`): `UrgentResupply.Plan`
+  pide los palés enteros que faltan de cada caja de munición del puesto para 72 h de gasto,
+  contando lo que va en camino y sin pasar del hueco del depósito; `UrgentResupplyCommand` lo
+  despacha por carretera reutilizando `QuickConvoyCommand` con la cuota por regla y el tope de
+  palés (`Pallets`), o por aire con `AirOps.Launch` (toma con zona de toma, lanzamiento sin ella),
+  y deja el parte prioritario y el contador. Combate no sabe nada de la logística: el monitor
+  (`FrontMonitorPanel`, en Presentación) cruza los dos módulos.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -469,7 +481,13 @@ Reglas:
   frente, historial y totales, y la marca de fatiga de cada tarjeta; desde 0.0.51 con
   `StrategicPanel`: grado y progreso con sus marcas, factor desglosado, bonificaciones completas y en
   vigor, producción, efectos medidos, explotación con sus órdenes, factor por hora, frente,
-  historial y totales; la orden sale del modelo, y la marca del grado de cada tarjeta),
+  historial y totales; la orden sale del modelo, y la marca del grado de cada tarjeta; desde 0.0.52
+  con `FrontMonitorPanel`: una tarjeta por sector con estado e integridad, escalón de amenaza con
+  los contactos por hora previstos, tiempo restante de combate, una barra por calibre en uso con lo
+  del sector, lo que va en camino y las marcas de nivel, escuadras con su estado, munición y
+  fatiga, grado sostenido, plan del convoy urgente y del puente aéreo, lo que va en camino y la
+  última orden; orden del anillo o por urgencia y el botón de convoyes urgentes a los sectores en
+  alerta; las órdenes salen del modelo),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

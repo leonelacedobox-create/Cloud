@@ -502,6 +502,9 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Tope de litros del despacho de combustible (infinito: hasta los litros por cisterna; 0.0.33).</summary>
         public double MaxLiters { get; set; } = double.PositiveInfinity;
 
+        /// <summary>Palés del convoy (0: los de la carga fijada en el centro de convoyes; 0.0.52).</summary>
+        public int Pallets { get; set; }
+
         public string Name => "DESPACHO RÁPIDO DE CONVOY";
 
         public ConvoyOrderResult Result { get; private set; }
@@ -578,7 +581,8 @@ namespace Retaguardia.Logistics.Convoys
 
                 DockState dock;
                 context.Services.TryGet(out dock);
-                ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, serials, cargo, origin, PalletQuota, Extras);
+                int wanted = Pallets > 0 ? Math.Min(ConvoyState.MaxPallets, Pallets) : state.PalletsPerConvoy;
+                ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, wanted, serials, cargo, origin, PalletQuota, Extras);
                 if (cargo.Count == 0)
                 {
                     Result = ConvoyOrderResult.NoStock;

@@ -286,6 +286,9 @@ namespace Retaguardia.Presentation
         /// <summary>Panel del sector sostenido y sus bonificaciones estratégicas (0.0.51).</summary>
         public StrategicPanel Strategic { get; } = new StrategicPanel();
 
+        /// <summary>Monitor del frente: una tarjeta por sector (0.0.52).</summary>
+        public FrontMonitorPanel Monitor { get; } = new FrontMonitorPanel();
+
         /// <summary>"SECTORES SOSTENIDOS: 6 DE 6 · 2 CONSOLIDADOS · BONIFICACIÓN MEDIA 83 % · 312 KG DE CHATARRA DE ZI ENTREGADOS" o vacío.</summary>
         public string StrategicSummary { get; private set; } = string.Empty;
 
@@ -413,6 +416,7 @@ namespace Retaguardia.Presentation
             FireSupport.Refresh(game, selected);
             Fatigue.Refresh(game, selected);
             Strategic.Refresh(game, selected);
+            Monitor.Refresh(game, SelectedId);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
                 + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape();

@@ -286,6 +286,40 @@ namespace Retaguardia.Combat.Threat
             return f;
         }
 
+        /// <summary>
+        /// Contactos por hora previstos en el sector con la fase del día indicada (0.0.52), con la misma regla
+        /// que el perímetro: la frecuencia por la amenaza del sector, la presión enemiga global, el flanco, la
+        /// presión de los vecinos caídos, la explotación, la fase de la amenaza y el pico de actividad. El
+        /// factor recoge lo que el módulo de amenaza no ve (el hostigamiento de la central de fuegos).
+        /// </summary>
+        public double ContactsPerHour(FrontSector s, DayPhase phase, double factor = 1)
+        {
+            if (s == null || s.Fallen) return 0;
+            return PerimeterSystem.ContactChance(s, phase, ThreatFactor) * SectorFactor(s) * Math.Max(0, factor) * 60;
+        }
+
+        /// <summary>Escalón de amenaza del sector con los contactos por hora previstos (sin otro factor).</summary>
+        public ThreatBand BandOf(FrontSector s, DayPhase phase) => BandOf(s, ContactsPerHour(s, phase));
+
+        /// <summary>
+        /// Escalón de amenaza del sector (0.0.52): el de horda con una horda anunciada o en curso sobre él;
+        /// si no, el más alto cuyos contactos por hora alcanza, un escalón más con un pico de actividad sobre
+        /// el sector (sin pasar de MUY ALTA).
+        /// </summary>
+        public ThreatBand BandOf(FrontSector s, double perHour)
+        {
+            if (s == null || s.Fallen) return ThreatBand.Low;
+            if (HordeOn(s)) return ThreatBand.Horde;
+            ThreatBand band = ThreatBand.Low;
+            foreach (ThreatBandDefinition d in _catalog.ThreatBands)
+            {
+                if (d.Band < ThreatBand.Horde && d.Band > band && perHour + 1e-12 >= d.PerHour) band = d.Band;
+            }
+
+            if (PeakOn(s) && band < ThreatBand.Severe) band++;
+            return band;
+        }
+
         /// <summary>Clase de infectado de un contacto ordinario según la composición de la fase.</summary>
         public InfectedDefinition Pick(DeterministicRandom rng, bool horde = false)
         {

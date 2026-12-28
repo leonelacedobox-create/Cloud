@@ -74,7 +74,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Niveles de explotación de los sectores sostenidos (0.0.51).</summary>
         public const string Exploitation = "exploitation";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation };
+        /// <summary>Escalones de amenaza del monitor del frente (0.0.52).</summary>
+        public const string ThreatBands = "threatbands";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands };
     }
 
     /// <summary>
@@ -158,6 +161,8 @@ namespace Retaguardia.Data.Catalog
             grades.Sort((a, b) => a.Grade != b.Grade ? a.Grade.CompareTo(b.Grade) : string.CompareOrdinal(a.Id, b.Id));
             var exploitation = reader.ParseAll(CatalogDocuments.Exploitation, true, ParseExploitation);
             exploitation.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
+            var bands = reader.ParseAll(CatalogDocuments.ThreatBands, true, ParseThreatBand);
+            bands.Sort((a, b) => a.Band != b.Band ? a.Band.CompareTo(b.Band) : string.CompareOrdinal(a.Id, b.Id));
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -184,6 +189,7 @@ namespace Retaguardia.Data.Catalog
             FireSupportValidator.Validate(reader, missions);
             FatigueValidator.Validate(reader, fatigue);
             StrategicValidator.Validate(reader, grades, exploitation, statuses);
+            MonitorValidator.Validate(reader, bands);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -249,7 +255,21 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<FireMissionDefinition>(missions, "Misión de fuego"),
                 new DefinitionTable<FatigueLevelDefinition>(fatigue, "Nivel de fatiga"),
                 new DefinitionTable<HoldGradeDefinition>(grades, "Grado de sostenimiento"),
-                new DefinitionTable<ExploitationDefinition>(exploitation, "Nivel de explotación"));
+                new DefinitionTable<ExploitationDefinition>(exploitation, "Nivel de explotación"),
+                new DefinitionTable<ThreatBandDefinition>(bands, "Escalón de amenaza"));
+        }
+
+        private static ThreatBandDefinition ParseThreatBand(JsonObject o)
+        {
+            return new ThreatBandDefinition
+            {
+                Id = CatalogReader.Id(o, "thb."),
+                Name = CatalogReader.Label(o, "name"),
+                Band = o.GetEnum<ThreatBand>("band"),
+                PerHour = CatalogReader.Number(o, "perHour", 0, 100),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static HoldGradeDefinition ParseHoldGrade(JsonObject o)

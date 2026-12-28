@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "thb.low",
+      "name": "BAJA",
+      "band": "Low",
+      "perHour": 0,
+      "order": 10,
+      "description": "Contactos aislados: menos de uno cada seis horas y media en el sector con la fase del día vigente."
+    },
+    {
+      "id": "thb.moderate",
+      "name": "MODERADA",
+      "band": "Moderate",
+      "perHour": 0.15,
+      "order": 20,
+      "description": "Actividad ordinaria del frente: un contacto cada tres a seis horas y media."
+    },
+    {
+      "id": "thb.high",
+      "name": "ALTA",
+      "band": "High",
+      "perHour": 0.3,
+      "order": 30,
+      "description": "Actividad sostenida: un contacto cada hora y media a tres horas. Un pico de actividad sobre el sector sube la amenaza un escalón."
+    },
+    {
+      "id": "thb.severe",
+      "name": "MUY ALTA",
+      "band": "Severe",
+      "perHour": 0.6,
+      "order": 40,
+      "description": "Presión continua: un contacto cada hora y media o menos. Gasto de munición y desgaste de las posiciones al máximo."
+    },
+    {
+      "id": "thb.horde",
+      "name": "HORDA",
+      "band": "Horde",
+      "perHour": 0,
+      "order": 50,
+      "description": "Horda anunciada o en curso sobre el sector por la Sección de Inteligencia, con independencia de la actividad ordinaria."
+    }
+  ]
+}

@@ -364,6 +364,10 @@ namespace Retaguardia.UI
                     RelieveSquad = row => { FatiguePanel.Relieve(Game, row); _nextSlow = 0f; },
                     ToggleRotation = () => { FatiguePanel.ToggleRotation(Game, _model.Front.Fatigue); _nextSlow = 0f; },
                     SetExploitation = row => { StrategicPanel.SetExploitation(Game, _model.Front.Strategic, row); _nextSlow = 0f; },
+                    Resupply = (card, means) => { FrontMonitorPanel.Resupply(Game, _model.Front.Monitor, card, means); _nextSlow = 0f; },
+                    ResupplyAlerted = () => { FrontMonitorPanel.ResupplyAlerted(Game, _model.Front.Monitor); _nextSlow = 0f; },
+                    ToggleMonitorSort = () => { _model.Front.Monitor.ToggleSort(); _nextSlow = 0f; },
+                    OpenSector = card => { _model.Front.Select(card.Id); _nextSlow = 0f; },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
