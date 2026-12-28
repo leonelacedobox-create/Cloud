@@ -58,7 +58,8 @@ namespace Retaguardia.Data
             DefinitionTable<TensionFactorDefinition> tensionFactors = null,
             DefinitionTable<TradeDefinition> trades = null,
             DefinitionTable<RationingDefinition> rationing = null,
-            DefinitionTable<ExperienceDefinition> experience = null)
+            DefinitionTable<ExperienceDefinition> experience = null,
+            DefinitionTable<MoraleDefinition> morale = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -125,6 +126,15 @@ namespace Retaguardia.Data
                 else if (e.Kind == ExperienceKind.Instruction) Instruction = e;
                 else if (e.Kind == ExperienceKind.Accidents) Accidents = e;
                 else if (e.Kind == ExperienceKind.Service) Service = e;
+            }
+
+            Morale = morale ?? DefinitionTable<MoraleDefinition>.Empty("Moral");
+            foreach (MoraleDefinition m in Morale)
+            {
+                if (m.Kind == MoraleKind.Level && (int)m.Level < _moraleLevels.Length) _moraleLevels[(int)m.Level] = m;
+                else if (m.Kind == MoraleKind.Front) FrontMorale = m;
+                else if (m.Kind == MoraleKind.Rear) RearMorale = m;
+                else if (m.Kind == MoraleKind.Mess) Mess = m;
             }
             var given = new List<string>();
             var surnames = new List<string>();
@@ -326,7 +336,10 @@ namespace Retaguardia.Data
 
         /// <summary>Definición de un factor de tensión (null si el catálogo no la tiene).</summary>
         private readonly TradeDefinition[] _tradeByTrade = new TradeDefinition[5];
-        private readonly RationingDefinition[] _rationOrders = new RationingDefinition[3];
+        /// <summary>Nivel de la orden de RACIÓN EXTRAORDINARIA (0.0.58): la última de las cuatro órdenes de racionamiento.</summary>
+        public const int ExtraRationOrder = 3;
+
+        private readonly RationingDefinition[] _rationOrders = new RationingDefinition[ExtraRationOrder + 1];
         private readonly RationingDefinition[] _rationStates = new RationingDefinition[4];
         private readonly ExperienceDefinition[] _grades = new ExperienceDefinition[GradeCount];
 
@@ -344,6 +357,57 @@ namespace Retaguardia.Data
         public ExperienceDefinition Accidents { get; private set; }
 
         public ExperienceDefinition Service { get; private set; }
+
+        // ---------------------------------------------------------------- Moral (0.0.58)
+
+        private readonly MoraleDefinition[] _moraleLevels = new MoraleDefinition[5];
+
+        public DefinitionTable<MoraleDefinition> Morale { get; }
+
+        /// <summary>Moral de las escuadras del frente (null sin moral).</summary>
+        public MoraleDefinition FrontMorale { get; private set; }
+
+        /// <summary>Moral de la retaguardia (null sin moral).</summary>
+        public MoraleDefinition RearMorale { get; private set; }
+
+        /// <summary>Rancho caliente al frente (null sin moral).</summary>
+        public MoraleDefinition Mess { get; private set; }
+
+        /// <summary>Hay los cinco niveles, la moral del frente, la de la retaguardia y el rancho.</summary>
+        public bool HasMorale
+        {
+            get
+            {
+                for (int i = 0; i < _moraleLevels.Length; i++) if (_moraleLevels[i] == null) return false;
+                return FrontMorale != null && RearMorale != null && Mess != null;
+            }
+        }
+
+        /// <summary>Nivel de moral por escalón (null fuera de escala o sin moral).</summary>
+        public MoraleDefinition MoraleOf(MoraleLevel level) => (int)level < _moraleLevels.Length ? _moraleLevels[(int)level] : null;
+
+        /// <summary>
+        /// Nivel de moral para unos puntos, con histéresis: se sube a un nivel al alcanzar su umbral y se pierde
+        /// al caer por debajo del umbral menos su margen. Sin catálogo de moral, FIRME.
+        /// </summary>
+        public MoraleLevel MoraleLevelFor(double value, MoraleLevel current)
+        {
+            if (_moraleLevels[0] == null) return MoraleLevel.Steady;
+            int level = 0;
+            for (int i = _moraleLevels.Length - 1; i >= 0; i--)
+            {
+                MoraleDefinition d = _moraleLevels[i];
+                if (d == null) continue;
+                double from = i <= (int)current ? d.From - d.Margin : d.From;
+                if (value >= from - 1e-9)
+                {
+                    level = i;
+                    break;
+                }
+            }
+
+            return (MoraleLevel)level;
+        }
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

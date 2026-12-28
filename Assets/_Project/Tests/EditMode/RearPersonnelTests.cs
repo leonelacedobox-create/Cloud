@@ -237,9 +237,12 @@ namespace Retaguardia.Tests
             TradeRoster arm = Roster(RearTrade.Armorers);
             Assert.AreEqual(3, arm.State, "Tres comidas sin nada: SIN RACIÓN.");
             Assert.AreEqual(0.55, arm.Efficiency, 1e-9);
-            Assert.AreEqual(0.6 + 0.4 * 0.55, Effect(RearTrade.Armorers, "manual.speed"), 1e-9);
-            Assert.AreEqual(0.6 + 0.4 * 0.55, _mods.Factor("manual.speed"), 1e-9);
-            Assert.AreEqual(1 + 0.6 * 0.45, Effect(RearTrade.Drivers, "log.breakdown"), 1e-9, "Sin comer, más averías.");
+            // Sin comer también cae la moral de la retaguardia (0.0.58), que multiplica el rendimiento.
+            double morale = _rear.MoraleEfficiency;
+            Assert.Less(morale, 1, "Días sin ración: la moral de la retaguardia ha caído.");
+            Assert.AreEqual(0.6 + 0.4 * 0.55 * morale, Effect(RearTrade.Armorers, "manual.speed"), 1e-9);
+            Assert.AreEqual(0.6 + 0.4 * 0.55 * morale, _mods.Factor("manual.speed"), 1e-9);
+            Assert.AreEqual(1 + 0.6 * (1 - 0.55 * morale), Effect(RearTrade.Drivers, "log.breakdown"), 1e-9, "Sin comer, más averías.");
             Assert.GreaterOrEqual(arm.HungrySince, 0);
 
             int heads = _rear.Heads;
@@ -397,7 +400,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(p.Visible);
             Assert.AreEqual(5, p.Trades.Count);
             Assert.AreEqual(30, p.Staff.Count);
-            Assert.AreEqual(3, p.Orders.Count);
+            Assert.AreEqual(4, p.Orders.Count, "NORMAL, RACIONADA, ESTRICTA y, desde 0.0.58, RACIÓN EXTRAORDINARIA.");
             Assert.IsTrue(p.Orders[0].Active);
             StringAssert.StartsWith("30 EFECTIVOS EN LA BASE", p.Summary);
             StringAssert.StartsWith("RACIONES ", p.StockText);

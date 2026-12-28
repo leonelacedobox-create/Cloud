@@ -173,7 +173,7 @@ namespace Retaguardia.Economy.Personnel
                 if (r == null) continue;
                 bool green = m.Grade == 0;
                 double coverage = green ? r.Coverage : 0;
-                double learn = 60 * r.Efficiency * (ins != null ? 1 + (ins.LearnRate - 1) * coverage : 1);
+                double learn = 60 * r.Efficiency * _state.MoraleLearning * (ins != null ? 1 + (ins.LearnRate - 1) * coverage : 1);
                 double days = m.ExperienceDays;
                 int before = m.Grade;
                 if (_state.SetExperience(m, m.Experience + learn) && m.Grade > before)
@@ -187,6 +187,7 @@ namespace Retaguardia.Economy.Personnel
                 if (p <= 0) continue;
                 if (ins != null) p *= 1 - (1 - ins.AccidentFactor) * coverage;
                 p *= 1 + acc.Hunger * Math.Max(0, 1 - r.Efficiency);
+                p *= _state.MoraleAccidents;
                 if (_state.Roll() >= p) continue;
                 any = true;
                 Accident(m, r, now, acc);
@@ -311,6 +312,7 @@ namespace Retaguardia.Economy.Personnel
             _state.Recount(now);
             double consumed = _state.DayConsumed, lacking = _state.DayShort;
             int accidents = _state.DayAccidents, promotions = _state.DayPromotions;
+            double field = _state.DayField;
             _state.ResetDay();
             int allotment = _state.Allotment;
             double accepted = allotment > 0 && _state.HasRations ? _state.Economy.Base.Add(_state.Rations, allotment) : 0;
@@ -342,12 +344,15 @@ namespace Retaguardia.Economy.Personnel
                 Accidents = accidents,
                 Promotions = promotions,
                 Injured = _state.InInfirmary,
+                Field = field,
+                Morale = _state.MoraleLevel,
             };
             for (int i = 0; i < r.Grades.Length; i++) r.Grades[i] = _state.HeadsOfGrade(i);
             var sb = new StringBuilder("PARTE DE PERSONAL DE RETAGUARDIA ").Append(RearPersonnelState.When(now)).Append(": ").Append(r.Heads).Append(" EFECTIVOS EN LA BASE");
             if (r.Training > 0) sb.Append(" (").Append(r.Training).Append(" EN INSTRUCCIÓN)");
             if (r.Inbound > 0) sb.Append(", ").Append(r.Inbound).Append(" EN CAMINO");
             sb.Append(". RACIONES EN 24 H: ").Append(RearPersonnelState.Amount(consumed)).Append(" CONSUMIDAS");
+            if (field > 1e-6) sb.Append(" (").Append(RearPersonnelState.Amount(field)).Append(" EN RANCHO CALIENTE AL FRENTE)");
             if (lacking > 1e-6) sb.Append(", FALTARON ").Append(RearPersonnelState.Amount(lacking));
             sb.Append(". CUPO DE HOY: ").Append(RearPersonnelState.Amount(accepted)).Append(" RECIBIDAS");
             if (lost > 1e-6) sb.Append(" Y ").Append(RearPersonnelState.Amount(lost)).Append(" PERDIDAS POR FALTA DE CÁMARA");
@@ -373,6 +378,8 @@ namespace Retaguardia.Economy.Personnel
                 sb.Append('.');
             }
 
+            MoraleDefinition morale = _state.MoraleEffects;
+            if (morale != null && _state.Catalog.HasMorale) sb.Append(" MORAL DE LA RETAGUARDIA: ").Append(morale.Name).Append('.');
             r.Text = sb.ToString();
             _state.AddReport(r);
             _state.Record(now, RearEntryKind.Report, r.Text);

@@ -208,8 +208,7 @@ namespace Retaguardia.Headless
             report.Check("RED REFORZADA: más operadores con el doble de partes de posición y la latencia no empeora; la red básica no pierde partes por saturación",
                 rs.TotalReports > rb.TotalReports && rs.MeanLatency <= rb.MeanLatency + 0.5 && rb.TotalDropped == 0 && ls.CadenceSet && rs.Cadence == 15);
             report.Check("RED DE TRÁNSITO: avisos de amenaza cursados a las unidades en contacto en las dos redes, uno por ruta y unidad",
-                rb.TotalWarnings > 0 && rs.TotalWarnings > 0 && rb.Traffic.Concat(rs.Traffic).Where(m => m.Outbound && m.Kind == TransitReportKind.Warning)
-                    .GroupBy(m => m.Key + "|" + m.WarnEdge + "|" + m.Created).All(gr => gr.Count() == 1));
+                rb.TotalWarnings > 0 && rs.TotalWarnings > 0 && OneWarningPerLeg(rb) && OneWarningPerLeg(rs));
             report.Check("RED DE TRÁNSITO: contadores coherentes con el estado (partes, diferidos, avisos, alarmas, repetidores, caídas e incidencias del plano)",
                 basic.Context.Counters.Get(LogisticsCounters.RadioReports) == rb.TotalReports && strong.Context.Counters.Get(LogisticsCounters.RadioReports) == rs.TotalReports
                 && basic.Context.Counters.Get(LogisticsCounters.RadioDeferred) == rb.TotalDeferred && strong.Context.Counters.Get(LogisticsCounters.RadioWarnings) == rs.TotalWarnings
@@ -333,5 +332,12 @@ namespace Retaguardia.Headless
             ledger.Orders.Add(next);
             ledger.OrderedAt.Add(minute);
         }
+
+        /// <summary>
+        /// Un aviso por ruta y unidad en cada red. Se agrupa dentro de cada partida: las dos redes despachan los mismos
+        /// convoyes y pueden avisar al mismo convoy de la misma ruta en el mismo minuto (0.0.58).
+        /// </summary>
+        private static bool OneWarningPerLeg(TransitRadioState net) =>
+            net.Traffic.Where(m => m.Outbound && m.Kind == TransitReportKind.Warning).GroupBy(m => m.Key + "|" + m.WarnEdge + "|" + m.Created).All(gr => gr.Count() == 1);
     }
 }

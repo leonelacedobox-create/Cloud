@@ -44,6 +44,7 @@ namespace Retaguardia.Headless
             public string Recovery = string.Empty;
             public string Depot = string.Empty;
             public bool AllDryInCut;
+            public bool Dry762, DryAt, Dry556;
             public string LinkText = string.Empty;
             public string SeedText = string.Empty;
             public bool LinkFull;
@@ -182,9 +183,7 @@ namespace Retaguardia.Headless
             report.Check("MUNICIÓN: con los convoyes, ninguna escuadra de ZI sin munición más de lo que tarda una reposición",
                 ls.DryMinutesCut <= 3 * AmmunitionState.ResupplyMinutes && oSup.Of(zi).Lines.Sum(x => x.Unmet) == 0);
             report.Check("MUNICIÓN: sin cajas en ZI, la ametralladora a armas cortas (20 %), el contracarro sin fuego contra masas ni acorazados y los fusileros sin fuego",
-                lc.AllDryInCut && lc.DryAlert.Contains("SIN MUNICIÓN DE")
-                && cut.Log.FindLatestContaining("SIN MUNICIÓN DE 7.62: ").IsValid && cut.Log.FindLatestContaining("SIN MUNICIÓN DE AT: SIN FUEGO CONTRA MASAS NI ACORAZADOS").IsValid
-                && cut.Log.FindLatestContaining("SIN MUNICIÓN DE 5.56: ESCUADRA SIN FUEGO").IsValid);
+                lc.AllDryInCut && lc.DryAlert.Contains("SIN MUNICIÓN DE") && lc.Dry762 && lc.DryAt && lc.Dry556);
             report.Check("MUNICIÓN: sin munición, ZI sufre más desgaste y más bajas que con los convoyes",
                 lc.WearCut - lc.WearBefore > (ls.WearCut - ls.WearBefore) * 1.05 && lc.CasualtiesCut - lc.CasualtiesBefore >= ls.CasualtiesCut - ls.CasualtiesBefore && lc.MinSolidity < ls.MinSolidity);
             report.Check("MUNICIÓN: el depósito sin cajas da parte y anota el consumo desatendido; al volver los convoyes, reposición con parte y fuego recuperado",
@@ -348,6 +347,14 @@ namespace Retaguardia.Headless
             {
                 l.WearCut = s.Positions.Sum(x => x.TotalWear);
                 l.CasualtiesCut = s.Squads.Sum(q => q.Killed + q.Wounded);
+            }
+
+            // Los partes de cada calibre agotado se anotan al darse: con la moral (0.0.58) el registro rota antes.
+            if (window)
+            {
+                if (!l.Dry762) l.Dry762 = g.Log.FindLatestContaining("SIN MUNICIÓN DE 7.62: ").IsValid;
+                if (!l.DryAt) l.DryAt = g.Log.FindLatestContaining("SIN MUNICIÓN DE AT: SIN FUEGO CONTRA MASAS NI ACORAZADOS").IsValid;
+                if (!l.Dry556) l.Dry556 = g.Log.FindLatestContaining("SIN MUNICIÓN DE 5.56: ESCUADRA SIN FUEGO").IsValid;
             }
 
             if (l.DryAlert.Length == 0 && window)

@@ -17,6 +17,9 @@ namespace Retaguardia.UI
         public Action<RearTrade, RearTrade> Retrain;
         public Action<int> SetOrder;
         public Action<PersonnelRequestRow> Cancel;
+
+        /// <summary>Rancho caliente al frente (0.0.58).</summary>
+        public MoraleActions Morale = new MoraleActions();
     }
 
     /// <summary>
@@ -27,7 +30,9 @@ namespace Retaguardia.UI
     /// curso con ANULAR, filiación por oficio, último parte de personal con los anteriores y diario.
     /// Desde la 0.0.57: panel de VETERANÍA (grados, pericia media, accidentes, enfermería y ascensos) y, en cada
     /// oficio, grados con su pericia y efectos, próximo ascenso, INSTRUCCIÓN INTENSIVA y PEDIR TITULAR; la
-    /// filiación muestra grado, días de oficio y enfermería. Solo lee <see cref="PersonnelModel"/>.
+    /// filiación muestra grado, días de oficio y enfermería. Desde la 0.0.58: cuarta orden de racionamiento (RACIÓN
+    /// EXTRAORDINARIA) y panel MORAL OPERATIVA (<see cref="MoralePanelView"/>) tras la cámara de víveres.
+    /// Solo lee <see cref="PersonnelModel"/>.
     /// </summary>
     internal sealed class PersonnelPageView
     {
@@ -64,6 +69,7 @@ namespace Retaguardia.UI
         private readonly VisualElement _gradeHost;
         private readonly List<Label> _grades = new List<Label>();
         private readonly Label _service;
+        private readonly MoralePanelView _morale;
         private string _shape = string.Empty;
         private bool _giving;
         private RearTrade _giveFrom;
@@ -93,7 +99,7 @@ namespace Retaguardia.UI
             hints.Attach(_balance, () => "EL ALTO MANDO ENVÍA CADA DÍA A LAS 0600 SU CUPO DE RACIONES; LA COCINA CENTRAL Y EL HUERTO DE LA BASE LO AUMENTAN. CADA OFICIO COME SU RACIÓN POR CABEZA, TAMBIÉN QUIEN ESTÁ EN INSTRUCCIÓN.");
             body.Add(_balance);
             _state = Ui.Text(string.Empty, "front__line");
-            hints.Attach(_state, () => "RACIÓN COMPLETA: RENDIMIENTO PLENO. REDUCIDA: 92 %. MEDIA RACIÓN: 80 %. SIN RACIÓN: 55 %; TRAS 48 H SIN COMER EL ALTO MANDO RETIRA CADA DÍA UN EFECTIVO DE CADA OFICIO SIN RACIÓN.");
+            hints.Attach(_state, () => "RACIÓN COMPLETA: RENDIMIENTO PLENO. REDUCIDA: 92 %. MEDIA RACIÓN: 80 %. SIN RACIÓN: 55 %; TRAS 48 H SIN COMER EL ALTO MANDO RETIRA CADA DÍA UN EFECTIVO DE CADA OFICIO SIN RACIÓN. EL ESTADO DE RACIÓN TAMBIÉN PESA EN LA MORAL DE LA RETAGUARDIA.");
             body.Add(_state);
             _meal = Ui.Text(string.Empty, "front__note");
             body.Add(_meal);
@@ -104,6 +110,9 @@ namespace Retaguardia.UI
             body.Add(_orderHost);
             _orderNote = Ui.Text(string.Empty, "front__note");
             body.Add(_orderNote);
+
+            _morale = new MoralePanelView(model.Morale, hints, actions.Morale ?? new MoraleActions());
+            host.Add(_morale.Root);
 
             _veteranPanel = Ui.Panel("VETERANÍA Y PERICIA", out body, "front__panel", "personnel__panel");
             host.Add(_veteranPanel);
@@ -234,6 +243,7 @@ namespace Retaguardia.UI
             Level(_state, m.StateLevel >= 3 ? 2 : m.StateLevel >= 1 ? 1 : 0);
             Ui.SetText(_meal, m.NextMealText);
             Ui.SetText(_quota, m.QuotaText);
+            _morale.Refresh();
             _veteranPanel.style.display = m.HasExperience ? DisplayStyle.Flex : DisplayStyle.None;
             if (m.HasExperience)
             {

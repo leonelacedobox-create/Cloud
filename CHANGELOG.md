@@ -1,5 +1,109 @@
 # Registro de cambios
 
+## 0.0.58: Raciones y moral operativa
+
+- **Moral operativa por escuadra y de la retaguardia** (`morale.json`): cinco niveles con histéresis
+  de 3 puntos. FIRME es neutro, así que los efectos solo aparecen al cambiar de nivel.
+
+  | Nivel | Desde | Fuego de la escuadra | Riesgo de bajas | Rendimiento de los oficios | Accidentes | Aprendizaje |
+  |---|---|---|---|---|---|---|
+  | QUEBRANTADA | 0 | ×0,85 | ×1,15 | 85 % | ×1,5 | ×0,8 |
+  | BAJA | 25 | ×0,94 | ×1,06 | 93 % | ×1,2 | ×0,9 |
+  | FIRME | 45 | — | — | — | — | — |
+  | ALTA | 70 | ×1,04 | ×0,96 | 104 % | ×0,85 | ×1,1 |
+  | EXCELENTE | 85 | ×1,08 | ×0,92 | 108 % | ×0,7 | ×1,2 |
+
+- **Moral de las escuadras**: cada hora se acerca a un objetivo. Sube 1,5 puntos por hora y baja 3.
+  El objetivo parte de 60 y suma estos factores:
+  - fatiga, de DESCANSADA +5 a EXTENUADA −28;
+  - munición: ESCASA −8, SIN MUNICIÓN −20;
+  - mando: accidental −4, sin mando −10;
+  - puesto del sector con menos de 1,5 días de abastecimiento −8, con menos de 0,5 días −16;
+  - rancho caliente +12;
+  - golpes por bajas: un muerto quita 12 a su escuadra y 3 a cada escuadra de la sección, un herido
+    quita 4;
+  - alivio de 6 por cada horda rechazada en el sector.
+
+  Golpes y alivios pierden la mitad en 36 h. El nivel multiplica el fuego de la escuadra (también el
+  de las secciones de morteros) y el riesgo de bajas en cada contacto, junto con la fatiga.
+- **Moral de la retaguardia**: sube 1 punto por hora y baja 2; golpes y alivios pierden la mitad en
+  48 h. El objetivo parte de 60 y suma:
+  - estado de ración de los oficios: REDUCIDA −8, MEDIA −20, SIN RACIÓN −40;
+  - orden de racionamiento: RACIONADA −4, ESTRICTA −10, RACIÓN EXTRAORDINARIA +12;
+  - plantillas incompletas, −1,5 por efectivo, hasta −12;
+  - golpes: accidente de servicio 5, evacuado 12, muerto del frente 1, sector caído 20;
+  - alivio: sector recapturado 12.
+
+  El nivel multiplica la fuerza efectiva de los oficios, sus accidentes de servicio y su
+  aprendizaje.
+- **RACIÓN EXTRAORDINARIA**: cuarta orden de racionamiento, con el 125 % de la ración y +12 de moral
+  en la retaguardia. Cuesta un cuarto más de víveres.
+- **Rancho caliente al frente**, por sector o en todos: a las 1300 se sirve un cuarto de ración por
+  hombre en posición, sacado de la CÁMARA DE VÍVERES. Da +12 de moral a sus escuadras durante 24 h.
+  Si las existencias no alcanzan, se sirve a prorrata y el efecto es proporcional; con la cámara
+  vacía no se sirve y se da parte prioritario. Lo servido cuenta en el consumo diario de la base.
+- **Parte de moral** a las 0600, con la retaguardia y su objetivo, las escuadras por nivel, la más
+  baja, cada sector y las raciones del rancho. Cada cambio de nivel va a la radio, con prioridad al
+  caer a BAJA o peor.
+- **Pestaña PERSONAL**: panel nuevo MORAL OPERATIVA, con:
+  - la moral de la retaguardia: barra, objetivo, factores y efectos en los oficios;
+  - las escuadras por nivel;
+  - el rancho caliente por sector, con ORDENAR EN TODOS y SUSPENDER EN TODOS;
+  - las doce escuadras más bajas con sus factores;
+  - el último parte, los cambios de nivel y los totales.
+
+  La orden de racionamiento tiene un cuarto botón, RACIÓN EXTRAORDINARIA.
+- **Monitor del frente**: cada tarjeta muestra la moral media del sector, la escuadra más baja y si
+  tiene rancho. Cada escuadra que no está FIRME lleva su nivel en el detalle.
+- **Arquitectura**:
+  - Datos en `morale.json` y en la cuarta orden de `rationing.json`, validados por
+    `MoraleValidator`.
+  - Simulación en `Combat/Morale` (`MoraleState`, `MoraleSystem` en el orden 23, tras la fatiga),
+    sin MonoBehaviour. La retaguardia recibe su nivel por `IRearMorale`, de modo que Combate depende
+    de Economía y no al revés.
+  - Orden nueva: `SetHotMealCommand`.
+  - Guardado `cmb.morale`. La moral de cada escuadra se guarda con la guarnición. Una partida de la
+    0.0.57 carga con todo en FIRME (60) y sin rancho ordenado.
+
+**Escenario `Morale`** (24/24 conformes): cuatro campañas de 12 días con la misma
+semilla, amenaza natural y puestos abastecidos cada 6 h.
+
+| Columna | Escuadras (media) | HC y CE (media) | Retaguardia (media) | Horas-escuadra en BAJA | Muertos |
+|---|---|---|---|---|---|
+| BASE | 54,0 | 52,9 | 55,4 (FIRME) | 415 | 26 |
+| RANCHO EN HC Y CE | 57,7 | 64,6 | 55,6 | 267 | 24 |
+| RACIÓN EXTRAORDINARIA | 54,0 | 52,9 | 67,2 (83 h en ALTA) | 415 | 26 |
+| RACIONAMIENTO ESTRICTO | 53,9 | 52,4 | 26,0 (279 h en BAJA) | 460 | 28 |
+
+- El rancho se sirvió los 12 días, completo, con 144,5 raciones sacadas de la cámara. Esa cantidad
+  coincide con el consumo del frente que registra la retaguardia.
+- El rancho sube 11,7 puntos la moral de HC y CE y reduce a la mitad las caídas de nivel (19 frente
+  a 32).
+- Las bajas golpean la moral de su escuadra y de la sección, y la retaguardia cuenta cada muerto del
+  frente.
+- En cada hora de las cuatro campañas, fuego, riesgo de bajas, rendimiento, accidentes y aprendizaje
+  coinciden con el nivel.
+- Hay un parte de moral al día.
+- Las pestañas PERSONAL y FRENTE solo leen.
+- La gemela de RANCHO, guardada el día 4, es idéntica hasta el final.
+- Coste: unos 6 µs y 16 B por ciclo.
+
+**Ajustes de otros escenarios**, por los efectos de la moral:
+- `TransitRadio` agrupa los avisos de emboscada por red. La comprobación anterior mezclaba las dos
+  partidas y el mismo convoy daba el mismo aviso a la misma hora en ambas.
+- `Phase3Campaign`: el margen de la Jefatura pasa a 6 puntos, porque la moral baja en los puestos
+  sin abastecimiento (93,4 frente a 98,4).
+- `Threat`: la saturación se suma entre la campaña abierta y la de alerta.
+- `Ammunition` toma los partes de munición agotada en su ventana, antes de que rote el diario.
+- `Garrison` y `Personnel` incluyen el fuego por moral en la fórmula de la fuerza efectiva.
+
+**Pruebas:** 776/776, de ellas 9 nuevas de moral. Tres de personal de retaguardia se ajustan:
+- la de raciones multiplica por el rendimiento por moral;
+- la de accidentes espera 9 días en vez de 7;
+- la de la pestaña cuenta cuatro órdenes de racionamiento.
+
+Suite sin cabeza: 494/494 conformes.
+
 ## 0.0.57: Especialización y experiencia del personal de retaguardia
 
 - **Veteranía por efectivo** (`experience.json`): cada efectivo de retaguardia gana experiencia en su

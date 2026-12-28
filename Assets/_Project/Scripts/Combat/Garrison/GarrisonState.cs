@@ -446,6 +446,14 @@ namespace Retaguardia.Combat.Garrison
         internal Squad Create(SquadDefinition definition, FrontSector sector, FrontApproach post, SquadStatus status, double remaining)
         {
             var q = new Squad(NextSquadId++, definition, sector, FreeNumber(sector)) { Status = status, Remaining = remaining };
+            if (Catalog.FrontMorale != null)
+            {
+                q.Morale = Catalog.FrontMorale.Start;
+                q.MoraleTarget = q.Morale;
+                q.MoraleLevel = Catalog.MoraleLevelFor(q.Morale, MoraleLevel.Steady);
+                ApplyMorale(q);
+            }
+
             _squads.Add(q);
             int at = 0;
             while (at < sector.SquadList.Count && sector.SquadList[at].Number < q.Number) at++;
@@ -760,7 +768,7 @@ namespace Retaguardia.Combat.Garrison
             return done;
         }
 
-        /// <summary>Riesgo de bajas por la fatiga (0.0.50): media de las escuadras en posición expuestas, por sus hombres presentes.</summary>
+        /// <summary>Riesgo de bajas por la fatiga (0.0.50) y la moral (0.0.58): media de las escuadras en posición expuestas, por sus hombres presentes.</summary>
         public static double FatigueRisk(FrontSector s, FrontApproach a, bool breach)
         {
             IReadOnlyList<Squad> pool = breach || a == null ? (IReadOnlyList<Squad>)s.SquadList : a.SquadList;
@@ -770,7 +778,7 @@ namespace Retaguardia.Combat.Garrison
                 Squad q = pool[i];
                 if (q.Status != SquadStatus.Posted || q.Present == 0) continue;
                 men += q.Present;
-                risk += q.Present * q.FatigueRisk;
+                risk += q.Present * q.FatigueRisk * q.MoraleRisk;
             }
 
             return men > 0 ? risk / men : 1;
@@ -786,6 +794,32 @@ namespace Retaguardia.Combat.Garrison
             q.FatigueFire = def != null ? def.Fire : 1;
             q.FatigueAmmo = def != null ? def.Ammo : 1;
             q.FatigueRisk = def != null ? def.Risk : 1;
+        }
+
+        /// <summary>Aplica a la escuadra los efectos de su nivel de moral según el catálogo (0.0.58; sin recalcular su fuego).</summary>
+        internal void ApplyMorale(Squad q)
+        {
+            MoraleDefinition def = Catalog.MoraleOf(q.MoraleLevel);
+            q.MoraleFire = def != null ? def.Fire : 1;
+            q.MoraleRisk = def != null ? def.Risk : 1;
+        }
+
+        /// <summary>
+        /// Golpe de una baja en la moral (0.0.58): a la escuadra del caído o herido y, si es muerto, a las demás
+        /// escuadras de su sector.
+        /// </summary>
+        private void MoraleShock(Squad q, CasualtyKind kind)
+        {
+            MoraleDefinition f = Catalog.FrontMorale;
+            if (f == null || q == null) return;
+            q.Shock = Math.Min(f.ShockCap, q.Shock + (kind == CasualtyKind.Killed ? f.Killed : f.Wounded));
+            if (kind != CasualtyKind.Killed || f.Comrade <= 0) return;
+            IReadOnlyList<Squad> mates = q.Sector.Squads;
+            for (int i = 0; i < mates.Count; i++)
+            {
+                Squad o = mates[i];
+                if (o != q) o.Shock = Math.Min(f.ShockCap, o.Shock + f.Comrade);
+            }
         }
 
         /// <summary>
@@ -811,6 +845,7 @@ namespace Retaguardia.Combat.Garrison
         {
             Squad q = victim.Squad;
             int slot = victim.Slot;
+            MoraleShock(q, kind);
             switch (kind)
             {
                 case CasualtyKind.Killed:
@@ -1247,6 +1282,14 @@ namespace Retaguardia.Combat.Garrison
                 if (q.RestSince != -1) so.Set("rs", q.RestSince);
                 if (q.Relieving != 0) so.Set("rl", q.Relieving);
                 if (q.Collapsed != 0) so.Set("cl", q.Collapsed);
+                // Moral (0.0.58).
+                if (q.Morale != Squad.DefaultMorale) so.Set("mor", q.Morale);
+                if (q.MoraleLevel != MoraleLevel.Steady) so.Set("ml", (int)q.MoraleLevel);
+                if (q.MoraleTarget != Squad.DefaultMorale) so.Set("mt", q.MoraleTarget);
+                if (q.Shock != 0) so.Set("shk", q.Shock);
+                if (q.Lift != 0) so.Set("lift", q.Lift);
+                if (q.MealUntil != -1) so.Set("meal", q.MealUntil);
+                if (q.MealShare != 0) so.Set("ms", q.MealShare);
                 squads.Add(so);
             }
 
@@ -1334,8 +1377,16 @@ namespace Retaguardia.Combat.Garrison
                     RestSince = Math.Max(-1, o.GetLong("rs", -1)),
                     Relieving = Math.Max(0, o.GetInt("rl", 0)),
                     Collapsed = Math.Max(0, o.GetInt("cl", 0)),
+                    Morale = Math.Max(0, Math.Min(100, o.GetDouble("mor", Squad.DefaultMorale))),
+                    MoraleLevel = (MoraleLevel)Math.Max(0, Math.Min((int)MoraleLevel.Excellent, o.GetInt("ml", (int)MoraleLevel.Steady))),
+                    MoraleTarget = Math.Max(0, Math.Min(100, o.GetDouble("mt", Squad.DefaultMorale))),
+                    Shock = Math.Max(0, o.GetDouble("shk", 0)),
+                    Lift = Math.Max(0, o.GetDouble("lift", 0)),
+                    MealUntil = Math.Max(-1, o.GetLong("meal", -1)),
+                    MealShare = Math.Max(0, Math.Min(1, o.GetDouble("ms", 0))),
                 };
                 ApplyFatigue(q);
+                ApplyMorale(q);
                 NextSquadId = Math.Max(NextSquadId, id + 1);
                 _squads.Add(q);
                 if (q.Status == SquadStatus.Withdrawing)
@@ -1431,7 +1482,8 @@ namespace Retaguardia.Combat.Garrison
                 Squad q = _squads[i];
                 hasher.Add(q.Id).Add(q.Definition.Id).Add(q.Sector.Sector.Id).Add(q.Number).Add(q.Post != null ? q.Post.Definition.Id : string.Empty).Add((int)q.Status)
                     .Add(q.Remaining).Add(q.Killed).Add(q.Wounded).Add(q.Silenced).Add(q.Emptied).Add(q.Rounds).Add(q.SideRounds).Add(q.WatchDebt).Add((int)q.AmmoReported).Add(q.Owed).Add(q.SideOwed).Add(q.Abandoned).Add(q.Operation)
-                    .Add(q.Fatigue).Add((int)q.FatigueLevel).Add(q.LineSince).Add(q.LineContacts).Add(q.RestSince).Add(q.Relieving).Add(q.Collapsed);
+                    .Add(q.Fatigue).Add((int)q.FatigueLevel).Add(q.LineSince).Add(q.LineContacts).Add(q.RestSince).Add(q.Relieving).Add(q.Collapsed)
+                    .Add(q.Morale).Add((int)q.MoraleLevel).Add(q.MoraleTarget).Add(q.Shock).Add(q.Lift).Add(q.MealUntil).Add(q.MealShare);
             }
 
             hasher.Add(_soldiers.Count);

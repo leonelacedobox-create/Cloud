@@ -99,7 +99,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Grados de veteranía, instrucción, accidentes y servicio del personal de retaguardia (0.0.57).</summary>
         public const string Experience = "experience";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience };
+        /// <summary>Moral operativa del frente y de la retaguardia y rancho caliente (0.0.58).</summary>
+        public const string Morale = "morale";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale };
     }
 
     /// <summary>
@@ -232,6 +235,9 @@ namespace Retaguardia.Data.Catalog
             experience.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
             RearPersonnelValidator.Validate(reader, trades, rationing, itemCatalog);
             RearPersonnelValidator.ValidateExperience(reader, trades, experience);
+            var morale = reader.ParseAll(CatalogDocuments.Morale, true, ParseMorale);
+            morale.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
+            MoraleValidator.Validate(reader, morale, rationing, fatigue);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -305,7 +311,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<TensionFactorDefinition>(tension, "Factor de tensión"),
                 new DefinitionTable<TradeDefinition>(trades, "Oficio de retaguardia"),
                 new DefinitionTable<RationingDefinition>(rationing, "Racionamiento"),
-                new DefinitionTable<ExperienceDefinition>(experience, "Veteranía"));
+                new DefinitionTable<ExperienceDefinition>(experience, "Veteranía"),
+                new DefinitionTable<MoraleDefinition>(morale, "Moral"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -389,6 +396,72 @@ namespace Retaguardia.Data.Catalog
             };
         }
 
+        private static MoraleDefinition ParseMorale(JsonObject o)
+        {
+            MoraleKind kind = o.GetEnum<MoraleKind>("kind");
+            bool level = kind == MoraleKind.Level;
+            return new MoraleDefinition
+            {
+                Id = CatalogReader.Id(o, "mor."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = level ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Kind = kind,
+                Level = level ? o.GetEnum<MoraleLevel>("level") : MoraleLevel.Steady,
+                From = CatalogReader.Number(o, "from", 0, 100, 0),
+                Margin = CatalogReader.Number(o, "margin", 0, 20, 0),
+                Fire = CatalogReader.Number(o, "fire", 0.1, 2, 1),
+                Risk = CatalogReader.Number(o, "risk", 0.1, 3, 1),
+                Efficiency = CatalogReader.Number(o, "efficiency", 0.1, 2, 1),
+                Accidents = CatalogReader.Number(o, "accidents", 0, 5, 1),
+                Learning = CatalogReader.Number(o, "learning", 0.1, 3, 1),
+                Start = CatalogReader.Number(o, "start", 0, 100, 0),
+                Base = CatalogReader.Number(o, "base", 0, 100, 0),
+                Rise = CatalogReader.Number(o, "rise", 0, 50, 0),
+                Fall = CatalogReader.Number(o, "fall", 0, 50, 0),
+                HalfLife = CatalogReader.Number(o, "halfLife", 0, 720, 0),
+                ShockCap = CatalogReader.Number(o, "shockCap", 0, 100, 0),
+                LiftCap = CatalogReader.Number(o, "liftCap", 0, 100, 0),
+                Killed = CatalogReader.Number(o, "killed", 0, 100, 0),
+                Wounded = CatalogReader.Number(o, "wounded", 0, 100, 0),
+                Comrade = CatalogReader.Number(o, "comrade", 0, 100, 0),
+                Repelled = CatalogReader.Number(o, "repelled", 0, 100, 0),
+                Fatigue = Numbers(o, "fatigue"),
+                Ammo = Numbers(o, "ammo"),
+                Acting = CatalogReader.Number(o, "acting", -100, 0, 0),
+                Leaderless = CatalogReader.Number(o, "leaderless", -100, 0, 0),
+                SupplyDays = CatalogReader.Number(o, "supplyDays", 0, 30, 0),
+                Supply = CatalogReader.Number(o, "supply", -100, 0, 0),
+                CriticalDays = CatalogReader.Number(o, "criticalDays", 0, 30, 0),
+                Critical = CatalogReader.Number(o, "critical", -100, 0, 0),
+                Ration = Numbers(o, "ration"),
+                Orders = Numbers(o, "orders"),
+                Accident = CatalogReader.Number(o, "accident", 0, 100, 0),
+                Evacuated = CatalogReader.Number(o, "evacuated", 0, 100, 0),
+                FrontKilled = CatalogReader.Number(o, "frontKilled", 0, 100, 0),
+                SectorFall = CatalogReader.Number(o, "sectorFall", 0, 100, 0),
+                Recapture = CatalogReader.Number(o, "recapture", 0, 100, 0),
+                Understaffed = CatalogReader.Number(o, "understaffed", -100, 0, 0),
+                UnderstaffedCap = CatalogReader.Number(o, "understaffedCap", -100, 0, 0),
+                Share = CatalogReader.Number(o, "share", 0, 5, 0),
+                Minute = CatalogReader.Integer(o, "minute", 0, 1439, 0),
+                Hours = CatalogReader.Integer(o, "hours", 0, 240, 0),
+                Bonus = CatalogReader.Number(o, "bonus", 0, 100, 0),
+                Precedence = o.Has("precedence") ? o.GetEnum<Precedence>("precedence") : Precedence.Routine,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        /// <summary>Lista de números de una entrada (vacía si falta la clave).</summary>
+        private static double[] Numbers(JsonObject o, string key)
+        {
+            JsonArray array = o.GetArray(key, true);
+            if (array == null) return new double[0];
+            var values = new double[array.Count];
+            for (int i = 0; i < array.Count; i++) values[i] = array[i].AsDouble();
+            return values;
+        }
+
         private static RationingDefinition ParseRationing(JsonObject o)
         {
             RationingKind kind = o.GetEnum<RationingKind>("kind");
@@ -411,7 +484,7 @@ namespace Retaguardia.Data.Catalog
                 Name = CatalogReader.Label(o, "name"),
                 Kind = kind,
                 Level = CatalogReader.Integer(o, "level", 0, 10, 0),
-                Share = CatalogReader.Number(o, "share", 0.1, 1, 1),
+                Share = CatalogReader.Number(o, "share", 0.1, 2, 1),
                 From = CatalogReader.Number(o, "from", 0, 1, 0),
                 Efficiency = CatalogReader.Number(o, "efficiency", 0.1, 1, 1),
                 Precedence = o.Has("precedence") ? o.GetEnum<Precedence>("precedence") : Precedence.Routine,

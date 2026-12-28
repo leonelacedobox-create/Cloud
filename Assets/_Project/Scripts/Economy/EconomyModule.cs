@@ -34,7 +34,8 @@ namespace Retaguardia.Economy
             game.RegisterSystem(new StorageMonitorSystem());
 
             // Personal de retaguardia (0.0.56): oficios, raciones y efectos sobre las estadísticas.
-            game.Context.Services.Register(new RearPersonnelState(_catalog, economy, game.Context.Modifiers, game.Context.GetRandomStream(RearPersonnelState.RandomStream)));
+            RearPersonnelState rear = game.Context.Services.Register(new RearPersonnelState(_catalog, economy, game.Context.Modifiers, game.Context.GetRandomStream(RearPersonnelState.RandomStream)));
+            game.Context.Services.Alias<IRearMorale>(rear);
             game.RegisterSystem(new RearPersonnelSystem());
         }
     }

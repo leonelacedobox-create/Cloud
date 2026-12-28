@@ -186,6 +186,22 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   traslados dentro del grado de titular, y que la pericia pase por 1 sin repetir estadísticas de
   los efectos. `GameCatalog` expone `GradeOf`, `GradeFor`, `GradeEfficiency`, `AccidentRate`,
   `Instruction`, `Accidents` y `Service`.
+- Desde 0.0.58 `morale.json` (`MoraleDefinition`, prefijo `mor.`) define la moral operativa: cinco
+  niveles (`Level`: umbral, margen de histéresis y efectos en fuego, riesgo de bajas, rendimiento,
+  accidentes y aprendizaje), la moral de las escuadras (`Front`: arranque, base, ritmos de subida y
+  bajada, vida media de golpes y alivios, topes, golpes por muerto, herido y compañero, alivio por
+  horda rechazada, puntos por nivel de fatiga y por estado de la munición, mando accidental o
+  ausente y autonomía del puesto), la de la retaguardia (`Rear`: puntos por estado de ración y por
+  orden de racionamiento, accidente, evacuado, muerto del frente, sector caído y recapturado,
+  plantilla incompleta y su tope) y el rancho caliente al frente (`Mess`: ración por hombre, minuto
+  del día, horas de efecto y puntos). `rationing.json` añade la cuarta orden, RACIÓN EXTRAORDINARIA
+  (nivel 3, 125 % de la ración). `MoraleValidator` exige los cinco niveles con umbrales que suben,
+  el peor desde 0, FIRME neutro, márgenes que no bajan del umbral anterior y efectos que no
+  empeoran al mejorar; una entrada de cada clase con ritmos positivos, tantos puntos como niveles de
+  fatiga, estados de munición, estados de ración y órdenes de racionamiento, castigos que no se
+  suavizan al empeorar y rancho con ración, horas y puntos positivos. `GameCatalog` añade
+  `HasMorale`, `MoraleOf(MoraleLevel)`, `MoraleLevelFor(valor, nivel actual)`, `FrontMorale`,
+  `RearMorale`, `Mess` y `ExtraRationOrder`.
 - Desde 0.0.56 `trades.json` (`TradeDefinition`, prefijo `trd.`) define los cinco oficios de
   retaguardia (`RearTrade`: `Armorers`, `Engineers`, `Drivers`, `RadioOperators`, `Salvage`) con
   nombre, singular y abreviatura, plantilla inicial, plantilla (`establishment`) y tope, raciones

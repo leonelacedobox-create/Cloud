@@ -224,10 +224,14 @@ namespace Retaguardia.Headless
                 && open.Context.Counters.Get(CombatCounters.Hordes) == tOpen.TotalHordes && alert.Context.Counters.Get(CombatCounters.Waves) == tAlert.TotalWaves);
             report.Check("OLEADAS: primer contacto entre las 2200 y la 0100, todas las oleadas de la fase, toda la horda llega a los accesos y queda archivada",
                 HordesSound(lo, tOpen) && HordesSound(la, tAlert) && alert.Log.FindLatestContaining("HORDA RECHAZADA TRAS").IsValid);
-            int oc = lo.Hordes.Sum(h => h.Contacts), ocas = lo.Hordes.Sum(h => h.Casualties);
-            GarrisonState go = open.Context.Services.Get<GarrisonState>();
-            double hordeRate = oc > 0 ? (double)ocas / oc : 0, ordinaryRate = (double)(go.TotalKilled + go.TotalWounded + go.TotalEvacuated - ocas) / Math.Max(1, pOpen.TotalContacts - oc);
-            report.Check("SATURACIÓN: los grupos de horda, concentrados sobre los accesos débiles, causan más bajas por contacto que los contactos ordinarios",
+            // 0.0.58: con la moral, cinco hordas por campaña dan una muestra corta (las bajas en horda oscilan entre 15 y 29
+            // en SIN PLAN según la trayectoria): la saturación se mide con las dos campañas juntas.
+            int oc = lo.Hordes.Sum(h => h.Contacts) + la.Hordes.Sum(h => h.Contacts), ocas = lo.Hordes.Sum(h => h.Casualties) + la.Hordes.Sum(h => h.Casualties);
+            GarrisonState go = open.Context.Services.Get<GarrisonState>(), ga = alert.Context.Services.Get<GarrisonState>();
+            double hordeRate = oc > 0 ? (double)ocas / oc : 0;
+            double ordinaryRate = (double)(go.TotalKilled + go.TotalWounded + go.TotalEvacuated + ga.TotalKilled + ga.TotalWounded + ga.TotalEvacuated - ocas)
+                / Math.Max(1, pOpen.TotalContacts + pAlert.TotalContacts - oc);
+            report.Check("SATURACIÓN: los grupos de horda, concentrados sobre los accesos débiles, causan más bajas por contacto que los contactos ordinarios (las dos campañas)",
                 hordeRate > ordinaryRate && ocas > 0);
             report.Check("PLAN DE ALERTA: con el plan, cada preaviso eleva el sector amenazado a postura reforzada y la restituye al cesar; sin plan, ninguna elevación",
                 tOpen.TotalRaised == 0 && la.PlanSet && la.PeakRaised.All(x => x) && la.HordeRaised.All(x => x) && tAlert.TotalRaised > 0

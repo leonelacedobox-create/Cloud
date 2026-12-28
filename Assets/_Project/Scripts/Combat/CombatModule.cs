@@ -5,6 +5,7 @@ using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Morale;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
@@ -73,6 +74,8 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new FireSupportSystem());
             FatigueState fatigue = game.Context.Services.Register(new FatigueState(catalog, perimeter, garrison, threat));
             game.RegisterSystem(new FatigueSystem());
+            game.Context.Services.Register(new MoraleState(catalog, perimeter, garrison, threat, game.Context.Modifiers));
+            game.RegisterSystem(new MoraleSystem());
             game.Context.Services.Register(new StrategicState(catalog, perimeter, garrison, game.Context.Modifiers));
             game.RegisterSystem(new StrategicSystem());
             FrontAlertState alerts = game.Context.Services.Register(new FrontAlertState(catalog, perimeter));

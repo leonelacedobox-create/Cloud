@@ -45,6 +45,15 @@
       "description": "Media ración: solo para estirar las existencias hasta el siguiente cupo."
     },
     {
+      "id": "rat.order.extra",
+      "kind": "Order",
+      "level": 3,
+      "name": "RACIÓN EXTRAORDINARIA",
+      "share": 1.25,
+      "order": 13,
+      "description": "Ración y cuarto: refuerzo de la comida para sostener la moral de la retaguardia. Gasta un 25 % más de raciones."
+    },
+    {
       "id": "rat.state.full",
       "kind": "State",
       "level": 0,

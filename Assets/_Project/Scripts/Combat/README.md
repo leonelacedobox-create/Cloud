@@ -11,7 +11,9 @@ contactos por hora previstos y escalón de amenaza de cada sector para el monito
 alertas críticas del oficial de guardia, acuse de recibo, elevación y repetición desde 0.0.53;
 evacuación parcial o total de sectores, saca del depósito, repliegue por escalones y cesión desde 0.0.54;
 Jefatura de Operaciones del frente, tensión por sector, valoración del frente, medidas delegadas,
-propuestas al mando y parte diario de operaciones desde 0.0.55 (cierre de la fase 4).
+propuestas al mando y parte diario de operaciones desde 0.0.55 (cierre de la fase 4); moral operativa
+de las escuadras y de la retaguardia, golpes por bajas, rancho caliente al frente y parte diario de
+moral desde 0.0.58.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -56,6 +58,9 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Fatigue/FatigueState` | Fatiga y rotación (0.0.50, servicio, guardado `cmb.fatigue`; la fatiga de cada escuadra se guarda con la guarnición): equilibrio por postura y noche, ritmo de cada escuadra (sube o baja hacia el equilibrio en su puesto, recupera en descanso, más lento con contacto reciente), carga de los contactos (`ContactLoad`, `SupportLoadFor`), nivel con histéresis (`LevelFor`), relevos en curso (`ReliefOperation`), rotación automática por sector (`SectorRotation`), historial, minutos-escuadra cansadas y agotadas, totales y cláusula del parte de situación. |
 | `Fatigue/FatigueSystem` | ROTACIÓN Y FATIGA DE LA GUARNICIÓN (Frontline, orden 22, tras la guarnición y antes del mando del perímetro), cada minuto con el perímetro en servicio: parte de servicio al enlazar (escuadras al equilibrio de su postura), avanza la fatiga, cambia el nivel con parte (la precedencia la da el nivel; AGOTADA o peor solicita relevo con la escuadra disponible o sin ella), caídas por agotamiento de EXTENUADA (azar `cmb.fatigue`), termina los relevos y cada 10 min aplica la rotación automática de los sectores que la tienen. `IRestoreFinalizer`: tras cargar reaplica los efectos y recompone el fuego. |
 | `Fatigue/FatigueCommands` | `RestSquadCommand`, `ReturnSquadCommand`, `RelieveSquadCommand` (relevo con la escuadra indicada o con la mejor en descanso del sector) y `SetRotationCommand` (un sector o todos). `RotationResult` con sus etiquetas. |
+| `Morale/MoraleState` | Moral operativa (0.0.58, servicio, guardado `cmb.morale`; la moral de cada escuadra se guarda con la guarnición): moral, nivel, objetivo, golpe y alivio de la retaguardia; noticias ya contadas (muertos, caídas y recapturas, hordas, accidentes y evacuados de servicio); rancho por sector (`SectorMess`: ordenado, último servicio, hombres, raciones y parte servida); objetivos con sus factores (`FrontTarget`, `RearTargetNow`, `MoraleFactor`), paso hacia el objetivo y vida media; media y escuadra más baja por sector, recuento por nivel, partes (`MoraleReport`, 7) y cambios de nivel (`MoraleChange`, 16). |
+| `Morale/MoraleSystem` | MORAL OPERATIVA (Frontline, orden 23, tras la fatiga y antes de la integridad), cada minuto: al arrancar toma las noticias ya ocurridas y da parte; a cada hora en punto desvanece golpes y alivios, cuenta las noticias nuevas y lleva escuadras y retaguardia hacia su objetivo, con parte (prioritario al caer a BAJA o peor) y efectos al cambiar de nivel; a la hora del rancho lo sirve a los sectores ordenados con raciones de la cámara de víveres (a prorrata si no alcanzan); a las 0600, parte de moral. |
+| `Morale/MoraleCommands` | `SetHotMealCommand` (rancho caliente al frente en un sector o en todos los que no han caído) con `MoraleResult` y sus etiquetas. |
 | `Strategic/StrategicState` | Sectores sostenidos (0.0.51, servicio, guardado `cmb.strategic`): por sector (`SectorHold`) si se sostiene, minutos sostenido sin caer, grado (`HoldGrade`), explotación ordenada y en vigor, factor (grado × estado × explotación), atracción de infectados, producción pendiente, entregada, del día y sin sitio por línea, pérdidas, recuperaciones, anillo de factor de 24 h; mide (`Measure`) y aplica (`Apply`: fuente de modificadores `cmb.strategic.<sector>` con la bonificación escalada y la atracción del `FrontSector`), historial, totales, vidas salvadas (`GarrisonState.TotalSaved`), textos del frente, de la entrega y del parte de situación. |
 | `Strategic/StrategicSystem` | SECTORES SOSTENIDOS (Frontline, orden 27, tras la integridad y antes de la recuperación), cada minuto con el perímetro en servicio: al enlazar acredita 24 h a los sectores sostenidos; cuenta las horas sostenido (no en ROJO), asciende de grado con parte, pierde la bonificación con la caída y la recupera en grado inicial con la recaptura, suspende y reanuda la explotación intensiva por el estado, acumula y entrega cada hora la producción en Base Central y a las 0600 da el parte diario. `IRestoreFinalizer`: tras cargar reaplica las fuentes y la atracción. |
 | `Strategic/StrategicCommands` | `SetExploitationCommand` (RESTRINGIDA, ORDINARIA, INTENSIVA por sector) con `ExploitationResult` y sus etiquetas. |
@@ -458,3 +463,28 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   delegadas caen los mismos tres sectores (sin abastecimiento no hay doctrina que los sostenga) con 54
   bajas (1 por agotamiento), 36 medidas y ninguna evacuación total. Cada parte diario cuadra con la
   relación de bajas, el reloj de estados y las caídas, y las alertas de estado siguen al estado.
+
+## Moral operativa (0.0.58)
+- Cinco niveles (`morale.json`): QUEBRANTADA desde 0, BAJA desde 25, FIRME desde 45, ALTA desde 70 y
+  EXCELENTE desde 85, con 3 puntos de histéresis para perder un nivel. FIRME es neutro. En las
+  escuadras el nivel multiplica el fuego (0,85 a 1,08, junto a la fatiga) y el riesgo de bajas en
+  los contactos (1,15 a 0,92); en la retaguardia, el rendimiento de los oficios (0,85 a 1,08), los
+  accidentes de servicio (×1,5 a ×0,7) y el aprendizaje (×0,8 a ×1,2).
+- Objetivo de una escuadra: 60 + doctrina y mejoras (`personnel.morale`) + fatiga (DESCANSADA +5 a
+  EXTENUADA −28) + munición (ESCASA −8, SIN MUNICIÓN −20) + mando (accidental −4, sin mando −10)
+  + puesto del sector (abastecimiento corto, menos de 1,5 días, −8; sin abastecimiento, menos de 0,5,
+  −16) + rancho caliente (+12 × parte servida durante 24 h) − golpe + alivio. La moral sube hacia
+  el objetivo 1,5 puntos por hora y baja 3.
+- Golpes: un muerto quita 12 a su escuadra y 3 a cada escuadra de la sección, un herido 4 (tope 60).
+  Una horda rechazada da 6 de alivio a las escuadras del sector (tope 20). Golpe y alivio pierden la
+  mitad en 36 h.
+- Retaguardia: 60 + doctrina + estado de ración de los oficios por cabeza (REDUCIDA −8, MEDIA −20,
+  SIN RACIÓN −40) + orden de racionamiento (NORMAL 0, RACIONADA −4, ESTRICTA −10, EXTRAORDINARIA
+  +12) + plantillas incompletas (−1,5 por efectivo, tope −12) − golpe + alivio. Golpes: accidente de
+  servicio 5, evacuado 12, muerto del frente 1, sector caído 20; alivio: sector recapturado 12. Sube
+  1 por hora y baja 2; vida media de 48 h.
+- Rancho caliente al frente: a las 1300, un cuarto de ración por hombre en posición de los sectores
+  ordenados, de la cámara de víveres (cuenta en el consumo del día de la retaguardia). Si no alcanza,
+  se sirve a prorrata y el alivio es proporcional.
+- Una partida anterior a 0.0.58 carga con las escuadras y la retaguardia en FIRME (60), sin rancho
+  ordenado y sin contar como noticia las bajas ya ocurridas.

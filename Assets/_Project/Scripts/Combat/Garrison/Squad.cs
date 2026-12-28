@@ -270,6 +270,36 @@ namespace Retaguardia.Combat.Garrison
         /// <summary>Multiplicador de las bajas en contacto por su fatiga (1 sin efecto).</summary>
         public double FatigueRisk { get; internal set; } = 1;
 
+        /// <summary>Moral de una escuadra recién formada sin catálogo de moral (0.0.58).</summary>
+        public const double DefaultMorale = 60;
+
+        /// <summary>Moral operativa de la escuadra en puntos (0–100, 0.0.58).</summary>
+        public double Morale { get; internal set; } = DefaultMorale;
+
+        /// <summary>Nivel de moral con su histéresis.</summary>
+        public MoraleLevel MoraleLevel { get; internal set; } = MoraleLevel.Steady;
+
+        /// <summary>Objetivo de moral de la última revisión horaria (hacia el que tiende la moral).</summary>
+        public double MoraleTarget { get; internal set; } = DefaultMorale;
+
+        /// <summary>Golpes acumulados por las bajas propias y del sector: restan del objetivo y pierden peso con el tiempo.</summary>
+        public double Shock { get; internal set; }
+
+        /// <summary>Alivios acumulados por las hordas rechazadas en el sector: suman al objetivo y pierden peso con el tiempo.</summary>
+        public double Lift { get; internal set; }
+
+        /// <summary>Minuto de campaña hasta el que dura el último rancho caliente servido (−1 sin rancho).</summary>
+        public long MealUntil { get; internal set; } = -1;
+
+        /// <summary>Parte servida del último rancho caliente (0–1).</summary>
+        public double MealShare { get; internal set; }
+
+        /// <summary>Factor de la moral sobre el fuego.</summary>
+        public double MoraleFire { get; internal set; } = 1;
+
+        /// <summary>Factor de la moral sobre las bajas en los contactos.</summary>
+        public double MoraleRisk { get; internal set; } = 1;
+
         /// <summary>Minuto desde el que está en línea sin descanso (−1 en descanso o sin medir).</summary>
         public long LineSince { get; internal set; } = -1;
 
@@ -468,7 +498,8 @@ namespace Retaguardia.Combat.Garrison
             LightFactor = light;
             _evaluatedKey = AmmoKey;
             // La fatiga (0.0.50) quita precisión: menos fuego por el mismo tiempo en el arma.
-            double tired = FatigueFire;
+            // La moral (0.0.58) también: menos decisión en el puesto, menos fuego útil.
+            double tired = FatigueFire * MoraleFire;
             Effective = def.Firepower * manning * VeteranFactor * light * tired;
             MassEffective = def.MassFire * manning * VeteranFactor * heavy * tired;
             ArmorEffective = def.ArmorFire * manning * VeteranFactor * heavy * tired;

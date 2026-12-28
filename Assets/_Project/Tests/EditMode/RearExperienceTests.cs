@@ -307,10 +307,11 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_rear.Reports.Any(p => p.Text.Contains("ACCIDENTE")), "El parte diario cuenta los accidentes.");
             Assert.AreEqual(_rear.TotalAccidents, _rear.Reports.Sum(p => p.Accidents) + _rear.DayAccidents);
 
-            Minutes(7 * 1440);
+            // Los accidentes golpean la moral de la retaguardia (0.0.58) y con ella el aprendizaje: doce días en lugar de diez.
+            Minutes(9 * 1440);
             Assert.AreEqual(0, _rear.InInfirmary, "Nadie pasa más de 72 h en enfermería y sin bisoños no hay accidentes nuevos.");
             Assert.IsNotNull(_game.Log.FindLatestContaining("ALTA DE ENFERMERÍA"));
-            Assert.AreEqual(0, _rear.HeadsOfGrade(0), "Diez días después todos son titulares.");
+            Assert.AreEqual(0, _rear.HeadsOfGrade(0), "Doce días después todos son titulares.");
             Assert.GreaterOrEqual(_rear.TotalPromotions, _rear.Heads);
             int accidents = _rear.TotalAccidents;
             Minutes(1440);

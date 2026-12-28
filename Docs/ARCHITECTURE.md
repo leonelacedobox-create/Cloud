@@ -371,6 +371,18 @@ Reglas:
   Las peticiones llegan bisoñas; los traslados de titulares tardan el doble y cuentan doble en el
   cupo; bajas, retiradas y reconversiones toman al de menos experiencia y el reconvertido conserva
   la cuarta parte. Una partida anterior deriva la experiencia del tiempo en el oficio.
+- Raciones y moral operativa (0.0.58): `MoraleState` (Combate, guardado `cmb.morale`) lleva la moral
+  de cada escuadra (guardada con la guarnición) y la de la retaguardia hacia un objetivo con sus
+  factores (fatiga, munición, mando, autonomía del puesto, rancho caliente, golpes por bajas y alivio
+  por hordas rechazadas; en la base, estado de ración, orden de racionamiento, plantillas incompletas,
+  accidentes y noticias del frente). `MoraleSystem` (Frontline, orden 23) da el paso horario, sirve el
+  rancho caliente al frente a las 1300 desde la cámara de víveres y emite el parte de las 0600. El
+  nivel de la escuadra multiplica su fuego (`Squad.MoraleFire`, también en las secciones de morteros)
+  y el riesgo de bajas en el contacto (`MoraleRisk`, con la fatiga); el de la retaguardia pasa por
+  `IRearMorale` (Economía) a `RearPersonnelState`, que multiplica la fuerza efectiva de los oficios,
+  el aprendizaje y los accidentes. Combate depende de Economía y no al revés. La RACIÓN
+  EXTRAORDINARIA es la cuarta orden de racionamiento. FIRME es neutro: los efectos aparecen solo al
+  cambiar de nivel.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -576,7 +588,8 @@ Reglas:
   rendimiento, efectos vigentes y su horquilla, y PEDIR, BAJA, CEDER/RECIBIR y PRIORIDAD; peticiones
   con ANULAR, órdenes de racionamiento, último parte, filiación y diario; desde 0.0.57, veteranía por
   grado, pericia y sus efectos, próximo ascenso, instrucción, traslados de titulares, enfermería y
-  accidentes),
+  accidentes; desde 0.0.58, `MoraleModel` con la moral de la retaguardia y de las escuadras, el rancho
+  caliente por sector, las escuadras más bajas, el parte y los cambios de nivel),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

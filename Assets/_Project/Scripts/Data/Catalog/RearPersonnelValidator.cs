@@ -9,13 +9,17 @@ namespace Retaguardia.Data.Catalog
     /// inicial dentro del tope, plantilla no mayor que el tope y efectos sin estadísticas repetidas; factores
     /// que mejoran al crecer la plantilla (o empeoran, si la estadística es una avería); una intendencia con
     /// cupo, comidas ordenadas y el artículo de raciones en el catálogo; las tres órdenes de racionamiento con
-    /// partes que bajan; los cuatro estados de ración, el último desde 0, con umbrales y rendimientos que bajan.
+    /// partes que bajan y, si la hay, la ración extraordinaria (escalón 3, 0.0.58) por encima de la completa;
+    /// los cuatro estados de ración, el último desde 0, con umbrales y rendimientos que bajan.
     /// </summary>
     internal static class RearPersonnelValidator
     {
         public const int TradeCount = 5;
 
         public const int OrderCount = 3;
+
+        /// <summary>Escalón de la ración extraordinaria (0.0.58), optativa: reparte más que la ración completa.</summary>
+        public const int ExtraLevel = GameCatalog.ExtraRationOrder;
 
         public const int StateCount = 4;
 
@@ -62,6 +66,7 @@ namespace Retaguardia.Data.Catalog
             if (rationing.Count == 0) return;
             RationingDefinition commissary = null;
             var orders = new RationingDefinition[OrderCount];
+            RationingDefinition extra = null;
             var states = new RationingDefinition[StateCount];
             foreach (RationingDefinition d in rationing)
             {
@@ -72,7 +77,12 @@ namespace Retaguardia.Data.Catalog
                         commissary = d;
                         break;
                     case RationingKind.Order:
-                        if (d.Level >= OrderCount) r.Error("rationing.json [" + d.Id + "]: orden de racionamiento fuera de escala (" + d.Level + ").");
+                        if (d.Level == ExtraLevel)
+                        {
+                            if (extra != null) r.Error("rationing.json [" + d.Id + "]: orden repetida en el escalón " + d.Level + ".");
+                            extra = d;
+                        }
+                        else if (d.Level >= OrderCount) r.Error("rationing.json [" + d.Id + "]: orden de racionamiento fuera de escala (" + d.Level + ").");
                         else if (orders[d.Level] != null) r.Error("rationing.json [" + d.Id + "]: orden repetida en el escalón " + d.Level + ".");
                         else orders[d.Level] = d;
                         break;
@@ -109,8 +119,11 @@ namespace Retaguardia.Data.Catalog
                 }
 
                 if (i == 0 && orders[i].Share < 1) r.Error("rationing.json [" + orders[i].Id + "]: la ración normal es completa (share 1).");
+                if (i == 0 && orders[i].Share > 1) r.Error("rationing.json [" + orders[i].Id + "]: la ración normal es completa (share 1).");
                 if (i > 0 && orders[i - 1] != null && orders[i].Share >= orders[i - 1].Share) r.Error("rationing.json [" + orders[i].Id + "]: cada orden reparte menos que la anterior.");
             }
+
+            if (extra != null && extra.Share <= 1) r.Error("rationing.json [" + extra.Id + "]: la ración extraordinaria reparte más que la completa.");
 
             for (int i = 0; i < StateCount; i++)
             {

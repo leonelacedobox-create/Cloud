@@ -79,6 +79,7 @@ namespace Retaguardia.Headless
                 (nameof(Phase4Campaign), Phase4Campaign),
                 (nameof(RearStaff), RearStaff),
                 (nameof(RearVeterancy), RearVeterancy),
+                (nameof(Morale), Morale),
             };
             foreach (var s in scenarios)
             {

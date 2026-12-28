@@ -414,6 +414,11 @@ namespace Retaguardia.UI
                     Retrain = (from, to) => { PersonnelModel.Retrain(Game, from, to); _nextSlow = 0f; },
                     SetOrder = level => { PersonnelModel.SetOrder(Game, level); _nextSlow = 0f; },
                     Cancel = row => { PersonnelModel.Cancel(Game, row); _nextSlow = 0f; },
+                    Morale = new MoraleActions
+                    {
+                        ToggleMess = row => { MoraleModel.ToggleMess(Game, row); _nextSlow = 0f; },
+                        SetAllMess = on => { MoraleModel.SetAll(Game, on); _nextSlow = 0f; },
+                    },
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));

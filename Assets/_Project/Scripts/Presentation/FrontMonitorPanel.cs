@@ -9,6 +9,7 @@ using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
+using Retaguardia.Combat.Morale;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.Threat;
@@ -130,6 +131,12 @@ namespace Retaguardia.Presentation
 
         /// <summary>"CONSOLIDADO 100 %" (vacío si el sector ha caído).</summary>
         public string HoldText { get; internal set; } = string.Empty;
+
+        /// <summary>"MORAL MEDIA 58 FIRME · MÁS BAJA PN-2 BAJA 31 · RANCHO CALIENTE" (vacío sin moral o caído, 0.0.58).</summary>
+        public string MoraleText { get; internal set; } = string.Empty;
+
+        /// <summary>Nivel de la escuadra más baja del sector (0 QUEBRANTADA – 4 EXCELENTE).</summary>
+        public int MoraleLevel { get; internal set; } = 2;
 
         /// <summary>Convoy urgente posible: centro de convoyes constituido y puesto en pie.</summary>
         public bool CanRoad { get; internal set; }
@@ -258,6 +265,8 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out integrity) || !integrity.Active) integrity = null;
             FatigueState fatigue;
             if (!game.Context.Services.TryGet(out fatigue) || !fatigue.Active) fatigue = null;
+            MoraleState morale;
+            if (!game.Context.Services.TryGet(out morale) || !morale.Configured) morale = null;
             FireSupportState fires;
             if (!game.Context.Services.TryGet(out fires) || !fires.Active) fires = null;
             StrategicState strategic;
@@ -300,7 +309,7 @@ namespace Retaguardia.Presentation
                 BindThreat(card, s, threat, fires, phase);
                 SectorEndurance e = endurance != null ? endurance.Of(s) : null;
                 BindCalibers(card, e, endurance);
-                BindSquads(card, s, fatigue);
+                BindSquads(card, s, fatigue, morale);
                 BindHold(card, strategic != null ? strategic.Of(s) : null, strategic);
                 BindResupply(game, card, s, road, air);
                 BindOrder(card);
@@ -490,7 +499,7 @@ namespace Retaguardia.Presentation
             card.EnduranceText = "TRC " + EnduranceState.Duration(e.Hours) + " · " + state.Label(e.Level);
         }
 
-        private static void BindSquads(MonitorCard card, FrontSector s, FatigueState fatigue)
+        private static void BindSquads(MonitorCard card, FrontSector s, FatigueState fatigue, MoraleState morale)
         {
             List<MonitorSquadChip> chips = card.SquadList;
             int n = 0, tired = 0, scarce = 0, dry = 0, resting = 0;
@@ -510,6 +519,7 @@ namespace Retaguardia.Presentation
                 var d = new StringBuilder(StatusText(q.Status));
                 if (fatigue != null && q.FatigueLevel >= FatigueLevel.Tired) d.Append(" · ").Append(fatigue.LevelName(q)).Append(' ').Append(FatigueState.Points(q.Fatigue));
                 if (q.Ammo != AmmoStatus.Normal) d.Append(" · ").Append(AmmunitionLabel(q.Ammo));
+                if (morale != null && q.MoraleLevel != Data.Definitions.MoraleLevel.Steady) d.Append(" · MORAL ").Append(morale.LevelName(q.MoraleLevel)).Append(' ').Append(MoraleState.Points(q.Morale));
                 c.Detail = d.ToString();
                 c.Alert = q.Ammo == AmmoStatus.Dry || q.FatigueLevel >= FatigueLevel.Exhausted || c.Manning < 0.5;
                 if (q.Status == SquadStatus.Resting) resting++;
@@ -526,6 +536,22 @@ namespace Retaguardia.Presentation
             if (dry > 0) sb.Append(" · ").Append(dry).Append(" SIN MUNICIÓN");
             if (scarce > 0) sb.Append(" · ").Append(scarce).Append(" CON MUNICIÓN ESCASA");
             card.SquadsText = s.Fallen ? "SIN GUARNICIÓN EN EL SECTOR" : sb.ToString();
+            card.MoraleText = string.Empty;
+            card.MoraleLevel = 2;
+            double avg = morale != null && !s.Fallen ? morale.SectorMorale(s) : -1;
+            if (avg < 0) return;
+            Squad low = morale.Lowest(s);
+            SectorMess mess = morale.MessOf(s);
+            var m = new StringBuilder("MORAL MEDIA ");
+            m.Append(MoraleState.Points(avg)).Append(' ').Append(morale.LevelName(morale.Catalog.MoraleLevelFor(avg, Data.Definitions.MoraleLevel.Steady)));
+            if (low != null)
+            {
+                card.MoraleLevel = (int)low.MoraleLevel;
+                m.Append(" · MÁS BAJA ").Append(low.Callsign).Append(' ').Append(morale.LevelName(low.MoraleLevel)).Append(' ').Append(MoraleState.Points(low.Morale));
+            }
+
+            if (mess != null && mess.Ordered) m.Append(" · RANCHO CALIENTE");
+            card.MoraleText = m.ToString();
         }
 
         private static void BindHold(MonitorCard card, SectorHold h, StrategicState state)

@@ -6745,3 +6745,56 @@
 .personnel__veteran {
     color: var(--c-text);
 }
+
+/* 0.0.58: moral operativa (retaguardia, escuadras y rancho caliente al frente) */
+.morale {
+    border-color: #8C7A4A;
+}
+
+.morale__fill {
+    background-color: #9C9A7A;
+}
+
+.morale__fill.front__sts--green {
+    background-color: #6E8A4E;
+}
+
+.morale__fill.front__sts--amber {
+    background-color: var(--c-amber);
+}
+
+.morale__fill.front__sts--red {
+    background-color: var(--c-red);
+}
+
+.morale__level--0 {
+    background-color: var(--c-red);
+}
+
+.morale__level--1 {
+    background-color: var(--c-amber);
+}
+
+.morale__level--2 {
+    background-color: #9C9A7A;
+}
+
+.morale__level--3 {
+    background-color: #8FA36B;
+}
+
+.morale__level--4 {
+    background-color: #6E8A4E;
+}
+
+.morale__sector {
+    padding-bottom: 6px;
+}
+
+.morale__squad {
+    padding-bottom: 3px;
+}
+
+.monitor__morale {
+    color: var(--c-text);
+}

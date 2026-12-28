@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
 
@@ -227,10 +228,14 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> History => _history;
 
-        public string Shape() => Visible + ":" + _trades.Count + ":" + _staff.Count + ":" + _requests.Count + ":" + _orders.Count + ":" + _journal.Count + ":" + _history.Count;
+        /// <summary>Panel MORAL OPERATIVA (0.0.58), refrescado con la pestaña.</summary>
+        public MoraleModel Morale { get; } = new MoraleModel();
+
+        public string Shape() => Visible + ":" + _trades.Count + ":" + _staff.Count + ":" + _requests.Count + ":" + _orders.Count + ":" + _journal.Count + ":" + _history.Count + ":" + Morale.Shape();
 
         public void Refresh(GameManager game)
         {
+            Morale.Refresh(game);
             RearPersonnelState s;
             if (game == null || !game.Context.Services.TryGet(out s) || !s.Configured)
             {
@@ -280,7 +285,7 @@ namespace Retaguardia.Presentation
             OrderLevel = s.RationOrder;
 
             _orders.Clear();
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i <= GameCatalog.ExtraRationOrder; i++)
             {
                 RationingDefinition d = s.Catalog.RationOrderOf(i);
                 if (d == null) continue;

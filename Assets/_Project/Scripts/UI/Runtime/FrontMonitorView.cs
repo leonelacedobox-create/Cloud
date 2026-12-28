@@ -113,6 +113,7 @@ namespace Retaguardia.UI
             private readonly Label _alert;
             private readonly Label _evacuation;
             private readonly Label _hold;
+            private readonly Label _morale;
             private readonly Label _integrity;
             private readonly VisualElement _integrityFill;
             private readonly Label _threat;
@@ -153,6 +154,9 @@ namespace Retaguardia.UI
                 Root.Add(head);
                 _hold = Ui.Text(string.Empty, "monitor__note");
                 Root.Add(_hold);
+                _morale = Ui.Text(string.Empty, "monitor__note", "monitor__morale");
+                hints.Attach(_morale, () => "MORAL MEDIA DE LAS ESCUADRAS DEL SECTOR Y LA MÁS BAJA (0.0.58). LA MORAL BAJA RESTA FUEGO Y SUMA BAJAS; EL RANCHO CALIENTE AL FRENTE LA SOSTIENE. DETALLE EN LA PESTAÑA PERSONAL.");
+                Root.Add(_morale);
                 _integrity = Ui.Text(string.Empty, "monitor__line");
                 Root.Add(_integrity);
                 VisualElement bar = Ui.Box("front__bar");
@@ -255,6 +259,9 @@ namespace Retaguardia.UI
                 SetStatusClass(_status, c.Status, c.StatusLabel.Length > 0);
                 Ui.SetText(_hold, c.HoldText);
                 _hold.style.display = c.HoldText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.SetText(_morale, c.MoraleText);
+                _morale.style.display = c.MoraleText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                MoralePanelView.Mood(_morale, c.MoraleLevel);
                 Ui.SetText(_integrity, c.IntegrityText);
                 Ui.SetWidthPercent(_integrityFill, c.Integrity);
                 SetStatusClass(_integrityFill, c.Status, true);

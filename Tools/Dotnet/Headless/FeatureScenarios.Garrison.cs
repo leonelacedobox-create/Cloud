@@ -229,7 +229,7 @@ namespace Retaguardia.Headless
                     if (q.Present + q.Absent + q.Inbound != q.Definition.Men) return false;
                     if (q.Status == SquadStatus.Posted && q.Manning > 1 + 1e-12) return false;
                     if (q.Status != SquadStatus.Posted && q.Effective != 0) return false;
-                    if (Math.Abs(q.Effective - q.Definition.Firepower * q.Manning * q.VeteranFactor * q.FatigueFire) > 1e-12) return false;
+                    if (Math.Abs(q.Effective - q.Definition.Firepower * q.Manning * q.VeteranFactor * q.FatigueFire * q.MoraleFire) > 1e-12) return false;
                 }
 
                 return true;

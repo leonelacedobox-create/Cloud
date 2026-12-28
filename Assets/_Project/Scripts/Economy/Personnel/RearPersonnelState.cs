@@ -167,6 +167,12 @@ namespace Retaguardia.Economy.Personnel
         /// <summary>Efectivos por grado de veteranía al dar el parte (bisoños … decanos).</summary>
         public int[] Grades { get; internal set; } = new int[4];
 
+        /// <summary>Raciones enviadas al frente en el rancho caliente en las 24 h del parte (0.0.58; incluidas en las consumidas).</summary>
+        public double Field { get; internal set; }
+
+        /// <summary>Nivel de moral de la retaguardia al dar el parte (0.0.58).</summary>
+        public MoraleLevel Morale { get; internal set; } = MoraleLevel.Steady;
+
         public string Text { get; internal set; } = string.Empty;
     }
 
@@ -269,6 +275,7 @@ namespace Retaguardia.Economy.Personnel
 
         public int TotalPromotions { get; internal set; }
 
+
         public double DayRations { get; internal set; }
 
         public int TotalReceived { get; internal set; }
@@ -325,7 +332,7 @@ namespace Retaguardia.Economy.Personnel
     /// cámara de víveres y se reparten en tres comidas; si no alcanzan, rinden menos y, tras 48 h sin
     /// comer, el Alto Mando retira cada día un efectivo de cada oficio sin ración.
     /// </summary>
-    public sealed class RearPersonnelState : ISaveParticipant, IStateHashContributor
+    public sealed class RearPersonnelState : ISaveParticipant, IStateHashContributor, IRearMorale
     {
         public const string RandomStream = "eco.rear";
         public const int MaxJournal = 80;
@@ -448,6 +455,49 @@ namespace Retaguardia.Economy.Personnel
         public int TotalEvacuated { get; internal set; }
 
         public int TotalPromotions { get; internal set; }
+
+        // ---------------------------------------------------------------- Moral (0.0.58)
+
+        /// <summary>Nivel de moral de la retaguardia en vigor (lo pone la moral operativa).</summary>
+        public MoraleLevel MoraleLevel { get; internal set; } = MoraleLevel.Steady;
+
+        /// <summary>Efectos del nivel de moral en vigor (null sin catálogo de moral).</summary>
+        public MoraleDefinition MoraleEffects => Catalog.MoraleOf(MoraleLevel);
+
+        /// <summary>Factor de la moral sobre el rendimiento de los oficios.</summary>
+        public double MoraleEfficiency => MoraleEffects != null ? MoraleEffects.Efficiency : 1;
+
+        /// <summary>Factor de la moral sobre el riesgo de accidente de servicio.</summary>
+        public double MoraleAccidents => MoraleEffects != null ? MoraleEffects.Accidents : 1;
+
+        /// <summary>Factor de la moral sobre el aprendizaje en el oficio.</summary>
+        public double MoraleLearning => MoraleEffects != null ? MoraleEffects.Learning : 1;
+
+        /// <summary>Raciones enviadas al frente en el rancho caliente en el día en curso (incluidas en las consumidas).</summary>
+        public double DayField { get; internal set; }
+
+        /// <summary>Raciones enviadas al frente desde el principio de la campaña.</summary>
+        public double TotalField { get; internal set; }
+
+        double IRearMorale.DrawFieldRations(double rations)
+        {
+            if (!Configured || !HasRations || rations <= 0) return 0;
+            double drawn = Economy.Base.Remove(Rations, Math.Min(rations, Stock));
+            DayConsumed += drawn;
+            TotalConsumed += drawn;
+            DayField += drawn;
+            TotalField += drawn;
+            Touch();
+            return drawn;
+        }
+
+        void IRearMorale.SetMorale(MoraleLevel level)
+        {
+            if (level == MoraleLevel) return;
+            MoraleLevel = level;
+            Apply();
+            Touch();
+        }
 
         public int InInfirmary
         {
@@ -717,7 +767,7 @@ namespace Retaguardia.Economy.Personnel
                     tutors -= ins.TutorCost * engaged * (r.TutorSkill / r.Tutors);
                 }
 
-                r.Effective = r.Efficiency * (tutors + r.GreenSkill);
+                r.Effective = r.Efficiency * MoraleEfficiency * (tutors + r.GreenSkill);
                 _scratch.Clear();
                 for (int k = 0; k < r.Definition.Effects.Count; k++)
                 {
@@ -928,6 +978,7 @@ namespace Retaguardia.Economy.Personnel
             DayRequested = 0;
             DayAccidents = 0;
             DayPromotions = 0;
+            DayField = 0;
             for (int i = 0; i < _rosters.Count; i++) _rosters[i].DayRations = 0;
         }
 
@@ -983,6 +1034,9 @@ namespace Retaguardia.Economy.Personnel
                 .Set("arrivals", TotalArrivals).Set("discharges", TotalDischarges).Set("retrained", TotalRetrained).Set("withdrawn", TotalWithdrawn)
                 .Set("meals", TotalMeals).Set("shortMeals", TotalShortMeals).Set("lowWarned", LowWarned)
                 .Set("dayAcc", DayAccidents).Set("dayProm", DayPromotions).Set("acc", TotalAccidents).Set("evac", TotalEvacuated).Set("prom", TotalPromotions);
+            if (MoraleLevel != MoraleLevel.Steady) root.Set("mor", (int)MoraleLevel);
+            if (DayField > 0) root.Set("dayField", DayField);
+            if (TotalField > 0) root.Set("field", TotalField);
             var rosters = new JsonArray();
             for (int i = 0; i < _rosters.Count; i++)
             {
@@ -1022,7 +1076,7 @@ namespace Retaguardia.Economy.Personnel
                 RearReport r = _reports[i];
                 reports.Add(new JsonObject().Set("d", r.Day).Set("m", r.Minute).Set("h", r.Heads).Set("tr", r.Training).Set("in", r.Inbound).Set("c", r.Consumed)
                     .Set("r", r.Received).Set("l", r.Lost).Set("sh", r.Short).Set("st", r.Stock).Set("days", double.IsInfinity(r.Days) ? -1 : r.Days).Set("s", r.State)
-                    .Set("acc", r.Accidents).Set("prom", r.Promotions).Set("inj", r.Injured).Set("g", GradesArray(r.Grades)).Set("x", r.Text));
+                    .Set("acc", r.Accidents).Set("prom", r.Promotions).Set("inj", r.Injured).Set("g", GradesArray(r.Grades)).Set("f", r.Field).Set("mor", (int)r.Morale).Set("x", r.Text));
             }
 
             root.Set("reports", reports);
@@ -1056,7 +1110,11 @@ namespace Retaguardia.Economy.Personnel
             }
 
             Now = state.GetLong("now", -1);
-            RationOrder = Math.Max(0, Math.Min(2, state.GetInt("order", 0)));
+            RationOrder = Math.Max(0, Math.Min(3, state.GetInt("order", 0)));
+            if (Catalog.RationOrderOf(RationOrder) == null) RationOrder = 0;
+            MoraleLevel = (MoraleLevel)Math.Max(0, Math.Min((int)MoraleLevel.Excellent, state.GetInt("mor", (int)MoraleLevel.Steady)));
+            DayField = Math.Max(0, state.GetDouble("dayField", 0));
+            TotalField = Math.Max(0, state.GetDouble("field", 0));
             NextSerial = Math.Max(1, state.GetInt("serial", 1));
             NextRequest = Math.Max(1, state.GetInt("request", 1));
             DayRequested = Math.Max(0, state.GetInt("dayRequested", 0));
@@ -1162,6 +1220,7 @@ namespace Retaguardia.Economy.Personnel
                 _reports.Add(new RearReport
                 {
                     Accidents = Math.Max(0, o.GetInt("acc", 0)), Promotions = Math.Max(0, o.GetInt("prom", 0)), Injured = Math.Max(0, o.GetInt("inj", 0)), Grades = grades,
+                    Field = Math.Max(0, o.GetDouble("f", 0)), Morale = (MoraleLevel)Math.Max(0, Math.Min((int)MoraleLevel.Excellent, o.GetInt("mor", (int)MoraleLevel.Steady))),
                     Day = o.GetLong("d", 0), Minute = o.GetLong("m", 0), Heads = o.GetInt("h", 0), Training = o.GetInt("tr", 0), Inbound = o.GetInt("in", 0),
                     Consumed = o.GetDouble("c", 0), Received = o.GetDouble("r", 0), Lost = o.GetDouble("l", 0), Short = o.GetDouble("sh", 0), Stock = o.GetDouble("st", 0),
                     Days = days < 0 ? double.PositiveInfinity : days, State = o.GetInt("s", 0), Text = o.GetString("x", string.Empty),
@@ -1178,7 +1237,8 @@ namespace Retaguardia.Economy.Personnel
             if (!Configured) return;
             hasher.Add(Now).Add(RationOrder).Add(NextSerial).Add(NextRequest).Add(DayRequested).Add(DayConsumed).Add(DayReceived).Add(DayLost).Add(DayShort)
                 .Add(TotalConsumed).Add(TotalReceived).Add(TotalLost).Add(TotalShort).Add(TotalArrivals).Add(TotalDischarges).Add(TotalRetrained).Add(TotalWithdrawn)
-                .Add(TotalMeals).Add(TotalShortMeals).Add(LowWarned).Add(DayAccidents).Add(DayPromotions).Add(TotalAccidents).Add(TotalEvacuated).Add(TotalPromotions);
+                .Add(TotalMeals).Add(TotalShortMeals).Add(LowWarned).Add(DayAccidents).Add(DayPromotions).Add(TotalAccidents).Add(TotalEvacuated).Add(TotalPromotions)
+                .Add((int)MoraleLevel).Add(DayField).Add(TotalField);
             for (int i = 0; i < _rosters.Count; i++)
             {
                 TradeRoster r = _rosters[i];
