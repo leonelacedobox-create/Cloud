@@ -249,6 +249,14 @@ Reglas:
   `PerimeterState.Restore` (ruinas acondicionadas) y `EvaluateFlanks`, `GarrisonState.Assault`
   (bajas con su asiento) y `BeginWithdrawal`, y, sin referenciar Logística,
   `Economy.ISectorSupply.Reopen` (puesto reabierto).
+- Tiempo restante de combate (0.0.48): `EnduranceState` (servicio, guardado `cmb.endurance`) mide
+  por sector y calibre las horas de fuego con la munición a mano, el depósito del puesto
+  (`ISectorSupply`) y lo que va en camino (`Economy.ISectorInbound`, que implementa
+  `Logistics.OutpostInbound` con convoyes y vuelos), al consumo de las últimas 3 h con el fuego de
+  posición como suelo; `EnduranceSystem` (Frontline, orden 35, la última del frente) cambia el
+  nivel con histéresis y da los partes. Publica `Economy.ISectorEndurance`, que lee la orden
+  permanente de Logística con disparo por tiempo de combate: Combat no referencia Logística ni al
+  revés.
 - Estado de sector (0.0.46): `SectorIntegrityState` (servicio, guardado `cmb.integrity`) lleva por
   sector el índice de integridad, el estado con histéresis, el control del interior y el anillo de
   24 h; `SectorIntegritySystem` (Frontline, orden 25, tras munición y guarnición) mide los cinco
@@ -412,7 +420,10 @@ Reglas:
   historial de 24 h y balance de la caída, y el estado de cada tarjeta; desde 0.0.47 con
   `RecoveryPanel`: infestación, planes, composición de la fuerza con la fuerza propuesta,
   estimación de la relación de fuerzas y la probabilidad, operación en curso, consolidación e
-  historial; la elección de plan y fuerza vive en el modelo y la orden sale de él),
+  historial; la elección de plan y fuerza vive en el modelo y la orden sale de él; desde 0.0.48
+  con `EndurancePanel`: tiempo restante de combate del sector con su nivel, umbrales, calibre que
+  limita, previsión, calibres, escuadras, historial de 24 h y frente, y la marca TRC de cada
+  tarjeta),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

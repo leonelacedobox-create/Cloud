@@ -80,5 +80,11 @@ namespace Retaguardia.Combat
 
         /// <summary>Infectados batidos en los asaltos de recaptura (0.0.47).</summary>
         public const string InfectedCleared = "cmb.recapture.cleared";
+
+        /// <summary>Partes de empeoramiento del tiempo restante de combate (0.0.48).</summary>
+        public const string EnduranceAlerts = "cmb.endurance.alerts";
+
+        /// <summary>Sectores que entran en tiempo restante crítico o agotándose (0.0.48).</summary>
+        public const string EnduranceCritical = "cmb.endurance.critical";
     }
 }

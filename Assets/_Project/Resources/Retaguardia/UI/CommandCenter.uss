@@ -5866,6 +5866,61 @@
     background-color: var(--c-panel-2);
 }
 
+/* 0.0.48: tiempo restante de combate */
+.front__panel--endurance.front__panel--alert {
+    border-color: var(--c-red);
+}
+
+.front__fill--endurance {
+    background-color: #8FA3B8;
+}
+
+.front__mark--red {
+    background-color: var(--c-red);
+}
+
+.front__trc--tight {
+    color: #C8C06A;
+    border-color: #C8C06A;
+}
+
+.front__fill.front__trc--tight,
+.front__hour.front__trc--tight {
+    background-color: #C8C06A;
+}
+
+.front__fill.front__sts--fallen.front__fill--endurance {
+    background-color: var(--c-red);
+}
+
+.front__title.front__trc--tight {
+    border-width: 0 0 0 3px;
+    padding-left: 4px;
+}
+
+.front__sts--trc {
+    margin-left: 4px;
+}
+
+.front__line--selected {
+    -unity-font-style: bold;
+    border-left-width: 2px;
+    border-left-color: var(--c-line-bright);
+    padding-left: 3px;
+}
+
+.front__line--idle {
+    color: var(--c-dim);
+}
+
+.front__line.front__sts--green,
+.front__line.front__sts--amber,
+.front__line.front__sts--red,
+.front__line.front__sts--fallen,
+.front__line.front__trc--tight {
+    border-width: 0;
+}
+
 /* 0.0.47: recaptura del sector */
 .front__panel--recovery.front__panel--alert {
     border-color: var(--c-red);

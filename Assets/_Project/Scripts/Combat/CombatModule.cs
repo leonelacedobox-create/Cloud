@@ -1,4 +1,5 @@
 using Retaguardia.Combat.Ammunition;
+using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
@@ -47,6 +48,9 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new SectorIntegritySystem());
             game.Context.Services.Register(new RecoveryState(catalog, perimeter, garrison, integrity));
             game.RegisterSystem(new RecoverySystem());
+            EnduranceState endurance = game.Context.Services.Register(new EnduranceState(catalog, perimeter, ammo));
+            game.Context.Services.Alias<ISectorEndurance>(endurance);
+            game.RegisterSystem(new EnduranceSystem());
         }
     }
 }

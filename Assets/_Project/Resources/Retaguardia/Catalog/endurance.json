@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "trc.sustained",
+      "name": "SOSTENIDO",
+      "level": "Sustained",
+      "floorHours": 48,
+      "marginHours": 12,
+      "precedence": 0,
+      "order": 10,
+      "description": "Munición para dos días de fuego o más al consumo actual, contando lo que va en camino. El sector combate sin depender de la próxima reposición."
+    },
+    {
+      "id": "trc.tight",
+      "name": "AJUSTADO",
+      "level": "Tight",
+      "floorHours": 24,
+      "marginHours": 4,
+      "precedence": 0,
+      "order": 20,
+      "description": "Munición para un día de fuego. La próxima reposición tiene que salir: un convoy perdido o una noche dura dejan el sector en tiempo bajo."
+    },
+    {
+      "id": "trc.low",
+      "name": "BAJO",
+      "level": "Low",
+      "floorHours": 8,
+      "marginHours": 2,
+      "precedence": 1,
+      "order": 30,
+      "description": "Menos de un día de fuego. Sin reposición, el arma que limita se queda sin cajas antes del próximo relevo de guardia largo."
+    },
+    {
+      "id": "trc.critical",
+      "name": "CRÍTICO",
+      "level": "Critical",
+      "floorHours": 2,
+      "marginHours": 1,
+      "precedence": 2,
+      "order": 40,
+      "description": "Horas de fuego contadas. Solo un convoy ya en marcha o un lanzamiento aéreo llegan a tiempo; el sector raciona en cuanto se agote el depósito."
+    },
+    {
+      "id": "trc.exhausted",
+      "name": "AGOTÁNDOSE",
+      "level": "Exhausted",
+      "floorHours": 0,
+      "marginHours": 0,
+      "precedence": 3,
+      "order": 50,
+      "description": "La munición del arma que limita se acaba en menos de dos horas al consumo actual. El sector pierde su fuego principal y la integridad cae con él."
+    }
+  ]
+}

@@ -1,5 +1,59 @@
 # Registro de cambios
 
+## 0.0.48: Tiempo Restante de Combate
+
+- **Tiempo restante de combate (TRC) por sector**, calculado cada minuto con el enlace:
+  - Por cada calibre que usan las escuadras en posición (arma principal y personal), las existencias
+    son la munición a mano más el depósito del puesto. Lo que va en camino, en convoyes y vuelos del
+    puente aéreo, se suma a la hora prevista de llegada.
+  - El consumo actual son los disparos de las últimas 3 h, medidos en tramos de 10 min. Nunca baja
+    del fuego de posición del arma principal: guardia, noche, postura y dotación, racionado a la
+    mitad con munición escasa.
+  - Las horas de fuego del sector son las del calibre que antes se agota, el que limita. También se
+    calculan solo con lo que hay en el sector y con una previsión hora a hora a 72 h según el perfil
+    de fuego de 24 h, que nunca es más optimista que el consumo actual.
+  - Minutos de fuego de cada escuadra con lo que lleva encima.
+- **Niveles** (`endurance.json`, validado):
+  - SOSTENIDO desde 48 h, AJUSTADO desde 24 h, BAJO desde 8 h, CRÍTICO desde 2 h y AGOTÁNDOSE por
+    debajo.
+  - Al empeorar, el parte sale en el acto con la precedencia del nivel (rutina, prioritario,
+    inmediato o flash). Incluye el calibre que limita, la munición a mano y en depósito, el consumo y
+    lo que va en camino; en crítico o peor, también la hora prevista de agotamiento.
+  - La mejora exige 60 min por encima del suelo más un margen de 12, 4, 2 o 1 h. Solo se da parte al
+    salir de BAJO o peor.
+  - La primera hora tras el enlace sirve de asentamiento: no hay partes ni la lee la logística. Al
+    terminar, resumen del frente.
+  - El parte de situación de las 0600 y las 1800 da el tiempo de cada sector.
+- **Órdenes permanentes por tiempo de combate**:
+  - Las órdenes de palés a un puesto tienen un tercer disparo, TIEMPO DE COMBATE. El convoy sale
+    cuando el TRC del sector, contando lo que ya va en camino, baja del mínimo (24 h por defecto,
+    de 6 a 72 h en pasos de 6 h).
+  - El parte del despacho da el motivo: "TIEMPO RESTANTE DE COMBATE DE ZI 23 H (LIMITA 7.62), MÍNIMO
+    24 H". Sin seguimiento del frente, la orden dispara por existencias.
+- **Pestaña FRENTE**:
+  - Resumen del TRC del perímetro en la cabecera.
+  - Chip TRC en cada tarjeta: ámbar en ajustado, rojo en bajo o peor.
+  - Panel TIEMPO RESTANTE DE COMBATE:
+    - Nivel con su antigüedad y la hora de agotamiento; barra sobre 72 h con las marcas de los
+      umbrales.
+    - Calibre que limita y previsiones.
+    - Calibres con lo que va en camino, fuego a mano de las escuadras y franja de 24 h.
+    - Historial de avisos y tiempo de todo el frente.
+- **Guardado**: niveles, historial, ventana de consumo y avisos de cada sector.
+- **Verificado en flujo real** (tres campañas de 7 días con amenaza natural y la misma semilla):
+  - SIN REPOSICIÓN (ZI sin munición nueva): AJUSTADO a las 09:16 del D+0 con 40 h (rutina) y BAJO a
+    las 02:31 del D+1 con 23 h (prioritario). El D+3 a las 00:48, con el depósito vacío, un contacto
+    gasta 770 disparos de 7.62, el consumo sube a 373/h y ZI pasa directamente a AGOTÁNDOSE (flash,
+    agotamiento previsto hacia las 0230).
+  - La previsión es prudente: el agotamiento real nunca llega antes de lo previsto, porque la
+    ametralladora raciona con munición escasa. En 9.416 medidas, el perfil de 24 h nunca fue más
+    optimista que el consumo actual.
+  - ORDEN POR TRC: la orden BC a ZI despacha 3 convoyes, todos por tiempo de combate y con 23 h como
+    máximo. Lo que va en camino lleva ZI de 24 a 103 h. ZI no pasa de BAJO, con 13 min-escuadra sin
+    munición frente a 18.416 sin reposición.
+  - Gemela guardada con un convoy en camino a ZI, idéntica hasta el final.
+  - Coste: 20.9 µs y 16 B por ciclo; refresco de la pestaña en 0.37 ms.
+
 ## 0.0.47: Recuperación de Sector
 
 - **Ocupación del sector caído** (`sectorstatus.json`, estado CAÍDO, validado):

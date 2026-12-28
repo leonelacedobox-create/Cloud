@@ -129,10 +129,11 @@ namespace Retaguardia.Logistics.Orders
 
             var order = new StandingRouteOrder(state.NextId++, origin, target, Kind)
             {
-                Trigger = Trigger == RouteOrderTrigger.Interval ? RouteOrderTrigger.Interval : RouteOrderTrigger.Threshold,
                 NextDue = state.Minute,
                 ReserveLiters = Kind == ConvoyKind.Fuel && origin.Kind == RouteNodeKind.Base ? RouteOrderState.DefaultBaseReserve : 0,
             };
+            order.Trigger = Trigger == RouteOrderTrigger.Interval ? RouteOrderTrigger.Interval
+                : Trigger == RouteOrderTrigger.Endurance && order.CombatCapable ? RouteOrderTrigger.Endurance : RouteOrderTrigger.Threshold;
             state.OrderList.Add(order);
             state.Touch();
             Id = order.Id;
@@ -209,9 +210,19 @@ namespace Retaguardia.Logistics.Orders
                     if (o.Active && o.Trigger == RouteOrderTrigger.Interval) o.NextDue = Math.Max(o.NextDue, state.Minute);
                     return o.Active ? "REANUDADA" : "SUSPENDIDA";
                 case RouteOrderSetting.Trigger:
-                    o.Trigger = o.Trigger == RouteOrderTrigger.Threshold ? RouteOrderTrigger.Interval : RouteOrderTrigger.Threshold;
+                    // Existencias → intervalo → tiempo de combate (0.0.48, palés a un puesto) → existencias.
+                    o.Trigger = o.Trigger == RouteOrderTrigger.Threshold ? RouteOrderTrigger.Interval
+                        : o.Trigger == RouteOrderTrigger.Interval && o.CombatCapable ? RouteOrderTrigger.Endurance : RouteOrderTrigger.Threshold;
                     if (o.Trigger == RouteOrderTrigger.Interval) o.NextDue = state.Minute;
                     return RouteOrders.TriggerText(o);
+                case RouteOrderSetting.CombatHours:
+                {
+                    if (dir == 0) return null;
+                    double next = RouteOrderState.ClampCombat(o.CombatHours + Steps * RouteOrderState.CombatHoursStep);
+                    if (Math.Abs(next - o.CombatHours) < 1e-9) return null;
+                    o.CombatHours = next;
+                    return "TIEMPO DE COMBATE MÍNIMO " + RouteOrders.Hours(next);
+                }
                 case RouteOrderSetting.Threshold:
                 {
                     if (dir == 0) return null;
@@ -322,7 +333,21 @@ namespace Retaguardia.Logistics.Orders
     {
         /// <summary>"CUANDO BAJE DEL 40 %" / "CADA 6 H".</summary>
         public static string TriggerText(StandingRouteOrder o)
-            => o.Trigger == RouteOrderTrigger.Interval ? "SERVICIO CADA " + o.IntervalHours + " H" : "CUANDO " + Subject(o) + " BAJE DEL " + Percent(o.Threshold);
+            => o.Trigger == RouteOrderTrigger.Interval ? "SERVICIO CADA " + o.IntervalHours + " H"
+                : o.Trigger == RouteOrderTrigger.Endurance ? "CUANDO EL TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " BAJE DE " + Hours(o.CombatHours)
+                : "CUANDO " + Subject(o) + " BAJE DEL " + Percent(o.Threshold);
+
+        /// <summary>Horas de fuego: "7 H 20 MIN", "45 MIN", "31 H", "SIN LÍMITE" (0.0.48).</summary>
+        public static string Hours(double hours)
+        {
+            if (double.IsNaN(hours)) return "SIN SEGUIMIENTO";
+            if (double.IsPositiveInfinity(hours)) return "SIN LÍMITE";
+            double minutes = Math.Max(0, Math.Floor(hours * 60));
+            if (minutes < 60) return minutes.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " MIN";
+            if (hours >= 10) return Math.Floor(hours).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " H";
+            long h = (long)(minutes / 60), m = (long)(minutes % 60);
+            return h + " H" + (m > 0 ? " " + m + " MIN" : string.Empty);
+        }
 
         /// <summary>"EL SUMINISTRO DEL PUESTO", "EL GASÓLEO DEL DEPÓSITO"…</summary>
         public static string Subject(StandingRouteOrder o)

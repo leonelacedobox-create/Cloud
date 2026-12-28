@@ -77,6 +77,12 @@ namespace Retaguardia.Combat.Ammunition
         /// <summary>Fuego de posición de noche (barrido, iluminación, hostigamiento).</summary>
         public const double NightWatch = 1.5;
 
+        /// <summary>Fuego de posición con munición escasa: la escuadra lo raciona a la mitad (0.0.48: constante compartida con el tiempo de combate).</summary>
+        public const double ScarceWatch = 0.5;
+
+        /// <summary>Parte del fuego de posición que hace una escuadra según su munición: entero, racionado o ninguno.</summary>
+        public static double WatchShare(AmmoStatus ammo) => ammo == AmmoStatus.Dry ? 0 : ammo == AmmoStatus.Scarce ? ScarceWatch : 1;
+
         /// <summary>Fuego de posición medio de un día (diez horas de noche).</summary>
         public const double PlanWatch = 1 + (NightWatch - 1) * 10.0 / 24.0;
 
@@ -294,7 +300,7 @@ namespace Retaguardia.Combat.Ammunition
             AmmoStatus ammo = q.Ammo;
             if (def.WatchRounds <= 0 || ammo == AmmoStatus.Dry || q.Manning <= 0) return;
             double rate = def.WatchRounds / 60.0 * (night ? NightWatch : 1) * PerimeterState.UpkeepFactor(q.Sector.Posture) * q.Manning;
-            if (ammo == AmmoStatus.Scarce) rate *= 0.5;
+            rate *= WatchShare(ammo);
             double debt = q.WatchDebt + rate;
             int whole = (int)Math.Floor(debt + 1e-9);
             q.WatchDebt = Math.Max(0, Math.Min(1, debt - whole));

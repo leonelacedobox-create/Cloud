@@ -33,6 +33,7 @@ namespace Retaguardia.Combat.Perimeter
         private AmmunitionState _ammo;
         private SectorIntegrityState _integrity;
         private Recovery.RecoveryState _recovery;
+        private Endurance.EnduranceState _endurance;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -56,6 +57,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _ammo);
             Context.Services.TryGet(out _integrity);
             Context.Services.TryGet(out _recovery);
+            Context.Services.TryGet(out _endurance);
             Context.Services.TryGet(out _economy);
         }
 
@@ -648,6 +650,8 @@ namespace Retaguardia.Combat.Perimeter
             if (_integrity != null && _integrity.Active) sb.Append(". ").Append(_integrity.SitrepClause());
             string recovery = _recovery != null ? _recovery.SitrepClause() : string.Empty;
             if (recovery.Length > 0) sb.Append(". ").Append(recovery);
+            string endurance = _endurance != null ? _endurance.SitrepClause() : string.Empty;
+            if (endurance.Length > 0) sb.Append(". ").Append(endurance);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

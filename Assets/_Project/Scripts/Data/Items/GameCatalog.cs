@@ -45,7 +45,8 @@ namespace Retaguardia.Data
             DefinitionTable<ThreatStageDefinition> threatStages = null,
             DefinitionTable<IntegrityFactorDefinition> integrityFactors = null,
             DefinitionTable<SectorStatusDefinition> sectorStatuses = null,
-            DefinitionTable<RecoveryPlanDefinition> recoveryPlans = null)
+            DefinitionTable<RecoveryPlanDefinition> recoveryPlans = null,
+            DefinitionTable<EnduranceLevelDefinition> enduranceLevels = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -77,6 +78,8 @@ namespace Retaguardia.Data
             SectorStatuses = sectorStatuses ?? DefinitionTable<SectorStatusDefinition>.Empty("Estado de sector");
             RecoveryPlans = recoveryPlans ?? DefinitionTable<RecoveryPlanDefinition>.Empty("Plan de recaptura");
             foreach (SectorStatusDefinition status in SectorStatuses) _statusByKind[(int)status.Status] = status;
+            EnduranceLevels = enduranceLevels ?? DefinitionTable<EnduranceLevelDefinition>.Empty("Nivel de tiempo restante de combate");
+            foreach (EnduranceLevelDefinition level in EnduranceLevels) _enduranceByLevel[(int)level.Level] = level;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -197,6 +200,18 @@ namespace Retaguardia.Data
         public DefinitionTable<RecoveryPlanDefinition> RecoveryPlans { get; }
 
         private readonly SectorStatusDefinition[] _statusByKind = new SectorStatusDefinition[4];
+
+        /// <summary>Niveles del tiempo restante de combate, de mejor a peor (endurance.json, 0.0.48).</summary>
+        public DefinitionTable<EnduranceLevelDefinition> EnduranceLevels { get; }
+
+        private readonly EnduranceLevelDefinition[] _enduranceByLevel = new EnduranceLevelDefinition[5];
+
+        /// <summary>Definición de un nivel del tiempo restante de combate (null si el catálogo no la tiene).</summary>
+        public EnduranceLevelDefinition LevelOf(EnduranceLevel level)
+        {
+            int i = (int)level;
+            return i >= 0 && i < _enduranceByLevel.Length ? _enduranceByLevel[i] : null;
+        }
 
         /// <summary>Definición de un estado de sector (null si el catálogo no la tiene).</summary>
         public SectorStatusDefinition StatusOf(SectorStatus status)

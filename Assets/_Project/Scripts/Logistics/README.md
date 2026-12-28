@@ -345,6 +345,11 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   caído y deja el puesto con el depósito vacío y sus líneas de sostenimiento de nuevo en marcha
   (`Outpost.Reopened` guardado en `reopened`; `lostUnits` se guarda aunque no quede ningún puesto
   caído). Convoyes, vuelos y órdenes permanentes vuelven a servirlo.
+- **Lo que va en camino (0.0.48)**: `OutpostInbound` implementa `Economy.ISectorInbound`: por puesto,
+  los lotes que van hacia él (convoyes con el puesto de destino que no han emprendido el regreso y
+  vuelos del puente aéreo no abortados), en unidades del artículo con la hora prevista de llegada y
+  el número del convoy o vuelo. Combat los cuenta en el tiempo restante de combate sin referenciar
+  Logística.
 
 ## Órdenes permanentes de ruta (`Orders/`, 0.0.33)
 - **Autorización** `unl.orders` (ÓRDENES PERMANENTES): centro de rutas y 15 convoyes cumplidos.
@@ -354,6 +359,10 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   - UMBRAL: sale cuando el llenado del destino (contando lo que viene en camino) baja del mínimo
     (40 % por defecto, pasos del 10 % entre 10 % y 90 %).
   - INTERVALO: un servicio cada 1, 2, 3, 4, 6, 8, 12, 24 o 48 h.
+  - TIEMPO DE COMBATE (0.0.48, palés a un puesto): sale cuando el tiempo restante de combate del
+    sector (`Economy.ISectorEndurance`, contando lo que ya va en camino) baja del mínimo (24 h por
+    defecto, pasos de 6 h entre 6 y 72 h). El parte da el tiempo y el calibre que limita. Sin
+    seguimiento del frente, o durante su primera hora, dispara por existencias bajo el umbral.
   - Condiciones: riesgo máximo de ida y vuelta (pasos del 5 %, hasta 50 % o sin límite), convoyes
     en marcha a la vez (1–3), SOLO DE DÍA, CON ESCOLTA y reserva de gasóleo del origen (pasos de
     250 L hasta 4000 L; 1000 L por defecto en Base Central).

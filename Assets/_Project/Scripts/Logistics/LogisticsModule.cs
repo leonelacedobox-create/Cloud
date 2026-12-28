@@ -52,8 +52,10 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new OutpostSystem());
             game.Context.Services.Register(new RouteOrderState(catalog));
             game.RegisterSystem(new RouteOrderSystem());
-            game.Context.Services.Register(new AirliftState(catalog));
+            AirliftState air = game.Context.Services.Register(new AirliftState(catalog));
             game.RegisterSystem(new AirliftSystem());
+            game.Context.Services.Register<ISectorInbound>(new OutpostInbound(convoys, air, game.Context.Services.Get<RouteNetworkState>(), game.Context.Services.Get<DockState>(),
+                game.Context.Services.Get<FleetState>()));
             game.Context.Services.Register(new RepairState(catalog));
             game.Context.Services.Register(new MapIncidentLog());
             game.RegisterSystem(new RepairSystem());

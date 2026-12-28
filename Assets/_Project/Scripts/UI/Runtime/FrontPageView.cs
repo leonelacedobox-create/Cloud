@@ -130,6 +130,29 @@ namespace Retaguardia.UI
         private readonly Label _sFall;
         private readonly Label _sTotals;
         private readonly VisualElement _rcvPanel;
+        private readonly Label _enduranceSummary;
+        private readonly VisualElement _trcPanel;
+        private readonly Label _tLevel;
+        private readonly Label _tHeader;
+        private readonly VisualElement _tFill;
+        private readonly VisualElement _tTightMark;
+        private readonly VisualElement _tLowMark;
+        private readonly VisualElement _tCriticalMark;
+        private readonly Label _tThresholds;
+        private readonly Label _tLimit;
+        private readonly Label _tForecast;
+        private readonly VisualElement _tCaliberHost;
+        private readonly List<EnduranceBlock> _tCalibers = new List<EnduranceBlock>();
+        private readonly Label _tSquadHeading;
+        private readonly VisualElement _tSquadHost;
+        private readonly List<Label> _tSquads = new List<Label>();
+        private readonly VisualElement[] _tTrendCells = new VisualElement[Retaguardia.Combat.Endurance.EnduranceState.TrendHours];
+        private readonly Label _tTrend;
+        private readonly Label _tHistory;
+        private readonly Label _tMethod;
+        private readonly VisualElement _tFrontHost;
+        private readonly List<Label> _tFront = new List<Label>();
+        private readonly Label _tFrontText;
         private readonly Label _rInfest;
         private readonly VisualElement _rInfestBar;
         private readonly VisualElement _rInfestFill;
@@ -195,6 +218,10 @@ namespace Retaguardia.UI
             hints.Attach(_statusSummary, () => "ESTADO DE CADA SECTOR POR SU ÍNDICE DE INTEGRIDAD: SOLIDEZ, POSICIONES, DOTACIÓN, MUNICIÓN Y AUTONOMÍA DEL PUESTO. UN SECTOR CAE AL PERDER EL CONTROL"
                 + " DE SU INTERIOR: LAS INFILTRACIONES LO REBAJAN SEGÚN EL ESTADO Y SOLO SE RECUPERA TRAS UNA HORA SIN ELLAS.");
             Root.Add(_statusSummary);
+            _enduranceSummary = Ui.Text(string.Empty, "front__status", "front__status--sectors");
+            hints.Attach(_enduranceSummary, () => "HORAS DE FUEGO QUE LE QUEDAN A CADA SECTOR AL CONSUMO ACTUAL, CONTANDO LA MUNICIÓN A MANO, EL DEPÓSITO DEL PUESTO Y LO QUE VA EN CAMINO."
+                + " LIMITA EL CALIBRE QUE ANTES SE AGOTA.");
+            Root.Add(_enduranceSummary);
             _inactive = Ui.Text("SIN ENLACE CON LAS GUARNICIONES DEL PERÍMETRO", "front__note");
             Root.Add(_inactive);
 
@@ -353,6 +380,61 @@ namespace Retaguardia.UI
             sts.Add(_sFall);
             _sTotals = Ui.Text(string.Empty, "front__note");
             sts.Add(_sTotals);
+
+            // Tiempo restante de combate (0.0.48).
+            VisualElement trc;
+            _trcPanel = Ui.Panel("TIEMPO RESTANTE DE COMBATE", out trc, "front__panel", "front__panel--endurance");
+            right.Add(_trcPanel);
+            _tLevel = Ui.Text(string.Empty, "front__title");
+            hints.Attach(_tLevel, () => "HORAS DE FUEGO AL CONSUMO DE LAS ÚLTIMAS 3 H, Y COMO MÍNIMO AL FUEGO DE POSICIÓN DE LAS ESCUADRAS, CONTANDO LA MUNICIÓN A MANO, LA DEL DEPÓSITO DEL PUESTO"
+                + " Y LA QUE VA EN CAMINO A SU HORA DE LLEGADA. UNA ORDEN PERMANENTE DE PALÉS A UN PUESTO PUEDE DISPARAR POR ESTE TIEMPO.");
+            trc.Add(_tLevel);
+            _tHeader = Ui.Text(string.Empty, "front__note");
+            trc.Add(_tHeader);
+            VisualElement trcBar = Ui.Box("front__bar", "front__bar--index");
+            _tFill = Ui.Box("front__fill", "front__fill--endurance");
+            trcBar.Add(_tFill);
+            _tCriticalMark = Ui.Box("front__mark", "front__mark--red");
+            trcBar.Add(_tCriticalMark);
+            _tLowMark = Ui.Box("front__mark", "front__mark--amber");
+            trcBar.Add(_tLowMark);
+            _tTightMark = Ui.Box("front__mark", "front__mark--green");
+            trcBar.Add(_tTightMark);
+            trc.Add(trcBar);
+            _tThresholds = Ui.Text(string.Empty, "front__note");
+            trc.Add(_tThresholds);
+            _tLimit = Ui.Text(string.Empty, "front__state");
+            trc.Add(_tLimit);
+            _tForecast = Ui.Text(string.Empty, "front__note");
+            hints.Attach(_tForecast, () => "LA PREVISIÓN APLICA EL PERFIL HORARIO DE FUEGO DE LAS ÚLTIMAS 24 H: LAS HORAS DE MÁS CONSUMO, COMO LA NOCHE, ADELANTAN EL AGOTAMIENTO.");
+            trc.Add(_tForecast);
+            trc.Add(Ui.Text("CALIBRES", "front__heading"));
+            _tCaliberHost = Ui.Box("front__rows");
+            trc.Add(_tCaliberHost);
+            _tSquadHeading = Ui.Text("FUEGO A MANO DE LAS ESCUADRAS", "front__heading");
+            trc.Add(_tSquadHeading);
+            _tSquadHost = Ui.Box("front__contacts");
+            trc.Add(_tSquadHost);
+            trc.Add(Ui.Text("ÚLTIMAS 24 H", "front__heading"));
+            VisualElement trend = Ui.Box("front__hours");
+            for (int i = 0; i < _tTrendCells.Length; i++)
+            {
+                _tTrendCells[i] = Ui.Box("front__hour");
+                trend.Add(_tTrendCells[i]);
+            }
+
+            trc.Add(trend);
+            _tTrend = Ui.Text(string.Empty, "front__note");
+            trc.Add(_tTrend);
+            _tHistory = Ui.Text(string.Empty, "front__note");
+            trc.Add(_tHistory);
+            trc.Add(Ui.Text("FRENTE", "front__heading"));
+            _tFrontHost = Ui.Box("front__contacts");
+            trc.Add(_tFrontHost);
+            _tFrontText = Ui.Text(string.Empty, "front__note");
+            trc.Add(_tFrontText);
+            _tMethod = Ui.Text(string.Empty, "front__note");
+            trc.Add(_tMethod);
 
             // Recaptura del sector (0.0.47).
             VisualElement rcv;
@@ -549,8 +631,11 @@ namespace Retaguardia.UI
             Ui.Toggle(_status, "front__status--alert", _model.Alert);
             Ui.SetText(_statusSummary, _model.StatusSummary);
             _statusSummary.style.display = _model.StatusSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetText(_enduranceSummary, _model.EnduranceSummary);
+            _enduranceSummary.style.display = _model.EnduranceSummary.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             if (_structure != _model.StructureRevision) Rebuild();
             BindStatusPanel();
+            BindEndurancePanel();
             BindRecoveryPanel();
             for (int i = 0; i < _cards.Count && i < _model.Sectors.Count; i++) _cards[i].Bind(_model.Sectors[i]);
 
@@ -742,6 +827,34 @@ namespace Retaguardia.UI
                 _factorHost.Add(block.Root);
             }
 
+            EndurancePanel ep = _model.Endurance;
+            _tCaliberHost.Clear();
+            _tCalibers.Clear();
+            for (int i = 0; i < ep.Calibers.Count; i++)
+            {
+                var block = new EnduranceBlock();
+                _tCalibers.Add(block);
+                _tCaliberHost.Add(block.Root);
+            }
+
+            _tSquadHost.Clear();
+            _tSquads.Clear();
+            for (int i = 0; i < ep.Squads.Count; i++)
+            {
+                Label line = Ui.Text(string.Empty, "front__line");
+                _tSquads.Add(line);
+                _tSquadHost.Add(line);
+            }
+
+            _tFrontHost.Clear();
+            _tFront.Clear();
+            for (int i = 0; i < ep.Front.Count; i++)
+            {
+                Label line = Ui.Text(string.Empty, "front__line");
+                _tFront.Add(line);
+                _tFrontHost.Add(line);
+            }
+
             RecoveryPanel rp = _model.Recovery;
             _rPlanHost.Clear();
             _planButtons.Clear();
@@ -852,6 +965,70 @@ namespace Retaguardia.UI
             Ui.SetText(_sFall, p.FallText);
             Ui.Toggle(_sFall, "front__card-line--alert", p.Fallen);
             Ui.SetText(_sTotals, p.TotalsText);
+        }
+
+        internal static void SetEnduranceClass(VisualElement e, EnduranceLevel level, bool on)
+        {
+            Ui.Toggle(e, "front__sts--green", on && level == EnduranceLevel.Sustained);
+            Ui.Toggle(e, "front__trc--tight", on && level == EnduranceLevel.Tight);
+            Ui.Toggle(e, "front__sts--amber", on && level == EnduranceLevel.Low);
+            Ui.Toggle(e, "front__sts--red", on && level == EnduranceLevel.Critical);
+            Ui.Toggle(e, "front__sts--fallen", on && level == EnduranceLevel.Exhausted);
+        }
+
+        private void BindEndurancePanel()
+        {
+            EndurancePanel p = _model.Endurance;
+            _trcPanel.style.display = p.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (!p.Visible) return;
+            Ui.Toggle(_trcPanel, "front__panel--alert", p.Alert);
+            Ui.SetText(_tLevel, p.Tracked ? p.HoursText + " · " + p.LevelLabel : p.HoursText);
+            SetEnduranceClass(_tLevel, p.Level, p.Tracked);
+            Ui.SetText(_tHeader, p.HeaderText);
+            Ui.SetWidthPercent(_tFill, p.Fill);
+            SetEnduranceClass(_tFill, p.Level, p.Tracked);
+            _tCriticalMark.style.left = new Length((float)(p.CriticalMark * 100), LengthUnit.Percent);
+            _tLowMark.style.left = new Length((float)(p.LowMark * 100), LengthUnit.Percent);
+            _tTightMark.style.left = new Length((float)(p.TightMark * 100), LengthUnit.Percent);
+            Ui.SetText(_tThresholds, p.ThresholdText);
+            Ui.SetText(_tLimit, p.LimitText);
+            _tLimit.style.display = p.LimitText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.Toggle(_tLimit, "front__card-line--alert", p.Alert);
+            Ui.SetText(_tForecast, p.ForecastText);
+            _tForecast.style.display = p.ForecastText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int i = 0; i < _tCalibers.Count && i < p.Calibers.Count; i++) _tCalibers[i].Bind(p.Calibers[i]);
+            _tSquadHeading.style.display = p.Squads.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int i = 0; i < _tSquads.Count && i < p.Squads.Count; i++)
+            {
+                EnduranceSquadRow row = p.Squads[i];
+                Ui.SetText(_tSquads[i], row.Callsign + " · " + row.Text);
+                Ui.Toggle(_tSquads[i], "front__card-line--alert", row.Low);
+            }
+
+            double tight = p.TightMark * Retaguardia.Combat.Endurance.EnduranceState.HorizonHours;
+            double low = p.LowMark * Retaguardia.Combat.Endurance.EnduranceState.HorizonHours;
+            double critical = p.CriticalMark * Retaguardia.Combat.Endurance.EnduranceState.HorizonHours;
+            for (int i = 0; i < _tTrendCells.Length && i < p.Trend.Count; i++)
+            {
+                double h = p.Trend[i];
+                EnduranceLevel level = h >= tight ? EnduranceLevel.Sustained : h >= low ? EnduranceLevel.Tight : h >= critical ? EnduranceLevel.Low : h > 0 ? EnduranceLevel.Critical : EnduranceLevel.Exhausted;
+                SetEnduranceClass(_tTrendCells[i], level, h >= 0);
+                Ui.Toggle(_tTrendCells[i], "front__hour--empty", h < 0);
+            }
+
+            Ui.SetText(_tTrend, p.TrendText);
+            Ui.SetText(_tHistory, p.HistoryText);
+            for (int i = 0; i < _tFront.Count && i < p.Front.Count; i++)
+            {
+                EnduranceSectorRow row = p.Front[i];
+                Ui.SetText(_tFront[i], row.Callsign + " · " + row.Text);
+                SetEnduranceClass(_tFront[i], row.Level, !row.Idle && row.Level != EnduranceLevel.Sustained);
+                Ui.Toggle(_tFront[i], "front__line--selected", row.Selected);
+                Ui.Toggle(_tFront[i], "front__line--idle", row.Idle);
+            }
+
+            Ui.SetText(_tFrontText, p.FrontText);
+            Ui.SetText(_tMethod, p.MethodText);
         }
 
         private void BindRecoveryPanel()
@@ -990,6 +1167,46 @@ namespace Retaguardia.UI
             }
         }
 
+        private sealed class EnduranceBlock
+        {
+            private readonly Label _title;
+            private readonly VisualElement _fill;
+            private readonly Label _stock;
+            private readonly Label _rate;
+            private readonly Label _hours;
+
+            public EnduranceBlock()
+            {
+                Root = Ui.Box("front__row");
+                _title = Ui.Text(string.Empty, "front__name");
+                VisualElement bar = Ui.Box("front__bar");
+                _fill = Ui.Box("front__fill", "front__fill--endurance");
+                bar.Add(_fill);
+                _hours = Ui.Text(string.Empty, "front__state");
+                _stock = Ui.Text(string.Empty, "front__note");
+                _rate = Ui.Text(string.Empty, "front__note");
+                Root.Add(_title);
+                Root.Add(bar);
+                Root.Add(_hours);
+                Root.Add(_stock);
+                Root.Add(_rate);
+            }
+
+            public VisualElement Root { get; }
+
+            public void Bind(EnduranceCaliberRow row)
+            {
+                Ui.SetText(_title, row.Title);
+                Ui.SetWidthPercent(_fill, row.Fill);
+                SetEnduranceClass(_fill, row.Level, true);
+                Ui.SetText(_hours, row.HoursText);
+                Ui.Toggle(_hours, "front__card-line--alert", row.Alert);
+                Ui.SetText(_stock, row.StockText);
+                Ui.SetText(_rate, row.RateText);
+                Ui.Toggle(Root, "front__row--weak", row.Limiting);
+            }
+        }
+
         private sealed class SectorCard
         {
             private readonly Label _title;
@@ -1000,6 +1217,7 @@ namespace Retaguardia.UI
             private readonly Label _intel;
             private readonly Label _ammo;
             private readonly Label _chip;
+            private readonly Label _trc;
             private readonly Label _statusLine;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
@@ -1008,8 +1226,10 @@ namespace Retaguardia.UI
                 VisualElement head = Ui.Box("front__card-head");
                 _title = Ui.Text(string.Empty, "front__card-title");
                 _chip = Ui.Text(string.Empty, "front__sts");
+                _trc = Ui.Text(string.Empty, "front__sts", "front__sts--trc");
                 head.Add(_title);
                 head.Add(_chip);
+                head.Add(_trc);
                 _statusLine = Ui.Text(string.Empty, "front__card-line");
                 _solidity = Ui.Text(string.Empty, "front__card-line");
                 VisualElement bar = Ui.Box("front__bar");
@@ -1065,6 +1285,10 @@ namespace Retaguardia.UI
                 _statusLine.style.display = tracked ? DisplayStyle.Flex : DisplayStyle.None;
                 Ui.Toggle(_statusLine, "front__card-line--alert", row.Status >= SectorStatus.Red);
                 Ui.Toggle(Root, "front__card--fallen", row.Fallen);
+                bool trc = row.EnduranceText.Length > 0;
+                Ui.SetText(_trc, row.EnduranceText);
+                _trc.style.display = trc ? DisplayStyle.Flex : DisplayStyle.None;
+                SetEnduranceClass(_trc, row.Endurance, trc);
             }
         }
 

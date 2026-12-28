@@ -3,7 +3,8 @@
 **Estado:** operativo desde 0.0.41 (estructura del perímetro); guarniciones y escuadras desde 0.0.42;
 filiación desde 0.0.43; motor de amenaza, picos de actividad y hordas en oleadas desde 0.0.44;
 munición por arma y ráfaga desde 0.0.45; integridad, estado y caída de sector desde 0.0.46;
-ocupación del sector caído y operaciones de recaptura desde 0.0.47.
+ocupación del sector caído y operaciones de recaptura desde 0.0.47; tiempo restante de combate
+por sector desde 0.0.48.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -40,6 +41,8 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 | `Recovery/RecoveryState` | Recuperación de sectores (0.0.47, servicio, guardado `cmb.recovery`): por sector un `SectorInfestation` (ocupación, infectados en el interior, máximo, tope, consolidación en curso, ganados y rechazos), las operaciones de recaptura (`RecaptureOperation`: plan, escuadras, fase `Staging`/`March`/`Assault`, minutos restantes, potencia, infectados empeñados, relación de fuerzas y probabilidad) y el historial (`RecaptureRecord`, 12 últimos). Calcula la infestación inicial, su tope y su ritmo (amenaza, fase y sector), la proyección al asalto, la potencia de una escuadra (presentes × veteranía × (fuego + fuego contra masas)), la relación de fuerzas, la probabilidad (fortuna del combate uniforme en 1 ± dispersión), su inversa (potencia para una probabilidad) y el factor de bajas; y la cláusula del parte de situación. |
 | `Recovery/RecoverySystem` | RECUPERACIÓN DE SECTORES (Frontline, orden 30, tras el mando del perímetro), cada minuto con el enlace: ocupa el sector al caer (parte prioritario con la estimación de inteligencia) y hace crecer la infestación hasta su tope (salvo durante el asalto); lleva las fases de cada operación (alistamiento, marcha, asalto con gasto de munición) y la resuelve con una tirada del flujo `cmb.recovery`: recaptura (estado rojo con el control del plan, contención y consolidación, ruinas acondicionadas, guarnición, puesto reabierto, flancos, parte flash) o rechazo (bajas, infestación batida, repliegue, parte inmediato). |
 | `Recovery/RecoveryCommands` | `OrderRecaptureCommand` (sector caído, plan autorizado, 2–6 escuadras de tiro directo dentro de las plazas, hombres de la reserva y material del plan y de las armas) y `CancelRecaptureCommand` (en alistamiento disuelve y devuelve todo; en marcha da la vuelta; en asalto no se puede). `RecoveryResult` y sus etiquetas. |
+| `Endurance/EnduranceState` | Tiempo restante de combate (0.0.48, servicio, guardado `cmb.endurance`, implementa `ISectorEndurance`): por sector un `SectorEndurance` con una `EnduranceLine` por calibre (escuadras, munición a mano, depósito del puesto, lo que va en camino con el primer convoy o vuelo y su llegada, consumo medido en 18 tramos de 10 min, última hora, fuego de posición, consumo efectivo y horas en el sector, contando lo que llega y con el perfil de 24 h), el calibre que limita, el nivel con su histéresis, el historial de 24 h y los avisos. `Project` (consumo constante con lotes a su hora), la previsión hora a hora, `SquadMinutes`, `LevelFor`/`ImproveTo`, textos del detalle y la cláusula del parte. |
+| `Endurance/EnduranceSystem` | MUNICIONAMIENTO, tiempo de combate (Frontline, orden 35, tras la recuperación), cada minuto con la munición en seguimiento: anota los disparos del minuto, mide cada sector, cambia el nivel (empeora al momento con parte de la precedencia del nivel; mejora tras 60 min por encima del margen, con parte solo al salir de BAJO o peor) y anota el historial cada hora. Primera hora de asentamiento sin partes y resumen del frente al terminarla. |
 | `Perimeter/PerimeterCommands` | `SetSectorPostureCommand`, `OrderFortificationCommand` (construir con material de Base Central o priorizar una reparación), `CancelFortificationCommand` (devuelve el material si no ha llegado) y `SetAutoRepairCommand`. |
 
 ## Reglas de la estructura del perímetro (0.0.41)
@@ -151,6 +154,32 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   previsto y el medido en 24 h.
 - El parte de situación de las 0600 y las 1800 añade el estado de la munición y el gasto de 24 h
   por calibre.
+
+## Reglas del tiempo restante de combate (0.0.48)
+- Por sector y calibre en uso por las escuadras en posición (arma principal y arma personal): stock =
+  munición a mano + depósito del puesto (sin servicio de abastecimiento, ilimitado: repone el Alto
+  Mando). Lo que va en camino al puesto (convoyes fuera de regreso y vuelos no abortados, en cajas)
+  entra a su hora de llegada.
+- Consumo actual: disparos de las últimas 3 h (18 tramos de 10 min; al menos 30 min de ventana)
+  entre los minutos cubiertos, y como mínimo el fuego de posición del arma principal (disparos de
+  guardia × noche ×1.5 × postura × dotación; racionado a la mitad con munición escasa o sin ella).
+- Horas de fuego del calibre: hasta agotar el stock al consumo actual con los lotes a su hora; las
+  del sector, las del calibre que antes se agota (el que limita). También se dan solo con lo que hay
+  en el sector y con la previsión hora a hora hasta 72 h, que toma en cada hora el mayor entre el
+  consumo actual y el de esa hora en las últimas 24 h (nunca es más optimista).
+- Niveles (`endurance.json`): SOSTENIDO desde 48 h, AJUSTADO desde 24 h, BAJO desde 8 h, CRÍTICO desde
+  2 h y AGOTÁNDOSE por debajo. Empeora al momento, con parte de la precedencia del nivel (rutina,
+  rutina, prioritario, inmediato, flash) con el calibre que limita, su munición, el consumo y lo que
+  va en camino; en crítico o peor, la hora prevista de agotamiento. Mejora tras 60 min por encima del
+  suelo más el margen (12, 4, 2 y 1 h); las mejoras solo dan parte al salir de BAJO o peor.
+- La primera hora tras el enlace es de asentamiento: los niveles siguen al tiempo sin parte y sin
+  contar como el peor, y la logística no lee el tiempo hasta terminarla. Al final, resumen del frente.
+- Minutos de fuego de una escuadra: su munición a mano entre su parte del consumo del calibre en el
+  sector (por dotación).
+- El parte de situación de las 0600 y las 1800 lleva el tiempo de cada sector con su nivel y el
+  calibre que limita.
+- Las órdenes permanentes de palés a un puesto pueden disparar por tiempo restante de combate del
+  sector bajo un mínimo de horas (6–72, 24 por defecto); sin seguimiento disparan por existencias.
 
 ## Reglas de la recuperación de sector (0.0.47)
 - Ocupación: al caer, el sector se llena de infectados: 40 × nivel de amenaza del sector, más 2 por

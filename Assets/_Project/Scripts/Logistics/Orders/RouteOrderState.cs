@@ -18,6 +18,13 @@ namespace Retaguardia.Logistics.Orders
 
         /// <summary>Servicio a intervalo fijo.</summary>
         Interval = 1,
+
+        /// <summary>
+        /// Tiempo restante de combate del sector del puesto (0.0.48, con lo que va en camino) por debajo
+        /// de las horas de la orden. Solo palés a un puesto avanzado; sin seguimiento del tiempo de
+        /// combate dispara por existencias.
+        /// </summary>
+        Endurance = 2,
     }
 
     /// <summary>Situación de una orden permanente en la última evaluación.</summary>
@@ -67,6 +74,9 @@ namespace Retaguardia.Logistics.Orders
         MaxInFlight = 7,
         Reserve = 8,
         Priority = 9,
+
+        /// <summary>Horas de tiempo restante de combate bajo las que dispara (0.0.48).</summary>
+        CombatHours = 10,
     }
 
     /// <summary>Orden permanente de ruta: despacho automático entre dos nudos con sus condiciones.</summary>
@@ -101,6 +111,15 @@ namespace Retaguardia.Logistics.Orders
 
         /// <summary>Horas entre servicios (disparo por intervalo).</summary>
         public int IntervalHours { get; internal set; } = RouteOrderState.DefaultInterval;
+
+        /// <summary>Horas de tiempo restante de combate del sector bajo las que dispara (0.0.48).</summary>
+        public double CombatHours { get; internal set; } = RouteOrderState.DefaultCombatHours;
+
+        /// <summary>Tiempo restante de combate del sector en la última evaluación (NaN sin seguimiento; infinito sin consumo).</summary>
+        public double Endurance { get; internal set; } = double.NaN;
+
+        /// <summary>La orden puede disparar por tiempo de combate: palés a un puesto avanzado.</summary>
+        public bool CombatCapable => Kind == ConvoyKind.Pallets && Target.Kind == RouteNodeKind.Outpost && Target.Sector != null;
 
         /// <summary>Riesgo de contacto de ida y vuelta máximo (0: sin límite).</summary>
         public double MaxRisk { get; internal set; }
@@ -188,6 +207,15 @@ namespace Retaguardia.Logistics.Orders
         public const double ThresholdStep = 0.1;
 
         public const int DefaultInterval = 6;
+
+        /// <summary>Disparo por tiempo de combate (0.0.48): horas por defecto, mínimas, máximas y paso.</summary>
+        public const double DefaultCombatHours = 24;
+
+        public const double MinCombatHours = 6;
+
+        public const double MaxCombatHours = 72;
+
+        public const double CombatHoursStep = 6;
 
         /// <summary>Intervalos admitidos, en horas.</summary>
         public static readonly int[] Intervals = { 1, 2, 3, 4, 6, 8, 12, 24, 48 };
@@ -326,6 +354,8 @@ namespace Retaguardia.Logistics.Orders
                 e.Set("trigger", (int)o.Trigger);
                 e.Set("threshold", o.Threshold);
                 e.Set("interval", o.IntervalHours);
+                e.Set("combat", o.CombatHours);
+                if (!double.IsNaN(o.Endurance)) e.Set("trc", double.IsPositiveInfinity(o.Endurance) ? -1 : o.Endurance);
                 e.Set("maxRisk", o.MaxRisk);
                 e.Set("daylight", o.DaylightOnly);
                 e.Set("escort", o.RequireEscort);
@@ -378,7 +408,14 @@ namespace Retaguardia.Logistics.Orders
                 var o = new StandingRouteOrder(id, origin, target, (ConvoyKind)kind);
                 o.Active = e.GetBool("active", true);
                 int trigger = e.GetInt("trigger", 0);
-                o.Trigger = trigger == (int)RouteOrderTrigger.Interval ? RouteOrderTrigger.Interval : RouteOrderTrigger.Threshold;
+                o.Trigger = trigger == (int)RouteOrderTrigger.Interval ? RouteOrderTrigger.Interval
+                    : trigger == (int)RouteOrderTrigger.Endurance && o.CombatCapable ? RouteOrderTrigger.Endurance : RouteOrderTrigger.Threshold;
+                o.CombatHours = ClampCombat(Finite(e.GetDouble("combat", DefaultCombatHours), DefaultCombatHours));
+                if (e.Has("trc"))
+                {
+                    double trc = Finite(e.GetDouble("trc", -1), -1);
+                    o.Endurance = trc < 0 ? double.PositiveInfinity : trc;
+                }
                 o.Threshold = ClampThreshold(Finite(e.GetDouble("threshold", DefaultThreshold), DefaultThreshold));
                 o.IntervalHours = ClampInterval(e.GetInt("interval", DefaultInterval));
                 o.MaxRisk = Math.Max(0, Math.Min(MaxRiskLimit, Finite(e.GetDouble("maxRisk", 0), 0)));
@@ -419,7 +456,7 @@ namespace Retaguardia.Logistics.Orders
             for (int i = 0; i < _orders.Count; i++)
             {
                 StandingRouteOrder o = _orders[i];
-                hasher.Add(o.Id).Add(o.Origin.Id).Add(o.Target.Id).Add((int)o.Kind).Add(o.Active).Add((int)o.Trigger).Add(o.Threshold).Add(o.IntervalHours)
+                hasher.Add(o.Id).Add(o.Origin.Id).Add(o.Target.Id).Add((int)o.Kind).Add(o.Active).Add((int)o.Trigger).Add(o.Threshold).Add(o.IntervalHours).Add(o.CombatHours)
                     .Add(o.MaxRisk).Add(o.DaylightOnly).Add(o.RequireEscort).Add(o.MaxInFlight).Add(o.ReserveLiters).Add(o.NextDue).Add(o.LastDispatch)
                     .Add(o.LastAttempt).Add(o.DueSince).Add(o.Escalated).Add(o.Dispatched).Add(o.Refusals).Add((int)o.Hold).Add(o.HoldDetail).Add(o.Fill)
                     .Add(o.Risk).Add(o.LastConvoy).Add(o.Convoys.Count);
@@ -433,6 +470,9 @@ namespace Retaguardia.Logistics.Orders
         /// <summary>Puesto avanzado (con sector) o nudo de depósito avanzado.</summary>
         public static bool ValidTarget(RouteNodeDefinition node)
             => node != null && ((node.Kind == RouteNodeKind.Outpost && node.Sector != null) || node.Kind == RouteNodeKind.Depot);
+
+        internal static double ClampCombat(double hours)
+            => Math.Max(MinCombatHours, Math.Min(MaxCombatHours, Math.Round(hours / CombatHoursStep) * CombatHoursStep));
 
         internal static double ClampThreshold(double value)
             => Math.Max(MinThreshold, Math.Min(MaxThreshold, Math.Round(value / ThresholdStep) * ThresholdStep));

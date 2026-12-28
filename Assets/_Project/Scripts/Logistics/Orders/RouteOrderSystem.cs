@@ -39,6 +39,7 @@ namespace Retaguardia.Logistics.Orders
         private DockState _dock;
         private OutpostState _outposts;
         private EconomyState _economy;
+        private ISectorEndurance _endurance;
 
         public override string Id => SystemId;
 
@@ -60,6 +61,7 @@ namespace Retaguardia.Logistics.Orders
             Context.Services.TryGet(out _depots);
             Context.Services.TryGet(out _dock);
             Context.Services.TryGet(out _outposts);
+            Context.Services.TryGet(out _endurance);
         }
 
         /// <summary>Motivo de la cisterna parada: el depósito de origen no pasa de la reserva de la orden.</summary>
@@ -87,6 +89,7 @@ namespace Retaguardia.Logistics.Orders
             o.Fill = Gauge.Measure(_convoys, _depots, _dock, _fleet, o.Target, o.Kind, out critical, _outposts);
             double partsDays = double.PositiveInfinity;
             double partsWant = o.Kind == ConvoyKind.Pallets ? Gauge.PartsTopUp(_convoys, _dock, o.Target, OutpostSystem.Factor(Context), out partsDays) : 0;
+            o.Endurance = o.CombatCapable && _endurance != null && _endurance.EnduranceActive ? _endurance.HoursOf(o.Target.Sector) : double.NaN;
             if (!o.Active)
             {
                 Set(o, RouteOrderHold.Suspended, string.Empty);
@@ -104,7 +107,7 @@ namespace Retaguardia.Logistics.Orders
                 return;
             }
 
-            bool due = o.Trigger == RouteOrderTrigger.Interval ? _state.Minute >= o.NextDue : o.Fill + 1e-9 < o.Threshold || partsDays < OutpostState.LowDays;
+            bool due = o.Trigger == RouteOrderTrigger.Interval ? _state.Minute >= o.NextDue : StockDue(o) || partsDays < OutpostState.LowDays;
             if (!due)
             {
                 Set(o, RouteOrderHold.NotDue, string.Empty);
@@ -200,7 +203,7 @@ namespace Retaguardia.Logistics.Orders
                 if (send >= 1) cmd.Extras = new[] { new ConvoyLoad(parts, send) };
                 if (cmd.PalletQuota != null && Sum(cmd.PalletQuota) == 0 && send < 1)
                 {
-                    if (partsWant >= 1 && o.Trigger == RouteOrderTrigger.Threshold && o.Fill + 1e-9 >= o.Threshold)
+                    if (partsWant >= 1 && o.Trigger != RouteOrderTrigger.Interval && !StockDue(o))
                     {
                         Refuse(o, "SIN REPUESTOS EN " + o.Origin.Callsign + " PARA " + o.Target.Callsign);
                         return;
@@ -220,7 +223,7 @@ namespace Retaguardia.Logistics.Orders
             cmd.Execute(Context, tick);
             if (cmd.Result != ConvoyOrderResult.Done)
             {
-                bool forParts = o.Trigger == RouteOrderTrigger.Threshold && o.Fill + 1e-9 >= o.Threshold && partsWant >= 1 && send < 1;
+                bool forParts = o.Trigger != RouteOrderTrigger.Interval && !StockDue(o) && partsWant >= 1 && send < 1;
                 string reason = cmd.Result == ConvoyOrderResult.NoStock && forParts
                     ? "SIN REPUESTOS EN " + o.Origin.Callsign + " PARA " + o.Target.Callsign
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Pallets && cmd.PalletQuota != null
@@ -242,7 +245,9 @@ namespace Retaguardia.Logistics.Orders
             Context.Counters.Increment(LogisticsCounters.OrdersDispatched);
             string why = o.Trigger == RouteOrderTrigger.Interval
                 ? "SERVICIO CADA " + o.IntervalHours + " H"
-                : o.Fill + 1e-9 < o.Threshold
+                : o.Trigger == RouteOrderTrigger.Endurance && !double.IsNaN(o.Endurance) && CombatDue(o)
+                    ? "TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " " + RouteOrders.Hours(o.Endurance) + LimitText(o) + ", MÍNIMO " + RouteOrders.Hours(o.CombatHours)
+                : StockDue(o)
                     ? WhatIsLow(o, critical) + " AL " + Percent(o.Fill) + ", MÍNIMO " + Percent(o.Threshold)
                     : "REPUESTOS DE " + o.Target.Callsign + " PARA " + OutpostSystem.Days(partsDays) + ", MÍNIMO " + OutpostSystem.Days(OutpostState.LowDays);
             Set(o, RouteOrderHold.None, string.Empty);
@@ -250,6 +255,21 @@ namespace Retaguardia.Logistics.Orders
             o.Escalated = false;
             _state.Touch();
             Report(LogChannel.Logistics, Precedence.Routine, o.Label + ": " + ConvoyState.ConvoyPrefix + cmd.Number + " EN FORMACIÓN POR " + why);
+        }
+
+        /// <summary>
+        /// Vence por el destino: existencias bajo el mínimo o, con disparo por tiempo de combate (0.0.48),
+        /// tiempo restante bajo las horas de la orden (por existencias si el tiempo no está en seguimiento).
+        /// </summary>
+        private static bool StockDue(StandingRouteOrder o) => o.Trigger == RouteOrderTrigger.Endurance ? CombatDue(o) : o.Fill + 1e-9 < o.Threshold;
+
+        private static bool CombatDue(StandingRouteOrder o) => double.IsNaN(o.Endurance) ? o.Fill + 1e-9 < o.Threshold : o.Endurance < o.CombatHours;
+
+        /// <summary>" (LIMITA 7.62)".</summary>
+        private string LimitText(StandingRouteOrder o)
+        {
+            string critical = _endurance != null && !double.IsNaN(o.Endurance) ? _endurance.CriticalOf(o.Target.Sector) : string.Empty;
+            return critical.Length > 0 ? " (LIMITA " + critical + ")" : string.Empty;
         }
 
         /// <summary>Negativa al despacho: una por episodio (los reintentos con el mismo motivo no se vuelven a contar).</summary>

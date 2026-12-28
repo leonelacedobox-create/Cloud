@@ -108,7 +108,8 @@ namespace Retaguardia.UI
             kindRow.Add(_create);
             draft.Add(kindRow);
             hints.Attach(_draftKind, () => "CARGA: PALÉS (AL PUESTO, SOLO LOS CALIBRES QUE CONSUME Y LO QUE CABE, MÁS REPUESTOS PARA 7 DÍAS) O GASÓLEO (HASTA LLENAR, SIN BAJAR DE LA RESERVA DEL ORIGEN).");
-            hints.Attach(_draftTrigger, () => "DISPARO: POR EXISTENCIAS DEL DESTINO, CONTANDO LO QUE VA EN CAMINO, BAJO UN MÍNIMO (O REPUESTOS DEL PUESTO PARA MENOS DE 1 DÍA); O POR SERVICIO A INTERVALO FIJO.");
+            hints.Attach(_draftTrigger, () => "DISPARO: POR EXISTENCIAS DEL DESTINO, CONTANDO LO QUE VA EN CAMINO, BAJO UN MÍNIMO (O REPUESTOS DEL PUESTO PARA MENOS DE 1 DÍA); POR SERVICIO A INTERVALO FIJO;"
+                + " O, CON PALÉS A UN PUESTO, POR TIEMPO RESTANTE DE COMBATE DEL SECTOR BAJO UN MÍNIMO DE HORAS.");
             hints.Attach(_create, () => _model.CanCreate
                 ? "REGISTRA LA ORDEN CON MÍNIMO DEL 40 % O SERVICIO CADA 6 H, SIN LÍMITE DE RIESGO Y UN CONVOY EN MARCHA. SE AJUSTA DESPUÉS."
                 : "ALTA NO DISPONIBLE: " + _model.CreateBlock + ".");
@@ -273,17 +274,18 @@ namespace Retaguardia.UI
                 trigger.Add(Ui.Command("−", () =>
                 {
                     RouteOrderRow row = current();
-                    if (row != null) configure(row.IsInterval ? RouteOrderSetting.Interval : RouteOrderSetting.Threshold, -1);
+                    if (row != null) configure(row.IsInterval ? RouteOrderSetting.Interval : row.IsCombat ? RouteOrderSetting.CombatHours : RouteOrderSetting.Threshold, -1);
                 }, "orders__step"));
                 trigger.Add(Ui.Command("+", () =>
                 {
                     RouteOrderRow row = current();
-                    if (row != null) configure(row.IsInterval ? RouteOrderSetting.Interval : RouteOrderSetting.Threshold, +1);
+                    if (row != null) configure(row.IsInterval ? RouteOrderSetting.Interval : row.IsCombat ? RouteOrderSetting.CombatHours : RouteOrderSetting.Threshold, +1);
                 }, "orders__step"));
                 _trigger = Ui.Text(string.Empty, "orders__trigger");
                 trigger.Add(_trigger);
                 Root.Add(trigger);
-                hints.Attach(_triggerKind, () => "DISPARO: ALTERNA ENTRE EXISTENCIAS BAJO MÍNIMO (PASOS DEL 10 %) Y SERVICIO A INTERVALO (1 A 48 H).");
+                hints.Attach(_triggerKind, () => "DISPARO: ALTERNA ENTRE EXISTENCIAS BAJO MÍNIMO (PASOS DEL 10 %), SERVICIO A INTERVALO (1 A 48 H) Y, CON PALÉS A UN PUESTO, TIEMPO RESTANTE DE COMBATE"
+                    + " DEL SECTOR (6 A 72 H, PASOS DE 6 H).");
 
                 VisualElement bar = Ui.Box("orders__bar");
                 _fill = Ui.Box("orders__fill");
@@ -338,7 +340,7 @@ namespace Retaguardia.UI
                 _down.SetEnabled(row.CanLower);
                 Ui.SetText(_trigger, row.TriggerText);
                 Ui.SetWidthPercent(_fill, row.Fill);
-                _mark.style.display = row.IsInterval ? DisplayStyle.None : DisplayStyle.Flex;
+                _mark.style.display = row.IsInterval || row.IsCombat ? DisplayStyle.None : DisplayStyle.Flex;
                 _mark.style.left = new Length((float)(Math.Max(0, Math.Min(1, row.Threshold)) * 100), LengthUnit.Percent);
                 Ui.SetText(_gauge, row.GaugeText);
                 Ui.SetText(_conditions, row.ConditionsText);

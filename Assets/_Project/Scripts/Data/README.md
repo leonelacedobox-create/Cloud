@@ -143,6 +143,12 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   no mayores que las máximas, un rechazo más costoso que un éxito, control por debajo de 100,
   consolidación con horas y ritmo o ninguno, contención solo con consolidación, rechazo en (0, 1),
   autorizaciones conocidas y costes sin artículos repetidos. `GameCatalog` añade `RecoveryPlans`.
+- Desde 0.0.48 `endurance.json` (`EnduranceLevelDefinition`, prefijo `trc.`) define los niveles del
+  tiempo restante de combate: nivel (`Sustained`, `Tight`, `Low`, `Critical`, `Exhausted`), suelo en
+  horas, margen de vuelta (`marginHours`), precedencia del parte al empeorar, orden y descripción.
+  `EnduranceValidator` exige los cinco niveles sin repetir, el peor desde 0 h, suelos que bajen de
+  nivel a nivel, márgenes en los niveles mejores que no lleven la vuelta por encima del suelo del
+  nivel superior y precedencias que no bajen al empeorar. `GameCatalog` añade `EnduranceLevels`.
 - Desde 0.0.43 `ranks.json` (`RankDefinition`, prefijo `rnk.`) define la escala de empleos de
   tropa y suboficiales: nombre, abreviatura, grado, experiencia para el ascenso y si da mando
   (SOLDADO, SOLDADO DE PRIMERA, CABO, CABO PRIMERO, SARGENTO, SARGENTO PRIMERO). `names.json`

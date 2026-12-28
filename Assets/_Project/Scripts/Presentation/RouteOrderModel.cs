@@ -103,6 +103,9 @@ namespace Retaguardia.Presentation
 
         public bool IsInterval { get; internal set; }
 
+        /// <summary>Dispara por tiempo restante de combate (0.0.48): los pasos ajustan las horas.</summary>
+        public bool IsCombat { get; internal set; }
+
         public bool DaylightOnly { get; internal set; }
 
         public bool RequireEscort { get; internal set; }
@@ -201,7 +204,9 @@ namespace Retaguardia.Presentation
 
         public void ToggleKind() => DraftKind = DraftKind == ConvoyKind.Pallets ? ConvoyKind.Fuel : ConvoyKind.Pallets;
 
-        public void ToggleTrigger() => DraftTrigger = DraftTrigger == RouteOrderTrigger.Threshold ? RouteOrderTrigger.Interval : RouteOrderTrigger.Threshold;
+        /// <summary>Existencias → intervalo → tiempo de combate (0.0.48) → existencias.</summary>
+        public void ToggleTrigger() => DraftTrigger = DraftTrigger == RouteOrderTrigger.Threshold ? RouteOrderTrigger.Interval
+            : DraftTrigger == RouteOrderTrigger.Interval ? RouteOrderTrigger.Endurance : RouteOrderTrigger.Threshold;
 
         public void Refresh(GameManager game)
         {
@@ -352,6 +357,7 @@ namespace Retaguardia.Presentation
                 r.ConditionsText = RouteOrders.ConditionsText(o);
                 r.IsFuel = o.Kind == ConvoyKind.Fuel;
                 r.IsInterval = o.Trigger == RouteOrderTrigger.Interval;
+                r.IsCombat = o.Trigger == RouteOrderTrigger.Endurance;
                 r.DaylightOnly = o.DaylightOnly;
                 r.RequireEscort = o.RequireEscort;
                 r.LoadText = r.IsFuel
@@ -365,7 +371,12 @@ namespace Retaguardia.Presentation
                     + (o.Kind == ConvoyKind.Pallets && o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid ? " (" + state.Catalog.Items[critical].Name + ")" : string.Empty);
                 r.GaugeText = r.IsInterval
                     ? reading + " · " + (o.Active ? (state.Minute >= o.NextDue ? "SERVICIO VENCIDO" : "PRÓXIMO SERVICIO EN " + FleetSystem.Hours(o.NextDue - state.Minute)) : "SIN SERVICIO")
-                    : reading + " · MÍNIMO " + RouteOrders.Percent(o.Threshold);
+                    : r.IsCombat
+                        ? (double.IsNaN(o.Endurance)
+                            ? reading + " · TIEMPO DE COMBATE SIN SEGUIMIENTO: DISPARA POR EXISTENCIAS BAJO EL " + RouteOrders.Percent(o.Threshold)
+                            : "TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " CON LO QUE VA EN CAMINO: " + RouteOrders.Hours(o.Endurance) + " · MÍNIMO "
+                                + RouteOrders.Hours(o.CombatHours) + " · " + reading)
+                        : reading + " · MÍNIMO " + RouteOrders.Percent(o.Threshold);
                 r.HoldText = RouteOrders.HoldText(o)
                     + (o.DueSince >= 0 && RouteOrderState.IsBlocking(o.Hold) ? " · VENCIDA HACE " + FleetSystem.Hours(Math.Max(0, state.Minute - o.DueSince)) : string.Empty);
                 r.RecordText = o.Dispatched + (o.Dispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS")
@@ -427,7 +438,12 @@ namespace Retaguardia.Presentation
             DraftOriginText = "ORIGEN: " + NodeText(origin);
             DraftTargetText = "DESTINO: " + NodeText(target);
             DraftKindText = "CARGA: " + (DraftKind == ConvoyKind.Fuel ? "GASÓLEO" : "PALÉS");
-            DraftTriggerText = "DISPARO: " + (DraftTrigger == RouteOrderTrigger.Interval ? "SERVICIO CADA " + RouteOrderState.DefaultInterval + " H" : "EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold));
+            bool combatCapable = DraftKind == ConvoyKind.Pallets && target != null && target.Kind == RouteNodeKind.Outpost && target.Sector != null;
+            DraftTriggerText = "DISPARO: " + (DraftTrigger == RouteOrderTrigger.Interval ? "SERVICIO CADA " + RouteOrderState.DefaultInterval + " H"
+                : DraftTrigger == RouteOrderTrigger.Endurance
+                    ? (combatCapable ? "TIEMPO RESTANTE DE COMBATE BAJO " + RouteOrders.Hours(RouteOrderState.DefaultCombatHours)
+                        : "TIEMPO DE COMBATE SOLO CON PALÉS A UN PUESTO: SE REGISTRA POR EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold))
+                : "EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold));
             StandingRouteOrder same = origin != null && target != null ? state.Same(origin, target, DraftKind) : null;
             CreateBlock = !OrdersUnlocked ? "ÓRDENES PERMANENTES SIN AUTORIZAR"
                 : origin == null || target == null ? "SIN ORIGEN O DESTINO VÁLIDO"

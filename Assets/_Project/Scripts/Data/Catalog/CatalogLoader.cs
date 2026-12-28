@@ -59,7 +59,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Planes de recaptura de los sectores caídos (0.0.47).</summary>
         public const string Recovery = "recovery";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery };
+        /// <summary>Niveles del tiempo restante de combate (0.0.48).</summary>
+        public const string Endurance = "endurance";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance };
     }
 
     /// <summary>
@@ -130,6 +133,9 @@ namespace Retaguardia.Data.Catalog
             var plans = reader.ParseAll(CatalogDocuments.Recovery, true, o => ParseRecoveryPlan(reader, o));
             plans.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             for (int i = 0; i < plans.Count; i++) plans[i].Index = i;
+            var endurance = reader.ParseAll(CatalogDocuments.Endurance, true, ParseEnduranceLevel);
+            endurance.Sort((a, b) => a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < endurance.Count; i++) endurance[i].Index = i;
 
             CrossValidate(reader, itemCatalog, calibers, vehicles, sectors, upgrades);
             ValidateUnlocks(reader, upgrades, unlocks);
@@ -152,6 +158,7 @@ namespace Retaguardia.Data.Catalog
             ThreatValidator.Validate(reader, infected, stages);
             SectorStatusValidator.Validate(reader, factors, statuses);
             RecoveryValidator.Validate(reader, unlocks, statuses, plans);
+            EnduranceValidator.Validate(reader, endurance);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -212,7 +219,23 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ThreatStageDefinition>(stages, "Fase de la amenaza"),
                 new DefinitionTable<IntegrityFactorDefinition>(factors, "Factor de integridad"),
                 new DefinitionTable<SectorStatusDefinition>(statuses, "Estado de sector"),
-                new DefinitionTable<RecoveryPlanDefinition>(plans, "Plan de recaptura"));
+                new DefinitionTable<RecoveryPlanDefinition>(plans, "Plan de recaptura"),
+                new DefinitionTable<EnduranceLevelDefinition>(endurance, "Nivel de tiempo restante de combate"));
+        }
+
+        private static EnduranceLevelDefinition ParseEnduranceLevel(JsonObject o)
+        {
+            return new EnduranceLevelDefinition
+            {
+                Id = CatalogReader.Id(o, "trc."),
+                Name = CatalogReader.Label(o, "name"),
+                Level = o.GetEnum<EnduranceLevel>("level"),
+                FloorHours = CatalogReader.Number(o, "floorHours", 0, 720),
+                MarginHours = CatalogReader.Number(o, "marginHours", 0, 48, 0),
+                Precedence = CatalogReader.Integer(o, "precedence", 0, 3, 0),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static RecoveryPlanDefinition ParseRecoveryPlan(CatalogReader r, JsonObject o)

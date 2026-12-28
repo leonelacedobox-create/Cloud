@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
@@ -98,6 +99,12 @@ namespace Retaguardia.Presentation
         public bool UnderPeak { get; internal set; }
 
         public bool UnderHorde { get; internal set; }
+
+        /// <summary>Marca del tiempo restante de combate (0.0.48): "TRC 40 H · AJUSTADO" o vacío sin seguimiento.</summary>
+        public string EnduranceText { get; internal set; } = string.Empty;
+
+        /// <summary>Nivel del tiempo restante de combate del sector.</summary>
+        public EnduranceLevel Endurance { get; internal set; }
 
         public bool Selected { get; internal set; }
     }
@@ -244,6 +251,12 @@ namespace Retaguardia.Presentation
         /// <summary>Recaptura del sector seleccionado si cayó, operación en curso o consolidación (0.0.47).</summary>
         public RecoveryPanel Recovery { get; } = new RecoveryPanel();
 
+        /// <summary>Panel del tiempo restante de combate del sector seleccionado (0.0.48).</summary>
+        public EndurancePanel Endurance { get; } = new EndurancePanel();
+
+        /// <summary>"TIEMPO RESTANTE DE COMBATE: 4 SOSTENIDO · 1 AJUSTADO · MENOR TIEMPO CE 31 H" o vacío.</summary>
+        public string EnduranceSummary { get; private set; } = string.Empty;
+
         /// <summary>"ESTADO DE LOS SECTORES: 4 VERDE · 1 ÁMBAR · 1 ROJO · 0 CAÍDOS · PEOR ZI (ROJO, 38 %)" (vacío sin seguimiento).</summary>
         public string StatusSummary { get; private set; } = string.Empty;
 
@@ -313,6 +326,10 @@ namespace Retaguardia.Presentation
             game.Context.Services.TryGet(out intel);
             RecoveryState recovery;
             game.Context.Services.TryGet(out recovery);
+            EnduranceState endurance;
+            if (!game.Context.Services.TryGet(out endurance) || !endurance.Active) endurance = null;
+            EnduranceSummary = endurance != null ? Combat(endurance) : string.Empty;
+            if (endurance != null && Worst(endurance) >= EnduranceLevel.Critical) Alert = true;
             while (_sectors.Count < state.Sectors.Count) _sectors.Add(new PerimeterSectorRow());
             while (_sectors.Count > state.Sectors.Count) _sectors.RemoveAt(_sectors.Count - 1);
             FrontSector selected = null;
@@ -322,6 +339,7 @@ namespace Retaguardia.Presentation
                 PerimeterSectorRow row = _sectors[i];
                 BindSector(row, s, state, supply, threat, intel);
                 BindStatus(row, integrity != null ? integrity.Of(s) : null, integrity, recovery);
+                BindEndurance(row, endurance != null ? endurance.Of(s) : null, endurance);
                 row.Selected = s.Sector.Id == SelectedId;
                 if (row.Selected)
                 {
@@ -338,9 +356,10 @@ namespace Retaguardia.Presentation
             Ammunition.Refresh(game, selected);
             SectorStatus.Refresh(game, selected);
             Recovery.Refresh(game, selected);
+            Endurance.Refresh(game, selected);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;
@@ -439,6 +458,59 @@ namespace Retaguardia.Presentation
                 ? string.Empty
                 : "MUNICIÓN: " + (dry > 0 ? dry + " SIN MUNICIÓN" : string.Empty) + (dry > 0 && scarce > 0 ? " · " : string.Empty) + (scarce > 0 ? scarce + (scarce == 1 ? " ESCASA" : " ESCASAS") : string.Empty);
             row.AmmoAlert = dry > 0;
+        }
+
+        private static void BindEndurance(PerimeterSectorRow row, SectorEndurance e, EnduranceState state)
+        {
+            if (e == null || !e.Tracked)
+            {
+                row.EnduranceText = string.Empty;
+                row.Endurance = EnduranceLevel.Sustained;
+                return;
+            }
+
+            row.Endurance = e.Level;
+            row.EnduranceText = "TRC " + EnduranceState.Duration(e.Hours) + " · " + state.Label(e.Level);
+        }
+
+        private static EnduranceLevel Worst(EnduranceState state)
+        {
+            EnduranceLevel worst = EnduranceLevel.Sustained;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorEndurance e = state.Sectors[i];
+                if (e.Tracked && e.Level > worst) worst = e.Level;
+            }
+
+            return worst;
+        }
+
+        /// <summary>Resumen del tiempo restante de combate en la cabecera de la pestaña.</summary>
+        private static string Combat(EnduranceState state)
+        {
+            var levels = new int[5];
+            SectorEndurance least = null;
+            int tracked = 0;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorEndurance e = state.Sectors[i];
+                if (!e.Tracked) continue;
+                tracked++;
+                levels[(int)e.Level]++;
+                if (least == null || e.Hours < least.Hours) least = e;
+            }
+
+            if (tracked == 0) return "TIEMPO RESTANTE DE COMBATE: SIN ESCUADRAS EN POSICIÓN";
+            var sb = new StringBuilder("TIEMPO RESTANTE DE COMBATE:");
+            int parts = 0;
+            for (int l = 0; l < levels.Length; l++)
+            {
+                if (levels[l] == 0) continue;
+                sb.Append(parts++ == 0 ? " " : " · ").Append(levels[l]).Append(' ').Append(state.Label((EnduranceLevel)l));
+            }
+
+            if (least != null && !double.IsInfinity(least.Hours)) sb.Append(" · MENOR TIEMPO ").Append(least.Front.Callsign).Append(' ').Append(EnduranceState.Duration(least.Hours));
+            return sb.ToString();
         }
 
         private static void BindStatus(PerimeterSectorRow row, SectorIntegrity s, SectorIntegrityState state, RecoveryState recovery)
