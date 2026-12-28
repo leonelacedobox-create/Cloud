@@ -57,6 +57,7 @@ namespace Retaguardia.UI
         public void Refresh()
         {
             Ui.Toggle(Root, "radio--alert", _model.HasPendingAlert && _model.PendingAlert >= Precedence.Immediate);
+            Ui.Toggle(Root, "radio--quiet", _model.QuietRoutine);
             if (_seenRevision == _model.Revision) return;
             _seenRevision = _model.Revision;
             IReadOnlyList<RadioLine> lines = _model.Lines;

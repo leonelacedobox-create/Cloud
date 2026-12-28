@@ -427,7 +427,9 @@ namespace Retaguardia.Combat.Integrity
                 if (s.LastBreach >= 0) o.Set("breach", s.LastBreach);
                 if (s.FallenAt >= 0) o.Set("fallenAt", s.FallenAt);
                 if (s.Changes > 0) o.Set("changes", s.Changes);
-                if (s.Breaches > 0) o.Set("breaches", s.Breaches).Set("infected", s.BreachedInfected).Set("lost", s.ControlLost);
+                if (s.Breaches > 0) o.Set("breaches", s.Breaches).Set("infected", s.BreachedInfected);
+                // El control perdido también crece sin infiltraciones (sector sin nadie en posición): se guarda aparte.
+                if (s.ControlLost > 0) o.Set("lost", s.ControlLost);
                 if (s.FallText.Length > 0) o.Set("fall", s.FallText);
                 if (s.Recoveries > 0) o.Set("recovered", s.RecoveredAt).Set("recoveries", s.Recoveries).Set("recovery", s.RecoveryText);
                 if (s.ShieldUntil >= 0) o.Set("shield", s.Shield).Set("shieldUntil", s.ShieldUntil);

@@ -172,6 +172,15 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   exige un escalón por clase, el más bajo desde 0 y umbrales estrictamente crecientes de BAJA a MUY
   ALTA (HORDA no tiene umbral: la marca la horda anunciada). `GameCatalog` añade `ThreatBands` y
   `BandOf(ThreatBand)`.
+- Desde 0.0.53 `alerts.json` (`AlertRuleDefinition`, prefijo `alr.`) define las reglas de alerta
+  crítica del oficial de guardia: magnitud (`AlertKind`: `Endurance`, `Integrity`, `Threat`,
+  `DrySquads`, `ExhaustedSquads`), umbral (nivel del TRC, estado, escalón de amenaza o número de
+  escuadras), precedencia (`Precedence`, P, O o Z), minutos hasta la elevación sin acuse
+  (`escalateMinutes`), repetición del parte sin acuse (`repeatMinutes`), permanencia antes de remitir
+  o cerrar (`holdMinutes`), tono (`AlertTone`: `Single`, `Double`, `Triple`), orden y descripción.
+  `AlertValidator` exige el umbral dentro del recorrido de su magnitud, precedencia P o superior,
+  ninguna elevación en una Z, repetición de 0 o de al menos 5 minutos, umbrales sin repetir por
+  magnitud y que la precedencia no baje al subir el umbral. `GameCatalog` añade `AlertRules`.
   `StrategicValidator` exige un grado por clase con el inicial desde 0 h, horas, factores y
   precedencias crecientes y el último al 100 %; la explotación ordinaria neutra y vigente en ROJO,
   la restringida por debajo y la intensiva por encima, ninguna en CAÍDO; y el `hold` de VERDE 1, de

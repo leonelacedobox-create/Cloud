@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Combat.Garrison;
+using Retaguardia.Core.Logging;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Presentation;
@@ -109,6 +110,7 @@ namespace Retaguardia.UI
             private readonly Func<MonitorCard> _current;
             private readonly Button _title;
             private readonly Label _status;
+            private readonly Label _alert;
             private readonly Label _hold;
             private readonly Label _integrity;
             private readonly VisualElement _integrityFill;
@@ -139,6 +141,9 @@ namespace Retaguardia.UI
                 }, "monitor__title");
                 hints.Attach(_title, () => "ABRE EL DETALLE DEL SECTOR: POSICIONES, GUARNICIÓN, MUNICIÓN, FUEGOS, FATIGA Y SOSTENIMIENTO.");
                 head.Add(_title);
+                _alert = Ui.Text(string.Empty, "monitor__chip", "monitor__alert");
+                hints.Attach(_alert, () => "ALERTA SIN ACUSE DE RECIBO SOBRE EL SECTOR. SE ACUSA EN LA BANDA DE ALERTAS.");
+                head.Add(_alert);
                 _status = Ui.Text(string.Empty, "front__sts", "monitor__chip");
                 head.Add(_status);
                 Root.Add(head);
@@ -230,6 +235,13 @@ namespace Retaguardia.UI
                 Ui.Toggle(Root, "monitor__card--selected", c.Selected);
                 Ui.Toggle(Root, "monitor__card--alert", c.Alert);
                 Ui.Toggle(Root, "monitor__card--fallen", c.Fallen);
+                // 0.0.53: alerta sin acuse sobre el sector, con su precedencia.
+                Ui.SetText(_alert, c.AlertText);
+                _alert.style.display = c.AlertText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+                Ui.Toggle(_alert, "alert--p", c.AlertPending == Precedence.Priority);
+                Ui.Toggle(_alert, "alert--o", c.AlertPending == Precedence.Immediate);
+                Ui.Toggle(_alert, "alert--z", c.AlertPending == Precedence.Flash);
+                Ui.Toggle(Root, "monitor__card--flash", c.AlertPending >= Precedence.Immediate);
                 string title = (c.Selected ? "▸ " : string.Empty) + c.Title;
                 if (_title.text != title) _title.text = title;
                 Ui.SetText(_status, c.StatusLabel.Length > 0 ? c.StatusLabel : c.Fallen ? "CAÍDO" : "SIN DATOS");

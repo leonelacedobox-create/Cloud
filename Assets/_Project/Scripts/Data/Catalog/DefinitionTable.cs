@@ -70,8 +70,40 @@ namespace Retaguardia.Data.Catalog
             return id != null && _byId.TryGetValue(id, out index) ? index : -1;
         }
 
-        public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)_items).GetEnumerator();
+        /// <summary>
+        /// Recorrido por valor: <c>foreach</c> sobre la tabla no asigna memoria. Los sistemas la recorren
+        /// a cada minuto simulado (escalones de amenaza, reglas, niveles), y el enumerador de la interfaz
+        /// se asignaba en cada recorrido.
+        /// </summary>
+        public Enumerator GetEnumerator() => new Enumerator(_items);
+
+        IEnumerator<T> IEnumerable<T>.GetEnumerator() => ((IEnumerable<T>)_items).GetEnumerator();
 
         IEnumerator IEnumerable.GetEnumerator() => _items.GetEnumerator();
+
+        /// <summary>Enumerador por valor de <see cref="DefinitionTable{T}"/>.</summary>
+        public struct Enumerator : IEnumerator<T>
+        {
+            private readonly T[] _array;
+            private int _index;
+
+            internal Enumerator(T[] array)
+            {
+                _array = array;
+                _index = -1;
+            }
+
+            public T Current => _array[_index];
+
+            object IEnumerator.Current => Current;
+
+            public bool MoveNext() => ++_index < _array.Length;
+
+            public void Reset() => _index = -1;
+
+            public void Dispose()
+            {
+            }
+        }
     }
 }

@@ -66,6 +66,9 @@ namespace Retaguardia.Presentation
 
         public bool HasPendingAlert { get; private set; }
 
+        /// <summary>Disciplina de radio (0.0.53): con alertas O o Z sin acuse, la consola atenúa el tráfico de rutina.</summary>
+        public bool QuietRoutine { get; set; }
+
         public RadioFilter Filter
         {
             get => _filter;

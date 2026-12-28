@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Alerts;
 using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
@@ -11,6 +12,7 @@ using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
+using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Air;
@@ -155,6 +157,12 @@ namespace Retaguardia.Presentation
         /// <summary>Urgencia para ordenar el monitor (mayor, más urgente).</summary>
         public double Urgency { get; internal set; }
 
+        /// <summary>Precedencia más alta de las alertas sin acuse del sector (Routine sin ninguna; 0.0.53).</summary>
+        public Precedence AlertPending { get; internal set; }
+
+        /// <summary>Alerta más grave sin acuse del sector ("Z 14 · MUNICIÓN AGOTÁNDOSE") o vacío.</summary>
+        public string AlertText { get; internal set; } = string.Empty;
+
         /// <summary>Sector en ROJO, con el tiempo de combate en BAJO o peor, una escuadra sin munición o una horda encima.</summary>
         public bool Alert { get; internal set; }
 
@@ -250,6 +258,8 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out fires) || !fires.Active) fires = null;
             StrategicState strategic;
             if (!game.Context.Services.TryGet(out strategic) || !strategic.Active) strategic = null;
+            FrontAlertState alerts;
+            if (!game.Context.Services.TryGet(out alerts) || !alerts.Active) alerts = null;
             FleetState fleet;
             bool road = game.Context.Services.TryGet(out fleet) && ConvoySystem.IsUnlocked(game.Context, fleet);
             bool air = AirOps.IsActive(game.Context);
@@ -288,6 +298,7 @@ namespace Retaguardia.Presentation
                 BindHold(card, strategic != null ? strategic.Of(s) : null, strategic);
                 BindResupply(game, card, s, road, air);
                 BindOrder(card);
+                BindAlert(card, s, alerts);
                 card.Alert = card.Status >= SectorStatus.Red || (e != null && e.Tracked && card.Endurance >= EnduranceLevel.Low) || card.Threat == ThreatBand.Horde
                     || AnyDry(card);
                 card.Urgency = Urgency(card, e);
@@ -362,6 +373,24 @@ namespace Retaguardia.Presentation
                 for (int i = 0; i < _cards.Count; i++) index[_cards[i]] = i;
                 _ordered.Sort((a, b) => b.Urgency != a.Urgency ? b.Urgency.CompareTo(a.Urgency) : index[a].CompareTo(index[b]));
             }
+        }
+
+        private static void BindAlert(MonitorCard card, FrontSector s, FrontAlertState alerts)
+        {
+            card.AlertPending = Precedence.Routine;
+            card.AlertText = string.Empty;
+            if (alerts == null) return;
+            FrontAlert worst = null;
+            for (int i = 0; i < alerts.Alerts.Count; i++)
+            {
+                FrontAlert a = alerts.Alerts[i];
+                if (a.Front != s || a.Acknowledged) continue;
+                if (worst == null || a.Precedence > worst.Precedence) worst = a;
+            }
+
+            if (worst == null) return;
+            card.AlertPending = worst.Precedence;
+            card.AlertText = FrontAlertState.Prosign(worst.Precedence) + " " + worst.Number + " · " + worst.Rule.Name;
         }
 
         private static void BindStatus(MonitorCard card, FrontSector s, SectorIntegrityState integrity)

@@ -1,4 +1,5 @@
 using Retaguardia.Combat.Ammunition;
+using Retaguardia.Combat.Alerts;
 using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
@@ -65,6 +66,8 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new FatigueSystem());
             game.Context.Services.Register(new StrategicState(catalog, perimeter, garrison, game.Context.Modifiers));
             game.RegisterSystem(new StrategicSystem());
+            game.Context.Services.Register(new FrontAlertState(catalog, perimeter));
+            game.RegisterSystem(new FrontAlertSystem());
         }
     }
 }

@@ -36,6 +36,9 @@ namespace Retaguardia.UI
         private TopBarView _topBar;
         private TabStripView _tabs;
         private RadioConsoleView _radio;
+        private AlertBannerView _alertBanner;
+        private AlertTonePlayer _tones;
+        private const string MutePref = "retaguardia.alerts.muted";
         private CommandPageView _commandPage;
         private ArchivePageView _archivePage;
         private IndustryPageView _industryPage;
@@ -135,6 +138,28 @@ namespace Retaguardia.UI
             _hints = new HintLine(_radio.Hint);
             _topBar = new TopBarView(_hints, () => Game);
             layer.Add(_topBar.Root);
+
+            // 0.0.53: banda de alertas críticas bajo la barra superior y señales sonoras sintetizadas.
+            _model.Alerts.Muted = PlayerPrefs.GetInt(MutePref, 0) == 1;
+            _alertBanner = new AlertBannerView(_model.Alerts, _hints, new AlertActions
+            {
+                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _nextSlow = 0f; },
+                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _nextSlow = 0f; },
+                ToggleMute = () =>
+                {
+                    _model.Alerts.Muted = !_model.Alerts.Muted;
+                    PlayerPrefs.SetInt(MutePref, _model.Alerts.Muted ? 1 : 0);
+                },
+                OpenSector = id =>
+                {
+                    _model.Front.Select(id);
+                    SelectTab(CommandTab.Front);
+                    _frontPage?.SetDetail(true);
+                    _nextSlow = 0f;
+                },
+            });
+            layer.Add(_alertBanner.Root);
+            _tones = new AlertTonePlayer(gameObject.AddComponent<AudioSource>());
 
             VisualElement body = Ui.Box("body");
             _tabs = new TabStripView(_model.Tabs, _hints, SelectTab);
@@ -433,6 +458,8 @@ namespace Retaguardia.UI
 
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
+            _alertBanner.Refresh();
+            _tones.Update(_model.Alerts);
             _radio.Refresh();
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
 

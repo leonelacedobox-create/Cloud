@@ -1,5 +1,92 @@
 # Registro de cambios
 
+## 0.0.53: Alertas Críticas y Prioridad de Radio
+
+- **OFICIAL DE GUARDIA**: entra en servicio con el enlace del perímetro y vigila cada minuto, en cada
+  sector, cinco magnitudes:
+  - Tiempo restante de combate (TRC). Solo cuenta asentado: durante la primera hora no da alertas.
+  - Estado del sector.
+  - Nivel de amenaza, con el hostigamiento de la central de fuegos.
+  - Escuadras en posición sin munición.
+  - Escuadras agotadas en la línea. No cuentan la que se repliega ni la que descansa.
+- **Reglas de alerta** (`alerts.json`, diez reglas):
+
+  | Magnitud | Regla | Precedencia |
+  |---|---|---|
+  | TRC | TRC BAJO | P |
+  | TRC | TRC CRÍTICO | O |
+  | TRC | MUNICIÓN AGOTÁNDOSE | Z, se repite cada 15 min sin acuse |
+  | Estado | SECTOR EN ÁMBAR | P |
+  | Estado | SECTOR EN ROJO | O |
+  | Estado | SECTOR PERDIDO | Z, se repite cada 30 min |
+  | Amenaza | AMENAZA MUY ALTA | P |
+  | Amenaza | HORDA SOBRE EL SECTOR | O |
+  | Escuadras | ESCUADRA SIN MUNICIÓN | O |
+  | Escuadras | ESCUADRA AGOTADA | P |
+
+  Cada regla fija su plazo de elevación, su repetición, su permanencia antes de cerrar y su tono. El
+  validador exige umbrales dentro del recorrido de cada magnitud, ninguna elevación en una Z y una
+  precedencia que no baje al subir el umbral.
+- **Ciclo de una alerta**:
+  - **Alta**: sale con su precedencia y el parte "ALERTA N · SECTOR · REGLA: lectura. ACUSE DE RECIBO
+    REQUERIDO."
+  - **Agravamiento**: si la magnitud sube de regla, la alerta se agrava y exige un acuse nuevo.
+  - **Remisión y cierre**: si la magnitud baja, la alerta remite a la regla inferior o se cierra solo
+    cuando la mejora ha durado la permanencia de la regla, para que no parpadee. El cierre da el
+    parte "ALERTA N CERRADA" con el tiempo que estuvo abierta.
+  - **Sector perdido**: conserva solo su alerta de estado; las demás alertas del sector se cierran
+    con él.
+- **Sin acuse de recibo**:
+  - Cumplido su plazo, la alerta sube un grado de precedencia (P → O → Z) con el parte "ALERTA N SIN
+    ACUSE DE RECIBO EN X ... ELEVADA A FLASH."
+  - Las alertas que lo piden repiten el parte: "REPETICIÓN ALERTA N ... SIN ACUSE DESDE HACE X."
+    Cada repetición llega al doble de plazo que la anterior y hay tres como mucho; después la
+    alerta sigue en la banda y en la señal sonora, sin más tráfico de radio.
+- **ACUSE DE RECIBO** de una alerta o de todas: detiene la elevación y la repetición, no cierra la
+  alerta y mide la espera. Da el parte del puesto de mando "ACUSE DE RECIBO DE LA ALERTA N (...) A
+  LOS X MIN."
+- **Partes**:
+  - Parte diario de alertas a las 0600: altas del día por precedencia, elevadas por falta de acuse,
+    acuse medio y alertas abiertas.
+  - El parte de situación lleva la cláusula "ALERTAS: N ABIERTAS (Z, O, P), N SIN ACUSE DE RECIBO".
+- **Banda de alertas** bajo la barra superior:
+  - Muestra la alerta más grave sin acuse, con su prosigno, sobre fondo ámbar (P), rojo (O) o rojo
+    vivo (Z), y parpadea mientras quede una O o una Z sin acuse. Sin alertas pendientes queda una
+    línea apagada con los contactos.
+  - Botones ACUSAR, ACUSAR TODO (N) y SONIDO.
+  - COLA desplegable, ordenada por acuse, precedencia y antigüedad. Cada fila lleva el sector (abre
+    su detalle en FRENTE), la lectura, la antigüedad, el plazo de elevación, repetición o remisión y
+    su botón ACUSAR. Arriba, la estadística de acuses.
+- **Señales sonoras** sintetizadas, sin archivos de audio:
+  - Un pulso seco de 880 Hz para P, dos de 988 Hz para O y tres de 1319 Hz para Z.
+  - Cada alta, agravamiento, elevación o repetición suena una vez.
+  - Con una Z sin acuse, la señal triple se repite cada 8 s.
+  - El silencio es preferencia del puesto: las alertas siguen entrando.
+- **Prioridad de radio**: con una O o una Z sin acuse, la consola atenúa el tráfico de rutina y deja
+  a la vista P, O y Z. Las tarjetas del monitor del frente llevan la alerta sin acuse más grave del
+  sector y un borde rojo con una O o una Z.
+- **Guardado**: alertas abiertas, historial de las 60 últimas cerradas, totales, cuenta del día y
+  última señal (`cmb.alerts`).
+- **Correcciones**:
+  - El control perdido por un sector sin nadie en posición, sin infiltraciones, no se guardaba. La
+    partida cargada divergía de la original; ahora se guarda aparte.
+  - Recorrer una tabla del catálogo con `foreach` ya no asigna memoria. El escalón de amenaza que
+    mide el oficial de guardia a cada minuto lo hacía, y también los demás recorridos por minuto.
+  - Sin servicio ni historia, el estado de las alertas no ocupa sitio en el archivo de guardado.
+- **Verificado en flujo real** (escenario ALERTAS): tres campañas de 4 días con la misma semilla, ZI
+  en explotación intensiva y sin munición repuesta salvo la que se pide.
+  - SIN ACUSE: 25 alertas, 29 elevadas por falta de acuse y 3 repeticiones. ZI llega a MUNICIÓN
+    AGOTÁNDOSE (Z), con 2.354 min-escuadra sin munición.
+  - OPERADOR: acusa a los 6 minutos de ver la banda y pulsa los convoyes urgentes ante cada alerta de
+    TRC. 22 alertas, todas acusadas (media 5,8 min, peor 6 min), ninguna elevada ni repetida; 17
+    convoyes urgentes. ZI no pasa de BAJO y ninguna escuadra se queda sin munición.
+  - Ninguna alerta se reabre dentro de su permanencia con operador; una sin acuse.
+  - La banda muestra siempre la alerta más grave sin acuse. Cada minuto con señal nueva da una sola
+    señal sonora, sin perder ninguna. El tablero solo lee.
+  - Gemela guardada con una alerta abierta: idéntica hasta el final.
+  - Coste: 19.1 µs y 31.4 B por ciclo con alertas abiertas; refresco del tablero en 0.005 ms.
+- **Pruebas**: 720 en verde (13 nuevas de las alertas, el acuse, la banda y los tonos).
+
 ## 0.0.52: Monitor del Frente
 
 - **La pestaña FRENTE se abre con el MONITOR DEL FRENTE**: una tarjeta por sector en una rejilla, con

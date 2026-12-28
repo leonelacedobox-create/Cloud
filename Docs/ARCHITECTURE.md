@@ -302,6 +302,19 @@ Reglas:
   palés (`Pallets`), o por aire con `AirOps.Launch` (toma con zona de toma, lanzamiento sin ella),
   y deja el parte prioritario y el contador. Combate no sabe nada de la logística: el monitor
   (`FrontMonitorPanel`, en Presentación) cruza los dos módulos.
+- Alertas críticas (0.0.53): `FrontAlertState` (`cmb.alerts`) guarda las alertas abiertas (regla,
+  precedencia actual y máxima, alta, último parte, acuse, inicio de la remisión, valor, lectura,
+  elevaciones y repeticiones), el historial de las 60 últimas cerradas, los totales, la cuenta del
+  día y la última señal sonora (número de señales, precedencia, tono y alerta). `FrontAlertSystem`
+  (Frontline, orden 36, tras el tiempo de combate) mide cada minuto cinco magnitudes por sector
+  (nivel del TRC asentado, estado, escalón de amenaza, escuadras en posición sin munición, escuadras
+  en la línea agotadas) y aplica las reglas de `alerts.json`: abre, agrava (con acuse nuevo), remite o
+  cierra tras la permanencia de la regla (sin parpadeo), eleva un grado de precedencia la que sigue
+  sin acuse cumplido su plazo y repite el parte de las que lo piden. Cada alta, agravamiento,
+  elevación o repetición incrementa `Signals`: la presentación compara ese número y suena una vez,
+  sin estado de audio en la partida. `AcknowledgeAlertCommand` (una o todas) detiene elevación y
+  repetición y mide la espera. Sin servicios nuevos entre módulos: el oficial de guardia lee los
+  estados de Combate que ya existen.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -487,7 +500,13 @@ Reglas:
   del sector, lo que va en camino y las marcas de nivel, escuadras con su estado, munición y
   fatiga, grado sostenido, plan del convoy urgente y del puente aéreo, lo que va en camino y la
   última orden; orden del anillo o por urgencia y el botón de convoyes urgentes a los sectores en
-  alerta; las órdenes salen del modelo),
+  alerta; las órdenes salen del modelo; desde 0.0.53 con la alerta sin acuse más grave de cada
+  tarjeta),
+  `AlertBoardModel` (0.0.53: banda con la alerta más grave sin acuse y parpadeo con O o Z, cola de
+  alertas abiertas por acuse, precedencia y antigüedad con su plazo de elevación, repetición o
+  remisión, estadística de acuses, señal sonora pendiente que se toma una vez, silencio del puesto y
+  las órdenes de acuse; `AlertToneSynth` sintetiza los tres tonos en C# puro; `RadioConsoleModel.QuietRoutine`
+  atenúa la rutina con una O o Z sin acuse),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

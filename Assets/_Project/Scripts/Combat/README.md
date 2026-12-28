@@ -7,7 +7,8 @@ ocupación del sector caído y operaciones de recaptura desde 0.0.47; tiempo res
 por sector desde 0.0.48; apoyo de fuegos de las secciones de morteros, presión por sector y plan
 de fuegos desde 0.0.49; fatiga de las escuadras, descanso, relevo y rotación automática desde 0.0.50;
 bonificaciones estratégicas por sector sostenido, grados, explotación y producción desde 0.0.51;
-contactos por hora previstos y escalón de amenaza de cada sector para el monitor del frente desde 0.0.52.
+contactos por hora previstos y escalón de amenaza de cada sector para el monitor del frente desde 0.0.52;
+alertas críticas del oficial de guardia, acuse de recibo, elevación y repetición desde 0.0.53.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -368,4 +369,28 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   escalón (sin pasar de MUY ALTA) y una horda anunciada o en curso lo deja en HORDA.
 - En el escenario sin cabeza `FrontMonitor` la previsión acumulada sobre 5 días queda a un 3 % de
   los contactos reales sin horda.
+
+## Alertas críticas y prioridad de radio (0.0.53)
+- `FrontAlertSystem` (OFICIAL DE GUARDIA, Frontline, orden 36) entra en servicio con el enlace del
+  perímetro y vigila cada minuto cinco magnitudes por sector: nivel del tiempo restante de combate
+  (solo asentado, tras la primera hora), estado del sector, escalón de amenaza con el hostigamiento,
+  escuadras en posición sin munición y escuadras agotadas en la línea (en posición, en marcha o en
+  asalto; no la que se repliega ni la que descansa).
+- Cada magnitud toma la regla de `alerts.json` de umbral más alto alcanzado. Sin alerta abierta la
+  abre con su precedencia (P, O o Z), su tono y el parte "ALERTA N · SECTOR · REGLA: lectura. ACUSE
+  DE RECIBO REQUERIDO."; si la magnitud sube de regla la agrava (precedencia nunca menor, acuse
+  nuevo). Si baja, la alerta remite a la regla inferior o se cierra solo cuando la mejora dura la
+  permanencia de la regla (`holdMinutes`): sin parpadeo. Un sector perdido conserva solo su alerta de
+  estado (SECTOR PERDIDO, Z); las demás se cierran con él.
+- Sin acuse, una alerta con `escalateMinutes` sube un grado de precedencia al cumplirlo ("ALERTA N
+  SIN ACUSE DE RECIBO EN X · ... ELEVADA A FLASH.") y vuelve a contar; una con `repeatMinutes` repite
+  el parte ("REPETICIÓN ALERTA N ... SIN ACUSE DESDE HACE X."). `AcknowledgeAlertCommand(n)` (0:
+  todas las pendientes) da el parte del puesto de mando con la espera y detiene ambas.
+- A las 0600 el parte diario de alertas: altas del día por precedencia, elevadas por falta de acuse,
+  acuse medio y alertas abiertas. El parte de situación lleva la cláusula "ALERTAS: N ABIERTAS (Z a,
+  O b, P c), N SIN ACUSE DE RECIBO".
+- En el escenario sin cabeza `Alerts` (4 días, ZI en explotación intensiva sin munición repuesta):
+  sin acuse, 25 alertas, 29 elevaciones y 116 repeticiones, y ZI llega a MUNICIÓN AGOTÁNDOSE; con un
+  operador que acusa a los 6 minutos y pulsa los convoyes urgentes ante cada alerta de TRC, acuse
+  medio 5,8 min, ninguna elevada ni repetida, 17 convoyes y ZI no pasa de BAJO.
 

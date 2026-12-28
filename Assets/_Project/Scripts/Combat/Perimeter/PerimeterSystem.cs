@@ -37,6 +37,7 @@ namespace Retaguardia.Combat.Perimeter
         private FireSupport.FireSupportState _fires;
         private Fatigue.FatigueState _fatigue;
         private Strategic.StrategicState _strategic;
+        private Alerts.FrontAlertState _frontAlerts;
         private EconomyState _economy;
         private readonly StringBuilder _losses = new StringBuilder(128);
         private readonly StringBuilder _alerts = new StringBuilder(128);
@@ -64,6 +65,7 @@ namespace Retaguardia.Combat.Perimeter
             Context.Services.TryGet(out _fires);
             Context.Services.TryGet(out _fatigue);
             Context.Services.TryGet(out _strategic);
+            Context.Services.TryGet(out _frontAlerts);
             Context.Services.TryGet(out _economy);
         }
 
@@ -680,6 +682,8 @@ namespace Retaguardia.Combat.Perimeter
             if (fatigue.Length > 0) sb.Append(". ").Append(fatigue);
             string held = _strategic != null ? _strategic.SitrepClause() : string.Empty;
             if (held.Length > 0) sb.Append(". ").Append(held);
+            string alerts = _frontAlerts != null ? _frontAlerts.SitrepClause() : string.Empty;
+            if (alerts.Length > 0) sb.Append(". ").Append(alerts);
             string text = sb.ToString();
             _state.LastSitrep = text;
             _state.TotalSitreps++;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -77,7 +78,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Escalones de amenaza del monitor del frente (0.0.52).</summary>
         public const string ThreatBands = "threatbands";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands };
+        /// <summary>Reglas de alerta crítica del oficial de guardia (0.0.53).</summary>
+        public const string Alerts = "alerts";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts };
     }
 
     /// <summary>
@@ -190,6 +194,9 @@ namespace Retaguardia.Data.Catalog
             FatigueValidator.Validate(reader, fatigue);
             StrategicValidator.Validate(reader, grades, exploitation, statuses);
             MonitorValidator.Validate(reader, bands);
+            var alerts = reader.ParseAll(CatalogDocuments.Alerts, true, ParseAlertRule);
+            alerts.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            AlertValidator.Validate(reader, alerts);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -256,7 +263,26 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<FatigueLevelDefinition>(fatigue, "Nivel de fatiga"),
                 new DefinitionTable<HoldGradeDefinition>(grades, "Grado de sostenimiento"),
                 new DefinitionTable<ExploitationDefinition>(exploitation, "Nivel de explotación"),
-                new DefinitionTable<ThreatBandDefinition>(bands, "Escalón de amenaza"));
+                new DefinitionTable<ThreatBandDefinition>(bands, "Escalón de amenaza"),
+                new DefinitionTable<AlertRuleDefinition>(alerts, "Regla de alerta"));
+        }
+
+        private static AlertRuleDefinition ParseAlertRule(JsonObject o)
+        {
+            return new AlertRuleDefinition
+            {
+                Id = CatalogReader.Id(o, "alr."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = o.GetEnum<AlertKind>("kind"),
+                Threshold = CatalogReader.Integer(o, "threshold", 0, 100),
+                Precedence = o.GetEnum<Precedence>("precedence"),
+                EscalateMinutes = CatalogReader.Integer(o, "escalateMinutes", 0, 1440, 0),
+                RepeatMinutes = CatalogReader.Integer(o, "repeatMinutes", 0, 1440, 0),
+                HoldMinutes = CatalogReader.Integer(o, "holdMinutes", 0, 240, 0),
+                Tone = o.GetEnum<AlertTone>("tone"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
         }
 
         private static ThreatBandDefinition ParseThreatBand(JsonObject o)
