@@ -144,8 +144,18 @@ namespace Retaguardia.Presentation
             ArchiveText = "EN ARCHIVO: " + Count(held) + " EXPEDIENTES DE DOCTRINA (" + counted + "/" + s.Regroup.BonusCap + " EN VIGOR)";
             BonusText = counted > 0 ? "EN VIGOR: " + Measures(s.BonusFor(counted)) : "SIN BONIFICACIÓN EN VIGOR. POR EXPEDIENTE: " + s.Regroup.Measures;
             int next = (int)Math.Min(Math.Floor(held + earned + 1e-9), s.Regroup.BonusCap);
+            Combat.Cadre.CadreState cadre;
+            string carried = string.Empty;
+            if (game.Context.Services.TryGet(out cadre) && cadre.Configured)
+            {
+                int front = cadre.Front != null ? cadre.SelectedCount(Data.Definitions.CadreKind.Front) : 0;
+                int rear = cadre.Rear != null ? cadre.SelectedCount(Data.Definitions.CadreKind.Rear) : 0;
+                carried = ". PASAN CON EL CUADRO DE VETERANOS: " + front + (front == 1 ? " VETERANO DEL FRENTE Y " : " VETERANOS DEL FRENTE Y ") + rear
+                    + (rear == 1 ? " MAESTRO DE RETAGUARDIA" : " MAESTROS DE RETAGUARDIA");
+            }
+
             NextText = "TRAS EL REPLIEGUE: " + Count(held + earned) + " EXPEDIENTES EN ARCHIVO" + (next > 0 ? ". EN VIGOR: " + Measures(s.BonusFor(next)) : string.Empty)
-                + ". SE PIERDE TODO LO DEMÁS: ALMACENES, LÍNEAS, RED, SECTORES, PERSONAL E INVESTIGACIÓN";
+                + carried + ". SE PIERDE TODO LO DEMÁS: ALMACENES, LÍNEAS, RED, SECTORES, " + (carried.Length > 0 ? "EL RESTO DEL PERSONAL" : "PERSONAL") + " E INVESTIGACIÓN";
 
             Requested = s.Requested && s.RequestValid(now);
             CanRequest = gate == RegroupResult.Ok;

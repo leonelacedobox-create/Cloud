@@ -96,6 +96,9 @@ namespace Retaguardia.Presentation
         /// <summary>Personal de retaguardia y raciones (0.0.56).</summary>
         public PersonnelModel Personnel { get; } = new PersonnelModel();
 
+        /// <summary>Cuadro de veteranos de la pestaña PERSONAL (0.0.63).</summary>
+        public CadreModel Cadre { get; } = new CadreModel();
+
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 
@@ -182,6 +185,7 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Personnel:
                     Personnel.Refresh(game);
+                    Cadre.Refresh(game);
                     break;
                 case CommandTab.Research:
                     Research.Refresh(game);

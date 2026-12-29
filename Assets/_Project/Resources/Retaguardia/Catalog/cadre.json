@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "cad.front",
+      "kind": "Front",
+      "name": "CUADRO DE VETERANOS DEL FRENTE",
+      "abbr": "CVF",
+      "capacity": 6,
+      "minimum": 15,
+      "retain": 0.9,
+      "bonus": 2,
+      "cap": 40,
+      "order": 10,
+      "description": "Hombres de la guarnición con experiencia de veterano que el mando retiene en el repliegue. Abren la campaña siguiente en las plazas de jefe y de tirador, con su nombre, su empleo y el 90 % de su experiencia más la instrucción entre campañas."
+    },
+    {
+      "id": "cad.rear",
+      "kind": "Rear",
+      "name": "MAESTROS DE RETAGUARDIA",
+      "abbr": "MAE",
+      "capacity": 5,
+      "perTrade": 1,
+      "minimum": 20,
+      "retain": 0.9,
+      "bonus": 10,
+      "cap": 150,
+      "order": 20,
+      "description": "El efectivo más antiguo de cada oficio, con al menos 20 días en él, pasa con el repliegue y releva en la campaña siguiente al titular de menos experiencia de su oficio. Conserva el 90 % de su antigüedad más diez días de curso de maestría."
+    }
+  ]
+}

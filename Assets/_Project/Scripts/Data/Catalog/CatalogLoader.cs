@@ -111,8 +111,9 @@ namespace Retaguardia.Data.Catalog
 
         public const string Doctrine = "doctrine";
         public const string Tree = "tree";
+        public const string Cadre = "cadre";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre };
     }
 
     /// <summary>
@@ -262,6 +263,10 @@ namespace Retaguardia.Data.Catalog
             tree.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             DoctrineTreeValidator.Validate(reader, tree, unlocks);
             reader.ThrowIfErrors();
+            var cadre = reader.ParseAll(CatalogDocuments.Cadre, true, o => ParseCadre(o));
+            cadre.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            CadreValidator.Validate(reader, cadre);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -339,7 +344,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ResearchDefinition>(research, "Investigación"),
                 new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"),
                 new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"),
-                new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"));
+                new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"),
+                new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -509,6 +515,26 @@ namespace Retaguardia.Data.Catalog
                 Effects = document ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = document ? CatalogReader.Label(o, "measures") : string.Empty,
                 Thesis = document ? CatalogReader.Label(o, "thesis") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static CadreDefinition ParseCadre(JsonObject o)
+        {
+            CadreKind kind = o.GetEnum<CadreKind>("kind");
+            return new CadreDefinition
+            {
+                Id = CatalogReader.Id(o, "cad."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = CatalogReader.Label(o, "abbr"),
+                Capacity = CatalogReader.Integer(o, "capacity", 0, 100),
+                PerTrade = kind == CadreKind.Rear ? CatalogReader.Integer(o, "perTrade", 0, 100, 1) : 0,
+                Minimum = CatalogReader.Number(o, "minimum", 0, 100000),
+                Retain = CatalogReader.Number(o, "retain", 0, 1, 1),
+                Bonus = CatalogReader.Number(o, "bonus", 0, 100000, 0),
+                Cap = CatalogReader.Number(o, "cap", 0, 100000),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

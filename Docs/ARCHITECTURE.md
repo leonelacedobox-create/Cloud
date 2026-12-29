@@ -438,6 +438,20 @@ Reglas:
   rangos una sola vez (el indicador va en el guardado) y da parte; después da un parte de sesión por
   campaña. El legado pasa los rangos, la campaña de adopción y lo invertido. La norma CRITERIO DEL ALTO
   MANDO multiplica los méritos de la valoración de `PrestigeState` (`prestige.valuation`).
+- Cuadro de veteranos (0.0.63): `CadreState` (Combate, `Combat/Cadre`, guardado y legado `cmb.cadre`)
+  lleva los dos cuadros de `cadre.json`: VETERANOS DEL FRENTE (6 plazas, mínimo 15 de experiencia) y
+  MAESTROS DE RETAGUARDIA (5 plazas, 1 por oficio, mínimo 20 días en el oficio); las mejoras cambian
+  las plazas por `personnel.cadre.front` y `personnel.cadre.rear`. La propuesta se calcula al leerla:
+  designados primero (`DesignateCadreCommand`, alterna), después experiencia, combates y número. Al
+  repliegue el legado lleva nombre, empleo, experiencia conservada (`min(Tope, x × Retiene +
+  Instrucción)`) y hoja de servicio; al abrir la campaña cada veterano RELEVA EN EL SITIO a un hombre de
+  la dotación inicial (`GarrisonState.Relieve`, mismo número, plaza y situación, sin flujos aleatorios),
+  primero en las plazas de jefe y después de tirador, y cada maestro al menos experimentado de su oficio
+  (`RearPersonnelState.Relieve`, origen CUADRO), de modo que la plantilla, la filiación y la secuencia de
+  números son las de una campaña sin cuadro. `CadreSystem` (Frontline, orden 28) da el parte de
+  incorporación en el primer minuto, sigue la suerte de los incorporados en la relación de bajas (los
+  caídos pasan a la relación de caídos del cuadro, que viaja con el repliegue) y avisa cuando el cuadro
+  del frente queda cubierto. Una partida anterior a 0.0.63 abre como primera campaña sin cuadro heredado.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -644,7 +658,9 @@ Reglas:
   con ANULAR, órdenes de racionamiento, último parte, filiación y diario; desde 0.0.57, veteranía por
   grado, pericia y sus efectos, próximo ascenso, instrucción, traslados de titulares, enfermería y
   accidentes; desde 0.0.58, `MoraleModel` con la moral de la retaguardia y de las escuadras, el rancho
-  caliente por sector, las escuadras más bajas, el parte y los cambios de nivel),
+  caliente por sector, las escuadras más bajas, el parte y los cambios de nivel; desde 0.0.63,
+  `CadreModel` con el cuadro de veteranos: plazas con barra, reglas, propuesta con DESIGNAR o RETIRAR
+  DESIGNACIÓN, incorporados con su suerte, relación de caídos, diario y totales entre campañas),
   `ResearchModel` (0.0.59, pestaña INVESTIGACIÓN: sección con analistas, ritmo y factores; expediente
   en estudio con barra y cierre previsto; cola con PRIORIZAR y ANULAR; ramas con sus expedientes por
   escalón, situación, pruebas con barra, horas, material, medidas, conclusiones y ABRIR; medidas en

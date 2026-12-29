@@ -20,6 +20,9 @@ namespace Retaguardia.UI
 
         /// <summary>Rancho caliente al frente (0.0.58).</summary>
         public MoraleActions Morale = new MoraleActions();
+
+        /// <summary>Designación para el cuadro de veteranos (0.0.63).</summary>
+        public CadreActions Cadre = new CadreActions();
     }
 
     /// <summary>
@@ -32,7 +35,8 @@ namespace Retaguardia.UI
     /// oficio, grados con su pericia y efectos, próximo ascenso, INSTRUCCIÓN INTENSIVA y PEDIR TITULAR; la
     /// filiación muestra grado, días de oficio y enfermería. Desde la 0.0.58: cuarta orden de racionamiento (RACIÓN
     /// EXTRAORDINARIA) y panel MORAL OPERATIVA (<see cref="MoralePanelView"/>) tras la cámara de víveres.
-    /// Solo lee <see cref="PersonnelModel"/>.
+    /// Desde la 0.0.63: panel CUADRO DE VETERANOS (<see cref="CadrePanelView"/>) en la columna derecha, tras el parte de
+    /// personal. Solo lee <see cref="PersonnelModel"/> y <see cref="CadreModel"/>.
     /// </summary>
     internal sealed class PersonnelPageView
     {
@@ -70,11 +74,12 @@ namespace Retaguardia.UI
         private readonly List<Label> _grades = new List<Label>();
         private readonly Label _service;
         private readonly MoralePanelView _morale;
+        private readonly CadrePanelView _cadre;
         private string _shape = string.Empty;
         private bool _giving;
         private RearTrade _giveFrom;
 
-        public PersonnelPageView(PersonnelModel model, HintLine hints, PersonnelActions actions)
+        public PersonnelPageView(PersonnelModel model, CadreModel cadre, HintLine hints, PersonnelActions actions)
         {
             _model = model;
             _hints = hints;
@@ -156,6 +161,9 @@ namespace Retaguardia.UI
             body.Add(Ui.Text("PARTES ANTERIORES", "front__heading"));
             _historyHost = Ui.Box("front__contacts");
             body.Add(_historyHost);
+
+            _cadre = new CadrePanelView(cadre ?? new CadreModel(), hints, actions.Cadre ?? new CadreActions());
+            host.Add(_cadre.Root);
 
             host.Add(Ui.Panel("FILIACIÓN DE RETAGUARDIA", out body, "front__panel"));
             _staffHost = Ui.Box("front__contacts");
@@ -244,6 +252,7 @@ namespace Retaguardia.UI
             Ui.SetText(_meal, m.NextMealText);
             Ui.SetText(_quota, m.QuotaText);
             _morale.Refresh();
+            _cadre.Refresh();
             _veteranPanel.style.display = m.HasExperience ? DisplayStyle.Flex : DisplayStyle.None;
             if (m.HasExperience)
             {

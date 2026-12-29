@@ -1,5 +1,81 @@
 # Registro de cambios
 
+## 0.0.63: Cuadro de Veteranos
+
+- **Cuadro de veteranos entre campañas** (`cadre.json`): una parte de la tropa y de la retaguardia pasa con el
+  repliegue estratégico con su nombre, su empleo, su experiencia y su hoja de servicio.
+
+  | Cuadro | Plazas | Mínimo | Conserva | Instrucción | Tope |
+  |---|---|---|---|---|---|
+  | VETERANOS DEL FRENTE (CVF) | 6 | 15 de experiencia | 90 % | +2 | 40 |
+  | MAESTROS DE RETAGUARDIA (MAE) | 5, 1 por oficio | 20 días en el oficio | 90 % | +10 días de curso | 150 días |
+
+  Las mejoras suman plazas con dos claves nuevas: `personnel.cadre.front` y `personnel.cadre.rear` (hasta 24).
+- **Propuesta**: se calcula al leerla entre todos los hombres de la guarnición y de la plantilla que alcanzan el mínimo,
+  heridos y en tránsito incluidos.
+  - Orden: designados primero, después experiencia, combates y número.
+  - En retaguardia, un maestro por oficio.
+- **Designación** (`DesignateCadreCommand`): el mando pone a un hombre por delante de la experiencia, o le retira la
+  designación.
+  - Se deniega por debajo del mínimo, con todas las plazas designadas o con el oficio ya cubierto, y el parte da el
+    motivo.
+  - La designación cae sola si el hombre causa baja.
+- **Relevo en el sitio al abrir la campaña**, antes del primer ciclo:
+  - Cada veterano, de más a menos experiencia, releva al hombre menos experimentado de las plazas de jefe, después al de
+    las de tirador, después al del resto, y por último al de la reserva.
+  - El veterano toma el número, la plaza y la situación del relevado con su propio nombre. Su empleo es el que le da la
+    experiencia, o el que traía si cabe en la plaza.
+  - Cada maestro releva al menos experimentado de su oficio, con origen MAESTRO DEL CUADRO DE VETERANOS.
+  - No se consume ningún flujo aleatorio: la plantilla, la filiación y la secuencia de números son las de una campaña
+    sin cuadro.
+- **Partes de la SECCIÓN DE PERSONAL**:
+  - En el primer minuto, un parte prioritario de incorporación con los veteranos y maestros que abren la campaña.
+  - Cada baja de un incorporado da parte una sola vez. Un muerto en combate, con su plaza, su hoja de servicio y el
+    lugar, da parte prioritario y entra en la RELACIÓN DE CAÍDOS DEL CUADRO, que pasa de campaña en campaña. Un
+    evacuado o cualquier otra baja da parte de rutina.
+  - Parte de rutina cuando el cuadro del frente queda cubierto por primera vez.
+- **Pestaña PERSONAL**: en la columna derecha, nuevo panel CUADRO DE VETERANOS, antes de FILIACIÓN DE RETAGUARDIA.
+  - Campaña, incorporados al abrir con los que siguen y las bajas.
+  - Veteranos del frente y maestros de retaguardia, cada uno con:
+    - Barra de plazas cubiertas y sus reglas.
+    - Propuesta con experiencia actual y con la que abriría.
+    - Situación (PASA CON EL REPLIEGUE, FUERA DE PLAZA, HERIDO, DESIGNADO).
+    - DESIGNAR o RETIRAR DESIGNACIÓN, con el motivo si no se puede.
+  - Incorporados en esta campaña, con hoja de servicio, a quién relevó y su suerte.
+  - Relación de caídos del cuadro, diario y totales.
+- **Repliegue**: la vista previa de la pestaña ARCHIVO dice cuántos veteranos y maestros pasan con el cuadro.
+- **Arquitectura**:
+  - Datos en `cadre.json`, validados por `CadreValidator`.
+  - Simulación en `Combat/Cadre`: `CadreState`, `CadreSystem` (Frontline, orden 28) y `DesignateCadreCommand`, sin
+    MonoBehaviour.
+  - Relevo en el sitio con `GarrisonState.Relieve` y `RearPersonnelState.Relieve`, sin flujos aleatorios.
+  - Guardado y legado bajo `cmb.cadre`. Una partida de la 0.0.62 abre como primera campaña sin cuadro heredado.
+
+**Escenario `Cadre`** (12/12 conformes). Tres campañas encadenadas de 7 días con la conducción del escenario de
+doctrina; el frente combate solo. En la campaña 1 el mando designa el día 5 al hombre con más combates que queda fuera
+de las plazas. Una línea SIN CUADRO con la misma semilla deja las plazas a cero antes de cada repliegue. La campaña 2
+tiene además una gemela archivada tras el repliegue y guardada de nuevo el día 3.
+
+| Medida | Con cuadro | Sin cuadro |
+|---|---|---|
+| Campaña 1 | cuadro del frente cubierto D+0 07:00; designado CBO. 1.º MÁRQUEZ HERRERA, D. (38 → abre con 36,2); pasan 6 veteranos y 5 maestros | idéntica salvo la designación |
+| Campaña 2, jefes de escuadra (experiencia media) | 30,5 | 24,4 |
+| Campaña 2, plazas de jefe y tirador | 24,7 | 21,8 |
+| Campaña 2, veteranos en la guarnición | 87 | 84 |
+| Campaña 2, días de oficio del más antiguo de cada oficio | 39,7 | 28,5 |
+| Campaña 2, al cierre | 2 bajas en el cuadro (2 evacuados); repiten 2 veteranos y 5 maestros | — |
+| Campaña 3 | 7 hombres en su tercera campaña; 22 pasos con el repliegue en total; archivada y cargada conforme | — |
+
+- Los 6 veteranos relevan en el sitio a 6 hombres de la dotación inicial: misma plantilla, filiación y secuencia de
+  números que la línea sin cuadro.
+- Cada hora en punto, la propuesta cubre las plazas con hombres sobre el mínimo, los designados delante y un maestro por
+  oficio.
+- Un solo parte de incorporación por campaña con cuadro, y ninguno sin él.
+- La gemela es idéntica hasta el final. La pestaña solo lee.
+- Coste: unos 6 µs y 17 B por ciclo; el cuadro se refresca en 0,04 ms.
+
+**Pruebas:** 835/835, de ellas 11 nuevas del cuadro. Escenarios sin cabeza: 554/554.
+
 ## 0.0.62: Árbol Permanente de Doctrina
 
 - **Junta de Doctrina** (`tree.json`): invierte expedientes de doctrina del archivo de Base Central en normas

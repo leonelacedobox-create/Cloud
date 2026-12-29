@@ -26,6 +26,9 @@ namespace Retaguardia.Economy.Personnel
 
         /// <summary>Titular trasladado de otra unidad por el Alto Mando (0.0.57).</summary>
         Transfer = 3,
+
+        /// <summary>Maestro del cuadro de veteranos que pasó con el repliegue (0.0.63).</summary>
+        Cadre = 4,
     }
 
     /// <summary>Un efectivo del personal de retaguardia, con nombre y antigüedad en su oficio.</summary>
@@ -904,6 +907,37 @@ namespace Retaguardia.Economy.Personnel
 
         internal void AddMember(RearStaffMember m) => _staff.Add(m);
 
+        /// <summary>
+        /// Relevo en el sitio (0.0.63, cuadro de veteranos): un maestro que pasa con el repliegue toma la
+        /// filiación, el oficio y la situación de un efectivo de la dotación inicial, que no llega a
+        /// incorporarse, con su experiencia en minutos de oficio. No tira dados. Devuelve el maestro, o null
+        /// si el efectivo ya no está en la plantilla.
+        /// </summary>
+        public RearStaffMember Relieve(RearStaffMember displaced, string given, string surname, double experience)
+        {
+            int index = displaced != null ? _staff.IndexOf(displaced) : -1;
+            if (index < 0) return null;
+            double minutes = Math.Max(0, experience);
+            long since = Math.Min(displaced.Since, -(long)Math.Round(minutes));
+            var m = new RearStaffMember(displaced.Serial, given, surname, displaced.Trade, RearOrigin.Cadre, since)
+            {
+                TrainingUntil = displaced.TrainingUntil,
+                InjuredUntil = displaced.InjuredUntil,
+            };
+            SetExperience(m, minutes);
+            _staff[index] = m;
+            Recount(Math.Max(0, Now));
+            Touch();
+            return m;
+        }
+
+        /// <summary>Efectivo de la plantilla por número, o null.</summary>
+        public RearStaffMember BySerial(int serial)
+        {
+            for (int i = 0; i < _staff.Count; i++) if (_staff[i].Serial == serial) return _staff[i];
+            return null;
+        }
+
         /// <summary>Tirada uniforme en [0, 1) del flujo aleatorio de la jefatura.</summary>
         internal double Roll() => _rng.NextDouble();
 
@@ -1016,6 +1050,7 @@ namespace Retaguardia.Economy.Personnel
                 case RearOrigin.Request: return "INCORPORADO POR PETICIÓN";
                 case RearOrigin.Retrained: return "RECONVERTIDO";
                 case RearOrigin.Transfer: return "TRASLADADO DE OTRA UNIDAD";
+                case RearOrigin.Cadre: return "MAESTRO DEL CUADRO DE VETERANOS";
                 default: return "DOTACIÓN INICIAL";
             }
         }
@@ -1175,7 +1210,7 @@ namespace Retaguardia.Economy.Personnel
                 int t = o.GetInt("t", 0);
                 if (t < 0 || t >= _byTrade.Length || _byTrade[t] == null) continue;
                 var m = new RearStaffMember(o.GetInt("n", 0), o.GetString("g", string.Empty), o.GetString("s", string.Empty), (RearTrade)t,
-                    (RearOrigin)Math.Max(0, Math.Min(3, o.GetInt("o", 0))), o.GetLong("j", 0))
+                    (RearOrigin)Math.Max(0, Math.Min((int)RearOrigin.Cadre, o.GetInt("o", 0))), o.GetLong("j", 0))
                 {
                     Since = o.GetLong("since", 0),
                     TrainingUntil = o.GetLong("tr", -1),

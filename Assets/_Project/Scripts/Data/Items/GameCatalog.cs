@@ -63,7 +63,8 @@ namespace Retaguardia.Data
             DefinitionTable<ResearchDefinition> research = null,
             DefinitionTable<PrestigeDefinition> prestige = null,
             DefinitionTable<DoctrineDefinition> doctrine = null,
-            DefinitionTable<DoctrineTreeDefinition> tree = null)
+            DefinitionTable<DoctrineTreeDefinition> tree = null,
+            DefinitionTable<CadreDefinition> cadre = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -186,6 +187,13 @@ namespace Retaguardia.Data
 
             TreeBranches = treeBranches;
             TreeNodes = treeNodes;
+            Cadres = cadre ?? DefinitionTable<CadreDefinition>.Empty("Cuadro de veteranos");
+            foreach (CadreDefinition d in Cadres)
+            {
+                if (d.Kind == CadreKind.Front) CadreFront = d;
+                else CadreRear = d;
+            }
+
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -513,6 +521,17 @@ namespace Retaguardia.Data
         public IReadOnlyList<DoctrineTreeDefinition> TreeNodes { get; private set; }
 
         public bool HasTree => TreeBoard != null && TreeBranches.Count > 0 && TreeNodes.Count > 0;
+
+        /// <summary>Cuadro de veteranos que pasa con el repliegue (cadre.json, 0.0.63).</summary>
+        public DefinitionTable<CadreDefinition> Cadres { get; }
+
+        /// <summary>Veteranos de la guarnición, o null.</summary>
+        public CadreDefinition CadreFront { get; private set; }
+
+        /// <summary>Maestros de retaguardia, o null.</summary>
+        public CadreDefinition CadreRear { get; private set; }
+
+        public bool HasCadre => CadreFront != null || CadreRear != null;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

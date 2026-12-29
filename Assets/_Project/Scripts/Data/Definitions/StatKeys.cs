@@ -174,6 +174,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Factor de la valoración de la campaña ante el Alto Mando (0.0.62, árbol de doctrina).</summary>
         public const string PrestigeValuation = "prestige.valuation";
 
+        /// <summary>Plazas del cuadro de veteranos del frente además de las del catálogo (aditivo; 0.0.63).</summary>
+        public const string CadreFront = "personnel.cadre.front";
+
+        /// <summary>Plazas de maestros de retaguardia además de las del catálogo (aditivo; 0.0.63).</summary>
+        public const string CadreRear = "personnel.cadre.rear";
+
         /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
         public const string RearAllotment = "personnel.rear.allotment";
 

@@ -13,7 +13,8 @@ evacuación parcial o total de sectores, saca del depósito, repliegue por escal
 Jefatura de Operaciones del frente, tensión por sector, valoración del frente, medidas delegadas,
 propuestas al mando y parte diario de operaciones desde 0.0.55 (cierre de la fase 4); moral operativa
 de las escuadras y de la retaguardia, golpes por bajas, rancho caliente al frente y parte diario de
-moral desde 0.0.58.
+moral desde 0.0.58; cuadro de veteranos que pasa con el repliegue estratégico, relevo en el sitio de la
+dotación inicial y relación de caídos del cuadro entre campañas desde 0.0.63.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -488,3 +489,27 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
   se sirve a prorrata y el alivio es proporcional.
 - Una partida anterior a 0.0.58 carga con las escuadras y la retaguardia en FIRME (60), sin rancho
   ordenado y sin contar como noticia las bajas ya ocurridas.
+
+## Cuadro de veteranos (0.0.63)
+- Dos cuadros (`cadre.json`): VETERANOS DEL FRENTE, 6 plazas, mínimo 15 de experiencia, conservan el
+  90 % más 2 de instrucción con tope 40; MAESTROS DE RETAGUARDIA, 5 plazas y 1 por oficio, mínimo 20
+  días en el oficio, conservan el 90 % más 10 días de curso con tope 150. Las mejoras suman plazas
+  (`personnel.cadre.front`, `personnel.cadre.rear`, hasta 24).
+- La propuesta no se guarda: se calcula al leerla entre los presentes, heridos y en tránsito incluidos,
+  con designados primero y después experiencia, combates y número. El mando designa o retira con
+  `DesignateCadreCommand`; se deniega por debajo del mínimo, con las plazas designadas o con el oficio ya
+  cubierto. La designación cae sola si el hombre causa baja.
+- Al repliegue el legado (`cmb.cadre`) lleva de cada uno nombre, empleo, experiencia conservada,
+  combates, campañas y campaña de entrada, más la relación de caídos y los totales.
+- Al abrir la campaña nueva, antes del primer ciclo, cada veterano releva en el sitio, de más a menos
+  experiencia, al hombre menos experimentado de las plazas de jefe, después de tirador y después del
+  resto, o al de la reserva; toma su número, su plaza y su situación con su propio nombre, el empleo que
+  le da la experiencia (o el que traía si cabe en la plaza) y su experiencia. Cada maestro releva al menos
+  experimentado de su oficio. No se consumen flujos aleatorios: la plantilla, la filiación y la
+  secuencia de números son las mismas que sin cuadro.
+- En el primer minuto, un parte prioritario de incorporación; después, cada baja de un incorporado en la
+  relación de bajas da parte una vez (muerto en combate, prioritario, a la relación de caídos del cuadro;
+  evacuado o baja, rutina). Cuando el cuadro del frente queda cubierto por primera vez, parte de rutina.
+- Escenario sin cabeza `Cadre`: con la misma semilla, la campaña 2 abre con los jefes de escuadra en 30,5
+  de experiencia media frente a 24,4 sin cuadro y los maestros en 39,7 días frente a 28,5; misma
+  plantilla, filiación y secuencia; coste 0,1 B por ciclo.

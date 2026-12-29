@@ -231,6 +231,13 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   solo rango si hay autorizaciones, artículos y autorizaciones conocidos y requisitos de la misma rama,
   anteriores en el árbol y con un rango que exista. `GameCatalog` expone `Tree`, `TreeBoard`,
   `TreeBranches`, `TreeNodes` y `HasTree`.
+- Desde 0.0.63 `cadre.json` (`CadreDefinition`, prefijo `cad.`) define el cuadro de veteranos que pasa
+  con el repliegue: un cuadro del frente (`Front`) y uno de retaguardia (`Rear`) con nombre y
+  abreviatura, plazas, plazas por oficio (solo retaguardia), mínimo (experiencia o días en el oficio),
+  parte de la experiencia que se conserva, instrucción que se suma y tope. `CadreValidator` exige un
+  solo cuadro de cada clase, de 1 a 24 plazas, plazas por oficio entre 1 y las del cuadro, conservación
+  mayor que 0 y hasta 1, mínimo e instrucción no negativos y tope no inferior al mínimo. `GameCatalog`
+  expone `Cadres`, `CadreFront`, `CadreRear` y `HasCadre`.
 - Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
   Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
   material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y

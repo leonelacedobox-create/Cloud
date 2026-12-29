@@ -412,6 +412,7 @@ namespace Retaguardia.UI
                 });
             _personnelPage = new PersonnelPageView(
                 _model.Personnel,
+                _model.Cadre,
                 _hints,
                 new PersonnelActions
                 {
@@ -427,6 +428,15 @@ namespace Retaguardia.UI
                     {
                         ToggleMess = row => { MoraleModel.ToggleMess(Game, row); _nextSlow = 0f; },
                         SetAllMess = on => { MoraleModel.SetAll(Game, on); _nextSlow = 0f; },
+                    },
+                    Cadre = new CadreActions
+                    {
+                        Designate = row =>
+                        {
+                            CadreModel.Designate(Game, row);
+                            _model.Cadre.Feedback = "ORDEN CURSADA: " + (row.Designated ? "RETIRAR LA DESIGNACIÓN DE " : "DESIGNAR PARA EL CUADRO A ") + row.Name + ".";
+                            _nextSlow = 0f;
+                        },
                     },
                 });
             _researchPage = new ResearchPageView(
