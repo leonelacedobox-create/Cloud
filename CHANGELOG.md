@@ -1,5 +1,60 @@
 # Registro de cambios
 
+## 0.0.59: Órdenes permanentes y red de radio sin asignaciones por minuto
+
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 229
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.58,
+y la salida solo cambia en los tiempos y bytes medidos.
+
+- **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
+  asigna memoria cada minuto ni en sus reintentos.
+  - Los motivos (riesgo de contacto, escolta, sin palés, sin repuestos, gasóleo bajo la reserva,
+    sin hueco) se componen en un búfer reutilizado. Solo se crea la cadena si el texto no es el que
+    la orden ya tiene. Los porcentajes y litros salen con el mismo formato invariante que antes.
+  - Los reintentos reutilizan una sola orden rápida (`QuickConvoyCommand.Reset`, interno), el cupo
+    de palés (`Gauge.PalletQuota` con tabla reutilizable) y la carga suelta de repuestos.
+    `QuickConvoyCommand` reutiliza sus listas de trabajo: la composición las vacía y el despacho
+    copia su contenido.
+- **Red de radio de tránsito** (`log.radio`):
+  - `TransitRadioState.ConvoyTrack` y el nuevo `TeamTrack` buscan el seguimiento sin componer la
+    clave ("C12", "R0"). Lo aprovechan también los convoyes en marcha (`log.convoys`) y los equipos
+    de salvamento al consultar el aviso de amenaza de su tramo.
+  - La cobertura, el barrido de unidades, las alarmas sin noticias y las caídas de repetidores
+    recorren sus listas por índice.
+  - "EN CARGA EN …" se compone una vez por nudo.
+- Lo que sigue asignando son hechos reales: despachos, cambios de motivo con su parte, nuevos
+  itinerarios, salidas y llegadas.
+
+**Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release):
+
+| Línea de coste | 0.0.58 | 0.0.59 |
+|---|---|---|
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 103,8 | 61,8 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 86,6 | 39,4 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,7 | 35,7 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 155,2 | 104,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 53,6 | 39,9 |
+| CON RIESGO EN RUTA | 45,0 | 23,6 |
+| CON DEPÓSITO AVANZADO | 42,0 | 29,2 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 40,8 | 24,2 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,5 | 25,3 |
+| CON CONVOYES EN MARCHA | 32,1 | 17,7 |
+| CON ESCOLTAS | 28,7 | 16,2 |
+| CON EL MONITOR | 24,6 | 13,3 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 21,5 | 10,2 |
+
+En `RoadWorks`, la mesa de movimientos pasa de 25 a 8 B por ciclo, la red de radio de 26 a 4 y los
+convoyes de 12 a 9.
+
+**Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
+(desde la 0.0.50 era de 128 B).
+
+**Pruebas:** 779/779, de ellas 3 nuevas: el motivo de espera se conserva en los reintentos sin
+volver a componerse, el cupo de palés se escribe en una tabla reutilizada y la búsqueda de
+seguimiento sin clave coincide con la búsqueda por clave.
+
+Suite sin cabeza: 494/494 conformes.
+
 ## 0.0.58: Raciones y moral operativa
 
 - **Moral operativa por escuadra y de la retaguardia** (`morale.json`): cinco niveles con histéresis

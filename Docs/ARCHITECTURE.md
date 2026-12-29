@@ -683,7 +683,10 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo.
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.59 la
+mesa de movimientos compone sus motivos de espera en un búfer y solo crea la cadena si cambia, y
+reutiliza la orden rápida que ejecuta en el acto (`QuickConvoyCommand.Reset`). La red de radio
+busca los seguimientos por unidad sin componer su clave.
 
 ## 8. Registro militar de radio (`MilitaryLog`)
 
