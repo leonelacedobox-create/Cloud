@@ -238,6 +238,16 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   solo cuadro de cada clase, de 1 a 24 plazas, plazas por oficio entre 1 y las del cuadro, conservación
   mayor que 0 y hasta 1, mínimo e instrucción no negativos y tope no inferior al mínimo. `GameCatalog`
   expone `Cadres`, `CadreFront`, `CadreRear` y `HasCadre`.
+- Desde 0.0.64 `honours.json` (`HonourDefinition`, prefijo `hon.`) define la Junta de Recompensas
+  (`Board`: artículo del archivo, minuto de la junta, topes de moral por escuadra y retaguardia y asientos
+  del libro de honor), las condecoraciones (`Medal`: abreviatura, a quién se conceden, hecho, umbral,
+  cupo por campaña, moral y orden de precedencia; la de herido es por derecho y sin cupo) y los hitos
+  (`Milestone`: contador, leyenda, alcance de servicio o de campaña, grados con su cifra y su ingreso,
+  efectos por grado y, solo en los de campaña, una condición sobre otro contador con su máximo).
+  `HonoursValidator` exige una sola junta con artículo conocido que se conserve en el repliegue,
+  abreviaturas y hechos sin repetir, hecho acorde con quién lo recibe, cupo solo fuera de las de derecho,
+  de 1 a 5 grados crecientes (uno en los de campaña) e ingresos y moral no negativos. `GameCatalog`
+  expone `Honours`, `HonoursBoard`, `Medals`, `Milestones` y `HasHonours`.
 - Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
   Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
   material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y

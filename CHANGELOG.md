@@ -1,5 +1,98 @@
 # Registro de cambios
 
+## 0.0.64: Hitos y Medallas
+
+- **Junta de Recompensas** (`honours.json`): cuatro condecoraciones por orden de precedencia, cada una con cupo por
+  campaña y la moral que da su titular mientras sirve.
+
+  | Condecoración | Se propone por | Cupo | Moral |
+  |---|---|---|---|
+  | CRUZ AL MÉRITO EN COMBATE (CMC) | 15 combates en línea | 6 | +3 a su escuadra |
+  | CRUZ DE GUERRA (CG) | jefe de escuadra en posición en el sector al rechazar una horda | 3 | +4 a su escuadra |
+  | MEDALLA DE HERIDO EN COMBATE (MHC) | herido que vuelve al servicio, por derecho | sin cupo | +1 a su escuadra |
+  | CRUZ AL MÉRITO MILITAR CON DISTINTIVO BLANCO (CMB) | 30 días en su oficio de retaguardia | 3 | +2 a la retaguardia |
+
+- **Propuestas**:
+  - Los jefes proponen a la hora en punto.
+  - Una horda cuenta como rechazada si su sector no ha caído; el nuevo contador es `cmb.hordes.repelled`.
+  - Cada hombre recibe una sola propuesta y una sola condecoración de cada clase por campaña.
+- **La junta** se reúne a las 1900 una vez por jornada.
+  - Concede por precedencia, mérito (combates, días o infectados de la horda), antigüedad y número, mientras quede cupo.
+  - No resuelve las propuestas reservadas.
+  - Si el titular ha caído, la concesión es a título póstumo.
+- **Órdenes del mando** (`HonourOrderCommand`):
+  - CONCEDER en el acto, solo con cupo. Sin cupo se deniega con el motivo, por ejemplo "SIN CUPO DE CMC EN LA CAMPAÑA:
+    6 DE 6 CONCEDIDAS".
+  - RESERVAR o LEVANTAR RESERVA.
+  - DESESTIMAR: la propuesta no se vuelve a hacer en la campaña.
+- **Moral de los condecorados**: dos términos nuevos en el objetivo de moral.
+  - CONDECORADOS EN LA ESCUADRA, con tope 8.
+  - CONDECORADOS DE RETAGUARDIA, con tope 6.
+  - Quien muere, es evacuado o causa baja deja de sumar. Su suerte queda en la condecoración y da parte.
+- **Libro de hitos del mando**:
+  - Siete hitos de servicio con tres grados cada uno. Su cifra es la suma de todas las campañas.
+
+    | Hito | Grados | Efecto por grado |
+    |---|---|---|
+    | Jornadas de servicio | 7 / 30 / 90 | moral +1 |
+    | Cartuchos fabricados | 25.000 / 100.000 / 400.000 | cadencia de las líneas +1 % |
+    | Infectados abatidos | 5.000 / 25.000 / 100.000 | letalidad +1 % |
+    | Hordas rechazadas | 1 / 5 / 20 | vigilancia +1 % |
+    | Convoyes completados | 30 / 120 / 500 | riesgo en ruta −2 % |
+    | Expedientes de investigación cerrados | 10 / 30 / 80 | estudio +2 % |
+    | Sectores recuperados | 1 / 5 / 15 | — |
+
+  - Dos menciones del Alto Mando que se ganan una vez en cada campaña que las cumple:
+    - PERÍMETRO ÍNTEGRO: 7 jornadas sin perder ningún sector.
+    - BAJAS CONTENIDAS: 7 jornadas con 20 muertos en combate o menos.
+  - Cada grado y cada mención ingresa expedientes de doctrina en el archivo. Cada grado pone en vigor su efecto como
+    fuente `hon:<id>`.
+  - El libro se abre con el primer repliegue. En la primera campaña solo se lleva la cuenta, y al abrir la segunda se
+    inscriben los grados alcanzados.
+- **Legado** `cmb.honours`:
+  - Pasan con el repliegue el libro de honor (24 asientos), los totales, los grados con su campaña y la cifra de
+    servicio.
+  - Las condecoraciones en servicio de los hombres del cuadro de veteranos pasan con ellos y se reasignan a sus nuevos
+    números.
+  - El cupo, las propuestas y las desestimadas son de cada campaña.
+- **Pestaña HONORES (F10)**, sin desbloqueo:
+  - Junta con la próxima reunión, el cupo de cada condecoración con su barra y la moral de los condecorados.
+  - Propuestas en el orden en que las resolvería la junta, con CONCEDER, RESERVAR y DESESTIMAR.
+  - Condecorados de la campaña con su suerte.
+  - Libro de hitos con el grado, la barra hasta el siguiente, el efecto en vigor y las menciones con su condición.
+  - Libro de honor, diario y totales.
+- **Correcciones**:
+  - El cuadro de veteranos guardaba el momento de la baja de un incorporado en segundos y lo mostraba como minutos.
+    Ahora lo guarda en minutos.
+  - El prestigio guarda la bonificación del archivo tal como regía y la rehace así al cargar. Antes la recalculaba con
+    lo que había en el archivo al cargar, y la partida cargada divergía si el archivo había cambiado después del cálculo
+    del último ciclo.
+- **Arquitectura**:
+  - Datos en `honours.json`, validados por `HonoursValidator`.
+  - Simulación en `Combat/Honours`: `HonoursState`, `HonoursSystem` (Frontline, orden 29) y `HonourOrderCommand`, sin
+    MonoBehaviour.
+  - Moral por la interfaz `IMoraleHonours`.
+  - Guardado y legado bajo `cmb.honours`. Una partida de la 0.0.63 abre con el libro en blanco.
+
+**Escenario `Honours`** (14/14 conformes). Dos campañas encadenadas de 7 días con la conducción del escenario de
+doctrina; el frente combate solo. Una línea CONTROL con la misma semilla desestima cada propuesta. La campaña 2 tiene
+además una gemela archivada tras el repliegue y guardada de nuevo el día 3.
+
+| Medida | Junta | CONTROL |
+|---|---|---|
+| Campaña 1, concedidas | 21: CMC 6/6, CG 3/3, CMB 3/3, MHC 9 | 9 MHC por derecho; 28 propuestas desestimadas |
+| Moral media de las escuadras con condecorados | 56,5 | 54,3 (las mismas escuadras), en 394 horas-escuadra |
+| Campaña 2, al abrir | 3 grados de la campaña 1 inscritos con 3 expedientes; 3 condecoraciones heredadas con el cuadro | — |
+| Campaña 2, al cierre | 28 concedidas, 49 en total; 2 menciones; 6 grados en vigor | — |
+
+- Una sola junta por jornada, siempre a las 1900. Ninguna condecoración pasa de su cupo.
+- El término de moral de cada escuadra y de la retaguardia coincide cada hora con el recalculado.
+- En la primera campaña no hay grados, efectos ni expedientes de hitos.
+- La gemela es idéntica hasta el final. La pestaña solo lee.
+- Coste: unos 7 µs y 29 B por ciclo; la pestaña se refresca en 0,03 ms.
+
+**Pruebas:** 848/848, de ellas 13 nuevas de recompensas. Escenarios sin cabeza: 568/568.
+
 ## 0.0.63: Cuadro de Veteranos
 
 - **Cuadro de veteranos entre campañas** (`cadre.json`): una parte de la tropa y de la retaguardia pasa con el

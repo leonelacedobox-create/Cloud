@@ -42,7 +42,7 @@ namespace Retaguardia.Progression.Prestige
 
         public void OnRestoreCompleted(RestoreContext context)
         {
-            if (_state != null && _state.Configured) _state.Refresh(true);
+            if (_state != null && _state.Configured) _state.RestoreBonus();
         }
 
         public override void Tick(in TickContext tick)

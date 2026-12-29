@@ -64,7 +64,8 @@ namespace Retaguardia.Data
             DefinitionTable<PrestigeDefinition> prestige = null,
             DefinitionTable<DoctrineDefinition> doctrine = null,
             DefinitionTable<DoctrineTreeDefinition> tree = null,
-            DefinitionTable<CadreDefinition> cadre = null)
+            DefinitionTable<CadreDefinition> cadre = null,
+            DefinitionTable<HonourDefinition> honours = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -188,6 +189,18 @@ namespace Retaguardia.Data
             TreeBranches = treeBranches;
             TreeNodes = treeNodes;
             Cadres = cadre ?? DefinitionTable<CadreDefinition>.Empty("Cuadro de veteranos");
+            Honours = honours ?? DefinitionTable<HonourDefinition>.Empty("Recompensa");
+            var medals = new List<HonourDefinition>();
+            var milestones = new List<HonourDefinition>();
+            foreach (HonourDefinition d in Honours)
+            {
+                if (d.Kind == HonourKind.Board) HonoursBoard = d;
+                else if (d.Kind == HonourKind.Medal) medals.Add(d);
+                else milestones.Add(d);
+            }
+
+            Medals = medals;
+            Milestones = milestones;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -532,6 +545,19 @@ namespace Retaguardia.Data
         public CadreDefinition CadreRear { get; private set; }
 
         public bool HasCadre => CadreFront != null || CadreRear != null;
+
+        /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (honours.json, 0.0.64).</summary>
+        public DefinitionTable<HonourDefinition> Honours { get; }
+
+        public HonourDefinition HonoursBoard { get; private set; }
+
+        /// <summary>Condecoraciones por orden de precedencia.</summary>
+        public IReadOnlyList<HonourDefinition> Medals { get; private set; }
+
+        /// <summary>Hitos del mando por orden.</summary>
+        public IReadOnlyList<HonourDefinition> Milestones { get; private set; }
+
+        public bool HasHonours => HonoursBoard != null;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

@@ -170,6 +170,9 @@ namespace Retaguardia.Combat.Morale
         /// <summary>Minuto de campaña del último ciclo.</summary>
         public long Now { get; internal set; } = -1;
 
+        /// <summary>Moral que dan los condecorados (0.0.64, Junta de Recompensas); null sin junta.</summary>
+        public IMoraleHonours Honours { get; internal set; }
+
         // ---------------------------------------------------------------- Retaguardia
 
         public double RearMorale { get; internal set; } = Squad.DefaultMorale;
@@ -286,6 +289,12 @@ namespace Retaguardia.Combat.Morale
             if (mess != null && q.MealUntil > now && q.MealShare > 0) t += Part(parts, "RANCHO CALIENTE", mess.Bonus * q.MealShare);
             if (q.Shock > 1e-9) t += Part(parts, "BAJAS", -q.Shock);
             if (q.Lift > 1e-9) t += Part(parts, "HORDAS RECHAZADAS", q.Lift);
+            if (Honours != null)
+            {
+                double h = Honours.SquadHonour(q);
+                if (h > 1e-9) t += Part(parts, "CONDECORADOS EN LA ESCUADRA", h);
+            }
+
             return Math.Max(0, Math.Min(100, t));
         }
 
@@ -331,6 +340,12 @@ namespace Retaguardia.Combat.Morale
 
             if (RearShock > 1e-9) t += Part(parts, "ACCIDENTES Y NOTICIAS DEL FRENTE", -RearShock);
             if (RearLift > 1e-9) t += Part(parts, "RECAPTURAS", RearLift);
+            if (Honours != null)
+            {
+                double h = Honours.RearHonour();
+                if (h > 1e-9) t += Part(parts, "CONDECORADOS DE RETAGUARDIA", h);
+            }
+
             return Math.Max(0, Math.Min(100, t));
         }
 

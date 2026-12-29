@@ -6,6 +6,7 @@ using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Honours;
 using Retaguardia.Combat.Morale;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Operations;
@@ -38,9 +39,9 @@ namespace Retaguardia.Combat
     /// los sectores, con la saca del depósito, el repliegue por escalones y la cesión del sector (0.0.54); Jefatura de
     /// Operaciones con la tensión de cada sector y la valoración del frente, medidas delegadas, propuestas al mando y
     /// parte diario de operaciones (0.0.55); cuadro de veteranos de la guarnición y maestros de retaguardia que pasan
-    /// con el repliegue estratégico y relevan en el sitio a la dotación inicial de la campaña siguiente (0.0.63). No
-    /// depende de
-    /// Logística: lee el abastecimiento de los sectores por el contrato
+    /// con el repliegue estratégico y relevan en el sitio a la dotación inicial de la campaña siguiente (0.0.63); Junta
+    /// de Recompensas con condecoraciones individuales que dan moral e hitos del mando que ingresan expedientes de
+    /// doctrina (0.0.64). No depende de Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
     /// </summary>
@@ -77,7 +78,7 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new FireSupportSystem());
             FatigueState fatigue = game.Context.Services.Register(new FatigueState(catalog, perimeter, garrison, threat));
             game.RegisterSystem(new FatigueSystem());
-            game.Context.Services.Register(new MoraleState(catalog, perimeter, garrison, threat, game.Context.Modifiers));
+            MoraleState morale = game.Context.Services.Register(new MoraleState(catalog, perimeter, garrison, threat, game.Context.Modifiers));
             game.RegisterSystem(new MoraleSystem());
             game.Context.Services.Register(new StrategicState(catalog, perimeter, garrison, game.Context.Modifiers));
             game.RegisterSystem(new StrategicSystem());
@@ -87,8 +88,12 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new FrontOperationsSystem());
             Economy.Personnel.RearPersonnelState rear;
             game.Context.Services.TryGet(out rear);
-            game.Context.Services.Register(new CadreState(catalog, garrison, rear, game.Context.Modifiers));
+            CadreState cadre = game.Context.Services.Register(new CadreState(catalog, garrison, rear, game.Context.Modifiers));
             game.RegisterSystem(new CadreSystem());
+            EconomyState economy;
+            game.Context.Services.TryGet(out economy);
+            game.Context.Services.Register(new HonoursState(catalog, garrison, threat, perimeter, morale, rear, cadre, economy, game.Context.Modifiers, game.Context.Counters));
+            game.RegisterSystem(new HonoursSystem());
         }
     }
 }

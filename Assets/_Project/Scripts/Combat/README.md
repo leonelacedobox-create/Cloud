@@ -14,7 +14,8 @@ Jefatura de Operaciones del frente, tensión por sector, valoración del frente,
 propuestas al mando y parte diario de operaciones desde 0.0.55 (cierre de la fase 4); moral operativa
 de las escuadras y de la retaguardia, golpes por bajas, rancho caliente al frente y parte diario de
 moral desde 0.0.58; cuadro de veteranos que pasa con el repliegue estratégico, relevo en el sitio de la
-dotación inicial y relación de caídos del cuadro entre campañas desde 0.0.63.
+dotación inicial y relación de caídos del cuadro entre campañas desde 0.0.63; Junta de Recompensas,
+condecoraciones con cupo por campaña, moral de los condecorados y libro de hitos del mando desde 0.0.64.
 
 ## Responsabilidad
 Sectores del perímetro, guarniciones y escuadras, oleadas, consumo de munición por
@@ -513,3 +514,33 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 - Escenario sin cabeza `Cadre`: con la misma semilla, la campaña 2 abre con los jefes de escuadra en 30,5
   de experiencia media frente a 24,4 sin cuadro y los maestros en 39,7 días frente a 28,5; misma
   plantilla, filiación y secuencia; coste 0,1 B por ciclo.
+
+## Junta de Recompensas (0.0.64)
+- Cuatro condecoraciones (`honours.json`), por orden de precedencia: CRUZ AL MÉRITO EN COMBATE (CMC,
+  15 combates en línea, cupo 6, moral +3 a su escuadra), CRUZ DE GUERRA (CG, jefe de escuadra en
+  posición en el sector al rechazar una horda, cupo 3, +4), MEDALLA DE HERIDO EN COMBATE (MHC, por
+  derecho al herido que vuelve al servicio, sin cupo, +1) y CRUZ AL MÉRITO MILITAR CON DISTINTIVO
+  BLANCO (CMB, 30 días en su oficio de retaguardia, cupo 3, +2 a la retaguardia).
+- A la hora en punto se proponen los hechos; una horda cuenta como rechazada si su sector no ha caído.
+  Cada hombre recibe una sola propuesta y una sola condecoración de cada clase por campaña.
+- La junta se reúne a las 1900 una vez por jornada y concede por precedencia, mérito (combates, días o
+  infectados de la horda), antigüedad y número mientras quede cupo, salvo las propuestas reservadas.
+  El mando concede en el acto (con cupo), reserva o levanta la reserva, o desestima con
+  `HonourOrderCommand`; lo desestimado no se vuelve a proponer en la campaña. Si el titular ha caído, la
+  concesión es a título póstumo.
+- Moral: la suma de los condecorados que sirven en cada escuadra, con tope 8, y en la retaguardia, con
+  tope 6. Quien muere, es evacuado o causa baja deja de sumar y su suerte queda en la condecoración.
+- Libro de hitos del mando: siete hitos de servicio (jornadas, cartuchos, infectados abatidos, hordas
+  rechazadas, convoyes completados, expedientes cerrados, sectores recuperados) con tres grados sobre la
+  suma de todas las campañas, y dos menciones por campaña (PERÍMETRO ÍNTEGRO, 7 jornadas sin perder
+  sector; BAJAS CONTENIDAS, 7 jornadas con 20 muertos o menos). El libro se abre con el primer repliegue:
+  en la primera campaña solo se cuenta, y al abrir la segunda se inscriben los grados alcanzados. Cada
+  grado ingresa expedientes de doctrina en el archivo y pone en vigor su efecto (`hon:<id>`) escalado
+  al grado.
+- Legado `cmb.honours`: campaña, libro de honor (24 asientos), totales, grados con su campaña, cifra de
+  servicio y condecoraciones en servicio de los hombres del cuadro de veteranos, que se reasignan a sus
+  nuevos números. El cupo, las propuestas y las desestimadas son de cada campaña.
+- Escenario sin cabeza `Honours`: con la misma semilla, 21 condecoraciones en la campaña 1 (cupos de
+  CMC, CG y CMB cubiertos y 9 MHC por derecho); las escuadras con condecorados tienen 56,5 de moral media
+  frente a 54,3 en CONTROL, donde se desestima toda propuesta; la campaña 2 abre con 3 grados inscritos;
+  coste 7 µs y 29 B por ciclo con toda la campaña.

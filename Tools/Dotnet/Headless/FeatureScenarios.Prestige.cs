@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Retaguardia.Combat.Honours;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Modifiers;
@@ -119,7 +120,7 @@ namespace Retaguardia.Headless
             PrestigeState p3 = a3 != null ? a3.Context.Services.Get<PrestigeState>() : null;
             bool legacy3 = p3 != null && p3.Campaign == 3 && p3.Records.Select(r => r.Campaign).SequenceEqual(new[] { 2, 1 })
                            && p3.TotalEarned == e1 + e2 && p3.Best == Math.Max(e1, e2) && p3.TotalDays == 2 * PrsDays
-                           && Math.Abs(p3.Held - (e1 + e2)) < 1e-9 && p3.Records[0].Earned == e2;
+                           && Math.Abs(p3.Held - (e1 + e2 + MilestoneDossiers(a3))) < 1e-9 && p3.Records[0].Earned == e2;
             bool seeds = executed1 && a3 != null && seed2 == RegroupService.SeedFor(seed, 2) && a3.Config.Seed == RegroupService.SeedFor(seed2, 3)
                          && seed2 != seed && a3.Config.Seed != seed2;
 
@@ -290,6 +291,13 @@ namespace Retaguardia.Headless
             g.Enqueue(new RequestRegroupCommand());
             g.Step(1);
             return RegroupService.Execute(g, cfg => Program.CreateGameUnstarted(cfg));
+        }
+
+        /// <summary>Expedientes que el libro de hitos del mando ingresó en el archivo desde el primer repliegue (0.0.64).</summary>
+        private static double MilestoneDossiers(GameManager game)
+        {
+            HonoursState h;
+            return game != null && game.Context.Services.TryGet(out h) ? h.TotalReward : 0;
         }
     }
 }

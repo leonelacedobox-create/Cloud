@@ -2,6 +2,7 @@ using Retaguardia.Bootstrap;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
 using Retaguardia.Logistics.Air;
+using Retaguardia.Combat.Honours;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using UnityEngine;
@@ -50,6 +51,7 @@ namespace Retaguardia.UI
         private PersonnelPageView _personnelPage;
         private ResearchPageView _researchPage;
         private DoctrinePageView _doctrinePage;
+        private HonoursPageView _honoursPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -473,6 +475,15 @@ namespace Retaguardia.UI
                         _nextSlow = 0f;
                     },
                 });
+            _honoursPage = new HonoursPageView(
+                _model.Honours,
+                _hints,
+                (row, action) =>
+                {
+                    HonourOrderCommand c = HonoursModel.Order(Game, row, action);
+                    _model.Honours.Feedback = c != null ? "ORDEN CURSADA: " + Verb(action, row.Held) + " " + row.Abbr + " PARA " + row.Name + "." : string.Empty;
+                    _nextSlow = 0f;
+                });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -599,10 +610,23 @@ namespace Retaguardia.UI
                 case CommandTab.Doctrine:
                     _pageHost.Add(_doctrinePage.Root);
                     break;
+                case CommandTab.Honours:
+                    _pageHost.Add(_honoursPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
                     break;
+            }
+        }
+
+        private static string Verb(HonourAction action, bool held)
+        {
+            switch (action)
+            {
+                case HonourAction.Award: return "CONCEDER LA";
+                case HonourAction.Hold: return held ? "LEVANTAR LA RESERVA DE LA" : "RESERVAR LA PROPUESTA DE";
+                default: return "DESESTIMAR LA PROPUESTA DE";
             }
         }
 
@@ -636,6 +660,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Doctrine:
                     _doctrinePage.Refresh();
+                    break;
+                case CommandTab.Honours:
+                    _honoursPage.Refresh();
                     break;
             }
         }
@@ -766,6 +793,7 @@ namespace Retaguardia.UI
                 case KeyCode.F7: SelectTab(CommandTab.Research); break;
                 case KeyCode.F8: SelectTab(CommandTab.Doctrine); break;
                 case KeyCode.F9: SelectTab(CommandTab.Archive); break;
+                case KeyCode.F10: SelectTab(CommandTab.Honours); break;
                 case KeyCode.P:
                     if (_model.Tabs.Selected != CommandTab.Industry) return;
                     ShowFactory(!_model.Factory.Shown);

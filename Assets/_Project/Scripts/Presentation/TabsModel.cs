@@ -18,6 +18,9 @@ namespace Retaguardia.Presentation
         Research = 6,
         Doctrine = 7,
         Archive = 8,
+
+        /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (0.0.64).</summary>
+        Honours = 9,
     }
 
     public sealed class TabInfo
@@ -50,6 +53,7 @@ namespace Retaguardia.Presentation
             new TabInfo { Tab = CommandTab.Research, Label = "INVESTIGACIÓN", Hotkey = "F7" },
             new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "OFICINA DE DOCTRINA SIN CONSTITUIR: ABRE TRAS DOS JORNADAS DE CAMPAÑA" },
             new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F9" },
+            new TabInfo { Tab = CommandTab.Honours, Label = "HONORES", Hotkey = "F10" },
         };
 
         public IReadOnlyList<TabInfo> Tabs => _tabs;

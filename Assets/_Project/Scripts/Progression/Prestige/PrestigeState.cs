@@ -526,7 +526,7 @@ namespace Retaguardia.Progression.Prestige
             if (!Configured) return root;
             root.Set("started", Started).Set("now", Now).Set("regroups", Regroups).Set("earned", TotalEarned).Set("best", Best)
                 .Set("days", TotalDays).Set("inh", Inherited).Set("ann", Announced).Set("req", RequestedAt).Set("dl", Deadline)
-                .Set("rq", Requests).Set("wd", Withdrawn).Set("lp", Lapsed).Set("lr", LastReported);
+                .Set("rq", Requests).Set("wd", Withdrawn).Set("lp", Lapsed).Set("lr", LastReported).Set("ap", Applied);
             var records = new JsonArray();
             for (int i = 0; i < _records.Count; i++)
             {
@@ -591,6 +591,29 @@ namespace Retaguardia.Progression.Prestige
             }
 
             Applied = -1;
+            _savedApplied = state.GetInt("ap", -1);
+        }
+
+        private int _savedApplied = -1;
+
+        /// <summary>
+        /// Tras cargar: rehace la bonificación tal como regía al guardar (0.0.64), aunque el archivo haya cambiado después
+        /// de su cálculo en el último ciclo; las partidas anteriores la recalculan con lo que hay en el archivo.
+        /// </summary>
+        internal void RestoreBonus()
+        {
+            if (!Configured) return;
+            int n = _savedApplied;
+            _savedApplied = -1;
+            if (n < 0)
+            {
+                Refresh(true);
+                return;
+            }
+
+            Applied = n;
+            if (n <= 0) _modifiers.ClearSource(BonusSource);
+            else _modifiers.SetSource(BonusSource, BonusFor(n));
         }
 
         public void WriteStateHash(StateHasher hasher)

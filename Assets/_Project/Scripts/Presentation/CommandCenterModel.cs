@@ -99,6 +99,9 @@ namespace Retaguardia.Presentation
         /// <summary>Cuadro de veteranos de la pestaña PERSONAL (0.0.63).</summary>
         public CadreModel Cadre { get; } = new CadreModel();
 
+        /// <summary>Junta de Recompensas e hitos del mando (0.0.64).</summary>
+        public HonoursModel Honours { get; } = new HonoursModel();
+
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 
@@ -197,6 +200,9 @@ namespace Retaguardia.Presentation
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);
                     Prestige.Refresh(game);
+                    break;
+                case CommandTab.Honours:
+                    Honours.Refresh(game);
                     break;
             }
         }

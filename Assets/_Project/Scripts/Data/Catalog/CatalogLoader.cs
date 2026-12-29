@@ -113,7 +113,10 @@ namespace Retaguardia.Data.Catalog
         public const string Tree = "tree";
         public const string Cadre = "cadre";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre };
+        /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (0.0.64).</summary>
+        public const string Honours = "honours";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours };
     }
 
     /// <summary>
@@ -267,6 +270,10 @@ namespace Retaguardia.Data.Catalog
             cadre.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             CadreValidator.Validate(reader, cadre);
             reader.ThrowIfErrors();
+            var honours = reader.ParseAll(CatalogDocuments.Honours, true, o => ParseHonour(o));
+            honours.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            HonoursValidator.Validate(reader, honours);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -345,7 +352,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"),
                 new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"),
                 new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"),
-                new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"));
+                new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"),
+                new DefinitionTable<HonourDefinition>(honours, "Recompensa"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -515,6 +523,49 @@ namespace Retaguardia.Data.Catalog
                 Effects = document ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = document ? CatalogReader.Label(o, "measures") : string.Empty,
                 Thesis = document ? CatalogReader.Label(o, "thesis") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static HonourDefinition ParseHonour(JsonObject o)
+        {
+            HonourKind kind = o.GetEnum<HonourKind>("kind");
+            bool board = kind == HonourKind.Board, medal = kind == HonourKind.Medal, milestone = kind == HonourKind.Milestone;
+            var tiers = new List<HonourTier>();
+            JsonArray tl = milestone ? o.GetArray("tiers") : null;
+            for (int i = 0; tl != null && i < tl.Count; i++)
+            {
+                JsonObject t = tl[i].AsObject();
+                tiers.Add(new HonourTier { At = CatalogReader.Number(t, "at", 0, 1e12), Reward = CatalogReader.Number(t, "reward", 0, 1000, 0) });
+            }
+
+            JsonObject guard = milestone && o.Has("guard") ? o.GetObject("guard") : null;
+            return new HonourDefinition
+            {
+                Id = CatalogReader.Id(o, "hon."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = medal ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Item = board ? o.GetString("item") : string.Empty,
+                Minute = board ? CatalogReader.Integer(o, "minute", 0, 1439) : 0,
+                SquadCap = board ? CatalogReader.Number(o, "squadCap", 0, 100) : 0,
+                RearCap = board ? CatalogReader.Number(o, "rearCap", 0, 100) : 0,
+                Roll = board ? CatalogReader.Integer(o, "roll", 0, 100) : 0,
+                Side = medal ? o.GetEnum<HonourSide>("side") : HonourSide.Front,
+                Deed = medal ? o.GetEnum<HonourDeed>("deed") : HonourDeed.Engagements,
+                Threshold = medal ? CatalogReader.Number(o, "threshold", 0, 100000, 0) : 0,
+                Quota = medal ? CatalogReader.Integer(o, "quota", 0, 100, 0) : 0,
+                Morale = medal ? CatalogReader.Number(o, "morale", 0, 50, 0) : 0,
+                Counter = milestone ? o.GetString("counter") : string.Empty,
+                Label = milestone ? CatalogReader.Label(o, "label") : string.Empty,
+                Scope = milestone && o.Has("scope") ? o.GetEnum<MilestoneScope>("scope") : MilestoneScope.Service,
+                Tiers = tiers,
+                Effects = milestone && o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Legend = o.GetString("legend", string.Empty),
+                Guard = guard != null ? guard.GetString("counter") : string.Empty,
+                GuardMax = guard != null ? CatalogReader.Number(guard, "max", 0, 1e12) : 0,
+                GuardLabel = guard != null ? guard.GetString("label", string.Empty) : string.Empty,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

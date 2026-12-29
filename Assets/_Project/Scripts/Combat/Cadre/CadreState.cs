@@ -536,13 +536,13 @@ namespace Retaguardia.Combat.Cadre
                     {
                         m.Fate = CadreFate.Fallen;
                         m.FatePlace = r.Sector.Length > 0 ? r.Sector + (r.Place.Length > 0 ? " · " + r.Place : string.Empty) : r.Place;
-                        m.FateAt = r.Time;
+                        m.FateAt = r.Time / 60;
                     }
                     else if (r != null && r.Kind == CasualtyKind.Evacuated)
                     {
                         m.Fate = CadreFate.Evacuated;
                         m.FatePlace = r.Sector;
-                        m.FateAt = r.Time;
+                        m.FateAt = r.Time / 60;
                     }
                     else
                     {

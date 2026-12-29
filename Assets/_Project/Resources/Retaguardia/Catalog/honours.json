@@ -1,0 +1,224 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "hon.board",
+      "kind": "Board",
+      "name": "JUNTA DE RECOMPENSAS",
+      "item": "res.dossiers",
+      "minute": 1140,
+      "squadCap": 8,
+      "rearCap": 6,
+      "roll": 24,
+      "order": 0,
+      "description": "La Junta de Recompensas se reúne cada día a las 1900 y concede las propuestas pendientes por orden de precedencia y antigüedad mientras quede cupo en la campaña, salvo las que el mando reserve. El mando puede conceder una propuesta en el acto o desestimarla. Cada condecorado que sirve da moral a su escuadra, hasta 8, o a la retaguardia, hasta 6. Los hitos del mando ingresan expedientes de doctrina en el archivo de Base Central."
+    },
+    {
+      "id": "hon.cmc",
+      "kind": "Medal",
+      "name": "CRUZ AL MÉRITO EN COMBATE",
+      "abbr": "CMC",
+      "side": "Front",
+      "deed": "Engagements",
+      "threshold": 15,
+      "quota": 6,
+      "morale": 3,
+      "order": 10,
+      "description": "Se propone al hombre que suma 15 combates en línea en su hoja de servicio. Seis concesiones por campaña."
+    },
+    {
+      "id": "hon.cg",
+      "kind": "Medal",
+      "name": "CRUZ DE GUERRA",
+      "abbr": "CG",
+      "side": "Front",
+      "deed": "Horde",
+      "quota": 3,
+      "morale": 4,
+      "order": 20,
+      "description": "Se propone al jefe de cada escuadra en posición en el sector que rechaza una horda. Tres concesiones por campaña."
+    },
+    {
+      "id": "hon.mhc",
+      "kind": "Medal",
+      "name": "MEDALLA DE HERIDO EN COMBATE",
+      "abbr": "MHC",
+      "side": "Front",
+      "deed": "Wounded",
+      "quota": 0,
+      "morale": 1,
+      "order": 30,
+      "description": "Se concede por derecho, sin propuesta ni cupo, al herido en combate que vuelve al servicio."
+    },
+    {
+      "id": "hon.cmb",
+      "kind": "Medal",
+      "name": "CRUZ AL MÉRITO MILITAR CON DISTINTIVO BLANCO",
+      "abbr": "CMB",
+      "side": "Rear",
+      "deed": "Service",
+      "threshold": 30,
+      "quota": 3,
+      "morale": 2,
+      "order": 40,
+      "description": "Se propone al efectivo de retaguardia que cumple 30 días en su oficio. Tres concesiones por campaña."
+    },
+    {
+      "id": "hon.ms.days",
+      "kind": "Milestone",
+      "name": "JORNADAS DE SERVICIO",
+      "label": "JORNADAS CERRADAS",
+      "counter": "cal.days",
+      "scope": "Service",
+      "tiers": [
+        { "at": 7, "reward": 1 },
+        { "at": 30, "reward": 2 },
+        { "at": 90, "reward": 4 }
+      ],
+      "effects": [
+        { "stat": "personnel.morale", "kind": "Add", "value": 1 }
+      ],
+      "legend": "MORAL +1 POR GRADO",
+      "order": 100,
+      "description": "Jornadas cerradas en todas las campañas del mando."
+    },
+    {
+      "id": "hon.ms.rounds",
+      "kind": "Milestone",
+      "name": "PRODUCCIÓN DE MUNICIÓN",
+      "label": "CARTUCHOS FABRICADOS",
+      "counter": "prod.rounds",
+      "scope": "Service",
+      "tiers": [
+        { "at": 25000, "reward": 1 },
+        { "at": 100000, "reward": 2 },
+        { "at": 400000, "reward": 4 }
+      ],
+      "effects": [
+        { "stat": "ind.speed", "kind": "Percent", "value": 0.01 }
+      ],
+      "legend": "CADENCIA DE LAS LÍNEAS +1 % POR GRADO",
+      "order": 110,
+      "description": "Cartuchos fabricados en todas las campañas."
+    },
+    {
+      "id": "hon.ms.infected",
+      "kind": "Milestone",
+      "name": "CONTENCIÓN DEL PERÍMETRO",
+      "label": "INFECTADOS ABATIDOS",
+      "counter": "cmb.infected",
+      "scope": "Service",
+      "tiers": [
+        { "at": 5000, "reward": 1 },
+        { "at": 25000, "reward": 2 },
+        { "at": 100000, "reward": 4 }
+      ],
+      "effects": [
+        { "stat": "combat.lethality", "kind": "Percent", "value": 0.01 }
+      ],
+      "legend": "LETALIDAD +1 % POR GRADO",
+      "order": 120,
+      "description": "Infectados abatidos en el perímetro en todas las campañas."
+    },
+    {
+      "id": "hon.ms.hordes",
+      "kind": "Milestone",
+      "name": "HORDAS RECHAZADAS",
+      "label": "HORDAS RECHAZADAS",
+      "counter": "cmb.hordes.repelled",
+      "scope": "Service",
+      "tiers": [
+        { "at": 1, "reward": 1 },
+        { "at": 5, "reward": 2 },
+        { "at": 20, "reward": 4 }
+      ],
+      "effects": [
+        { "stat": "combat.watch", "kind": "Percent", "value": 0.01 }
+      ],
+      "legend": "VIGILANCIA +1 % POR GRADO",
+      "order": 130,
+      "description": "Hordas rechazadas sin perder el sector en todas las campañas."
+    },
+    {
+      "id": "hon.ms.convoys",
+      "kind": "Milestone",
+      "name": "SOSTENIMIENTO LOGÍSTICO",
+      "label": "CONVOYES COMPLETADOS",
+      "counter": "log.convoys.completed",
+      "scope": "Service",
+      "tiers": [
+        { "at": 30, "reward": 1 },
+        { "at": 120, "reward": 2 },
+        { "at": 500, "reward": 4 }
+      ],
+      "effects": [
+        { "stat": "log.risk", "kind": "Multiply", "value": 0.98 }
+      ],
+      "legend": "RIESGO EN RUTA −2 % POR GRADO",
+      "order": 140,
+      "description": "Convoyes completados en todas las campañas."
+    },
+    {
+      "id": "hon.ms.research",
+      "kind": "Milestone",
+      "name": "INVESTIGACIÓN MILITAR",
+      "label": "EXPEDIENTES DE INVESTIGACIÓN CERRADOS",
+      "counter": "prog.research.closed",
+      "scope": "Service",
+      "tiers": [
+        { "at": 10, "reward": 1 },
+        { "at": 30, "reward": 2 },
+        { "at": 80, "reward": 4 }
+      ],
+      "effects": [
+        { "stat": "research.speed", "kind": "Percent", "value": 0.02 }
+      ],
+      "legend": "ESTUDIO +2 % POR GRADO",
+      "order": 150,
+      "description": "Expedientes de investigación cerrados en todas las campañas."
+    },
+    {
+      "id": "hon.ms.recaptured",
+      "kind": "Milestone",
+      "name": "SECTORES RECUPERADOS",
+      "label": "SECTORES RECUPERADOS",
+      "counter": "cmb.recapture.won",
+      "scope": "Service",
+      "tiers": [
+        { "at": 1, "reward": 2 },
+        { "at": 5, "reward": 3 },
+        { "at": 15, "reward": 5 }
+      ],
+      "order": 160,
+      "description": "Sectores recuperados al infectado en todas las campañas."
+    },
+    {
+      "id": "hon.ms.intact",
+      "kind": "Milestone",
+      "name": "PERÍMETRO ÍNTEGRO",
+      "label": "JORNADAS CERRADAS EN LA CAMPAÑA",
+      "counter": "cal.days",
+      "scope": "Campaign",
+      "tiers": [
+        { "at": 7, "reward": 2 }
+      ],
+      "guard": { "counter": "cmb.sector.falls", "max": 0, "label": "SIN PERDER NINGÚN SECTOR" },
+      "order": 200,
+      "description": "Siete jornadas de campaña sin perder ningún sector. Se gana de nuevo en cada campaña que lo cumple."
+    },
+    {
+      "id": "hon.ms.losses",
+      "kind": "Milestone",
+      "name": "BAJAS CONTENIDAS",
+      "label": "JORNADAS CERRADAS EN LA CAMPAÑA",
+      "counter": "cal.days",
+      "scope": "Campaign",
+      "tiers": [
+        { "at": 7, "reward": 1 }
+      ],
+      "guard": { "counter": "cmb.kia", "max": 20, "label": "NO MÁS DE 20 MUERTOS EN COMBATE" },
+      "order": 210,
+      "description": "Siete jornadas de campaña con no más de 20 muertos en combate. Se gana de nuevo en cada campaña que lo cumple."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using NUnit.Framework;
+using Retaguardia.Combat.Honours;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
@@ -368,7 +369,8 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(new[] { 5, 4, 3 }, s.Records.Select(r => r.Earned).ToArray());
                 Assert.AreEqual(12, s.TotalEarned);
                 Assert.AreEqual(5, s.Best);
-                Assert.AreEqual(12, s.Held, 1e-12);
+                double milestones = game.Context.Services.Get<HonoursState>().TotalReward;
+                Assert.AreEqual(12 + milestones, s.Held, 1e-12, "El archivo guarda lo valorado y lo que ingresaron los hitos del mando.");
                 Assert.AreEqual(3, opened.Select(g => g.Config.Seed).Distinct().Count(), "Cada campaña con su semilla.");
             }
             finally
@@ -431,7 +433,9 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(_prestige.RequestedAt, copy.RequestedAt);
                 Assert.AreEqual(_prestige.Deadline, copy.Deadline);
                 Assert.AreEqual(_prestige.Applied, copy.Applied);
-                Assert.AreEqual(1.06, load.Game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12, "La bonificación se rehace al cargar.");
+                Assert.IsTrue(load.Game.Context.Modifiers.HasSource(PrestigeState.BonusSource));
+                Assert.AreEqual(_game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), load.Game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12,
+                    "La bonificación se rehace al cargar tal como regía al guardar.");
                 Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
                 Minutes(200);
                 load.Game.Step(200L * _tps);

@@ -452,6 +452,23 @@ Reglas:
   incorporación en el primer minuto, sigue la suerte de los incorporados en la relación de bajas (los
   caídos pasan a la relación de caídos del cuadro, que viaja con el repliegue) y avisa cuando el cuadro
   del frente queda cubierto. Una partida anterior a 0.0.63 abre como primera campaña sin cuadro heredado.
+- Hitos y medallas (0.0.64): `HonoursState` (Combate, `Combat/Honours`, guardado y legado `cmb.honours`)
+  lleva la Junta de Recompensas y el libro de hitos de `honours.json`. Cuatro condecoraciones: CMC por 15
+  combates en línea (cupo 6 por campaña), CG al jefe de cada escuadra en posición cuando se rechaza una
+  horda (cupo 3), MHC por derecho al herido que vuelve al servicio (sin cupo ni propuesta) y CMB por 30
+  días en el oficio de retaguardia (cupo 3). `HonoursSystem` (Frontline, orden 29) propone a la hora en
+  punto, cuenta las hordas rechazadas (`cmb.hordes.repelled`) y reúne la junta a las 1900, que concede
+  por precedencia y mérito dentro del cupo salvo las reservadas; `HonourOrderCommand` concede en el
+  acto, reserva o levanta la reserva, o desestima (no se vuelve a proponer en la campaña). Cada
+  condecorado que sirve suma moral a su escuadra (tope 8) o a la retaguardia (tope 6) por
+  `IMoraleHonours`, que `MoraleState` añade a sus objetivos. El libro de hitos lleva siete hitos de
+  servicio con tres grados (la cifra del servicio es la suma de todas las campañas) y dos menciones de
+  campaña con su condición; se abre con el primer repliegue: en la primera campaña solo se lleva la
+  cuenta y al abrir la segunda se inscriben los grados alcanzados. Cada grado ingresa expedientes de
+  doctrina en el archivo y deja su efecto en vigor como fuente `hon:<id>`. El legado lleva el libro de
+  honor, los totales, los grados y la cifra de servicio, y las condecoraciones en servicio de los
+  hombres del cuadro de veteranos, que se reasignan a sus nuevos números. El prestigio guarda desde
+  0.0.64 la bonificación del archivo tal como regía y la rehace así al cargar.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -676,6 +693,10 @@ Reglas:
   bonificación del archivo que se resiente; campaña, acopio entregado y legado; ramas con sus normas,
   rango, situación, lo que rige, siguiente rango con su coste y ADOPTAR; normas en vigor, diario y
   totales),
+  `HonoursModel` (0.0.64, pestaña HONORES, F10: junta con la próxima reunión, cupo de cada condecoración
+  con barra, moral de los condecorados, propuestas en el orden de la junta con CONCEDER, RESERVAR y
+  DESESTIMAR, condecorados de la campaña con su suerte, libro de hitos con grados, barra, efecto y
+  menciones con su condición, libro de honor, diario y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
