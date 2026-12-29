@@ -495,6 +495,74 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void HeldOrdersKeepTheirReasonTextAcrossEvaluationsAndRetries()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            SetBase(ItemKeys.SpareParts, 0);
+            StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Minutes(1);
+            Assert.AreEqual("SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail);
+            string refused = o.HoldDetail;
+            long attempt = o.LastAttempt;
+            Minutes(2 * RouteOrderState.RetryMinutes + 1);
+            Assert.Greater(o.LastAttempt, attempt, "Reintenta el despacho.");
+            Assert.AreSame(refused, o.HoldDetail, "Mismo motivo en los reintentos: el texto no se vuelve a componer.");
+            Assert.AreEqual(1, o.Refusals);
+
+            SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.RequireEscort));
+            Until(() => o.Hold == RouteOrderHold.NoEscort, RouteOrderState.RetryMinutes + 2, "Sin escoltas en el parque.");
+            string noEscort = o.HoldDetail;
+            double held = _game.Context.Counters.Get(LogisticsCounters.OrdersHeld);
+            Minutes(5);
+            Assert.AreEqual("NINGUNA ESCOLTA LISTA EN BC", o.HoldDetail);
+            Assert.AreSame(noEscort, o.HoldDetail, "Evaluada cada minuto sin componer el texto.");
+            Assert.AreEqual(held, _game.Context.Counters.Get(LogisticsCounters.OrdersHeld), 1e-9, "Sin cambio de motivo no hay nueva espera.");
+
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.RequireEscort));
+            Factor(StatKeys.LogisticsRisk, 30);
+            Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.MaxRisk, 1));
+            Until(() => o.Hold == RouteOrderHold.Risk, 2, "Riesgo de contacto sobre el límite.");
+            string risk = o.HoldDetail;
+            StringAssert.StartsWith("RIESGO DE CONTACTO ", risk);
+            StringAssert.EndsWith(" % SOBRE EL LÍMITE DE 5 %", risk);
+            int same = 0;
+            for (int i = 0; i < 5; i++)
+            {
+                Minutes(1);
+                Assert.AreEqual(RouteOrderHold.Risk, o.Hold);
+                // El riesgo puede moverse de un minuto a otro; con el mismo porcentaje redondeado, el texto es el mismo objeto.
+                if (o.HoldDetail == risk)
+                {
+                    Assert.AreSame(risk, o.HoldDetail, "Mismo porcentaje: el texto no se vuelve a componer.");
+                    same++;
+                }
+
+                risk = o.HoldDetail;
+            }
+
+            Assert.Greater(same, 0);
+        }
+
+        [Test]
+        public void PalletQuotaCanBeWrittenIntoAReusedBuffer()
+        {
+            Form();
+            RouteNodeDefinition pn = _catalog.RouteNodes.Require(PnNode);
+            int[] fresh = RouteOrderSystem.Gauge.PalletQuota(_convoys, _dock, pn, _outposts);
+            Assert.IsNotNull(fresh);
+            Assert.Greater(fresh.Sum(), 0, "PN tiene hueco para los calibres que consume.");
+            Assert.IsTrue(fresh.Contains(0), "Y ningún cupo para los que no consume.");
+            int[] buffer = Enumerable.Repeat(-7, fresh.Length).ToArray();
+            int[] reused = RouteOrderSystem.Gauge.PalletQuota(_convoys, _dock, pn, _outposts, buffer);
+            Assert.AreSame(buffer, reused, "Tabla de la medida: se reutiliza.");
+            CollectionAssert.AreEqual(fresh, reused, "El mismo cupo que en una tabla nueva, con las casillas sin cupo a cero.");
+            int[] other = RouteOrderSystem.Gauge.PalletQuota(_convoys, _dock, pn, _outposts, new int[fresh.Length + 1]);
+            CollectionAssert.AreEqual(fresh, other, "Tabla de otra medida: se usa una nueva.");
+        }
+
+        [Test]
         public void PalletOrderFiresWhenSparePartsRunLowAndSendsThemAlone()
         {
             Form();

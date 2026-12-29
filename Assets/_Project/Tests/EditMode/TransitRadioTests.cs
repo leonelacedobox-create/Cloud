@@ -233,6 +233,26 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TrackLookupsByUnitFindTheSameTrackAsTheirKeys()
+        {
+            Ready();
+            Convoy c = Send("sec.north_bridge");
+            Until(() => c.Phase == ConvoyPhase.Outbound, 120, "El convoy sale del muelle.");
+            Minutes(2);
+            TransitTrack t = _radio.Track(TransitRadioState.ConvoyKey(c.Number));
+            Assert.IsNotNull(t);
+            Assert.AreSame(t, _radio.ConvoyTrack(c.Number));
+            // Sin componer la clave: números vecinos, con más cifras, negativos y extremos responden lo mismo que por clave.
+            foreach (int n in new[] { c.Number + 1, c.Number + 10, c.Number * 10 + c.Number, -c.Number, 0, int.MinValue, int.MaxValue })
+            {
+                Assert.AreSame(_radio.Track(TransitRadioState.ConvoyKey(n)), _radio.ConvoyTrack(n), "C" + n);
+                Assert.AreSame(_radio.Track(TransitRadioState.TeamKey(n)), _radio.TeamTrack(n), "R" + n);
+            }
+
+            Assert.IsNull(_radio.TeamTrack(c.Number), "Los equipos de recuperación tienen su propia clave.");
+        }
+
+        [Test]
         public void PositionReportsFollowTheCadence()
         {
             Ready();

@@ -471,6 +471,9 @@ namespace Retaguardia.Logistics.Convoys
     /// </summary>
     public sealed class QuickConvoyCommand : ISimCommand
     {
+        private List<int> _serials;
+        private List<ConvoyLoad> _cargo;
+
         public QuickConvoyCommand(string sectorId, ConvoyKind kind, double keepLiters = 0, string origin = null)
         {
             SectorId = sectorId;
@@ -479,16 +482,38 @@ namespace Retaguardia.Logistics.Convoys
             Origin = origin;
         }
 
+        /// <summary>
+        /// Deja la orden como recién creada con estos datos (cupo, carga suelta, tope de litros, palés y
+        /// resultado de la ejecución anterior incluidos). Para quien la ejecuta en el acto y no la guarda,
+        /// como la mesa de movimientos en cada intento de despacho: reutilizarla no asigna memoria.
+        /// </summary>
+        internal QuickConvoyCommand Reset(string sectorId, ConvoyKind kind, double keepLiters = 0, string origin = null)
+        {
+            SectorId = sectorId;
+            Kind = kind;
+            KeepLiters = keepLiters;
+            Origin = origin;
+            PalletQuota = null;
+            Extras = null;
+            MaxLiters = double.PositiveInfinity;
+            Pallets = 0;
+            Result = default(ConvoyOrderResult);
+            Number = 0;
+            AddedEscorts = 0;
+            Detail = string.Empty;
+            return this;
+        }
+
         /// <summary>Destino: sector, nodo, depósito avanzado o indicativo.</summary>
-        public string SectorId { get; }
+        public string SectorId { get; private set; }
 
         /// <summary>Origen (vacío: Base Central).</summary>
-        public string Origin { get; }
+        public string Origin { get; private set; }
 
-        public ConvoyKind Kind { get; }
+        public ConvoyKind Kind { get; private set; }
 
         /// <summary>Litros que el despacho de combustible deja en Base Central.</summary>
-        public double KeepLiters { get; }
+        public double KeepLiters { get; private set; }
 
         /// <summary>Cupo de palés por regla del muelle (null: reparto por turno; 0.0.33).</summary>
         public int[] PalletQuota { get; set; }
@@ -547,8 +572,11 @@ namespace Retaguardia.Logistics.Convoys
                 return;
             }
 
-            var serials = new List<int>();
-            var cargo = new List<ConvoyLoad>();
+            // Listas de trabajo de la orden: la composición las vacía y el despacho copia su contenido.
+            List<int> serials = _serials ?? (_serials = new List<int>());
+            List<ConvoyLoad> cargo = _cargo ?? (_cargo = new List<ConvoyLoad>());
+            serials.Clear();
+            cargo.Clear();
             if (Kind == ConvoyKind.Fuel)
             {
                 if (!fleet.HasFuelItem)

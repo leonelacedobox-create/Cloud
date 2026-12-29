@@ -436,8 +436,53 @@ namespace Retaguardia.Logistics.Radio
 
         public static string TeamKey(int index) => "R" + index.ToString(CultureInfo.InvariantCulture);
 
-        /// <summary>Seguimiento del convoy (null si la red no lo sigue).</summary>
-        public TransitTrack ConvoyTrack(int number) => Track(ConvoyKey(number));
+        /// <summary>Seguimiento del convoy (null si la red no lo sigue). Sin componer la clave: se consulta cada minuto.</summary>
+        public TransitTrack ConvoyTrack(int number) => Track(ConvoyPrefix, number);
+
+        /// <summary>Seguimiento del equipo de recuperación (null si la red no lo sigue). Sin componer la clave.</summary>
+        public TransitTrack TeamTrack(int index) => Track(TeamPrefix, index);
+
+        private const char ConvoyPrefix = 'C';
+        private const char TeamPrefix = 'R';
+
+        /// <summary>Lo mismo que <c>Track(prefix + number)</c> (ver <see cref="ConvoyKey"/>), sin asignar memoria.</summary>
+        private TransitTrack Track(char prefix, int number)
+        {
+            for (int i = 0; i < _tracks.Count; i++)
+            {
+                if (IsKey(_tracks[i].Key, prefix, number)) return _tracks[i];
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// La clave es <paramref name="prefix"/> seguido de <paramref name="number"/> en cultura
+        /// invariante (cifras decimales, '-' si es negativo), comparada carácter a carácter.
+        /// </summary>
+        private static bool IsKey(string key, char prefix, int number)
+        {
+            if (key == null || key.Length < 2 || key[0] != prefix) return false;
+            long n = number;
+            bool negative = n < 0;
+            if (negative) n = -n;
+            int i = key.Length - 1;
+            do
+            {
+                if (i < 1 || key[i] != (char)('0' + (int)(n % 10))) return false;
+                n /= 10;
+                i--;
+            }
+            while (n > 0);
+
+            if (negative)
+            {
+                if (i < 1 || key[i] != '-') return false;
+                i--;
+            }
+
+            return i == 0;
+        }
 
         /// <summary>Factor sobre el contacto de un convoy en su tramo: menor si la red le avisó de la amenaza de esa ruta.</summary>
         public double ContactFactor(int convoyNumber, RouteEdgeState leg)
@@ -451,7 +496,7 @@ namespace Retaguardia.Logistics.Radio
         public double TeamFactor(int teamIndex, RouteEdgeState leg)
         {
             if (leg == null || !Announced) return 1;
-            TransitTrack t = Track(TeamKey(teamIndex));
+            TransitTrack t = TeamTrack(teamIndex);
             return t != null && t.Warns(leg.Definition.Index) ? 1 - WarningReduction : 1;
         }
 

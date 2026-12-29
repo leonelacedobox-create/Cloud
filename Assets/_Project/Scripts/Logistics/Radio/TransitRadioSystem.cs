@@ -51,6 +51,7 @@ namespace Retaguardia.Logistics.Radio
         private readonly Dictionary<string, RouteEdgeState[]> _covered = new Dictionary<string, RouteEdgeState[]>();
         private readonly List<int> _edges = new List<int>(4);
         private readonly List<TransitTrack> _gone = new List<TransitTrack>();
+        private readonly Dictionary<string, string> _loadingText = new Dictionary<string, string>(StringComparer.Ordinal);
         private long _coverageKey = long.MinValue;
         private double _rangeFactor = 1;
 
@@ -108,9 +109,11 @@ namespace Retaguardia.Logistics.Radio
                 if (_state.SiteList[i].Operational) key = key * 31 + i + 1;
             }
 
-            foreach (RouteEdgeState e in _network.Edges)
+            // Cada minuto: recorrido por índice (el enumerador de una lista de solo lectura asigna memoria).
+            IReadOnlyList<RouteEdgeState> edges = _network.Edges;
+            for (int i = 0; i < edges.Count; i++)
             {
-                if (e.Opened) key = key * 7 + e.Definition.Index + 1;
+                if (edges[i].Opened) key = key * 7 + edges[i].Definition.Index + 1;
             }
 
             if (key == _coverageKey) return;
@@ -176,8 +179,10 @@ namespace Retaguardia.Logistics.Radio
 
             if (_state.Minute % 60 != 0) return;
             DeterministicRandom rng = Context.GetRandomStream(RandomStream);
-            foreach (RadioSiteState s in _state.Sites)
+            List<RadioSiteState> sites = _state.SiteList;
+            for (int i = 0; i < sites.Count; i++)
             {
+                RadioSiteState s = sites[i];
                 if (!s.Definition.Relay || !s.Installed || s.Down) continue;
                 double activity = 0;
                 RouteEdgeState[] edges;
@@ -213,10 +218,12 @@ namespace Retaguardia.Logistics.Radio
         {
             List<TransitTrack> tracks = _state.TrackList;
             for (int i = 0; i < tracks.Count; i++) tracks[i].Seen = false;
-            foreach (Convoy c in _convoys.Convoys) SweepConvoy(c);
+            IReadOnlyList<Convoy> convoys = _convoys.Convoys;
+            for (int i = 0; i < convoys.Count; i++) SweepConvoy(convoys[i]);
             if (_salvage != null)
             {
-                foreach (SalvageTeam t in _salvage.Teams) SweepTeam(t);
+                IReadOnlyList<SalvageTeam> teams = _salvage.Teams;
+                for (int i = 0; i < teams.Count; i++) SweepTeam(teams[i]);
             }
 
             _gone.Clear();
@@ -267,21 +274,21 @@ namespace Retaguardia.Logistics.Radio
                 {
                     // En el muelle de un depósito: la estación del nodo restablece el enlace y el mando lo ve directamente.
                     loading.Seen = true;
-                    Link(loading, p, null, "EN CARGA EN " + c.Origin.Callsign);
-                    Known(loading, p, string.Empty, "EN CARGA EN " + c.Origin.Callsign, -1);
+                    string status = LoadingText(c.Origin);
+                    Link(loading, p, null, status);
+                    Known(loading, p, string.Empty, status, -1);
                 }
 
                 return;
             }
 
-            string key = TransitRadioState.ConvoyKey(c.Number);
-            TransitTrack t = _state.Track(key);
+            TransitTrack t = _state.ConvoyTrack(c.Number);
             bool fresh = t == null;
             if (fresh)
             {
                 // Recién salido del muelle (o la red empieza a seguirlo en marcha): parte de salida o de posición inmediato.
                 bool justLeft = c.Phase == ConvoyPhase.Outbound && c.Km <= c.SpeedKmh / 60 + 1e-6;
-                t = Begin(key, TransitUnitKind.Convoy, c.Number, c.Label, p, justLeft ? (int)ConvoyPhase.Loading : (int)c.Phase, (c.At ?? c.Origin).Id);
+                t = Begin(TransitRadioState.ConvoyKey(c.Number), TransitUnitKind.Convoy, c.Number, c.Label, p, justLeft ? (int)ConvoyPhase.Loading : (int)c.Phase, (c.At ?? c.Origin).Id);
                 t.LastHalt = (int)c.Halt;
                 t.Destination = c.Destination.Callsign;
             }
@@ -386,6 +393,16 @@ namespace Retaguardia.Logistics.Radio
             }
         }
 
+        /// <summary>"EN CARGA EN BC", compuesto una vez por nudo (el convoy en el muelle se sigue cada minuto).</summary>
+        private string LoadingText(RouteNodeDefinition origin)
+        {
+            string text;
+            if (_loadingText.TryGetValue(origin.Id, out text)) return text;
+            text = "EN CARGA EN " + origin.Callsign;
+            _loadingText[origin.Id] = text;
+            return text;
+        }
+
         private static string WhereOf(Convoy c)
         {
             if (c.Phase == ConvoyPhase.Unloading) return "EN " + c.Target.Callsign;
@@ -423,14 +440,13 @@ namespace Retaguardia.Logistics.Radio
 
         private void SweepTeam(SalvageTeam team)
         {
-            string key = TransitRadioState.TeamKey(team.Index);
-            TransitTrack t = _state.Track(key);
+            TransitTrack t = _state.TeamTrack(team.Index);
             if (t == null && !team.Away) return;
             MapPoint p = team.PointOn(_network);
             if (t == null)
             {
                 bool justLeft = team.Phase == SalvageTeamPhase.Outbound && _state.Minute - team.Departed <= 1;
-                t = Begin(key, TransitUnitKind.Salvage, team.Index, team.Callsign, p, justLeft ? (int)SalvageTeamPhase.Idle : (int)team.Phase, string.Empty);
+                t = Begin(TransitRadioState.TeamKey(team.Index), TransitUnitKind.Salvage, team.Index, team.Callsign, p, justLeft ? (int)SalvageTeamPhase.Idle : (int)team.Phase, string.Empty);
                 t.Destination = "BC";
             }
 
@@ -825,8 +841,10 @@ namespace Retaguardia.Logistics.Radio
 
         private void NoNews()
         {
-            foreach (TransitTrack t in _state.Tracks)
+            List<TransitTrack> tracks = _state.TrackList;
+            for (int i = 0; i < tracks.Count; i++)
             {
+                TransitTrack t = tracks[i];
                 long age = _state.Minute - t.KnownMinute;
                 int level = age >= TransitRadioState.NoNewsImmediateMinutes ? 2 : age >= TransitRadioState.NoNewsMinutes ? 1 : 0;
                 if (level <= t.NoNews) continue;
