@@ -99,6 +99,9 @@ namespace Retaguardia.Presentation
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 
+        /// <summary>Repliegue estratégico y hoja de servicios, en la pestaña ARCHIVO (0.0.60).</summary>
+        public PrestigeModel Prestige { get; } = new PrestigeModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -179,6 +182,7 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);
+                    Prestige.Refresh(game);
                     break;
             }
         }

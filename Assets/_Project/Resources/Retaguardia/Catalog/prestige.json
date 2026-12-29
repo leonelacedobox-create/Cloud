@@ -1,0 +1,129 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "prs.regroup",
+      "kind": "Regroup",
+      "name": "REPLIEGUE ESTRATÉGICO",
+      "item": "res.dossiers",
+      "minDays": 5,
+      "minDossiers": 1,
+      "bonusCap": 50,
+      "records": 12,
+      "window": 120,
+      "reportMinute": 430,
+      "effects": [
+        { "stat": "ind.speed", "kind": "Percent", "value": 0.01 },
+        { "stat": "manual.speed", "kind": "Percent", "value": 0.01 },
+        { "stat": "research.speed", "kind": "Percent", "value": 0.02 }
+      ],
+      "measures": "CADENCIA DE LAS LÍNEAS Y DEL TALLER MANUAL +1 % · ESTUDIO +2 %",
+      "order": 0,
+      "description": "El mando cierra la campaña y la retaguardia se repliega a la línea de partida. El Alto Mando valora la campaña por sus méritos y archiva la experiencia consolidada como EXPEDIENTES DE DOCTRINA, que se conservan en cada repliegue. Cada expediente en archivo acelera las líneas, el taller manual y el estudio, hasta 50."
+    },
+    {
+      "id": "prs.merit.days",
+      "kind": "Merit",
+      "name": "JORNADAS DE CAMPAÑA",
+      "counter": "cal.days",
+      "per": 2,
+      "curve": "Linear",
+      "weight": 1,
+      "cap": 10,
+      "label": "JORNADAS CERRADAS",
+      "order": 10,
+      "description": "Un expediente por cada dos jornadas cerradas, hasta 10."
+    },
+    {
+      "id": "prs.merit.rounds",
+      "kind": "Merit",
+      "name": "PRODUCCIÓN DE MUNICIÓN",
+      "counter": "prod.rounds",
+      "per": 5000,
+      "curve": "Root",
+      "weight": 1,
+      "cap": 10,
+      "label": "CARTUCHOS FABRICADOS",
+      "order": 20,
+      "description": "Raíz cuadrada de los cartuchos fabricados en miles de cinco, hasta 10."
+    },
+    {
+      "id": "prs.merit.infected",
+      "kind": "Merit",
+      "name": "CONTENCIÓN DEL PERÍMETRO",
+      "counter": "cmb.infected",
+      "per": 1000,
+      "curve": "Root",
+      "weight": 1,
+      "cap": 10,
+      "label": "INFECTADOS ABATIDOS",
+      "order": 30,
+      "description": "Raíz cuadrada de los infectados abatidos en millares, hasta 10."
+    },
+    {
+      "id": "prs.merit.convoys",
+      "kind": "Merit",
+      "name": "SOSTENIMIENTO LOGÍSTICO",
+      "counter": "log.convoys.completed",
+      "per": 10,
+      "curve": "Root",
+      "weight": 1,
+      "cap": 6,
+      "label": "CONVOYES COMPLETADOS",
+      "order": 40,
+      "description": "Raíz cuadrada de los convoyes completados en decenas, hasta 6."
+    },
+    {
+      "id": "prs.merit.research",
+      "kind": "Merit",
+      "name": "INVESTIGACIÓN MILITAR",
+      "counter": "prog.research.closed",
+      "per": 2,
+      "curve": "Linear",
+      "weight": 1,
+      "cap": 8,
+      "label": "EXPEDIENTES DE INVESTIGACIÓN CERRADOS",
+      "order": 50,
+      "description": "Un expediente por cada dos expedientes de investigación cerrados, hasta 8."
+    },
+    {
+      "id": "prs.merit.recaptured",
+      "kind": "Merit",
+      "name": "SECTORES RECUPERADOS",
+      "counter": "cmb.recapture.won",
+      "per": 1,
+      "curve": "Linear",
+      "weight": 1,
+      "cap": 4,
+      "label": "SECTORES RECUPERADOS",
+      "order": 60,
+      "description": "Un expediente por sector recuperado, hasta 4."
+    },
+    {
+      "id": "prs.merit.falls",
+      "kind": "Merit",
+      "name": "SECTORES PERDIDOS",
+      "counter": "cmb.sector.falls",
+      "per": 1,
+      "curve": "Linear",
+      "weight": -2,
+      "cap": 8,
+      "label": "SECTORES CAÍDOS",
+      "order": 70,
+      "description": "Dos expedientes menos por cada sector caído, hasta 8."
+    },
+    {
+      "id": "prs.merit.kia",
+      "kind": "Merit",
+      "name": "BAJAS PROPIAS",
+      "counter": "cmb.kia",
+      "per": 10,
+      "curve": "Linear",
+      "weight": -1,
+      "cap": 6,
+      "label": "MUERTOS EN COMBATE",
+      "order": 80,
+      "description": "Un expediente menos por cada diez muertos en combate, hasta 6."
+    }
+  ]
+}

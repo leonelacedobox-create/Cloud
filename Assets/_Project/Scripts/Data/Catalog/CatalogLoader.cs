@@ -106,7 +106,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Sección Técnica de Investigación, ramas y expedientes (0.0.59).</summary>
         public const string Research = "research";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research };
+        /// <summary>Repliegue estratégico y méritos de la valoración (0.0.60).</summary>
+        public const string Prestige = "prestige";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige };
     }
 
     /// <summary>
@@ -245,6 +248,9 @@ namespace Retaguardia.Data.Catalog
             var research = reader.ParseAll(CatalogDocuments.Research, true, o => ParseResearch(reader, o));
             research.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             ResearchValidator.Validate(reader, research);
+            var prestige = reader.ParseAll(CatalogDocuments.Prestige, true, ParsePrestige);
+            prestige.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            PrestigeValidator.Validate(reader, prestige);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -320,7 +326,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RationingDefinition>(rationing, "Racionamiento"),
                 new DefinitionTable<ExperienceDefinition>(experience, "Veteranía"),
                 new DefinitionTable<MoraleDefinition>(morale, "Moral"),
-                new DefinitionTable<ResearchDefinition>(research, "Investigación"));
+                new DefinitionTable<ResearchDefinition>(research, "Investigación"),
+                new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -445,6 +452,35 @@ namespace Retaguardia.Data.Catalog
                 Effects = file ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = file ? CatalogReader.Label(o, "measures") : string.Empty,
                 Findings = file ? CatalogReader.Label(o, "findings") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static PrestigeDefinition ParsePrestige(JsonObject o)
+        {
+            PrestigeKind kind = o.GetEnum<PrestigeKind>("kind");
+            bool regroup = kind == PrestigeKind.Regroup;
+            return new PrestigeDefinition
+            {
+                Id = CatalogReader.Id(o, "prs."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = kind,
+                Item = regroup ? o.GetString("item") : string.Empty,
+                MinDays = CatalogReader.Integer(o, "minDays", 0, 1000, 0),
+                MinDossiers = CatalogReader.Integer(o, "minDossiers", 0, 1000, 0),
+                BonusCap = CatalogReader.Integer(o, "bonusCap", 0, 100000, 0),
+                Records = CatalogReader.Integer(o, "records", 0, 1000, 0),
+                Window = CatalogReader.Integer(o, "window", 0, 10080, 0),
+                ReportMinute = CatalogReader.Integer(o, "reportMinute", 0, 1439, 0),
+                Effects = regroup ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Measures = regroup ? CatalogReader.Label(o, "measures") : string.Empty,
+                Counter = regroup ? string.Empty : o.GetString("counter"),
+                Per = CatalogReader.Number(o, "per", 0, 1e12, 1),
+                Curve = o.Has("curve") ? o.GetEnum<MeritCurve>("curve") : MeritCurve.Linear,
+                Weight = CatalogReader.Number(o, "weight", -1000, 1000, 1),
+                Cap = CatalogReader.Number(o, "cap", 0, 100000, 0),
+                Label = regroup ? string.Empty : CatalogReader.Label(o, "label"),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

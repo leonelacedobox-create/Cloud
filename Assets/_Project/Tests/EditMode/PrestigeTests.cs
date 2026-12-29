@@ -1,0 +1,512 @@
+using System;
+using System.Linq;
+using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Logging;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
+using Retaguardia.Presentation;
+using Retaguardia.Progression.Prestige;
+using Retaguardia.Progression.Research;
+using Retaguardia.SaveSystem;
+
+namespace Retaguardia.Tests
+{
+    /// <summary>
+    /// Repliegue estratégico y prestigio (0.0.60): catálogo y validador; valoración por méritos con curva, peso y
+    /// tope; solicitud con jornadas y valoración mínimas, plazo, retirada y caducidad; aviso de autorización y
+    /// parte diario; repliegue con el servicio de composición (campaña nueva, semilla derivada, hoja de
+    /// servicios, expedientes conservados y bonificación); bonificación con tope; guardado, partidas anteriores
+    /// y panel de la pestaña ARCHIVO.
+    /// </summary>
+    public sealed class PrestigeTests
+    {
+        private GameManager _game;
+        private PrestigeState _prestige;
+        private EconomyState _eco;
+        private GameCatalog _catalog;
+        private int _tps;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _game = GameComposition.CreateGame(TestGames.Config());
+            _game.Start();
+            Bind(_game);
+        }
+
+        [TearDown]
+        public void TearDown() => _game.Dispose();
+
+        private void Bind(GameManager game)
+        {
+            _prestige = game.Context.Services.Get<PrestigeState>();
+            _eco = game.Context.Services.Get<EconomyState>();
+            _catalog = game.Context.Services.Get<GameCatalog>();
+            _tps = game.Config.TicksPerSecond;
+            TestGames.NoUpkeep(game);
+        }
+
+        // ---------------------------------------------------------------- Utilidades
+
+        private void Minutes(long minutes) => _game.Step(minutes * _tps);
+
+        private void ToHour()
+        {
+            for (int i = 0; i < 62; i++)
+            {
+                Minutes(1);
+                if (_prestige.Now % 60 == 0) return;
+            }
+
+            Assert.Fail("Sin hora en punto.");
+        }
+
+        private T Run<T>(T cmd) where T : Core.Commands.ISimCommand
+        {
+            _game.Enqueue(cmd);
+            _game.Step(1);
+            return cmd;
+        }
+
+        private void Started()
+        {
+            Minutes(1);
+            Assert.IsTrue(_prestige.Started);
+        }
+
+        private void Count(string key, double amount) => _game.Context.Counters.Add(key, amount);
+
+        /// <summary>Campaña que cumple los mínimos: 6 jornadas (3) y 45 000 cartuchos (3): 6 expedientes.</summary>
+        private void Merits()
+        {
+            Count(PrestigeState.DaysCounter, 6);
+            Count("prod.rounds", 45000);
+        }
+
+        private ItemId Dossiers => _eco.Catalog.Require("res.dossiers");
+
+        private int CountLog(GameManager game, string fragment)
+        {
+            int n = 0;
+            for (int i = 0; i < game.Log.Count; i++)
+            {
+                string m = game.Log[i].Message;
+                if (m != null && m.Contains(fragment)) n++;
+            }
+
+            return n;
+        }
+
+        private static string Rejects(Action<JsonArray> change)
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Prestige));
+            change(doc.GetArray("entries"));
+            src.Set(CatalogDocuments.Prestige, JsonWriter.Write(doc));
+            var ex = Assert.Throws<CatalogException>(() => GameCatalog.Load(src));
+            return ex.Message;
+        }
+
+        private static JsonObject Entry(JsonArray entries, string id)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                JsonObject o = entries[i].AsObject();
+                if (o.GetString("id", string.Empty) == id) return o;
+            }
+
+            throw new AssertionException("Sin entrada " + id);
+        }
+
+        // ---------------------------------------------------------------- Catálogo
+
+        [Test]
+        public void TheCatalogDefinesTheRegroupAndItsMerits()
+        {
+            Assert.IsTrue(_catalog.HasPrestige);
+            PrestigeDefinition r = _catalog.Regroup;
+            Assert.AreEqual("res.dossiers", r.Item);
+            Assert.IsTrue(_eco.Catalog[Dossiers].PersistsOnRegroup);
+            Assert.AreEqual(5, r.MinDays);
+            Assert.AreEqual(1, r.MinDossiers);
+            Assert.AreEqual(120, r.Window);
+            Assert.AreEqual(430, r.ReportMinute);
+            Assert.AreEqual(50, r.BonusCap);
+            Assert.AreEqual(12, r.Records);
+            Assert.AreEqual(3, r.Effects.Count);
+            Assert.AreEqual(8, _catalog.Merits.Count);
+            Assert.AreEqual("prs.merit.days", _catalog.Merits[0].Id, "En orden.");
+            Assert.AreEqual(2, _catalog.Merits.Count(m => m.Weight < 0), "Dos deméritos: sectores caídos y bajas.");
+            Assert.AreEqual(MeritCurve.Root, _catalog.Merits.First(m => m.Counter == "cmb.infected").Curve);
+            Assert.IsTrue(_catalog.Merits.Any(m => m.Counter == ResearchSystem.ClosedCounter), "La investigación cerrada cuenta.");
+        }
+
+        [Test]
+        public void TheValidatorRejectsBrokenPrestigeDocuments()
+        {
+            StringAssert.Contains("repliegue estratégico repetido", Rejects(e =>
+            {
+                JsonObject copy = JsonReader.ParseObject(JsonWriter.Write(Entry(e, "prs.regroup")));
+                copy.Set("id", "prs.regroup.b");
+                e.Add(copy);
+            }));
+            StringAssert.Contains("falta el repliegue", Rejects(e => Entry(e, "prs.regroup").Set("kind", "Merit").Set("counter", "x.unused").Set("cap", 1).Set("label", "X")));
+            StringAssert.Contains("no se conserva en el repliegue", Rejects(e => Entry(e, "prs.regroup").Set("item", "res.scrap")));
+            StringAssert.Contains("ítem desconocido", Rejects(e => Entry(e, "prs.regroup").Set("item", "res.nada")));
+            StringAssert.Contains("plazo de confirmación", Rejects(e => Entry(e, "prs.regroup").Set("window", 5)));
+            StringAssert.Contains("al menos una jornada", Rejects(e => Entry(e, "prs.regroup").Set("minDays", 0)));
+            StringAssert.Contains("la unidad del mérito", Rejects(e => Entry(e, "prs.merit.rounds").Set("per", 0)));
+            StringAssert.Contains("peso del mérito", Rejects(e => Entry(e, "prs.merit.rounds").Set("weight", 0)));
+            StringAssert.Contains("contador repetido", Rejects(e => Entry(e, "prs.merit.infected").Set("counter", "prod.rounds")));
+            StringAssert.Contains("ningún mérito suma", Rejects(e =>
+            {
+                for (int i = 0; i < e.Count; i++)
+                {
+                    JsonObject o = e[i].AsObject();
+                    if (o.GetString("kind", string.Empty) == "Merit" && o.GetDouble("weight", 1) > 0) o.Set("weight", -1);
+                }
+            }));
+        }
+
+        // ---------------------------------------------------------------- Valoración
+
+        [Test]
+        public void TheValuationAppliesCurvesWeightsAndCaps()
+        {
+            Started();
+            Assert.AreEqual(0, _prestige.Valuation, 1e-12, "Sin méritos todavía.");
+            Count(PrestigeState.DaysCounter, 6);        // 6/2 = 3
+            Count("prod.rounds", 45000);                // √(45000/5000) = 3
+            Count("cmb.infected", 400000);              // √400 = 20 → tope 10
+            Count("cmb.sector.falls", 1);               // −2
+            Count("cmb.kia", 25);                       // −2.5
+            Assert.AreEqual(11.5, _prestige.Valuation, 1e-9);
+            Assert.AreEqual(11, _prestige.Earned, "Se redondea a la baja.");
+            MeritScore infected = _prestige.Scores.First(s => s.Definition.Counter == "cmb.infected");
+            Assert.AreEqual(10, infected.Score, 1e-12);
+            Assert.IsTrue(infected.Capped);
+            MeritScore kia = _prestige.Scores.First(s => s.Definition.Counter == "cmb.kia");
+            Assert.AreEqual(-2.5, kia.Score, 1e-12);
+            Assert.IsTrue(kia.Demerit);
+            Assert.AreEqual("prs.merit.infected", _prestige.Ranked()[0].Id, "Ordenados por peso.");
+            Count("cmb.kia", 500);
+            Assert.AreEqual(-6, _prestige.Scores.First(s => s.Definition.Counter == "cmb.kia").Score, 1e-12, "Los deméritos también tienen tope.");
+            Count("cmb.sector.falls", 20);
+            Assert.AreEqual(2, _prestige.Valuation, 1e-9, "3 + 3 + 10 − 8 − 6: los deméritos con su tope.");
+            Count("cmb.infected", -400000);
+            Assert.AreEqual(-8, _prestige.Valuation, 1e-9);
+            Assert.AreEqual(0, _prestige.Earned, "La valoración nunca es negativa.");
+            bool capped;
+            Assert.AreEqual(2, PrestigeState.ScoreOf(_catalog.Merits.First(m => m.Counter == "log.convoys.completed"), 40, out capped), 1e-12);
+            Assert.IsFalse(capped);
+        }
+
+        // ---------------------------------------------------------------- Solicitud
+
+        [Test]
+        public void TheRequestNeedsTheDaysAndTheValuationAndOpensAWindow()
+        {
+            Started();
+            RequestRegroupCommand early = Run(new RequestRegroupCommand());
+            Assert.AreEqual(RegroupResult.TooEarly, early.Result);
+            StringAssert.Contains("5 JORNADAS", early.Detail);
+            Assert.AreEqual(1, CountLog(_game, "SOLICITUD DE REPLIEGUE DENEGADA"));
+            Count(PrestigeState.DaysCounter, 5);
+            Count("cmb.kia", 50);
+            Assert.AreEqual(RegroupResult.LowValuation, Run(new RequestRegroupCommand()).Result);
+            Count("prod.rounds", 80000);
+            RequestRegroupCommand ok = Run(new RequestRegroupCommand());
+            Assert.AreEqual(RegroupResult.Ok, ok.Result, ok.Detail);
+            Assert.IsTrue(_prestige.Requested);
+            Assert.AreEqual(_prestige.RequestedAt + 120, _prestige.Deadline);
+            Assert.AreEqual(1, CountLog(_game, "SOLICITUD DE REPLIEGUE ESTRATÉGICO CURSADA"));
+            Assert.AreEqual(RegroupResult.AlreadyRequested, Run(new RequestRegroupCommand()).Result);
+            Assert.AreEqual(RegroupResult.Ok, Run(new WithdrawRegroupCommand()).Result);
+            Assert.IsFalse(_prestige.Requested);
+            Assert.AreEqual(1, _prestige.Withdrawn);
+            Assert.AreEqual(RegroupResult.NotRequested, Run(new WithdrawRegroupCommand()).Result);
+        }
+
+        [Test]
+        public void AnUnconfirmedRequestLapsesAtTheEndOfItsWindow()
+        {
+            Started();
+            Merits();
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            long deadline = _prestige.Deadline;
+            Minutes(deadline - _prestige.Now);
+            Assert.IsTrue(_prestige.Requested, "Se puede confirmar hasta el último minuto del plazo.");
+            Assert.AreEqual(RegroupResult.Ok, RegroupService.Check(_game, out _));
+            Minutes(2);
+            Assert.IsFalse(_prestige.Requested);
+            Assert.AreEqual(1, _prestige.Lapsed);
+            Assert.AreEqual(1, CountLog(_game, "SOLICITUD DE REPLIEGUE ESTRATÉGICO CADUCADA"));
+            string detail;
+            Assert.AreEqual(RegroupResult.NotRequested, RegroupService.Check(_game, out detail));
+        }
+
+        [Test]
+        public void TheHighCommandAnnouncesTheAuthorizationOnceAndReportsDaily()
+        {
+            Started();
+            ToHour();
+            Assert.IsFalse(_prestige.Announced);
+            Merits();
+            while (_prestige.Now % 1440 != 430) Minutes(1);
+            LogEntry daily = _game.Log.FindLatestContaining("VALORACIÓN DEL ALTO MANDO");
+            Assert.IsTrue(daily.IsValid);
+            Assert.AreEqual(Precedence.Routine, daily.Precedence);
+            StringAssert.Contains("D+0 07:10: 6 EXPEDIENTES DE DOCTRINA (+6 EN 24 H)", daily.Message);
+            StringAssert.Contains("REPLIEGUE AUTORIZADO", daily.Message);
+            Assert.IsFalse(_prestige.Announced, "El aviso sale a la hora en punto.");
+            ToHour();
+            Assert.IsTrue(_prestige.Announced);
+            Assert.AreEqual(1, CountLog(_game, "EL ALTO MANDO AUTORIZA EL REPLIEGUE ESTRATÉGICO"));
+            LogEntry notice = _game.Log.FindLatestContaining("EL ALTO MANDO AUTORIZA");
+            Assert.AreEqual(Precedence.Priority, notice.Precedence);
+            StringAssert.Contains("6 EXPEDIENTES DE DOCTRINA", notice.Message);
+            for (int i = 0; i < 3; i++) ToHour();
+            Assert.AreEqual(1, CountLog(_game, "EL ALTO MANDO AUTORIZA EL REPLIEGUE ESTRATÉGICO"), "Una sola vez.");
+            while (_prestige.Now % 1440 != 430) Minutes(1);
+            StringAssert.Contains("(+0.5 EN 24 H)", _game.Log.FindLatestContaining("VALORACIÓN DEL ALTO MANDO").Message, "Variación sobre el parte anterior: una jornada más.");
+        }
+
+        // ---------------------------------------------------------------- Repliegue
+
+        [Test]
+        public void TheRegroupOpensANewCampaignWithTheServiceRecordAndTheDossiers()
+        {
+            Started();
+            _eco.Base.Add(Dossiers, 3);
+            Minutes(1);
+            Assert.AreEqual(3, _prestige.Applied);
+            Assert.AreEqual(1.03, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
+            Merits();
+            Count("cmb.infected", 9000);  // √9 = 3 → 9 expedientes
+            _eco.Base.Add(_eco.Catalog.Require("res.scrap"), 50);
+            double scrap = _eco.Base.Get(_eco.Catalog.Require("res.scrap"));
+
+            RegroupOutcome refused = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+            Assert.IsFalse(refused.Executed);
+            Assert.AreEqual(RegroupResult.NotRequested, refused.Result);
+            Assert.AreEqual(1, CountLog(_game, "REPLIEGUE NO EJECUTADO"));
+
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            ulong oldSeed = _game.Config.Seed;
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            GameManager next = outcome.Game;
+            try
+            {
+                Assert.AreEqual(1, CountLog(_game, "REPLIEGUE ESTRATÉGICO EJECUTADO"));
+                Assert.AreEqual(Precedence.Flash, _game.Log.FindLatestContaining("REPLIEGUE ESTRATÉGICO EJECUTADO").Precedence);
+                Assert.AreEqual(1, _prestige.Campaign, "La campaña cerrada no cambia.");
+                Assert.AreEqual(GameState.Running, next.State);
+                Assert.AreEqual(RegroupService.SeedFor(oldSeed, 2), next.Config.Seed);
+                Assert.AreNotEqual(oldSeed, next.Config.Seed);
+
+                PrestigeState fresh = next.Context.Services.Get<PrestigeState>();
+                EconomyState eco = next.Context.Services.Get<EconomyState>();
+                Assert.AreEqual(2, fresh.Campaign);
+                Assert.AreEqual(1, fresh.Regroups);
+                Assert.AreEqual(9, fresh.TotalEarned);
+                Assert.AreEqual(9, fresh.Best);
+                Assert.AreEqual(6, fresh.TotalDays);
+                Assert.AreEqual(1, fresh.Records.Count);
+                Assert.AreEqual(1, fresh.Records[0].Campaign);
+                Assert.AreEqual(9, fresh.Records[0].Earned);
+                Assert.AreEqual(8, fresh.Records[0].Merits.Count);
+                Assert.AreEqual(12, fresh.Held, 1e-12, "Los 3 archivados más los 9 ganados.");
+                Assert.AreEqual(12, fresh.Inherited, 1e-12);
+                Assert.AreEqual(1.12, next.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12, "La bonificación ya rige al abrir.");
+                Assert.AreEqual(1.24, next.Context.Modifiers.Factor(StatKeys.ResearchSpeed), 1e-12);
+                Assert.AreEqual(0, next.Context.Counters.Get("prod.rounds"), "La campaña nueva empieza de cero.");
+                Assert.AreNotEqual(scrap, eco.Base.Get(eco.Catalog.Require("res.scrap")), "Lo demás no se conserva.");
+                Assert.AreEqual(0, fresh.Earned);
+
+                next.Step(_tps);
+                Assert.IsTrue(fresh.Started);
+                LogEntry open = next.Log.FindLatestContaining("CAMPAÑA 2 ABIERTA");
+                Assert.IsTrue(open.IsValid);
+                StringAssert.Contains("1 REPLIEGUE, 9 EXPEDIENTES GANADOS EN 6 JORNADAS. RECIBIDOS 12 EXPEDIENTES", open.Message);
+                StringAssert.Contains("CADENCIA DE LAS LÍNEAS +12 %", open.Message);
+            }
+            finally
+            {
+                next.Dispose();
+            }
+        }
+
+        [Test]
+        public void ChainedRegroupsKeepTheServiceRecordNewestFirst()
+        {
+            GameManager game = _game;
+            var opened = new System.Collections.Generic.List<GameManager>();
+            try
+            {
+                for (int campaign = 1; campaign <= 3; campaign++)
+                {
+                    game.Step(_tps);
+                    game.Context.Counters.Add(PrestigeState.DaysCounter, 4 + campaign * 2);  // 3, 4, 5
+                    game.Enqueue(new RequestRegroupCommand());
+                    game.Step(1);
+                    RegroupOutcome outcome = RegroupService.Execute(game, cfg => GameComposition.CreateGame(cfg));
+                    Assert.IsTrue(outcome.Executed, outcome.Detail);
+                    game = outcome.Game;
+                    opened.Add(game);
+                }
+
+                PrestigeState s = game.Context.Services.Get<PrestigeState>();
+                Assert.AreEqual(4, s.Campaign);
+                Assert.AreEqual(new[] { 3, 2, 1 }, s.Records.Select(r => r.Campaign).ToArray());
+                Assert.AreEqual(new[] { 5, 4, 3 }, s.Records.Select(r => r.Earned).ToArray());
+                Assert.AreEqual(12, s.TotalEarned);
+                Assert.AreEqual(5, s.Best);
+                Assert.AreEqual(12, s.Held, 1e-12);
+                Assert.AreEqual(3, opened.Select(g => g.Config.Seed).Distinct().Count(), "Cada campaña con su semilla.");
+            }
+            finally
+            {
+                foreach (GameManager g in opened) g.Dispose();
+            }
+        }
+
+        // ---------------------------------------------------------------- Bonificación
+
+        [Test]
+        public void TheArchiveBonusFollowsTheDossiersUpToItsCap()
+        {
+            Started();
+            _eco.Base.Add(Dossiers, 80);
+            Minutes(1);
+            Assert.AreEqual(50, _prestige.Counted);
+            Assert.AreEqual(1.5, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
+            Assert.AreEqual(1.5, _game.Context.Modifiers.Factor(StatKeys.ManualSpeed), 1e-12);
+            Assert.AreEqual(2.0, _game.Context.Modifiers.Factor(StatKeys.ResearchSpeed), 1e-12);
+            StringAssert.Contains("ARCHIVO DE DOCTRINA: 50 EXPEDIENTES EN VIGOR", _game.Log.FindLatestContaining("ARCHIVO DE DOCTRINA").Message);
+            _eco.Base.SetAmount(Dossiers, 0);
+            Minutes(1);
+            Assert.IsFalse(_game.Context.Modifiers.HasSource(PrestigeState.BonusSource));
+            Assert.AreEqual(1, _game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12);
+            Assert.AreEqual(1, CountLog(_game, "ARCHIVO DE DOCTRINA VACÍO"));
+        }
+
+        // ---------------------------------------------------------------- Guardado
+
+        [Test]
+        public void SaveAndLoadKeepTheServiceRecordTheRequestAndTheBonus()
+        {
+            Started();
+            Merits();
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+            Assert.IsTrue(outcome.Executed);
+            _game.Dispose();
+            _game = outcome.Game;
+            Bind(_game);
+            Minutes(1);
+            Merits();
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Regroup));
+            Assert.AreEqual(1, CountLog(_game, "CAMPAÑA NUEVA ARCHIVADA TRAS EL REPLIEGUE"));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            try
+            {
+                Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+                Assert.AreEqual(0, load.Warnings.Count, string.Join(" | ", load.Warnings));
+                Assert.AreEqual(_game.Config.Seed, load.Game.Config.Seed, "La semilla de la campaña sale del archivo.");
+                TestGames.NoUpkeep(load.Game);
+                PrestigeState copy = load.Game.Context.Services.Get<PrestigeState>();
+                Assert.AreEqual(2, copy.Campaign);
+                Assert.AreEqual(_prestige.TotalEarned, copy.TotalEarned);
+                Assert.AreEqual(1, copy.Records.Count);
+                Assert.AreEqual(_prestige.Records[0].Merits.Count, copy.Records[0].Merits.Count);
+                Assert.AreEqual(_prestige.RequestedAt, copy.RequestedAt);
+                Assert.AreEqual(_prestige.Deadline, copy.Deadline);
+                Assert.AreEqual(_prestige.Applied, copy.Applied);
+                Assert.AreEqual(1.06, load.Game.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12, "La bonificación se rehace al cargar.");
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash());
+                Minutes(200);
+                load.Game.Step(200L * _tps);
+                Assert.AreEqual(_game.ComputeStateHash(), load.Game.ComputeStateHash(), "Misma evolución tras la carga.");
+                Assert.AreEqual(1, copy.Lapsed);
+            }
+            finally
+            {
+                load.Game?.Dispose();
+            }
+        }
+
+        [Test]
+        public void ASaveFromBeforeThePrestigeStartsTheFirstCampaign()
+        {
+            Started();
+            _eco.Base.Add(Dossiers, 4);
+            Minutes(1);
+            _prestige.RestoreState(new JsonObject(), null);
+            Assert.IsFalse(_prestige.Started);
+            Assert.AreEqual(1, _prestige.Campaign);
+            Assert.AreEqual(0, _prestige.Records.Count);
+            Assert.IsFalse(_prestige.Requested);
+            Minutes(1);
+            Assert.IsTrue(_prestige.Started);
+            Assert.AreEqual(4, _prestige.Applied, "Los expedientes en archivo rigen igual.");
+            var records = new JsonArray();
+            for (int i = 0; i < 15; i++) records.Add(new JsonObject().Set("c", 15 - i).Set("d", 5).Set("e", 2));
+            _prestige.RestoreState(new JsonObject().Set("regroups", 15).Set("records", records), null);
+            Assert.AreEqual(12, _prestige.Records.Count, "La hoja de servicios guarda doce campañas.");
+            Assert.AreEqual(16, _prestige.Campaign);
+        }
+
+        // ---------------------------------------------------------------- Presentación
+
+        [Test]
+        public void TheArchiveTabShowsTheRegroupPanelAndQueuesOrders()
+        {
+            Started();
+            var cc = new CommandCenterModel();
+            cc.Tabs.Refresh(null);
+            Assert.IsTrue(cc.Tabs.Select(CommandTab.Archive));
+            ulong hash = _game.ComputeStateHash();
+            cc.RefreshSlow(_game, null, null);
+            Assert.AreEqual(hash, _game.ComputeStateHash(), "La pestaña solo lee.");
+            PrestigeModel m = cc.Prestige;
+            Assert.IsTrue(m.Available);
+            StringAssert.Contains("CAMPAÑA 1", m.CampaignText);
+            Assert.AreEqual(8, m.Merits.Count);
+            Assert.IsFalse(m.Authorized);
+            StringAssert.Contains("REPLIEGUE NO AUTORIZADO", m.GateText);
+            Assert.IsFalse(m.CanRequest);
+            Assert.IsFalse(m.CanConfirm);
+            StringAssert.Contains("PRIMERA CAMPAÑA", m.ServiceText);
+
+            Merits();
+            cc.RefreshSlow(_game, null, null);
+            Assert.IsTrue(m.Authorized);
+            Assert.IsTrue(m.CanRequest);
+            StringAssert.Contains("VALORACIÓN: 6 EXPEDIENTES", m.ValuationText);
+            StringAssert.Contains("+3", m.Merits.First(r => r.Id == "prs.merit.rounds").ScoreText);
+            StringAssert.Contains("TRAS EL REPLIEGUE: 6 EXPEDIENTES EN ARCHIVO", m.NextText);
+            Assert.IsNotNull(PrestigeModel.Request(_game));
+            _game.Step(1);
+            cc.RefreshSlow(_game, null, null);
+            Assert.IsTrue(m.Requested);
+            Assert.IsTrue(m.CanConfirm);
+            Assert.IsTrue(m.CanWithdraw);
+            StringAssert.Contains("CONFIRME ANTES DE", m.RequestText);
+            Assert.IsTrue(m.Journal.Count > 0);
+            Assert.IsNotNull(PrestigeModel.Withdraw(_game));
+            _game.Step(1);
+            cc.RefreshSlow(_game, null, null);
+            Assert.IsFalse(m.Requested);
+            Assert.IsFalse(m.CanConfirm);
+        }
+    }
+}

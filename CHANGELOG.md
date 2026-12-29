@@ -1,5 +1,102 @@
 # Registro de cambios
 
+## 0.0.60: Prestigio
+
+- **Repliegue estratégico** (`prestige.json`): el mando cierra la campaña y la retaguardia se
+  repliega a la línea de partida. El Alto Mando valora la campaña cerrada por sus méritos y archiva
+  la experiencia como EXPEDIENTES DE DOCTRINA, que se conservan en cada repliegue. Todo lo demás se
+  pierde: almacenes, líneas, red, sectores, personal e investigación.
+- **Valoración del Alto Mando**: ocho méritos, cada uno sobre un contador de la campaña, con su
+  curva, su peso y su tope. Los deméritos restan. La valoración se redondea a la baja y nunca es
+  negativa.
+
+  | Mérito | Contador | Curva | Aportación |
+  |---|---|---|---|
+  | JORNADAS DE CAMPAÑA | jornadas cerradas | lineal | 1 por cada 2, hasta 10 |
+  | PRODUCCIÓN DE MUNICIÓN | cartuchos fabricados | raíz | √(cartuchos / 5 000), hasta 10 |
+  | CONTENCIÓN DEL PERÍMETRO | infectados abatidos | raíz | √(abatidos / 1 000), hasta 10 |
+  | SOSTENIMIENTO LOGÍSTICO | convoyes completados | raíz | √(convoyes / 10), hasta 6 |
+  | INVESTIGACIÓN MILITAR | expedientes de investigación cerrados | lineal | 1 por cada 2, hasta 8 |
+  | SECTORES RECUPERADOS | recapturas ganadas | lineal | 1 por sector, hasta 4 |
+  | SECTORES PERDIDOS | sectores caídos | lineal | −2 por sector, hasta −8 |
+  | BAJAS PROPIAS | muertos en combate | lineal | −1 por cada 10, hasta −6 |
+
+- **Autorización**: el Alto Mando exige 5 jornadas cerradas y una valoración de al menos 1
+  expediente. La primera vez que la campaña lo cumple, la radio lo comunica con prioridad a la hora en
+  punto.
+- **Orden en dos pasos**:
+  - SOLICITAR REPLIEGUE cursa la solicitud y abre un plazo de 120 minutos de campaña. Si faltan
+    jornadas o valoración, la radio dice qué falta.
+  - CONFIRMAR REPLIEGUE, dentro del plazo, cierra la campaña con parte FLASH y abre la siguiente.
+  - RETIRAR SOLICITUD la anula. Si el plazo vence sin confirmar, la solicitud caduca, se anota y la
+    campaña sigue.
+- **Campaña nueva**:
+  - Se abre con una semilla derivada de la anterior y de su número de campaña.
+  - Recibe la hoja de servicios y los expedientes: los que ya estaban archivados más los ganados.
+  - Abre con un parte que da la hoja de servicios, los expedientes recibidos y la bonificación en
+    vigor.
+- **Archivo de doctrina**: cada expediente en archivo da +1 % a la cadencia de las líneas, +1 % al
+  taller manual y +2 % al estudio de la Sección Técnica. Cuentan hasta 50 expedientes. La bonificación
+  sigue al número de expedientes en archivo, así que en la 0.0.62 bajará al invertirlos en el árbol de
+  doctrina.
+- **Hoja de servicios**: guarda las últimas 12 campañas, de la más reciente a la más antigua, con sus
+  jornadas, los expedientes ganados y la aportación de cada mérito. Lleva además los totales de
+  repliegues, expedientes ganados, mejor campaña y jornadas.
+- **Parte de valoración**: cada día a las 0710, con la valoración, la variación en 24 h, los méritos
+  principales y si el repliegue está autorizado.
+- **Pestaña ARCHIVO**:
+  - A la izquierda, el repliegue estratégico: campaña, valoración con barra y condiciones, una línea
+    por mérito con su aportación y su barra sobre el tope (roja en los deméritos), el archivo de
+    doctrina con la bonificación en vigor y la que quedaría tras el repliegue, y la orden en dos
+    pasos.
+  - A la derecha: archivo de campaña con GUARDAR AHORA, hoja de servicios, diario del Alto Mando,
+    último arranque y parte de ausencia.
+  - Tras confirmar, la consola se rehace sobre la campaña nueva.
+- **Arquitectura**:
+  - Datos en `prestige.json`, validados por `PrestigeValidator`. El ítem que se archiva debe tener
+    `persistsOnRegroup`.
+  - Simulación en `Progression/Prestige` (`PrestigeState`, `PrestigeSystem` en Environment, orden
+    70), sin MonoBehaviour. Los méritos se leen de los contadores de la campaña por su clave.
+  - Órdenes nuevas: `RequestRegroupCommand` y `WithdrawRegroupCommand`.
+  - `RegroupService` (Composición, C# puro) confirma la solicitud fuera del ciclo de simulación. Cierra
+    la campaña (`PrestigeLegacy`), crea la siguiente con la fábrica del anfitrión, la arranca y le
+    aplica el legado.
+  - El anfitrión de Unity (`GameManagerHost.Regroup`) retira la campaña cerrada, pasa la
+    transcripción de radio a la nueva y la archiva con `SaveReason.Regroup`.
+  - La bonificación es la fuente `prs:archive` y se rehace al cargar.
+  - Guardado `prog.prestige`. Una partida de la 0.0.59 carga como primera campaña con la hoja de
+    servicios en blanco.
+
+**Escenario `Prestige`** (12/12 conformes): tres campañas encadenadas de 7 días, conducidas como el
+escenario de investigación (frente enlazado, puestos abastecidos, suministro y actividad diarios, la
+Sección Técnica abriendo lo disponible). Se compara con una campaña de CONTROL que tiene la semilla de
+la segunda pero no su legado, y con una gemela de la segunda que recibe el mismo legado.
+
+| Campaña | Valoración | Expedientes | Principales méritos | En archivo al abrir |
+|---|---|---|---|---|
+| 1 | 12,4 | 12 | investigación 5,5 · jornadas 3,5 · munición 1,9 · perímetro 1,8 · bajas −1,7 | 0 |
+| 2 | 13,7 | 13 | — | 12 |
+| 3 | — | — | hoja de servicios: C2 13 EXD · C1 12 EXD | 25 |
+
+- La solicitud del día 2 se deniega por jornadas insuficientes. El Alto Mando autoriza a D+5 00:00 en
+  las dos campañas, una sola vez.
+- La aportación de cada mérito, recalculada aparte sobre los contadores de la campaña cerrada,
+  coincide con la hoja de servicios.
+- Hay un parte de valoración cada día a las 0710.
+- La campaña 2 abre con 12 expedientes en vigor: líneas y taller +12 %, estudio ×1,24 frente a
+  CONTROL. Estudia 735 h frente a 600 y cierra 12 expedientes frente a 11.
+- La solicitud del día 6 caduca a los 120 minutos y la campaña sigue.
+- Semillas: 5245544147554152 → F956F87FA871631E → E4D481EB4F2D2901.
+- La campaña 3, archivada tras el repliegue y cargada, conserva su semilla, su hoja de servicios y su
+  huella.
+- La pestaña ARCHIVO solo lee.
+- La gemela de la campaña 2 tiene la misma huella al abrir. Guardada y cargada el día 3, es idéntica
+  hasta su repliegue y produce la misma campaña 3.
+- Coste: unos 5 µs y 0 B por ciclo; el panel se refresca en 0,01 ms y el repliegue completo tarda
+  1 ms.
+
+**Pruebas:** 801/801, de ellas 12 nuevas de prestigio. Escenarios sin cabeza: 519/519.
+
 ## 0.0.59: Investigación militar y expedientes
 
 - **Sección Técnica de Investigación** (`research.json`): 2 analistas al empezar, hasta 8. Cada

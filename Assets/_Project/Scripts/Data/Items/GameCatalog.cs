@@ -60,7 +60,8 @@ namespace Retaguardia.Data
             DefinitionTable<RationingDefinition> rationing = null,
             DefinitionTable<ExperienceDefinition> experience = null,
             DefinitionTable<MoraleDefinition> morale = null,
-            DefinitionTable<ResearchDefinition> research = null)
+            DefinitionTable<ResearchDefinition> research = null,
+            DefinitionTable<PrestigeDefinition> prestige = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -150,6 +151,15 @@ namespace Retaguardia.Data
 
             ResearchBranches = branches;
             ResearchFiles = files;
+            Prestige = prestige ?? DefinitionTable<PrestigeDefinition>.Empty("Prestigio");
+            var merits = new List<PrestigeDefinition>();
+            foreach (PrestigeDefinition d in Prestige)
+            {
+                if (d.Kind == PrestigeKind.Regroup) Regroup = d;
+                else merits.Add(d);
+            }
+
+            Merits = merits;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -437,6 +447,17 @@ namespace Retaguardia.Data
 
         /// <summary>Hay sección, al menos una rama y al menos un expediente.</summary>
         public bool HasResearch => ResearchOffice != null && ResearchBranches.Count > 0 && ResearchFiles.Count > 0;
+
+        /// <summary>Repliegue estratégico y méritos de la valoración (0.0.60).</summary>
+        public DefinitionTable<PrestigeDefinition> Prestige { get; }
+
+        /// <summary>El repliegue estratégico (null sin prestige.json).</summary>
+        public PrestigeDefinition Regroup { get; private set; }
+
+        /// <summary>Méritos de la valoración del Alto Mando, en orden.</summary>
+        public IReadOnlyList<PrestigeDefinition> Merits { get; private set; }
+
+        public bool HasPrestige => Regroup != null && Merits.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

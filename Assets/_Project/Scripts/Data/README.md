@@ -202,6 +202,15 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   suavizan al empeorar y rancho con ración, horas y puntos positivos. `GameCatalog` añade
   `HasMorale`, `MoraleOf(MoraleLevel)`, `MoraleLevelFor(valor, nivel actual)`, `FrontMorale`,
   `RearMorale`, `Mess` y `ExtraRationOrder`.
+- Desde 0.0.60 `prestige.json` (`PrestigeDefinition`, prefijo `prs.`) define el repliegue
+  estratégico (`Regroup`: ítem que gana la valoración y se conserva, jornadas y valoración mínimas,
+  plazo de confirmación, minuto del parte, tope de expedientes que cuentan para la bonificación,
+  campañas que guarda la hoja de servicios y efectos por expediente con su texto de parte) y los
+  méritos de la valoración (`Merit`: contador de la campaña, unidad, curva `Linear` o `Root`, peso
+  negativo para los deméritos, tope y leyenda). `PrestigeValidator` exige un solo repliegue con un
+  ítem que tenga `persistsOnRegroup`, al menos una jornada y un expediente de mínimo, plazo de al
+  menos 10 minutos, efectos, y méritos con contador propio, unidad positiva, peso no nulo y tope,
+  alguno de peso positivo. `GameCatalog` expone `Prestige`, `Regroup`, `Merits` y `HasPrestige`.
 - Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
   Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
   material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y

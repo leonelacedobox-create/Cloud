@@ -29,7 +29,8 @@ namespace Retaguardia.UI
         [Tooltip("Resolución de referencia del panel (escala con la pantalla).")]
         [SerializeField] private Vector2Int referenceResolution = new Vector2Int(1920, 1080);
 
-        private readonly CommandCenterModel _model = new CommandCenterModel();
+        private CommandCenterModel _model = new CommandCenterModel();
+        private GameManager _boundGame;
         private PanelSettings _panelSettings;
         private UIDocument _document;
         private HintLine _hints;
@@ -161,7 +162,7 @@ namespace Retaguardia.UI
                 },
             });
             layer.Add(_alertBanner.Root);
-            _tones = new AlertTonePlayer(gameObject.AddComponent<AudioSource>());
+            if (_tones == null) _tones = new AlertTonePlayer(gameObject.AddComponent<AudioSource>());
 
             VisualElement body = Ui.Box("body");
             _tabs = new TabStripView(_model.Tabs, _hints, SelectTab);
@@ -172,7 +173,12 @@ namespace Retaguardia.UI
             layer.Add(_radio.Root);
 
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox));
-            _archivePage = new ArchivePageView(_model.Archive, SaveNow);
+            _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _hints, SaveNow, new PrestigeActions
+            {
+                Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
+                Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
+                Confirm = ConfirmRegroup,
+            });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
             {
@@ -492,6 +498,15 @@ namespace Retaguardia.UI
                 return;
             }
 
+            if (_boundGame != null && !ReferenceEquals(game, _boundGame))
+            {
+                // 0.0.60: tras el repliegue estratégico el núcleo es otro; la consola se rehace sobre la campaña nueva.
+                _boundGame = game;
+                Rebuild();
+                return;
+            }
+
+            _boundGame = game;
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
             _alertBanner.Refresh();
@@ -663,6 +678,29 @@ namespace Retaguardia.UI
         {
             WarehouseModel.SetLimit(Game, row.ItemKey, double.PositiveInfinity);
             _nextSlow = 0f;
+        }
+
+        /// <summary>Segundo paso del repliegue: lo ejecuta el anfitrión del núcleo; la consola se rehace en el siguiente fotograma.</summary>
+        private void ConfirmRegroup()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            string detail = "REPLIEGUE NO DISPONIBLE";
+            bool executed = host != null && host.Regroup(out detail);
+            _model.Prestige.Feedback = executed ? string.Empty : "REPLIEGUE NO EJECUTADO: " + detail;
+            _nextSlow = 0f;
+        }
+
+        /// <summary>Descarta la consola y su modelo y la vuelve a montar sobre el núcleo en curso.</summary>
+        private void Rebuild()
+        {
+            VisualElement docRoot = _document.rootVisualElement;
+            if (docRoot.panel != null) docRoot.panel.visualTree.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            docRoot.Clear();
+            _model = new CommandCenterModel();
+            _shownTab = (CommandTab)(-1);
+            _shownTabsRevision = -1;
+            _nextSlow = 0f;
+            _built = false;
         }
 
         private void SaveNow()

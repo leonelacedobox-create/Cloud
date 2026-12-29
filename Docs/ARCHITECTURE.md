@@ -396,6 +396,22 @@ Reglas:
   ABRIR (cobra el material), PRIORIZAR (el que estaba en estudio conserva sus horas) y ANULAR
   (devuelve todo si no se empezó y la mitad si sí, hasta la capacidad de Base Central) van por la cola
   de la partida.
+- Repliegue estratégico y prestigio (0.0.60): `PrestigeState` (Progresión, guardado `prog.prestige`)
+  valora la campaña en curso con los méritos de `prestige.json` (un contador de la campaña cada uno,
+  con curva lineal o raíz, peso y tope; los deméritos restan) y lleva la hoja de servicios de las
+  campañas cerradas. `PrestigeSystem` (Environment, orden 70, tras la Sección Técnica) da parte de
+  apertura de la campaña, aplica la bonificación de los EXPEDIENTES DE DOCTRINA en archivo como fuente
+  `prs:archive` (por expediente, hasta el tope; se rehace al cargar), retira la solicitud que llega al
+  final de su plazo, avisa una vez de que el Alto Mando autoriza el repliegue (jornadas y valoración
+  mínimas) y da la valoración diaria de las 0710. La orden va en dos pasos: `RequestRegroupCommand`
+  abre el plazo de confirmación por la cola de la partida; la confirmación la ejecuta
+  `RegroupService` (Composición, fuera del ciclo), que cierra la campaña con su línea en la hoja de
+  servicios (`PrestigeLegacy`), crea la siguiente con la fábrica del anfitrión y una semilla derivada
+  del número de campaña (`SeedFor`), la arranca y le aplica el legado: hoja de servicios y artículos
+  con `persistsOnRegroup` (los expedientes archivados más los ganados). El anfitrión de Unity
+  (`GameManagerHost.Regroup`) retira la campaña cerrada pasando la transcripción a la nueva y la
+  archiva en el mismo archivo (`SaveReason.Regroup`); la consola se rehace sobre el núcleo nuevo. Lo
+  demás de la campaña no pasa: almacenes, líneas, red, sectores, personal e investigación.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -607,6 +623,9 @@ Reglas:
   en estudio con barra y cierre previsto; cola con PRIORIZAR y ANULAR; ramas con sus expedientes por
   escalón, situación, pruebas con barra, horas, material, medidas, conclusiones y ABRIR; medidas en
   vigor, parte, diario y totales),
+  `PrestigeModel` (0.0.60, pestaña ARCHIVO: campaña, valoración con barra y condiciones, méritos con
+  su aportación y tope, archivo de doctrina con la bonificación en vigor y la que quedaría tras el
+  repliegue, solicitud con su plazo, hoja de servicios y diario del Alto Mando),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

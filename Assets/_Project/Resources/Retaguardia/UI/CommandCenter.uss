@@ -6876,3 +6876,37 @@
 .research__queue {
     padding-bottom: 4px;
 }
+
+/* 0.0.60: repliegue estratégico y hoja de servicios (pestaña ARCHIVO). */
+.prestige__column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 8px;
+}
+
+.prestige__panel {
+    border-left-width: 3px;
+    border-color: #8C7A55;
+}
+
+.prestige__fill {
+    background-color: #A08A5C;
+}
+
+.prestige__fill--demerit {
+    background-color: #9C4A3F;
+}
+
+.prestige__merit-head {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+.prestige__score {
+    -unity-text-align: middle-right;
+    min-width: 90px;
+}
+
+.prestige__merit--zero {
+    opacity: 0.55;
+}

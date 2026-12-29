@@ -5,7 +5,11 @@ using UnityEngine.UIElements;
 
 namespace Retaguardia.UI
 {
-    /// <summary>Pestaña ARCHIVO: estado del archivo de campaña y orden de guardado manual.</summary>
+    /// <summary>
+    /// Pestaña ARCHIVO: repliegue estratégico con la valoración del Alto Mando y su orden en dos pasos (0.0.60) en
+    /// la columna izquierda; estado del archivo de campaña con el guardado manual, hoja de servicios, diario del
+    /// Alto Mando, último arranque y parte de ausencia en la derecha.
+    /// </summary>
     internal sealed class ArchivePageView
     {
         private readonly ArchiveModel _model;
@@ -14,30 +18,35 @@ namespace Retaguardia.UI
         private readonly Label _lastLoad;
         private readonly Label _offline;
         private readonly Button _save;
+        private readonly PrestigePanelView _prestige;
 
-        public ArchivePageView(ArchiveModel model, Action save)
+        public ArchivePageView(ArchiveModel model, PrestigeModel prestige, HintLine hints, Action save, PrestigeActions actions)
         {
             _model = model;
-            Root = Ui.Box("page-columns");
+            Root = Ui.Box("page-columns", "prestige");
 
-            VisualElement left = Ui.Box("column");
-            left.Add(Ui.Panel("ARCHIVO DE CAMPAÑA", out _table));
-            VisualElement actions = Ui.Box("actions");
+            ScrollView left = Ui.Scroll("column", "prestige__column");
+            Root.Add(left);
+            ScrollView right = Ui.Scroll("column", "prestige__column");
+            Root.Add(right);
+
+            VisualElement side = right.contentContainer;
+            side.Add(Ui.Panel("ARCHIVO DE CAMPAÑA", out _table));
+            VisualElement buttons = Ui.Box("actions");
             _save = Ui.Command("GUARDAR AHORA", save, "cc-button--primary");
             _save.style.marginLeft = 0;
-            actions.Add(_save);
-            _table.parent.Add(actions);
-            Root.Add(left);
+            buttons.Add(_save);
+            _table.parent.Add(buttons);
 
-            VisualElement right = Ui.Box("column");
+            _prestige = new PrestigePanelView(prestige, hints, actions, left.contentContainer, side);
+
             VisualElement body;
-            right.Add(Ui.Panel("ÚLTIMO ARRANQUE", out body));
+            side.Add(Ui.Panel("ÚLTIMO ARRANQUE", out body));
             _lastLoad = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_lastLoad);
-            right.Add(Ui.Panel("PARTE DE AUSENCIA", out body));
+            side.Add(Ui.Panel("PARTE DE AUSENCIA", out body));
             _offline = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_offline);
-            Root.Add(right);
         }
 
         public VisualElement Root { get; }
@@ -62,6 +71,7 @@ namespace Retaguardia.UI
             Ui.SetText(_lastLoad, _model.LastLoadText);
             Ui.SetText(_offline, _model.OfflineText);
             _save.SetEnabled(_model.CanSave);
+            _prestige.Refresh();
         }
 
         private sealed class KeyValueView
