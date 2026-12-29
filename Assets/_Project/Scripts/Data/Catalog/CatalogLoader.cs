@@ -110,8 +110,9 @@ namespace Retaguardia.Data.Catalog
         public const string Prestige = "prestige";
 
         public const string Doctrine = "doctrine";
+        public const string Tree = "tree";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine };
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree };
     }
 
     /// <summary>
@@ -257,6 +258,10 @@ namespace Retaguardia.Data.Catalog
             doctrine.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             DoctrineValidator.Validate(reader, doctrine);
             reader.ThrowIfErrors();
+            var tree = reader.ParseAll(CatalogDocuments.Tree, true, o => ParseTree(reader, o));
+            tree.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            DoctrineTreeValidator.Validate(reader, tree, unlocks);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -333,7 +338,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<MoraleDefinition>(morale, "Moral"),
                 new DefinitionTable<ResearchDefinition>(research, "Investigación"),
                 new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"),
-                new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"));
+                new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"),
+                new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -503,6 +509,50 @@ namespace Retaguardia.Data.Catalog
                 Effects = document ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = document ? CatalogReader.Label(o, "measures") : string.Empty,
                 Thesis = document ? CatalogReader.Label(o, "thesis") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static DoctrineTreeDefinition ParseTree(CatalogReader reader, JsonObject o)
+        {
+            DoctrineTreeKind kind = o.GetEnum<DoctrineTreeKind>("kind");
+            bool node = kind == DoctrineTreeKind.Node;
+            var requires = new List<DoctrineTreeRequirement>();
+            JsonArray req = o.GetArray("requires", true);
+            for (int i = 0; req != null && i < req.Count; i++)
+            {
+                JsonObject q = req[i].AsObject();
+                requires.Add(new DoctrineTreeRequirement { Node = q.GetString("node"), Rank = CatalogReader.Integer(q, "rank", 1, 10, 1) });
+            }
+
+            var stock = new List<DoctrineTreeStock>();
+            JsonArray st = o.GetArray("stock", true);
+            for (int i = 0; st != null && i < st.Count; i++)
+            {
+                JsonObject q = st[i].AsObject();
+                stock.Add(new DoctrineTreeStock { Item = q.GetString("item"), Amount = CatalogReader.Number(q, "amount", 0, 1e9) });
+            }
+
+            var grants = new List<string>();
+            JsonArray un = o.GetArray("unlocks", true);
+            for (int i = 0; un != null && i < un.Count; i++) grants.Add(un[i].AsString());
+            return new DoctrineTreeDefinition
+            {
+                Id = CatalogReader.Id(o, "tre."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = kind == DoctrineTreeKind.Branch ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Kind = kind,
+                Item = kind == DoctrineTreeKind.Board ? o.GetString("item") : string.Empty,
+                Branch = node ? o.GetString("branch") : string.Empty,
+                Ranks = CatalogReader.Integer(o, "ranks", 0, 10, node ? 1 : 0),
+                Cost = CatalogReader.Number(o, "cost", 0, 100000, 0),
+                Growth = CatalogReader.Number(o, "growth", 0, 10, 1),
+                Requires = requires,
+                Effects = node && o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Label = o.GetString("label", string.Empty),
+                Stock = stock,
+                Unlocks = grants,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

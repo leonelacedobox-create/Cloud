@@ -221,6 +221,16 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   todo expediente, y requisitos de la misma rama y de escalón inferior (ninguno en el primero).
   `GameCatalog` expone `Doctrine`, `DoctrineOffice`, `DoctrineBranches`, `DoctrineDocuments` y
   `HasDoctrine`. La pestaña se autoriza con `unl.tab.doctrine` (`unlocks.json`, dos jornadas cerradas).
+- Desde 0.0.62 `tree.json` (`DoctrineTreeDefinition`, prefijo `tre.`) define el árbol permanente de
+  doctrina: la junta (`Board`: artículo que se invierte), las ramas (`Branch`: nombre y abreviatura) y
+  las normas (`Node`: rama, rangos, coste del primer rango y crecimiento por rango, requisitos
+  `{node, rank}`, efectos por rango con su leyenda, acopio por rango que se entrega al abrir cada
+  campaña y autorizaciones desde el primer minuto). `DoctrineTreeValidator` exige una sola junta con un
+  artículo que tenga `persistsOnRegroup`, ramas conocidas, de 1 a 5 rangos, coste de al menos un
+  artículo que no baje con el rango, algún efecto, acopio o autorización, leyenda si hay efectos, un
+  solo rango si hay autorizaciones, artículos y autorizaciones conocidos y requisitos de la misma rama,
+  anteriores en el árbol y con un rango que exista. `GameCatalog` expone `Tree`, `TreeBoard`,
+  `TreeBranches`, `TreeNodes` y `HasTree`.
 - Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
   Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
   material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y

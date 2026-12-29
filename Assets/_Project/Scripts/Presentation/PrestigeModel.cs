@@ -110,7 +110,8 @@ namespace Retaguardia.Presentation
             double valuation = s.Valuation;
             CampaignText = "CAMPAÑA " + s.Campaign + " · " + s.Days + " JORNADA" + (s.Days == 1 ? string.Empty : "S") + " CERRADA" + (s.Days == 1 ? string.Empty : "S")
                 + " · " + (s.Regroups == 0 ? "SIN REPLIEGUES ANTERIORES" : s.Regroups + (s.Regroups == 1 ? " REPLIEGUE ANTERIOR" : " REPLIEGUES ANTERIORES"));
-            ValuationText = "VALORACIÓN: " + earned + " EXPEDIENTE" + (earned == 1 ? string.Empty : "S") + " DE DOCTRINA (" + Signed(valuation) + ")";
+            ValuationText = "VALORACIÓN: " + earned + " EXPEDIENTE" + (earned == 1 ? string.Empty : "S") + " DE DOCTRINA (" + Signed(valuation) + ")"
+                + (s.ValuationFactor > 1 + 1e-9 ? " · CRITERIO DEL ALTO MANDO +" + ((s.ValuationFactor - 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " % SOBRE LOS MÉRITOS" : string.Empty);
             Fill = (float)Math.Max(0, Math.Min(1, valuation / Math.Max(1, s.Regroup.MinDossiers * 4.0)));
             Authorized = s.Authorized;
             string detail;

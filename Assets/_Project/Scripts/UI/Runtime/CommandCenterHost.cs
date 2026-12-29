@@ -440,6 +440,7 @@ namespace Retaguardia.UI
                 });
             _doctrinePage = new DoctrinePageView(
                 _model.Doctrine,
+                _model.Tree,
                 _hints,
                 new DoctrineActions
                 {
@@ -453,6 +454,12 @@ namespace Retaguardia.UI
                     {
                         DoctrineModel.Suspend(Game);
                         _model.Doctrine.Feedback = "ORDEN CURSADA: SUSPENDER LA REDACCIÓN.";
+                        _nextSlow = 0f;
+                    },
+                    Adopt = row =>
+                    {
+                        AdoptDoctrineNodeCommand c = DoctrineTreeModel.Adopt(Game, row);
+                        _model.Tree.Feedback = c != null ? "ORDEN CURSADA: ADOPTAR " + row.Name + " R" + (row.Rank + 1) + "." : string.Empty;
                         _nextSlow = 0f;
                     },
                 });

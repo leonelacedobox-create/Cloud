@@ -62,7 +62,8 @@ namespace Retaguardia.Data
             DefinitionTable<MoraleDefinition> morale = null,
             DefinitionTable<ResearchDefinition> research = null,
             DefinitionTable<PrestigeDefinition> prestige = null,
-            DefinitionTable<DoctrineDefinition> doctrine = null)
+            DefinitionTable<DoctrineDefinition> doctrine = null,
+            DefinitionTable<DoctrineTreeDefinition> tree = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -173,6 +174,18 @@ namespace Retaguardia.Data
 
             DoctrineBranches = doctrineBranches;
             DoctrineDocuments = doctrineDocuments;
+            Tree = tree ?? DefinitionTable<DoctrineTreeDefinition>.Empty("Norma permanente");
+            var treeBranches = new List<DoctrineTreeDefinition>();
+            var treeNodes = new List<DoctrineTreeDefinition>();
+            foreach (DoctrineTreeDefinition d in Tree)
+            {
+                if (d.Kind == DoctrineTreeKind.Board) TreeBoard = d;
+                else if (d.Kind == DoctrineTreeKind.Branch) treeBranches.Add(d);
+                else treeNodes.Add(d);
+            }
+
+            TreeBranches = treeBranches;
+            TreeNodes = treeNodes;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -486,6 +499,20 @@ namespace Retaguardia.Data
 
         /// <summary>Hay oficina, al menos una rama y al menos un expediente.</summary>
         public bool HasDoctrine => DoctrineOffice != null && DoctrineBranches.Count > 0 && DoctrineDocuments.Count > 0;
+
+        /// <summary>Árbol permanente de doctrina (tree.json, 0.0.62): junta, ramas y normas.</summary>
+        public DefinitionTable<DoctrineTreeDefinition> Tree { get; }
+
+        /// <summary>La Junta de Doctrina; null si el catálogo no trae árbol.</summary>
+        public DoctrineTreeDefinition TreeBoard { get; private set; }
+
+        /// <summary>Ramas del árbol por orden.</summary>
+        public IReadOnlyList<DoctrineTreeDefinition> TreeBranches { get; private set; }
+
+        /// <summary>Normas permanentes por orden.</summary>
+        public IReadOnlyList<DoctrineTreeDefinition> TreeNodes { get; private set; }
+
+        public bool HasTree => TreeBoard != null && TreeBranches.Count > 0 && TreeNodes.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

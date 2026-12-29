@@ -1,0 +1,346 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "tre.board",
+      "kind": "Board",
+      "name": "JUNTA DE DOCTRINA",
+      "item": "res.dossiers",
+      "order": 0,
+      "description": "La Junta de Doctrina del Estado Mayor invierte expedientes de doctrina del archivo en normas permanentes. Lo adoptado rige en todas las campañas y no se revoca; cada expediente invertido deja de contar para la bonificación del archivo."
+    },
+    {
+      "id": "tre.branch.cmd",
+      "kind": "Branch",
+      "name": "MANDO Y ESTADO MAYOR",
+      "abbr": "EM",
+      "order": 10
+    },
+    {
+      "id": "tre.branch.ind",
+      "kind": "Branch",
+      "name": "INDUSTRIA DE GUERRA",
+      "abbr": "IND",
+      "order": 20
+    },
+    {
+      "id": "tre.branch.log",
+      "kind": "Branch",
+      "name": "SOSTENIMIENTO",
+      "abbr": "LOG",
+      "order": 30
+    },
+    {
+      "id": "tre.branch.fre",
+      "kind": "Branch",
+      "name": "DEFENSA DEL PERÍMETRO",
+      "abbr": "FRE",
+      "order": 40
+    },
+    {
+      "id": "tre.cmd.staff",
+      "kind": "Node",
+      "branch": "tre.branch.cmd",
+      "name": "OFICIALES DE ESTADO MAYOR",
+      "ranks": 2,
+      "cost": 6,
+      "growth": 2,
+      "effects": [
+        {
+          "stat": "doctrine.officers",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "order": 11,
+      "label": "OFICIALES DE DOCTRINA"
+    },
+    {
+      "id": "tre.cmd.drafting",
+      "kind": "Node",
+      "branch": "tre.branch.cmd",
+      "name": "MÉTODO DE REDACCIÓN",
+      "ranks": 3,
+      "cost": 4,
+      "growth": 1.5,
+      "requires": [
+        {
+          "node": "tre.cmd.staff",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "doctrine.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "order": 12,
+      "label": "REDACCIÓN DE DOCTRINA"
+    },
+    {
+      "id": "tre.cmd.criterion",
+      "kind": "Node",
+      "branch": "tre.branch.cmd",
+      "name": "CRITERIO DEL ALTO MANDO",
+      "ranks": 3,
+      "cost": 8,
+      "growth": 1.5,
+      "requires": [
+        {
+          "node": "tre.cmd.staff",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "prestige.valuation",
+          "kind": "Percent",
+          "value": 0.05
+        }
+      ],
+      "order": 13,
+      "label": "VALORACIÓN DE LA CAMPAÑA"
+    },
+    {
+      "id": "tre.cmd.analysts",
+      "kind": "Node",
+      "branch": "tre.branch.cmd",
+      "name": "SALA DE ANÁLISIS PERMANENTE",
+      "ranks": 2,
+      "cost": 10,
+      "growth": 2,
+      "requires": [
+        {
+          "node": "tre.cmd.drafting",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "research.analysts",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "order": 14,
+      "label": "ANALISTAS DE LA SECCIÓN TÉCNICA"
+    },
+    {
+      "id": "tre.ind.stock",
+      "kind": "Node",
+      "branch": "tre.branch.ind",
+      "name": "ACOPIO INICIAL",
+      "ranks": 3,
+      "cost": 3,
+      "growth": 1.5,
+      "stock": [
+        {
+          "item": "res.scrap",
+          "amount": 150
+        },
+        {
+          "item": "res.parts",
+          "amount": 10
+        }
+      ],
+      "order": 21
+    },
+    {
+      "id": "tre.ind.lines",
+      "kind": "Node",
+      "branch": "tre.branch.ind",
+      "name": "CADENCIA NORMALIZADA",
+      "ranks": 3,
+      "cost": 5,
+      "growth": 1.6,
+      "requires": [
+        {
+          "node": "tre.ind.stock",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "ind.speed",
+          "kind": "Percent",
+          "value": 0.03
+        }
+      ],
+      "order": 22,
+      "label": "CADENCIA DE LAS LÍNEAS"
+    },
+    {
+      "id": "tre.ind.presses",
+      "kind": "Node",
+      "branch": "tre.branch.ind",
+      "name": "PRENSAS PREAUTORIZADAS",
+      "ranks": 1,
+      "cost": 8,
+      "growth": 1,
+      "requires": [
+        {
+          "node": "tre.ind.stock",
+          "rank": 1
+        }
+      ],
+      "unlocks": [
+        "unl.press.rifle",
+        "unl.lines.press",
+        "unl.lines.pack"
+      ],
+      "order": 23
+    },
+    {
+      "id": "tre.ind.maintenance",
+      "kind": "Node",
+      "branch": "tre.branch.ind",
+      "name": "MANTENIMIENTO PROGRAMADO",
+      "ranks": 2,
+      "cost": 8,
+      "growth": 2,
+      "requires": [
+        {
+          "node": "tre.ind.lines",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "ind.wear",
+          "kind": "Multiply",
+          "value": 0.95
+        }
+      ],
+      "order": 24,
+      "label": "DESGASTE DE LÍNEA"
+    },
+    {
+      "id": "tre.log.fuel",
+      "kind": "Node",
+      "branch": "tre.branch.log",
+      "name": "RESERVA DE COMBUSTIBLE",
+      "ranks": 3,
+      "cost": 3,
+      "growth": 1.5,
+      "stock": [
+        {
+          "item": "res.fuel",
+          "amount": 100
+        }
+      ],
+      "order": 31
+    },
+    {
+      "id": "tre.log.convoy",
+      "kind": "Node",
+      "branch": "tre.branch.log",
+      "name": "PROCEDIMIENTO DE CONVOY",
+      "ranks": 3,
+      "cost": 5,
+      "growth": 1.6,
+      "requires": [
+        {
+          "node": "tre.log.fuel",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "log.risk",
+          "kind": "Multiply",
+          "value": 0.95
+        }
+      ],
+      "order": 33,
+      "label": "RIESGO EN RUTA"
+    },
+    {
+      "id": "tre.log.stores",
+      "kind": "Node",
+      "branch": "tre.branch.log",
+      "name": "ALMACENES PREAUTORIZADOS",
+      "ranks": 1,
+      "cost": 6,
+      "growth": 1,
+      "requires": [
+        {
+          "node": "tre.log.fuel",
+          "rank": 1
+        }
+      ],
+      "unlocks": [
+        "unl.storage.works",
+        "unl.tab.logistics"
+      ],
+      "order": 32
+    },
+    {
+      "id": "tre.fre.watch",
+      "kind": "Node",
+      "branch": "tre.branch.fre",
+      "name": "INSTRUCCIÓN DE CENTINELAS",
+      "ranks": 3,
+      "cost": 4,
+      "growth": 1.5,
+      "effects": [
+        {
+          "stat": "combat.watch",
+          "kind": "Percent",
+          "value": 0.03
+        }
+      ],
+      "order": 41,
+      "label": "VIGILANCIA"
+    },
+    {
+      "id": "tre.fre.marksmanship",
+      "kind": "Node",
+      "branch": "tre.branch.fre",
+      "name": "TIRO DE PRECISIÓN",
+      "ranks": 3,
+      "cost": 6,
+      "growth": 1.5,
+      "requires": [
+        {
+          "node": "tre.fre.watch",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "combat.lethality",
+          "kind": "Percent",
+          "value": 0.03
+        }
+      ],
+      "order": 42,
+      "label": "LETALIDAD"
+    },
+    {
+      "id": "tre.fre.medevac",
+      "kind": "Node",
+      "branch": "tre.branch.fre",
+      "name": "EVACUACIÓN SANITARIA",
+      "ranks": 2,
+      "cost": 10,
+      "growth": 2,
+      "requires": [
+        {
+          "node": "tre.fre.marksmanship",
+          "rank": 1
+        }
+      ],
+      "effects": [
+        {
+          "stat": "combat.casualties",
+          "kind": "Multiply",
+          "value": 0.95
+        }
+      ],
+      "order": 43,
+      "label": "BAJAS PROPIAS"
+    }
+  ]
+}

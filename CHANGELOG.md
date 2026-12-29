@@ -1,5 +1,89 @@
 # Registro de cambios
 
+## 0.0.62: Árbol Permanente de Doctrina
+
+- **Junta de Doctrina** (`tree.json`): invierte expedientes de doctrina del archivo de Base Central en normas
+  permanentes. Lo adoptado rige desde ese minuto y en todas las campañas siguientes, y no se revoca.
+  - Lo invertido sale del archivo: deja de contar para la bonificación del Alto Mando y no viaja con el repliegue.
+  - El mando elige entre la bonificación temporal del archivo y una norma fija.
+- **Catorce normas en cuatro ramas, 34 rangos en total.** El coste de cada rango crece sobre el anterior (coste ×
+  crecimiento^(rango−1)). Llevar el árbol entero al tope cuesta 303 EXD.
+
+  | Rama | Normas (rangos · coste por rango) | Efecto |
+  |---|---|---|
+  | MANDO Y ESTADO MAYOR | OFICIALES DE ESTADO MAYOR (2 · 6/12) | +1 oficial en la Oficina de Doctrina |
+  | | MÉTODO DE REDACCIÓN (3 · 4/6/9) | redacción de doctrina +10 % |
+  | | CRITERIO DEL ALTO MANDO (3 · 8/12/18) | méritos de la valoración +5 % |
+  | | SALA DE ANÁLISIS PERMANENTE (2 · 10/20) | +1 analista en la Sección Técnica |
+  | INDUSTRIA DE GUERRA | ACOPIO INICIAL (3 · 3/5/7) | 150 chatarra y 10 repuestos al abrir cada campaña |
+  | | CADENCIA NORMALIZADA (3 · 5/8/13) | cadencia de las líneas +3 % |
+  | | PRENSAS PREAUTORIZADAS (1 · 8) | prensa de fusil, prensas y empaquetadoras automáticas desde el primer minuto |
+  | | MANTENIMIENTO PROGRAMADO (2 · 8/16) | desgaste de línea −5 % |
+  | SOSTENIMIENTO | RESERVA DE COMBUSTIBLE (3 · 3/5/7) | 100 de combustible al abrir cada campaña |
+  | | ALMACENES PREAUTORIZADOS (1 · 6) | obras de almacenamiento y sección de almacenes desde el primer minuto |
+  | | PROCEDIMIENTO DE CONVOY (3 · 5/8/13) | riesgo en ruta −5 % |
+  | DEFENSA DEL PERÍMETRO | INSTRUCCIÓN DE CENTINELAS (3 · 4/6/9) | vigilancia +3 % |
+  | | TIRO DE PRECISIÓN (3 · 6/9/14) | letalidad +3 % |
+  | | EVACUACIÓN SANITARIA (2 · 10/20) | bajas propias −5 % |
+
+  Los efectos se acumulan por rango. Las normas de segundo nivel exigen una norma previa de su rama con el rango
+  indicado.
+- **Adopción**:
+  - ADOPTAR exige la pestaña DOCTRINA autorizada, los requisitos de rama y el coste en el archivo.
+  - El rango rige en el acto, su acopio se entrega en el acto y sus autorizaciones se conceden en el acto.
+  - Parte de prioridad con lo que rige y lo que queda en el archivo.
+  - Si la orden se deniega, el parte da el motivo: requisitos, archivo insuficiente o rangos completos.
+- **Apertura de campaña con normas heredadas**: la pestaña DOCTRINA queda autorizada y la Oficina de Doctrina se
+  constituye en el primer minuto. Además se conceden las autorizaciones de las normas y se entrega el acopio de todos
+  sus rangos, una sola vez (la carga de partida no lo repite). Parte con lo que rige.
+- **Sesión de la Junta**: un parte por campaña en cuanto admite órdenes, con los expedientes en el archivo y las normas
+  al alcance.
+- **Valoración**: CRITERIO DEL ALTO MANDO multiplica los méritos de la valoración de la campaña; los deméritos no se
+  multiplican. La pestaña ARCHIVO lo indica junto a la valoración.
+- **Legado del repliegue**: pasan los rangos con la campaña en que se adoptaron y el total invertido.
+- **Pestaña DOCTRINA**:
+  - En la columna izquierda, nuevo panel JUNTA DE DOCTRINA:
+    - Archivo y rangos con barra.
+    - Bonificación del archivo que se resiente al invertir.
+    - Campaña con lo heredado y el acopio entregado.
+    - Normas en vigor, diario y totales.
+  - La columna derecha alterna entre EXPEDIENTES y ÁRBOL PERMANENTE. En el árbol, una ficha por rama con sus normas:
+    - Rango con barra y situación coloreada.
+    - Lo que rige y el siguiente rango con su coste.
+    - Requisitos.
+    - ADOPTAR, con el motivo si no se puede.
+- **Arquitectura**:
+  - Datos en `tree.json`, validados por `DoctrineTreeValidator`.
+  - Simulación en `Progression/Doctrine`: `DoctrineTreeState`, `DoctrineTreeSystem` (Environment, orden 74) y
+    `AdoptDoctrineNodeCommand`, sin MonoBehaviour.
+  - Los efectos son fuentes `tre:<id>` escaladas al rango y se rehacen al cargar.
+  - Clave de estadística nueva: `prestige.valuation`.
+  - Guardado y legado bajo `prog.tree`. Una partida de la 0.0.61 carga sin normas permanentes.
+
+**Escenario `DoctrineTree`** (12/12 conformes). Tres campañas encadenadas de 7 días con la conducción del escenario de
+doctrina. El mando adopta los rangos de su plan en cuanto el archivo los cubre, siempre a la media hora. Una línea SIN
+ÁRBOL con la misma semilla redacta igual pero no invierte. La campaña 2 tiene además una gemela archivada tras el
+repliegue y guardada de nuevo el día 3.
+
+| Campaña | Con árbol | Sin árbol |
+|---|---|---|
+| 1 | Junta en sesión D+2 00:01; adopta OFICIALES DE ESTADO MAYOR R1 (6), ACOPIO INICIAL R1 (3) y PRENSAS PREAUTORIZADAS (8): 17 EXD; quedan 0 en el archivo | 12 EXD en el archivo |
+| 2, al abrir | 3 rangos en vigor antes del primer ciclo; 3 oficiales; 190 de chatarra en el minuto 1; prensa de fusil autorizada D+0 06:01 | 2 oficiales; 40 de chatarra; prensa sin autorizar en toda la campaña |
+| 2, bonificación del archivo | cuentan 12 EXD | cuentan 24 EXD |
+| 2, en la campaña | adopta OFICIALES DE ESTADO MAYOR R2 (12) | — |
+| 3 | 4 de 34 rangos en 3 normas; 29 EXD invertidos en total; archivada y cargada conforme | — |
+
+- Cada adopción sube un rango, descuenta exactamente su coste del archivo y suma al contador. Lo invertido deja de
+  contar para la bonificación del archivo al minuto siguiente.
+- Cada hora en punto, cada norma con efectos adoptada tiene una fuente escalada a su rango, y no hay ninguna fuente
+  más.
+- La Junta da un solo parte de sesión por campaña. El acopio se entrega una sola vez al abrir.
+- La gemela es idéntica hasta el final y no repite el acopio.
+- La pestaña solo lee.
+- Coste: unos 4 µs y 0 B por ciclo; el árbol se refresca en 0,03 ms.
+
+**Pruebas:** 824/824, de ellas 11 nuevas del árbol. Escenarios sin cabeza: 542/542.
+
 ## 0.0.61: Expedientes de Doctrina
 
 - **Oficina de Doctrina** (`doctrine.json`): oficiales de Estado Mayor que redactan la experiencia de la campaña como
@@ -90,7 +174,7 @@ el día 4.
 - La pestaña DOCTRINA solo lee.
 - Coste: unos 4 µs y 0 B por ciclo; la pestaña se refresca en 0,02 ms.
 
-**Pruebas:** 813/813, de ellas 12 nuevas de doctrina. Escenarios sin cabeza: verificación completa en la publicación.
+**Pruebas:** 813/813, de ellas 12 nuevas de doctrina. Escenarios sin cabeza: 531/531.
 
 ## 0.0.60: Prestigio
 

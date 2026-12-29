@@ -426,6 +426,18 @@ Reglas:
   con `ILegacyParticipant` (Núcleo): `RegroupService` lo recoge de la campaña cerrada en
   `PrestigeLegacy.Carry` y lo entrega a la nueva antes que la hoja de servicios; la doctrina
   codificada y los totales de la oficina pasan, el avance de redacción, las pruebas y los avisos no.
+- Árbol permanente de doctrina (0.0.62): `DoctrineTreeState` (Progresión, guardado y legado `prog.tree`)
+  lleva la Junta de Doctrina de `tree.json`: normas con uno o varios rangos, coste creciente por rango
+  (`Cost × Growth^(r−1)`) en expedientes de doctrina del archivo de Base Central y requisitos de su
+  rama. `AdoptDoctrineNodeCommand` adopta el siguiente rango con la pestaña DOCTRINA autorizada: el
+  coste sale del archivo (deja de contar para la bonificación `prs:archive` y no viaja con el
+  repliegue), los efectos rigen en el acto como fuente `tre:<id>` escalada al rango, el acopio del
+  rango se entrega en Base Central y las autorizaciones se conceden en el acto. `DoctrineTreeSystem`
+  (Environment, orden 74, antes de la Oficina de Doctrina) abre cada campaña con normas heredadas:
+  autoriza la pestaña, concede las autorizaciones de las normas, entrega el acopio de todos sus
+  rangos una sola vez (el indicador va en el guardado) y da parte; después da un parte de sesión por
+  campaña. El legado pasa los rangos, la campaña de adopción y lo invertido. La norma CRITERIO DEL ALTO
+  MANDO multiplica los méritos de la valoración de `PrestigeState` (`prestige.valuation`).
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -644,6 +656,10 @@ Reglas:
   codificada, campaña y legado; mesa de redacción con SUSPENDER; ramas con sus expedientes por
   escalón, situación, pruebas de la campaña con barra, horas, expedientes que ingresa, normas, tesis y
   REDACTAR o REANUDAR; doctrina en vigor, parte, diario y totales entre campañas),
+  `DoctrineTreeModel` (0.0.62, árbol de la pestaña DOCTRINA: Junta con el archivo, rangos con barra y
+  bonificación del archivo que se resiente; campaña, acopio entregado y legado; ramas con sus normas,
+  rango, situación, lo que rige, siguiente rango con su coste y ADOPTAR; normas en vigor, diario y
+  totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

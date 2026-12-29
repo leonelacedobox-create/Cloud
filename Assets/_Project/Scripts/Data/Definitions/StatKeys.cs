@@ -171,6 +171,9 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Oficiales de la Oficina de Doctrina además de la plantilla (aditivo; 0.0.61).</summary>
         public const string DoctrineOfficers = "doctrine.officers";
 
+        /// <summary>Factor de la valoración de la campaña ante el Alto Mando (0.0.62, árbol de doctrina).</summary>
+        public const string PrestigeValuation = "prestige.valuation";
+
         /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
         public const string RearAllotment = "personnel.rear.allotment";
 

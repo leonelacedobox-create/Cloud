@@ -11,6 +11,7 @@ namespace Retaguardia.UI
     {
         public Action<DoctrineDocumentRow> Draft;
         public Action Suspend;
+        public Action<DoctrineTreeNodeRow> Adopt;
     }
 
     /// <summary>
@@ -18,7 +19,9 @@ namespace Retaguardia.UI
     /// codificada, campaña y legado), mesa de redacción con su barra, codificación prevista y SUSPENDER, doctrina en
     /// vigor, último parte, diario y totales. Columna derecha: una ficha por rama con sus expedientes por escalón:
     /// situación, avance, pruebas de la campaña con su barra, horas y expedientes que ingresa, normas, tesis y
-    /// REDACTAR o REANUDAR. Solo lee <see cref="DoctrineModel"/>.
+    /// REDACTAR o REANUDAR. Desde 0.0.62 la columna izquierda lleva además la Junta de Doctrina y la derecha alterna
+    /// entre EXPEDIENTES y ÁRBOL PERMANENTE (<see cref="DoctrineTreeView"/>). Solo lee <see cref="DoctrineModel"/> y
+    /// <see cref="DoctrineTreeModel"/>.
     /// </summary>
     internal sealed class DoctrinePageView
     {
@@ -46,9 +49,14 @@ namespace Retaguardia.UI
         private readonly Label _totals;
         private readonly VisualElement _branchHost;
         private readonly List<BranchBlock> _branches = new List<BranchBlock>();
+        private readonly DoctrineTreeView _tree;
+        private readonly VisualElement _documentsHost;
+        private readonly Button _showDocuments;
+        private readonly Button _showTree;
+        private bool _treeMode;
         private string _shape = string.Empty;
 
-        public DoctrinePageView(DoctrineModel model, HintLine hints, DoctrineActions actions)
+        public DoctrinePageView(DoctrineModel model, DoctrineTreeModel tree, HintLine hints, DoctrineActions actions)
         {
             _model = model;
             _hints = hints;
@@ -102,6 +110,9 @@ namespace Retaguardia.UI
             _forceHost = Ui.Box("front__contacts");
             body.Add(_forceHost);
 
+            _tree = new DoctrineTreeView(tree, hints, row => _actions.Adopt?.Invoke(row));
+            host.Add(_tree.Board);
+
             host.Add(Ui.Panel("PARTE DE LA OFICINA", out body, "front__panel"));
             _reportTitle = Ui.Text(string.Empty, "front__heading");
             body.Add(_reportTitle);
@@ -116,6 +127,18 @@ namespace Retaguardia.UI
             ScrollView right = Ui.Scroll("column", "research__column", "research__column--files");
             Root.Add(right);
             host = right.contentContainer;
+            VisualElement modes = Ui.Box("front__postures");
+            _showDocuments = Ui.Command("EXPEDIENTES", () => _treeMode = false, "front__button", "fuel__regime-button");
+            hints.Attach(_showDocuments, () => "EXPEDIENTES DE DOCTRINA: SE REDACTAN SOBRE PRUEBAS DE LA CAMPAÑA E INGRESAN EXPEDIENTES EN EL ARCHIVO.");
+            modes.Add(_showDocuments);
+            _showTree = Ui.Command("ÁRBOL PERMANENTE", () => _treeMode = true, "front__button", "fuel__regime-button");
+            hints.Attach(_showTree, () => "NORMAS PERMANENTES: SE ADOPTAN INVIRTIENDO EXPEDIENTES DEL ARCHIVO Y RIGEN EN TODAS LAS CAMPAÑAS.");
+            modes.Add(_showTree);
+            host.Add(modes);
+            _documentsHost = Ui.Box("research__documents");
+            host.Add(_documentsHost);
+            host.Add(_tree.Tree);
+            host = _documentsHost;
             host.Add(Ui.Text("CADA EXPEDIENTE SE REDACTA SOBRE PRUEBAS REUNIDAS EN LA CAMPAÑA EN CURSO Y, DESDE EL SEGUNDO ESCALÓN, SOBRE LOS EXPEDIENTES PREVIOS DE SU RAMA CODIFICADOS. UNO A LA VEZ EN LA MESA; AL CODIFICARSE, SUS NORMAS RIGEN EN TODAS LAS CAMPAÑAS E INGRESA EXPEDIENTES DE DOCTRINA EN EL ARCHIVO.", "front__note", "research__intro"));
             _branchHost = Ui.Box("research__branches");
             host.Add(_branchHost);
@@ -184,6 +207,11 @@ namespace Retaguardia.UI
             for (int i = 0; i < _journal.Count && i < m.Journal.Count; i++) Ui.SetText(_journal[i], m.Journal[i]);
             Ui.SetText(_totals, m.Totals);
             for (int i = 0; i < _branches.Count; i++) _branches[i].Bind();
+            _tree.Refresh();
+            Ui.Toggle(_showDocuments, "fuel__regime-button--on", !_treeMode);
+            Ui.Toggle(_showTree, "fuel__regime-button--on", _treeMode);
+            _documentsHost.style.display = _treeMode ? DisplayStyle.None : DisplayStyle.Flex;
+            _tree.Tree.style.display = _treeMode ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private sealed class BranchBlock

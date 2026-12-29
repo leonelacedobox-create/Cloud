@@ -269,17 +269,29 @@ namespace Retaguardia.Progression.Prestige
         /// <summary>Expedientes en archivo que cuentan para la bonificación (con su tope).</summary>
         public int Counted => Configured ? (int)Math.Min(Math.Floor(Held + 1e-9), Regroup.BonusCap) : 0;
 
-        /// <summary>Valoración sin redondear de la campaña en curso.</summary>
+        /// <summary>
+        /// Valoración sin redondear de la campaña en curso: los méritos multiplicados por el factor de valoración
+        /// del árbol de doctrina (0.0.62, <see cref="StatKeys.PrestigeValuation"/>) y los deméritos tal cual.
+        /// </summary>
         public double Valuation
         {
             get
             {
                 Evaluate();
-                double sum = 0;
-                for (int i = 0; i < _scores.Count; i++) sum += _scores[i].Score;
-                return sum;
+                double merits = 0, demerits = 0;
+                for (int i = 0; i < _scores.Count; i++)
+                {
+                    double v = _scores[i].Score;
+                    if (v >= 0) merits += v;
+                    else demerits += v;
+                }
+
+                return merits * ValuationFactor + demerits;
             }
         }
+
+        /// <summary>Factor sobre los méritos de la valoración (1 sin normas del árbol que lo cambien).</summary>
+        public double ValuationFactor => _modifiers != null ? Math.Max(0, _modifiers.Factor(StatKeys.PrestigeValuation)) : 1;
 
         /// <summary>Expedientes que se ganarían con el repliegue ahora.</summary>
         public int Earned => Math.Max(0, (int)Math.Floor(Valuation + 1e-9));

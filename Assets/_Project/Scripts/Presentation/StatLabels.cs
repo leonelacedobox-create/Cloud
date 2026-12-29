@@ -75,6 +75,7 @@ namespace Retaguardia.Presentation
                 case "research.analysts": return "ANALISTAS DE LA SECCIÓN TÉCNICA";
                 case "doctrine.speed": return "VELOCIDAD DE REDACCIÓN DE DOCTRINA";
                 case "doctrine.officers": return "OFICIALES DE LA OFICINA DE DOCTRINA";
+                case "prestige.valuation": return "VALORACIÓN DE LA CAMPAÑA";
                 case "storage.cap.provisions": return "CAPACIDAD DE LA CÁMARA DE VÍVERES";
                 case "personnel.rear.allotment": return "RACIONES DIARIAS SOBRE EL CUPO";
                 case "log.radio.operators": return "PUESTOS DE OPERADOR DE LA RED DE TRÁNSITO";
