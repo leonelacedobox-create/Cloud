@@ -46,6 +46,7 @@ namespace Retaguardia.UI
         private MapPageView _mapPage;
         private FrontPageView _frontPage;
         private PersonnelPageView _personnelPage;
+        private ResearchPageView _researchPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -420,6 +421,15 @@ namespace Retaguardia.UI
                         SetAllMess = on => { MoraleModel.SetAll(Game, on); _nextSlow = 0f; },
                     },
                 });
+            _researchPage = new ResearchPageView(
+                _model.Research,
+                _hints,
+                new ResearchActions
+                {
+                    Open = row => { ResearchModel.Open(Game, row); _nextSlow = 0f; },
+                    Cancel = row => { ResearchModel.Cancel(Game, row); _nextSlow = 0f; },
+                    Prioritize = row => { ResearchModel.Prioritize(Game, row); _nextSlow = 0f; },
+                });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -531,6 +541,9 @@ namespace Retaguardia.UI
                 case CommandTab.Personnel:
                     _pageHost.Add(_personnelPage.Root);
                     break;
+                case CommandTab.Research:
+                    _pageHost.Add(_researchPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -562,6 +575,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Personnel:
                     _personnelPage.Refresh();
+                    break;
+                case CommandTab.Research:
+                    _researchPage.Refresh();
                     break;
             }
         }
@@ -666,8 +682,9 @@ namespace Retaguardia.UI
                 case KeyCode.F4: SelectTab(CommandTab.Map); break;
                 case KeyCode.F5: SelectTab(CommandTab.Front); break;
                 case KeyCode.F6: SelectTab(CommandTab.Personnel); break;
-                case KeyCode.F7: SelectTab(CommandTab.Doctrine); break;
-                case KeyCode.F8: SelectTab(CommandTab.Archive); break;
+                case KeyCode.F7: SelectTab(CommandTab.Research); break;
+                case KeyCode.F8: SelectTab(CommandTab.Doctrine); break;
+                case KeyCode.F9: SelectTab(CommandTab.Archive); break;
                 case KeyCode.P:
                     if (_model.Tabs.Selected != CommandTab.Industry) return;
                     ShowFactory(!_model.Factory.Shown);

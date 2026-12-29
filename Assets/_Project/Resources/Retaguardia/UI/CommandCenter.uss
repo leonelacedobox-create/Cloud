@@ -6798,3 +6798,81 @@
 .monitor__morale {
     color: var(--c-text);
 }
+
+/* ---------------------------------------------------------------- 0.0.59: Sección Técnica de Investigación */
+
+.research {
+    flex-grow: 1;
+}
+
+.research__column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 8px;
+}
+
+.research__column--files {
+    flex-grow: 1.4;
+}
+
+.research__panel {
+    border-left-width: 3px;
+    border-color: #6F7F8C;
+}
+
+.research__fill {
+    background-color: #7E93A3;
+}
+
+.research__intro {
+    margin-bottom: 6px;
+}
+
+.research__branches {
+    flex-direction: column;
+}
+
+.research__branch {
+    border-left-width: 3px;
+    border-color: #55626C;
+}
+
+.research__file {
+    padding-bottom: 6px;
+    border-left-width: 2px;
+    border-color: #3A444B;
+    padding-left: 6px;
+}
+
+.research__file--locked {
+    opacity: 0.55;
+}
+
+.research__file--closed {
+    border-color: #6E8A4E;
+}
+
+.research__evidence {
+    height: 4px;
+}
+
+.research__evidence-fill {
+    background-color: var(--c-amber);
+}
+
+.research__evidence-fill--met {
+    background-color: #6E8A4E;
+}
+
+.research__measures {
+    color: var(--c-text);
+}
+
+.research__findings {
+    color: #A9B4BC;
+    white-space: normal;
+}
+
+.research__queue {
+    padding-bottom: 4px;
+}

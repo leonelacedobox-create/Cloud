@@ -59,7 +59,8 @@ namespace Retaguardia.Data
             DefinitionTable<TradeDefinition> trades = null,
             DefinitionTable<RationingDefinition> rationing = null,
             DefinitionTable<ExperienceDefinition> experience = null,
-            DefinitionTable<MoraleDefinition> morale = null)
+            DefinitionTable<MoraleDefinition> morale = null,
+            DefinitionTable<ResearchDefinition> research = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -136,6 +137,19 @@ namespace Retaguardia.Data
                 else if (m.Kind == MoraleKind.Rear) RearMorale = m;
                 else if (m.Kind == MoraleKind.Mess) Mess = m;
             }
+
+            Research = research ?? DefinitionTable<ResearchDefinition>.Empty("Investigación");
+            var branches = new List<ResearchDefinition>();
+            var files = new List<ResearchDefinition>();
+            foreach (ResearchDefinition d in Research)
+            {
+                if (d.Kind == ResearchKind.Office) ResearchOffice = d;
+                else if (d.Kind == ResearchKind.Branch) branches.Add(d);
+                else files.Add(d);
+            }
+
+            ResearchBranches = branches;
+            ResearchFiles = files;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -408,6 +422,21 @@ namespace Retaguardia.Data
 
             return (MoraleLevel)level;
         }
+
+        /// <summary>Sección Técnica de Investigación, ramas y expedientes (0.0.59).</summary>
+        public DefinitionTable<ResearchDefinition> Research { get; }
+
+        /// <summary>La Sección Técnica de Investigación (null sin research.json).</summary>
+        public ResearchDefinition ResearchOffice { get; private set; }
+
+        /// <summary>Ramas de estudio por orden.</summary>
+        public IReadOnlyList<ResearchDefinition> ResearchBranches { get; private set; }
+
+        /// <summary>Expedientes por orden.</summary>
+        public IReadOnlyList<ResearchDefinition> ResearchFiles { get; private set; }
+
+        /// <summary>Hay sección, al menos una rama y al menos un expediente.</summary>
+        public bool HasResearch => ResearchOffice != null && ResearchBranches.Count > 0 && ResearchFiles.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

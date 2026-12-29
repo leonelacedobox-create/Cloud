@@ -202,6 +202,16 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   suavizan al empeorar y rancho con ración, horas y puntos positivos. `GameCatalog` añade
   `HasMorale`, `MoraleOf(MoraleLevel)`, `MoraleLevelFor(valor, nivel actual)`, `FrontMorale`,
   `RearMorale`, `Mess` y `ExtraRationOrder`.
+- Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
+  Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
+  material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y
+  abreviatura de las signaturas) y los expedientes (`File`: rama, signatura, escalón, horas de
+  estudio, material, requisitos, pruebas con contador, cifra y leyenda, efectos como modificadores,
+  medidas en texto de parte, conclusiones y descripción). `ResearchValidator` exige una sola sección,
+  signaturas únicas, primer escalón sin requisitos y los demás con requisitos de su rama y de un
+  escalón inferior, y pruebas con cifra positiva. La mejora `upg.research.room` (SALA DE ANÁLISIS)
+  añade un analista por nivel (`research.analysts`). `GameCatalog` expone `Research`,
+  `ResearchOffice`, `ResearchBranches`, `ResearchFiles` y `HasResearch`.
 - Desde 0.0.56 `trades.json` (`TradeDefinition`, prefijo `trd.`) define los cinco oficios de
   retaguardia (`RearTrade`: `Armorers`, `Engineers`, `Drivers`, `RadioOperators`, `Salvage`) con
   nombre, singular y abreviatura, plantilla inicial, plantilla (`establishment`) y tope, raciones

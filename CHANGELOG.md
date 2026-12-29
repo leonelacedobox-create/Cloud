@@ -1,5 +1,81 @@
 # Registro de cambios
 
+## 0.0.59: Investigación militar y expedientes
+
+- **Sección Técnica de Investigación** (`research.json`): 2 analistas al empezar, hasta 8. Cada
+  analista da 1 hora de estudio por hora. La cola admite 4 expedientes más el que está en estudio.
+  El ritmo es analistas × velocidad de estudio × aprendizaje por la moral de la retaguardia, así que
+  una base en BAJA estudia al 90 % y una en ALTA al 110 %.
+- **16 expedientes en cuatro ramas**, por escalones. El primero no tiene requisitos; los demás piden
+  cerrados los anteriores de su rama. Cada expediente pide pruebas reunidas en la campaña, que salen
+  de un contador.
+
+  | Rama | Expedientes | Pruebas (ejemplos) | Medidas (ejemplos) |
+  |---|---|---|---|
+  | INF · ESTUDIO DEL INFECTADO | INF-01 a INF-04 | 60 contactos, 250 y 900 infectados abatidos, 2 picos | vigilancia +6 %, letalidad +5 %, anuncio de picos +1 h, bajas −8 % y moral +3 |
+  | BAL · BALÍSTICA Y PROCESOS | BAL-01 a BAL-04 | ciclos de prensa manual y de línea, combustible de generador, 20 000 cartuchos | prensa manual +4 %, desgaste −10 %, combustible eléctrico −6 %, rechazo de pesada −15 % |
+  | TRA · TRANSPORTE Y ENLACES | TRA-01 a TRA-04 | km de convoy, avistamientos, convoyes completados y despachados | combustible −5 %, riesgo en ruta −8 %, desgaste y averías −10 %, alcance de radio +10 % |
+  | SAN · SANIDAD E INTENDENCIA | SAN-01 a SAN-04 | heridos, reemplazos, relevos por fatiga, evacuados | recuperación +15 %, cupo de raciones +3, moral +4, bajas −5 % |
+
+  Los expedientes cuestan de 24 a 144 horas de estudio y algo de material de Base Central:
+  repuestos, químicos o chatarra.
+- **Órdenes**:
+  - ABRIR retira el material y pone el expediente al final de la cola. Exige requisitos, pruebas,
+    sitio en la cola y material; si falta algo, la radio dice qué.
+  - PRIORIZAR pasa a estudio un expediente en cola. El que estaba en estudio queda el siguiente y
+    conserva sus horas.
+  - ANULAR saca el expediente de la cola y pierde sus horas. Devuelve todo el material si no se había
+    empezado y la mitad si ya tenía horas. Lo que no cabe en Base Central se pierde y la radio lo
+    dice.
+- **Cierre**: cada hora la sección dedica su ritmo al expediente en estudio. Al completarlo, la radio
+  da sus conclusiones y medidas, que quedan en vigor el resto de la campaña. Las horas sobrantes pasan
+  al siguiente de la cola.
+- **Avisos y parte**: un aviso por expediente cuando reúne pruebas y requisitos. Parte diario a las
+  0700 con analistas, ritmo, horas de las últimas 24 h, cierres, expediente en estudio, cola y
+  cuentas. El parte va con prioridad si la sección está parada con expedientes disponibles.
+- **SALA DE ANÁLISIS** (mejora de MANDO, con la Dirección de Producción): un analista más por nivel,
+  hasta 4 niveles.
+- **Pestaña INVESTIGACIÓN** (F7). DOCTRINA pasa a F8 y ARCHIVO a F9.
+  - A la izquierda: la sección con su ritmo y sus factores, el expediente en estudio con barra y
+    cierre previsto, la cola con PRIORIZAR y ANULAR, las medidas en vigor, el parte y el diario.
+  - A la derecha: una ficha por rama con sus expedientes por escalón. Cada uno muestra situación,
+    barra de avance, pruebas con su barra, horas, material, medidas, conclusiones al cerrar y ABRIR,
+    con el motivo si no se puede.
+- **Arquitectura**:
+  - Datos en `research.json`, validados por `ResearchValidator`, y la mejora en `upgrades.json`.
+  - Simulación en `Progression/Research` (`ResearchState`, `ResearchSystem` en Environment, orden
+    60), sin MonoBehaviour. Las pruebas se leen de los contadores de la campaña por su clave, así que
+    Progresión no depende de Combate, Industria ni Logística.
+  - Órdenes nuevas: `OpenResearchCommand`, `CancelResearchCommand` y `PrioritizeResearchCommand`.
+  - Las medidas son fuentes `rsc:<id>` del registro de modificadores y se rehacen al cargar.
+  - Guardado `prog.research`. Una partida de la 0.0.58 carga con la sección sin constituir y sin
+    expedientes abiertos.
+
+**Escenario `Research`** (13/13 conformes): dos campañas de 14 días con la misma semilla, el frente
+enlazado, rotación automática, puestos abastecidos cada 6 h, el mismo suministro diario de material
+y la misma actividad simulada de industria y convoyes.
+
+| Campaña | Abiertos | Cerrados | Horas de estudio | Horas sin expediente | Analistas |
+|---|---|---|---|---|---|
+| CONTROL (sin órdenes) | 0 | 0 | 0 | 655 | 2 |
+| ESTUDIO (abre lo disponible) | 17 | 16 | 1122 | 467 | 5 |
+
+- Sin órdenes, el primer escalón de las cuatro ramas queda disponible y el resto bloqueado.
+- En ESTUDIO se compran tres salas de análisis y los 16 expedientes se cierran entre D+3 (INF-01) y
+  D+12 (TRA-04).
+- Cada hora de las dos campañas, la sección dedica a la cola su ritmo exacto, y solo los
+  expedientes cerrados tienen medidas en vigor.
+- Frente a CONTROL, ESTUDIO tiene 7 puntos más de moral (INF-04 y SAN-03), 3 raciones más de cupo
+  (SAN-02) y vigilancia ×1,06.
+- La prioridad conserva las horas del expediente que espera. La anulación sin empezar devolvió el
+  material hasta la capacidad de Base Central: 24 de chatarra no cabían y se informó.
+- La cola nunca pasa de 5. Hay un parte al día. La pestaña solo lee.
+- La gemela de ESTUDIO, guardada el día 5, es idéntica hasta el final.
+- Coste: unos 7 µs y 22 B por ciclo; la pestaña se refresca en 0,07 ms.
+
+**Pruebas:** 789/789, de ellas 13 nuevas de investigación. La de pestañas cuenta ahora F1 a F9 y
+comprueba que la lista sigue el orden del enumerado. Escenarios sin cabeza: 507/507.
+
 ## 0.0.58: Raciones y moral operativa
 
 - **Moral operativa por escuadra y de la retaguardia** (`morale.json`): cinco niveles con histéresis

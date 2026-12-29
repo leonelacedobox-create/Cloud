@@ -96,6 +96,9 @@ namespace Retaguardia.Presentation
         /// <summary>Personal de retaguardia y raciones (0.0.56).</summary>
         public PersonnelModel Personnel { get; } = new PersonnelModel();
 
+        /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
+        public ResearchModel Research { get; } = new ResearchModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -170,6 +173,9 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Personnel:
                     Personnel.Refresh(game);
+                    break;
+                case CommandTab.Research:
+                    Research.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);

@@ -162,6 +162,9 @@ namespace Retaguardia.Data.Definitions
         public const string SalvageYield = "eco.salvage.yield";
         public const string ResearchSpeed = "research.speed";
 
+        /// <summary>Analistas de la Sección Técnica de Investigación además de la plantilla (aditivo; 0.0.59).</summary>
+        public const string ResearchAnalysts = "research.analysts";
+
         /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
         public const string RearAllotment = "personnel.rear.allotment";
 

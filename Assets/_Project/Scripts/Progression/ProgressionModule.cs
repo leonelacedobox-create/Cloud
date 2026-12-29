@@ -1,12 +1,14 @@
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data;
+using Retaguardia.Economy;
+using Retaguardia.Progression.Research;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
 
 namespace Retaguardia.Progression
 {
-    /// <summary>Progresión de la retaguardia: autorizaciones (0.0.5) y mejoras (0.0.3). Investigación, doctrina y repliegue en fases posteriores.</summary>
+    /// <summary>Progresión de la retaguardia: autorizaciones (0.0.5), mejoras (0.0.3) y Sección Técnica de Investigación (0.0.59). Doctrina y repliegue en versiones posteriores.</summary>
     public sealed class ProgressionModule : IGameModule
     {
         public const string ModuleName = "PROGRESIÓN";
@@ -21,6 +23,8 @@ namespace Retaguardia.Progression
             UpgradeState upgrades = game.Context.Services.Register(new UpgradeState(catalog.Upgrades, unlocks.IsUnlocked));
             game.Context.Services.Alias<IUpgradeWorks>(upgrades);
             game.RegisterSystem(new UnlockSystem());
+            game.Context.Services.Register(new ResearchState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters));
+            game.RegisterSystem(new ResearchSystem());
         }
     }
 }

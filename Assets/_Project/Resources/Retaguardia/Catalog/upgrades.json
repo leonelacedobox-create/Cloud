@@ -1297,6 +1297,33 @@
       "unlock": "unl.lines.press",
       "order": 290,
       "description": "Cocina central con cámara frigorífica, huerto intensivo y granja en los patios de la base. +8 raciones diarias por nivel sobre el cupo del Alto Mando y +20 % de cámara de víveres."
+    },
+    {
+      "id": "upg.research.room",
+      "name": "SALA DE ANÁLISIS",
+      "category": "Command",
+      "maxLevel": 4,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 120
+        },
+        {
+          "item": "res.parts",
+          "amount": 4
+        }
+      ],
+      "costGrowth": 1.8,
+      "effects": [
+        {
+          "stat": "research.analysts",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.directorate",
+      "order": 326,
+      "description": "Mesas, archivo y equipo de cálculo para la Sección Técnica de Investigación. Un analista más por nivel."
     }
   ]
 }

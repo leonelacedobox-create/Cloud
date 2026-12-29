@@ -383,6 +383,19 @@ Reglas:
   el aprendizaje y los accidentes. Combate depende de Economía y no al revés. La RACIÓN
   EXTRAORDINARIA es la cuarta orden de racionamiento. FIRME es neutro: los efectos aparecen solo al
   cambiar de nivel.
+- Investigación militar y expedientes (0.0.59): `ResearchState` (Progresión, guardado `prog.research`)
+  lleva la Sección Técnica de Investigación: 16 expedientes en cuatro ramas (INF, BAL, TRA, SAN) por
+  escalones, cada uno con horas de estudio, material de Base Central, requisitos de su rama y pruebas
+  que da un contador de la campaña por su clave (`CampaignCounters`, sin depender de Combate ni de
+  Logística). `ResearchSystem` (Environment, orden 60, tras el personal de retaguardia) dedica cada
+  hora a la cola el ritmo de la sección (analistas, más uno por SALA DE ANÁLISIS hasta el tope, por
+  `research.speed` y por el aprendizaje de la moral de la retaguardia), cierra el expediente
+  completado con sus conclusiones por radio, pasa las horas sobrantes al siguiente, avisa una vez de
+  cada expediente que reúne sus pruebas y da el parte de las 0700. Las medidas de cada expediente
+  cerrado son la fuente `rsc:<id>` del registro de modificadores y se rehacen al cargar. Las órdenes
+  ABRIR (cobra el material), PRIORIZAR (el que estaba en estudio conserva sus horas) y ANULAR
+  (devuelve todo si no se empezó y la mitad si sí, hasta la capacidad de Base Central) van por la cola
+  de la partida.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -590,6 +603,10 @@ Reglas:
   grado, pericia y sus efectos, próximo ascenso, instrucción, traslados de titulares, enfermería y
   accidentes; desde 0.0.58, `MoraleModel` con la moral de la retaguardia y de las escuadras, el rancho
   caliente por sector, las escuadras más bajas, el parte y los cambios de nivel),
+  `ResearchModel` (0.0.59, pestaña INVESTIGACIÓN: sección con analistas, ritmo y factores; expediente
+  en estudio con barra y cierre previsto; cola con PRIORIZAR y ANULAR; ramas con sus expedientes por
+  escalón, situación, pruebas con barra, horas, material, medidas, conclusiones y ABRIR; medidas en
+  vigor, parte, diario y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
