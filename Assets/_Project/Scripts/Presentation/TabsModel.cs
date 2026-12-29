@@ -48,7 +48,7 @@ namespace Retaguardia.Presentation
             new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F5", LockedReason = "SIN ENLACE CON LOS SECTORES" },
             new TabInfo { Tab = CommandTab.Personnel, Label = "PERSONAL", Hotkey = "F6" },
             new TabInfo { Tab = CommandTab.Research, Label = "INVESTIGACIÓN", Hotkey = "F7" },
-            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "SIN EXPEDIENTES DE DOCTRINA" },
+            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "OFICINA DE DOCTRINA SIN CONSTITUIR: ABRE TRAS DOS JORNADAS DE CAMPAÑA" },
             new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F9" },
         };
 

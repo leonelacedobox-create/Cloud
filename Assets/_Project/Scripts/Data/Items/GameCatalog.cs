@@ -61,7 +61,8 @@ namespace Retaguardia.Data
             DefinitionTable<ExperienceDefinition> experience = null,
             DefinitionTable<MoraleDefinition> morale = null,
             DefinitionTable<ResearchDefinition> research = null,
-            DefinitionTable<PrestigeDefinition> prestige = null)
+            DefinitionTable<PrestigeDefinition> prestige = null,
+            DefinitionTable<DoctrineDefinition> doctrine = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -160,6 +161,18 @@ namespace Retaguardia.Data
             }
 
             Merits = merits;
+            Doctrine = doctrine ?? DefinitionTable<DoctrineDefinition>.Empty("Doctrina");
+            var doctrineBranches = new List<DoctrineDefinition>();
+            var doctrineDocuments = new List<DoctrineDefinition>();
+            foreach (DoctrineDefinition d in Doctrine)
+            {
+                if (d.Kind == DoctrineKind.Office) DoctrineOffice = d;
+                else if (d.Kind == DoctrineKind.Branch) doctrineBranches.Add(d);
+                else doctrineDocuments.Add(d);
+            }
+
+            DoctrineBranches = doctrineBranches;
+            DoctrineDocuments = doctrineDocuments;
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -458,6 +471,21 @@ namespace Retaguardia.Data
         public IReadOnlyList<PrestigeDefinition> Merits { get; private set; }
 
         public bool HasPrestige => Regroup != null && Merits.Count > 0;
+
+        /// <summary>Oficina, ramas y expedientes de doctrina (0.0.61).</summary>
+        public DefinitionTable<DoctrineDefinition> Doctrine { get; }
+
+        /// <summary>La Oficina de Doctrina (null sin doctrine.json).</summary>
+        public DoctrineDefinition DoctrineOffice { get; private set; }
+
+        /// <summary>Ramas de doctrina, en orden.</summary>
+        public IReadOnlyList<DoctrineDefinition> DoctrineBranches { get; private set; }
+
+        /// <summary>Expedientes de doctrina, en orden.</summary>
+        public IReadOnlyList<DoctrineDefinition> DoctrineDocuments { get; private set; }
+
+        /// <summary>Hay oficina, al menos una rama y al menos un expediente.</summary>
+        public bool HasDoctrine => DoctrineOffice != null && DoctrineBranches.Count > 0 && DoctrineDocuments.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

@@ -104,6 +104,7 @@ namespace Retaguardia.Progression.Prestige
     {
         private readonly List<PrestigeRecord> _records = new List<PrestigeRecord>();
         private readonly List<KeyValuePair<string, double>> _items = new List<KeyValuePair<string, double>>();
+        private readonly Dictionary<string, JsonObject> _carry = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
 
         /// <summary>Repliegues ordenados hasta ahora, incluido este.</summary>
         public int Regroups { get; internal set; }
@@ -129,9 +130,19 @@ namespace Retaguardia.Progression.Prestige
         /// <summary>Artículos que se conservan (id → cantidad).</summary>
         public IReadOnlyList<KeyValuePair<string, double>> Items => _items;
 
+        /// <summary>Legado de los demás participantes (doctrina codificada, 0.0.61), por su clave.</summary>
+        public IReadOnlyDictionary<string, JsonObject> Carry => _carry;
+
         internal List<PrestigeRecord> RecordList => _records;
 
         internal void AddItem(string id, double amount) => _items.Add(new KeyValuePair<string, double>(id, amount));
+
+        /// <summary>Anota el legado de un participante (lo hace el servicio de repliegue).</summary>
+        public void SetCarry(string key, JsonObject legacy)
+        {
+            if (string.IsNullOrEmpty(key) || legacy == null) return;
+            _carry[key] = legacy;
+        }
     }
 
     /// <summary>

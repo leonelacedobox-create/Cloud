@@ -2,6 +2,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data;
 using Retaguardia.Economy;
+using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Research;
 using Retaguardia.Progression.Unlocks;
@@ -9,7 +10,7 @@ using Retaguardia.Progression.Upgrades;
 
 namespace Retaguardia.Progression
 {
-    /// <summary>Progresión de la retaguardia: autorizaciones (0.0.5), mejoras (0.0.3) Sección Técnica de Investigación (0.0.59) y repliegue estratégico con su valoración y hoja de servicios (0.0.60). Árbol de doctrina en versiones posteriores.</summary>
+    /// <summary>Progresión de la retaguardia: autorizaciones (0.0.5), mejoras (0.0.3), Sección Técnica de Investigación (0.0.59), repliegue estratégico con su valoración y hoja de servicios (0.0.60) y Oficina de Doctrina con sus expedientes codificados entre campañas (0.0.61).</summary>
     public sealed class ProgressionModule : IGameModule
     {
         public const string ModuleName = "PROGRESIÓN";
@@ -26,8 +27,10 @@ namespace Retaguardia.Progression
             game.RegisterSystem(new UnlockSystem());
             game.Context.Services.Register(new ResearchState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters));
             game.RegisterSystem(new ResearchSystem());
-            game.Context.Services.Register(new PrestigeState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters));
+            PrestigeState prestige = game.Context.Services.Register(new PrestigeState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters));
             game.RegisterSystem(new PrestigeSystem());
+            game.Context.Services.Register(new DoctrineState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters, unlocks, prestige));
+            game.RegisterSystem(new DoctrineSystem());
         }
     }
 }

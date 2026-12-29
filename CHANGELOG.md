@@ -1,5 +1,97 @@
 # Registro de cambios
 
+## 0.0.61: Expedientes de Doctrina
+
+- **Oficina de Doctrina** (`doctrine.json`): oficiales de Estado Mayor que redactan la experiencia de la campaña como
+  doctrina escrita. Lo codificado no se pierde nunca: sus normas rigen en todas las campañas y su redacción ingresa
+  EXPEDIENTES DE DOCTRINA en el archivo de Base Central, que el Alto Mando cuenta para la bonificación del archivo.
+- **Constitución**:
+  - La oficina abre con la autorización OFICINA DE DOCTRINA cuando la campaña cierra dos jornadas. Entonces da
+    parte de sus oficiales, su ritmo y los expedientes que ya tienen pruebas.
+  - Si hay doctrina heredada, abre desde el primer minuto de la campaña con parte de las normas en vigor.
+- **Cuatro ramas y doce expedientes en tres escalones**: industrial, logística, de frente y de retaguardia. Cada
+  rama tiene un expediente por escalón y cada expediente pide pruebas reunidas en la campaña en curso; desde el
+  segundo escalón, además, el previo de su rama codificado.
+
+  | Escalón | Redacción | Ingresa | Ejemplo |
+  |---|---|---|---|
+  | 1 | 24 h | 2 EXD | DOC-FRE-1 INSTRUCCIÓN DE DEFENSA NOCTURNA: 3 noches resistidas → vigilancia +4 % |
+  | 2 | 48 h | 3 EXD | DOC-LOG-2 NORMA DE ESCOLTA Y RUTA: 15 convoyes completados → riesgo en ruta −6 % |
+  | 3 | 96 h | 5 EXD | DOC-RET-3 MANUAL DE INVESTIGACIÓN APLICADA: 14 expedientes de investigación → estudio +8 %, cupo de raciones +1 |
+
+- **Mesa de redacción**:
+  - Dos oficiales a 1 h/h cada uno: 2 h de redacción por hora, con un expediente a la vez en la mesa.
+  - REDACTAR exige los requisitos codificados y las pruebas de la campaña. Si ya había otro en la mesa, ese queda
+    suspendido con su avance.
+  - Un expediente suspendido se reanuda con su avance sin volver a pedir pruebas. SUSPENDER REDACCIÓN libera la mesa.
+  - Con la mesa libre, las horas se pierden y quedan anotadas.
+- **Codificación**: a la hora en punto en que se completa la redacción, con parte de prioridad que da la tesis, las
+  normas en vigor y los expedientes ingresados.
+- **Radio**:
+  - Aviso único por campaña de cada expediente que reúne sus pruebas, con sus horas y sus normas.
+  - Parte diario a las 0720, de prioridad si la mesa está libre habiendo expedientes con pruebas.
+- **Legado del repliegue**:
+  - Pasan a la campaña nueva lo codificado, con la campaña en que se codificó, y los totales de horas y de
+    expedientes ingresados.
+  - Se pierden con la campaña el avance de redacción, las pruebas y los avisos.
+  - El contrato `ILegacyParticipant` (Núcleo) queda disponible para el árbol de doctrina y los veteranos de las
+    versiones siguientes.
+- **Pestaña DOCTRINA (F8)**:
+  - A la izquierda:
+    - La oficina, con su campaña y lo que pasa al repliegue.
+    - La mesa de redacción con su barra, la codificación prevista y SUSPENDER REDACCIÓN.
+    - La doctrina en vigor, con la campaña de cada expediente.
+    - El parte, el diario y los totales de la campaña y de todas las campañas.
+  - A la derecha, una ficha por rama con sus expedientes por escalón: situación, avance, pruebas con su barra, horas,
+    expedientes que ingresa, normas, tesis y REDACTAR o REANUDAR.
+- **Arquitectura**:
+  - Datos en `doctrine.json`, validados por `DoctrineValidator`.
+  - Simulación en `Progression/Doctrine` (`DoctrineState`, `DoctrineSystem` en Environment, orden 75), sin
+    MonoBehaviour. Las normas son fuentes `doc:<id>` y se rehacen al cargar.
+  - Órdenes nuevas: `DraftDoctrineCommand` y `SuspendDoctrineCommand`.
+  - Claves de estadística nuevas `doctrine.officers` y `doctrine.speed` para el árbol de la 0.0.62.
+  - `RegroupService` recoge y entrega el legado de cada participante.
+  - Guardado y legado bajo `prog.doctrine`. Una partida de la 0.0.60 carga sin doctrina codificada y abre la oficina
+    con su autorización.
+
+**Escenario `Doctrine`** (12/12 conformes): tres campañas encadenadas de 7 días con la conducción del escenario de
+investigación. El mando pone en la mesa el suspendido o el primer expediente con pruebas. Se compara con una campaña de
+CONTROL que tiene la semilla de la segunda pero no su legado, y con una gemela de la primera que se guarda y se carga
+el día 4.
+
+| Campaña | Oficina | Codificados en la campaña | Redacción | Mesa libre | Ingresos |
+|---|---|---|---|---|---|
+| 1 | D+2 00:01 | DOC-LOG-1, DOC-IND-1, DOC-FRE-1, DOC-FRE-2, DOC-IND-2 | 194 h | 58 h | +12 EXD |
+| 2 | D+0 06:01 (5 heredados) | DOC-RET-1, DOC-LOG-2, DOC-RET-2 | 120 h | 216 h | +8 EXD |
+| CONTROL | D+2 00:01 | 5, el primero a D+3 17:00 | 194 h | — | — |
+| 3 | 8 de 12 en vigor | — | 314 h en total | — | +20 EXD en total |
+
+- En la campaña 1 se suspende DOC-IND-1 con 2 h para redactar DOC-LOG-1. Después se reanuda con su avance y se
+  codifica.
+- Cada hora en punto con la oficina constituida dedica exactamente 2 h a la mesa o las pierde. Las horas de cada
+  campaña cuadran con su contador y con lo redactado.
+- Cada expediente se anuncia una sola vez por campaña. Las normas rigen solo si el expediente está codificado.
+- El archivo recibe exactamente lo que ingresa cada codificación.
+- Hay un parte diario a las 0720 desde la constitución de la oficina.
+- La campaña 2 abre con sus 5 expedientes heredados en vigor desde el primer minuto. CONTROL no tiene doctrina.
+- Al cierre de la campaña 2, el tercer escalón queda pendiente de pruebas:
+
+  | Expediente | Pruebas reunidas |
+  |---|---|
+  | DOC-IND-3 | 17 500 de 30 000 cartuchos |
+  | DOC-LOG-3 | 28 de 40 convoyes despachados |
+  | DOC-FRE-3 | 3 699 de 6 000 infectados |
+  | DOC-RET-3 | 13 de 14 expedientes de investigación |
+
+- La campaña 3 recibe los 8 codificados, cada uno con su campaña. Archivada tras el repliegue y cargada, conserva su
+  huella.
+- La gemela de la campaña 1, guardada y cargada a mitad de una redacción, es idéntica hasta el final y produce la misma
+  campaña 2.
+- La pestaña DOCTRINA solo lee.
+- Coste: unos 4 µs y 0 B por ciclo; la pestaña se refresca en 0,02 ms.
+
+**Pruebas:** 813/813, de ellas 12 nuevas de doctrina. Escenarios sin cabeza: verificación completa en la publicación.
+
 ## 0.0.60: Prestigio
 
 - **Repliegue estratégico** (`prestige.json`): el mando cierra la campaña y la retaguardia se

@@ -165,6 +165,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Analistas de la Sección Técnica de Investigación además de la plantilla (aditivo; 0.0.59).</summary>
         public const string ResearchAnalysts = "research.analysts";
 
+        /// <summary>Velocidad de redacción de la Oficina de Doctrina (0.0.61).</summary>
+        public const string DoctrineSpeed = "doctrine.speed";
+
+        /// <summary>Oficiales de la Oficina de Doctrina además de la plantilla (aditivo; 0.0.61).</summary>
+        public const string DoctrineOfficers = "doctrine.officers";
+
         /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
         public const string RearAllotment = "personnel.rear.allotment";
 

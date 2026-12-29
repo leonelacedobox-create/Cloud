@@ -3,6 +3,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Timing;
 using Retaguardia.Logistics.Air;
 using Retaguardia.Presentation;
+using Retaguardia.Progression.Doctrine;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -48,6 +49,7 @@ namespace Retaguardia.UI
         private FrontPageView _frontPage;
         private PersonnelPageView _personnelPage;
         private ResearchPageView _researchPage;
+        private DoctrinePageView _doctrinePage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -436,6 +438,24 @@ namespace Retaguardia.UI
                     Cancel = row => { ResearchModel.Cancel(Game, row); _nextSlow = 0f; },
                     Prioritize = row => { ResearchModel.Prioritize(Game, row); _nextSlow = 0f; },
                 });
+            _doctrinePage = new DoctrinePageView(
+                _model.Doctrine,
+                _hints,
+                new DoctrineActions
+                {
+                    Draft = row =>
+                    {
+                        DraftDoctrineCommand c = DoctrineModel.Draft(Game, row);
+                        _model.Doctrine.Feedback = c != null ? "ORDEN CURSADA: REDACTAR " + row.Code + "." : string.Empty;
+                        _nextSlow = 0f;
+                    },
+                    Suspend = () =>
+                    {
+                        DoctrineModel.Suspend(Game);
+                        _model.Doctrine.Feedback = "ORDEN CURSADA: SUSPENDER LA REDACCIÓN.";
+                        _nextSlow = 0f;
+                    },
+                });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -559,6 +579,9 @@ namespace Retaguardia.UI
                 case CommandTab.Research:
                     _pageHost.Add(_researchPage.Root);
                     break;
+                case CommandTab.Doctrine:
+                    _pageHost.Add(_doctrinePage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -593,6 +616,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Research:
                     _researchPage.Refresh();
+                    break;
+                case CommandTab.Doctrine:
+                    _doctrinePage.Refresh();
                     break;
             }
         }

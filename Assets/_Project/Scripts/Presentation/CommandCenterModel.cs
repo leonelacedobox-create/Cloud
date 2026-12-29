@@ -99,6 +99,9 @@ namespace Retaguardia.Presentation
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 
+        /// <summary>Pestaña DOCTRINA (0.0.61).</summary>
+        public DoctrineModel Doctrine { get; } = new DoctrineModel();
+
         /// <summary>Repliegue estratégico y hoja de servicios, en la pestaña ARCHIVO (0.0.60).</summary>
         public PrestigeModel Prestige { get; } = new PrestigeModel();
 
@@ -179,6 +182,9 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Research:
                     Research.Refresh(game);
+                    break;
+                case CommandTab.Doctrine:
+                    Doctrine.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);

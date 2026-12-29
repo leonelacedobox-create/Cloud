@@ -412,6 +412,20 @@ Reglas:
   (`GameManagerHost.Regroup`) retira la campaña cerrada pasando la transcripción a la nueva y la
   archiva en el mismo archivo (`SaveReason.Regroup`); la consola se rehace sobre el núcleo nuevo. Lo
   demás de la campaña no pasa: almacenes, líneas, red, sectores, personal e investigación.
+- Expedientes de doctrina (0.0.61): `DoctrineState` (Progresión, guardado y legado `prog.doctrine`)
+  lleva la Oficina de Doctrina de `doctrine.json`: oficiales y ritmo de redacción (`doctrine.officers`,
+  `doctrine.speed`), un expediente a la vez en la mesa, el avance de cada uno en la campaña y la
+  doctrina codificada con la campaña en que se codificó. `DoctrineSystem` (Environment, orden 75, tras
+  el Alto Mando) se constituye con la autorización `unl.tab.doctrine` (dos jornadas cerradas) o desde
+  el primer minuto si hay doctrina heredada; a cada hora en punto dedica la hora de redacción a la
+  mesa, codifica el expediente completo (normas como fuente `doc:<id>`, expedientes de doctrina al
+  archivo de Base Central, que el Alto Mando cuenta para su bonificación), anuncia una vez por campaña
+  cada expediente con sus pruebas y da el parte diario de las 0720. `DraftDoctrineCommand` pone un
+  expediente en la mesa (requisitos codificados y pruebas de la campaña; uno suspendido se reanuda
+  con su avance) y `SuspendDoctrineCommand` lo retira. El repliegue pasa el legado de cada servicio
+  con `ILegacyParticipant` (Núcleo): `RegroupService` lo recoge de la campaña cerrada en
+  `PrestigeLegacy.Carry` y lo entrega a la nueva antes que la hoja de servicios; la doctrina
+  codificada y los totales de la oficina pasan, el avance de redacción, las pruebas y los avisos no.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -626,6 +640,10 @@ Reglas:
   `PrestigeModel` (0.0.60, pestaña ARCHIVO: campaña, valoración con barra y condiciones, méritos con
   su aportación y tope, archivo de doctrina con la bonificación en vigor y la que quedaría tras el
   repliegue, solicitud con su plazo, hoja de servicios y diario del Alto Mando),
+  `DoctrineModel` (0.0.61, pestaña DOCTRINA: oficina con oficiales, ritmo y barra de doctrina
+  codificada, campaña y legado; mesa de redacción con SUSPENDER; ramas con sus expedientes por
+  escalón, situación, pruebas de la campaña con barra, horas, expedientes que ingresa, normas, tesis y
+  REDACTAR o REANUDAR; doctrina en vigor, parte, diario y totales entre campañas),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

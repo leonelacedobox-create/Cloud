@@ -211,6 +211,16 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   ítem que tenga `persistsOnRegroup`, al menos una jornada y un expediente de mínimo, plazo de al
   menos 10 minutos, efectos, y méritos con contador propio, unidad positiva, peso no nulo y tope,
   alguno de peso positivo. `GameCatalog` expone `Prestige`, `Regroup`, `Merits` y `HasPrestige`.
+- Desde 0.0.61 `doctrine.json` (`DoctrineDefinition`, prefijo `doc.`) define la Oficina de Doctrina
+  (`Office`: oficiales, tope, horas por oficial y hora, minuto del parte y artículo que se ingresa al
+  codificar), las ramas (`Branch`: nombre y abreviatura) y los expedientes (`Document`: rama,
+  signatura, escalón, horas de redacción, expedientes de doctrina que ingresa, requisitos, pruebas de
+  la campaña con contador, cifra y leyenda, normas como modificadores con su texto de parte y tesis).
+  `DoctrineValidator` exige una sola oficina con al menos un oficial y un artículo que tenga
+  `persistsOnRegroup`, ramas conocidas, signaturas únicas, horas positivas, normas, tesis y pruebas en
+  todo expediente, y requisitos de la misma rama y de escalón inferior (ninguno en el primero).
+  `GameCatalog` expone `Doctrine`, `DoctrineOffice`, `DoctrineBranches`, `DoctrineDocuments` y
+  `HasDoctrine`. La pestaña se autoriza con `unl.tab.doctrine` (`unlocks.json`, dos jornadas cerradas).
 - Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
   Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
   material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y

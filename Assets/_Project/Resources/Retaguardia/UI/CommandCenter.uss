@@ -6910,3 +6910,8 @@
 .prestige__merit--zero {
     opacity: 0.55;
 }
+
+/* 0.0.61 · DOCTRINA */
+.doctrine__fill {
+    background-color: #96A070;
+}

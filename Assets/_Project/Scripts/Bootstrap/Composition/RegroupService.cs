@@ -1,6 +1,8 @@
 using System;
 using Retaguardia.Core;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Progression.Prestige;
 
 namespace Retaguardia.Composition
@@ -26,8 +28,9 @@ namespace Retaguardia.Composition
     /// Servicio de repliegue estratégico (0.0.60), en C# puro: lo comparten el host de Unity, la consola sin
     /// cabeza y las pruebas. Confirma la solicitud en curso de una campaña, la cierra con su línea en la hoja de
     /// servicios y crea la campaña siguiente con la fábrica del host (sus destinos de radio incluidos), con una
-    /// semilla derivada del número de campaña, y le aplica el legado: hoja de servicios y artículos que se
-    /// conservan. La campaña cerrada no se detiene aquí: el host la retira y archiva la nueva.
+    /// semilla derivada del número de campaña, y le aplica el legado: el de cada <see cref="ILegacyParticipant"/>
+    /// (doctrina codificada, 0.0.61) y después la hoja de servicios y los artículos que se conservan. La campaña
+    /// cerrada no se detiene aquí: el host la retira y archiva la nueva.
     /// </summary>
     public static class RegroupService
     {
@@ -78,6 +81,14 @@ namespace Retaguardia.Composition
             PrestigeState state = game.Context.Services.Get<PrestigeState>();
             long now = MinuteOf(game);
             PrestigeLegacy legacy = state.BuildLegacy(now);
+            var services = game.Context.Services.All;
+            for (int i = 0; i < services.Count; i++)
+            {
+                if (!(services[i] is ILegacyParticipant p)) continue;
+                JsonObject carry = p.CaptureLegacy();
+                if (carry != null) legacy.SetCarry(p.LegacyKey, carry);
+            }
+
             game.Log.Flash(LogChannel.Command, PrestigeState.Callsign, "REPLIEGUE ESTRATÉGICO EJECUTADO A LAS " + PrestigeState.Clock(now)
                 + ". CAMPAÑA " + state.Campaign + " CERRADA TRAS " + state.Days + " JORNADAS CON " + legacy.Earned
                 + " EXPEDIENTES DE DOCTRINA. LA RETAGUARDIA SE REPLIEGA A LA LÍNEA DE PARTIDA");
@@ -88,6 +99,13 @@ namespace Retaguardia.Composition
             GameManager next = factory(config);
             if (next == null) throw new InvalidOperationException("La fábrica no devolvió un núcleo.");
             next.Start();
+            var nextServices = next.Context.Services.All;
+            for (int i = 0; i < nextServices.Count; i++)
+            {
+                JsonObject carry;
+                if (nextServices[i] is ILegacyParticipant p && legacy.Carry.TryGetValue(p.LegacyKey, out carry)) p.ApplyLegacy(carry);
+            }
+
             PrestigeState fresh;
             if (next.Context.Services.TryGet(out fresh)) fresh.ApplyLegacy(legacy);
             outcome.Game = next;

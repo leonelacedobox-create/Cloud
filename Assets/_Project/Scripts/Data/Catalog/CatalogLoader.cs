@@ -109,7 +109,9 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Repliegue estratégico y méritos de la valoración (0.0.60).</summary>
         public const string Prestige = "prestige";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige };
+        public const string Doctrine = "doctrine";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine };
     }
 
     /// <summary>
@@ -251,6 +253,9 @@ namespace Retaguardia.Data.Catalog
             var prestige = reader.ParseAll(CatalogDocuments.Prestige, true, ParsePrestige);
             prestige.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             PrestigeValidator.Validate(reader, prestige);
+            var doctrine = reader.ParseAll(CatalogDocuments.Doctrine, true, o => ParseDoctrine(o));
+            doctrine.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            DoctrineValidator.Validate(reader, doctrine);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -327,7 +332,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ExperienceDefinition>(experience, "Veteranía"),
                 new DefinitionTable<MoraleDefinition>(morale, "Moral"),
                 new DefinitionTable<ResearchDefinition>(research, "Investigación"),
-                new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"));
+                new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"),
+                new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -452,6 +458,51 @@ namespace Retaguardia.Data.Catalog
                 Effects = file ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = file ? CatalogReader.Label(o, "measures") : string.Empty,
                 Findings = file ? CatalogReader.Label(o, "findings") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static DoctrineDefinition ParseDoctrine(JsonObject o)
+        {
+            DoctrineKind kind = o.GetEnum<DoctrineKind>("kind");
+            bool document = kind == DoctrineKind.Document;
+            var requires = new List<string>();
+            JsonArray req = o.GetArray("requires", true);
+            for (int i = 0; req != null && i < req.Count; i++) requires.Add(req[i].AsString());
+            ResearchEvidence evidence = null;
+            if (document && o.Has("evidence"))
+            {
+                JsonObject e = o.GetObject("evidence");
+                evidence = new ResearchEvidence
+                {
+                    Counter = e.GetString("counter"),
+                    Amount = CatalogReader.Number(e, "amount", 0, 1e12),
+                    Label = CatalogReader.Label(e, "label"),
+                };
+            }
+
+            return new DoctrineDefinition
+            {
+                Id = CatalogReader.Id(o, "doc."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = kind == DoctrineKind.Branch ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Kind = kind,
+                Officers = CatalogReader.Integer(o, "officers", 0, 100, 0),
+                MaxOfficers = CatalogReader.Integer(o, "maxOfficers", 0, 100, 0),
+                HoursPerOfficer = CatalogReader.Number(o, "hoursPerOfficer", 0, 10, 0),
+                ReportMinute = CatalogReader.Integer(o, "reportMinute", 0, 1439, 0),
+                Item = kind == DoctrineKind.Office ? o.GetString("item") : string.Empty,
+                Branch = document ? o.GetString("branch") : string.Empty,
+                Code = document ? CatalogReader.Label(o, "code") : string.Empty,
+                Tier = CatalogReader.Integer(o, "tier", 0, 10, 0),
+                Hours = CatalogReader.Number(o, "hours", 0, 100000, 0),
+                Reward = CatalogReader.Number(o, "reward", 0, 1000, 0),
+                Requires = requires,
+                Evidence = evidence,
+                Effects = document ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Measures = document ? CatalogReader.Label(o, "measures") : string.Empty,
+                Thesis = document ? CatalogReader.Label(o, "thesis") : string.Empty,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
