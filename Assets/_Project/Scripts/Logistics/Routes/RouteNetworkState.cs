@@ -220,6 +220,23 @@ namespace Retaguardia.Logistics.Routes
         private readonly Dictionary<string, RouteEdgeState> _byId = new Dictionary<string, RouteEdgeState>(StringComparer.Ordinal);
         private readonly List<RouteEdgeState>[] _adjacency;
 
+        /// <summary>
+        /// Búferes de búsqueda del planificador, con un elemento por nodo del catálogo (0.0.69).
+        /// El aislamiento de los puestos y los itinerarios de las órdenes permanentes se
+        /// recalculan en cada cambio de la red, y cada cálculo creaba sus propias tablas.
+        /// <see cref="RoutePlanner.Connected(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, RouteVariant, RouteEdgeState)"/>
+        /// usa los visitados y la cola; <see cref="RoutePlanner.Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion, RouteVariant)"/>,
+        /// los visitados, el coste y el tramo de llegada. Ninguno de los dos llama al otro, y cada
+        /// uno los prepara al empezar.
+        /// </summary>
+        internal readonly bool[] SearchSeen;
+
+        internal readonly RouteNodeDefinition[] SearchQueue;
+
+        internal readonly double[] SearchCost;
+
+        internal readonly RouteEdgeState[] SearchVia;
+
         public RouteNetworkState(GameCatalog catalog)
         {
             if (catalog == null) throw new ArgumentNullException(nameof(catalog));
@@ -233,6 +250,10 @@ namespace Retaguardia.Logistics.Routes
             }
 
             _adjacency = new List<RouteEdgeState>[catalog.RouteNodes.Count];
+            SearchSeen = new bool[catalog.RouteNodes.Count];
+            SearchQueue = new RouteNodeDefinition[catalog.RouteNodes.Count];
+            SearchCost = new double[catalog.RouteNodes.Count];
+            SearchVia = new RouteEdgeState[catalog.RouteNodes.Count];
             for (int i = 0; i < _adjacency.Length; i++) _adjacency[i] = new List<RouteEdgeState>();
             foreach (RouteEdgeState e in _edges)
             {

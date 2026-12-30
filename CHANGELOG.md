@@ -68,6 +68,19 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
     búfer y solo crean la cadena si cambian. Lo que falta se compone con
     `BuildDepotCommand.AddMissing`, versión compuesta de `Missing`.
   - En toda la suite, `log.repair` pasa de 14,4 a 1,1 MB.
+- **Red de rutas** (`log.routes`): el aislamiento de los puestos se comprueba en cada cambio de la
+  red, y las órdenes permanentes recalculan entonces su itinerario. Cada comprobación
+  (`RoutePlanner.Connected`) creaba su tabla de visitados y su cola, y cada itinerario
+  (`RoutePlanner.Plan`), sus tablas de coste, visitados y tramo de llegada. Ahora los dos recorren
+  con búferes de la red, uno por nodo del catálogo: mismo recorrido, sin crearlos. Un itinerario
+  sin ruta usa la tabla vacía común. En toda la suite, `log.routes` pasa de 42,9 a 31,8 MB. También
+  bajan quienes piden itinerarios: la mesa de movimientos (de 19,6 a 18,1 MB), los convoyes (de 37,6
+  a 36,2 MB), las obras de vías (de 1,3 MB a nada) y el salvamento (de 6,1 a 5,3 MB).
+- **Líneas automáticas** (`ind.lines.ops`): el texto «FALTA …» de una línea sin material se
+  recomponía cada vez que cambiaba lo que faltaba, al llegar unas entradas y agotarse otras, y tras
+  cada invalidación de textos (tope, cola). Ahora se compone una vez por receta y por entradas que
+  faltan, y queda guardado en la línea, ligado a la receta. En toda la suite, `ind.lines.ops` pasa
+  de 32,9 a 30,2 MB; 0,7 MB de la bajada son del suscriptor del escenario `Fuel` (ver abajo).
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
   devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
@@ -78,8 +91,8 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
   asigna sin dar parte son contactos a distancia sin bajas, que se anotan en su historial, y los
   trabajos de reparación que abren los zapadores;
-- las líneas de producción, cuyos textos de estado ya se recomponen solo al cambiar;
-- la red de rutas, con avistamientos, cortes y el parte de cada 6 horas;
+- los avistamientos de la red de rutas, cada uno con su incidente en el plano, los cortes y el
+  parte de cada 6 horas;
 - la radio de tránsito, con sus partes de posición, paso, retraso y avisos.
 
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
@@ -87,53 +100,64 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.68 | 0.0.69 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 103,4 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 92,5 | 40,7 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 57,7 |
-| CON LA SECCIÓN TÉCNICA | 79,0 | 32,7 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,6 | 26,9 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 60,0 | 18,9 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 64,2 | 26,1 |
-| EN OFENSIVA GENERAL | 62,2 | 32,1 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 31,7 |
-| CON MUNICIONAMIENTO | 56,7 | 30,3 |
-| CON RIESGO EN RUTA | 50,2 | 24,4 |
-| CON EL ESTADO DE LOS SECTORES | 58,6 | 33,2 |
-| CON EL CUADRO DE MANDO | 43,2 | 18,7 |
-| CON MORAL Y RANCHO | 38,7 | 15,6 |
-| DURANTE LA EVACUACIÓN TOTAL | 79,5 | 58,6 |
-| CON CONVOYES EN MARCHA | 37,9 | 17,8 |
-| CON DEPÓSITO AVANZADO | 46,9 | 27,8 |
-| CON ESCOLTAS | 34,2 | 15,4 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 33,3 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 43,4 | 25,7 |
-| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 40,5 |
-| CON LA JUNTA DE RECOMPENSAS | 30,8 | 14,5 |
-| CON EL MONITOR | 32,1 | 16,1 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 26,3 | 10,8 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 92,6 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 47,0 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 92,5 | 37,3 |
+| CON LA SECCIÓN TÉCNICA | 79,0 | 31,7 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,6 | 26,0 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 60,0 | 18,4 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 64,2 | 25,2 |
+| EN OFENSIVA GENERAL | 62,2 | 31,6 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 30,9 |
+| CON MUNICIONAMIENTO | 56,7 | 29,7 |
+| CON RIESGO EN RUTA | 50,2 | 23,9 |
+| CON EL ESTADO DE LOS SECTORES | 58,6 | 32,4 |
+| CON EL CUADRO DE MANDO | 43,2 | 18,0 |
+| CON MORAL Y RANCHO | 38,7 | 14,7 |
+| DURANTE LA EVACUACIÓN TOTAL | 79,5 | 57,1 |
+| CON CONVOYES EN MARCHA | 37,9 | 17,2 |
+| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 37,8 |
+| CON DEPÓSITO AVANZADO | 46,9 | 27,2 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 32,9 |
+| CON ESCOLTAS | 34,2 | 15,2 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 43,4 | 25,1 |
+| CON LA JUNTA DE RECOMPENSAS | 30,8 | 14,0 |
+| CON EL MONITOR | 32,1 | 15,4 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 26,3 | 10,6 |
 | CON LÍNEAS | 38,1 | 23,4 |
-| CON EL GABINETE DEL MANDO | 31,6 | 18,9 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 43,0 | 31,1 |
-| CON RED DE RUTAS | 19,2 | 7,5 |
-| DE LA CAMPAÑA (JEFATURA) | 45,1 | 33,8 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 13,4 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,6 |
-| CON PARQUE MÓVIL | 35,1 | 25,6 |
+| CON EL GABINETE DEL MANDO | 31,6 | 17,9 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 43,0 | 30,7 |
+| CON RED DE RUTAS | 19,2 | 7,0 |
+| DE LA CAMPAÑA (JEFATURA) | 45,1 | 33,3 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,5 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,4 |
+| CON PARQUE MÓVIL | 35,1 | 25,1 |
 | `RearVeterancy` (ESTABLE) | 9,8 | 1,8 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 29,0 | 21,5 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 29,0 | 21,1 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,1 | 18,9 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,7 | 25,3 |
-| CON SECTORES SOSTENIDOS | 21,6 | 16,2 |
+| CON 17 LÍNEAS CON DESGASTE | 61,8 | 54,7 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,7 | 24,7 |
+| CON SECTORES SOSTENIDOS | 21,6 | 14,9 |
+| CON 17 LÍNEAS Y 3 COLAS | 63,7 | 57,8 |
+| CON MUELLE DE EXPEDICIÓN | 50,0 | 44,6 |
+| CON EL CUADRO DE VETERANOS | 19,9 | 14,7 |
 
-Otras 15 líneas bajan entre 1,3 y 4,8 B; ninguna sube.
+Otras 11 líneas bajan entre 1,3 y 4,5 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 
-**Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
-(desde la 0.0.50 era de 128 B).
+**Ajustes de escenarios:**
+- `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo (desde la 0.0.50 era de
+  128 B).
+- El escenario `Fuel` sigue con un suscriptor propio las entregas de cada línea, y ese suscriptor
+  corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
+  receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
+  (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.68 a 23,6. No
+  entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 913/913, de ellas 13 nuevas:
+**Pruebas:** 915/915, de ellas 15 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -149,7 +173,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - las claves de capacidad de almacenamiento son la misma cadena en cada llamada y el texto de siempre;
 - `Needs` y `Covers` deciden igual que el plan y `CanAfford` en un barrido de chasis, revisiones y
   existencias, y `AddMissing` da el mismo texto que `Missing`;
-- los motivos de espera del taller conservan su cadena mientras no cambian.
+- los motivos de espera del taller conservan su cadena mientras no cambian;
+- `Connected` y `Plan`, alternados para todo par de nodos y sin cada ruta, dan lo mismo que un
+  recorrido independiente, con la red entera y con rutas cerradas;
+- el texto «FALTA …» vuelve a ser la misma cadena al repetirse lo que falta y tras invalidar los
+  textos, y al cambiar de receta nombra las entradas de la nueva.
 
 Suite sin cabeza: 613/613 conformes.
 

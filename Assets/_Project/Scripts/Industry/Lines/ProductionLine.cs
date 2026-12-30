@@ -284,6 +284,15 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Estados de línea (tamaño de las cachés de texto por estado).</summary>
         internal const int StatusCount = 13;
 
+        /// <summary>
+        /// Textos «FALTA …» de <see cref="StarvedRecipe"/>, uno por máscara de entradas que faltan
+        /// (0.0.69). Según llegan las entradas, la línea alterna entre lo que le falta, y el texto
+        /// depende solo de la receta y de la máscara. Va ligado a la receta y no se guarda.
+        /// </summary>
+        internal string[] StarvedTexts;
+
+        internal RecipeDefinition StarvedRecipe;
+
         /// <summary>Invalida los textos (cambio de utillaje o de tope).</summary>
         internal void ResetText()
         {

@@ -275,6 +275,62 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ConnectivityAndPlansShareTheSearchBuffersWithoutMixingResults()
+        {
+            // 0.0.69: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
+            // de nodos y sin cada ruta, dan lo mismo que un recorrido independiente.
+            Grant();
+            Minutes(2);
+            double speed = RouteNetworkSystem.ReferenceSpeed(_routes);
+            Action check = () =>
+            {
+                foreach (RouteNodeDefinition from in _catalog.RouteNodes)
+                {
+                    foreach (RouteNodeDefinition to in _catalog.RouteNodes)
+                    {
+                        bool reachable = Reachable(from, to, null);
+                        RoutePlan plan = RoutePlanner.Plan(_routes, from, to, speed, RouteCriterion.Balanced);
+                        Assert.AreEqual(reachable, RoutePlanner.Connected(_routes, from, to), from.Id + " → " + to.Id);
+                        Assert.AreEqual(reachable, plan.Reachable, from.Id + " → " + to.Id);
+                        foreach (RouteEdgeState without in _routes.Edges)
+                        {
+                            Assert.AreEqual(Reachable(from, to, without), RoutePlanner.Connected(_routes, from, to, null, without),
+                                from.Id + " → " + to.Id + " sin " + without.Definition.Id);
+                        }
+                    }
+                }
+            };
+
+            check();
+            Run(new SetRouteClosedCommand("rt.bridge", true));
+            Run(new SetRouteClosedCommand("rt.canal", true));
+            check();
+            Run(new SetRouteClosedCommand("rt.riverside", true));
+            check();
+        }
+
+        /// <summary>Recorrido independiente del planificador, con sus propias colecciones.</summary>
+        private bool Reachable(RouteNodeDefinition from, RouteNodeDefinition to, RouteEdgeState without)
+        {
+            var seen = new HashSet<RouteNodeDefinition> { from };
+            var queue = new Queue<RouteNodeDefinition>();
+            queue.Enqueue(from);
+            while (queue.Count > 0)
+            {
+                RouteNodeDefinition at = queue.Dequeue();
+                if (at == to) return true;
+                foreach (RouteEdgeState e in _routes.EdgesOf(at))
+                {
+                    if (e == without || !e.Passable) continue;
+                    RouteNodeDefinition next = e.Definition.Other(at);
+                    if (seen.Add(next)) queue.Enqueue(next);
+                }
+            }
+
+            return false;
+        }
+
+        [Test]
         public void ClosingRoutesReroutesThenIsolatesASectorAndReopeningRestoresIt()
         {
             Grant();

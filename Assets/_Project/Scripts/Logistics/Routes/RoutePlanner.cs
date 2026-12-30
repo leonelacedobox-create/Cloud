@@ -204,10 +204,13 @@ namespace Retaguardia.Logistics.Routes
             if (network == null) throw new ArgumentNullException(nameof(network));
             if (from == null) throw new ArgumentNullException(nameof(from));
             if (to == null) throw new ArgumentNullException(nameof(to));
+            // Tablas de la red (0.0.69): mismo recorrido, sin crearlas en cada itinerario.
             int n = network.Catalog.RouteNodes.Count;
-            var cost = new double[n];
-            var done = new bool[n];
-            var via = new RouteEdgeState[n];
+            double[] cost = network.SearchCost;
+            bool[] done = network.SearchSeen;
+            RouteEdgeState[] via = network.SearchVia;
+            Array.Clear(done, 0, n);
+            Array.Clear(via, 0, n);
             for (int i = 0; i < n; i++) cost[i] = double.PositiveInfinity;
             cost[from.Index] = 0;
             for (int step = 0; step < n; step++)
@@ -239,7 +242,7 @@ namespace Retaguardia.Logistics.Routes
 
             if (double.IsPositiveInfinity(cost[to.Index]))
             {
-                return new RoutePlan(from, to, criterion, speedKmh, new RouteNodeDefinition[0], null, 0, 0, 1);
+                return new RoutePlan(from, to, criterion, speedKmh, Array.Empty<RouteNodeDefinition>(), null, 0, 0, 1);
             }
 
             var nodes = new List<RouteNodeDefinition>();
@@ -280,18 +283,23 @@ namespace Retaguardia.Logistics.Routes
             return Connected(network, from, to, null, null);
         }
 
-        /// <summary>Conectividad con un supuesto (null: estado real) y sin la ruta <paramref name="without"/> (0.0.37).</summary>
+        /// <summary>
+        /// Conectividad con un supuesto (null: estado real) y sin la ruta <paramref name="without"/> (0.0.37).
+        /// Desde la 0.0.69 recorre con los búferes de la red: cada nodo entra en la cola una sola
+        /// vez, así que basta una cola del tamaño del catálogo, y no se asigna memoria.
+        /// </summary>
         public static bool Connected(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteVariant variant, RouteEdgeState without)
         {
             if (from == to) return true;
-            int n = network.Catalog.RouteNodes.Count;
-            var seen = new bool[n];
-            var queue = new Queue<RouteNodeDefinition>();
+            bool[] seen = network.SearchSeen;
+            RouteNodeDefinition[] queue = network.SearchQueue;
+            Array.Clear(seen, 0, seen.Length);
+            int head = 0, tail = 0;
             seen[from.Index] = true;
-            queue.Enqueue(from);
-            while (queue.Count > 0)
+            queue[tail++] = from;
+            while (head < tail)
             {
-                RouteNodeDefinition node = queue.Dequeue();
+                RouteNodeDefinition node = queue[head++];
                 IReadOnlyList<RouteEdgeState> edges = network.EdgesOf(node);
                 for (int k = 0; k < edges.Count; k++)
                 {
@@ -300,7 +308,7 @@ namespace Retaguardia.Logistics.Routes
                     if (seen[other.Index]) continue;
                     if (other == to) return true;
                     seen[other.Index] = true;
-                    queue.Enqueue(other);
+                    queue[tail++] = other;
                 }
             }
 

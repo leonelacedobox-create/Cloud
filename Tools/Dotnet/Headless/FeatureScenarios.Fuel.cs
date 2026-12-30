@@ -67,7 +67,7 @@ namespace Retaguardia.Headless
                 distilled += e.Amount;
                 // Crudo cargado por los ciclos entregados: salida / (salida nominal × rendimiento) × entrada.
                 RecipeDefinition r = lines.Recipes.Require(e.SourceId);
-                ProductionLine still = lines.Lines.First(l => l.Recipe == r);
+                ProductionLine still = LineWith(lines, r);
                 crudeByCycles += e.Amount / (r.Outputs[0].Amount * still.YieldFactor) * r.Inputs.AmountOf(crudeItem);
             });
             control.Context.Events.Subscribe<ProductionCompleted>(e =>
@@ -278,6 +278,22 @@ namespace Retaguardia.Headless
             double total = 0;
             for (int i = 0; i < grid.Generators.Count; i++) total += grid.Generators[i].FuelUsed;
             return total;
+        }
+
+        /// <summary>
+        /// Primera línea con la receta (falla como <c>First</c> si no hay ninguna). Sin cierre:
+        /// el suscriptor corre dentro del ciclo medido, y un cierre sobre la receta se creaba en
+        /// cada entrega de cualquier línea, por la forma en que C# eleva las variables capturadas
+        /// (0.0.69).
+        /// </summary>
+        private static ProductionLine LineWith(LineState lines, RecipeDefinition recipe)
+        {
+            for (int i = 0; i < lines.Lines.Count; i++)
+            {
+                if (lines.Lines[i].Recipe == recipe) return lines.Lines[i];
+            }
+
+            throw new InvalidOperationException("Ninguna línea con la receta " + recipe.Id + ".");
         }
 
         /// <summary>Líneas sin grupos por racionamiento este minuto; cuenta las que no corresponden al régimen o cargan la red.</summary>

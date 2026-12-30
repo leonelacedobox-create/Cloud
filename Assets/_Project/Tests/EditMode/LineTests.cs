@@ -219,6 +219,48 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void StarvedTextsAreComposedOncePerRecipeAndMissingInputs()
+        {
+            // 0.0.69: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
+            // lo que falta, o tras invalidar los textos, la línea vuelve a la misma cadena.
+            Stock();
+            ProductionLine line = BuildPress();
+            SetAmount(ItemKeys.Brass, 0);
+            Seconds(6);
+            Assert.AreEqual(LineStatus.Starved, line.Status);
+            string noBrass = line.Detail;
+            Assert.AreEqual("FALTA " + Name(ItemKeys.Brass), noBrass);
+
+            SetAmount(ItemKeys.Brass, 150);
+            SetAmount("cmp.primer", 0);
+            _game.Step(1);
+            Assert.AreEqual("FALTA FULMINANTES", line.Detail);
+
+            SetAmount(ItemKeys.Brass, 0);
+            SetAmount("cmp.primer", 20000);
+            _game.Step(1);
+            Assert.AreSame(noBrass, line.Detail, "Misma receta y misma entrada: la cadena ya compuesta.");
+
+            Run(new SetLineTargetCommand(line.Key, 5000));
+            Assert.AreEqual(LineStatus.Starved, line.Status);
+            Assert.AreSame(noBrass, line.Detail, "El tope invalida los textos, pero no cambia lo que falta.");
+
+            SetAmount(ItemKeys.Brass, 150);
+            SetAmount(ItemKeys.Scrap, 0);
+            _game.Step(1);
+            Assert.AreEqual("FALTA " + Name(ItemKeys.Scrap), line.Detail);
+
+            // Con otra receta, la segunda entrada es otra: el texto no sale de la receta anterior.
+            Assert.AreEqual(LineOrderStatus.Done, Run(new RetoolLineCommand(line.Key, AutoPrimer)).Status);
+            SetAmount(ItemKeys.Chemicals, 0);
+            Seconds(31);
+            Assert.AreEqual(LineStatus.Starved, line.Status);
+            Assert.AreEqual("FALTA " + Name(ItemKeys.Chemicals), line.Detail);
+        }
+
+        private string Name(string key) => _eco.Catalog[_eco.Catalog.Require(key)].Name;
+
+        [Test]
         public void TargetStockHoldsTheLineWithoutFaultReports()
         {
             Stock();
