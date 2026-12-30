@@ -294,6 +294,20 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   repetir, área conocida, objetivo y peso positivos, unidad en los aditivos y ningún área sin
   indicadores. `GameCatalog` expone `Board`, `BoardDefinition`, `BoardAreas`, `BoardOrigins`,
   `BoardIndicators` y `HasBoard`.
+- Desde 0.0.69 `contracts.json` (`ContractDefinition`, prefijo `hcc.`) define los contratos del Alto
+  Mando: un `Office` (jornada de inicio, minuto del pliego, ofertas de base, plazas, crédito inicial,
+  escalones de crédito, pivote, recompensa por punto de crédito y su tope) y los `Contract` (rama
+  `Industry`/`Logistics`/`Front`/`Rear`, objetivo `Reach`/`Limit`/`Deliver` con su contador o su ítem,
+  rótulo, cantidad, crecimiento por jornada con tope, horas de plazo, autorización, jornada mínima,
+  peso del sorteo, recompensa en Base Central, crédito que suma y que resta, medidas al cumplir y al
+  incumplir con sus horas y leyenda, y enfriamiento). `ContractValidator` exige un solo enlace con 1 a
+  4 plazas, ofertas más escalones hasta 6, crédito inicial de 0 a 100, escalones crecientes y tope de
+  recompensa no menor que 1; en cada contrato, abreviatura sin repetir y rótulo, ítem y sin contador en
+  las entregas, contador y sin ítem en cifras y límites, cantidades positivas, límites sin crecimiento,
+  recompensa o medidas, crédito y penalización positivos, horas y leyenda en las medidas y autorización
+  conocida; y contratos bastantes para el pliego más lleno con las plazas ocupadas. `GameCatalog`
+  expone `Contracts`, `ContractOffice`, `ContractList` y `HasContracts`. `prestige.json` suma los méritos
+  `prs.merit.contracts` y `prs.merit.breaches`, y `board.json` el origen `hcc:`.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

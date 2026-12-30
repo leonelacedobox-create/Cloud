@@ -19,8 +19,9 @@ namespace Retaguardia.UI
         private readonly Label _offline;
         private readonly Button _save;
         private readonly PrestigePanelView _prestige;
+        private readonly ContractPanelView _contracts;
 
-        public ArchivePageView(ArchiveModel model, PrestigeModel prestige, HintLine hints, Action save, PrestigeActions actions)
+        public ArchivePageView(ArchiveModel model, PrestigeModel prestige, ContractModel contracts, HintLine hints, Action save, PrestigeActions actions, ContractActions contractActions)
         {
             _model = model;
             Root = Ui.Box("page-columns", "prestige");
@@ -39,6 +40,8 @@ namespace Retaguardia.UI
             _table.parent.Add(buttons);
 
             _prestige = new PrestigePanelView(prestige, hints, actions, left.contentContainer, side);
+            _contracts = new ContractPanelView(contracts, hints, contractActions);
+            left.contentContainer.Add(_contracts.Root);
 
             VisualElement body;
             side.Add(Ui.Panel("ÚLTIMO ARRANQUE", out body));
@@ -72,6 +75,7 @@ namespace Retaguardia.UI
             Ui.SetText(_offline, _model.OfflineText);
             _save.SetEnabled(_model.CanSave);
             _prestige.Refresh();
+            _contracts.Refresh();
         }
 
         private sealed class KeyValueView

@@ -69,7 +69,8 @@ namespace Retaguardia.Data
             DefinitionTable<ExecutiveOrderDefinition> executive = null,
             DefinitionTable<IncidentDefinition> incidents = null,
             DefinitionTable<ReconDefinition> recon = null,
-            DefinitionTable<DoctrineBoardDefinition> board = null)
+            DefinitionTable<DoctrineBoardDefinition> board = null,
+            DefinitionTable<ContractDefinition> contracts = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -247,6 +248,15 @@ namespace Retaguardia.Data
             BoardAreas = areas;
             BoardOrigins = origins;
             BoardIndicators = indicators;
+            Contracts = contracts ?? DefinitionTable<ContractDefinition>.Empty("Contrato del Alto Mando");
+            var offered = new List<ContractDefinition>();
+            foreach (ContractDefinition d in Contracts)
+            {
+                if (d.Kind == ContractKind.Office) ContractOffice = d;
+                else offered.Add(d);
+            }
+
+            ContractList = offered;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -644,6 +654,15 @@ namespace Retaguardia.Data
         public IReadOnlyList<DoctrineBoardDefinition> BoardIndicators { get; private set; }
 
         public bool HasBoard => BoardDefinition != null && BoardAreas.Count > 0 && BoardOrigins.Count > 0 && BoardIndicators.Count > 0;
+
+        /// <summary>contracts.json (0.0.69): Enlace del Alto Mando y contratos del pliego.</summary>
+        public DefinitionTable<ContractDefinition> Contracts { get; }
+
+        public ContractDefinition ContractOffice { get; private set; }
+
+        public IReadOnlyList<ContractDefinition> ContractList { get; private set; }
+
+        public bool HasContracts => ContractOffice != null && ContractList.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

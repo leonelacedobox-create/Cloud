@@ -147,7 +147,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0.05, b.ChangeShare, 1e-12);
             CollectionAssert.AreEqual(new[] { "IND", "LOG", "FRE", "RET" }, c.BoardAreas.Select(a => a.Abbr).ToArray());
             CollectionAssert.AreEqual(new[] { "doc.branch.ret", "tre.branch.cmd" }, c.BoardAreas[3].Branches.ToArray());
-            Assert.AreEqual(16, c.BoardOrigins.Count);
+            Assert.AreEqual(17, c.BoardOrigins.Count);
             Assert.AreEqual(1, c.BoardOrigins.Count(o => o.Prefix.Length == 0));
             CollectionAssert.AreEquivalent(new[] { "doc:", "tre:", "hon:", "prs:" }, c.BoardOrigins.Where(o => o.Tier == BoardTier.Permanent).Select(o => o.Prefix).ToArray());
             CollectionAssert.AreEquivalent(new[] { "rsc:", "upg:", "plant:", "per." }, c.BoardOrigins.Where(o => o.Tier == BoardTier.Campaign).Select(o => o.Prefix).ToArray());
@@ -198,7 +198,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(_board.SourceTotal, _board.Origins.Sum(o => o.Sources));
             string log = LastLog(_game, "CUADRO DE MANDO DOCTRINAL EN SERVICIO");
             StringAssert.Contains("19 INDICADORES EN 4 ÁREAS", log);
-            StringAssert.Contains(" EN 16 ORÍGENES. ÍNDICE DOCTRINAL ", log);
+            StringAssert.Contains(" EN 17 ORÍGENES. ÍNDICE DOCTRINAL ", log);
             StringAssert.Contains("PARTE DOCTRINAL DIARIO A LAS 0800.", log);
             Assert.AreEqual(1, CountLog(_game, "CUADRO DE MANDO DOCTRINAL EN SERVICIO"));
             Assert.AreEqual(0, _board.Changes.Count, "El corte de referencia no anota cambios.");
@@ -536,7 +536,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(risk.Negative, "Riesgo en ruta +20 % es una pérdida.");
             StringAssert.Contains("OTR −20.0 %", risk.OriginsText);
             StringAssert.Contains("INDICADOR", m.WarningText);
-            Assert.AreEqual(16, m.Origins.Count);
+            Assert.AreEqual(17, m.Origins.Count);
             BoardOriginRow exo = m.Origins.First(o => o.Id == "dbd.origin.exo");
             Assert.AreEqual("ÓRDENES EJECUTIVAS (OEJ)", exo.Name);
             Assert.AreEqual("TRANSITORIO", exo.TierText);

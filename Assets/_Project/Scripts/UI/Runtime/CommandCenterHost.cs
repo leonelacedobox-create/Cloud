@@ -193,11 +193,17 @@ namespace Retaguardia.UI
                 _nextSlow = 0f;
             });
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive, incidents);
-            _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _hints, SaveNow, new PrestigeActions
+            _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _model.Contracts, _hints, SaveNow, new PrestigeActions
             {
                 Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
                 Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
                 Confirm = ConfirmRegroup,
+            }, new ContractActions
+            {
+                Accept = id => { _model.Contracts.Accept(Game, id); _nextSlow = 0f; },
+                Refuse = id => { _model.Contracts.Refuse(Game, id); _nextSlow = 0f; },
+                Deliver = id => { _model.Contracts.Deliver(Game, id); _nextSlow = 0f; },
+                Abandon = id => { _model.Contracts.Abandon(Game, id); _nextSlow = 0f; },
             });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions

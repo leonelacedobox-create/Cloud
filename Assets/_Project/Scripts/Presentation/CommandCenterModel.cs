@@ -123,6 +123,9 @@ namespace Retaguardia.Presentation
         /// <summary>Repliegue estratégico y hoja de servicios, en la pestaña ARCHIVO (0.0.60).</summary>
         public PrestigeModel Prestige { get; } = new PrestigeModel();
 
+        /// <summary>Contratos del Alto Mando en la pestaña ARCHIVO (0.0.69).</summary>
+        public ContractModel Contracts { get; } = new ContractModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -212,6 +215,7 @@ namespace Retaguardia.Presentation
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);
                     Prestige.Refresh(game);
+                    Contracts.Refresh(game);
                     break;
                 case CommandTab.Honours:
                     Honours.Refresh(game);

@@ -1,5 +1,85 @@
 # Registro de cambios
 
+## 0.0.69: Contratos del Alto Mando
+
+- **Enlace del Alto Mando** (`contracts.json`): oficial de enlace del Estado Mayor en Base Central. Entra en servicio en
+  el primer minuto de la campaña y remite cada mañana, a las 06:00 desde D+1, el pliego de contratos: encargos
+  concretos con cantidad, plazo, recompensa y penalización.
+  - Crédito ante el Alto Mando de 0 a 100, que empieza en 50. Se gana cumpliendo y se pierde incumpliendo o
+    rescindiendo; rehusar una oferta no cuesta crédito.
+  - 2 ofertas por pliego, una más con crédito 60 y otra con 80. Por encima de 50, cada punto mejora la recompensa un
+    1 %, hasta ×1,50. El factor queda fijado al aceptar.
+  - 2 plazas de contrato en curso.
+- **13 contratos en cuatro ramas**, de tres clases:
+
+  | Clase | Se cumple | Se incumple | Ejemplos |
+  |---|---|---|---|
+  | Cifra | cuando el contador sube lo pedido desde la aceptación | al vencer el plazo | PEDIDO DE MUNICIÓN DEL EJÉRCITO (4.000 cartuchos en 48 h, +10 % por jornada hasta ×3), CAMPAÑA DE ABASTECIMIENTO, RECORRIDO DE LA RED, LIMPIEZA DEL PERÍMETRO, INFORME TÉCNICO URGENTE, CODIFICACIÓN DE DOCTRINA |
+  | Límite | al vencer el plazo sin rebasar lo admitido | en el minuto en que se rebasa | PRODUCCIÓN SIN PARADAS, RUTAS SIN PÉRDIDAS, NI UN PASO ATRÁS (ningún sector perdido en 72 h), CONSERVACIÓN DE EFECTIVOS |
+  | Entrega | cuando lo entregado llega a lo pedido | al vencer el plazo | REQUISA DE CAJAS DE 7.62MM, ENTREGA DE COMBUSTIBLE, ENTREGA DE RACIONES |
+
+  - Cada contrato tiene jornada mínima y, si procede, la autorización que lo habilita.
+  - Recompensas en Base Central: expedientes de doctrina, repuestos, combustible, munición o raciones.
+  - Algunos ponen en vigor medidas al cumplirse, por ejemplo cadencia de las líneas +5 % durante 24 h, riesgo en ruta −10 % o redacción
+    doctrinal +10 % durante 48 h. NI UN PASO ATRÁS cumplido sube la moral 3 puntos durante 24 h; incumplido, la baja 3.
+  - Tras cerrarse, o al rehusarse, un contrato no vuelve al pliego en 24 h.
+- **Pliego** (`ContractSystem`, Resolution, orden 10): corre tras los sistemas de juego, para que la subida de un
+  contador cuente en su mismo minuto.
+  - Sorteo ponderado sin repetición entre los contratos elegibles, con la cantidad de su jornada.
+  - Las ofertas no aceptadas se retiran en el pliego siguiente.
+  - Partes de radio de aceptación, entrega, cumplimiento, incumplimiento y fin de medidas. Ejemplo: "CONTRATO 1 PMU
+    PEDIDO DE MUNICIÓN DEL EJÉRCITO CUMPLIDO: 4.000 DE 4.000 CARTUCHOS FABRICADOS. RECIBIDO EN BASE CENTRAL: 4 U
+    REPUESTOS, 1 U EXPEDIENTES DE DOCTRINA. CRÉDITO ANTE EL ALTO MANDO 50 → 56."
+- **Órdenes**: `AcceptContractCommand`, `RefuseContractCommand`, `DeliverContractCommand` (retira de Base Central lo
+  que falta o lo que haya; admite entregas parciales) y `AbandonContractCommand` (rescindir cuenta como incumplido).
+  Cada denegación lleva su causa, por ejemplo "SIN PLAZA: 2 CONTRATOS EN CURSO DE 2".
+- **Repliegue y prestigio**:
+  - Dos méritos nuevos: CONTRATOS CUMPLIDOS (+1 expediente cada uno, hasta 6) y CONTRATOS INCUMPLIDOS (−1 cada uno,
+    hasta −4). El repliegue pasa a tener 10 méritos.
+  - El crédito y los totales pasan con el repliegue; ofertas, contratos en curso y medidas no.
+  - El cuadro de mando doctrinal cuenta las medidas de contratos como origen transitorio CONTRATOS DEL ALTO MANDO
+    (`hcc:`), y pasa a 17 orígenes.
+- **Panel CONTRATOS DEL ALTO MANDO** en la pestaña ARCHIVO, bajo el repliegue:
+  - Crédito con su barra, ofertas por pliego, escalón siguiente, factor de recompensa, plazas y próximo pliego.
+  - Ofertas del pliego en vigor con objetivo, recompensa, penalización y vigencia, con ACEPTAR y REHUSAR.
+  - Contratos en curso con barra de avance (ámbar en los límites, roja con menos de 12 h), plazo, ENTREGAR y
+    RESCINDIR.
+  - Medidas en vigor, libro de contratos, diario del enlace y totales.
+- **Arquitectura**:
+  - Datos en `contracts.json`, validados por `ContractValidator`.
+  - Simulación en `Progression/Contracts`: `ContractState`, `ContractSystem` y las órdenes, sin MonoBehaviour.
+  - Presentación en `ContractModel` y vista en `ContractPanelView`.
+  - Guardado bajo `prog.contracts` con pliego, contratos en curso, medidas, enfriamientos, libro y diario.
+  - Una partida de la 0.0.68 abre el enlace al cargar, con crédito 50.
+
+**Escenario `Contracts`** (9/9 conformes):
+- Dos líneas con la misma semilla y la conducción del escenario de investigación, durante 10 días.
+  - CONTRATOS acepta en cada pliego lo que su plana mayor estima cumplible con el ritmo de las últimas 24 h y
+    entrega cada hora.
+  - CONTROL no acepta nada.
+  - La gemela sigue a CONTRATOS y se guarda y carga a las 06:30 del día 5.
+- 10 pliegos por línea, a las 06:00 de cada jornada, con 0 fallos de elegibilidad, orden o cantidad.
+- CONTRATOS acepta 9 de 28 ofertas y los cumple todos (2 entregas): ERA, PMU, LPE, ERA, RRE, LPE, CAB, NPA y RSP.
+  9 cierres comprobados contra su regla, el crédito cierre a cierre y la recompensa en Base Central, con 0 fallos.
+  1.200 comprobaciones de medidas en el registro, con 0 fallos.
+
+  | Día | CONTRATOS: crédito | Cumplidos | Expedientes | CONTROL: crédito |
+  |---|---|---|---|---|
+  | D+1 | 50 | 0 | 0 | 50 |
+  | D+3 | 60 | 2 | 2 | 50 |
+  | D+5 | 74 | 5 | 4 | 50 |
+  | D+7 | 86 | 7 | 6 | 50 |
+  | D+10 | 100 | 9 | 10 | 50 |
+
+- Al cierre:
+  - CONTRATOS: crédito 100/100, 4 ofertas por pliego, recompensa ×1,50, 10 expedientes de doctrina, mérito +6 y
+    valoración del Alto Mando 21,98.
+  - CONTROL: crédito 50, 0 expedientes y valoración 16,08.
+- La gemela es idéntica hasta el final y el panel solo lee.
+- Coste: unos 12 µs y 44 B por ciclo; el panel se refresca en 0,02 ms.
+
+**Pruebas:** 913/913, de ellas 13 nuevas de los contratos.
+
 ## 0.0.68: Dashboard de Doctrina
 
 - **Cuadro de mando doctrinal** (`board.json`): entra en servicio en la Oficina de Doctrina en el minuto en que se

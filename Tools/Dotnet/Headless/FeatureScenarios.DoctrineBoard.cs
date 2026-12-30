@@ -126,7 +126,7 @@ namespace Retaguardia.Headless
             m.Refresh(a);
             report.Check("PESTAÑA DOCTRINA: modo CUADRO DE MANDO con índice, serie, áreas, indicadores, orígenes y cambios sin alterar la partida",
                 la.Refreshes > 0 && la.ReadOnlyBreaks == 0 && la.PanelFaults == 0 && m.Visible && m.Areas.Count == 4 && m.Areas.Sum(x => x.Indicators.Count) == 19
-                && m.Origins.Count == 16 && m.Series.Count == sa.Series.Count && m.Changes.Count == sa.Changes.Count);
+                && m.Origins.Count == 17 && m.Series.Count == sa.Series.Count && m.Changes.Count == sa.Changes.Count);
 
             // Coste: seis horas más de CUADRO con el cuadro en servicio.
             long measured = 6L * 60 * tps;

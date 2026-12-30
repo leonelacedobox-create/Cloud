@@ -141,9 +141,9 @@ namespace Retaguardia.Tests
             Assert.AreEqual(50, r.BonusCap);
             Assert.AreEqual(12, r.Records);
             Assert.AreEqual(3, r.Effects.Count);
-            Assert.AreEqual(8, _catalog.Merits.Count);
+            Assert.AreEqual(10, _catalog.Merits.Count);
             Assert.AreEqual("prs.merit.days", _catalog.Merits[0].Id, "En orden.");
-            Assert.AreEqual(2, _catalog.Merits.Count(m => m.Weight < 0), "Dos deméritos: sectores caídos y bajas.");
+            Assert.AreEqual(3, _catalog.Merits.Count(m => m.Weight < 0), "Tres deméritos: sectores caídos, bajas y contratos incumplidos.");
             Assert.AreEqual(MeritCurve.Root, _catalog.Merits.First(m => m.Counter == "cmb.infected").Curve);
             Assert.IsTrue(_catalog.Merits.Any(m => m.Counter == ResearchSystem.ClosedCounter), "La investigación cerrada cuenta.");
         }
@@ -322,7 +322,7 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(1, fresh.Records.Count);
                 Assert.AreEqual(1, fresh.Records[0].Campaign);
                 Assert.AreEqual(9, fresh.Records[0].Earned);
-                Assert.AreEqual(8, fresh.Records[0].Merits.Count);
+                Assert.AreEqual(10, fresh.Records[0].Merits.Count);
                 Assert.AreEqual(12, fresh.Held, 1e-12, "Los 3 archivados más los 9 ganados.");
                 Assert.AreEqual(12, fresh.Inherited, 1e-12);
                 Assert.AreEqual(1.12, next.Context.Modifiers.Factor(StatKeys.IndustrySpeed), 1e-12, "La bonificación ya rige al abrir.");
@@ -484,7 +484,7 @@ namespace Retaguardia.Tests
             PrestigeModel m = cc.Prestige;
             Assert.IsTrue(m.Available);
             StringAssert.Contains("CAMPAÑA 1", m.CampaignText);
-            Assert.AreEqual(8, m.Merits.Count);
+            Assert.AreEqual(10, m.Merits.Count);
             Assert.IsFalse(m.Authorized);
             StringAssert.Contains("REPLIEGUE NO AUTORIZADO", m.GateText);
             Assert.IsFalse(m.CanRequest);

@@ -7039,3 +7039,16 @@
 .board__origin--transient {
     color: var(--c-amber);
 }
+
+/* 0.0.69 · CONTRATOS DEL ALTO MANDO */
+.contracts {
+    margin-top: 8px;
+}
+
+.front__fill.contracts__fill--limit {
+    background-color: var(--c-amber);
+}
+
+.front__fill.contracts__fill--urgent {
+    background-color: var(--c-red);
+}

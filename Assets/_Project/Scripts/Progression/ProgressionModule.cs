@@ -3,6 +3,7 @@ using Retaguardia.Core.Systems;
 using Retaguardia.Data;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Personnel;
+using Retaguardia.Progression.Contracts;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Executive;
 using Retaguardia.Progression.Incidents;
@@ -45,6 +46,8 @@ namespace Retaguardia.Progression
             game.Context.Services.TryGet(out rear);
             game.Context.Services.Register(new IncidentState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, unlocks, rear));
             game.RegisterSystem(new IncidentSystem());
+            game.Context.Services.Register(new ContractState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters, unlocks));
+            game.RegisterSystem(new ContractSystem());
         }
     }
 }
