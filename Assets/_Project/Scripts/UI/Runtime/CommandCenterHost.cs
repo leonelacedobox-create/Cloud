@@ -4,6 +4,7 @@ using Retaguardia.Core.Timing;
 using Retaguardia.Logistics.Air;
 using Retaguardia.Combat.Honours;
 using Retaguardia.Progression.Executive;
+using Retaguardia.Progression.Incidents;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using UnityEngine;
@@ -184,7 +185,14 @@ namespace Retaguardia.UI
                     : (c.Action == ExecutiveAction.Revoke ? "ORDEN CURSADA: REVOCAR " : "ORDEN CURSADA: ") + row.Abbr + " (" + row.Name + ").";
                 _nextSlow = 0f;
             });
-            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive);
+            var incidents = new IncidentPanelView(_model.Incidents, _hints, (row, option) =>
+            {
+                ResolveIncidentCommand c = IncidentModel.Order(Game, row, option);
+                _model.Incidents.Feedback = c == null || row == null || option < 0 || option >= row.Options.Count ? string.Empty
+                    : "ORDEN CURSADA SOBRE " + row.Code + ": " + row.Options[option].Text + ".";
+                _nextSlow = 0f;
+            });
+            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive, incidents);
             _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _hints, SaveNow, new PrestigeActions
             {
                 Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },

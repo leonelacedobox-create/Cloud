@@ -66,7 +66,8 @@ namespace Retaguardia.Data
             DefinitionTable<DoctrineTreeDefinition> tree = null,
             DefinitionTable<CadreDefinition> cadre = null,
             DefinitionTable<HonourDefinition> honours = null,
-            DefinitionTable<ExecutiveOrderDefinition> executive = null)
+            DefinitionTable<ExecutiveOrderDefinition> executive = null,
+            DefinitionTable<IncidentDefinition> incidents = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -211,6 +212,15 @@ namespace Retaguardia.Data
             }
 
             ExecutiveOrders = exo;
+            Incidents = incidents ?? DefinitionTable<IncidentDefinition>.Empty("Incidente táctico");
+            var inc = new List<IncidentDefinition>();
+            foreach (IncidentDefinition d in Incidents)
+            {
+                if (d.Kind == IncidentKind.Board) IncidentBoard = d;
+                else inc.Add(d);
+            }
+
+            IncidentKinds = inc;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -577,6 +587,15 @@ namespace Retaguardia.Data
         public IReadOnlyList<ExecutiveOrderDefinition> ExecutiveOrders { get; private set; }
 
         public bool HasExecutive => ExecutiveCabinet != null && ExecutiveOrders.Count > 0;
+
+        /// <summary>incidents.json (0.0.66): Centro de Operaciones Tácticas y clases de incidente táctico.</summary>
+        public DefinitionTable<IncidentDefinition> Incidents { get; }
+
+        public IncidentDefinition IncidentBoard { get; private set; }
+
+        public IReadOnlyList<IncidentDefinition> IncidentKinds { get; private set; }
+
+        public bool HasIncidents => IncidentBoard != null && IncidentKinds.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

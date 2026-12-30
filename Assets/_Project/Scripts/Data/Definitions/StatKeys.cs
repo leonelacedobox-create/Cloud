@@ -129,8 +129,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Secciones de zapadores adicionales en cada sector del perímetro (base 0; 0.0.41).</summary>
         public const string CombatEngineers = "combat.engineers";
+        /// <summary>Eficacia del fuego propio en los contactos del perímetro (multiplicador; en servicio desde 0.0.65).</summary>
         public const string CombatDamage = "combat.damage";
+
+        /// <summary>Gasto de munición de cada ráfaga (multiplicador; en servicio desde 0.0.65).</summary>
         public const string CombatAmmoUse = "combat.ammo.use";
+
         /// <summary>Ritmo de reparación y construcción de las posiciones del perímetro (multiplicador; 0.0.41).</summary>
         public const string FortificationRepair = "combat.fort.repair";
         public const string Morale = "personnel.morale";

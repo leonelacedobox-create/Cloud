@@ -485,6 +485,26 @@ Reglas:
   cada ráfaga; `personnel.morale.front` y `personnel.morale.rear` suman al término ÓRDENES DEL MANDO de
   la moral de las escuadras y de la retaguardia. `combat.lethality` queda como lo que mide el hospital de
   campaña: la parte de nuestras bajas que muere.
+- Incidentes tácticos aleatorios (0.0.66): `IncidentState` (Progresión, `Progression/Incidents`,
+  guardado `prog.incidents`) lleva el Centro de Operaciones Tácticas de `incidents.json`: 12 horas de
+  calma desde la hora en que abre la campaña, media de 14 h entre incidentes, separación mínima de 6 h y
+  hasta dos abiertos a la vez, y once clases de incidente de industria, logística, frente y personal,
+  cada una con su autorización, peso en el sorteo, enfriamiento, plazo de respuesta, condición de
+  existencias, parte del puesto y de dos a tres opciones con coste, probabilidad de éxito y
+  consecuencias en éxito y en fracaso. `IncidentSystem` (Environment, orden 85, tras el Gabinete) tira a
+  cada hora en punto la apertura (1/media, flujo `prog.incidents`) y sortea la clase por peso entre las
+  posibles; avisa a 30 minutos del plazo y, si vence sin orden, aplica la opción prevista, que nunca
+  tiene coste. `ResolveIncidentCommand` cobra el coste de la opción, tira su riesgo con el flujo
+  `prog.incidents.outcome` y aplica en el acto las consecuencias: material para Base Central (lo que no
+  cabe se pierde), una parte de las existencias perdida, hombres de retaguardia a enfermería con
+  `RearPersonnelState.Hospitalize` (los elige el mismo flujo; el alta la da la jefatura de personal) y
+  efectos temporales en el registro como fuente `inc:<número>`, que el sistema retira a su hora y que al
+  cargar se rehacen desde el estado. `RaiseIncidentCommand` abre una clase concreta fuera del sorteo
+  (guiones de campaña, pruebas). `GameConfig.RandomIncidents` (por defecto activado; casilla en
+  `GameConfigAsset`) suspende los incidentes aleatorios; se fija al abrir la campaña y se guarda con ella.
+  Las pruebas unitarias (`TestGames.Config`) y los escenarios calibrados sin cabeza (`Program.Config`) lo
+  desactivan para medir cada sistema contra su CONTROL; `TestGames.WithIncidents` y el escenario de
+  incidentes lo activan.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -716,6 +736,10 @@ Reglas:
   `ExecutiveModel` (0.0.65, panel del Gabinete en la pestaña MANDO: plazas en uso y enfriamiento,
   órdenes en vigor y secuelas, cada orden con su rama, situación con barra, medidas, secuela, condiciones
   y CURSAR o REVOCAR con la razón si no se puede; diario y totales),
+  `IncidentModel` (0.0.66, panel del Centro de Operaciones Tácticas en la pestaña MANDO: incidentes
+  abiertos con su parte, plazo con barra y aviso de los últimos 30 minutos, cada opción con su coste, su
+  riesgo, sus consecuencias en éxito y fracaso, la marca de la que se aplica sin orden y la razón si Base
+  Central no la cubre; efectos en vigor, cadencia, diario y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -809,7 +833,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.66, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.67, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

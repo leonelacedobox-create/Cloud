@@ -257,6 +257,18 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   leyenda de la secuela, autorización conocida y grupos de 2 a 3 órdenes. `GameCatalog` expone
   `Executive`, `ExecutiveCabinet`, `ExecutiveOrders` y `HasExecutive`. `upgrades.json` añade la OFICINA
   DE ENLACE DEL GABINETE (`upg.command.cabinet`, dos niveles: plaza +1 y enfriamiento −10 % por nivel).
+- Desde 0.0.66 `incidents.json` (`IncidentDefinition`, prefijo `inc.`) define el Centro de Operaciones
+  Tácticas (`Board`: horas de calma, media de horas entre incidentes, separación mínima e incidentes
+  abiertos a la vez) y las clases de incidente (`Incident`: abreviatura, rama, autorización, peso en el
+  sorteo, horas de enfriamiento, plazo en minutos, condición de existencias `requireItem`/`requireAmount`,
+  parte del puesto, opciones y la opción `default` que se aplica al vencer el plazo). Cada opción lleva
+  rótulo, coste, probabilidad de éxito `chance` y sus consecuencias `success` y `failure`: texto del
+  parte, material recuperado `gain`, partes perdidas `losses` ({item, share}), efectos con sus horas y su
+  leyenda y hombres a enfermería con sus horas. `IncidentValidator` exige un solo centro de 1 a 4
+  abiertos con la separación no mayor que la media, abreviaturas sin repetir, parte, de 2 a 3 opciones con
+  rótulo propio, opción sin orden existente y sin coste, fracaso solo con probabilidad menor que 1 y al
+  revés, efectos con horas y leyenda, enfermería con horas, partes perdidas entre 0 y 1 y autorización
+  conocida. `GameCatalog` expone `Incidents`, `IncidentBoard`, `IncidentKinds` y `HasIncidents`.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

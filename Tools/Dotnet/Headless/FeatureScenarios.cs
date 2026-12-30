@@ -87,6 +87,7 @@ namespace Retaguardia.Headless
                 (nameof(Cadre), Cadre),
                 (nameof(Honours), Honours),
                 (nameof(Executive), Executive),
+                (nameof(Incidents), Incidents),
             };
             foreach (var s in scenarios)
             {

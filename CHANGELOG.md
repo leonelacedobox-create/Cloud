@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.66: Simulación sin asignaciones de rutina
+## 0.0.67: Simulación sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 275
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.65,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 281
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.66,
 y la salida solo cambia en los tiempos y bytes medidos.
 
 Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos y con
@@ -52,7 +52,7 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.65 | 0.0.66 |
+| Línea de coste | 0.0.66 | 0.0.67 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 169,9 | 106,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,8 | 41,1 |
@@ -82,6 +82,7 @@ cambio de al menos 5 B:
 | DURANTE LA EVACUACIÓN TOTAL | 72,1 | 63,4 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,0 | 17,3 |
 | `RearVeterancy` (ESTABLE) | 9,3 | 1,9 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 27,3 | 20,1 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 24,5 | 17,5 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,3 | 25,0 |
 | DE LA CAMPAÑA (JEFATURA) | 43,9 | 38,1 |
@@ -95,7 +96,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 **Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
 (desde la 0.0.50 era de 128 B).
 
-**Pruebas:** 868/868, de ellas 8 nuevas:
+**Pruebas:** 881/881, de ellas 8 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -106,7 +107,98 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - tres de `TextComposer`: números idénticos a `ToString`, misma cadena si no cambia, crecimiento del
   búfer.
 
-Suite sin cabeza: 584/584 conformes.
+Suite sin cabeza: 595/595 conformes.
+
+## 0.0.66: Eventos Tácticos Aleatorios Serios
+
+- **Centro de Operaciones Tácticas** (`incidents.json`): 12 h de calma al abrir la campaña, una media de 14 h entre
+  incidentes, separación mínima de 6 h y como mucho dos abiertos a la vez. A cada hora en punto se tira la apertura
+  (1/14) y la clase se sortea por peso entre las autorizadas, sin abrir, fuera de su enfriamiento y con su condición
+  de existencias. El parte llega con prioridad inmediata, con el plazo y las opciones.
+
+  | Incidente | Rama | Plazo | Opciones (la última o la marcada se aplica sin orden) |
+  |---|---|---|---|
+  | CIV COLUMNA DE CIVILES EN EL CONTROL NORTE | personal | 2 h | admitir con cuarentena (60 raciones, 85 %) / desviar con escolta (30 L) / **cerrar el control** |
+  | FUE CONATO DE INCENDIO EN EL PARQUE DE COMBUSTIBLE | industria | 45 min | extinción (2 repuestos, 80 %) / **aislar y dejar que se consuma**: −30 % del combustible |
+  | SUB AVERÍA EN LA SUBESTACIÓN DE LA NAVE | industria | 90 min | reparación de urgencia (3 repuestos, 85 %) / **acometida de reserva**: cadencia −20 % 12 h |
+  | LOT LOTE DE MUNICIÓN 9 MM DEFECTUOSO | industria | 3 h | retirar el lote / revisión en el taller / **mantener en servicio**: eficacia −8 %, consumo +10 % 24 h |
+  | PTE PUENTE DE LA RUTA SUR DAÑADO | logística | 3 h | ingenieros (120 kg de chatarra, 90 %) / **desvío**: convoyes −25 %, riesgo +20 % 36 h |
+  | DEP DEPÓSITO CIVIL INTACTO EN EL POLÍGONO | logística | 4 h | salvamento con escolta (40 L, 75 %): chatarra, repuestos y raciones / **no intervenir** |
+  | ENL PÉRDIDA DE ENLACE CON UN PUESTO AVANZADO | logística | 2 h | patrulla de enlace (20 L, 85 %) / **esperar**: riesgo en ruta +15 % 12 h |
+  | MOV MOVIMIENTO DE INFECTADOS AL NORDESTE | frente | 2 h | fuego de mortero (2 cajas): presión −15 % / vigilancia (20 L) / **sin medidas**: presión +20 % 12 h |
+  | BRE BRECHA EN LA ALAMBRADA DEL PERÍMETRO | frente | 90 min | zapadores (50 kg de chatarra, 90 %) / **dejarla para el relevo**: bajas +15 %, presión +10 % 12 h |
+  | FIE FIEBRE EN EL ACUARTELAMIENTO | personal | 3 h | aislar y hervir el agua (25 L, 85 %): 3 a enfermería / **mantener el servicio**: 8 a enfermería 48 h |
+  | VIV FALTA DE EXISTENCIAS EN LA CÁMARA DE VÍVERES | personal | 4 h | investigación y guardia: −5 % de raciones / **sin investigación**: −15 % |
+
+  - Las opciones con riesgo tienen su fracaso en el catálogo: por ejemplo, la extinción fallida pierde el 20 % del
+    combustible y deja dos hombres con quemaduras.
+  - La opción sin orden nunca tiene coste.
+- **Orden del mando** (`ResolveIncidentCommand`):
+  - Exige el incidente abierto y el coste de la opción cubierto en Base Central ("BASE CENTRAL NO CUBRE EL COSTE: 1 DE
+    2 CAJAS MORTERO 81MM").
+  - Cobra el coste, tira el riesgo una sola vez y aplica las consecuencias en el acto:
+    - material para Base Central; lo que no cabe se pierde con su parte;
+    - una parte de las existencias perdida;
+    - hombres de retaguardia en servicio a enfermería;
+    - efectos temporales como fuente `inc:<número>`.
+- **Plazo** (`IncidentSystem`, Environment, orden 85):
+  - Aviso prioritario a 30 minutos del plazo.
+  - Al vencer, se aplica la opción prevista con parte prioritario.
+  - Los efectos se retiran a su hora con su parte.
+- **Enfermería**: nuevo `RearPersonnelState.Hospitalize`. Elige con el flujo de consecuencias a los hombres en
+  servicio, asienta cada baja en el diario de personal y recalcula presentes y rendimientos. El alta la da la jefatura
+  de personal.
+- **Incidentes por guion**: `RaiseIncidentCommand` abre una clase concreta fuera del sorteo, para guiones de campaña,
+  pruebas y escenarios.
+- **Opción de campaña**: `GameConfig.RandomIncidents` (casilla en `GameConfigAsset`, activada por defecto) suspende los
+  incidentes aleatorios. Se fija al abrir la campaña y se guarda con ella.
+  - Las pruebas unitarias y los escenarios calibrados la desactivan, para medir cada sistema contra su CONTROL.
+  - `TestGames.WithIncidents` y el escenario de incidentes la activan.
+- **Panel del Centro de Operaciones Tácticas en MANDO**, sobre el gabinete:
+  - Incidentes abiertos con su parte y su plazo con barra, en rojo los últimos 30 minutos.
+  - Un botón por opción con su coste, su riesgo y sus consecuencias en éxito y fracaso, la marca de la que se aplica
+    sin orden y la razón si no se puede.
+  - Efectos en vigor, cadencia, diario y totales.
+- **Arquitectura**:
+  - Datos en `incidents.json`, validados por `IncidentValidator`.
+  - Simulación en `Progression/Incidents`: `IncidentState`, `IncidentSystem`, `ResolveIncidentCommand` y
+    `RaiseIncidentCommand`, sin MonoBehaviour.
+  - Presentación en `IncidentModel` y vista en `IncidentPanelView`.
+  - Guardado bajo `prog.incidents`, con flujos de azar propios para la apertura y las consecuencias; al cargar se
+    rehacen las fuentes desde el estado. Una partida de la 0.0.65 abre con el centro sin incidentes.
+
+**Escenario `Incidents`** (11/11 conformes):
+- Dos líneas con el sorteo real durante seis días, misma semilla y mismo abasto diario. MANDO ordena la primera opción
+  que Base Central cubre en el minuto siguiente a cada parte. SIN ÓRDENES deja vencer cada plazo.
+- Dos líneas con los incidentes aleatorios suspendidos abren las once clases por guion cada 5 h. BATERÍA ordena la
+  primera opción y BATERÍA SIN ÓRDENES deja vencer el plazo.
+
+| Medida | MANDO | SIN ÓRDENES | BATERÍA | BATERÍA SIN ÓRDENES |
+|---|---|---|---|---|
+| Incidentes (por orden / sin orden) | 7 (7 / 0) | 7 (0 / 7) | 11 (11 / 0) | 11 (0 / 11) |
+| Opciones con riesgo (éxito / fracaso) | 6 (5 / 1) | — | 8 (8 / 0) | — |
+| Hombres a enfermería | 5 | 8 | 3 | 8 |
+| Combustible perdido | 15 L | 90 L | 15 L | 90 L |
+| Minutos con la cadencia de las líneas mermada | 119 | 2.160 | 119 | 2.160 |
+| Minutos con los convoyes frenados | 0 | 0 | 479 | 2.160 |
+| Minutos con más presión sobre el perímetro | 0 | 1.440 | 0 | 1.440 |
+
+- Las aperturas de las dos líneas con sorteo coinciden: D+1 14:00, D+2 03:00, D+2 12:00, D+3 06:00, D+3 16:00, D+3
+  22:00 y D+4 12:00. Todas son a la hora en punto, tras la calma, con 6 h de separación y fuera del enfriamiento de su
+  clase.
+- Cada cierre se comprueba en Base Central, en enfermería y en el registro:
+  - coste exacto;
+  - material recuperado, incluida la carga sin cabida que se pierde;
+  - parte perdida;
+  - hombres a enfermería;
+  - efecto con su hora.
+- Cada minuto rigen la fuente de cada efecto en vigor y ninguna otra, y cada efecto cesa en su minuto.
+- Sin orden, cada incidente se cierra en su minuto con la opción prevista, tras el aviso de los últimos 30 minutos.
+- Las dos gemelas son idénticas hasta el final: una guardada con el sorteo en curso y otra con LOT-4 abierto y dos
+  efectos en vigor. El panel solo lee.
+- Coste: unos 7 µs y 27 B por ciclo; el panel se refresca en 0,01 ms.
+
+**Pruebas:** 873/873, de ellas 13 nuevas de incidentes. Escenarios sin cabeza: 595/595.
 
 ## 0.0.65: Órdenes Ejecutivas con enfriamiento
 

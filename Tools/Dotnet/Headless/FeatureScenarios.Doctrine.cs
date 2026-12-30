@@ -97,7 +97,7 @@ namespace Retaguardia.Headless
 
             // Campaña 2 frente a CONTROL (misma semilla, sin legado), antes del primer ciclo.
             GameManager a2 = o1.Game;
-            GameManager control = Program.CreateGameUnstarted(new GameConfig { Seed = a2.Config.Seed });
+            GameManager control = Program.CreateGameUnstarted(Program.Config(a2.Config.Seed));
             control.Start();
             DoctrineState d2 = a2.Context.Services.Get<DoctrineState>(), dc = control.Context.Services.Get<DoctrineState>();
             bool legacy2 = d2.Documents.Where(d => d.Codified).Select(d => d.Id).SequenceEqual(codified1) && d2.Documents.Where(d => d.Codified).All(d => d.Inherited && d.CodifiedCampaign == 1)

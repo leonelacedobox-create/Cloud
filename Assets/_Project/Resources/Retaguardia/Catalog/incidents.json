@@ -1,0 +1,759 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "inc.board",
+      "kind": "Board",
+      "name": "CENTRO DE OPERACIONES TÁCTICAS",
+      "abbr": "COT",
+      "quiet": 12,
+      "mean": 14,
+      "gap": 6,
+      "maxOpen": 2,
+      "order": 0,
+      "description": "Recibe los partes de los puestos, abre cada incidente con su plazo y propone al mando las opciones."
+    },
+    {
+      "id": "inc.refugees",
+      "kind": "Incident",
+      "name": "COLUMNA DE CIVILES EN EL CONTROL NORTE",
+      "abbr": "CIV",
+      "branch": "Personnel",
+      "weight": 10,
+      "cooldown": 72,
+      "deadline": 120,
+      "order": 10,
+      "report": "PUESTO DE CONTROL NORTE INFORMA: COLUMNA DE 40 CIVILES A PIE, CON DOS HERIDOS, SOLICITA ENTRADA EN LA BASE. SIN SÍNTOMAS VISIBLES DE INFECCIÓN.",
+      "default": 2,
+      "options": [
+        {
+          "label": "ADMITIR CON CUARENTENA DE 48 H",
+          "cost": [
+            {
+              "item": "res.rations",
+              "amount": 60
+            }
+          ],
+          "chance": 0.85,
+          "success": {
+            "text": "CUARENTENA SIN INCIDENCIAS. LOS ADMITIDOS SE INCORPORAN A LOS TRABAJOS DE LA BASE.",
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": 3
+              },
+              {
+                "stat": "ind.speed",
+                "kind": "Percent",
+                "value": 0.05
+              }
+            ],
+            "hours": 48,
+            "legend": "MORAL DE RETAGUARDIA +3 Y CADENCIA DE LAS LÍNEAS +5 %"
+          },
+          "failure": {
+            "text": "UN ADMITIDO DESARROLLA SÍNTOMAS EN CUARENTENA Y ES NEUTRALIZADO. TRES HOMBRES DE LA GUARDIA PASAN A OBSERVACIÓN.",
+            "injured": 3,
+            "injuredHours": 48,
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -4
+              }
+            ],
+            "hours": 24,
+            "legend": "MORAL DE RETAGUARDIA −4"
+          }
+        },
+        {
+          "label": "DESVIAR AL CAMPO DE TRÁNSITO CON ESCOLTA",
+          "cost": [
+            {
+              "item": "res.fuel",
+              "amount": 30
+            }
+          ],
+          "success": {
+            "text": "LA COLUMNA LLEGA AL CAMPO DE TRÁNSITO CON LA ESCOLTA DE LA BASE.",
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -1
+              }
+            ],
+            "hours": 12,
+            "legend": "MORAL DE RETAGUARDIA −1"
+          }
+        },
+        {
+          "label": "CERRAR EL CONTROL",
+          "success": {
+            "text": "EL CONTROL PERMANECE CERRADO. LA COLUMNA SE RETIRA HACIA EL SUR.",
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -3
+              },
+              {
+                "stat": "personnel.morale.front",
+                "kind": "Add",
+                "value": -1
+              }
+            ],
+            "hours": 24,
+            "legend": "MORAL DE RETAGUARDIA −3 Y DEL FRENTE −1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.fuelfire",
+      "kind": "Incident",
+      "name": "CONATO DE INCENDIO EN EL PARQUE DE COMBUSTIBLE",
+      "abbr": "FUE",
+      "branch": "Industry",
+      "weight": 8,
+      "cooldown": 96,
+      "deadline": 45,
+      "requireItem": "res.fuel",
+      "requireAmount": 100,
+      "order": 20,
+      "report": "PARQUE DE COMBUSTIBLE: FUGA EN UN BIDÓN DE TRASIEGO Y FUEGO EN LA ZONA DE CARGA. EL FUEGO NO HA ALCANZADO LOS DEPÓSITOS.",
+      "default": 1,
+      "options": [
+        {
+          "label": "EXTINCIÓN CON LA BRIGADA DE LA BASE",
+          "cost": [
+            {
+              "item": "res.parts",
+              "amount": 2
+            }
+          ],
+          "chance": 0.8,
+          "success": {
+            "text": "LA BRIGADA SOFOCA EL FUEGO. PÉRDIDAS LIMITADAS AL BIDÓN Y A LA ZONA DE CARGA.",
+            "losses": [
+              {
+                "item": "res.fuel",
+                "share": 0.05
+              }
+            ]
+          },
+          "failure": {
+            "text": "EL FUEGO ALCANZA UN DEPÓSITO ANTES DE SOFOCARSE. DOS HOMBRES DE LA BRIGADA CON QUEMADURAS.",
+            "losses": [
+              {
+                "item": "res.fuel",
+                "share": 0.2
+              }
+            ],
+            "injured": 2,
+            "injuredHours": 36
+          }
+        },
+        {
+          "label": "AISLAR LA ZONA Y DEJAR QUE SE CONSUMA",
+          "success": {
+            "text": "EL FUEGO SE CONSUME EN LA ZONA AISLADA Y ALCANZA DOS DEPÓSITOS.",
+            "losses": [
+              {
+                "item": "res.fuel",
+                "share": 0.3
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.substation",
+      "kind": "Incident",
+      "name": "AVERÍA EN LA SUBESTACIÓN DE LA NAVE",
+      "abbr": "SUB",
+      "branch": "Industry",
+      "unlock": "unl.lines.press",
+      "weight": 8,
+      "cooldown": 72,
+      "deadline": 90,
+      "order": 30,
+      "report": "JEFATURA DE INGENIEROS: DISPARO DEL TRANSFORMADOR PRINCIPAL DE LA NAVE. LAS LÍNEAS TRABAJAN CON LA ACOMETIDA DE RESERVA.",
+      "default": 1,
+      "options": [
+        {
+          "label": "REPARACIÓN DE URGENCIA",
+          "cost": [
+            {
+              "item": "res.parts",
+              "amount": 3
+            }
+          ],
+          "chance": 0.85,
+          "success": {
+            "text": "TRANSFORMADOR REPUESTO EN SERVICIO EN DOS HORAS.",
+            "effects": [
+              {
+                "stat": "ind.speed",
+                "kind": "Percent",
+                "value": -0.05
+              }
+            ],
+            "hours": 2,
+            "legend": "CADENCIA DE LAS LÍNEAS −5 %"
+          },
+          "failure": {
+            "text": "LA REPARACIÓN NO AGUANTA LA CARGA. SE REHACE CON PIEZAS DEL ALMACÉN.",
+            "effects": [
+              {
+                "stat": "ind.speed",
+                "kind": "Percent",
+                "value": -0.2
+              }
+            ],
+            "hours": 8,
+            "legend": "CADENCIA DE LAS LÍNEAS −20 %"
+          }
+        },
+        {
+          "label": "TRABAJAR CON LA ACOMETIDA DE RESERVA",
+          "success": {
+            "text": "LAS LÍNEAS SIGUEN CON LA ACOMETIDA DE RESERVA HASTA EL RELEVO DE INGENIEROS.",
+            "effects": [
+              {
+                "stat": "ind.speed",
+                "kind": "Percent",
+                "value": -0.2
+              }
+            ],
+            "hours": 12,
+            "legend": "CADENCIA DE LAS LÍNEAS −20 %"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.ammolot",
+      "kind": "Incident",
+      "name": "LOTE DE MUNICIÓN 9 MM DEFECTUOSO",
+      "abbr": "LOT",
+      "branch": "Industry",
+      "unlock": "unl.tab.front",
+      "weight": 6,
+      "cooldown": 120,
+      "deadline": 180,
+      "requireItem": "box.9mm",
+      "requireAmount": 2,
+      "order": 40,
+      "report": "CONTROL DE CALIDAD: CASQUILLOS ABIERTOS EN TRES CAJAS DEL ÚLTIMO LOTE DE 9 MM. RIESGO DE ENCASQUILLAMIENTO EN EL FRENTE.",
+      "default": 2,
+      "options": [
+        {
+          "label": "RETIRAR EL LOTE DE BASE CENTRAL",
+          "success": {
+            "text": "LOTE RETIRADO DE BASE CENTRAL Y ENVIADO A RECUPERACIÓN.",
+            "losses": [
+              {
+                "item": "box.9mm",
+                "share": 0.25
+              }
+            ]
+          }
+        },
+        {
+          "label": "REVISIÓN CAJA POR CAJA EN EL TALLER",
+          "success": {
+            "text": "EL TALLER REVISA EL LOTE CAJA POR CAJA. SE DESECHAN LAS CAJAS DEFECTUOSAS.",
+            "losses": [
+              {
+                "item": "box.9mm",
+                "share": 0.05
+              }
+            ],
+            "effects": [
+              {
+                "stat": "ind.speed",
+                "kind": "Percent",
+                "value": -0.1
+              }
+            ],
+            "hours": 6,
+            "legend": "CADENCIA DE LAS LÍNEAS −10 %"
+          }
+        },
+        {
+          "label": "MANTENER EL LOTE EN SERVICIO",
+          "success": {
+            "text": "EL LOTE SIGUE EN SERVICIO. LAS ESCUADRAS INFORMAN DE ENCASQUILLAMIENTOS.",
+            "effects": [
+              {
+                "stat": "combat.damage",
+                "kind": "Percent",
+                "value": -0.08
+              },
+              {
+                "stat": "combat.ammo.use",
+                "kind": "Percent",
+                "value": 0.1
+              }
+            ],
+            "hours": 24,
+            "legend": "EFICACIA DEL FUEGO −8 % Y CONSUMO DE MUNICIÓN +10 %"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.bridge",
+      "kind": "Incident",
+      "name": "PUENTE DE LA RUTA SUR DAÑADO",
+      "abbr": "PTE",
+      "branch": "Logistics",
+      "unlock": "unl.routes",
+      "weight": 7,
+      "cooldown": 96,
+      "deadline": 180,
+      "order": 50,
+      "report": "CENTRO DE CONTROL DE RUTAS: EL PUENTE DEL ARROYO EN LA RUTA SUR PRESENTA UN TABLERO HUNDIDO. PASO RESTRINGIDO A VEHÍCULOS LIGEROS.",
+      "default": 1,
+      "options": [
+        {
+          "label": "INGENIEROS A LA OBRA",
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 120
+            }
+          ],
+          "chance": 0.9,
+          "success": {
+            "text": "TABLERO APUNTALADO. PASO RESTABLECIDO CON LIMITACIÓN DE VELOCIDAD.",
+            "effects": [
+              {
+                "stat": "log.speed",
+                "kind": "Percent",
+                "value": -0.05
+              }
+            ],
+            "hours": 8,
+            "legend": "VELOCIDAD DE LOS CONVOYES −5 %"
+          },
+          "failure": {
+            "text": "EL APUNTALAMIENTO CEDE. LOS CONVOYES SE DESVÍAN MIENTRAS SE REHACE LA OBRA.",
+            "effects": [
+              {
+                "stat": "log.speed",
+                "kind": "Percent",
+                "value": -0.2
+              },
+              {
+                "stat": "log.risk",
+                "kind": "Percent",
+                "value": 0.1
+              }
+            ],
+            "hours": 16,
+            "legend": "VELOCIDAD DE LOS CONVOYES −20 % Y RIESGO EN RUTA +10 %"
+          }
+        },
+        {
+          "label": "DESVÍO POR VÍA SECUNDARIA",
+          "success": {
+            "text": "LOS CONVOYES TOMAN LA VÍA SECUNDARIA HASTA LA REPARACIÓN DEL PUENTE.",
+            "effects": [
+              {
+                "stat": "log.speed",
+                "kind": "Percent",
+                "value": -0.25
+              },
+              {
+                "stat": "log.risk",
+                "kind": "Percent",
+                "value": 0.2
+              }
+            ],
+            "hours": 36,
+            "legend": "VELOCIDAD DE LOS CONVOYES −25 % Y RIESGO EN RUTA +20 %"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.cache",
+      "kind": "Incident",
+      "name": "DEPÓSITO CIVIL INTACTO EN EL POLÍGONO",
+      "abbr": "DEP",
+      "branch": "Logistics",
+      "unlock": "unl.routes",
+      "weight": 6,
+      "cooldown": 120,
+      "deadline": 240,
+      "order": 60,
+      "report": "PATRULLA DE RECONOCIMIENTO: NAVE DE UN MAYORISTA CON LA PERSIANA INTACTA EN EL POLÍGONO OESTE. ACTIVIDAD DE INFECTADOS EN LAS CALLES ADYACENTES.",
+      "default": 1,
+      "options": [
+        {
+          "label": "EQUIPO DE SALVAMENTO CON ESCOLTA",
+          "cost": [
+            {
+              "item": "res.fuel",
+              "amount": 40
+            }
+          ],
+          "chance": 0.75,
+          "success": {
+            "text": "EQUIPO DE VUELTA SIN BAJAS. CARGA RECUPERADA.",
+            "gain": [
+              {
+                "item": "res.scrap",
+                "amount": 180
+              },
+              {
+                "item": "res.parts",
+                "amount": 8
+              },
+              {
+                "item": "res.rations",
+                "amount": 120
+              }
+            ]
+          },
+          "failure": {
+            "text": "CONTACTO A LA SALIDA DEL POLÍGONO. EL EQUIPO ABANDONA PARTE DE LA CARGA Y VUELVE CON DOS HERIDOS.",
+            "gain": [
+              {
+                "item": "res.scrap",
+                "amount": 60
+              }
+            ],
+            "injured": 2,
+            "injuredHours": 48,
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -2
+              }
+            ],
+            "hours": 24,
+            "legend": "MORAL DE RETAGUARDIA −2"
+          }
+        },
+        {
+          "label": "NO INTERVENIR",
+          "success": {
+            "text": "SIN SALIDA AL POLÍGONO. LA NAVE QUEDA ANOTADA EN EL PLANO."
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.link",
+      "kind": "Incident",
+      "name": "PÉRDIDA DE ENLACE CON UN PUESTO AVANZADO",
+      "abbr": "ENL",
+      "branch": "Logistics",
+      "unlock": "unl.routes",
+      "weight": 6,
+      "cooldown": 72,
+      "deadline": 120,
+      "order": 70,
+      "report": "TRANSMISIONES: SIN RESPUESTA DEL PUESTO AVANZADO EN LAS DOS ÚLTIMAS CITAS DE RADIO. ÚLTIMO MENSAJE SIN NOVEDAD.",
+      "default": 1,
+      "options": [
+        {
+          "label": "PATRULLA DE ENLACE",
+          "cost": [
+            {
+              "item": "res.fuel",
+              "amount": 20
+            }
+          ],
+          "chance": 0.85,
+          "success": {
+            "text": "LA PATRULLA ENCUENTRA EL EQUIPO DE RADIO AVERIADO Y LO SUSTITUYE. EL PUESTO, SIN NOVEDAD."
+          },
+          "failure": {
+            "text": "LA PATRULLA SUFRE UNA EMBOSCADA A LA IDA. EL ENLACE SE RESTABLECE CON LA SEGUNDA PATRULLA.",
+            "effects": [
+              {
+                "stat": "personnel.morale.front",
+                "kind": "Add",
+                "value": -3
+              }
+            ],
+            "hours": 24,
+            "legend": "MORAL DEL FRENTE −3"
+          }
+        },
+        {
+          "label": "ESPERAR A LA SIGUIENTE CITA",
+          "success": {
+            "text": "EL PUESTO RESPONDE A LA CITA DE LA NOCHE. LOS CONVOYES HAN SALIDO SIN NOTICIAS DEL TRAMO.",
+            "effects": [
+              {
+                "stat": "log.risk",
+                "kind": "Percent",
+                "value": 0.15
+              }
+            ],
+            "hours": 12,
+            "legend": "RIESGO EN RUTA +15 %"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.movement",
+      "kind": "Incident",
+      "name": "MOVIMIENTO DE INFECTADOS AL NORDESTE",
+      "abbr": "MOV",
+      "branch": "Front",
+      "unlock": "unl.tab.front",
+      "weight": 10,
+      "cooldown": 48,
+      "deadline": 120,
+      "order": 80,
+      "report": "PUESTO DE OBSERVACIÓN NORDESTE: CONCENTRACIÓN EN AUMENTO EN LA ZONA DE LAS NAVES, CON DESPLAZAMIENTO LENTO HACIA EL PERÍMETRO.",
+      "default": 2,
+      "options": [
+        {
+          "label": "FUEGO PREPARATORIO DE MORTERO",
+          "cost": [
+            {
+              "item": "box.mortar",
+              "amount": 2
+            }
+          ],
+          "success": {
+            "text": "FUEGO SOBRE LA CONCENTRACIÓN. EL MOVIMIENTO SE DISPERSA.",
+            "effects": [
+              {
+                "stat": "combat.threat",
+                "kind": "Percent",
+                "value": -0.15
+              }
+            ],
+            "hours": 12,
+            "legend": "PRESIÓN SOBRE EL PERÍMETRO −15 %"
+          }
+        },
+        {
+          "label": "REFORZAR LA VIGILANCIA",
+          "cost": [
+            {
+              "item": "res.fuel",
+              "amount": 20
+            }
+          ],
+          "success": {
+            "text": "VIGILANCIA REFORZADA EN EL FLANCO NORDESTE.",
+            "effects": [
+              {
+                "stat": "combat.watch",
+                "kind": "Percent",
+                "value": 0.2
+              }
+            ],
+            "hours": 12,
+            "legend": "VIGILANCIA +20 %"
+          }
+        },
+        {
+          "label": "SIN MEDIDAS",
+          "success": {
+            "text": "LA CONCENTRACIÓN ALCANZA EL PERÍMETRO SIN HOSTIGAMIENTO.",
+            "effects": [
+              {
+                "stat": "combat.threat",
+                "kind": "Percent",
+                "value": 0.2
+              }
+            ],
+            "hours": 12,
+            "legend": "PRESIÓN SOBRE EL PERÍMETRO +20 %"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.breach",
+      "kind": "Incident",
+      "name": "BRECHA EN LA ALAMBRADA DEL PERÍMETRO",
+      "abbr": "BRE",
+      "branch": "Front",
+      "unlock": "unl.tab.front",
+      "weight": 9,
+      "cooldown": 48,
+      "deadline": 90,
+      "order": 90,
+      "report": "SECTOR EXTERIOR: TRAMO DE 15 M DE ALAMBRADA DERRIBADO TRAS EL ÚLTIMO CONTACTO. LA POSICIÓN QUEDA EXPUESTA HASTA SU REPARACIÓN.",
+      "default": 1,
+      "options": [
+        {
+          "label": "REPARACIÓN INMEDIATA CON ZAPADORES",
+          "cost": [
+            {
+              "item": "res.scrap",
+              "amount": 50
+            }
+          ],
+          "chance": 0.9,
+          "success": {
+            "text": "ALAMBRADA REPUESTA EN UNA HORA."
+          },
+          "failure": {
+            "text": "LOS ZAPADORES TRABAJAN BAJO CONTACTO. REPARACIÓN TERMINADA CON BAJAS EN LA GUARNICIÓN.",
+            "effects": [
+              {
+                "stat": "combat.casualties",
+                "kind": "Percent",
+                "value": 0.1
+              }
+            ],
+            "hours": 6,
+            "legend": "BAJAS EN COMBATE +10 %"
+          }
+        },
+        {
+          "label": "DEJAR LA REPARACIÓN PARA EL RELEVO",
+          "success": {
+            "text": "LA BRECHA SIGUE ABIERTA HASTA EL RELEVO.",
+            "effects": [
+              {
+                "stat": "combat.casualties",
+                "kind": "Percent",
+                "value": 0.15
+              },
+              {
+                "stat": "combat.threat",
+                "kind": "Percent",
+                "value": 0.1
+              }
+            ],
+            "hours": 12,
+            "legend": "BAJAS EN COMBATE +15 % Y PRESIÓN SOBRE EL PERÍMETRO +10 %"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.fever",
+      "kind": "Incident",
+      "name": "FIEBRE EN EL ACUARTELAMIENTO DE RETAGUARDIA",
+      "abbr": "FIE",
+      "branch": "Personnel",
+      "weight": 6,
+      "cooldown": 120,
+      "deadline": 180,
+      "order": 100,
+      "report": "ENFERMERÍA: SEIS CASOS DE FIEBRE ALTA Y VÓMITOS EN EL ACUARTELAMIENTO DE RETAGUARDIA. SIN MORDEDURAS. PROBABLE AGUA CONTAMINADA.",
+      "default": 1,
+      "options": [
+        {
+          "label": "AISLAR A LOS ENFERMOS Y HERVIR EL AGUA",
+          "cost": [
+            {
+              "item": "res.fuel",
+              "amount": 25
+            }
+          ],
+          "chance": 0.85,
+          "success": {
+            "text": "BROTE CONTENIDO. LOS ENFERMOS, EN AISLAMIENTO.",
+            "injured": 3,
+            "injuredHours": 24
+          },
+          "failure": {
+            "text": "EL BROTE SE EXTIENDE ANTES DE CONTENERSE.",
+            "injured": 6,
+            "injuredHours": 48,
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -2
+              }
+            ],
+            "hours": 24,
+            "legend": "MORAL DE RETAGUARDIA −2"
+          }
+        },
+        {
+          "label": "MANTENER EL SERVICIO",
+          "success": {
+            "text": "LOS ENFERMOS SIGUEN EN SUS PUESTOS Y EL BROTE SE EXTIENDE POR EL ACUARTELAMIENTO.",
+            "injured": 8,
+            "injuredHours": 48,
+            "effects": [
+              {
+                "stat": "ind.speed",
+                "kind": "Percent",
+                "value": -0.1
+              },
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -3
+              }
+            ],
+            "hours": 24,
+            "legend": "CADENCIA DE LAS LÍNEAS −10 % Y MORAL DE RETAGUARDIA −3"
+          }
+        }
+      ]
+    },
+    {
+      "id": "inc.shortage",
+      "kind": "Incident",
+      "name": "FALTA DE EXISTENCIAS EN LA CÁMARA DE VÍVERES",
+      "abbr": "VIV",
+      "branch": "Personnel",
+      "weight": 5,
+      "cooldown": 168,
+      "deadline": 240,
+      "requireItem": "res.rations",
+      "requireAmount": 100,
+      "order": 110,
+      "report": "INTENDENCIA: EL RECUENTO DE LA CÁMARA DE VÍVERES NO CUADRA CON LOS VALES DE LA SEMANA. FALTAN RACIONES SIN JUSTIFICAR.",
+      "default": 1,
+      "options": [
+        {
+          "label": "INVESTIGACIÓN Y GUARDIA EN LA CÁMARA",
+          "success": {
+            "text": "LA POLICÍA MILITAR DETECTA LA SUSTRACCIÓN Y CIERRA LA CÁMARA CON GUARDIA PERMANENTE.",
+            "losses": [
+              {
+                "item": "res.rations",
+                "share": 0.05
+              }
+            ],
+            "effects": [
+              {
+                "stat": "personnel.morale.rear",
+                "kind": "Add",
+                "value": -2
+              }
+            ],
+            "hours": 24,
+            "legend": "MORAL DE RETAGUARDIA −2"
+          }
+        },
+        {
+          "label": "SIN INVESTIGACIÓN",
+          "success": {
+            "text": "LAS SUSTRACCIONES CONTINÚAN HASTA EL SIGUIENTE RECUENTO.",
+            "losses": [
+              {
+                "item": "res.rations",
+                "share": 0.15
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
