@@ -505,8 +505,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual("SIN ZONA DE TOMA (SIN ZONA DE TOMA Y LANZAMIENTO SIN AUTORIZAR)", _air.AutoHold(_catalog.RouteNodes.Require("node.outpost_zi")));
             StringAssert.Contains("PUENTE AÉREO AUTOMÁTICO A ZI EN ESPERA: SIN ZONA DE TOMA", Latest("PUENTE AÉREO AUTOMÁTICO A ZI").Message);
             int holds = Count("PUENTE AÉREO AUTOMÁTICO A ZI EN ESPERA");
+            string hold = _air.AutoHold(_catalog.RouteNodes.Require("node.outpost_zi"));
             Minutes(AirliftState.AutoEvaluateMinutes * 3);
             Assert.AreEqual(holds, Count("PUENTE AÉREO AUTOMÁTICO A ZI EN ESPERA"), "Una sola vez por motivo.");
+            Assert.AreSame(hold, _air.AutoHold(_catalog.RouteNodes.Require("node.outpost_zi")), "El mismo motivo no se recompone en cada evaluación.");
 
             Grant(AirliftState.DropUnlock);
             SetBase(Rule("box.556").Pallet, 20);

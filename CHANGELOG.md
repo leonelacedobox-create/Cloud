@@ -91,6 +91,19 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   ajustado, el nivel cambia sin parte, pero antes se componía el comienzo del parte (584 B) y se
   tiraba. Ahora se mira antes. En toda la suite, `cmb.endurance` pasa de 25,3 a 23,6 MB, y lo que
   asignaba sin parte, de 1,72 MB a 20 KB.
+- **Jefatura logística** (`log.staff`): en cada pasada de sostenimiento componía la clave
+  «destino|clase» de cada servicio dos veces por orden permanente y una por puesto. También
+  componía el motivo del ajuste («PN CON 2.3 DÍAS») de cada orden propia aunque no hubiera ajuste.
+  Ahora la clave se compone una vez por destino y clase, y el motivo solo si hay ajuste. En toda la
+  suite, `log.staff` pasa de 2,26 a 0,15 MB.
+- **Puente aéreo automático** (`log.air`): mientras un puesto espera, cada evaluación componía el
+  motivo del vuelo y el de la espera, iguales a los de la anterior. Ahora se componen en un búfer y
+  solo crean la cadena si cambian. En toda la suite, `log.air` pasa de 1,44 a 0,71 MB.
+- **Claves de líneas y grupos electrógenos**: `ProductionLine.Key` y `Generator.Key` se componían
+  en cada lectura. Tipo y número no cambian, así que ahora se componen una vez. La dirección de
+  producción guarda en cada ficha de diagnóstico la clave de enfriamiento de su orden, y solo la
+  recompone si cambian el remedio, la línea a la que se aplica o el artículo. En toda la suite,
+  `ind.directorate` pasa de 3,23 a 2,64 MB.
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
   devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
@@ -103,14 +116,19 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   trabajos de reparación que abren los zapadores;
 - los avistamientos de la red de rutas, cada uno con su incidente en el plano, los cortes y el
   parte de cada 6 horas;
-- la radio de tránsito, con sus partes de posición, paso, retraso y avisos.
+- la radio de tránsito, con sus partes de posición, paso, retraso y avisos;
+- la jefatura de operaciones: lo que asigna sin parte son las propuestas que caducan, que se
+  anotan en su diario;
+- la integridad de sectores, que compone el texto de riesgo solo cuando cambia su clave;
+- la guarnición (altas, llegadas y veteranía diaria), el diagnóstico de líneas (fichas de las
+  líneas nuevas) y el reconocimiento (fija sus modificadores al cambiar el valor de la información).
 
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
 | Línea de coste | 0.0.68 | 0.0.69 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 73,4 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 62,4 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 47,0 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 92,5 | 37,3 |
 | CON LA SECCIÓN TÉCNICA | 79,0 | 31,3 |
@@ -125,8 +143,8 @@ cambio de al menos 5 B:
 | CON EL CUADRO DE MANDO | 43,2 | 17,5 |
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | DURANTE LA EVACUACIÓN TOTAL | 79,5 | 57,1 |
+| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 37,1 |
 | CON CONVOYES EN MARCHA | 37,9 | 17,2 |
-| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 37,8 |
 | CON DEPÓSITO AVANZADO | 46,9 | 27,2 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 32,9 |
 | CON ESCOLTAS | 34,2 | 15,2 |
@@ -140,19 +158,19 @@ cambio de al menos 5 B:
 | CON RED DE RUTAS | 19,2 | 7,0 |
 | DE LA CAMPAÑA (JEFATURA) | 45,1 | 33,1 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,1 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,2 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,0 |
+| CON 17 LÍNEAS Y 3 COLAS | 63,7 | 53,7 |
 | CON PARQUE MÓVIL | 35,1 | 25,1 |
+| CON 17 LÍNEAS CON DESGASTE | 61,8 | 52,0 |
 | `RearVeterancy` (ESTABLE) | 9,8 | 1,8 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 29,0 | 21,1 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,1 | 18,3 |
-| CON 17 LÍNEAS CON DESGASTE | 61,8 | 54,7 |
 | CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,7 | 24,7 |
-| CON 17 LÍNEAS Y 3 COLAS | 63,7 | 57,8 |
-| CON MUELLE DE EXPEDICIÓN | 50,0 | 44,6 |
+| CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,7 |
 
-Otras 11 líneas bajan entre 1,3 y 4,5 B; ninguna sube.
+Otras 11 líneas bajan entre 1,3 y 4,9 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -167,7 +185,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.68 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 916/916, de ellas 16 nuevas:
+**Pruebas:** 917/917, de ellas 17 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -190,7 +208,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   textos, y al cambiar de receta nombra las entradas de la nueva;
 - `Estimate` da exactamente las horas y el riesgo de `Plan` para restos en cada ruta y posición,
   con la red entera, con cortes, firme dañado y otra marcha, y con desvíos por riesgo en los que el
-  camino más rápido y el más seguro se separan.
+  camino más rápido y el más seguro se separan;
+- la clave de una línea es la misma cadena en cada lectura, con su forma de siempre.
+
+Además, tres pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
+cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
+evaluaciones siguientes, y el ajuste de la jefatura logística sigue diciendo su motivo.
 
 Suite sin cabeza: 613/613 conformes.
 

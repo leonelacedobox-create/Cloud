@@ -217,6 +217,26 @@ namespace Retaguardia.Logistics.Chain
 
         public static string Key(string targetId, bool fuel) => targetId + (fuel ? "|F" : "|P");
 
+        private readonly Dictionary<string, string> _palletKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, string> _fuelKeys = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// <see cref="Key"/> compuesta una vez por destino y clase (0.0.69): el ciclo de
+        /// sostenimiento la pedía dos veces por orden permanente y una por puesto en cada pasada.
+        /// </summary>
+        internal string KeyOf(string targetId, bool fuel)
+        {
+            Dictionary<string, string> keys = fuel ? _fuelKeys : _palletKeys;
+            string key;
+            if (!keys.TryGetValue(targetId, out key))
+            {
+                key = Key(targetId, fuel);
+                keys.Add(targetId, key);
+            }
+
+            return key;
+        }
+
         public bool IsVetoed(string key) => _vetoed.Contains(key);
 
         /// <summary>Servicios permanentes ("destino|clase") vistos en el último ciclo de sostenimiento.</summary>

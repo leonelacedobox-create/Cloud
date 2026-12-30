@@ -219,6 +219,15 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void LineKeyIsComposedOnceAndKeepsItsForm()
+        {
+            Stock();
+            ProductionLine line = BuildPress();
+            Assert.AreEqual(line.Definition.Id + "#" + line.Serial, line.Key);
+            Assert.AreSame(line.Key, line.Key, "Tipo y número no cambian: la clave no se recompone en cada lectura.");
+        }
+
+        [Test]
         public void StarvedTextsAreComposedOncePerRecipeAndMissingInputs()
         {
             // 0.0.69: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar

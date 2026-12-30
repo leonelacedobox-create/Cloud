@@ -112,7 +112,7 @@ namespace Retaguardia.Logistics.Chain
             for (int kR = 0; kR < _orders.Orders.Count; kR++)
             {
                 StandingRouteOrder r = _orders.Orders[kR];
-                _now.Add(LogisticsStaffState.Key(r.Target.Id, r.Kind == ConvoyKind.Fuel));
+                _now.Add(_state.KeyOf(r.Target.Id, r.Kind == ConvoyKind.Fuel));
             }
             foreach (string key in _state.Services)
             {
@@ -141,7 +141,7 @@ namespace Retaguardia.Logistics.Chain
             for (int kR = 0; kR < _orders.Orders.Count; kR++)
             {
                 StandingRouteOrder r = _orders.Orders[kR];
-                string key = LogisticsStaffState.Key(r.Target.Id, r.Kind == ConvoyKind.Fuel);
+                string key = _state.KeyOf(r.Target.Id, r.Kind == ConvoyKind.Fuel);
                 if (!_state.Services.Contains(key)) _state.Services.Add(key);
             }
 
@@ -171,14 +171,13 @@ namespace Retaguardia.Logistics.Chain
         private void Ensure(Outpost o, ConvoyKind kind, in TickContext tick)
         {
             bool isFuel = kind == ConvoyKind.Fuel;
-            string key = LogisticsStaffState.Key(o.Node.Id, isFuel);
             for (int kR = 0; kR < _orders.Orders.Count; kR++)
             {
                 StandingRouteOrder r = _orders.Orders[kR];
                 if (r.Target == o.Node && r.Kind == kind) return;
             }
 
-            if (_state.IsVetoed(key)) return;
+            if (_state.IsVetoed(_state.KeyOf(o.Node.Id, isFuel))) return;
             var cmd = new CreateRouteOrderCommand(string.Empty, o.Node.Id, kind);
             cmd.Execute(Context, tick);
             string what = o.Callsign + " (" + (isFuel ? "GASÓLEO" : "PALÉS") + ")";
@@ -218,7 +217,7 @@ namespace Retaguardia.Logistics.Chain
             bool low = days < OutpostState.LowDays;
             bool short_ = days < OutpostState.RecoverDays;
 
-            string why = o.Callsign + " CON " + OutpostSystem.Days(days);
+            // El motivo («PN CON 2.3 DÍAS») se compone solo si hay ajuste (0.0.69).
             switch (r.Hold)
             {
                 case RouteOrderHold.Risk:
@@ -227,7 +226,7 @@ namespace Retaguardia.Logistics.Chain
                         string before = Percent(r.MaxRisk);
                         if (Configure(r, RouteOrderSetting.MaxRisk, 1, tick))
                         {
-                            Adjusted(r, "LÍMITE DE RIESGO " + before + " › " + Percent(r.MaxRisk), why);
+                            Adjusted(r, "LÍMITE DE RIESGO " + before + " › " + Percent(r.MaxRisk), Why(o, days));
                         }
                     }
 
@@ -235,21 +234,21 @@ namespace Retaguardia.Logistics.Chain
                 case RouteOrderHold.NoEscort:
                     if (low && r.RequireEscort && Configure(r, RouteOrderSetting.RequireEscort, 1, tick))
                     {
-                        Adjusted(r, "SALE SIN ESCOLTA POR URGENCIA", why);
+                        Adjusted(r, "SALE SIN ESCOLTA POR URGENCIA", Why(o, days));
                     }
 
                     return;
                 case RouteOrderHold.Night:
                     if (low && r.DaylightOnly && Configure(r, RouteOrderSetting.DaylightOnly, 1, tick))
                     {
-                        Adjusted(r, "SALIDA TAMBIÉN DE NOCHE", why);
+                        Adjusted(r, "SALIDA TAMBIÉN DE NOCHE", Why(o, days));
                     }
 
                     return;
                 case RouteOrderHold.InFlight:
                     if (low && r.MaxInFlight < 2 && Configure(r, RouteOrderSetting.MaxInFlight, 1, tick))
                     {
-                        Adjusted(r, "SEGUNDO CONVOY EN MARCHA", why);
+                        Adjusted(r, "SEGUNDO CONVOY EN MARCHA", Why(o, days));
                     }
 
                     return;
@@ -261,7 +260,7 @@ namespace Retaguardia.Logistics.Chain
                         string before = Liters(r.ReserveLiters);
                         if (Configure(r, RouteOrderSetting.Reserve, -1, tick))
                         {
-                            Adjusted(r, "RESERVA DE GASÓLEO EN ORIGEN " + before + " › " + Liters(r.ReserveLiters), why);
+                            Adjusted(r, "RESERVA DE GASÓLEO EN ORIGEN " + before + " › " + Liters(r.ReserveLiters), Why(o, days));
                         }
                     }
 
@@ -274,7 +273,7 @@ namespace Retaguardia.Logistics.Chain
                 string before = Percent(r.Threshold);
                 if (Configure(r, RouteOrderSetting.Threshold, 1, tick))
                 {
-                    Adjusted(r, "MÍNIMO DE DISPARO " + before + " › " + Percent(r.Threshold), why);
+                    Adjusted(r, "MÍNIMO DE DISPARO " + before + " › " + Percent(r.Threshold), Why(o, days));
                 }
 
                 return;
@@ -285,6 +284,8 @@ namespace Retaguardia.Logistics.Chain
                 Adjusted(r, "VUELVE A UN CONVOY EN MARCHA", o.Callsign + " RECUPERADO CON " + OutpostSystem.Days(days));
             }
         }
+
+        private static string Why(Outpost o, double days) => o.Callsign + " CON " + OutpostSystem.Days(days);
 
         private static string Liters(double l) => Math.Round(l).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " L";
 

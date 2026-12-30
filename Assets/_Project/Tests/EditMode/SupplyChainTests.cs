@@ -329,7 +329,7 @@ namespace Retaguardia.Tests
             PnStock.SetAmount(Item(ItemKeys.Fuel), 0);
             Until(() => pn.ReserveLiters < RouteOrderState.DefaultBaseReserve - 1e-9, 3 * LogisticsStaffState.CycleMinutes, "La Jefatura baja la reserva de su cisterna.");
             Assert.AreEqual(RouteOrderState.DefaultBaseReserve - RouteOrderState.ReserveStep, pn.ReserveLiters, 1e-9);
-            Assert.IsTrue(_staff.Diary.Any(e => e.Kind == StaffEntryKind.Adjust && e.Text.Contains("RESERVA DE GASÓLEO EN ORIGEN 200 L › 150 L")));
+            Assert.IsTrue(_staff.Diary.Any(e => e.Kind == StaffEntryKind.Adjust && e.Text.Contains("RESERVA DE GASÓLEO EN ORIGEN 200 L › 150 L. PN CON ")));
             Assert.GreaterOrEqual(pn.ReserveLiters, LogisticsStaffState.ReserveFloor);
         }
 

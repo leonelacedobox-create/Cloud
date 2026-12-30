@@ -4,6 +4,7 @@ using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -48,6 +49,15 @@ namespace Retaguardia.Logistics.Air
         private readonly List<Outpost> _due = new List<Outpost>();
         private readonly List<double> _dueCover = new List<double>();
 
+        /// <summary>Motivo de espera del automático (0.0.69): se compone aquí y solo crea la cadena si cambia.</summary>
+        private readonly TextComposer _hold = new TextComposer();
+
+        /// <summary>
+        /// Último motivo de vuelo automático por nodo (0.0.69): mientras el lanzamiento no sale se pide
+        /// en cada evaluación con el mismo texto; se compone en <see cref="_hold"/> y solo crea la cadena si cambia.
+        /// </summary>
+        private string[] _reasons;
+
         public override string Id => SystemId;
 
         public override string DisplayName => "PUENTE AÉREO";
@@ -67,6 +77,7 @@ namespace Retaguardia.Logistics.Air
             _economy = Context.Services.Get<EconomyState>();
             Context.Services.TryGet(out _dock);
             Context.Services.TryGet(out _outposts);
+            _reasons = new string[_state.Catalog.RouteNodes.Count];
         }
 
         public override void Tick(in TickContext tick)
@@ -527,7 +538,9 @@ namespace Retaguardia.Logistics.Air
                 }
                 else
                 {
-                    string reason = sector.Callsign + (isolated ? " AISLADO POR TIERRA" : " SIN CONVOY EN CAMINO") + ", AUTONOMÍA " + OutpostSystem.Days(_dueCover[i]);
+                    _hold.Begin().Add(sector.Callsign).Add(isolated ? " AISLADO POR TIERRA" : " SIN CONVOY EN CAMINO").Add(", AUTONOMÍA ");
+                    OutpostSystem.AddDays(_hold, _dueCover[i]);
+                    string reason = _reasons[node.Index] = _hold.Text(_reasons[node.Index]);
                     result = AirOps.Launch(Context, node, mode, 0, reason, out sortie, out detail);
                 }
 
@@ -539,13 +552,14 @@ namespace Retaguardia.Logistics.Air
                 }
 
                 string label = AirliftResults.Label(result);
-                string hold = label + (string.IsNullOrEmpty(detail) ? string.Empty : " (" + detail + ")");
                 string previous = _state.AutoHold(node);
-                _state.SetAutoHold(node, hold);
+                _hold.Begin().Add(label);
+                if (!string.IsNullOrEmpty(detail)) _hold.Add(" (").Add(detail).Add(')');
+                if (!_hold.Matches(previous)) _state.SetAutoHold(node, _hold.ToString());
                 if (!previous.StartsWith(label, StringComparison.Ordinal))
                 {
                     _state.Touch();
-                    Report(LogChannel.Logistics, Precedence.Priority, "PUENTE AÉREO AUTOMÁTICO A " + sector.Callsign + " EN ESPERA: " + hold);
+                    Report(LogChannel.Logistics, Precedence.Priority, "PUENTE AÉREO AUTOMÁTICO A " + sector.Callsign + " EN ESPERA: " + _state.AutoHold(node));
                 }
             }
         }

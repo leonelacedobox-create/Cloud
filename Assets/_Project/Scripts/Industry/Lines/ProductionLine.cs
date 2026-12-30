@@ -102,8 +102,10 @@ namespace Retaguardia.Industry.Lines
         /// <summary>Número de línea dentro de su tipo (PRN-1, PRN-2...).</summary>
         public int Serial { get; }
 
-        /// <summary>Clave persistente de la línea ("line.press#1").</summary>
-        public string Key => Definition.Id + "#" + Serial.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        private string _key;
+
+        /// <summary>Clave persistente de la línea ("line.press#1"). Tipo y número no cambian: se compone una vez (0.0.69).</summary>
+        public string Key => _key ?? (_key = Definition.Id + "#" + Serial.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         /// <summary>Indicativo de radio ("PRN-1").</summary>
         public string Callsign { get; }

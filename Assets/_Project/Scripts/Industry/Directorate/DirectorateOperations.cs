@@ -106,9 +106,17 @@ namespace Retaguardia.Industry.Directorate
         private static string OrderKey(LineDiagnosis d)
         {
             // La prioridad de llenado es del artículo en su depósito, la pida quien la pida.
-            if (d.Remedy == RemedyKind.FillPriority) return "fill|" + (d.RootItem.IsValid ? d.RootItem.Index : -1).ToString(CultureInfo.InvariantCulture);
-            string subject = d.RemedyLine != null ? d.RemedyLine.Key : d.Line.Key;
-            return subject + "|" + ((int)d.Remedy).ToString(CultureInfo.InvariantCulture) + "|" + (d.RootItem.IsValid ? d.RootItem.Index : -1).ToString(CultureInfo.InvariantCulture);
+            int item = d.RootItem.IsValid ? d.RootItem.Index : -1;
+            ProductionLine subject = d.Remedy == RemedyKind.FillPriority ? null : d.RemedyLine ?? d.Line;
+            // Mientras la orden se enfría se pide en cada evaluación: se compone solo si cambia (0.0.69).
+            if (d.OrderKey != null && d.OrderKeyRemedy == d.Remedy && ReferenceEquals(d.OrderKeyLine, subject) && d.OrderKeyItem == item) return d.OrderKey;
+            d.OrderKey = subject == null
+                ? "fill|" + item.ToString(CultureInfo.InvariantCulture)
+                : subject.Key + "|" + ((int)d.Remedy).ToString(CultureInfo.InvariantCulture) + "|" + item.ToString(CultureInfo.InvariantCulture);
+            d.OrderKeyRemedy = d.Remedy;
+            d.OrderKeyLine = subject;
+            d.OrderKeyItem = item;
+            return d.OrderKey;
         }
 
         // ---------------------------------------------------------------- OBRAS

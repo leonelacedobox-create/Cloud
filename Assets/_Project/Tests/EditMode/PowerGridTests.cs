@@ -330,6 +330,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual("ACOMETIDA FIJA · SUBESTACIÓN SATURADA: CUPO DE 45 KW DE 80 KW", power.Sources[0].StatusText);
             Assert.AreEqual("EN CARGA", power.Sources[1].StatusText);
 
+            Assert.AreEqual(ge.Definition.Id + "#" + ge.Serial, ge.Key);
+            Assert.AreSame(ge.Key, ge.Key, "Tipo y número no cambian: la clave no se recompone en cada lectura.");
             Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleGeneratorCommand(ge.Key, false)).Status);
             Assert.AreEqual(LineOrderStatus.NoChange, Run(new ToggleGeneratorCommand(ge.Key, false)).Status);
             Assert.AreEqual(45, _grid.CapacityKw, 1e-9, "Grupo parado por orden: sale de la red.");
