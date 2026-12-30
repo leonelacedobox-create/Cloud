@@ -180,6 +180,7 @@ namespace Retaguardia.Presentation
         {
             if (string.IsNullOrEmpty(planId)) return;
             PlanId = planId;
+            LocalRevision++;
         }
 
         public void Add(string squadId)
@@ -188,6 +189,7 @@ namespace Retaguardia.Presentation
             _counts.TryGetValue(squadId, out n);
             _counts[squadId] = n + 1;
             _suggested = true;
+            LocalRevision++;
         }
 
         public void Remove(string squadId)
@@ -196,10 +198,18 @@ namespace Retaguardia.Presentation
             if (!_counts.TryGetValue(squadId, out n) || n <= 0) return;
             _counts[squadId] = n - 1;
             _suggested = true;
+            LocalRevision++;
         }
 
         /// <summary>Vuelve a proponer la fuerza en el próximo refresco.</summary>
-        public void Suggest() => _suggested = false;
+        public void Suggest()
+        {
+            _suggested = false;
+            LocalRevision++;
+        }
+
+        /// <summary>Cuenta las elecciones del jugador (plan, fuerza): entra en la firma de refresco del frente.</summary>
+        internal int LocalRevision { get; private set; }
 
         // ---------------------------------------------------------------- Refresco
 

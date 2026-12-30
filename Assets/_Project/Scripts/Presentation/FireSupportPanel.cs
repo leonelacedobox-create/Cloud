@@ -183,14 +183,21 @@ namespace Retaguardia.Presentation
         /// <summary>Elige la misión (solo presentación).</summary>
         public void SelectMission(string missionId)
         {
-            if (!string.IsNullOrEmpty(missionId)) _pickedMission = missionId;
+            if (string.IsNullOrEmpty(missionId)) return;
+            _pickedMission = missionId;
+            LocalRevision++;
         }
 
         /// <summary>Elige la sección que tira (solo presentación).</summary>
         public void SelectSource(string sectorId)
         {
-            if (!string.IsNullOrEmpty(sectorId)) _pickedSource = sectorId;
+            if (string.IsNullOrEmpty(sectorId)) return;
+            _pickedSource = sectorId;
+            LocalRevision++;
         }
+
+        /// <summary>Cuenta las elecciones del jugador (misión, sección): entra en la firma de refresco del frente.</summary>
+        internal int LocalRevision { get; private set; }
 
         internal void Refresh(GameManager game, FrontSector front)
         {

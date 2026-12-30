@@ -2,19 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.FireSupport;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
+using Retaguardia.Combat.Morale;
+using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recon;
 using Retaguardia.Combat.Recovery;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Outposts;
 
 namespace Retaguardia.Presentation
 {
@@ -231,6 +238,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _contacts = new List<string>();
         private readonly List<bool> _contactClose = new List<bool>();
         private string _shape = string.Empty;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -322,6 +330,59 @@ namespace Retaguardia.Presentation
             SelectedId = sectorId;
         }
 
+        /// <summary>
+        /// Puerta de refresco (0.0.71): el frente cambia en el minuto o por una orden, y entre minutos solo
+        /// cambian las existencias de la base central (material de obras, formación, recuperación y evacuación).
+        /// La firma lleva además las revisiones de los estados que leen el panel y sus subpaneles, los depósitos
+        /// de los sectores y las elecciones del jugador. Sin cambio, se conserva lo compuesto.
+        /// </summary>
+        private bool Unchanged(GameManager game, PerimeterState state, EconomyState economy, ISectorSupply supply)
+        {
+            ServiceRegistry services = game.Context.Services;
+            AmmunitionState ammunition;
+            SectorIntegrityState integrity;
+            GarrisonState garrison;
+            FatigueState fatigue;
+            EnduranceState endurance;
+            StrategicState strategic;
+            FireSupportState fires;
+            RecoveryState recovery;
+            EvacuationState evacuation;
+            ReconState recon;
+            MoraleState morale;
+            FrontOperationsState operations;
+            FleetState fleet;
+            OutpostState outposts;
+            _gate.Begin(game);
+            _gate.Add(state.Revision);
+            _gate.Add(economy.Base.Revision);
+            _gate.Add(services.TryGet(out ammunition) ? ammunition.Revision : -1);
+            _gate.Add(services.TryGet(out integrity) ? integrity.Revision : -1);
+            _gate.Add(services.TryGet(out garrison) ? garrison.Revision : -1);
+            _gate.Add(services.TryGet(out fatigue) ? fatigue.Revision : -1);
+            _gate.Add(services.TryGet(out endurance) ? endurance.Revision : -1);
+            _gate.Add(services.TryGet(out strategic) ? strategic.Revision : -1);
+            _gate.Add(services.TryGet(out fires) ? fires.Revision : -1);
+            _gate.Add(services.TryGet(out recovery) ? recovery.Revision : -1);
+            _gate.Add(services.TryGet(out evacuation) ? evacuation.Revision : -1);
+            _gate.Add(services.TryGet(out recon) ? recon.Revision : -1);
+            _gate.Add(services.TryGet(out morale) ? morale.Revision : -1);
+            _gate.Add(services.TryGet(out operations) ? operations.Revision : -1);
+            _gate.Add(services.TryGet(out fleet) ? fleet.Revision : -1);
+            _gate.Add(services.TryGet(out outposts) ? outposts.Revision : -1);
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                Stockpile depot = supply != null ? supply.DepotOf(state.Sectors[i].Sector) : null;
+                _gate.Add(depot != null ? depot.Revision : -1);
+            }
+
+            _gate.Add(SelectedId);
+            _gate.Add(Recovery.LocalRevision);
+            _gate.Add(FireSupport.LocalRevision);
+            _gate.Add((int)Monitor.Sort);
+            return !_gate.End();
+        }
+
         public void Refresh(GameManager game)
         {
             PerimeterState state;
@@ -329,12 +390,16 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Sectors.Count == 0 || !state.Active)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+
             ISectorSupply supply;
             game.Context.Services.TryGet(out supply);
+            if (Unchanged(game, state, economy, supply)) return;
+
             if (state.Find(SelectedId) == null) SelectedId = state.Sectors[0].Sector.Id;
 
             int weak = 0, exposed = 0, disabled = 0;

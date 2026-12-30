@@ -1,0 +1,54 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using Retaguardia.Core;
+using Retaguardia.Presentation;
+
+namespace Retaguardia.Headless
+{
+    internal static partial class FeatureScenarios
+    {
+        private sealed class PanelProbe
+        {
+            public string Name;
+            public Action Refresh;
+            public Func<bool> Visible;
+        }
+
+        /// <summary>
+        /// Paneles con puerta de refresco (0.0.71): en la partida dada, sin ciclo ni orden de por medio, refrescar un
+        /// panel ya compuesto no asigna memoria ni altera la partida. Cada panel debe estar visible para contar.
+        /// </summary>
+        private static void PanelRefreshCheck(Report report, GameManager game, string where)
+        {
+            var model = new CommandCenterModel();
+            var panels = new List<PanelProbe>
+            {
+                // Como la pestaña: el refresco y las formas que leen las vistas del monitor y de operaciones.
+                new PanelProbe { Name = "FRENTE", Refresh = () => { model.Front.Refresh(game); model.Front.Monitor.Shape(); model.Front.Operations.Shape(); }, Visible = () => model.Front.Visible },
+            };
+
+            const int measured = 20;
+            ulong hash = game.ComputeStateHash();
+            var text = new StringBuilder();
+            bool clean = true;
+            foreach (PanelProbe p in panels)
+            {
+                p.Refresh();
+                p.Refresh();
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < measured; i++) p.Refresh();
+                double bytes = (double)(GC.GetAllocatedBytesForCurrentThread() - before) / measured;
+                bool visible = p.Visible();
+                clean &= visible && bytes == 0;
+                if (text.Length > 0) text.Append(" · ");
+                text.Append(p.Name).Append(' ').Append(bytes.ToString("0.#", CultureInfo.InvariantCulture)).Append(" B").Append(visible ? string.Empty : " (OCULTO)");
+            }
+
+            bool readOnly = game.ComputeStateHash() == hash;
+            Line("REFRESCO DE LOS PANELES SIN CAMBIOS (" + where + "): " + text);
+            report.Check("PANELES (" + where + "): refrescar sin cambios un panel ya compuesto no asigna memoria ni altera la partida", clean && readOnly);
+        }
+    }
+}

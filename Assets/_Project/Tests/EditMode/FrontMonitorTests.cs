@@ -408,14 +408,22 @@ namespace Retaguardia.Tests
             FrontMonitorPanel m = model.Monitor;
             Assert.AreEqual(MonitorSort.Ring, m.Sort);
             Assert.AreEqual("ORDEN: ANILLO", m.SortText);
+            string ring = m.Shape();
+            Assert.AreEqual(ShapeOf(m), ring);
+            Assert.AreSame(ring, m.Shape(), "La forma se guarda hasta el siguiente refresco u ordenación.");
             m.ToggleSort();
             Assert.AreEqual(MonitorSort.Urgency, m.Sort);
             for (int i = 1; i < m.Cards.Count; i++) Assert.GreaterOrEqual(m.Cards[i - 1].Urgency, m.Cards[i].Urgency);
+            Assert.AreEqual(ShapeOf(m), m.Shape(), "La forma sigue al orden de las tarjetas.");
+            Assert.AreNotEqual(ring, m.Shape(), "Por urgencia las tarjetas no van en el orden del anillo.");
             model.Refresh(_game);
             for (int i = 1; i < m.Cards.Count; i++) Assert.GreaterOrEqual(m.Cards[i - 1].Urgency, m.Cards[i].Urgency, "El orden se mantiene al refrescar.");
             m.ToggleSort();
             for (int i = 0; i < m.Cards.Count; i++) Assert.AreEqual(perimeter.Sectors[i].Sector.Id, m.Cards[i].Id);
+            Assert.AreEqual(ring, m.Shape());
         }
+
+        private static string ShapeOf(FrontMonitorPanel m) => string.Concat(m.Cards.Select(c => c.Id + ":" + c.Calibers.Count + "/" + c.Squads.Count + ";"));
 
         [Test]
         public void MonitorResupplyButtonDispatchesAndReportsTheOrder()

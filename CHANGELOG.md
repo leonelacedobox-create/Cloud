@@ -1,10 +1,11 @@
 # Registro de cambios
 
-## 0.0.71: Simulación sin asignaciones de rutina
+## 0.0.71: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 298
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.70,
-y la salida solo cambia en los tiempos y bytes medidos.
+y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
+mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
 Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos, con
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
@@ -126,6 +127,32 @@ memoria por ciclo de más abajo compara ya con la 0.0.70.
   cadena de suministro y el taller. Cada sistema conserva su aritmética: `Math.Round` y
   `ToString("0")` no redondean igual los medios.
 
+**Paneles del puesto de mando.** La interfaz refresca la pestaña abierta diez veces por segundo, y
+cada refresco recomponía todos sus textos aunque nada hubiera cambiado. Medido en la partida de la
+fase 3 sin ciclos entre refrescos: 249 KB el frente, 136 KB el plano logístico, 134 KB las líneas,
+108 KB el personal y 104 KB el panel de mando. Ahora cada panel lleva una puerta de refresco
+(`Presentation.RefreshGate`, interna): una firma de todo lo que lee. Si coincide con la del refresco
+anterior, el panel conserva lo que ya mostraba.
+- La firma común cubre lo que cambia en el minuto (los sistemas de minuto corren cada 10 ciclos) y
+  lo que cambia por una orden (las órdenes solo se ejecutan dentro de un ciclo y cada una cuenta).
+  Lleva también el minuto de campaña, el estado de la partida y los modificadores. Medido en los
+  escenarios de las fases 3, 4 y 5, en el frente y en las colas: entre minutos, sin orden, solo
+  cambian las existencias de Base Central y los estados de industria (líneas, plantas, combustible y
+  servicio). El panel que los lee los añade con su revisión.
+- Cada panel firma también las revisiones de los estados que lee, por si alguien los cambia fuera
+  de un ciclo (las pruebas y los escenarios lo hacen), y las elecciones del jugador.
+- Para comprobar las firmas, un arnés temporal refrescó cada panel en cada ciclo de los escenarios.
+  Cada 7 ciclos tomó lo que dejó la puerta, olvidó la firma, recompuso en el mismo ciclo y comparó
+  todas las propiedades públicas y la forma que leen las vistas.
+- **Frente** (`PerimeterModel` y sus 13 subpaneles): un refresco sin cambios pasa de 247 KB a 0 B.
+  Recompone en el minuto, con cada orden y cuando cambian las existencias de Base (el material de
+  obras, formación, recuperación y evacuación) o el depósito de un sector. Las elecciones de
+  recuperación (plan y fuerza) y de apoyo de fuegos (misión y sección) llevan un contador propio,
+  y entran la selección y el orden del monitor. El monitor y la jefatura de operaciones guardan
+  la forma que leen sus vistas hasta el siguiente refresco (el monitor, también hasta la siguiente
+  ordenación). El arnés hizo 1.192.354 comparaciones en los 17 escenarios del frente y de las fases 3 a 5, sin
+  ninguna diferencia.
+
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
   asigna sin dar parte son contactos a distancia sin bajas, que se anotan en su historial, y los
@@ -221,7 +248,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.70 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 947/947, de ellas 19 nuevas:
+**Pruebas:** 949/949, de ellas 21 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -248,11 +275,18 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la clave de una línea es la misma cadena en cada lectura, con su forma de siempre;
 - la cola de repostaje queda en el mismo orden que con `List.Sort`, con tres vehículos empatados
   exactamente al 62,5 % de depósito (solo desempata el número de unidad) y sin empates;
-- el parte periódico del taller nombra las unidades fuera de servicio, y no se da sin nada que contar.
+- el parte periódico del taller nombra las unidades fuera de servicio, y no se da sin nada que contar;
+- el frente conserva sus textos (la misma cadena) sin ciclo ni orden de por medio, y recompone con la
+  selección, las existencias de Base, una orden ejecutada entre minutos y el minuto;
+- el frente sigue el depósito de un sector cambiado fuera del minuto.
 
-Además, tres pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
+Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
-evaluaciones siguientes, y el ajuste de la jefatura logística sigue diciendo su motivo.
+evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, y la forma del
+monitor del frente se guarda y sigue al orden de las tarjetas.
+
+En la suite sin cabeza, las fases 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
+compuesto no asigna memoria ni altera la partida.
 
 Suite sin cabeza: 634/634 conformes.
 

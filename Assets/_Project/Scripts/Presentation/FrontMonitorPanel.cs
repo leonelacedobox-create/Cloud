@@ -207,6 +207,7 @@ namespace Retaguardia.Presentation
         private readonly List<MonitorCard> _ordered = new List<MonitorCard>();
         private readonly Dictionary<string, UrgentResupplyCommand> _orders = new Dictionary<string, UrgentResupplyCommand>();
         private readonly List<double> _marks = new List<double>();
+        private string _shapeText;
 
         public bool Visible { get; private set; }
 
@@ -235,8 +236,10 @@ namespace Retaguardia.Presentation
             Order();
         }
 
+        /// <summary>Forma de las tarjetas para la vista; se guarda hasta el siguiente refresco u ordenación (0.0.71).</summary>
         public string Shape()
         {
+            if (_shapeText != null) return _shapeText;
             var sb = new StringBuilder();
             for (int i = 0; i < _ordered.Count; i++)
             {
@@ -244,11 +247,12 @@ namespace Retaguardia.Presentation
                 sb.Append(c.Id).Append(':').Append(c.Calibers.Count).Append('/').Append(c.Squads.Count).Append(';');
             }
 
-            return sb.ToString();
+            return _shapeText = sb.ToString();
         }
 
         public void Refresh(GameManager game, string selectedId)
         {
+            _shapeText = null;
             PerimeterState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.Active || state.Sectors.Count == 0)
             {
@@ -380,6 +384,7 @@ namespace Retaguardia.Presentation
 
         private void Order()
         {
+            _shapeText = null;
             _ordered.Clear();
             _ordered.AddRange(_cards);
             if (Sort == MonitorSort.Urgency)

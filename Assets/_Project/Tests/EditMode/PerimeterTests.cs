@@ -530,5 +530,53 @@ namespace Retaguardia.Tests
             Assert.Greater(model.Contacts.Count, 0);
             StringAssert.StartsWith("DESDE EL ENLACE: ", model.SummaryText);
         }
+
+        [Test]
+        public void FrontRefreshKeepsWhatItComposedUntilSomethingItShowsChanges()
+        {
+            var model = new PerimeterModel();
+            Link();
+            Minutes(240);
+            model.Select(Hc);
+            model.Refresh(_game);
+            string status = model.StatusText, summary = model.SummaryText, title = model.Selected.Title;
+            string cost = model.Positions.First(p => p.Id == ParkTrench).CostText;
+
+            // Sin ciclo ni orden de por medio: se conserva lo compuesto (los mismos textos, sin recomponer).
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText);
+            Assert.AreSame(summary, model.SummaryText);
+            Assert.AreSame(title, model.Selected.Title);
+            Assert.AreSame(cost, model.Positions.First(p => p.Id == ParkTrench).CostText);
+
+            // La selección recompone el detalle.
+            string other = model.Sectors.First(r => r.Id != Hc).Id;
+            model.Select(other);
+            model.Refresh(_game);
+            Assert.AreEqual(other, model.Selected.Id);
+            model.Select(Hc);
+            model.Refresh(_game);
+            Assert.AreEqual(Hc, model.Selected.Id);
+
+            // Las existencias de la base central cambian entre minutos: el material que falta para la obra.
+            SetAmount(ItemKeys.Scrap, 0);
+            model.Refresh(_game);
+            StringAssert.StartsWith("FALTA EN BASE CENTRAL", model.Positions.First(p => p.Id == ParkTrench).OrderBlock);
+
+            // Una orden ejecutada en un ciclo entre minutos: la postura del sector.
+            Assert.AreNotEqual(0, (_game.CurrentTick + 1) % _tps, "El ciclo de la orden no es de minuto.");
+            SetSectorPostureCommand posture = PerimeterModel.SetPosture(_game, model.Selected, SectorPosture.Reinforced);
+            _game.Step(1);
+            Assert.AreEqual(PerimeterResult.Done, posture.Result);
+            model.Refresh(_game);
+            Assert.AreEqual("ALERTA REFORZADA", model.Selected.PostureText);
+
+            // El minuto recompone.
+            status = model.StatusText;
+            Minutes(1);
+            model.Refresh(_game);
+            Assert.AreNotSame(status, model.StatusText);
+            StringAssert.StartsWith("PERÍMETRO: 6 SECTORES", model.StatusText);
+        }
     }
 }

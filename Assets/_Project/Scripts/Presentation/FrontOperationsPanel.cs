@@ -109,6 +109,7 @@ namespace Retaguardia.Presentation
         private readonly List<OperationsBalanceRow> _balance = new List<OperationsBalanceRow>();
         private readonly List<string> _journal = new List<string>();
         private readonly List<string> _history = new List<string>();
+        private string _shapeText;
 
         public bool Visible { get; private set; }
 
@@ -156,13 +157,15 @@ namespace Retaguardia.Presentation
         /// <summary>Propuesta grave pendiente o frente CRÍTICO o peor.</summary>
         public bool Alert { get; private set; }
 
+        /// <summary>Forma del panel para la vista; se guarda hasta el siguiente refresco (0.0.71).</summary>
         public string Shape()
         {
-            return Visible + ":" + _sectors.Count + ":" + _delegations.Count + ":" + _proposals.Count + ":" + _balance.Count + ":" + _history.Count + ":" + _journal.Count;
+            return _shapeText ?? (_shapeText = Visible + ":" + _sectors.Count + ":" + _delegations.Count + ":" + _proposals.Count + ":" + _balance.Count + ":" + _history.Count + ":" + _journal.Count);
         }
 
         public void Refresh(GameManager game)
         {
+            _shapeText = null;
             FrontOperationsState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.Configured || !state.Active)
             {
