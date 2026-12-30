@@ -14,12 +14,15 @@ namespace Retaguardia.Headless
             public string Name;
             public Action Refresh;
             public Func<bool> Visible;
+
+            /// <summary>Puede estar oculto aunque se pidan todos visibles: depende de lo que la partida tenga autorizado.</summary>
+            public bool MayHide;
         }
 
         /// <summary>
         /// Paneles con puerta de refresco (0.0.73): en la partida dada, sin ciclo ni orden de por medio, refrescar un
         /// panel ya compuesto no asigna memoria ni altera la partida. Con <paramref name="all"/>, cada panel debe estar
-        /// visible; si no, el oculto se anota y no cuenta.
+        /// visible, salvo el que dependa de una autorización (las líneas); si no, el oculto se anota y no cuenta.
         /// </summary>
         private static void PanelRefreshCheck(Report report, GameManager game, string where, bool all)
         {
@@ -44,6 +47,7 @@ namespace Retaguardia.Headless
                     Visible = () => model.Executive.Visible && model.Incidents.Visible && model.Staff.Visible,
                 },
                 new PanelProbe { Name = "PLANO", Refresh = () => model.Map.Refresh(game), Visible = () => model.Map.Visible },
+                new PanelProbe { Name = "LÍNEAS", Refresh = () => model.Lines.Refresh(game), Visible = () => model.Lines.Visible, MayHide = true },
             };
 
             const int measured = 20;
@@ -58,7 +62,7 @@ namespace Retaguardia.Headless
                 for (int i = 0; i < measured; i++) p.Refresh();
                 double bytes = (double)(GC.GetAllocatedBytesForCurrentThread() - before) / measured;
                 bool visible = p.Visible();
-                clean &= (visible || !all) && bytes == 0;
+                clean &= (visible || !all || p.MayHide) && bytes == 0;
                 if (text.Length > 0) text.Append(" · ");
                 text.Append(p.Name).Append(' ').Append(bytes.ToString("0.#", CultureInfo.InvariantCulture)).Append(" B").Append(visible ? string.Empty : " (OCULTO)");
             }

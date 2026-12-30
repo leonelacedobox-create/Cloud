@@ -4,6 +4,7 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -530,6 +531,66 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             StringAssert.StartsWith("CAMBIO DE UTILLAJE · ", model.Cards[0].StatusText);
             Assert.IsTrue(model.Cards[0].Tooling[6].Current);
+        }
+
+        [Test]
+        public void LinesModelKeepsWhatItComposedUntilACycleOrALineChanges()
+        {
+            Stock();
+            ProductionLine line = BuildPress();
+            var model = new LinesModel();
+            model.Refresh(_game);
+            LineCard card = model.Cards[0];
+            string summary = model.SummaryText, rate = card.RateText, input = card.InputText, expand = card.ExpandText, cost = model.BuildOptions[0].CostText;
+            Assert.AreEqual("MÁQUINAS 1/8", card.MachinesText);
+
+            model.Refresh(_game);
+            Assert.AreSame(summary, model.SummaryText, "Sin un ciclo de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(rate, card.RateText);
+
+            // Las existencias de Base cambian fuera de un ciclo: el tope muestra lo que hay.
+            SetAmount(ItemKeys.Ammo9, 0);
+            LinesModel.StepTarget(_game, card.Key, +1);
+            _game.Step(1);
+            model.Refresh(_game);
+            StringAssert.Contains(" · EN BASE 0", card.TargetText);
+            SetAmount(ItemKeys.Ammo9, 250);
+            model.Refresh(_game);
+            StringAssert.Contains(" · EN BASE 250", card.TargetText);
+
+            // Un ciclo recompone el panel, pero el texto cuyos datos no cambiaron sigue siendo el mismo.
+            double progress = card.Progress;
+            _game.Step(1);
+            model.Refresh(_game);
+            Assert.Greater(card.Progress, progress, "El avance de la línea entra en cada ciclo.");
+            Assert.AreSame(input, card.InputText, "Las entradas solo dependen de la receta y de las máquinas.");
+            Assert.AreSame(expand, card.ExpandText);
+            Assert.AreSame(cost, model.BuildOptions[0].CostText);
+
+            // Una máquina más cambia las entradas, el coste de la siguiente y el resumen.
+            Stock(brass: 1000, scrap: 1000);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new ExpandLineCommand(card.Key)).Status);
+            model.Refresh(_game);
+            Assert.AreEqual(2, line.Machines);
+            Assert.AreEqual("MÁQUINAS 2/8", card.MachinesText);
+            Assert.AreNotEqual(input, card.InputText);
+            Assert.AreNotEqual(expand, card.ExpandText);
+            StringAssert.Contains("MÁQUINAS 2", model.SummaryText);
+
+            // Al cerrar un ciclo, lo entregado entra en el ritmo.
+            double produced = line.Produced;
+            string delivered = card.RateText;
+            Seconds(6);
+            model.Refresh(_game);
+            Assert.Greater(line.Produced, produced);
+            Assert.AreNotEqual(delivered, card.RateText);
+            StringAssert.Contains("ENTREGADO " + NumberFormatter.Format(line.Produced), card.RateText);
+
+            // Un contador escrito fuera de un ciclo también llega al resumen.
+            double cycles = _game.Context.Counters.Get(ProductionCounters.AutoCycles);
+            _game.Context.Counters.Add(ProductionCounters.AutoCycles, 5);
+            model.Refresh(_game);
+            StringAssert.Contains("CICLOS AUTOMÁTICOS " + (cycles + 5), model.SummaryText);
         }
 
         [Test]

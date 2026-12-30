@@ -185,6 +185,21 @@ anterior, el panel conserva lo que ya mostraba.
   plano, la red, el parque, los convoyes, las escoltas, los depósitos, las órdenes permanentes, el
   puente aéreo, el taller del parque, las obras, el salvamento, la radio y las fases 2 y 3), sin
   ninguna diferencia.
+- **Panel de líneas** (`LinesModel`): en la fase 3, con 22 líneas, el refresco sin cambios pasa de
+  134 KB a 0 B, y con un ciclo de por medio, de 136 KB a 2,4 KB. Las líneas cambian en cada ciclo,
+  así que el panel firma el ciclo y las revisiones de lo que lee (líneas, existencias de Base
+  Central, contadores, autorizaciones, plantas, diagnóstico y dirección de producción). Entre ciclos
+  solo avanzan las barras. Cada texto de una ficha lleva además su propia firma (`TextKey`, nueva):
+  los datos de los que sale. Solo se recompone cuando cambian, y el coste de la máquina siguiente se
+  calcula una vez por número de máquinas. Lo mismo hacen las filas de la cola, las etiquetas de
+  utillaje, las obras de línea y el resumen. Con un ciclo de por medio queda casi solo el
+  diagnóstico de la última hora, que ya se componía una vez por análisis (cada minuto). Las firmas
+  de texto no son puertas, así que olvidarlas no basta para comprobarlas: el arnés comparó el panel
+  con uno recién creado y refrescado en el mismo ciclo. Hizo 814.459 comparaciones en 16 escenarios
+  (líneas, fundición y refinería, calibre pesado, explosivos, red eléctrica, mantenimiento, colas,
+  plantas, combustible, taller, diagnóstico, plan de fábrica, reciclaje de vainas, paletizado y las
+  fases 2 y 3), sin ninguna diferencia. Con un dato quitado a propósito de una firma (lo entregado),
+  la diferencia salió en el primer ciclo cerrado.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -281,7 +296,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 975/975, de ellas 27 nuevas:
+**Pruebas:** 976/976, de ellas 28 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -321,17 +336,21 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - los contadores de campaña cuentan cada escritura, salvo un récord que no se bate;
 - el tablero de producción conserva sus textos entre ciclos y sigue las existencias de Base;
 - el plano conserva sus textos sin ciclo ni orden de por medio, la edad de una incidencia corre
-  entre minutos, y recompone con las capas, la selección y las existencias de Base.
+  entre minutos, y recompone con las capas, la selección y las existencias de Base;
+- el panel de líneas conserva sus textos sin ciclo de por medio. Con un ciclo, el texto cuyos datos
+  no cambiaron sigue siendo la misma cadena. Sigue las existencias de Base, una máquina más, lo
+  entregado al cerrar un ciclo y un contador escrito fuera de un ciclo.
 
 Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
 evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, y la forma del
 monitor del frente se guarda y sigue al orden de las tarjetas.
 
-En la suite sin cabeza, las fases 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
-compuesto no asigna memoria ni altera la partida.
+En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
+compuesto no asigna memoria ni altera la partida. El de líneas puede estar oculto si la partida aún
+no tiene líneas autorizadas.
 
-Suite sin cabeza: 648/648 conformes.
+Suite sin cabeza: 649/649 conformes.
 
 ## 0.0.72: Red de audio táctica
 

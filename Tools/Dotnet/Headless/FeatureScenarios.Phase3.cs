@@ -321,6 +321,7 @@ namespace Retaguardia.Headless
             Line("COSTE DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA): " + usPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " µS/CICLO · "
                 + bytesPerTick.ToString("0.0", CultureInfo.InvariantCulture) + " B/CICLO");
             report.Check("CADENA Y JEFATURA: partida completa estable (< 150 µs y < 512 B por ciclo)", usPerTick < 150 && bytesPerTick < 512);
+            PanelRefreshCheck(report, staffed, "FASE 3", false);
             staffed.Dispose();
             manual.Dispose();
             twin.Dispose();
