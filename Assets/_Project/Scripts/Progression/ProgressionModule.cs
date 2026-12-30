@@ -36,6 +36,9 @@ namespace Retaguardia.Progression
             game.RegisterSystem(new DoctrineSystem());
             game.Context.Services.Register(new DoctrineTreeState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, unlocks, prestige));
             game.RegisterSystem(new DoctrineTreeSystem());
+            game.Context.Services.Register(new DoctrineBoardState(catalog, game.Context.Modifiers, game.Context.Services.Get<DoctrineState>(),
+                game.Context.Services.Get<DoctrineTreeState>(), prestige));
+            game.RegisterSystem(new DoctrineBoardSystem());
             game.Context.Services.Register(new ExecutiveState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, unlocks));
             game.RegisterSystem(new ExecutiveSystem());
             RearPersonnelState rear;

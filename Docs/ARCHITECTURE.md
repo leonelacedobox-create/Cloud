@@ -438,6 +438,27 @@ Reglas:
   rangos una sola vez (el indicador va en el guardado) y da parte; después da un parte de sesión por
   campaña. El legado pasa los rangos, la campaña de adopción y lo invertido. La norma CRITERIO DEL ALTO
   MANDO multiplica los méritos de la valoración de `PrestigeState` (`prestige.valuation`).
+- Cuadro de mando doctrinal (0.0.68): `DoctrineBoardState` (Progresión, `Progression/Doctrine`,
+  guardado y legado `prog.board`) lee `board.json`: cuatro áreas (INDUSTRIA DE GUERRA, SOSTENIMIENTO,
+  FRENTE, MANDO Y RETAGUARDIA), cada una con sus ramas de doctrina y del árbol; 16 orígenes por prefijo
+  de fuente de modificadores (`doc:`, `tre:`, `hon:`, `prs:` permanentes; `rsc:`, `upg:`, `plant:`,
+  `per.` de campaña; el resto transitorios, con OTRAS FUENTES de prefijo vacío como último recurso) y
+  19 indicadores con su estadística, sentido (`Higher`/`Lower`), escala (`Factor`/`Additive`), objetivo
+  de ganancia y peso. El corte (`Cut`) recorre las fuentes en vigor sin asignar memoria
+  (`ModifierRegistry.CopySourcesTo`), asigna cada una a su origen por el prefijo más largo, rehace la
+  ganancia de cada indicador por origen y la total con `Factor`/`AdditiveOf` del registro, y la separa
+  en parte permanente, de campaña y transitoria. La nota de un indicador es su ganancia total contra el
+  objetivo (0 a 100); el área pondera sus indicadores y el índice doctrinal es la media de las áreas.
+  Un cambio de la ganancia total de al menos el 5 % del objetivo queda anotado con sus dos orígenes que
+  más se movieron como causa. La recomendación recorre las áreas de menor a mayor nota y elige la medida
+  al alcance (expediente con pruebas o suspendido con la mesa libre, o siguiente rango pagable del
+  árbol) que más sube el área, simulando sus efectos sobre el corte. `DoctrineBoardSystem` (Reporting,
+  orden 30: al cierre del ciclo, con todas las fuentes del minuto ya puestas) entra en servicio al
+  constituirse la Oficina de Doctrina, corta cada hora en punto y en el minuto en que cambia el número
+  de medidas en vigor (expedientes codificados más rangos), y da el parte de las 0800 con el asiento
+  de la serie de 7 días. `FollowBoardRecommendationCommand` recalcula y atiende la recomendación con
+  `DraftDoctrineCommand` o `AdoptDoctrineNodeCommand`; con el identificador esperado rechaza una
+  recomendación caducada. El legado pasa el índice de cierre de cada campaña (hasta 8).
 - Cuadro de veteranos (0.0.63): `CadreState` (Combate, `Combat/Cadre`, guardado y legado `cmb.cadre`)
   lleva los dos cuadros de `cadre.json`: VETERANOS DEL FRENTE (6 plazas, mínimo 15 de experiencia) y
   MAESTROS DE RETAGUARDIA (5 plazas, 1 por oficio, mínimo 20 días en el oficio); las mejoras cambian
@@ -616,6 +637,7 @@ Reglas:
 - `ModifierRegistry` (`SimulationContext.Modifiers`): modificadores por fuente
   (`upg:<id>`, `plant:<línea>`, `sec:<id>`, doctrina, órdenes). Valor = (base + Σadd) × (1 + Σpct) × Πmul.
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
+  `CopySourcesTo` copia las fuentes en vigor, en orden ordinal, sin asignar memoria (cuadro de mando).
 
 ## 3. Presentación (Puesto de Mando)
 
@@ -765,6 +787,11 @@ Reglas:
   vacantes; información de cada sector con su barra, vigencia, efectos, misión en curso y plan; misiones
   del catálogo para el sector seleccionado con coste, calidad, riesgo, ventana y la razón si no salen,
   ORDENAR y PLAN; misiones en curso con avance y REPLEGAR; diario y totales),
+  `DoctrineBoardModel` (0.0.68, modo CUADRO DE MANDO de la pestaña DOCTRINA: índice doctrinal con
+  barra y variación en 24 h, serie, parte permanente, de campaña y transitoria, aviso de dependencia o
+  de indicadores en pérdida; recomendación con su razón y REDACTAR, REANUDAR o ADOPTAR; cada área con su
+  nota, serie y sus indicadores con ganancia total, desglose por nivel, tres orígenes principales y
+  nota; orígenes del último corte, cambios con causa, parte y cierre de campañas anteriores),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -858,7 +885,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.68, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.69, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

@@ -283,6 +283,17 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   y `HasRecon`. `upgrades.json` añade EQUIPOS DE RECONOCIMIENTO ADICIONALES (`upg.front.recon`, dos
   niveles, `combat.recon.teams` +1) y `StatKeys` las claves por sector `combat.warning.<sector>` y
   `combat.watch.<sector>`.
+- Desde 0.0.68 `board.json` (`DoctrineBoardDefinition`, prefijo `dbd.`) define el cuadro de mando
+  doctrinal: `Board` (hora del parte, días de serie, cambios que se guardan y umbral de cambio sobre el
+  objetivo), `Area` (abreviatura y ramas de doctrina y del árbol que le sirven), `Origin` (prefijo de
+  fuente de modificadores, abreviatura y nivel `Permanent`/`Campaign`/`Transient`) e `Indicator`
+  (estadística, área, sentido `Higher`/`Lower`, escala `Factor`/`Additive` con su unidad, objetivo de
+  ganancia, peso y orden). `DoctrineBoardValidator` exige un solo cuadro con al menos 2 días de serie,
+  abreviaturas de área y origen sin repetir, ramas conocidas y que sirvan a una sola área, prefijos sin
+  repetir y exactamente un origen de prefijo vacío, que además ha de ser transitorio; estadísticas sin
+  repetir, área conocida, objetivo y peso positivos, unidad en los aditivos y ningún área sin
+  indicadores. `GameCatalog` expone `Board`, `BoardDefinition`, `BoardAreas`, `BoardOrigins`,
+  `BoardIndicators` y `HasBoard`.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

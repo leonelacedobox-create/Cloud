@@ -472,6 +472,7 @@ namespace Retaguardia.UI
             _doctrinePage = new DoctrinePageView(
                 _model.Doctrine,
                 _model.Tree,
+                _model.Board,
                 _hints,
                 new DoctrineActions
                 {
@@ -491,6 +492,13 @@ namespace Retaguardia.UI
                     {
                         AdoptDoctrineNodeCommand c = DoctrineTreeModel.Adopt(Game, row);
                         _model.Tree.Feedback = c != null ? "ORDEN CURSADA: ADOPTAR " + row.Name + " R" + (row.Rank + 1) + "." : string.Empty;
+                        _nextSlow = 0f;
+                    },
+                    FollowBoard = () =>
+                    {
+                        string title = _model.Board.RecommendationTitle;
+                        FollowBoardRecommendationCommand c = DoctrineBoardModel.Follow(Game, _model.Board);
+                        _model.Board.Feedback = c != null ? "ORDEN CURSADA: " + title + "." : string.Empty;
                         _nextSlow = 0f;
                     },
                 });

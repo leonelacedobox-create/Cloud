@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.0.68: Simulación sin asignaciones de rutina
+## 0.0.69: Simulación sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 285
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.67,
@@ -147,6 +147,96 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - los motivos de espera del taller conservan su cadena mientras no cambian.
 
 Suite sin cabeza: 604/604 conformes.
+
+## 0.0.68: Dashboard de Doctrina
+
+- **Cuadro de mando doctrinal** (`board.json`): entra en servicio en la Oficina de Doctrina en el minuto en que se
+  constituye. Lee todos los modificadores en vigor y responde a tres preguntas: qué gana cada área, de dónde sale esa
+  ganancia y cuánto de ella sobrevive al repliegue.
+  - Cuatro áreas, cada una con sus ramas de doctrina y del árbol permanente:
+
+    | Área | Abreviatura | Ramas | Indicadores |
+    |---|---|---|---|
+    | INDUSTRIA DE GUERRA | IND | industria (doctrina y árbol) | cadencia de líneas, producción manual, desgaste y averías de maquinaria |
+    | SOSTENIMIENTO | LOG | logística (doctrina y árbol) | riesgo en ruta, combustible, desgaste de la flota, averías en ruta, velocidad de convoyes |
+    | FRENTE | FRE | frente (doctrina y árbol) | vigilancia, daño infligido, bajas propias, gasto de munición, preaviso de amenaza |
+    | MANDO Y RETAGUARDIA | RET | retaguardia y mando | investigación, redacción, oficiales de Estado Mayor, moral operativa, cupo de raciones |
+
+  - 19 indicadores, cada uno con su sentido (más es mejor, o menos es mejor), su escala (factor o suma con unidad), su
+    objetivo de ganancia y su peso. La nota de un indicador es su ganancia total contra el objetivo (0 a 100). El área
+    pondera sus indicadores y el índice doctrinal es la media de las cuatro áreas.
+  - 16 orígenes por prefijo de fuente, en tres niveles:
+    - Permanentes, que pasan el repliegue: expedientes de doctrina, árbol permanente, condecoraciones y archivo del
+      Alto Mando.
+    - De campaña: investigación, mejoras, plantas y personal de retaguardia.
+    - Transitorios: sectores sostenidos, posturas, órdenes ejecutivas y sus secuelas, incidentes, reconocimiento,
+      combustible y OTRAS FUENTES, que recoge lo que no tiene origen catalogado.
+- **Corte** (`DoctrineBoardSystem`, Reporting, orden 30): se hace al cierre del ciclo, con todas las fuentes del
+  minuto ya puestas. Hay corte cada hora en punto y también en el minuto en que entra en vigor una medida doctrinal
+  (un expediente codificado o un rango adoptado).
+  - Cada fuente se asigna a su origen por el prefijo más largo. La ganancia de cada indicador se rehace por origen y
+    se separa en parte permanente, de campaña y transitoria. La total sale del registro de modificadores.
+  - Un cambio de al menos el 5 % del objetivo queda anotado con sus dos orígenes principales como causa, por ejemplo
+    "VIGILANCIA +3.0 % → +6.0 %: ÁRBOL PERMANENTE +3.0 %". Se guardan los 12 últimos.
+  - El corte no asigna memoria al recorrer las fuentes (`ModifierRegistry.CopySourcesTo`).
+- **Recomendación**:
+  - Recorre las áreas de menor a mayor nota. En cada una elige la medida al alcance que más la sube, simulando sus
+    efectos sobre el corte.
+  - Son medidas al alcance los expedientes con pruebas reunidas o suspendidos, si la mesa de redacción está libre, y
+    el siguiente rango del árbol, si es pagable y cumple sus requisitos.
+  - Ejemplo: "REDACTAR DOC-FRE-1 INSTRUCCIÓN DE DEFENSA NOCTURNA", con la razón "FRENTE 0 → 8 (+8), ÍNDICE DOCTRINAL
+    +2.1. VIGILANCIA +4 %; CODIFICACIÓN EN …". Para una norma: "ADOPTAR INSTRUCCIÓN DE CENTINELAS R2 POR 6 EXD".
+  - `FollowBoardRecommendationCommand` la recalcula y la atiende con la orden de redacción o de adopción. Con el
+    identificador esperado rechaza una recomendación caducada. Sin oficina responde "OFICINA DE DOCTRINA SIN
+    CONSTITUIR".
+- **Parte doctrinal de las 0800**: índice y su variación en 24 h, nota de cada área, parte permanente, de campaña y
+  transitoria, indicadores en pérdida, cambios del día, área más débil y recomendación. Cada parte añade un asiento a
+  la serie de 7 días.
+- **Modo CUADRO DE MANDO en la pestaña DOCTRINA**, tercer conmutador junto a EXPEDIENTES y ÁRBOL PERMANENTE:
+  - Índice con barra y serie en columnas.
+  - Barra en tres tramos: permanente, de campaña y transitorio.
+  - Aviso en ámbar si la ganancia depende de lo transitorio o hay indicadores en pérdida.
+  - Recomendación con su botón REDACTAR, REANUDAR o ADOPTAR.
+  - Cada área con su nota, su serie y sus indicadores: ganancia total, desglose por nivel, tres orígenes principales y
+    nota con barra. El área más débil y la recomendada van marcadas.
+  - Orígenes del último corte, cambios con causa, parte y cierre de las campañas anteriores.
+- **Arquitectura**:
+  - Datos en `board.json`, validados por `DoctrineBoardValidator`.
+  - Simulación en `Progression/Doctrine`: `DoctrineBoardState`, `DoctrineBoardSystem` y la orden, sin MonoBehaviour.
+  - Presentación en `DoctrineBoardModel` y vista en `DoctrineBoardView`.
+  - Guardado bajo `prog.board` con el corte, la serie, los cambios y la recomendación.
+  - El legado pasa el índice de cierre de cada campaña, hasta 8. Una partida de la 0.0.67 abre el cuadro de nuevo con
+    la oficina.
+
+**Escenario `DoctrineBoard`** (9/9 conformes):
+- Dos líneas con la misma semilla, la conducción del escenario de investigación y 24 expedientes de doctrina en el
+  archivo, durante 10 días.
+  - CUADRO atiende cada hora la recomendación del cuadro.
+  - CATÁLOGO redacta por orden del catálogo y adopta la primera norma pagable.
+  - La gemela sigue a CUADRO y se guarda y carga a las 0500 del día 5.
+- El cuadro entra en servicio a las 00:01 del día 2, el mismo minuto que la oficina, con un solo parte de entrada.
+- 396 cortes comprobados contra el registro, con 0 fallos de fuentes, de ganancia total o de parte permanente
+  rehecha fuente a fuente.
+- 28 medidas comprobadas: cada expediente codificado y cada norma adoptada deja su cambio en ese minuto con su origen
+  como causa.
+- CUADRO atiende 16 recomendaciones (9 redacciones y 7 normas), siempre desde el área más débil que tiene medida al
+  alcance.
+
+  | Día | CUADRO: índice | CATÁLOGO: índice |
+  |---|---|---|
+  | D+2 | 13,0 | 11,6 |
+  | D+5 | 22,6 | 24,6 |
+  | D+7 | 36,0 | 31,0 |
+  | D+9 | 36,0 | 31,0 |
+
+- Al cierre:
+  - CUADRO: índice 36 (IND 31, LOG 20, FRE 40, RET 53).
+  - CATÁLOGO: índice 31 (IND 22, LOG 20, FRE 23, RET 59).
+  - Sostenimiento queda en 20 en las dos líneas: no hay medida al alcance que lo mejore.
+- La gemela es idéntica hasta el final y la pestaña solo lee.
+- Coste: unos 7,6 µs y 43 B por ciclo; cada corte, 5 µs y 136 B; el modo se refresca en 0,06 ms.
+
+**Pruebas:** 900/900, de ellas 12 nuevas del cuadro de mando. Escenarios sin cabeza: 613/613.
 
 ## 0.0.67: Inteligencia y Reconocimiento
 

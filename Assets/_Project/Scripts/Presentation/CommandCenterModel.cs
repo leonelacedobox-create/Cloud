@@ -117,6 +117,9 @@ namespace Retaguardia.Presentation
         /// <summary>Árbol permanente de la pestaña DOCTRINA (0.0.62).</summary>
         public DoctrineTreeModel Tree { get; } = new DoctrineTreeModel();
 
+        /// <summary>Modo CUADRO DE MANDO de la pestaña DOCTRINA (0.0.68).</summary>
+        public DoctrineBoardModel Board { get; } = new DoctrineBoardModel();
+
         /// <summary>Repliegue estratégico y hoja de servicios, en la pestaña ARCHIVO (0.0.60).</summary>
         public PrestigeModel Prestige { get; } = new PrestigeModel();
 
@@ -204,6 +207,7 @@ namespace Retaguardia.Presentation
                 case CommandTab.Doctrine:
                     Doctrine.Refresh(game);
                     Tree.Refresh(game);
+                    Board.Refresh(game);
                     break;
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);

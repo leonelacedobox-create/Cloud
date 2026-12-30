@@ -1,0 +1,441 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "dbd.board",
+      "kind": "Board",
+      "name": "CUADRO DE MANDO DOCTRINAL",
+      "abbr": "CMD",
+      "reportHour": 8,
+      "seriesDays": 7,
+      "changes": 12,
+      "changeShare": 0.05,
+      "order": 0,
+      "description": "Estado de los modificadores en vigor sobre las magnitudes que la doctrina debe sostener. Separa lo permanente de lo que rige solo en la campaña o durante horas, mide el índice doctrinal por área y recomienda el expediente o la norma que más corrige el área más débil."
+    },
+    {
+      "id": "dbd.area.ind",
+      "kind": "Area",
+      "name": "INDUSTRIA DE GUERRA",
+      "abbr": "IND",
+      "branches": [
+        "doc.branch.ind",
+        "tre.branch.ind"
+      ],
+      "order": 10,
+      "description": "Cadencia de las líneas y de la producción manual, desgaste y averías de la maquinaria."
+    },
+    {
+      "id": "dbd.area.log",
+      "kind": "Area",
+      "name": "SOSTENIMIENTO",
+      "abbr": "LOG",
+      "branches": [
+        "doc.branch.log",
+        "tre.branch.log"
+      ],
+      "order": 20,
+      "description": "Riesgo en ruta, consumo de combustible, desgaste y averías de la flota y velocidad de los convoyes."
+    },
+    {
+      "id": "dbd.area.fre",
+      "kind": "Area",
+      "name": "FRENTE",
+      "abbr": "FRE",
+      "branches": [
+        "doc.branch.fre",
+        "tre.branch.fre"
+      ],
+      "order": 30,
+      "description": "Vigilancia, daño infligido, bajas propias, preaviso de horda y gasto de munición."
+    },
+    {
+      "id": "dbd.area.ret",
+      "kind": "Area",
+      "name": "MANDO Y RETAGUARDIA",
+      "abbr": "RET",
+      "branches": [
+        "doc.branch.ret",
+        "tre.branch.cmd"
+      ],
+      "order": 40,
+      "description": "Investigación, redacción de doctrina, oficiales de Estado Mayor, moral y cupo de raciones."
+    },
+    {
+      "id": "dbd.origin.doc",
+      "kind": "Origin",
+      "name": "EXPEDIENTES DE DOCTRINA",
+      "abbr": "DOC",
+      "prefix": "doc:",
+      "tier": "Permanent",
+      "order": 10
+    },
+    {
+      "id": "dbd.origin.tre",
+      "kind": "Origin",
+      "name": "ÁRBOL PERMANENTE",
+      "abbr": "ARB",
+      "prefix": "tre:",
+      "tier": "Permanent",
+      "order": 20
+    },
+    {
+      "id": "dbd.origin.hon",
+      "kind": "Origin",
+      "name": "CONDECORACIONES",
+      "abbr": "HON",
+      "prefix": "hon:",
+      "tier": "Permanent",
+      "order": 30
+    },
+    {
+      "id": "dbd.origin.prs",
+      "kind": "Origin",
+      "name": "ARCHIVO DEL ALTO MANDO",
+      "abbr": "PRS",
+      "prefix": "prs:",
+      "tier": "Permanent",
+      "order": 40
+    },
+    {
+      "id": "dbd.origin.rsc",
+      "kind": "Origin",
+      "name": "INVESTIGACIÓN",
+      "abbr": "INV",
+      "prefix": "rsc:",
+      "tier": "Campaign",
+      "order": 50
+    },
+    {
+      "id": "dbd.origin.upg",
+      "kind": "Origin",
+      "name": "MEJORAS",
+      "abbr": "MEJ",
+      "prefix": "upg:",
+      "tier": "Campaign",
+      "order": 60
+    },
+    {
+      "id": "dbd.origin.plant",
+      "kind": "Origin",
+      "name": "PLANTAS",
+      "abbr": "PLA",
+      "prefix": "plant:",
+      "tier": "Campaign",
+      "order": 70
+    },
+    {
+      "id": "dbd.origin.per",
+      "kind": "Origin",
+      "name": "PERSONAL DE RETAGUARDIA",
+      "abbr": "PER",
+      "prefix": "per.",
+      "tier": "Campaign",
+      "order": 80
+    },
+    {
+      "id": "dbd.origin.str",
+      "kind": "Origin",
+      "name": "SECTORES SOSTENIDOS",
+      "abbr": "SEC",
+      "prefix": "cmb.strategic.",
+      "tier": "Transient",
+      "order": 90
+    },
+    {
+      "id": "dbd.origin.pos",
+      "kind": "Origin",
+      "name": "POSTURAS DE SECTOR",
+      "abbr": "POS",
+      "prefix": "cmb.posture.",
+      "tier": "Transient",
+      "order": 100
+    },
+    {
+      "id": "dbd.origin.exo",
+      "kind": "Origin",
+      "name": "ÓRDENES EJECUTIVAS",
+      "abbr": "OEJ",
+      "prefix": "exo:",
+      "tier": "Transient",
+      "order": 110
+    },
+    {
+      "id": "dbd.origin.exs",
+      "kind": "Origin",
+      "name": "SECUELAS DE ÓRDENES",
+      "abbr": "SOE",
+      "prefix": "exs:",
+      "tier": "Transient",
+      "order": 120
+    },
+    {
+      "id": "dbd.origin.inc",
+      "kind": "Origin",
+      "name": "INCIDENTES TÁCTICOS",
+      "abbr": "INC",
+      "prefix": "inc:",
+      "tier": "Transient",
+      "order": 130
+    },
+    {
+      "id": "dbd.origin.rcn",
+      "kind": "Origin",
+      "name": "RECONOCIMIENTO",
+      "abbr": "REC",
+      "prefix": "rcn:",
+      "tier": "Transient",
+      "order": 140
+    },
+    {
+      "id": "dbd.origin.fuel",
+      "kind": "Origin",
+      "name": "COMBUSTIBLE",
+      "abbr": "CMB",
+      "prefix": "fuel:",
+      "tier": "Transient",
+      "order": 150
+    },
+    {
+      "id": "dbd.origin.other",
+      "kind": "Origin",
+      "name": "OTRAS FUENTES",
+      "abbr": "OTR",
+      "prefix": "",
+      "tier": "Transient",
+      "order": 160
+    },
+    {
+      "id": "dbd.ind.ind.speed",
+      "kind": "Indicator",
+      "name": "CADENCIA DE LÍNEAS",
+      "stat": "ind.speed",
+      "area": "dbd.area.ind",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.12,
+      "weight": 1.5,
+      "order": 10
+    },
+    {
+      "id": "dbd.ind.manual.speed",
+      "kind": "Indicator",
+      "name": "PRODUCCIÓN MANUAL",
+      "stat": "manual.speed",
+      "area": "dbd.area.ind",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.12,
+      "weight": 1,
+      "order": 20
+    },
+    {
+      "id": "dbd.ind.ind.wear",
+      "kind": "Indicator",
+      "name": "DESGASTE DE MAQUINARIA",
+      "stat": "ind.wear",
+      "area": "dbd.area.ind",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.15,
+      "weight": 1,
+      "order": 30
+    },
+    {
+      "id": "dbd.ind.ind.breakdown",
+      "kind": "Indicator",
+      "name": "AVERÍAS DE MAQUINARIA",
+      "stat": "ind.breakdown",
+      "area": "dbd.area.ind",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.15,
+      "weight": 1,
+      "order": 40
+    },
+    {
+      "id": "dbd.ind.log.risk",
+      "kind": "Indicator",
+      "name": "RIESGO EN RUTA",
+      "stat": "log.risk",
+      "area": "dbd.area.log",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.15,
+      "weight": 1.5,
+      "order": 50
+    },
+    {
+      "id": "dbd.ind.log.fuel.use",
+      "kind": "Indicator",
+      "name": "CONSUMO DE COMBUSTIBLE",
+      "stat": "log.fuel.use",
+      "area": "dbd.area.log",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.1,
+      "weight": 1,
+      "order": 60
+    },
+    {
+      "id": "dbd.ind.fleet.wear",
+      "kind": "Indicator",
+      "name": "DESGASTE DE LA FLOTA",
+      "stat": "fleet.wear",
+      "area": "dbd.area.log",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.12,
+      "weight": 1,
+      "order": 70
+    },
+    {
+      "id": "dbd.ind.log.breakdown",
+      "kind": "Indicator",
+      "name": "AVERÍAS EN RUTA",
+      "stat": "log.breakdown",
+      "area": "dbd.area.log",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.12,
+      "weight": 1,
+      "order": 80
+    },
+    {
+      "id": "dbd.ind.log.speed",
+      "kind": "Indicator",
+      "name": "VELOCIDAD DE CONVOYES",
+      "stat": "log.speed",
+      "area": "dbd.area.log",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.1,
+      "weight": 0.5,
+      "order": 90
+    },
+    {
+      "id": "dbd.ind.combat.watch",
+      "kind": "Indicator",
+      "name": "VIGILANCIA",
+      "stat": "combat.watch",
+      "area": "dbd.area.fre",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.12,
+      "weight": 1.5,
+      "order": 100
+    },
+    {
+      "id": "dbd.ind.combat.damage",
+      "kind": "Indicator",
+      "name": "DAÑO INFLIGIDO",
+      "stat": "combat.damage",
+      "area": "dbd.area.fre",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.12,
+      "weight": 1.5,
+      "order": 110
+    },
+    {
+      "id": "dbd.ind.combat.casualties",
+      "kind": "Indicator",
+      "name": "BAJAS PROPIAS",
+      "stat": "combat.casualties",
+      "area": "dbd.area.fre",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.15,
+      "weight": 1.5,
+      "order": 120
+    },
+    {
+      "id": "dbd.ind.combat.ammo.use",
+      "kind": "Indicator",
+      "name": "GASTO DE MUNICIÓN",
+      "stat": "combat.ammo.use",
+      "area": "dbd.area.fre",
+      "better": "Lower",
+      "scale": "Factor",
+      "target": 0.1,
+      "weight": 0.5,
+      "order": 130
+    },
+    {
+      "id": "dbd.ind.research.speed",
+      "kind": "Indicator",
+      "name": "RITMO DE INVESTIGACIÓN",
+      "stat": "research.speed",
+      "area": "dbd.area.ret",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.2,
+      "weight": 1,
+      "order": 140
+    },
+    {
+      "id": "dbd.ind.doctrine.speed",
+      "kind": "Indicator",
+      "name": "RITMO DE REDACCIÓN",
+      "stat": "doctrine.speed",
+      "area": "dbd.area.ret",
+      "better": "Higher",
+      "scale": "Factor",
+      "target": 0.15,
+      "weight": 1,
+      "order": 150
+    },
+    {
+      "id": "dbd.ind.combat.warning",
+      "kind": "Indicator",
+      "name": "PREAVISO DE AMENAZA",
+      "stat": "combat.warning",
+      "area": "dbd.area.fre",
+      "better": "Higher",
+      "scale": "Additive",
+      "unit": "H",
+      "target": 2,
+      "weight": 1,
+      "order": 160
+    },
+    {
+      "id": "dbd.ind.doctrine.officers",
+      "kind": "Indicator",
+      "name": "OFICIALES DE ESTADO MAYOR",
+      "stat": "doctrine.officers",
+      "area": "dbd.area.ret",
+      "better": "Higher",
+      "scale": "Additive",
+      "unit": "OFICIALES",
+      "target": 2,
+      "weight": 1,
+      "order": 170
+    },
+    {
+      "id": "dbd.ind.personnel.morale",
+      "kind": "Indicator",
+      "name": "MORAL OPERATIVA",
+      "stat": "personnel.morale",
+      "area": "dbd.area.ret",
+      "better": "Higher",
+      "scale": "Additive",
+      "unit": "PUNTOS",
+      "target": 5,
+      "weight": 1.5,
+      "order": 180
+    },
+    {
+      "id": "dbd.ind.personnel.rear.allotment",
+      "kind": "Indicator",
+      "name": "CUPO DE RACIONES",
+      "stat": "personnel.rear.allotment",
+      "area": "dbd.area.ret",
+      "better": "Higher",
+      "scale": "Additive",
+      "unit": "U/DÍA",
+      "target": 2,
+      "weight": 0.5,
+      "order": 190
+    }
+  ]
+}

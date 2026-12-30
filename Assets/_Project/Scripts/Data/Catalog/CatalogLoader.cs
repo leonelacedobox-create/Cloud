@@ -123,7 +123,10 @@ namespace Retaguardia.Data.Catalog
 
         public const string Recon = "recon";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon };
+        /// <summary>board.json (0.0.68): Cuadro de Mando Doctrinal (áreas, orígenes e indicadores).</summary>
+        public const string Board = "board";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board };
     }
 
     /// <summary>
@@ -293,6 +296,10 @@ namespace Retaguardia.Data.Catalog
             recon.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             ReconValidator.Validate(reader, recon, unlocks);
             reader.ThrowIfErrors();
+            var board = reader.ParseAll(CatalogDocuments.Board, true, o => ParseBoard(o));
+            board.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            DoctrineBoardValidator.Validate(reader, board, doctrine, tree);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -375,7 +382,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<HonourDefinition>(honours, "Recompensa"),
                 new DefinitionTable<ExecutiveOrderDefinition>(executive, "Orden ejecutiva"),
                 new DefinitionTable<IncidentDefinition>(incidents, "Incidente táctico"),
-                new DefinitionTable<ReconDefinition>(recon, "Reconocimiento"));
+                new DefinitionTable<ReconDefinition>(recon, "Reconocimiento"),
+                new DefinitionTable<DoctrineBoardDefinition>(board, "Cuadro de mando doctrinal"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -620,6 +628,39 @@ namespace Retaguardia.Data.Catalog
                 Report = o.GetString("report", string.Empty),
                 Options = options,
                 Default = incident ? CatalogReader.Integer(o, "default", 0, 9) : 0,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static DoctrineBoardDefinition ParseBoard(JsonObject o)
+        {
+            DoctrineBoardKind kind = o.GetEnum<DoctrineBoardKind>("kind");
+            bool board = kind == DoctrineBoardKind.Board, area = kind == DoctrineBoardKind.Area, origin = kind == DoctrineBoardKind.Origin;
+            bool indicator = kind == DoctrineBoardKind.Indicator;
+            var branches = new List<string>();
+            JsonArray list = area ? o.GetArray("branches", true) : null;
+            for (int i = 0; list != null && i < list.Count; i++) branches.Add(list[i].AsString());
+            return new DoctrineBoardDefinition
+            {
+                Id = CatalogReader.Id(o, "dbd."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = o.GetString("abbr", string.Empty),
+                ReportHour = board ? CatalogReader.Integer(o, "reportHour", 0, 23) : 0,
+                SeriesDays = board ? CatalogReader.Integer(o, "seriesDays", 1, 30) : 0,
+                Changes = board ? CatalogReader.Integer(o, "changes", 0, 64) : 0,
+                ChangeShare = board ? CatalogReader.Number(o, "changeShare", 0, 1) : 0,
+                Branches = branches,
+                Prefix = origin ? o.GetString("prefix", string.Empty) : string.Empty,
+                Tier = origin ? o.GetEnum<BoardTier>("tier") : BoardTier.Permanent,
+                Stat = indicator ? o.GetString("stat", string.Empty) : string.Empty,
+                Area = indicator ? o.GetString("area", string.Empty) : string.Empty,
+                Better = indicator ? o.GetEnum<BoardBetter>("better") : BoardBetter.Higher,
+                Scale = indicator ? o.GetEnum<BoardScale>("scale", BoardScale.Factor) : BoardScale.Factor,
+                Target = indicator ? CatalogReader.Number(o, "target", 0, 1000) : 0,
+                Weight = indicator ? CatalogReader.Number(o, "weight", 0, 100, 1) : 0,
+                Unit = indicator ? o.GetString("unit", string.Empty) : string.Empty,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
