@@ -227,7 +227,8 @@ namespace Retaguardia.Logistics.Routes
         /// <see cref="RoutePlanner.Connected(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, RouteVariant, RouteEdgeState)"/>
         /// usa los visitados y la cola; <see cref="RoutePlanner.Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion, RouteVariant)"/>,
         /// los visitados, el coste y el tramo de llegada. Ninguno de los dos llama al otro, y cada
-        /// uno los prepara al empezar.
+        /// uno los prepara al empezar. <see cref="RoutePlanner.Legs"/> deja además en
+        /// <see cref="SearchLegs"/> los tramos del camino, del origen al destino.
         /// </summary>
         internal readonly bool[] SearchSeen;
 
@@ -236,6 +237,8 @@ namespace Retaguardia.Logistics.Routes
         internal readonly double[] SearchCost;
 
         internal readonly RouteEdgeState[] SearchVia;
+
+        internal readonly RouteEdgeState[] SearchLegs;
 
         public RouteNetworkState(GameCatalog catalog)
         {
@@ -254,6 +257,7 @@ namespace Retaguardia.Logistics.Routes
             SearchQueue = new RouteNodeDefinition[catalog.RouteNodes.Count];
             SearchCost = new double[catalog.RouteNodes.Count];
             SearchVia = new RouteEdgeState[catalog.RouteNodes.Count];
+            SearchLegs = new RouteEdgeState[catalog.RouteNodes.Count];
             for (int i = 0; i < _adjacency.Length; i++) _adjacency[i] = new List<RouteEdgeState>();
             foreach (RouteEdgeState e in _edges)
             {

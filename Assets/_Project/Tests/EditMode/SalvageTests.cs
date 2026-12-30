@@ -474,6 +474,62 @@ namespace Retaguardia.Tests
         // ---------------------------------------------------------------- Política y mejoras
 
         [Test]
+        public void EstimateGivesThePlannedHoursAndRiskForEverySiteAndNetworkState()
+        {
+            // 0.0.69: la salida automática puntúa con Estimate, sin componer el itinerario. Las horas
+            // y el riesgo deben ser exactamente los del itinerario que compone Plan.
+            Ready();
+            Action check = () =>
+            {
+                int planned = 0;
+                foreach (RouteEdgeState edge in _network.Edges)
+                {
+                    foreach (double at in new[] { 0.1, 0.5, 0.9 })
+                    {
+                        SalvageSite site = SalvageSites.Record(_game.Context, SalvageSource.Abandoned, edge, at, "PRUEBA");
+                        if (site == null) continue;
+                        SalvageItinerary route = SalvageSites.Plan(_network, site);
+                        double hours, risk;
+                        string what = edge.Definition.Id + " " + at;
+                        Assert.AreEqual(route != null, SalvageSites.Estimate(_network, site, out hours, out risk), what);
+                        if (route != null)
+                        {
+                            planned++;
+                            Assert.AreEqual(route.Hours, hours, 0, what);
+                            Assert.AreEqual(route.MaxRisk, risk, 0, what);
+                        }
+
+                        Assert.IsTrue(Run(new DiscardSalvageCommand(site.Number)).Succeeded, what);
+                    }
+                }
+
+                Assert.Greater(planned, 20);
+            };
+
+            check();
+            // Desvíos, firme dañado, actividad hostil y otra marcha: cambian caminos, horas y riesgo.
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, _network.Edge("rt.n1"), 600, 1));
+            Assert.IsTrue(RouteIncidents.Degrade(_game.Context, _network, _network.Edge("rt.bridge"), 600, 0));
+            _network.RaiseActivity(_network.Edge("rt.a3"), 0.6);
+            Modifier(StatKeys.LogisticsSpeed, ModifierKind.Percent, -0.3);
+            Minutes(1);
+            check();
+
+            // Actividad máxima en el camino más rápido a cada puesto: el más seguro se desvía, y la
+            // estimación sigue el criterio del itinerario (el más rápido).
+            Func<OutpostLink, RouteCriterion, string> path = (link, criterion) =>
+                RoutePlanner.Plan(_network, _network.Base, link.Node, SalvageState.TeamKmh, criterion).Path;
+            foreach (OutpostLink link in _network.Outposts)
+            {
+                RoutePlan fast = RoutePlanner.Plan(_network, _network.Base, link.Node, SalvageState.TeamKmh, RouteCriterion.Fastest);
+                foreach (RouteEdgeState e in fast.Legs) _network.RaiseActivity(e, 1);
+            }
+
+            Assert.IsTrue(_network.Outposts.Any(l => path(l, RouteCriterion.Fastest) != path(l, RouteCriterion.Safest)), "Algún puesto con desvío por riesgo.");
+            check();
+        }
+
+        [Test]
         public void PolicyDispatchesIdleTeamsToTheBestSites()
         {
             Ready();

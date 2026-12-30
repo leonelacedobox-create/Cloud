@@ -204,7 +204,62 @@ namespace Retaguardia.Logistics.Routes
             if (network == null) throw new ArgumentNullException(nameof(network));
             if (from == null) throw new ArgumentNullException(nameof(from));
             if (to == null) throw new ArgumentNullException(nameof(to));
-            // Tablas de la red (0.0.69): mismo recorrido, sin crearlas en cada itinerario.
+            if (!Search(network, from, to, speedKmh, criterion, variant))
+            {
+                return new RoutePlan(from, to, criterion, speedKmh, Array.Empty<RouteNodeDefinition>(), null, 0, 0, 1);
+            }
+
+            RouteEdgeState[] via = network.SearchVia;
+            var nodes = new List<RouteNodeDefinition>();
+            var legs = new List<RouteEdgeState>();
+            RouteNodeDefinition at = to;
+            nodes.Add(at);
+            while (at != from)
+            {
+                RouteEdgeState e = via[at.Index];
+                legs.Add(e);
+                at = e.Definition.Other(at);
+                nodes.Add(at);
+            }
+
+            nodes.Reverse();
+            legs.Reverse();
+            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
+        }
+
+        /// <summary>
+        /// Tramos del itinerario que daría <see cref="Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion, RouteVariant)"/>,
+        /// del origen al destino, sin componerlo (0.0.69). Los deja en <see cref="RouteNetworkState.SearchLegs"/>,
+        /// que vale hasta la siguiente búsqueda en la red, y devuelve cuántos son (−1 sin ruta).
+        /// Sirve para puntuar itinerarios que casi nunca se usan: se compone solo el elegido.
+        /// </summary>
+        internal static int Legs(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            RouteVariant variant)
+        {
+            if (!Search(network, from, to, speedKmh, criterion, variant)) return -1;
+            RouteEdgeState[] via = network.SearchVia;
+            RouteEdgeState[] legs = network.SearchLegs;
+            int count = 0;
+            RouteNodeDefinition at = to;
+            while (at != from)
+            {
+                RouteEdgeState e = via[at.Index];
+                legs[count++] = e;
+                at = e.Definition.Other(at);
+            }
+
+            Array.Reverse(legs, 0, count);
+            return count;
+        }
+
+        /// <summary>
+        /// Camino de menor coste (Dijkstra) en las tablas de la red: deja en
+        /// <see cref="RouteNetworkState.SearchVia"/> el tramo de llegada a cada nodo alcanzado.
+        /// Desde la 0.0.69 usa los búferes de la red, sin crear sus tablas en cada itinerario.
+        /// </summary>
+        private static bool Search(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            RouteVariant variant)
+        {
             int n = network.Catalog.RouteNodes.Count;
             double[] cost = network.SearchCost;
             bool[] done = network.SearchSeen;
@@ -240,26 +295,7 @@ namespace Retaguardia.Logistics.Routes
                 }
             }
 
-            if (double.IsPositiveInfinity(cost[to.Index]))
-            {
-                return new RoutePlan(from, to, criterion, speedKmh, Array.Empty<RouteNodeDefinition>(), null, 0, 0, 1);
-            }
-
-            var nodes = new List<RouteNodeDefinition>();
-            var legs = new List<RouteEdgeState>();
-            RouteNodeDefinition at = to;
-            nodes.Add(at);
-            while (at != from)
-            {
-                RouteEdgeState e = via[at.Index];
-                legs.Add(e);
-                at = e.Definition.Other(at);
-                nodes.Add(at);
-            }
-
-            nodes.Reverse();
-            legs.Reverse();
-            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
+            return !double.IsPositiveInfinity(cost[to.Index]);
         }
 
         /// <summary>Distancia, tiempo y riesgo acumulado de un itinerario dado.</summary>

@@ -201,6 +201,49 @@ namespace Retaguardia.Logistics.Salvage
             return best;
         }
 
+        /// <summary>
+        /// Horas de ida y mayor riesgo del itinerario que daría <see cref="Plan"/>, sin componerlo
+        /// (0.0.69). La salida automática puntúa así todos los restos y compone solo el elegido.
+        /// Son las mismas sumas, en el mismo orden, y el mismo desempate entre los dos accesos.
+        /// </summary>
+        public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk)
+        {
+            hours = 0;
+            maxRisk = 0;
+            if (network == null || !network.HasNetwork || site == null || !site.Edge.Passable) return false;
+            RouteDefinition d = site.Edge.Definition;
+            bool found = false;
+            for (int side = 0; side < 2; side++)
+            {
+                RouteNodeDefinition node = side == 0 ? d.From : d.To;
+                double partial = side == 0 ? site.At * d.DistanceKm : (1 - site.At) * d.DistanceKm;
+                double h = 0;
+                double risk = network.Risk(site.Edge);
+                if (node != network.Base)
+                {
+                    int count = RoutePlanner.Legs(network, network.Base, node, SalvageState.TeamKmh, RouteCriterion.Fastest, null);
+                    if (count < 0) continue;
+                    RouteEdgeState[] legs = network.SearchLegs;
+                    for (int i = 0; i < count; i++)
+                    {
+                        RouteEdgeState e = legs[i];
+                        h += e.Definition.DistanceKm / network.SpeedOn(e, SalvageState.TeamKmh);
+                        risk = Math.Max(risk, network.Risk(e));
+                    }
+                }
+
+                h += partial / network.SpeedOn(site.Edge, SalvageState.TeamKmh);
+                if (!found || h < hours - 1e-9)
+                {
+                    hours = h;
+                    maxRisk = risk;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
         /// <summary>Resultado de hacer salir un equipo hacia unos restos.</summary>
         public static SalvageOrderResult Dispatch(SimulationContext context, SalvageState state, RouteNetworkState network, SalvageSite site, SalvageTeam team,
             bool automatic, out string detail)

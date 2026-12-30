@@ -422,12 +422,13 @@ namespace Retaguardia.Logistics.Salvage
                     double kg = Math.Min(_state.Kg(s.Contents), capacity);
                     bool cargo = _state.HasCargo(s);
                     if (_state.Policy == SalvagePolicy.Valuable && !cargo && kg < SalvageState.ValuableKg) continue;
-                    SalvageItinerary route = SalvageSites.Plan(_network, s);
-                    if (route == null) continue;
-                    if (_state.Policy == SalvagePolicy.Valuable && route.MaxRisk > SalvageState.ValuableMaxRisk) continue;
-                    double arrival = _state.Minute + route.Hours * 60;
+                    // Se puntúa sin componer el itinerario (0.0.69); la salida compone el del elegido.
+                    double hours, maxRisk;
+                    if (!SalvageSites.Estimate(_network, s, out hours, out maxRisk)) continue;
+                    if (_state.Policy == SalvagePolicy.Valuable && maxRisk > SalvageState.ValuableMaxRisk) continue;
+                    double arrival = _state.Minute + hours * 60;
                     if (arrival >= s.Expires) continue;
-                    double score = (kg * (cargo ? 2 : 1)) / (2 * route.Hours + 1);
+                    double score = (kg * (cargo ? 2 : 1)) / (2 * hours + 1);
                     if (best == null || score > bestScore + 1e-9)
                     {
                         best = s;

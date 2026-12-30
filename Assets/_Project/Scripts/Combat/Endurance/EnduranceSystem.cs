@@ -139,6 +139,11 @@ namespace Retaguardia.Combat.Endurance
             e.LevelSince = now;
             e.PendingSince = -1;
             if (level > e.Worst) e.Worst = level;
+
+            // Las mejoras solo se notifican al salir de tiempo bajo o peor: entre sostenido y ajustado
+            // el nivel cambia sin parte. Desde la 0.0.69 se mira antes de componer el parte, que en
+            // ese caso se tiraba (584 B por cambio).
+            if (!worse && from < EnduranceLevel.Low) return;
             EnduranceLevelDefinition d = _state.LevelDefinition(level);
             var sb = new StringBuilder(256);
             sb.Append(e.Front.Callsign).Append(": TIEMPO RESTANTE DE COMBATE ").Append(_state.Label(level));
@@ -166,8 +171,6 @@ namespace Retaguardia.Combat.Endurance
                 return;
             }
 
-            // Las mejoras solo se notifican al salir de tiempo bajo o peor: entre sostenido y ajustado el nivel cambia sin parte.
-            if (from < EnduranceLevel.Low) return;
             sb.Append(", ").Append(EnduranceState.Duration(e.Hours)).Append(" AL CONSUMO ACTUAL");
             if (e.Limiting != null) sb.Append(" (LIMITA ").Append(EnduranceState.CaliberText(e.Limiting.Definition)).Append(')');
             Report(LogChannel.Combat, Precedence.Routine, sb.ToString());

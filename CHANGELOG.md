@@ -81,6 +81,16 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   cada invalidación de textos (tope, cola). Ahora se compone una vez por receta y por entradas que
   faltan, y queda guardado en la línea, ligado a la receta. En toda la suite, `ind.lines.ops` pasa
   de 32,9 a 30,2 MB; 0,7 MB de la bajada son del suscriptor del escenario `Fuel` (ver abajo).
+- **Salvamento en ruta** (`log.salvage`): con un equipo libre, la salida automática compone cada
+  10 minutos el itinerario completo de cada resto (dos itinerarios de la red, tramos y objetos)
+  solo para puntuarlo, y casi siempre termina sin salida. Ahora `SalvageSites.Estimate` da las
+  mismas horas y el mismo riesgo sin componer nada, con las mismas sumas en el mismo orden. Recorre
+  los tramos que deja `RoutePlanner.Legs` en un búfer de la red. Solo se compone el itinerario del
+  resto elegido, al salir. En toda la suite, `log.salvage` pasa de 6,1 a 3,8 MB.
+- **Tiempo restante de combate** (`cmb.endurance`): al mejorar un sector entre sostenido y
+  ajustado, el nivel cambia sin parte, pero antes se componía el comienzo del parte (584 B) y se
+  tiraba. Ahora se mira antes. En toda la suite, `cmb.endurance` pasa de 25,3 a 23,6 MB, y lo que
+  asignaba sin parte, de 1,72 MB a 20 KB.
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
   devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
@@ -100,44 +110,44 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.68 | 0.0.69 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 92,6 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 73,4 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 47,0 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 92,5 | 37,3 |
-| CON LA SECCIÓN TÉCNICA | 79,0 | 31,7 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,6 | 26,0 |
+| CON LA SECCIÓN TÉCNICA | 79,0 | 31,3 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,6 | 25,8 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 60,0 | 18,4 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 64,2 | 25,2 |
 | EN OFENSIVA GENERAL | 62,2 | 31,6 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 30,9 |
-| CON MUNICIONAMIENTO | 56,7 | 29,7 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 30,8 |
+| CON MUNICIONAMIENTO | 56,7 | 29,6 |
 | CON RIESGO EN RUTA | 50,2 | 23,9 |
-| CON EL ESTADO DE LOS SECTORES | 58,6 | 32,4 |
-| CON EL CUADRO DE MANDO | 43,2 | 18,0 |
-| CON MORAL Y RANCHO | 38,7 | 14,7 |
+| CON EL ESTADO DE LOS SECTORES | 58,6 | 32,3 |
+| CON EL CUADRO DE MANDO | 43,2 | 17,5 |
+| CON MORAL Y RANCHO | 38,7 | 14,5 |
 | DURANTE LA EVACUACIÓN TOTAL | 79,5 | 57,1 |
 | CON CONVOYES EN MARCHA | 37,9 | 17,2 |
 | CON CONVOYES MIXTOS EN MARCHA | 58,0 | 37,8 |
 | CON DEPÓSITO AVANZADO | 46,9 | 27,2 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 32,9 |
 | CON ESCOLTAS | 34,2 | 15,2 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 43,4 | 25,1 |
-| CON LA JUNTA DE RECOMPENSAS | 30,8 | 14,0 |
-| CON EL MONITOR | 32,1 | 15,4 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 26,3 | 10,6 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 43,4 | 25,0 |
+| CON EL MONITOR | 32,1 | 15,2 |
+| CON LA JUNTA DE RECOMPENSAS | 30,8 | 13,9 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 26,3 | 10,5 |
 | CON LÍNEAS | 38,1 | 23,4 |
-| CON EL GABINETE DEL MANDO | 31,6 | 17,9 |
+| CON EL GABINETE DEL MANDO | 31,6 | 17,5 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 43,0 | 30,7 |
 | CON RED DE RUTAS | 19,2 | 7,0 |
-| DE LA CAMPAÑA (JEFATURA) | 45,1 | 33,3 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,5 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,4 |
+| DE LA CAMPAÑA (JEFATURA) | 45,1 | 33,1 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,1 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,2 |
 | CON PARQUE MÓVIL | 35,1 | 25,1 |
 | `RearVeterancy` (ESTABLE) | 9,8 | 1,8 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 29,0 | 21,1 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,1 | 18,9 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,1 | 18,3 |
 | CON 17 LÍNEAS CON DESGASTE | 61,8 | 54,7 |
+| CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,7 | 24,7 |
-| CON SECTORES SOSTENIDOS | 21,6 | 14,9 |
 | CON 17 LÍNEAS Y 3 COLAS | 63,7 | 57,8 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 44,6 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,7 |
@@ -157,7 +167,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.68 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 915/915, de ellas 15 nuevas:
+**Pruebas:** 916/916, de ellas 16 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -177,7 +187,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - `Connected` y `Plan`, alternados para todo par de nodos y sin cada ruta, dan lo mismo que un
   recorrido independiente, con la red entera y con rutas cerradas;
 - el texto «FALTA …» vuelve a ser la misma cadena al repetirse lo que falta y tras invalidar los
-  textos, y al cambiar de receta nombra las entradas de la nueva.
+  textos, y al cambiar de receta nombra las entradas de la nueva;
+- `Estimate` da exactamente las horas y el riesgo de `Plan` para restos en cada ruta y posición,
+  con la red entera, con cortes, firme dañado y otra marcha, y con desvíos por riesgo en los que el
+  camino más rápido y el más seguro se separan.
 
 Suite sin cabeza: 613/613 conformes.
 
