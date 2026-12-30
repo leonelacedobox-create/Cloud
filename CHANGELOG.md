@@ -109,6 +109,12 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   obra guarda de qué se compone el texto, y el texto se compone al cursarla, acopiarla o aplazarla,
   antes de ninguna orden, porque cada orden rehace el análisis del que sale. Con lo anterior,
   `ind.directorate` pasa de 3,23 a 2,25 MB en toda la suite.
+- **Repostaje del parque móvil** (`log.fleet` y `log.depots`): la cola de repostaje se ordenaba con
+  `List.Sort(IComparer)`, y .NET envuelve el comparador en un delegado en cada llamada (64 B por
+  minuto mientras algún vehículo reposta). Ahora la ordena `FleetState.SortForRefuel` por inserción
+  con el mismo criterio. El número de unidad es único, así que el orden es total y sale el mismo.
+  El aviso de falta de munición de las escoltas compone su texto solo al darse. Lo que `log.fleet`
+  asignaba sin parte baja de 0,10 MB a 20 KB en toda la suite.
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
   devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
@@ -134,12 +140,12 @@ cambio de al menos 5 B:
 | Línea de coste | 0.0.68 | 0.0.69 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 62,4 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 47,0 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 46,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 92,5 | 37,3 |
 | CON LA SECCIÓN TÉCNICA | 79,0 | 31,3 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,6 | 25,8 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 60,0 | 18,4 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 64,2 | 25,2 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 64,2 | 25,1 |
 | EN OFENSIVA GENERAL | 62,2 | 31,6 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 30,8 |
 | CON MUNICIONAMIENTO | 56,7 | 29,6 |
@@ -152,7 +158,7 @@ cambio de al menos 5 B:
 | CON CONVOYES EN MARCHA | 37,9 | 17,2 |
 | CON DEPÓSITO AVANZADO | 46,9 | 27,2 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 32,9 |
-| CON ESCOLTAS | 34,2 | 15,2 |
+| CON ESCOLTAS | 34,2 | 15,1 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 43,4 | 25,0 |
 | CON EL MONITOR | 32,1 | 15,2 |
 | CON LA JUNTA DE RECOMPENSAS | 30,8 | 13,9 |
@@ -190,7 +196,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.68 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 917/917, de ellas 17 nuevas:
+**Pruebas:** 918/918, de ellas 18 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -214,7 +220,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - `Estimate` da exactamente las horas y el riesgo de `Plan` para restos en cada ruta y posición,
   con la red entera, con cortes, firme dañado y otra marcha, y con desvíos por riesgo en los que el
   camino más rápido y el más seguro se separan;
-- la clave de una línea es la misma cadena en cada lectura, con su forma de siempre.
+- la clave de una línea es la misma cadena en cada lectura, con su forma de siempre;
+- la cola de repostaje queda en el mismo orden que con `List.Sort`, con tres vehículos empatados
+  exactamente al 62,5 % de depósito (solo desempata el número de unidad) y sin empates.
 
 Además, tres pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las

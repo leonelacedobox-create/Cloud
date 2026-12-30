@@ -29,8 +29,6 @@ namespace Retaguardia.Logistics.Depots
     {
         public const string SystemId = "log.depots";
 
-        private static readonly IComparer<FleetUnit> RefuelOrder = new RefuelComparer();
-
         private DepotState _state;
         private FleetState _fleet;
         private ConvoyState _convoys;
@@ -147,7 +145,7 @@ namespace Retaguardia.Logistics.Depots
                 return;
             }
 
-            pending.Sort(RefuelOrder);
+            FleetState.SortForRefuel(pending);
             Stockpile stock = depot.Stock;
             double pumped = 0;
             for (int i = 0; i < pending.Count && budget > 1e-9; i++)
@@ -343,14 +341,5 @@ namespace Retaguardia.Logistics.Depots
         }
 
         private static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
-
-        private sealed class RefuelComparer : IComparer<FleetUnit>
-        {
-            public int Compare(FleetUnit a, FleetUnit b)
-            {
-                int c = a.FuelFraction.CompareTo(b.FuelFraction);
-                return c != 0 ? c : a.Serial.CompareTo(b.Serial);
-            }
-        }
     }
 }

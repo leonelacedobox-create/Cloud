@@ -336,6 +336,46 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void RefuelQueueSortsLikeListSortWithTiesBrokenBySerial()
+        {
+            Form();
+            FleetUnit a = _fleet.Find("LIG-01"), b = _fleet.Find("LIG-02"), t = _fleet.Find("TTE-01");
+            var units = new System.Collections.Generic.List<FleetUnit> { a, b, t };
+            // 50/80 y 187,5/300: los tres al 62,5 % exacto, y solo el número de unidad desempata.
+            Burn(a, 30);
+            Burn(b, 30);
+            Burn(t, 112.5);
+            Assert.AreEqual(1, units.Select(u => u.FuelFraction).Distinct().Count());
+            AssertSortsLikeListSort(units);
+
+            Burn(b, 10);
+            Burn(t, 15);
+            Assert.AreEqual(3, units.Select(u => u.FuelFraction).Distinct().Count());
+            AssertSortsLikeListSort(units);
+        }
+
+        private void Burn(FleetUnit unit, double liters)
+        {
+            Assert.IsTrue(_fleet.TryAssign(unit, "PRUEBA"));
+            Assert.AreEqual(liters, _fleet.Burn(unit, liters), 1e-9);
+            Assert.IsTrue(_fleet.Release(unit, true));
+        }
+
+        private static void AssertSortsLikeListSort(System.Collections.Generic.List<FleetUnit> units)
+        {
+            var rng = new System.Random(7);
+            for (int round = 0; round < 40; round++)
+            {
+                var sorted = units.OrderBy(_ => rng.Next()).ToList();
+                var expected = new System.Collections.Generic.List<FleetUnit>(sorted);
+                FleetState.SortForRefuel(sorted);
+                expected.Sort(FleetState.RefuelCompare);
+                CollectionAssert.AreEqual(expected, sorted);
+                for (int i = 1; i < sorted.Count; i++) Assert.Less(FleetState.RefuelCompare(sorted[i - 1], sorted[i]), 0);
+            }
+        }
+
+        [Test]
         public void OwnFuelRefuelsLowestTankFirstAndWarnsWhenDepotIsDry()
         {
             Form();

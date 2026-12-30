@@ -29,8 +29,6 @@ namespace Retaguardia.Logistics.Fleet
     {
         public const string SystemId = "log.fleet";
 
-        private static readonly IComparer<FleetUnit> RefuelOrder = new RefuelComparer();
-
         private FleetState _state;
         private EconomyState _economy;
         private readonly List<FleetUnit> _pending = new List<FleetUnit>(FleetState.MaxCapacity);
@@ -221,7 +219,7 @@ namespace Retaguardia.Logistics.Fleet
                 return;
             }
 
-            pending.Sort(RefuelOrder);
+            FleetState.SortForRefuel(pending);
             double budget = _state.PumpRate;
             Stockpile stock = _economy.Base;
             bool own = _state.OwnFuel;
@@ -287,8 +285,10 @@ namespace Retaguardia.Logistics.Fleet
         private void Rearm()
         {
             Stockpile stock = _economy.Base;
-            bool short_ = false;
-            string shortText = null;
+            // Primera escolta a la que no llega la munición: el aviso se da una vez, y su texto solo
+            // se compone entonces (0.0.69). Cada unidad se rearma una vez por minuto, así que su
+            // dotación al final del bucle es la de ese momento.
+            FleetUnit shortUnit = null;
             for (int i = 0; i < _state.Units.Count; i++)
             {
                 FleetUnit u = _state.Units[i];
@@ -306,17 +306,16 @@ namespace Retaguardia.Logistics.Fleet
                     _state.Touch();
                 }
 
-                if (take + 1e-9 < want && !short_)
-                {
-                    short_ = true;
-                    shortText = _economy.Catalog[ammo].Name + " PARA " + u.Callsign + " (" + Count(u.Ammo) + "/" + u.Loadout + ")";
-                }
+                if (take + 1e-9 < want && shortUnit == null) shortUnit = u;
             }
+
+            bool short_ = shortUnit != null;
 
             if (short_ && !_state.AmmoAlerted)
             {
                 _state.AmmoAlerted = true;
                 _state.Touch();
+                string shortText = _economy.Catalog[shortUnit.Definition.Escort.Ammo].Name + " PARA " + shortUnit.Callsign + " (" + Count(shortUnit.Ammo) + "/" + shortUnit.Loadout + ")";
                 Report(LogChannel.Logistics, Precedence.Priority, "SIN MUNICIÓN EN BASE CENTRAL PARA COMPLETAR LAS DOTACIONES DE ESCOLTA: FALTAN " + shortText
                     + ". LA ESCOLTA NO SALE CON MENOS DE LA MITAD DE SU DOTACIÓN");
             }
@@ -402,15 +401,6 @@ namespace Retaguardia.Logistics.Fleet
         {
             if (kg < 1000) return kg.ToString("0", CultureInfo.InvariantCulture) + " KG";
             return (kg / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " T";
-        }
-
-        private sealed class RefuelComparer : IComparer<FleetUnit>
-        {
-            public int Compare(FleetUnit a, FleetUnit b)
-            {
-                int c = a.FuelFraction.CompareTo(b.FuelFraction);
-                return c != 0 ? c : a.Serial.CompareTo(b.Serial);
-            }
         }
     }
 }
