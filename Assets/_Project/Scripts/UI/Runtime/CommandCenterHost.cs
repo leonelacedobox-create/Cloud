@@ -192,7 +192,13 @@ namespace Retaguardia.UI
                     : "ORDEN CURSADA SOBRE " + row.Code + ": " + row.Options[option].Text + ".";
                 _nextSlow = 0f;
             });
-            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive, incidents);
+            var staff = new HqStaffPanelView(_model.Staff, _hints, new HqStaffActions
+            {
+                Toggle = area => { _model.Staff.Toggle(Game, area); _nextSlow = 0f; },
+                Approve = n => { _model.Staff.Approve(Game, n); _nextSlow = 0f; },
+                Decline = n => { _model.Staff.Decline(Game, n); _nextSlow = 0f; },
+            });
+            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive, incidents, staff);
             _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _model.Contracts, _hints, SaveNow, new PrestigeActions
             {
                 Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },

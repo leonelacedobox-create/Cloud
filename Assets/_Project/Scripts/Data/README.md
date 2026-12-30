@@ -308,6 +308,14 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   conocida; y contratos bastantes para el pliego más lleno con las plazas ocupadas. `GameCatalog`
   expone `Contracts`, `ContractOffice`, `ContractList` y `HasContracts`. `prestige.json` suma los méritos
   `prs.merit.contracts` y `prs.merit.breaches`, y `board.json` el origen `hcc:`.
+- Desde 0.0.70 `staff.json` (`StaffDefinition`, prefijo `stf.`) define la Jefatura de Estado Mayor: un
+  `Office` (minuto del parte, minuto de revisión en la hora, horas de espera tras una denegación, margen
+  de los contratos de cifra, razón de la asesoría de repliegue y días de la serie de valoración) y una
+  `Delegation` por competencia (`Research`/`Doctrine`/`Contracts`/`Regroup`) con nombre, abreviatura,
+  delegada de inicio, orden y descripción. `StaffValidator` exige una sola Jefatura con horas de espera
+  positivas, margen no menor que 1, razón de 0 a 1, serie de al menos 2 días y la revisión fuera del
+  minuto del parte; competencias sin repetir, con abreviatura sin repetir y descripción, y las cuatro
+  presentes. `GameCatalog` expone `Staff`, `StaffOffice`, `StaffDelegations` y `HasStaff`.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

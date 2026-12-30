@@ -70,7 +70,8 @@ namespace Retaguardia.Data
             DefinitionTable<IncidentDefinition> incidents = null,
             DefinitionTable<ReconDefinition> recon = null,
             DefinitionTable<DoctrineBoardDefinition> board = null,
-            DefinitionTable<ContractDefinition> contracts = null)
+            DefinitionTable<ContractDefinition> contracts = null,
+            DefinitionTable<StaffDefinition> staff = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -257,6 +258,15 @@ namespace Retaguardia.Data
             }
 
             ContractList = offered;
+            Staff = staff ?? DefinitionTable<StaffDefinition>.Empty("Jefatura de Estado Mayor");
+            var delegations = new List<StaffDefinition>();
+            foreach (StaffDefinition d in Staff)
+            {
+                if (d.Kind == StaffKind.Office) StaffOffice = d;
+                else delegations.Add(d);
+            }
+
+            StaffDelegations = delegations;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -663,6 +673,16 @@ namespace Retaguardia.Data
         public IReadOnlyList<ContractDefinition> ContractList { get; private set; }
 
         public bool HasContracts => ContractOffice != null && ContractList.Count > 0;
+
+        /// <summary>Jefatura de Estado Mayor y competencias delegables (0.0.70).</summary>
+        public DefinitionTable<StaffDefinition> Staff { get; }
+
+        public StaffDefinition StaffOffice { get; private set; }
+
+        /// <summary>Competencias delegables en orden.</summary>
+        public IReadOnlyList<StaffDefinition> StaffDelegations { get; private set; }
+
+        public bool HasStaff => StaffOffice != null && StaffDelegations.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

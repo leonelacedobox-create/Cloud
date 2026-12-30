@@ -91,6 +91,7 @@ namespace Retaguardia.Headless
                 (nameof(Recon), Recon),
                 (nameof(DoctrineBoard), DoctrineBoard),
                 (nameof(Contracts), Contracts),
+                (nameof(Phase5Campaign), Phase5Campaign),
             };
             foreach (var s in scenarios)
             {

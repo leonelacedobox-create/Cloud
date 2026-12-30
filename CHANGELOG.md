@@ -1,5 +1,112 @@
 # Registro de cambios
 
+## 0.0.70: Cierre de Fase 5: Jefatura de Estado Mayor
+
+- **Jefatura de Estado Mayor** (`staff.json`): órgano de mando en Base Central que estudia la situación y propone o
+  actúa en cuatro competencias: ESTUDIOS, DOCTRINA, CONTRATOS y REPLIEGUE.
+  - Entra en servicio en el primer minuto de la campaña con las competencias delegadas (ninguna en la primera campaña).
+  - Revisión a los 20 minutos de cada hora. Parte de Estado Mayor a las 07:30.
+  - Una propuesta denegada no se repite en 12 h.
+  - Margen de los contratos de cifra 1,05. Asesoría de repliegue a 0,6 de la media diaria. Serie de valoración de 7 días.
+- **Competencias delegadas**: la Jefatura actúa con las órdenes del juego, las mismas que daría el mando.
+  - ESTUDIOS: abre el expediente disponible de menos horas, con su material, hasta llenar la cola de estudio.
+  - DOCTRINA: atiende la recomendación del cuadro de mando doctrinal (redactar, reanudar o adoptar).
+  - CONTRATOS: en cada pliego acepta los contratos cumplibles con el ritmo medido desde el pliego anterior:
+    - cifra con el margen;
+    - límite sin rebasar;
+    - entrega con lo que hay en Base Central.
+
+    Después entrega cada hora.
+  - REPLIEGUE: solicita el repliegue estratégico, como mucho una vez por jornada, cuando lo ganado en 24 h cae por
+    debajo de 0,6 de la media diaria. La confirmación es siempre del mando.
+  - Cada actuación sale por radio con su motivo, por ejemplo "ESTUDIOS POR DELEGACIÓN: EXPEDIENTE BAL-01 TOLERANCIAS DE
+    RECARGA ABIERTO. COLA DE ESTUDIO 0/5; 24 H DE ESTUDIO, MATERIAL 40 KG CHATARRA."
+- **Competencias en el mando**: la Jefatura eleva una propuesta por competencia, con su motivo, y espera APROBAR o
+  DENEGAR.
+  - La propuesta se mantiene mientras procede. Una falta pasajera de material no la retira. Si falta material al
+    aprobarla, la aprobación queda SIN EFECTO con su causa.
+  - Decae si deja de proceder, por ejemplo si el expediente se abre por otra vía o la recomendación cambia.
+  - Las propuestas de entrega las sustituye el pliego siguiente.
+  - Delegar la competencia retira la propuesta abierta.
+- **Parte de Estado Mayor** de las 07:30, en seis líneas:
+  - personal de retaguardia en servicio;
+  - estudios;
+  - índice y recomendación del cuadro doctrinal;
+  - crédito y contratos;
+  - valoración del Alto Mando con lo ganado en 24 h, jornada y repliegue;
+  - la propia Jefatura: delegadas, actuaciones y propuestas.
+- **Órdenes**:
+  - `SetHqDelegationCommand` delega o reasume una competencia.
+  - `ApproveHqProposalCommand` ejecuta la orden propuesta.
+  - `DeclineHqProposalCommand` la deniega.
+- **Repliegue**: las delegaciones y las actuaciones acumuladas pasan a la campaña siguiente. La Jefatura entra en
+  servicio con ellas: "COMPETENCIAS DELEGADAS: EST, DOC, CTR, REP (HEREDADAS DE 1 CAMPAÑA, 25 ACTUACIONES)".
+- **Panel JEFATURA DE ESTADO MAYOR** en la pestaña MANDO, columna izquierda:
+  - Competencias con su situación y DELEGAR o REASUMIR.
+  - Propuestas al mando con su motivo y APROBAR o DENEGAR.
+  - Parte de Estado Mayor y serie de valoración.
+  - Asesoría de repliegue, en ámbar si aconseja replegar.
+  - Diario, legado y totales.
+- **Arquitectura**:
+  - Datos en `staff.json`, validados por `StaffValidator`.
+  - Simulación en `Progression/Staff`: `HqStaffState`, `HqStaffSystem` (Resolution, orden 20, tras el enlace del Alto
+    Mando) y las órdenes, sin MonoBehaviour.
+  - Presentación en `HqStaffModel` y vista en `HqStaffPanelView`.
+  - Guardado y legado bajo `prog.staff`.
+  - La revisión horaria no asigna memoria cuando nada cambia. Para ello `ResearchState.Openable` comprueba un
+    expediente sin componer el motivo.
+  - Una partida de la 0.0.69 pone la Jefatura en servicio al cargar, sin competencias delegadas.
+
+**Escenario `Phase5Campaign`**, campaña integral de cierre de la Fase 5 (12/12 conformes):
+- Tres partidas con la misma semilla y la conducción del escenario de investigación. La actividad de industria y
+  convoyes cesa en la jornada 6, cuando el frente se estabiliza.
+  - JEFATURA delega las cuatro competencias en el minuto 2.
+  - MANDO PASIVO no delega ni resuelve nada.
+  - La gemela de JEFATURA se guarda y se carga a las 12:10 del día 3.
+- La Jefatura de JEFATURA solicita el repliegue por delegación a las 08:20 del día 5: +1,15 en 24 h frente a una media
+  de 2,04.
+- 25 actuaciones en la campaña 1, ninguna sin efecto:
+  - 8 de estudios;
+  - 7 de doctrina;
+  - 9 de contratos;
+  - 1 de repliegue.
+- MANDO PASIVO eleva 6 propuestas: 4 siguen abiertas y 2 decaen. Como mucho hay una abierta por competencia, y ninguna
+  sigue abierta sin proceder.
+- Comparación al cierre de la campaña 1:
+
+  | | JEFATURA | MANDO PASIVO |
+  |---|---|---|
+  | Valoración del Alto Mando | 10,22 | 5,72 |
+  | Expedientes | 10 | 5 |
+  | Estudios cerrados | 3 | 0 |
+  | Índice del cuadro doctrinal | 12,4 | 0,0 |
+  | Crédito ante el Alto Mando | 66 | 50 |
+  | Contratos cumplidos / incumplidos | 4 / 1 | 0 / 0 |
+
+- Una revisión por hora y un parte por jornada en las dos líneas.
+- La gemela es idéntica al cargarla y al cierre de la campaña.
+- El mando confirma el repliegue. La campaña 2 entra en servicio con las cuatro delegaciones heredadas y las 25
+  actuaciones anteriores.
+  - Se conservan los 4 expedientes codificados.
+  - El crédito de contratos pasa de 66 a 84.
+  - En 3 jornadas suma 11 actuaciones sin elevar ninguna propuesta.
+- El panel refresca sin alterar la partida.
+- Coste: 11,2 µs y 37,7 B por ciclo con todo delegado. El refresco del panel tarda 0,01 ms.
+- Escenario `ProductionQueues`: la histéresis de las propuestas de estudio deja el coste en 63,7 B por ciclo. Antes, la
+  propuesta de BAL-01 decaía y se elevaba 13 veces en cuatro jornadas, al oscilar la chatarra en torno a los 40 kg.
+
+**Pruebas**: 15 pruebas nuevas en `HqStaffTests`:
+- catálogo y validador;
+- entrada en servicio y parte;
+- propuesta aprobada y denegada, con su espera;
+- decaimiento;
+- histéresis ante la falta de material;
+- cada competencia por delegación;
+- asesoría de repliegue;
+- guardado;
+- legado por el repliegue;
+- panel en MANDO.
+
 ## 0.0.69: Contratos del Alto Mando
 
 - **Enlace del Alto Mando** (`contracts.json`): oficial de enlace del Estado Mayor en Base Central. Entra en servicio en

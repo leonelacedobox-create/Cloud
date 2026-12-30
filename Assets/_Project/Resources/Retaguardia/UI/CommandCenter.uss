@@ -7052,3 +7052,18 @@
 .front__fill.contracts__fill--urgent {
     background-color: var(--c-red);
 }
+
+/* 0.0.70 · JEFATURA DE ESTADO MAYOR */
+.staff {
+    margin-top: 8px;
+}
+
+.staff__area {
+    flex-direction: column;
+}
+
+.staff__proposal {
+    border-left-width: 2px;
+    border-left-color: var(--c-amber);
+    padding-left: 6px;
+}

@@ -129,7 +129,9 @@ namespace Retaguardia.Data.Catalog
         /// <summary>contracts.json (0.0.69): Enlace del Alto Mando y contratos del pliego.</summary>
         public const string Contracts = "contracts";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts };
+        public const string Staff = "staff";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff };
     }
 
     /// <summary>
@@ -307,6 +309,10 @@ namespace Retaguardia.Data.Catalog
             contracts.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             ContractValidator.Validate(reader, contracts, unlocks);
             reader.ThrowIfErrors();
+            var staff = reader.ParseAll(CatalogDocuments.Staff, true, o => ParseStaff(o));
+            staff.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            StaffValidator.Validate(reader, staff);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -391,7 +397,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<IncidentDefinition>(incidents, "Incidente táctico"),
                 new DefinitionTable<ReconDefinition>(recon, "Reconocimiento"),
                 new DefinitionTable<DoctrineBoardDefinition>(board, "Cuadro de mando doctrinal"),
-                new DefinitionTable<ContractDefinition>(contracts, "Contrato del Alto Mando"));
+                new DefinitionTable<ContractDefinition>(contracts, "Contrato del Alto Mando"),
+                new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -686,6 +693,29 @@ namespace Retaguardia.Data.Catalog
                 Pivot = office ? CatalogReader.Integer(o, "pivot", 0, 100) : 0,
                 RewardPerCredit = office ? CatalogReader.Number(o, "rewardPerCredit", 0, 1) : 0,
                 MaxReward = office ? CatalogReader.Number(o, "maxReward", 0, 10) : 1,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static StaffDefinition ParseStaff(JsonObject o)
+        {
+            StaffKind kind = o.GetEnum<StaffKind>("kind");
+            bool office = kind == StaffKind.Office;
+            return new StaffDefinition
+            {
+                Id = CatalogReader.Id(o, "stf."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = office ? string.Empty : CatalogReader.Label(o, "abbr"),
+                Area = office ? StaffArea.Research : o.GetEnum<StaffArea>("area"),
+                Default = !office && o.GetBool("default", false),
+                ReportMinute = office ? CatalogReader.Integer(o, "reportMinute", 0, 1439) : 0,
+                ReviewMinute = office ? CatalogReader.Integer(o, "reviewMinute", 0, 59) : 0,
+                DeclineHours = office ? CatalogReader.Integer(o, "declineHours", 0, 720) : 0,
+                ContractMargin = office ? CatalogReader.Number(o, "contractMargin", 0, 10) : 1,
+                RegroupRatio = office ? CatalogReader.Number(o, "regroupRatio", 0, 10) : 0,
+                SeriesDays = office ? CatalogReader.Integer(o, "seriesDays", 0, 60) : 0,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

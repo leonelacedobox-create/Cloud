@@ -25,9 +25,12 @@ namespace Retaguardia.UI
 
         private readonly IncidentPanelView _incidents;
 
+        private readonly HqStaffPanelView _staff;
+
         public CommandPageView(CommandPanelModel model, HintLine hints, Action<string> purchase, DashboardView dashboard, ExecutivePanelView executive = null,
-            IncidentPanelView incidents = null)
+            IncidentPanelView incidents = null, HqStaffPanelView staff = null)
         {
+            _staff = staff;
             _executive = executive;
             _incidents = incidents;
             _model = model;
@@ -42,6 +45,7 @@ namespace Retaguardia.UI
             _situation = Ui.Text(string.Empty, "cc-wrap");
             body.Add(_situation);
             left.Add(dashboard.Root);
+            if (staff != null) left.Add(staff.Root);
             left.Add(Ui.Panel("AUTORIZACIONES DEL ALTO MANDO", out _unlockList, "panel--grow"));
             Root.Add(left);
 
@@ -66,6 +70,7 @@ namespace Retaguardia.UI
             _dashboard.Refresh();
             _incidents?.Refresh();
             _executive?.Refresh();
+            _staff?.Refresh();
 
             IReadOnlyList<UnlockRow> unlocks = _model.Unlocks;
             while (_unlockRows.Count < unlocks.Count)

@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "stf.office",
+      "kind": "Office",
+      "name": "JEFATURA DE ESTADO MAYOR",
+      "reportMinute": 450,
+      "reviewMinute": 20,
+      "declineHours": 12,
+      "contractMargin": 1.05,
+      "regroupRatio": 0.6,
+      "seriesDays": 7,
+      "order": 0,
+      "description": "Estado Mayor de Base Central. Revisa cada hora la Sección Técnica de Investigación, la Oficina de Doctrina, el pliego del Alto Mando y la valoración de la campaña. En lo que el mando delega, actúa con las mismas órdenes que el mando; en lo demás, eleva propuestas que siguen abiertas mientras son pertinentes y que el mando aprueba o deniega. Da el parte de Estado Mayor a las 0730. Las delegaciones pasan con el repliegue."
+    },
+    {
+      "id": "stf.del.research",
+      "kind": "Delegation",
+      "name": "ESTUDIOS",
+      "abbr": "EST",
+      "area": "Research",
+      "default": false,
+      "order": 10,
+      "description": "Con la cola de estudio por debajo de su capacidad, abre el expediente disponible que antes se cierra y cuyo coste cubre Base Central."
+    },
+    {
+      "id": "stf.del.doctrine",
+      "kind": "Delegation",
+      "name": "DOCTRINA",
+      "abbr": "DOC",
+      "area": "Doctrine",
+      "default": false,
+      "order": 20,
+      "description": "Atiende la recomendación del cuadro de mando doctrinal: redacta o reanuda el expediente con la mesa libre, o adopta la norma del árbol que el cuadro propone."
+    },
+    {
+      "id": "stf.del.contracts",
+      "kind": "Delegation",
+      "name": "CONTRATOS",
+      "abbr": "CTR",
+      "area": "Contracts",
+      "default": false,
+      "order": 30,
+      "description": "En cada pliego acepta, por orden y mientras haya plaza, lo que el ritmo de las últimas 24 h permite cumplir: cifras con un 5 % de margen, límites sin subida del contador y entregas que Base Central ya cubre. Entrega cada hora lo que haya."
+    },
+    {
+      "id": "stf.del.regroup",
+      "kind": "Delegation",
+      "name": "REPLIEGUE",
+      "abbr": "REP",
+      "area": "Regroup",
+      "default": false,
+      "order": 40,
+      "description": "Con el repliegue autorizado, lo solicita cuando lo ganado en 24 h baja del 60 % de la media diaria de la campaña. La confirmación sigue siendo del mando."
+    }
+  ]
+}
