@@ -420,5 +420,24 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Reports[0].Immediate);
             StringAssert.StartsWith("PARTE INMEDIATO · DÍA 1 EN CURSO", model.Reports[0].Title);
         }
+
+        [Test]
+        public void ModelKeepsWhatItComposedUntilTheStaffIsAuthorized()
+        {
+            Form();
+            Minutes(SupplyChainState.AnalysisMinutes);
+            var model = new SupplyChainModel();
+            model.Refresh(_game);
+            string status = model.StatusText, demand = model.Items[0].DemandText;
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(demand, model.Items[0].DemandText);
+            Assert.IsFalse(model.StaffVisible);
+
+            // Una autorización concedida fuera del minuto despliega la jefatura.
+            Staffed();
+            model.Refresh(_game);
+            Assert.IsTrue(model.StaffVisible);
+        }
     }
 }

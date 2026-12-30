@@ -204,12 +204,22 @@ anterior, el panel conserva lo que ya mostraba.
   `SalvageModel`): en la fase 3, sin cambios, sus refrescos pasan de 57 KB, 30 KB y 38 KB a 0 B.
   Los paneles de la pestaña de logística comparten ahora una firma (`LogisticsSignature`, nueva):
   las revisiones de todos sus estados, las existencias de cada depósito de sector, puesto y depósito
-  avanzado, las de Base Central, las autorizaciones y los contadores. Los sistemas de logística
-  corren en el minuto; el muelle avanza en cada ciclo, así que no entra en esa firma y el panel que
-  lo lea firmará el ciclo. Firmar de más solo hace recomponer antes. El plano usa también esta
-  firma, y las órdenes añaden la orden en preparación (origen, destino, carga y disparo). El arnés
-  hizo 807.142 comparaciones de cada uno de los tres paneles y del plano en los 16 escenarios de
-  logística, sin ninguna diferencia.
+  avanzado, las de Base Central, las autorizaciones y los contadores. Tres cosas cambian sin
+  revisión por un método público y entran con su valor: el combustible y el chasis de cada vehículo
+  (la revisión del parque es estructural, y de ella depende la caché del manifiesto de convoyes) y
+  la actividad enemiga de cada tramo (la revisión de la red rehace los planes de la simulación, y
+  subirla cambiaría los resultados). Los sistemas de logística corren en el minuto; el muelle avanza en cada ciclo, así
+  que no entra en esa firma y el panel que lo lea firmará el ciclo. Firmar de más solo hace
+  recomponer antes. El plano usa también esta firma, y las órdenes añaden la orden en preparación
+  (origen, destino, carga y disparo). El arnés hizo 807.142 comparaciones de cada uno de los tres
+  paneles y del plano en los 16 escenarios de logística, sin ninguna diferencia.
+- **Resto de la pestaña de logística** (`SupplyChainModel`, `RouteMapModel`, `FleetModel`,
+  `ConvoyModel`, `DepotModel`, `AirliftModel`, `RepairModel` y `TransitRadioModel`): con la misma
+  firma, en la fase 3 y sin cambios, sus refrescos pasan de 156 KB en total a 0 B (cadena 18 KB,
+  red de rutas 24 KB, parque 20 KB, convoyes 20 KB, depósitos avanzados 18 KB, puente aéreo 13 KB,
+  taller del parque 13 KB y radio de tránsito 28 KB). Del muelle solo leen las reglas de paletizado,
+  que no cambian, y del combustible, la reserva del parque. El arnés hizo 807.142 comparaciones de
+  cada uno de los ocho paneles en los 16 escenarios de logística, sin ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -306,7 +316,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 979/979, de ellas 31 nuevas:
+**Pruebas:** 984/984, de ellas 36 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -354,16 +364,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   existencias de un puesto, un contador escrito fuera del minuto y cada elección de la orden en
   preparación por separado;
 - las obras de vías conservan sus textos y siguen el material de Base Central;
-- el salvamento conserva sus textos entre minutos y sigue el minuto.
+- el salvamento conserva sus textos entre minutos y sigue el minuto;
+- el parque conserva sus textos, y sigue el combustible de un vehículo gastado sin revisión y el
+  material de Base Central;
+- los convoyes conservan sus textos y siguen los palés en muelle;
+- el taller del parque conserva sus textos y sigue el desgaste de un chasis sin revisión;
+- la red de rutas conserva sus textos y sigue la actividad enemiga de un tramo sin revisión;
+- la cadena logística conserva sus textos y despliega la jefatura al autorizarla fuera del minuto.
 
-Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
+Además, siete pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
-evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, y la forma del
-monitor del frente se guarda y sigue al orden de las tarjetas.
+evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, la forma del
+monitor del frente se guarda y sigue al orden de las tarjetas, y los paneles de depósitos avanzados,
+puente aéreo y radio de tránsito conservan su texto al repetir el refresco.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
-compuesto no asigna memoria ni altera la partida. Los de líneas y salvamento pueden estar ocultos si
-la partida aún no los tiene autorizados.
+compuesto no asigna memoria ni altera la partida. Los de líneas, salvamento, depósitos avanzados,
+puente aéreo y radio de tránsito pueden estar ocultos si la partida aún no los tiene autorizados.
 
 Suite sin cabeza: 649/649 conformes.
 

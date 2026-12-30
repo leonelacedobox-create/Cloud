@@ -77,6 +77,7 @@ namespace Retaguardia.Presentation
         private readonly List<RepairUnitRow> _units = new List<RepairUnitRow>();
         private readonly List<FleetUnit> _sorted = new List<FleetUnit>();
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -112,12 +113,22 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out fleet) || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             SimulationContext context = game.Context;
             Visible = RepairOps.IsActive(context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             Policy = state.Policy;
             Services = state.Services;
             PolicyText = "REPARACIÓN AUTOMÁTICA: " + RepairResults.PolicyLabel(state.Policy);

@@ -626,5 +626,24 @@ namespace Retaguardia.Tests
             _game.Step(1);
             Assert.AreEqual(RepairResult.Done, withdraw.Result);
         }
+
+        [Test]
+        public void ModelKeepsWhatItComposedUntilAChassisWears()
+        {
+            Form();
+            Stock();
+            var model = new RepairModel();
+            model.Refresh(_game);
+            string status = model.StatusText, bays = model.BaysText;
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(bays, model.BaysText);
+
+            // El chasis se desgasta sin revisión del parque: el taller lo cuenta.
+            Wear(Unit("LIG-01"), 0.2);
+            model.Refresh(_game);
+            Assert.AreNotEqual(status, model.StatusText);
+            StringAssert.Contains("1 FUERA DE SERVICIO", model.StatusText);
+        }
     }
 }

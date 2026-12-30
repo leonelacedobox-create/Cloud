@@ -123,6 +123,7 @@ namespace Retaguardia.Presentation
         private readonly List<AirTargetRow> _targets = new List<AirTargetRow>();
         private readonly List<SortieRow> _sorties = new List<SortieRow>();
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         /// <summary>Panel visible: helicóptero autorizado o en el parque y centro de convoyes en servicio.</summary>
         public bool Visible { get; private set; }
@@ -167,6 +168,7 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out network) || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
@@ -174,7 +176,16 @@ namespace Retaguardia.Presentation
             IUnlockQuery unlocks;
             bool authorized = context.Services.TryGet(out unlocks) && unlocks.IsUnlocked(AirliftState.Unlock);
             Visible = AirOps.IsActive(context) && (authorized || CountAircraft(fleet) > 0);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             DockState dock;
             OutpostState outposts;
             context.Services.TryGet(out dock);

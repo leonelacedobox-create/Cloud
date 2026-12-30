@@ -218,6 +218,29 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedUntilARouteGetsHostile()
+        {
+            _game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+            Minutes(5);
+            var model = new RouteMapModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            RouteEdgeView edge = model.Edges.Single(e => e.Id == "rt.n1");
+            string risk = edge.RiskText, status = model.StatusText;
+            Assert.IsFalse(edge.Hostile);
+            model.Refresh(_game);
+            Assert.AreSame(risk, edge.RiskText, "Sin ciclo ni orden de por medio, el mapa conserva lo que compuso.");
+            Assert.AreSame(status, model.StatusText);
+
+            // La actividad enemiga de un tramo sube sin revisión de la red: el mapa la muestra.
+            _routes.RaiseActivity(_routes.Edge("rt.n1"), 0.9);
+            model.Refresh(_game);
+            edge = model.Edges.Single(e => e.Id == "rt.n1");
+            Assert.IsTrue(edge.Hostile);
+            Assert.AreNotEqual(risk, edge.RiskText);
+        }
+
+        [Test]
         public void PlannerMatchesExhaustiveSearchForEveryCriterionAndNetworkState()
         {
             Grant();

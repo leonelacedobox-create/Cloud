@@ -177,6 +177,7 @@ namespace Retaguardia.Presentation
         private GameCatalog _cargoCatalog;
         private (int State, long Stock, int Fleet, long Ready) _manifestKey = (-1, -1, -1, -1);
         private string _manifestBlock = string.Empty;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -267,11 +268,21 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out network) || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = ConvoySystem.IsUnlocked(game.Context, fleet);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             DockState dock;
             game.Context.Services.TryGet(out dock);
             KeepLiters = ReserveOf(game);

@@ -469,6 +469,25 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedUntilThePalletsAtTheDockChange()
+        {
+            TestGames.NoUpkeep(_game);
+            Form();
+            SetStock("plt.762", 3);
+            var model = new ConvoyModel();
+            model.Refresh(_game);
+            string stock = model.StockText, status = model.StatusText;
+            model.Refresh(_game);
+            Assert.AreSame(stock, model.StockText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(status, model.StatusText);
+
+            // Los palés en muelle cambian fuera del minuto: el panel los cuenta.
+            SetStock("plt.762", 5);
+            model.Refresh(_game);
+            StringAssert.Contains("EN MUELLE: 5 PALÉS", model.StockText);
+        }
+
+        [Test]
         public void ModelFuelDispatchKeepsTheFleetReserve()
         {
             Form();

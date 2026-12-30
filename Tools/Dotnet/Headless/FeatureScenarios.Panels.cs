@@ -22,8 +22,8 @@ namespace Retaguardia.Headless
         /// <summary>
         /// Paneles con puerta de refresco (0.0.73): en la partida dada, sin ciclo ni orden de por medio, refrescar un
         /// panel ya compuesto no asigna memoria ni altera la partida. Con <paramref name="all"/>, cada panel debe estar
-        /// visible, salvo el que dependa de una autorización (las líneas y el salvamento); si no, el oculto se anota y
-        /// no cuenta.
+        /// visible, salvo el que dependa de una autorización (las líneas, el salvamento y parte de la logística); si no,
+        /// el oculto se anota y no cuenta.
         /// </summary>
         private static void PanelRefreshCheck(Report report, GameManager game, string where, bool all)
         {
@@ -52,6 +52,25 @@ namespace Retaguardia.Headless
                 new PanelProbe { Name = "ÓRDENES", Refresh = () => model.Orders.Refresh(game), Visible = () => model.Orders.Visible },
                 new PanelProbe { Name = "OBRAS", Refresh = () => model.Works.Refresh(game), Visible = () => model.Works.Visible },
                 new PanelProbe { Name = "SALVAMENTO", Refresh = () => model.Salvage.Refresh(game), Visible = () => model.Salvage.Visible, MayHide = true },
+                new PanelProbe
+                {
+                    // El resto de la pestaña de logística; el puente aéreo, los depósitos y la radio dependen de su autorización.
+                    Name = "LOGÍSTICA",
+                    Refresh = () =>
+                    {
+                        model.Chain.Refresh(game);
+                        model.Routes.Refresh(game);
+                        model.Fleet.Refresh(game);
+                        model.Convoys.Refresh(game);
+                        model.Depots.Refresh(game);
+                        model.Air.Refresh(game);
+                        model.Repair.Refresh(game);
+                        model.TransitRadio.Refresh(game);
+                    },
+                    Visible = () => model.Chain.Visible && model.Routes.Visible && model.Fleet.Visible && model.Convoys.Visible && model.Depots.Visible
+                        && model.Air.Visible && model.Repair.Visible && model.TransitRadio.Visible,
+                    MayHide = true,
+                },
             };
 
             const int measured = 20;

@@ -25,7 +25,9 @@ namespace Retaguardia.Presentation
     /// Los sistemas de logística corren en el minuto, salvo el muelle, que avanza en cada ciclo y no entra aquí:
     /// el panel que lo lea firma el ciclo. Entre minutos cambian además las existencias de Base Central. Las
     /// revisiones cubren lo que cambie fuera de un ciclo (las pruebas y los escenarios lo hacen), con las
-    /// existencias de cada depósito de sector, puesto y depósito avanzado, las autorizaciones y los contadores.
+    /// existencias de cada depósito de sector, puesto y depósito avanzado, las autorizaciones y los contadores. Lo
+    /// que cambia sin revisión por un método público (el combustible y el chasis de cada vehículo, la actividad
+    /// enemiga de cada tramo) entra con su valor.
     /// Firmar de más solo hace recomponer antes; por eso todos los paneles de la pestaña comparten la misma.
     /// </remarks>
     internal static class LogisticsSignature
@@ -52,12 +54,36 @@ namespace Retaguardia.Presentation
             gate.Add(services.TryGet(out economy) ? economy.Base.Revision : -1);
             gate.Add(services.TryGet(out unlocks) ? unlocks.GrantedCount : -1);
             gate.Add(context.Counters.Revision);
-            gate.Add(services.TryGet(out network) ? network.Revision : -1);
+            if (services.TryGet(out network))
+            {
+                // La actividad enemiga de un tramo sube sin revisión (la de la red rehace los planes de la simulación).
+                gate.Add(network.Revision);
+                for (int i = 0; i < network.Edges.Count; i++) gate.Add(network.Edges[i].Activity);
+            }
+            else
+            {
+                gate.Add(-1);
+            }
+
             gate.Add(services.TryGet(out air) ? air.Revision : -1);
             gate.Add(services.TryGet(out works) ? works.Revision : -1);
             gate.Add(services.TryGet(out salvage) ? salvage.Revision : -1);
             gate.Add(services.TryGet(out radio) ? radio.Revision : -1);
-            gate.Add(services.TryGet(out fleet) ? fleet.Revision : -1);
+            if (services.TryGet(out fleet))
+            {
+                // La revisión del parque es estructural: el combustible y el chasis de cada vehículo entran aparte.
+                gate.Add(fleet.Revision);
+                for (int i = 0; i < fleet.Units.Count; i++)
+                {
+                    gate.Add(fleet.Units[i].Fuel);
+                    gate.Add(fleet.Units[i].Condition);
+                }
+            }
+            else
+            {
+                gate.Add(-1);
+            }
+
             gate.Add(services.TryGet(out orders) ? orders.Revision : -1);
             gate.Add(services.TryGet(out repair) ? repair.Revision : -1);
             gate.Add(services.TryGet(out chain) ? chain.Revision : -1);

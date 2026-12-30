@@ -169,6 +169,7 @@ namespace Retaguardia.Presentation
         private int _shape = -1;
         private int _planRevision = -1;
         private RouteCriterion _planCriterion;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -200,12 +201,22 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out convoys) || !game.Context.Services.TryGet(out network) || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             SimulationContext context = game.Context;
             Visible = DepotSystem.IsUnlocked(context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             DockState dock;
             context.Services.TryGet(out dock);
             BindShape(state);

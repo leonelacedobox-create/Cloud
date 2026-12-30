@@ -518,6 +518,9 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("ALCANCE 20 KM · CUBRE ", salinas.RangeText);
             StringAssert.StartsWith("COBERTURA CON EL REPETIDOR ", salinas.GainText);
             Assert.Greater(salinas.Gain, 0.02);
+            string gain = salinas.GainText;
+            model.Refresh(_game);
+            Assert.AreSame(gain, model.Relays.First(r => r.Id == "rad.relay.salinas").GainText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             Stock(ItemKeys.Scrap, 0);
             model.Refresh(_game);
             salinas = model.Relays.First(r => r.Id == "rad.relay.salinas");

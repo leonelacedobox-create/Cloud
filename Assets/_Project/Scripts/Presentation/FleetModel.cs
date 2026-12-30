@@ -124,6 +124,7 @@ namespace Retaguardia.Presentation
         private readonly List<FleetOrderRow> _orders = new List<FleetOrderRow>();
         private readonly double[] _bayFree = new double[FleetState.MaxBays];
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -159,11 +160,21 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !state.HasFleet || !game.Context.Services.TryGet(out economy))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = FleetSystem.IsUnlocked(game.Context) && state.Issued;
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             SimulationContext context = game.Context;
             BindUnits(state);
             BindTypes(context, state, economy);

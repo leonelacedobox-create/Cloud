@@ -435,6 +435,9 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("DESDE BASE CENTRAL: BC › DIN · 10 KM", row.RouteText);
             Assert.IsFalse(row.CanBuild);
             StringAssert.Contains("FALTAN 700 CHATARRA", row.BuildBlock);
+            string block = row.BuildBlock;
+            model.Refresh(_game);
+            Assert.AreSame(block, row.BuildBlock, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             StringAssert.Contains("DEPÓSITO NO OPERATIVO", row.StationBlock(StationKind.Cargo));
             Assert.IsFalse(row.CanSupplyPallets);
             Assert.AreEqual(2, row.Outposts.Count);

@@ -634,6 +634,9 @@ namespace Retaguardia.Tests
             Assert.AreEqual("SIN ZONA DE TOMA: SOLO LANZAMIENTO", zi.LandBlock);
             Assert.AreEqual("LANZAMIENTO SIN AUTORIZAR", zi.DropBlock);
             Assert.AreEqual("PUESTO CUBIERTO PARA 3 DÍAS", pn.LoadText, "Dotación inicial de 3 días.");
+            string ground = pn.GroundText;
+            model.Refresh(_game);
+            Assert.AreSame(ground, model.Targets.First(t => t.SectorId == Pn).GroundText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             Assert.IsFalse(pn.CanLand);
 
             FillPostExcept(Pn, "box.762");

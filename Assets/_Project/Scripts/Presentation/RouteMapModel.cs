@@ -144,6 +144,7 @@ namespace Retaguardia.Presentation
         private readonly List<RouteNodeView> _nodes = new List<RouteNodeView>();
         private readonly List<RouteEdgeView> _edges = new List<RouteEdgeView>();
         private readonly List<SectorRouteRow> _sectors = new List<SectorRouteRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -182,11 +183,21 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = RouteNetworkSystem.IsUnlocked(game.Context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             Criterion = state.Criterion;
             double speed = RouteNetworkSystem.ReferenceSpeed(state);
             VehicleDefinition reference = RoutePlanner.ReferenceVehicle(state.Catalog.Vehicles);

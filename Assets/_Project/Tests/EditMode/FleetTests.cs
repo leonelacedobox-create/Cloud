@@ -220,6 +220,34 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedUntilAVehicleOrTheBaseStockChanges()
+        {
+            Form();
+            var model = new FleetModel();
+            model.Refresh(_game);
+            FleetUnitRow row = model.Units[0];
+            string status = model.StatusText, fuel = row.FuelText;
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(fuel, row.FuelText);
+
+            // El combustible de un vehículo baja sin revisión del parque: la ficha lo sigue.
+            FleetUnit unit = _fleet.Units.Single(u => u.Serial == row.Serial);
+            _fleet.Burn(unit, 10);
+            model.Refresh(_game);
+            StringAssert.StartsWith("DEPÓSITO 70/80 L", model.Units[0].FuelText);
+
+            // El material de Base Central cambia fuera del minuto: el alta deja de poder ordenarse.
+            SetStock(ItemKeys.Scrap, 1000);
+            SetStock(ItemKeys.SpareParts, 50);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Types.Single(t => t.Id == "veh.truck6x6").CanOrder, model.Types.Single(t => t.Id == "veh.truck6x6").BlockText);
+            SetStock(ItemKeys.Scrap, 0);
+            model.Refresh(_game);
+            Assert.AreEqual("MATERIAL INSUFICIENTE", model.Types.Single(t => t.Id == "veh.truck6x6").BlockText);
+        }
+
+        [Test]
         public void OrderedVehicleIsBuiltInBayCommissionedEmptyAndRefuelled()
         {
             Form();
