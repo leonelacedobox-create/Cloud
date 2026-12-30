@@ -2,8 +2,8 @@
 
 ## 0.0.69: Simulación sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 285
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.67,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 289
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.68,
 y la salida solo cambia en los tiempos y bytes medidos.
 
 Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos, con
@@ -47,6 +47,8 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
     idénticos.
   - Volver a aplicar a una fuente los mismos modificadores ya no copia la lista antes de compararla.
   - `ClearSourcesWithPrefix` ya no crea una lista para las fuentes que borra.
+  - `CopySourcesTo`, que el tablero de doctrina de la 0.0.68 usa en cada corte, copia las fuentes de
+    esa misma lista: ya no recorre el diccionario, como prometía su descripción.
   - Lo que asignaban sin publicar nada los demás sistemas baja de 49,0 a 34,6 MB en toda la suite.
     Casi desaparece en los puestos avanzados, la jefatura estratégica, las operaciones manuales, la
     flota, la red eléctrica, la investigación, la doctrina y la amenaza.
@@ -73,7 +75,9 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   `ToString("0")` no redondean igual los medios.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
-- el perímetro, con los partes de contacto y el parte de situación de dos veces al día;
+- el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
+  asigna sin dar parte son contactos a distancia sin bajas, que se anotan en su historial, y los
+  trabajos de reparación que abren los zapadores;
 - las líneas de producción, cuyos textos de estado ya se recomponen solo al cambiar;
 - la red de rutas, con avistamientos, cortes y el parte de cada 6 horas;
 - la radio de tránsito, con sus partes de posición, paso, retraso y avisos.
@@ -81,46 +85,47 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.67 | 0.0.68 |
+| Línea de coste | 0.0.68 | 0.0.69 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 170,1 | 102,5 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,9 | 39,2 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,7 | 56,8 |
-| CON LA SECCIÓN TÉCNICA | 76,4 | 31,5 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,4 | 26,0 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 57,0 | 17,7 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 63,2 | 25,2 |
-| EN OFENSIVA GENERAL | 61,5 | 31,8 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 58,1 | 31,4 |
-| CON MUNICIONAMIENTO | 56,0 | 30,0 |
-| CON RIESGO EN RUTA | 49,0 | 23,3 |
-| CON EL ESTADO DE LOS SECTORES | 58,0 | 32,9 |
-| CON MORAL Y RANCHO | 37,4 | 14,4 |
-| CON CONVOYES EN MARCHA | 37,0 | 17,0 |
-| DURANTE LA EVACUACIÓN TOTAL | 72,8 | 52,9 |
-| CON DEPÓSITO AVANZADO | 45,6 | 26,9 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 33,0 |
-| CON ESCOLTAS | 32,9 | 14,5 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 42,9 | 25,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 57,2 | 39,8 |
-| CON LA JUNTA DE RECOMPENSAS | 29,3 | 13,2 |
-| CON EL MONITOR | 30,2 | 14,3 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 25,3 | 9,9 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 171,2 | 103,4 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 92,5 | 40,7 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 106,8 | 57,7 |
+| CON LA SECCIÓN TÉCNICA | 79,0 | 32,7 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,6 | 26,9 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 60,0 | 18,9 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 64,2 | 26,1 |
+| EN OFENSIVA GENERAL | 62,2 | 32,1 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 31,7 |
+| CON MUNICIONAMIENTO | 56,7 | 30,3 |
+| CON RIESGO EN RUTA | 50,2 | 24,4 |
+| CON EL ESTADO DE LOS SECTORES | 58,6 | 33,2 |
+| CON EL CUADRO DE MANDO | 43,2 | 18,7 |
+| CON MORAL Y RANCHO | 38,7 | 15,6 |
+| DURANTE LA EVACUACIÓN TOTAL | 79,5 | 58,6 |
+| CON CONVOYES EN MARCHA | 37,9 | 17,8 |
+| CON DEPÓSITO AVANZADO | 46,9 | 27,8 |
+| CON ESCOLTAS | 34,2 | 15,4 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 33,3 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 43,4 | 25,7 |
+| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 40,5 |
+| CON LA JUNTA DE RECOMPENSAS | 30,8 | 14,5 |
+| CON EL MONITOR | 32,1 | 16,1 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 26,3 | 10,8 |
 | CON LÍNEAS | 38,1 | 23,4 |
-| CON EL GABINETE DEL MANDO | 29,5 | 17,2 |
-| CON RED DE RUTAS | 19,1 | 7,5 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 42,2 | 30,6 |
-| DE LA CAMPAÑA (JEFATURA) | 44,3 | 33,5 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 22,0 | 11,9 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,1 | 15,5 |
-| CON PARQUE MÓVIL | 34,1 | 25,2 |
-| `RearVeterancy` (ESTABLE) | 9,3 | 1,5 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 27,3 | 20,0 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 24,5 | 17,5 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,3 | 24,9 |
-| CON SECTORES SOSTENIDOS | 20,0 | 14,8 |
+| CON EL GABINETE DEL MANDO | 31,6 | 18,9 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 43,0 | 31,1 |
+| CON RED DE RUTAS | 19,2 | 7,5 |
+| DE LA CAMPAÑA (JEFATURA) | 45,1 | 33,8 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 13,4 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 26,5 | 16,6 |
+| CON PARQUE MÓVIL | 35,1 | 25,6 |
+| `RearVeterancy` (ESTABLE) | 9,8 | 1,8 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 29,0 | 21,5 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 26,1 | 18,9 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,7 | 25,3 |
+| CON SECTORES SOSTENIDOS | 21,6 | 16,2 |
 
-Otras 15 líneas bajan entre 1,2 y 4,6 B; ninguna sube.
+Otras 15 líneas bajan entre 1,3 y 4,8 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -128,7 +133,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 **Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
 (desde la 0.0.50 era de 128 B).
 
-**Pruebas:** 901/901, de ellas 13 nuevas:
+**Pruebas:** 913/913, de ellas 13 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -146,7 +151,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   existencias, y `AddMissing` da el mismo texto que `Missing`;
 - los motivos de espera del taller conservan su cadena mientras no cambian.
 
-Suite sin cabeza: 604/604 conformes.
+Suite sin cabeza: 613/613 conformes.
 
 ## 0.0.68: Dashboard de Doctrina
 

@@ -93,7 +93,8 @@ namespace Retaguardia.Core.Modifiers
         {
             Guard.NotNull(into, nameof(into));
             into.Clear();
-            foreach (KeyValuePair<string, StatModifier[]> pair in _bySource) into.Add(pair.Key);
+            // Por la lista ordenada: enumerar el diccionario asignaría su pila de recorrido (0.0.69).
+            for (int i = 0; i < _orderedKeys.Count; i++) into.Add(_orderedKeys[i]);
         }
 
         public void SetSource(string sourceId, IReadOnlyList<StatModifier> modifiers)

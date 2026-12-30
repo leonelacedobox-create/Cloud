@@ -71,6 +71,9 @@ namespace Retaguardia.Tests
 
                 Assert.AreEqual((5 + add) * System.Math.Max(0, 1 + pct) * product, m.Apply("log.speed", 5), when);
                 CollectionAssert.AreEqual(new List<string>(expected.Keys), new List<string>(m.Sources), when);
+                var copied = new List<string> { "resto" };
+                m.CopySourcesTo(copied);
+                CollectionAssert.AreEqual(new List<string>(expected.Keys), copied, when);
             }
 
             for (int i = 0; i < names.Length; i++)
