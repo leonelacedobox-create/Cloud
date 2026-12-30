@@ -153,6 +153,36 @@ namespace Retaguardia.Industry.Directorate
             public string Id;
             public ItemBundle Cost;
             public string Text;
+
+            // De qué se compone el texto (0.0.69): sin material y con el acopio en enfriamiento la obra
+            // se evalúa sin usarlo, y solo se compone (Describe) cuando se cursa, se acopia o se aplaza.
+            public LineDiagnosis Diagnosis;
+            public LineDefinition Line;
+            public RecipeDefinition LineRecipe;
+            public GeneratorDefinition Before;
+            public bool Grid;
+            public double LoadKw;
+            public double InstalledKw;
+        }
+
+        /// <summary>
+        /// Compone el texto de la obra (los mismos textos de siempre). Antes de cursar ninguna orden:
+        /// cada orden rehace el análisis y cambia el diagnóstico del que sale el texto.
+        /// </summary>
+        private static void Describe(ref Work work, ItemCatalog catalog)
+        {
+            if (work.Text != null) return;
+            if (work.Grid)
+            {
+                work.Text = "CONSTRUIR " + work.Before.Name + ": CARGA A PLENA MARCHA DE " + LineOperations.FormatAmount(Math.Ceiling(work.LoadKw - 1e-9)) + " KW SOBRE "
+                            + LineOperations.FormatAmount(work.InstalledKw) + " KW INSTALADOS";
+                return;
+            }
+
+            string text = work.Diagnosis != null
+                ? DiagnosisText.Remedy(work.Diagnosis, catalog)
+                : DirectorateState.CommissionText(work.Line, work.LineRecipe) + " (ENCARGO DEL MANDO)";
+            work.Text = work.Before != null ? "CONSTRUIR " + work.Before.Name + " ANTES DE " + text : text;
         }
 
         public static void Works(SimulationContext context, in TickContext tick, DirectorateState state, DiagnosticsState diag,
@@ -175,6 +205,7 @@ namespace Retaguardia.Industry.Directorate
 
             if (economy.Base.CanAfford(work.Cost))
             {
+                Describe(ref work, economy.Catalog);
                 LineOrderStatus status;
                 if (powerFirst)
                 {
@@ -208,6 +239,7 @@ namespace Retaguardia.Industry.Directorate
 
             if (state.Minute - state.AcopioEndedMinute < DirectorateState.AcopioCooldownMinutes) return;
             if (powerFirst) state.PowerFirst++;
+            Describe(ref work, economy.Catalog);
             StartAcopio(context, state, work, economy, lines, DirectorateState.MaxAcopioMinutes, false);
         }
 
@@ -241,7 +273,8 @@ namespace Retaguardia.Industry.Directorate
                 Target = def.Id,
                 Recipe = state.CommissionRecipe,
                 Cost = def.BuildCost,
-                Text = DirectorateState.CommissionText(def, recipe) + " (ENCARGO DEL MANDO)",
+                Line = def,
+                LineRecipe = recipe,
             };
             GeneratorDefinition generator = GeneratorBefore(context, lines, def.PowerKw * context.Modifiers.Factor(def.PowerStat));
             bool powerFirst = generator != null;
@@ -252,11 +285,12 @@ namespace Retaguardia.Industry.Directorate
                 work.Recipe = null;
                 work.Id = generator.Id;
                 work.Cost = generator.BuildCost;
-                work.Text = "CONSTRUIR " + generator.Name + " ANTES DE " + work.Text;
+                work.Before = generator;
             }
 
             if (economy.Base.CanAfford(work.Cost))
             {
+                Describe(ref work, economy.Catalog);
                 LineOrderStatus status;
                 if (powerFirst)
                 {
@@ -299,6 +333,7 @@ namespace Retaguardia.Industry.Directorate
 
             if (state.Minute - state.AcopioEndedMinute < DirectorateState.AcopioCooldownMinutes) return true;
             if (powerFirst) state.PowerFirst++;
+            Describe(ref work, economy.Catalog);
             StartAcopio(context, state, work, economy, lines, DirectorateState.MaxCommissionAcopioMinutes, !powerFirst);
             return true;
         }
@@ -310,14 +345,14 @@ namespace Retaguardia.Industry.Directorate
         /// </summary>
         private static bool Plan(SimulationContext context, LineDiagnosis d, EconomyState economy, LineState lines, out Work work)
         {
-            work = new Work { Kind = d.Remedy, Text = DiagnosisText.Remedy(d, economy.Catalog) };
+            work = new Work { Kind = d.Remedy, Diagnosis = d };
             GeneratorDefinition generator = PowerFirst(context, d, lines);
             if (generator != null)
             {
                 work.Kind = RemedyKind.Generator;
                 work.Id = generator.Id;
                 work.Cost = generator.BuildCost;
-                work.Text = "CONSTRUIR " + generator.Name + " ANTES DE " + work.Text;
+                work.Before = generator;
                 return true;
             }
 
@@ -364,8 +399,10 @@ namespace Retaguardia.Industry.Directorate
             work.Kind = RemedyKind.Generator;
             work.Id = generator.Id;
             work.Cost = generator.BuildCost;
-            work.Text = "CONSTRUIR " + generator.Name + ": CARGA A PLENA MARCHA DE " + LineOperations.FormatAmount(Math.Ceiling(load - 1e-9)) + " KW SOBRE "
-                        + LineOperations.FormatAmount(installed) + " KW INSTALADOS";
+            work.Before = generator;
+            work.Grid = true;
+            work.LoadKw = load;
+            work.InstalledKw = installed;
             return true;
         }
 

@@ -102,8 +102,13 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
 - **Claves de líneas y grupos electrógenos**: `ProductionLine.Key` y `Generator.Key` se componían
   en cada lectura. Tipo y número no cambian, así que ahora se componen una vez. La dirección de
   producción guarda en cada ficha de diagnóstico la clave de enfriamiento de su orden, y solo la
-  recompone si cambian el remedio, la línea a la que se aplica o el artículo. En toda la suite,
-  `ind.directorate` pasa de 3,23 a 2,64 MB.
+  recompone si cambian el remedio, la línea a la que se aplica o el artículo.
+- **Obras de la dirección de producción**: sin material y con el acopio en enfriamiento, cada
+  evaluación componía el texto de la obra, con su grupo electrógeno previo («CONSTRUIR GRUPO
+  ELECTRÓGENO 60 KW ANTES DE …»), y lo tiraba. Lo mismo pasaba con los encargos del mando. Ahora la
+  obra guarda de qué se compone el texto, y el texto se compone al cursarla, acopiarla o aplazarla,
+  antes de ninguna orden, porque cada orden rehace el análisis del que sale. Con lo anterior,
+  `ind.directorate` pasa de 3,23 a 2,25 MB en toda la suite.
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
   devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
@@ -143,7 +148,7 @@ cambio de al menos 5 B:
 | CON EL CUADRO DE MANDO | 43,2 | 17,5 |
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | DURANTE LA EVACUACIÓN TOTAL | 79,5 | 57,1 |
-| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 37,1 |
+| CON CONVOYES MIXTOS EN MARCHA | 58,0 | 36,5 |
 | CON CONVOYES EN MARCHA | 37,9 | 17,2 |
 | CON DEPÓSITO AVANZADO | 46,9 | 27,2 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,1 | 32,9 |
