@@ -93,6 +93,7 @@ namespace Retaguardia.Headless
                 (nameof(Contracts), Contracts),
                 (nameof(Phase5Campaign), Phase5Campaign),
                 (nameof(CommandSettings), CommandSettings),
+                (nameof(AudioNetwork), AudioNetwork),
             };
             foreach (var s in scenarios)
             {

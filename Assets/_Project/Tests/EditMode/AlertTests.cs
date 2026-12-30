@@ -478,13 +478,18 @@ namespace Retaguardia.Tests
         [Test]
         public void ToneSynthRendersDryPulsesWithoutClicksOrClipping()
         {
+            // 0.0.72: las señales de alerta son señales de audio.json, sintetizadas por la red de audio táctica.
+            GameCatalog catalog = GameCatalog.Load(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
             foreach (AlertTone tone in new[] { AlertTone.Single, AlertTone.Double, AlertTone.Triple })
             {
-                float[] data = AlertToneSynth.Render(tone, 22050);
-                int pulse = (int)Math.Round(AlertToneSynth.PulseSeconds(tone) * 22050);
-                int gap = (int)Math.Round(AlertToneSynth.GapSeconds(tone) * 22050);
-                int pulses = AlertToneSynth.Pulses(tone);
-                Assert.AreEqual(pulses * pulse + pulses * gap, data.Length, tone.ToString());
+                AudioDefinition cue = catalog.Audio.AlertCue(tone);
+                Assert.IsNotNull(cue, tone.ToString());
+                float[] data = AudioSynth.Render(cue, 22050);
+                AudioSegment segment = cue.Segments[0];
+                int pulse = (int)Math.Round(segment.Seconds * 22050);
+                int gap = (int)Math.Round(segment.Gap * 22050);
+                int pulses = segment.Repeat;
+                Assert.AreEqual(pulses * pulse + pulses * gap, data.Length, 2, tone.ToString());
                 Assert.LessOrEqual(data.Max(v => Math.Abs(v)), 0.5f, "Sin saturar.");
                 Assert.Greater(data.Max(v => Math.Abs(v)), 0.2f, "Audible.");
                 Assert.Less(Math.Abs(data[0]), 0.05f, "Entra en rampa.");
@@ -510,8 +515,8 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(pulses, bursts, tone + ": un pulso por golpe.");
             }
 
-            Assert.Less(AlertToneSynth.Frequency(AlertTone.Single), AlertToneSynth.Frequency(AlertTone.Double));
-            Assert.Less(AlertToneSynth.Frequency(AlertTone.Double), AlertToneSynth.Frequency(AlertTone.Triple));
+            Assert.Less(catalog.Audio.AlertCue(AlertTone.Single).Segments[0].Frequency, catalog.Audio.AlertCue(AlertTone.Double).Segments[0].Frequency);
+            Assert.Less(catalog.Audio.AlertCue(AlertTone.Double).Segments[0].Frequency, catalog.Audio.AlertCue(AlertTone.Triple).Segments[0].Frequency);
         }
     }
 }

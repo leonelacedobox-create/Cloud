@@ -7243,3 +7243,11 @@
     background-color: var(--c-flash);
     border-color: var(--c-red);
 }
+
+/* 0.0.72 · RED DE AUDIO TÁCTICA */
+.settings__note {
+    color: var(--c-green);
+    white-space: normal;
+    padding: 2px 8px 6px 8px;
+    font-size: 12px;
+}

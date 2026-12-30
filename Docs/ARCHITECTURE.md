@@ -680,8 +680,18 @@ Reglas:
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
   `CopySourcesTo` copia las fuentes en vigor, en orden ordinal, sin asignar memoria (cuadro de mando).
 
+- Red de audio táctica (0.0.72): `audio.json` (`AudioDefinition`, prefijo `aud.`) define cuatro canales con su
+  ajuste de volumen, voces y atenuación, doce señales sintetizables por segmentos (onda, frecuencia y barrido,
+  armónico, envolvente, repeticiones, banda de radio o de graves, bucle), cinco disparadores por parte de radio
+  (redes, intervalo de precedencia, texto, espera y prioridad) y tres lechos de ambiente (constante o según el
+  tráfico de una red en la última hora). `AudioCatalog` lo resuelve por índices. En Presentación, `AudioSynth`
+  sintetiza cada señal en muestras deterministas y `AudioDirector` decide en cada cuadro, sin asignaciones, qué
+  suena: señal del tablero de alertas y su recordatorio, disparadores de los partes nuevos con espera,
+  prioridad y voces, niveles de ambiente y atenuación por rango. `TacticalAudioPlayer` (UI) lo lleva a
+  `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
+
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -792,7 +802,7 @@ Reglas:
   `AlertBoardModel` (0.0.53: banda con la alerta más grave sin acuse y parpadeo con O o Z, cola de
   alertas abiertas por acuse, precedencia y antigüedad con su plazo de elevación, repetición o
   remisión, estadística de acuses, señal sonora pendiente que se toma una vez, silencio del puesto y
-  las órdenes de acuse; `AlertToneSynth` sintetiza los tres tonos en C# puro; `RadioConsoleModel.QuietRoutine`
+  las órdenes de acuse; desde 0.0.72 los tres tonos son señales de `audio.json`; `RadioConsoleModel.QuietRoutine`
   atenúa la rutina con una O o Z sin acuse),
   `EvacuationPanel` (0.0.54, dentro de `PerimeterModel`: estado y riesgo de caída del sector,
   previsión de cada plan con el depósito, las escuadras y el estado de ahora, lo que exige y por qué
@@ -857,7 +867,9 @@ Reglas:
   ajuste con valor, barra, reglamento y descripción; reasignación de atajos con captura de tecla,
   restablecer ajuste, sección o todo con confirmación; estado del archivo), `ShortcutMap` (tecla →
   acción, rehecho solo al cambiar la revisión de los ajustes) y `SettingsBridge` (filtro y tope de
-  líneas de la radio, silencio y parpadeo de las alertas),
+  líneas de la radio, silencio y parpadeo de las alertas); desde 0.0.72 la sección AUDIO muestra el
+  estado de la red de audio (`SettingsModel.AudioNote`, resumen del director una vez por segundo),
+  `AudioDirector` y `AudioSynth` (0.0.72, red de audio táctica en C# puro),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

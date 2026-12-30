@@ -200,6 +200,9 @@ namespace Retaguardia.Bootstrap
             RefreshTelemetry();
         }
 
+        /// <summary>Catálogo de diseño cargado al arrancar (0.0.72: la consola lee de aquí la red de audio).</summary>
+        public GameCatalog Catalog => _catalog;
+
         /// <summary>Ajustes de mando de la consola (0.0.71), cargados del archivo de ajustes antes que la campaña.</summary>
         public CommandSettings Settings { get; private set; }
 

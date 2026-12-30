@@ -216,6 +216,12 @@ namespace Retaguardia.Presentation
 
         public string Feedback { get; set; } = string.Empty;
 
+        /// <summary>0.0.72: estado de la red de audio que la consola da al panel (<see cref="AudioDirector.Summary"/>).</summary>
+        public string AudioNote { get; set; } = string.Empty;
+
+        /// <summary>Nota de la sección elegida: en AUDIO, el estado de la red de audio; en las demás, vacía.</summary>
+        public string SectionNote { get; private set; } = string.Empty;
+
         public string ResetAllLabel => ConfirmResetAll ? "CONFIRMAR: TODO AL REGLAMENTO" : "RESTABLECER TODO";
 
         public string ResetSectionLabel => "RESTABLECER " + SectionName(Section);
@@ -294,6 +300,7 @@ namespace Retaguardia.Presentation
             if (store == null) StatusText = "SIN ARCHIVO DE AJUSTES: LOS CAMBIOS RIGEN HASTA CERRAR LA CONSOLA.";
             else if (s.Dirty) StatusText = "CAMBIOS PENDIENTES DE ARCHIVAR · " + store.Where;
             else StatusText = (store.Saves > 0 ? "ARCHIVADO" : StatusName(store.Status)) + " · " + store.Where;
+            SectionNote = Section == SettingSection.Audio ? AudioNote ?? string.Empty : string.Empty;
             string close = SettingKeys.Label(s.GetText(SettingIds.SettingsKey));
             FooterText = "ESC CIERRA · " + close + " ABRE Y CIERRA · LOS CAMBIOS SE APLICAN Y SE ARCHIVAN AL MOMENTO";
             Revision++;

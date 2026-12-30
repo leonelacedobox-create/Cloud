@@ -51,7 +51,7 @@ namespace Retaguardia.Tests.EditMode
         public void TheCatalogDefinesTheCommandSettingsInFiveSections()
         {
             Assert.IsTrue(Catalog.HasSettings);
-            Assert.AreEqual(33, Catalog.Settings.Count);
+            Assert.AreEqual(36, Catalog.Settings.Count, "33 de 0.0.71 y los volúmenes de radio, puesto y ambiente de 0.0.72.");
             foreach (SettingSection s in Enum.GetValues(typeof(SettingSection)))
                 Assert.IsTrue(Catalog.Settings.Any(d => d.Section == s), "Sección sin ajustes: " + s);
             SettingDefinition[] keys = Catalog.Settings.Where(d => d.Kind == SettingKind.Key).ToArray();
@@ -293,7 +293,7 @@ namespace Retaguardia.Tests.EditMode
             Assert.IsTrue(m.Open);
             Assert.AreEqual(5, m.Sections.Count);
             Assert.AreEqual("AUDIO", m.Sections[0].Text);
-            Assert.AreEqual(4, m.Rows.Count);
+            Assert.AreEqual(7, m.Rows.Count);
             Assert.AreEqual("VOLUMEN GENERAL", m.Rows[0].Name);
             Assert.AreEqual(0.8, m.Rows[0].Fill, 1e-9);
             Assert.AreEqual("REGLAMENTO", m.Rows[0].Status);

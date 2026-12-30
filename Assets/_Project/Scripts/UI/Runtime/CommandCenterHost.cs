@@ -44,21 +44,20 @@ namespace Retaguardia.UI
         private TabStripView _tabs;
         private RadioConsoleView _radio;
         private AlertBannerView _alertBanner;
-        private AlertTonePlayer _tones;
+        private TacticalAudioPlayer _audio;
         private const string MutePref = "retaguardia.alerts.muted";
-
-        /// <summary>Volumen base de la fuente de las señales de alerta antes de los ajustes de audio.</summary>
-        private const float AlertSourceVolume = 0.8f;
 
         private SettingsOverlayView _settingsView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
-        private AudioSource _toneSource;
         private int _appliedSettings = -1;
         private int _shownSettings = -1;
         private int _shownSettingsSaves = -1;
         private bool _focused = true;
+        private const string KeyCue = "aud.cue.key";
+        private int _keyCue = -1;
+        private float _nextAudioNote;
         private CommandPageView _commandPage;
         private ArchivePageView _archivePage;
         private IndustryPageView _industryPage;
@@ -192,10 +191,13 @@ namespace Retaguardia.UI
                 },
             });
             layer.Add(_alertBanner.Root);
-            if (_tones == null)
+            GameManagerHost audioHost = GameManagerHost.Instance;
+            if (_audio == null && audioHost != null && audioHost.Catalog != null)
             {
-                _toneSource = gameObject.AddComponent<AudioSource>();
-                _tones = new AlertTonePlayer(_toneSource);
+                // 0.0.72: la red de audio táctica sobrevive al repliegue; el director vuelve a enlazar con el registro nuevo.
+                _audio = new TacticalAudioPlayer(gameObject, new AudioDirector(audioHost.Catalog.Audio));
+                _keyCue = audioHost.Catalog.Audio.CueIndexOf(KeyCue);
+                Ui.Pressed = () => _audio?.Director.Request(_keyCue);
             }
 
             VisualElement body = Ui.Box("body");
@@ -637,13 +639,29 @@ namespace Retaguardia.UI
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
             _alertBanner.Refresh();
-            _tones.Update(_model.Alerts);
+            if (_audio != null)
+            {
+                _audio.Director.Update(Time.unscaledDeltaTime, game.Log, game.CurrentTime.TotalSeconds, _model.Alerts, Settings);
+                _audio.Apply();
+            }
+
             _radio.Refresh();
             if (_model.Settings.Open)
             {
                 CommandSettings s = Settings;
                 SettingsService store = host.SettingsStore;
                 if (s != null && (s.Revision != _shownSettings || (store != null && store.Saves != _shownSettingsSaves))) RefreshSettingsPanel();
+            }
+
+            if (_model.Settings.Open && _model.Settings.Section == SettingSection.Audio && _audio != null && Time.unscaledTime >= _nextAudioNote)
+            {
+                _nextAudioNote = Time.unscaledTime + 1f;
+                string note = _audio.Director.Summary();
+                if (note != _model.Settings.AudioNote)
+                {
+                    _model.Settings.AudioNote = note;
+                    RefreshSettingsPanel();
+                }
             }
 
             _settingsView.Refresh();
@@ -929,7 +947,6 @@ namespace Retaguardia.UI
             if (s == null) return;
             bool audible = _focused || s.GetBool(SettingIds.BackgroundSound);
             AudioListener.volume = audible ? s.Fraction(SettingIds.MasterVolume) : 0f;
-            if (_toneSource != null) _toneSource.volume = AlertSourceVolume * s.Fraction(SettingIds.AlertVolume);
         }
 
         private void OnApplicationFocus(bool focused)

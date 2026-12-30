@@ -28,6 +28,45 @@
       "description": "Volumen de las señales de alerta (simple, doble y triple), sobre el volumen general."
     },
     {
+      "id": "set.audio.radio",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "RED DE RADIO",
+      "default": 70,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 22,
+      "description": "Volumen de la red de radio: apertura de canal, tráfico prioritario, ruptura de red y fuego lejano."
+    },
+    {
+      "id": "set.audio.console",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "PUESTO DE MANDO",
+      "default": 60,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 24,
+      "description": "Volumen del teletipo y de la pulsación de los mandos de la consola."
+    },
+    {
+      "id": "set.audio.ambient",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "AMBIENTE",
+      "default": 45,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 26,
+      "description": "Volumen del ambiente: estática de la red, maquinaria de Base Central y fuego del frente."
+    },
+    {
       "id": "set.audio.mute",
       "section": "Audio",
       "kind": "Toggle",

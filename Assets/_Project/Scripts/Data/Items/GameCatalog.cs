@@ -72,7 +72,8 @@ namespace Retaguardia.Data
             DefinitionTable<DoctrineBoardDefinition> board = null,
             DefinitionTable<ContractDefinition> contracts = null,
             DefinitionTable<StaffDefinition> staff = null,
-            DefinitionTable<SettingDefinition> settings = null)
+            DefinitionTable<SettingDefinition> settings = null,
+            DefinitionTable<AudioDefinition> audio = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -269,6 +270,8 @@ namespace Retaguardia.Data
 
             StaffDelegations = delegations;
             Settings = settings ?? DefinitionTable<SettingDefinition>.Empty("Ajuste de mando");
+            AudioDefinitions = audio ?? DefinitionTable<AudioDefinition>.Empty("Red de audio");
+            Audio = new AudioCatalog(AudioDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -690,6 +693,14 @@ namespace Retaguardia.Data
         public DefinitionTable<SettingDefinition> Settings { get; }
 
         public bool HasSettings => Settings.Count > 0;
+
+        /// <summary>audio.json (0.0.72): canales, señales, disparadores y lechos de la red de audio táctica.</summary>
+        public DefinitionTable<AudioDefinition> AudioDefinitions { get; }
+
+        /// <summary>La red de audio por clases, con referencias resueltas.</summary>
+        public AudioCatalog Audio { get; }
+
+        public bool HasAudio => !Audio.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

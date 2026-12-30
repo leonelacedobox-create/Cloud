@@ -1,5 +1,69 @@
 # Registro de cambios
 
+## 0.0.72: Red de audio táctica
+
+- **Red de audio** (`audio.json`): todo sonido del puesto sale de datos y se sintetiza al arrancar, sin archivos de audio.
+  - 4 canales por rango: SEÑALES DE ALERTA, RED DE RADIO, PUESTO DE MANDO y AMBIENTE. Cada uno tiene su volumen en
+    AJUSTES DE MANDO, sus voces simultáneas y la atenuación que impone a los de menos rango mientras suena.
+  - 12 señales por segmentos: onda, frecuencia y barrido, armónico, envolvente, repeticiones, banda de radio
+    (300–3400 Hz) o de graves, y bucle.
+    - Tonos de alerta P, O y Z.
+    - Silenciador, portadora, irrupción y contacto.
+    - Teletipo y pulsación de mando.
+    - Lechos de estática, maquinaria de Base Central y fuego del frente.
+  - 5 disparadores por parte de radio, cada uno con redes, intervalo de precedencia, espera y prioridad: irrupción
+    para INMEDIATO o FLASH, portadora para PRIORIDAD, contacto para el combate, teletipo para industria y doctrina,
+    y silenciador para la rutina.
+  - 3 lechos de ambiente: la estática es constante; la maquinaria sigue los partes de industria de la última hora y el
+    fuego sigue los de combate.
+- **Validación** (`AudioValidator`):
+  - Canales con un ajuste de AUDIO de 0 a 100 y un orden sin repetir.
+  - Señales con segmentos válidos; las sueltas duran hasta 3 s y los bucles hasta 12 s, con los segmentos dentro.
+  - Un tono de alerta por señal y los tres presentes, nunca en bucle y en el canal de más rango.
+  - Disparadores sin lechos ni tonos de alerta, con las precedencias en orden.
+  - Lechos con una señal en bucle y niveles de 0 a 1.
+- **Síntesis** (`AudioSynth`, C# puro):
+  - Muestras deterministas: el ruido se siembra con la clave de la señal.
+  - El pico de cada señal queda en su ganancia de catálogo.
+  - Los filtros de banda se aplican en círculo, así que los bucles enlazan sin salto.
+  - Las 12 señales se sintetizan en unos 25 ms.
+- **Director** (`AudioDirector`, C# puro, 0 B por cuadro):
+  - Toma la señal pendiente del tablero de alertas. Con una Z sin acuse y el puesto sin silenciar, repite la señal
+    triple cada 8 s.
+  - Oye solo los partes nuevos: nunca el historial al enlazar, tampoco tras el repliegue.
+  - En cada canal suena un disparo por cuadro, el de más prioridad, sin pasar de sus voces; cada disparador respeta
+    su espera.
+  - Mide el tráfico por red una vez por minuto de campaña y suaviza los niveles de ambiente y la atenuación.
+- **Reproductor** (`TacticalAudioPlayer`): sustituye al reproductor de tonos de 0.0.53.
+  - Una fuente por canal y una en bucle por lecho; cada clip se sintetiza la primera vez que suena.
+  - Los mandos de la consola suenan con la pulsación de mando.
+  - El tablero de alertas ya no sintetiza tonos propios.
+- **Ajustes**: 3 volúmenes nuevos, RED DE RADIO (70 %), PUESTO DE MANDO (60 %) y AMBIENTE (45 %), para 36 ajustes en
+  total. La sección AUDIO muestra el estado de la red de audio una vez por segundo.
+
+**Escenario** `AudioNetwork`: campaña real de tres jornadas con Base Central en producción, el frente en explotación
+intensiva y un operador de alertas, a 20 cuadros por segundo real (la última jornada a x4).
+- Los partes previos al enlace no suenan.
+- Cada disparador cumple su espera y cada canal sus voces.
+- La maquinaria sube sobre su base con la industria, de media 0,71, y el fuego llega al pleno con el combate.
+- Las alertas atenúan la radio al 30 %.
+- La huella de la partida es idéntica a la de la gemela sin audio, y un director gemelo suena igual señal por señal.
+- Coste del director: 0 B por cuadro.
+
+**Pruebas**:
+- 10 pruebas nuevas en `AudioNetworkTests`:
+  - catálogo;
+  - 15 rechazos del validador;
+  - síntesis determinista, con su pico y su banda;
+  - bucles sin salto;
+  - historial, espera y prioridad;
+  - voces y petición;
+  - atenuación por alerta;
+  - ambiente por tráfico;
+  - volumen por ajustes;
+  - simulación intacta.
+- La prueba de tonos de alerta pasa a las señales del catálogo.
+
 ## 0.0.71: Ajustes de mando
 
 - **Ajustes de mando** (`settings.json`): 33 ajustes de la consola en cinco secciones. Cada uno tiene su valor de

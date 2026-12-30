@@ -30,6 +30,7 @@ namespace Retaguardia.UI
         private readonly Label _header;
         private readonly Button[] _sectionButtons;
         private readonly VisualElement _rowsBox;
+        private readonly Label _note;
         private readonly List<Row> _rows = new List<Row>();
         private readonly Label _feedback;
         private readonly Label _status;
@@ -69,6 +70,8 @@ namespace Retaguardia.UI
             }
 
             panel.Add(strip);
+            _note = Ui.Text(string.Empty, "settings__note");
+            panel.Add(_note);
             ScrollView scroll = Ui.Scroll("settings__scroll");
             _rowsBox = scroll.contentContainer;
             panel.Add(scroll);
@@ -120,6 +123,8 @@ namespace Retaguardia.UI
                 else _rows[i].Root.style.display = DisplayStyle.None;
             }
 
+            Ui.SetText(_note, _model.SectionNote);
+            _note.style.display = _model.SectionNote.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             Ui.SetText(_feedback, _model.Feedback);
             Ui.SetText(_status, _model.StatusText);
             Ui.SetText(_footer, _model.FooterText);

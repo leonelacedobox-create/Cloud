@@ -325,6 +325,23 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   en TECLADO, sin ESC, con tecla admitida y sin repetir; ninguna otra clase en TECLADO; las cinco
   secciones con ajustes y presentes los que aplica la consola. `GameCatalog` expone `Settings` y
   `HasSettings`.
+- Desde 0.0.72 `audio.json` (`AudioDefinition`, prefijo `aud.`) define la red de audio táctica en cuatro
+  clases. `Bus`: canal con ajuste de volumen, orden de rango, voces y atenuación que impone a los de menos
+  rango. `Cue`: señal con canal, ganancia, banda (`Full`, `Radio`, `Low`), bucle y segmentos (onda `Sine`,
+  `Square`, `Triangle`, `Saw` o `Noise`; frecuencia inicial y final, armónico, duración, ganancia, ataque y
+  caída, repeticiones con su pausa e instante de inicio); las tres de alerta llevan su tono (`alertTone`).
+  `Trigger`: señal que suena por un parte de radio, con redes, precedencia mínima y máxima, texto clave,
+  espera y prioridad. `Ambient`: lecho en bucle con base y margen, constante o según los partes de una red
+  en una ventana de minutos (`fullAt` partes para el nivel pleno). `AudioValidator` exige descripción en
+  todo; canales con ajuste de AUDIO de 0 a 100 sin repetir, orden sin repetir, voces, atenuación en (0, 1]
+  y recuperación positiva; señales con canal conocido, ganancia en (0, 1] y segmentos válidos (duración y
+  ganancia positivas, ataque y caída dentro, frecuencia de 20 a 8000 Hz salvo ruido, armónico de 0 a 1),
+  sueltas de hasta 3 s y bucles de hasta 12 s con los segmentos dentro; un tono de alerta por señal, los
+  tres presentes, nunca en bucle y en el canal de más rango; disparadores con señal suelta que no sea de
+  alerta, redes, precedencias en orden y espera positiva; lechos con señal en bucle, base y margen que
+  sumen de 0 a 1 y ventana y nivel pleno si siguen a una red; al menos un canal, un disparador y un lecho.
+  `GameCatalog` expone `AudioDefinitions`, `Audio` (`AudioCatalog`) y `HasAudio`. `settings.json` suma los
+  volúmenes de RED DE RADIO, PUESTO DE MANDO y AMBIENTE (36 ajustes).
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.
