@@ -83,6 +83,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _memorial = new List<string>();
         private readonly List<string> _journal = new List<string>();
         private readonly List<CadreCandidate> _scratch = new List<CadreCandidate>();
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shapeText, _shapeFeedback;
 
         public bool Visible { get; private set; }
 
@@ -132,9 +134,20 @@ namespace Retaguardia.Presentation
                 _members.Clear();
                 _memorial.Clear();
                 _journal.Clear();
+                _gate.Reset();
+                _shapeText = null;
                 return;
             }
 
+            // Puerta de refresco (0.0.71): el cuadro cambia en el minuto o por una orden. Entran las revisiones de
+            // la guarnición y del personal de retaguardia, de donde salen candidatos y destinos.
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(s.Garrison != null ? s.Garrison.Revision : -1);
+            _gate.Add(s.RearStaff != null ? s.RearStaff.Revision : -1);
+            if (!_gate.End()) return;
+
+            _shapeText = null;
             Visible = true;
             HeaderText = "CUADRO DE VETERANOS · CAMPAÑA " + s.Campaign;
             Section(s, CadreKind.Front, _front, MaxFrontRows);
@@ -268,9 +281,12 @@ namespace Retaguardia.Presentation
             return staff.Injured(now) ? "LESIONADO" : staff.InTraining(now) ? "EN INSTRUCCIÓN" : "EN SU OFICIO · " + s.RearStaff.GradeName(staff.Grade);
         }
 
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone o cambia el aviso (0.0.71).</summary>
         public string Shape()
         {
-            return HeaderText + "|" + FrontText + "|" + RearText + "|" + InductedText + "|" + TotalsText + "|" + _front.Count + "|" + _rear.Count + "|" + _members.Count
+            if (_shapeText != null && ReferenceEquals(Feedback, _shapeFeedback)) return _shapeText;
+            _shapeFeedback = Feedback;
+            return _shapeText = HeaderText + "|" + FrontText + "|" + RearText + "|" + InductedText + "|" + TotalsText + "|" + _front.Count + "|" + _rear.Count + "|" + _members.Count
                 + "|" + _memorial.Count + "|" + _journal.Count + "|" + Feedback;
         }
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Morale;
 using Retaguardia.Combat.Perimeter;
@@ -9,7 +10,9 @@ using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Economy;
 using Retaguardia.Economy.Personnel;
+using Retaguardia.Logistics.Outposts;
 
 namespace Retaguardia.Presentation
 {
@@ -74,6 +77,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _changes = new List<string>();
         private readonly List<MoraleFactor> _parts = new List<MoraleFactor>();
         private readonly List<Squad> _order = new List<Squad>();
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shapeText;
 
         public bool Visible { get; private set; }
 
@@ -125,7 +130,37 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> Changes => _changes;
 
-        public string Shape() => Visible + ":" + _sectors.Count + ":" + _squads.Count + ":" + _changes.Count;
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.71).</summary>
+        public string Shape() => _shapeText ?? (_shapeText = Visible + ":" + _sectors.Count + ":" + _squads.Count + ":" + _changes.Count);
+
+        /// <summary>
+        /// Puerta de refresco (0.0.71): la moral cambia en el minuto o por una orden; entre minutos, las raciones de
+        /// Base Central. Entran las revisiones de lo que lee: retaguardia, perímetro, guarnición, fatiga, puestos
+        /// avanzados y el depósito de cada sector (el abastecimiento de las escuadras).
+        /// </summary>
+        private bool Unchanged(GameManager game, MoraleState s)
+        {
+            OutpostState outposts;
+            FatigueState fatigue;
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(s.Rear != null ? s.Rear.Revision : -1);
+            _gate.Add(s.Rear != null && s.Rear.Economy != null ? s.Rear.Economy.Base.Revision : -1);
+            _gate.Add(s.Perimeter != null ? s.Perimeter.Revision : -1);
+            _gate.Add(s.Garrison != null ? s.Garrison.Revision : -1);
+            _gate.Add(game.Context.Services.TryGet(out fatigue) ? fatigue.Revision : -1);
+            _gate.Add(game.Context.Services.TryGet(out outposts) ? outposts.Revision : -1);
+            if (s.Supply != null && s.Perimeter != null)
+            {
+                for (int i = 0; i < s.Perimeter.Sectors.Count; i++)
+                {
+                    Stockpile depot = s.Supply.DepotOf(s.Perimeter.Sectors[i].Sector);
+                    _gate.Add(depot != null ? depot.Revision : -1);
+                }
+            }
+
+            return !_gate.End();
+        }
 
         public void Refresh(GameManager game)
         {
@@ -136,9 +171,14 @@ namespace Retaguardia.Presentation
                 _sectors.Clear();
                 _squads.Clear();
                 _changes.Clear();
+                _gate.Reset();
+                _shapeText = null;
                 return;
             }
 
+            if (Unchanged(game, s)) return;
+
+            _shapeText = null;
             Visible = true;
             long now = Math.Max(0, s.Now);
             _parts.Clear();

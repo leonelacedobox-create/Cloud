@@ -461,6 +461,47 @@ namespace Retaguardia.Tests
         // ---------------------------------------------------------------- Presentación
 
         [Test]
+        public void PersonnelTabKeepsWhatItComposedUntilTheRationsOrAnOrderChangeIt()
+        {
+            Link();
+            Minutes(60);
+            SetStock(500);
+            var personnel = new PersonnelModel();
+            MoraleModel m = personnel.Morale;
+            Assert.AreEqual("False:0:0:0", m.Shape(), "Forma pedida antes del primer refresco.");
+            StringAssert.StartsWith("False:", personnel.Shape());
+            personnel.Refresh(_game);
+            Assert.AreEqual("True:" + m.Sectors.Count + ":" + m.Squads.Count + ":" + m.Changes.Count, m.Shape(), "Al recomponer, la forma se rehace.");
+            StringAssert.StartsWith("True:", personnel.Shape());
+            StringAssert.EndsWith(":" + m.Shape(), personnel.Shape());
+            string stock = personnel.StockText, rear = m.RearText, mess = m.MessText, shape = personnel.Shape(), moraleShape = m.Shape();
+            StringAssert.StartsWith("RACIONES 500", stock);
+
+            // Sin ciclo ni orden de por medio: los mismos textos y la misma forma, sin recomponer.
+            personnel.Refresh(_game);
+            Assert.AreSame(stock, personnel.StockText);
+            Assert.AreSame(rear, m.RearText);
+            Assert.AreSame(mess, m.MessText);
+            Assert.AreSame(moraleShape, m.Shape());
+            Assert.AreSame(shape, personnel.Shape());
+
+            // Las raciones de Base Central cambian entre minutos: las dos partes de la pestaña las siguen.
+            SetStock(250);
+            personnel.Refresh(_game);
+            StringAssert.StartsWith("RACIONES 250", personnel.StockText);
+            StringAssert.EndsWith(" · EXISTENCIAS 250", m.MessText);
+
+            // Una orden ejecutada en un ciclo entre minutos: el rancho caliente de un sector.
+            Assert.AreNotEqual(0, (_game.CurrentTick + 1) % _tps, "El ciclo de la orden no es de minuto.");
+            Assert.IsFalse(m.Sectors.Single(r => r.Id == Hc).MessOrdered);
+            SetHotMealCommand order = MoraleModel.ToggleMess(_game, m.Sectors.Single(r => r.Id == Hc));
+            _game.Step(1);
+            Assert.AreEqual(MoraleResult.Ok, order.Result);
+            personnel.Refresh(_game);
+            Assert.IsTrue(m.Sectors.Single(r => r.Id == Hc).MessOrdered);
+        }
+
+        [Test]
         public void PersonnelTabShowsTheMoralePanelAndTheMonitorCardsCarryTheSectorMorale()
         {
             Link();

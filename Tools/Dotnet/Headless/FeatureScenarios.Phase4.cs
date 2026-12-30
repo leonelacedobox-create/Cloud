@@ -186,7 +186,7 @@ namespace Retaguardia.Headless
             double us = ls.Ticks > 0 ? ls.Micros / ls.Ticks : 0, bytes = ls.Ticks > 0 ? ls.Bytes / ls.Ticks : 0;
             Line("COSTE DE LA CAMPAÑA (JEFATURA): " + us.ToString("0.0", CultureInfo.InvariantCulture) + " µS/CICLO · " + bytes.ToString("0.0", CultureInfo.InvariantCulture) + " B/CICLO EN " + ls.Ticks + " CICLOS");
             report.Check("FASE 4: coste de la campaña estable con todo el frente en marcha (< 150 µs y < 512 B por ciclo)", ls.Ticks > 0 && us < 150 && bytes < 512);
-            PanelRefreshCheck(report, staffed, "FASE 4");
+            PanelRefreshCheck(report, staffed, "FASE 4", false);
             staffed.Dispose();
             passive.Dispose();
             twin.Dispose();

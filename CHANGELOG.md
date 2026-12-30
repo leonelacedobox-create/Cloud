@@ -144,7 +144,7 @@ anterior, el panel conserva lo que ya mostraba.
 - Para comprobar las firmas, un arnés temporal refrescó cada panel en cada ciclo de los escenarios.
   Cada 7 ciclos tomó lo que dejó la puerta, olvidó la firma, recompuso en el mismo ciclo y comparó
   todas las propiedades públicas y la forma que leen las vistas.
-- **Frente** (`PerimeterModel` y sus 13 subpaneles): un refresco sin cambios pasa de 247 KB a 0 B.
+- **Frente** (`PerimeterModel` y sus 13 subpaneles): un refresco sin cambios pasa de 249 KB a 0 B.
   Recompone en el minuto, con cada orden y cuando cambian las existencias de Base (el material de
   obras, formación, recuperación y evacuación) o el depósito de un sector. Las elecciones de
   recuperación (plan y fuerza) y de apoyo de fuegos (misión y sección) llevan un contador propio,
@@ -152,6 +152,16 @@ anterior, el panel conserva lo que ya mostraba.
   la forma que leen sus vistas hasta el siguiente refresco (el monitor, también hasta la siguiente
   ordenación). El arnés hizo 1.192.354 comparaciones en los 17 escenarios del frente y de las fases 3 a 5, sin
   ninguna diferencia.
+- **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
+  cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
+  0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
+  moral firma además la retaguardia, el perímetro, la guarnición, la fatiga, los puestos avanzados y
+  el depósito de cada sector, del que sale el factor de abastecimiento de las escuadras (el arnés lo
+  encontró: un escenario cambiaba un depósito entre minutos). El cuadro firma la guarnición y el
+  personal de retaguardia, de donde salen sus candidatos y destinos. Las formas que leen las
+  vistas se guardan hasta que el panel recompone; la del cuadro, también hasta que cambia el aviso
+  de la vista. El arnés hizo 966.777 comparaciones de cada panel en 9 escenarios (retaguardia, moral,
+  cuadro, recompensas, investigación y las fases 4 y 5), sin ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -248,7 +258,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.70 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 949/949, de ellas 21 nuevas:
+**Pruebas:** 951/951, de ellas 23 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -278,7 +288,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el parte periódico del taller nombra las unidades fuera de servicio, y no se da sin nada que contar;
 - el frente conserva sus textos (la misma cadena) sin ciclo ni orden de por medio, y recompone con la
   selección, las existencias de Base, una orden ejecutada entre minutos y el minuto;
-- el frente sigue el depósito de un sector cambiado fuera del minuto.
+- el frente sigue el depósito de un sector cambiado fuera del minuto;
+- el personal y la moral conservan sus textos y sus formas sin ciclo ni orden de por medio, rehacen la
+  forma al recomponer y siguen las raciones de Base y una orden ejecutada entre minutos;
+- el cuadro de veteranos conserva sus textos, su forma sigue el aviso de la vista y recompone con una
+  orden.
 
 Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las

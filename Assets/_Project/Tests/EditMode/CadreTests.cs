@@ -476,6 +476,33 @@ namespace Retaguardia.Tests
         // ---------------------------------------------------------------- Presentación
 
         [Test]
+        public void CadrePanelKeepsWhatItComposedAndItsShapeFollowsTheFeedback()
+        {
+            Minutes(1);
+            var m = new CadreModel();
+            m.Refresh(_game);
+            Assert.IsTrue(m.Visible);
+            string front = m.FrontText, shape = m.Shape();
+            m.Refresh(_game);
+            Assert.AreSame(front, m.FrontText, "Sin ciclo ni orden de por medio se conserva lo compuesto.");
+            Assert.AreSame(shape, m.Shape());
+
+            // El aviso de la vista entra en la forma aunque el panel no recomponga.
+            m.Feedback = "ORDEN CURSADA: DESIGNAR.";
+            StringAssert.EndsWith("|ORDEN CURSADA: DESIGNAR.", m.Shape());
+            m.Feedback = string.Empty;
+            Assert.AreEqual(shape, m.Shape());
+
+            // Una orden ejecutada entre minutos recompone.
+            DesignateCadreCommand c = CadreModel.Designate(_game, m.Front[0]);
+            _game.Step(1);
+            Assert.AreEqual(CadreResult.Ok, c.Result);
+            m.Refresh(_game);
+            StringAssert.StartsWith("VETERANOS DEL FRENTE: 6 DE 6 PLAZAS CUBIERTAS · 1 DESIGNADO · ", m.FrontText);
+            Assert.AreNotEqual(shape, m.Shape());
+        }
+
+        [Test]
         public void ThePersonnelTabShowsTheCadreAndTheRegroupPreviewCountsIt()
         {
             Minutes(1);

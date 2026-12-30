@@ -164,6 +164,8 @@ namespace Retaguardia.Presentation
         private readonly List<PersonnelOrderRow> _orders = new List<PersonnelOrderRow>();
         private readonly List<string> _journal = new List<string>();
         private readonly List<string> _history = new List<string>();
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shapeText, _shapeMorale;
 
         public bool Visible { get; private set; }
 
@@ -231,7 +233,14 @@ namespace Retaguardia.Presentation
         /// <summary>Panel MORAL OPERATIVA (0.0.58), refrescado con la pestaña.</summary>
         public MoraleModel Morale { get; } = new MoraleModel();
 
-        public string Shape() => Visible + ":" + _trades.Count + ":" + _staff.Count + ":" + _requests.Count + ":" + _orders.Count + ":" + _journal.Count + ":" + _history.Count + ":" + Morale.Shape();
+        /// <summary>Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.71).</summary>
+        public string Shape()
+        {
+            string morale = Morale.Shape();
+            if (_shapeText != null && ReferenceEquals(morale, _shapeMorale)) return _shapeText;
+            _shapeMorale = morale;
+            return _shapeText = Visible + ":" + _trades.Count + ":" + _staff.Count + ":" + _requests.Count + ":" + _orders.Count + ":" + _journal.Count + ":" + _history.Count + ":" + morale;
+        }
 
         public void Refresh(GameManager game)
         {
@@ -246,9 +255,19 @@ namespace Retaguardia.Presentation
                 _orders.Clear();
                 _journal.Clear();
                 _history.Clear();
+                _gate.Reset();
+                _shapeText = null;
                 return;
             }
 
+            // Puerta de refresco (0.0.71): el personal cambia en el minuto o por una orden; entre minutos, las
+            // raciones de Base Central.
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(s.Economy != null ? s.Economy.Base.Revision : -1);
+            if (!_gate.End()) return;
+
+            _shapeText = null;
             Visible = true;
             long now = Math.Max(0, s.Now);
             int inbound = s.Inbound, training = s.InTraining, injured = s.InInfirmary;

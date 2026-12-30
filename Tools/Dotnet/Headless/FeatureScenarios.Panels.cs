@@ -18,15 +18,18 @@ namespace Retaguardia.Headless
 
         /// <summary>
         /// Paneles con puerta de refresco (0.0.71): en la partida dada, sin ciclo ni orden de por medio, refrescar un
-        /// panel ya compuesto no asigna memoria ni altera la partida. Cada panel debe estar visible para contar.
+        /// panel ya compuesto no asigna memoria ni altera la partida. Con <paramref name="all"/>, cada panel debe estar
+        /// visible; si no, el oculto se anota y no cuenta.
         /// </summary>
-        private static void PanelRefreshCheck(Report report, GameManager game, string where)
+        private static void PanelRefreshCheck(Report report, GameManager game, string where, bool all)
         {
             var model = new CommandCenterModel();
             var panels = new List<PanelProbe>
             {
                 // Como la pestaña: el refresco y las formas que leen las vistas del monitor y de operaciones.
                 new PanelProbe { Name = "FRENTE", Refresh = () => { model.Front.Refresh(game); model.Front.Monitor.Shape(); model.Front.Operations.Shape(); }, Visible = () => model.Front.Visible },
+                new PanelProbe { Name = "PERSONAL", Refresh = () => { model.Personnel.Refresh(game); model.Personnel.Shape(); model.Personnel.Morale.Shape(); }, Visible = () => model.Personnel.Visible && model.Personnel.Morale.Visible },
+                new PanelProbe { Name = "CUADRO", Refresh = () => { model.Cadre.Refresh(game); model.Cadre.Shape(); }, Visible = () => model.Cadre.Visible },
             };
 
             const int measured = 20;
@@ -41,7 +44,7 @@ namespace Retaguardia.Headless
                 for (int i = 0; i < measured; i++) p.Refresh();
                 double bytes = (double)(GC.GetAllocatedBytesForCurrentThread() - before) / measured;
                 bool visible = p.Visible();
-                clean &= visible && bytes == 0;
+                clean &= (visible || !all) && bytes == 0;
                 if (text.Length > 0) text.Append(" · ");
                 text.Append(p.Name).Append(' ').Append(bytes.ToString("0.#", CultureInfo.InvariantCulture)).Append(" B").Append(visible ? string.Empty : " (OCULTO)");
             }
