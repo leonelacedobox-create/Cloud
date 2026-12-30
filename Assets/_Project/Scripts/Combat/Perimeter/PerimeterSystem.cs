@@ -455,6 +455,9 @@ namespace Retaguardia.Combat.Perimeter
             }
 
             double fire = FireAgainst(a, kind, size, wave > 0 ? a.WaveHits : 0);
+            // Eficacia del fuego (0.0.65): investigación, doctrina y órdenes del mando mueven el fuego efectivo del acceso.
+            double efficacy = Math.Max(0.25, Math.Min(2, Context.Modifiers.Factor(StatKeys.CombatDamage)));
+            if (efficacy != 1) fire = Math.Min(1.25, fire * efficacy);
             if (wave > 0) a.WaveHits++;
             double wear = size * (close ? 6.0 : 0.8) * (1 - fire * 0.6) * PerimeterState.WearFactor(s.Posture) * (kind != null ? kind.Wear : 1) * shield;
 

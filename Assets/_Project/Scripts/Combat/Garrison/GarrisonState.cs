@@ -380,6 +380,57 @@ namespace Retaguardia.Combat.Garrison
             return s;
         }
 
+        /// <summary>
+        /// Relevo en el sitio (0.0.63, cuadro de veteranos): un veterano que pasa con el repliegue toma la
+        /// filiación, la plaza y la situación de un hombre de la guarnición inicial, que no llega a
+        /// incorporarse. No tira dados, así que el resto de la campaña conserva su secuencia. Devuelve el
+        /// veterano, o null si el hombre ya no está en la relación.
+        /// </summary>
+        internal Soldier Relieve(Soldier displaced, string given, string surname, string surname2, RankDefinition rank, double experience, int engagements)
+        {
+            int index = displaced != null ? _soldiers.IndexOf(displaced) : -1;
+            if (index < 0) return null;
+            var s = new Soldier(displaced.Serial, given, surname, surname2, rank ?? LowestRank)
+            {
+                Status = displaced.Status,
+                Experience = Math.Max(0, experience),
+                Engagements = Math.Max(0, engagements),
+                Due = displaced.Due,
+                Returning = displaced.Returning,
+            };
+            _soldiers[index] = s;
+            Squad q = displaced.Squad;
+            if (q != null && displaced.Slot >= 0 && displaced.Slot < q.Members.Length && q.Members[displaced.Slot] == displaced)
+            {
+                q.Members[displaced.Slot] = s;
+                s.Squad = q;
+                s.Slot = displaced.Slot;
+                q.Evaluate();
+            }
+
+            displaced.Squad = null;
+            displaced.Slot = -1;
+            Perimeter.Reassess();
+            Touch();
+            return s;
+        }
+
+        /// <summary>Hombre de la relación por número de filiación, o null.</summary>
+        public Soldier BySerial(int serial)
+        {
+            int lo = 0, hi = _soldiers.Count - 1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) >> 1;
+                int n = _soldiers[mid].Serial;
+                if (n == serial) return _soldiers[mid];
+                if (n < serial) lo = mid + 1;
+                else hi = mid - 1;
+            }
+
+            return null;
+        }
+
         private static int IndexOf(IReadOnlyList<string> list, string value)
         {
             for (int i = 0; i < list.Count; i++) if (list[i] == value) return i;

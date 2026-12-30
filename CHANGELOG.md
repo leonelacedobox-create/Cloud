@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.59: Órdenes permanentes y red de radio sin asignaciones por minuto
+## 0.0.66: Órdenes permanentes y red de radio sin asignaciones por minuto
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 229
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.58,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 275
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.65,
 y la salida solo cambia en los tiempos y bytes medidos.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
@@ -27,33 +27,642 @@ y la salida solo cambia en los tiempos y bytes medidos.
 
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release):
 
-| Línea de coste | 0.0.58 | 0.0.59 |
+| Línea de coste | 0.0.65 | 0.0.66 |
 |---|---|---|
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 103,8 | 61,8 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 86,6 | 39,4 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 70,7 | 35,7 |
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 155,2 | 104,9 |
-| CON CONVOYES MIXTOS EN MARCHA | 53,6 | 39,9 |
-| CON RIESGO EN RUTA | 45,0 | 23,6 |
-| CON DEPÓSITO AVANZADO | 42,0 | 29,2 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 40,8 | 24,2 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 39,5 | 25,3 |
-| CON CONVOYES EN MARCHA | 32,1 | 17,7 |
-| CON ESCOLTAS | 28,7 | 16,2 |
-| CON EL MONITOR | 24,6 | 13,3 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 21,5 | 10,2 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,5 | 65,6 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 169,9 | 119,6 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,8 | 43,6 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,3 | 34,6 |
+| CON RIESGO EN RUTA | 48,9 | 27,5 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 63,2 | 46,6 |
+| CON CONVOYES EN MARCHA | 37,0 | 22,6 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 42,9 | 28,7 |
+| CON CONVOYES MIXTOS EN MARCHA | 57,1 | 43,4 |
+| CON DEPÓSITO AVANZADO | 45,4 | 32,6 |
+| CON ESCOLTAS | 32,7 | 20,3 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 25,3 | 14,0 |
+| CON EL MONITOR | 30,2 | 18,9 |
+| CON LA SECCIÓN TÉCNICA | 75,5 | 71,4 |
+| CON EL GABINETE DEL MANDO | 29,3 | 25,2 |
+| CON LA JUNTA DE RECOMPENSAS | 29,3 | 25,2 |
 
-En `RoadWorks`, la mesa de movimientos pasa de 25 a 8 B por ciclo, la red de radio de 26 a 4 y los
-convoyes de 12 a 9.
+Las demás líneas de coste no cambian.
+
+En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
+ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 
 **Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
 (desde la 0.0.50 era de 128 B).
 
-**Pruebas:** 779/779, de ellas 3 nuevas: el motivo de espera se conserva en los reintentos sin
+**Pruebas:** 863/863, de ellas 3 nuevas: el motivo de espera se conserva en los reintentos sin
 volver a componerse, el cupo de palés se escribe en una tabla reutilizada y la búsqueda de
 seguimiento sin clave coincide con la búsqueda por clave.
 
-Suite sin cabeza: 494/494 conformes.
+Suite sin cabeza: 584/584 conformes.
+
+## 0.0.65: Órdenes Ejecutivas con enfriamiento
+
+- **Gabinete del Mando** (`executive.json`): dos plazas de orden simultánea y diez órdenes ejecutivas. Cada orden tiene
+  su autorización del Alto Mando, vigencia, enfriamiento, coste, mantenimiento por hora, medidas y, en cinco de ellas,
+  una secuela al cesar.
+
+  | Orden | Autorización | Vigencia / enfriamiento | Coste y mantenimiento | Medidas | Secuela al cesar |
+  |---|---|---|---|---|---|
+  | JIL JORNADA INTENSIVA EN LAS LÍNEAS | líneas de prensa | 8 h / 24 h | 30 raciones | cadencia de las líneas +20 %, desgaste +30 % | moral de retaguardia −4 durante 12 h |
+  | REC RECONEXIÓN ESCALONADA DE LA RED | red eléctrica | 12 h / 12 h | — | gasóleo de los grupos −25 %, cadencia −10 % | — |
+  | PVC PRIORIDAD DE VÍA PARA CONVOYES | rutas | 12 h / 24 h | 60 L de combustible y 8 L por hora | velocidad de convoyes +20 %, riesgo en ruta −15 % | — |
+  | AMP ALERTA MÁXIMA EN EL PERÍMETRO | frente | 6 h / 18 h | 5 L de combustible por hora | vigilancia +25 %, aviso de amenaza +1 | moral del frente −3 durante 6 h |
+  | FLB FUEGO LIBRE | frente | 4 h / 12 h | — | eficacia del fuego +15 %, consumo de munición +40 % | — |
+  | ECM ECONOMÍA DE MUNICIÓN | frente | 12 h / 12 h | — | consumo de munición −30 %, eficacia del fuego −10 % | — |
+  | TFU TRABAJOS DE FORTIFICACIÓN URGENTES | frente | 8 h / 24 h | 60 kg de chatarra | reparación de posiciones +60 % | moral del frente −2 durante 8 h |
+  | LER LEVA DE RESERVISTAS | frente | 24 h / 3 días | 40 raciones | reemplazos +60 %, instrucción −2 | moral de retaguardia −2 durante 24 h |
+  | REX RANCHO EXTRAORDINARIO | — | 12 h / 2 días | 80 raciones | moral +5 | — |
+  | PET PRIORIDAD DE ESTUDIO TÉCNICO | — | 12 h / 24 h | 2 repuestos | estudio +30 %, redacción de doctrina +30 % | — |
+
+  - JIL y REC son excluyentes entre sí (grupo industria), igual que FLB y ECM (grupo fuego).
+  - La OFICINA DE ENLACE DEL GABINETE (`upg.command.cabinet`, dos niveles, 200 kg de chatarra y 6 repuestos) da una
+    plaza más y un 10 % menos de enfriamiento por nivel.
+- **Cursar** (`ExecutiveOrderCommand`), con las comprobaciones en este orden: autorización, en vigor, enfriamiento,
+  exclusión por grupo, plaza y coste. Cada denegación da su motivo, por ejemplo "SIN PLAZA EN EL GABINETE: 2 DE 2
+  ÓRDENES EN VIGOR" o "BASE CENTRAL NO CUBRE EL COSTE: 10 DE 80 U DE RACIONES". La orden cursada da parte con la
+  vigencia, las medidas, el coste, el mantenimiento, la secuela, el enfriamiento y las plazas en uso.
+- **Ciclo de una orden** (`ExecutiveSystem`, Environment, orden 80):
+  - CUMPLIDA a su hora. CESAN LAS MEDIDAS, entra la secuela si la tiene y empieza el enfriamiento.
+  - REVOCADA POR EL MANDO cuando se ordena, con la secuela y el enfriamiento completo desde la revocación.
+  - CADUCADA, con parte prioritario, si Base Central no cubre el mantenimiento de la hora.
+  - Da parte cuando cesa la secuela y cuando la orden queda DISPONIBLE DE NUEVO. Cada nueva autorización del Alto Mando
+    se anuncia una sola vez.
+  - Las medidas rigen como fuente `exo:<id>` y la secuela como `exs:<id>`.
+- **Moral por órdenes**: término nuevo ÓRDENES DEL MANDO en la moral de las escuadras (`personnel.morale.front`) y de
+  la retaguardia (`personnel.morale.rear`).
+- **Panel del Gabinete en MANDO**:
+  - Plazas en uso y enfriamiento, órdenes en vigor y secuelas.
+  - Cada orden con su rama, situación con barra, medidas, secuela, condiciones y CURSAR o REVOCAR, con la razón si no
+    se puede.
+  - Diario del gabinete y totales.
+- **Correcciones**:
+  - `ind.speed` (cadencia de las líneas) no se aplicaba a ninguna línea, así que el prestigio, la doctrina, el árbol y
+    el hito de producción de munición no tenían efecto en la nave. Ahora multiplica la cadencia de toda línea con
+    receta industrial.
+  - `combat.lethality` es la parte de nuestras bajas que muere, como la usa el hospital de campaña. INF-02, la NORMA
+    DE CONTENCIÓN, la norma de puntería del árbol y el hito de contención la usaban como fuego propio, de modo que
+    subían nuestros muertos. Pasan a `combat.damage`, EFICACIA DEL FUEGO, que ahora multiplica el fuego del perímetro.
+  - `combat.ammo.use` multiplica ahora el gasto de cada ráfaga. Antes no lo leía nadie.
+  - Escenario `Honours` recalibrado: con la eficacia del fuego en servicio las escuadras abaten antes y suman menos
+    combates en línea. La primera propuesta de CMC llega el D+7, y la comprobación de hechos acepta la propuesta
+    pendiente.
+- **Arquitectura**:
+  - Datos en `executive.json`, validados por `ExecutiveValidator`.
+  - Simulación en `Progression/Executive`: `ExecutiveState`, `ExecutiveSystem` y `ExecutiveOrderCommand`, sin
+    MonoBehaviour.
+  - Presentación en `ExecutiveModel` y vista en `ExecutivePanelView`.
+  - Guardado bajo `prog.executive`; al cargar se rehacen las fuentes desde el estado. Una partida de la 0.0.64 abre
+    con el gabinete sin órdenes.
+
+**Escenario `Executive`** (16/16 conformes). Cinco días con la conducción del escenario de investigación y una cebadora
+automática real; una línea CONTROL con la misma semilla no cursa órdenes. El mando:
+- cursa REX y PET en el primer minuto, y AMP se queda sin plaza;
+- al cumplirse, cursa JIL y FLB, y REC queda excluida;
+- compra la oficina de enlace y cursa PVC, LER y TFU, y AMP vuelve a quedarse sin plaza, ahora con 3 de 3;
+- revoca LER a las 6 h;
+- vuelve a cursar REX al terminar su enfriamiento;
+- deja caducar AMP sin combustible para la segunda hora.
+
+| Medida | Gabinete | CONTROL |
+|---|---|---|
+| Ciclos de la cebadora en las 8 h de JIL | 92 (desgaste +0,36) | 78 (desgaste +0,23) |
+| Cartuchos disparados en las 4 h de FLB | 9.703 | 8.175 |
+| Moral de retaguardia por la secuela de JIL | −4 con su término | 0 |
+| Órdenes cursadas | 9: 7 cumplidas, 1 revocada, 1 caducada | 0 |
+
+- Cada minuto la prensa marcha a ×1,20 de CONTROL mientras rige JIL.
+- Cada minuto rigen la fuente de cada orden en vigor y la de cada secuela, y ninguna otra. Nunca hay más órdenes que
+  plazas ni dos del mismo grupo.
+- Los 37 intentos de volver a cursar en enfriamiento se deniegan.
+- Cada orden cursada descuenta exactamente su coste.
+- La gemela, guardada con tres órdenes en vigor, una secuela y tres enfriamientos, es idéntica hasta el final. El panel
+  solo lee.
+- Coste: unos 9 µs y 29 B por ciclo; el panel se refresca en 0,01 ms.
+
+**Pruebas:** 860/860, de ellas 12 nuevas del gabinete. Escenarios sin cabeza: 584/584.
+
+## 0.0.64: Hitos y Medallas
+
+- **Junta de Recompensas** (`honours.json`): cuatro condecoraciones por orden de precedencia, cada una con cupo por
+  campaña y la moral que da su titular mientras sirve.
+
+  | Condecoración | Se propone por | Cupo | Moral |
+  |---|---|---|---|
+  | CRUZ AL MÉRITO EN COMBATE (CMC) | 15 combates en línea | 6 | +3 a su escuadra |
+  | CRUZ DE GUERRA (CG) | jefe de escuadra en posición en el sector al rechazar una horda | 3 | +4 a su escuadra |
+  | MEDALLA DE HERIDO EN COMBATE (MHC) | herido que vuelve al servicio, por derecho | sin cupo | +1 a su escuadra |
+  | CRUZ AL MÉRITO MILITAR CON DISTINTIVO BLANCO (CMB) | 30 días en su oficio de retaguardia | 3 | +2 a la retaguardia |
+
+- **Propuestas**:
+  - Los jefes proponen a la hora en punto.
+  - Una horda cuenta como rechazada si su sector no ha caído; el nuevo contador es `cmb.hordes.repelled`.
+  - Cada hombre recibe una sola propuesta y una sola condecoración de cada clase por campaña.
+- **La junta** se reúne a las 1900 una vez por jornada.
+  - Concede por precedencia, mérito (combates, días o infectados de la horda), antigüedad y número, mientras quede cupo.
+  - No resuelve las propuestas reservadas.
+  - Si el titular ha caído, la concesión es a título póstumo.
+- **Órdenes del mando** (`HonourOrderCommand`):
+  - CONCEDER en el acto, solo con cupo. Sin cupo se deniega con el motivo, por ejemplo "SIN CUPO DE CMC EN LA CAMPAÑA:
+    6 DE 6 CONCEDIDAS".
+  - RESERVAR o LEVANTAR RESERVA.
+  - DESESTIMAR: la propuesta no se vuelve a hacer en la campaña.
+- **Moral de los condecorados**: dos términos nuevos en el objetivo de moral.
+  - CONDECORADOS EN LA ESCUADRA, con tope 8.
+  - CONDECORADOS DE RETAGUARDIA, con tope 6.
+  - Quien muere, es evacuado o causa baja deja de sumar. Su suerte queda en la condecoración y da parte.
+- **Libro de hitos del mando**:
+  - Siete hitos de servicio con tres grados cada uno. Su cifra es la suma de todas las campañas.
+
+    | Hito | Grados | Efecto por grado |
+    |---|---|---|
+    | Jornadas de servicio | 7 / 30 / 90 | moral +1 |
+    | Cartuchos fabricados | 25.000 / 100.000 / 400.000 | cadencia de las líneas +1 % |
+    | Infectados abatidos | 5.000 / 25.000 / 100.000 | letalidad +1 % |
+    | Hordas rechazadas | 1 / 5 / 20 | vigilancia +1 % |
+    | Convoyes completados | 30 / 120 / 500 | riesgo en ruta −2 % |
+    | Expedientes de investigación cerrados | 10 / 30 / 80 | estudio +2 % |
+    | Sectores recuperados | 1 / 5 / 15 | — |
+
+  - Dos menciones del Alto Mando que se ganan una vez en cada campaña que las cumple:
+    - PERÍMETRO ÍNTEGRO: 7 jornadas sin perder ningún sector.
+    - BAJAS CONTENIDAS: 7 jornadas con 20 muertos en combate o menos.
+  - Cada grado y cada mención ingresa expedientes de doctrina en el archivo. Cada grado pone en vigor su efecto como
+    fuente `hon:<id>`.
+  - El libro se abre con el primer repliegue. En la primera campaña solo se lleva la cuenta, y al abrir la segunda se
+    inscriben los grados alcanzados.
+- **Legado** `cmb.honours`:
+  - Pasan con el repliegue el libro de honor (24 asientos), los totales, los grados con su campaña y la cifra de
+    servicio.
+  - Las condecoraciones en servicio de los hombres del cuadro de veteranos pasan con ellos y se reasignan a sus nuevos
+    números.
+  - El cupo, las propuestas y las desestimadas son de cada campaña.
+- **Pestaña HONORES (F10)**, sin desbloqueo:
+  - Junta con la próxima reunión, el cupo de cada condecoración con su barra y la moral de los condecorados.
+  - Propuestas en el orden en que las resolvería la junta, con CONCEDER, RESERVAR y DESESTIMAR.
+  - Condecorados de la campaña con su suerte.
+  - Libro de hitos con el grado, la barra hasta el siguiente, el efecto en vigor y las menciones con su condición.
+  - Libro de honor, diario y totales.
+- **Correcciones**:
+  - El cuadro de veteranos guardaba el momento de la baja de un incorporado en segundos y lo mostraba como minutos.
+    Ahora lo guarda en minutos.
+  - El prestigio guarda la bonificación del archivo tal como regía y la rehace así al cargar. Antes la recalculaba con
+    lo que había en el archivo al cargar, y la partida cargada divergía si el archivo había cambiado después del cálculo
+    del último ciclo.
+- **Arquitectura**:
+  - Datos en `honours.json`, validados por `HonoursValidator`.
+  - Simulación en `Combat/Honours`: `HonoursState`, `HonoursSystem` (Frontline, orden 29) y `HonourOrderCommand`, sin
+    MonoBehaviour.
+  - Moral por la interfaz `IMoraleHonours`.
+  - Guardado y legado bajo `cmb.honours`. Una partida de la 0.0.63 abre con el libro en blanco.
+
+**Escenario `Honours`** (14/14 conformes). Dos campañas encadenadas de 7 días con la conducción del escenario de
+doctrina; el frente combate solo. Una línea CONTROL con la misma semilla desestima cada propuesta. La campaña 2 tiene
+además una gemela archivada tras el repliegue y guardada de nuevo el día 3.
+
+| Medida | Junta | CONTROL |
+|---|---|---|
+| Campaña 1, concedidas | 21: CMC 6/6, CG 3/3, CMB 3/3, MHC 9 | 9 MHC por derecho; 28 propuestas desestimadas |
+| Moral media de las escuadras con condecorados | 56,5 | 54,3 (las mismas escuadras), en 394 horas-escuadra |
+| Campaña 2, al abrir | 3 grados de la campaña 1 inscritos con 3 expedientes; 3 condecoraciones heredadas con el cuadro | — |
+| Campaña 2, al cierre | 28 concedidas, 49 en total; 2 menciones; 6 grados en vigor | — |
+
+- Una sola junta por jornada, siempre a las 1900. Ninguna condecoración pasa de su cupo.
+- El término de moral de cada escuadra y de la retaguardia coincide cada hora con el recalculado.
+- En la primera campaña no hay grados, efectos ni expedientes de hitos.
+- La gemela es idéntica hasta el final. La pestaña solo lee.
+- Coste: unos 7 µs y 29 B por ciclo; la pestaña se refresca en 0,03 ms.
+
+**Pruebas:** 848/848, de ellas 13 nuevas de recompensas. Escenarios sin cabeza: 568/568.
+
+## 0.0.63: Cuadro de Veteranos
+
+- **Cuadro de veteranos entre campañas** (`cadre.json`): una parte de la tropa y de la retaguardia pasa con el
+  repliegue estratégico con su nombre, su empleo, su experiencia y su hoja de servicio.
+
+  | Cuadro | Plazas | Mínimo | Conserva | Instrucción | Tope |
+  |---|---|---|---|---|---|
+  | VETERANOS DEL FRENTE (CVF) | 6 | 15 de experiencia | 90 % | +2 | 40 |
+  | MAESTROS DE RETAGUARDIA (MAE) | 5, 1 por oficio | 20 días en el oficio | 90 % | +10 días de curso | 150 días |
+
+  Las mejoras suman plazas con dos claves nuevas: `personnel.cadre.front` y `personnel.cadre.rear` (hasta 24).
+- **Propuesta**: se calcula al leerla entre todos los hombres de la guarnición y de la plantilla que alcanzan el mínimo,
+  heridos y en tránsito incluidos.
+  - Orden: designados primero, después experiencia, combates y número.
+  - En retaguardia, un maestro por oficio.
+- **Designación** (`DesignateCadreCommand`): el mando pone a un hombre por delante de la experiencia, o le retira la
+  designación.
+  - Se deniega por debajo del mínimo, con todas las plazas designadas o con el oficio ya cubierto, y el parte da el
+    motivo.
+  - La designación cae sola si el hombre causa baja.
+- **Relevo en el sitio al abrir la campaña**, antes del primer ciclo:
+  - Cada veterano, de más a menos experiencia, releva al hombre menos experimentado de las plazas de jefe, después al de
+    las de tirador, después al del resto, y por último al de la reserva.
+  - El veterano toma el número, la plaza y la situación del relevado con su propio nombre. Su empleo es el que le da la
+    experiencia, o el que traía si cabe en la plaza.
+  - Cada maestro releva al menos experimentado de su oficio, con origen MAESTRO DEL CUADRO DE VETERANOS.
+  - No se consume ningún flujo aleatorio: la plantilla, la filiación y la secuencia de números son las de una campaña
+    sin cuadro.
+- **Partes de la SECCIÓN DE PERSONAL**:
+  - En el primer minuto, un parte prioritario de incorporación con los veteranos y maestros que abren la campaña.
+  - Cada baja de un incorporado da parte una sola vez. Un muerto en combate, con su plaza, su hoja de servicio y el
+    lugar, da parte prioritario y entra en la RELACIÓN DE CAÍDOS DEL CUADRO, que pasa de campaña en campaña. Un
+    evacuado o cualquier otra baja da parte de rutina.
+  - Parte de rutina cuando el cuadro del frente queda cubierto por primera vez.
+- **Pestaña PERSONAL**: en la columna derecha, nuevo panel CUADRO DE VETERANOS, antes de FILIACIÓN DE RETAGUARDIA.
+  - Campaña, incorporados al abrir con los que siguen y las bajas.
+  - Veteranos del frente y maestros de retaguardia, cada uno con:
+    - Barra de plazas cubiertas y sus reglas.
+    - Propuesta con experiencia actual y con la que abriría.
+    - Situación (PASA CON EL REPLIEGUE, FUERA DE PLAZA, HERIDO, DESIGNADO).
+    - DESIGNAR o RETIRAR DESIGNACIÓN, con el motivo si no se puede.
+  - Incorporados en esta campaña, con hoja de servicio, a quién relevó y su suerte.
+  - Relación de caídos del cuadro, diario y totales.
+- **Repliegue**: la vista previa de la pestaña ARCHIVO dice cuántos veteranos y maestros pasan con el cuadro.
+- **Arquitectura**:
+  - Datos en `cadre.json`, validados por `CadreValidator`.
+  - Simulación en `Combat/Cadre`: `CadreState`, `CadreSystem` (Frontline, orden 28) y `DesignateCadreCommand`, sin
+    MonoBehaviour.
+  - Relevo en el sitio con `GarrisonState.Relieve` y `RearPersonnelState.Relieve`, sin flujos aleatorios.
+  - Guardado y legado bajo `cmb.cadre`. Una partida de la 0.0.62 abre como primera campaña sin cuadro heredado.
+
+**Escenario `Cadre`** (12/12 conformes). Tres campañas encadenadas de 7 días con la conducción del escenario de
+doctrina; el frente combate solo. En la campaña 1 el mando designa el día 5 al hombre con más combates que queda fuera
+de las plazas. Una línea SIN CUADRO con la misma semilla deja las plazas a cero antes de cada repliegue. La campaña 2
+tiene además una gemela archivada tras el repliegue y guardada de nuevo el día 3.
+
+| Medida | Con cuadro | Sin cuadro |
+|---|---|---|
+| Campaña 1 | cuadro del frente cubierto D+0 07:00; designado CBO. 1.º MÁRQUEZ HERRERA, D. (38 → abre con 36,2); pasan 6 veteranos y 5 maestros | idéntica salvo la designación |
+| Campaña 2, jefes de escuadra (experiencia media) | 30,5 | 24,4 |
+| Campaña 2, plazas de jefe y tirador | 24,7 | 21,8 |
+| Campaña 2, veteranos en la guarnición | 87 | 84 |
+| Campaña 2, días de oficio del más antiguo de cada oficio | 39,7 | 28,5 |
+| Campaña 2, al cierre | 2 bajas en el cuadro (2 evacuados); repiten 2 veteranos y 5 maestros | — |
+| Campaña 3 | 7 hombres en su tercera campaña; 22 pasos con el repliegue en total; archivada y cargada conforme | — |
+
+- Los 6 veteranos relevan en el sitio a 6 hombres de la dotación inicial: misma plantilla, filiación y secuencia de
+  números que la línea sin cuadro.
+- Cada hora en punto, la propuesta cubre las plazas con hombres sobre el mínimo, los designados delante y un maestro por
+  oficio.
+- Un solo parte de incorporación por campaña con cuadro, y ninguno sin él.
+- La gemela es idéntica hasta el final. La pestaña solo lee.
+- Coste: unos 6 µs y 17 B por ciclo; el cuadro se refresca en 0,04 ms.
+
+**Pruebas:** 835/835, de ellas 11 nuevas del cuadro. Escenarios sin cabeza: 554/554.
+
+## 0.0.62: Árbol Permanente de Doctrina
+
+- **Junta de Doctrina** (`tree.json`): invierte expedientes de doctrina del archivo de Base Central en normas
+  permanentes. Lo adoptado rige desde ese minuto y en todas las campañas siguientes, y no se revoca.
+  - Lo invertido sale del archivo: deja de contar para la bonificación del Alto Mando y no viaja con el repliegue.
+  - El mando elige entre la bonificación temporal del archivo y una norma fija.
+- **Catorce normas en cuatro ramas, 34 rangos en total.** El coste de cada rango crece sobre el anterior (coste ×
+  crecimiento^(rango−1)). Llevar el árbol entero al tope cuesta 303 EXD.
+
+  | Rama | Normas (rangos · coste por rango) | Efecto |
+  |---|---|---|
+  | MANDO Y ESTADO MAYOR | OFICIALES DE ESTADO MAYOR (2 · 6/12) | +1 oficial en la Oficina de Doctrina |
+  | | MÉTODO DE REDACCIÓN (3 · 4/6/9) | redacción de doctrina +10 % |
+  | | CRITERIO DEL ALTO MANDO (3 · 8/12/18) | méritos de la valoración +5 % |
+  | | SALA DE ANÁLISIS PERMANENTE (2 · 10/20) | +1 analista en la Sección Técnica |
+  | INDUSTRIA DE GUERRA | ACOPIO INICIAL (3 · 3/5/7) | 150 chatarra y 10 repuestos al abrir cada campaña |
+  | | CADENCIA NORMALIZADA (3 · 5/8/13) | cadencia de las líneas +3 % |
+  | | PRENSAS PREAUTORIZADAS (1 · 8) | prensa de fusil, prensas y empaquetadoras automáticas desde el primer minuto |
+  | | MANTENIMIENTO PROGRAMADO (2 · 8/16) | desgaste de línea −5 % |
+  | SOSTENIMIENTO | RESERVA DE COMBUSTIBLE (3 · 3/5/7) | 100 de combustible al abrir cada campaña |
+  | | ALMACENES PREAUTORIZADOS (1 · 6) | obras de almacenamiento y sección de almacenes desde el primer minuto |
+  | | PROCEDIMIENTO DE CONVOY (3 · 5/8/13) | riesgo en ruta −5 % |
+  | DEFENSA DEL PERÍMETRO | INSTRUCCIÓN DE CENTINELAS (3 · 4/6/9) | vigilancia +3 % |
+  | | TIRO DE PRECISIÓN (3 · 6/9/14) | letalidad +3 % |
+  | | EVACUACIÓN SANITARIA (2 · 10/20) | bajas propias −5 % |
+
+  Los efectos se acumulan por rango. Las normas de segundo nivel exigen una norma previa de su rama con el rango
+  indicado.
+- **Adopción**:
+  - ADOPTAR exige la pestaña DOCTRINA autorizada, los requisitos de rama y el coste en el archivo.
+  - El rango rige en el acto, su acopio se entrega en el acto y sus autorizaciones se conceden en el acto.
+  - Parte de prioridad con lo que rige y lo que queda en el archivo.
+  - Si la orden se deniega, el parte da el motivo: requisitos, archivo insuficiente o rangos completos.
+- **Apertura de campaña con normas heredadas**: la pestaña DOCTRINA queda autorizada y la Oficina de Doctrina se
+  constituye en el primer minuto. Además se conceden las autorizaciones de las normas y se entrega el acopio de todos
+  sus rangos, una sola vez (la carga de partida no lo repite). Parte con lo que rige.
+- **Sesión de la Junta**: un parte por campaña en cuanto admite órdenes, con los expedientes en el archivo y las normas
+  al alcance.
+- **Valoración**: CRITERIO DEL ALTO MANDO multiplica los méritos de la valoración de la campaña; los deméritos no se
+  multiplican. La pestaña ARCHIVO lo indica junto a la valoración.
+- **Legado del repliegue**: pasan los rangos con la campaña en que se adoptaron y el total invertido.
+- **Pestaña DOCTRINA**:
+  - En la columna izquierda, nuevo panel JUNTA DE DOCTRINA:
+    - Archivo y rangos con barra.
+    - Bonificación del archivo que se resiente al invertir.
+    - Campaña con lo heredado y el acopio entregado.
+    - Normas en vigor, diario y totales.
+  - La columna derecha alterna entre EXPEDIENTES y ÁRBOL PERMANENTE. En el árbol, una ficha por rama con sus normas:
+    - Rango con barra y situación coloreada.
+    - Lo que rige y el siguiente rango con su coste.
+    - Requisitos.
+    - ADOPTAR, con el motivo si no se puede.
+- **Arquitectura**:
+  - Datos en `tree.json`, validados por `DoctrineTreeValidator`.
+  - Simulación en `Progression/Doctrine`: `DoctrineTreeState`, `DoctrineTreeSystem` (Environment, orden 74) y
+    `AdoptDoctrineNodeCommand`, sin MonoBehaviour.
+  - Los efectos son fuentes `tre:<id>` escaladas al rango y se rehacen al cargar.
+  - Clave de estadística nueva: `prestige.valuation`.
+  - Guardado y legado bajo `prog.tree`. Una partida de la 0.0.61 carga sin normas permanentes.
+
+**Escenario `DoctrineTree`** (12/12 conformes). Tres campañas encadenadas de 7 días con la conducción del escenario de
+doctrina. El mando adopta los rangos de su plan en cuanto el archivo los cubre, siempre a la media hora. Una línea SIN
+ÁRBOL con la misma semilla redacta igual pero no invierte. La campaña 2 tiene además una gemela archivada tras el
+repliegue y guardada de nuevo el día 3.
+
+| Campaña | Con árbol | Sin árbol |
+|---|---|---|
+| 1 | Junta en sesión D+2 00:01; adopta OFICIALES DE ESTADO MAYOR R1 (6), ACOPIO INICIAL R1 (3) y PRENSAS PREAUTORIZADAS (8): 17 EXD; quedan 0 en el archivo | 12 EXD en el archivo |
+| 2, al abrir | 3 rangos en vigor antes del primer ciclo; 3 oficiales; 190 de chatarra en el minuto 1; prensa de fusil autorizada D+0 06:01 | 2 oficiales; 40 de chatarra; prensa sin autorizar en toda la campaña |
+| 2, bonificación del archivo | cuentan 12 EXD | cuentan 24 EXD |
+| 2, en la campaña | adopta OFICIALES DE ESTADO MAYOR R2 (12) | — |
+| 3 | 4 de 34 rangos en 3 normas; 29 EXD invertidos en total; archivada y cargada conforme | — |
+
+- Cada adopción sube un rango, descuenta exactamente su coste del archivo y suma al contador. Lo invertido deja de
+  contar para la bonificación del archivo al minuto siguiente.
+- Cada hora en punto, cada norma con efectos adoptada tiene una fuente escalada a su rango, y no hay ninguna fuente
+  más.
+- La Junta da un solo parte de sesión por campaña. El acopio se entrega una sola vez al abrir.
+- La gemela es idéntica hasta el final y no repite el acopio.
+- La pestaña solo lee.
+- Coste: unos 4 µs y 0 B por ciclo; el árbol se refresca en 0,03 ms.
+
+**Pruebas:** 824/824, de ellas 11 nuevas del árbol. Escenarios sin cabeza: 542/542.
+
+## 0.0.61: Expedientes de Doctrina
+
+- **Oficina de Doctrina** (`doctrine.json`): oficiales de Estado Mayor que redactan la experiencia de la campaña como
+  doctrina escrita. Lo codificado no se pierde nunca: sus normas rigen en todas las campañas y su redacción ingresa
+  EXPEDIENTES DE DOCTRINA en el archivo de Base Central, que el Alto Mando cuenta para la bonificación del archivo.
+- **Constitución**:
+  - La oficina abre con la autorización OFICINA DE DOCTRINA cuando la campaña cierra dos jornadas. Entonces da
+    parte de sus oficiales, su ritmo y los expedientes que ya tienen pruebas.
+  - Si hay doctrina heredada, abre desde el primer minuto de la campaña con parte de las normas en vigor.
+- **Cuatro ramas y doce expedientes en tres escalones**: industrial, logística, de frente y de retaguardia. Cada
+  rama tiene un expediente por escalón y cada expediente pide pruebas reunidas en la campaña en curso; desde el
+  segundo escalón, además, el previo de su rama codificado.
+
+  | Escalón | Redacción | Ingresa | Ejemplo |
+  |---|---|---|---|
+  | 1 | 24 h | 2 EXD | DOC-FRE-1 INSTRUCCIÓN DE DEFENSA NOCTURNA: 3 noches resistidas → vigilancia +4 % |
+  | 2 | 48 h | 3 EXD | DOC-LOG-2 NORMA DE ESCOLTA Y RUTA: 15 convoyes completados → riesgo en ruta −6 % |
+  | 3 | 96 h | 5 EXD | DOC-RET-3 MANUAL DE INVESTIGACIÓN APLICADA: 14 expedientes de investigación → estudio +8 %, cupo de raciones +1 |
+
+- **Mesa de redacción**:
+  - Dos oficiales a 1 h/h cada uno: 2 h de redacción por hora, con un expediente a la vez en la mesa.
+  - REDACTAR exige los requisitos codificados y las pruebas de la campaña. Si ya había otro en la mesa, ese queda
+    suspendido con su avance.
+  - Un expediente suspendido se reanuda con su avance sin volver a pedir pruebas. SUSPENDER REDACCIÓN libera la mesa.
+  - Con la mesa libre, las horas se pierden y quedan anotadas.
+- **Codificación**: a la hora en punto en que se completa la redacción, con parte de prioridad que da la tesis, las
+  normas en vigor y los expedientes ingresados.
+- **Radio**:
+  - Aviso único por campaña de cada expediente que reúne sus pruebas, con sus horas y sus normas.
+  - Parte diario a las 0720, de prioridad si la mesa está libre habiendo expedientes con pruebas.
+- **Legado del repliegue**:
+  - Pasan a la campaña nueva lo codificado, con la campaña en que se codificó, y los totales de horas y de
+    expedientes ingresados.
+  - Se pierden con la campaña el avance de redacción, las pruebas y los avisos.
+  - El contrato `ILegacyParticipant` (Núcleo) queda disponible para el árbol de doctrina y los veteranos de las
+    versiones siguientes.
+- **Pestaña DOCTRINA (F8)**:
+  - A la izquierda:
+    - La oficina, con su campaña y lo que pasa al repliegue.
+    - La mesa de redacción con su barra, la codificación prevista y SUSPENDER REDACCIÓN.
+    - La doctrina en vigor, con la campaña de cada expediente.
+    - El parte, el diario y los totales de la campaña y de todas las campañas.
+  - A la derecha, una ficha por rama con sus expedientes por escalón: situación, avance, pruebas con su barra, horas,
+    expedientes que ingresa, normas, tesis y REDACTAR o REANUDAR.
+- **Arquitectura**:
+  - Datos en `doctrine.json`, validados por `DoctrineValidator`.
+  - Simulación en `Progression/Doctrine` (`DoctrineState`, `DoctrineSystem` en Environment, orden 75), sin
+    MonoBehaviour. Las normas son fuentes `doc:<id>` y se rehacen al cargar.
+  - Órdenes nuevas: `DraftDoctrineCommand` y `SuspendDoctrineCommand`.
+  - Claves de estadística nuevas `doctrine.officers` y `doctrine.speed` para el árbol de la 0.0.62.
+  - `RegroupService` recoge y entrega el legado de cada participante.
+  - Guardado y legado bajo `prog.doctrine`. Una partida de la 0.0.60 carga sin doctrina codificada y abre la oficina
+    con su autorización.
+
+**Escenario `Doctrine`** (12/12 conformes): tres campañas encadenadas de 7 días con la conducción del escenario de
+investigación. El mando pone en la mesa el suspendido o el primer expediente con pruebas. Se compara con una campaña de
+CONTROL que tiene la semilla de la segunda pero no su legado, y con una gemela de la primera que se guarda y se carga
+el día 4.
+
+| Campaña | Oficina | Codificados en la campaña | Redacción | Mesa libre | Ingresos |
+|---|---|---|---|---|---|
+| 1 | D+2 00:01 | DOC-LOG-1, DOC-IND-1, DOC-FRE-1, DOC-FRE-2, DOC-IND-2 | 194 h | 58 h | +12 EXD |
+| 2 | D+0 06:01 (5 heredados) | DOC-RET-1, DOC-LOG-2, DOC-RET-2 | 120 h | 216 h | +8 EXD |
+| CONTROL | D+2 00:01 | 5, el primero a D+3 17:00 | 194 h | — | — |
+| 3 | 8 de 12 en vigor | — | 314 h en total | — | +20 EXD en total |
+
+- En la campaña 1 se suspende DOC-IND-1 con 2 h para redactar DOC-LOG-1. Después se reanuda con su avance y se
+  codifica.
+- Cada hora en punto con la oficina constituida dedica exactamente 2 h a la mesa o las pierde. Las horas de cada
+  campaña cuadran con su contador y con lo redactado.
+- Cada expediente se anuncia una sola vez por campaña. Las normas rigen solo si el expediente está codificado.
+- El archivo recibe exactamente lo que ingresa cada codificación.
+- Hay un parte diario a las 0720 desde la constitución de la oficina.
+- La campaña 2 abre con sus 5 expedientes heredados en vigor desde el primer minuto. CONTROL no tiene doctrina.
+- Al cierre de la campaña 2, el tercer escalón queda pendiente de pruebas:
+
+  | Expediente | Pruebas reunidas |
+  |---|---|
+  | DOC-IND-3 | 17 500 de 30 000 cartuchos |
+  | DOC-LOG-3 | 28 de 40 convoyes despachados |
+  | DOC-FRE-3 | 3 699 de 6 000 infectados |
+  | DOC-RET-3 | 13 de 14 expedientes de investigación |
+
+- La campaña 3 recibe los 8 codificados, cada uno con su campaña. Archivada tras el repliegue y cargada, conserva su
+  huella.
+- La gemela de la campaña 1, guardada y cargada a mitad de una redacción, es idéntica hasta el final y produce la misma
+  campaña 2.
+- La pestaña DOCTRINA solo lee.
+- Coste: unos 4 µs y 0 B por ciclo; la pestaña se refresca en 0,02 ms.
+
+**Pruebas:** 813/813, de ellas 12 nuevas de doctrina. Escenarios sin cabeza: 531/531.
+
+## 0.0.60: Prestigio
+
+- **Repliegue estratégico** (`prestige.json`): el mando cierra la campaña y la retaguardia se
+  repliega a la línea de partida. El Alto Mando valora la campaña cerrada por sus méritos y archiva
+  la experiencia como EXPEDIENTES DE DOCTRINA, que se conservan en cada repliegue. Todo lo demás se
+  pierde: almacenes, líneas, red, sectores, personal e investigación.
+- **Valoración del Alto Mando**: ocho méritos, cada uno sobre un contador de la campaña, con su
+  curva, su peso y su tope. Los deméritos restan. La valoración se redondea a la baja y nunca es
+  negativa.
+
+  | Mérito | Contador | Curva | Aportación |
+  |---|---|---|---|
+  | JORNADAS DE CAMPAÑA | jornadas cerradas | lineal | 1 por cada 2, hasta 10 |
+  | PRODUCCIÓN DE MUNICIÓN | cartuchos fabricados | raíz | √(cartuchos / 5 000), hasta 10 |
+  | CONTENCIÓN DEL PERÍMETRO | infectados abatidos | raíz | √(abatidos / 1 000), hasta 10 |
+  | SOSTENIMIENTO LOGÍSTICO | convoyes completados | raíz | √(convoyes / 10), hasta 6 |
+  | INVESTIGACIÓN MILITAR | expedientes de investigación cerrados | lineal | 1 por cada 2, hasta 8 |
+  | SECTORES RECUPERADOS | recapturas ganadas | lineal | 1 por sector, hasta 4 |
+  | SECTORES PERDIDOS | sectores caídos | lineal | −2 por sector, hasta −8 |
+  | BAJAS PROPIAS | muertos en combate | lineal | −1 por cada 10, hasta −6 |
+
+- **Autorización**: el Alto Mando exige 5 jornadas cerradas y una valoración de al menos 1
+  expediente. La primera vez que la campaña lo cumple, la radio lo comunica con prioridad a la hora en
+  punto.
+- **Orden en dos pasos**:
+  - SOLICITAR REPLIEGUE cursa la solicitud y abre un plazo de 120 minutos de campaña. Si faltan
+    jornadas o valoración, la radio dice qué falta.
+  - CONFIRMAR REPLIEGUE, dentro del plazo, cierra la campaña con parte FLASH y abre la siguiente.
+  - RETIRAR SOLICITUD la anula. Si el plazo vence sin confirmar, la solicitud caduca, se anota y la
+    campaña sigue.
+- **Campaña nueva**:
+  - Se abre con una semilla derivada de la anterior y de su número de campaña.
+  - Recibe la hoja de servicios y los expedientes: los que ya estaban archivados más los ganados.
+  - Abre con un parte que da la hoja de servicios, los expedientes recibidos y la bonificación en
+    vigor.
+- **Archivo de doctrina**: cada expediente en archivo da +1 % a la cadencia de las líneas, +1 % al
+  taller manual y +2 % al estudio de la Sección Técnica. Cuentan hasta 50 expedientes. La bonificación
+  sigue al número de expedientes en archivo, así que en la 0.0.62 bajará al invertirlos en el árbol de
+  doctrina.
+- **Hoja de servicios**: guarda las últimas 12 campañas, de la más reciente a la más antigua, con sus
+  jornadas, los expedientes ganados y la aportación de cada mérito. Lleva además los totales de
+  repliegues, expedientes ganados, mejor campaña y jornadas.
+- **Parte de valoración**: cada día a las 0710, con la valoración, la variación en 24 h, los méritos
+  principales y si el repliegue está autorizado.
+- **Pestaña ARCHIVO**:
+  - A la izquierda, el repliegue estratégico: campaña, valoración con barra y condiciones, una línea
+    por mérito con su aportación y su barra sobre el tope (roja en los deméritos), el archivo de
+    doctrina con la bonificación en vigor y la que quedaría tras el repliegue, y la orden en dos
+    pasos.
+  - A la derecha: archivo de campaña con GUARDAR AHORA, hoja de servicios, diario del Alto Mando,
+    último arranque y parte de ausencia.
+  - Tras confirmar, la consola se rehace sobre la campaña nueva.
+- **Arquitectura**:
+  - Datos en `prestige.json`, validados por `PrestigeValidator`. El ítem que se archiva debe tener
+    `persistsOnRegroup`.
+  - Simulación en `Progression/Prestige` (`PrestigeState`, `PrestigeSystem` en Environment, orden
+    70), sin MonoBehaviour. Los méritos se leen de los contadores de la campaña por su clave.
+  - Órdenes nuevas: `RequestRegroupCommand` y `WithdrawRegroupCommand`.
+  - `RegroupService` (Composición, C# puro) confirma la solicitud fuera del ciclo de simulación. Cierra
+    la campaña (`PrestigeLegacy`), crea la siguiente con la fábrica del anfitrión, la arranca y le
+    aplica el legado.
+  - El anfitrión de Unity (`GameManagerHost.Regroup`) retira la campaña cerrada, pasa la
+    transcripción de radio a la nueva y la archiva con `SaveReason.Regroup`.
+  - La bonificación es la fuente `prs:archive` y se rehace al cargar.
+  - Guardado `prog.prestige`. Una partida de la 0.0.59 carga como primera campaña con la hoja de
+    servicios en blanco.
+
+**Escenario `Prestige`** (12/12 conformes): tres campañas encadenadas de 7 días, conducidas como el
+escenario de investigación (frente enlazado, puestos abastecidos, suministro y actividad diarios, la
+Sección Técnica abriendo lo disponible). Se compara con una campaña de CONTROL que tiene la semilla de
+la segunda pero no su legado, y con una gemela de la segunda que recibe el mismo legado.
+
+| Campaña | Valoración | Expedientes | Principales méritos | En archivo al abrir |
+|---|---|---|---|---|
+| 1 | 12,4 | 12 | investigación 5,5 · jornadas 3,5 · munición 1,9 · perímetro 1,8 · bajas −1,7 | 0 |
+| 2 | 13,7 | 13 | — | 12 |
+| 3 | — | — | hoja de servicios: C2 13 EXD · C1 12 EXD | 25 |
+
+- La solicitud del día 2 se deniega por jornadas insuficientes. El Alto Mando autoriza a D+5 00:00 en
+  las dos campañas, una sola vez.
+- La aportación de cada mérito, recalculada aparte sobre los contadores de la campaña cerrada,
+  coincide con la hoja de servicios.
+- Hay un parte de valoración cada día a las 0710.
+- La campaña 2 abre con 12 expedientes en vigor: líneas y taller +12 %, estudio ×1,24 frente a
+  CONTROL. Estudia 735 h frente a 600 y cierra 12 expedientes frente a 11.
+- La solicitud del día 6 caduca a los 120 minutos y la campaña sigue.
+- Semillas: 5245544147554152 → F956F87FA871631E → E4D481EB4F2D2901.
+- La campaña 3, archivada tras el repliegue y cargada, conserva su semilla, su hoja de servicios y su
+  huella.
+- La pestaña ARCHIVO solo lee.
+- La gemela de la campaña 2 tiene la misma huella al abrir. Guardada y cargada el día 3, es idéntica
+  hasta su repliegue y produce la misma campaña 3.
+- Coste: unos 5 µs y 0 B por ciclo; el panel se refresca en 0,01 ms y el repliegue completo tarda
+  1 ms.
+
+**Pruebas:** 801/801, de ellas 12 nuevas de prestigio. Escenarios sin cabeza: 519/519.
+
+## 0.0.59: Investigación militar y expedientes
+
+- **Sección Técnica de Investigación** (`research.json`): 2 analistas al empezar, hasta 8. Cada
+  analista da 1 hora de estudio por hora. La cola admite 4 expedientes más el que está en estudio.
+  El ritmo es analistas × velocidad de estudio × aprendizaje por la moral de la retaguardia, así que
+  una base en BAJA estudia al 90 % y una en ALTA al 110 %.
+- **16 expedientes en cuatro ramas**, por escalones. El primero no tiene requisitos; los demás piden
+  cerrados los anteriores de su rama. Cada expediente pide pruebas reunidas en la campaña, que salen
+  de un contador.
+
+  | Rama | Expedientes | Pruebas (ejemplos) | Medidas (ejemplos) |
+  |---|---|---|---|
+  | INF · ESTUDIO DEL INFECTADO | INF-01 a INF-04 | 60 contactos, 250 y 900 infectados abatidos, 2 picos | vigilancia +6 %, letalidad +5 %, anuncio de picos +1 h, bajas −8 % y moral +3 |
+  | BAL · BALÍSTICA Y PROCESOS | BAL-01 a BAL-04 | ciclos de prensa manual y de línea, combustible de generador, 20 000 cartuchos | prensa manual +4 %, desgaste −10 %, combustible eléctrico −6 %, rechazo de pesada −15 % |
+  | TRA · TRANSPORTE Y ENLACES | TRA-01 a TRA-04 | km de convoy, avistamientos, convoyes completados y despachados | combustible −5 %, riesgo en ruta −8 %, desgaste y averías −10 %, alcance de radio +10 % |
+  | SAN · SANIDAD E INTENDENCIA | SAN-01 a SAN-04 | heridos, reemplazos, relevos por fatiga, evacuados | recuperación +15 %, cupo de raciones +3, moral +4, bajas −5 % |
+
+  Los expedientes cuestan de 24 a 144 horas de estudio y algo de material de Base Central:
+  repuestos, químicos o chatarra.
+- **Órdenes**:
+  - ABRIR retira el material y pone el expediente al final de la cola. Exige requisitos, pruebas,
+    sitio en la cola y material; si falta algo, la radio dice qué.
+  - PRIORIZAR pasa a estudio un expediente en cola. El que estaba en estudio queda el siguiente y
+    conserva sus horas.
+  - ANULAR saca el expediente de la cola y pierde sus horas. Devuelve todo el material si no se había
+    empezado y la mitad si ya tenía horas. Lo que no cabe en Base Central se pierde y la radio lo
+    dice.
+- **Cierre**: cada hora la sección dedica su ritmo al expediente en estudio. Al completarlo, la radio
+  da sus conclusiones y medidas, que quedan en vigor el resto de la campaña. Las horas sobrantes pasan
+  al siguiente de la cola.
+- **Avisos y parte**: un aviso por expediente cuando reúne pruebas y requisitos. Parte diario a las
+  0700 con analistas, ritmo, horas de las últimas 24 h, cierres, expediente en estudio, cola y
+  cuentas. El parte va con prioridad si la sección está parada con expedientes disponibles.
+- **SALA DE ANÁLISIS** (mejora de MANDO, con la Dirección de Producción): un analista más por nivel,
+  hasta 4 niveles.
+- **Pestaña INVESTIGACIÓN** (F7). DOCTRINA pasa a F8 y ARCHIVO a F9.
+  - A la izquierda: la sección con su ritmo y sus factores, el expediente en estudio con barra y
+    cierre previsto, la cola con PRIORIZAR y ANULAR, las medidas en vigor, el parte y el diario.
+  - A la derecha: una ficha por rama con sus expedientes por escalón. Cada uno muestra situación,
+    barra de avance, pruebas con su barra, horas, material, medidas, conclusiones al cerrar y ABRIR,
+    con el motivo si no se puede.
+- **Arquitectura**:
+  - Datos en `research.json`, validados por `ResearchValidator`, y la mejora en `upgrades.json`.
+  - Simulación en `Progression/Research` (`ResearchState`, `ResearchSystem` en Environment, orden
+    60), sin MonoBehaviour. Las pruebas se leen de los contadores de la campaña por su clave, así que
+    Progresión no depende de Combate, Industria ni Logística.
+  - Órdenes nuevas: `OpenResearchCommand`, `CancelResearchCommand` y `PrioritizeResearchCommand`.
+  - Las medidas son fuentes `rsc:<id>` del registro de modificadores y se rehacen al cargar.
+  - Guardado `prog.research`. Una partida de la 0.0.58 carga con la sección sin constituir y sin
+    expedientes abiertos.
+
+**Escenario `Research`** (13/13 conformes): dos campañas de 14 días con la misma semilla, el frente
+enlazado, rotación automática, puestos abastecidos cada 6 h, el mismo suministro diario de material
+y la misma actividad simulada de industria y convoyes.
+
+| Campaña | Abiertos | Cerrados | Horas de estudio | Horas sin expediente | Analistas |
+|---|---|---|---|---|---|
+| CONTROL (sin órdenes) | 0 | 0 | 0 | 655 | 2 |
+| ESTUDIO (abre lo disponible) | 17 | 16 | 1122 | 467 | 5 |
+
+- Sin órdenes, el primer escalón de las cuatro ramas queda disponible y el resto bloqueado.
+- En ESTUDIO se compran tres salas de análisis y los 16 expedientes se cierran entre D+3 (INF-01) y
+  D+12 (TRA-04).
+- Cada hora de las dos campañas, la sección dedica a la cola su ritmo exacto, y solo los
+  expedientes cerrados tienen medidas en vigor.
+- Frente a CONTROL, ESTUDIO tiene 7 puntos más de moral (INF-04 y SAN-03), 3 raciones más de cupo
+  (SAN-02) y vigilancia ×1,06.
+- La prioridad conserva las horas del expediente que espera. La anulación sin empezar devolvió el
+  material hasta la capacidad de Base Central: 24 de chatarra no cabían y se informó.
+- La cola nunca pasa de 5. Hay un parte al día. La pestaña solo lee.
+- La gemela de ESTUDIO, guardada el día 5, es idéntica hasta el final.
+- Coste: unos 7 µs y 22 B por ciclo; la pestaña se refresca en 0,07 ms.
+
+**Pruebas:** 789/789, de ellas 13 nuevas de investigación. La de pestañas cuenta ahora F1 a F9 y
+comprueba que la lista sigue el orden del enumerado. Escenarios sin cabeza: 507/507.
 
 ## 0.0.58: Raciones y moral operativa
 

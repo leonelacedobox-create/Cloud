@@ -59,7 +59,14 @@ namespace Retaguardia.Data
             DefinitionTable<TradeDefinition> trades = null,
             DefinitionTable<RationingDefinition> rationing = null,
             DefinitionTable<ExperienceDefinition> experience = null,
-            DefinitionTable<MoraleDefinition> morale = null)
+            DefinitionTable<MoraleDefinition> morale = null,
+            DefinitionTable<ResearchDefinition> research = null,
+            DefinitionTable<PrestigeDefinition> prestige = null,
+            DefinitionTable<DoctrineDefinition> doctrine = null,
+            DefinitionTable<DoctrineTreeDefinition> tree = null,
+            DefinitionTable<CadreDefinition> cadre = null,
+            DefinitionTable<HonourDefinition> honours = null,
+            DefinitionTable<ExecutiveOrderDefinition> executive = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -136,6 +143,80 @@ namespace Retaguardia.Data
                 else if (m.Kind == MoraleKind.Rear) RearMorale = m;
                 else if (m.Kind == MoraleKind.Mess) Mess = m;
             }
+
+            Research = research ?? DefinitionTable<ResearchDefinition>.Empty("Investigación");
+            var branches = new List<ResearchDefinition>();
+            var files = new List<ResearchDefinition>();
+            foreach (ResearchDefinition d in Research)
+            {
+                if (d.Kind == ResearchKind.Office) ResearchOffice = d;
+                else if (d.Kind == ResearchKind.Branch) branches.Add(d);
+                else files.Add(d);
+            }
+
+            ResearchBranches = branches;
+            ResearchFiles = files;
+            Prestige = prestige ?? DefinitionTable<PrestigeDefinition>.Empty("Prestigio");
+            var merits = new List<PrestigeDefinition>();
+            foreach (PrestigeDefinition d in Prestige)
+            {
+                if (d.Kind == PrestigeKind.Regroup) Regroup = d;
+                else merits.Add(d);
+            }
+
+            Merits = merits;
+            Doctrine = doctrine ?? DefinitionTable<DoctrineDefinition>.Empty("Doctrina");
+            var doctrineBranches = new List<DoctrineDefinition>();
+            var doctrineDocuments = new List<DoctrineDefinition>();
+            foreach (DoctrineDefinition d in Doctrine)
+            {
+                if (d.Kind == DoctrineKind.Office) DoctrineOffice = d;
+                else if (d.Kind == DoctrineKind.Branch) doctrineBranches.Add(d);
+                else doctrineDocuments.Add(d);
+            }
+
+            DoctrineBranches = doctrineBranches;
+            DoctrineDocuments = doctrineDocuments;
+            Tree = tree ?? DefinitionTable<DoctrineTreeDefinition>.Empty("Norma permanente");
+            var treeBranches = new List<DoctrineTreeDefinition>();
+            var treeNodes = new List<DoctrineTreeDefinition>();
+            foreach (DoctrineTreeDefinition d in Tree)
+            {
+                if (d.Kind == DoctrineTreeKind.Board) TreeBoard = d;
+                else if (d.Kind == DoctrineTreeKind.Branch) treeBranches.Add(d);
+                else treeNodes.Add(d);
+            }
+
+            TreeBranches = treeBranches;
+            TreeNodes = treeNodes;
+            Cadres = cadre ?? DefinitionTable<CadreDefinition>.Empty("Cuadro de veteranos");
+            Honours = honours ?? DefinitionTable<HonourDefinition>.Empty("Recompensa");
+            var medals = new List<HonourDefinition>();
+            var milestones = new List<HonourDefinition>();
+            foreach (HonourDefinition d in Honours)
+            {
+                if (d.Kind == HonourKind.Board) HonoursBoard = d;
+                else if (d.Kind == HonourKind.Medal) medals.Add(d);
+                else milestones.Add(d);
+            }
+
+            Medals = medals;
+            Milestones = milestones;
+            Executive = executive ?? DefinitionTable<ExecutiveOrderDefinition>.Empty("Orden ejecutiva");
+            var exo = new List<ExecutiveOrderDefinition>();
+            foreach (ExecutiveOrderDefinition d in Executive)
+            {
+                if (d.Kind == ExecutiveKind.Cabinet) ExecutiveCabinet = d;
+                else exo.Add(d);
+            }
+
+            ExecutiveOrders = exo;
+            foreach (CadreDefinition d in Cadres)
+            {
+                if (d.Kind == CadreKind.Front) CadreFront = d;
+                else CadreRear = d;
+            }
+
             var given = new List<string>();
             var surnames = new List<string>();
             foreach (NamePoolDefinition pool in NamePools) (pool.Kind == NamePoolKind.Given ? given : surnames).AddRange(pool.Names);
@@ -408,6 +489,94 @@ namespace Retaguardia.Data
 
             return (MoraleLevel)level;
         }
+
+        /// <summary>Sección Técnica de Investigación, ramas y expedientes (0.0.59).</summary>
+        public DefinitionTable<ResearchDefinition> Research { get; }
+
+        /// <summary>La Sección Técnica de Investigación (null sin research.json).</summary>
+        public ResearchDefinition ResearchOffice { get; private set; }
+
+        /// <summary>Ramas de estudio por orden.</summary>
+        public IReadOnlyList<ResearchDefinition> ResearchBranches { get; private set; }
+
+        /// <summary>Expedientes por orden.</summary>
+        public IReadOnlyList<ResearchDefinition> ResearchFiles { get; private set; }
+
+        /// <summary>Hay sección, al menos una rama y al menos un expediente.</summary>
+        public bool HasResearch => ResearchOffice != null && ResearchBranches.Count > 0 && ResearchFiles.Count > 0;
+
+        /// <summary>Repliegue estratégico y méritos de la valoración (0.0.60).</summary>
+        public DefinitionTable<PrestigeDefinition> Prestige { get; }
+
+        /// <summary>El repliegue estratégico (null sin prestige.json).</summary>
+        public PrestigeDefinition Regroup { get; private set; }
+
+        /// <summary>Méritos de la valoración del Alto Mando, en orden.</summary>
+        public IReadOnlyList<PrestigeDefinition> Merits { get; private set; }
+
+        public bool HasPrestige => Regroup != null && Merits.Count > 0;
+
+        /// <summary>Oficina, ramas y expedientes de doctrina (0.0.61).</summary>
+        public DefinitionTable<DoctrineDefinition> Doctrine { get; }
+
+        /// <summary>La Oficina de Doctrina (null sin doctrine.json).</summary>
+        public DoctrineDefinition DoctrineOffice { get; private set; }
+
+        /// <summary>Ramas de doctrina, en orden.</summary>
+        public IReadOnlyList<DoctrineDefinition> DoctrineBranches { get; private set; }
+
+        /// <summary>Expedientes de doctrina, en orden.</summary>
+        public IReadOnlyList<DoctrineDefinition> DoctrineDocuments { get; private set; }
+
+        /// <summary>Hay oficina, al menos una rama y al menos un expediente.</summary>
+        public bool HasDoctrine => DoctrineOffice != null && DoctrineBranches.Count > 0 && DoctrineDocuments.Count > 0;
+
+        /// <summary>Árbol permanente de doctrina (tree.json, 0.0.62): junta, ramas y normas.</summary>
+        public DefinitionTable<DoctrineTreeDefinition> Tree { get; }
+
+        /// <summary>La Junta de Doctrina; null si el catálogo no trae árbol.</summary>
+        public DoctrineTreeDefinition TreeBoard { get; private set; }
+
+        /// <summary>Ramas del árbol por orden.</summary>
+        public IReadOnlyList<DoctrineTreeDefinition> TreeBranches { get; private set; }
+
+        /// <summary>Normas permanentes por orden.</summary>
+        public IReadOnlyList<DoctrineTreeDefinition> TreeNodes { get; private set; }
+
+        public bool HasTree => TreeBoard != null && TreeBranches.Count > 0 && TreeNodes.Count > 0;
+
+        /// <summary>Cuadro de veteranos que pasa con el repliegue (cadre.json, 0.0.63).</summary>
+        public DefinitionTable<CadreDefinition> Cadres { get; }
+
+        /// <summary>Veteranos de la guarnición, o null.</summary>
+        public CadreDefinition CadreFront { get; private set; }
+
+        /// <summary>Maestros de retaguardia, o null.</summary>
+        public CadreDefinition CadreRear { get; private set; }
+
+        public bool HasCadre => CadreFront != null || CadreRear != null;
+
+        /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (honours.json, 0.0.64).</summary>
+        public DefinitionTable<HonourDefinition> Honours { get; }
+
+        public HonourDefinition HonoursBoard { get; private set; }
+
+        /// <summary>Condecoraciones por orden de precedencia.</summary>
+        public IReadOnlyList<HonourDefinition> Medals { get; private set; }
+
+        /// <summary>Hitos del mando por orden.</summary>
+        public IReadOnlyList<HonourDefinition> Milestones { get; private set; }
+
+        public bool HasHonours => HonoursBoard != null;
+
+        /// <summary>Gabinete del Mando y órdenes ejecutivas (0.0.65).</summary>
+        public DefinitionTable<ExecutiveOrderDefinition> Executive { get; }
+
+        public ExecutiveOrderDefinition ExecutiveCabinet { get; private set; }
+
+        public IReadOnlyList<ExecutiveOrderDefinition> ExecutiveOrders { get; private set; }
+
+        public bool HasExecutive => ExecutiveCabinet != null && ExecutiveOrders.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

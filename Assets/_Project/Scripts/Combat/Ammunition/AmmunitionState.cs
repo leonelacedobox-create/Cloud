@@ -6,6 +6,7 @@ using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -92,14 +93,23 @@ namespace Retaguardia.Combat.Ammunition
         /// <summary>Ráfagas por punto de blindaje: ×(1 + 2·blindaje).</summary>
         public const double ArmorBursts = 2;
 
+        private readonly ModifierRegistry _modifiers;
+
+        /// <summary>
+        /// Factor de gasto en contacto (0.0.65): <see cref="StatKeys.CombatAmmoUse"/>, entre 0,25 y 3. Las órdenes de
+        /// fuego libre o de economía de munición lo mueven; multiplica las ráfagas de cada escuadra y de los morteros.
+        /// </summary>
+        public double AmmoUse => _modifiers != null ? Math.Max(0.25, Math.Min(3, _modifiers.Factor(StatKeys.CombatAmmoUse))) : 1;
+
         /// <summary>Infectados por salva de mortero.</summary>
         public const int MortarGroup = 8;
 
         private readonly List<AmmoCaliber> _calibers = new List<AmmoCaliber>();
         private readonly AmmoCaliber[] _byItem;
 
-        public AmmunitionState(GameCatalog catalog, PerimeterState perimeter, GarrisonState garrison)
+        public AmmunitionState(GameCatalog catalog, PerimeterState perimeter, GarrisonState garrison, ModifierRegistry modifiers = null)
         {
+            _modifiers = modifiers;
             Catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
             Perimeter = perimeter ?? throw new ArgumentNullException(nameof(perimeter));
             Garrison = garrison ?? throw new ArgumentNullException(nameof(garrison));
@@ -324,6 +334,7 @@ namespace Retaguardia.Combat.Ammunition
             bool armored = kind != null && kind.Kind == InfectedKind.Armored;
             double armor = kind != null ? kind.Armor : 0;
             bool changed = false;
+            double use = AmmoUse;
             for (int i = 0; i < a.SquadList.Count; i++)
             {
                 Squad q = a.SquadList[i];
@@ -331,13 +342,13 @@ namespace Retaguardia.Combat.Ammunition
                 SquadDefinition def = q.Definition;
                 if (def.HeavyOnly)
                 {
-                    if (armored || mass) Shoot(q, Math.Max(1, (int)Math.Ceiling((armored ? size : (size + PerimeterSystem.MassSize - 1) / PerimeterSystem.MassSize) * q.FatigueAmmo - 1e-9)));
-                    else Shoot(q, 0, Math.Max(1, (int)Math.Ceiling(size * 0.5 * q.Manning * q.FatigueAmmo)));
+                    if (armored || mass) Shoot(q, Math.Max(1, (int)Math.Ceiling((armored ? size : (size + PerimeterSystem.MassSize - 1) / PerimeterSystem.MassSize) * q.FatigueAmmo * use - 1e-9)));
+                    else Shoot(q, 0, Math.Max(1, (int)Math.Ceiling(size * 0.5 * q.Manning * q.FatigueAmmo * use)));
                 }
                 else
                 {
                     // La fatiga (0.0.50) hace gastar más ráfagas por el mismo efecto.
-                    Shoot(q, Math.Max(1, (int)Math.Ceiling(size * (close ? CloseBursts : 1) * (1 + ArmorBursts * armor) * q.Manning * q.FatigueAmmo - 1e-9)));
+                    Shoot(q, Math.Max(1, (int)Math.Ceiling(size * (close ? CloseBursts : 1) * (1 + ArmorBursts * armor) * q.Manning * q.FatigueAmmo * use - 1e-9)));
                 }
 
                 changed |= Settle(q, alerts);
@@ -349,7 +360,7 @@ namespace Retaguardia.Combat.Ammunition
             {
                 Squad q = s.SquadList[i];
                 if (!q.Definition.Indirect || q.Status != SquadStatus.Posted || q.Manning <= 0) continue;
-                Shoot(q, Math.Max(1, (int)Math.Ceiling((size + MortarGroup - 1) / MortarGroup * q.FatigueAmmo - 1e-9)));
+                Shoot(q, Math.Max(1, (int)Math.Ceiling((size + MortarGroup - 1) / MortarGroup * q.FatigueAmmo * use - 1e-9)));
                 changed |= Settle(q, alerts);
                 changed |= q.AmmoStale;
             }

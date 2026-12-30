@@ -202,6 +202,76 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   suavizan al empeorar y rancho con ración, horas y puntos positivos. `GameCatalog` añade
   `HasMorale`, `MoraleOf(MoraleLevel)`, `MoraleLevelFor(valor, nivel actual)`, `FrontMorale`,
   `RearMorale`, `Mess` y `ExtraRationOrder`.
+- Desde 0.0.60 `prestige.json` (`PrestigeDefinition`, prefijo `prs.`) define el repliegue
+  estratégico (`Regroup`: ítem que gana la valoración y se conserva, jornadas y valoración mínimas,
+  plazo de confirmación, minuto del parte, tope de expedientes que cuentan para la bonificación,
+  campañas que guarda la hoja de servicios y efectos por expediente con su texto de parte) y los
+  méritos de la valoración (`Merit`: contador de la campaña, unidad, curva `Linear` o `Root`, peso
+  negativo para los deméritos, tope y leyenda). `PrestigeValidator` exige un solo repliegue con un
+  ítem que tenga `persistsOnRegroup`, al menos una jornada y un expediente de mínimo, plazo de al
+  menos 10 minutos, efectos, y méritos con contador propio, unidad positiva, peso no nulo y tope,
+  alguno de peso positivo. `GameCatalog` expone `Prestige`, `Regroup`, `Merits` y `HasPrestige`.
+- Desde 0.0.61 `doctrine.json` (`DoctrineDefinition`, prefijo `doc.`) define la Oficina de Doctrina
+  (`Office`: oficiales, tope, horas por oficial y hora, minuto del parte y artículo que se ingresa al
+  codificar), las ramas (`Branch`: nombre y abreviatura) y los expedientes (`Document`: rama,
+  signatura, escalón, horas de redacción, expedientes de doctrina que ingresa, requisitos, pruebas de
+  la campaña con contador, cifra y leyenda, normas como modificadores con su texto de parte y tesis).
+  `DoctrineValidator` exige una sola oficina con al menos un oficial y un artículo que tenga
+  `persistsOnRegroup`, ramas conocidas, signaturas únicas, horas positivas, normas, tesis y pruebas en
+  todo expediente, y requisitos de la misma rama y de escalón inferior (ninguno en el primero).
+  `GameCatalog` expone `Doctrine`, `DoctrineOffice`, `DoctrineBranches`, `DoctrineDocuments` y
+  `HasDoctrine`. La pestaña se autoriza con `unl.tab.doctrine` (`unlocks.json`, dos jornadas cerradas).
+- Desde 0.0.62 `tree.json` (`DoctrineTreeDefinition`, prefijo `tre.`) define el árbol permanente de
+  doctrina: la junta (`Board`: artículo que se invierte), las ramas (`Branch`: nombre y abreviatura) y
+  las normas (`Node`: rama, rangos, coste del primer rango y crecimiento por rango, requisitos
+  `{node, rank}`, efectos por rango con su leyenda, acopio por rango que se entrega al abrir cada
+  campaña y autorizaciones desde el primer minuto). `DoctrineTreeValidator` exige una sola junta con un
+  artículo que tenga `persistsOnRegroup`, ramas conocidas, de 1 a 5 rangos, coste de al menos un
+  artículo que no baje con el rango, algún efecto, acopio o autorización, leyenda si hay efectos, un
+  solo rango si hay autorizaciones, artículos y autorizaciones conocidos y requisitos de la misma rama,
+  anteriores en el árbol y con un rango que exista. `GameCatalog` expone `Tree`, `TreeBoard`,
+  `TreeBranches`, `TreeNodes` y `HasTree`.
+- Desde 0.0.63 `cadre.json` (`CadreDefinition`, prefijo `cad.`) define el cuadro de veteranos que pasa
+  con el repliegue: un cuadro del frente (`Front`) y uno de retaguardia (`Rear`) con nombre y
+  abreviatura, plazas, plazas por oficio (solo retaguardia), mínimo (experiencia o días en el oficio),
+  parte de la experiencia que se conserva, instrucción que se suma y tope. `CadreValidator` exige un
+  solo cuadro de cada clase, de 1 a 24 plazas, plazas por oficio entre 1 y las del cuadro, conservación
+  mayor que 0 y hasta 1, mínimo e instrucción no negativos y tope no inferior al mínimo. `GameCatalog`
+  expone `Cadres`, `CadreFront`, `CadreRear` y `HasCadre`.
+- Desde 0.0.64 `honours.json` (`HonourDefinition`, prefijo `hon.`) define la Junta de Recompensas
+  (`Board`: artículo del archivo, minuto de la junta, topes de moral por escuadra y retaguardia y asientos
+  del libro de honor), las condecoraciones (`Medal`: abreviatura, a quién se conceden, hecho, umbral,
+  cupo por campaña, moral y orden de precedencia; la de herido es por derecho y sin cupo) y los hitos
+  (`Milestone`: contador, leyenda, alcance de servicio o de campaña, grados con su cifra y su ingreso,
+  efectos por grado y, solo en los de campaña, una condición sobre otro contador con su máximo).
+  `HonoursValidator` exige una sola junta con artículo conocido que se conserve en el repliegue,
+  abreviaturas y hechos sin repetir, hecho acorde con quién lo recibe, cupo solo fuera de las de derecho,
+  de 1 a 5 grados crecientes (uno en los de campaña) e ingresos y moral no negativos. `GameCatalog`
+  expone `Honours`, `HonoursBoard`, `Medals`, `Milestones` y `HasHonours`.
+- Desde 0.0.65 `executive.json` (`ExecutiveOrderDefinition`, prefijo `exo.`) define el Gabinete del Mando
+  (`Cabinet`: plazas de orden simultánea) y las órdenes ejecutivas (`Order`: abreviatura, rama, grupo de
+  exclusión, autorización del Alto Mando, vigencia de 30 min a 7 días, enfriamiento de hasta 14 días,
+  secuela, coste, mantenimiento por hora, efectos, efectos de la secuela y sus leyendas).
+  `ExecutiveValidator` exige un solo gabinete de 1 a 6 plazas, abreviaturas sin repetir, efectos y
+  leyenda en cada orden, secuela con duración y efectos a la vez y no más larga que el enfriamiento,
+  leyenda de la secuela, autorización conocida y grupos de 2 a 3 órdenes. `GameCatalog` expone
+  `Executive`, `ExecutiveCabinet`, `ExecutiveOrders` y `HasExecutive`. `upgrades.json` añade la OFICINA
+  DE ENLACE DEL GABINETE (`upg.command.cabinet`, dos niveles: plaza +1 y enfriamiento −10 % por nivel).
+- Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
+  rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
+  la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.
+  `RecipeDefinition.Industrial` marca las recetas de línea (estadística `ind.*`), a las que se aplica
+  también `ind.speed`.
+- Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
+  Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
+  material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y
+  abreviatura de las signaturas) y los expedientes (`File`: rama, signatura, escalón, horas de
+  estudio, material, requisitos, pruebas con contador, cifra y leyenda, efectos como modificadores,
+  medidas en texto de parte, conclusiones y descripción). `ResearchValidator` exige una sola sección,
+  signaturas únicas, primer escalón sin requisitos y los demás con requisitos de su rama y de un
+  escalón inferior, y pruebas con cifra positiva. La mejora `upg.research.room` (SALA DE ANÁLISIS)
+  añade un analista por nivel (`research.analysts`). `GameCatalog` expone `Research`,
+  `ResearchOffice`, `ResearchBranches`, `ResearchFiles` y `HasResearch`.
 - Desde 0.0.56 `trades.json` (`TradeDefinition`, prefijo `trd.`) define los cinco oficios de
   retaguardia (`RearTrade`: `Armorers`, `Engineers`, `Drivers`, `RadioOperators`, `Salvage`) con
   nombre, singular y abreviatura, plantilla inicial, plantilla (`establishment`) y tope, raciones

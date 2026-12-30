@@ -2,7 +2,10 @@ using Retaguardia.Bootstrap;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
 using Retaguardia.Logistics.Air;
+using Retaguardia.Combat.Honours;
+using Retaguardia.Progression.Executive;
 using Retaguardia.Presentation;
+using Retaguardia.Progression.Doctrine;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -29,7 +32,8 @@ namespace Retaguardia.UI
         [Tooltip("Resolución de referencia del panel (escala con la pantalla).")]
         [SerializeField] private Vector2Int referenceResolution = new Vector2Int(1920, 1080);
 
-        private readonly CommandCenterModel _model = new CommandCenterModel();
+        private CommandCenterModel _model = new CommandCenterModel();
+        private GameManager _boundGame;
         private PanelSettings _panelSettings;
         private UIDocument _document;
         private HintLine _hints;
@@ -46,6 +50,9 @@ namespace Retaguardia.UI
         private MapPageView _mapPage;
         private FrontPageView _frontPage;
         private PersonnelPageView _personnelPage;
+        private ResearchPageView _researchPage;
+        private DoctrinePageView _doctrinePage;
+        private HonoursPageView _honoursPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -160,7 +167,7 @@ namespace Retaguardia.UI
                 },
             });
             layer.Add(_alertBanner.Root);
-            _tones = new AlertTonePlayer(gameObject.AddComponent<AudioSource>());
+            if (_tones == null) _tones = new AlertTonePlayer(gameObject.AddComponent<AudioSource>());
 
             VisualElement body = Ui.Box("body");
             _tabs = new TabStripView(_model.Tabs, _hints, SelectTab);
@@ -170,8 +177,20 @@ namespace Retaguardia.UI
             layer.Add(body);
             layer.Add(_radio.Root);
 
-            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox));
-            _archivePage = new ArchivePageView(_model.Archive, SaveNow);
+            var executive = new ExecutivePanelView(_model.Executive, _hints, row =>
+            {
+                ExecutiveOrderCommand c = ExecutiveModel.Order(Game, row);
+                _model.Executive.Feedback = c == null ? string.Empty
+                    : (c.Action == ExecutiveAction.Revoke ? "ORDEN CURSADA: REVOCAR " : "ORDEN CURSADA: ") + row.Abbr + " (" + row.Name + ").";
+                _nextSlow = 0f;
+            });
+            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive);
+            _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _hints, SaveNow, new PrestigeActions
+            {
+                Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
+                Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
+                Confirm = ConfirmRegroup,
+            });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
             {
@@ -403,6 +422,7 @@ namespace Retaguardia.UI
                 });
             _personnelPage = new PersonnelPageView(
                 _model.Personnel,
+                _model.Cadre,
                 _hints,
                 new PersonnelActions
                 {
@@ -419,6 +439,58 @@ namespace Retaguardia.UI
                         ToggleMess = row => { MoraleModel.ToggleMess(Game, row); _nextSlow = 0f; },
                         SetAllMess = on => { MoraleModel.SetAll(Game, on); _nextSlow = 0f; },
                     },
+                    Cadre = new CadreActions
+                    {
+                        Designate = row =>
+                        {
+                            CadreModel.Designate(Game, row);
+                            _model.Cadre.Feedback = "ORDEN CURSADA: " + (row.Designated ? "RETIRAR LA DESIGNACIÓN DE " : "DESIGNAR PARA EL CUADRO A ") + row.Name + ".";
+                            _nextSlow = 0f;
+                        },
+                    },
+                });
+            _researchPage = new ResearchPageView(
+                _model.Research,
+                _hints,
+                new ResearchActions
+                {
+                    Open = row => { ResearchModel.Open(Game, row); _nextSlow = 0f; },
+                    Cancel = row => { ResearchModel.Cancel(Game, row); _nextSlow = 0f; },
+                    Prioritize = row => { ResearchModel.Prioritize(Game, row); _nextSlow = 0f; },
+                });
+            _doctrinePage = new DoctrinePageView(
+                _model.Doctrine,
+                _model.Tree,
+                _hints,
+                new DoctrineActions
+                {
+                    Draft = row =>
+                    {
+                        DraftDoctrineCommand c = DoctrineModel.Draft(Game, row);
+                        _model.Doctrine.Feedback = c != null ? "ORDEN CURSADA: REDACTAR " + row.Code + "." : string.Empty;
+                        _nextSlow = 0f;
+                    },
+                    Suspend = () =>
+                    {
+                        DoctrineModel.Suspend(Game);
+                        _model.Doctrine.Feedback = "ORDEN CURSADA: SUSPENDER LA REDACCIÓN.";
+                        _nextSlow = 0f;
+                    },
+                    Adopt = row =>
+                    {
+                        AdoptDoctrineNodeCommand c = DoctrineTreeModel.Adopt(Game, row);
+                        _model.Tree.Feedback = c != null ? "ORDEN CURSADA: ADOPTAR " + row.Name + " R" + (row.Rank + 1) + "." : string.Empty;
+                        _nextSlow = 0f;
+                    },
+                });
+            _honoursPage = new HonoursPageView(
+                _model.Honours,
+                _hints,
+                (row, action) =>
+                {
+                    HonourOrderCommand c = HonoursModel.Order(Game, row, action);
+                    _model.Honours.Feedback = c != null ? "ORDEN CURSADA: " + Verb(action, row.Held) + " " + row.Abbr + " PARA " + row.Name + "." : string.Empty;
+                    _nextSlow = 0f;
                 });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
@@ -482,6 +554,15 @@ namespace Retaguardia.UI
                 return;
             }
 
+            if (_boundGame != null && !ReferenceEquals(game, _boundGame))
+            {
+                // 0.0.60: tras el repliegue estratégico el núcleo es otro; la consola se rehace sobre la campaña nueva.
+                _boundGame = game;
+                Rebuild();
+                return;
+            }
+
+            _boundGame = game;
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
             _alertBanner.Refresh();
@@ -531,10 +612,29 @@ namespace Retaguardia.UI
                 case CommandTab.Personnel:
                     _pageHost.Add(_personnelPage.Root);
                     break;
+                case CommandTab.Research:
+                    _pageHost.Add(_researchPage.Root);
+                    break;
+                case CommandTab.Doctrine:
+                    _pageHost.Add(_doctrinePage.Root);
+                    break;
+                case CommandTab.Honours:
+                    _pageHost.Add(_honoursPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
                     break;
+            }
+        }
+
+        private static string Verb(HonourAction action, bool held)
+        {
+            switch (action)
+            {
+                case HonourAction.Award: return "CONCEDER LA";
+                case HonourAction.Hold: return held ? "LEVANTAR LA RESERVA DE LA" : "RESERVAR LA PROPUESTA DE";
+                default: return "DESESTIMAR LA PROPUESTA DE";
             }
         }
 
@@ -562,6 +662,15 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Personnel:
                     _personnelPage.Refresh();
+                    break;
+                case CommandTab.Research:
+                    _researchPage.Refresh();
+                    break;
+                case CommandTab.Doctrine:
+                    _doctrinePage.Refresh();
+                    break;
+                case CommandTab.Honours:
+                    _honoursPage.Refresh();
                     break;
             }
         }
@@ -649,6 +758,29 @@ namespace Retaguardia.UI
             _nextSlow = 0f;
         }
 
+        /// <summary>Segundo paso del repliegue: lo ejecuta el anfitrión del núcleo; la consola se rehace en el siguiente fotograma.</summary>
+        private void ConfirmRegroup()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            string detail = "REPLIEGUE NO DISPONIBLE";
+            bool executed = host != null && host.Regroup(out detail);
+            _model.Prestige.Feedback = executed ? string.Empty : "REPLIEGUE NO EJECUTADO: " + detail;
+            _nextSlow = 0f;
+        }
+
+        /// <summary>Descarta la consola y su modelo y la vuelve a montar sobre el núcleo en curso.</summary>
+        private void Rebuild()
+        {
+            VisualElement docRoot = _document.rootVisualElement;
+            if (docRoot.panel != null) docRoot.panel.visualTree.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            docRoot.Clear();
+            _model = new CommandCenterModel();
+            _shownTab = (CommandTab)(-1);
+            _shownTabsRevision = -1;
+            _nextSlow = 0f;
+            _built = false;
+        }
+
         private void SaveNow()
         {
             GameManagerHost host = GameManagerHost.Instance;
@@ -666,8 +798,10 @@ namespace Retaguardia.UI
                 case KeyCode.F4: SelectTab(CommandTab.Map); break;
                 case KeyCode.F5: SelectTab(CommandTab.Front); break;
                 case KeyCode.F6: SelectTab(CommandTab.Personnel); break;
-                case KeyCode.F7: SelectTab(CommandTab.Doctrine); break;
-                case KeyCode.F8: SelectTab(CommandTab.Archive); break;
+                case KeyCode.F7: SelectTab(CommandTab.Research); break;
+                case KeyCode.F8: SelectTab(CommandTab.Doctrine); break;
+                case KeyCode.F9: SelectTab(CommandTab.Archive); break;
+                case KeyCode.F10: SelectTab(CommandTab.Honours); break;
                 case KeyCode.P:
                     if (_model.Tabs.Selected != CommandTab.Industry) return;
                     ShowFactory(!_model.Factory.Shown);

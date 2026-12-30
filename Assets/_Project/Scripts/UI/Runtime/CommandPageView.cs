@@ -21,8 +21,11 @@ namespace Retaguardia.UI
 
         private readonly DashboardView _dashboard;
 
-        public CommandPageView(CommandPanelModel model, HintLine hints, Action<string> purchase, DashboardView dashboard)
+        private readonly ExecutivePanelView _executive;
+
+        public CommandPageView(CommandPanelModel model, HintLine hints, Action<string> purchase, DashboardView dashboard, ExecutivePanelView executive = null)
         {
+            _executive = executive;
             _model = model;
             _dashboard = dashboard;
             _hints = hints;
@@ -39,6 +42,7 @@ namespace Retaguardia.UI
             Root.Add(left);
 
             VisualElement right = Ui.Box("column");
+            if (executive != null) right.Add(executive.Root);
             VisualElement upgrades = Ui.Panel("OBRAS DE INGENIEROS", out body, "panel--grow");
             _upgradeEmpty = Ui.Text("SIN OBRAS AUTORIZADAS. EL ALTO MANDO HABILITA LAS OBRAS AL CUMPLIRSE LOS HITOS DE LA IZQUIERDA.", "cc-dim", "cc-wrap");
             body.Add(_upgradeEmpty);
@@ -55,6 +59,7 @@ namespace Retaguardia.UI
         {
             Ui.SetText(_situation, _model.SituationText);
             _dashboard.Refresh();
+            _executive?.Refresh();
 
             IReadOnlyList<UnlockRow> unlocks = _model.Unlocks;
             while (_unlockRows.Count < unlocks.Count)

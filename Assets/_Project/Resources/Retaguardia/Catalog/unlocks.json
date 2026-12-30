@@ -502,6 +502,20 @@
       "order": 89,
       "message": "EL PUENTE AÉREO ACREDITA 3 VUELOS DE ABASTECIMIENTO. EL ALTO MANDO AUTORIZA EL LANZAMIENTO EN PARACAÍDAS SOBRE PUESTOS SIN ZONA DE TOMA Y ENTREGA EQUIPOS DE LANZAMIENTO",
       "description": "Lanzamiento de palés, repuestos y bidones en paracaídas sin aterrizar: menos exposición al fuego antiaéreo, a cambio de un equipo de lanzamiento por posición de carga y de la carga que se dispersa fuera del alcance de la guarnición."
+    },
+    {
+      "id": "unl.tab.doctrine",
+      "name": "OFICINA DE DOCTRINA",
+      "kind": "Feature",
+      "conditions": [
+        {
+          "counter": "cal.days",
+          "atLeast": 2
+        }
+      ],
+      "order": 97,
+      "message": "EL ESTADO MAYOR CONSTITUYE LA OFICINA DE DOCTRINA. LA EXPERIENCIA DE LA CAMPAÑA SE REDACTA COMO DOCTRINA ESCRITA Y LO CODIFICADO RIGE EN TODAS LAS CAMPAÑAS",
+      "description": "Sección DOCTRINA: oficiales de Estado Mayor que redactan expedientes de doctrina a partir de las pruebas de la campaña. Abre tras dos jornadas cerradas o desde el primer minuto si ya hay doctrina codificada."
     }
   ]
 }

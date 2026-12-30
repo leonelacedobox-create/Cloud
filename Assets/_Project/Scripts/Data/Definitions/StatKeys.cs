@@ -162,13 +162,43 @@ namespace Retaguardia.Data.Definitions
         public const string SalvageYield = "eco.salvage.yield";
         public const string ResearchSpeed = "research.speed";
 
+        /// <summary>Analistas de la Sección Técnica de Investigación además de la plantilla (aditivo; 0.0.59).</summary>
+        public const string ResearchAnalysts = "research.analysts";
+
+        /// <summary>Velocidad de redacción de la Oficina de Doctrina (0.0.61).</summary>
+        public const string DoctrineSpeed = "doctrine.speed";
+
+        /// <summary>Oficiales de la Oficina de Doctrina además de la plantilla (aditivo; 0.0.61).</summary>
+        public const string DoctrineOfficers = "doctrine.officers";
+
+        /// <summary>Factor de la valoración de la campaña ante el Alto Mando (0.0.62, árbol de doctrina).</summary>
+        public const string PrestigeValuation = "prestige.valuation";
+
+        /// <summary>Plazas del cuadro de veteranos del frente además de las del catálogo (aditivo; 0.0.63).</summary>
+        public const string CadreFront = "personnel.cadre.front";
+
+        /// <summary>Plazas de maestros de retaguardia además de las del catálogo (aditivo; 0.0.63).</summary>
+        public const string CadreRear = "personnel.cadre.rear";
+
         /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
         public const string RearAllotment = "personnel.rear.allotment";
+
+        /// <summary>Moral que suman las disposiciones del mando solo a las escuadras del frente (aditivo, 0.0.65).</summary>
+        public const string MoraleFront = "personnel.morale.front";
+
+        /// <summary>Moral que suman las disposiciones del mando solo a la retaguardia (aditivo, 0.0.65).</summary>
+        public const string MoraleRear = "personnel.morale.rear";
+
+        /// <summary>Plazas de orden ejecutiva simultánea del Gabinete del Mando (aditivo, 0.0.65).</summary>
+        public const string ExecutiveSlots = "command.orders.slots";
+
+        /// <summary>Factor del enfriamiento de las órdenes ejecutivas (porcentaje; −0,1 = 10 % más corto, 0.0.65).</summary>
+        public const string ExecutiveCooldown = "command.orders.cooldown";
 
         private static readonly string[] Families =
         {
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",
-            "research.", "doctrine.", "eco.", "prestige.",
+            "research.", "doctrine.", "eco.", "prestige.", "command.",
         };
 
         /// <summary>Intensidad de consumo de un sector (multiplicador sobre su sostenimiento; 0.0.41).</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -102,7 +103,23 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Moral operativa del frente y de la retaguardia y rancho caliente (0.0.58).</summary>
         public const string Morale = "morale";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale };
+        /// <summary>Sección Técnica de Investigación, ramas y expedientes (0.0.59).</summary>
+        public const string Research = "research";
+
+        /// <summary>Repliegue estratégico y méritos de la valoración (0.0.60).</summary>
+        public const string Prestige = "prestige";
+
+        public const string Doctrine = "doctrine";
+        public const string Tree = "tree";
+        public const string Cadre = "cadre";
+
+        /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (0.0.64).</summary>
+        public const string Honours = "honours";
+
+        /// <summary>Gabinete del Mando y órdenes ejecutivas con enfriamiento (0.0.65).</summary>
+        public const string Executive = "executive";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive };
     }
 
     /// <summary>
@@ -238,6 +255,31 @@ namespace Retaguardia.Data.Catalog
             var morale = reader.ParseAll(CatalogDocuments.Morale, true, ParseMorale);
             morale.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Level != b.Level ? a.Level.CompareTo(b.Level) : string.CompareOrdinal(a.Id, b.Id));
             MoraleValidator.Validate(reader, morale, rationing, fatigue);
+            var research = reader.ParseAll(CatalogDocuments.Research, true, o => ParseResearch(reader, o));
+            research.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            ResearchValidator.Validate(reader, research);
+            var prestige = reader.ParseAll(CatalogDocuments.Prestige, true, ParsePrestige);
+            prestige.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            PrestigeValidator.Validate(reader, prestige);
+            var doctrine = reader.ParseAll(CatalogDocuments.Doctrine, true, o => ParseDoctrine(o));
+            doctrine.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            DoctrineValidator.Validate(reader, doctrine);
+            reader.ThrowIfErrors();
+            var tree = reader.ParseAll(CatalogDocuments.Tree, true, o => ParseTree(reader, o));
+            tree.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            DoctrineTreeValidator.Validate(reader, tree, unlocks);
+            reader.ThrowIfErrors();
+            var cadre = reader.ParseAll(CatalogDocuments.Cadre, true, o => ParseCadre(o));
+            cadre.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            CadreValidator.Validate(reader, cadre);
+            reader.ThrowIfErrors();
+            var honours = reader.ParseAll(CatalogDocuments.Honours, true, o => ParseHonour(o));
+            honours.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            HonoursValidator.Validate(reader, honours);
+            reader.ThrowIfErrors();
+            var executive = reader.ParseAll(CatalogDocuments.Executive, true, o => ParseExecutive(reader, o));
+            executive.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            ExecutiveValidator.Validate(reader, executive, unlocks);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -312,7 +354,14 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<TradeDefinition>(trades, "Oficio de retaguardia"),
                 new DefinitionTable<RationingDefinition>(rationing, "Racionamiento"),
                 new DefinitionTable<ExperienceDefinition>(experience, "Veteranía"),
-                new DefinitionTable<MoraleDefinition>(morale, "Moral"));
+                new DefinitionTable<MoraleDefinition>(morale, "Moral"),
+                new DefinitionTable<ResearchDefinition>(research, "Investigación"),
+                new DefinitionTable<PrestigeDefinition>(prestige, "Prestigio"),
+                new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"),
+                new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"),
+                new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"),
+                new DefinitionTable<HonourDefinition>(honours, "Recompensa"),
+                new DefinitionTable<ExecutiveOrderDefinition>(executive, "Orden ejecutiva"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -391,6 +440,261 @@ namespace Retaguardia.Data.Catalog
                 TransferQuota = CatalogReader.Integer(o, "transferQuota", 1, 10, 1),
                 RetainShare = CatalogReader.Number(o, "retainShare", 0, 1, 0),
                 Precedence = o.Has("precedence") ? o.GetEnum<Precedence>("precedence") : Precedence.Routine,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static ResearchDefinition ParseResearch(CatalogReader r, JsonObject o)
+        {
+            ResearchKind kind = o.GetEnum<ResearchKind>("kind");
+            bool file = kind == ResearchKind.File;
+            var requires = new List<string>();
+            JsonArray req = o.GetArray("requires", true);
+            for (int i = 0; req != null && i < req.Count; i++) requires.Add(req[i].AsString());
+            ResearchEvidence evidence = null;
+            if (file && o.Has("evidence"))
+            {
+                JsonObject e = o.GetObject("evidence");
+                evidence = new ResearchEvidence
+                {
+                    Counter = e.GetString("counter"),
+                    Amount = CatalogReader.Number(e, "amount", 0, 1e12),
+                    Label = CatalogReader.Label(e, "label"),
+                };
+            }
+
+            return new ResearchDefinition
+            {
+                Id = CatalogReader.Id(o, "rsc."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = kind == ResearchKind.Branch ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Kind = kind,
+                Analysts = CatalogReader.Integer(o, "analysts", 0, 100, 0),
+                MaxAnalysts = CatalogReader.Integer(o, "maxAnalysts", 0, 100, 0),
+                HoursPerAnalyst = CatalogReader.Number(o, "hoursPerAnalyst", 0, 10, 0),
+                Queue = CatalogReader.Integer(o, "queue", 0, 32, 0),
+                Refund = CatalogReader.Number(o, "refund", 0, 1, 0),
+                ReportMinute = CatalogReader.Integer(o, "reportMinute", 0, 1439, 0),
+                Branch = file ? o.GetString("branch") : string.Empty,
+                Code = file ? CatalogReader.Label(o, "code") : string.Empty,
+                Tier = CatalogReader.Integer(o, "tier", 0, 10, 0),
+                Hours = CatalogReader.Number(o, "hours", 0, 100000, 0),
+                Cost = file ? r.Bundle(o, "cost", true) : ItemBundle.Empty,
+                Requires = requires,
+                Evidence = evidence,
+                Effects = file ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Measures = file ? CatalogReader.Label(o, "measures") : string.Empty,
+                Findings = file ? CatalogReader.Label(o, "findings") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static DoctrineDefinition ParseDoctrine(JsonObject o)
+        {
+            DoctrineKind kind = o.GetEnum<DoctrineKind>("kind");
+            bool document = kind == DoctrineKind.Document;
+            var requires = new List<string>();
+            JsonArray req = o.GetArray("requires", true);
+            for (int i = 0; req != null && i < req.Count; i++) requires.Add(req[i].AsString());
+            ResearchEvidence evidence = null;
+            if (document && o.Has("evidence"))
+            {
+                JsonObject e = o.GetObject("evidence");
+                evidence = new ResearchEvidence
+                {
+                    Counter = e.GetString("counter"),
+                    Amount = CatalogReader.Number(e, "amount", 0, 1e12),
+                    Label = CatalogReader.Label(e, "label"),
+                };
+            }
+
+            return new DoctrineDefinition
+            {
+                Id = CatalogReader.Id(o, "doc."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = kind == DoctrineKind.Branch ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Kind = kind,
+                Officers = CatalogReader.Integer(o, "officers", 0, 100, 0),
+                MaxOfficers = CatalogReader.Integer(o, "maxOfficers", 0, 100, 0),
+                HoursPerOfficer = CatalogReader.Number(o, "hoursPerOfficer", 0, 10, 0),
+                ReportMinute = CatalogReader.Integer(o, "reportMinute", 0, 1439, 0),
+                Item = kind == DoctrineKind.Office ? o.GetString("item") : string.Empty,
+                Branch = document ? o.GetString("branch") : string.Empty,
+                Code = document ? CatalogReader.Label(o, "code") : string.Empty,
+                Tier = CatalogReader.Integer(o, "tier", 0, 10, 0),
+                Hours = CatalogReader.Number(o, "hours", 0, 100000, 0),
+                Reward = CatalogReader.Number(o, "reward", 0, 1000, 0),
+                Requires = requires,
+                Evidence = evidence,
+                Effects = document ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Measures = document ? CatalogReader.Label(o, "measures") : string.Empty,
+                Thesis = document ? CatalogReader.Label(o, "thesis") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static ExecutiveOrderDefinition ParseExecutive(CatalogReader reader, JsonObject o)
+        {
+            ExecutiveKind kind = o.GetEnum<ExecutiveKind>("kind");
+            bool order = kind == ExecutiveKind.Order;
+            return new ExecutiveOrderDefinition
+            {
+                Id = CatalogReader.Id(o, "exo."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = order ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Branch = order ? o.GetEnum<ExecutiveBranch>("branch") : ExecutiveBranch.Staff,
+                Slots = order ? 0 : CatalogReader.Integer(o, "slots", 1, 10),
+                Group = order ? o.GetString("group", string.Empty) : string.Empty,
+                Unlock = order ? o.GetString("unlock", string.Empty) : string.Empty,
+                Duration = order ? CatalogReader.Integer(o, "duration", 30, 10080) : 0,
+                Cooldown = order ? CatalogReader.Integer(o, "cooldown", 0, 20160) : 0,
+                Aftermath = order ? CatalogReader.Integer(o, "aftermath", 0, 10080, 0) : 0,
+                Cost = order ? reader.Bundle(o, "cost", true) : ItemBundle.Empty,
+                Upkeep = order ? reader.Bundle(o, "upkeep", true) : ItemBundle.Empty,
+                Effects = order ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                AfterEffects = order && o.Has("afterEffects") ? CatalogReader.Modifiers(o, "afterEffects") : new StatModifier[0],
+                Legend = o.GetString("legend", string.Empty),
+                AfterLegend = o.GetString("afterLegend", string.Empty),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static HonourDefinition ParseHonour(JsonObject o)
+        {
+            HonourKind kind = o.GetEnum<HonourKind>("kind");
+            bool board = kind == HonourKind.Board, medal = kind == HonourKind.Medal, milestone = kind == HonourKind.Milestone;
+            var tiers = new List<HonourTier>();
+            JsonArray tl = milestone ? o.GetArray("tiers") : null;
+            for (int i = 0; tl != null && i < tl.Count; i++)
+            {
+                JsonObject t = tl[i].AsObject();
+                tiers.Add(new HonourTier { At = CatalogReader.Number(t, "at", 0, 1e12), Reward = CatalogReader.Number(t, "reward", 0, 1000, 0) });
+            }
+
+            JsonObject guard = milestone && o.Has("guard") ? o.GetObject("guard") : null;
+            return new HonourDefinition
+            {
+                Id = CatalogReader.Id(o, "hon."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = medal ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Item = board ? o.GetString("item") : string.Empty,
+                Minute = board ? CatalogReader.Integer(o, "minute", 0, 1439) : 0,
+                SquadCap = board ? CatalogReader.Number(o, "squadCap", 0, 100) : 0,
+                RearCap = board ? CatalogReader.Number(o, "rearCap", 0, 100) : 0,
+                Roll = board ? CatalogReader.Integer(o, "roll", 0, 100) : 0,
+                Side = medal ? o.GetEnum<HonourSide>("side") : HonourSide.Front,
+                Deed = medal ? o.GetEnum<HonourDeed>("deed") : HonourDeed.Engagements,
+                Threshold = medal ? CatalogReader.Number(o, "threshold", 0, 100000, 0) : 0,
+                Quota = medal ? CatalogReader.Integer(o, "quota", 0, 100, 0) : 0,
+                Morale = medal ? CatalogReader.Number(o, "morale", 0, 50, 0) : 0,
+                Counter = milestone ? o.GetString("counter") : string.Empty,
+                Label = milestone ? CatalogReader.Label(o, "label") : string.Empty,
+                Scope = milestone && o.Has("scope") ? o.GetEnum<MilestoneScope>("scope") : MilestoneScope.Service,
+                Tiers = tiers,
+                Effects = milestone && o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Legend = o.GetString("legend", string.Empty),
+                Guard = guard != null ? guard.GetString("counter") : string.Empty,
+                GuardMax = guard != null ? CatalogReader.Number(guard, "max", 0, 1e12) : 0,
+                GuardLabel = guard != null ? guard.GetString("label", string.Empty) : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static CadreDefinition ParseCadre(JsonObject o)
+        {
+            CadreKind kind = o.GetEnum<CadreKind>("kind");
+            return new CadreDefinition
+            {
+                Id = CatalogReader.Id(o, "cad."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = CatalogReader.Label(o, "abbr"),
+                Capacity = CatalogReader.Integer(o, "capacity", 0, 100),
+                PerTrade = kind == CadreKind.Rear ? CatalogReader.Integer(o, "perTrade", 0, 100, 1) : 0,
+                Minimum = CatalogReader.Number(o, "minimum", 0, 100000),
+                Retain = CatalogReader.Number(o, "retain", 0, 1, 1),
+                Bonus = CatalogReader.Number(o, "bonus", 0, 100000, 0),
+                Cap = CatalogReader.Number(o, "cap", 0, 100000),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static DoctrineTreeDefinition ParseTree(CatalogReader reader, JsonObject o)
+        {
+            DoctrineTreeKind kind = o.GetEnum<DoctrineTreeKind>("kind");
+            bool node = kind == DoctrineTreeKind.Node;
+            var requires = new List<DoctrineTreeRequirement>();
+            JsonArray req = o.GetArray("requires", true);
+            for (int i = 0; req != null && i < req.Count; i++)
+            {
+                JsonObject q = req[i].AsObject();
+                requires.Add(new DoctrineTreeRequirement { Node = q.GetString("node"), Rank = CatalogReader.Integer(q, "rank", 1, 10, 1) });
+            }
+
+            var stock = new List<DoctrineTreeStock>();
+            JsonArray st = o.GetArray("stock", true);
+            for (int i = 0; st != null && i < st.Count; i++)
+            {
+                JsonObject q = st[i].AsObject();
+                stock.Add(new DoctrineTreeStock { Item = q.GetString("item"), Amount = CatalogReader.Number(q, "amount", 0, 1e9) });
+            }
+
+            var grants = new List<string>();
+            JsonArray un = o.GetArray("unlocks", true);
+            for (int i = 0; un != null && i < un.Count; i++) grants.Add(un[i].AsString());
+            return new DoctrineTreeDefinition
+            {
+                Id = CatalogReader.Id(o, "tre."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = kind == DoctrineTreeKind.Branch ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Kind = kind,
+                Item = kind == DoctrineTreeKind.Board ? o.GetString("item") : string.Empty,
+                Branch = node ? o.GetString("branch") : string.Empty,
+                Ranks = CatalogReader.Integer(o, "ranks", 0, 10, node ? 1 : 0),
+                Cost = CatalogReader.Number(o, "cost", 0, 100000, 0),
+                Growth = CatalogReader.Number(o, "growth", 0, 10, 1),
+                Requires = requires,
+                Effects = node && o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Label = o.GetString("label", string.Empty),
+                Stock = stock,
+                Unlocks = grants,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static PrestigeDefinition ParsePrestige(JsonObject o)
+        {
+            PrestigeKind kind = o.GetEnum<PrestigeKind>("kind");
+            bool regroup = kind == PrestigeKind.Regroup;
+            return new PrestigeDefinition
+            {
+                Id = CatalogReader.Id(o, "prs."),
+                Name = CatalogReader.Label(o, "name"),
+                Kind = kind,
+                Item = regroup ? o.GetString("item") : string.Empty,
+                MinDays = CatalogReader.Integer(o, "minDays", 0, 1000, 0),
+                MinDossiers = CatalogReader.Integer(o, "minDossiers", 0, 1000, 0),
+                BonusCap = CatalogReader.Integer(o, "bonusCap", 0, 100000, 0),
+                Records = CatalogReader.Integer(o, "records", 0, 1000, 0),
+                Window = CatalogReader.Integer(o, "window", 0, 10080, 0),
+                ReportMinute = CatalogReader.Integer(o, "reportMinute", 0, 1439, 0),
+                Effects = regroup ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Measures = regroup ? CatalogReader.Label(o, "measures") : string.Empty,
+                Counter = regroup ? string.Empty : o.GetString("counter"),
+                Per = CatalogReader.Number(o, "per", 0, 1e12, 1),
+                Curve = o.Has("curve") ? o.GetEnum<MeritCurve>("curve") : MeritCurve.Linear,
+                Weight = CatalogReader.Number(o, "weight", -1000, 1000, 1),
+                Cap = CatalogReader.Number(o, "cap", 0, 100000, 0),
+                Label = regroup ? string.Empty : CatalogReader.Label(o, "label"),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

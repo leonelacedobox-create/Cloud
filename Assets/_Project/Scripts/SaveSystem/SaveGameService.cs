@@ -34,6 +34,9 @@ namespace Retaguardia.SaveSystem
         Autosave = 1,
         Shutdown = 2,
         Suspend = 3,
+
+        /// <summary>Campaña nueva tras el repliegue estratégico (0.0.60): sustituye al archivo de la anterior.</summary>
+        Regroup = 4,
     }
 
     public enum LoadStatus
@@ -133,6 +136,10 @@ namespace Retaguardia.SaveSystem
                 if (reason == SaveReason.Manual && game.State == GameState.Running)
                 {
                     game.Log.Routine(LogChannel.System, Callsign, "CAMPAÑA ARCHIVADA: " + game.CurrentTime + ", CICLO " + game.Engine.CompletedTicks);
+                }
+                else if (reason == SaveReason.Regroup && game.State == GameState.Running)
+                {
+                    game.Log.Routine(LogChannel.System, Callsign, "CAMPAÑA NUEVA ARCHIVADA TRAS EL REPLIEGUE ESTRATÉGICO. SEMILLA " + game.Config.SeedHex);
                 }
 
                 return true;

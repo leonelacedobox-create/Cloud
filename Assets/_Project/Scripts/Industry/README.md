@@ -412,6 +412,16 @@ Transformar materiales en munición y suministros según las recetas del catálo
   de muestras en un estado; el plano de fábrica los usa para la ficha de inspección y para
   señalar la línea LIMITANTE. Es estado derivado: no se guarda ni entra en la huella.
 
+## Cadencia general de las líneas (0.0.65)
+- `ind.speed` (CADENCIA DE LAS LÍNEAS) multiplica el `SpeedFactor` de toda línea cuya receta lleva una
+  estadística de velocidad `ind.*` (`RecipeDefinition.Industrial`), además de la de su estación
+  (`ind.press.speed`, `ind.foundry.speed`…). Hasta 0.0.64 la movían el prestigio, la doctrina, el árbol y
+  el hito de producción de munición sin efecto en la nave; la producción manual sigue con `manual.speed`.
+- La orden ejecutiva JIL (JORNADA INTENSIVA EN LAS LÍNEAS) la sube un 20 % durante 8 h con un 30 % más de
+  desgaste (`ind.wear`); REC (RECONEXIÓN ESCALONADA DE LA RED) la baja un 10 % a cambio de un 25 % menos
+  de gasóleo de los grupos (`ind.power.fuel`). En el escenario sin cabeza `Executive` la cebadora completa
+  92 ciclos en las 8 h de jornada intensiva frente a 78 en CONTROL, con 0,36 de desgaste frente a 0,23.
+
 ## Reglas
 - C# puro (`Retaguardia.Industry`, sin motor). Depende de Core, Data y Economy; consulta
   autorizaciones mediante el contrato `IUnlockQuery` sin depender de Progresión.

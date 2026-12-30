@@ -170,6 +170,9 @@ namespace Retaguardia.Combat.Morale
         /// <summary>Minuto de campaña del último ciclo.</summary>
         public long Now { get; internal set; } = -1;
 
+        /// <summary>Moral que dan los condecorados (0.0.64, Junta de Recompensas); null sin junta.</summary>
+        public IMoraleHonours Honours { get; internal set; }
+
         // ---------------------------------------------------------------- Retaguardia
 
         public double RearMorale { get; internal set; } = Squad.DefaultMorale;
@@ -246,6 +249,15 @@ namespace Retaguardia.Combat.Morale
         /// <summary>Puntos que suman los modificadores de moral (doctrina, mejoras; base 0).</summary>
         public double Bonus => _modifiers != null ? _modifiers.Apply(StatKeys.Morale, 0) : 0;
 
+        /// <summary>Puntos que suman las disposiciones del mando solo al frente (0.0.65; base 0).</summary>
+        public double FrontOrders => _modifiers != null ? _modifiers.Apply(StatKeys.MoraleFront, 0) : 0;
+
+        /// <summary>Puntos que suman las disposiciones del mando solo a la retaguardia (0.0.65; base 0).</summary>
+        public double RearOrders => _modifiers != null ? _modifiers.Apply(StatKeys.MoraleRear, 0) : 0;
+
+        /// <summary>Término de las órdenes ejecutivas y de sus secuelas en el objetivo de moral.</summary>
+        public const string OrdersTerm = "ÓRDENES DEL MANDO";
+
         // ---------------------------------------------------------------- Objetivos
 
         /// <summary>
@@ -258,6 +270,8 @@ namespace Retaguardia.Combat.Morale
             if (f == null || q == null) return Squad.DefaultMorale;
             double t = f.Base + Bonus;
             if (parts != null && Bonus != 0) parts.Add(new MoraleFactor("DOCTRINA Y MEJORAS", Bonus));
+            double orders = FrontOrders;
+            if (orders != 0) t += Part(parts, OrdersTerm, orders);
             int fl = (int)q.FatigueLevel;
             if (fl < f.Fatigue.Count)
             {
@@ -286,6 +300,12 @@ namespace Retaguardia.Combat.Morale
             if (mess != null && q.MealUntil > now && q.MealShare > 0) t += Part(parts, "RANCHO CALIENTE", mess.Bonus * q.MealShare);
             if (q.Shock > 1e-9) t += Part(parts, "BAJAS", -q.Shock);
             if (q.Lift > 1e-9) t += Part(parts, "HORDAS RECHAZADAS", q.Lift);
+            if (Honours != null)
+            {
+                double h = Honours.SquadHonour(q);
+                if (h > 1e-9) t += Part(parts, "CONDECORADOS EN LA ESCUADRA", h);
+            }
+
             return Math.Max(0, Math.Min(100, t));
         }
 
@@ -299,6 +319,8 @@ namespace Retaguardia.Combat.Morale
             if (f == null) return Squad.DefaultMorale;
             double t = f.Base + Bonus;
             if (parts != null && Bonus != 0) parts.Add(new MoraleFactor("DOCTRINA Y MEJORAS", Bonus));
+            double orders = RearOrders;
+            if (orders != 0) t += Part(parts, OrdersTerm, orders);
             if (Rear != null && Rear.Configured)
             {
                 double ration = 0;
@@ -331,6 +353,12 @@ namespace Retaguardia.Combat.Morale
 
             if (RearShock > 1e-9) t += Part(parts, "ACCIDENTES Y NOTICIAS DEL FRENTE", -RearShock);
             if (RearLift > 1e-9) t += Part(parts, "RECAPTURAS", RearLift);
+            if (Honours != null)
+            {
+                double h = Honours.RearHonour();
+                if (h > 1e-9) t += Part(parts, "CONDECORADOS DE RETAGUARDIA", h);
+            }
+
             return Math.Max(0, Math.Min(100, t));
         }
 

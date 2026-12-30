@@ -13,8 +13,14 @@ namespace Retaguardia.Presentation
 
         /// <summary>Personal de retaguardia y raciones (0.0.56).</summary>
         Personnel = 5,
-        Doctrine = 6,
-        Archive = 7,
+
+        /// <summary>Sección Técnica de Investigación y expedientes (0.0.59).</summary>
+        Research = 6,
+        Doctrine = 7,
+        Archive = 8,
+
+        /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (0.0.64).</summary>
+        Honours = 9,
     }
 
     public sealed class TabInfo
@@ -44,8 +50,10 @@ namespace Retaguardia.Presentation
             new TabInfo { Tab = CommandTab.Map, Label = "MAPA", UnlockId = "unl.routes", Hotkey = "F4", LockedReason = "SIN CENTRO DE CONTROL DE RUTAS" },
             new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F5", LockedReason = "SIN ENLACE CON LOS SECTORES" },
             new TabInfo { Tab = CommandTab.Personnel, Label = "PERSONAL", Hotkey = "F6" },
-            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F7", LockedReason = "SIN EXPEDIENTES DE DOCTRINA" },
-            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F8" },
+            new TabInfo { Tab = CommandTab.Research, Label = "INVESTIGACIÓN", Hotkey = "F7" },
+            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "OFICINA DE DOCTRINA SIN CONSTITUIR: ABRE TRAS DOS JORNADAS DE CAMPAÑA" },
+            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F9" },
+            new TabInfo { Tab = CommandTab.Honours, Label = "HONORES", Hotkey = "F10" },
         };
 
         public IReadOnlyList<TabInfo> Tabs => _tabs;

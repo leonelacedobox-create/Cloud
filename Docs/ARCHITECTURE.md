@@ -383,6 +383,108 @@ Reglas:
   el aprendizaje y los accidentes. Combate depende de Economía y no al revés. La RACIÓN
   EXTRAORDINARIA es la cuarta orden de racionamiento. FIRME es neutro: los efectos aparecen solo al
   cambiar de nivel.
+- Investigación militar y expedientes (0.0.59): `ResearchState` (Progresión, guardado `prog.research`)
+  lleva la Sección Técnica de Investigación: 16 expedientes en cuatro ramas (INF, BAL, TRA, SAN) por
+  escalones, cada uno con horas de estudio, material de Base Central, requisitos de su rama y pruebas
+  que da un contador de la campaña por su clave (`CampaignCounters`, sin depender de Combate ni de
+  Logística). `ResearchSystem` (Environment, orden 60, tras el personal de retaguardia) dedica cada
+  hora a la cola el ritmo de la sección (analistas, más uno por SALA DE ANÁLISIS hasta el tope, por
+  `research.speed` y por el aprendizaje de la moral de la retaguardia), cierra el expediente
+  completado con sus conclusiones por radio, pasa las horas sobrantes al siguiente, avisa una vez de
+  cada expediente que reúne sus pruebas y da el parte de las 0700. Las medidas de cada expediente
+  cerrado son la fuente `rsc:<id>` del registro de modificadores y se rehacen al cargar. Las órdenes
+  ABRIR (cobra el material), PRIORIZAR (el que estaba en estudio conserva sus horas) y ANULAR
+  (devuelve todo si no se empezó y la mitad si sí, hasta la capacidad de Base Central) van por la cola
+  de la partida.
+- Repliegue estratégico y prestigio (0.0.60): `PrestigeState` (Progresión, guardado `prog.prestige`)
+  valora la campaña en curso con los méritos de `prestige.json` (un contador de la campaña cada uno,
+  con curva lineal o raíz, peso y tope; los deméritos restan) y lleva la hoja de servicios de las
+  campañas cerradas. `PrestigeSystem` (Environment, orden 70, tras la Sección Técnica) da parte de
+  apertura de la campaña, aplica la bonificación de los EXPEDIENTES DE DOCTRINA en archivo como fuente
+  `prs:archive` (por expediente, hasta el tope; se rehace al cargar), retira la solicitud que llega al
+  final de su plazo, avisa una vez de que el Alto Mando autoriza el repliegue (jornadas y valoración
+  mínimas) y da la valoración diaria de las 0710. La orden va en dos pasos: `RequestRegroupCommand`
+  abre el plazo de confirmación por la cola de la partida; la confirmación la ejecuta
+  `RegroupService` (Composición, fuera del ciclo), que cierra la campaña con su línea en la hoja de
+  servicios (`PrestigeLegacy`), crea la siguiente con la fábrica del anfitrión y una semilla derivada
+  del número de campaña (`SeedFor`), la arranca y le aplica el legado: hoja de servicios y artículos
+  con `persistsOnRegroup` (los expedientes archivados más los ganados). El anfitrión de Unity
+  (`GameManagerHost.Regroup`) retira la campaña cerrada pasando la transcripción a la nueva y la
+  archiva en el mismo archivo (`SaveReason.Regroup`); la consola se rehace sobre el núcleo nuevo. Lo
+  demás de la campaña no pasa: almacenes, líneas, red, sectores, personal e investigación.
+- Expedientes de doctrina (0.0.61): `DoctrineState` (Progresión, guardado y legado `prog.doctrine`)
+  lleva la Oficina de Doctrina de `doctrine.json`: oficiales y ritmo de redacción (`doctrine.officers`,
+  `doctrine.speed`), un expediente a la vez en la mesa, el avance de cada uno en la campaña y la
+  doctrina codificada con la campaña en que se codificó. `DoctrineSystem` (Environment, orden 75, tras
+  el Alto Mando) se constituye con la autorización `unl.tab.doctrine` (dos jornadas cerradas) o desde
+  el primer minuto si hay doctrina heredada; a cada hora en punto dedica la hora de redacción a la
+  mesa, codifica el expediente completo (normas como fuente `doc:<id>`, expedientes de doctrina al
+  archivo de Base Central, que el Alto Mando cuenta para su bonificación), anuncia una vez por campaña
+  cada expediente con sus pruebas y da el parte diario de las 0720. `DraftDoctrineCommand` pone un
+  expediente en la mesa (requisitos codificados y pruebas de la campaña; uno suspendido se reanuda
+  con su avance) y `SuspendDoctrineCommand` lo retira. El repliegue pasa el legado de cada servicio
+  con `ILegacyParticipant` (Núcleo): `RegroupService` lo recoge de la campaña cerrada en
+  `PrestigeLegacy.Carry` y lo entrega a la nueva antes que la hoja de servicios; la doctrina
+  codificada y los totales de la oficina pasan, el avance de redacción, las pruebas y los avisos no.
+- Árbol permanente de doctrina (0.0.62): `DoctrineTreeState` (Progresión, guardado y legado `prog.tree`)
+  lleva la Junta de Doctrina de `tree.json`: normas con uno o varios rangos, coste creciente por rango
+  (`Cost × Growth^(r−1)`) en expedientes de doctrina del archivo de Base Central y requisitos de su
+  rama. `AdoptDoctrineNodeCommand` adopta el siguiente rango con la pestaña DOCTRINA autorizada: el
+  coste sale del archivo (deja de contar para la bonificación `prs:archive` y no viaja con el
+  repliegue), los efectos rigen en el acto como fuente `tre:<id>` escalada al rango, el acopio del
+  rango se entrega en Base Central y las autorizaciones se conceden en el acto. `DoctrineTreeSystem`
+  (Environment, orden 74, antes de la Oficina de Doctrina) abre cada campaña con normas heredadas:
+  autoriza la pestaña, concede las autorizaciones de las normas, entrega el acopio de todos sus
+  rangos una sola vez (el indicador va en el guardado) y da parte; después da un parte de sesión por
+  campaña. El legado pasa los rangos, la campaña de adopción y lo invertido. La norma CRITERIO DEL ALTO
+  MANDO multiplica los méritos de la valoración de `PrestigeState` (`prestige.valuation`).
+- Cuadro de veteranos (0.0.63): `CadreState` (Combate, `Combat/Cadre`, guardado y legado `cmb.cadre`)
+  lleva los dos cuadros de `cadre.json`: VETERANOS DEL FRENTE (6 plazas, mínimo 15 de experiencia) y
+  MAESTROS DE RETAGUARDIA (5 plazas, 1 por oficio, mínimo 20 días en el oficio); las mejoras cambian
+  las plazas por `personnel.cadre.front` y `personnel.cadre.rear`. La propuesta se calcula al leerla:
+  designados primero (`DesignateCadreCommand`, alterna), después experiencia, combates y número. Al
+  repliegue el legado lleva nombre, empleo, experiencia conservada (`min(Tope, x × Retiene +
+  Instrucción)`) y hoja de servicio; al abrir la campaña cada veterano RELEVA EN EL SITIO a un hombre de
+  la dotación inicial (`GarrisonState.Relieve`, mismo número, plaza y situación, sin flujos aleatorios),
+  primero en las plazas de jefe y después de tirador, y cada maestro al menos experimentado de su oficio
+  (`RearPersonnelState.Relieve`, origen CUADRO), de modo que la plantilla, la filiación y la secuencia de
+  números son las de una campaña sin cuadro. `CadreSystem` (Frontline, orden 28) da el parte de
+  incorporación en el primer minuto, sigue la suerte de los incorporados en la relación de bajas (los
+  caídos pasan a la relación de caídos del cuadro, que viaja con el repliegue) y avisa cuando el cuadro
+  del frente queda cubierto. Una partida anterior a 0.0.63 abre como primera campaña sin cuadro heredado.
+- Hitos y medallas (0.0.64): `HonoursState` (Combate, `Combat/Honours`, guardado y legado `cmb.honours`)
+  lleva la Junta de Recompensas y el libro de hitos de `honours.json`. Cuatro condecoraciones: CMC por 15
+  combates en línea (cupo 6 por campaña), CG al jefe de cada escuadra en posición cuando se rechaza una
+  horda (cupo 3), MHC por derecho al herido que vuelve al servicio (sin cupo ni propuesta) y CMB por 30
+  días en el oficio de retaguardia (cupo 3). `HonoursSystem` (Frontline, orden 29) propone a la hora en
+  punto, cuenta las hordas rechazadas (`cmb.hordes.repelled`) y reúne la junta a las 1900, que concede
+  por precedencia y mérito dentro del cupo salvo las reservadas; `HonourOrderCommand` concede en el
+  acto, reserva o levanta la reserva, o desestima (no se vuelve a proponer en la campaña). Cada
+  condecorado que sirve suma moral a su escuadra (tope 8) o a la retaguardia (tope 6) por
+  `IMoraleHonours`, que `MoraleState` añade a sus objetivos. El libro de hitos lleva siete hitos de
+  servicio con tres grados (la cifra del servicio es la suma de todas las campañas) y dos menciones de
+  campaña con su condición; se abre con el primer repliegue: en la primera campaña solo se lleva la
+  cuenta y al abrir la segunda se inscriben los grados alcanzados. Cada grado ingresa expedientes de
+  doctrina en el archivo y deja su efecto en vigor como fuente `hon:<id>`. El legado lleva el libro de
+  honor, los totales, los grados y la cifra de servicio, y las condecoraciones en servicio de los
+  hombres del cuadro de veteranos, que se reasignan a sus nuevos números. El prestigio guarda desde
+  0.0.64 la bonificación del archivo tal como regía y la rehace así al cargar.
+- Órdenes ejecutivas con enfriamiento (0.0.65): `ExecutiveState` (Progresión, `Progression/Executive`,
+  guardado `prog.executive`) lleva el Gabinete del Mando de `executive.json`: dos plazas de orden
+  simultánea (más una por nivel de la Oficina de Enlace del Gabinete, `upg.command.cabinet`, que además
+  acorta el enfriamiento un 10 % por nivel) y diez órdenes de industria, logística, frente, personal y
+  estado mayor, cada una con su autorización del Alto Mando, vigencia, enfriamiento, coste, mantenimiento
+  por hora, efectos y secuela al cesar. `ExecutiveOrderCommand` cursa (autorización, en vigor,
+  enfriamiento, exclusión por grupo, plaza y coste, en ese orden) o revoca. `ExecutiveSystem`
+  (Environment, orden 80) cesa cada orden a su hora, cobra el mantenimiento de la hora y la da por
+  caducada si Base Central no lo cubre, aplica la secuela, avisa del fin de la secuela y de la vuelta a
+  disponible y anuncia cada nueva autorización una sola vez. Las medidas rigen como fuente `exo:<id>` y
+  la secuela como `exs:<id>`; al cargar se rehacen desde el estado. Con el gabinete entran en servicio
+  tres estadísticas que no se consumían: `ind.speed` multiplica la cadencia de toda línea industrial,
+  `combat.damage` (EFICACIA DEL FUEGO) multiplica el fuego del perímetro y `combat.ammo.use` el gasto de
+  cada ráfaga; `personnel.morale.front` y `personnel.morale.rear` suman al término ÓRDENES DEL MANDO de
+  la moral de las escuadras y de la retaguardia. `combat.lethality` queda como lo que mide el hospital de
+  campaña: la parte de nuestras bajas que muere.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -589,7 +691,31 @@ Reglas:
   con ANULAR, órdenes de racionamiento, último parte, filiación y diario; desde 0.0.57, veteranía por
   grado, pericia y sus efectos, próximo ascenso, instrucción, traslados de titulares, enfermería y
   accidentes; desde 0.0.58, `MoraleModel` con la moral de la retaguardia y de las escuadras, el rancho
-  caliente por sector, las escuadras más bajas, el parte y los cambios de nivel),
+  caliente por sector, las escuadras más bajas, el parte y los cambios de nivel; desde 0.0.63,
+  `CadreModel` con el cuadro de veteranos: plazas con barra, reglas, propuesta con DESIGNAR o RETIRAR
+  DESIGNACIÓN, incorporados con su suerte, relación de caídos, diario y totales entre campañas),
+  `ResearchModel` (0.0.59, pestaña INVESTIGACIÓN: sección con analistas, ritmo y factores; expediente
+  en estudio con barra y cierre previsto; cola con PRIORIZAR y ANULAR; ramas con sus expedientes por
+  escalón, situación, pruebas con barra, horas, material, medidas, conclusiones y ABRIR; medidas en
+  vigor, parte, diario y totales),
+  `PrestigeModel` (0.0.60, pestaña ARCHIVO: campaña, valoración con barra y condiciones, méritos con
+  su aportación y tope, archivo de doctrina con la bonificación en vigor y la que quedaría tras el
+  repliegue, solicitud con su plazo, hoja de servicios y diario del Alto Mando),
+  `DoctrineModel` (0.0.61, pestaña DOCTRINA: oficina con oficiales, ritmo y barra de doctrina
+  codificada, campaña y legado; mesa de redacción con SUSPENDER; ramas con sus expedientes por
+  escalón, situación, pruebas de la campaña con barra, horas, expedientes que ingresa, normas, tesis y
+  REDACTAR o REANUDAR; doctrina en vigor, parte, diario y totales entre campañas),
+  `DoctrineTreeModel` (0.0.62, árbol de la pestaña DOCTRINA: Junta con el archivo, rangos con barra y
+  bonificación del archivo que se resiente; campaña, acopio entregado y legado; ramas con sus normas,
+  rango, situación, lo que rige, siguiente rango con su coste y ADOPTAR; normas en vigor, diario y
+  totales),
+  `HonoursModel` (0.0.64, pestaña HONORES, F10: junta con la próxima reunión, cupo de cada condecoración
+  con barra, moral de los condecorados, propuestas en el orden de la junta con CONCEDER, RESERVAR y
+  DESESTIMAR, condecorados de la campaña con su suerte, libro de hitos con grados, barra, efecto y
+  menciones con su condición, libro de honor, diario y totales),
+  `ExecutiveModel` (0.0.65, panel del Gabinete en la pestaña MANDO: plazas en uso y enfriamiento,
+  órdenes en vigor y secuelas, cada orden con su rama, situación con barra, medidas, secuela, condiciones
+  y CURSAR o REVOCAR con la razón si no se puede; diario y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -683,7 +809,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.59 la
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.66 la
 mesa de movimientos compone sus motivos de espera en un búfer y solo crea la cadena si cambia, y
 reutiliza la orden rápida que ejecuta en el acto (`QuickConvoyCommand.Reset`). La red de radio
 busca los seguimientos por unidad sin componer su clave.

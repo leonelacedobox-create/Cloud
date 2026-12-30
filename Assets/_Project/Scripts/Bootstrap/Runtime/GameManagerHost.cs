@@ -79,6 +79,9 @@ namespace Retaguardia.Bootstrap
         /// <summary>Servicio de archivo de campaña (guardado manual, autoguardado, carga).</summary>
         public SaveGameService Saves => _saves;
 
+        /// <summary>Resultado del último repliegue estratégico intentado en la sesión (0.0.60).</summary>
+        public RegroupOutcome LastRegroup { get; private set; }
+
         /// <summary>Resultado de la carga inicial (null si se empezó campaña nueva sin archivo).</summary>
         public LoadOutcome LastLoad { get; private set; }
 
@@ -173,6 +176,35 @@ namespace Retaguardia.Bootstrap
         public bool SaveNow()
         {
             return Game != null && _saves != null && _saves.Save(Game, SaveReason.Manual);
+        }
+
+        /// <summary>
+        /// Confirma el repliegue estratégico (0.0.60): si la solicitud sigue en plazo, cierra la campaña en curso,
+        /// abre la siguiente con su legado (hoja de servicios y expedientes de doctrina) y la archiva en el mismo
+        /// archivo de campaña. Devuelve si se ejecutó; si no, el motivo en texto de parte y la campaña en curso sigue.
+        /// </summary>
+        public bool Regroup(out string detail)
+        {
+            detail = "REPLIEGUE NO DISPONIBLE";
+            if (Game == null || _saves == null || Game.State != GameState.Running) return false;
+            GameManager closed = Game;
+            RegroupOutcome outcome = RegroupService.Execute(closed, CreateUnstartedGame);
+            detail = outcome.Detail;
+            LastRegroup = outcome;
+            if (!outcome.Executed) return false;
+
+            // La campaña cerrada se retira sin cerrar la transcripción, que pasa a la nueva.
+            closed.Shutdown();
+            if (_transcript != null) closed.Log.RemoveSink(_transcript);
+            closed.Log.RemoveSink(_consoleSink);
+            Game = outcome.Game;
+            LastLoad = null;
+            _faultReported = false;
+            _appliedSpeed = Game.Speed;
+            speed = _appliedSpeed;
+            _saves.Save(Game, SaveReason.Regroup);
+            RefreshTelemetry();
+            return true;
         }
 
         /// <summary>Borra el archivo de campaña (la sesión en curso sigue; se volverá a guardar).</summary>

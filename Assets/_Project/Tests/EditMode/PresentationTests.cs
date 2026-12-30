@@ -156,9 +156,12 @@ namespace Retaguardia.Tests
             int revision = tabs.Revision;
             tabs.Refresh(unlocks);
             Assert.AreEqual(revision, tabs.Revision, "Sin cambios no hay nueva revisión.");
-            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
+            CollectionAssert.AreEqual(new[] { "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10" }, tabs.Tabs.Select(t => t.Hotkey).ToArray());
             Assert.IsTrue(tabs.Get(CommandTab.Personnel).Available, "El personal de retaguardia sirve desde el primer día (0.0.56).");
-            Assert.AreEqual("PERSONAL", tabs.Tabs[5].Label, "Entre FRENTE y DOCTRINA.");
+            Assert.AreEqual("PERSONAL", tabs.Tabs[5].Label, "Entre FRENTE e INVESTIGACIÓN.");
+            Assert.IsTrue(tabs.Get(CommandTab.Research).Available, "La Sección Técnica de Investigación sirve desde el primer día (0.0.59).");
+            Assert.AreEqual("INVESTIGACIÓN", tabs.Tabs[6].Label, "Entre PERSONAL y DOCTRINA.");
+            for (int i = 0; i < tabs.Tabs.Count; i++) Assert.AreEqual(i, (int)tabs.Tabs[i].Tab, "La lista sigue el orden del enumerado.");
         }
 
         [Test]
