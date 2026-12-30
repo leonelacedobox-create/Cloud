@@ -142,7 +142,16 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   una reparación, un avistamiento o una orden del mando;
 - la cadena de suministro, cuyo motivo de estado solo crea la cadena al cambiar la autonomía, y la
   ocupación estratégica, que fija sus modificadores al cambiar el factor de un sector;
+- el motivo de espera del taller por falta de material, que se rehace cuando cambian las
+  existencias de Base (entra en la huella y en el guardado), y el vigía de almacenes, que solo
+  asigna al cruzar un umbral de llenado;
 - el apoyo de fuegos, la amenaza (picos y hordas), la moral (cada hora y cada día) y la telemetría.
+
+Lo que queda en las líneas de coste son hechos. En la hora medida de las colas (17 líneas), 47 de
+los 60 minutos no asignan nada. Cada uno de los otros 13 tiene su hecho: un avistamiento con la
+salida del parque, contactos del perímetro, una alerta, cambios de estado de líneas o una propuesta
+de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistemas solo asignan las
+órdenes que el operador del escenario da antes del minuto y el cronómetro de la propia medida.
 
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
