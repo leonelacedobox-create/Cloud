@@ -122,7 +122,8 @@ namespace Retaguardia.UI
         private void Blink()
         {
             _blinkOn = !_blinkOn;
-            Ui.Toggle(Root, "alert-banner--blink", _model.Visible && _model.BannerFlash && _blinkOn);
+            Ui.Toggle(Root, "alert-banner--blink", _model.Visible && _model.Blinking && _blinkOn);
+            Ui.Toggle(Root, "alert-banner--steady", _model.Visible && _model.BannerFlash && _model.Steady);
         }
 
         private static void SetButton(Button b, string text)

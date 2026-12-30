@@ -49,12 +49,25 @@ namespace Retaguardia.Presentation
         private RadioFilter _filter = RadioFilter.All;
         private bool _dirty = true;
 
+        private int _maxLines;
+
         public RadioConsoleModel(int maxLines = DefaultMaxLines)
         {
-            MaxLines = maxLines < 1 ? DefaultMaxLines : maxLines;
+            _maxLines = maxLines < 1 ? DefaultMaxLines : maxLines;
         }
 
-        public int MaxLines { get; }
+        /// <summary>Partes que retiene la consola (0.0.71: ajuste LÍNEAS EN CONSOLA, de 1 a 2000).</summary>
+        public int MaxLines
+        {
+            get => _maxLines;
+            set
+            {
+                int v = value < 1 ? 1 : value > 2000 ? 2000 : value;
+                if (v == _maxLines) return;
+                _maxLines = v;
+                _dirty = true;
+            }
+        }
 
         public IReadOnlyList<RadioLine> Lines => _lines;
 

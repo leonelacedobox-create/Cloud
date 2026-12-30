@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.0.71: Simulación y paneles sin asignaciones de rutina
+## 0.0.73: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 298
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.70,
@@ -319,6 +319,146 @@ En la suite sin cabeza, las fases 4 y 5 (campaña 2) comprueban que refrescar si
 compuesto no asigna memoria ni altera la partida.
 
 Suite sin cabeza: 634/634 conformes.
+
+## 0.0.72: Red de audio táctica
+
+- **Red de audio** (`audio.json`): todo sonido del puesto sale de datos y se sintetiza al arrancar, sin archivos de audio.
+  - 4 canales por rango: SEÑALES DE ALERTA, RED DE RADIO, PUESTO DE MANDO y AMBIENTE. Cada uno tiene su volumen en
+    AJUSTES DE MANDO, sus voces simultáneas y la atenuación que impone a los de menos rango mientras suena.
+  - 12 señales por segmentos: onda, frecuencia y barrido, armónico, envolvente, repeticiones, banda de radio
+    (300–3400 Hz) o de graves, y bucle.
+    - Tonos de alerta P, O y Z.
+    - Silenciador, portadora, irrupción y contacto.
+    - Teletipo y pulsación de mando.
+    - Lechos de estática, maquinaria de Base Central y fuego del frente.
+  - 5 disparadores por parte de radio, cada uno con redes, intervalo de precedencia, espera y prioridad: irrupción
+    para INMEDIATO o FLASH, portadora para PRIORIDAD, contacto para el combate, teletipo para industria y doctrina,
+    y silenciador para la rutina.
+  - 3 lechos de ambiente: la estática es constante; la maquinaria sigue los partes de industria de la última hora y el
+    fuego sigue los de combate.
+- **Validación** (`AudioValidator`):
+  - Canales con un ajuste de AUDIO de 0 a 100 y un orden sin repetir.
+  - Señales con segmentos válidos; las sueltas duran hasta 3 s y los bucles hasta 12 s, con los segmentos dentro.
+  - Un tono de alerta por señal y los tres presentes, nunca en bucle y en el canal de más rango.
+  - Disparadores sin lechos ni tonos de alerta, con las precedencias en orden.
+  - Lechos con una señal en bucle y niveles de 0 a 1.
+- **Síntesis** (`AudioSynth`, C# puro):
+  - Muestras deterministas: el ruido se siembra con la clave de la señal.
+  - El pico de cada señal queda en su ganancia de catálogo.
+  - Los filtros de banda se aplican en círculo, así que los bucles enlazan sin salto.
+  - Las 12 señales se sintetizan en unos 25 ms.
+- **Director** (`AudioDirector`, C# puro, 0 B por cuadro):
+  - Toma la señal pendiente del tablero de alertas. Con una Z sin acuse y el puesto sin silenciar, repite la señal
+    triple cada 8 s.
+  - Oye solo los partes nuevos: nunca el historial al enlazar, tampoco tras el repliegue.
+  - En cada canal suena un disparo por cuadro, el de más prioridad, sin pasar de sus voces; cada disparador respeta
+    su espera.
+  - Mide el tráfico por red una vez por minuto de campaña y suaviza los niveles de ambiente y la atenuación.
+- **Reproductor** (`TacticalAudioPlayer`): sustituye al reproductor de tonos de 0.0.53.
+  - Una fuente por canal y una en bucle por lecho; cada clip se sintetiza la primera vez que suena.
+  - Los mandos de la consola suenan con la pulsación de mando.
+  - El tablero de alertas ya no sintetiza tonos propios.
+- **Ajustes**: 3 volúmenes nuevos, RED DE RADIO (70 %), PUESTO DE MANDO (60 %) y AMBIENTE (45 %), para 36 ajustes en
+  total. La sección AUDIO muestra el estado de la red de audio una vez por segundo.
+
+**Escenario** `AudioNetwork`: campaña real de tres jornadas con Base Central en producción, el frente en explotación
+intensiva y un operador de alertas, a 20 cuadros por segundo real (la última jornada a x4).
+- Los partes previos al enlace no suenan.
+- Cada disparador cumple su espera y cada canal sus voces.
+- La maquinaria sube sobre su base con la industria, de media 0,71, y el fuego llega al pleno con el combate.
+- Las alertas atenúan la radio al 30 %.
+- La huella de la partida es idéntica a la de la gemela sin audio, y un director gemelo suena igual señal por señal.
+- Coste del director: 0 B por cuadro.
+
+**Pruebas**:
+- 10 pruebas nuevas en `AudioNetworkTests`:
+  - catálogo;
+  - 15 rechazos del validador;
+  - síntesis determinista, con su pico y su banda;
+  - bucles sin salto;
+  - historial, espera y prioridad;
+  - voces y petición;
+  - atenuación por alerta;
+  - ambiente por tráfico;
+  - volumen por ajustes;
+  - simulación intacta.
+- La prueba de tonos de alerta pasa a las señales del catálogo.
+
+## 0.0.71: Ajustes de mando
+
+- **Ajustes de mando** (`settings.json`): 33 ajustes de la consola en cinco secciones. Cada uno tiene su valor de
+  reglamento y su descripción.
+  - AUDIO: volumen general (80 %), volumen de las señales de alerta (100 %), señales silenciadas y sonido sin foco.
+  - PANTALLA: escala de la consola (80–140 %), contraste reforzado, parpadeo de alertas, retícula de fondo y línea de
+    ayuda.
+  - RADIO: partes en consola (TODOS, PRIORIDAD Y SUPERIOR o INMEDIATO Y FLASH), líneas en consola (80, 160 o 320) y
+    transcripción en disco.
+  - CAMPAÑA: velocidad al abrir la campaña (la del archivo, pausa, x1, x2 o x4), pausa sin foco y autoguardado
+    (30 s a 10 min).
+  - TECLADO: 18 atajos (diez pestañas, pausa, tres cadencias, plano de fábrica, acuse de alertas, guardar y
+    ajustes).
+- **Valores** (`CommandSettings`, C# puro):
+  - Cada cifra se ajusta a su paso y a su intervalo, y cada lista se recorre en círculo.
+  - Las lecturas no asignan memoria; la consola los lee en cada cuadro.
+  - Reasignar un atajo intercambia teclas: la acción que tenía la tecla pasa a la que deja la otra. Nunca hay dos
+    atajos en la misma tecla.
+  - ESC queda reservada para cerrar el panel o cancelar una reasignación.
+- **Archivo de ajustes** `ajustes.json` (`SettingsService`), aparte de la campaña: guarda solo lo que se aparta del
+  reglamento.
+  - Sin archivo rige el reglamento.
+  - Los valores inadmisibles se reparan con aviso: fuera de paso, opción o tecla desconocida, atajo repetido o ajuste
+    retirado.
+  - Un archivo ilegible se sustituye por su respaldo y se reescribe al momento.
+  - Uno sin respaldo o de esquema ajeno se aparta sin destruirse, y rige el reglamento.
+  - El parte de carga sale por radio al abrir la consola, por ejemplo "AJUSTES DE MANDO CARGADOS: 3 FUERA DE
+    REGLAMENTO."
+- **Panel AJUSTES DE MANDO**, sobre toda la consola, desde el botón AJUSTES de la barra superior o con F12. La
+  simulación sigue en curso.
+  - Cinco secciones, cada una con su cuenta de cambios.
+  - Una fila por ajuste: valor, −/+ o ◂/▸, barra en las cifras, REGLAMENTO y descripción.
+  - REASIGNAR captura la tecla siguiente e informa del intercambio, por ejemplo "PAUSA: F5. PESTAÑA FRENTE PASA A
+    ESPACIO."
+  - RESTABLECER SECCIÓN, y RESTABLECER TODO con confirmación.
+  - Pie con la respuesta a la última orden y el estado del archivo.
+- **Aplicación en la consola**:
+  - escala del panel, contraste reforzado y retícula;
+  - línea de ayuda; las ayudas citan la tecla vigente de cada atajo;
+  - filtro y tope de líneas de la radio: los botones de filtro de la consola fijan el ajuste;
+  - silencio de las señales y banda de alerta fija sin parpadeo;
+  - volumen general y de señales, con silencio sin foco si así se ajusta.
+  - El silencio de la preferencia antigua de `PlayerPrefs` se recoge una vez en el ajuste.
+- **Atajos reasignables**: `ShortcutMap` traduce la tecla a su acción y solo se rehace al cambiar los ajustes. Nuevos:
+  - INTRO: acuse de todas las alertas;
+  - F11: guardar ahora;
+  - F12: ajustes.
+- **Anfitrión** (`GameManagerHost`):
+  - Carga los ajustes antes que la campaña: transcripción, autoguardado y velocidad al abrir.
+  - Aplica en vivo el autoguardado, la transcripción (abre o cierra el archivo de radio) y la pausa sin foco. La
+    pausa sin foco restituye la velocidad anterior al recuperar el foco, salvo que el mando la haya cambiado.
+  - Archiva los ajustes a los 0,75 s del último cambio y al salir.
+
+**Escenario `CommandSettings`**, 6 comprobaciones:
+- Archivo: sin archivo rige el reglamento. Ocho cambios se archivan una sola vez y la segunda carga es idéntica.
+- Respaldo: un archivo roto se recupera del respaldo y se reescribe. Uno de esquema 7 se aparta.
+- Archivo reparado con cuatro avisos: escala 93 % ajustada a 90 %, opción no válida, ajuste desconocido descartado y
+  F1 ya asignada a PESTAÑA MANDO.
+- Atajos: 2000 reasignaciones al azar, 1891 efectivas y 84 con ESC rechazadas, sin un solo choque. El mapa y el archivo
+  siguen al teclado.
+- Consola: dos jornadas de campaña con 207 cambios de ajustes. El filtro y el tope de líneas de la radio se cumplen en
+  cada minuto.
+- La huella de la partida es idéntica a la de otra sin tocar.
+- Coste: 96 ns por lectura de cuadro y 0 B en 200 000 lecturas. El panel TECLADO se rehace en 0,008 ms.
+
+**Pruebas**: 10 pruebas nuevas en `CommandSettingsTests`:
+- catálogo y validador;
+- valores, paso, intervalo y listas;
+- intercambio de atajos;
+- archivo y reparación;
+- carga, respaldo y apartado;
+- traslado a la radio y a las alertas;
+- mapa de atajos;
+- panel;
+- simulación intacta.
 
 ## 0.0.70: Cierre de Fase 5: Jefatura de Estado Mayor
 

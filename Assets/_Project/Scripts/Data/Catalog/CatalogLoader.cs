@@ -131,7 +131,12 @@ namespace Retaguardia.Data.Catalog
 
         public const string Staff = "staff";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff };
+        public const string Settings = "settings";
+
+        /// <summary>0.0.72: red de audio táctica (canales, señales, disparadores y lechos).</summary>
+        public const string Audio = "audio";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio };
     }
 
     /// <summary>
@@ -314,6 +319,19 @@ namespace Retaguardia.Data.Catalog
             StaffValidator.Validate(reader, staff);
             reader.ThrowIfErrors();
 
+            var settings = reader.ParseAll(CatalogDocuments.Settings, true, o => ParseSetting(o));
+            settings.Sort((a, b) => a.Section != b.Section ? a.Section.CompareTo(b.Section) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < settings.Count; i++) settings[i].Index = i;
+            SettingsValidator.Validate(reader, settings);
+            reader.ThrowIfErrors();
+
+            var audio = reader.ParseAll(CatalogDocuments.Audio, true, o => ParseAudio(o));
+            audio.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
+                : a.Kind == AudioKind.Trigger && a.Priority != b.Priority ? b.Priority.CompareTo(a.Priority)
+                : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            AudioValidator.Validate(reader, audio, settings);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -398,7 +416,9 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ReconDefinition>(recon, "Reconocimiento"),
                 new DefinitionTable<DoctrineBoardDefinition>(board, "Cuadro de mando doctrinal"),
                 new DefinitionTable<ContractDefinition>(contracts, "Contrato del Alto Mando"),
-                new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"));
+                new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"),
+                new DefinitionTable<SettingDefinition>(settings, "Ajuste de mando"),
+                new DefinitionTable<AudioDefinition>(audio, "Red de audio"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -695,6 +715,146 @@ namespace Retaguardia.Data.Catalog
                 MaxReward = office ? CatalogReader.Number(o, "maxReward", 0, 10) : 1,
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static SettingDefinition ParseSetting(JsonObject o)
+        {
+            SettingKind kind = o.GetEnum<SettingKind>("kind");
+            var d = new SettingDefinition
+            {
+                Id = CatalogReader.Id(o, "set."),
+                Section = o.GetEnum<SettingSection>("section"),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+            };
+            switch (kind)
+            {
+                case SettingKind.Toggle:
+                    d.DefaultOn = o.GetBool("default");
+                    break;
+                case SettingKind.Range:
+                    d.Min = CatalogReader.Number(o, "min", -1e6, 1e6);
+                    d.Max = CatalogReader.Number(o, "max", -1e6, 1e6);
+                    d.Step = CatalogReader.Number(o, "step", 0, 1e6);
+                    d.DefaultNumber = CatalogReader.Number(o, "default", -1e6, 1e6);
+                    d.Unit = CatalogReader.Label(o, "unit");
+                    break;
+                case SettingKind.Choice:
+                {
+                    var options = new List<SettingOption>();
+                    JsonArray list = o.GetArray("options");
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        JsonObject x = list[i].AsObject();
+                        options.Add(new SettingOption(x.GetString("value").Trim(), CatalogReader.Label(x, "label")));
+                    }
+
+                    d.Options = options;
+                    d.DefaultValue = o.GetString("default").Trim();
+                    break;
+                }
+                default:
+                    d.DefaultValue = o.GetString("default").Trim();
+                    break;
+            }
+
+            return d;
+        }
+
+        private static AudioDefinition ParseAudio(JsonObject o)
+        {
+            AudioKind kind = o.GetEnum<AudioKind>("kind");
+            var d = new AudioDefinition
+            {
+                Id = CatalogReader.Id(o, "aud."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            switch (kind)
+            {
+                case AudioKind.Bus:
+                    d.Setting = o.GetString("setting").Trim();
+                    d.Voices = CatalogReader.Integer(o, "voices", 0, 16);
+                    d.Duck = CatalogReader.Number(o, "duck", 0, 1);
+                    d.DuckRelease = CatalogReader.Number(o, "duckRelease", 0, 30, 0.6);
+                    break;
+                case AudioKind.Cue:
+                {
+                    d.Bus = o.GetString("bus").Trim();
+                    d.Gain = CatalogReader.Number(o, "gain", 0, 1);
+                    d.Band = o.GetEnum("band", AudioBand.Full);
+                    d.Loop = o.GetBool("loop", false);
+                    d.LoopSeconds = d.Loop ? CatalogReader.Number(o, "loopSeconds", 0, 600) : 0;
+                    d.HasAlertTone = o.Has("alertTone");
+                    if (d.HasAlertTone) d.AlertTone = o.GetEnum<AlertTone>("alertTone");
+                    var segments = new List<AudioSegment>();
+                    JsonArray list = o.GetArray("segments");
+                    for (int i = 0; i < list.Count; i++) segments.Add(ParseAudioSegment(list[i].AsObject()));
+                    d.Segments = segments;
+                    break;
+                }
+
+                case AudioKind.Trigger:
+                {
+                    d.Cue = o.GetString("cue").Trim();
+                    d.MinPrecedence = o.GetEnum("minPrecedence", Precedence.Routine);
+                    d.MaxPrecedence = o.GetEnum("maxPrecedence", Precedence.Flash);
+                    d.Keyword = o.GetString("keyword", string.Empty).Trim();
+                    d.Cooldown = CatalogReader.Number(o, "cooldown", 0, 3600);
+                    d.Priority = CatalogReader.Integer(o, "priority", -1000, 1000);
+                    if (o.Has("channels"))
+                    {
+                        LogChannelMask mask = LogChannelMask.None;
+                        JsonArray channels = o.GetArray("channels");
+                        for (int i = 0; i < channels.Count; i++)
+                        {
+                            if (!Enum.TryParse(channels[i].AsString(), false, out LogChannel channel) || !Enum.IsDefined(typeof(LogChannel), channel))
+                                throw new JsonException("canal de radio desconocido '" + channels[i].AsString() + "'.");
+                            mask |= (LogChannelMask)(1 << (int)channel);
+                        }
+
+                        d.Channels = mask;
+                    }
+
+                    break;
+                }
+
+                default:
+                    d.Cue = o.GetString("cue").Trim();
+                    d.Source = o.GetEnum("source", AudioSourceKind.Constant);
+                    d.Channel = d.Source == AudioSourceKind.Channel ? o.GetEnum<LogChannel>("channel") : LogChannel.System;
+                    d.Base = CatalogReader.Number(o, "base", 0, 1);
+                    d.Span = CatalogReader.Number(o, "span", 0, 1, 0);
+                    d.WindowMinutes = CatalogReader.Integer(o, "windowMinutes", 0, 1440, 60);
+                    d.FullAt = CatalogReader.Integer(o, "fullAt", 0, 100000, 1);
+                    break;
+            }
+
+            return d;
+        }
+
+        private static AudioSegment ParseAudioSegment(JsonObject o)
+        {
+            AudioWave wave = o.GetEnum<AudioWave>("wave");
+            double freq = wave == AudioWave.Noise ? 0 : CatalogReader.Number(o, "freq", 0, 100000);
+            return new AudioSegment
+            {
+                Wave = wave,
+                Frequency = freq,
+                FrequencyEnd = wave == AudioWave.Noise ? 0 : CatalogReader.Number(o, "freqEnd", 0, 100000, freq),
+                Overtone = CatalogReader.Number(o, "overtone", 0, 1, 0),
+                Seconds = CatalogReader.Number(o, "seconds", 0, 600),
+                Gain = CatalogReader.Number(o, "gain", 0, 1, 1),
+                Attack = CatalogReader.Number(o, "attack", 0, 600, 0),
+                Release = CatalogReader.Number(o, "release", 0, 600, 0),
+                Repeat = CatalogReader.Integer(o, "repeat", 0, 256, 1),
+                Gap = CatalogReader.Number(o, "gap", 0, 600, 0),
+                At = o.Has("at") ? CatalogReader.Number(o, "at", 0, 600) : -1,
             };
         }
 

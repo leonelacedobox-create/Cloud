@@ -18,13 +18,27 @@ namespace Retaguardia.UI
             _label = label;
         }
 
+        /// <summary>Ajuste LÍNEA DE AYUDA (0.0.71): desactivada, la línea queda en blanco.</summary>
+        public bool Enabled
+        {
+            get => _enabled;
+            set
+            {
+                if (_enabled == value) return;
+                _enabled = value;
+                if (!value) Ui.SetText(_label, string.Empty);
+            }
+        }
+
+        private bool _enabled = true;
+
         public void Attach(VisualElement element, Func<string> text)
         {
             element.RegisterCallback<PointerEnterEvent>(_ =>
             {
                 _owner = element;
                 _source = text;
-                Ui.SetText(_label, text());
+                if (_enabled) Ui.SetText(_label, text());
             });
             element.RegisterCallback<PointerLeaveEvent>(_ =>
             {
@@ -38,7 +52,7 @@ namespace Retaguardia.UI
         /// <summary>Reevalúa la ayuda activa (el contenido puede cambiar mientras el puntero sigue encima).</summary>
         public void Refresh()
         {
-            if (_source != null) Ui.SetText(_label, _source());
+            if (_source != null && _enabled) Ui.SetText(_label, _source());
         }
     }
 }

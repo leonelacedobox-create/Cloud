@@ -111,6 +111,9 @@ namespace Retaguardia.Presentation
         /// <summary>Jefatura de Estado Mayor, en la pestaña MANDO (0.0.70).</summary>
         public HqStaffModel Staff { get; } = new HqStaffModel();
 
+        /// <summary>Panel AJUSTES DE MANDO (0.0.71): lo refresca el anfitrión con los ajustes del archivo.</summary>
+        public SettingsModel Settings { get; } = new SettingsModel();
+
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 

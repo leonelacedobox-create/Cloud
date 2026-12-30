@@ -110,6 +110,12 @@ namespace Retaguardia.Presentation
 
         public string StatsText { get; private set; } = string.Empty;
 
+        /// <summary>Ajuste PARPADEO DE ALERTAS desactivado (0.0.71): la banda queda fija en rojo en lugar de parpadear.</summary>
+        public bool Steady { get; set; }
+
+        /// <summary>La banda parpadea: alerta Z sin acuse y parpadeo permitido.</summary>
+        public bool Blinking => BannerFlash && !Steady;
+
         /// <summary>Sonido silenciado por el puesto (las alertas siguen entrando).</summary>
         public bool Muted { get; set; }
 
@@ -303,51 +309,6 @@ namespace Retaguardia.Presentation
             var cmd = new AcknowledgeAlertCommand(0);
             game.Enqueue(cmd);
             return cmd;
-        }
-    }
-
-    /// <summary>
-    /// Síntesis de las señales de alerta (0.0.53): pulsos secos de tono fijo, sin recursos de audio. Una
-    /// onda senoidal con un 25 % de tercer armónico (timbre de zumbador de radio) y rampas de 4 ms para que
-    /// no chasquee. P: un pulso de 880 Hz; O: dos de 988 Hz; Z: tres de 1319 Hz, más cortos.
-    /// </summary>
-    public static class AlertToneSynth
-    {
-        public const int DefaultSampleRate = 22050;
-        public const float Amplitude = 0.32f;
-
-        public static int Pulses(AlertTone tone) => tone == AlertTone.Triple ? 3 : tone == AlertTone.Double ? 2 : 1;
-
-        public static double Frequency(AlertTone tone) => tone == AlertTone.Triple ? 1318.5 : tone == AlertTone.Double ? 987.8 : 880.0;
-
-        public static double PulseSeconds(AlertTone tone) => tone == AlertTone.Triple ? 0.09 : 0.13;
-
-        public static double GapSeconds(AlertTone tone) => tone == AlertTone.Triple ? 0.06 : 0.08;
-
-        public static float[] Render(AlertTone tone, int sampleRate = DefaultSampleRate)
-        {
-            if (sampleRate < 8000) sampleRate = 8000;
-            int pulses = Pulses(tone);
-            int pulse = (int)Math.Round(PulseSeconds(tone) * sampleRate);
-            int gap = (int)Math.Round(GapSeconds(tone) * sampleRate);
-            int ramp = Math.Max(1, (int)Math.Round(0.004 * sampleRate));
-            var data = new float[pulses * pulse + (pulses - 1) * gap + gap];
-            double w = 2 * Math.PI * Frequency(tone) / sampleRate;
-            int at = 0;
-            for (int p = 0; p < pulses; p++)
-            {
-                for (int i = 0; i < pulse; i++)
-                {
-                    double env = Math.Min(1.0, Math.Min((i + 1.0) / ramp, (double)(pulse - i - 1) / ramp));
-                    if (env < 0) env = 0;
-                    double v = Math.Sin(w * i) + 0.25 * Math.Sin(3 * w * i);
-                    data[at + i] = (float)(Amplitude * env * v / 1.25);
-                }
-
-                at += pulse + gap;
-            }
-
-            return data;
         }
     }
 }

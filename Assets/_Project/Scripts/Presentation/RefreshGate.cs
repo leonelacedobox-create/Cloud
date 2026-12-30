@@ -5,7 +5,7 @@ using Retaguardia.Core.Timing;
 namespace Retaguardia.Presentation
 {
     /// <summary>
-    /// Puerta de refresco (0.0.71): firma de todo lo que un panel lee. Si la firma coincide con la del
+    /// Puerta de refresco (0.0.73): firma de todo lo que un panel lee. Si la firma coincide con la del
     /// refresco anterior, el panel no recompone nada y conserva lo que ya mostraba, sin asignar memoria.
     /// </summary>
     /// <remarks>

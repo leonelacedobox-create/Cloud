@@ -217,7 +217,7 @@ namespace Retaguardia.Logistics.Chain
             bool low = days < OutpostState.LowDays;
             bool short_ = days < OutpostState.RecoverDays;
 
-            // El motivo («PN CON 2.3 DÍAS») se compone solo si hay ajuste (0.0.71).
+            // El motivo («PN CON 2.3 DÍAS») se compone solo si hay ajuste (0.0.73).
             switch (r.Hold)
             {
                 case RouteOrderHold.Risk:

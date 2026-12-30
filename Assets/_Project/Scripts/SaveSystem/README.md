@@ -18,6 +18,17 @@
 - Progreso fuera de línea: el tiempo real ausente se simula a x1 con el mismo motor
   determinista, con límite (24 h por defecto). Resultado idéntico a haber jugado.
 
+## Ajustes de mando (0.0.71, `Settings/`)
+- `CommandSettings`: valores de los ajustes de `settings.json` (interruptor, cifra, lista, atajo) con
+  revisión, marca de cambios y lecturas sin asignaciones; reasignación de atajos por intercambio; ESC
+  reservada; restablecer ajuste, sección o todo.
+- `SettingsService`: archivo `ajustes.json` aparte de la campaña (`persistentDataPath/Settings`), con
+  `{schema, values}` y solo lo que se aparta del reglamento. Carga: sin archivo, reglamento; con
+  valores inadmisibles, se reparan con aviso (REPARADOS); archivo ilegible, se lee el respaldo y se
+  reescribe (DEL RESPALDO); sin respaldo o de esquema ajeno, se aparta (`ajustes.corrupt.<fecha>.json`)
+  y rige el reglamento. `Report()` da el parte de carga a la radio.
+- Los ajustes no son estado de simulación: no entran en `save.json` ni en la huella.
+
 ## Contrato para módulos
 Todo estado persistente implementa `Core.Persistence.ISaveParticipant` (clave estable,
 `CaptureState`/`RestoreState`) y se registra como subsistema o servicio del contexto: el

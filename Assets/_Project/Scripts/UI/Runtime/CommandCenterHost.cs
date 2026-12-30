@@ -7,6 +7,8 @@ using Retaguardia.Progression.Executive;
 using Retaguardia.Progression.Incidents;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
+using Retaguardia.Data.Definitions;
+using Retaguardia.SaveSystem.Settings;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -42,8 +44,20 @@ namespace Retaguardia.UI
         private TabStripView _tabs;
         private RadioConsoleView _radio;
         private AlertBannerView _alertBanner;
-        private AlertTonePlayer _tones;
+        private TacticalAudioPlayer _audio;
         private const string MutePref = "retaguardia.alerts.muted";
+
+        private SettingsOverlayView _settingsView;
+        private readonly ShortcutMap _shortcuts = new ShortcutMap();
+        private VisualElement _root;
+        private GridBackground _grid;
+        private int _appliedSettings = -1;
+        private int _shownSettings = -1;
+        private int _shownSettingsSaves = -1;
+        private bool _focused = true;
+        private const string KeyCue = "aud.cue.key";
+        private int _keyCue = -1;
+        private float _nextAudioNote;
         private CommandPageView _commandPage;
         private ArchivePageView _archivePage;
         private IndustryPageView _industryPage;
@@ -139,25 +153,34 @@ namespace Retaguardia.UI
             ApplyFont(root);
             docRoot.Add(root);
 
-            root.Add(new GridBackground());
+            _root = root;
+            _grid = new GridBackground();
+            root.Add(_grid);
             VisualElement layer = Ui.Box("cc-layer");
             root.Add(layer);
 
-            _radio = new RadioConsoleView(_model.Radio);
+            _radio = new RadioConsoleView(_model.Radio, filter =>
+            {
+                CommandSettings s = Settings;
+                if (s != null) SettingsBridge.SetFilter(s, filter);
+            });
             _hints = new HintLine(_radio.Hint);
-            _topBar = new TopBarView(_hints, () => Game);
+            _topBar = new TopBarView(_hints, () => Game, ToggleSettings, KeyLabel);
             layer.Add(_topBar.Root);
 
             // 0.0.53: banda de alertas críticas bajo la barra superior y señales sonoras sintetizadas.
-            _model.Alerts.Muted = PlayerPrefs.GetInt(MutePref, 0) == 1;
+            // 0.0.71: el silencio de las señales pasa a los ajustes de mando; se recoge una sola vez el de PlayerPrefs.
+            MigrateMutePreference();
             _alertBanner = new AlertBannerView(_model.Alerts, _hints, new AlertActions
             {
                 Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _nextSlow = 0f; },
                 AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _nextSlow = 0f; },
                 ToggleMute = () =>
                 {
-                    _model.Alerts.Muted = !_model.Alerts.Muted;
-                    PlayerPrefs.SetInt(MutePref, _model.Alerts.Muted ? 1 : 0);
+                    CommandSettings s = Settings;
+                    if (s != null) SettingsBridge.ToggleMute(s);
+                    else _model.Alerts.Muted = !_model.Alerts.Muted;
+                    ApplySettings();
                 },
                 OpenSector = id =>
                 {
@@ -168,7 +191,14 @@ namespace Retaguardia.UI
                 },
             });
             layer.Add(_alertBanner.Root);
-            if (_tones == null) _tones = new AlertTonePlayer(gameObject.AddComponent<AudioSource>());
+            GameManagerHost audioHost = GameManagerHost.Instance;
+            if (_audio == null && audioHost != null && audioHost.Catalog != null)
+            {
+                // 0.0.72: la red de audio táctica sobrevive al repliegue; el director vuelve a enlazar con el registro nuevo.
+                _audio = new TacticalAudioPlayer(gameObject, new AudioDirector(audioHost.Catalog.Audio));
+                _keyCue = audioHost.Catalog.Audio.CueIndexOf(KeyCue);
+                Ui.Pressed = () => _audio?.Director.Request(_keyCue);
+            }
 
             VisualElement body = Ui.Box("body");
             _tabs = new TabStripView(_model.Tabs, _hints, SelectTab);
@@ -537,6 +567,17 @@ namespace Retaguardia.UI
             _standby.Add(Ui.Text(GameVersion.Codename, "locked__title"));
             _standbyText = Ui.Text("ESTABLECIENDO ENLACE CON EL NÚCLEO", "locked__reason");
             _standby.Add(_standbyText);
+            _settingsView = new SettingsOverlayView(_model.Settings, new SettingsActions
+            {
+                Close = () => { _model.Settings.Hide(); },
+                Select = section => { _model.Settings.Select(section); RefreshSettingsPanel(); },
+                Step = (id, dir) => { if (Settings != null) _model.Settings.Step(Settings, id, dir); ApplySettings(); RefreshSettingsPanel(); },
+                Capture = id => { if (Settings != null) _model.Settings.BeginCapture(Settings, id); RefreshSettingsPanel(); },
+                Reset = id => { if (Settings != null) _model.Settings.Reset(Settings, id); ApplySettings(); RefreshSettingsPanel(); },
+                ResetSection = () => { if (Settings != null) _model.Settings.ResetSection(Settings); ApplySettings(); RefreshSettingsPanel(); },
+                ResetAll = () => { if (Settings != null) _model.Settings.ResetAll(Settings); ApplySettings(); RefreshSettingsPanel(); },
+            });
+            root.Add(_settingsView.Root);
             root.Add(_standby);
 
             if (docRoot.panel != null)
@@ -594,11 +635,36 @@ namespace Retaguardia.UI
             }
 
             _boundGame = game;
+            ApplySettings();
             _model.RefreshFast(game);
             _topBar.RefreshFast(_model.Clock);
             _alertBanner.Refresh();
-            _tones.Update(_model.Alerts);
+            if (_audio != null)
+            {
+                _audio.Director.Update(Time.unscaledDeltaTime, game.Log, game.CurrentTime.TotalSeconds, _model.Alerts, Settings);
+                _audio.Apply();
+            }
+
             _radio.Refresh();
+            if (_model.Settings.Open)
+            {
+                CommandSettings s = Settings;
+                SettingsService store = host.SettingsStore;
+                if (s != null && (s.Revision != _shownSettings || (store != null && store.Saves != _shownSettingsSaves))) RefreshSettingsPanel();
+            }
+
+            if (_model.Settings.Open && _model.Settings.Section == SettingSection.Audio && _audio != null && Time.unscaledTime >= _nextAudioNote)
+            {
+                _nextAudioNote = Time.unscaledTime + 1f;
+                string note = _audio.Director.Summary();
+                if (note != _model.Settings.AudioNote)
+                {
+                    _model.Settings.AudioNote = note;
+                    RefreshSettingsPanel();
+                }
+            }
+
+            _settingsView.Refresh();
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
 
             if (Time.unscaledTime >= _nextSlow)
@@ -809,6 +875,8 @@ namespace Retaguardia.UI
             _shownTab = (CommandTab)(-1);
             _shownTabsRevision = -1;
             _nextSlow = 0f;
+            _appliedSettings = -1;
+            _shownSettings = -1;
             _built = false;
         }
 
@@ -819,28 +887,106 @@ namespace Retaguardia.UI
             _nextSlow = 0f;
         }
 
+        private static CommandSettings Settings => GameManagerHost.Instance != null ? GameManagerHost.Instance.Settings : null;
+
+        private static SettingsService SettingsStore => GameManagerHost.Instance != null ? GameManagerHost.Instance.SettingsStore : null;
+
+        /// <summary>Tecla vigente de un atajo para las ayudas ("F12", "ESPACIO").</summary>
+        private static string KeyLabel(string settingId)
+        {
+            CommandSettings s = Settings;
+            return s != null && s.IndexOf(settingId) >= 0 ? SettingKeys.Label(s.GetText(settingId)) : string.Empty;
+        }
+
+        private void ToggleSettings()
+        {
+            _model.Settings.Toggle();
+            if (_model.Settings.Open) RefreshSettingsPanel();
+        }
+
+        private void RefreshSettingsPanel()
+        {
+            CommandSettings s = Settings;
+            if (s == null) return;
+            SettingsService store = SettingsStore;
+            _model.Settings.Refresh(s, store);
+            _shownSettings = s.Revision;
+            _shownSettingsSaves = store != null ? store.Saves : -1;
+        }
+
+        private void MigrateMutePreference()
+        {
+            CommandSettings s = Settings;
+            if (s == null || !PlayerPrefs.HasKey(MutePref)) return;
+            SettingsService store = SettingsStore;
+            if (store == null || store.Status == SettingsLoadStatus.Defaults) s.SetBool(SettingIds.Mute, PlayerPrefs.GetInt(MutePref, 0) == 1);
+            PlayerPrefs.DeleteKey(MutePref);
+        }
+
+        /// <summary>
+        /// Aplica los ajustes de mando a la consola al cambiar su revisión (0.0.71): escala, contraste, retícula, línea de
+        /// ayuda, radio y alertas (por <see cref="SettingsBridge"/>), atajos y volúmenes.
+        /// </summary>
+        private void ApplySettings()
+        {
+            CommandSettings s = Settings;
+            if (s == null || s.Revision == _appliedSettings) return;
+            _appliedSettings = s.Revision;
+            if (_panelSettings != null) _panelSettings.scale = Mathf.Clamp((float)s.GetNumber(SettingIds.Scale) / 100f, 0.5f, 2f);
+            if (_root != null) Ui.Toggle(_root, "cc-root--contrast", s.GetBool(SettingIds.Contrast));
+            if (_grid != null) _grid.style.display = s.GetBool(SettingIds.Grid) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_hints != null) _hints.Enabled = s.GetBool(SettingIds.Hints);
+            SettingsBridge.Apply(s, _model);
+            _shortcuts.Refresh(s);
+            ApplyAudio();
+        }
+
+        private void ApplyAudio()
+        {
+            CommandSettings s = Settings;
+            if (s == null) return;
+            bool audible = _focused || s.GetBool(SettingIds.BackgroundSound);
+            AudioListener.volume = audible ? s.Fraction(SettingIds.MasterVolume) : 0f;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            _focused = focused;
+            ApplyAudio();
+        }
+
         private void OnKeyDown(KeyDownEvent evt)
         {
-            switch (evt.keyCode)
+            if (evt.keyCode == KeyCode.None) return;
+            string key = evt.keyCode.ToString();
+            CommandSettings settings = Settings;
+            if (settings != null && _model.Settings.OfferKey(settings, key))
             {
-                case KeyCode.F1: SelectTab(CommandTab.Command); break;
-                case KeyCode.F2: SelectTab(CommandTab.Industry); break;
-                case KeyCode.F3: SelectTab(CommandTab.Logistics); break;
-                case KeyCode.F4: SelectTab(CommandTab.Map); break;
-                case KeyCode.F5: SelectTab(CommandTab.Front); break;
-                case KeyCode.F6: SelectTab(CommandTab.Personnel); break;
-                case KeyCode.F7: SelectTab(CommandTab.Research); break;
-                case KeyCode.F8: SelectTab(CommandTab.Doctrine); break;
-                case KeyCode.F9: SelectTab(CommandTab.Archive); break;
-                case KeyCode.F10: SelectTab(CommandTab.Honours); break;
-                case KeyCode.P:
+                ApplySettings();
+                RefreshSettingsPanel();
+                evt.StopPropagation();
+                return;
+            }
+
+            _shortcuts.Refresh(settings);
+            if (!_shortcuts.TryGet(key, out Shortcut shortcut)) return;
+            switch (shortcut.Action)
+            {
+                case ShortcutAction.Tab: SelectTab(shortcut.Tab); break;
+                case ShortcutAction.Factory:
                     if (_model.Tabs.Selected != CommandTab.Industry) return;
                     ShowFactory(!_model.Factory.Shown);
                     break;
-                case KeyCode.Space: ClockModel.TogglePause(Game); break;
-                case KeyCode.Alpha1: ClockModel.SetSpeed(Game, SimSpeed.X1); break;
-                case KeyCode.Alpha2: ClockModel.SetSpeed(Game, SimSpeed.X2); break;
-                case KeyCode.Alpha3: ClockModel.SetSpeed(Game, SimSpeed.X4); break;
+                case ShortcutAction.Pause: ClockModel.TogglePause(Game); break;
+                case ShortcutAction.Speed1: ClockModel.SetSpeed(Game, SimSpeed.X1); break;
+                case ShortcutAction.Speed2: ClockModel.SetSpeed(Game, SimSpeed.X2); break;
+                case ShortcutAction.Speed4: ClockModel.SetSpeed(Game, SimSpeed.X4); break;
+                case ShortcutAction.Acknowledge:
+                    AlertBoardModel.AcknowledgeAll(Game);
+                    _nextSlow = 0f;
+                    break;
+                case ShortcutAction.Save: SaveNow(); break;
+                case ShortcutAction.Settings: ToggleSettings(); break;
                 default: return;
             }
 

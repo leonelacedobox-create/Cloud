@@ -19,7 +19,7 @@ namespace Retaguardia.Core.Stats
         public int Count => _values.Count;
 
         /// <summary>
-        /// Cuenta cada escritura (0.0.71). La firman los paneles que leen contadores, para no recomponer sin
+        /// Cuenta cada escritura (0.0.73). La firman los paneles que leen contadores, para no recomponer sin
         /// cambios. No entra en la huella ni en el guardado.
         /// </summary>
         public long Revision { get; private set; }

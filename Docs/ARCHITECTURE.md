@@ -680,6 +680,29 @@ Reglas:
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
   `CopySourcesTo` copia las fuentes en vigor, en orden ordinal, sin asignar memoria (cuadro de mando).
 
+- Red de audio táctica (0.0.72): `audio.json` (`AudioDefinition`, prefijo `aud.`) define cuatro canales con su
+  ajuste de volumen, voces y atenuación, doce señales sintetizables por segmentos (onda, frecuencia y barrido,
+  armónico, envolvente, repeticiones, banda de radio o de graves, bucle), cinco disparadores por parte de radio
+  (redes, intervalo de precedencia, texto, espera y prioridad) y tres lechos de ambiente (constante o según el
+  tráfico de una red en la última hora). `AudioCatalog` lo resuelve por índices. En Presentación, `AudioSynth`
+  sintetiza cada señal en muestras deterministas y `AudioDirector` decide en cada cuadro, sin asignaciones, qué
+  suena: señal del tablero de alertas y su recordatorio, disparadores de los partes nuevos con espera,
+  prioridad y voces, niveles de ambiente y atenuación por rango. `TacticalAudioPlayer` (UI) lo lleva a
+  `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
+
+- Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
+  define 33 ajustes de la consola (36 desde 0.0.72) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
+  `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
+  sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
+  reasigna atajos por intercambio: la acción que tenía la tecla pasa a la que deja la otra, de modo
+  que nunca hay dos atajos en una tecla; ESC queda reservada para cerrar el panel. El archivo
+  `ajustes.json` (`SettingsService`, en `persistentDataPath/Settings`, aparte de la campaña) guarda solo
+  lo que se aparta del reglamento con su esquema; al cargar se reparan los valores inadmisibles con
+  aviso (fuera de paso, opción o tecla desconocida, atajo repetido), un archivo ilegible se sustituye
+  por su respaldo y se reescribe, y uno de esquema ajeno se aparta. Los ajustes no entran en la
+  simulación: ni en la partida guardada ni en la huella.
+
 ## 3. Presentación (Puesto de Mando)
 
 ```
@@ -779,7 +802,7 @@ Reglas:
   `AlertBoardModel` (0.0.53: banda con la alerta más grave sin acuse y parpadeo con O o Z, cola de
   alertas abiertas por acuse, precedencia y antigüedad con su plazo de elevación, repetición o
   remisión, estadística de acuses, señal sonora pendiente que se toma una vez, silencio del puesto y
-  las órdenes de acuse; `AlertToneSynth` sintetiza los tres tonos en C# puro; `RadioConsoleModel.QuietRoutine`
+  las órdenes de acuse; desde 0.0.72 los tres tonos son señales de `audio.json`; `RadioConsoleModel.QuietRoutine`
   atenúa la rutina con una O o Z sin acuse),
   `EvacuationPanel` (0.0.54, dentro de `PerimeterModel`: estado y riesgo de caída del sector,
   previsión de cada plan con el depósito, las escuadras y el estado de ahora, lo que exige y por qué
@@ -840,6 +863,13 @@ Reglas:
   `HqStaffModel` (0.0.70, panel JEFATURA DE ESTADO MAYOR de la pestaña MANDO: competencias con DELEGAR o
   REASUMIR, propuestas al mando con APROBAR o DENEGAR, parte de Estado Mayor, serie de valoración,
   asesoría de repliegue, diario, legado y totales),
+  `SettingsModel` (0.0.71, panel AJUSTES DE MANDO: secciones con su cuenta de cambios, una fila por
+  ajuste con valor, barra, reglamento y descripción; reasignación de atajos con captura de tecla,
+  restablecer ajuste, sección o todo con confirmación; estado del archivo), `ShortcutMap` (tecla →
+  acción, rehecho solo al cambiar la revisión de los ajustes) y `SettingsBridge` (filtro y tope de
+  líneas de la radio, silencio y parpadeo de las alertas); desde 0.0.72 la sección AUDIO muestra el
+  estado de la red de audio (`SettingsModel.AudioNote`, resumen del director una vez por segundo),
+  `AudioDirector` y `AudioSynth` (0.0.72, red de audio táctica en C# puro),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -855,8 +885,13 @@ Reglas:
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.
-- Atajos: F1–F8 pestañas (F4 MAPA desde 0.0.36, F6 PERSONAL desde 0.0.56), ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
-  INDUSTRIA. En ejecución UI Toolkit no
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas,
+  ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
+  F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
+  campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,
+  transcripción y PAUSA SIN FOCO, y los archiva a los 0,75 s del último cambio y al salir;
+  `CommandCenterHost` aplica escala del panel, contraste reforzado, retícula, línea de ayuda,
+  volúmenes y la radio. En ejecución UI Toolkit no
   muestra `tooltip`: la descripción del elemento bajo el puntero aparece en la cabecera de la
   consola de radio.
 
@@ -933,7 +968,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.71, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.73, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

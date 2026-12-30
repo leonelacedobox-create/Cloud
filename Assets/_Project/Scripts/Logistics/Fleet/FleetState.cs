@@ -211,7 +211,7 @@ namespace Retaguardia.Logistics.Fleet
         }
 
         /// <summary>
-        /// Ordena una cola de repostaje por <see cref="RefuelCompare"/> (0.0.71). El número de unidad es
+        /// Ordena una cola de repostaje por <see cref="RefuelCompare"/> (0.0.73). El número de unidad es
         /// único, así que el orden es total y la inserción da el mismo orden que <c>List.Sort</c>, sin el
         /// comparador envuelto que <c>Sort</c> crea en cada llamada.
         /// </summary>

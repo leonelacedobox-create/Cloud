@@ -26,9 +26,16 @@ namespace Retaguardia.UI
             return label;
         }
 
+        /// <summary>0.0.72: aviso de cada pulsación de un mando, para la pulsación audible del puesto.</summary>
+        public static Action Pressed;
+
         public static Button Command(string text, Action onClick, params string[] classes)
         {
-            var button = new Button(onClick) { text = text };
+            var button = new Button(() =>
+            {
+                Pressed?.Invoke();
+                onClick?.Invoke();
+            }) { text = text };
             button.RemoveFromClassList(Button.ussClassName);
             button.RemoveFromClassList(TextElement.ussClassName);
             button.AddToClassList("cc-button");

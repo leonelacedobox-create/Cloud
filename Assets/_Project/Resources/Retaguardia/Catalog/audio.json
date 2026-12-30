@@ -1,0 +1,330 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "aud.bus.alerts",
+      "kind": "Bus",
+      "name": "SEÑALES DE ALERTA",
+      "order": 10,
+      "setting": "set.audio.alerts",
+      "voices": 2,
+      "duck": 0.3,
+      "duckRelease": 0.9,
+      "description": "Señales del oficial de guardia. Mientras suenan, la radio, el puesto y el ambiente bajan."
+    },
+    {
+      "id": "aud.bus.radio",
+      "kind": "Bus",
+      "name": "RED DE RADIO",
+      "order": 20,
+      "setting": "set.audio.radio",
+      "voices": 2,
+      "duck": 0.55,
+      "duckRelease": 0.5,
+      "description": "Apertura de canal, tráfico prioritario, ruptura de red y fuego lejano por la red."
+    },
+    {
+      "id": "aud.bus.console",
+      "kind": "Bus",
+      "name": "PUESTO DE MANDO",
+      "order": 30,
+      "setting": "set.audio.console",
+      "voices": 3,
+      "duck": 0.85,
+      "duckRelease": 0.4,
+      "description": "Teletipo de los partes de industria y doctrina y pulsación de los mandos de la consola."
+    },
+    {
+      "id": "aud.bus.ambient",
+      "kind": "Bus",
+      "name": "AMBIENTE",
+      "order": 40,
+      "setting": "set.audio.ambient",
+      "voices": 3,
+      "duck": 1,
+      "duckRelease": 0.5,
+      "description": "Estática de la red, maquinaria de Base Central y fuego del frente, en bucle."
+    },
+
+    {
+      "id": "aud.cue.alert.single",
+      "kind": "Cue",
+      "name": "SEÑAL SIMPLE",
+      "order": 10,
+      "bus": "aud.bus.alerts",
+      "gain": 0.32,
+      "band": "Full",
+      "alertTone": "Single",
+      "description": "Un pulso de 880 Hz: alerta de prioridad.",
+      "segments": [
+        { "wave": "Sine", "freq": 880, "overtone": 0.25, "seconds": 0.13, "gain": 1, "attack": 0.004, "release": 0.004, "gap": 0.08 }
+      ]
+    },
+    {
+      "id": "aud.cue.alert.double",
+      "kind": "Cue",
+      "name": "SEÑAL DOBLE",
+      "order": 20,
+      "bus": "aud.bus.alerts",
+      "gain": 0.32,
+      "band": "Full",
+      "alertTone": "Double",
+      "description": "Dos pulsos de 988 Hz: alerta inmediata.",
+      "segments": [
+        { "wave": "Sine", "freq": 987.8, "overtone": 0.25, "seconds": 0.13, "gain": 1, "attack": 0.004, "release": 0.004, "repeat": 2, "gap": 0.08 }
+      ]
+    },
+    {
+      "id": "aud.cue.alert.triple",
+      "kind": "Cue",
+      "name": "SEÑAL TRIPLE",
+      "order": 30,
+      "bus": "aud.bus.alerts",
+      "gain": 0.34,
+      "band": "Full",
+      "alertTone": "Triple",
+      "description": "Tres pulsos agudos de 1319 Hz: alerta FLASH, repetida mientras siga sin acuse.",
+      "segments": [
+        { "wave": "Sine", "freq": 1318.5, "overtone": 0.25, "seconds": 0.09, "gain": 1, "attack": 0.004, "release": 0.004, "repeat": 3, "gap": 0.06 }
+      ]
+    },
+    {
+      "id": "aud.cue.squelch",
+      "kind": "Cue",
+      "name": "APERTURA DE CANAL",
+      "order": 40,
+      "bus": "aud.bus.radio",
+      "gain": 0.2,
+      "band": "Radio",
+      "description": "Golpe de ruido del silenciador y tono de fin de transmisión: parte de rutina en la red.",
+      "segments": [
+        { "wave": "Noise", "seconds": 0.07, "gain": 1, "attack": 0.002, "release": 0.03 },
+        { "wave": "Sine", "freq": 1200, "seconds": 0.04, "gain": 0.35, "attack": 0.003, "release": 0.01, "at": 0.08 }
+      ]
+    },
+    {
+      "id": "aud.cue.carrier",
+      "kind": "Cue",
+      "name": "TRÁFICO PRIORITARIO",
+      "order": 50,
+      "bus": "aud.bus.radio",
+      "gain": 0.24,
+      "band": "Radio",
+      "description": "Apertura y doble tono de 1450 Hz: parte de prioridad.",
+      "segments": [
+        { "wave": "Noise", "seconds": 0.05, "gain": 1, "attack": 0.002, "release": 0.02 },
+        { "wave": "Sine", "freq": 1450, "seconds": 0.06, "gain": 0.6, "attack": 0.003, "release": 0.008, "repeat": 2, "gap": 0.04, "at": 0.06 }
+      ]
+    },
+    {
+      "id": "aud.cue.breakin",
+      "kind": "Cue",
+      "name": "RUPTURA DE RED",
+      "order": 60,
+      "bus": "aud.bus.radio",
+      "gain": 0.28,
+      "band": "Radio",
+      "description": "Apertura y tres tonos descendentes: parte inmediato o FLASH que rompe el tráfico de la red.",
+      "segments": [
+        { "wave": "Noise", "seconds": 0.04, "gain": 1, "attack": 0.002, "release": 0.015 },
+        { "wave": "Square", "freq": 1800, "freqEnd": 1500, "seconds": 0.08, "gain": 0.45, "attack": 0.003, "release": 0.01, "repeat": 3, "gap": 0.05, "at": 0.05 }
+      ]
+    },
+    {
+      "id": "aud.cue.contact",
+      "kind": "Cue",
+      "name": "FUEGO LEJANO",
+      "order": 70,
+      "bus": "aud.bus.radio",
+      "gain": 0.3,
+      "band": "Low",
+      "description": "Detonación sorda tras la apertura: parte de combate de rutina desde el perímetro.",
+      "segments": [
+        { "wave": "Noise", "seconds": 0.3, "gain": 0.7, "attack": 0.004, "release": 0.22 },
+        { "wave": "Sine", "freq": 62, "freqEnd": 36, "seconds": 0.42, "gain": 1, "attack": 0.006, "release": 0.3, "at": 0 }
+      ]
+    },
+    {
+      "id": "aud.cue.teletype",
+      "kind": "Cue",
+      "name": "TELETIPO",
+      "order": 80,
+      "bus": "aud.bus.console",
+      "gain": 0.16,
+      "band": "Full",
+      "description": "Golpes de los tipos y retorno del carro: parte de industria o de doctrina impreso en el puesto.",
+      "segments": [
+        { "wave": "Noise", "seconds": 0.008, "gain": 1, "attack": 0.0005, "release": 0.005, "repeat": 14, "gap": 0.045 },
+        { "wave": "Sine", "freq": 120, "freqEnd": 80, "seconds": 0.05, "gain": 0.6, "attack": 0.002, "release": 0.03, "at": 0.76 }
+      ]
+    },
+    {
+      "id": "aud.cue.key",
+      "kind": "Cue",
+      "name": "PULSACIÓN DE MANDO",
+      "order": 90,
+      "bus": "aud.bus.console",
+      "gain": 0.1,
+      "band": "Full",
+      "description": "Chasquido seco de un mando de la consola.",
+      "segments": [
+        { "wave": "Square", "freq": 2400, "seconds": 0.006, "gain": 1, "attack": 0.0005, "release": 0.004 },
+        { "wave": "Noise", "seconds": 0.004, "gain": 0.5, "attack": 0.0005, "release": 0.003, "at": 0 }
+      ]
+    },
+    {
+      "id": "aud.cue.bed.static",
+      "kind": "Cue",
+      "name": "ESTÁTICA DE LA RED",
+      "order": 100,
+      "bus": "aud.bus.ambient",
+      "gain": 0.05,
+      "band": "Radio",
+      "loop": true,
+      "loopSeconds": 3,
+      "description": "Siseo de fondo del receptor de la red de mando.",
+      "segments": [
+        { "wave": "Noise", "seconds": 3, "gain": 1 }
+      ]
+    },
+    {
+      "id": "aud.cue.bed.plant",
+      "kind": "Cue",
+      "name": "MAQUINARIA DE BASE CENTRAL",
+      "order": 110,
+      "bus": "aud.bus.ambient",
+      "gain": 0.09,
+      "band": "Full",
+      "loop": true,
+      "loopSeconds": 2,
+      "description": "Zumbido de 50 Hz de los generadores y rumor de las líneas.",
+      "segments": [
+        { "wave": "Sine", "freq": 50, "overtone": 0.4, "seconds": 2, "gain": 1 },
+        { "wave": "Saw", "freq": 100, "seconds": 2, "gain": 0.12, "at": 0 },
+        { "wave": "Noise", "seconds": 2, "gain": 0.08, "at": 0 }
+      ]
+    },
+    {
+      "id": "aud.cue.bed.front",
+      "kind": "Cue",
+      "name": "FUEGO DEL FRENTE",
+      "order": 120,
+      "bus": "aud.bus.ambient",
+      "gain": 0.16,
+      "band": "Low",
+      "loop": true,
+      "loopSeconds": 6,
+      "description": "Retumbo de fondo y detonaciones lejanas del perímetro.",
+      "segments": [
+        { "wave": "Noise", "seconds": 6, "gain": 0.35 },
+        { "wave": "Sine", "freq": 55, "freqEnd": 34, "seconds": 0.5, "gain": 1, "attack": 0.006, "release": 0.38, "at": 0.4 },
+        { "wave": "Sine", "freq": 60, "freqEnd": 36, "seconds": 0.45, "gain": 0.8, "attack": 0.006, "release": 0.34, "at": 2.1 },
+        { "wave": "Sine", "freq": 50, "freqEnd": 32, "seconds": 0.6, "gain": 1, "attack": 0.006, "release": 0.45, "at": 4.3 }
+      ]
+    },
+
+    {
+      "id": "aud.trg.breakin",
+      "kind": "Trigger",
+      "name": "PARTE INMEDIATO O FLASH",
+      "order": 10,
+      "cue": "aud.cue.breakin",
+      "minPrecedence": "Immediate",
+      "maxPrecedence": "Flash",
+      "cooldown": 6,
+      "priority": 40,
+      "description": "Todo parte inmediato o FLASH, de cualquier canal."
+    },
+    {
+      "id": "aud.trg.priority",
+      "kind": "Trigger",
+      "name": "PARTE DE PRIORIDAD",
+      "order": 20,
+      "cue": "aud.cue.carrier",
+      "minPrecedence": "Priority",
+      "maxPrecedence": "Priority",
+      "cooldown": 4,
+      "priority": 30,
+      "description": "Todo parte de prioridad, de cualquier canal."
+    },
+    {
+      "id": "aud.trg.contact",
+      "kind": "Trigger",
+      "name": "PARTE DE COMBATE",
+      "order": 30,
+      "cue": "aud.cue.contact",
+      "channels": [ "Combat" ],
+      "minPrecedence": "Routine",
+      "maxPrecedence": "Routine",
+      "cooldown": 9,
+      "priority": 20,
+      "description": "Parte de rutina del canal de combate."
+    },
+    {
+      "id": "aud.trg.teletype",
+      "kind": "Trigger",
+      "name": "PARTE IMPRESO",
+      "order": 40,
+      "cue": "aud.cue.teletype",
+      "channels": [ "Industry", "Doctrine" ],
+      "minPrecedence": "Routine",
+      "maxPrecedence": "Routine",
+      "cooldown": 7,
+      "priority": 15,
+      "description": "Parte de rutina de industria o de doctrina."
+    },
+    {
+      "id": "aud.trg.squelch",
+      "kind": "Trigger",
+      "name": "PARTE DE RUTINA",
+      "order": 50,
+      "cue": "aud.cue.squelch",
+      "channels": [ "System", "Command", "Logistics", "Intel" ],
+      "minPrecedence": "Routine",
+      "maxPrecedence": "Routine",
+      "cooldown": 2.5,
+      "priority": 10,
+      "description": "Parte de rutina de sistema, mando, logística o inteligencia."
+    },
+
+    {
+      "id": "aud.amb.static",
+      "kind": "Ambient",
+      "name": "ESTÁTICA DE LA RED",
+      "order": 10,
+      "cue": "aud.cue.bed.static",
+      "source": "Constant",
+      "base": 1,
+      "span": 0,
+      "description": "Siempre presente mientras la consola está en servicio."
+    },
+    {
+      "id": "aud.amb.plant",
+      "kind": "Ambient",
+      "name": "MAQUINARIA DE BASE CENTRAL",
+      "order": 20,
+      "cue": "aud.cue.bed.plant",
+      "source": "Channel",
+      "channel": "Industry",
+      "base": 0.3,
+      "span": 0.7,
+      "windowMinutes": 60,
+      "fullAt": 12,
+      "description": "Sube con los partes de industria de la última hora de campaña."
+    },
+    {
+      "id": "aud.amb.front",
+      "kind": "Ambient",
+      "name": "FUEGO DEL FRENTE",
+      "order": 30,
+      "cue": "aud.cue.bed.front",
+      "source": "Channel",
+      "channel": "Combat",
+      "base": 0,
+      "span": 1,
+      "windowMinutes": 60,
+      "fullAt": 8,
+      "description": "Sube con los partes de combate de la última hora de campaña; sin combate, calla."
+    }
+  ]
+}

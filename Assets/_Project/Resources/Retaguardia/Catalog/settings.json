@@ -1,0 +1,425 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "set.audio.master",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "VOLUMEN GENERAL",
+      "default": 80,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 10,
+      "description": "Volumen de toda la consola. A 0 % no suena nada."
+    },
+    {
+      "id": "set.audio.alerts",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "SEÑALES DE ALERTA",
+      "default": 100,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 20,
+      "description": "Volumen de las señales de alerta (simple, doble y triple), sobre el volumen general."
+    },
+    {
+      "id": "set.audio.radio",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "RED DE RADIO",
+      "default": 70,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 22,
+      "description": "Volumen de la red de radio: apertura de canal, tráfico prioritario, ruptura de red y fuego lejano."
+    },
+    {
+      "id": "set.audio.console",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "PUESTO DE MANDO",
+      "default": 60,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 24,
+      "description": "Volumen del teletipo y de la pulsación de los mandos de la consola."
+    },
+    {
+      "id": "set.audio.ambient",
+      "section": "Audio",
+      "kind": "Range",
+      "name": "AMBIENTE",
+      "default": 45,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "order": 26,
+      "description": "Volumen del ambiente: estática de la red, maquinaria de Base Central y fuego del frente."
+    },
+    {
+      "id": "set.audio.mute",
+      "section": "Audio",
+      "kind": "Toggle",
+      "name": "SEÑALES SILENCIADAS",
+      "default": false,
+      "order": 30,
+      "description": "Silencia las señales de alerta. Es la misma orden que SILENCIAR en la banda de alertas."
+    },
+    {
+      "id": "set.audio.background",
+      "section": "Audio",
+      "kind": "Toggle",
+      "name": "SONIDO SIN FOCO",
+      "default": true,
+      "order": 40,
+      "description": "Con la ventana sin foco, la consola sigue sonando. Desactivado, calla hasta recuperar el foco."
+    },
+    {
+      "id": "set.display.scale",
+      "section": "Display",
+      "kind": "Range",
+      "name": "ESCALA DE LA CONSOLA",
+      "default": 100,
+      "min": 80,
+      "max": 140,
+      "step": 10,
+      "unit": "%",
+      "order": 50,
+      "description": "Tamaño de textos, paneles y botones sobre la resolución de referencia."
+    },
+    {
+      "id": "set.display.contrast",
+      "section": "Display",
+      "kind": "Toggle",
+      "name": "CONTRASTE REFORZADO",
+      "default": false,
+      "order": 60,
+      "description": "Texto más claro, bordes más marcados y fondos más oscuros en toda la consola."
+    },
+    {
+      "id": "set.display.flash",
+      "section": "Display",
+      "kind": "Toggle",
+      "name": "PARPADEO DE ALERTAS",
+      "default": true,
+      "order": 70,
+      "description": "La banda de alertas parpadea con una alerta Z sin acuse. Desactivado, queda fija en rojo."
+    },
+    {
+      "id": "set.display.grid",
+      "section": "Display",
+      "kind": "Toggle",
+      "name": "RETÍCULA DE FONDO",
+      "default": true,
+      "order": 80,
+      "description": "Retícula táctica tras los paneles."
+    },
+    {
+      "id": "set.display.hints",
+      "section": "Display",
+      "kind": "Toggle",
+      "name": "LÍNEA DE AYUDA",
+      "default": true,
+      "order": 90,
+      "description": "Al pasar el puntero sobre un elemento, su explicación aparece sobre la consola de radio."
+    },
+    {
+      "id": "set.radio.filter",
+      "section": "Radio",
+      "kind": "Choice",
+      "name": "PARTES EN CONSOLA",
+      "default": "all",
+      "order": 100,
+      "options": [
+        {
+          "value": "all",
+          "label": "TODOS"
+        },
+        {
+          "value": "priority",
+          "label": "PRIORIDAD Y SUPERIOR"
+        },
+        {
+          "value": "critical",
+          "label": "INMEDIATO Y FLASH"
+        }
+      ],
+      "description": "Precedencia mínima de los partes que muestra la consola de radio. La transcripción en disco los conserva todos."
+    },
+    {
+      "id": "set.radio.lines",
+      "section": "Radio",
+      "kind": "Choice",
+      "name": "LÍNEAS EN CONSOLA",
+      "default": "160",
+      "order": 110,
+      "options": [
+        {
+          "value": "80",
+          "label": "80"
+        },
+        {
+          "value": "160",
+          "label": "160"
+        },
+        {
+          "value": "320",
+          "label": "320"
+        }
+      ],
+      "description": "Partes que retiene la consola de radio en pantalla."
+    },
+    {
+      "id": "set.radio.transcript",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "TRANSCRIPCIÓN EN DISCO",
+      "default": true,
+      "order": 120,
+      "description": "Escribe cada parte de radio en RadioLogs, una transcripción por sesión; se conservan las diez últimas."
+    },
+    {
+      "id": "set.campaign.speed",
+      "section": "Campaign",
+      "kind": "Choice",
+      "name": "VELOCIDAD AL ABRIR LA CAMPAÑA",
+      "default": "last",
+      "order": 130,
+      "options": [
+        {
+          "value": "last",
+          "label": "LA DEL ARCHIVO"
+        },
+        {
+          "value": "pause",
+          "label": "PAUSA"
+        },
+        {
+          "value": "x1",
+          "label": "X1"
+        },
+        {
+          "value": "x2",
+          "label": "X2"
+        },
+        {
+          "value": "x4",
+          "label": "X4"
+        }
+      ],
+      "description": "Velocidad de la simulación al abrir la consola, con la campaña del archivo o con una nueva."
+    },
+    {
+      "id": "set.campaign.focus",
+      "section": "Campaign",
+      "kind": "Toggle",
+      "name": "PAUSA SIN FOCO",
+      "default": false,
+      "order": 140,
+      "description": "Al perder la ventana el foco, la simulación se pausa; al recuperarlo, vuelve a la velocidad que tenía."
+    },
+    {
+      "id": "set.campaign.autosave",
+      "section": "Campaign",
+      "kind": "Choice",
+      "name": "AUTOGUARDADO",
+      "default": "60",
+      "order": 150,
+      "options": [
+        {
+          "value": "30",
+          "label": "CADA 30 S"
+        },
+        {
+          "value": "60",
+          "label": "CADA 1 MIN"
+        },
+        {
+          "value": "120",
+          "label": "CADA 2 MIN"
+        },
+        {
+          "value": "300",
+          "label": "CADA 5 MIN"
+        },
+        {
+          "value": "600",
+          "label": "CADA 10 MIN"
+        }
+      ],
+      "description": "Intervalo de tiempo real entre guardados automáticos de la campaña."
+    },
+    {
+      "id": "set.key.tab.command",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA MANDO",
+      "default": "F1",
+      "order": 160,
+      "description": "Abre la pestaña MANDO."
+    },
+    {
+      "id": "set.key.tab.industry",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA INDUSTRIA",
+      "default": "F2",
+      "order": 170,
+      "description": "Abre la pestaña INDUSTRIA."
+    },
+    {
+      "id": "set.key.tab.logistics",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA LOGÍSTICA",
+      "default": "F3",
+      "order": 180,
+      "description": "Abre la pestaña LOGÍSTICA."
+    },
+    {
+      "id": "set.key.tab.map",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA MAPA",
+      "default": "F4",
+      "order": 190,
+      "description": "Abre la pestaña MAPA."
+    },
+    {
+      "id": "set.key.tab.front",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA FRENTE",
+      "default": "F5",
+      "order": 200,
+      "description": "Abre la pestaña FRENTE."
+    },
+    {
+      "id": "set.key.tab.personnel",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA PERSONAL",
+      "default": "F6",
+      "order": 210,
+      "description": "Abre la pestaña PERSONAL."
+    },
+    {
+      "id": "set.key.tab.research",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA INVESTIGACIÓN",
+      "default": "F7",
+      "order": 220,
+      "description": "Abre la pestaña INVESTIGACIÓN."
+    },
+    {
+      "id": "set.key.tab.doctrine",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA DOCTRINA",
+      "default": "F8",
+      "order": 230,
+      "description": "Abre la pestaña DOCTRINA."
+    },
+    {
+      "id": "set.key.tab.archive",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA ARCHIVO",
+      "default": "F9",
+      "order": 240,
+      "description": "Abre la pestaña ARCHIVO."
+    },
+    {
+      "id": "set.key.tab.honours",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA HONORES",
+      "default": "F10",
+      "order": 250,
+      "description": "Abre la pestaña HONORES."
+    },
+    {
+      "id": "set.key.pause",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PAUSA",
+      "default": "Space",
+      "order": 260,
+      "description": "Pausa la simulación o la reanuda a la velocidad anterior."
+    },
+    {
+      "id": "set.key.speed1",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "VELOCIDAD X1",
+      "default": "Alpha1",
+      "order": 270,
+      "description": "Simulación a velocidad X1."
+    },
+    {
+      "id": "set.key.speed2",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "VELOCIDAD X2",
+      "default": "Alpha2",
+      "order": 280,
+      "description": "Simulación a velocidad X2."
+    },
+    {
+      "id": "set.key.speed4",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "VELOCIDAD X4",
+      "default": "Alpha3",
+      "order": 290,
+      "description": "Simulación a velocidad X4."
+    },
+    {
+      "id": "set.key.factory",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PLANO DE FÁBRICA",
+      "default": "P",
+      "order": 300,
+      "description": "En INDUSTRIA, alterna entre LÍNEAS Y PUESTOS y el PLANO DE FÁBRICA."
+    },
+    {
+      "id": "set.key.acknowledge",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "ACUSE DE ALERTAS",
+      "default": "Return",
+      "order": 310,
+      "description": "Acusa recibo de todas las alertas abiertas de la banda."
+    },
+    {
+      "id": "set.key.save",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "GUARDAR AHORA",
+      "default": "F11",
+      "order": 320,
+      "description": "Guarda la campaña en el archivo en el acto."
+    },
+    {
+      "id": "set.key.settings",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "AJUSTES DE MANDO",
+      "default": "F12",
+      "order": 330,
+      "description": "Abre o cierra este panel. ESC lo cierra siempre."
+    }
+  ]
+}
