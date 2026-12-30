@@ -60,6 +60,13 @@ namespace Retaguardia.UI
             e.style.width = Length.Percent(pct);
         }
 
+        /// <summary>Alto en porcentaje del contenedor (0.0.68: barras de serie del cuadro de mando).</summary>
+        public static void SetHeightPercent(VisualElement e, double fraction)
+        {
+            float pct = (float)(fraction < 0 ? 0 : fraction > 1 ? 100 : fraction * 100);
+            e.style.height = Length.Percent(pct);
+        }
+
         public static void Toggle(VisualElement e, string className, bool on)
         {
             e.EnableInClassList(className, on);

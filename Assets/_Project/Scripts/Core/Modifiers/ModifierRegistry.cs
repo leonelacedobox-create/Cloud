@@ -83,6 +83,14 @@ namespace Retaguardia.Core.Modifiers
 
         public IEnumerable<string> Sources => _bySource.Keys;
 
+        /// <summary>Copia en <paramref name="into"/> (vaciada antes) las fuentes en vigor, en orden ordinal, sin asignar memoria.</summary>
+        public void CopySourcesTo(List<string> into)
+        {
+            Guard.NotNull(into, nameof(into));
+            into.Clear();
+            foreach (KeyValuePair<string, StatModifier[]> pair in _bySource) into.Add(pair.Key);
+        }
+
         public void SetSource(string sourceId, IReadOnlyList<StatModifier> modifiers)
         {
             Guard.NotNullOrWhiteSpace(sourceId, nameof(sourceId));

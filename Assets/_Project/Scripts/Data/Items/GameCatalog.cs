@@ -68,7 +68,8 @@ namespace Retaguardia.Data
             DefinitionTable<HonourDefinition> honours = null,
             DefinitionTable<ExecutiveOrderDefinition> executive = null,
             DefinitionTable<IncidentDefinition> incidents = null,
-            DefinitionTable<ReconDefinition> recon = null)
+            DefinitionTable<ReconDefinition> recon = null,
+            DefinitionTable<DoctrineBoardDefinition> board = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -231,6 +232,21 @@ namespace Retaguardia.Data
             }
 
             ReconMissions = missions;
+            Board = board ?? DefinitionTable<DoctrineBoardDefinition>.Empty("Cuadro de mando doctrinal");
+            var areas = new List<DoctrineBoardDefinition>();
+            var origins = new List<DoctrineBoardDefinition>();
+            var indicators = new List<DoctrineBoardDefinition>();
+            foreach (DoctrineBoardDefinition d in Board)
+            {
+                if (d.Kind == DoctrineBoardKind.Board) BoardDefinition = d;
+                else if (d.Kind == DoctrineBoardKind.Area) areas.Add(d);
+                else if (d.Kind == DoctrineBoardKind.Origin) origins.Add(d);
+                else indicators.Add(d);
+            }
+
+            BoardAreas = areas;
+            BoardOrigins = origins;
+            BoardIndicators = indicators;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -615,6 +631,19 @@ namespace Retaguardia.Data
         public IReadOnlyList<ReconDefinition> ReconMissions { get; private set; }
 
         public bool HasRecon => ReconSection != null && ReconMissions.Count > 0;
+
+        /// <summary>board.json (0.0.68): Cuadro de Mando Doctrinal.</summary>
+        public DefinitionTable<DoctrineBoardDefinition> Board { get; }
+
+        public DoctrineBoardDefinition BoardDefinition { get; private set; }
+
+        public IReadOnlyList<DoctrineBoardDefinition> BoardAreas { get; private set; }
+
+        public IReadOnlyList<DoctrineBoardDefinition> BoardOrigins { get; private set; }
+
+        public IReadOnlyList<DoctrineBoardDefinition> BoardIndicators { get; private set; }
+
+        public bool HasBoard => BoardDefinition != null && BoardAreas.Count > 0 && BoardOrigins.Count > 0 && BoardIndicators.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience
