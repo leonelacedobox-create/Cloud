@@ -199,6 +199,9 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Factor del enfriamiento de las órdenes ejecutivas (porcentaje; −0,1 = 10 % más corto, 0.0.65).</summary>
         public const string ExecutiveCooldown = "command.orders.cooldown";
 
+        /// <summary>Equipos de reconocimiento sobre la plantilla de la Sección de Reconocimiento (aditivo, 0.0.67).</summary>
+        public const string ReconTeams = "combat.recon.teams";
+
         private static readonly string[] Families =
         {
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",
@@ -207,6 +210,12 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Intensidad de consumo de un sector (multiplicador sobre su sostenimiento; 0.0.41).</summary>
         public static string SectorUpkeep(string sectorId) => "sector.upkeep." + sectorId;
+
+        /// <summary>Horas de preaviso de horda sobre un sector, aditivas (0.0.67: información de la Sección de Reconocimiento).</summary>
+        public static string SectorWarning(string sectorId) => "combat.warning." + sectorId;
+
+        /// <summary>Vigilancia de los accesos de un sector, multiplicativa (0.0.67: información de la Sección de Reconocimiento).</summary>
+        public static string SectorWatch(string sectorId) => "combat.watch." + sectorId;
 
         public static string StorageCapacity(StorageClass storageClass)
         {

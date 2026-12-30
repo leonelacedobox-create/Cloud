@@ -252,6 +252,8 @@ namespace Retaguardia.Combat.Perimeter
             Definition = definition;
             Sector = definition.Sector;
             PostureSource = "cmb.posture." + definition.Sector.Id;
+            WatchStat = StatKeys.SectorWatch(definition.Sector.Id);
+            WarningStat = StatKeys.SectorWarning(definition.Sector.Id);
             for (int i = 0; i < definition.Approaches.Count; i++) _approaches.Add(new FrontApproach(definition.Approaches[i], this));
             for (int i = 0; i < definition.Positions.Count; i++)
             {
@@ -293,6 +295,12 @@ namespace Retaguardia.Combat.Perimeter
         internal List<FortificationJob> JobList => _jobs;
 
         internal string PostureSource { get; }
+
+        /// <summary>Vigilancia propia del sector en el registro de modificadores (0.0.67, reconocimiento).</summary>
+        public string WatchStat { get; }
+
+        /// <summary>Horas de preaviso de horda propias del sector en el registro de modificadores (0.0.67, reconocimiento).</summary>
+        public string WarningStat { get; }
 
         public SectorPosture Posture { get; internal set; }
 
@@ -670,6 +678,7 @@ namespace Retaguardia.Combat.Perimeter
             {
                 FrontSector s = _sectors[i];
                 double solidity = 0, integrity = 0, max = 0;
+                double sectorWatch = _modifiers != null ? Math.Max(0, _modifiers.Factor(s.WatchStat)) : 1;
                 FrontApproach weakest = null;
                 double indirectGap = 1, indirectMassGap = 1, indirectArmorGap = 1;
                 int manned = 0, establishment = 0;
@@ -731,7 +740,7 @@ namespace Retaguardia.Combat.Perimeter
                     a.Fire = a.SquadFire * (1 - PositionShare + PositionShare * a.Defense);
                     a.MassFire = a.SquadMassFire * (1 - PositionShare + PositionShare * a.Defense);
                     a.ArmorFire = a.SquadArmorFire * (1 - PositionShare + PositionShare * a.Defense);
-                    double watch = (0.7 - a.Definition.Cover * 0.4 + (1 - watchGap) * 0.35 + WatchBonus(s.Posture)) * watchFactor;
+                    double watch = (0.7 - a.Definition.Cover * 0.4 + (1 - watchGap) * 0.35 + WatchBonus(s.Posture)) * watchFactor * sectorWatch;
                     a.Watch = Math.Max(0.05, Math.Min(0.95, watch));
                     a.NightWatch = Math.Max(0.03, Math.Min(0.95, a.Watch * (0.45 + 0.55 * lighting)));
                     a.Strength = 0.6 * a.Fire + 0.4 * a.Obstacle;

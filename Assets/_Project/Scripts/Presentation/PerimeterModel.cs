@@ -295,6 +295,9 @@ namespace Retaguardia.Presentation
         /// <summary>Monitor del frente: una tarjeta por sector (0.0.52).</summary>
         public FrontMonitorPanel Monitor { get; } = new FrontMonitorPanel();
 
+        /// <summary>Sección de Reconocimiento (0.0.67).</summary>
+        public ReconPanel Recon { get; } = new ReconPanel();
+
         /// <summary>"SECTORES SOSTENIDOS: 6 DE 6 · 2 CONSOLIDADOS · BONIFICACIÓN MEDIA 83 % · 312 KG DE CHATARRA DE ZI ENTREGADOS" o vacío.</summary>
         public string StrategicSummary { get; private set; } = string.Empty;
 
@@ -423,11 +426,12 @@ namespace Retaguardia.Presentation
             Fatigue.Refresh(game, selected);
             Strategic.Refresh(game, selected);
             Evacuation.Refresh(game, selected);
+            Recon.Refresh(game, selected);
             Monitor.Refresh(game, SelectedId);
             Operations.Refresh(game);
 
             string shape = SelectedId + "|" + state.Sectors.Count + "|" + _approaches.Count + "|" + _positions.Count + "|" + _contacts.Count + "|" + Garrison.Shape() + "|" + Threat.Shape() + "|" + Ammunition.Shape()
-                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape() + "|" + Evacuation.Shape() + "|" + Operations.Shape();
+                + "|" + SectorStatus.Shape() + "|" + Recovery.Shape() + "|" + Endurance.Shape() + "|" + FireSupport.Shape() + "|" + Fatigue.Shape() + "|" + Strategic.Shape() + "|" + Evacuation.Shape() + "|" + Operations.Shape() + "|" + Recon.Shape();
             if (shape == _shape) return;
             _shape = shape;
             StructureRevision++;

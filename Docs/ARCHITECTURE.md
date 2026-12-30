@@ -505,6 +505,27 @@ Reglas:
   Las pruebas unitarias (`TestGames.Config`) y los escenarios calibrados sin cabeza (`Program.Config`) lo
   desactivan para medir cada sistema contra su CONTROL; `TestGames.WithIncidents` y el escenario de
   incidentes lo activan.
+- Inteligencia y reconocimiento (0.0.67): `ReconState` (Combate, `Combat/Recon`, guardado `cmb.recon`)
+  lleva la Sección de Reconocimiento de `recon.json`: equipos de cuatro hombres (dos de plantilla y uno
+  más por nivel de `upg.front.recon`, estadística `combat.recon.teams`, tope 6) con sus aptos, heridos
+  en el puesto de socorro (36 h) y vacantes que cubre la reserva (48 h); la información de cada sector
+  (calidad, hora, quién la trajo, contactos previstos de noche con ruido según la calidad, composición
+  y plan) y su valor, que cae en línea recta en 24 h; las misiones en curso y el diario. Con su valor
+  aplicado (a la hora en punto, redondeado a centésimas y guardado) rige la fuente `rcn:<sector>` con
+  `combat.warning.<sector>` (+3 h de preaviso de horda al máximo) y `combat.watch.<sector>` (+15 % de
+  vigilancia de los accesos); `PerimeterState` multiplica la vigilancia de cada sector por su factor y
+  `ThreatState.HordeWarningOn` suma el preaviso del sector al decidir la horda. Sin información ambas
+  son neutras y el frente es idéntico al de 0.0.66. `ReconSystem` (Frontline, orden 4, antes de la
+  amenaza) entra en servicio con el enlace del perímetro, repone equipos, da altas y relevos, tira los
+  contactos de cada misión con su flujo `cmb.recon` (riesgo por hora por la amenaza del sector, doble
+  con horda; las bajas obligan a replegarse con la parte de la información de lo recorrido), deja que
+  la patrulla de escucha y el observatorio descubran tras una hora en posición la horda aún no
+  anunciada (la Sección de Inteligencia la anuncia en el acto), da las novedades horarias del
+  observatorio, cierra cada misión con su información (el sector, los vecinos de la motorizada con la
+  mitad de la calidad o todo el frente en el vuelo), aplica el valor y saca el plan de cada sector a la
+  hora en punto cuando baja del 30 %, y da el parte de inteligencia de las 1700 si ha tenido actividad. Al anunciarse cada
+  horda cuenta el preaviso ganado frente al natural. `ReconMissionCommand`, `RecallReconCommand` y
+  `ReconPlanCommand` ordenan, repliegan y planifican.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -740,6 +761,10 @@ Reglas:
   abiertos con su parte, plazo con barra y aviso de los últimos 30 minutos, cada opción con su coste, su
   riesgo, sus consecuencias en éxito y fracaso, la marca de la que se aplica sin orden y la razón si Base
   Central no la cubre; efectos en vigor, cadencia, diario y totales),
+  `ReconPanel` (0.0.67, Sección de Reconocimiento en la pestaña FRENTE: equipos con aptos, heridos y
+  vacantes; información de cada sector con su barra, vigencia, efectos, misión en curso y plan; misiones
+  del catálogo para el sector seleccionado con coste, calidad, riesgo, ventana y la razón si no salen,
+  ORDENAR y PLAN; misiones en curso con avance y REPLEGAR; diario y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -833,7 +858,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.67, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.68, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

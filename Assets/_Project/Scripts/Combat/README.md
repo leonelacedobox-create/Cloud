@@ -559,3 +559,20 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 - Escenario sin cabeza `Executive`: durante las 4 h de fuego libre el frente dispara 9.703 cartuchos
   frente a 8.175 en CONTROL con la misma semilla; la secuela de la jornada intensiva deja la moral de la
   retaguardia 4 puntos abajo con su término y no toca el frente.
+
+## Inteligencia y reconocimiento (0.0.67)
+- `Recon/`: `ReconState` (equipos, información por sector, misiones, plan, diario y totales; guardado
+  `cmb.recon`), `ReconSystem` (Frontline, orden 4, antes de la amenaza) y las órdenes
+  `ReconMissionCommand`, `RecallReconCommand` y `ReconPlanCommand`.
+- La información aplicada de cada sector rige como fuente `rcn:<sector>`: `combat.warning.<sector>` suma
+  horas al preaviso de horda sobre el sector (`ThreatState.HordeWarningOn`, al decidirla a las 1800) y
+  `combat.watch.<sector>` multiplica la vigilancia de sus accesos (`PerimeterState`). Sin información
+  ambas son neutras.
+- La patrulla nocturna de escucha y el observatorio avanzado descubren, tras una hora en posición, la
+  horda decidida y aún no anunciada sobre su sector; el anuncio se adelanta a ese minuto.
+- Los contactos de las patrullas usan su propio flujo `cmb.recon`; sus bajas son de la sección (heridos
+  al puesto de socorro 36 h, muertos como vacantes que la reserva cubre en 48 h) y no tocan las
+  guarniciones.
+- Escenario sin cabeza `Recon`: con plan de escucha sobre los seis sectores y cuatro equipos, tres de
+  las cuatro hordas de trece días se descubren a las 1900 y el preaviso medio sube de 2 h a 4 h 32 min
+  frente a CONTROL con la misma semilla; coste 6,5 µs y 57 B por ciclo.

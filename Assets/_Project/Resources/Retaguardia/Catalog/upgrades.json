@@ -1263,6 +1263,37 @@
       "description": "Parejas de observadores con radio a dos kilómetros de los accesos. Una hora más de preaviso de cada pico de actividad y de cada horda por nivel."
     },
     {
+      "id": "upg.front.recon",
+      "name": "EQUIPOS DE RECONOCIMIENTO ADICIONALES",
+      "category": "Defense",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.rations",
+          "amount": 40
+        },
+        {
+          "item": "res.parts",
+          "amount": 6
+        },
+        {
+          "item": "res.fuel",
+          "amount": 30
+        }
+      ],
+      "costGrowth": 1.5,
+      "effects": [
+        {
+          "stat": "combat.recon.teams",
+          "kind": "Add",
+          "value": 1
+        }
+      ],
+      "unlock": "unl.tab.front",
+      "order": 317,
+      "description": "Un equipo de reconocimiento más por nivel en la Sección de Reconocimiento, con sus cuatro hombres, sus radios y su material de observación nocturna."
+    },
+    {
       "id": "upg.rear.kitchen",
       "name": "COCINA CENTRAL Y HUERTO DE LA BASE",
       "category": "Logistics",

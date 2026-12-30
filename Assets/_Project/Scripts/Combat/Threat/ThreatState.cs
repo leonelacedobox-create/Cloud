@@ -265,6 +265,12 @@ namespace Retaguardia.Combat.Threat
 
         public double HordeWarning => HordeWarningHours + ExtraWarning;
 
+        /// <summary>Horas de preaviso añadidas sobre un sector por la información de la Sección de Reconocimiento (0.0.67).</summary>
+        public double SectorWarning(FrontSector s) => _modifiers != null && s != null ? Math.Max(0, _modifiers.Apply(s.WarningStat, 0)) : 0;
+
+        /// <summary>Preaviso de una horda sobre el sector: el general más el de la información del sector (0.0.67).</summary>
+        public double HordeWarningOn(FrontSector s) => HordeWarning + SectorWarning(s);
+
         public double ThreatFactor => _modifiers != null ? Math.Max(0, _modifiers.Factor(StatKeys.CombatThreat)) : 1;
 
         /// <summary>Sector bajo un pico de actividad en curso.</summary>

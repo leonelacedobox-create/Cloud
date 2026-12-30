@@ -269,6 +269,20 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   rótulo propio, opción sin orden existente y sin coste, fracaso solo con probabilidad menor que 1 y al
   revés, efectos con horas y leyenda, enfermería con horas, partes perdidas entre 0 y 1 y autorización
   conocida. `GameCatalog` expone `Incidents`, `IncidentBoard`, `IncidentKinds` y `HasIncidents`.
+- Desde 0.0.67 `recon.json` (`ReconDefinition`, prefijo `rcn.`) define la Sección de Reconocimiento
+  (`Section`: equipos de plantilla, hombres por equipo, mínimo para salir, horas de herido y de relevo,
+  horas de vigencia de la información, horas de preaviso de horda y mejora de vigilancia con la
+  información al máximo, hora del parte diario y umbral del plan) y sus misiones (`Mission`: abreviatura,
+  autorización, horas, coste, calidad, alcance `Sector`/`Wide`/`All` con la parte `spill` para los
+  vecinos, riesgo de contacto por hora, bajas mínimas y máximas, letalidad, si lleva equipo, ventana de
+  salida `Day`/`Night`/`Any`, si descubre hordas `detect`, observación continua y enfriamiento).
+  `ReconValidator` exige una sola sección de 1 a 6 equipos con el mínimo entre 1 y los hombres,
+  abreviaturas sin repetir, todo el frente sin equipo, `spill` solo y siempre en el alcance amplio,
+  riesgo solo con equipo y con bajas posibles, enfriamiento en la misión sin equipo, observación continua
+  de al menos 2 h y autorización conocida. `GameCatalog` expone `Recon`, `ReconSection`, `ReconMissions`
+  y `HasRecon`. `upgrades.json` añade EQUIPOS DE RECONOCIMIENTO ADICIONALES (`upg.front.recon`, dos
+  niveles, `combat.recon.teams` +1) y `StatKeys` las claves por sector `combat.warning.<sector>` y
+  `combat.watch.<sector>`.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

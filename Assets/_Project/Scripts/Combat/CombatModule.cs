@@ -11,6 +11,7 @@ using Retaguardia.Combat.Morale;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recon;
 using Retaguardia.Combat.Recovery;
 using Retaguardia.Combat.Strategic;
 using Retaguardia.Combat.Threat;
@@ -41,7 +42,8 @@ namespace Retaguardia.Combat
     /// parte diario de operaciones (0.0.55); cuadro de veteranos de la guarnición y maestros de retaguardia que pasan
     /// con el repliegue estratégico y relevan en el sitio a la dotación inicial de la campaña siguiente (0.0.63); Junta
     /// de Recompensas con condecoraciones individuales que dan moral e hitos del mando que ingresan expedientes de
-    /// doctrina (0.0.64). No depende de Logística: lee el abastecimiento de los sectores por el contrato
+    /// doctrina (0.0.64); Sección de Reconocimiento con patrullas, observatorios y vuelos que mantienen la información de cada
+    /// sector, adelantan el preaviso de horda y mejoran la vigilancia de los accesos (0.0.67). No depende de Logística: lee el abastecimiento de los sectores por el contrato
     /// <see cref="Economy.ISectorSupply"/>, publica la postura como intensidad de consumo y el gasto de
     /// munición medido por <see cref="ISectorExpenditure"/>.
     /// </summary>
@@ -92,6 +94,8 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new CadreSystem());
             EconomyState economy;
             game.Context.Services.TryGet(out economy);
+            game.Context.Services.Register(new ReconState(catalog, perimeter, threat, economy, game.Context.Modifiers));
+            game.RegisterSystem(new ReconSystem());
             game.Context.Services.Register(new HonoursState(catalog, garrison, threat, perimeter, morale, rear, cadre, economy, game.Context.Modifiers, game.Context.Counters));
             game.RegisterSystem(new HonoursSystem());
         }

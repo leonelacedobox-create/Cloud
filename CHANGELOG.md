@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.67: Simulación sin asignaciones de rutina
+## 0.0.68: Simulación sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 281
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.66,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 285
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.67,
 y la salida solo cambia en los tiempos y bytes medidos.
 
 Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos y con
@@ -52,40 +52,41 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.66 | 0.0.67 |
+| Línea de coste | 0.0.67 | 0.0.68 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 169,9 | 106,9 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,8 | 41,1 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,5 | 58,7 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,3 | 27,9 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 170,1 | 107,0 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,9 | 41,2 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,7 | 58,9 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,4 | 28,0 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 63,2 | 25,2 |
-| CON LA SECCIÓN TÉCNICA | 75,5 | 43,9 |
-| EN OFENSIVA GENERAL | 61,3 | 34,7 |
-| CON MUNICIONAMIENTO | 55,9 | 31,8 |
-| CON RIESGO EN RUTA | 48,9 | 25,1 |
+| CON LA SECCIÓN TÉCNICA | 76,4 | 44,9 |
+| EN OFENSIVA GENERAL | 61,5 | 35,0 |
+| CON MUNICIONAMIENTO | 56,0 | 32,0 |
+| CON RIESGO EN RUTA | 49,0 | 25,2 |
 | CON MORAL Y RANCHO | 37,4 | 14,4 |
-| CON EL ESTADO DE LOS SECTORES | 57,8 | 35,5 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 57,8 | 36,0 |
+| CON EL ESTADO DE LOS SECTORES | 58,0 | 35,7 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 58,1 | 36,3 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 57,0 | 35,5 |
 | CON CONVOYES EN MARCHA | 37,0 | 17,1 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 42,9 | 25,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 57,1 | 39,8 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,4 | 35,1 |
+| CON CONVOYES MIXTOS EN MARCHA | 57,2 | 39,9 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 35,3 |
 | CON EL MONITOR | 30,2 | 14,3 |
 | CON LA JUNTA DE RECOMPENSAS | 29,3 | 13,5 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 25,3 | 9,9 |
-| CON DEPÓSITO AVANZADO | 45,4 | 30,2 |
-| CON ESCOLTAS | 32,7 | 17,8 |
+| CON DEPÓSITO AVANZADO | 45,6 | 30,4 |
+| CON ESCOLTAS | 32,9 | 18,1 |
 | CON RED DE RUTAS | 19,1 | 7,5 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 22,0 | 11,9 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 42,1 | 32,1 |
-| CON EL GABINETE DEL MANDO | 29,3 | 20,6 |
-| DURANTE LA EVACUACIÓN TOTAL | 72,1 | 63,4 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,0 | 17,3 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 42,2 | 32,2 |
+| DURANTE LA EVACUACIÓN TOTAL | 72,8 | 64,1 |
+| CON EL GABINETE DEL MANDO | 29,5 | 20,9 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,1 | 17,4 |
 | `RearVeterancy` (ESTABLE) | 9,3 | 1,9 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 27,3 | 20,1 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 24,5 | 17,5 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,3 | 25,0 |
-| DE LA CAMPAÑA (JEFATURA) | 43,9 | 38,1 |
+| DE LA CAMPAÑA (JEFATURA) | 44,3 | 38,5 |
 | CON SECTORES SOSTENIDOS | 20,0 | 14,8 |
 
 Otras 17 líneas bajan entre 0,7 y 4,5 B; ninguna sube.
@@ -96,7 +97,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 **Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
 (desde la 0.0.50 era de 128 B).
 
-**Pruebas:** 881/881, de ellas 8 nuevas:
+**Pruebas:** 896/896, de ellas 8 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -107,7 +108,86 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - tres de `TextComposer`: números idénticos a `ToString`, misma cadena si no cambia, crecimiento del
   búfer.
 
-Suite sin cabeza: 595/595 conformes.
+Suite sin cabeza: 604/604 conformes.
+
+## 0.0.67: Inteligencia y Reconocimiento
+
+- **Sección de Reconocimiento** (`recon.json`): entra en servicio con el enlace del perímetro con dos equipos de cuatro
+  hombres; salen con tres aptos como mínimo.
+  - Heridos al puesto de socorro durante 36 h; los muertos dejan vacantes que la reserva cubre en 48 h.
+  - EQUIPOS DE RECONOCIMIENTO ADICIONALES (`upg.front.recon`, dos niveles) suma un equipo por nivel, hasta seis.
+- **Información por sector**: calidad, hora, misión que la trajo, contactos previstos de noche (con ruido según la
+  calidad) y composición. Su valor cae en línea recta y se anula a las 24 h: AL DÍA, RECIENTE, ANTIGUA, SIN DATOS.
+  - Con el valor al máximo adelanta 3 h el preaviso de horda sobre el sector y mejora un 15 % la vigilancia de sus
+    accesos. Rige como fuente `rcn:<sector>` con `combat.warning.<sector>` y `combat.watch.<sector>`.
+  - El valor se aplica a cada hora en punto y al regresar cada misión. Sin información el frente es idéntico al de
+    la 0.0.66.
+
+  | Misión | Autorización | Duración | Coste | Calidad | Alcance | Riesgo por hora | Ventana |
+  |---|---|---|---|---|---|---|---|
+  | PAP PATRULLA A PIE | frente | 3 h | 6 raciones | 60 % | sector | 4 % | 0600–1700 |
+  | PMO PATRULLA MOTORIZADA | rutas | 2 h | 20 L | 70 % | sector y vecinos al 35 % | 3 % | 0600–1700 |
+  | PNE PATRULLA NOCTURNA DE ESCUCHA | guardia nocturna | 4 h | 6 raciones | 90 % | sector; descubre hordas | 2 % | 1800–0400 |
+  | OBA OBSERVATORIO AVANZADO | frente | 12 h | 12 raciones y 5 L | 80 % | sector; descubre hordas; novedades cada hora | 1 % | todo el día |
+  | VRA VUELO DE RECONOCIMIENTO | helicóptero de carga | 1 h | 60 L y 1 repuesto | 50 % | todo el frente, sin equipo | — | 0600–1700, una cada 12 h |
+
+- **Contactos** (`ReconSystem`, Frontline, orden 4, antes de la amenaza):
+  - El riesgo por hora se escala con la amenaza del sector (×0,25 a ×4) y se dobla con una horda sobre él.
+  - Las bajas se reparten entre muertos y heridos con la letalidad del catálogo por la del frente.
+  - Con bajas, la patrulla rompe el contacto y se repliega con la parte de la información de lo recorrido.
+  - Si el sector cae, la misión se pierde.
+- **Hordas en formación**: la patrulla de escucha y el observatorio, tras una hora en posición, descubren la horda
+  decidida y aún no anunciada sobre su sector. La Sección de Inteligencia la anuncia en el acto. Al anunciarse cada
+  horda la sección cuenta el preaviso ganado frente al natural.
+- **Órdenes**:
+  - `ReconMissionCommand` comprueba, por este orden: autorización, sector, sector caído, sector cubierto, ventana,
+    enfriamiento, equipo libre y coste ("BASE CENTRAL NO CUBRE EL COSTE: 2 DE 6 U DE RACIONES").
+  - `RecallReconCommand` repliega una misión con la parte de su información.
+  - `ReconPlanCommand` pone un plan por sector: la misión sale sola a la hora en punto cuando la información baja del
+    30 % y hay equipo, ventana y coste.
+- **Parte de inteligencia de las 1700**: información de cada sector, misiones en curso, equipos, heridos y vacantes.
+  Solo se da cuando la sección ha tenido actividad: sin misiones no hay nada que comunicar.
+- **Panel SECCIÓN DE RECONOCIMIENTO en FRENTE**, tras el apoyo de fuegos:
+  - Equipos con aptos, heridos y vacantes.
+  - Cada sector con su barra (ámbar si la información es antigua), su vigencia, sus efectos, la misión en curso y el
+    plan.
+  - Misiones para el sector seleccionado y las de todo el frente, con coste, calidad, riesgo, ventana y la razón si
+    no salen; ORDENAR y PLAN / RETIRAR PLAN.
+  - Misiones en curso con avance y REPLEGAR; diario y totales.
+- **Arquitectura**:
+  - Datos en `recon.json`, validados por `ReconValidator`.
+  - Simulación en `Combat/Recon`: `ReconState`, `ReconSystem` y las tres órdenes, sin MonoBehaviour.
+  - `PerimeterState` y `ThreatState` leen las estadísticas por sector, neutras sin fuente.
+  - Presentación en `ReconPanel` y vista en `ReconPanelView`.
+  - Guardado bajo `cmb.recon` con el valor aplicado, para que la partida cargada rehaga exactamente las mismas
+    fuentes. Flujo de azar propio `cmb.recon`. Una partida de la 0.0.66 abre la sección de nuevo con el enlace.
+
+**Escenario `Recon`** (9/9 conformes):
+- Tres líneas con la misma semilla, la misma amenaza, las mismas autorizaciones y el mismo abasto diario durante trece
+  días.
+  - RECONOCIMIENTO compra los dos equipos adicionales, pone plan de escucha nocturna sobre los seis sectores y ordena
+    cada día a las 1300 una patrulla motorizada sobre el sector peor conocido.
+  - CONTROL no da órdenes.
+  - La gemela sigue a RECONOCIMIENTO y se guarda y carga a las 1800 del día 6 con tres patrullas fuera.
+
+| Horda | Primer contacto | CONTROL: anunciada | RECONOCIMIENTO: anunciada | Preaviso con reconocimiento |
+|---|---|---|---|---|
+| Día 3 sobre CE | 2326 | 2126 | 1900, descubierta por la patrulla | 4 h 26 min |
+| Día 7 sobre PN | 2317 | 2117 | 1927, información al 61 % a las 1800 | 3 h 50 min |
+| Día 10 sobre HC | 0044 | 2244 | 1900, descubierta por la patrulla | 5 h 44 min |
+| Día 12 sobre CE | 2308 | 2108 | 1900, descubierta por la patrulla | 4 h 8 min |
+
+- Preaviso medio antes del primer contacto: 4 h 32 min con reconocimiento frente a 2 h en CONTROL.
+- 82 misiones (69 por plan, 13 motorizadas): 72 cumplidas y 10 replegadas tras 12 contactos, con 3 muertos y 13
+  heridos.
+- Cada salida por plan es a la hora en punto, en su ventana, con la información por debajo del 30 % y sin otra misión
+  sobre el sector.
+- Cada minuto la fuente de cada sector es su información aplicada, y ninguna otra. CONTROL anuncia cada horda a su
+  hora natural, sin ninguna fuente.
+- La gemela es idéntica hasta el final y la pestaña solo lee.
+- Coste: unos 6,5 µs y 57 B por ciclo; la pestaña FRENTE se refresca en 0,25 ms.
+
+**Pruebas:** 888/888, de ellas 15 nuevas de reconocimiento. Escenarios sin cabeza: 604/604.
 
 ## 0.0.66: Eventos Tácticos Aleatorios Serios
 

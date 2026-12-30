@@ -75,6 +75,15 @@ namespace Retaguardia.UI
         /// <summary>Suspende la evacuación en curso del sector seleccionado.</summary>
         public Action SuspendEvacuation;
 
+        /// <summary>Ordena la misión de reconocimiento de la fila sobre el sector seleccionado (0.0.67).</summary>
+        public Action<ReconChoiceRow> OrderRecon;
+
+        /// <summary>Pone o retira la misión de la fila como plan de reconocimiento del sector seleccionado.</summary>
+        public Action<ReconChoiceRow> ToggleReconPlan;
+
+        /// <summary>Repliega una misión de reconocimiento en curso.</summary>
+        public Action<ReconMissionRow> RecallRecon;
+
         /// <summary>Delega o retira una competencia en la Jefatura de Operaciones (0.0.55).</summary>
         public Action<OperationsDelegationRow> ToggleDelegation;
 
@@ -183,6 +192,7 @@ namespace Retaguardia.UI
         private readonly Label _enduranceSummary;
         private readonly Label _fireSummary;
         private readonly FirePanelView _fires;
+        private readonly ReconPanelView _recon;
         private readonly FatiguePanelView _fatigue;
         private readonly Label _fatigueSummary;
         private readonly StrategicPanelView _strategic;
@@ -530,6 +540,10 @@ namespace Retaguardia.UI
             _fires = new FirePanelView(_model, hints, _actions);
             right.Add(_fires.Root);
 
+            // Sección de Reconocimiento (0.0.67).
+            _recon = new ReconPanelView(_model, hints, _actions);
+            right.Add(_recon.Root);
+
             // Fatiga y rotación (0.0.50).
             _fatigue = new FatiguePanelView(_model, hints, _actions);
             right.Add(_fatigue.Root);
@@ -778,6 +792,7 @@ namespace Retaguardia.UI
             BindStatusPanel();
             BindEndurancePanel();
             _fires.Bind();
+            _recon.Bind();
             _fatigue.Bind();
             _strategic.Bind();
             _evacuation.Bind();

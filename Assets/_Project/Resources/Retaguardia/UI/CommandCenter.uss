@@ -6617,6 +6617,51 @@
     background-color: #4A4038;
 }
 
+/* 0.0.67: Sección de Reconocimiento. */
+.front__panel--recon {
+    border-left-width: 3px;
+    border-left-color: var(--c-green);
+}
+
+.front__fill--recon {
+    background-color: var(--c-green);
+}
+
+.front__fill--recon.front__fill--weak {
+    background-color: var(--c-amber);
+}
+
+.front__recon-sector,
+.front__recon-choice,
+.front__recon-mission {
+    flex-direction: column;
+    margin-bottom: 4px;
+    padding: 3px 6px;
+    border-width: 1px;
+    border-color: rgba(200, 190, 160, 0.2);
+}
+
+.front__recon-sector--selected {
+    border-color: rgba(200, 190, 160, 0.6);
+}
+
+.front__recon-sector--current {
+    border-left-width: 3px;
+    border-left-color: var(--c-green);
+}
+
+.front__recon-sector--fallen {
+    opacity: 0.5;
+}
+
+.front__recon-choice--blocked {
+    opacity: 0.6;
+}
+
+.front__recon-choice--plan {
+    border-color: var(--c-green);
+}
+
 /* 0.0.55: Jefatura de Operaciones del frente. */
 .front__staff {
     flex-grow: 1;
