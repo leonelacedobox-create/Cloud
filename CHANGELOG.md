@@ -2,8 +2,8 @@
 
 ## 0.0.73: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 298
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.70,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 302
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.72,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 y 0.0.70; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.70.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.72; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.72.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -209,7 +209,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.70 | 0.0.71 |
+| Línea de coste | 0.0.72 | 0.0.73 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
@@ -267,10 +267,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.70 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 954/954, de ellas 26 nuevas:
+**Pruebas:** 974/974, de ellas 26 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -318,7 +318,7 @@ monitor del frente se guarda y sigue al orden de las tarjetas.
 En la suite sin cabeza, las fases 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
 compuesto no asigna memoria ni altera la partida.
 
-Suite sin cabeza: 634/634 conformes.
+Suite sin cabeza: 648/648 conformes.
 
 ## 0.0.72: Red de audio táctica
 
