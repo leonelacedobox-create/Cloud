@@ -127,7 +127,7 @@ namespace Retaguardia.Logistics.Depots
             return sb.Length > 0 ? sb.ToString() : "NADA";
         }
 
-        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.69).</summary>
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.71).</summary>
         public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
         {
             int start = into.Length;

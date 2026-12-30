@@ -230,7 +230,7 @@ namespace Retaguardia.Tests
         [Test]
         public void StarvedTextsAreComposedOncePerRecipeAndMissingInputs()
         {
-            // 0.0.69: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
+            // 0.0.71: «FALTA …» se compone una vez por receta y por entradas que faltan. Al alternar
             // lo que falta, o tras invalidar los textos, la línea vuelve a la misma cadena.
             Stock();
             ProductionLine line = BuildPress();

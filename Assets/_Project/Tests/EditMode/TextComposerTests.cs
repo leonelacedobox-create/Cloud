@@ -4,7 +4,7 @@ using Retaguardia.Core.Text;
 
 namespace Retaguardia.Tests
 {
-    /// <summary>0.0.69: compositor de textos de estado sin asignaciones mientras el texto no cambia.</summary>
+    /// <summary>0.0.71: compositor de textos de estado sin asignaciones mientras el texto no cambia.</summary>
     public sealed class TextComposerTests
     {
         [Test]

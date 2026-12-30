@@ -284,7 +284,7 @@ namespace Retaguardia.Headless
         /// Primera línea con la receta (falla como <c>First</c> si no hay ninguna). Sin cierre:
         /// el suscriptor corre dentro del ciclo medido, y un cierre sobre la receta se creaba en
         /// cada entrega de cualquier línea, por la forma en que C# eleva las variables capturadas
-        /// (0.0.69).
+        /// (0.0.71).
         /// </summary>
         private static ProductionLine LineWith(LineState lines, RecipeDefinition recipe)
         {
