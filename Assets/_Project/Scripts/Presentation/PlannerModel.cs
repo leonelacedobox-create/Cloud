@@ -5,7 +5,10 @@ using Retaguardia.Core.Numerics;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Planning;
+using Retaguardia.Industry.Plants;
+using Retaguardia.Progression.Unlocks;
 
 namespace Retaguardia.Presentation
 {
@@ -74,6 +77,7 @@ namespace Retaguardia.Presentation
         private readonly List<PlanTarget> _targets = new List<PlanTarget>();
         private readonly List<PlanRow> _rows = new List<PlanRow>();
         private readonly List<ChainRow> _chains = new List<ChainRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public IReadOnlyList<ChainRow> Chains => _chains;
 
@@ -122,8 +126,25 @@ namespace Retaguardia.Presentation
             {
                 _rows.Clear();
                 CanOrder = false;
+                _gate.Reset();
                 return;
             }
+
+            // Puerta de refresco (0.0.73): el plan lee la base, los puestos y las líneas, que avanzan en cada ciclo,
+            // y la elección del jefe.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(economy.Base.Revision);
+            _gate.Add(game.Context.Counters.Revision);
+            UnlockState granted;
+            _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
+            LineState lines;
+            _gate.Add(game.Context.Services.TryGet(out lines) ? lines.Revision : -1);
+            PlantState plants;
+            _gate.Add(game.Context.Services.TryGet(out plants) ? plants.Revision : -1);
+            _gate.Add(SelectedKey);
+            _gate.Add(Multiplier);
+            if (!_gate.End()) return;
 
             RefreshTargets(game, planning, economy.Catalog);
             RefreshChains(game, economy.Catalog);

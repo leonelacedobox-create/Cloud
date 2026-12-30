@@ -117,6 +117,7 @@ namespace Retaguardia.Presentation
 
         private readonly List<FacilityPanel> _facilities = new List<FacilityPanel>();
         private readonly List<ItemId> _scratch = new List<ItemId>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public IReadOnlyList<FacilityPanel> Facilities => _facilities;
 
@@ -140,12 +141,24 @@ namespace Retaguardia.Presentation
                     StructureRevision++;
                 }
 
+                _gate.Reset();
                 return;
             }
 
             StorageLayout layout = storage.LayoutOf(BaseLocation);
-            if (layout == null) return;
+            if (layout == null)
+            {
+                _gate.Reset();
+                return;
+            }
+
             Stockpile stock = layout.Stock;
+            // Puerta de refresco (0.0.73): las existencias y los flujos cambian en cada ciclo; los avisos, en el minuto.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(stock.Revision);
+            _gate.Add((int)Notation);
+            if (!_gate.End()) return;
             LocationName = stock.DisplayName;
             bool structural = _facilities.Count != layout.Facilities.Count;
             while (_facilities.Count < layout.Facilities.Count) _facilities.Add(new FacilityPanel());

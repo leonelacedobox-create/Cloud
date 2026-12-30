@@ -61,6 +61,7 @@ namespace Retaguardia.Presentation
         public static readonly int[] OrderSizes = { 1, 5, 10 };
 
         private readonly List<StationRow> _rows = new List<StationRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public IReadOnlyList<StationRow> Rows => _rows;
 
@@ -75,6 +76,18 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out manual) || !game.Context.Services.TryGet(out economy))
             {
                 _rows.Clear();
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
+            // Sin ciclo de por medio solo se interpola el avance.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End())
+            {
+                Interpolate(game);
                 return;
             }
 

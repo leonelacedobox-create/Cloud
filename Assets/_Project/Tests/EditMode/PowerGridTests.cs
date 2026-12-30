@@ -360,8 +360,13 @@ namespace Retaguardia.Tests
             Assert.IsTrue(power.Sources[1].Starved);
             Assert.AreEqual("PARADO: SIN GASÓLEO", power.Sources[1].StatusText);
             StringAssert.StartsWith("SIN GASÓLEO: GRUPOS PARADOS", power.FuelText);
+            string fuel = power.FuelText;
+            power.Refresh(_game);
+            Assert.AreSame(fuel, power.FuelText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
 
             SetAmount(ItemKeys.Fuel, 50);
+            power.Refresh(_game);
+            StringAssert.Contains("GASÓLEO 50 L", power.FuelText, "El gasóleo de Base Central cambia fuera del ciclo: el panel lo cuenta.");
             Seconds(0.2);
             Assert.IsFalse(_grid.FuelOut);
             Assert.IsTrue(Logged("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO"));

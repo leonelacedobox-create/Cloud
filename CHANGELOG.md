@@ -141,6 +141,10 @@ anterior, el panel conserva lo que ya mostraba.
   servicio). El panel que los lee los añade con su revisión.
 - Cada panel firma también las revisiones de los estados que lee, por si alguien los cambia fuera
   de un ciclo (las pruebas y los escenarios lo hacen), y las elecciones del jugador.
+- Con líneas o grupos electrógenos en marcha, las existencias de Base Central cambian en casi cada
+  ciclo, y los paneles que las firman recomponen entonces en cada ciclo. A cadencia ×1 la interfaz
+  refresca más o menos tan a menudo como corre la simulación, así que la puerta ahorra sobre todo en
+  pausa y sin producción. Firmar solo los artículos de Base que lee cada panel queda pendiente.
 - Para comprobar las firmas, un arnés temporal refrescó cada panel en cada ciclo de los escenarios.
   Cada 7 ciclos tomó lo que dejó la puerta, olvidó la firma, recompuso en el mismo ciclo y comparó
   todas las propiedades públicas y la forma que leen las vistas.
@@ -238,6 +242,25 @@ anterior, el panel conserva lo que ya mostraba.
   cambios, refresco y forma pasan de 30 KB, 18 KB, 28 KB y 22 KB a 0 B. El arnés comparó cada panel
   con uno recién creado 692.265 veces en 9 partidas (investigación, doctrina, árbol, cuadro,
   repliegue, cuadro de veteranos y las tres fases de campaña), sin ninguna diferencia.
+- **Industria, red eléctrica, vainas, muelle y reloj** (`IndustryPanelModel`, `PlannerModel`,
+  `WarehouseModel`, `PowerModel`, `RecyclingModel`, `DockModel` y `ClockModel`): estos paneles leen
+  estados que avanzan en cada ciclo (los puestos manuales, la red, la recogida de vainas, los
+  equipos del muelle, las existencias y sus flujos), así que firman también el ciclo. Cada uno añade
+  lo que puede cambiar fuera de él: la industria, los contadores de su resumen; el planificador,
+  Base Central, los contadores, las autorizaciones, las líneas, las plantas y la elección de
+  producto y multiplicador; los almacenes, sus existencias y la notación; la red, su estado, Base,
+  las líneas, las autorizaciones y el taller; la recogida de vainas, Base y los contadores; el
+  muelle, la firma de logística, por el parque que nombra la expedición. Sin ciclo de por medio, en
+  la fase 3, sus refrescos pasan de 13 KB (industria), 8 KB (planificador), 11 KB (almacenes), 5 KB
+  (red), 3 KB (vainas) y 5 KB (muelle) a 0 B; con un ciclo de por medio siguen recomponiendo. El
+  reloj, que se refresca en cada fotograma, compone la hora solo al cambiar el minuto y el estado
+  solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B.
+  Como estos paneles recomponen en cada ciclo, el arnés comparó también antes de cada llamada al
+  motor, donde corre el código del escenario. Comparó cada panel con uno recién creado (o forzado,
+  en los que llevan una revisión de estructura) 783.542 veces tras los ciclos y 471.111 antes de las
+  llamadas, en 17 escenarios de industria y de las fases de campaña, sin ninguna diferencia. Con Base
+  quitada a propósito de la firma de la red, la diferencia salió en el escenario de la red
+  eléctrica, que vacía el gasóleo entre ciclos.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -334,7 +357,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 991/991, de ellas 43 nuevas:
+**Pruebas:** 994/994, de ellas 46 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -399,19 +422,27 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la Junta del árbol conserva sus textos y su forma, sigue el archivo y rehace la forma al adoptar
   una norma;
 - el cuadro de indicadores conserva sus textos y su forma entre minutos, recompone con el minuto y
-  rehace la forma al anotar un cambio.
+  rehace la forma al anotar un cambio;
+- la industria, el planificador y los almacenes conservan sus textos sin ciclo ni elección de por
+  medio, y siguen un contador, las existencias de Base, la notación, el producto y el multiplicador
+  del plan, y el avance de un puesto dentro del minuto;
+- el reloj conserva la hora y el estado dentro del minuto y cambia de hora con el minuto;
+- el reloj anuncia una falla que llega con la partida en pausa, aunque la cadencia no cambie.
 
-En las cuatro, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
+En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, siete pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
+Además, diez pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
 evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, la forma del
 monitor del frente se guarda y sigue al orden de las tarjetas, y los paneles de depósitos avanzados,
-puente aéreo y radio de tránsito conservan su texto al repetir el refresco.
+puente aéreo y radio de tránsito conservan su texto al repetir el refresco. Los de la red
+eléctrica, la recogida de vainas y el muelle conservan el suyo y siguen el gasóleo, las vainas del
+patio y los palés en muelle cambiados fuera del ciclo.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
-compuesto no asigna memoria ni altera la partida. Los de líneas, salvamento, depósitos avanzados,
-puente aéreo y radio de tránsito pueden estar ocultos si la partida aún no los tiene autorizados.
+compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,
+depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
+pueden estar ocultos si la partida aún no los tiene autorizados.
 
 Suite sin cabeza: 649/649 conformes.
 

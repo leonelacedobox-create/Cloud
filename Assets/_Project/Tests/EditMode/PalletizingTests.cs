@@ -321,8 +321,14 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Alert);
             StringAssert.Contains("TERMINADO, SIN POSICIÓN LIBRE", model.Crews[0].Text);
             StringAssert.Contains("SIN POSICIONES LIBRES", DockModel.DashboardText(_game));
+            string positions = model.PositionsText;
+            model.Refresh(_game);
+            Assert.AreSame(positions, model.PositionsText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
 
+            // Los palés en muelle cambian fuera del ciclo: el panel cuenta las posiciones.
             SetAmount(ItemKeys.Pallet762, 0);
+            model.Refresh(_game);
+            Assert.AreNotEqual(positions, model.PositionsText);
             Seconds(0.2);
             Assert.AreEqual(14, Amount(ItemKeys.Pallet9), 1e-9, "Con hueco entrega el palé retenido.");
             Assert.AreEqual(0, Amount(ItemKeys.Box9), 1e-9, "Y empieza el siguiente.");

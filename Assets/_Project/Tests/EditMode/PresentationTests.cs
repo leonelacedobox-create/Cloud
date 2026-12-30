@@ -4,9 +4,11 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Stats;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Industry;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
@@ -86,6 +88,20 @@ namespace Retaguardia.Tests
             _model.RefreshFast(_game);
             Assert.AreEqual("D+0 20:00", _model.Clock.TimeText);
             Assert.IsTrue(_model.Clock.LowVisibility, "A las 20:00 rige la fase nocturna.");
+        }
+
+        [Test]
+        public void ClockKeepsItsTextsWithinTheMinute()
+        {
+            _model.RefreshFast(_game);
+            string time = _model.Clock.TimeText, status = _model.Clock.StatusText;
+            _game.Step(1);
+            _model.RefreshFast(_game);
+            Assert.AreSame(time, _model.Clock.TimeText, "Dentro del minuto, el reloj conserva su texto.");
+            Assert.AreSame(status, _model.Clock.StatusText, "Sin cambio de cadencia, el estado tampoco se recompone.");
+            _game.Step(_game.Config.TicksPerSecond);
+            _model.RefreshFast(_game);
+            Assert.AreEqual("D+0 06:01", _model.Clock.TimeText);
         }
 
         [Test]
@@ -345,6 +361,68 @@ namespace Retaguardia.Tests
             StationRow press = industry.Rows.Single(r => r.Id == "rec.manual.press.9mm");
             Assert.AreEqual(StationStatus.Blocked, press.Status);
             StringAssert.StartsWith("DETENIDO · FALTA", press.StatusText);
+        }
+
+        [Test]
+        public void IndustryPanelsKeepWhatTheyComposedUntilACycleOrAChoice()
+        {
+            IndustryPanelModel industry = _model.Industry;
+            PlannerModel planner = _model.Planner;
+            WarehouseModel stores = _model.Warehouses;
+            industry.Refresh(_game);
+            planner.Refresh(_game);
+            stores.Refresh(_game);
+            string summary = industry.SummaryText, cycle = industry.Rows[0].CycleText, title = planner.TitleText, stock = stores.SummaryText;
+            industry.Refresh(_game);
+            planner.Refresh(_game);
+            stores.Refresh(_game);
+            Assert.AreSame(summary, industry.SummaryText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(cycle, industry.Rows[0].CycleText);
+            Assert.AreSame(title, planner.TitleText);
+            Assert.AreSame(stock, stores.SummaryText);
+
+            // La notación de los almacenes es una elección de la vista.
+            string amount = stores.Facilities[0].Items[0].AmountText;
+            stores.Notation = stores.Notation == NotationStyle.SiPrefix ? NotationStyle.Scientific : NotationStyle.SiPrefix;
+            stores.Refresh(_game);
+            Assert.AreNotSame(amount, stores.Facilities[0].Items[0].AmountText);
+
+            // Los contadores y las existencias de Base Central cambian fuera del ciclo: los paneles lo cuentan.
+            _game.Context.Counters.Add(ProductionCounters.Rounds, 10);
+            industry.Refresh(_game);
+            StringAssert.StartsWith("CARTUCHOS FABRICADOS 10 ·", industry.SummaryText);
+            planner.Refresh(_game);
+            string plan = planner.SummaryText + planner.StatusText;
+            foreach (ItemId id in _eco.Catalog.DisplayOrder) _eco.Base.SetAmount(id, 0);
+            planner.Refresh(_game);
+            Assert.AreNotEqual(plan, planner.SummaryText + planner.StatusText, "Sin existencias, el plan cambia.");
+
+            // La elección del jefe cambia el plan sin ciclo de por medio.
+            planner.SetMultiplier(5);
+            planner.Refresh(_game);
+            Assert.AreNotEqual(title, planner.TitleText);
+            string five = planner.TitleText;
+            planner.Select(planner.Targets.First(t => t.ItemKey != planner.SelectedKey).ItemKey);
+            planner.Refresh(_game);
+            Assert.AreNotEqual(five, planner.TitleText);
+
+            // Un ciclo hace recomponer: el puesto avanza dentro del minuto sin entregar nada.
+            StationRow scrap = industry.Rows[0];
+            Assert.IsNotNull(IndustryPanelModel.Order(_game, scrap.Id, 1));
+            _game.Step(1);
+            while (_game.CurrentTick % _game.Config.TicksPerSecond != 1) _game.Step(1);
+            industry.Refresh(_game);
+            stores.Refresh(_game);
+            Assert.AreEqual(StationStatus.Running, scrap.Status);
+            double progress = scrap.Progress;
+            string status = scrap.StatusText;
+            stock = stores.SummaryText;
+            _game.Step(1);
+            industry.Refresh(_game);
+            stores.Refresh(_game);
+            Assert.Greater(scrap.Progress, progress);
+            Assert.AreNotEqual(status, scrap.StatusText);
+            Assert.AreNotSame(stock, stores.SummaryText);
         }
 
         [Test]

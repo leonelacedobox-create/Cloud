@@ -21,6 +21,12 @@ namespace Retaguardia.Presentation
 
         public bool Faulted { get; private set; }
 
+        // Lo último compuesto (0.0.73): el reloj se refresca en cada cuadro y sus textos solo cambian con el
+        // minuto de campaña, la cadencia o la falla.
+        private long _minute = long.MinValue;
+        private SimSpeed _statusSpeed;
+        private bool _statusFaulted, _statusSet;
+
         public void Refresh(GameManager game)
         {
             CampaignTime now = game.CurrentTime;
@@ -28,8 +34,18 @@ namespace Retaguardia.Presentation
             Speed = game.Speed;
             Faulted = game.State == GameState.Faulted;
             LowVisibility = Phase.IsLowVisibility();
-            TimeText = now.ToString();
+            long minute = now.TotalSeconds / CampaignTime.SecondsPerMinute;
+            if (minute != _minute)
+            {
+                _minute = minute;
+                TimeText = now.ToString();
+            }
+
             PhaseText = Phase.ToLabel();
+            if (_statusSet && Speed == _statusSpeed && Faulted == _statusFaulted) return;
+            _statusSet = true;
+            _statusSpeed = Speed;
+            _statusFaulted = Faulted;
             StatusText = Faulted ? "FALLA: SIMULACIÓN DETENIDA"
                 : Speed == SimSpeed.Paused ? "RELOJ EN PAUSA"
                 : string.Format(CultureInfo.InvariantCulture, "CADENCIA {0}", Speed.ToLabel().ToUpperInvariant());

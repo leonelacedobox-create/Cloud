@@ -62,6 +62,7 @@ namespace Retaguardia.Presentation
     {
         private readonly List<DockCrewRow> _crews = new List<DockCrewRow>();
         private readonly List<PalletRuleRow> _rules = new List<PalletRuleRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -106,11 +107,23 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || state.Rules.Count == 0)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = DockSystem.IsUnlocked(game.Context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
+            // que entra con la firma común de logística.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            LogisticsSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
             Stockpile stock = economy.Base;
             ItemCatalog catalog = economy.Catalog;
             Active = state.Active;

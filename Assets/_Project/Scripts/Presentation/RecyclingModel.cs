@@ -38,6 +38,7 @@ namespace Retaguardia.Presentation
     public sealed class RecyclingModel
     {
         private readonly List<SpentRow> _rows = new List<SpentRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -76,10 +77,17 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out unlocks) || !unlocks.IsUnlocked(RecyclingState.Unlock))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.73): la recogida de vainas avanza en cada ciclo.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(economy.Base.Revision);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End()) return;
             Accepting = state.Accepting;
             Stockpile stock = economy.Base;
             ItemCatalog items = economy.Catalog;

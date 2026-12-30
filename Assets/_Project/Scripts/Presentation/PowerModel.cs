@@ -11,6 +11,7 @@ using Retaguardia.Industry;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Workshop;
+using Retaguardia.Progression.Unlocks;
 
 namespace Retaguardia.Presentation
 {
@@ -62,6 +63,7 @@ namespace Retaguardia.Presentation
     {
         private readonly List<GeneratorCard> _sources = new List<GeneratorCard>();
         private readonly List<GeneratorBuildOption> _build = new List<GeneratorBuildOption>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -92,8 +94,21 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out grid) || !game.Context.Services.TryGet(out economy) || !game.Context.Services.TryGet(out lines))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
+
+            // Puerta de refresco (0.0.73): la red se calcula en cada ciclo.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(grid.Revision);
+            _gate.Add(economy.Base.Revision);
+            _gate.Add(lines.Revision);
+            UnlockState granted;
+            _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
+            ServiceState workshop;
+            _gate.Add(game.Context.Services.TryGet(out workshop) ? workshop.Revision : -1);
+            if (!_gate.End()) return;
 
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);

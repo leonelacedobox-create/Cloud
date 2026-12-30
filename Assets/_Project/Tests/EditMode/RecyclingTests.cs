@@ -174,6 +174,14 @@ namespace Retaguardia.Tests
             Assert.IsTrue(model.Alert);
             Assert.IsTrue(model.Rows[1].Alert);
             StringAssert.Contains("(2000 PERDIDAS)", model.Rows[1].FlowText);
+            string flow = model.Rows[1].FlowText, stock = model.Rows[1].StockText;
+            model.Refresh(_game);
+            Assert.AreSame(flow, model.Rows[1].FlowText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+
+            // Las vainas del patio cambian fuera del ciclo: el panel las cuenta.
+            SetAmount(ItemKeys.SpentRifle, 0);
+            model.Refresh(_game);
+            Assert.AreNotEqual(stock, model.Rows[1].StockText);
         }
 
         [Test]

@@ -22,8 +22,8 @@ namespace Retaguardia.Headless
         /// <summary>
         /// Paneles con puerta de refresco (0.0.73): en la partida dada, sin ciclo ni orden de por medio, refrescar un
         /// panel ya compuesto no asigna memoria ni altera la partida. Con <paramref name="all"/>, cada panel debe estar
-        /// visible, salvo el que dependa de una autorización (las líneas, el salvamento y parte de la logística); si no,
-        /// el oculto se anota y no cuenta.
+        /// visible, salvo el que dependa de una autorización (las líneas, el salvamento, parte de la logística, la red
+        /// eléctrica, la recogida de vainas y el muelle); si no, el oculto se anota y no cuenta.
         /// </summary>
         private static void PanelRefreshCheck(Report report, GameManager game, string where, bool all)
         {
@@ -55,6 +55,32 @@ namespace Retaguardia.Headless
                 new PanelProbe { Name = "HONORES", Refresh = () => model.Honours.Refresh(game), Visible = () => model.Honours.Visible },
                 new PanelProbe { Name = "PRESTIGIO", Refresh = () => model.Prestige.Refresh(game), Visible = () => model.Prestige.Available },
                 new PanelProbe { Name = "CONTRATOS", Refresh = () => model.Contracts.Refresh(game), Visible = () => model.Contracts.Visible },
+                new PanelProbe
+                {
+                    // Pestaña de industria: puestos manuales, planificador y almacenes.
+                    Name = "INDUSTRIA",
+                    Refresh = () =>
+                    {
+                        model.Industry.Refresh(game);
+                        model.Planner.Refresh(game);
+                        model.Warehouses.Refresh(game);
+                    },
+                    Visible = () => true,
+                },
+                new PanelProbe
+                {
+                    // Red eléctrica, recogida de vainas y muelle: dependen de su autorización.
+                    Name = "RED Y MUELLE",
+                    Refresh = () =>
+                    {
+                        model.Power.Refresh(game);
+                        model.Recycling.Refresh(game);
+                        model.Dock.Refresh(game);
+                    },
+                    Visible = () => model.Power.Visible && model.Recycling.Visible && model.Dock.Visible,
+                    MayHide = true,
+                },
+                new PanelProbe { Name = "RELOJ", Refresh = () => model.Clock.Refresh(game), Visible = () => true },
                 new PanelProbe
                 {
                     // Investigación y doctrina: las vistas piden la forma en cada refresco.
