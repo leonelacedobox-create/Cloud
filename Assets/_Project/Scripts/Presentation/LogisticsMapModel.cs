@@ -20,6 +20,9 @@ using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Salvage;
 using Retaguardia.Logistics.Works;
 using Retaguardia.Economy;
+using Retaguardia.Progression.Unlocks;
+using Retaguardia.Logistics.Fleet;
+using Retaguardia.Industry.Fuel;
 
 namespace Retaguardia.Presentation
 {
@@ -364,6 +367,8 @@ namespace Retaguardia.Presentation
         private RouteEdgeState _edgeState;
         private RoadWork _work;
         private readonly List<RoadWork> _routeWorks = new List<RoadWork>();
+        private readonly RefreshGate _gate = new RefreshGate();
+        private int _localRevision;
 
         public bool Visible { get; private set; }
 
@@ -479,6 +484,7 @@ namespace Retaguardia.Presentation
         public void Toggle(MapLayer layer)
         {
             _layers[(int)layer] = !_layers[(int)layer];
+            _localRevision++;
             PaintRevision++;
             StructureRevision++;
         }
@@ -514,6 +520,7 @@ namespace Retaguardia.Presentation
         {
             SelectionKind = id == null ? MapSelectionKind.None : kind;
             SelectionId = id ?? string.Empty;
+            _localRevision++;
             PaintRevision++;
         }
 
@@ -525,12 +532,14 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out network) || !network.HasNetwork || !RouteNetworkSystem.IsUnlocked(game.Context))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
             SimulationContext context = game.Context;
             _context = context;
+            if (Unchanged(game, network)) return;
             _routes.Refresh(game);
             _convoyModel.Refresh(game);
             _air.Refresh(game);
@@ -585,6 +594,73 @@ namespace Retaguardia.Presentation
                 _paintKey = key;
                 PaintRevision++;
             }
+        }
+
+        // Puerta de refresco (0.0.73): la red, los convoyes, los vuelos, los puestos, los depósitos, las obras, el
+        // salvamento y la radio cambian en el minuto o por una orden; entre minutos, las existencias de Base Central.
+        // Entran también las revisiones de cada estado y las existencias de cada depósito y puesto, por si cambian
+        // fuera de un ciclo, y las capas y la selección. La edad de una incidencia corre con cada ciclo: con alguna
+        // a la vista, el plano firma también el ciclo.
+        private bool Unchanged(GameManager game, RouteNetworkState network)
+        {
+            SimulationContext context = game.Context;
+            ConvoyState convoys;
+            AirliftState air;
+            OutpostState outposts;
+            DepotState depots;
+            MapIncidentLog log;
+            RoadWorksState works;
+            EconomyState economy;
+            SalvageState salvage;
+            TransitRadioState radio;
+            FleetState fleet;
+            FuelState fuel;
+            UnlockState unlocks;
+            _gate.Begin(game);
+            _gate.Add(network.Revision);
+            _gate.Add(_localRevision);
+            _gate.Add(context.Services.TryGet(out economy) ? economy.Base.Revision : -1);
+            _gate.Add(context.Services.TryGet(out works) ? works.Revision : -1);
+            _gate.Add(context.Services.TryGet(out salvage) ? salvage.Revision : -1);
+            _gate.Add(context.Services.TryGet(out radio) ? radio.Revision : -1);
+            _gate.Add(context.Services.TryGet(out fleet) ? fleet.Revision : -1);
+            _gate.Add(context.Services.TryGet(out fuel) ? fuel.FleetReserve : -1);
+            _gate.Add(context.Services.TryGet(out unlocks) ? unlocks.GrantedCount : -1);
+            _gate.Add(context.Services.TryGet(out air) ? air.Revision : -1);
+            if (context.Services.TryGet(out convoys))
+            {
+                _gate.Add(convoys.Revision);
+                var sectors = convoys.Catalog.Sectors;
+                for (int i = 0; i < sectors.Count; i++)
+                {
+                    Stockpile depot = convoys.Depot(sectors[i]);
+                    _gate.Add(depot != null ? depot.Revision : -1);
+                }
+            }
+
+            if (context.Services.TryGet(out outposts))
+            {
+                _gate.Add(outposts.Revision);
+                for (int i = 0; i < outposts.Outposts.Count; i++) _gate.Add(outposts.Outposts[i].Stock.Revision);
+            }
+
+            if (context.Services.TryGet(out depots))
+            {
+                _gate.Add(depots.Revision);
+                for (int i = 0; i < depots.Depots.Count; i++) _gate.Add(depots.Depots[i].Stock.Revision);
+            }
+
+            if (context.Services.TryGet(out log))
+            {
+                _gate.Add(log.Revision);
+                long tick = context.Clock.CurrentTick;
+                int tps = context.Clock.TicksPerSecond;
+                bool live = false;
+                for (int i = 0; i < log.Incidents.Count && !live; i++) live = MapIncidentLog.AgeMinutes(log.Incidents[i], tick, tps) <= MapIncidentLog.RetentionMinutes;
+                _gate.Add(live ? tick : -1);
+            }
+
+            return !_gate.End();
         }
 
         private void Project(GameCatalog catalog)

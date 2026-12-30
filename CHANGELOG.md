@@ -174,6 +174,17 @@ anterior, el panel conserva lo que ya mostraba.
   arnés hizo 710.859 comparaciones del panel de mando en 14 escenarios (mando, obras, autorizaciones,
   almacenes, gabinete, incidentes, investigación, prestigio, contratos y las fases 1 a 5), sin
   ninguna diferencia.
+- **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
+  salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
+  minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
+  obras) o las de un puesto o un depósito. Firma además las revisiones de la red, los convoyes, los
+  vuelos, los puestos, los depósitos, las obras, el salvamento, la radio, el parque y las
+  autorizaciones, y la reserva de gasóleo del parque. La edad de una incidencia corre con cada
+  ciclo, así que con alguna a la vista (24 h) el plano firma también el ciclo. Las capas y la
+  selección llevan un contador propio. El arnés hizo 807.142 comparaciones en 16 escenarios (el
+  plano, la red, el parque, los convoyes, las escoltas, los depósitos, las órdenes permanentes, el
+  puente aéreo, el taller del parque, las obras, el salvamento, la radio y las fases 2 y 3), sin
+  ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -270,7 +281,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 974/974, de ellas 26 nuevas:
+**Pruebas:** 975/975, de ellas 27 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -308,7 +319,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el panel de mando conserva sus textos sin ciclo ni orden de por medio, y sigue un contador de
   campaña, las existencias de Base y el minuto;
 - los contadores de campaña cuentan cada escritura, salvo un récord que no se bate;
-- el tablero de producción conserva sus textos entre ciclos y sigue las existencias de Base.
+- el tablero de producción conserva sus textos entre ciclos y sigue las existencias de Base;
+- el plano conserva sus textos sin ciclo ni orden de por medio, la edad de una incidencia corre
+  entre minutos, y recompone con las capas, la selección y las existencias de Base.
 
 Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las

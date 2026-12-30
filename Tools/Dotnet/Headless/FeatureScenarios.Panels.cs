@@ -43,6 +43,7 @@ namespace Retaguardia.Headless
                     },
                     Visible = () => model.Executive.Visible && model.Incidents.Visible && model.Staff.Visible,
                 },
+                new PanelProbe { Name = "PLANO", Refresh = () => model.Map.Refresh(game), Visible = () => model.Map.Visible },
             };
 
             const int measured = 20;

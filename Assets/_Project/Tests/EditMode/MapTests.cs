@@ -466,6 +466,49 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void MapKeepsWhatItComposedUntilAnIncidentAgesOrALayerOrTheSelectionChange()
+        {
+            TestGames.NoUpkeep(_game);
+            Form();
+            var model = new LogisticsMapModel();
+            model.Refresh(_game);
+            string status = model.StatusText, clock = model.ClockText, label = model.Nodes.First(n => n.Id == PnNode).Label;
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText, "Sin ciclo ni orden de por medio se conserva lo compuesto.");
+            Assert.AreSame(clock, model.ClockText);
+            Assert.AreSame(label, model.Nodes.First(n => n.Id == PnNode).Label);
+
+            // Una incidencia anotada fuera de un ciclo aparece, y su edad corre con cada ciclo, también entre minutos.
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, _network.Edge("rt.n1"), 120, 0, 0.25));
+            model.Refresh(_game);
+            Assert.AreEqual(1, model.Incidents.Count);
+            double age = model.Incidents[0].Age;
+            _game.Step(1);
+            Assert.AreNotEqual(0, _game.Context.Clock.CurrentTick % _tps, "Un ciclo que no es de minuto.");
+            model.Refresh(_game);
+            Assert.Greater(model.Incidents[0].Age, age);
+
+            // Las capas y la selección son del jugador: recomponen sin ciclo de por medio.
+            model.Toggle(MapLayer.Threat);
+            model.Refresh(_game);
+            Assert.AreEqual(0, model.Incidents.Count);
+            model.Select(MapSelectionKind.Node, PnNode);
+            SetStock(Plt, 0);
+            model.Refresh(_game);
+            Assert.AreEqual(Node(PnNode).Name + " (" + Node(PnNode).Callsign + ")", model.SelectionTitle);
+            Assert.IsFalse(model.CanPallets, "Sin palés en Base no hay convoy de palés.");
+
+            // Las existencias de Base cambian fuera de un ciclo: la ficha las sigue.
+            SetStock(Plt, 8);
+            model.Refresh(_game);
+            Assert.IsTrue(model.CanPallets, model.PalletBlock);
+            model.ClearSelection();
+            model.Refresh(_game);
+            Assert.AreEqual(MapSelectionKind.None, model.SelectionKind);
+            Assert.IsFalse(model.Nodes.First(n => n.Id == PnNode).Selected);
+        }
+
+        [Test]
         public void SelectionDrivesTheInspectorAndOrdersFromTheMap()
         {
             TestGames.NoUpkeep(_game);
