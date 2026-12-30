@@ -67,7 +67,8 @@ namespace Retaguardia.Data
             DefinitionTable<CadreDefinition> cadre = null,
             DefinitionTable<HonourDefinition> honours = null,
             DefinitionTable<ExecutiveOrderDefinition> executive = null,
-            DefinitionTable<IncidentDefinition> incidents = null)
+            DefinitionTable<IncidentDefinition> incidents = null,
+            DefinitionTable<ReconDefinition> recon = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -221,6 +222,15 @@ namespace Retaguardia.Data
             }
 
             IncidentKinds = inc;
+            Recon = recon ?? DefinitionTable<ReconDefinition>.Empty("Reconocimiento");
+            var missions = new List<ReconDefinition>();
+            foreach (ReconDefinition d in Recon)
+            {
+                if (d.Kind == ReconKind.Section) ReconSection = d;
+                else missions.Add(d);
+            }
+
+            ReconMissions = missions;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -596,6 +606,15 @@ namespace Retaguardia.Data
         public IReadOnlyList<IncidentDefinition> IncidentKinds { get; private set; }
 
         public bool HasIncidents => IncidentBoard != null && IncidentKinds.Count > 0;
+
+        /// <summary>recon.json (0.0.67): Sección de Reconocimiento y clases de misión.</summary>
+        public DefinitionTable<ReconDefinition> Recon { get; }
+
+        public ReconDefinition ReconSection { get; private set; }
+
+        public IReadOnlyList<ReconDefinition> ReconMissions { get; private set; }
+
+        public bool HasRecon => ReconSection != null && ReconMissions.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

@@ -121,7 +121,9 @@ namespace Retaguardia.Data.Catalog
 
         public const string Incidents = "incidents";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents };
+        public const string Recon = "recon";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon };
     }
 
     /// <summary>
@@ -287,6 +289,10 @@ namespace Retaguardia.Data.Catalog
             incidents.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             IncidentValidator.Validate(reader, incidents, unlocks, null);
             reader.ThrowIfErrors();
+            var recon = reader.ParseAll(CatalogDocuments.Recon, true, o => ParseRecon(reader, o));
+            recon.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            ReconValidator.Validate(reader, recon, unlocks);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -368,7 +374,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"),
                 new DefinitionTable<HonourDefinition>(honours, "Recompensa"),
                 new DefinitionTable<ExecutiveOrderDefinition>(executive, "Orden ejecutiva"),
-                new DefinitionTable<IncidentDefinition>(incidents, "Incidente táctico"));
+                new DefinitionTable<IncidentDefinition>(incidents, "Incidente táctico"),
+                new DefinitionTable<ReconDefinition>(recon, "Reconocimiento"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -613,6 +620,46 @@ namespace Retaguardia.Data.Catalog
                 Report = o.GetString("report", string.Empty),
                 Options = options,
                 Default = incident ? CatalogReader.Integer(o, "default", 0, 9) : 0,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static ReconDefinition ParseRecon(CatalogReader reader, JsonObject o)
+        {
+            ReconKind kind = o.GetEnum<ReconKind>("kind");
+            bool section = kind == ReconKind.Section;
+            return new ReconDefinition
+            {
+                Id = CatalogReader.Id(o, "rcn."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = CatalogReader.Label(o, "abbr"),
+                Unlock = o.GetString("unlock", string.Empty),
+                Teams = section ? CatalogReader.Integer(o, "teams", 1, 12) : 0,
+                Men = section ? CatalogReader.Integer(o, "men", 1, 12) : 0,
+                MinMen = section ? CatalogReader.Integer(o, "minMen", 1, 12) : 0,
+                WoundHours = section ? CatalogReader.Integer(o, "woundHours", 1, 168) : 0,
+                ReplaceHours = section ? CatalogReader.Integer(o, "replaceHours", 1, 336) : 0,
+                Validity = section ? CatalogReader.Integer(o, "validity", 1, 168) : 0,
+                HordeHours = section ? CatalogReader.Number(o, "hordeHours", 0, 12) : 0,
+                Watch = section ? CatalogReader.Number(o, "watch", 0, 1) : 0,
+                ReportHour = section ? CatalogReader.Integer(o, "reportHour", 0, 23) : 0,
+                AutoBelow = section ? CatalogReader.Number(o, "autoBelow", 0, 1) : 0,
+                Hours = section ? 0 : CatalogReader.Integer(o, "hours", 1, 48),
+                Cost = section ? ItemBundle.Empty : reader.Bundle(o, "cost", true),
+                Quality = section ? 0 : CatalogReader.Number(o, "quality", 0.05, 1),
+                Coverage = section ? ReconCoverage.Sector : o.GetEnum<ReconCoverage>("coverage"),
+                Spill = section ? 0 : CatalogReader.Number(o, "spill", 0, 1, 0),
+                Risk = section ? 0 : CatalogReader.Number(o, "risk", 0, 1, 0),
+                WoundsMin = section ? 0 : CatalogReader.Integer(o, "woundsMin", 0, 12, 0),
+                WoundsMax = section ? 0 : CatalogReader.Integer(o, "woundsMax", 0, 12, 0),
+                Lethality = section ? 0 : CatalogReader.Number(o, "lethality", 0, 1, 0),
+                Team = !section && o.GetBool("team", true),
+                Window = section ? ReconWindow.Any : o.GetEnum<ReconWindow>("window"),
+                Detect = !section && o.GetBool("detect", false),
+                Continuous = !section && o.GetBool("continuous", false),
+                Cooldown = section ? 0 : CatalogReader.Integer(o, "cooldown", 0, 168, 0),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

@@ -1,5 +1,84 @@
 # Registro de cambios
 
+## 0.0.67: Inteligencia y Reconocimiento
+
+- **Sección de Reconocimiento** (`recon.json`): entra en servicio con el enlace del perímetro con dos equipos de cuatro
+  hombres; salen con tres aptos como mínimo.
+  - Heridos al puesto de socorro durante 36 h; los muertos dejan vacantes que la reserva cubre en 48 h.
+  - EQUIPOS DE RECONOCIMIENTO ADICIONALES (`upg.front.recon`, dos niveles) suma un equipo por nivel, hasta seis.
+- **Información por sector**: calidad, hora, misión que la trajo, contactos previstos de noche (con ruido según la
+  calidad) y composición. Su valor cae en línea recta y se anula a las 24 h: AL DÍA, RECIENTE, ANTIGUA, SIN DATOS.
+  - Con el valor al máximo adelanta 3 h el preaviso de horda sobre el sector y mejora un 15 % la vigilancia de sus
+    accesos. Rige como fuente `rcn:<sector>` con `combat.warning.<sector>` y `combat.watch.<sector>`.
+  - El valor se aplica a cada hora en punto y al regresar cada misión. Sin información el frente es idéntico al de
+    la 0.0.66.
+
+  | Misión | Autorización | Duración | Coste | Calidad | Alcance | Riesgo por hora | Ventana |
+  |---|---|---|---|---|---|---|---|
+  | PAP PATRULLA A PIE | frente | 3 h | 6 raciones | 60 % | sector | 4 % | 0600–1700 |
+  | PMO PATRULLA MOTORIZADA | rutas | 2 h | 20 L | 70 % | sector y vecinos al 35 % | 3 % | 0600–1700 |
+  | PNE PATRULLA NOCTURNA DE ESCUCHA | guardia nocturna | 4 h | 6 raciones | 90 % | sector; descubre hordas | 2 % | 1800–0400 |
+  | OBA OBSERVATORIO AVANZADO | frente | 12 h | 12 raciones y 5 L | 80 % | sector; descubre hordas; novedades cada hora | 1 % | todo el día |
+  | VRA VUELO DE RECONOCIMIENTO | helicóptero de carga | 1 h | 60 L y 1 repuesto | 50 % | todo el frente, sin equipo | — | 0600–1700, una cada 12 h |
+
+- **Contactos** (`ReconSystem`, Frontline, orden 4, antes de la amenaza):
+  - El riesgo por hora se escala con la amenaza del sector (×0,25 a ×4) y se dobla con una horda sobre él.
+  - Las bajas se reparten entre muertos y heridos con la letalidad del catálogo por la del frente.
+  - Con bajas, la patrulla rompe el contacto y se repliega con la parte de la información de lo recorrido.
+  - Si el sector cae, la misión se pierde.
+- **Hordas en formación**: la patrulla de escucha y el observatorio, tras una hora en posición, descubren la horda
+  decidida y aún no anunciada sobre su sector. La Sección de Inteligencia la anuncia en el acto. Al anunciarse cada
+  horda la sección cuenta el preaviso ganado frente al natural.
+- **Órdenes**:
+  - `ReconMissionCommand` comprueba, por este orden: autorización, sector, sector caído, sector cubierto, ventana,
+    enfriamiento, equipo libre y coste ("BASE CENTRAL NO CUBRE EL COSTE: 2 DE 6 U DE RACIONES").
+  - `RecallReconCommand` repliega una misión con la parte de su información.
+  - `ReconPlanCommand` pone un plan por sector: la misión sale sola a la hora en punto cuando la información baja del
+    30 % y hay equipo, ventana y coste.
+- **Parte de inteligencia de las 1700**: información de cada sector, misiones en curso, equipos, heridos y vacantes.
+  Solo se da cuando la sección ha tenido actividad: sin misiones no hay nada que comunicar.
+- **Panel SECCIÓN DE RECONOCIMIENTO en FRENTE**, tras el apoyo de fuegos:
+  - Equipos con aptos, heridos y vacantes.
+  - Cada sector con su barra (ámbar si la información es antigua), su vigencia, sus efectos, la misión en curso y el
+    plan.
+  - Misiones para el sector seleccionado y las de todo el frente, con coste, calidad, riesgo, ventana y la razón si
+    no salen; ORDENAR y PLAN / RETIRAR PLAN.
+  - Misiones en curso con avance y REPLEGAR; diario y totales.
+- **Arquitectura**:
+  - Datos en `recon.json`, validados por `ReconValidator`.
+  - Simulación en `Combat/Recon`: `ReconState`, `ReconSystem` y las tres órdenes, sin MonoBehaviour.
+  - `PerimeterState` y `ThreatState` leen las estadísticas por sector, neutras sin fuente.
+  - Presentación en `ReconPanel` y vista en `ReconPanelView`.
+  - Guardado bajo `cmb.recon` con el valor aplicado, para que la partida cargada rehaga exactamente las mismas
+    fuentes. Flujo de azar propio `cmb.recon`. Una partida de la 0.0.66 abre la sección de nuevo con el enlace.
+
+**Escenario `Recon`** (9/9 conformes):
+- Tres líneas con la misma semilla, la misma amenaza, las mismas autorizaciones y el mismo abasto diario durante trece
+  días.
+  - RECONOCIMIENTO compra los dos equipos adicionales, pone plan de escucha nocturna sobre los seis sectores y ordena
+    cada día a las 1300 una patrulla motorizada sobre el sector peor conocido.
+  - CONTROL no da órdenes.
+  - La gemela sigue a RECONOCIMIENTO y se guarda y carga a las 1800 del día 6 con tres patrullas fuera.
+
+| Horda | Primer contacto | CONTROL: anunciada | RECONOCIMIENTO: anunciada | Preaviso con reconocimiento |
+|---|---|---|---|---|
+| Día 3 sobre CE | 2326 | 2126 | 1900, descubierta por la patrulla | 4 h 26 min |
+| Día 7 sobre PN | 2317 | 2117 | 1927, información al 61 % a las 1800 | 3 h 50 min |
+| Día 10 sobre HC | 0044 | 2244 | 1900, descubierta por la patrulla | 5 h 44 min |
+| Día 12 sobre CE | 2308 | 2108 | 1900, descubierta por la patrulla | 4 h 8 min |
+
+- Preaviso medio antes del primer contacto: 4 h 32 min con reconocimiento frente a 2 h en CONTROL.
+- 82 misiones (69 por plan, 13 motorizadas): 72 cumplidas y 10 replegadas tras 12 contactos, con 3 muertos y 13
+  heridos.
+- Cada salida por plan es a la hora en punto, en su ventana, con la información por debajo del 30 % y sin otra misión
+  sobre el sector.
+- Cada minuto la fuente de cada sector es su información aplicada, y ninguna otra. CONTROL anuncia cada horda a su
+  hora natural, sin ninguna fuente.
+- La gemela es idéntica hasta el final y la pestaña solo lee.
+- Coste: unos 6,5 µs y 57 B por ciclo; la pestaña FRENTE se refresca en 0,25 ms.
+
+**Pruebas:** 888/888, de ellas 15 nuevas de reconocimiento. Escenarios sin cabeza: 604/604.
+
 ## 0.0.66: Eventos Tácticos Aleatorios Serios
 
 - **Centro de Operaciones Tácticas** (`incidents.json`): 12 h de calma al abrir la campaña, una media de 14 h entre

@@ -189,7 +189,7 @@ namespace Retaguardia.Combat.Threat
                     Sector = s,
                     Night = (int)(now / 1440),
                     StartAt = start,
-                    WarnAt = Math.Max(now, start - (long)Math.Round(_state.HordeWarning * 60)),
+                    WarnAt = Math.Max(now, start - (long)Math.Round(_state.HordeWarningOn(s) * 60)),
                     Total = total,
                     Remaining = total,
                     Waves = stage.HordeWaves,

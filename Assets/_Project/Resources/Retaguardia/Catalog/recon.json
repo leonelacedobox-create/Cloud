@@ -1,0 +1,153 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rcn.section",
+      "kind": "Section",
+      "name": "SECCIÓN DE RECONOCIMIENTO",
+      "abbr": "SR",
+      "unlock": "unl.tab.front",
+      "teams": 2,
+      "men": 4,
+      "minMen": 3,
+      "woundHours": 36,
+      "replaceHours": 48,
+      "validity": 24,
+      "hordeHours": 3,
+      "watch": 0.15,
+      "reportHour": 17,
+      "autoBelow": 0.3,
+      "order": 0,
+      "description": "Equipos de cuatro hombres que salen más allá de los accesos a observar la aproximación de los infectados. La información de cada sector pierde valor con las horas: mientras está vigente adelanta el preaviso de horda sobre el sector y mejora la vigilancia de sus accesos."
+    },
+    {
+      "id": "rcn.foot",
+      "kind": "Mission",
+      "name": "PATRULLA A PIE",
+      "abbr": "PAP",
+      "unlock": "unl.tab.front",
+      "hours": 3,
+      "cost": [
+        {
+          "item": "res.rations",
+          "amount": 6
+        }
+      ],
+      "quality": 0.6,
+      "coverage": "Sector",
+      "risk": 0.04,
+      "woundsMin": 0,
+      "woundsMax": 2,
+      "lethality": 0.3,
+      "team": true,
+      "window": "Day",
+      "order": 10,
+      "description": "Un equipo recorre a pie la tierra de nadie frente al sector y vuelve con el recuento de grupos y rastros."
+    },
+    {
+      "id": "rcn.motor",
+      "kind": "Mission",
+      "name": "PATRULLA MOTORIZADA",
+      "abbr": "PMO",
+      "unlock": "unl.routes",
+      "hours": 2,
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 20
+        }
+      ],
+      "quality": 0.7,
+      "coverage": "Wide",
+      "spill": 0.5,
+      "risk": 0.03,
+      "woundsMin": 0,
+      "woundsMax": 2,
+      "lethality": 0.3,
+      "team": true,
+      "window": "Day",
+      "order": 20,
+      "description": "Un equipo en vehículo ligero barre el frente del sector y los accesos de los dos vecinos."
+    },
+    {
+      "id": "rcn.listen",
+      "kind": "Mission",
+      "name": "PATRULLA NOCTURNA DE ESCUCHA",
+      "abbr": "PNE",
+      "unlock": "unl.night.watch",
+      "hours": 4,
+      "cost": [
+        {
+          "item": "res.rations",
+          "amount": 6
+        }
+      ],
+      "quality": 0.9,
+      "coverage": "Sector",
+      "risk": 0.02,
+      "woundsMin": 0,
+      "woundsMax": 2,
+      "lethality": 0.35,
+      "team": true,
+      "window": "Night",
+      "detect": true,
+      "order": 30,
+      "description": "Un equipo se adelanta de noche a una posición de escucha. Tras una hora en posición oye el movimiento de una horda en formación antes de que la vean los puestos."
+    },
+    {
+      "id": "rcn.post",
+      "kind": "Mission",
+      "name": "OBSERVATORIO AVANZADO",
+      "abbr": "OBA",
+      "unlock": "unl.tab.front",
+      "hours": 12,
+      "cost": [
+        {
+          "item": "res.rations",
+          "amount": 12
+        },
+        {
+          "item": "res.fuel",
+          "amount": 5
+        }
+      ],
+      "quality": 0.8,
+      "coverage": "Sector",
+      "risk": 0.01,
+      "woundsMin": 0,
+      "woundsMax": 1,
+      "lethality": 0.3,
+      "team": true,
+      "window": "Any",
+      "detect": true,
+      "continuous": true,
+      "order": 40,
+      "description": "Un equipo ocupa durante doce horas un observatorio fortificado delante del sector y da novedades cada hora."
+    },
+    {
+      "id": "rcn.air",
+      "kind": "Mission",
+      "name": "VUELO DE RECONOCIMIENTO",
+      "abbr": "VRA",
+      "unlock": "unl.fleet.air",
+      "hours": 1,
+      "cost": [
+        {
+          "item": "res.fuel",
+          "amount": 60
+        },
+        {
+          "item": "res.parts",
+          "amount": 1
+        }
+      ],
+      "quality": 0.5,
+      "coverage": "All",
+      "team": false,
+      "window": "Day",
+      "cooldown": 12,
+      "order": 50,
+      "description": "Un helicóptero de carga de la flota sobrevuela todo el frente en una hora. Información de conjunto, menos precisa que la de una patrulla."
+    }
+  ]
+}

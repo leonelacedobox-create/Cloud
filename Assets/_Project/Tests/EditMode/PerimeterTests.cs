@@ -120,7 +120,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(FieldPositionRole.Watch, FieldPositionDefinition.RoleOf(FieldPositionKind.Searchlight));
             Assert.AreEqual(FieldPositionRole.Fire, FieldPositionDefinition.RoleOf(FieldPositionKind.Bunker));
             Assert.IsTrue(_catalog.Unlocks.Contains(PerimeterState.Unlock));
-            Assert.AreEqual(9, _catalog.Upgrades.Count(u => u.RequiredUnlock == PerimeterState.Unlock));
+            Assert.AreEqual(10, _catalog.Upgrades.Count(u => u.RequiredUnlock == PerimeterState.Unlock), "Nueve mejoras del frente y los equipos de reconocimiento adicionales (0.0.67).");
         }
 
         [Test]
