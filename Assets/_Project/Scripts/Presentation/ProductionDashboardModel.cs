@@ -63,6 +63,7 @@ namespace Retaguardia.Presentation
         private readonly List<SupplyRow> _supply = new List<SupplyRow>();
         private readonly List<Bottleneck> _bottlenecks = new List<Bottleneck>();
         private readonly StringBuilder _sb = new StringBuilder();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public IReadOnlyList<KpiTile> Kpis => _kpis;
 
@@ -211,6 +212,15 @@ namespace Retaguardia.Presentation
             if (!game.Context.Services.TryGet(out economy)) return;
             ItemCatalog items = economy.Catalog;
             Stockpile stock = economy.Base;
+
+            // Puerta de refresco (0.0.71): el tablero resume la industria, que cambia en cada ciclo; sin un ciclo de
+            // por medio (en pausa, o con la pestaña refrescando más deprisa que la simulación) no recompone. Entran
+            // también las existencias de Base y los contadores, por si cambian fuera de un ciclo.
+            _gate.Begin(game);
+            _gate.Add(game.CurrentTick);
+            _gate.Add(stock.Revision);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End()) return;
 
             ProductionTelemetry telemetry;
             if (game.Context.Services.TryGet(out telemetry))

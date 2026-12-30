@@ -109,5 +109,31 @@ namespace Retaguardia.Tests
             Assert.IsTrue(d.StorageAlert);
             StringAssert.StartsWith("ALMACENES: PATIO DE ACOPIO AL 8", d.StorageText);
         }
+
+        [Test]
+        public void DashboardKeepsWhatItComposedUntilACyclePassesOrTheStockChanges()
+        {
+            var d = new ProductionDashboardModel();
+            d.Refresh(_game);
+            string stations = d.StationsText, readiness = d.ReadinessText;
+            Assert.AreEqual("CAJAS LISTAS PARA EXPEDICIÓN: 13 · 158 KG", readiness);
+            d.Refresh(_game);
+            Assert.AreSame(stations, d.StationsText, "Sin un ciclo de por medio se conserva lo compuesto.");
+            Assert.AreSame(readiness, d.ReadinessText);
+
+            // Las existencias de Base cambian fuera de un ciclo: el tablero las sigue.
+            ItemId nine = Id(d.Supply[0].BoxKey);
+            _eco.Base.SetAmount(nine, _eco.Base.Get(nine) + 3);
+            d.Refresh(_game);
+            StringAssert.StartsWith("CAJAS LISTAS PARA EXPEDICIÓN: 16 · ", d.ReadinessText);
+            Assert.AreEqual("7", d.Supply[0].StockText);
+
+            // Un ciclo recompone.
+            stations = d.StationsText;
+            _game.Step(1);
+            d.Refresh(_game);
+            Assert.AreNotSame(stations, d.StationsText);
+            StringAssert.StartsWith("PUESTOS: ", d.StationsText);
+        }
     }
 }

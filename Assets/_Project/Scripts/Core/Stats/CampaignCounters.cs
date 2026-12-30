@@ -18,6 +18,12 @@ namespace Retaguardia.Core.Stats
 
         public int Count => _values.Count;
 
+        /// <summary>
+        /// Cuenta cada escritura (0.0.71). La firman los paneles que leen contadores, para no recomponer sin
+        /// cambios. No entra en la huella ni en el guardado.
+        /// </summary>
+        public long Revision { get; private set; }
+
         public IReadOnlyDictionary<string, double> Values => _values;
 
         public double Get(string key)
@@ -31,6 +37,7 @@ namespace Retaguardia.Core.Stats
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Clave vacía.", nameof(key));
             double value = SafeNumber.SaturatingAdd(Get(key), SafeNumber.Sanitize(delta));
             _values[key] = value;
+            Revision++;
             return value;
         }
 
@@ -43,14 +50,23 @@ namespace Retaguardia.Core.Stats
             if (!_values.TryGetValue(key, out current) || candidate > current)
             {
                 _values[key] = SafeNumber.Sanitize(candidate);
+                Revision++;
             }
 
             return _values[key];
         }
 
-        public void Set(string key, double value) => _values[key] = SafeNumber.Sanitize(value);
+        public void Set(string key, double value)
+        {
+            _values[key] = SafeNumber.Sanitize(value);
+            Revision++;
+        }
 
-        public void Clear() => _values.Clear();
+        public void Clear()
+        {
+            _values.Clear();
+            Revision++;
+        }
 
         public string SaveKey => "core.counters";
 
@@ -73,6 +89,8 @@ namespace Retaguardia.Core.Stats
             {
                 _values[key] = SafeNumber.Sanitize(values.GetDouble(key));
             }
+
+            Revision++;
         }
 
         public void WriteStateHash(StateHasher hasher)

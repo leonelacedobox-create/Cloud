@@ -162,6 +162,18 @@ anterior, el panel conserva lo que ya mostraba.
   vistas se guardan hasta que el panel recompone; la del cuadro, también hasta que cambia el aviso
   de la vista. El arnés hizo 966.777 comparaciones de cada panel en 9 escenarios (retaguardia, moral,
   cuadro, recompensas, investigación y las fases 4 y 5), sin ninguna diferencia.
+- **Panel de mando y tablero de producción** (`CommandPanelModel` y `ProductionDashboardModel`): sin
+  cambios, el refresco del panel de mando pasa de 104 KB a 0 B, y el del tablero, de 10 KB a 0 B. El
+  panel de mando lee las existencias de Base Central y los contadores de campaña, de los que salen
+  las condiciones de las autorizaciones. Los contadores llevan ahora una revisión
+  (`CampaignCounters.Revision`) que cuenta cada escritura; no entra en la huella ni en el guardado.
+  El panel firma también las autorizaciones concedidas y las obras compradas. El tablero resume la
+  industria, que cambia en cada ciclo, así que firma el ciclo además de las existencias y los
+  contadores: deja de recomponer solo entre ciclos (en pausa, o si la interfaz refresca más deprisa
+  que la simulación). El gabinete, los incidentes y el Estado Mayor ya tenían su propia firma. El
+  arnés hizo 710.859 comparaciones del panel de mando en 14 escenarios (mando, obras, autorizaciones,
+  almacenes, gabinete, incidentes, investigación, prestigio, contratos y las fases 1 a 5), sin
+  ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -258,7 +270,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.70 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 951/951, de ellas 23 nuevas:
+**Pruebas:** 954/954, de ellas 26 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -292,7 +304,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el personal y la moral conservan sus textos y sus formas sin ciclo ni orden de por medio, rehacen la
   forma al recomponer y siguen las raciones de Base y una orden ejecutada entre minutos;
 - el cuadro de veteranos conserva sus textos, su forma sigue el aviso de la vista y recompone con una
-  orden.
+  orden;
+- el panel de mando conserva sus textos sin ciclo ni orden de por medio, y sigue un contador de
+  campaña, las existencias de Base y el minuto;
+- los contadores de campaña cuentan cada escritura, salvo un récord que no se bate;
+- el tablero de producción conserva sus textos entre ciclos y sigue las existencias de Base.
 
 Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las

@@ -55,6 +55,7 @@ namespace Retaguardia.Presentation
     {
         private readonly List<UpgradeRow> _upgrades = new List<UpgradeRow>();
         private readonly List<UnlockRow> _unlocks = new List<UnlockRow>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public IReadOnlyList<UpgradeRow> Upgrades => _upgrades;
 
@@ -66,6 +67,20 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game)
         {
+            // Puerta de refresco (0.0.71): la situación y las obras cambian en el minuto o por una orden; entre
+            // minutos, las existencias de Base Central (obras y autorizaciones) y los contadores de campaña
+            // (autorizaciones). Entran también las autorizaciones concedidas y las obras compradas.
+            UpgradeState offer;
+            EconomyState stock;
+            UnlockState granted;
+            _gate.Begin(game);
+            _gate.Add(game.Context.Counters.Revision);
+            _gate.Add(game.Context.Services.TryGet(out stock) ? stock.Base.Revision : -1);
+            _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
+            _gate.Add(game.Context.Services.TryGet(out offer) ? offer.TotalPurchases : -1);
+            _gate.Add(offer != null ? offer.Levels.Count : -1);
+            if (!_gate.End()) return;
+
             var sb = new StringBuilder();
             sb.Append(game.CurrentTime).Append(" · ").Append(game.CurrentPhase.ToLabel())
               .Append(" · NOCHES RESISTIDAS ").Append(game.Context.Counters.Get("cal.nights").ToString("0", CultureInfo.InvariantCulture))

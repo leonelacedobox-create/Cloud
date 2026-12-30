@@ -2,6 +2,7 @@ using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Stats;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Items;
@@ -208,6 +209,57 @@ namespace Retaguardia.Tests
             Assert.IsFalse(yard.CanPurchase);
             Assert.AreEqual(PurchaseStatus.InsufficientResources, yard.Status);
             Assert.AreEqual("FALTA MATERIAL", yard.StatusText);
+        }
+
+        [Test]
+        public void CommandPanelKeepsWhatItComposedUntilACounterTheStockOrTheMinuteChange()
+        {
+            CommandPanelModel panel = _model.Command;
+            panel.Refresh(_game);
+            string situation = panel.SituationText;
+            string nights = panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText;
+            StringAssert.EndsWith("(0%)", nights);
+            panel.Refresh(_game);
+            Assert.AreSame(situation, panel.SituationText, "Sin ciclo ni orden de por medio se conserva lo compuesto.");
+            Assert.AreSame(nights, panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
+
+            // Un contador de campaña cambia fuera de un ciclo: la situación y la condición lo siguen.
+            _game.Context.Counters.Add("cal.nights", 1);
+            panel.Refresh(_game);
+            StringAssert.Contains("NOCHES RESISTIDAS 1", panel.SituationText);
+            StringAssert.EndsWith("(100%)", panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
+
+            // Las existencias de Base: el progreso de la autorización de obras.
+            _eco.Base.SetAmount(_eco.Catalog.Require(ItemKeys.Scrap), 30);
+            panel.Refresh(_game);
+            StringAssert.EndsWith("(50%)", panel.Unlocks.Single(u => u.Id == "unl.storage.works").ConditionText);
+
+            // El minuto recompone.
+            situation = panel.SituationText;
+            _game.Step(_game.Config.TicksPerSecond);
+            panel.Refresh(_game);
+            Assert.AreNotSame(situation, panel.SituationText);
+            StringAssert.StartsWith("D+0 06:01", panel.SituationText);
+        }
+
+        [Test]
+        public void CampaignCountersCountEveryWriteButNotARecordThatIsNotBeaten()
+        {
+            CampaignCounters counters = _game.Context.Counters;
+            long revision = counters.Revision;
+            counters.Add("test.counter", 2);
+            Assert.AreEqual(revision + 1, counters.Revision);
+            counters.Max("test.record", 5);
+            Assert.AreEqual(revision + 2, counters.Revision);
+            counters.Max("test.record", 4);
+            Assert.AreEqual(revision + 2, counters.Revision, "Un récord sin batir no cambia nada.");
+            Assert.AreEqual(5, counters.Get("test.record"));
+            counters.Set("test.counter", 1);
+            counters.Increment("test.counter");
+            Assert.AreEqual(revision + 4, counters.Revision);
+            Assert.AreEqual(2, counters.Get("test.counter"));
+            counters.Clear();
+            Assert.AreEqual(revision + 5, counters.Revision);
         }
 
         [Test]

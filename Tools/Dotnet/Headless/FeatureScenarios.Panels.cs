@@ -30,6 +30,19 @@ namespace Retaguardia.Headless
                 new PanelProbe { Name = "FRENTE", Refresh = () => { model.Front.Refresh(game); model.Front.Monitor.Shape(); model.Front.Operations.Shape(); }, Visible = () => model.Front.Visible },
                 new PanelProbe { Name = "PERSONAL", Refresh = () => { model.Personnel.Refresh(game); model.Personnel.Shape(); model.Personnel.Morale.Shape(); }, Visible = () => model.Personnel.Visible && model.Personnel.Morale.Visible },
                 new PanelProbe { Name = "CUADRO", Refresh = () => { model.Cadre.Refresh(game); model.Cadre.Shape(); }, Visible = () => model.Cadre.Visible },
+                new PanelProbe
+                {
+                    Name = "MANDO",
+                    Refresh = () =>
+                    {
+                        model.Command.Refresh(game);
+                        model.Dashboard.Refresh(game);
+                        model.Executive.Refresh(game);
+                        model.Incidents.Refresh(game);
+                        model.Staff.Refresh(game);
+                    },
+                    Visible = () => model.Executive.Visible && model.Incidents.Visible && model.Staff.Visible,
+                },
             };
 
             const int measured = 20;
