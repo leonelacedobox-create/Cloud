@@ -938,6 +938,44 @@ namespace Retaguardia.Economy.Personnel
             return null;
         }
 
+        /// <summary>
+        /// Incidente táctico (0.0.66): pasan a enfermería hasta <paramref name="count"/> hombres en servicio (ni en
+        /// instrucción ni ya en enfermería), elegidos con el flujo aleatorio <paramref name="rng"/> del incidente, durante
+        /// <paramref name="minutes"/> minutos. Asienta cada baja en el diario de personal con <paramref name="cause"/> y
+        /// recalcula presentes y rendimientos en el acto. Devuelve los hombres afectados.
+        /// </summary>
+        public IReadOnlyList<RearStaffMember> Hospitalize(int count, long now, long minutes, string cause, DeterministicRandom rng)
+        {
+            var hit = new List<RearStaffMember>();
+            if (count <= 0 || minutes <= 0) return hit;
+            var pool = new List<RearStaffMember>();
+            for (int i = 0; i < _staff.Count; i++)
+            {
+                if (_staff[i].OnDuty(now)) pool.Add(_staff[i]);
+            }
+
+            while (hit.Count < count && pool.Count > 0)
+            {
+                int k = pool.Count <= 1 || rng == null ? 0 : rng.NextInt(pool.Count);
+                RearStaffMember m = pool[k];
+                pool.RemoveAt(k);
+                m.InjuredUntil = now + minutes;
+                hit.Add(m);
+                TradeRoster r = Of(m.Trade);
+                Record(now, RearEntryKind.Accident, (cause ?? "INCIDENTE") + ": " + m.Name + ", " + (r != null ? r.Definition.Singular : m.Trade.ToString())
+                    + ", A ENFERMERÍA " + (minutes / 60).ToString(CultureInfo.InvariantCulture) + " H. ALTA PREVISTA " + When(m.InjuredUntil) + ".");
+            }
+
+            if (hit.Count > 0)
+            {
+                Recount(now);
+                Apply();
+                Touch();
+            }
+
+            return hit;
+        }
+
         /// <summary>Tirada uniforme en [0, 1) del flujo aleatorio de la jefatura.</summary>
         internal double Roll() => _rng.NextDouble();
 

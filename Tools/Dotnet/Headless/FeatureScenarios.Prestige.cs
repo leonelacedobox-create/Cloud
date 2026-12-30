@@ -65,7 +65,7 @@ namespace Retaguardia.Headless
             a1.Dispose();
 
             GameManager a2 = o1.Game;
-            var config = new GameConfig { Seed = seed2 };
+            var config = Program.Config(seed2);
             GameManager control = Program.CreateGameUnstarted(config);
             control.Start();
             GameManager twin = o1b.Game;

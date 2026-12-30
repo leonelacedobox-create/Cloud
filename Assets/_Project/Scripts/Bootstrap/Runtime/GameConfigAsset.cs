@@ -62,6 +62,10 @@ namespace Retaguardia.Bootstrap
         [Min(0)]
         [SerializeField] private int logCoalesceWindowTicks = 50;
 
+        [Header("Campaña")]
+        [Tooltip("Incidentes tácticos aleatorios del Centro de Operaciones Tácticas.")]
+        [SerializeField] private bool randomIncidents = true;
+
         [Header("Diagnóstico")]
         [SerializeField] private bool profileSystems = true;
 
@@ -83,6 +87,7 @@ namespace Retaguardia.Bootstrap
                 LogCapacity = logCapacity,
                 LogCoalesceWindowTicks = logCoalesceWindowTicks,
                 ProfileSystems = profileSystems,
+                RandomIncidents = randomIncidents,
             };
         }
 

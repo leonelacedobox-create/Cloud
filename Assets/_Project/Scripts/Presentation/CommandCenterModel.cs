@@ -105,6 +105,9 @@ namespace Retaguardia.Presentation
         /// <summary>Gabinete del Mando y órdenes ejecutivas, en la pestaña MANDO (0.0.65).</summary>
         public ExecutiveModel Executive { get; } = new ExecutiveModel();
 
+        /// <summary>Centro de Operaciones Tácticas e incidentes abiertos, en la pestaña MANDO (0.0.66).</summary>
+        public IncidentModel Incidents { get; } = new IncidentModel();
+
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 
@@ -150,6 +153,7 @@ namespace Retaguardia.Presentation
                     Command.Refresh(game);
                     Dashboard.Refresh(game);
                     Executive.Refresh(game);
+                    Incidents.Refresh(game);
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);

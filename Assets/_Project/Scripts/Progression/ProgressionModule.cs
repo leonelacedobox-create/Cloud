@@ -2,8 +2,10 @@ using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Executive;
+using Retaguardia.Progression.Incidents;
 using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Research;
 using Retaguardia.Progression.Unlocks;
@@ -36,6 +38,10 @@ namespace Retaguardia.Progression
             game.RegisterSystem(new DoctrineTreeSystem());
             game.Context.Services.Register(new ExecutiveState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, unlocks));
             game.RegisterSystem(new ExecutiveSystem());
+            RearPersonnelState rear;
+            game.Context.Services.TryGet(out rear);
+            game.Context.Services.Register(new IncidentState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, unlocks, rear));
+            game.RegisterSystem(new IncidentSystem());
         }
     }
 }

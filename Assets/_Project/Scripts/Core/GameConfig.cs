@@ -32,6 +32,7 @@ namespace Retaguardia.Core
         private int _logCoalesceWindowTicks = 50;
         private bool _profileSystems = true;
         private SimSpeed _initialSpeed = SimSpeed.X1;
+        private bool _randomIncidents = true;
 
         /// <summary>Ciclos de simulación por segundo (resolución temporal). Por defecto 10.</summary>
         public int TicksPerSecond { get => _ticksPerSecond; set { ThrowIfFrozen(); _ticksPerSecond = value; } }
@@ -69,6 +70,12 @@ namespace Retaguardia.Core
 
         /// <summary>Cadencia al iniciar operaciones.</summary>
         public SimSpeed InitialSpeed { get => _initialSpeed; set { ThrowIfFrozen(); _initialSpeed = value; } }
+
+        /// <summary>
+        /// Incidentes tácticos aleatorios del Centro de Operaciones Tácticas (0.0.66). Por defecto activados; sin ellos el
+        /// centro no abre incidentes nuevos (los abiertos siguen hasta su plazo).
+        /// </summary>
+        public bool RandomIncidents { get => _randomIncidents; set { ThrowIfFrozen(); _randomIncidents = value; } }
 
         public bool IsFrozen => _frozen;
 

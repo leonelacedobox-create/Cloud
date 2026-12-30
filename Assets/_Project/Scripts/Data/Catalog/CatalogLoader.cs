@@ -119,7 +119,9 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Gabinete del Mando y órdenes ejecutivas con enfriamiento (0.0.65).</summary>
         public const string Executive = "executive";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive };
+        public const string Incidents = "incidents";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents };
     }
 
     /// <summary>
@@ -281,6 +283,10 @@ namespace Retaguardia.Data.Catalog
             executive.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             ExecutiveValidator.Validate(reader, executive, unlocks);
             reader.ThrowIfErrors();
+            var incidents = reader.ParseAll(CatalogDocuments.Incidents, true, o => ParseIncident(reader, o));
+            incidents.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            IncidentValidator.Validate(reader, incidents, unlocks, null);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -361,7 +367,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"),
                 new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"),
                 new DefinitionTable<HonourDefinition>(honours, "Recompensa"),
-                new DefinitionTable<ExecutiveOrderDefinition>(executive, "Orden ejecutiva"));
+                new DefinitionTable<ExecutiveOrderDefinition>(executive, "Orden ejecutiva"),
+                new DefinitionTable<IncidentDefinition>(incidents, "Incidente táctico"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -561,6 +568,76 @@ namespace Retaguardia.Data.Catalog
                 AfterLegend = o.GetString("afterLegend", string.Empty),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static IncidentDefinition ParseIncident(CatalogReader reader, JsonObject o)
+        {
+            IncidentKind kind = o.GetEnum<IncidentKind>("kind");
+            bool incident = kind == IncidentKind.Incident;
+            var options = new List<IncidentOption>();
+            JsonArray list = incident ? o.GetArray("options") : null;
+            for (int i = 0; list != null && i < list.Count; i++)
+            {
+                JsonObject j = list[i].AsObject();
+                double chance = CatalogReader.Number(j, "chance", 0.01, 1, 1);
+                options.Add(new IncidentOption
+                {
+                    Label = CatalogReader.Label(j, "label"),
+                    Cost = reader.Bundle(j, "cost", true),
+                    Chance = chance,
+                    Success = ParseOutcome(reader, j.GetObject("success")),
+                    Failure = j.Has("failure") ? ParseOutcome(reader, j.GetObject("failure")) : null,
+                });
+            }
+
+            string require = incident ? o.GetString("requireItem", string.Empty) : string.Empty;
+            if (require.Length > 0) reader.Item(o, "requireItem");
+            return new IncidentDefinition
+            {
+                Id = CatalogReader.Id(o, "inc."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = incident ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Branch = incident ? o.GetEnum<IncidentBranch>("branch") : IncidentBranch.Front,
+                Quiet = incident ? 0 : CatalogReader.Integer(o, "quiet", 0, 72),
+                Mean = incident ? 0 : CatalogReader.Number(o, "mean", 2, 96),
+                Gap = incident ? 0 : CatalogReader.Integer(o, "gap", 0, 48),
+                MaxOpen = incident ? 0 : CatalogReader.Integer(o, "maxOpen", 1, 10),
+                Unlock = incident ? o.GetString("unlock", string.Empty) : string.Empty,
+                Weight = incident ? CatalogReader.Integer(o, "weight", 1, 100) : 0,
+                Cooldown = incident ? CatalogReader.Integer(o, "cooldown", 1, 720) : 0,
+                Deadline = incident ? CatalogReader.Integer(o, "deadline", 30, 1440) : 0,
+                RequireItem = require,
+                RequireAmount = require.Length > 0 ? CatalogReader.Number(o, "requireAmount", 0, 1e9) : 0,
+                Report = o.GetString("report", string.Empty),
+                Options = options,
+                Default = incident ? CatalogReader.Integer(o, "default", 0, 9) : 0,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static IncidentOutcome ParseOutcome(CatalogReader reader, JsonObject o)
+        {
+            var losses = new List<IncidentLoss>();
+            JsonArray list = o.GetArray("losses", true);
+            for (int i = 0; list != null && i < list.Count; i++)
+            {
+                JsonObject j = list[i].AsObject();
+                losses.Add(new IncidentLoss { Item = reader.Item(j, "item"), Share = CatalogReader.Number(j, "share", 0, 1) });
+            }
+
+            return new IncidentOutcome
+            {
+                Text = o.GetString("text", string.Empty),
+                Gain = reader.Bundle(o, "gain", true),
+                Losses = losses,
+                Effects = o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                Hours = CatalogReader.Integer(o, "hours", 0, 168, 0),
+                Legend = o.GetString("legend", string.Empty),
+                Injured = CatalogReader.Integer(o, "injured", 0, 12, 0),
+                InjuredHours = CatalogReader.Integer(o, "injuredHours", 0, 168, 0),
             };
         }
 

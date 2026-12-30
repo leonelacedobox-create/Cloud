@@ -246,8 +246,17 @@ namespace Retaguardia.Tests
 
     internal static class TestGames
     {
-        /// <summary>Configuración rápida para pruebas: sin perfilado (resultado idéntico, menos ruido).</summary>
+        /// <summary>
+        /// Configuración rápida para pruebas: sin perfilado (resultado idéntico, menos ruido) y sin incidentes tácticos
+        /// aleatorios (0.0.66), para que cada prueba mida solo su sistema; las pruebas de incidentes usan <see cref="WithIncidents"/>.
+        /// </summary>
         public static GameConfig Config(ulong seed = GameConfig.DefaultSeed)
+        {
+            return new GameConfig { Seed = seed, ProfileSystems = false, RandomIncidents = false };
+        }
+
+        /// <summary>Configuración de pruebas con los incidentes tácticos aleatorios activados (0.0.66).</summary>
+        public static GameConfig WithIncidents(ulong seed = GameConfig.DefaultSeed)
         {
             return new GameConfig { Seed = seed, ProfileSystems = false };
         }

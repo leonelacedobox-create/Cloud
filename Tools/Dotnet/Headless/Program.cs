@@ -125,7 +125,16 @@ namespace Retaguardia.Headless
 
         internal static GameManager CreateGame(ulong seed)
         {
-            return CreateGameUnstarted(new GameConfig { Seed = seed });
+            return CreateGameUnstarted(Config(seed));
+        }
+
+        /// <summary>
+        /// Configuración de los escenarios calibrados: sin incidentes tácticos aleatorios (0.0.66), para que cada escenario
+        /// mida solo sus sistemas frente a su CONTROL. El escenario de incidentes los activa.
+        /// </summary>
+        internal static GameConfig Config(ulong seed)
+        {
+            return new GameConfig { Seed = seed, RandomIncidents = false };
         }
 
         internal static GameManager CreateGameUnstarted(GameConfig config)
