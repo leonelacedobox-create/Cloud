@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -124,6 +125,21 @@ namespace Retaguardia.Logistics.Depots
             }
 
             return sb.Length > 0 ? sb.ToString() : "NADA";
+        }
+
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.68).</summary>
+        public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
+        {
+            int start = into.Length;
+            for (int i = 0; i < cost.Count; i++)
+            {
+                double gap = cost[i].Amount - economy.Base.Get(cost[i].Item);
+                if (gap <= 1e-9) continue;
+                if (into.Length > start) into.Add(", ");
+                into.Add(Math.Ceiling(gap - 1e-9), "0").Add(' ').Add(economy.Catalog[cost[i].Item].Name);
+            }
+
+            return into.Length > start ? into : into.Add("NADA");
         }
     }
 

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Fleet;
@@ -30,6 +31,7 @@ namespace Retaguardia.Logistics.Repair
         private EconomyState _economy;
         private readonly List<RepairJob> _working = new List<RepairJob>(RepairState.MaxBays);
         private readonly List<FleetUnit> _candidates = new List<FleetUnit>();
+        private readonly TextComposer _hold = new TextComposer();
 
         public override string Id => SystemId;
 
@@ -166,18 +168,18 @@ namespace Retaguardia.Logistics.Repair
 
                 if (working >= _state.Bays)
                 {
-                    SetHold(job, "EN COLA, " + position + ".º PARA FOSO");
+                    SetHold(job, _hold.Begin().Add("EN COLA, ").Add(position).Add(".º PARA FOSO"));
                     continue;
                 }
 
                 if (!job.Cost.IsEmpty && !_economy.Base.CanAfford(job.Cost) && job.Repair && job.Service) Defer(job, unit);
                 if (!job.Cost.IsEmpty && !_economy.Base.TrySpend(job.Cost))
                 {
-                    string missing = RepairOps.Missing(_economy, job.Cost);
-                    SetHold(job, "SIN MATERIAL: FALTAN " + missing);
+                    SetHold(job, RepairOps.AddMissing(_hold.Begin().Add("SIN MATERIAL: FALTAN "), _economy, job.Cost));
                     if (!job.ShortReported)
                     {
                         job.ShortReported = true;
+                        string missing = RepairOps.Missing(_economy, job.Cost);
                         Report(LogChannel.Logistics, Precedence.Priority, unit.Callsign + " EN ESPERA EN EL TALLER POR FALTA DE MATERIAL: FALTAN " + missing
                             + ". LOS FOSOS PASAN AL SIGUIENTE TRABAJO");
                     }
@@ -203,6 +205,9 @@ namespace Retaguardia.Logistics.Repair
         /// </summary>
         private void Defer(RepairJob job, FleetUnit unit)
         {
+            // Sin reparación de chasis o sin material para ella no hay aplazamiento: se ve sin componer el plan (0.0.68).
+            RepairOps.Needs(unit, true, false, out double deficit, out bool repair, out _);
+            if (!repair || !RepairOps.Covers(_economy.Base, unit.Definition.RepairCost, true, deficit)) return;
             RepairPlan chassis = RepairOps.Plan(unit, true, false);
             if (!chassis.Repair || !chassis.Cost.IsEmpty && !_economy.Base.CanAfford(chassis.Cost)) return;
             string missing = RepairOps.Missing(_economy, job.Cost);
@@ -215,10 +220,11 @@ namespace Retaguardia.Logistics.Repair
             Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + ": REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN " + missing + "). EL FOSO HACE SOLO LA REPARACIÓN DE CHASIS");
         }
 
-        private void SetHold(RepairJob job, string hold)
+        /// <summary>Motivo de espera: compuesto en un búfer, solo crea la cadena si cambia (0.0.68).</summary>
+        private void SetHold(RepairJob job, TextComposer hold)
         {
-            if (job.Hold == hold) return;
-            job.Hold = hold;
+            if (hold.Matches(job.Hold)) return;
+            job.Hold = hold.ToString();
             _state.Touch();
         }
 
@@ -245,6 +251,11 @@ namespace Retaguardia.Logistics.Repair
                 if (_state.Jobs.Count >= RepairState.MaxJobs) return;
                 FleetUnit u = _candidates[i];
                 if (!u.Unserviceable && u.Ready && LastReady(u)) continue;
+                // Sin trabajo (daño bajo el mínimo y revisión al día) o solo revisión sin material: se descarta
+                // sin componer el plan, como lo descartarían las comprobaciones de abajo (0.0.68).
+                RepairOps.Needs(u, true, true, out _, out bool repair, out bool service);
+                if (!repair && !service) continue;
+                if (!repair && !Worn(u, threshold) && !RepairOps.Covers(_economy.Base, u.Definition.ServiceCost, false, 1)) continue;
                 RepairPlan plan = RepairOps.Plan(u, true);
                 // Solo revisión y sin material para ella: no se retira del servicio una unidad en condiciones para tenerla en cola.
                 if (!plan.Repair && plan.Service && !Worn(u, threshold) && !plan.Cost.IsEmpty && !_economy.Base.CanAfford(plan.Cost)) continue;

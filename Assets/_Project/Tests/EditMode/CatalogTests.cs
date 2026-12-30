@@ -48,6 +48,90 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void SumsFollowTheOrdinalOrderOfSourcesAfterEveryChange()
+        {
+            // Valores en los que el orden de la suma cambia el resultado en coma flotante.
+            double[] values = { 1e16, 0.1, -1e16, 0.3, 1e-3, 7.7, -0.2, 1e15, 3.3e-5, -1e15 };
+            string[] names = { "upg:b", "sec:pn", "upg:a", "doc:x", "Upg:c", "sec:pn2", "res:1", "upg:", "doc:y", "z" };
+            var m = new ModifierRegistry();
+            var expected = new SortedDictionary<string, StatModifier[]>(System.StringComparer.Ordinal);
+            void Check(string when)
+            {
+                double add = 0, pct = 0, product = 1;
+                foreach (StatModifier[] list in expected.Values)
+                {
+                    foreach (StatModifier x in list)
+                    {
+                        if (x.Stat != "log.speed") continue;
+                        if (x.Kind == ModifierKind.Add) add += x.Value;
+                        else if (x.Kind == ModifierKind.Percent) pct += x.Value;
+                        else product *= x.Value;
+                    }
+                }
+
+                Assert.AreEqual((5 + add) * System.Math.Max(0, 1 + pct) * product, m.Apply("log.speed", 5), when);
+                CollectionAssert.AreEqual(new List<string>(expected.Keys), new List<string>(m.Sources), when);
+            }
+
+            for (int i = 0; i < names.Length; i++)
+            {
+                var list = new[]
+                {
+                    new StatModifier("log.speed", ModifierKind.Add, values[i]),
+                    new StatModifier("log.speed", ModifierKind.Percent, values[(i + 3) % values.Length] * 1e-17),
+                    new StatModifier("log.risk", ModifierKind.Add, 1),
+                };
+                m.SetSource(names[i], list);
+                expected[names[i]] = list;
+                Check("alta de " + names[i]);
+            }
+
+            var replaced = new[] { new StatModifier("log.speed", ModifierKind.Add, 2.5), new StatModifier("log.speed", ModifierKind.Multiply, 0.9) };
+            m.SetSource("sec:pn", replaced);
+            expected["sec:pn"] = replaced;
+            Check("sustitución");
+            Assert.IsTrue(m.ClearSource("doc:x"));
+            expected.Remove("doc:x");
+            Check("baja");
+            Assert.AreEqual(3, m.ClearSourcesWithPrefix("upg:"));
+            foreach (string k in new[] { "upg:a", "upg:b", "upg:" }) expected.Remove(k);
+            Check("baja por prefijo");
+            Assert.AreEqual(0, m.ClearSourcesWithPrefix("nada:"));
+            m.SetSource("upg:a", replaced);
+            expected["upg:a"] = replaced;
+            Check("nueva alta");
+        }
+
+        [Test]
+        public void ReapplyingTheSameModifiersKeepsTheStoredSource()
+        {
+            var m = new ModifierRegistry();
+            m.SetSource("sec:pn", new[] { new StatModifier("log.risk", ModifierKind.Percent, -0.1), new StatModifier("log.speed", ModifierKind.Multiply, 0.8) });
+            IReadOnlyList<StatModifier> stored = m.GetSource("sec:pn");
+            long rev = m.Revision;
+            m.SetSource("sec:pn", new List<StatModifier> { new StatModifier("log.risk", ModifierKind.Percent, -0.1), new StatModifier("log.speed", ModifierKind.Multiply, 0.8) });
+            Assert.AreSame(stored, m.GetSource("sec:pn"));
+            Assert.AreEqual(rev, m.Revision);
+            m.SetSource("sec:pn", new[] { new StatModifier("log.risk", ModifierKind.Percent, -0.1), new StatModifier("log.speed", ModifierKind.Multiply, 0.7) });
+            Assert.AreNotSame(stored, m.GetSource("sec:pn"));
+            Assert.AreEqual(rev + 1, m.Revision);
+            Assert.AreEqual(0.7, m.Factor("log.speed"), 1e-12);
+        }
+
+        [Test]
+        public void StorageCapacityKeysAreComposedOnce()
+        {
+            foreach (StorageClass c in System.Enum.GetValues(typeof(StorageClass)))
+            {
+                Assert.AreEqual(StatKeys.StoragePrefix + c.ToString().ToLowerInvariant(), StatKeys.StorageCapacity(c));
+                Assert.AreSame(StatKeys.StorageCapacity(c), StatKeys.StorageCapacity(c));
+            }
+
+            Assert.AreEqual("storage.cap.bulk", StatKeys.StorageCapacity(StorageClass.Bulk));
+            Assert.AreEqual("storage.cap.99", StatKeys.StorageCapacity((StorageClass)99));
+        }
+
+        [Test]
         public void ScaledModifierCompoundsMultiplyAndLinearOthers()
         {
             Assert.AreEqual(0.81, new StatModifier("fleet.wear", ModifierKind.Multiply, 0.9).Scaled(2).Value, 1e-12);

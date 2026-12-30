@@ -7,6 +7,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -14,6 +15,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Convoys;
+using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Repair;
 using Retaguardia.Logistics.Routes;
@@ -300,6 +302,116 @@ namespace Retaguardia.Tests
             Minutes(1);
             Assert.AreEqual(2, _repair.Speed, 1e-12);
             Assert.AreEqual(left - 2, _repair.Of(t.Serial).Remaining, 1e-9, "Ritmo doble: dos minutos de trabajo por minuto.");
+        }
+
+        [Test]
+        public void HoldTextsKeepTheirStringWhileTheWaitIsUnchanged()
+        {
+            Form();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02"), t = Unit("TTE-01");
+            Wear(a, 0.5);
+            Wear(b, 0.6);
+            Wear(t, 0.7);
+            SetBase("res.parts", 0);
+            foreach (FleetUnit u in new[] { a, b, t }) Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(u.Serial)).Result);
+            Minutes(1);
+            RepairJob ja = _repair.Of(a.Serial);
+            int kept = 0;
+            string last = ja.Hold;
+            for (int m = 0; m < 6; m++)
+            {
+                Assert.AreEqual("SIN MATERIAL: FALTAN " + RepairOps.Missing(_eco, ja.Cost), ja.Hold);
+                if (ja.Hold == last)
+                {
+                    Assert.AreSame(last, ja.Hold, "Mientras falta lo mismo, la misma cadena.");
+                    kept++;
+                }
+
+                last = ja.Hold;
+                Minutes(1);
+            }
+
+            Stock();
+            Minutes(1);
+            RepairJob jb = _repair.Of(b.Serial), jt = _repair.Of(t.Serial);
+            string qb = jb.Hold, qt = jt.Hold;
+            Assert.AreEqual("EN COLA, 1.º PARA FOSO", qb);
+            Assert.AreEqual("EN COLA, 2.º PARA FOSO", qt);
+            Minutes(5);
+            Assert.AreSame(qb, jb.Hold);
+            Assert.AreSame(qt, jt.Hold);
+            Assert.AreEqual(RepairResult.Done, Run(new PrioritizeRepairCommand(t.Serial)).Result);
+            Minutes(1);
+            Assert.AreEqual("EN COLA, 1.º PARA FOSO", jt.Hold);
+            Assert.AreEqual("EN COLA, 2.º PARA FOSO", jb.Hold);
+            Assert.Greater(kept, 0);
+        }
+
+        [Test]
+        public void NeedsAndCoversDecideAsThePlanWithoutComposingIt()
+        {
+            Form();
+            FleetUnit overdue = Unit("LIG-02");
+            _fleet.Drive(overdue, overdue.Definition.ServiceKm + 10, 0);
+            Assert.IsTrue(overdue.ServiceOverdue);
+            double[] conditions = { 1, 0.999, 0.99, 0.9601, 0.96, 0.951, 0.95, 0.9499, 0.94, 0.7, 0.33, 0.05, 0 };
+            double[] levels = { 0, 0.5, 1, 2, 3, 4, 5, 6, 8, 11, 16, 23, 40, 60, 90, 115, 116, 160, 230, 2000 };
+            string[] items = { "res.parts", "res.scrap", "cmp.bearing", "cmp.filter" };
+            int serviceCovered = 0, serviceShort = 0, chassisCovered = 0, chassisShort = 0;
+            foreach (FleetUnit u in new[] { Unit("LIG-01"), overdue, Unit("TTE-01") })
+            {
+                foreach (double c in conditions)
+                {
+                    if (c < u.Condition)
+                    {
+                        // Con la revisión vencida el chasis se gasta más deprisa: se compensa para llegar a la condición pedida.
+                        double perKm = u.Definition.WearPer100Km / 100 * (u.ServiceOverdue ? FleetState.OverdueWearFactor : 1);
+                        _fleet.Drive(u, 100, (u.Condition - c) / (perKm * 100));
+                        Assert.AreEqual(c, u.Condition, 1e-9);
+                    }
+
+                    foreach (double level in levels)
+                    {
+                        for (int k = 0; k < items.Length; k++) SetBase(items[k], k == 1 ? level * 10 : level);
+                        foreach (bool auto in new[] { true, false })
+                        {
+                            foreach (bool withService in new[] { true, false })
+                            {
+                                RepairOps.Needs(u, auto, withService, out double deficit, out bool repair, out bool service);
+                                RepairPlan plan = RepairOps.Plan(u, auto, withService);
+                                Assert.AreEqual(plan.Repair, repair);
+                                Assert.AreEqual(plan.Service, service);
+                                Assert.AreEqual(Math.Max(0, 1 - u.Condition), deficit);
+                                Assert.AreEqual(BuildDepotCommand.Missing(_eco, plan.Cost), BuildDepotCommand.AddMissing(new TextComposer(), _eco, plan.Cost).ToString());
+                                Assert.AreEqual(RepairOps.Missing(_eco, plan.Cost), RepairOps.AddMissing(new TextComposer(), _eco, plan.Cost).ToString());
+                            }
+                        }
+
+                        RepairPlan auto2 = RepairOps.Plan(u, true);
+                        if (!auto2.Repair && auto2.Service)
+                        {
+                            bool expected = auto2.Cost.IsEmpty || _eco.Base.CanAfford(auto2.Cost);
+                            Assert.AreEqual(expected, RepairOps.Covers(_eco.Base, u.Definition.ServiceCost, false, 1), u.Callsign + " revisión con " + level);
+                            if (expected) serviceCovered++;
+                            else serviceShort++;
+                        }
+
+                        RepairPlan chassis = RepairOps.Plan(u, true, false);
+                        if (chassis.Repair)
+                        {
+                            bool expected = chassis.Cost.IsEmpty || _eco.Base.CanAfford(chassis.Cost);
+                            Assert.AreEqual(expected, RepairOps.Covers(_eco.Base, u.Definition.RepairCost, true, Math.Max(0, 1 - u.Condition)), u.Callsign + " chasis " + c + " con " + level);
+                            if (expected) chassisCovered++;
+                            else chassisShort++;
+                        }
+                    }
+                }
+            }
+
+            Assert.Greater(serviceCovered, 0);
+            Assert.Greater(serviceShort, 0);
+            Assert.Greater(chassisCovered, 0);
+            Assert.Greater(chassisShort, 0);
         }
 
         [Test]

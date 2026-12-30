@@ -865,7 +865,8 @@ igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia
 periódicas comprueban si algo es nuevo antes de componer su texto (méritos de la junta de
 recompensas). La mesa de movimientos reutiliza la orden rápida que ejecuta en el acto
 (`QuickConvoyCommand.Reset`), y la red de radio busca los seguimientos por unidad sin componer su
-clave.
+clave. El registro de modificadores suma sus fuentes por índice, en una lista que guarda el mismo orden
+ordinal que su diccionario: enumerar el diccionario ordenado asigna su pila de recorrido.
 
 ## 8. Registro militar de radio (`MilitaryLog`)
 

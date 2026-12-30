@@ -6,8 +6,9 @@ Versión de rendimiento: la simulación da exactamente los mismos resultados. La
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.67,
 y la salida solo cambia en los tiempos y bytes medidos.
 
-Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos y con
-qué tamaños. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
+Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos, con
+qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
+sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina:
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
@@ -37,11 +38,39 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   propuesto o desestimado. Ahora comprueba antes si la propuesta cabe (`CanPropose`, la misma
   condición que aplica `Propose`). En los escenarios `Honours` y `Morale` la revisión pasa de 6,25 MB
   a 84 KB.
+- **Registro de modificadores** (`Core.Modifiers.ModifierRegistry`), del que leen casi todos los
+  sistemas:
+  - Al cambiar un modificador se vacía la caché, y cada estadística que se pide después se suma de
+    nuevo. La suma recorría el diccionario ordenado de fuentes, y cada recorrido asignaba su pila.
+    Ahora el registro guarda junto al diccionario una lista de fuentes en el mismo orden ordinal, y
+    la suma la recorre por índice. Es el mismo orden, así que los resultados en coma flotante son
+    idénticos.
+  - Volver a aplicar a una fuente los mismos modificadores ya no copia la lista antes de compararla.
+  - `ClearSourcesWithPrefix` ya no crea una lista para las fuentes que borra.
+  - Lo que asignaban sin publicar nada los demás sistemas baja de 49,0 a 34,6 MB en toda la suite.
+    Casi desaparece en los puestos avanzados, la jefatura estratégica, las operaciones manuales, la
+    flota, la red eléctrica, la investigación, la doctrina y la amenaza.
+- **Economía de Base Central** (`eco.ledger`): al cambiar los modificadores recalcula la capacidad de
+  cada artículo del catálogo, y para cada uno componía la clave `storage.cap.<familia>` con tres
+  cadenas. `StatKeys.StorageCapacity` compone ahora una sola vez la clave de cada familia. En toda la
+  suite, `eco.ledger` pasa de 31,8 a 5,3 MB.
+- **Taller del parque** (`log.repair`):
+  - Cada 5 minutos la política automática componía el plan completo (material incluido) de cada
+    unidad bajo el umbral. Lo hacía también con las que después descarta: daño por debajo del
+    mínimo y revisión al día, o solo revisión sin material en Base Central.
+  - Ahora `RepairOps.Needs` y `RepairOps.Covers` deciden lo mismo sin componer nada, con el mismo
+    redondeo del material que el plan.
+  - Lo mismo pasa con el aplazamiento de la revisión de un trabajo sin material, que se miraba cada
+    minuto.
+  - Los motivos de espera ("EN COLA, 2.º PARA FOSO", "SIN MATERIAL: FALTAN …") se componen en un
+    búfer y solo crean la cadena si cambian. Lo que falta se compone con
+    `BuildDepotCommand.AddMissing`, versión compuesta de `Missing`.
+  - En toda la suite, `log.repair` pasa de 14,4 a 1,1 MB.
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
-  devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos y la
-  cadena de suministro. Cada sistema conserva su aritmética: `Math.Round` y `ToString("0")` no
-  redondean igual los medios.
+  devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
+  cadena de suministro y el taller. Cada sistema conserva su aritmética: `Math.Round` y
+  `ToString("0")` no redondean igual los medios.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día;
@@ -54,42 +83,44 @@ cambio de al menos 5 B:
 
 | Línea de coste | 0.0.67 | 0.0.68 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 170,1 | 107,0 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,9 | 41,2 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,7 | 58,9 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,4 | 28,0 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 170,1 | 102,5 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,9 | 39,2 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,7 | 56,8 |
+| CON LA SECCIÓN TÉCNICA | 76,4 | 31,5 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,4 | 26,0 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 57,0 | 17,7 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 63,2 | 25,2 |
-| CON LA SECCIÓN TÉCNICA | 76,4 | 44,9 |
-| EN OFENSIVA GENERAL | 61,5 | 35,0 |
-| CON MUNICIONAMIENTO | 56,0 | 32,0 |
-| CON RIESGO EN RUTA | 49,0 | 25,2 |
+| EN OFENSIVA GENERAL | 61,5 | 31,8 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 58,1 | 31,4 |
+| CON MUNICIONAMIENTO | 56,0 | 30,0 |
+| CON RIESGO EN RUTA | 49,0 | 23,3 |
+| CON EL ESTADO DE LOS SECTORES | 58,0 | 32,9 |
 | CON MORAL Y RANCHO | 37,4 | 14,4 |
-| CON EL ESTADO DE LOS SECTORES | 58,0 | 35,7 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 58,1 | 36,3 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 57,0 | 35,5 |
-| CON CONVOYES EN MARCHA | 37,0 | 17,1 |
+| CON CONVOYES EN MARCHA | 37,0 | 17,0 |
+| DURANTE LA EVACUACIÓN TOTAL | 72,8 | 52,9 |
+| CON DEPÓSITO AVANZADO | 45,6 | 26,9 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 33,0 |
+| CON ESCOLTAS | 32,9 | 14,5 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 42,9 | 25,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 57,2 | 39,9 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,5 | 35,3 |
+| CON CONVOYES MIXTOS EN MARCHA | 57,2 | 39,8 |
+| CON LA JUNTA DE RECOMPENSAS | 29,3 | 13,2 |
 | CON EL MONITOR | 30,2 | 14,3 |
-| CON LA JUNTA DE RECOMPENSAS | 29,3 | 13,5 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 25,3 | 9,9 |
-| CON DEPÓSITO AVANZADO | 45,6 | 30,4 |
-| CON ESCOLTAS | 32,9 | 18,1 |
+| CON LÍNEAS | 38,1 | 23,4 |
+| CON EL GABINETE DEL MANDO | 29,5 | 17,2 |
 | CON RED DE RUTAS | 19,1 | 7,5 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 42,2 | 30,6 |
+| DE LA CAMPAÑA (JEFATURA) | 44,3 | 33,5 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 22,0 | 11,9 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 42,2 | 32,2 |
-| DURANTE LA EVACUACIÓN TOTAL | 72,8 | 64,1 |
-| CON EL GABINETE DEL MANDO | 29,5 | 20,9 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,1 | 17,4 |
-| `RearVeterancy` (ESTABLE) | 9,3 | 1,9 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 27,3 | 20,1 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,1 | 15,5 |
+| CON PARQUE MÓVIL | 34,1 | 25,2 |
+| `RearVeterancy` (ESTABLE) | 9,3 | 1,5 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 27,3 | 20,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 24,5 | 17,5 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,3 | 25,0 |
-| DE LA CAMPAÑA (JEFATURA) | 44,3 | 38,5 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,3 | 24,9 |
 | CON SECTORES SOSTENIDOS | 20,0 | 14,8 |
 
-Otras 17 líneas bajan entre 0,7 y 4,5 B; ninguna sube.
+Otras 15 líneas bajan entre 1,2 y 4,6 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -97,7 +128,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 **Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
 (desde la 0.0.50 era de 128 B).
 
-**Pruebas:** 896/896, de ellas 8 nuevas:
+**Pruebas:** 901/901, de ellas 13 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -106,7 +137,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - `AddDays` y `AddWeakText` dan el mismo texto que `Days` y `WeakText` (barrido de valores, límites
   de redondeo, infinitos y NaN);
 - tres de `TextComposer`: números idénticos a `ToString`, misma cadena si no cambia, crecimiento del
-  búfer.
+  búfer;
+- el registro de modificadores suma en el orden ordinal de las fuentes tras cada alta, sustitución
+  y baja (valores en los que el orden cambia el resultado), y reaplicar lo mismo conserva la fuente
+  guardada;
+- las claves de capacidad de almacenamiento son la misma cadena en cada llamada y el texto de siempre;
+- `Needs` y `Covers` deciden igual que el plan y `CanAfford` en un barrido de chasis, revisiones y
+  existencias, y `AddMissing` da el mismo texto que `Missing`;
+- los motivos de espera del taller conservan su cadena mientras no cambian.
 
 Suite sin cabeza: 604/604 conformes.
 

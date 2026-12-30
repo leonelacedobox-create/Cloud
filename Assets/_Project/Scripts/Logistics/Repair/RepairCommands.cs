@@ -6,6 +6,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -107,9 +108,7 @@ namespace Retaguardia.Logistics.Repair
         {
             if (unit == null) return new RepairPlan(false, false, 0, 0, ItemBundle.Empty);
             VehicleDefinition def = unit.Definition;
-            double deficit = Math.Max(0, 1 - unit.Condition);
-            bool repair = deficit + 1e-9 >= (auto ? RepairState.AutoRepairMinimum : RepairState.MinRepair);
-            bool service = withService && def.NeedsService && (unit.ServiceOverdue || (!auto && !repair));
+            Needs(unit, auto, withService, out double deficit, out bool repair, out bool service);
             double repairMinutes = repair ? Math.Max(RepairState.MinMinutes, Math.Ceiling(deficit * def.RepairHours * 60 - 1e-9)) : 0;
             double serviceMinutes = service ? Math.Max(RepairState.MinMinutes, Math.Ceiling(def.ServiceHours * 60 - 1e-9)) : 0;
             var parts = new List<ItemAmount>();
@@ -133,6 +132,37 @@ namespace Retaguardia.Logistics.Repair
             }
 
             return new RepairPlan(repair, service, repairMinutes, serviceMinutes, rounded.Count == 0 ? ItemBundle.Empty : new ItemBundle(rounded));
+        }
+
+        /// <summary>
+        /// Qué trabajo daría <see cref="Plan(FleetUnit, bool, bool)"/> (daño, reparación y revisión) sin
+        /// componer su material (0.0.68): el taller automático descarta así a las unidades sin trabajo.
+        /// </summary>
+        public static void Needs(FleetUnit unit, bool auto, bool withService, out double deficit, out bool repair, out bool service)
+        {
+            VehicleDefinition def = unit.Definition;
+            deficit = Math.Max(0, 1 - unit.Condition);
+            repair = deficit + 1e-9 >= (auto ? RepairState.AutoRepairMinimum : RepairState.MinRepair);
+            service = withService && def.NeedsService && (unit.ServiceOverdue || (!auto && !repair));
+        }
+
+        /// <summary>
+        /// Si Base Central cubre el material de un trabajo de una sola parte, sin componerlo (0.0.68):
+        /// <paramref name="cost"/> escalado por <paramref name="scale"/> (reparación de chasis por el daño)
+        /// o tal cual (revisión), con el mismo redondeo que el plan. Equivale a
+        /// <c>plan.Cost.IsEmpty || stock.CanAfford(plan.Cost)</c>.
+        /// </summary>
+        public static bool Covers(Stockpile stock, ItemBundle cost, bool scaled, double scale)
+        {
+            for (int i = 0; i < cost.Count; i++)
+            {
+                double amount = scaled ? cost[i].Scale(scale).Amount : cost[i].Amount;
+                if (!(amount > 0)) continue;
+                double need = Math.Ceiling(amount - 1e-9);
+                if (need > 0 && !stock.Has(cost[i].Item, need)) return false;
+            }
+
+            return true;
         }
 
         /// <summary>"REPARACIÓN DE CHASIS 54 % → 100 % Y REVISIÓN (1520/1500 KM)".</summary>
@@ -167,6 +197,13 @@ namespace Retaguardia.Logistics.Repair
         {
             if (cost == null || cost.IsEmpty || economy.Base.CanAfford(cost)) return string.Empty;
             return BuildDepotCommand.Missing(economy, cost);
+        }
+
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.68).</summary>
+        public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
+        {
+            if (cost == null || cost.IsEmpty || economy.Base.CanAfford(cost)) return into;
+            return BuildDepotCommand.AddMissing(into, economy, cost);
         }
 
         /// <summary>Tiempo real de foso al ritmo actual del taller.</summary>

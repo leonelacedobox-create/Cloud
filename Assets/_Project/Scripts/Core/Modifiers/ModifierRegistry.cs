@@ -73,6 +73,11 @@ namespace Retaguardia.Core.Modifiers
         private readonly SortedDictionary<string, StatModifier[]> _bySource =
             new SortedDictionary<string, StatModifier[]>(StringComparer.Ordinal);
 
+        // Las mismas fuentes en el orden del diccionario (ordinal), para sumarlas sin enumerar el árbol,
+        // que asigna su pila de recorrido en cada enumeración (0.0.68).
+        private readonly List<string> _orderedKeys = new List<string>();
+        private readonly List<StatModifier[]> _ordered = new List<StatModifier[]>();
+
         private readonly Dictionary<string, Aggregate> _cache = new Dictionary<string, Aggregate>(StringComparer.Ordinal);
         private long _cacheRevision = -1;
 
@@ -92,19 +97,21 @@ namespace Retaguardia.Core.Modifiers
                 return;
             }
 
+            // Sin cambios no hay copia (0.0.68): muchas fuentes se vuelven a aplicar cada minuto.
+            StatModifier[] existing;
+            if (_bySource.TryGetValue(sourceId, out existing) && SameModifiers(existing, modifiers))
+            {
+                return;
+            }
+
             var copy = new StatModifier[modifiers.Count];
             for (int i = 0; i < copy.Length; i++)
             {
                 copy[i] = modifiers[i];
             }
 
-            StatModifier[] existing;
-            if (_bySource.TryGetValue(sourceId, out existing) && SameModifiers(existing, copy))
-            {
-                return;
-            }
-
             _bySource[sourceId] = copy;
+            Store(sourceId, copy);
             Revision++;
         }
 
@@ -112,6 +119,7 @@ namespace Retaguardia.Core.Modifiers
         {
             if (sourceId != null && _bySource.Remove(sourceId))
             {
+                Forget(sourceId);
                 Revision++;
                 return true;
             }
@@ -122,19 +130,19 @@ namespace Retaguardia.Core.Modifiers
         /// <summary>Elimina todas las fuentes cuyo identificador empieza por el prefijo dado.</summary>
         public int ClearSourcesWithPrefix(string prefix)
         {
-            var doomed = new List<string>();
-            foreach (string key in _bySource.Keys)
+            int removed = 0;
+            for (int i = _orderedKeys.Count - 1; i >= 0; i--)
             {
-                if (key.StartsWith(prefix, StringComparison.Ordinal)) doomed.Add(key);
+                string key = _orderedKeys[i];
+                if (!key.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                _bySource.Remove(key);
+                _orderedKeys.RemoveAt(i);
+                _ordered.RemoveAt(i);
+                removed++;
             }
 
-            for (int i = 0; i < doomed.Count; i++)
-            {
-                _bySource.Remove(doomed[i]);
-            }
-
-            if (doomed.Count > 0) Revision++;
-            return doomed.Count;
+            if (removed > 0) Revision++;
+            return removed;
         }
 
         public bool HasSource(string sourceId) => sourceId != null && _bySource.ContainsKey(sourceId);
@@ -216,8 +224,9 @@ namespace Retaguardia.Core.Modifiers
             }
 
             aggregate = new Aggregate { Product = 1 };
-            foreach (StatModifier[] list in _bySource.Values)
+            for (int s = 0; s < _ordered.Count; s++)
             {
+                StatModifier[] list = _ordered[s];
                 for (int i = 0; i < list.Length; i++)
                 {
                     if (!string.Equals(list[i].Stat, stat, StringComparison.Ordinal)) continue;
@@ -235,12 +244,35 @@ namespace Retaguardia.Core.Modifiers
             return aggregate;
         }
 
-        private static bool SameModifiers(StatModifier[] a, StatModifier[] b)
+        private void Store(string sourceId, StatModifier[] list)
         {
-            if (a.Length != b.Length) return false;
+            int at = _orderedKeys.BinarySearch(sourceId, StringComparer.Ordinal);
+            if (at >= 0)
+            {
+                _ordered[at] = list;
+                return;
+            }
+
+            at = ~at;
+            _orderedKeys.Insert(at, sourceId);
+            _ordered.Insert(at, list);
+        }
+
+        private void Forget(string sourceId)
+        {
+            int at = _orderedKeys.BinarySearch(sourceId, StringComparer.Ordinal);
+            if (at < 0) return;
+            _orderedKeys.RemoveAt(at);
+            _ordered.RemoveAt(at);
+        }
+
+        private static bool SameModifiers(StatModifier[] a, IReadOnlyList<StatModifier> b)
+        {
+            if (a.Length != b.Count) return false;
             for (int i = 0; i < a.Length; i++)
             {
-                if (!string.Equals(a[i].Stat, b[i].Stat, StringComparison.Ordinal) || a[i].Kind != b[i].Kind || a[i].Value != b[i].Value)
+                StatModifier m = b[i];
+                if (!string.Equals(a[i].Stat, m.Stat, StringComparison.Ordinal) || a[i].Kind != m.Kind || a[i].Value != m.Value)
                 {
                     return false;
                 }
