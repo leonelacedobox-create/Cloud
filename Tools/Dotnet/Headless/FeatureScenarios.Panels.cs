@@ -22,7 +22,8 @@ namespace Retaguardia.Headless
         /// <summary>
         /// Paneles con puerta de refresco (0.0.73): en la partida dada, sin ciclo ni orden de por medio, refrescar un
         /// panel ya compuesto no asigna memoria ni altera la partida. Con <paramref name="all"/>, cada panel debe estar
-        /// visible, salvo el que dependa de una autorización (las líneas); si no, el oculto se anota y no cuenta.
+        /// visible, salvo el que dependa de una autorización (las líneas y el salvamento); si no, el oculto se anota y
+        /// no cuenta.
         /// </summary>
         private static void PanelRefreshCheck(Report report, GameManager game, string where, bool all)
         {
@@ -48,6 +49,9 @@ namespace Retaguardia.Headless
                 },
                 new PanelProbe { Name = "PLANO", Refresh = () => model.Map.Refresh(game), Visible = () => model.Map.Visible },
                 new PanelProbe { Name = "LÍNEAS", Refresh = () => model.Lines.Refresh(game), Visible = () => model.Lines.Visible, MayHide = true },
+                new PanelProbe { Name = "ÓRDENES", Refresh = () => model.Orders.Refresh(game), Visible = () => model.Orders.Visible },
+                new PanelProbe { Name = "OBRAS", Refresh = () => model.Works.Refresh(game), Visible = () => model.Works.Visible },
+                new PanelProbe { Name = "SALVAMENTO", Refresh = () => model.Salvage.Refresh(game), Visible = () => model.Salvage.Visible, MayHide = true },
             };
 
             const int measured = 20;

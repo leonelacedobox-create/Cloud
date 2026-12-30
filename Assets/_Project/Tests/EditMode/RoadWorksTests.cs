@@ -600,6 +600,37 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedUntilTheBaseStockChanges()
+        {
+            Ready();
+            var model = new RoadWorksModel();
+            model.Refresh(_game);
+            RoadWorkRow reservoir = model.Rows.Single(r => r.Id == "rw.reservoir.open");
+            string status = model.StatusText, summary = model.SummaryText, state = reservoir.StateText;
+            Assert.IsTrue(reservoir.CanOrder);
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(summary, model.SummaryText);
+            Assert.AreSame(state, reservoir.StateText);
+
+            // El material de Base Central cambia entre minutos: la obra deja de poder ordenarse.
+            ItemBundle cost = _catalog.RoadWorks.Require("rw.reservoir.open").Cost;
+            var before = new double[cost.Count];
+            for (int i = 0; i < cost.Count; i++)
+            {
+                before[i] = _eco.Base.Get(cost[i].Item);
+                _eco.Base.SetAmount(cost[i].Item, 0);
+            }
+
+            model.Refresh(_game);
+            Assert.IsFalse(reservoir.CanOrder);
+            StringAssert.StartsWith("FALTAN ", reservoir.OrderBlock);
+            for (int i = 0; i < cost.Count; i++) _eco.Base.SetAmount(cost[i].Item, before[i]);
+            model.Refresh(_game);
+            Assert.IsTrue(reservoir.CanOrder, reservoir.OrderBlock);
+        }
+
+        [Test]
         public void MapShowsUnopenedRoutesAndOrdersWorksFromTheFicha()
         {
             Ready();

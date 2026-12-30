@@ -85,6 +85,7 @@ namespace Retaguardia.Presentation
         private readonly List<SalvageSiteRow> _sites = new List<SalvageSiteRow>();
         private readonly List<SalvageTeamRow> _teams = new List<SalvageTeamRow>();
         private string _shape = string.Empty;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -119,12 +120,22 @@ namespace Retaguardia.Presentation
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out network) || !state.HasCatalog || !network.HasNetwork)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             SimulationContext context = game.Context;
             Visible = SalvageSystem.IsUnlocked(context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, context);
+            if (!_gate.End()) return;
 
             int away = 0, recovering = 0;
             for (int i = 0; i < state.Teams.Count; i++)

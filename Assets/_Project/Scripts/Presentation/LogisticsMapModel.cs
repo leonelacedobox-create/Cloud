@@ -20,9 +20,6 @@ using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Salvage;
 using Retaguardia.Logistics.Works;
 using Retaguardia.Economy;
-using Retaguardia.Progression.Unlocks;
-using Retaguardia.Logistics.Fleet;
-using Retaguardia.Industry.Fuel;
 
 namespace Retaguardia.Presentation
 {
@@ -596,60 +593,17 @@ namespace Retaguardia.Presentation
             }
         }
 
-        // Puerta de refresco (0.0.73): la red, los convoyes, los vuelos, los puestos, los depósitos, las obras, el
-        // salvamento y la radio cambian en el minuto o por una orden; entre minutos, las existencias de Base Central.
-        // Entran también las revisiones de cada estado y las existencias de cada depósito y puesto, por si cambian
-        // fuera de un ciclo, y las capas y la selección. La edad de una incidencia corre con cada ciclo: con alguna
-        // a la vista, el plano firma también el ciclo.
+        // Puerta de refresco (0.0.73): la firma común de la logística (los estados de la pestaña, que cambian en el
+        // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. La
+        // edad de una incidencia corre con cada ciclo: con alguna a la vista, el plano firma también el ciclo.
         private bool Unchanged(GameManager game, RouteNetworkState network)
         {
             SimulationContext context = game.Context;
-            ConvoyState convoys;
-            AirliftState air;
-            OutpostState outposts;
-            DepotState depots;
             MapIncidentLog log;
-            RoadWorksState works;
-            EconomyState economy;
-            SalvageState salvage;
-            TransitRadioState radio;
-            FleetState fleet;
-            FuelState fuel;
-            UnlockState unlocks;
             _gate.Begin(game);
             _gate.Add(network.Revision);
             _gate.Add(_localRevision);
-            _gate.Add(context.Services.TryGet(out economy) ? economy.Base.Revision : -1);
-            _gate.Add(context.Services.TryGet(out works) ? works.Revision : -1);
-            _gate.Add(context.Services.TryGet(out salvage) ? salvage.Revision : -1);
-            _gate.Add(context.Services.TryGet(out radio) ? radio.Revision : -1);
-            _gate.Add(context.Services.TryGet(out fleet) ? fleet.Revision : -1);
-            _gate.Add(context.Services.TryGet(out fuel) ? fuel.FleetReserve : -1);
-            _gate.Add(context.Services.TryGet(out unlocks) ? unlocks.GrantedCount : -1);
-            _gate.Add(context.Services.TryGet(out air) ? air.Revision : -1);
-            if (context.Services.TryGet(out convoys))
-            {
-                _gate.Add(convoys.Revision);
-                var sectors = convoys.Catalog.Sectors;
-                for (int i = 0; i < sectors.Count; i++)
-                {
-                    Stockpile depot = convoys.Depot(sectors[i]);
-                    _gate.Add(depot != null ? depot.Revision : -1);
-                }
-            }
-
-            if (context.Services.TryGet(out outposts))
-            {
-                _gate.Add(outposts.Revision);
-                for (int i = 0; i < outposts.Outposts.Count; i++) _gate.Add(outposts.Outposts[i].Stock.Revision);
-            }
-
-            if (context.Services.TryGet(out depots))
-            {
-                _gate.Add(depots.Revision);
-                for (int i = 0; i < depots.Depots.Count; i++) _gate.Add(depots.Depots[i].Stock.Revision);
-            }
-
+            LogisticsSignature.Add(_gate, context);
             if (context.Services.TryGet(out log))
             {
                 _gate.Add(log.Revision);

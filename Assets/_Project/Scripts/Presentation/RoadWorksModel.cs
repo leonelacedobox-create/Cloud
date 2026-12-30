@@ -77,6 +77,7 @@ namespace Retaguardia.Presentation
         private readonly Dictionary<string, string> _impact = new Dictionary<string, string>(StringComparer.Ordinal);
         private string _impactKey = string.Empty;
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -108,12 +109,22 @@ namespace Retaguardia.Presentation
                 || !state.HasWorks || !network.HasNetwork)
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             SimulationContext context = game.Context;
             Visible = RoadWorksSystem.IsUnlocked(context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística (entre minutos, el material de Base Central).
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, context);
+            if (!_gate.End()) return;
 
             int clearing = 0;
             for (int i = 0; i < network.Edges.Count; i++)

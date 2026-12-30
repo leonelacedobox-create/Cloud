@@ -129,6 +129,7 @@ namespace Retaguardia.Presentation
         private readonly List<RouteNodeDefinition> _targets = new List<RouteNodeDefinition>();
         private readonly List<RouteNodeDefinition> _all = new List<RouteNodeDefinition>();
         private int _shape = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
         private int _originIndex;
         private int _targetIndex;
 
@@ -218,12 +219,26 @@ namespace Retaguardia.Presentation
                 || !game.Context.Services.TryGet(out convoys) || !game.Context.Services.TryGet(out fleet))
             {
                 Visible = false;
+                _gate.Reset();
                 return;
             }
 
             SimulationContext context = game.Context;
             Visible = OutpostSystem.IsActive(context);
-            if (!Visible) return;
+            if (!Visible)
+            {
+                _gate.Reset();
+                return;
+            }
+
+            // Puerta de refresco (0.0.73): la firma común de la logística y la orden en preparación.
+            _gate.Begin(game);
+            LogisticsSignature.Add(_gate, context);
+            _gate.Add(_originIndex);
+            _gate.Add(_targetIndex);
+            _gate.Add((int)DraftKind);
+            _gate.Add((int)DraftTrigger);
+            if (!_gate.End()) return;
             DepotState depots;
             DockState dock;
             context.Services.TryGet(out depots);

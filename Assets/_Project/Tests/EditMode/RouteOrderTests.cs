@@ -781,5 +781,45 @@ namespace Retaguardia.Tests
             Assert.AreEqual(0, model.Orders.Count);
             StringAssert.StartsWith("ÓRDENES PERMANENTES: 0/12 · 0 ACTIVAS", model.OrdersStatusText);
         }
+
+        [Test]
+        public void ModelKeepsWhatItComposedUntilAnOutpostStockOrACounterChanges()
+        {
+            Form();
+            var model = new RouteOrderModel();
+            model.Refresh(_game);
+            SustainmentRow pn = model.Outposts.Single(r => r.SectorId == Pn);
+            string lines = pn.LinesText, status = model.StatusText, locked = model.LockedText, draft = model.DraftTargetText;
+            model.Refresh(_game);
+            Assert.AreSame(lines, pn.LinesText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(status, model.StatusText);
+            Assert.AreSame(draft, model.DraftTargetText);
+
+            // Las existencias de un puesto cambian fuera del minuto: el sostenimiento las muestra.
+            PnOutpost.Stock.SetAmount(Item("box.762"), 0);
+            model.Refresh(_game);
+            Assert.AreNotEqual(lines, pn.LinesText);
+            StringAssert.StartsWith("AUTONOMÍA 0 DÍAS", pn.AutonomyText);
+
+            // Un contador escrito fuera del minuto llega a la autorización de las órdenes.
+            _game.Context.Counters.Add(LogisticsCounters.ConvoysCompleted, 4);
+            model.Refresh(_game);
+            Assert.AreEqual("ÓRDENES PERMANENTES SIN AUTORIZAR: 4/15 SERVICIOS DE CONVOY CUMPLIDOS", model.LockedText);
+            Assert.AreNotEqual(locked, model.LockedText);
+
+            // Cada elección de la orden en preparación recompone por sí sola.
+            model.CycleTarget(1);
+            model.Refresh(_game);
+            Assert.AreEqual("DESTINO: DF · DEPÓSITO FERROVIARIO", model.DraftTargetText);
+            model.ToggleKind();
+            model.Refresh(_game);
+            Assert.AreEqual("CARGA: GASÓLEO", model.DraftKindText);
+            model.ToggleTrigger();
+            model.Refresh(_game);
+            Assert.AreEqual("DISPARO: SERVICIO CADA 6 H", model.DraftTriggerText);
+            model.CycleOrigin(1);
+            model.Refresh(_game);
+            Assert.AreEqual("ORIGEN: DIN · DEPÓSITO INTERMEDIO NORTE", model.DraftOriginText);
+        }
     }
 }

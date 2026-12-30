@@ -200,6 +200,16 @@ anterior, el panel conserva lo que ya mostraba.
   plantas, combustible, taller, diagnóstico, plan de fábrica, reciclaje de vainas, paletizado y las
   fases 2 y 3), sin ninguna diferencia. Con un dato quitado a propósito de una firma (lo entregado),
   la diferencia salió en el primer ciclo cerrado.
+- **Órdenes permanentes, obras de vías y salvamento** (`RouteOrderModel`, `RoadWorksModel` y
+  `SalvageModel`): en la fase 3, sin cambios, sus refrescos pasan de 57 KB, 30 KB y 38 KB a 0 B.
+  Los paneles de la pestaña de logística comparten ahora una firma (`LogisticsSignature`, nueva):
+  las revisiones de todos sus estados, las existencias de cada depósito de sector, puesto y depósito
+  avanzado, las de Base Central, las autorizaciones y los contadores. Los sistemas de logística
+  corren en el minuto; el muelle avanza en cada ciclo, así que no entra en esa firma y el panel que
+  lo lea firmará el ciclo. Firmar de más solo hace recomponer antes. El plano usa también esta
+  firma, y las órdenes añaden la orden en preparación (origen, destino, carga y disparo). El arnés
+  hizo 807.142 comparaciones de cada uno de los tres paneles y del plano en los 16 escenarios de
+  logística, sin ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -296,7 +306,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 976/976, de ellas 28 nuevas:
+**Pruebas:** 979/979, de ellas 31 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -339,7 +349,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   entre minutos, y recompone con las capas, la selección y las existencias de Base;
 - el panel de líneas conserva sus textos sin ciclo de por medio. Con un ciclo, el texto cuyos datos
   no cambiaron sigue siendo la misma cadena. Sigue las existencias de Base, una máquina más, lo
-  entregado al cerrar un ciclo y un contador escrito fuera de un ciclo.
+  entregado al cerrar un ciclo y un contador escrito fuera de un ciclo;
+- las órdenes permanentes conservan sus textos sin ciclo ni orden de por medio, y siguen las
+  existencias de un puesto, un contador escrito fuera del minuto y cada elección de la orden en
+  preparación por separado;
+- las obras de vías conservan sus textos y siguen el material de Base Central;
+- el salvamento conserva sus textos entre minutos y sigue el minuto.
 
 Además, cuatro pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
@@ -347,8 +362,8 @@ evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su m
 monitor del frente se guarda y sigue al orden de las tarjetas.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
-compuesto no asigna memoria ni altera la partida. El de líneas puede estar oculto si la partida aún
-no tiene líneas autorizadas.
+compuesto no asigna memoria ni altera la partida. Los de líneas y salvamento pueden estar ocultos si
+la partida aún no los tiene autorizados.
 
 Suite sin cabeza: 649/649 conformes.
 

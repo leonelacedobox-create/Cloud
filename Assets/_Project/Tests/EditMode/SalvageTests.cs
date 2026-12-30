@@ -645,6 +645,33 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelKeepsWhatItComposedBetweenMinutesAndFollowsTheMinute()
+        {
+            Ready();
+            Site(SalvageSource.Wreck, "rt.bridge", 0.5, false);
+            while (_game.CurrentTick % _tps != 1) _game.Step(1);
+            var model = new SalvageModel();
+            model.Refresh(_game);
+            SalvageSiteRow row = model.Sites.Single();
+            string teams = model.TeamsText, state = row.StateText, summary = model.SummaryText;
+            double elapsed = row.Elapsed;
+            model.Refresh(_game);
+            Assert.AreSame(teams, model.TeamsText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(state, row.StateText);
+
+            // Entre minutos no cambia nada de lo que muestra el salvamento.
+            _game.Step(1);
+            model.Refresh(_game);
+            Assert.AreSame(state, row.StateText);
+            Assert.AreSame(summary, model.SummaryText);
+
+            // Con el minuto, los restos envejecen.
+            Minutes(1);
+            model.Refresh(_game);
+            Assert.Greater(model.Sites.Single().Elapsed, elapsed);
+        }
+
+        [Test]
         public void MapShowsSitesAndTeamsAndRecoversFromTheCard()
         {
             Ready();
