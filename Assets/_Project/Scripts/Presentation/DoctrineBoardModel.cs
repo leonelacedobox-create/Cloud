@@ -101,6 +101,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _changes = new List<string>();
         private readonly List<double> _series = new List<double>();
         private readonly int[] _top = new int[3];
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shape;
 
         public bool Visible { get; private set; }
 
@@ -165,11 +167,13 @@ namespace Retaguardia.Presentation
 
         public string Feedback { get; set; } = string.Empty;
 
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.73).</summary>
         public string Shape()
         {
+            if (_shape != null) return _shape;
             int indicators = 0;
             for (int i = 0; i < _areas.Count; i++) indicators += _areas[i].IndicatorList.Count;
-            return Visible + ":" + _areas.Count + ":" + indicators + ":" + _origins.Count + ":" + _changes.Count + ":" + _series.Count;
+            return _shape = Visible + ":" + _areas.Count + ":" + indicators + ":" + _origins.Count + ":" + _changes.Count + ":" + _series.Count;
         }
 
         public void Refresh(GameManager game)
@@ -177,15 +181,22 @@ namespace Retaguardia.Presentation
             DoctrineBoardState s;
             if (game == null || !game.Context.Services.TryGet(out s) || !s.Configured)
             {
+                if (Visible) _shape = null;
                 Visible = false;
                 _areas.Clear();
                 _origins.Clear();
                 _changes.Clear();
                 _series.Clear();
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.73): la firma común de investigación y doctrina.
+            _gate.Begin(game);
+            DoctrineSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            _shape = null;
             Open = s.Open;
             HeaderText = s.Board.Name + " · " + (s.CutMinute >= 0 ? "CORTE " + RearPersonnelState.When(s.CutMinute) : "SIN CORTE") + " · " + s.Indicators.Count + " INDICADORES · "
                          + s.SourceTotal + " FUENTES";

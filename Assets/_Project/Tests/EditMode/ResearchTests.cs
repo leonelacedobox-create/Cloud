@@ -543,5 +543,37 @@ namespace Retaguardia.Tests
             StringAssert.Contains("ANULADOS 1", m.Totals);
             Assert.AreEqual(0, m.Measures.Count);
         }
+
+        [Test]
+        public void ThePanelKeepsWhatItComposedUntilTheEvidenceChanges()
+        {
+            Started();
+            var model = new ResearchModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            string shape = model.Shape(), office = model.OfficeText, summary = model.SummaryText;
+            model.Refresh(_game);
+            Assert.AreSame(shape, model.Shape(), "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(office, model.OfficeText);
+
+            // Las pruebas de la campaña cambian fuera del minuto: el panel las cuenta.
+            string id = _research.Files.First(f => _research.StatusOf(f) == ResearchStatus.Gathering).Id;
+            Evidence(id);
+            model.Refresh(_game);
+            Assert.AreNotEqual(summary, model.SummaryText);
+
+            // El material de Base Central cambia fuera del minuto; abrir el expediente rehace la forma: la cola crece.
+            Material();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Find(id).CanOpen, model.Find(id).OpenDetail);
+            Assert.IsNotNull(ResearchModel.Open(_game, model.Find(id)));
+            _game.Step(1);
+            model.Refresh(_game);
+            Assert.AreNotEqual(shape, model.Shape());
+
+            // Sin partida, el panel se oculta y su forma lo dice.
+            model.Refresh(null);
+            StringAssert.StartsWith("False:", model.Shape());
+        }
     }
 }

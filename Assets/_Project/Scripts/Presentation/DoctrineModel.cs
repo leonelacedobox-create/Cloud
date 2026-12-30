@@ -85,6 +85,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _inForce = new List<string>();
         private readonly List<string> _journal = new List<string>();
         private readonly Dictionary<string, DoctrineDocumentRow> _rows = new Dictionary<string, DoctrineDocumentRow>(StringComparer.Ordinal);
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shape;
 
         public bool Visible { get; private set; }
 
@@ -144,11 +146,13 @@ namespace Retaguardia.Presentation
             return id != null && _rows.TryGetValue(id, out r) ? r : null;
         }
 
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.73).</summary>
         public string Shape()
         {
+            if (_shape != null) return _shape;
             int documents = 0;
             for (int i = 0; i < _branches.Count; i++) documents += _branches[i].DocumentList.Count;
-            return Visible + ":" + _branches.Count + ":" + documents + ":" + _inForce.Count + ":" + _journal.Count;
+            return _shape = Visible + ":" + _branches.Count + ":" + documents + ":" + _inForce.Count + ":" + _journal.Count;
         }
 
         public void Refresh(GameManager game)
@@ -156,15 +160,22 @@ namespace Retaguardia.Presentation
             DoctrineState s;
             if (game == null || !game.Context.Services.TryGet(out s) || !s.Configured)
             {
+                if (Visible) _shape = null;
                 Visible = false;
                 _branches.Clear();
                 _inForce.Clear();
                 _journal.Clear();
                 _rows.Clear();
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.73): la firma común de investigación y doctrina.
+            _gate.Begin(game);
+            DoctrineSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            _shape = null;
             Open = s.Open;
             double rate = s.Rate;
             OfficeText = s.Office.Name + ": " + s.Officers + (s.Officers == 1 ? " OFICIAL" : " OFICIALES") + " · " + DoctrineState.Number(rate) + " H DE REDACCIÓN POR HORA";

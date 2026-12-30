@@ -561,5 +561,32 @@ namespace Retaguardia.Tests
             Assert.IsNull(DoctrineBoardModel.Follow(_game, m));
             StringAssert.Contains("RECOMENDACIONES ATENDIDAS 1", m.Totals);
         }
+
+        [Test]
+        public void ThePanelKeepsWhatItComposedBetweenMinutesAndFollowsTheMinute()
+        {
+            OpenOffice();
+            var model = new DoctrineBoardModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            string shape = model.Shape(), header = model.HeaderText;
+            model.Refresh(_game);
+            Assert.AreSame(shape, model.Shape(), "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(header, model.HeaderText);
+
+            Minutes(1);
+            model.Refresh(_game);
+            Assert.AreNotSame(header, model.HeaderText, "Con el minuto, el panel recompone.");
+
+            // Un cambio en un indicador se anota con el corte: la forma lo sigue.
+            Source("doc:test", "ind.speed", ModifierKind.Percent, 0.06);
+            NextHour();
+            model.Refresh(_game);
+            Assert.AreNotEqual(shape, model.Shape());
+
+            // Sin partida, el panel se oculta y su forma lo dice.
+            model.Refresh(null);
+            StringAssert.StartsWith("False:", model.Shape());
+        }
     }
 }

@@ -228,6 +228,16 @@ anterior, el panel conserva lo que ya mostraba.
   archivo, el cuadro de veteranos y los datos de la solicitud, la hoja y el diario. El arnés
   comparó cada panel con uno recién creado 707.262 veces en 9 partidas (recompensas, repliegue,
   contratos, cuadro, moral, guarnición y las tres fases de campaña), sin ninguna diferencia.
+- **Investigación y doctrina** (`ResearchModel`, `DoctrineModel`, `DoctrineTreeModel` y
+  `DoctrineBoardModel`): comparten una firma (`Presentation.DoctrineSignature`, interna) con las
+  revisiones de los cuatro estados, que se cruzan (el cuadro recomienda expedientes y normas, el
+  árbol cuenta la bonificación del archivo). Firma también los contadores (las pruebas de cada
+  expediente), Base Central (el archivo y el material), las autorizaciones, los expedientes que
+  cuentan del archivo, el aprendizaje por la moral de la retaguardia y las salas de análisis. La
+  forma que leen las vistas se guarda hasta que el panel recompone o se oculta. En la fase 3 y sin
+  cambios, refresco y forma pasan de 30 KB, 18 KB, 28 KB y 22 KB a 0 B. El arnés comparó cada panel
+  con uno recién creado 692.265 veces en 9 partidas (investigación, doctrina, árbol, cuadro,
+  repliegue, cuadro de veteranos y las tres fases de campaña), sin ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -324,7 +334,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 987/987, de ellas 39 nuevas:
+**Pruebas:** 991/991, de ellas 43 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -381,7 +391,17 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la cadena logística conserva sus textos y despliega la jefatura al autorizarla fuera del minuto;
 - la junta de recompensas conserva sus textos y sigue el contador de un hito;
 - el panel del repliegue conserva sus textos y sigue los expedientes en archivo;
-- la oficina de contratos conserva sus textos y sigue el combustible de Base Central en una entrega.
+- la oficina de contratos conserva sus textos y sigue el combustible de Base Central en una entrega;
+- la sección de investigación conserva sus textos y su forma, sigue las pruebas y el material, y
+  rehace la forma al abrir un expediente;
+- la oficina de doctrina se abre con la autorización concedida fuera del minuto, conserva sus
+  textos y su forma, sigue las pruebas y rehace la forma al codificar;
+- la Junta del árbol conserva sus textos y su forma, sigue el archivo y rehace la forma al adoptar
+  una norma;
+- el cuadro de indicadores conserva sus textos y su forma entre minutos, recompone con el minuto y
+  rehace la forma al anotar un cambio.
+
+En las cuatro, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
 Además, siete pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las

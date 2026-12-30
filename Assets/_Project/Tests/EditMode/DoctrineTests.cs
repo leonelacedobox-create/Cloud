@@ -545,5 +545,41 @@ namespace Retaguardia.Tests
             Assert.IsTrue(m.Journal.Count >= 2);
             Assert.IsNotNull(DoctrineModel.Suspend(_game));
         }
+
+        [Test]
+        public void ThePanelKeepsWhatItComposedUntilTheEvidenceChanges()
+        {
+            var model = new DoctrineModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            Assert.IsFalse(model.Open);
+
+            // La autorización se concede fuera del minuto: el panel abre la oficina.
+            _game.Context.Services.Get<UnlockState>().GrantSilently(DoctrineState.UnlockId);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Open);
+            OpenOffice();
+            model.Refresh(_game);
+            string shape = model.Shape(), office = model.OfficeText, status = model.Find("doc.fre.night").StatusText;
+            Assert.AreNotEqual("PRUEBAS REUNIDAS", status);
+            model.Refresh(_game);
+            Assert.AreSame(shape, model.Shape(), "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(office, model.OfficeText);
+            Assert.AreSame(status, model.Find("doc.fre.night").StatusText);
+
+            // Las noches resistidas cambian fuera del minuto: el expediente reúne sus pruebas.
+            Nights();
+            model.Refresh(_game);
+            Assert.AreEqual("PRUEBAS REUNIDAS", model.Find("doc.fre.night").StatusText);
+
+            // Codificar rehace la forma del panel: entra en vigor.
+            CodifyNight();
+            model.Refresh(_game);
+            Assert.AreNotEqual(shape, model.Shape());
+
+            // Sin partida, el panel se oculta y su forma lo dice.
+            model.Refresh(null);
+            StringAssert.StartsWith("False:", model.Shape());
+        }
     }
 }

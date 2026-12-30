@@ -446,5 +446,36 @@ namespace Retaguardia.Tests
             Assert.AreEqual("OFICINA DE DOCTRINA: 3 OFICIALES · 3 H DE REDACCIÓN POR HORA", cc.Doctrine.OfficeText);
             Assert.IsTrue(m.Journal.Any(j => j.Contains("ADOPTADA OFICIALES DE ESTADO MAYOR R1/2 (6 EXD)")));
         }
+
+        [Test]
+        public void ThePanelKeepsWhatItComposedUntilTheArchiveChanges()
+        {
+            OpenOffice();
+            var model = new DoctrineTreeModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            string shape = model.Shape(), board = model.BoardText, bonus = model.BonusText;
+            model.Refresh(_game);
+            Assert.AreSame(shape, model.Shape(), "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(board, model.BoardText);
+
+            // Los expedientes de Base Central cambian fuera del minuto: la Junta y la bonificación los cuentan.
+            Give(7);
+            model.Refresh(_game);
+            Assert.AreNotEqual(board, model.BoardText);
+            Assert.AreNotEqual(bonus, model.BonusText);
+
+            // Adoptar una norma rehace la forma del panel: entra en vigor.
+            DoctrineTreeNodeRow watch = model.Find("tre.fre.watch");
+            Assert.IsTrue(watch.CanAdopt, watch.AdoptDetail);
+            Assert.IsNotNull(DoctrineTreeModel.Adopt(_game, watch));
+            _game.Step(1);
+            model.Refresh(_game);
+            Assert.AreNotEqual(shape, model.Shape());
+
+            // Sin partida, el panel se oculta y su forma lo dice.
+            model.Refresh(null);
+            StringAssert.StartsWith("False:", model.Shape());
+        }
     }
 }

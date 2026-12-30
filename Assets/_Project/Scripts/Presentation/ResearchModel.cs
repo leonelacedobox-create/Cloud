@@ -110,6 +110,8 @@ namespace Retaguardia.Presentation
         private readonly List<string> _measures = new List<string>();
         private readonly List<string> _journal = new List<string>();
         private readonly Dictionary<string, ResearchFileRow> _rows = new Dictionary<string, ResearchFileRow>(StringComparer.Ordinal);
+        private readonly RefreshGate _gate = new RefreshGate();
+        private string _shape;
 
         public bool Visible { get; private set; }
 
@@ -161,11 +163,13 @@ namespace Retaguardia.Presentation
             return id != null && _rows.TryGetValue(id, out r) ? r : null;
         }
 
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.73).</summary>
         public string Shape()
         {
+            if (_shape != null) return _shape;
             int files = 0;
             for (int i = 0; i < _branches.Count; i++) files += _branches[i].FileList.Count;
-            return Visible + ":" + _branches.Count + ":" + files + ":" + _queue.Count + ":" + _measures.Count + ":" + _journal.Count;
+            return _shape = Visible + ":" + _branches.Count + ":" + files + ":" + _queue.Count + ":" + _measures.Count + ":" + _journal.Count;
         }
 
         public void Refresh(GameManager game)
@@ -173,16 +177,23 @@ namespace Retaguardia.Presentation
             ResearchState s;
             if (game == null || !game.Context.Services.TryGet(out s) || !s.Configured)
             {
+                if (Visible) _shape = null;
                 Visible = false;
                 _branches.Clear();
                 _queue.Clear();
                 _measures.Clear();
                 _journal.Clear();
                 _rows.Clear();
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.73): la firma común de investigación y doctrina.
+            _gate.Begin(game);
+            DoctrineSignature.Add(_gate, game.Context);
+            if (!_gate.End()) return;
+            _shape = null;
             double rate = s.Rate;
             OfficeText = s.Office.Name + ": " + s.Analysts + (s.Analysts == 1 ? " ANALISTA" : " ANALISTAS") + " · " + ResearchState.Number(rate) + " H DE ESTUDIO POR HORA";
             var sb = new StringBuilder(160);

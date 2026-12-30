@@ -57,6 +57,23 @@ namespace Retaguardia.Headless
                 new PanelProbe { Name = "CONTRATOS", Refresh = () => model.Contracts.Refresh(game), Visible = () => model.Contracts.Visible },
                 new PanelProbe
                 {
+                    // Investigación y doctrina: las vistas piden la forma en cada refresco.
+                    Name = "DOCTRINA",
+                    Refresh = () =>
+                    {
+                        model.Research.Refresh(game);
+                        model.Research.Shape();
+                        model.Doctrine.Refresh(game);
+                        model.Doctrine.Shape();
+                        model.Tree.Refresh(game);
+                        model.Tree.Shape();
+                        model.Board.Refresh(game);
+                        model.Board.Shape();
+                    },
+                    Visible = () => model.Research.Visible && model.Doctrine.Visible && model.Tree.Visible && model.Board.Visible,
+                },
+                new PanelProbe
+                {
                     // El resto de la pestaña de logística; el puente aéreo, los depósitos y la radio dependen de su autorización.
                     Name = "LOGÍSTICA",
                     Refresh = () =>
