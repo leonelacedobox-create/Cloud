@@ -115,6 +115,9 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   con el mismo criterio. El número de unidad es único, así que el orden es total y sale el mismo.
   El aviso de falta de munición de las escoltas compone su texto solo al darse. Lo que `log.fleet`
   asignaba sin parte baja de 0,10 MB a 20 KB en toda la suite.
+- **Parte del taller** (`log.repair`): cada 12 horas creaba la lista de unidades fuera de servicio
+  (104 B) antes de saber si había parte, y casi nunca lo había. Ahora se crea con la primera unidad
+  parada. Lo que `log.repair` asignaba sin parte baja de 0,37 a 0,16 MB en toda la suite.
 - **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
   como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
   devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos, la
@@ -132,7 +135,14 @@ despachos, cambios de estado). Se corrigió el trabajo de rutina:
   anotan en su diario;
 - la integridad de sectores, que compone el texto de riesgo solo cuando cambia su clave;
 - la guarnición (altas, llegadas y veteranía diaria), el diagnóstico de líneas (fichas de las
-  líneas nuevas) y el reconocimiento (fija sus modificadores al cambiar el valor de la información).
+  líneas nuevas) y el reconocimiento (fija sus modificadores al cambiar el valor de la información);
+- las líneas automáticas: los textos de estado pasan por su caché, y lo que se compone es la primera
+  vez que cada línea ve un estado (lo que le falta, su tope, las máquinas cargadas);
+- la mesa de movimientos, que rehace los planes de sus órdenes cuando la red cambia por un corte,
+  una reparación, un avistamiento o una orden del mando;
+- la cadena de suministro, cuyo motivo de estado solo crea la cadena al cambiar la autonomía, y la
+  ocupación estratégica, que fija sus modificadores al cambiar el factor de un sector;
+- el apoyo de fuegos, la amenaza (picos y hordas), la moral (cada hora y cada día) y la telemetría.
 
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
@@ -149,8 +159,8 @@ cambio de al menos 5 B:
 | EN OFENSIVA GENERAL | 62,2 | 31,6 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 58,8 | 30,8 |
 | CON MUNICIONAMIENTO | 56,7 | 29,6 |
+| CON EL ESTADO DE LOS SECTORES | 58,6 | 32,2 |
 | CON RIESGO EN RUTA | 50,2 | 23,9 |
-| CON EL ESTADO DE LOS SECTORES | 58,6 | 32,3 |
 | CON EL CUADRO DE MANDO | 43,2 | 17,5 |
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | DURANTE LA EVACUACIÓN TOTAL | 79,5 | 57,1 |
@@ -179,7 +189,7 @@ cambio de al menos 5 B:
 | CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,7 | 24,7 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
-| CON EL CUADRO DE VETERANOS | 19,9 | 14,7 |
+| CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
 Otras 11 líneas bajan entre 1,3 y 4,9 B; ninguna sube.
 
@@ -196,7 +206,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.68 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 918/918, de ellas 18 nuevas:
+**Pruebas:** 919/919, de ellas 19 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -222,7 +232,8 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   camino más rápido y el más seguro se separan;
 - la clave de una línea es la misma cadena en cada lectura, con su forma de siempre;
 - la cola de repostaje queda en el mismo orden que con `List.Sort`, con tres vehículos empatados
-  exactamente al 62,5 % de depósito (solo desempata el número de unidad) y sin empates.
+  exactamente al 62,5 % de depósito (solo desempata el número de unidad) y sin empates;
+- el parte periódico del taller nombra las unidades fuera de servicio, y no se da sin nada que contar.
 
 Además, tres pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las

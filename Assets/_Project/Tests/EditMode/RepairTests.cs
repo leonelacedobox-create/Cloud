@@ -494,6 +494,21 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_repair.Of(a.Serial).Repair, "Entra por revisión y repara el daño de más del 5 %.");
         }
 
+        [Test]
+        public void PeriodicReportNamesTheUnitsOutOfServiceAndIsSkippedWithNothingToTell()
+        {
+            Form();
+            Minutes(RepairState.ReportMinutes + 1);
+            Assert.IsNull(Latest("PARTE DEL TALLER DEL PARQUE").Message, "Sin trabajos ni unidades paradas no hay parte.");
+
+            Wear(Unit("LIG-01"), 0.2);
+            Wear(Unit("TTE-01"), 0.2);
+            Minutes(RepairState.ReportMinutes);
+            string report = Latest("PARTE DEL TALLER DEL PARQUE").Message;
+            StringAssert.Contains(" · FUERA DE SERVICIO: LIG-01, TTE-01 · AUTOMÁTICO: ", report);
+            StringAssert.StartsWith("PARTE DEL TALLER DEL PARQUE: 0 REPARACIONES Y 0 REVISIONES EN 12 H · FOSOS 0/", report);
+        }
+
         // ---------------------------------------------------------------- Guardado
 
         [Test]

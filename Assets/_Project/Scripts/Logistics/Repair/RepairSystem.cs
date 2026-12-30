@@ -286,7 +286,8 @@ namespace Retaguardia.Logistics.Repair
         {
             int overdue = 0, down = 0, units = 0;
             double sum = 0;
-            var downList = new StringBuilder();
+            // Solo con alguna unidad fuera de servicio (0.0.69): sin parte que dar no se crea nada.
+            StringBuilder downList = null;
             for (int i = 0; i < _fleet.Units.Count; i++)
             {
                 FleetUnit u = _fleet.Units[i];
@@ -296,7 +297,8 @@ namespace Retaguardia.Logistics.Repair
                 if (u.Unserviceable && u.Status != FleetUnitStatus.Workshop)
                 {
                     down++;
-                    if (downList.Length > 0) downList.Append(", ");
+                    if (downList == null) downList = new StringBuilder();
+                    else downList.Append(", ");
                     downList.Append(u.Callsign);
                 }
             }
