@@ -197,6 +197,15 @@
       "order": 150
     },
     {
+      "id": "dbd.origin.hcc",
+      "kind": "Origin",
+      "name": "CONTRATOS DEL ALTO MANDO",
+      "abbr": "HCC",
+      "prefix": "hcc:",
+      "tier": "Transient",
+      "order": 151
+    },
+    {
       "id": "dbd.origin.other",
       "kind": "Origin",
       "name": "OTRAS FUENTES",

@@ -1,6 +1,6 @@
 # Registro de cambios
 
-## 0.0.69: Simulación sin asignaciones de rutina
+## 0.0.71: Simulación sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 289
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.68,
@@ -249,6 +249,194 @@ cadena en cada lectura, el motivo de espera del puente aéreo automático conser
 evaluaciones siguientes, y el ajuste de la jefatura logística sigue diciendo su motivo.
 
 Suite sin cabeza: 613/613 conformes.
+
+## 0.0.70: Cierre de Fase 5: Jefatura de Estado Mayor
+
+- **Jefatura de Estado Mayor** (`staff.json`): órgano de mando en Base Central que estudia la situación y propone o
+  actúa en cuatro competencias: ESTUDIOS, DOCTRINA, CONTRATOS y REPLIEGUE.
+  - Entra en servicio en el primer minuto de la campaña con las competencias delegadas (ninguna en la primera campaña).
+  - Revisión a los 20 minutos de cada hora. Parte de Estado Mayor a las 07:30.
+  - Una propuesta denegada no se repite en 12 h.
+  - Margen de los contratos de cifra 1,05. Asesoría de repliegue a 0,6 de la media diaria. Serie de valoración de 7 días.
+- **Competencias delegadas**: la Jefatura actúa con las órdenes del juego, las mismas que daría el mando.
+  - ESTUDIOS: abre el expediente disponible de menos horas, con su material, hasta llenar la cola de estudio.
+  - DOCTRINA: atiende la recomendación del cuadro de mando doctrinal (redactar, reanudar o adoptar).
+  - CONTRATOS: en cada pliego acepta los contratos cumplibles con el ritmo medido desde el pliego anterior:
+    - cifra con el margen;
+    - límite sin rebasar;
+    - entrega con lo que hay en Base Central.
+
+    Después entrega cada hora.
+  - REPLIEGUE: solicita el repliegue estratégico, como mucho una vez por jornada, cuando lo ganado en 24 h cae por
+    debajo de 0,6 de la media diaria. La confirmación es siempre del mando.
+  - Cada actuación sale por radio con su motivo, por ejemplo "ESTUDIOS POR DELEGACIÓN: EXPEDIENTE BAL-01 TOLERANCIAS DE
+    RECARGA ABIERTO. COLA DE ESTUDIO 0/5; 24 H DE ESTUDIO, MATERIAL 40 KG CHATARRA."
+- **Competencias en el mando**: la Jefatura eleva una propuesta por competencia, con su motivo, y espera APROBAR o
+  DENEGAR.
+  - La propuesta se mantiene mientras procede. Una falta pasajera de material no la retira. Si falta material al
+    aprobarla, la aprobación queda SIN EFECTO con su causa.
+  - Decae si deja de proceder, por ejemplo si el expediente se abre por otra vía o la recomendación cambia.
+  - Las propuestas de entrega las sustituye el pliego siguiente.
+  - Delegar la competencia retira la propuesta abierta.
+- **Parte de Estado Mayor** de las 07:30, en seis líneas:
+  - personal de retaguardia en servicio;
+  - estudios;
+  - índice y recomendación del cuadro doctrinal;
+  - crédito y contratos;
+  - valoración del Alto Mando con lo ganado en 24 h, jornada y repliegue;
+  - la propia Jefatura: delegadas, actuaciones y propuestas.
+- **Órdenes**:
+  - `SetHqDelegationCommand` delega o reasume una competencia.
+  - `ApproveHqProposalCommand` ejecuta la orden propuesta.
+  - `DeclineHqProposalCommand` la deniega.
+- **Repliegue**: las delegaciones y las actuaciones acumuladas pasan a la campaña siguiente. La Jefatura entra en
+  servicio con ellas: "COMPETENCIAS DELEGADAS: EST, DOC, CTR, REP (HEREDADAS DE 1 CAMPAÑA, 25 ACTUACIONES)".
+- **Panel JEFATURA DE ESTADO MAYOR** en la pestaña MANDO, columna izquierda:
+  - Competencias con su situación y DELEGAR o REASUMIR.
+  - Propuestas al mando con su motivo y APROBAR o DENEGAR.
+  - Parte de Estado Mayor y serie de valoración.
+  - Asesoría de repliegue, en ámbar si aconseja replegar.
+  - Diario, legado y totales.
+- **Arquitectura**:
+  - Datos en `staff.json`, validados por `StaffValidator`.
+  - Simulación en `Progression/Staff`: `HqStaffState`, `HqStaffSystem` (Resolution, orden 20, tras el enlace del Alto
+    Mando) y las órdenes, sin MonoBehaviour.
+  - Presentación en `HqStaffModel` y vista en `HqStaffPanelView`.
+  - Guardado y legado bajo `prog.staff`.
+  - La revisión horaria no asigna memoria cuando nada cambia. Para ello `ResearchState.Openable` comprueba un
+    expediente sin componer el motivo.
+  - Una partida de la 0.0.69 pone la Jefatura en servicio al cargar, sin competencias delegadas.
+
+**Escenario `Phase5Campaign`**, campaña integral de cierre de la Fase 5 (12/12 conformes):
+- Tres partidas con la misma semilla y la conducción del escenario de investigación. La actividad de industria y
+  convoyes cesa en la jornada 6, cuando el frente se estabiliza.
+  - JEFATURA delega las cuatro competencias en el minuto 2.
+  - MANDO PASIVO no delega ni resuelve nada.
+  - La gemela de JEFATURA se guarda y se carga a las 12:10 del día 3.
+- La Jefatura de JEFATURA solicita el repliegue por delegación a las 08:20 del día 5: +1,15 en 24 h frente a una media
+  de 2,04.
+- 25 actuaciones en la campaña 1, ninguna sin efecto:
+  - 8 de estudios;
+  - 7 de doctrina;
+  - 9 de contratos;
+  - 1 de repliegue.
+- MANDO PASIVO eleva 6 propuestas: 4 siguen abiertas y 2 decaen. Como mucho hay una abierta por competencia, y ninguna
+  sigue abierta sin proceder.
+- Comparación al cierre de la campaña 1:
+
+  | | JEFATURA | MANDO PASIVO |
+  |---|---|---|
+  | Valoración del Alto Mando | 10,22 | 5,72 |
+  | Expedientes | 10 | 5 |
+  | Estudios cerrados | 3 | 0 |
+  | Índice del cuadro doctrinal | 12,4 | 0,0 |
+  | Crédito ante el Alto Mando | 66 | 50 |
+  | Contratos cumplidos / incumplidos | 4 / 1 | 0 / 0 |
+
+- Una revisión por hora y un parte por jornada en las dos líneas.
+- La gemela es idéntica al cargarla y al cierre de la campaña.
+- El mando confirma el repliegue. La campaña 2 entra en servicio con las cuatro delegaciones heredadas y las 25
+  actuaciones anteriores.
+  - Se conservan los 4 expedientes codificados.
+  - El crédito de contratos pasa de 66 a 84.
+  - En 3 jornadas suma 11 actuaciones sin elevar ninguna propuesta.
+- El panel refresca sin alterar la partida.
+- Coste: 11,2 µs y 37,7 B por ciclo con todo delegado. El refresco del panel tarda 0,01 ms.
+- Escenario `ProductionQueues`: la histéresis de las propuestas de estudio deja el coste en 63,7 B por ciclo. Antes, la
+  propuesta de BAL-01 decaía y se elevaba 13 veces en cuatro jornadas, al oscilar la chatarra en torno a los 40 kg.
+
+**Pruebas**: 15 pruebas nuevas en `HqStaffTests`:
+- catálogo y validador;
+- entrada en servicio y parte;
+- propuesta aprobada y denegada, con su espera;
+- decaimiento;
+- histéresis ante la falta de material;
+- cada competencia por delegación;
+- asesoría de repliegue;
+- guardado;
+- legado por el repliegue;
+- panel en MANDO.
+
+## 0.0.69: Contratos del Alto Mando
+
+- **Enlace del Alto Mando** (`contracts.json`): oficial de enlace del Estado Mayor en Base Central. Entra en servicio en
+  el primer minuto de la campaña y remite cada mañana, a las 06:00 desde D+1, el pliego de contratos: encargos
+  concretos con cantidad, plazo, recompensa y penalización.
+  - Crédito ante el Alto Mando de 0 a 100, que empieza en 50. Se gana cumpliendo y se pierde incumpliendo o
+    rescindiendo; rehusar una oferta no cuesta crédito.
+  - 2 ofertas por pliego, una más con crédito 60 y otra con 80. Por encima de 50, cada punto mejora la recompensa un
+    1 %, hasta ×1,50. El factor queda fijado al aceptar.
+  - 2 plazas de contrato en curso.
+- **13 contratos en cuatro ramas**, de tres clases:
+
+  | Clase | Se cumple | Se incumple | Ejemplos |
+  |---|---|---|---|
+  | Cifra | cuando el contador sube lo pedido desde la aceptación | al vencer el plazo | PEDIDO DE MUNICIÓN DEL EJÉRCITO (4.000 cartuchos en 48 h, +10 % por jornada hasta ×3), CAMPAÑA DE ABASTECIMIENTO, RECORRIDO DE LA RED, LIMPIEZA DEL PERÍMETRO, INFORME TÉCNICO URGENTE, CODIFICACIÓN DE DOCTRINA |
+  | Límite | al vencer el plazo sin rebasar lo admitido | en el minuto en que se rebasa | PRODUCCIÓN SIN PARADAS, RUTAS SIN PÉRDIDAS, NI UN PASO ATRÁS (ningún sector perdido en 72 h), CONSERVACIÓN DE EFECTIVOS |
+  | Entrega | cuando lo entregado llega a lo pedido | al vencer el plazo | REQUISA DE CAJAS DE 7.62MM, ENTREGA DE COMBUSTIBLE, ENTREGA DE RACIONES |
+
+  - Cada contrato tiene jornada mínima y, si procede, la autorización que lo habilita.
+  - Recompensas en Base Central: expedientes de doctrina, repuestos, combustible, munición o raciones.
+  - Algunos ponen en vigor medidas al cumplirse, por ejemplo cadencia de las líneas +5 % durante 24 h, riesgo en ruta −10 % o redacción
+    doctrinal +10 % durante 48 h. NI UN PASO ATRÁS cumplido sube la moral 3 puntos durante 24 h; incumplido, la baja 3.
+  - Tras cerrarse, o al rehusarse, un contrato no vuelve al pliego en 24 h.
+- **Pliego** (`ContractSystem`, Resolution, orden 10): corre tras los sistemas de juego, para que la subida de un
+  contador cuente en su mismo minuto.
+  - Sorteo ponderado sin repetición entre los contratos elegibles, con la cantidad de su jornada.
+  - Las ofertas no aceptadas se retiran en el pliego siguiente.
+  - Partes de radio de aceptación, entrega, cumplimiento, incumplimiento y fin de medidas. Ejemplo: "CONTRATO 1 PMU
+    PEDIDO DE MUNICIÓN DEL EJÉRCITO CUMPLIDO: 4.000 DE 4.000 CARTUCHOS FABRICADOS. RECIBIDO EN BASE CENTRAL: 4 U
+    REPUESTOS, 1 U EXPEDIENTES DE DOCTRINA. CRÉDITO ANTE EL ALTO MANDO 50 → 56."
+- **Órdenes**: `AcceptContractCommand`, `RefuseContractCommand`, `DeliverContractCommand` (retira de Base Central lo
+  que falta o lo que haya; admite entregas parciales) y `AbandonContractCommand` (rescindir cuenta como incumplido).
+  Cada denegación lleva su causa, por ejemplo "SIN PLAZA: 2 CONTRATOS EN CURSO DE 2".
+- **Repliegue y prestigio**:
+  - Dos méritos nuevos: CONTRATOS CUMPLIDOS (+1 expediente cada uno, hasta 6) y CONTRATOS INCUMPLIDOS (−1 cada uno,
+    hasta −4). El repliegue pasa a tener 10 méritos.
+  - El crédito y los totales pasan con el repliegue; ofertas, contratos en curso y medidas no.
+  - El cuadro de mando doctrinal cuenta las medidas de contratos como origen transitorio CONTRATOS DEL ALTO MANDO
+    (`hcc:`), y pasa a 17 orígenes.
+- **Panel CONTRATOS DEL ALTO MANDO** en la pestaña ARCHIVO, bajo el repliegue:
+  - Crédito con su barra, ofertas por pliego, escalón siguiente, factor de recompensa, plazas y próximo pliego.
+  - Ofertas del pliego en vigor con objetivo, recompensa, penalización y vigencia, con ACEPTAR y REHUSAR.
+  - Contratos en curso con barra de avance (ámbar en los límites, roja con menos de 12 h), plazo, ENTREGAR y
+    RESCINDIR.
+  - Medidas en vigor, libro de contratos, diario del enlace y totales.
+- **Arquitectura**:
+  - Datos en `contracts.json`, validados por `ContractValidator`.
+  - Simulación en `Progression/Contracts`: `ContractState`, `ContractSystem` y las órdenes, sin MonoBehaviour.
+  - Presentación en `ContractModel` y vista en `ContractPanelView`.
+  - Guardado bajo `prog.contracts` con pliego, contratos en curso, medidas, enfriamientos, libro y diario.
+  - Una partida de la 0.0.68 abre el enlace al cargar, con crédito 50.
+
+**Escenario `Contracts`** (9/9 conformes):
+- Dos líneas con la misma semilla y la conducción del escenario de investigación, durante 10 días.
+  - CONTRATOS acepta en cada pliego lo que su plana mayor estima cumplible con el ritmo de las últimas 24 h y
+    entrega cada hora.
+  - CONTROL no acepta nada.
+  - La gemela sigue a CONTRATOS y se guarda y carga a las 06:30 del día 5.
+- 10 pliegos por línea, a las 06:00 de cada jornada, con 0 fallos de elegibilidad, orden o cantidad.
+- CONTRATOS acepta 9 de 28 ofertas y los cumple todos (2 entregas): ERA, PMU, LPE, ERA, RRE, LPE, CAB, NPA y RSP.
+  9 cierres comprobados contra su regla, el crédito cierre a cierre y la recompensa en Base Central, con 0 fallos.
+  1.200 comprobaciones de medidas en el registro, con 0 fallos.
+
+  | Día | CONTRATOS: crédito | Cumplidos | Expedientes | CONTROL: crédito |
+  |---|---|---|---|---|
+  | D+1 | 50 | 0 | 0 | 50 |
+  | D+3 | 60 | 2 | 2 | 50 |
+  | D+5 | 74 | 5 | 4 | 50 |
+  | D+7 | 86 | 7 | 6 | 50 |
+  | D+10 | 100 | 9 | 10 | 50 |
+
+- Al cierre:
+  - CONTRATOS: crédito 100/100, 4 ofertas por pliego, recompensa ×1,50, 10 expedientes de doctrina, mérito +6 y
+    valoración del Alto Mando 21,98.
+  - CONTROL: crédito 50, 0 expedientes y valoración 16,08.
+- La gemela es idéntica hasta el final y el panel solo lee.
+- Coste: unos 12 µs y 44 B por ciclo; el panel se refresca en 0,02 ms.
+
+**Pruebas:** 913/913, de ellas 13 nuevas de los contratos.
+
 
 ## 0.0.68: Dashboard de Doctrina
 

@@ -307,6 +307,21 @@ namespace Retaguardia.Progression.Research
         }
 
         /// <summary>Si se puede abrir un expediente ahora (sin cobrar) y, si no, por qué.</summary>
+        /// <summary>
+        /// Si el expediente se podría abrir ahora, sin componer el motivo (0.0.70: la revisión horaria de la Jefatura de
+        /// Estado Mayor lo consulta para cada expediente disponible y no debe asignar memoria cuando falta material).
+        /// </summary>
+        public bool Openable(ResearchFile f)
+        {
+            if (!Configured || f == null || f.Closed || f.Open || !RequirementsMet(f) || !EvidenceMet(f) || _queue.Count >= QueueCapacity) return false;
+            for (int i = 0; i < f.Definition.Cost.Count; i++)
+            {
+                if (Economy.Base.Get(f.Definition.Cost[i].Item) + 1e-9 < f.Definition.Cost[i].Amount) return false;
+            }
+
+            return true;
+        }
+
         public ResearchResult CanOpen(ResearchFile f, out string detail)
         {
             detail = string.Empty;

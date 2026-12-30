@@ -1,0 +1,433 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "hcc.office",
+      "kind": "Office",
+      "name": "ENLACE DEL ALTO MANDO",
+      "startDay": 1,
+      "pliegoMinute": 360,
+      "offers": 2,
+      "slots": 2,
+      "credit": 50,
+      "creditSteps": [
+        60,
+        80
+      ],
+      "pivot": 50,
+      "rewardPerCredit": 0.01,
+      "maxReward": 1.5,
+      "order": 0,
+      "description": "Oficial de enlace del Estado Mayor del Alto Mando en Base Central. Cada mañana remite el pliego de contratos: encargos concretos con cantidad, plazo y recompensa. El crédito de la base ante el Alto Mando abre más ofertas y mejora lo que se recibe; se gana cumpliendo y se pierde incumpliendo o renunciando, y pasa con el repliegue."
+    },
+    {
+      "id": "hcc.ind.rounds",
+      "kind": "Contract",
+      "name": "PEDIDO DE MUNICIÓN DEL EJÉRCITO",
+      "abbr": "PMU",
+      "branch": "Industry",
+      "goal": "Reach",
+      "counter": "prod.rounds",
+      "label": "CARTUCHOS FABRICADOS",
+      "amount": 4000,
+      "growth": 0.1,
+      "maxScale": 3,
+      "hours": 48,
+      "minDay": 1,
+      "weight": 3,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 1
+        },
+        {
+          "item": "res.parts",
+          "amount": 4
+        }
+      ],
+      "credit": 6,
+      "penalty": 8,
+      "cooldown": 24,
+      "order": 10,
+      "description": "El Ejército de Tierra pide cartuchería de cualquier calibre para reponer a las unidades que defienden el corredor sur. Cuenta lo fabricado en Base Central desde la aceptación."
+    },
+    {
+      "id": "hcc.ind.boxes",
+      "kind": "Contract",
+      "name": "REQUISA DE CAJAS DE 7.62MM",
+      "abbr": "RCA",
+      "branch": "Industry",
+      "goal": "Deliver",
+      "item": "box.762",
+      "label": "CAJAS 7.62MM ENTREGADAS",
+      "amount": 6,
+      "growth": 0.1,
+      "maxScale": 2.5,
+      "hours": 36,
+      "unlock": "unl.press.rifle",
+      "minDay": 2,
+      "weight": 2,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 2
+        }
+      ],
+      "credit": 8,
+      "penalty": 6,
+      "cooldown": 24,
+      "order": 20,
+      "description": "Requisa de cajas de cartuchería de fusil para una columna de relevo. Las cajas salen de Base Central con cada orden de entrega; se admiten entregas parciales hasta el plazo."
+    },
+    {
+      "id": "hcc.ind.machines",
+      "kind": "Contract",
+      "name": "PRODUCCIÓN SIN PARADAS",
+      "abbr": "SPA",
+      "branch": "Industry",
+      "goal": "Limit",
+      "counter": "ind.breakdowns",
+      "label": "AVERÍAS DE MAQUINARIA",
+      "amount": 0,
+      "hours": 48,
+      "unlock": "unl.lines.press",
+      "minDay": 2,
+      "weight": 1.5,
+      "reward": [
+        {
+          "item": "res.parts",
+          "amount": 6
+        }
+      ],
+      "credit": 5,
+      "penalty": 4,
+      "effects": [
+        {
+          "stat": "ind.speed",
+          "kind": "Percent",
+          "value": 0.05
+        }
+      ],
+      "effectHours": 24,
+      "legend": "CADENCIA DE LAS LÍNEAS +5 %",
+      "cooldown": 24,
+      "order": 30,
+      "description": "La Inspección de Fabricación vigila la continuidad de las líneas automáticas: ninguna avería de maquinaria durante el plazo. Se cumple al vencer."
+    },
+    {
+      "id": "hcc.log.convoys",
+      "kind": "Contract",
+      "name": "CAMPAÑA DE ABASTECIMIENTO",
+      "abbr": "CAB",
+      "branch": "Logistics",
+      "goal": "Reach",
+      "counter": "log.convoys.completed",
+      "label": "CONVOYES COMPLETADOS",
+      "amount": 3,
+      "growth": 0.1,
+      "maxScale": 2,
+      "hours": 48,
+      "unlock": "unl.routes",
+      "minDay": 1,
+      "weight": 3,
+      "reward": [
+        {
+          "item": "res.fuel",
+          "amount": 200
+        },
+        {
+          "item": "res.dossiers",
+          "amount": 1
+        }
+      ],
+      "credit": 6,
+      "penalty": 8,
+      "cooldown": 24,
+      "order": 40,
+      "description": "Los puestos avanzados deben quedar abastecidos antes del próximo frente frío. Cuentan los convoyes que completan su recorrido desde la aceptación."
+    },
+    {
+      "id": "hcc.log.km",
+      "kind": "Contract",
+      "name": "RECORRIDO DE LA RED",
+      "abbr": "RRE",
+      "branch": "Logistics",
+      "goal": "Reach",
+      "counter": "log.convoys.km",
+      "label": "KM RECORRIDOS POR CONVOYES",
+      "amount": 150,
+      "growth": 0.1,
+      "maxScale": 2.5,
+      "hours": 48,
+      "unlock": "unl.routes",
+      "minDay": 1,
+      "weight": 2,
+      "reward": [
+        {
+          "item": "res.parts",
+          "amount": 4
+        }
+      ],
+      "credit": 4,
+      "penalty": 5,
+      "cooldown": 24,
+      "order": 50,
+      "description": "El Estado Mayor necesita constancia de que las rutas siguen practicables. Cuentan los kilómetros recorridos por convoyes desde la aceptación."
+    },
+    {
+      "id": "hcc.log.safe",
+      "kind": "Contract",
+      "name": "RUTAS SIN PÉRDIDAS",
+      "abbr": "RSP",
+      "branch": "Logistics",
+      "goal": "Limit",
+      "counter": "log.convoys.lost.kg",
+      "label": "KG PERDIDOS EN RUTA",
+      "amount": 0,
+      "hours": 72,
+      "unlock": "unl.routes",
+      "minDay": 2,
+      "weight": 1.5,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 1
+        }
+      ],
+      "credit": 6,
+      "penalty": 4,
+      "effects": [
+        {
+          "stat": "log.risk",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "effectHours": 24,
+      "legend": "RIESGO EN RUTA −10 %",
+      "cooldown": 24,
+      "order": 60,
+      "description": "Ninguna carga perdida en ruta durante el plazo, por emboscada o por accidente. Se cumple al vencer."
+    },
+    {
+      "id": "hcc.log.fuel",
+      "kind": "Contract",
+      "name": "ENTREGA DE COMBUSTIBLE",
+      "abbr": "ECO",
+      "branch": "Logistics",
+      "goal": "Deliver",
+      "item": "res.fuel",
+      "label": "L DE COMBUSTIBLE ENTREGADOS",
+      "amount": 300,
+      "growth": 0.1,
+      "maxScale": 2,
+      "hours": 24,
+      "minDay": 1,
+      "weight": 2,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 1
+        },
+        {
+          "item": "res.parts",
+          "amount": 6
+        }
+      ],
+      "credit": 5,
+      "penalty": 5,
+      "cooldown": 24,
+      "order": 70,
+      "description": "Combustible para la columna acorazada que cubre la evacuación del valle. Sale de Base Central con cada orden de entrega."
+    },
+    {
+      "id": "hcc.fre.infected",
+      "kind": "Contract",
+      "name": "LIMPIEZA DEL PERÍMETRO",
+      "abbr": "LPE",
+      "branch": "Front",
+      "goal": "Reach",
+      "counter": "cmb.infected",
+      "label": "INFECTADOS ABATIDOS",
+      "amount": 300,
+      "growth": 0.15,
+      "maxScale": 3,
+      "hours": 48,
+      "unlock": "unl.tab.front",
+      "minDay": 1,
+      "weight": 3,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 1
+        },
+        {
+          "item": "ammo.762",
+          "amount": 400
+        }
+      ],
+      "credit": 6,
+      "penalty": 6,
+      "cooldown": 24,
+      "order": 80,
+      "description": "Reducir la presión sobre los accesos antes de la llegada de la columna de relevo. Cuentan los infectados abatidos en el perímetro desde la aceptación."
+    },
+    {
+      "id": "hcc.fre.hold",
+      "kind": "Contract",
+      "name": "NI UN PASO ATRÁS",
+      "abbr": "NPA",
+      "branch": "Front",
+      "goal": "Limit",
+      "counter": "cmb.sector.falls",
+      "label": "SECTORES CAÍDOS",
+      "amount": 0,
+      "hours": 72,
+      "unlock": "unl.tab.front",
+      "minDay": 2,
+      "weight": 2,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 2
+        }
+      ],
+      "credit": 8,
+      "penalty": 10,
+      "effects": [
+        {
+          "stat": "personnel.morale",
+          "kind": "Add",
+          "value": 3
+        }
+      ],
+      "effectHours": 24,
+      "legend": "MORAL OPERATIVA +3",
+      "failEffects": [
+        {
+          "stat": "personnel.morale",
+          "kind": "Add",
+          "value": -3
+        }
+      ],
+      "failHours": 24,
+      "failLegend": "MORAL OPERATIVA −3",
+      "cooldown": 24,
+      "order": 90,
+      "description": "Orden de mantener todos los sectores durante el plazo. Se cumple al vencer; la caída de un sector lo incumple en el acto."
+    },
+    {
+      "id": "hcc.fre.kia",
+      "kind": "Contract",
+      "name": "CONSERVACIÓN DE EFECTIVOS",
+      "abbr": "CEF",
+      "branch": "Front",
+      "goal": "Limit",
+      "counter": "cmb.kia",
+      "label": "MUERTOS EN COMBATE",
+      "amount": 2,
+      "hours": 48,
+      "unlock": "unl.tab.front",
+      "minDay": 2,
+      "weight": 1.5,
+      "reward": [
+        {
+          "item": "res.rations",
+          "amount": 40
+        }
+      ],
+      "credit": 5,
+      "penalty": 5,
+      "cooldown": 24,
+      "order": 100,
+      "description": "Con la reserva agotada, el Alto Mando exige no perder más de dos hombres durante el plazo. Se cumple al vencer."
+    },
+    {
+      "id": "hcc.ret.research",
+      "kind": "Contract",
+      "name": "INFORME TÉCNICO URGENTE",
+      "abbr": "ITU",
+      "branch": "Rear",
+      "goal": "Reach",
+      "counter": "prog.research.closed",
+      "label": "EXPEDIENTES DE INVESTIGACIÓN CERRADOS",
+      "amount": 1,
+      "hours": 96,
+      "minDay": 2,
+      "weight": 1.5,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 2
+        }
+      ],
+      "credit": 6,
+      "penalty": 6,
+      "cooldown": 24,
+      "order": 110,
+      "description": "La Dirección de Armamento espera un informe técnico de la Sección de Investigación. Cuenta el primer expediente que se cierre desde la aceptación."
+    },
+    {
+      "id": "hcc.ret.doctrine",
+      "kind": "Contract",
+      "name": "CODIFICACIÓN DE DOCTRINA",
+      "abbr": "CDO",
+      "branch": "Rear",
+      "goal": "Reach",
+      "counter": "prog.doctrine.codified",
+      "label": "EXPEDIENTES DE DOCTRINA CODIFICADOS",
+      "amount": 1,
+      "hours": 96,
+      "unlock": "unl.tab.doctrine",
+      "minDay": 3,
+      "weight": 1.5,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 2
+        }
+      ],
+      "credit": 6,
+      "penalty": 6,
+      "effects": [
+        {
+          "stat": "doctrine.speed",
+          "kind": "Percent",
+          "value": 0.1
+        }
+      ],
+      "effectHours": 48,
+      "legend": "RITMO DE REDACCIÓN +10 %",
+      "cooldown": 24,
+      "order": 120,
+      "description": "La Escuela de Estado Mayor pide doctrina codificada en esta campaña. Cuenta el primer expediente que se codifique desde la aceptación."
+    },
+    {
+      "id": "hcc.ret.rations",
+      "kind": "Contract",
+      "name": "ENTREGA DE RACIONES",
+      "abbr": "ERA",
+      "branch": "Rear",
+      "goal": "Deliver",
+      "item": "res.rations",
+      "label": "RACIONES ENTREGADAS",
+      "amount": 60,
+      "growth": 0.1,
+      "maxScale": 2,
+      "hours": 24,
+      "minDay": 1,
+      "weight": 2,
+      "reward": [
+        {
+          "item": "res.dossiers",
+          "amount": 1
+        }
+      ],
+      "credit": 4,
+      "penalty": 4,
+      "cooldown": 24,
+      "order": 130,
+      "description": "Raciones para la población civil acogida en el refugio del puerto. Salen de Base Central con cada orden de entrega."
+    }
+  ]
+}

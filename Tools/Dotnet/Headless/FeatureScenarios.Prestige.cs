@@ -171,7 +171,7 @@ namespace Retaguardia.Headless
             report.Check("SEMILLA: cada campaña abre con la semilla derivada de la anterior y su número", seeds);
             report.Check("ARCHIVO: la campaña nueva se archiva tras el repliegue y se carga con su semilla, su hoja de servicios y la misma huella", archived);
             report.Check("PESTAÑA ARCHIVO: valoración, méritos, archivo y solicitud sin alterar la partida",
-                l2.Refreshes > 0 && l2.ReadOnlyBreaks == 0 && l2.Tab.Available && l2.Tab.Merits.Count == 8 && l2.Tab.Authorized);
+                l2.Refreshes > 0 && l2.ReadOnlyBreaks == 0 && l2.Tab.Available && l2.Tab.Merits.Count == 10 && l2.Tab.Authorized);
             report.Check("REPLIEGUE: gemela de la campaña 2 (mismo legado) guardada en el día 3, idéntica hasta su repliegue y con la misma campaña 3",
                 twinStart && reloadMatches && twinEnd && twinSame);
 

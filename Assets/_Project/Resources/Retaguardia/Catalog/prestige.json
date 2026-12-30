@@ -13,9 +13,21 @@
       "window": 120,
       "reportMinute": 430,
       "effects": [
-        { "stat": "ind.speed", "kind": "Percent", "value": 0.01 },
-        { "stat": "manual.speed", "kind": "Percent", "value": 0.01 },
-        { "stat": "research.speed", "kind": "Percent", "value": 0.02 }
+        {
+          "stat": "ind.speed",
+          "kind": "Percent",
+          "value": 0.01
+        },
+        {
+          "stat": "manual.speed",
+          "kind": "Percent",
+          "value": 0.01
+        },
+        {
+          "stat": "research.speed",
+          "kind": "Percent",
+          "value": 0.02
+        }
       ],
       "measures": "CADENCIA DE LAS LÍNEAS Y DEL TALLER MANUAL +1 % · ESTUDIO +2 %",
       "order": 0,
@@ -100,6 +112,19 @@
       "description": "Un expediente por sector recuperado, hasta 4."
     },
     {
+      "id": "prs.merit.contracts",
+      "kind": "Merit",
+      "name": "CONTRATOS DEL ALTO MANDO",
+      "counter": "prog.contracts.fulfilled",
+      "per": 1,
+      "curve": "Linear",
+      "weight": 1,
+      "cap": 6,
+      "label": "CONTRATOS CUMPLIDOS",
+      "order": 65,
+      "description": "Un expediente por contrato del Alto Mando cumplido en plazo, hasta 6."
+    },
+    {
       "id": "prs.merit.falls",
       "kind": "Merit",
       "name": "SECTORES PERDIDOS",
@@ -124,6 +149,19 @@
       "label": "MUERTOS EN COMBATE",
       "order": 80,
       "description": "Un expediente menos por cada diez muertos en combate, hasta 6."
+    },
+    {
+      "id": "prs.merit.breaches",
+      "kind": "Merit",
+      "name": "CONTRATOS INCUMPLIDOS",
+      "counter": "prog.contracts.failed",
+      "per": 1,
+      "curve": "Linear",
+      "weight": -1,
+      "cap": 4,
+      "label": "CONTRATOS INCUMPLIDOS O RESCINDIDOS",
+      "order": 90,
+      "description": "Un expediente menos por contrato incumplido o rescindido, hasta 4."
     }
   ]
 }

@@ -108,6 +108,9 @@ namespace Retaguardia.Presentation
         /// <summary>Centro de Operaciones Tácticas e incidentes abiertos, en la pestaña MANDO (0.0.66).</summary>
         public IncidentModel Incidents { get; } = new IncidentModel();
 
+        /// <summary>Jefatura de Estado Mayor, en la pestaña MANDO (0.0.70).</summary>
+        public HqStaffModel Staff { get; } = new HqStaffModel();
+
         /// <summary>Pestaña INVESTIGACIÓN (0.0.59).</summary>
         public ResearchModel Research { get; } = new ResearchModel();
 
@@ -122,6 +125,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Repliegue estratégico y hoja de servicios, en la pestaña ARCHIVO (0.0.60).</summary>
         public PrestigeModel Prestige { get; } = new PrestigeModel();
+
+        /// <summary>Contratos del Alto Mando en la pestaña ARCHIVO (0.0.69).</summary>
+        public ContractModel Contracts { get; } = new ContractModel();
 
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
@@ -157,6 +163,7 @@ namespace Retaguardia.Presentation
                     Dashboard.Refresh(game);
                     Executive.Refresh(game);
                     Incidents.Refresh(game);
+                    Staff.Refresh(game);
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);
@@ -212,6 +219,7 @@ namespace Retaguardia.Presentation
                 case CommandTab.Archive:
                     Archive.Refresh(game, saves, lastLoad);
                     Prestige.Refresh(game);
+                    Contracts.Refresh(game);
                     break;
                 case CommandTab.Honours:
                     Honours.Refresh(game);

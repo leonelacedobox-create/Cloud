@@ -440,7 +440,7 @@ Reglas:
   MANDO multiplica los méritos de la valoración de `PrestigeState` (`prestige.valuation`).
 - Cuadro de mando doctrinal (0.0.68): `DoctrineBoardState` (Progresión, `Progression/Doctrine`,
   guardado y legado `prog.board`) lee `board.json`: cuatro áreas (INDUSTRIA DE GUERRA, SOSTENIMIENTO,
-  FRENTE, MANDO Y RETAGUARDIA), cada una con sus ramas de doctrina y del árbol; 16 orígenes por prefijo
+  FRENTE, MANDO Y RETAGUARDIA), cada una con sus ramas de doctrina y del árbol; 17 orígenes por prefijo
   de fuente de modificadores (`doc:`, `tre:`, `hon:`, `prs:` permanentes; `rsc:`, `upg:`, `plant:`,
   `per.` de campaña; el resto transitorios, con OTRAS FUENTES de prefijo vacío como último recurso) y
   19 indicadores con su estadística, sentido (`Higher`/`Lower`), escala (`Factor`/`Additive`), objetivo
@@ -459,6 +459,47 @@ Reglas:
   de la serie de 7 días. `FollowBoardRecommendationCommand` recalcula y atiende la recomendación con
   `DraftDoctrineCommand` o `AdoptDoctrineNodeCommand`; con el identificador esperado rechaza una
   recomendación caducada. El legado pasa el índice de cierre de cada campaña (hasta 8).
+- Contratos del Alto Mando (0.0.69): `ContractState` (Progresión, `Progression/Contracts`, guardado y
+  legado `prog.contracts`) lee `contracts.json`: el ENLACE DEL ALTO MANDO (jornada y hora del pliego,
+  ofertas de base, plazas, crédito inicial, escalones de crédito que suman una oferta, pivote y factor
+  de recompensa por punto con su tope) y 13 contratos en cuatro ramas, de tres clases: cifra (`Reach`,
+  la subida de un contador desde la aceptación), límite (`Limit`, que un contador no suba más de lo
+  admitido en el plazo) y entrega (`Deliver`, un ítem retirado de Base Central con órdenes parciales).
+  `ContractSystem` (Resolution, orden 10: tras los sistemas de juego, para que la subida de un contador
+  cuente en su mismo minuto) entra en servicio en el primer minuto, cierra cada contrato en curso en el
+  minuto en que se cumple, se rebasa o vence, retira las medidas vencidas y remite a la hora del pliego
+  un sorteo ponderado sin repetición entre los contratos elegibles (jornada mínima, autorización, sin
+  oferta ni contrato en curso, fuera de enfriamiento), con la cantidad de la jornada (crecimiento hasta
+  su tope; los límites no crecen). Las ofertas no aceptadas se retiran en el pliego siguiente. Cumplir
+  suma crédito, ingresa la recompensa con el factor del crédito fijado al aceptar y pone en vigor sus
+  medidas (`hcc:<id>`); incumplir o rescindir resta crédito y aplica su penalización (`hcc:<id>:fail`).
+  Las órdenes son `AcceptContractCommand`, `RefuseContractCommand` (sin coste de crédito; enfriamiento),
+  `DeliverContractCommand` y `AbandonContractCommand`. Los contadores `prog.contracts.fulfilled` y
+  `prog.contracts.failed` alimentan dos méritos del repliegue (CONTRATOS CUMPLIDOS, hasta 6; CONTRATOS
+  INCUMPLIDOS, hasta −4) y el cuadro de mando doctrinal cuenta `hcc:` como origen transitorio. El
+  legado pasa el crédito y los totales; ofertas, contratos en curso y medidas no.
+- Jefatura de Estado Mayor (0.0.70, cierre de la Fase 5): `HqStaffState` (Progresión, `Progression/Staff`,
+  guardado y legado `prog.staff`) lee `staff.json` (la JEFATURA con minuto del parte, minuto de revisión,
+  horas de espera tras una denegación, margen de los contratos, razón de la asesoría de repliegue y días
+  de serie; cuatro competencias delegables: ESTUDIOS, DOCTRINA, CONTRATOS y REPLIEGUE). `HqStaffSystem`
+  (Resolution, orden 20: tras el enlace del Alto Mando, para estudiar el pliego en su mismo minuto) entra
+  en servicio en el primer minuto con la primera foto de contadores, da el parte de Estado Mayor de las
+  0730 (personal, estudios, doctrina, contratos, Alto Mando y la propia Jefatura, con la serie de
+  valoración de 7 días) y revisa a los 20 minutos de cada hora cada competencia. Delegada, actúa con las
+  órdenes reales del juego: abre el expediente disponible de menos horas hasta llenar la cola
+  (`OpenResearchCommand`), atiende la recomendación del cuadro de mando doctrinal
+  (`FollowBoardRecommendationCommand`), acepta en cada pliego los contratos que el ritmo medido desde el
+  pliego anterior hace cumplibles (cifra con margen, límite sin rebasar, entrega con lo que hay en Base
+  Central) y entrega cada hora (`AcceptContractCommand`, `DeliverContractCommand`), y solicita el
+  repliegue (`RequestRegroupCommand`, una vez por jornada; la confirmación es del mando) cuando la
+  valoración ganada en 24 h cae por debajo de la razón de la media diaria. Sin delegar, eleva una
+  propuesta por competencia con su motivo, la mantiene mientras procede (con histéresis: una falta
+  pasajera de material no la retira) y la retira si deja de proceder; las de entrega las sustituye un
+  pliego nuevo. `ApproveHqProposalCommand` ejecuta la misma orden (APROBADA o SIN EFECTO con el motivo);
+  `DeclineHqProposalCommand` la deniega y no se repite hasta pasadas las horas de espera;
+  `SetHqDelegationCommand` delega o reasume (delegar retira la propuesta abierta). Las comprobaciones de
+  la revisión no asignan memoria cuando nada cambia (`ResearchState.Openable`). El legado pasa las
+  delegaciones y las actuaciones acumuladas; la campaña siguiente entra en servicio con ellas.
 - Cuadro de veteranos (0.0.63): `CadreState` (Combate, `Combat/Cadre`, guardado y legado `cmb.cadre`)
   lleva los dos cuadros de `cadre.json`: VETERANOS DEL FRENTE (6 plazas, mínimo 15 de experiencia) y
   MAESTROS DE RETAGUARDIA (5 plazas, 1 por oficio, mínimo 20 días en el oficio); las mejoras cambian
@@ -792,6 +833,13 @@ Reglas:
   de indicadores en pérdida; recomendación con su razón y REDACTAR, REANUDAR o ADOPTAR; cada área con su
   nota, serie y sus indicadores con ganancia total, desglose por nivel, tres orígenes principales y
   nota; orígenes del último corte, cambios con causa, parte y cierre de campañas anteriores),
+  `ContractModel` (0.0.69, panel CONTRATOS DEL ALTO MANDO de la pestaña ARCHIVO: crédito con barra,
+  ofertas por pliego y factor de recompensa, plazas y próximo pliego; ofertas con objetivo, recompensa,
+  penalización y ACEPTAR o REHUSAR; contratos en curso con avance, plazo, ENTREGAR y RESCINDIR; medidas
+  en vigor, libro, diario y totales),
+  `HqStaffModel` (0.0.70, panel JEFATURA DE ESTADO MAYOR de la pestaña MANDO: competencias con DELEGAR o
+  REASUMIR, propuestas al mando con APROBAR o DENEGAR, parte de Estado Mayor, serie de valoración,
+  asesoría de repliegue, diario, legado y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
