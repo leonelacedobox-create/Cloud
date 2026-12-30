@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Retaguardia.Core.Logging;
 using Retaguardia.Presentation;
@@ -22,10 +23,14 @@ namespace Retaguardia.UI
         private readonly Label _counter;
         private int _seenRevision = -1;
         private bool _follow = true;
+        private readonly Action<RadioFilter> _onFilter;
+        private RadioFilter _shownFilter;
 
-        public RadioConsoleView(RadioConsoleModel model)
+        /// <param name="onFilter">0.0.71: el filtro elegido pasa al ajuste PARTES EN CONSOLA.</param>
+        public RadioConsoleView(RadioConsoleModel model, Action<RadioFilter> onFilter = null)
         {
             _model = model;
+            _onFilter = onFilter;
             Root = Ui.Box("radio");
             VisualElement head = Ui.Box("radio__head");
             head.Add(Ui.Text("CONSOLA DE RADIO · RED DE MANDO", "radio__title"));
@@ -58,6 +63,7 @@ namespace Retaguardia.UI
         {
             Ui.Toggle(Root, "radio--alert", _model.HasPendingAlert && _model.PendingAlert >= Precedence.Immediate);
             Ui.Toggle(Root, "radio--quiet", _model.QuietRoutine);
+            if (_shownFilter != _model.Filter) UpdateFilterButtons();
             if (_seenRevision == _model.Revision) return;
             _seenRevision = _model.Revision;
             IReadOnlyList<RadioLine> lines = _model.Lines;
@@ -92,12 +98,14 @@ namespace Retaguardia.UI
         private void SetFilter(RadioFilter filter)
         {
             _model.Filter = filter;
+            _onFilter?.Invoke(filter);
             _follow = true;
             UpdateFilterButtons();
         }
 
         private void UpdateFilterButtons()
         {
+            _shownFilter = _model.Filter;
             for (int i = 0; i < Filters.Length; i++)
             {
                 Ui.Toggle(_filterButtons[i], "cc-button--selected", _model.Filter == Filters[i]);

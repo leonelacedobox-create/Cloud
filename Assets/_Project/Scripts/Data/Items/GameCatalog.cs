@@ -71,7 +71,8 @@ namespace Retaguardia.Data
             DefinitionTable<ReconDefinition> recon = null,
             DefinitionTable<DoctrineBoardDefinition> board = null,
             DefinitionTable<ContractDefinition> contracts = null,
-            DefinitionTable<StaffDefinition> staff = null)
+            DefinitionTable<StaffDefinition> staff = null,
+            DefinitionTable<SettingDefinition> settings = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -267,6 +268,7 @@ namespace Retaguardia.Data
             }
 
             StaffDelegations = delegations;
+            Settings = settings ?? DefinitionTable<SettingDefinition>.Empty("Ajuste de mando");
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -683,6 +685,11 @@ namespace Retaguardia.Data
         public IReadOnlyList<StaffDefinition> StaffDelegations { get; private set; }
 
         public bool HasStaff => StaffOffice != null && StaffDelegations.Count > 0;
+
+        /// <summary>Ajustes de la consola de mando (0.0.71), en orden de sección y de panel.</summary>
+        public DefinitionTable<SettingDefinition> Settings { get; }
+
+        public bool HasSettings => Settings.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

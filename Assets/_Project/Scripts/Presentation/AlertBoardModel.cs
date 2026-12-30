@@ -111,6 +111,12 @@ namespace Retaguardia.Presentation
         public string StatsText { get; private set; } = string.Empty;
 
         /// <summary>Sonido silenciado por el puesto (las alertas siguen entrando).</summary>
+        /// <summary>Ajuste PARPADEO DE ALERTAS desactivado (0.0.71): la banda queda fija en rojo en lugar de parpadear.</summary>
+        public bool Steady { get; set; }
+
+        /// <summary>La banda parpadea: alerta Z sin acuse y parpadeo permitido.</summary>
+        public bool Blinking => BannerFlash && !Steady;
+
         public bool Muted { get; set; }
 
         public string MuteText => Muted ? "SONIDO: SILENCIADO" : "SONIDO: ACTIVO";

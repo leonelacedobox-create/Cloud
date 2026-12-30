@@ -8,6 +8,7 @@ using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.SaveSystem;
+using Retaguardia.SaveSystem.Settings;
 using UnityEngine;
 
 namespace Retaguardia.Bootstrap
@@ -26,6 +27,10 @@ namespace Retaguardia.Bootstrap
     public sealed class GameManagerHost : MonoBehaviour
     {
         private const string TranscriptFolder = "RadioLogs";
+        private const string SettingsFolder = "Settings";
+
+        /// <summary>Segundos reales sin cambios antes de archivar los ajustes.</summary>
+        private const float SettingsSaveDelay = 0.75f;
         private const int TranscriptsKept = 10;
 
         [Tooltip("Configuración del núcleo. Si se deja vacío se busca Resources/" + GameConfigAsset.ResourcesPath + ".")]
@@ -62,12 +67,17 @@ namespace Retaguardia.Bootstrap
         private float _lastFocusSave = -1000f;
         [SerializeField] private string transcriptPath;
         [SerializeField] private string savePath;
+        [SerializeField] private string settingsPath;
         [SerializeField] private string lastSave;
 
         private SimSpeed _appliedSpeed;
         private TextWriterLogSink _transcript;
         private UnityConsoleLogSink _consoleSink;
         private bool _faultReported;
+        private int _settingsSeen = -1;
+        private float _settingsChangedAt;
+        private bool _focusPaused;
+        private SimSpeed _speedBeforeFocus = SimSpeed.X1;
         private GameCatalog _catalog;
         private SaveGameService _saves;
 
@@ -132,10 +142,27 @@ namespace Retaguardia.Bootstrap
                 return;
             }
 
+            // 0.0.71: ajustes de mando antes de la campaña (transcripción, autoguardado y velocidad al abrir).
+            Settings = new CommandSettings(_catalog.Settings);
+            var settingsStorage = new FileSaveStorage(Path.Combine(Application.persistentDataPath, SettingsFolder));
+            settingsPath = settingsStorage.PathOf(SettingsService.Slot);
+            SettingsStore = new SettingsService(settingsStorage, Settings);
+            try
+            {
+                SettingsStore.Load();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Archivo de ajustes no disponible: " + ex.Message);
+            }
+
+            writeTranscript = Settings.GetBool(SettingIds.Transcript);
+            _settingsSeen = Settings.Revision;
+
             _consoleSink = new UnityConsoleLogSink(consoleMinimumPrecedence);
             var options = new SaveOptions
             {
-                AutosaveIntervalSeconds = autosaveIntervalSeconds,
+                AutosaveIntervalSeconds = Settings.GetChoiceNumber(SettingIds.Autosave, autosaveIntervalSeconds),
                 OfflineCapHours = offlineCapHours,
             };
             var storage = new FileSaveStorage(Path.Combine(Application.persistentDataPath, "Saves"));
@@ -166,9 +193,76 @@ namespace Retaguardia.Bootstrap
                 }
             }
 
+            ApplyOpenSpeed();
+            Game.Log.Immediate(LogChannel.System, SettingsService.Callsign, SettingsStore.Report());
             _appliedSpeed = Game.Speed;
             speed = _appliedSpeed;
             RefreshTelemetry();
+        }
+
+        /// <summary>Ajustes de mando de la consola (0.0.71), cargados del archivo de ajustes antes que la campaña.</summary>
+        public CommandSettings Settings { get; private set; }
+
+        public SettingsService SettingsStore { get; private set; }
+
+        /// <summary>La simulación está en pausa porque la ventana perdió el foco (ajuste PAUSA SIN FOCO).</summary>
+        public bool FocusPaused => _focusPaused;
+
+        private void ApplyOpenSpeed()
+        {
+            switch (Settings.GetText(SettingIds.OpenSpeed))
+            {
+                case "pause": Game.SetSpeed(SimSpeed.Paused); break;
+                case "x1": Game.SetSpeed(SimSpeed.X1); break;
+                case "x2": Game.SetSpeed(SimSpeed.X2); break;
+                case "x4": Game.SetSpeed(SimSpeed.X4); break;
+            }
+        }
+
+        /// <summary>Lo que el anfitrión aplica de los ajustes al cambiar: autoguardado y transcripción; y su archivo diferido.</summary>
+        private void UpdateSettings()
+        {
+            if (Settings == null) return;
+            if (Settings.Revision != _settingsSeen)
+            {
+                _settingsSeen = Settings.Revision;
+                _settingsChangedAt = Time.unscaledTime;
+                _saves.Options.AutosaveIntervalSeconds = Settings.GetChoiceNumber(SettingIds.Autosave, autosaveIntervalSeconds);
+                bool transcript = Settings.GetBool(SettingIds.Transcript);
+                if (transcript != writeTranscript)
+                {
+                    writeTranscript = transcript;
+                    if (!transcript) CloseTranscript();
+                    else if (_transcript == null && Game != null) OpenTranscript(Game);
+                }
+
+                if (!Settings.GetBool(SettingIds.FocusPause) && _focusPaused) _focusPaused = false;
+            }
+
+            if (Settings.Dirty && Time.unscaledTime - _settingsChangedAt >= SettingsSaveDelay) SaveSettings();
+        }
+
+        private void SaveSettings()
+        {
+            try
+            {
+                SettingsStore.Save(Time.unscaledTime);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                // Sin disco para los ajustes: rigen en la sesión; se reintenta con el próximo cambio.
+                Settings.MarkSaved();
+                Debug.LogWarning("[RETAGUARDIA] Ajustes no archivados: " + ex.Message);
+            }
+        }
+
+        private void CloseTranscript()
+        {
+            if (_transcript == null) return;
+            Game?.Log.RemoveSink(_transcript);
+            _transcript.Dispose();
+            _transcript = null;
+            transcriptPath = string.Empty;
         }
 
         /// <summary>Guarda la campaña ahora (orden manual del jugador).</summary>
@@ -245,6 +339,7 @@ namespace Retaguardia.Bootstrap
                 Game.SetSpeed(speed);
             }
 
+            UpdateSettings();
             Game.Update(Time.unscaledDeltaTime);
             _saves.Update(Game, Time.unscaledDeltaTime);
 
@@ -279,10 +374,31 @@ namespace Retaguardia.Bootstrap
                 _lastFocusSave = Time.unscaledTime;
                 _saves.Save(Game, SaveReason.Suspend);
             }
+
+            // 0.0.71: PAUSA SIN FOCO. Se pausa al perder el foco y se vuelve a la velocidad anterior al recuperarlo, salvo
+            // que el mando haya cambiado la velocidad entretanto.
+            if (Game == null || Settings == null) return;
+            if (!focused && Settings.GetBool(SettingIds.FocusPause) && Game.State == GameState.Running && Game.Speed != SimSpeed.Paused)
+            {
+                _speedBeforeFocus = Game.Speed;
+                _focusPaused = true;
+                Game.SetSpeed(SimSpeed.Paused);
+                _appliedSpeed = speed = SimSpeed.Paused;
+            }
+            else if (focused && _focusPaused)
+            {
+                _focusPaused = false;
+                if (Game.Speed == SimSpeed.Paused && Game.State == GameState.Running)
+                {
+                    Game.SetSpeed(_speedBeforeFocus);
+                    _appliedSpeed = speed = _speedBeforeFocus;
+                }
+            }
         }
 
         private void OnApplicationQuit()
         {
+            if (Settings != null && Settings.Dirty) SaveSettings();
             if (Game != null && Game.State == GameState.Running)
             {
                 _saves.Save(Game, SaveReason.Shutdown);

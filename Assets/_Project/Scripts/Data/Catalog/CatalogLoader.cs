@@ -131,7 +131,9 @@ namespace Retaguardia.Data.Catalog
 
         public const string Staff = "staff";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff };
+        public const string Settings = "settings";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings };
     }
 
     /// <summary>
@@ -314,6 +316,12 @@ namespace Retaguardia.Data.Catalog
             StaffValidator.Validate(reader, staff);
             reader.ThrowIfErrors();
 
+            var settings = reader.ParseAll(CatalogDocuments.Settings, true, o => ParseSetting(o));
+            settings.Sort((a, b) => a.Section != b.Section ? a.Section.CompareTo(b.Section) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            for (int i = 0; i < settings.Count; i++) settings[i].Index = i;
+            SettingsValidator.Validate(reader, settings);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -398,7 +406,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ReconDefinition>(recon, "Reconocimiento"),
                 new DefinitionTable<DoctrineBoardDefinition>(board, "Cuadro de mando doctrinal"),
                 new DefinitionTable<ContractDefinition>(contracts, "Contrato del Alto Mando"),
-                new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"));
+                new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"),
+                new DefinitionTable<SettingDefinition>(settings, "Ajuste de mando"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -696,6 +705,52 @@ namespace Retaguardia.Data.Catalog
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };
+        }
+
+        private static SettingDefinition ParseSetting(JsonObject o)
+        {
+            SettingKind kind = o.GetEnum<SettingKind>("kind");
+            var d = new SettingDefinition
+            {
+                Id = CatalogReader.Id(o, "set."),
+                Section = o.GetEnum<SettingSection>("section"),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+            };
+            switch (kind)
+            {
+                case SettingKind.Toggle:
+                    d.DefaultOn = o.GetBool("default");
+                    break;
+                case SettingKind.Range:
+                    d.Min = CatalogReader.Number(o, "min", -1e6, 1e6);
+                    d.Max = CatalogReader.Number(o, "max", -1e6, 1e6);
+                    d.Step = CatalogReader.Number(o, "step", 0, 1e6);
+                    d.DefaultNumber = CatalogReader.Number(o, "default", -1e6, 1e6);
+                    d.Unit = CatalogReader.Label(o, "unit");
+                    break;
+                case SettingKind.Choice:
+                {
+                    var options = new List<SettingOption>();
+                    JsonArray list = o.GetArray("options");
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        JsonObject x = list[i].AsObject();
+                        options.Add(new SettingOption(x.GetString("value").Trim(), CatalogReader.Label(x, "label")));
+                    }
+
+                    d.Options = options;
+                    d.DefaultValue = o.GetString("default").Trim();
+                    break;
+                }
+                default:
+                    d.DefaultValue = o.GetString("default").Trim();
+                    break;
+            }
+
+            return d;
         }
 
         private static StaffDefinition ParseStaff(JsonObject o)

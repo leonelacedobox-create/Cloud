@@ -680,6 +680,19 @@ Reglas:
   Los sistemas comparan `Revision` para recalcular solo cuando algo cambia.
   `CopySourcesTo` copia las fuentes en vigor, en orden ordinal, sin asignar memoria (cuadro de mando).
 
+- Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
+  define 33 ajustes de la consola en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
+  `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
+  sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
+  reasigna atajos por intercambio: la acción que tenía la tecla pasa a la que deja la otra, de modo
+  que nunca hay dos atajos en una tecla; ESC queda reservada para cerrar el panel. El archivo
+  `ajustes.json` (`SettingsService`, en `persistentDataPath/Settings`, aparte de la campaña) guarda solo
+  lo que se aparta del reglamento con su esquema; al cargar se reparan los valores inadmisibles con
+  aviso (fuera de paso, opción o tecla desconocida, atajo repetido), un archivo ilegible se sustituye
+  por su respaldo y se reescribe, y uno de esquema ajeno se aparta. Los ajustes no entran en la
+  simulación: ni en la partida guardada ni en la huella.
+
 ## 3. Presentación (Puesto de Mando)
 
 ```
@@ -840,6 +853,11 @@ Reglas:
   `HqStaffModel` (0.0.70, panel JEFATURA DE ESTADO MAYOR de la pestaña MANDO: competencias con DELEGAR o
   REASUMIR, propuestas al mando con APROBAR o DENEGAR, parte de Estado Mayor, serie de valoración,
   asesoría de repliegue, diario, legado y totales),
+  `SettingsModel` (0.0.71, panel AJUSTES DE MANDO: secciones con su cuenta de cambios, una fila por
+  ajuste con valor, barra, reglamento y descripción; reasignación de atajos con captura de tecla,
+  restablecer ajuste, sección o todo con confirmación; estado del archivo), `ShortcutMap` (tecla →
+  acción, rehecho solo al cambiar la revisión de los ajustes) y `SettingsBridge` (filtro y tope de
+  líneas de la radio, silencio y parpadeo de las alertas),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se
@@ -855,8 +873,13 @@ Reglas:
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.
-- Atajos: F1–F8 pestañas (F4 MAPA desde 0.0.36, F6 PERSONAL desde 0.0.56), ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en
-  INDUSTRIA. En ejecución UI Toolkit no
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas,
+  ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
+  F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
+  campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,
+  transcripción y PAUSA SIN FOCO, y los archiva a los 0,75 s del último cambio y al salir;
+  `CommandCenterHost` aplica escala del panel, contraste reforzado, retícula, línea de ayuda,
+  volúmenes y la radio. En ejecución UI Toolkit no
   muestra `tooltip`: la descripción del elemento bajo el puntero aparece en la cabecera de la
   consola de radio.
 

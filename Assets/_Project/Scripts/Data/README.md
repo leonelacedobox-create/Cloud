@@ -316,6 +316,15 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   positivas, margen no menor que 1, razón de 0 a 1, serie de al menos 2 días y la revisión fuera del
   minuto del parte; competencias sin repetir, con abreviatura sin repetir y descripción, y las cuatro
   presentes. `GameCatalog` expone `Staff`, `StaffOffice`, `StaffDelegations` y `HasStaff`.
+- Desde 0.0.71 `settings.json` (`SettingDefinition`, prefijo `set.`) define los ajustes de mando de la
+  consola: sección (`Audio`/`Display`/`Radio`/`Campaign`/`Keys`), clase (`Toggle`, `Range` con mínimo,
+  máximo, paso y unidad, `Choice` con opciones valor/rótulo, `Key` con el nombre de tecla de Unity),
+  nombre, descripción, orden y valor de reglamento. `SettingsValidator` exige descripción; en las
+  cifras paso positivo, máximo sobre mínimo, reglamento dentro del intervalo y en un paso, y unidad; en
+  las listas al menos 2 opciones sin repetir valor ni rótulo y reglamento entre ellas; los atajos solo
+  en TECLADO, sin ESC, con tecla admitida y sin repetir; ninguna otra clase en TECLADO; las cinco
+  secciones con ajustes y presentes los que aplica la consola. `GameCatalog` expone `Settings` y
+  `HasSettings`.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

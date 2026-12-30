@@ -1,5 +1,81 @@
 # Registro de cambios
 
+## 0.0.71: Ajustes de mando
+
+- **Ajustes de mando** (`settings.json`): 33 ajustes de la consola en cinco secciones. Cada uno tiene su valor de
+  reglamento y su descripción.
+  - AUDIO: volumen general (80 %), volumen de las señales de alerta (100 %), señales silenciadas y sonido sin foco.
+  - PANTALLA: escala de la consola (80–140 %), contraste reforzado, parpadeo de alertas, retícula de fondo y línea de
+    ayuda.
+  - RADIO: partes en consola (TODOS, PRIORIDAD Y SUPERIOR o INMEDIATO Y FLASH), líneas en consola (80, 160 o 320) y
+    transcripción en disco.
+  - CAMPAÑA: velocidad al abrir la campaña (la del archivo, pausa, x1, x2 o x4), pausa sin foco y autoguardado
+    (30 s a 10 min).
+  - TECLADO: 18 atajos (diez pestañas, pausa, tres cadencias, plano de fábrica, acuse de alertas, guardar y
+    ajustes).
+- **Valores** (`CommandSettings`, C# puro):
+  - Cada cifra se ajusta a su paso y a su intervalo, y cada lista se recorre en círculo.
+  - Las lecturas no asignan memoria; la consola los lee en cada cuadro.
+  - Reasignar un atajo intercambia teclas: la acción que tenía la tecla pasa a la que deja la otra. Nunca hay dos
+    atajos en la misma tecla.
+  - ESC queda reservada para cerrar el panel o cancelar una reasignación.
+- **Archivo de ajustes** `ajustes.json` (`SettingsService`), aparte de la campaña: guarda solo lo que se aparta del
+  reglamento.
+  - Sin archivo rige el reglamento.
+  - Los valores inadmisibles se reparan con aviso: fuera de paso, opción o tecla desconocida, atajo repetido o ajuste
+    retirado.
+  - Un archivo ilegible se sustituye por su respaldo y se reescribe al momento.
+  - Uno sin respaldo o de esquema ajeno se aparta sin destruirse, y rige el reglamento.
+  - El parte de carga sale por radio al abrir la consola, por ejemplo "AJUSTES DE MANDO CARGADOS: 3 FUERA DE
+    REGLAMENTO."
+- **Panel AJUSTES DE MANDO**, sobre toda la consola, desde el botón AJUSTES de la barra superior o con F12. La
+  simulación sigue en curso.
+  - Cinco secciones, cada una con su cuenta de cambios.
+  - Una fila por ajuste: valor, −/+ o ◂/▸, barra en las cifras, REGLAMENTO y descripción.
+  - REASIGNAR captura la tecla siguiente e informa del intercambio, por ejemplo "PAUSA: F5. PESTAÑA FRENTE PASA A
+    ESPACIO."
+  - RESTABLECER SECCIÓN, y RESTABLECER TODO con confirmación.
+  - Pie con la respuesta a la última orden y el estado del archivo.
+- **Aplicación en la consola**:
+  - escala del panel, contraste reforzado y retícula;
+  - línea de ayuda; las ayudas citan la tecla vigente de cada atajo;
+  - filtro y tope de líneas de la radio: los botones de filtro de la consola fijan el ajuste;
+  - silencio de las señales y banda de alerta fija sin parpadeo;
+  - volumen general y de señales, con silencio sin foco si así se ajusta.
+  - El silencio de la preferencia antigua de `PlayerPrefs` se recoge una vez en el ajuste.
+- **Atajos reasignables**: `ShortcutMap` traduce la tecla a su acción y solo se rehace al cambiar los ajustes. Nuevos:
+  - INTRO: acuse de todas las alertas;
+  - F11: guardar ahora;
+  - F12: ajustes.
+- **Anfitrión** (`GameManagerHost`):
+  - Carga los ajustes antes que la campaña: transcripción, autoguardado y velocidad al abrir.
+  - Aplica en vivo el autoguardado, la transcripción (abre o cierra el archivo de radio) y la pausa sin foco. La
+    pausa sin foco restituye la velocidad anterior al recuperar el foco, salvo que el mando la haya cambiado.
+  - Archiva los ajustes a los 0,75 s del último cambio y al salir.
+
+**Escenario `CommandSettings`**, 6 comprobaciones:
+- Archivo: sin archivo rige el reglamento. Ocho cambios se archivan una sola vez y la segunda carga es idéntica.
+- Respaldo: un archivo roto se recupera del respaldo y se reescribe. Uno de esquema 7 se aparta.
+- Archivo reparado con cuatro avisos: escala 93 % ajustada a 90 %, opción no válida, ajuste desconocido descartado y
+  F1 ya asignada a PESTAÑA MANDO.
+- Atajos: 2000 reasignaciones al azar, 1891 efectivas y 84 con ESC rechazadas, sin un solo choque. El mapa y el archivo
+  siguen al teclado.
+- Consola: dos jornadas de campaña con 207 cambios de ajustes. El filtro y el tope de líneas de la radio se cumplen en
+  cada minuto.
+- La huella de la partida es idéntica a la de otra sin tocar.
+- Coste: 96 ns por lectura de cuadro y 0 B en 200 000 lecturas. El panel TECLADO se rehace en 0,008 ms.
+
+**Pruebas**: 10 pruebas nuevas en `CommandSettingsTests`:
+- catálogo y validador;
+- valores, paso, intervalo y listas;
+- intercambio de atajos;
+- archivo y reparación;
+- carga, respaldo y apartado;
+- traslado a la radio y a las alertas;
+- mapa de atajos;
+- panel;
+- simulación intacta.
+
 ## 0.0.70: Cierre de Fase 5: Jefatura de Estado Mayor
 
 - **Jefatura de Estado Mayor** (`staff.json`): órgano de mando en Base Central que estudia la situación y propone o

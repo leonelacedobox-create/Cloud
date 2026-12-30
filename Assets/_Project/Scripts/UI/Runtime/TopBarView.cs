@@ -21,10 +21,13 @@ namespace Retaguardia.UI
         private readonly HintLine _hints;
         private readonly System.Func<GameManager> _game;
 
-        public TopBarView(HintLine hints, System.Func<GameManager> game)
+        /// <param name="openSettings">0.0.71: botón AJUSTES, que abre el panel de ajustes de mando.</param>
+        /// <param name="keyLabel">0.0.71: tecla vigente de un atajo por su ajuste, para las ayudas.</param>
+        public TopBarView(HintLine hints, System.Func<GameManager> game, System.Action openSettings = null, System.Func<string, string> keyLabel = null)
         {
             _hints = hints;
             _game = game;
+            System.Func<string, string> key = keyLabel ?? (id => string.Empty);
             Root = Ui.Box("top-bar");
 
             VisualElement ident = Ui.Box("ident");
@@ -47,9 +50,18 @@ namespace Retaguardia.UI
                 Button b = Ui.Command(SpeedLabels[i], () => ClockModel.SetSpeed(_game(), target));
                 _speedButtons[i] = b;
                 speed.Add(b);
-                _hints.Attach(b, () => target == SimSpeed.Paused
-                    ? "DETIENE EL RELOJ DE CAMPAÑA. LAS ÓRDENES QUEDAN EN COLA. [ESPACIO]"
-                    : "CADENCIA " + SpeedLabels[System.Array.IndexOf(Speeds, target)] + ": " + ((int)target) + " MINUTO(S) DE CAMPAÑA POR SEGUNDO REAL.");
+                string shortcut = target == SimSpeed.Paused ? "set.key.pause" : target == SimSpeed.X1 ? "set.key.speed1" : target == SimSpeed.X2 ? "set.key.speed2" : "set.key.speed4";
+                _hints.Attach(b, () => (target == SimSpeed.Paused
+                    ? "DETIENE EL RELOJ DE CAMPAÑA. LAS ÓRDENES QUEDAN EN COLA."
+                    : "CADENCIA " + SpeedLabels[System.Array.IndexOf(Speeds, target)] + ": " + ((int)target) + " MINUTO(S) DE CAMPAÑA POR SEGUNDO REAL.")
+                    + Bracket(key(shortcut)));
+            }
+
+            if (openSettings != null)
+            {
+                Button settings = Ui.Command("AJUSTES", openSettings, "top-bar__settings");
+                speed.Add(settings);
+                _hints.Attach(settings, () => "AJUSTES DE MANDO: AUDIO, PANTALLA, RADIO, CAMPAÑA Y TECLADO." + Bracket(key("set.key.settings")));
             }
 
             _clock.Add(speed);
@@ -58,6 +70,8 @@ namespace Retaguardia.UI
         }
 
         public VisualElement Root { get; }
+
+        private static string Bracket(string key) => string.IsNullOrEmpty(key) ? string.Empty : " [" + key + "]";
 
         public void RefreshFast(ClockModel clock)
         {
