@@ -52,6 +52,7 @@ namespace Retaguardia.Presentation
         private readonly List<MeritRow> _merits = new List<MeritRow>();
         private readonly List<ServiceRecordRow> _records = new List<ServiceRecordRow>();
         private readonly List<string> _journal = new List<string>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Available { get; private set; }
 
@@ -101,10 +102,12 @@ namespace Retaguardia.Presentation
             if (!Available)
             {
                 Clear();
+                _gate.Reset();
                 return;
             }
 
             s = game.Context.Services.Get<PrestigeState>();
+            if (Unchanged(game, s)) return;
             long now = game.CurrentTime.TotalSeconds / 60;
             int earned = s.Earned;
             double valuation = s.Valuation;
@@ -191,6 +194,29 @@ namespace Retaguardia.Presentation
 
             _journal.Clear();
             for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + "  " + s.Journal[i].Value);
+        }
+
+        /// <summary>
+        /// Puerta de refresco (0.0.73). El estado del repliegue no lleva revisión: entran los contadores de los
+        /// méritos y las jornadas, los expedientes en archivo, el cuadro y los datos de la solicitud y la hoja.
+        /// </summary>
+        private bool Unchanged(GameManager game, PrestigeState s)
+        {
+            _gate.Begin(game);
+            _gate.Add(game.Context.Counters.Revision);
+            _gate.Add(s.Held);
+            Combat.Cadre.CadreState cadre;
+            _gate.Add(game.Context.Services.TryGet(out cadre) ? cadre.Revision : -1);
+            _gate.Add(s.Started);
+            _gate.Add(s.Campaign);
+            _gate.Add(s.Regroups);
+            _gate.Add(s.RequestedAt);
+            _gate.Add(s.Deadline);
+            _gate.Add(s.Records.Count);
+            _gate.Add(s.Journal.Count);
+            _gate.Add(s.Journal.Count > 0 ? s.Journal[0].Key : -1);
+            _gate.Add(s.Journal.Count > 0 ? s.Journal[0].Value : null);
+            return !_gate.End();
         }
 
         private void Clear()

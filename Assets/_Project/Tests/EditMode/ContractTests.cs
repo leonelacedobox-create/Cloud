@@ -610,5 +610,26 @@ namespace Retaguardia.Tests
             Assert.Greater(m.Journal.Count, 2);
             Assert.AreEqual(0, m.Book.Count);
         }
+
+        [Test]
+        public void TheContractPanelKeepsWhatItComposedUntilBaseCentralChanges()
+        {
+            Create(Only(50, new[] { "hcc.ind.rounds", "hcc.log.fuel" }, "hcc.ind.rounds", "test.rounds"));
+            var model = new ContractModel();
+            Minutes(1);
+            ToTestPliego();
+            model.Accept(_game, "hcc.log.fuel");
+            Minutes(1);
+            model.Refresh(_game);
+            string credit = model.CreditText, label = model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel;
+            model.Refresh(_game);
+            Assert.AreSame(credit, model.CreditText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(label, model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
+
+            // El combustible de Base Central cambia fuera del minuto: la entrega lo sigue.
+            _eco.Base.SetAmount(_eco.Catalog.Require("res.fuel"), 37);
+            model.Refresh(_game);
+            StringAssert.EndsWith("DE 37 EN BASE CENTRAL)", model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
+        }
     }
 }

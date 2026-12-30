@@ -515,5 +515,26 @@ namespace Retaguardia.Tests
             Assert.AreEqual("LEVANTAR RESERVA", m.Find(row.Id).HoldLabel);
             Assert.AreEqual("RESERVADA POR EL MANDO", m.Find(row.Id).StatusText);
         }
+
+        [Test]
+        public void TheHonoursTabKeepsWhatItComposedUntilAMilestoneCounterMoves()
+        {
+            List<Soldier> men = Posted(2);
+            SetEngagements(men.ToDictionary(m => m.Serial, m => 19));
+            ToHour();
+            var model = new HonoursModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            MilestoneRow row = model.Milestones[0];
+            string header = model.HeaderText, value = row.ValueText;
+            model.Refresh(_game);
+            Assert.AreSame(header, model.HeaderText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(value, model.Milestones[0].ValueText);
+
+            // Los contadores de los hitos cambian fuera del minuto: el libro los sigue.
+            _game.Context.Counters.Add(_honours.FindMilestone(row.Id).Definition.Counter, 1000);
+            model.Refresh(_game);
+            Assert.AreNotEqual(value, model.Milestones[0].ValueText);
+        }
     }
 }

@@ -512,5 +512,22 @@ namespace Retaguardia.Tests
             Assert.IsFalse(m.Requested);
             Assert.IsFalse(m.CanConfirm);
         }
+
+        [Test]
+        public void TheRegroupPanelKeepsWhatItComposedUntilTheArchiveChanges()
+        {
+            Started();
+            var model = new PrestigeModel();
+            model.Refresh(_game);
+            string archive = model.ArchiveText, campaign = model.CampaignText;
+            model.Refresh(_game);
+            Assert.AreSame(archive, model.ArchiveText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
+            Assert.AreSame(campaign, model.CampaignText);
+
+            // Los expedientes en archivo cambian fuera del minuto: el panel los cuenta.
+            _eco.Base.SetAmount(Dossiers, 3);
+            model.Refresh(_game);
+            StringAssert.StartsWith("EN ARCHIVO: 3 EXPEDIENTES DE DOCTRINA", model.ArchiveText);
+        }
     }
 }

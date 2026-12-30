@@ -52,6 +52,9 @@ namespace Retaguardia.Headless
                 new PanelProbe { Name = "ÓRDENES", Refresh = () => model.Orders.Refresh(game), Visible = () => model.Orders.Visible },
                 new PanelProbe { Name = "OBRAS", Refresh = () => model.Works.Refresh(game), Visible = () => model.Works.Visible },
                 new PanelProbe { Name = "SALVAMENTO", Refresh = () => model.Salvage.Refresh(game), Visible = () => model.Salvage.Visible, MayHide = true },
+                new PanelProbe { Name = "HONORES", Refresh = () => model.Honours.Refresh(game), Visible = () => model.Honours.Visible },
+                new PanelProbe { Name = "PRESTIGIO", Refresh = () => model.Prestige.Refresh(game), Visible = () => model.Prestige.Available },
+                new PanelProbe { Name = "CONTRATOS", Refresh = () => model.Contracts.Refresh(game), Visible = () => model.Contracts.Visible },
                 new PanelProbe
                 {
                     // El resto de la pestaña de logística; el puente aéreo, los depósitos y la radio dependen de su autorización.

@@ -86,6 +86,7 @@ namespace Retaguardia.Presentation
         private readonly List<ContractMeasureRow> _measures = new List<ContractMeasureRow>();
         private readonly List<string> _book = new List<string>();
         private readonly List<string> _journal = new List<string>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -133,13 +134,27 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game)
         {
+            ContractState s = null;
+            Visible = game != null && game.Context.Services.TryGet(out s) && s.Configured && s.Started;
+            if (Visible)
+            {
+                // Puerta de refresco (0.0.73): la oficina y Base Central, de donde salen las entregas.
+                _gate.Begin(game);
+                _gate.Add(s.Revision);
+                _gate.Add(s.Now);
+                _gate.Add(s.Economy.Base.Revision);
+                if (!_gate.End()) return;
+            }
+            else
+            {
+                _gate.Reset();
+            }
+
             _offers.Clear();
             _runs.Clear();
             _measures.Clear();
             _book.Clear();
             _journal.Clear();
-            ContractState s = null;
-            Visible = game != null && game.Context.Services.TryGet(out s) && s.Configured && s.Started;
             if (!Visible) return;
             long now = Math.Max(0, s.Now);
             CreditText = "CRÉDITO ANTE EL ALTO MANDO " + s.Credit + "/100";

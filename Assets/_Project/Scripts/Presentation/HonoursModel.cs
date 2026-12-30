@@ -141,6 +141,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _roll = new List<string>();
         private readonly List<string> _journal = new List<string>();
         private readonly List<HonourProposal> _order = new List<HonourProposal>();
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -186,10 +187,19 @@ namespace Retaguardia.Presentation
                 _milestones.Clear();
                 _roll.Clear();
                 _journal.Clear();
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
+            // Puerta de refresco (0.0.73): la junta, la guarnición, la retaguardia y los contadores de los hitos.
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(s.Now);
+            _gate.Add(s.Garrison.Revision);
+            _gate.Add(s.Rear != null ? s.Rear.Revision : -1);
+            _gate.Add(game.Context.Counters.Revision);
+            if (!_gate.End()) return;
             long now = Math.Max(0, s.Now);
             HeaderText = "JUNTA DE RECOMPENSAS · CAMPAÑA " + s.Campaign + " · PRÓXIMA JUNTA " + HonoursState.When(s.NextJunta(now));
             int held = s.HeldCount(), front = s.Serving(HonourSide.Front), rear = s.Serving(HonourSide.Rear);
