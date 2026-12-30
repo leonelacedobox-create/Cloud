@@ -3,6 +3,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Timing;
 using Retaguardia.Logistics.Air;
 using Retaguardia.Combat.Honours;
+using Retaguardia.Progression.Executive;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using UnityEngine;
@@ -176,7 +177,14 @@ namespace Retaguardia.UI
             layer.Add(body);
             layer.Add(_radio.Root);
 
-            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox));
+            var executive = new ExecutivePanelView(_model.Executive, _hints, row =>
+            {
+                ExecutiveOrderCommand c = ExecutiveModel.Order(Game, row);
+                _model.Executive.Feedback = c == null ? string.Empty
+                    : (c.Action == ExecutiveAction.Revoke ? "ORDEN CURSADA: REVOCAR " : "ORDEN CURSADA: ") + row.Abbr + " (" + row.Name + ").";
+                _nextSlow = 0f;
+            });
+            _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive);
             _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _hints, SaveNow, new PrestigeActions
             {
                 Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },

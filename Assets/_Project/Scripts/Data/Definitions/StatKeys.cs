@@ -183,10 +183,22 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Raciones diarias sumadas al cupo del Alto Mando (base 0; 0.0.56).</summary>
         public const string RearAllotment = "personnel.rear.allotment";
 
+        /// <summary>Moral que suman las disposiciones del mando solo a las escuadras del frente (aditivo, 0.0.65).</summary>
+        public const string MoraleFront = "personnel.morale.front";
+
+        /// <summary>Moral que suman las disposiciones del mando solo a la retaguardia (aditivo, 0.0.65).</summary>
+        public const string MoraleRear = "personnel.morale.rear";
+
+        /// <summary>Plazas de orden ejecutiva simultánea del Gabinete del Mando (aditivo, 0.0.65).</summary>
+        public const string ExecutiveSlots = "command.orders.slots";
+
+        /// <summary>Factor del enfriamiento de las órdenes ejecutivas (porcentaje; −0,1 = 10 % más corto, 0.0.65).</summary>
+        public const string ExecutiveCooldown = "command.orders.cooldown";
+
         private static readonly string[] Families =
         {
             "storage.", "manual.", "ind.", "power.", "log.", "fleet.", "combat.", "sector.", "personnel.",
-            "research.", "doctrine.", "eco.", "prestige.",
+            "research.", "doctrine.", "eco.", "prestige.", "command.",
         };
 
         /// <summary>Intensidad de consumo de un sector (multiplicador sobre su sostenimiento; 0.0.41).</summary>

@@ -22,6 +22,7 @@ namespace Retaguardia.Industry.Lines
         {
             RecipeDefinition r = line.Recipe;
             line.SpeedFactor = r.SpeedStat != null ? context.Modifiers.Factor(r.SpeedStat) : 1;
+            if (r.Industrial) line.SpeedFactor *= context.Modifiers.Factor(StatKeys.IndustrySpeed);
             line.YieldFactor = r.YieldStat != null ? context.Modifiers.Factor(r.YieldStat) : 1;
             IUnlockQuery unlocks;
             Plants.PlantState plants;

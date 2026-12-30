@@ -249,6 +249,15 @@ namespace Retaguardia.Combat.Morale
         /// <summary>Puntos que suman los modificadores de moral (doctrina, mejoras; base 0).</summary>
         public double Bonus => _modifiers != null ? _modifiers.Apply(StatKeys.Morale, 0) : 0;
 
+        /// <summary>Puntos que suman las disposiciones del mando solo al frente (0.0.65; base 0).</summary>
+        public double FrontOrders => _modifiers != null ? _modifiers.Apply(StatKeys.MoraleFront, 0) : 0;
+
+        /// <summary>Puntos que suman las disposiciones del mando solo a la retaguardia (0.0.65; base 0).</summary>
+        public double RearOrders => _modifiers != null ? _modifiers.Apply(StatKeys.MoraleRear, 0) : 0;
+
+        /// <summary>Término de las órdenes ejecutivas y de sus secuelas en el objetivo de moral.</summary>
+        public const string OrdersTerm = "ÓRDENES DEL MANDO";
+
         // ---------------------------------------------------------------- Objetivos
 
         /// <summary>
@@ -261,6 +270,8 @@ namespace Retaguardia.Combat.Morale
             if (f == null || q == null) return Squad.DefaultMorale;
             double t = f.Base + Bonus;
             if (parts != null && Bonus != 0) parts.Add(new MoraleFactor("DOCTRINA Y MEJORAS", Bonus));
+            double orders = FrontOrders;
+            if (orders != 0) t += Part(parts, OrdersTerm, orders);
             int fl = (int)q.FatigueLevel;
             if (fl < f.Fatigue.Count)
             {
@@ -308,6 +319,8 @@ namespace Retaguardia.Combat.Morale
             if (f == null) return Squad.DefaultMorale;
             double t = f.Base + Bonus;
             if (parts != null && Bonus != 0) parts.Add(new MoraleFactor("DOCTRINA Y MEJORAS", Bonus));
+            double orders = RearOrders;
+            if (orders != 0) t += Part(parts, OrdersTerm, orders);
             if (Rear != null && Rear.Configured)
             {
                 double ration = 0;

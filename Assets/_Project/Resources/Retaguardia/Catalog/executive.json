@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "exo.cabinet",
+      "kind": "Cabinet",
+      "name": "GABINETE DEL MANDO",
+      "slots": 2,
+      "order": 0,
+      "description": "Gabinete del jefe de la retaguardia: redacta, cursa y vigila las órdenes ejecutivas. Dos plazas de orden simultánea; las obras del gabinete suman más."
+    },
+    {
+      "id": "exo.shift",
+      "kind": "Order",
+      "name": "JORNADA INTENSIVA EN LAS LÍNEAS",
+      "abbr": "JIL",
+      "branch": "Industry",
+      "group": "industria",
+      "unlock": "unl.lines.press",
+      "duration": 480,
+      "cooldown": 1440,
+      "aftermath": 720,
+      "cost": [ { "item": "res.rations", "amount": 30 } ],
+      "effects": [
+        { "stat": "ind.speed", "kind": "Percent", "value": 0.20 },
+        { "stat": "ind.wear", "kind": "Percent", "value": 0.30 }
+      ],
+      "afterEffects": [ { "stat": "personnel.morale.rear", "kind": "Add", "value": -4 } ],
+      "legend": "CADENCIA DE LAS LÍNEAS +20 %, DESGASTE DE LAS LÍNEAS +30 %",
+      "afterLegend": "MORAL DE RETAGUARDIA −4",
+      "order": 10,
+      "description": "Turnos prolongados en todas las líneas automáticas con ración suplementaria. Se fabrica más deprisa a costa de las máquinas; al cesar, la plantilla acusa el cansancio."
+    },
+    {
+      "id": "exo.power",
+      "kind": "Order",
+      "name": "RÉGIMEN ECONÓMICO EN LA CENTRAL",
+      "abbr": "REC",
+      "branch": "Industry",
+      "group": "industria",
+      "unlock": "unl.power.grid",
+      "duration": 720,
+      "cooldown": 720,
+      "effects": [
+        { "stat": "ind.power.fuel", "kind": "Percent", "value": -0.25 },
+        { "stat": "ind.speed", "kind": "Percent", "value": -0.10 }
+      ],
+      "legend": "COMBUSTIBLE DE LOS GRUPOS ELECTRÓGENOS −25 %, CADENCIA DE LAS LÍNEAS −10 %",
+      "order": 20,
+      "description": "Los grupos electrógenos trabajan a régimen económico y las líneas bajan la cadencia. Para estirar el combustible cuando el suministro no llega."
+    },
+    {
+      "id": "exo.convoy",
+      "kind": "Order",
+      "name": "PRIORIDAD DE VÍA PARA LOS CONVOYES",
+      "abbr": "PVC",
+      "branch": "Logistics",
+      "unlock": "unl.routes",
+      "duration": 720,
+      "cooldown": 1440,
+      "cost": [ { "item": "res.fuel", "amount": 60 } ],
+      "upkeep": [ { "item": "res.fuel", "amount": 8 } ],
+      "effects": [
+        { "stat": "log.speed", "kind": "Percent", "value": 0.20 },
+        { "stat": "log.risk", "kind": "Percent", "value": -0.15 }
+      ],
+      "legend": "VELOCIDAD DE LOS CONVOYES +20 %, RIESGO EN RUTA −15 %",
+      "order": 30,
+      "description": "Patrullas de policía militar despejan las rutas y cortan el tráfico civil en los cruces. Consume combustible de las patrullas a cada hora de vigencia."
+    },
+    {
+      "id": "exo.alert",
+      "kind": "Order",
+      "name": "ALERTA MÁXIMA EN EL PERÍMETRO",
+      "abbr": "AMP",
+      "branch": "Front",
+      "unlock": "unl.tab.front",
+      "duration": 360,
+      "cooldown": 1080,
+      "aftermath": 360,
+      "upkeep": [ { "item": "res.fuel", "amount": 5 } ],
+      "effects": [
+        { "stat": "combat.watch", "kind": "Percent", "value": 0.25 },
+        { "stat": "combat.warning", "kind": "Add", "value": 1 }
+      ],
+      "afterEffects": [ { "stat": "personnel.morale.front", "kind": "Add", "value": -3 } ],
+      "legend": "VIGILANCIA DEL PERÍMETRO +25 %, PREAVISO DE PICOS Y HORDAS +1 H",
+      "afterLegend": "MORAL DEL FRENTE −3",
+      "order": 40,
+      "description": "Guardia doblada, proyectores encendidos toda la noche y escuchas adelantadas en todos los accesos. Al cesar, la guarnición acusa las horas sin relevo."
+    },
+    {
+      "id": "exo.fire",
+      "kind": "Order",
+      "name": "FUEGO LIBRE EN TODOS LOS SECTORES",
+      "abbr": "FLB",
+      "branch": "Front",
+      "group": "fuego",
+      "unlock": "unl.tab.front",
+      "duration": 240,
+      "cooldown": 720,
+      "effects": [
+        { "stat": "combat.damage", "kind": "Percent", "value": 0.15 },
+        { "stat": "combat.ammo.use", "kind": "Percent", "value": 0.40 }
+      ],
+      "legend": "EFICACIA DEL FUEGO +15 %, CONSUMO DE MUNICIÓN EN CONTACTO +40 %",
+      "order": 50,
+      "description": "Se levanta la disciplina de fuego: cada escuadra tira sobre todo blanco que entra en su sector sin esperar orden. Más infectados abatidos lejos de la alambrada y más munición gastada."
+    },
+    {
+      "id": "exo.saving",
+      "kind": "Order",
+      "name": "ECONOMÍA DE MUNICIÓN",
+      "abbr": "ECM",
+      "branch": "Front",
+      "group": "fuego",
+      "unlock": "unl.tab.front",
+      "duration": 720,
+      "cooldown": 720,
+      "effects": [
+        { "stat": "combat.ammo.use", "kind": "Percent", "value": -0.30 },
+        { "stat": "combat.damage", "kind": "Percent", "value": -0.10 }
+      ],
+      "legend": "CONSUMO DE MUNICIÓN EN CONTACTO −30 %, EFICACIA DEL FUEGO −10 %",
+      "order": 60,
+      "description": "Tiro a tiro y solo a corta distancia sobre blanco seguro. Para estirar la munición de los puestos hasta el siguiente convoy."
+    },
+    {
+      "id": "exo.fort",
+      "kind": "Order",
+      "name": "TRABAJOS DE FORTIFICACIÓN DE URGENCIA",
+      "abbr": "TFU",
+      "branch": "Front",
+      "unlock": "unl.tab.front",
+      "duration": 480,
+      "cooldown": 1440,
+      "aftermath": 480,
+      "cost": [ { "item": "res.scrap", "amount": 60 } ],
+      "effects": [ { "stat": "combat.fort.repair", "kind": "Percent", "value": 0.60 } ],
+      "afterEffects": [ { "stat": "personnel.morale.front", "kind": "Add", "value": -2 } ],
+      "legend": "REPARACIÓN DE FORTIFICACIÓN +60 %",
+      "afterLegend": "MORAL DEL FRENTE −2",
+      "order": 70,
+      "description": "Toda escuadra fuera de contacto trabaja en sacos terreros, alambrada y parapetos con material de Base Central."
+    },
+    {
+      "id": "exo.levy",
+      "kind": "Order",
+      "name": "LEVA EXTRAORDINARIA DE RESERVISTAS",
+      "abbr": "LER",
+      "branch": "Personnel",
+      "unlock": "unl.tab.front",
+      "duration": 1440,
+      "cooldown": 4320,
+      "aftermath": 1440,
+      "cost": [ { "item": "res.rations", "amount": 40 } ],
+      "effects": [
+        { "stat": "personnel.replacements", "kind": "Percent", "value": 0.60 },
+        { "stat": "personnel.training", "kind": "Add", "value": -2 }
+      ],
+      "afterEffects": [ { "stat": "personnel.morale.rear", "kind": "Add", "value": -2 } ],
+      "legend": "REEMPLAZOS DEL ALTO MANDO +60 %, EXPERIENCIA DE LOS REEMPLAZOS −2",
+      "afterLegend": "MORAL DE RETAGUARDIA −2",
+      "order": 80,
+      "description": "Se llama a filas a los reservistas de la zona de retaguardia con la instrucción mínima. Llegan más hombres y peor instruidos; la retaguardia pierde brazos y lo acusa."
+    },
+    {
+      "id": "exo.mess",
+      "kind": "Order",
+      "name": "RANCHO EXTRAORDINARIO",
+      "abbr": "REX",
+      "branch": "Personnel",
+      "duration": 720,
+      "cooldown": 2880,
+      "cost": [ { "item": "res.rations", "amount": 80 } ],
+      "effects": [ { "stat": "personnel.morale", "kind": "Add", "value": 5 } ],
+      "legend": "MORAL DEL FRENTE Y DE RETAGUARDIA +5",
+      "order": 90,
+      "description": "Comida caliente, café y tabaco para toda la tropa y la plantilla con cargo a la reserva de raciones de Base Central."
+    },
+    {
+      "id": "exo.study",
+      "kind": "Order",
+      "name": "PRIORIDAD A LOS ESTUDIOS TÉCNICOS",
+      "abbr": "PET",
+      "branch": "Staff",
+      "duration": 720,
+      "cooldown": 1440,
+      "cost": [ { "item": "res.parts", "amount": 2 } ],
+      "effects": [
+        { "stat": "research.speed", "kind": "Percent", "value": 0.30 },
+        { "stat": "doctrine.speed", "kind": "Percent", "value": 0.30 }
+      ],
+      "legend": "ESTUDIO DE LA SECCIÓN TÉCNICA +30 %, REDACCIÓN DE DOCTRINA +30 %",
+      "order": 100,
+      "description": "Los analistas y los oficiales de doctrina quedan exentos de servicios y guardias y tienen preferencia en el material y en el parque."
+    }
+  ]
+}

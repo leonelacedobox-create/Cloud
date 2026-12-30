@@ -70,7 +70,7 @@ namespace Retaguardia.Headless
             string awardedText = string.Join(" · ", s1.Medals.Select(m => m.Abbr + " " + s1.AwardedOf(m) + (m.Automatic ? string.Empty : "/" + m.Quota)));
             double hordesRepelled = a1.Context.Counters.Get(HonoursState.HordesCounter);
             bool cross = hordesRepelled <= 0 || s1.TotalOf(cg) + s1.PendingOf(cg) > 0;
-            bool deeds1 = s1.AwardedOf(cmc) > 0 && s1.AwardedOf(cmb) > 0 && cross && h1.ThresholdFaults == 0 && h1.RightFaults == 0 && hc.RightFaults == 0;
+            bool deeds1 = s1.TotalOf(cmc) + s1.PendingOf(cmc) > 0 && s1.AwardedOf(cmb) > 0 && cross && h1.ThresholdFaults == 0 && h1.RightFaults == 0 && hc.RightFaults == 0;
             bool control = sc.AwardedOf(cmc) == 0 && sc.AwardedOf(cmb) == 0 && sc.AwardedOf(cg) == 0 && hc.Dismissed > 0 && sc.Proposals.Count == 0;
             double ownMorale = 0, ctlMorale = 0;
             int pairs = 0;
@@ -176,6 +176,9 @@ namespace Retaguardia.Headless
 
             Line("CAMPAÑA 1: CONCEDIDAS " + awarded1 + " (" + awardedText + ") · PROPUESTAS PENDIENTES " + s1.Proposals.Count + " · CONDECORADOS CAÍDOS " + s1.FallenDecorated
                  + " · HORDAS RECHAZADAS " + HonoursState.Number(hordesRepelled) + " DE " + t1.TotalHordes);
+            HonourProposal firstCmc = s1.Proposals.Where(p => p.Medal == cmc).OrderBy(p => p.Raised).FirstOrDefault();
+            Line("   PROPUESTAS DE CMC: " + s1.PendingOf(cmc) + " PENDIENTES AL CIERRE" + (firstCmc != null ? " (LA PRIMERA " + HonoursState.When(firstCmc.Raised) + ")" : string.Empty)
+                 + " · PROPUESTAS DE CMB PENDIENTES " + s1.PendingOf(cmb));
             Line("   CONTROL (TODA PROPUESTA DESESTIMADA): " + hc.Dismissed + " DESESTIMADAS · SOLO LAS DE DERECHO: " + sc.AwardedOf(mhc) + " MHC");
             Line("   MORAL MEDIA DE LAS ESCUADRAS CON CONDECORADOS: " + ownMorale.ToString("0.0", CultureInfo.InvariantCulture) + " (LAS MISMAS EN CONTROL "
                  + ctlMorale.ToString("0.0", CultureInfo.InvariantCulture) + ") EN " + pairs + " HORAS-ESCUADRA");

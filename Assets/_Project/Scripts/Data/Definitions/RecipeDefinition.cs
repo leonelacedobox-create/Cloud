@@ -67,7 +67,23 @@ namespace Retaguardia.Data.Definitions
         public ItemBundle Outputs { get; internal set; }
 
         /// <summary>Estadística que acelera el ciclo (porcentaje sobre la cadencia). Null = ninguna.</summary>
-        public string SpeedStat { get; internal set; }
+        public string SpeedStat
+        {
+            get => _speedStat;
+            internal set
+            {
+                _speedStat = value;
+                Industrial = value != null && value.StartsWith("ind.", System.StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>
+        /// Receta de una línea industrial (su cadencia es una estadística "ind."): además de la suya, le aplica la
+        /// cadencia general de las líneas (<see cref="StatKeys.IndustrySpeed"/>).
+        /// </summary>
+        public bool Industrial { get; private set; }
+
+        private string _speedStat;
 
         /// <summary>Estadística que multiplica las salidas. Null = ninguna.</summary>
         public string YieldStat { get; internal set; }

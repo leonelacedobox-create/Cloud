@@ -65,7 +65,8 @@ namespace Retaguardia.Data
             DefinitionTable<DoctrineDefinition> doctrine = null,
             DefinitionTable<DoctrineTreeDefinition> tree = null,
             DefinitionTable<CadreDefinition> cadre = null,
-            DefinitionTable<HonourDefinition> honours = null)
+            DefinitionTable<HonourDefinition> honours = null,
+            DefinitionTable<ExecutiveOrderDefinition> executive = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -201,6 +202,15 @@ namespace Retaguardia.Data
 
             Medals = medals;
             Milestones = milestones;
+            Executive = executive ?? DefinitionTable<ExecutiveOrderDefinition>.Empty("Orden ejecutiva");
+            var exo = new List<ExecutiveOrderDefinition>();
+            foreach (ExecutiveOrderDefinition d in Executive)
+            {
+                if (d.Kind == ExecutiveKind.Cabinet) ExecutiveCabinet = d;
+                else exo.Add(d);
+            }
+
+            ExecutiveOrders = exo;
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -558,6 +568,15 @@ namespace Retaguardia.Data
         public IReadOnlyList<HonourDefinition> Milestones { get; private set; }
 
         public bool HasHonours => HonoursBoard != null;
+
+        /// <summary>Gabinete del Mando y órdenes ejecutivas (0.0.65).</summary>
+        public DefinitionTable<ExecutiveOrderDefinition> Executive { get; }
+
+        public ExecutiveOrderDefinition ExecutiveCabinet { get; private set; }
+
+        public IReadOnlyList<ExecutiveOrderDefinition> ExecutiveOrders { get; private set; }
+
+        public bool HasExecutive => ExecutiveCabinet != null && ExecutiveOrders.Count > 0;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

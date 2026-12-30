@@ -114,9 +114,9 @@
         { "at": 100000, "reward": 4 }
       ],
       "effects": [
-        { "stat": "combat.lethality", "kind": "Percent", "value": 0.01 }
+        { "stat": "combat.damage", "kind": "Percent", "value": 0.01 }
       ],
-      "legend": "LETALIDAD +1 % POR GRADO",
+      "legend": "EFICACIA DEL FUEGO +1 % POR GRADO",
       "order": 120,
       "description": "Infectados abatidos en el perímetro en todas las campañas."
     },

@@ -137,8 +137,8 @@
       "hours": 48,
       "reward": 3,
       "evidence": { "counter": "cmb.infected", "amount": 1500, "label": "INFECTADOS ABATIDOS EN LA CAMPAÑA" },
-      "effects": [ { "stat": "combat.lethality", "kind": "Percent", "value": 0.04 } ],
-      "measures": "LETALIDAD +4 %",
+      "effects": [ { "stat": "combat.damage", "kind": "Percent", "value": 0.04 } ],
+      "measures": "EFICACIA DEL FUEGO +4 %",
       "thesis": "FUEGO CRUZADO SOBRE LOS ACCESOS Y DISPARO A LA CABEZA; LA RÁFAGA LARGA SOLO ANTE EL PICO",
       "order": 32
     },

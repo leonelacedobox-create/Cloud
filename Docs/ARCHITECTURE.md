@@ -469,6 +469,22 @@ Reglas:
   honor, los totales, los grados y la cifra de servicio, y las condecoraciones en servicio de los
   hombres del cuadro de veteranos, que se reasignan a sus nuevos números. El prestigio guarda desde
   0.0.64 la bonificación del archivo tal como regía y la rehace así al cargar.
+- Órdenes ejecutivas con enfriamiento (0.0.65): `ExecutiveState` (Progresión, `Progression/Executive`,
+  guardado `prog.executive`) lleva el Gabinete del Mando de `executive.json`: dos plazas de orden
+  simultánea (más una por nivel de la Oficina de Enlace del Gabinete, `upg.command.cabinet`, que además
+  acorta el enfriamiento un 10 % por nivel) y diez órdenes de industria, logística, frente, personal y
+  estado mayor, cada una con su autorización del Alto Mando, vigencia, enfriamiento, coste, mantenimiento
+  por hora, efectos y secuela al cesar. `ExecutiveOrderCommand` cursa (autorización, en vigor,
+  enfriamiento, exclusión por grupo, plaza y coste, en ese orden) o revoca. `ExecutiveSystem`
+  (Environment, orden 80) cesa cada orden a su hora, cobra el mantenimiento de la hora y la da por
+  caducada si Base Central no lo cubre, aplica la secuela, avisa del fin de la secuela y de la vuelta a
+  disponible y anuncia cada nueva autorización una sola vez. Las medidas rigen como fuente `exo:<id>` y
+  la secuela como `exs:<id>`; al cargar se rehacen desde el estado. Con el gabinete entran en servicio
+  tres estadísticas que no se consumían: `ind.speed` multiplica la cadencia de toda línea industrial,
+  `combat.damage` (EFICACIA DEL FUEGO) multiplica el fuego del perímetro y `combat.ammo.use` el gasto de
+  cada ráfaga; `personnel.morale.front` y `personnel.morale.rear` suman al término ÓRDENES DEL MANDO de
+  la moral de las escuadras y de la retaguardia. `combat.lethality` queda como lo que mide el hospital de
+  campaña: la parte de nuestras bajas que muere.
 - Lecturas del último ciclo de la red eléctrica (0.0.51): `PowerGridState` guarda la capacidad,
   la demanda, lo servido, el consumo de gasóleo, las líneas racionadas, deslastradas y sin
   alimentación y la carga de cada grupo, y restituye la acometida restringida al cargar; el panel
@@ -697,6 +713,9 @@ Reglas:
   con barra, moral de los condecorados, propuestas en el orden de la junta con CONCEDER, RESERVAR y
   DESESTIMAR, condecorados de la campaña con su suerte, libro de hitos con grados, barra, efecto y
   menciones con su condición, libro de honor, diario y totales),
+  `ExecutiveModel` (0.0.65, panel del Gabinete en la pestaña MANDO: plazas en uso y enfriamiento,
+  órdenes en vigor y secuelas, cada orden con su rama, situación con barra, medidas, secuela, condiciones
+  y CURSAR o REVOCAR con la razón si no se puede; diario y totales),
   `ProductionDashboardModel`. Todo texto, umbral y estado visual se decide aquí y se
   prueba sin Unity (`PresentationTests`, escenario sin cabeza del Puesto de Mando).
 - **Vistas UI Toolkit construidas en C#** (`Scripts/UI/Runtime`), sin UXML: el árbol se

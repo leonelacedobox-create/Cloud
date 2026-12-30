@@ -1324,6 +1324,38 @@
       "unlock": "unl.directorate",
       "order": 326,
       "description": "Mesas, archivo y equipo de cálculo para la Sección Técnica de Investigación. Un analista más por nivel."
+    },
+    {
+      "id": "upg.command.cabinet",
+      "name": "OFICINA DE ENLACE DEL GABINETE",
+      "category": "Command",
+      "maxLevel": 2,
+      "cost": [
+        {
+          "item": "res.scrap",
+          "amount": 200
+        },
+        {
+          "item": "res.parts",
+          "amount": 6
+        }
+      ],
+      "costGrowth": 2.0,
+      "effects": [
+        {
+          "stat": "command.orders.slots",
+          "kind": "Add",
+          "value": 1
+        },
+        {
+          "stat": "command.orders.cooldown",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "unlock": "unl.directorate",
+      "order": 327,
+      "description": "Teletipos, enlaces de radio y oficiales de servicio para el Gabinete del Mando. Por nivel, una plaza más de orden ejecutiva simultánea y un enfriamiento un 10 % más corto."
     }
   ]
 }

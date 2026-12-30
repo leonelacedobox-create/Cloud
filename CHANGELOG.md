@@ -1,5 +1,91 @@
 # Registro de cambios
 
+## 0.0.65: Órdenes Ejecutivas con enfriamiento
+
+- **Gabinete del Mando** (`executive.json`): dos plazas de orden simultánea y diez órdenes ejecutivas. Cada orden tiene
+  su autorización del Alto Mando, vigencia, enfriamiento, coste, mantenimiento por hora, medidas y, en cinco de ellas,
+  una secuela al cesar.
+
+  | Orden | Autorización | Vigencia / enfriamiento | Coste y mantenimiento | Medidas | Secuela al cesar |
+  |---|---|---|---|---|---|
+  | JIL JORNADA INTENSIVA EN LAS LÍNEAS | líneas de prensa | 8 h / 24 h | 30 raciones | cadencia de las líneas +20 %, desgaste +30 % | moral de retaguardia −4 durante 12 h |
+  | REC RECONEXIÓN ESCALONADA DE LA RED | red eléctrica | 12 h / 12 h | — | gasóleo de los grupos −25 %, cadencia −10 % | — |
+  | PVC PRIORIDAD DE VÍA PARA CONVOYES | rutas | 12 h / 24 h | 60 L de combustible y 8 L por hora | velocidad de convoyes +20 %, riesgo en ruta −15 % | — |
+  | AMP ALERTA MÁXIMA EN EL PERÍMETRO | frente | 6 h / 18 h | 5 L de combustible por hora | vigilancia +25 %, aviso de amenaza +1 | moral del frente −3 durante 6 h |
+  | FLB FUEGO LIBRE | frente | 4 h / 12 h | — | eficacia del fuego +15 %, consumo de munición +40 % | — |
+  | ECM ECONOMÍA DE MUNICIÓN | frente | 12 h / 12 h | — | consumo de munición −30 %, eficacia del fuego −10 % | — |
+  | TFU TRABAJOS DE FORTIFICACIÓN URGENTES | frente | 8 h / 24 h | 60 kg de chatarra | reparación de posiciones +60 % | moral del frente −2 durante 8 h |
+  | LER LEVA DE RESERVISTAS | frente | 24 h / 3 días | 40 raciones | reemplazos +60 %, instrucción −2 | moral de retaguardia −2 durante 24 h |
+  | REX RANCHO EXTRAORDINARIO | — | 12 h / 2 días | 80 raciones | moral +5 | — |
+  | PET PRIORIDAD DE ESTUDIO TÉCNICO | — | 12 h / 24 h | 2 repuestos | estudio +30 %, redacción de doctrina +30 % | — |
+
+  - JIL y REC son excluyentes entre sí (grupo industria), igual que FLB y ECM (grupo fuego).
+  - La OFICINA DE ENLACE DEL GABINETE (`upg.command.cabinet`, dos niveles, 200 kg de chatarra y 6 repuestos) da una
+    plaza más y un 10 % menos de enfriamiento por nivel.
+- **Cursar** (`ExecutiveOrderCommand`), con las comprobaciones en este orden: autorización, en vigor, enfriamiento,
+  exclusión por grupo, plaza y coste. Cada denegación da su motivo, por ejemplo "SIN PLAZA EN EL GABINETE: 2 DE 2
+  ÓRDENES EN VIGOR" o "BASE CENTRAL NO CUBRE EL COSTE: 10 DE 80 U DE RACIONES". La orden cursada da parte con la
+  vigencia, las medidas, el coste, el mantenimiento, la secuela, el enfriamiento y las plazas en uso.
+- **Ciclo de una orden** (`ExecutiveSystem`, Environment, orden 80):
+  - CUMPLIDA a su hora. CESAN LAS MEDIDAS, entra la secuela si la tiene y empieza el enfriamiento.
+  - REVOCADA POR EL MANDO cuando se ordena, con la secuela y el enfriamiento completo desde la revocación.
+  - CADUCADA, con parte prioritario, si Base Central no cubre el mantenimiento de la hora.
+  - Da parte cuando cesa la secuela y cuando la orden queda DISPONIBLE DE NUEVO. Cada nueva autorización del Alto Mando
+    se anuncia una sola vez.
+  - Las medidas rigen como fuente `exo:<id>` y la secuela como `exs:<id>`.
+- **Moral por órdenes**: término nuevo ÓRDENES DEL MANDO en la moral de las escuadras (`personnel.morale.front`) y de
+  la retaguardia (`personnel.morale.rear`).
+- **Panel del Gabinete en MANDO**:
+  - Plazas en uso y enfriamiento, órdenes en vigor y secuelas.
+  - Cada orden con su rama, situación con barra, medidas, secuela, condiciones y CURSAR o REVOCAR, con la razón si no
+    se puede.
+  - Diario del gabinete y totales.
+- **Correcciones**:
+  - `ind.speed` (cadencia de las líneas) no se aplicaba a ninguna línea, así que el prestigio, la doctrina, el árbol y
+    el hito de producción de munición no tenían efecto en la nave. Ahora multiplica la cadencia de toda línea con
+    receta industrial.
+  - `combat.lethality` es la parte de nuestras bajas que muere, como la usa el hospital de campaña. INF-02, la NORMA
+    DE CONTENCIÓN, la norma de puntería del árbol y el hito de contención la usaban como fuego propio, de modo que
+    subían nuestros muertos. Pasan a `combat.damage`, EFICACIA DEL FUEGO, que ahora multiplica el fuego del perímetro.
+  - `combat.ammo.use` multiplica ahora el gasto de cada ráfaga. Antes no lo leía nadie.
+  - Escenario `Honours` recalibrado: con la eficacia del fuego en servicio las escuadras abaten antes y suman menos
+    combates en línea. La primera propuesta de CMC llega el D+7, y la comprobación de hechos acepta la propuesta
+    pendiente.
+- **Arquitectura**:
+  - Datos en `executive.json`, validados por `ExecutiveValidator`.
+  - Simulación en `Progression/Executive`: `ExecutiveState`, `ExecutiveSystem` y `ExecutiveOrderCommand`, sin
+    MonoBehaviour.
+  - Presentación en `ExecutiveModel` y vista en `ExecutivePanelView`.
+  - Guardado bajo `prog.executive`; al cargar se rehacen las fuentes desde el estado. Una partida de la 0.0.64 abre
+    con el gabinete sin órdenes.
+
+**Escenario `Executive`** (16/16 conformes). Cinco días con la conducción del escenario de investigación y una cebadora
+automática real; una línea CONTROL con la misma semilla no cursa órdenes. El mando:
+- cursa REX y PET en el primer minuto, y AMP se queda sin plaza;
+- al cumplirse, cursa JIL y FLB, y REC queda excluida;
+- compra la oficina de enlace y cursa PVC, LER y TFU, y AMP vuelve a quedarse sin plaza, ahora con 3 de 3;
+- revoca LER a las 6 h;
+- vuelve a cursar REX al terminar su enfriamiento;
+- deja caducar AMP sin combustible para la segunda hora.
+
+| Medida | Gabinete | CONTROL |
+|---|---|---|
+| Ciclos de la cebadora en las 8 h de JIL | 92 (desgaste +0,36) | 78 (desgaste +0,23) |
+| Cartuchos disparados en las 4 h de FLB | 9.703 | 8.175 |
+| Moral de retaguardia por la secuela de JIL | −4 con su término | 0 |
+| Órdenes cursadas | 9: 7 cumplidas, 1 revocada, 1 caducada | 0 |
+
+- Cada minuto la prensa marcha a ×1,20 de CONTROL mientras rige JIL.
+- Cada minuto rigen la fuente de cada orden en vigor y la de cada secuela, y ninguna otra. Nunca hay más órdenes que
+  plazas ni dos del mismo grupo.
+- Los 37 intentos de volver a cursar en enfriamiento se deniegan.
+- Cada orden cursada descuenta exactamente su coste.
+- La gemela, guardada con tres órdenes en vigor, una secuela y tres enfriamientos, es idéntica hasta el final. El panel
+  solo lee.
+- Coste: unos 9 µs y 29 B por ciclo; el panel se refresca en 0,01 ms.
+
+**Pruebas:** 860/860, de ellas 12 nuevas del gabinete. Escenarios sin cabeza: 584/584.
+
 ## 0.0.64: Hitos y Medallas
 
 - **Junta de Recompensas** (`honours.json`): cuatro condecoraciones por orden de precedencia, cada una con cupo por

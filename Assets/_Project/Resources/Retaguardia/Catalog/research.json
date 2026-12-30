@@ -74,8 +74,8 @@
       "requires": [ "rsc.inf.night" ],
       "cost": [ { "item": "res.parts", "amount": 3 }, { "item": "res.chemicals", "amount": 20 } ],
       "evidence": { "counter": "cmb.infected", "amount": 250, "label": "INFECTADOS ABATIDOS" },
-      "effects": [ { "stat": "combat.lethality", "kind": "Percent", "value": 0.05 } ],
-      "measures": "LETALIDAD DEL FUEGO +5 %",
+      "effects": [ { "stat": "combat.damage", "kind": "Percent", "value": 0.05 } ],
+      "measures": "EFICACIA DEL FUEGO +5 %",
       "findings": "SOLO EL IMPACTO EN EL CRÁNEO DETIENE AL INFECTADO DE FORMA FIABLE. SE INSTRUYE EL TIRO A LA CABEZA A CORTA DISTANCIA Y LA DISCIPLINA DE RÁFAGA.",
       "order": 110,
       "description": "Autopsia de campaña de los infectados abatidos en los accesos."

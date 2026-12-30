@@ -61,7 +61,7 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new ThreatSystem());
             game.RegisterSystem(new PerimeterSystem());
             game.RegisterSystem(new GarrisonSystem());
-            AmmunitionState ammo = game.Context.Services.Register(new AmmunitionState(catalog, perimeter, garrison));
+            AmmunitionState ammo = game.Context.Services.Register(new AmmunitionState(catalog, perimeter, garrison, game.Context.Modifiers));
             game.Context.Services.Alias<ISectorExpenditure>(ammo);
             game.RegisterSystem(new AmmunitionSystem());
             SectorIntegrityState integrity = game.Context.Services.Register(new SectorIntegrityState(catalog, perimeter));

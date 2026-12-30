@@ -248,6 +248,20 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   abreviaturas y hechos sin repetir, hecho acorde con quién lo recibe, cupo solo fuera de las de derecho,
   de 1 a 5 grados crecientes (uno en los de campaña) e ingresos y moral no negativos. `GameCatalog`
   expone `Honours`, `HonoursBoard`, `Medals`, `Milestones` y `HasHonours`.
+- Desde 0.0.65 `executive.json` (`ExecutiveOrderDefinition`, prefijo `exo.`) define el Gabinete del Mando
+  (`Cabinet`: plazas de orden simultánea) y las órdenes ejecutivas (`Order`: abreviatura, rama, grupo de
+  exclusión, autorización del Alto Mando, vigencia de 30 min a 7 días, enfriamiento de hasta 14 días,
+  secuela, coste, mantenimiento por hora, efectos, efectos de la secuela y sus leyendas).
+  `ExecutiveValidator` exige un solo gabinete de 1 a 6 plazas, abreviaturas sin repetir, efectos y
+  leyenda en cada orden, secuela con duración y efectos a la vez y no más larga que el enfriamiento,
+  leyenda de la secuela, autorización conocida y grupos de 2 a 3 órdenes. `GameCatalog` expone
+  `Executive`, `ExecutiveCabinet`, `ExecutiveOrders` y `HasExecutive`. `upgrades.json` añade la OFICINA
+  DE ENLACE DEL GABINETE (`upg.command.cabinet`, dos niveles: plaza +1 y enfriamiento −10 % por nivel).
+- Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
+  rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
+  la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.
+  `RecipeDefinition.Industrial` marca las recetas de línea (estadística `ind.*`), a las que se aplica
+  también `ind.speed`.
 - Desde 0.0.59 `research.json` (`ResearchDefinition`, prefijo `rsc.`) define la Sección Técnica de
   Investigación: la sección (`Office`: analistas, tope, horas por analista y hora, cola, parte del
   material que devuelve una anulación ya empezada y minuto del parte), las ramas (`Branch`: nombre y

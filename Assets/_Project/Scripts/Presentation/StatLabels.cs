@@ -80,6 +80,10 @@ namespace Retaguardia.Presentation
                 case "personnel.cadre.rear": return "PLAZAS DE MAESTROS DE RETAGUARDIA";
                 case "storage.cap.provisions": return "CAPACIDAD DE LA CÁMARA DE VÍVERES";
                 case "personnel.rear.allotment": return "RACIONES DIARIAS SOBRE EL CUPO";
+                case "personnel.morale.front": return "MORAL DEL FRENTE";
+                case "personnel.morale.rear": return "MORAL DE RETAGUARDIA";
+                case "command.orders.slots": return "PLAZAS DE ORDEN EJECUTIVA SIMULTÁNEA";
+                case "command.orders.cooldown": return "ENFRIAMIENTO DE LAS ÓRDENES EJECUTIVAS";
                 case "log.radio.operators": return "PUESTOS DE OPERADOR DE LA RED DE TRÁNSITO";
                 case "log.radio.range": return "ALCANCE DE LA RED DE TRÁNSITO";
                 case "log.radio.crews": return "EQUIPOS DE ENLACE DE LA RED DE TRÁNSITO";

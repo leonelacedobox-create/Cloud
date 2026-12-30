@@ -310,13 +310,13 @@
       ],
       "effects": [
         {
-          "stat": "combat.lethality",
+          "stat": "combat.damage",
           "kind": "Percent",
           "value": 0.03
         }
       ],
       "order": 42,
-      "label": "LETALIDAD"
+      "label": "EFICACIA DEL FUEGO"
     },
     {
       "id": "tre.fre.medevac",

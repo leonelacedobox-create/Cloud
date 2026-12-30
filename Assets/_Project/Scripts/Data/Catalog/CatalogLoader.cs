@@ -116,7 +116,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (0.0.64).</summary>
         public const string Honours = "honours";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours };
+        /// <summary>Gabinete del Mando y órdenes ejecutivas con enfriamiento (0.0.65).</summary>
+        public const string Executive = "executive";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive };
     }
 
     /// <summary>
@@ -274,6 +277,10 @@ namespace Retaguardia.Data.Catalog
             honours.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             HonoursValidator.Validate(reader, honours);
             reader.ThrowIfErrors();
+            var executive = reader.ParseAll(CatalogDocuments.Executive, true, o => ParseExecutive(reader, o));
+            executive.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            ExecutiveValidator.Validate(reader, executive, unlocks);
+            reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -353,7 +360,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<DoctrineDefinition>(doctrine, "Doctrina"),
                 new DefinitionTable<DoctrineTreeDefinition>(tree, "Norma permanente"),
                 new DefinitionTable<CadreDefinition>(cadre, "Cuadro de veteranos"),
-                new DefinitionTable<HonourDefinition>(honours, "Recompensa"));
+                new DefinitionTable<HonourDefinition>(honours, "Recompensa"),
+                new DefinitionTable<ExecutiveOrderDefinition>(executive, "Orden ejecutiva"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -523,6 +531,34 @@ namespace Retaguardia.Data.Catalog
                 Effects = document ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = document ? CatalogReader.Label(o, "measures") : string.Empty,
                 Thesis = document ? CatalogReader.Label(o, "thesis") : string.Empty,
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty),
+            };
+        }
+
+        private static ExecutiveOrderDefinition ParseExecutive(CatalogReader reader, JsonObject o)
+        {
+            ExecutiveKind kind = o.GetEnum<ExecutiveKind>("kind");
+            bool order = kind == ExecutiveKind.Order;
+            return new ExecutiveOrderDefinition
+            {
+                Id = CatalogReader.Id(o, "exo."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbr = order ? CatalogReader.Label(o, "abbr") : o.GetString("abbr", string.Empty),
+                Branch = order ? o.GetEnum<ExecutiveBranch>("branch") : ExecutiveBranch.Staff,
+                Slots = order ? 0 : CatalogReader.Integer(o, "slots", 1, 10),
+                Group = order ? o.GetString("group", string.Empty) : string.Empty,
+                Unlock = order ? o.GetString("unlock", string.Empty) : string.Empty,
+                Duration = order ? CatalogReader.Integer(o, "duration", 30, 10080) : 0,
+                Cooldown = order ? CatalogReader.Integer(o, "cooldown", 0, 20160) : 0,
+                Aftermath = order ? CatalogReader.Integer(o, "aftermath", 0, 10080, 0) : 0,
+                Cost = order ? reader.Bundle(o, "cost", true) : ItemBundle.Empty,
+                Upkeep = order ? reader.Bundle(o, "upkeep", true) : ItemBundle.Empty,
+                Effects = order ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
+                AfterEffects = order && o.Has("afterEffects") ? CatalogReader.Modifiers(o, "afterEffects") : new StatModifier[0],
+                Legend = o.GetString("legend", string.Empty),
+                AfterLegend = o.GetString("afterLegend", string.Empty),
                 Order = CatalogReader.Integer(o, "order", -100000, 100000),
                 Description = o.GetString("description", string.Empty),
             };

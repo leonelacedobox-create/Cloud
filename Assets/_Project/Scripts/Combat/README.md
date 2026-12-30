@@ -540,7 +540,22 @@ arma, integridad de fortificaciones, caída y recaptura de sectores (0.0.41 – 
 - Legado `cmb.honours`: campaña, libro de honor (24 asientos), totales, grados con su campaña, cifra de
   servicio y condecoraciones en servicio de los hombres del cuadro de veteranos, que se reasignan a sus
   nuevos números. El cupo, las propuestas y las desestimadas son de cada campaña.
-- Escenario sin cabeza `Honours`: con la misma semilla, 21 condecoraciones en la campaña 1 (cupos de
-  CMC, CG y CMB cubiertos y 9 MHC por derecho); las escuadras con condecorados tienen 56,5 de moral media
-  frente a 54,3 en CONTROL, donde se desestima toda propuesta; la campaña 2 abre con 3 grados inscritos;
+- Escenario sin cabeza `Honours`: con la misma semilla, 16 condecoraciones en la campaña 1 (cupos de CG
+  y CMB cubiertos y 10 MHC por derecho; desde 0.0.65, con la eficacia del fuego en servicio, la primera
+  propuesta de CMC llega el D+7); las escuadras con condecorados tienen 55,0 de moral media frente a 53,6
+  en CONTROL, donde se desestima toda propuesta; la campaña 2 abre con 3 grados inscritos;
   coste 7 µs y 29 B por ciclo con toda la campaña.
+
+## Eficacia del fuego, consumo de munición y moral por órdenes (0.0.65)
+- `combat.damage` (EFICACIA DEL FUEGO) multiplica el fuego de cada contacto del perímetro
+  (`PerimeterSystem`, factor acotado a 0,25–2 y fuego a 1,25 como máximo). Lo mueven INF-02, la NORMA DE
+  CONTENCIÓN, la norma de puntería del árbol, el hito de contención y las órdenes FLB y ECM.
+- `combat.lethality` sigue siendo la parte de nuestras bajas que muere y solo la rebaja el hospital de
+  campaña; ningún efecto que pretenda más fuego propio la sube.
+- `combat.ammo.use` multiplica el gasto de cada ráfaga de pesadas, armas cortas, armas principales y
+  morteros de sector (`AmmunitionState.AmmoUse`, acotado a 0,25–3).
+- `personnel.morale.front` y `personnel.morale.rear` forman el término ÓRDENES DEL MANDO de la moral de
+  las escuadras y de la retaguardia (`MoraleState.FrontOrders` y `RearOrders`), tras DOCTRINA Y MEJORAS.
+- Escenario sin cabeza `Executive`: durante las 4 h de fuego libre el frente dispara 9.703 cartuchos
+  frente a 8.175 en CONTROL con la misma semilla; la secuela de la jornada intensiva deja la moral de la
+  retaguardia 4 puntos abajo con su término y no toca el frente.
