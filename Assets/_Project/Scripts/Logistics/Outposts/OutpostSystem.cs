@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -322,6 +323,17 @@ namespace Retaguardia.Logistics.Outposts
             double d = Math.Max(0, days);
             string text = d.ToString(d < 10 ? "0.#" : "0", CultureInfo.InvariantCulture);
             return text + (text == "1" ? " DÍA" : " DÍAS");
+        }
+
+        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.66).</summary>
+        public static TextComposer AddDays(TextComposer into, double days)
+        {
+            if (double.IsInfinity(days) || days > 99) return into.Add("MÁS DE 99 DÍAS");
+            double d = Math.Max(0, days);
+            int start = into.Length;
+            into.Add(d, d < 10 ? "0.#" : "0");
+            bool one = into.Length == start + 1 && into[start] == '1';
+            return into.Add(one ? " DÍA" : " DÍAS");
         }
 
         private static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);

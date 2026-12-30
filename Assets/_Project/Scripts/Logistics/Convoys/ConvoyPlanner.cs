@@ -303,6 +303,10 @@ namespace Retaguardia.Logistics.Convoys
                 }
             }
 
+            // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.66).
+            if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
+
             var candidates = new List<FleetUnit>();
             for (int i = 0; i < fleet.Units.Count; i++)
             {
@@ -317,8 +321,7 @@ namespace Retaguardia.Logistics.Convoys
             int total = 0;
             for (int r = 0; r < dock.Rules.Count; r++)
             {
-                available[r] = (int)Math.Floor(stock.Get(dock.Rules[r].Pallet) + 1e-9);
-                if (quota != null) available[r] = r < quota.Length ? Math.Max(0, Math.Min(available[r], quota[r])) : 0;
+                available[r] = Available(stock, dock, quota, r);
                 total += available[r];
             }
 
@@ -362,6 +365,34 @@ namespace Retaguardia.Logistics.Convoys
 
             cargo.Clear();
             return 0;
+        }
+
+        /// <summary>Palés enteros de la regla <paramref name="r"/> que puede llevar el convoy: existencias, sin pasar del cupo.</summary>
+        private static int Available(Stockpile stock, DockState dock, int[] quota, int r)
+        {
+            int have = (int)Math.Floor(stock.Get(dock.Rules[r].Pallet) + 1e-9);
+            if (quota == null) return have;
+            return r < quota.Length ? Math.Max(0, Math.Min(have, quota[r])) : 0;
+        }
+
+        private static int TotalAvailable(Stockpile stock, DockState dock, int[] quota)
+        {
+            int total = 0;
+            for (int r = 0; r < dock.Rules.Count; r++) total += Available(stock, dock, quota, r);
+            return total;
+        }
+
+        /// <summary>Posiciones de carga de los vehículos de carga general listos en su parque, como suma la composición.</summary>
+        private static int Lift(FleetState fleet, RouteNodeDefinition home)
+        {
+            int lift = 0;
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (u.Ready && u.StationedAt(home) && CarriesPacked(u.Definition)) lift += u.Definition.CargoSlots;
+            }
+
+            return lift;
         }
 
         /// <summary>

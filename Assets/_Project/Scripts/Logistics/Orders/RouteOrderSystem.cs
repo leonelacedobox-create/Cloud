@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -47,7 +48,7 @@ namespace Retaguardia.Logistics.Orders
         // guarda, así que la mesa reutiliza la misma (con su cupo y su carga suelta) en cada intento.
         private readonly QuickConvoyCommand _dispatch = new QuickConvoyCommand(string.Empty, ConvoyKind.Pallets);
         private readonly ConvoyLoad[] _extras = new ConvoyLoad[1];
-        private readonly HoldTextBuilder _text = new HoldTextBuilder();
+        private readonly TextComposer _text = new TextComposer();
         private int[] _quota;
 
         public override string Id => SystemId;
@@ -187,7 +188,7 @@ namespace Retaguardia.Logistics.Orders
                 o.Risk = ConvoyHazards.RoundTrip(ConvoyHazards.PathRisk(_network, plan.Legs));
                 if (o.MaxRisk > 0 && o.Risk > o.MaxRisk + 1e-9)
                 {
-                    Hold(o, RouteOrderHold.Risk, _text.Begin().Add("RIESGO DE CONTACTO ").Percent(o.Risk).Add(" SOBRE EL LÍMITE DE ").Percent(o.MaxRisk).Text(o.HoldDetail));
+                    Hold(o, RouteOrderHold.Risk, _text.Begin().Add("RIESGO DE CONTACTO ").Add(Pct(o.Risk), "0").Add(" % SOBRE EL LÍMITE DE ").Add(Pct(o.MaxRisk), "0").Add(" %").Text(o.HoldDetail));
                     return;
                 }
 
@@ -255,7 +256,7 @@ namespace Retaguardia.Logistics.Orders
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Pallets && cmd.PalletQuota != null
                     ? _text.Begin().Add("SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ").Add(o.Origin.Callsign).Text(o.HoldDetail)
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Fuel
-                        ? _text.Begin().Add("GASÓLEO DE ").Add(o.Origin.Callsign).Add(" ").Add(BelowReserve).Add(" (").Liters(keep).Add(" L)").Text(o.HoldDetail)
+                        ? _text.Begin().Add("GASÓLEO DE ").Add(o.Origin.Callsign).Add(" ").Add(BelowReserve).Add(" (").Add(Math.Max(0, keep), "0").Add(" L)").Text(o.HoldDetail)
                         : _text.Begin().Add(ConvoyOrderResults.Label(cmd.Result)).Add(cmd.Detail.Length > 0 ? ": " : string.Empty).Add(cmd.Detail).Text(o.HoldDetail);
 
                 Refuse(o, reason);
@@ -441,64 +442,8 @@ namespace Retaguardia.Logistics.Orders
 
         private static string Percent(double fraction) => (Math.Max(0, fraction) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>
-        /// Texto de espera o de negativa compuesto en un búfer reutilizado: solo se crea la cadena si
-        /// no es la que la orden ya tiene. Las órdenes vencidas se evalúan cada minuto y su motivo rara
-        /// vez cambia de un minuto a otro; así la espera no asigna memoria. Los números salen con el
-        /// mismo formato invariante que <c>ToString</c>, de modo que el texto es idéntico al de siempre.
-        /// </summary>
-        private sealed class HoldTextBuilder
-        {
-            private char[] _chars = new char[128];
-            private int _length;
-
-            public HoldTextBuilder Begin()
-            {
-                _length = 0;
-                return this;
-            }
-
-            public HoldTextBuilder Add(string text)
-            {
-                if (string.IsNullOrEmpty(text)) return this;
-                Reserve(text.Length);
-                text.CopyTo(0, _chars, _length, text.Length);
-                _length += text.Length;
-                return this;
-            }
-
-            /// <summary>Como <see cref="RouteOrderSystem.Percent"/>: "35 %".</summary>
-            public HoldTextBuilder Percent(double fraction) => Number(Math.Max(0, fraction) * 100).Add(" %");
-
-            /// <summary>Como <see cref="FleetSystem.L"/>: litros sin decimales.</summary>
-            public HoldTextBuilder Liters(double liters) => Number(Math.Max(0, liters));
-
-            /// <summary>El texto compuesto: <paramref name="current"/> si dice lo mismo; si no, una cadena nueva.</summary>
-            public string Text(string current)
-            {
-                var composed = new ReadOnlySpan<char>(_chars, 0, _length);
-                return current != null && composed.SequenceEqual(current.AsSpan()) ? current : new string(_chars, 0, _length);
-            }
-
-            /// <summary>Número entero redondeado, igual que <c>value.ToString("0", CultureInfo.InvariantCulture)</c>.</summary>
-            private HoldTextBuilder Number(double value)
-            {
-                Reserve(32);
-                int written;
-                while (!value.TryFormat(new Span<char>(_chars, _length, _chars.Length - _length), out written, "0", CultureInfo.InvariantCulture))
-                {
-                    Array.Resize(ref _chars, _chars.Length * 2);
-                }
-
-                _length += written;
-                return this;
-            }
-
-            private void Reserve(int extra)
-            {
-                if (_length + extra > _chars.Length) Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _length + extra));
-            }
-        }
+        /// <summary>La cifra de <see cref="Percent"/> sin el signo, para componerla con <see cref="TextComposer"/>.</summary>
+        private static double Pct(double fraction) => Math.Max(0, fraction) * 100;
 
         /// <summary>
         /// Existencias de un destino para una carga, contando lo que ya va en camino (convoyes en

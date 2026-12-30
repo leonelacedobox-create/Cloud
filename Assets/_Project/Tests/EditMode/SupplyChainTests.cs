@@ -172,6 +172,52 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ReadinessTextKeepsItsStringWhileTheReasonIsUnchanged()
+        {
+            // 0.0.66: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
+            Form();
+            Assert.AreEqual(LogisticsReadiness.Green, _chain.Readiness);
+            int kept = 0, changed = 0;
+            for (int i = 0; i < 12; i++)
+            {
+                string before = _chain.ReadinessText;
+                Minutes(SupplyChainState.AnalysisMinutes);
+                string after = _chain.ReadinessText;
+                Assert.AreEqual("AUTONOMÍA MÍNIMA " + OutpostSystem.Days(_chain.WorstDays) + " (" + _chain.WorstOutpost + "); CADENA CUBIERTA", after,
+                    "Mismo texto que la concatenación de siempre.");
+                if (string.Equals(before, after, StringComparison.Ordinal))
+                {
+                    Assert.AreSame(before, after, "Motivo sin cambios: la misma cadena.");
+                    kept++;
+                }
+                else changed++;
+            }
+
+            Assert.Greater(kept, 0, "En dos horas el motivo se repite en algún análisis.");
+            Assert.Greater(changed, 0, "Y cambia al bajar la autonomía.");
+        }
+
+        [Test]
+        public void ComposedChainTextsMatchTheirStringForms()
+        {
+            var t = new Core.Text.TextComposer(16);
+            var days = new System.Collections.Generic.List<double>
+            {
+                0, 0.04, 0.05, 0.94, 0.95, 0.96, 0.999, 1, 1.04, 1.05, 1.5, 9.94, 9.95, 9.96, 10, 10.5, 11.5, 98.6, 99, 99.0001,
+                -1, double.PositiveInfinity, double.NegativeInfinity, double.NaN,
+            };
+            for (double d = 0; d < 120; d += 0.0137) days.Add(d);
+            foreach (double d in days)
+            {
+                Assert.AreEqual(OutpostSystem.Days(d), OutpostSystem.AddDays(t.Begin(), d).ToString(), "Días: " + d.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+            }
+
+            Form();
+            Minutes(60);
+            foreach (ChainItem c in _chain.Items) Assert.AreEqual(SupplyChainSystem.WeakText(c), SupplyChainSystem.AddWeakText(t.Begin(), c).ToString(), c.Label);
+        }
+
+        [Test]
         public void ImmediateReportGoesOutAtOnceWithoutClosingTheDay()
         {
             Assert.AreEqual(StaffOrderResult.Invalid, Run(new RequestLogisticsReportCommand()).Result, "Sin cadena no hay parte.");

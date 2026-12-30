@@ -1,10 +1,14 @@
 # Registro de cambios
 
-## 0.0.66: Órdenes permanentes y red de radio sin asignaciones por minuto
+## 0.0.66: Simulación sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 275
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.65,
 y la salida solo cambia en los tiempos y bytes medidos.
+
+Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué parte de sus minutos y con
+qué tamaños. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
+despachos, cambios de estado). Se corrigió el trabajo de rutina:
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -15,6 +19,8 @@ y la salida solo cambia en los tiempos y bytes medidos.
     de palés (`Gauge.PalletQuota` con tabla reutilizable) y la carga suelta de repuestos.
     `QuickConvoyCommand` reutiliza sus listas de trabajo: la composición las vacía y el despacho
     copia su contenido.
+  - Con el muelle sin palés, `ConvoyPlanner.ComposePallets` sale antes de crear sus listas (168 B
+    por intento). Sin carga suelta, solo hay convoy si hay al menos un palé y una posición de carga.
 - **Red de radio de tránsito** (`log.radio`):
   - `TransitRadioState.ConvoyTrack` y el nuevo `TeamTrack` buscan el seguimiento sin componer la
     clave ("C12", "R0"). Lo aprovechan también los convoyes en marcha (`log.convoys`) y los equipos
@@ -22,31 +28,66 @@ y la salida solo cambia en los tiempos y bytes medidos.
   - La cobertura, el barrido de unidades, las alarmas sin noticias y las caídas de repetidores
     recorren sus listas por índice.
   - "EN CARGA EN …" se compone una vez por nudo.
-- Lo que sigue asignando son hechos reales: despachos, cambios de motivo con su parte, nuevos
-  itinerarios, salidas y llegadas.
+- **Cadena de suministro** (`log.chain`): el motivo del estado logístico ("PN CON 2.3 DÍAS DE
+  AUTONOMÍA", "AUTONOMÍA MÍNIMA …; CADENA CUBIERTA") se recalcula cada 10 minutos. Ahora se compone
+  en un búfer y solo se crea la cadena si cambia. Para ello hay versiones compuestas de
+  `OutpostSystem.Days` (`AddDays`) y de `SupplyChainSystem.WeakText` (`AddWeakText`).
+- **Junta de recompensas** (`cmb.honours`): la revisión horaria de méritos componía el puesto y la
+  cita de cada hombre por encima del umbral y después la descartaba si ya estaba condecorado,
+  propuesto o desestimado. Ahora comprueba antes si la propuesta cabe (`CanPropose`, la misma
+  condición que aplica `Propose`). En los escenarios `Honours` y `Morale` la revisión pasa de 6,25 MB
+  a 84 KB.
+- **Compositor común** `Core.Text.TextComposer`: compone en un búfer reutilizado, escribe los números
+  como `ToString` (`int` como en la concatenación y `double` con formato e `InvariantCulture`) y
+  devuelve la cadena que ya se tenía si el texto no cambia. Lo usan la mesa de movimientos y la
+  cadena de suministro. Cada sistema conserva su aritmética: `Math.Round` y `ToString("0")` no
+  redondean igual los medios.
 
-**Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release):
+**Revisados sin cambios**, porque solo asignan con hechos:
+- el perímetro, con los partes de contacto y el parte de situación de dos veces al día;
+- las líneas de producción, cuyos textos de estado ya se recomponen solo al cambiar;
+- la red de rutas, con avistamientos, cortes y el parte de cada 6 horas;
+- la radio de tránsito, con sus partes de posición, paso, retraso y avisos.
+
+**Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
+cambio de al menos 5 B:
 
 | Línea de coste | 0.0.65 | 0.0.66 |
 |---|---|---|
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,5 | 65,6 |
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 169,9 | 119,6 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,8 | 43,6 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,3 | 34,6 |
-| CON RIESGO EN RUTA | 48,9 | 27,5 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 63,2 | 46,6 |
-| CON CONVOYES EN MARCHA | 37,0 | 22,6 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 42,9 | 28,7 |
-| CON CONVOYES MIXTOS EN MARCHA | 57,1 | 43,4 |
-| CON DEPÓSITO AVANZADO | 45,4 | 32,6 |
-| CON ESCOLTAS | 32,7 | 20,3 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 25,3 | 14,0 |
-| CON EL MONITOR | 30,2 | 18,9 |
-| CON LA SECCIÓN TÉCNICA | 75,5 | 71,4 |
-| CON EL GABINETE DEL MANDO | 29,3 | 25,2 |
-| CON LA JUNTA DE RECOMPENSAS | 29,3 | 25,2 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 169,9 | 106,9 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 90,8 | 41,1 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 105,5 | 58,7 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 69,3 | 27,9 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 63,2 | 25,2 |
+| CON LA SECCIÓN TÉCNICA | 75,5 | 43,9 |
+| EN OFENSIVA GENERAL | 61,3 | 34,7 |
+| CON MUNICIONAMIENTO | 55,9 | 31,8 |
+| CON RIESGO EN RUTA | 48,9 | 25,1 |
+| CON MORAL Y RANCHO | 37,4 | 14,4 |
+| CON EL ESTADO DE LOS SECTORES | 57,8 | 35,5 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 57,8 | 36,0 |
+| CON CONVOYES EN MARCHA | 37,0 | 17,1 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 42,9 | 25,4 |
+| CON CONVOYES MIXTOS EN MARCHA | 57,1 | 39,8 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 51,4 | 35,1 |
+| CON EL MONITOR | 30,2 | 14,3 |
+| CON LA JUNTA DE RECOMPENSAS | 29,3 | 13,5 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 25,3 | 9,9 |
+| CON DEPÓSITO AVANZADO | 45,4 | 30,2 |
+| CON ESCOLTAS | 32,7 | 17,8 |
+| CON RED DE RUTAS | 19,1 | 7,5 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 22,0 | 11,9 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 42,1 | 32,1 |
+| CON EL GABINETE DEL MANDO | 29,3 | 20,6 |
+| DURANTE LA EVACUACIÓN TOTAL | 72,1 | 63,4 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 25,0 | 17,3 |
+| `RearVeterancy` (ESTABLE) | 9,3 | 1,9 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 24,5 | 17,5 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 31,3 | 25,0 |
+| DE LA CAMPAÑA (JEFATURA) | 43,9 | 38,1 |
+| CON SECTORES SOSTENIDOS | 20,0 | 14,8 |
 
-Las demás líneas de coste no cambian.
+Otras 17 líneas bajan entre 0,7 y 4,5 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -54,9 +95,16 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 **Ajustes de escenarios:** `RoadWorks` recupera su presupuesto de asignaciones de 96 B por ciclo
 (desde la 0.0.50 era de 128 B).
 
-**Pruebas:** 863/863, de ellas 3 nuevas: el motivo de espera se conserva en los reintentos sin
-volver a componerse, el cupo de palés se escribe en una tabla reutilizada y la búsqueda de
-seguimiento sin clave coincide con la búsqueda por clave.
+**Pruebas:** 868/868, de ellas 8 nuevas:
+- el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
+- el cupo de palés se escribe en una tabla reutilizada;
+- la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
+- el motivo del estado logístico conserva su cadena mientras no cambia, y su texto coincide con la
+  concatenación de siempre;
+- `AddDays` y `AddWeakText` dan el mismo texto que `Days` y `WeakText` (barrido de valores, límites
+  de redondeo, infinitos y NaN);
+- tres de `TextComposer`: números idénticos a `ToString`, misma cadena si no cambia, crecimiento del
+  búfer.
 
 Suite sin cabeza: 584/584 conformes.
 

@@ -1,0 +1,101 @@
+using System;
+using System.Globalization;
+
+namespace Retaguardia.Core.Text
+{
+    /// <summary>
+    /// Compone un texto en un búfer reutilizado y solo crea la cadena cuando difiere de la que ya se
+    /// tiene (0.0.66). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
+    /// pocos minutos y que casi nunca cambian (motivos de espera, estado logístico): con él, el
+    /// recálculo no asigna memoria. Los números salen con el mismo formato que <c>ToString</c>, de modo
+    /// que el texto es idéntico al de la concatenación de siempre. No es seguro entre hilos: cada
+    /// subsistema tiene el suyo.
+    /// </summary>
+    public sealed class TextComposer
+    {
+        private char[] _chars;
+        private int _length;
+
+        public TextComposer(int capacity = 128)
+        {
+            _chars = new char[Math.Max(16, capacity)];
+        }
+
+        /// <summary>Caracteres compuestos desde <see cref="Begin"/>.</summary>
+        public int Length => _length;
+
+        /// <summary>Carácter compuesto en la posición dada.</summary>
+        public char this[int index]
+        {
+            get
+            {
+                if ((uint)index >= (uint)_length) throw new ArgumentOutOfRangeException(nameof(index));
+                return _chars[index];
+            }
+        }
+
+        /// <summary>Empieza un texto nuevo sobre el mismo búfer.</summary>
+        public TextComposer Begin()
+        {
+            _length = 0;
+            return this;
+        }
+
+        public TextComposer Add(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return this;
+            Reserve(text.Length);
+            text.CopyTo(0, _chars, _length, text.Length);
+            _length += text.Length;
+            return this;
+        }
+
+        public TextComposer Add(char c)
+        {
+            Reserve(1);
+            _chars[_length++] = c;
+            return this;
+        }
+
+        /// <summary>Entero como en la concatenación (<c>"…" + n</c>), es decir, <c>n.ToString()</c>.</summary>
+        public TextComposer Add(int value)
+        {
+            int written;
+            while (!value.TryFormat(Free(), out written)) Grow();
+            _length += written;
+            return this;
+        }
+
+        /// <summary>Número como <c>value.ToString(format, CultureInfo.InvariantCulture)</c>.</summary>
+        public TextComposer Add(double value, string format)
+        {
+            int written;
+            while (!value.TryFormat(Free(), out written, format, CultureInfo.InvariantCulture)) Grow();
+            _length += written;
+            return this;
+        }
+
+        /// <summary>Verdadero si lo compuesto dice exactamente lo mismo que <paramref name="current"/>.</summary>
+        public bool Matches(string current)
+            => current != null && new ReadOnlySpan<char>(_chars, 0, _length).SequenceEqual(current.AsSpan());
+
+        /// <summary>El texto compuesto: <paramref name="current"/> si dice lo mismo; si no, una cadena nueva.</summary>
+        public string Text(string current) => Matches(current) ? current : ToString();
+
+        /// <summary>Cadena nueva con lo compuesto.</summary>
+        public override string ToString() => new string(_chars, 0, _length);
+
+        private Span<char> Free()
+        {
+            Reserve(16);
+            return new Span<char>(_chars, _length, _chars.Length - _length);
+        }
+
+        private void Grow() => Array.Resize(ref _chars, _chars.Length * 2);
+
+        private void Reserve(int extra)
+        {
+            if (_length + extra > _chars.Length) Array.Resize(ref _chars, Math.Max(_chars.Length * 2, _length + extra));
+        }
+    }
+}
