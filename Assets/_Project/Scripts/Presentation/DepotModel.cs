@@ -214,7 +214,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.87): la firma común de la logística.
+            // Puerta de refresco (0.0.89): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -613,7 +613,7 @@ namespace Retaguardia.Presentation
         /// <summary>"DEPÓSITOS AVANZADOS: 1/3 OPERATIVOS (DIN) · OBRA EN DIE 45 % · 3 DESTACADOS · DIN SIN GASÓLEO".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             DepotState state;

@@ -661,7 +661,7 @@ namespace Retaguardia.Combat.Operations
             return d != null ? d.Name : level.ToString().ToUpperInvariant();
         }
 
-        /// <summary>El mismo texto que <see cref="Breakdown"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Breakdown"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public TextComposer AddBreakdown(TextComposer into, SectorOperations s)
         {
             if (s.Front.Fallen) return into.Add("SECTOR CAÍDO");
@@ -679,7 +679,7 @@ namespace Retaguardia.Combat.Operations
             return into.Length > start ? into : into.Add("SIN FACTORES DE TENSIÓN");
         }
 
-        /// <summary>El nombre de <see cref="AssessmentName"/>, compuesto en <paramref name="into"/> (0.0.87).</summary>
+        /// <summary>El nombre de <see cref="AssessmentName"/>, compuesto en <paramref name="into"/> (0.0.89).</summary>
         public TextComposer AddAssessmentName(TextComposer into, FrontAssessment level)
         {
             FrontAssessmentDefinition d = Catalog != null ? Catalog.AssessmentOf(level) : null;
@@ -713,7 +713,7 @@ namespace Retaguardia.Combat.Operations
 
         public static string Count(long n) => n.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
 
-        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static TextComposer AddCount(TextComposer into, long n)
         {
             int start = into.Length;

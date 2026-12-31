@@ -125,7 +125,7 @@ namespace Retaguardia.Presentation
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            // Puerta de refresco (0.0.87): los incidentes cambian en el minuto o por una orden, y leen los costes en
+            // Puerta de refresco (0.0.89): los incidentes cambian en el minuto o por una orden, y leen los costes en
             // Base Central, que cuentan por los artículos que leen.
             _gate.Begin(game);
             _gate.Add(s.Revision);

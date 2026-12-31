@@ -139,7 +139,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.87): el cuadro cambia en el minuto o por una orden. Entran las revisiones de
+            // Puerta de refresco (0.0.89): el cuadro cambia en el minuto o por una orden. Entran las revisiones de
             // la guarnición y del personal de retaguardia, de donde salen candidatos y destinos.
             _gate.Begin(game);
             _gate.Add(s.Revision);
@@ -281,7 +281,7 @@ namespace Retaguardia.Presentation
             return staff.Injured(now) ? "LESIONADO" : staff.InTraining(now) ? "EN INSTRUCCIÓN" : "EN SU OFICIO · " + s.RearStaff.GradeName(staff.Grade);
         }
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone o cambia el aviso (0.0.87).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone o cambia el aviso (0.0.89).</summary>
         public string Shape()
         {
             if (_shapeText != null && ReferenceEquals(Feedback, _shapeFeedback)) return _shapeText;

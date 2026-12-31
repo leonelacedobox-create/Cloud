@@ -155,7 +155,7 @@ namespace Retaguardia.Logistics.Salvage
 
         public string Title => SalvageSources.Label(Kind.Source) + " Nº " + Number;
 
-        /// <summary>El mismo texto que <see cref="Title"/>, compuesto sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto sin crear cadenas (0.0.89).</summary>
         public TextComposer AddTitle(TextComposer into) => into.Add(SalvageSources.Label(Kind.Source)).Add(" Nº ").Add(Number);
     }
 
@@ -165,7 +165,7 @@ namespace Retaguardia.Logistics.Salvage
         internal SalvageTeam(int index)
         {
             Index = index;
-            // El número no cambia: el indicativo se compone una vez (0.0.87).
+            // El número no cambia: el indicativo se compone una vez (0.0.89).
             Callsign = "RECUPERACIÓN-" + index.ToString(CultureInfo.InvariantCulture);
         }
 
@@ -466,7 +466,7 @@ namespace Retaguardia.Logistics.Salvage
         }
 
         /// <summary>"12 CHATARRA, 3 REPUESTOS" con unidades enteras (salvo líquidos).</summary>
-        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public TextComposer AddDescribe(TextComposer into, List<ConvoyLoad> lines)
         {
             int start = into.Length;

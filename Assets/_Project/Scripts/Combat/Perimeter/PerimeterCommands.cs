@@ -98,7 +98,7 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         /// <summary>Efectos de la postura para el parte: "CONSUMO ×1.6, DESGASTE ×0.5, OBRAS AL 50 %".</summary>
-        /// <summary>El mismo texto que <see cref="Effects"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Effects"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static TextComposer AddEffects(TextComposer into, SectorPosture posture)
         {
             if (posture == SectorPosture.Normal) return into.Add("CONSUMO Y OBRAS A RITMO NORMAL");
@@ -234,7 +234,7 @@ namespace Retaguardia.Combat.Perimeter
         /// <summary>Minutos de traslado del material desde Base Central hasta el sector.</summary>
         public static double TransitMinutes(FrontSector sector) => Math.Ceiling(sector.Sector.DistanceKm / PerimeterState.TransitKmh * 60);
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static TextComposer AddHours(TextComposer into, double minutes)
         {
             double h = Math.Max(0, minutes) / 60;
@@ -248,7 +248,7 @@ namespace Retaguardia.Combat.Perimeter
         }
 
         /// <summary>Lo que falta en Base Central: "40 CHATARRA, 2 PALÉS VACÍOS".</summary>
-        /// <summary>El mismo texto que <see cref="MissingText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="MissingText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static TextComposer AddMissingText(TextComposer into, EconomyState economy, Data.Items.ItemBundle cost)
         {
             bool any = false;

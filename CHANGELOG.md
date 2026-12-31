@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.88: Tema Core
+## 0.0.90: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.87.
+de la suite sin cabeza son las de la 0.0.89.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -46,7 +46,7 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.87: Simulación y paneles sin asignaciones de rutina
+## 0.0.89: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 349
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.86,
@@ -679,7 +679,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.86 | 0.0.87 |
+| Línea de coste | 0.0.86 | 0.0.89 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 321,9 | 36,8 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 124,7 | 52,0 |

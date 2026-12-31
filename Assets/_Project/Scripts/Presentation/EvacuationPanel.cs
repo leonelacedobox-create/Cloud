@@ -113,7 +113,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "V" + (int)Mode + "." + _plans.Count + "." + _history.Count + "." + (DepotText.Length > 0 ? 1 : 0) + (SquadText.Length > 0 ? 1 : 0) : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible
             ? into.Add('V').Add((int)Mode).Add('.').Add(_plans.Count).Add('.').Add(_history.Count).Add('.').Add(DepotText.Length > 0 ? 1 : 0).Add(SquadText.Length > 0 ? 1 : 0)
             : into.Add('-');
@@ -138,7 +138,7 @@ namespace Retaguardia.Presentation
             EvacuationOperation op = state.OperationIn(front);
             SectorIntegrity si = state.Integrity.Of(front);
             Mode = front.Fallen ? EvacuationMode.Closed : op != null ? EvacuationMode.Operation : EvacuationMode.Planning;
-            // 0.0.87: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.89: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             BindStatus(t, state, front, si);
             BindPlans(t, game, state, front, running);
@@ -195,7 +195,7 @@ namespace Retaguardia.Presentation
                 EvacuationResult check = EvacuationResults.Check(game.Context, state, front, plan);
                 if (check == EvacuationResult.Done && economy != null && !economy.Base.CanAfford(plan.Cost)) check = EvacuationResult.NoMaterial;
 
-                // 0.0.87: las filas se reutilizan, para que sus textos conserven la cadena mientras dicen lo mismo.
+                // 0.0.89: las filas se reutilizan, para que sus textos conserven la cadena mientras dicen lo mismo.
                 EvacuationPlanRow row;
                 if (i < _plans.Count) row = _plans[i];
                 else
@@ -246,7 +246,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="ForecastText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="ForecastText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static TextComposer AddForecastText(TextComposer into, EvacuationPlanDefinition plan, EvacuationForecast f)
         {
             int start = into.Length;

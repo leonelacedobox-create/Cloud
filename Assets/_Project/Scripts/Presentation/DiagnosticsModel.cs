@@ -136,7 +136,7 @@ namespace Retaguardia.Presentation
         private readonly List<ResourceRow> _resources = new List<ResourceRow>();
         private readonly double[] _signature = new double[32];
 
-        // 0.0.87: las fichas de línea componen sus textos aquí; cuando cambia un porcentaje solo se crea la cadena del texto
+        // 0.0.89: las fichas de línea componen sus textos aquí; cuando cambia un porcentaje solo se crea la cadena del texto
         // que dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
         private double[] _target;
@@ -220,17 +220,17 @@ namespace Retaguardia.Presentation
             Sig(primary != null ? primary.Lines : 0);
             Sig(primary != null ? state.Lines.Count + IndexOf(state, primary.Worst) : -1);
             Sig(state.ReportedKey);
-            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes : -1); // «HACE N MIN» da el minuto exacto (antes de 0.0.87, la decena: el parte se quedaba atrasado).
+            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes : -1); // «HACE N MIN» da el minuto exacto (antes de 0.0.89, la decena: el parte se quedaba atrasado).
             Sig(state.Alerts * 1000 + state.Resolved);
             Sig(state.MinutesObserved > 0 ? 1 : 0);
-            Sig(critical); // Antes de la 0.0.87 no se anotaba: el resumen se quedaba con la cuenta de recursos críticos de antes.
+            Sig(critical); // Antes de la 0.0.89 no se anotaba: el resumen se quedaba con la cuenta de recursos críticos de antes.
             SigCause(primary != null ? primary.Worst : null);
             _signed = true;
             if (!_changed) return;
 
             Utilization = state.Utilization;
 
-            // 0.0.87: compuestos; el texto que dice lo mismo conserva su cadena.
+            // 0.0.89: compuestos; el texto que dice lo mismo conserva su cadena.
             TextComposer t = _text;
             if (state.MinutesObserved == 0)
             {
@@ -292,7 +292,7 @@ namespace Retaguardia.Presentation
             return null;
         }
 
-        /// <summary>"3 PARTES · 2 RESUELTOS · 1 ORDEN EJECUTADA" (compuesto en 0.0.87).</summary>
+        /// <summary>"3 PARTES · 2 RESUELTOS · 1 ORDEN EJECUTADA" (compuesto en 0.0.89).</summary>
         private static TextComposer AddParts(TextComposer into, DiagnosticsState state)
         {
             into.Add(state.Alerts).Add(state.Alerts == 1 ? " PARTE" : " PARTES").Add(" · ").Add(state.Resolved).Add(state.Resolved == 1 ? " RESUELTO" : " RESUELTOS");
@@ -416,7 +416,7 @@ namespace Retaguardia.Presentation
 
             for (int i = used; i < LineDiagnosisRow.Segments; i++)
             {
-                // Vacío como en una fila nueva (0.0.87): el hueco oculto no conserva el freno ni el color del tramo que tuvo.
+                // Vacío como en una fila nueva (0.0.89): el hueco oculto no conserva el freno ni el color del tramo que tuvo.
                 BrakeSegment seg = row.Segment(i);
                 seg.Brake = LineBrake.None;
                 seg.Share = 0;
@@ -425,7 +425,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>Material: la entrada que más capacidad cuesta; otros frenos, su recurso (compuesto en 0.0.87).</summary>
+        /// <summary>Material: la entrada que más capacidad cuesta; otros frenos, su recurso (compuesto en 0.0.89).</summary>
         private static TextComposer AddSegmentName(TextComposer into, LineDiagnosis d, LineBrake brake, ItemCatalog catalog)
         {
             if (brake == LineBrake.Material)
@@ -469,7 +469,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Los tramos de la barra tal como se dibujan (0.0.87): qué freno va en cada sitio, su porcentaje y, si es de
+        /// Los tramos de la barra tal como se dibujan (0.0.89): qué freno va en cada sitio, su porcentaje y, si es de
         /// material, qué entrada lo nombra. Antes se anotaba el porcentaje redondeado de cada freno en un orden fijo: dos
         /// frenos con el mismo porcentaje podían cambiar de sitio, uno del 1,96 % entrar en la barra al pasar del 2 % y la
         /// entrada que más cuesta cambiar, sin que la barra se recompusiera.
@@ -509,7 +509,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Lo que escriben la causa raíz y la recomendación (0.0.87), para las tres puertas que las muestran: la fila de la
+        /// Lo que escriben la causa raíz y la recomendación (0.0.89), para las tres puertas que las muestran: la fila de la
         /// línea, la del recurso y el cuello de botella principal. Antes cada una anotaba una parte: la principal no anotaba
         /// el artículo, el corte de energía ni la línea, la receta o el tipo de la recomendación; la del recurso tampoco, y
         /// ninguna la prioridad del depósito lleno ni la gravedad que colorea la fila.
@@ -538,7 +538,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Las líneas que nombra «FRENA 2 LÍNEAS: PRN-1, PRN-2» (0.0.87): antes solo se anotaba cuántas, y si una dejaba de
+        /// Las líneas que nombra «FRENA 2 LÍNEAS: PRN-1, PRN-2» (0.0.89): antes solo se anotaba cuántas, y si una dejaba de
         /// frenarse por el recurso y otra empezaba, seguía nombrando la de antes.
         /// </summary>
         private void SigLinesOf(DiagnosticsState state, ResourceBrake rb)
@@ -582,7 +582,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Una tasa que el texto solo escribe por encima de 1e-9 («FALTAN 12.35 K/H»), tal como la escribe (0.0.87). Antes se
+        /// Una tasa que el texto solo escribe por encima de 1e-9 («FALTAN 12.35 K/H»), tal como la escribe (0.0.89). Antes se
         /// anotaban tres cifras significativas redondeadas al par: en los miles el formateador escribe hasta cinco, y
         /// «12.34 K» y «12.35 K» firmaban igual.
         /// </summary>

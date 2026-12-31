@@ -85,14 +85,14 @@ namespace Retaguardia.Presentation
         public int OfferedCount { get; private set; }
 
         /// <summary>
-        /// Veces que el panel ha recompuesto (0.0.87): sus textos conservan la cadena mientras dicen lo mismo, así que la
+        /// Veces que el panel ha recompuesto (0.0.89): sus textos conservan la cadena mientras dicen lo mismo, así que la
         /// cadena ya no dice si ha recompuesto.
         /// </summary>
         public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
-            // Puerta de refresco (0.0.87): la situación y las obras cambian en el minuto o por una orden; entre
+            // Puerta de refresco (0.0.89): la situación y las obras cambian en el minuto o por una orden; entre
             // minutos, las existencias de Base Central (obras y autorizaciones) y los contadores de campaña
             // (autorizaciones), que cuentan por lo que se lee de ellos. Entran también las autorizaciones concedidas
             // y las obras compradas.
@@ -109,7 +109,7 @@ namespace Retaguardia.Presentation
             using RefreshGate.Reading reads = _gate.Record();
             Compositions++;
 
-            // Textos compuestos (0.0.87): lo que dice lo mismo conserva su cadena.
+            // Textos compuestos (0.0.89): lo que dice lo mismo conserva su cadena.
             TextComposer t = game.CurrentTime.AddTo(_text.Begin()).Add(" · ").Add(game.CurrentPhase.ToLabel())
               .Add(" · NOCHES RESISTIDAS ").Add(game.Context.Counters.Get("cal.nights"), "0")
               .Add(" · OBRAS ").Add(game.Context.Counters.Get("prog.upgrades.bought"), "0");
@@ -148,7 +148,7 @@ namespace Retaguardia.Presentation
                 OfferedCount++;
                 if (row == _upgrades.Count) _upgrades.Add(new UpgradeRow());
                 UpgradeRow r = _upgrades[row++];
-                // El estado de Evaluate, sin crear el coste ni lo que falta (0.0.87); el coste se escribe sin crear el lote.
+                // El estado de Evaluate, sin crear el coste ni lo que falta (0.0.89); el coste se escribe sin crear el lote.
                 PurchaseStatus status = upgrades.Check(def.Id, economy.Base, out int level, out UpgradeRequirement requirement);
                 r.Id = def.Id;
                 r.Name = def.Name;
@@ -201,7 +201,7 @@ namespace Retaguardia.Presentation
                 }
 
                 // Las condiciones solo dependen de la autorización y de los nombres de artículos, obras y autorizaciones
-                // (0.0.87): se escriben una vez y en cada refresco se compone el avance.
+                // (0.0.89): se escriben una vez y en cada refresco se compone el avance.
                 if (!ReferenceEquals(r.Definition, def) || !ReferenceEquals(r.Catalog, catalog) || !ReferenceEquals(r.Upgrades, upgrades)
                     || !ReferenceEquals(r.State, unlocks))
                 {

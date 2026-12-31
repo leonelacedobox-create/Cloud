@@ -996,7 +996,7 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Tema Core (0.0.88): azul marino sobre cuadrícula,
+  hoja propia no compita en especificidad. Tema Core (0.0.90): azul marino sobre cuadrícula,
   tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
   (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
   en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
@@ -1327,7 +1327,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.87, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.89, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

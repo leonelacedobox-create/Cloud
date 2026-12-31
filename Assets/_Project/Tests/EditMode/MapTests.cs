@@ -487,7 +487,7 @@ namespace Retaguardia.Tests
 
             // A mitad de minuto, la edad entera de la incidencia cambia aparte del minuto: dos recomposiciones por
             // minuto, y en cada ciclo, la misma edad y los mismos textos que un plano recién compuesto.
-            // Desde la 0.0.87 los textos que no cambian conservan su cadena: el reloj cambia solo con el minuto.
+            // Desde la 0.0.89 los textos que no cambian conservan su cadena: el reloj cambia solo con el minuto.
             int compositions = model.Compositions, clocks = 0;
             string clock = model.ClockText;
             for (int c = 0; c < 3 * _tps; c++)
@@ -561,7 +561,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// Sostenimiento para las pruebas del plano (0.0.87): tiempo cambiante, órdenes permanentes de palés y gasóleo a
+        /// Sostenimiento para las pruebas del plano (0.0.89): tiempo cambiante, órdenes permanentes de palés y gasóleo a
         /// todos los puestos, helicóptero, radio de tránsito de alcance corto, obras de vías, depósitos y riesgo ×3.
         /// </summary>
         private void Sustain()
@@ -973,7 +973,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheMapComposesWhatTheOldConcatenationsSaid()
         {
-            // 0.0.87: el plano compone sus textos. En dos días de sostenimiento, para la red, los puestos, el tiempo, los
+            // 0.0.89: el plano compone sus textos. En dos días de sostenimiento, para la red, los puestos, el tiempo, los
             // convoyes sin enlace, la radio, las incidencias, la situación y la ficha de cada nodo, ruta e incidencia,
             // dice lo mismo que las concatenaciones de la 0.0.86.
             Sustain();
@@ -1095,7 +1095,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheMapSaysWhatAFreshMapSaysForEverySelectionAndKeepsWhatItDoesNotRewrite()
         {
-            // 0.0.87: el plano compone sus textos sobre los del refresco anterior y reutiliza las filas de la ficha y del
+            // 0.0.89: el plano compone sus textos sobre los del refresco anterior y reutiliza las filas de la ficha y del
             // parte meteorológico. Dos días de sostenimiento con órdenes permanentes, puente aéreo, tiempo cambiante,
             // radio de alcance corto, cortes y amenaza. Para cada cosa que se puede seleccionar, la ficha de un plano que
             // viene de otra selección dice lo mismo que la de un plano que viene sin selección y se refresca en los mismos

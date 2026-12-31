@@ -164,7 +164,7 @@ namespace Retaguardia.Data.Definitions
     {
         public static string Label(string stat) => KnownLabel(stat) ?? stat.ToUpperInvariant();
 
-        /// <summary>El mismo texto que <see cref="Label"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Label"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static Core.Text.TextComposer AddLabel(Core.Text.TextComposer into, string stat)
         {
             string known = KnownLabel(stat);
@@ -196,14 +196,14 @@ namespace Retaguardia.Data.Definitions
             return (p >= 0 ? "+" : "−") + Math.Abs(p).ToString(System.Globalization.CultureInfo.InvariantCulture) + " %";
         }
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static Core.Text.TextComposer AddPercent(Core.Text.TextComposer into, double value)
         {
             int p = (int)Math.Round(value * 100, MidpointRounding.AwayFromZero);
             return into.Add(p >= 0 ? '+' : '−').Add((long)Math.Abs(p), "0").Add(" %");
         }
 
-        /// <summary>El mismo texto que <see cref="Text"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        /// <summary>El mismo texto que <see cref="Text"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
         public static Core.Text.TextComposer AddText(Core.Text.TextComposer into, WeatherDefinition d)
         {
             if (d == null) return into;
