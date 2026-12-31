@@ -246,6 +246,21 @@ namespace Retaguardia.Logistics.Convoys
             return plan;
         }
 
+        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddShortfallText(TextComposer into, GameCatalog catalog, LoadPlan plan, IReadOnlyList<ConvoyLoad> cargo)
+        {
+            if (plan == null || plan.Fits || plan.ShortLine < 0 || plan.ShortLine >= cargo.Count) return into;
+            ConvoyLoad line = cargo[plan.ShortLine];
+            switch (plan.Shortfall)
+            {
+                case CargoShortfall.NotCargo: return into.Add("SIN EMBALAJE DE CONVOY: ").Add(catalog.Items[line.Item].Name);
+                case CargoShortfall.Fractional: return into.Add("CANTIDAD NO ENTERA: ").Add(catalog.Items[line.Item].Name);
+                case CargoShortfall.NoVehicle: return AddAmountText(into.Add("SIN VEHÍCULO ADECUADO PARA "), catalog, line.Item, plan.ShortAmount);
+                case CargoShortfall.Weight: return AddAmountText(into.Add("CARGA ÚTIL AGOTADA: NO CABEN "), catalog, line.Item, plan.ShortAmount);
+                default: return AddAmountText(into.Add("POSICIONES DE CARGA AGOTADAS: NO CABEN "), catalog, line.Item, plan.ShortAmount);
+            }
+        }
+
         /// <summary>
         /// Texto del motivo por el que no cabe la carga: "EXCESO DE PESO: NO CABEN 1200 L DE COMBUSTIBLE".
         /// </summary>
@@ -264,7 +279,6 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>"3 PALÉS 7.62MM" / "40 CAJAS 9MM" / "800 L DE COMBUSTIBLE" según el embalaje.</summary>
         /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         public static TextComposer AddAmountText(TextComposer into, GameCatalog catalog, ItemId item, double amount)
         {
@@ -281,6 +295,7 @@ namespace Retaguardia.Logistics.Convoys
             return into.Add(' ').Add(name);
         }
 
+        /// <summary>"3 PALÉS 7.62MM" / "40 CAJAS 9MM" / "800 L DE COMBUSTIBLE" según el embalaje.</summary>
         public static string AmountText(GameCatalog catalog, ItemId item, double amount)
         {
             CargoDefinition rule = catalog.CargoOf(item);

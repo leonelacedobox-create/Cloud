@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Logistics.Routes
@@ -64,6 +65,19 @@ namespace Retaguardia.Logistics.Routes
 
                 return sb.ToString();
             }
+        }
+
+        /// <summary>El mismo texto que <see cref="Path"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public TextComposer AddPath(TextComposer into)
+        {
+            if (!Reachable) return into.Add("SIN RUTA");
+            for (int i = 0; i < Nodes.Count; i++)
+            {
+                if (i > 0) into.Add(" › ");
+                into.Add(Nodes[i].Callsign);
+            }
+
+            return into;
         }
 
         /// <summary>Firma estable del itinerario (identificadores de tramo).</summary>

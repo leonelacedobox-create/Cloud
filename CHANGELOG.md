@@ -268,6 +268,19 @@ anterior, el panel conserva lo que ya mostraba.
   3,7 KB a 0,2 KB de media por refresco, el plano (que lo refresca dentro) de 15,3 a 11,7 KB, y el
   total del Puesto de Mando, de 82,1 a 74,9 KB. En la fase 4 y la campaña 2 el salvamento no está a
   la vista.
+- **Convoyes al recomponer** (`ConvoyModel`): componía cada texto concatenando, creaba en cada
+  refresco la lista de escoltas listas (ordenada con `List.Sort`) y, para el riesgo restante de cada
+  convoy fuera de Base, un itinerario completo de la red. Ahora compone sus textos en un búfer y
+  conserva la cadena que dice lo mismo. Las escoltas listas se escriben en una lista reutilizada con
+  la misma ordenación (`ConvoyHazards.ReadyEscorts` con lista), y el riesgo de vuelta sale de los
+  tramos que busca la red sin construir el itinerario (`ConvoyHazards.PlannedRisk`), con el mismo
+  producto en el mismo orden. Las filas de vehículos del manifiesto se reutilizan. Los litros, las
+  cuentas y las horas del parque, la política de escolta, las unidades, la carga y las incidencias
+  de un convoy, el itinerario de un plan y el motivo por el que no cabe un manifiesto tienen su
+  versión `Add…`. En la fase 3, con un ciclo de por medio, los convoyes pasan de 2,6 KB a 0,1 KB de
+  media por refresco, el plano (que los refresca dentro) de 11,7 a 9,2 KB, y el total del Puesto de
+  Mando, de 74,9 a 69,9 KB. En la fase 4 y la campaña 2 bajan de 1,1 KB a menos de 0,1 KB, y el
+  plano, de 5,6 y 5,9 KB a 4,5 y 4,8 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -689,7 +702,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.85 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1225/1225, de ellas 107 nuevas:
+**Pruebas:** 1228/1228, de ellas 110 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -833,6 +846,24 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   siendo la misma cadena. Las toneladas, los km, las horas, el riesgo, las etiquetas de ruta y las
   cantidades de cada artículo compuestas dicen lo mismo que sus versiones con cadena (barrido de
   valores, también con una unidad que es el principio del nombre sin el espacio);
+- los convoyes dicen minuto a minuto lo mismo que un panel recién creado y que la concatenación de
+  siempre durante más de 1000 refrescos: se forma el parque, se construyen la escolta, dos cisternas
+  y el depósito norte, manifiestos que caben, con faltas y que no caben (con una cisterna sin
+  carga), las tres políticas de escolta, emboscadas hasta dejar la escolta sin munición, averías con
+  repuestos y a remolque, un tramo cortado, un convoy retenido sin ruta, un transbordo al depósito,
+  el traslado y el repliegue de un camión, un convoy desde el depósito y la flota de carga agotada;
+  lo que no cambia sigue siendo la misma cadena (más de veinte textos conservados por cada uno que
+  cambia). La marcha y el riesgo de los puestos solo se comparan con la
+  concatenación de siempre, porque el panel guarda sus itinerarios mientras no cambia la red;
+- los litros, las cuentas, las horas, la política de escolta y el motivo por el que no cabe un
+  manifiesto compuestos dicen lo mismo que sus versiones con cadena (barrido de valores, límites de
+  redondeo, NaN, infinitos y negativos; cada artículo del catálogo en cantidades que no caben por
+  peso, por posiciones, por no ser carga de convoy o por no ser enteras). El itinerario compuesto y
+  el riesgo de vuelta dicen lo mismo que el plan entre cada par de nodos, con los tres criterios y
+  con la mitad de las rutas cerradas;
+- las escoltas listas en una lista reutilizada son las mismas y en el mismo orden que con
+  `List.Sort`, con distintos alcances, factores y destinos, también cuando una escolta vuelve con
+  menos munición y pasa detrás de la de número mayor; el panel las nombra en ese orden;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

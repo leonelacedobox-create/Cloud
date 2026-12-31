@@ -410,6 +410,19 @@ namespace Retaguardia.Logistics.Fleet
 
         public static string L(double liters) => Math.Max(0, liters).ToString("0", CultureInfo.InvariantCulture);
 
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddHours(TextComposer into, double minutes)
+        {
+            long total = (long)Math.Ceiling(Math.Max(0, minutes) - 1e-9);
+            long h = total / 60;
+            long m = total % 60;
+            if (h == 0) return into.Add(m).Add(" MIN");
+            return m == 0 ? into.Add(h).Add(" H") : into.Add(h).Add(" H ").Add(m).Add(" MIN");
+        }
+
+        /// <summary>El mismo texto que <see cref="L"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddL(TextComposer into, double liters) => into.Add(Math.Max(0, liters), "0");
+
         public static string Percent(double fraction) => (Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
         /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>

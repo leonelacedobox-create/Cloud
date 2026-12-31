@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -424,6 +425,85 @@ namespace Retaguardia.Tests
             {
                 load.Game?.Dispose();
             }
+        }
+
+        [Test]
+        public void ReadyEscortsInAReusedListAreTheSameAndInTheSameOrder()
+        {
+            // 0.0.86: el panel lee las escoltas listas en una lista que reutiliza. Con ESC-01 de vuelta de un combate con menos
+            // munición que ESC-02, el orden ya no es el de los números.
+            Form();
+            Factor(StatKeys.LogisticsBreakdown, 0);
+            Factor(StatKeys.LogisticsRisk, 0);
+            var into = new List<FleetUnit> { Unit("TTE-01") };
+            int compared = 0;
+            bool reordered = false;
+            RouteNodeDefinition din = _catalog.RouteNodes.Require("node.depot_north");
+            void Same(string what)
+            {
+                foreach (double factor in new[] { 0, 0.5, 1, 3 })
+                {
+                    foreach (double range in new[] { 0, 50, 1e6 })
+                    {
+                        foreach (RouteNodeDefinition home in new[] { null, din })
+                        {
+                            List<FleetUnit> expected = ConvoyHazards.ReadyEscorts(_fleet, range, factor, home);
+                            Assert.AreSame(into, ConvoyHazards.ReadyEscorts(_fleet, range, factor, home, into), what);
+                            CollectionAssert.AreEqual(expected, into, what + " ×" + factor + " " + range + " KM");
+                            compared++;
+                            for (int i = 1; i < into.Count; i++) reordered |= into[i - 1].Serial > into[i].Serial;
+                        }
+                    }
+                }
+            }
+
+            var model = new ConvoyModel();
+            void Panel(string what)
+            {
+                model.Refresh(_game);
+                List<FleetUnit> ready = ConvoyHazards.ReadyEscorts(_fleet, 0, 1);
+                Assert.AreEqual("ESCOLTAS LISTAS: " + string.Join(", ", ready.Select(u => u.Callsign + " (" + ConvoyModel.AmmoOf(u) + ")"))
+                    + " · POTENCIA DE FUEGO " + ready.Sum(u => ConvoyHazards.UnitFirepower(u, 1, 1)).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture),
+                    model.EscortText, what);
+            }
+
+            Same("sin escoltas");
+            FleetUnit first = ReadyEscort("ESC-01");
+            Same("una escolta");
+            FleetUnit second = ReadyEscort("ESC-02");
+            Same("dos escoltas llenas");
+            Panel("dos escoltas llenas");
+            StringAssert.StartsWith("ESCOLTAS LISTAS: ESC-01 (8/8 CAJAS), ESC-02 (8/8 CAJAS) · POTENCIA DE FUEGO 2.0", model.EscortText);
+            Assert.AreEqual(ConvoyOrderResult.Done, Run(new SetEscortPolicyCommand(EscortPolicy.Always, 1)).Result);
+            SetStock(Plt, 12);
+            Factor(StatKeys.LogisticsRisk, 1000);
+            QuickConvoyCommand cmd = Run(new QuickConvoyCommand(Pn, ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.Done, cmd.Result);
+            Convoy c = _convoys.Find(cmd.Number);
+            Assert.IsTrue(c.Serials.Contains(first.Serial), "Sale la de menor número con la misma dotación.");
+            SetStock(Box, 0);
+            for (int i = 0; i < 240 && c.EscortBoxes <= 0; i++)
+            {
+                Minutes(1);
+                Same("en marcha, minuto " + i);
+            }
+
+            Assert.Greater(c.EscortBoxes, 0, "La escolta combate.");
+            Factor(StatKeys.LogisticsRisk, 0);
+            int number = c.Number;
+            for (int i = 0; i < 3000 && !(_convoys.Find(number) == null && first.Ready); i++)
+            {
+                Minutes(1);
+                if (i % 10 == 0) Same("de vuelta, minuto " + i);
+            }
+
+            Assert.IsTrue(first.Ready, "ESC-01 de vuelta y lista.");
+            Assert.Less(first.Ammo, second.Ammo);
+            Same("de vuelta con menos munición");
+            Panel("de vuelta con menos munición");
+            StringAssert.StartsWith("ESCOLTAS LISTAS: ESC-02 (8/8 CAJAS), ESC-01 (", model.EscortText);
+            Assert.IsTrue(reordered, "Alguna vez la de más munición va delante de la de menor número.");
+            Assert.Greater(compared, 1000);
         }
 
         [Test]

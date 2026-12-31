@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -678,6 +679,21 @@ namespace Retaguardia.Logistics.Convoys
             return total <= 1e-9 ? 0 : Math.Max(0, Math.Min(1, travelled / total));
         }
 
+        /// <summary>El mismo texto que <see cref="UnitsText"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddUnitsText(TextComposer into, FleetState fleet, Convoy c)
+        {
+            int start = into.Length;
+            for (int k = 0; k < c.Serials.Length; k++)
+            {
+                FleetUnit unit = fleet != null ? fleet.Unit(c.Serials[k]) : null;
+                if (into.Length > start) into.Add(", ");
+                if (unit != null) into.Add(unit.Callsign);
+                else into.Add('#').Add(c.Serials[k]);
+            }
+
+            return into;
+        }
+
         /// <summary>"TTE-01, LIG-02".</summary>
         public static string UnitsText(FleetState fleet, Convoy c)
         {
@@ -707,6 +723,19 @@ namespace Retaguardia.Logistics.Convoys
             return sb.Length > 0 ? " · ESCOLTA: " + sb : string.Empty;
         }
 
+        /// <summary>El mismo texto que <see cref="PolicyText"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddPolicyText(TextComposer into, EscortPolicy policy, int escorts)
+        {
+            switch (policy)
+            {
+                case EscortPolicy.Never: return into.Add("NUNCA (SOLO ESCOLTA ASIGNADA A MANO)");
+                case EscortPolicy.Always: into.Add("SIEMPRE, "); break;
+                default: FleetSystem.AddPercent(into.Add("CON RIESGO ALTO (≥ "), ConvoyHazards.HighRisk).Add("), "); break;
+            }
+
+            return into.Add(escorts).Add(escorts == 1 ? " ESCOLTA POR CONVOY" : " ESCOLTAS POR CONVOY");
+        }
+
         /// <summary>"CON RIESGO ALTO, 1 ESCOLTA POR CONVOY".</summary>
         public static string PolicyText(EscortPolicy policy, int escorts)
         {
@@ -717,6 +746,32 @@ namespace Retaguardia.Logistics.Convoys
                 case EscortPolicy.Always: return "SIEMPRE, " + count;
                 default: return "CON RIESGO ALTO (≥ " + FleetSystem.Percent(ConvoyHazards.HighRisk) + "), " + count;
             }
+        }
+
+        /// <summary>El mismo texto que <see cref="CargoText"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddCargoText(TextComposer into, GameCatalog catalog, Convoy c)
+        {
+            int start = into.Length;
+            if (catalog != null)
+            {
+                var rules = catalog.Cargo;
+                for (int r = 0; r < rules.Count; r++)
+                {
+                    CargoDefinition rule = rules[r];
+                    double n = 0;
+                    for (int i = 0; i < c.Cargo.Count; i++)
+                    {
+                        if (catalog.CargoOf(c.Cargo[i].Item) == rule) n += c.Cargo[i].Amount;
+                    }
+
+                    if (n <= 1e-9) continue;
+                    if (into.Length > start) into.Add(" · ");
+                    AddCount(into, n).Add(' ').Add(rule.UnitFor(n));
+                }
+            }
+
+            if (into.Length == start) into.Add("SIN CARGA");
+            return FleetSystem.AddTonnes(into.Add(" ("), c.MassKg).Add(')');
         }
 
         /// <summary>"12 PALÉS · 40 CAJAS · 2000 L DE COMBUSTIBLE (8.4 T)": la carga agrupada por embalaje.</summary>
@@ -785,5 +840,8 @@ namespace Retaguardia.Logistics.Convoys
         public static string Km(double km) => Math.Max(0, km).ToString("0", CultureInfo.InvariantCulture);
 
         public static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        public static TextComposer AddCount(TextComposer into, double n) => into.Add(Math.Max(0, n), "0");
     }
 }

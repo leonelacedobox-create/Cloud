@@ -31,7 +31,9 @@ using Retaguardia.Industry.Recycling;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
 
 namespace Retaguardia.Tests
 {
@@ -574,6 +576,104 @@ namespace Retaguardia.Tests
             }
 
             Assert.Greater(prefixed, 0, "Algún palé lleva la unidad corta delante del nombre.");
+        }
+
+        [Test]
+        public void TheConvoyFiguresReadExactlyAsTheirStrings()
+        {
+            // Las cifras y los textos que compone el panel de convoyes al recomponer (0.0.86): litros, cuentas y horas en los
+            // bordes de cada redondeo, la política de escolta, el itinerario y su riesgo entre cada par de nodos (con rutas
+            // cerradas y con los tres criterios) y el motivo por el que no cabe un manifiesto.
+            var t = new TextComposer(2);
+            var swept = new List<double>
+            {
+                double.NaN, double.NegativeInfinity, -1e9, -0.5, -0.05, -0.0, 0, 1e-12, 0.04, 0.45, 0.5, 0.55, 0.999, 1, 1.5, 2.5, 59.5, 60, 60.000000000001, 60.0000001, 60.5,
+                119.999999999, 120, 999.5, 1e6, 1e15, double.MaxValue, double.PositiveInfinity,
+            };
+            for (double v = -3; v < 1500; v += 0.731) swept.Add(v);
+            foreach (double v in swept)
+            {
+                string at = " " + v.ToString("R", CultureInfo.InvariantCulture);
+                Assert.AreEqual(FleetSystem.L(v), FleetSystem.AddL(t.Begin(), v).ToString(), "litros" + at);
+                Assert.AreEqual(ConvoySystem.Count(v), ConvoySystem.AddCount(t.Begin(), v).ToString(), "cuenta" + at);
+                if (!double.IsNaN(v) && Math.Abs(v) < 1e12) Assert.AreEqual(FleetSystem.Hours(v), FleetSystem.AddHours(t.Begin(), v).ToString(), "horas" + at);
+            }
+
+            for (double m = 0; m < 3000; m += 0.25) Assert.AreEqual(FleetSystem.Hours(m), FleetSystem.AddHours(t.Begin(), m).ToString(), "horas " + m);
+            foreach (EscortPolicy policy in new[] { EscortPolicy.Never, EscortPolicy.HighRisk, EscortPolicy.Always, (EscortPolicy)7 })
+            {
+                for (int escorts = -1; escorts <= 4; escorts++)
+                    Assert.AreEqual(ConvoySystem.PolicyText(policy, escorts), ConvoySystem.AddPolicyText(t.Begin(), policy, escorts).ToString(), policy + " " + escorts);
+            }
+
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                game.Start();
+                game.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
+                game.Step(60L * game.Config.TicksPerSecond);
+                GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
+                RouteNetworkState network = game.Context.Services.Get<RouteNetworkState>();
+                int reachable = 0, cut = 0;
+                void Sweep(string what)
+                {
+                    foreach (double speed in new[] { 12.5, 40, RouteNetworkSystem.ReferenceSpeed(network) })
+                    {
+                        foreach (RouteNodeDefinition from in catalog.RouteNodes)
+                        {
+                            foreach (RouteNodeDefinition to in catalog.RouteNodes)
+                            {
+                                RoutePlan plan = RoutePlanner.Plan(network, from, to, speed);
+                                string pair = what + " " + from.Id + " › " + to.Id + " a " + speed;
+                                Assert.AreEqual(plan.Path, plan.AddPath(t.Begin()).ToString(), pair);
+                                Assert.AreEqual(plan.Reachable ? ConvoyHazards.PathRisk(network, plan.Legs) : 0, ConvoyHazards.PlannedRisk(network, from, to, speed), pair);
+                                if (plan.Reachable) reachable++;
+                                else cut++;
+                            }
+                        }
+                    }
+                }
+
+                foreach (RouteCriterion criterion in new[] { RouteCriterion.Fastest, RouteCriterion.Balanced, RouteCriterion.Safest })
+                {
+                    game.Enqueue(new SetRouteCriterionCommand(criterion));
+                    game.Step(1);
+                    Assert.AreEqual(criterion, network.Criterion);
+                    Sweep(criterion.ToString());
+                }
+
+                // Con la mitad de las rutas cerradas, algunos pares quedan sin ruta.
+                for (int i = 0; i < catalog.Routes.Count; i += 2) game.Enqueue(new SetRouteClosedCommand(catalog.Routes[i].Id, true));
+                game.Step(1);
+                Sweep("CERRADAS");
+                Assert.Greater(reachable, 0);
+                Assert.Greater(cut, 0, "Algún par queda sin ruta.");
+
+                // Motivos por los que no cabe un manifiesto, con la flota del parque lista.
+                FleetState fleet = game.Context.Services.Get<FleetState>();
+                Assert.IsTrue(fleet.Issued);
+                var kinds = new HashSet<CargoShortfall>();
+                var units = new List<FleetUnit>();
+                foreach (ItemId item in catalog.Items.DisplayOrder)
+                {
+                    foreach (double n in new[] { 0.5, 1.5, 3, 40, 1e3, 1e4, 1e5, 1e6 })
+                    {
+                        foreach (ConvoyLoad[] cargo in new[]
+                        {
+                            new[] { new ConvoyLoad(item, n) },
+                            new[] { new ConvoyLoad(catalog.Items.Require(ItemKeys.SpareParts), 3), new ConvoyLoad(item, n) },
+                        })
+                        {
+                            LoadPlan plan = ConvoyPlanner.ComposeManifest(catalog, fleet, cargo, units);
+                            if (plan == null) continue;
+                            if (!plan.Fits) kinds.Add(plan.Shortfall);
+                            Assert.AreEqual(ConvoyPlanner.ShortfallText(catalog, plan, cargo), ConvoyPlanner.AddShortfallText(t.Begin(), catalog, plan, cargo).ToString(),
+                                catalog.Items.KeyOf(item) + " " + n);
+                        }
+                    }
+                }
+
+                CollectionAssert.IsSupersetOf(kinds, new[] { CargoShortfall.NotCargo, CargoShortfall.Fractional, CargoShortfall.Weight, CargoShortfall.Positions });
+            }
         }
 
         [Test]
