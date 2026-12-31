@@ -162,27 +162,33 @@ namespace Retaguardia.Presentation
             Sig(Active ? 1 : 0);
             Sig(dieselLines);
             Sig(dieselMachines);
-            Sig(Math.Round(crudePerHour, 1));
-            Sig(Math.Round(fuelPerHour, 1));
-            Sig(Math.Round(liters));
-            Sig(Math.Round(cap));
-            Sig(hasCrude ? Math.Round(stock.Get(crude)) : -1);
-            Sig(hasCrude ? Math.Round(stock.Capacity(crude)) : -1);
-            Sig(Math.Round(depot.Used));
-            Sig(Math.Round(depot.Capacity));
+            // Las cifras tal como se escriben (0.0.81). Antes se anotaba Math.Round, que va al par, y el "0" de los textos se
+            // aleja de cero: con 244,5 L la firma decía 244 y el texto 245. El porcentaje del parque no se anotaba: con los
+            // mismos litros redondeados podía pasar del 31 % al 30 % sin que el texto cambiara.
+            Sig(TextComposer.Printed(crudePerHour, "0.0"));
+            Sig(TextComposer.Printed(fuelPerHour, "0.0"));
+            Sig(TextComposer.Printed(liters, "0"));
+            Sig(TextComposer.Printed(cap, "0"));
+            Sig(hasCrude ? TextComposer.Printed(stock.Get(crude), "0") : -1);
+            Sig(hasCrude ? TextComposer.Printed(stock.Capacity(crude), "0") : -1);
+            Sig(TextComposer.Printed(depot.Used, "0"));
+            Sig(TextComposer.Printed(depot.Capacity, "0"));
+            Sig(TextComposer.Printed(depot.Fill * 100, "F0"));
             Sig(telemetry != null ? telemetry.LastTick : -1);
             Sig(state.Revision);
             Sig(state.FleetReserve);
             Sig((int)state.Effective + (state.Auto ? 10 : 0) + (state.LowAutonomy ? 100 : 0) + (state.ReserveBreached ? 1000 : 0));
-            Sig(Math.Round(state.AutonomyHours, 1));
-            Sig(Math.Round(grid.ProjectedFuelPerHour, 1));
-            Sig(Math.Round(grid.FuelPerHour, 1));
+            Sig(PrintedHours(Active ? state.AutonomyHours : Autonomy(liters, grid.ProjectedFuelPerHour)));
+            Sig(TextComposer.Printed(grid.ProjectedFuelPerHour, "0.0"));
+            Sig(TextComposer.Printed(grid.FuelPerHour, "0.0"));
             Sig(grid.RationedLines + (grid.FuelOut ? 1000 : 0));
             Sig(Math.Floor(grid.RationSeconds / 6));
             Sig(recycling != null ? Math.Floor(recycling.NextRemesaIn / 6) + (recycling.Accepting ? 0 : 1e6) : -1);
             Sig((Unlocked(context, PowerGridState.GridUnlock) ? 1 : 0) + (Unlocked(context, RecyclingState.Unlock) ? 2 : 0));
             Sig(context.Modifiers.Factor(StatKeys.FleetFuel));
-            Sig(Math.Round(state.Siphoned));
+            Sig(TextComposer.Printed(state.Siphoned, "0"));
+            double yield = state.PerimeterYield;
+            Sig(TextComposer.Printed(yield * 100, "0") * 4 + (yield <= FuelState.PerimeterFloor ? 2 : yield < 1 ? 1 : 0));
             _signed = true;
             if (!_changed) return;
 
@@ -318,6 +324,9 @@ namespace Retaguardia.Presentation
         }
 
         private static double Autonomy(double liters, double perHour) => perHour > 1e-9 ? liters / perHour : double.PositiveInfinity;
+
+        /// <summary>Las horas tal como las escribe <see cref="FuelSystem.AddHours"/>: «SIN LÍMITE» o la décima.</summary>
+        private static double PrintedHours(double hours) => double.IsPositiveInfinity(hours) || hours > 999 ? -1 : TextComposer.Printed(hours, "0.0");
 
         private static TextComposer AddH(TextComposer into, double minutes) => into.Add(Math.Max(0, minutes) / 60.0, "0.0").Add(" H");
 

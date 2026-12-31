@@ -419,6 +419,50 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheProgressReadsTheHoursAsTheyAreWritten()
+        {
+            // Antes de la 0.0.81 el progreso se recomponía al cambiar las décimas enteras de horas, pero el texto las redondea:
+            // de 0,75 a 0,8 la tarjeta seguía diciendo 0.7 mientras una recién creada decía 0.8.
+            BuildPress();
+            var model = new PlantsModel();
+            foreach (double h in new[] { 0.74, 0.76, 0.79, 0.81, 0.849, 0.851, 1.949, 1.951, 2.04, 2.06, 99.94, 99.96, 100.4, 100.6, 101.2 })
+            {
+                _plants.SetHours(PressPlant, h);
+                model.Refresh(_game);
+                var fresh = new PlantsModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), "plantas con " + h.ToString(System.Globalization.CultureInfo.InvariantCulture) + " H");
+                if (h == 0.76) StringAssert.Contains("TOTAL 0.8 H", model.Cards.First(c => c.PlantId == PressPlant).ProgressText);
+            }
+        }
+
+        [Test]
+        public void AReformInProgressReadsItsPercentEveryTenth()
+        {
+            // Antes de la 0.0.81 el estado de la reforma en curso solo se recomponía al cambiar el minuto que falta, y el
+            // porcentaje avanza varias veces por minuto: la tarjeta decía «EN CURSO 0 %» mientras una nueva decía 3 %.
+            BuildPress();
+            SetLevel(10);
+            Stock();
+            Assert.AreEqual(ReformOrderStatus.Done, Run(new PlantReformCommand(Press)).Status);
+            var model = new PlantsModel();
+            var percents = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < 40; i++)
+            {
+                _game.Step(1);
+                model.Refresh(_game);
+                var fresh = new PlantsModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), "reforma, ciclo " + i);
+                PlantCard card = model.Cards.First(c => c.PlantId == PressPlant);
+                StringAssert.StartsWith("EN CURSO ", card.ReformStatus);
+                percents.Add(card.ReformStatus);
+            }
+
+            Assert.Greater(percents.Count, 4, "El porcentaje avanza más de una vez por minuto.");
+        }
+
+        [Test]
         public void EffectsReadAsNetChangesInCommandLanguage()
         {
             Assert.AreEqual("CONSUMO ELÉCTRICO DE PRENSA −15%", StatLabels.DescribeEffect(new StatModifier("ind.press.power", ModifierKind.Multiply, 0.85)));

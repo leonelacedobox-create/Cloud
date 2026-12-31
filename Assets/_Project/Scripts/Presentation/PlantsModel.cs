@@ -52,7 +52,6 @@ namespace Retaguardia.Presentation
     {
         private readonly List<MilestoneMarkView> _marks = new List<MilestoneMarkView>();
 
-        internal long ProgressKey = -1;
         internal long StatusKey = -1;
         internal int ReformKey = -1;
         internal int AppliedKey = -1;
@@ -193,7 +192,7 @@ namespace Retaguardia.Presentation
                 c.LineId = def.Line.Id;
                 c.Code = def.Line.Abbreviation;
                 c.Title = def.Name;
-                c.ProgressKey = c.StatusKey = -1;
+                c.StatusKey = -1;
                 c.ReformKey = c.AppliedKey = -1;
                 c.Level = 0;
             }
@@ -214,27 +213,23 @@ namespace Retaguardia.Presentation
                 machines += lines.Lines[i].Machines;
             }
 
-            long progressKey = (((long)Math.Floor(p.Hours * 10) * 128 + p.Level) * 16 + count) * 256 + machines;
-            if (progressKey != c.ProgressKey)
+            // Compuesto en cada refresco y guardado si dice lo mismo (0.0.81). Antes, hasta la 0.0.81, solo se recomponía al
+            // cambiar las décimas enteras de horas, pero el texto las redondea: de x,x5 a la décima siguiente seguía atrasado.
+            TextComposer t = _text.Begin();
+            if (p.AtMaxLevel)
             {
-                c.ProgressKey = progressKey;
-                // 0.0.81: compuesto; la clave cuenta décimas de hora y el texto las redondea, así que a veces dice lo mismo.
-                TextComposer t = _text.Begin();
-                if (p.AtMaxLevel)
-                {
-                    AddHours(t.Add("NIVEL MÁXIMO · TOTAL "), p.Hours).Add(" H-MÁQUINA · ");
-                }
-                else
-                {
-                    AddHours(t, Math.Max(0, p.LevelDone)).Add(" / ");
-                    AddHours(t, p.LevelSpan).Add(" H-MÁQUINA AL NIVEL ").Add(p.Level + 1).Add(" · TOTAL ");
-                    AddHours(t, p.Hours).Add(" H · ");
-                }
-
-                if (count == 0) t.Add("SIN LÍNEAS");
-                else t.Add(count).Add(count == 1 ? " LÍNEA, " : " LÍNEAS, ").Add(machines).Add(machines == 1 ? " MÁQUINA" : " MÁQUINAS");
-                c.ProgressText = t.Text(c.ProgressText);
+                AddHours(t.Add("NIVEL MÁXIMO · TOTAL "), p.Hours).Add(" H-MÁQUINA · ");
             }
+            else
+            {
+                AddHours(t, Math.Max(0, p.LevelDone)).Add(" / ");
+                AddHours(t, p.LevelSpan).Add(" H-MÁQUINA AL NIVEL ").Add(p.Level + 1).Add(" · TOTAL ");
+                AddHours(t, p.Hours).Add(" H · ");
+            }
+
+            if (count == 0) t.Add("SIN LÍNEAS");
+            else t.Add(count).Add(count == 1 ? " LÍNEA, " : " LÍNEAS, ").Add(machines).Add(machines == 1 ? " MÁQUINA" : " MÁQUINAS");
+            c.ProgressText = t.Text(c.ProgressText);
 
             BindMarks(c, p);
             BindReform(c, p, economy, items, context);
@@ -301,14 +296,11 @@ namespace Retaguardia.Presentation
             switch (status)
             {
                 case ReformOrderStatus.InProgress:
-                    key = 1_000_000 + (long)Math.Ceiling(p.ReformRemaining);
-                    if (key != c.StatusKey)
-                    {
-                        c.StatusKey = key;
-                        c.ReformStatus = "EN CURSO " + NumberFormatter.FormatPercent(p.ReformProgress) + " · "
-                            + Math.Ceiling(p.ReformRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
-                    }
-
+                    // Compuesto en cada refresco y guardado si dice lo mismo (0.0.81). Antes solo se recomponía al cambiar el
+                    // minuto que falta, y el porcentaje avanza varias veces por minuto: decía «EN CURSO 0 %» hasta el minuto siguiente.
+                    c.StatusKey = 1;
+                    NumberFormatter.AddPercent(_text.Begin().Add("EN CURSO "), p.ReformProgress).Add(" · ").Add(Math.Ceiling(p.ReformRemaining), "0").Add(" MIN");
+                    c.ReformStatus = _text.Text(c.ReformStatus);
                     break;
                 case ReformOrderStatus.NotReached:
                     double left = Math.Max(0, p.Definition.HoursForLevel(m.Level) - p.Hours);

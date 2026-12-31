@@ -181,7 +181,6 @@ namespace Retaguardia.Presentation
         /// <summary>"CUELLO DE BOTELLA PRINCIPAL · FRENA 3 LÍNEAS · 1.4 LÍNEAS EQ."; vacío si no frena.</summary>
         public string BrakeText { get; internal set; } = string.Empty;
 
-        internal double TextBrake = -1;
     }
 
     /// <summary>Renglón de la ficha de inspección con su semáforo.</summary>
@@ -751,8 +750,10 @@ namespace Retaguardia.Presentation
             n.State = StateOf(line.Status, worn);
 
             // Textos recompuestos solo si cambia lo que muestran.
+            // Math.Round redondea como el "F0" de los porcentajes (al par). El precalentamiento cuenta también con la línea
+            // gastada (0.0.81): antes, al acabar de precalentar, seguía en «PRECALENTANDO» hasta que cambiaba otra cifra.
             int loadPct = samples >= 2 ? (int)Math.Round(load * 100) : -1;
-            int wearPct = worn ? (int)Math.Round(line.Wear * 100) : -1 - (line.WarmingUp ? 1 : 0);
+            int wearPct = (worn ? (int)Math.Round(line.Wear * 100) : -1) * 2 + (line.WarmingUp ? 1 : 0);
             int missing = n.Starved ? MissingMask(line.Recipe.Inputs, stock) : 0;
             if (line.Status == n.TextStatus && line.Machines == n.TextMachines && line.ActiveMachines == n.TextActive && line.NominalPerHour == n.TextNominal
                 && loadPct == n.TextLoad && wearPct == n.TextWear && missing == n.TextMissing)
@@ -1071,11 +1072,11 @@ namespace Retaguardia.Presentation
                     if (!_materialOf.TryGetValue(rb.Item.Index, out row) || row.Brake) continue;
                     row.Brake = true;
                     bool main = ReferenceEquals(rb, primary);
-                    double key = rb.Lines * 100000.0 + Math.Round(rb.Lost * 10) * 10 + (main ? 1 : 0) + (rb.Brake == LineBrake.Storage ? 2 : 0);
-                    if (key == row.TextBrake) continue;
-                    row.TextBrake = key;
-                    row.BrakeText = (main ? "CUELLO DE BOTELLA PRINCIPAL · " : string.Empty) + (rb.Brake == LineBrake.Storage ? "SIN HUECO: " : string.Empty)
-                        + "FRENA " + DiagnosisText.Count(rb.Lines, "LÍNEA", "LÍNEAS") + " · " + DiagnosisText.Amount(rb.Lost) + " LÍNEAS EQ.";
+                    // Compuesto y guardado si dice lo mismo (0.0.81). Antes se firmaba Math.Round(rb.Lost * 10), que redondea al
+                    // par, y el "0.0" del texto se aleja de cero: de 0,2 a 0,25 seguía diciendo 0.2 y un plano nuevo, 0.3.
+                    _text.Begin().Add(main ? "CUELLO DE BOTELLA PRINCIPAL · " : string.Empty).Add(rb.Brake == LineBrake.Storage ? "SIN HUECO: " : string.Empty).Add("FRENA ");
+                    DiagnosisText.AddAmount(DiagnosisText.AddCount(_text, rb.Lines, "LÍNEA", "LÍNEAS").Add(" · "), rb.Lost).Add(" LÍNEAS EQ.");
+                    row.BrakeText = _text.Text(row.BrakeText);
                 }
             }
 
@@ -1083,7 +1084,6 @@ namespace Retaguardia.Presentation
             {
                 FlowMaterialRow row = _materials[m];
                 if (row.Brake) continue;
-                row.TextBrake = -1;
                 row.BrakeText = string.Empty;
             }
 

@@ -329,6 +329,65 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void PrintedFiguresChangeExactlyWhenTheirTextChanges()
+        {
+            // Por qué hace falta: los formatos no redondean igual en los puntos medios. Una firma con Math.Round y un texto con
+            // "0.0" o "0" se desfasaban (antes de la 0.0.81, en el combustible, el taller, las plantas y el diagnóstico).
+            Assert.AreEqual("0.3", 0.25.ToString("0.0", CultureInfo.InvariantCulture));
+            Assert.AreEqual("0.2", 0.25.ToString("F1", CultureInfo.InvariantCulture));
+            Assert.AreEqual(2, Math.Round(0.25 * 10));
+            Assert.AreEqual("245", 244.5.ToString("0", CultureInfo.InvariantCulture));
+            Assert.AreEqual(244, Math.Round(244.5));
+            Assert.AreEqual("13", 12.499999999999998.ToString("0", CultureInfo.InvariantCulture), "El personalizado redondea antes a 15 cifras.");
+
+            var values = new List<double> { 0, -0.0, -0.4, -0.5, double.NaN, double.PositiveInfinity, double.NegativeInfinity, double.MaxValue, 1e15, 1e20, 123456789012345678 };
+            for (int k = -40; k <= 2400; k++)
+            {
+                foreach (double v in new[] { k + 0.5, k / 8.0, k / 20.0, k / 40.0, k / 3.0, k * 0.1, k * 0.15, k * 4.999, k * 12.345, k * 1000.5, k * 99999.5 })
+                {
+                    values.Add(v);
+                    values.Add(Math.BitDecrement(v));
+                    values.Add(Math.BitIncrement(v));
+                }
+            }
+
+            var random = new Random(24);
+            for (int i = 0; i < 20000; i++) values.Add(Math.Pow(10, random.NextDouble() * 12 - 3) * (random.Next(4) == 0 ? -1 : 1));
+            foreach (string format in new[] { "0", "0.0", "F0", "F1", "F2", "#,0" })
+            {
+                var byText = new Dictionary<string, double>();
+                var byFigure = new Dictionary<double, string>();
+                foreach (double v in values)
+                {
+                    string text = v.ToString(format, CultureInfo.InvariantCulture);
+                    double figure = TextComposer.Printed(v, format);
+                    if (byText.TryGetValue(text, out double seen)) Assert.AreEqual(seen, figure, format + ": «" + text + "» con dos cifras");
+                    else byText[text] = figure;
+                    if (byFigure.TryGetValue(figure, out string said)) Assert.AreEqual(said, text, format + ": " + figure.ToString("R", CultureInfo.InvariantCulture) + " con dos textos");
+                    else byFigure[figure] = text;
+                }
+            }
+
+            // Lo que escribe el formateador con prefijos: si la cifra es la misma, el texto también. Por debajo de la notación
+            // científica, además, el mismo texto da la misma cifra (la firma no recompone de más).
+            var formatted = new Dictionary<double, string>();
+            var figures = new Dictionary<string, double>();
+            foreach (double v in values)
+            {
+                string text = NumberFormatter.Format(v);
+                Assert.AreEqual(text, NumberFormatter.AddFormat(new TextComposer().Begin(), v).ToString(), "formato de " + v.ToString("R", CultureInfo.InvariantCulture));
+                double figure = NumberFormatter.Printed(v);
+                if (formatted.TryGetValue(figure, out string said)) Assert.AreEqual(said, text, "prefijos: " + figure.ToString("R", CultureInfo.InvariantCulture) + " con dos textos");
+                else formatted[figure] = text;
+                if (double.IsNaN(v) || double.IsInfinity(v) || Math.Abs(v) >= 1e18) continue;
+                if (figures.TryGetValue(text, out double seen)) Assert.AreEqual(seen, figure, "prefijos: «" + text + "» con dos cifras");
+                else figures[text] = figure;
+            }
+
+            Assert.Greater(figures.Count, 15000, "Textos distintos del formateador (16.828 al escribir la prueba).");
+        }
+
+        [Test]
         public void TheFrontFiguresReadExactlyAsTheirStrings()
         {
             // Las cifras que el frente compone sin crear cadenas (0.0.81), en los bordes de cada redondeo y formato.

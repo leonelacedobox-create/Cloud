@@ -525,6 +525,35 @@ namespace Retaguardia.Tests
         /// regímenes automáticos y por orden, reserva de flota, refinería, salidas y taller.
         /// </summary>
         [Test]
+        public void TheFuelPanelSignsTheLitresAsTheyAreWritten()
+        {
+            // Antes de la 0.0.81 la firma anotaba Math.Round de los litros (al par) y el texto los escribe con "0" (lejos
+            // de cero): de 244,4 a 244,5 L la firma seguía en 244 y el texto se quedaba en 244 cuando uno nuevo decía 245.
+            // El porcentaje del parque no se anotaba: con los mismos litros redondeados podía pasar del 31 % al 30 %.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock);
+            Build("line.diesel");
+            var model = new FuelModel();
+            int moved = 0;
+            string last = null;
+            foreach (double liters in new[] { 244.4, 244.5, 244.6, 245.5, 246.4, 246.5, 244.0, 244.4, 0.4, 0.5, 1.5, 2.5, 2.4, 120.5, 121.5, 80.0 })
+            {
+                SetAmount(ItemKeys.Fuel, liters);
+                SetAmount(ItemKeys.Crude, liters / 2);
+                model.Refresh(_game);
+                var fresh = new FuelModel();
+                fresh.Refresh(_game);
+                string what = "combustible con " + liters.ToString(System.Globalization.CultureInfo.InvariantCulture) + " L: ";
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), what);
+                if (last != null && last != model.StockText) moved++;
+                last = model.StockText;
+            }
+
+            Assert.Greater(moved, 10, "Las existencias cambian con cada cantidad.");
+        }
+
+        [Test]
         public void TheFuelPanelAndTheDashboardKeepWhatSaysTheSame()
         {
             ProductionLine a, b, r;

@@ -247,6 +247,24 @@ anterior, el panel conserva lo que ya mostraba.
   anterior la tarjeta pasaba a otra planta con los mismos niveles de hito (10, 25, 50 y 100), seguía
   con los nombres de los hitos de la otra. Ahora el nombre es siempre el del hito.
   %%ARNES22%%
+
+  Algunas firmas no anotaban la cifra tal como se escribe. `Math.Round` lleva los empates al par,
+  y los formatos personalizados («0», «0.0», «#,0») redondean a 15 cifras significativas y luego
+  alejándose del cero. Así, con 12,5 litros el texto pasaba a «13» y la firma seguía en 12, y el
+  panel se quedaba con el texto de antes hasta que cambiaba otra cifra. Ahora la firma lee la
+  cifra escrita (`TextComposer.Printed`, y `NumberFormatter.Printed` para los ritmos con prefijo).
+  Lo corrige el combustible (litros, capacidad, crudo, depósito con su llenado, autonomía, consumo,
+  sifonado y rendimiento del perímetro) y el taller, que firma además sus coberturas en días, el
+  déficit y todos sus registros (antes la firma tenía tope). El diagnóstico firma con la cifra
+  escrita las pérdidas y los ritmos, y además la cuenta de líneas críticas, la causa completa de
+  cada fila y de cada recurso (raíz, hueco, artículo, prioridad, recomendación y gravedad), las
+  líneas que nombra cada recurso y los tramos de la barra en su orden. Un tramo que baja del 2 %
+  ya no sigue a la vista. Las plantas firmaban la décima de hora del progreso, que se escribe
+  redondeada y quedaba atrás desde x,x5; ahora lo componen en cada refresco. La reforma en curso
+  firmaba el minuto y escribe el porcentaje: ahora compone las dos cosas. El plano de fábrica
+  compone el freno de cada material en vez de firmarlo redondeado, y firma el precalentamiento
+  también en las líneas gastadas: un horno gastado que acababa de calentarse no decía su desgaste.
+  %%ARNES24%%
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
   minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
@@ -750,6 +768,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   redondeo);
 - la tarjeta de una planta que pasa a otra al autorizar una línea anterior da los nombres de los
   hitos de la planta que muestra, y el panel dice lo mismo que uno recién creado.
+- la cifra que lee la firma cambia exactamente cuando cambia su texto, en todos los formatos de
+  número del juego y en los ritmos con prefijo (barrido de valores con empates, límites y signos);
+- el combustible, el taller, las plantas y el plano de fábrica dicen lo mismo que unos recién
+  creados entre dos cifras enteras: litros que cruzan un empate, existencias y coberturas entre
+  piezas enteras, el progreso y la reforma en cada décima, y un horno gastado que termina de
+  calentarse;
 - las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
   en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
   (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de

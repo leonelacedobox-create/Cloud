@@ -161,6 +161,49 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
+        /// Lo que escribe <see cref="AddFormat"/> con prefijos, como una cifra que cambia cuando cambia el texto (0.0.81):
+        /// para las firmas de los paneles, que antes anotaban tres cifras significativas redondeadas al par y se quedaban
+        /// atrás en los puntos medios y con los miles («12.34 K» y «12.35 K» firmaban igual). Cada tramo (entero, décimas,
+        /// centésimas, cada prefijo) ocupa su propio intervalo, de modo que «12» y «12.00» no se confunden; el signo,
+        /// también. Lo que no sigue esos tramos (NaN, infinitos, notación científica) devuelve el valor mismo: la firma
+        /// cambia con él y el texto se recompone, sin quedarse atrasado.
+        /// </summary>
+        public static double Printed(double value, int decimals = 2)
+        {
+            if (double.IsNaN(value) || double.IsInfinity(value)) return value;
+            decimals = decimals < 0 ? 0 : (decimals > 6 ? 6 : decimals);
+            double abs = Math.Abs(value);
+            double code;
+            if (abs < 1000)
+            {
+                if (abs >= 100 || Math.Abs(abs - Math.Round(abs)) < 1e-9)
+                {
+                    code = Math.Round(abs); // Un entero: el "0" lo escribe tal cual.
+                }
+                else
+                {
+                    int d = Math.Min(decimals, abs >= 10 ? 1 : decimals);
+                    code = (1 + d) * 1e4 + TextComposer.Printed(abs, Fixed[d]);
+                }
+            }
+            else
+            {
+                int exponent = (int)Math.Floor(Math.Log10(abs) / 3);
+                if (exponent >= SiPrefixes.Length) return value;
+                double scaled = abs / Math.Pow(1000, exponent);
+                if (Math.Round(scaled, decimals) >= 1000 && exponent + 1 < SiPrefixes.Length)
+                {
+                    exponent++;
+                    scaled = abs / Math.Pow(1000, exponent);
+                }
+
+                code = (10 + exponent) * 1e4 + TextComposer.Printed(scaled, Fixed[decimals]);
+            }
+
+            return value < 0 ? -code - 0.5 : code;
+        }
+
+        /// <summary>
         /// El mismo texto que <see cref="FormatRate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
         /// </summary>
         public static TextComposer AddRate(TextComposer into, double perSecond, NotationStyle style = NotationStyle.SiPrefix)

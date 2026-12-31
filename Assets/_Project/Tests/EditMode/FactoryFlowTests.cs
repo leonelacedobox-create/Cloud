@@ -2,6 +2,8 @@ using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Json;
+using Retaguardia.Core.Persistence;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
@@ -364,6 +366,40 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             StringAssert.StartsWith("PLANO: ", dashboard.FactoryText);
             Assert.IsTrue(dashboard.FactoryAlert, "La empaquetadora espera el lote de cartuchos de la prensa.");
+        }
+
+        [Test]
+        public void AWornFurnaceThatFinishesWarmingSaysItsWear()
+        {
+            // Antes de la 0.0.81 la firma del estado no distinguía el precalentamiento en una línea gastada: al acabar de
+            // precalentar seguía diciendo «PRECALENTANDO» mientras un plano recién creado decía «EN MARCHA · DESGASTE 75%».
+            Grant("unl.lines.foundry");
+            SetAmount(ItemKeys.Scrap, 500);
+            SetAmount(ItemKeys.Brass, 150);
+            BuildLineCommand cmd = Run(new BuildLineCommand("line.foundry"));
+            Assert.AreEqual(LineOrderStatus.Done, cmd.Status, cmd.Status.ToString());
+            JsonObject state = _lines.CaptureState();
+            JsonArray saved = state.GetArray("lines");
+            Assert.AreEqual(1, saved.Count);
+            saved[0].AsObject().Set("wear", 0.75).Set("policy", 0.9).Set("heat", 0.9);
+            _lines.RestoreState(state, new RestoreContext(_game.Context));
+            ProductionLine line = _lines.Lines[0];
+            Assert.IsTrue(line.WarmingUp);
+
+            bool warming = false, worn = false;
+            for (int i = 0; i < 12; i++)
+            {
+                _model.Refresh(_game);
+                var fresh = new FactoryFlowModel();
+                fresh.Refresh(_game);
+                FlowNode node = _model.Nodes.First(n => n.Id == line.Key);
+                Assert.AreEqual(fresh.Nodes.First(n => n.Id == line.Key).StatusText, node.StatusText, "segundo " + i);
+                warming |= node.StatusText == "PRECALENTANDO";
+                worn |= warming && node.StatusText.StartsWith("EN MARCHA · DESGASTE ");
+                Seconds(1);
+            }
+
+            Assert.IsTrue(warming && worn, "Pasa del precalentamiento a la marcha con desgaste.");
         }
 
         [Test]

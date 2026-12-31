@@ -830,16 +830,22 @@ namespace Retaguardia.Tests
 
                 for (int i = 0; i < _diag.Lines.Count; i++)
                 {
-                    // Los tramos de la barra, más hondos que lo que recorre PanelTexts, en el panel recién creado. (El que
-                    // conserva sus textos los recompone con la firma de la fila, que redondea cada freno al 1 %: un tramo que
-                    // baja del 2 % puede seguir a la vista hasta que cambie otra cifra, como antes de la 0.0.81.)
+                    // Los tramos de la barra, más hondos que lo que recorre PanelTexts. El panel que conserva sus textos firma
+                    // los tramos que muestra y en qué orden (0.0.81): un tramo que baja del 2 % deja de verse en el mismo
+                    // minuto, sin esperar a que cambie otra cifra, y sus etiquetas son las del panel recién creado.
                     LineDiagnosis d = _diag.Lines[i];
                     IReadOnlyList<BrakeSegment> segments = freshDiagnosis.Rows[i].SegmentList;
+                    IReadOnlyList<BrakeSegment> shown = diagnosis.Rows[i].SegmentList;
                     Assert.AreEqual("TRABAJO " + DiagnosisText.Percent(d.Working), segments[0].Label);
+                    Assert.AreEqual(segments.Count, shown.Count, "Tramos de la fila " + i + ", minuto " + minute);
                     for (int k = 1; k < segments.Count; k++)
                     {
                         if (segments[k].Share > 0) StringAssert.EndsWith(" " + DiagnosisText.Percent(segments[k].Share), segments[k].Label);
                         else Assert.AreEqual(string.Empty, segments[k].Label);
+                    }
+                    for (int k = 0; k < segments.Count; k++)
+                    {
+                        Assert.AreEqual(segments[k].Label, shown[k].Label, "Tramo " + k + " de la fila " + i + ", minuto " + minute);
                     }
                 }
 

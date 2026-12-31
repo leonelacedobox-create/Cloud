@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -429,6 +430,46 @@ namespace Retaguardia.Tests
             {
                 load.Game?.Dispose();
             }
+        }
+
+        [Test]
+        public void TheWorkshopPanelFollowsCoverageAndDeficitBetweenWholeParts()
+        {
+            // Antes de la 0.0.81 la firma anotaba las existencias redondeadas hacia abajo y ni los días de cobertura ni el
+            // déficit: con 7,4 y 7,6 rodamientos firmaba igual aunque la cobertura pasara de un día al siguiente, y el déficit
+            // se encendía o apagaba a los tres días sin que el panel lo dijera.
+            GridLoad();
+            Grant(ServiceState.Unlock);
+            Material(34, 120, 18);
+            Seconds(4);
+            var model = new WorkshopModel();
+            model.Refresh(_game);
+            Assert.IsTrue(model.Active);
+            var coverage = new System.Collections.Generic.HashSet<string>();
+            bool deficit = false, covered = false;
+            int between = 0;
+            double whole = -1;
+            for (double stock = 0; stock < 12; stock += 0.07)
+            {
+                Material(34, stock, stock * 0.6);
+                string before = model.DemandText;
+                model.Refresh(_game);
+                if (Math.Floor(stock + 1e-9) == whole && Math.Floor(stock * 0.6 + 1e-9) == Math.Floor(stock * 0.6 - 0.042 + 1e-9) && model.DemandText != before) between++;
+                whole = Math.Floor(stock + 1e-9);
+                var fresh = new WorkshopModel();
+                fresh.Refresh(_game);
+                string what = "taller con " + stock.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + ": ";
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), what);
+                Assert.AreEqual(fresh.Deficit, model.Deficit, what + "déficit");
+                Assert.AreEqual(fresh.Alert, model.Alert, what + "alerta");
+                coverage.Add(model.DemandText);
+                deficit |= model.Deficit;
+                covered |= !model.Deficit;
+            }
+
+            Assert.Greater(coverage.Count, 10, "La cobertura cambia con las existencias.");
+            Assert.Greater(between, 2, "Y cambia entre existencias enteras, sin que cambien los rodamientos ni los filtros redondeados.");
+            Assert.IsTrue(deficit && covered, "El déficit se enciende y se apaga.");
         }
 
         [Test]

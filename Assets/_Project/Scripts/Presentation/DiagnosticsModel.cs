@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Text;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -30,7 +31,7 @@ namespace Retaguardia.Presentation
         public const int Segments = 5;
 
         private readonly BrakeSegment[] _segments = new BrakeSegment[Segments];
-        internal readonly double[] Signature = new double[16];
+        internal readonly double[] Signature = new double[32];
         internal bool Signed;
 
         public LineDiagnosisRow()
@@ -85,7 +86,7 @@ namespace Retaguardia.Presentation
     /// <summary>Recurso de la clasificación de cuellos de botella.</summary>
     public sealed class ResourceRow
     {
-        internal readonly double[] Signature = new double[12];
+        internal readonly double[] Signature = new double[32];
         internal bool Signed;
 
         public int Key { get; internal set; }
@@ -133,7 +134,7 @@ namespace Retaguardia.Presentation
 
         private readonly List<LineDiagnosisRow> _rows = new List<LineDiagnosisRow>();
         private readonly List<ResourceRow> _resources = new List<ResourceRow>();
-        private readonly double[] _signature = new double[20];
+        private readonly double[] _signature = new double[32];
 
         // 0.0.81: las fichas de línea componen sus textos aquí; cuando cambia un porcentaje solo se crea la cadena del texto
         // que dice otra cosa.
@@ -202,34 +203,32 @@ namespace Retaguardia.Presentation
 
             if (_resources.Count > n) _resources.RemoveRange(n, _resources.Count - n);
 
-            Begin(_signature, !_signed);
-            Sig(lines.Count);
-            Sig(Math.Round(state.Utilization * 100));
-            Sig(state.Braked);
-            Sig(state.Ranking.Count);
-            Sig(primary != null ? primary.Key : -1);
-            Sig(primary != null ? Math.Round(primary.Lost * 10) : 0);
-            Sig(primary != null ? primary.Lines : 0);
-            Sig(primary != null ? state.Lines.Count + IndexOf(state, primary.Worst) : -1);
-            Sig(state.ReportedKey);
-            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes : -1); // «HACE N MIN» da el minuto exacto (antes de 0.0.81, la decena: el parte se quedaba atrasado).
-            Sig(state.Alerts * 1000 + state.Resolved);
-            Sig(state.MinutesObserved > 0 ? 1 : 0);
-            LineDiagnosis top = primary != null ? primary.Worst : null;
-            Sig(top != null ? (int)top.Root * 100 + (int)top.Remedy + (int)top.RootRoom * 10000 + Math.Round(top.RootFill * 100) * 100000 : -1);
-            Sig(top != null && top.RootLine != null ? top.RootLine.Serial * 1000 + top.RootLine.Definition.Order : -1);
-            Sig(top != null ? Quant(top.RootGap) : 0);
-            Sig(top != null ? top.RemedyAmount * 4096 + top.RemedyItem.Index + 1 : 0);
-            _signed = true;
-            if (!_changed) return;
-
-            Utilization = state.Utilization;
             int critical = 0;
             for (int i = 0; i < state.Ranking.Count; i++)
             {
                 ResourceBrake rb = state.Ranking[i];
                 if (rb.Worst != null && rb.Worst.Severity == DiagnosisSeverity.Critical) critical++;
             }
+
+            Begin(_signature, !_signed);
+            Sig(lines.Count);
+            Sig(Math.Round(state.Utilization * 100));
+            Sig(state.Braked);
+            Sig(state.Ranking.Count);
+            Sig(primary != null ? primary.Key : -1);
+            Sig(primary != null ? TextComposer.Printed(primary.Lost, "0.0") : 0);
+            Sig(primary != null ? primary.Lines : 0);
+            Sig(primary != null ? state.Lines.Count + IndexOf(state, primary.Worst) : -1);
+            Sig(state.ReportedKey);
+            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes : -1); // «HACE N MIN» da el minuto exacto (antes de 0.0.81, la decena: el parte se quedaba atrasado).
+            Sig(state.Alerts * 1000 + state.Resolved);
+            Sig(state.MinutesObserved > 0 ? 1 : 0);
+            Sig(critical); // Antes de la 0.0.81 no se anotaba: el resumen se quedaba con la cuenta de recursos críticos de antes.
+            SigCause(primary != null ? primary.Worst : null);
+            _signed = true;
+            if (!_changed) return;
+
+            Utilization = state.Utilization;
 
             // 0.0.81: compuestos; el texto que dice lo mismo conserva su cadena.
             TextComposer t = _text;
@@ -317,18 +316,10 @@ namespace Retaguardia.Presentation
             Sig(Math.Round(d.Working * 100));
             Sig((int)d.Brake * 1000 + Math.Round(d.BrakeShare * 100));
             Sig(d.BrakeItem.Index);
-            Sig((int)d.Root * 100 + (int)d.RootBrake + (int)d.RootRoom * 10000 + Math.Round(d.RootFill * 100) * 100000);
-            Sig(d.RootLine != null ? d.RootLine.Serial * 1000 + d.RootLine.Definition.Order : -1);
-            Sig(d.RootItem.Index * 10 + (int)d.RootCut + (d.RootOutlet ? 5 : 0));
-            Sig(Quant(d.RootGap));
-            Sig((int)d.Remedy * 1000 + d.Constrains);
-            Sig(d.RemedyLine != null ? d.RemedyLine.Serial * 1000 + d.RemedyLine.Definition.Order : -1);
-            Sig(d.RemedyAmount * 4096 + d.RemedyItem.Index + 1);
-            Sig(d.RemedyRecipe != null ? d.RemedyRecipe.Order : -1);
-            Sig(d.RemedyType != null ? d.RemedyType.Order : d.RemedyGenerator != null ? 100000 + d.RemedyGenerator.Order : d.RemedyUpgrade != null ? 200000 + d.RemedyUpgrade.Order : -1);
+            SigCause(d);
             Sig(line.Recipe.Order);
             Sig(d.Minutes > 0 ? 1 : 0);
-            Sig(SegmentSignature(d));
+            SigSegments(d);
             row.Signed = true;
             if (!_changed) return;
 
@@ -356,17 +347,14 @@ namespace Retaguardia.Presentation
             bool storage = rb.Brake == LineBrake.Storage && rb.Item.IsValid;
             Begin(row.Signature, !row.Signed || row.Key != rb.Key);
             Sig(rb.Lines);
-            Sig(Math.Round(rb.Lost * 10));
+            Sig(TextComposer.Printed(rb.Lost, "0.0"));
             Sig(primary ? 1 : 0);
             Sig(IndexOf(state, worst));
-            Sig(material ? Quant(state.Supply(rb.Item)) : 0);
-            Sig(material ? Quant(state.Demand(rb.Item)) : 0);
-            Sig(material ? Quant(state.Shortfall(rb.Item)) : storage ? Quant(state.Excess(rb.Item)) : 0);
-            Sig(worst != null ? (int)worst.Root * 100 + (int)worst.Remedy + (int)worst.RootRoom * 10000 + Math.Round(worst.RootFill * 100) * 100000 : -1);
-            Sig(worst != null && worst.RootLine != null ? worst.RootLine.Serial * 1000 + worst.RootLine.Definition.Order : -1);
-            Sig(worst != null ? worst.RemedyAmount * 4096 + worst.RemedyItem.Index + 1 : 0);
-            Sig(worst != null ? Quant(worst.RootGap) : 0);
-            Sig(worst != null ? (int)worst.Severity : -1);
+            Sig(material ? NumberFormatter.Printed(state.Supply(rb.Item)) : 0);
+            Sig(material ? NumberFormatter.Printed(state.Demand(rb.Item)) : 0);
+            Sig(material ? Gap(state.Shortfall(rb.Item)) : storage ? NumberFormatter.Printed(state.Excess(rb.Item)) : 0);
+            SigCause(worst);
+            SigLinesOf(state, rb);
             row.Signed = true;
             if (!_changed) return;
 
@@ -415,21 +403,7 @@ namespace Retaguardia.Presentation
             int lastBrake = 0;
             while (used < LineDiagnosisRow.Segments)
             {
-                // Siguiente freno mayor sin repetir (orden estable por fracción y por índice).
-                int pick = -1;
-                double best = 0;
-                for (int c = 1; c < LineDiagnosis.BrakeCount; c++)
-                {
-                    double s = d.Share((LineBrake)c);
-                    bool below = s < last - 1e-12 || Math.Abs(s - last) <= 1e-12 && c > lastBrake;
-                    if (!below || s < 0.02) continue;
-                    if (s > best + 1e-12)
-                    {
-                        best = s;
-                        pick = c;
-                    }
-                }
-
+                int pick = NextSegment(d, last, lastBrake, out double best);
                 if (pick < 0) break;
                 last = best;
                 lastBrake = pick;
@@ -471,11 +445,111 @@ namespace Retaguardia.Presentation
             return DiagnosisText.AddResource(into, brake, brake == d.Brake ? d.BrakeItem : brake == LineBrake.Storage ? d.Line.Recipe.Outputs[0].Item : ItemId.None, catalog);
         }
 
-        private static double SegmentSignature(LineDiagnosis d)
+        /// <summary>Siguiente freno mayor sin repetir (orden estable por fracción y por índice); -1 si no queda ninguno del 2 %.</summary>
+        private static int NextSegment(LineDiagnosis d, double last, int lastBrake, out double best)
         {
-            double sig = 0;
-            for (int c = 1; c < LineDiagnosis.BrakeCount; c++) sig = sig * 1.7 + Math.Round(d.Share((LineBrake)c) * 100);
-            return sig;
+            int pick = -1;
+            best = 0;
+            for (int c = 1; c < LineDiagnosis.BrakeCount; c++)
+            {
+                double s = d.Share((LineBrake)c);
+                bool below = s < last - 1e-12 || Math.Abs(s - last) <= 1e-12 && c > lastBrake;
+                if (!below || s < 0.02) continue;
+                if (s > best + 1e-12)
+                {
+                    best = s;
+                    pick = c;
+                }
+            }
+
+            return pick;
+        }
+
+        /// <summary>
+        /// Los tramos de la barra tal como se dibujan (0.0.81): qué freno va en cada sitio, su porcentaje y, si es de
+        /// material, qué entrada lo nombra. Antes se anotaba el porcentaje redondeado de cada freno en un orden fijo: dos
+        /// frenos con el mismo porcentaje podían cambiar de sitio, uno del 1,96 % entrar en la barra al pasar del 2 % y la
+        /// entrada que más cuesta cambiar, sin que la barra se recompusiera.
+        /// </summary>
+        private void SigSegments(LineDiagnosis d)
+        {
+            double last = double.PositiveInfinity;
+            int lastBrake = 0;
+            for (int used = 1; used < LineDiagnosisRow.Segments; used++)
+            {
+                int pick = NextSegment(d, last, lastBrake, out double best);
+                Sig(pick);
+                if (pick < 0) return;
+                Sig(Math.Round(best * 100));
+                Sig(pick == (int)LineBrake.Material ? TopInput(d) : -1);
+                last = best;
+                lastBrake = pick;
+            }
+        }
+
+        /// <summary>La entrada que más capacidad cuesta (la que nombra el tramo de material), o -1.</summary>
+        private static int TopInput(LineDiagnosis d)
+        {
+            Data.Definitions.RecipeDefinition r = d.Line.Recipe;
+            int top = -1;
+            double best = 0;
+            for (int k = 0; k < r.Inputs.Count && k < LineDiagnosis.MaxInputs; k++)
+            {
+                if (d.InputShare(k) > best + 1e-12)
+                {
+                    best = d.InputShare(k);
+                    top = k;
+                }
+            }
+
+            return top;
+        }
+
+        /// <summary>
+        /// Lo que escriben la causa raíz y la recomendación (0.0.81), para las tres puertas que las muestran: la fila de la
+        /// línea, la del recurso y el cuello de botella principal. Antes cada una anotaba una parte: la principal no anotaba
+        /// el artículo, el corte de energía ni la línea, la receta o el tipo de la recomendación; la del recurso tampoco, y
+        /// ninguna la prioridad del depósito lleno ni la gravedad que colorea la fila.
+        /// </summary>
+        private void SigCause(LineDiagnosis d)
+        {
+            if (d == null)
+            {
+                Sig(-1);
+                return;
+            }
+
+            Sig(0);
+            Sig((int)d.Root * 100 + (int)d.RootBrake + (int)d.RootRoom * 10000 + Math.Round(d.RootFill * 100) * 100000);
+            Sig(d.RootLine != null ? d.RootLine.Serial * 1000 + d.RootLine.Definition.Order : -1);
+            Sig(d.RootItem.Index);
+            Sig((int)d.RootCut * 2 + (d.RootOutlet ? 1 : 0));
+            Sig((int)d.RootPriority);
+            Sig(Gap(d.RootGap));
+            Sig((int)d.Remedy * 1000 + d.Constrains);
+            Sig(d.RemedyLine != null ? d.RemedyLine.Serial * 1000 + d.RemedyLine.Definition.Order : -1);
+            Sig(d.RemedyAmount * 4096 + d.RemedyItem.Index + 1);
+            Sig(d.RemedyRecipe != null ? d.RemedyRecipe.Order : -1);
+            Sig(d.RemedyType != null ? d.RemedyType.Order : d.RemedyGenerator != null ? 100000 + d.RemedyGenerator.Order : d.RemedyUpgrade != null ? 200000 + d.RemedyUpgrade.Order : -1);
+            Sig((int)d.Severity);
+        }
+
+        /// <summary>
+        /// Las líneas que nombra «FRENA 2 LÍNEAS: PRN-1, PRN-2» (0.0.81): antes solo se anotaba cuántas, y si una dejaba de
+        /// frenarse por el recurso y otra empezaba, seguía nombrando la de antes.
+        /// </summary>
+        private void SigLinesOf(DiagnosticsState state, ResourceBrake rb)
+        {
+            int shown = 0;
+            for (int i = 0; i < state.Lines.Count && shown < 4; i++)
+            {
+                LineDiagnosis d = state.Lines[i];
+                if (!DiagnosisText.Matches(d, rb)) continue;
+                Sig(d.Line.Serial * 1000 + d.Line.Definition.Order);
+                shown++;
+            }
+
+            Sig(-1 - shown);
         }
 
         /// <summary>Familia de color de un freno.</summary>
@@ -504,13 +578,12 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>Tres cifras significativas: lo que muestra el formateador.</summary>
-        private static double Quant(double value)
-        {
-            if (value <= 1e-9) return 0;
-            double scale = Math.Pow(10, Math.Floor(Math.Log10(value)) - 2);
-            return Math.Round(value / scale) * scale;
-        }
+        /// <summary>
+        /// Una tasa que el texto solo escribe por encima de 1e-9 («FALTAN 12.35 K/H»), tal como la escribe (0.0.81). Antes se
+        /// anotaban tres cifras significativas redondeadas al par: en los miles el formateador escribe hasta cinco, y
+        /// «12.34 K» y «12.35 K» firmaban igual.
+        /// </summary>
+        private static double Gap(double perHour) => perHour > 1e-9 ? NumberFormatter.Printed(perHour) : -1;
 
         private void Begin(double[] target, bool force)
         {

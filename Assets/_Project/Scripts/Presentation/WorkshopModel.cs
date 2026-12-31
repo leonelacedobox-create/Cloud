@@ -64,7 +64,7 @@ namespace Retaguardia.Presentation
         public const double CoverageDays = 3;
 
         private readonly List<ServiceRow> _rows = new List<ServiceRow>();
-        private readonly double[] _signature = new double[64];
+        private double[] _signature = new double[64];
         private readonly double[] _demand = new double[3];
         private readonly double[] _made = new double[3];
         private readonly ItemId[] _items = new ItemId[3];
@@ -150,6 +150,22 @@ namespace Retaguardia.Presentation
             }
 
             Stockpile stock = economy.Base;
+            Array.Clear(_demand, 0, _demand.Length);
+            for (int i = 0; i < state.Records.Count; i++) Demand(state.Records[i]);
+            bool deficit = false;
+            for (int k = 1; k < 3; k++)
+            {
+                // Rodamientos y filtros solo salen del taller (los repuestos también los hace la mano de obra):
+                // déficit si quedan menos de 3 días de revisiones y el taller no los está fabricando al ritmo de la demanda.
+                double daily = _demand[k] * 24;
+                if (daily > 1e-9 && stock.Get(_items[k]) / daily < CoverageDays && _made[k] + 1e-9 < _demand[k]) deficit = true;
+            }
+
+            // Las cifras tal como se escriben (0.0.81). Antes se anotaba Math.Floor de las existencias (el texto suma 1e-9),
+            // Math.Round de la capacidad y de lo fabricado (el "0" y el "0.0" del texto se alejan de cero en los puntos medios),
+            // y ni la demanda diaria, ni los días de cobertura ni el déficit: con las mismas existencias redondeadas, la
+            // cobertura podía pasar de 2 a 3 días sin que el texto cambiara. Las revisiones ya no se dejan de anotar a partir
+            // de la vigésimo quinta: la firma crece con ellas.
             _changed = !_signed;
             _slot = 0;
             Sig(Active ? 1 : 0);
@@ -157,12 +173,17 @@ namespace Retaguardia.Presentation
             Sig(workshopLines * 100 + machines);
             for (int k = 0; k < 3; k++)
             {
-                Sig(Math.Floor(stock.Get(_items[k])));
-                Sig(Math.Round(stock.Capacity(_items[k])));
-                Sig(Math.Round(_made[k], 1));
+                double daily = _demand[k] * 24;
+                Sig(Math.Floor(stock.Get(_items[k]) + 1e-9));
+                Sig(TextComposer.Printed(stock.Capacity(_items[k]), "0"));
+                Sig(TextComposer.Printed(_made[k], "0.0"));
+                Sig(TextComposer.Printed(daily, "0.0"));
+                Sig(daily > 1e-9 ? Math.Floor(stock.Get(_items[k]) / daily + 1e-9) : -1);
             }
 
-            for (int i = 0; i < state.Records.Count && _slot < _signature.Length - 2; i++)
+            Sig(deficit ? 1 : 0);
+            Sig(state.Records.Count);
+            for (int i = 0; i < state.Records.Count; i++)
             {
                 ServiceRecord r = state.Records[i];
                 Sig(Math.Floor(r.Usage) + (r.Generator != null && r.Generator.OutputKw > 1e-9 ? 1e7 : 0));
@@ -178,7 +199,6 @@ namespace Retaguardia.Presentation
                 : "TALLER DE FABRICACIÓN: " + workshopLines + (workshopLines == 1 ? " LÍNEA, " : " LÍNEAS, ") + machines + (machines == 1 ? " MÁQUINA" : " MÁQUINAS")
                   + " · " + Rate(catalog, 0, _made[0], "+") + " · " + Rate(catalog, 1, _made[1], "+") + " · " + Rate(catalog, 2, _made[2], "+");
 
-            Array.Clear(_demand, 0, _demand.Length);
             int overdue = 0, broken = 0, inService = 0, n = 0;
             bool shortage = false;
             for (int i = 0; i < state.Records.Count; i++)
@@ -187,7 +207,6 @@ namespace Retaguardia.Presentation
                 if (n == _rows.Count) _rows.Add(new ServiceRow());
                 ServiceRow row = _rows[n++];
                 Bind(row, r, stock, catalog, Active);
-                Demand(r);
                 if (row.Condition == ServiceCondition.Overdue) overdue++;
                 else if (row.Condition == ServiceCondition.Broken) broken++;
                 else if (row.Condition == ServiceCondition.InService) inService++;
@@ -198,14 +217,7 @@ namespace Retaguardia.Presentation
             Overdue = overdue;
             Broken = broken;
             InService = inService;
-            // Rodamientos y filtros solo salen del taller (los repuestos también los hace la mano de obra):
-            // déficit si quedan menos de 3 días de revisiones y el taller no los está fabricando al ritmo de la demanda.
-            Deficit = false;
-            for (int k = 1; k < 3; k++)
-            {
-                double daily = _demand[k] * 24;
-                if (daily > 1e-9 && stock.Get(_items[k]) / daily < CoverageDays && _made[k] + 1e-9 < _demand[k]) Deficit = true;
-            }
+            Deficit = deficit;
 
             DemandText = !Active
                 ? "REVISIONES A CARGO DEL TALLER DIVISIONAL · SIN CONSUMO PROPIO"
@@ -315,6 +327,7 @@ namespace Retaguardia.Presentation
 
         private void Sig(double value)
         {
+            if (_slot == _signature.Length) Array.Resize(ref _signature, _signature.Length * 2);
             if (!_signature[_slot].Equals(value))
             {
                 _signature[_slot] = value;

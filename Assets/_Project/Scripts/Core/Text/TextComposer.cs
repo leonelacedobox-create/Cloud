@@ -193,6 +193,22 @@ namespace Retaguardia.Core.Text
             return i == 1 ? -n : n;
         }
 
+        /// <summary>
+        /// La cifra que escribe <c>value.ToString(format, CultureInfo.InvariantCulture)</c>, leída de vuelta sin crear la
+        /// cadena (0.0.81): lo que debe anotar una firma para cambiar cuando cambia lo escrito. Hace falta porque los formatos
+        /// no redondean igual: los estándar ("F0", "F1") van al par en los puntos medios, como <see cref="Math.Round(double)"/>,
+        /// pero los personalizados ("0", "0.0", "#,0") se alejan de cero y antes redondean a 15 cifras. Una firma con
+        /// Math.Round y un texto con "0.0" se desfasan en 0,25 (firma 2, texto 0.3) o en 244,5 (firma 244, texto 245).
+        /// Si lo escrito no se lee como número (NaN), devuelve el valor mismo; "-0" se distingue de "0".
+        /// </summary>
+        public static double Printed(double value, string format)
+        {
+            Span<char> buf = stackalloc char[64];
+            if (!value.TryFormat(buf, out int written, format, CultureInfo.InvariantCulture)) return value;
+            if (!double.TryParse(buf.Slice(0, written), NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out double n)) return value;
+            return n == 0 && written > 0 && buf[0] == '-' ? -double.Epsilon : n;
+        }
+
         private Span<char> Free()
         {
             Reserve(16);
