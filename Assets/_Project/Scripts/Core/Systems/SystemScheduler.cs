@@ -16,6 +16,15 @@ namespace Retaguardia.Core.Systems
 
         /// <summary>Memoria asignada acumulada (bytes) si hay sonda de asignaciones.</summary>
         public long AllocatedBytes;
+
+        /// <summary>Mayor asignación de un solo ciclo (bytes) si hay sonda de asignaciones (0.0.79).</summary>
+        public long MaxAllocatedBytes;
+
+        /// <summary>Ciclo de la mayor asignación (0.0.79).</summary>
+        public long MaxAllocatedTick;
+
+        /// <summary>Ciclos en que el subsistema asignó memoria (0.0.79).</summary>
+        public long AllocatingSamples;
     }
 
     /// <summary>
@@ -135,7 +144,7 @@ namespace Retaguardia.Core.Systems
                 if (profiling)
                 {
                     RecordTiming(i, Stopwatch.GetTimestamp() - start);
-                    if (probe != null) _timings[i].AllocatedBytes += probe() - allocStart;
+                    if (probe != null) RecordAllocation(i, probe() - allocStart, tick.Tick);
                 }
             }
         }
@@ -258,6 +267,19 @@ namespace Retaguardia.Core.Systems
             }
 
             t.Samples++;
+        }
+
+        private void RecordAllocation(int index, long bytes, long tick)
+        {
+            if (bytes <= 0) return;
+            ref SystemTiming t = ref _timings[index];
+            t.AllocatedBytes += bytes;
+            t.AllocatingSamples++;
+            if (bytes > t.MaxAllocatedBytes)
+            {
+                t.MaxAllocatedBytes = bytes;
+                t.MaxAllocatedTick = tick;
+            }
         }
 
         private static int CompareExecutionOrder(ISimulationSystem a, ISimulationSystem b)

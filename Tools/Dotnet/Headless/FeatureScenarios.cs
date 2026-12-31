@@ -100,6 +100,7 @@ namespace Retaguardia.Headless
                 (nameof(Instruction), Instruction),
                 (nameof(Notices), Notices),
                 (nameof(Palette), Palette),
+                (nameof(Performance), Performance),
             };
             foreach (var s in scenarios)
             {

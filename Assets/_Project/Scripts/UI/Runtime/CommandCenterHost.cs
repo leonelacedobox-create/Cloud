@@ -29,9 +29,6 @@ namespace Retaguardia.UI
         public const string ThemePath = "Retaguardia/UI/CommandCenterTheme";
         public const string FontPath = "Retaguardia/UI/Fonts/IBMPlexMono-Regular";
 
-        [Tooltip("Refrescos por segundo de barra de recursos y páginas.")]
-        [SerializeField] private float slowRefreshHz = 10f;
-
         [Tooltip("Resolución de referencia del panel (escala con la pantalla).")]
         [SerializeField] private Vector2Int referenceResolution = new Vector2Int(1920, 1080);
 
@@ -80,7 +77,7 @@ namespace Retaguardia.UI
         private Label _standbyText;
         private CommandTab _shownTab = (CommandTab)(-1);
         private int _shownTabsRevision = -1;
-        private float _nextSlow;
+        private readonly System.Diagnostics.Stopwatch _frameWatch = new System.Diagnostics.Stopwatch();
         private bool _built;
 
         public static CommandCenterHost Instance { get; private set; }
@@ -183,8 +180,8 @@ namespace Retaguardia.UI
             MigrateMutePreference();
             _alertBanner = new AlertBannerView(_model.Alerts, _hints, new AlertActions
             {
-                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _model.Instruction.Note(InstructionFact.Acknowledge); _nextSlow = 0f; },
-                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _model.Instruction.Note(InstructionFact.Acknowledge); _nextSlow = 0f; },
+                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _model.Instruction.Note(InstructionFact.Acknowledge); _model.Cadence.Force(); },
+                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _model.Instruction.Note(InstructionFact.Acknowledge); _model.Cadence.Force(); },
                 ToggleMute = () =>
                 {
                     CommandSettings s = Settings;
@@ -197,7 +194,7 @@ namespace Retaguardia.UI
                     _model.Front.Select(id);
                     SelectTab(CommandTab.Front);
                     _frontPage?.SetDetail(true);
-                    _nextSlow = 0f;
+                    _model.Cadence.Force();
                 },
             });
             layer.Add(_alertBanner.Root);
@@ -233,201 +230,201 @@ namespace Retaguardia.UI
                 ExecutiveOrderCommand c = ExecutiveModel.Order(Game, row);
                 _model.Executive.Feedback = c == null ? string.Empty
                     : (c.Action == ExecutiveAction.Revoke ? "ORDEN CURSADA: REVOCAR " : "ORDEN CURSADA: ") + row.Abbr + " (" + row.Name + ").";
-                _nextSlow = 0f;
+                _model.Cadence.Force();
             });
             var incidents = new IncidentPanelView(_model.Incidents, _hints, (row, option) =>
             {
                 ResolveIncidentCommand c = IncidentModel.Order(Game, row, option);
                 _model.Incidents.Feedback = c == null || row == null || option < 0 || option >= row.Options.Count ? string.Empty
                     : "ORDEN CURSADA SOBRE " + row.Code + ": " + row.Options[option].Text + ".";
-                _nextSlow = 0f;
+                _model.Cadence.Force();
             });
             var staff = new HqStaffPanelView(_model.Staff, _hints, new HqStaffActions
             {
-                Toggle = area => { _model.Staff.Toggle(Game, area); _nextSlow = 0f; },
-                Approve = n => { _model.Staff.Approve(Game, n); _nextSlow = 0f; },
-                Decline = n => { _model.Staff.Decline(Game, n); _nextSlow = 0f; },
+                Toggle = area => { _model.Staff.Toggle(Game, area); _model.Cadence.Force(); },
+                Approve = n => { _model.Staff.Approve(Game, n); _model.Cadence.Force(); },
+                Decline = n => { _model.Staff.Decline(Game, n); _model.Cadence.Force(); },
             });
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive, incidents, staff);
             _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _model.Contracts, _hints, SaveNow, new PrestigeActions
             {
-                Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
-                Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _nextSlow = 0f; },
+                Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _model.Cadence.Force(); },
+                Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _model.Cadence.Force(); },
                 Confirm = ConfirmRegroup,
             }, new ContractActions
             {
-                Accept = id => { _model.Contracts.Accept(Game, id); _nextSlow = 0f; },
-                Refuse = id => { _model.Contracts.Refuse(Game, id); _nextSlow = 0f; },
-                Deliver = id => { _model.Contracts.Deliver(Game, id); _nextSlow = 0f; },
-                Abandon = id => { _model.Contracts.Abandon(Game, id); _nextSlow = 0f; },
+                Accept = id => { _model.Contracts.Accept(Game, id); _model.Cadence.Force(); },
+                Refuse = id => { _model.Contracts.Refuse(Game, id); _model.Cadence.Force(); },
+                Deliver = id => { _model.Contracts.Deliver(Game, id); _model.Cadence.Force(); },
+                Abandon = id => { _model.Contracts.Abandon(Game, id); _model.Cadence.Force(); },
             });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
             {
-                Build = id => { LinesModel.Build(Game, id); _nextSlow = 0f; },
-                Commission = id => { DirectorateModel.Commission(Game, id); _nextSlow = 0f; },
-                Expand = key => { LinesModel.Expand(Game, key); _nextSlow = 0f; },
-                Retool = (key, recipe) => { LinesModel.Retool(Game, key, recipe); _nextSlow = 0f; },
-                Toggle = key => { LinesModel.Toggle(Game, key); _nextSlow = 0f; },
-                StepTarget = (key, dir) => { LinesModel.StepTarget(Game, key, dir); _nextSlow = 0f; },
-                ClearTarget = key => { LinesModel.ClearTarget(Game, key); _nextSlow = 0f; },
-                SetPriority = (key, priority) => { LinesModel.SetPriority(Game, key, priority); _nextSlow = 0f; },
-                Maintain = key => { LinesModel.Maintain(Game, key); _nextSlow = 0f; },
-                CyclePolicy = key => { LinesModel.CyclePolicy(Game, key); _nextSlow = 0f; },
-                Enqueue = (key, recipe, mode, amount) => { LinesModel.Enqueue(Game, key, recipe, mode, amount); _nextSlow = 0f; },
-                Dequeue = (key, index) => { LinesModel.Dequeue(Game, key, index); _nextSlow = 0f; },
-                MoveQueue = (key, index, delta) => { LinesModel.MoveQueue(Game, key, index, delta); _nextSlow = 0f; },
-                StepQueue = (key, index, direction) => { LinesModel.StepQueue(Game, key, index, direction); _nextSlow = 0f; },
-                ClearQueue = key => { LinesModel.ClearQueue(Game, key); _nextSlow = 0f; },
+                Build = id => { LinesModel.Build(Game, id); _model.Cadence.Force(); },
+                Commission = id => { DirectorateModel.Commission(Game, id); _model.Cadence.Force(); },
+                Expand = key => { LinesModel.Expand(Game, key); _model.Cadence.Force(); },
+                Retool = (key, recipe) => { LinesModel.Retool(Game, key, recipe); _model.Cadence.Force(); },
+                Toggle = key => { LinesModel.Toggle(Game, key); _model.Cadence.Force(); },
+                StepTarget = (key, dir) => { LinesModel.StepTarget(Game, key, dir); _model.Cadence.Force(); },
+                ClearTarget = key => { LinesModel.ClearTarget(Game, key); _model.Cadence.Force(); },
+                SetPriority = (key, priority) => { LinesModel.SetPriority(Game, key, priority); _model.Cadence.Force(); },
+                Maintain = key => { LinesModel.Maintain(Game, key); _model.Cadence.Force(); },
+                CyclePolicy = key => { LinesModel.CyclePolicy(Game, key); _model.Cadence.Force(); },
+                Enqueue = (key, recipe, mode, amount) => { LinesModel.Enqueue(Game, key, recipe, mode, amount); _model.Cadence.Force(); },
+                Dequeue = (key, index) => { LinesModel.Dequeue(Game, key, index); _model.Cadence.Force(); },
+                MoveQueue = (key, index, delta) => { LinesModel.MoveQueue(Game, key, index, delta); _model.Cadence.Force(); },
+                StepQueue = (key, index, direction) => { LinesModel.StepQueue(Game, key, index, direction); _model.Cadence.Force(); },
+                ClearQueue = key => { LinesModel.ClearQueue(Game, key); _model.Cadence.Force(); },
             };
             var lines = new LinesView(_model.Lines, _hints, lineActions);
             var powerActions = new PowerActions
             {
-                Build = id => { PowerModel.Build(Game, id); _nextSlow = 0f; },
-                Toggle = key => { PowerModel.Toggle(Game, key); _nextSlow = 0f; },
+                Build = id => { PowerModel.Build(Game, id); _model.Cadence.Force(); },
+                Toggle = key => { PowerModel.Toggle(Game, key); _model.Cadence.Force(); },
             };
             var power = new PowerView(_model.Power, _hints, powerActions);
             var fuel = new FuelView(_model.Fuel, _hints, new FuelActions
             {
-                StepReserve = direction => { FuelModel.StepReserve(Game, direction); _nextSlow = 0f; },
-                SetRegime = (regime, auto) => { FuelModel.SetRegime(Game, regime, auto); _nextSlow = 0f; },
+                StepReserve = direction => { FuelModel.StepReserve(Game, direction); _model.Cadence.Force(); },
+                SetRegime = (regime, auto) => { FuelModel.SetRegime(Game, regime, auto); _model.Cadence.Force(); },
             });
             var workshop = new WorkshopView(_model.Workshop, _hints, new WorkshopActions
             {
-                Service = key => { WorkshopModel.Service(Game, key); _nextSlow = 0f; },
-                SetAuto = auto => { WorkshopModel.SetAuto(Game, auto); _nextSlow = 0f; },
+                Service = key => { WorkshopModel.Service(Game, key); _model.Cadence.Force(); },
+                SetAuto = auto => { WorkshopModel.SetAuto(Game, auto); _model.Cadence.Force(); },
             });
-            var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _nextSlow = 0f; });
-            var plants = new PlantsView(_model.Plants, _hints, id => { PlantsModel.Reform(Game, id); _nextSlow = 0f; });
+            var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _model.Cadence.Force(); });
+            var plants = new PlantsView(_model.Plants, _hints, id => { PlantsModel.Reform(Game, id); _model.Cadence.Force(); });
             var factory = new FactoryFlowView(_model.Factory, _hints, new FlowActions
             {
-                Select = id => { _model.Factory.Select(id); _nextSlow = 0f; },
-                Chain = key => { _model.Factory.SelectChain(key); _nextSlow = 0f; },
-                Toggle = () => { _model.Factory.ToggleSelected(Game); _nextSlow = 0f; },
-                Expand = () => { _model.Factory.ExpandSelected(Game); _nextSlow = 0f; },
-                Maintain = () => { _model.Factory.MaintainSelected(Game); _nextSlow = 0f; },
+                Select = id => { _model.Factory.Select(id); _model.Cadence.Force(); },
+                Chain = key => { _model.Factory.SelectChain(key); _model.Cadence.Force(); },
+                Toggle = () => { _model.Factory.ToggleSelected(Game); _model.Cadence.Force(); },
+                Expand = () => { _model.Factory.ExpandSelected(Game); _model.Cadence.Force(); },
+                Maintain = () => { _model.Factory.MaintainSelected(Game); _model.Cadence.Force(); },
             });
-            var diagnostics = new DiagnosticsView(_model.Diagnostics, _hints, key => { DiagnosticsModel.Apply(Game, key); _nextSlow = 0f; });
+            var diagnostics = new DiagnosticsView(_model.Diagnostics, _hints, key => { DiagnosticsModel.Apply(Game, key); _model.Cadence.Force(); });
             var directorate = new DirectorateView(_model.Directorate, _hints, new DirectorateActions
             {
-                SetDelegation = (d, on) => { DirectorateModel.SetDelegation(Game, d, on); _nextSlow = 0f; },
-                CycleCoverage = () => { DirectorateModel.CycleCoverage(Game, _model.Directorate.CoverageHours); _nextSlow = 0f; },
-                CancelAcopio = () => { DirectorateModel.CancelAcopio(Game); _nextSlow = 0f; },
-                CancelCommission = () => { DirectorateModel.CancelCommission(Game); _nextSlow = 0f; },
+                SetDelegation = (d, on) => { DirectorateModel.SetDelegation(Game, d, on); _model.Cadence.Force(); },
+                CycleCoverage = () => { DirectorateModel.CycleCoverage(Game, _model.Directorate.CoverageHours); _model.Cadence.Force(); },
+                CancelAcopio = () => { DirectorateModel.CancelAcopio(Game); _model.Cadence.Force(); },
+                CancelCommission = () => { DirectorateModel.CancelCommission(Game); _model.Cadence.Force(); },
             });
             _industryPage = new IndustryPageView(_model.Industry, _hints, OrderManual, CancelManual, planner, lines, power, fuel, workshop, recycling, plants, factory,
                 () => _model.Factory.Shown, ShowFactory, diagnostics, directorate);
             var dock = new DockView(
                 _model.Dock,
                 _hints,
-                () => { DockModel.ToggleActive(Game); _nextSlow = 0f; },
-                direction => { DockModel.StepEmptyTarget(Game, direction); _nextSlow = 0f; },
-                row => { DockModel.ToggleRule(Game, row); _nextSlow = 0f; },
-                (row, direction) => { DockModel.StepReserve(Game, row, direction); _nextSlow = 0f; });
+                () => { DockModel.ToggleActive(Game); _model.Cadence.Force(); },
+                direction => { DockModel.StepEmptyTarget(Game, direction); _model.Cadence.Force(); },
+                row => { DockModel.ToggleRule(Game, row); _model.Cadence.Force(); },
+                (row, direction) => { DockModel.StepReserve(Game, row, direction); _model.Cadence.Force(); });
             var routes = new RouteMapView(
                 _model.Routes,
                 _hints,
-                edge => { RouteMapModel.ToggleClosed(Game, edge); _nextSlow = 0f; },
-                edge => { RouteMapModel.Prioritize(Game, edge); _nextSlow = 0f; },
-                criterion => { RouteMapModel.SetCriterion(Game, criterion); _nextSlow = 0f; });
+                edge => { RouteMapModel.ToggleClosed(Game, edge); _model.Cadence.Force(); },
+                edge => { RouteMapModel.Prioritize(Game, edge); _model.Cadence.Force(); },
+                criterion => { RouteMapModel.SetCriterion(Game, criterion); _model.Cadence.Force(); });
             var fleet = new FleetView(
                 _model.Fleet,
                 _hints,
-                type => { FleetModel.Order(Game, type); _nextSlow = 0f; },
-                order => { FleetModel.Cancel(Game, order); _nextSlow = 0f; },
-                unit => { FleetModel.Decommission(Game, unit); _nextSlow = 0f; });
+                type => { FleetModel.Order(Game, type); _model.Cadence.Force(); },
+                order => { FleetModel.Cancel(Game, order); _model.Cadence.Force(); },
+                unit => { FleetModel.Decommission(Game, unit); _model.Cadence.Force(); });
             var convoys = new ConvoyView(
                 _model.Convoys,
                 _hints,
-                sector => { ConvoyModel.DispatchPallets(Game, sector); _nextSlow = 0f; },
-                sector => { ConvoyModel.DispatchFuel(Game, sector); _nextSlow = 0f; },
-                (pallets, steps) => { ConvoyModel.StepLoad(Game, _model.Convoys, pallets, steps); _nextSlow = 0f; },
-                sector => { ConvoyModel.DispatchManifest(Game, sector); _nextSlow = 0f; },
-                (row, steps) => { ConvoyModel.StepManifest(Game, row, steps); _nextSlow = 0f; },
-                row => { ConvoyModel.ManifestAll(Game, row); _nextSlow = 0f; },
-                () => { ConvoyModel.ClearManifest(Game); _nextSlow = 0f; },
-                () => { ConvoyModel.CyclePolicy(Game, _model.Convoys); _nextSlow = 0f; },
-                step => { ConvoyModel.StepEscorts(Game, _model.Convoys, step); _nextSlow = 0f; });
+                sector => { ConvoyModel.DispatchPallets(Game, sector); _model.Cadence.Force(); },
+                sector => { ConvoyModel.DispatchFuel(Game, sector); _model.Cadence.Force(); },
+                (pallets, steps) => { ConvoyModel.StepLoad(Game, _model.Convoys, pallets, steps); _model.Cadence.Force(); },
+                sector => { ConvoyModel.DispatchManifest(Game, sector); _model.Cadence.Force(); },
+                (row, steps) => { ConvoyModel.StepManifest(Game, row, steps); _model.Cadence.Force(); },
+                row => { ConvoyModel.ManifestAll(Game, row); _model.Cadence.Force(); },
+                () => { ConvoyModel.ClearManifest(Game); _model.Cadence.Force(); },
+                () => { ConvoyModel.CyclePolicy(Game, _model.Convoys); _model.Cadence.Force(); },
+                step => { ConvoyModel.StepEscorts(Game, _model.Convoys, step); _model.Cadence.Force(); });
             var depots = new DepotView(
                 _model.Depots,
                 _hints,
                 new DepotActions
                 {
-                    Build = row => { DepotModel.Build(Game, row); _nextSlow = 0f; },
-                    SupplyPallets = row => { DepotModel.SupplyPallets(Game, row); _nextSlow = 0f; },
-                    SupplyFuel = row => { DepotModel.SupplyFuel(Game, row); _nextSlow = 0f; },
-                    Station = (row, kind) => { DepotModel.Station(Game, row, kind); _nextSlow = 0f; },
-                    Withdraw = (row, kind) => { DepotModel.Withdraw(Game, row, kind); _nextSlow = 0f; },
-                    DispatchPallets = (row, outpost) => { DepotModel.DispatchPallets(Game, row, outpost); _nextSlow = 0f; },
-                    DispatchFuel = (row, outpost) => { DepotModel.DispatchFuel(Game, row, outpost); _nextSlow = 0f; },
+                    Build = row => { DepotModel.Build(Game, row); _model.Cadence.Force(); },
+                    SupplyPallets = row => { DepotModel.SupplyPallets(Game, row); _model.Cadence.Force(); },
+                    SupplyFuel = row => { DepotModel.SupplyFuel(Game, row); _model.Cadence.Force(); },
+                    Station = (row, kind) => { DepotModel.Station(Game, row, kind); _model.Cadence.Force(); },
+                    Withdraw = (row, kind) => { DepotModel.Withdraw(Game, row, kind); _model.Cadence.Force(); },
+                    DispatchPallets = (row, outpost) => { DepotModel.DispatchPallets(Game, row, outpost); _model.Cadence.Force(); },
+                    DispatchFuel = (row, outpost) => { DepotModel.DispatchFuel(Game, row, outpost); _model.Cadence.Force(); },
                 });
             var orders = new RouteOrderView(
                 _model.Orders,
                 _hints,
                 new RouteOrderActions
                 {
-                    Create = () => { RouteOrderModel.Create(Game, _model.Orders); _nextSlow = 0f; },
-                    Configure = (row, setting, steps) => { RouteOrderModel.Configure(Game, row, setting, steps); _nextSlow = 0f; },
-                    Delete = row => { RouteOrderModel.Delete(Game, row); _nextSlow = 0f; },
-                    CycleOrigin = step => { _model.Orders.CycleOrigin(step); _nextSlow = 0f; },
-                    CycleTarget = step => { _model.Orders.CycleTarget(step); _nextSlow = 0f; },
-                    ToggleKind = () => { _model.Orders.ToggleKind(); _nextSlow = 0f; },
-                    ToggleTrigger = () => { _model.Orders.ToggleTrigger(); _nextSlow = 0f; },
+                    Create = () => { RouteOrderModel.Create(Game, _model.Orders); _model.Cadence.Force(); },
+                    Configure = (row, setting, steps) => { RouteOrderModel.Configure(Game, row, setting, steps); _model.Cadence.Force(); },
+                    Delete = row => { RouteOrderModel.Delete(Game, row); _model.Cadence.Force(); },
+                    CycleOrigin = step => { _model.Orders.CycleOrigin(step); _model.Cadence.Force(); },
+                    CycleTarget = step => { _model.Orders.CycleTarget(step); _model.Cadence.Force(); },
+                    ToggleKind = () => { _model.Orders.ToggleKind(); _model.Cadence.Force(); },
+                    ToggleTrigger = () => { _model.Orders.ToggleTrigger(); _model.Cadence.Force(); },
                 });
             var air = new AirliftView(
                 _model.Air,
                 _hints,
                 new AirliftActions
                 {
-                    Launch = (row, mode) => { AirliftModel.Launch(Game, row, mode); _nextSlow = 0f; },
-                    CyclePolicy = () => { AirliftModel.CyclePolicy(Game, _model.Air); _nextSlow = 0f; },
+                    Launch = (row, mode) => { AirliftModel.Launch(Game, row, mode); _model.Cadence.Force(); },
+                    CyclePolicy = () => { AirliftModel.CyclePolicy(Game, _model.Air); _model.Cadence.Force(); },
                 });
             var repair = new RepairView(
                 _model.Repair,
                 _hints,
                 new RepairActions
                 {
-                    Send = row => { RepairModel.Send(Game, row); _nextSlow = 0f; },
-                    Withdraw = row => { RepairModel.Withdraw(Game, row); _nextSlow = 0f; },
-                    Promote = row => { RepairModel.Promote(Game, row); _nextSlow = 0f; },
-                    CyclePolicy = () => { RepairModel.CyclePolicy(Game, _model.Repair); _nextSlow = 0f; },
-                    ToggleServices = () => { RepairModel.ToggleServices(Game, _model.Repair); _nextSlow = 0f; },
+                    Send = row => { RepairModel.Send(Game, row); _model.Cadence.Force(); },
+                    Withdraw = row => { RepairModel.Withdraw(Game, row); _model.Cadence.Force(); },
+                    Promote = row => { RepairModel.Promote(Game, row); _model.Cadence.Force(); },
+                    CyclePolicy = () => { RepairModel.CyclePolicy(Game, _model.Repair); _model.Cadence.Force(); },
+                    ToggleServices = () => { RepairModel.ToggleServices(Game, _model.Repair); _model.Cadence.Force(); },
                 });
             var works = new RoadWorksView(
                 _model.Works,
                 _hints,
                 new RoadWorksActions
                 {
-                    Order = row => { RoadWorksModel.Order(Game, row); _nextSlow = 0f; },
-                    Cancel = row => { RoadWorksModel.Cancel(Game, row); _nextSlow = 0f; },
-                    Prioritize = row => { RoadWorksModel.Prioritize(Game, row); _nextSlow = 0f; },
+                    Order = row => { RoadWorksModel.Order(Game, row); _model.Cadence.Force(); },
+                    Cancel = row => { RoadWorksModel.Cancel(Game, row); _model.Cadence.Force(); },
+                    Prioritize = row => { RoadWorksModel.Prioritize(Game, row); _model.Cadence.Force(); },
                 });
             var salvage = new SalvageView(
                 _model.Salvage,
                 _hints,
                 new SalvageActions
                 {
-                    Dispatch = row => { SalvageModel.Dispatch(Game, row); _nextSlow = 0f; },
-                    Discard = row => { SalvageModel.Discard(Game, row); _nextSlow = 0f; },
-                    Recall = row => { SalvageModel.Recall(Game, row); _nextSlow = 0f; },
-                    CyclePolicy = () => { SalvageModel.CyclePolicy(Game, _model.Salvage); _nextSlow = 0f; },
+                    Dispatch = row => { SalvageModel.Dispatch(Game, row); _model.Cadence.Force(); },
+                    Discard = row => { SalvageModel.Discard(Game, row); _model.Cadence.Force(); },
+                    Recall = row => { SalvageModel.Recall(Game, row); _model.Cadence.Force(); },
+                    CyclePolicy = () => { SalvageModel.CyclePolicy(Game, _model.Salvage); _model.Cadence.Force(); },
                 });
             var transit = new TransitRadioView(
                 _model.TransitRadio,
                 _hints,
                 new TransitRadioActions
                 {
-                    Request = row => { TransitRadioModel.Request(Game, row); _nextSlow = 0f; },
-                    Install = row => { TransitRadioModel.Install(Game, row); _nextSlow = 0f; },
-                    CycleCadence = () => { TransitRadioModel.CycleCadence(Game, _model.TransitRadio); _nextSlow = 0f; },
+                    Request = row => { TransitRadioModel.Request(Game, row); _model.Cadence.Force(); },
+                    Install = row => { TransitRadioModel.Install(Game, row); _model.Cadence.Force(); },
+                    CycleCadence = () => { TransitRadioModel.CycleCadence(Game, _model.TransitRadio); _model.Cadence.Force(); },
                 });
             var chain = new SupplyChainView(
                 _model.Chain,
                 _hints,
                 new SupplyChainActions
                 {
-                    ToggleDelegation = row => { SupplyChainModel.ToggleDelegation(Game, row); _nextSlow = 0f; },
-                    RequestReport = () => { SupplyChainModel.RequestReport(Game, _model.Chain); _nextSlow = 0f; },
+                    ToggleDelegation = row => { SupplyChainModel.ToggleDelegation(Game, row); _model.Cadence.Force(); },
+                    RequestReport = () => { SupplyChainModel.RequestReport(Game, _model.Chain); _model.Cadence.Force(); },
                 });
             _logisticsPage = new LogisticsPageView(_model.Warehouses, _hints, CyclePriority, StepLimit, ClearLimit, StepSection, dock, routes, fleet, convoys, depots, orders, air, repair,
                 works, salvage, transit, chain);
@@ -436,62 +433,62 @@ namespace Retaguardia.UI
                 _hints,
                 new MapActions
                 {
-                    Pallets = () => { LogisticsMapModel.DispatchPallets(Game, _model.Map); _nextSlow = 0f; },
-                    Fuel = () => { LogisticsMapModel.DispatchFuel(Game, _model.Map); _nextSlow = 0f; },
-                    Land = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Land); _nextSlow = 0f; },
-                    Drop = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Drop); _nextSlow = 0f; },
-                    ToggleRoute = () => { LogisticsMapModel.ToggleRoute(Game, _model.Map); _nextSlow = 0f; },
-                    Prioritize = () => { LogisticsMapModel.Prioritize(Game, _model.Map); _nextSlow = 0f; },
-                    Work = () => { LogisticsMapModel.Work(Game, _model.Map); _nextSlow = 0f; },
-                    Salvage = () => { LogisticsMapModel.Recover(Game, _model.Map); _nextSlow = 0f; },
-                    Changed = () => _nextSlow = 0f,
+                    Pallets = () => { LogisticsMapModel.DispatchPallets(Game, _model.Map); _model.Cadence.Force(); },
+                    Fuel = () => { LogisticsMapModel.DispatchFuel(Game, _model.Map); _model.Cadence.Force(); },
+                    Land = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Land); _model.Cadence.Force(); },
+                    Drop = () => { LogisticsMapModel.Fly(Game, _model.Map, AirMode.Drop); _model.Cadence.Force(); },
+                    ToggleRoute = () => { LogisticsMapModel.ToggleRoute(Game, _model.Map); _model.Cadence.Force(); },
+                    Prioritize = () => { LogisticsMapModel.Prioritize(Game, _model.Map); _model.Cadence.Force(); },
+                    Work = () => { LogisticsMapModel.Work(Game, _model.Map); _model.Cadence.Force(); },
+                    Salvage = () => { LogisticsMapModel.Recover(Game, _model.Map); _model.Cadence.Force(); },
+                    Changed = () => _model.Cadence.Force(),
                 });
             _frontPage = new FrontPageView(
                 _model.Front,
                 _hints,
                 new FrontActions
                 {
-                    Select = row => { _model.Front.Select(row.Id); _nextSlow = 0f; },
-                    SetPosture = (row, posture) => { PerimeterModel.SetPosture(Game, row, posture); _nextSlow = 0f; },
-                    ToggleAuto = row => { PerimeterModel.ToggleAuto(Game, row); _nextSlow = 0f; },
-                    Order = row => { PerimeterModel.Order(Game, row); _nextSlow = 0f; },
-                    Cancel = row => { PerimeterModel.Cancel(Game, row); _nextSlow = 0f; },
-                    FormSquad = row => { GarrisonPanel.Form(Game, _model.Front.Garrison, row); _nextSlow = 0f; },
-                    Redeploy = (row, approach) => { GarrisonPanel.Redeploy(Game, row, approach); _nextSlow = 0f; },
-                    Withdraw = row => { GarrisonPanel.Withdraw(Game, row); _nextSlow = 0f; },
-                    Replace = () => { GarrisonPanel.Replace(Game, _model.Front.Garrison); _nextSlow = 0f; },
-                    ToggleAutoReplace = () => { GarrisonPanel.ToggleAuto(Game, _model.Front.Garrison); _nextSlow = 0f; },
-                    TogglePriority = () => { GarrisonPanel.TogglePriority(Game, _model.Front.Garrison); _nextSlow = 0f; },
-                    SetPlan = plan => { ThreatPanel.SetPlan(Game, plan); _nextSlow = 0f; },
-                    SelectRecoveryPlan = row => { _model.Front.Recovery.SelectPlan(row.Id); _nextSlow = 0f; },
-                    AddToForce = row => { _model.Front.Recovery.Add(row.Id); _nextSlow = 0f; },
-                    RemoveFromForce = row => { _model.Front.Recovery.Remove(row.Id); _nextSlow = 0f; },
-                    SuggestForce = () => { _model.Front.Recovery.Suggest(); _nextSlow = 0f; },
-                    OrderRecapture = () => { RecoveryPanel.Order(Game, _model.Front.Recovery); _nextSlow = 0f; },
-                    CancelRecapture = () => { RecoveryPanel.Cancel(Game, _model.Front.Recovery); _nextSlow = 0f; },
-                    SelectFireMission = row => { _model.Front.FireSupport.SelectMission(row.Id); _nextSlow = 0f; },
-                    SelectFireSource = row => { _model.Front.FireSupport.SelectSource(row.Id); _nextSlow = 0f; },
-                    OrderFireMission = () => { FireSupportPanel.Order(Game, _model.Front.FireSupport); _nextSlow = 0f; },
-                    CancelFireMission = row => { FireSupportPanel.Cancel(Game, row); _nextSlow = 0f; },
-                    ToggleFirePlan = () => { FireSupportPanel.TogglePlan(Game, _model.Front.FireSupport); _nextSlow = 0f; },
-                    RestSquad = row => { FatiguePanel.Rest(Game, row); _nextSlow = 0f; },
-                    ReturnSquad = row => { FatiguePanel.Return(Game, row); _nextSlow = 0f; },
-                    RelieveSquad = row => { FatiguePanel.Relieve(Game, row); _nextSlow = 0f; },
-                    ToggleRotation = () => { FatiguePanel.ToggleRotation(Game, _model.Front.Fatigue); _nextSlow = 0f; },
-                    SetExploitation = row => { StrategicPanel.SetExploitation(Game, _model.Front.Strategic, row); _nextSlow = 0f; },
-                    OrderEvacuation = row => { EvacuationPanel.Order(Game, _model.Front.Evacuation, row); _nextSlow = 0f; },
-                    SuspendEvacuation = () => { EvacuationPanel.Suspend(Game, _model.Front.Evacuation); _nextSlow = 0f; },
-                    OrderRecon = row => { ReconPanel.Order(Game, _model.Front.Recon, row); _nextSlow = 0f; },
-                    ToggleReconPlan = row => { ReconPanel.TogglePlan(Game, _model.Front.Recon, row); _nextSlow = 0f; },
-                    RecallRecon = row => { ReconPanel.Recall(Game, _model.Front.Recon, row); _nextSlow = 0f; },
-                    ToggleDelegation = row => { FrontOperationsPanel.Toggle(Game, _model.Front.Operations, row); _nextSlow = 0f; },
-                    ApproveProposal = row => { FrontOperationsPanel.Approve(Game, _model.Front.Operations, row); _nextSlow = 0f; },
-                    DeclineProposal = row => { FrontOperationsPanel.Decline(Game, _model.Front.Operations, row); _nextSlow = 0f; },
-                    RequestOperationsReport = () => { FrontOperationsPanel.RequestReport(Game, _model.Front.Operations); _nextSlow = 0f; },
-                    Resupply = (card, means) => { FrontMonitorPanel.Resupply(Game, _model.Front.Monitor, card, means); _nextSlow = 0f; },
-                    ResupplyAlerted = () => { FrontMonitorPanel.ResupplyAlerted(Game, _model.Front.Monitor); _nextSlow = 0f; },
-                    ToggleMonitorSort = () => { _model.Front.Monitor.ToggleSort(); _nextSlow = 0f; },
-                    OpenSector = card => { _model.Front.Select(card.Id); _nextSlow = 0f; },
+                    Select = row => { _model.Front.Select(row.Id); _model.Cadence.Force(); },
+                    SetPosture = (row, posture) => { PerimeterModel.SetPosture(Game, row, posture); _model.Cadence.Force(); },
+                    ToggleAuto = row => { PerimeterModel.ToggleAuto(Game, row); _model.Cadence.Force(); },
+                    Order = row => { PerimeterModel.Order(Game, row); _model.Cadence.Force(); },
+                    Cancel = row => { PerimeterModel.Cancel(Game, row); _model.Cadence.Force(); },
+                    FormSquad = row => { GarrisonPanel.Form(Game, _model.Front.Garrison, row); _model.Cadence.Force(); },
+                    Redeploy = (row, approach) => { GarrisonPanel.Redeploy(Game, row, approach); _model.Cadence.Force(); },
+                    Withdraw = row => { GarrisonPanel.Withdraw(Game, row); _model.Cadence.Force(); },
+                    Replace = () => { GarrisonPanel.Replace(Game, _model.Front.Garrison); _model.Cadence.Force(); },
+                    ToggleAutoReplace = () => { GarrisonPanel.ToggleAuto(Game, _model.Front.Garrison); _model.Cadence.Force(); },
+                    TogglePriority = () => { GarrisonPanel.TogglePriority(Game, _model.Front.Garrison); _model.Cadence.Force(); },
+                    SetPlan = plan => { ThreatPanel.SetPlan(Game, plan); _model.Cadence.Force(); },
+                    SelectRecoveryPlan = row => { _model.Front.Recovery.SelectPlan(row.Id); _model.Cadence.Force(); },
+                    AddToForce = row => { _model.Front.Recovery.Add(row.Id); _model.Cadence.Force(); },
+                    RemoveFromForce = row => { _model.Front.Recovery.Remove(row.Id); _model.Cadence.Force(); },
+                    SuggestForce = () => { _model.Front.Recovery.Suggest(); _model.Cadence.Force(); },
+                    OrderRecapture = () => { RecoveryPanel.Order(Game, _model.Front.Recovery); _model.Cadence.Force(); },
+                    CancelRecapture = () => { RecoveryPanel.Cancel(Game, _model.Front.Recovery); _model.Cadence.Force(); },
+                    SelectFireMission = row => { _model.Front.FireSupport.SelectMission(row.Id); _model.Cadence.Force(); },
+                    SelectFireSource = row => { _model.Front.FireSupport.SelectSource(row.Id); _model.Cadence.Force(); },
+                    OrderFireMission = () => { FireSupportPanel.Order(Game, _model.Front.FireSupport); _model.Cadence.Force(); },
+                    CancelFireMission = row => { FireSupportPanel.Cancel(Game, row); _model.Cadence.Force(); },
+                    ToggleFirePlan = () => { FireSupportPanel.TogglePlan(Game, _model.Front.FireSupport); _model.Cadence.Force(); },
+                    RestSquad = row => { FatiguePanel.Rest(Game, row); _model.Cadence.Force(); },
+                    ReturnSquad = row => { FatiguePanel.Return(Game, row); _model.Cadence.Force(); },
+                    RelieveSquad = row => { FatiguePanel.Relieve(Game, row); _model.Cadence.Force(); },
+                    ToggleRotation = () => { FatiguePanel.ToggleRotation(Game, _model.Front.Fatigue); _model.Cadence.Force(); },
+                    SetExploitation = row => { StrategicPanel.SetExploitation(Game, _model.Front.Strategic, row); _model.Cadence.Force(); },
+                    OrderEvacuation = row => { EvacuationPanel.Order(Game, _model.Front.Evacuation, row); _model.Cadence.Force(); },
+                    SuspendEvacuation = () => { EvacuationPanel.Suspend(Game, _model.Front.Evacuation); _model.Cadence.Force(); },
+                    OrderRecon = row => { ReconPanel.Order(Game, _model.Front.Recon, row); _model.Cadence.Force(); },
+                    ToggleReconPlan = row => { ReconPanel.TogglePlan(Game, _model.Front.Recon, row); _model.Cadence.Force(); },
+                    RecallRecon = row => { ReconPanel.Recall(Game, _model.Front.Recon, row); _model.Cadence.Force(); },
+                    ToggleDelegation = row => { FrontOperationsPanel.Toggle(Game, _model.Front.Operations, row); _model.Cadence.Force(); },
+                    ApproveProposal = row => { FrontOperationsPanel.Approve(Game, _model.Front.Operations, row); _model.Cadence.Force(); },
+                    DeclineProposal = row => { FrontOperationsPanel.Decline(Game, _model.Front.Operations, row); _model.Cadence.Force(); },
+                    RequestOperationsReport = () => { FrontOperationsPanel.RequestReport(Game, _model.Front.Operations); _model.Cadence.Force(); },
+                    Resupply = (card, means) => { FrontMonitorPanel.Resupply(Game, _model.Front.Monitor, card, means); _model.Cadence.Force(); },
+                    ResupplyAlerted = () => { FrontMonitorPanel.ResupplyAlerted(Game, _model.Front.Monitor); _model.Cadence.Force(); },
+                    ToggleMonitorSort = () => { _model.Front.Monitor.ToggleSort(); _model.Cadence.Force(); },
+                    OpenSector = card => { _model.Front.Select(card.Id); _model.Cadence.Force(); },
                 });
             _personnelPage = new PersonnelPageView(
                 _model.Personnel,
@@ -499,18 +496,18 @@ namespace Retaguardia.UI
                 _hints,
                 new PersonnelActions
                 {
-                    Request = row => { PersonnelModel.Request(Game, row); _nextSlow = 0f; },
-                    RequestSeasoned = row => { PersonnelModel.RequestSeasoned(Game, row); _nextSlow = 0f; },
-                    ToggleInstruction = row => { PersonnelModel.ToggleInstruction(Game, row); _nextSlow = 0f; },
-                    Discharge = row => { PersonnelModel.Discharge(Game, row); _nextSlow = 0f; },
-                    TogglePriority = row => { PersonnelModel.TogglePriority(Game, row); _nextSlow = 0f; },
-                    Retrain = (from, to) => { PersonnelModel.Retrain(Game, from, to); _nextSlow = 0f; },
-                    SetOrder = level => { PersonnelModel.SetOrder(Game, level); _nextSlow = 0f; },
-                    Cancel = row => { PersonnelModel.Cancel(Game, row); _nextSlow = 0f; },
+                    Request = row => { PersonnelModel.Request(Game, row); _model.Cadence.Force(); },
+                    RequestSeasoned = row => { PersonnelModel.RequestSeasoned(Game, row); _model.Cadence.Force(); },
+                    ToggleInstruction = row => { PersonnelModel.ToggleInstruction(Game, row); _model.Cadence.Force(); },
+                    Discharge = row => { PersonnelModel.Discharge(Game, row); _model.Cadence.Force(); },
+                    TogglePriority = row => { PersonnelModel.TogglePriority(Game, row); _model.Cadence.Force(); },
+                    Retrain = (from, to) => { PersonnelModel.Retrain(Game, from, to); _model.Cadence.Force(); },
+                    SetOrder = level => { PersonnelModel.SetOrder(Game, level); _model.Cadence.Force(); },
+                    Cancel = row => { PersonnelModel.Cancel(Game, row); _model.Cadence.Force(); },
                     Morale = new MoraleActions
                     {
-                        ToggleMess = row => { MoraleModel.ToggleMess(Game, row); _nextSlow = 0f; },
-                        SetAllMess = on => { MoraleModel.SetAll(Game, on); _nextSlow = 0f; },
+                        ToggleMess = row => { MoraleModel.ToggleMess(Game, row); _model.Cadence.Force(); },
+                        SetAllMess = on => { MoraleModel.SetAll(Game, on); _model.Cadence.Force(); },
                     },
                     Cadre = new CadreActions
                     {
@@ -518,7 +515,7 @@ namespace Retaguardia.UI
                         {
                             CadreModel.Designate(Game, row);
                             _model.Cadre.Feedback = "ORDEN CURSADA: " + (row.Designated ? "RETIRAR LA DESIGNACIÓN DE " : "DESIGNAR PARA EL CUADRO A ") + row.Name + ".";
-                            _nextSlow = 0f;
+                            _model.Cadence.Force();
                         },
                     },
                 });
@@ -527,9 +524,9 @@ namespace Retaguardia.UI
                 _hints,
                 new ResearchActions
                 {
-                    Open = row => { ResearchModel.Open(Game, row); _nextSlow = 0f; },
-                    Cancel = row => { ResearchModel.Cancel(Game, row); _nextSlow = 0f; },
-                    Prioritize = row => { ResearchModel.Prioritize(Game, row); _nextSlow = 0f; },
+                    Open = row => { ResearchModel.Open(Game, row); _model.Cadence.Force(); },
+                    Cancel = row => { ResearchModel.Cancel(Game, row); _model.Cadence.Force(); },
+                    Prioritize = row => { ResearchModel.Prioritize(Game, row); _model.Cadence.Force(); },
                 });
             _doctrinePage = new DoctrinePageView(
                 _model.Doctrine,
@@ -542,26 +539,26 @@ namespace Retaguardia.UI
                     {
                         DraftDoctrineCommand c = DoctrineModel.Draft(Game, row);
                         _model.Doctrine.Feedback = c != null ? "ORDEN CURSADA: REDACTAR " + row.Code + "." : string.Empty;
-                        _nextSlow = 0f;
+                        _model.Cadence.Force();
                     },
                     Suspend = () =>
                     {
                         DoctrineModel.Suspend(Game);
                         _model.Doctrine.Feedback = "ORDEN CURSADA: SUSPENDER LA REDACCIÓN.";
-                        _nextSlow = 0f;
+                        _model.Cadence.Force();
                     },
                     Adopt = row =>
                     {
                         AdoptDoctrineNodeCommand c = DoctrineTreeModel.Adopt(Game, row);
                         _model.Tree.Feedback = c != null ? "ORDEN CURSADA: ADOPTAR " + row.Name + " R" + (row.Rank + 1) + "." : string.Empty;
-                        _nextSlow = 0f;
+                        _model.Cadence.Force();
                     },
                     FollowBoard = () =>
                     {
                         string title = _model.Board.RecommendationTitle;
                         FollowBoardRecommendationCommand c = DoctrineBoardModel.Follow(Game, _model.Board);
                         _model.Board.Feedback = c != null ? "ORDEN CURSADA: " + title + "." : string.Empty;
-                        _nextSlow = 0f;
+                        _model.Cadence.Force();
                     },
                 });
             _honoursPage = new HonoursPageView(
@@ -571,9 +568,9 @@ namespace Retaguardia.UI
                 {
                     HonourOrderCommand c = HonoursModel.Order(Game, row, action);
                     _model.Honours.Feedback = c != null ? "ORDEN CURSADA: " + Verb(action, row.Held) + " " + row.Abbr + " PARA " + row.Name + "." : string.Empty;
-                    _nextSlow = 0f;
+                    _model.Cadence.Force();
                 });
-            _trendsPage = new TrendsPageView(_model.Trends, _hints, () => { _nextSlow = 0f; });
+            _trendsPage = new TrendsPageView(_model.Trends, _hints, () => { _model.Cadence.Force(); });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -657,7 +654,17 @@ namespace Retaguardia.UI
 
         private void Update()
         {
-            if (_document == null || _document.rootVisualElement == null) return;
+            // 0.0.79: el coste de la consola en cada cuadro va al monitor de rendimiento del núcleo.
+            _frameWatch.Restart();
+            GameManager measured = UpdateConsole();
+            _frameWatch.Stop();
+            if (measured != null) measured.Performance.NoteInterface(_frameWatch.Elapsed.TotalMilliseconds);
+        }
+
+        /// <summary>Actualización de la consola en el cuadro; devuelve el núcleo atendido (o null).</summary>
+        private GameManager UpdateConsole()
+        {
+            if (_document == null || _document.rootVisualElement == null) return null;
             if (!_built) Build();
 
             GameManagerHost host = GameManagerHost.Instance;
@@ -669,7 +676,7 @@ namespace Retaguardia.UI
                 Ui.SetText(_standbyText, host != null && !host.enabled
                     ? "NÚCLEO FUERA DE SERVICIO. CONSULTE LA CONSOLA DEL EDITOR"
                     : "ESTABLECIENDO ENLACE CON EL NÚCLEO");
-                return;
+                return null;
             }
 
             if (_boundGame != null && !ReferenceEquals(game, _boundGame))
@@ -677,7 +684,7 @@ namespace Retaguardia.UI
                 // 0.0.60: tras el repliegue estratégico el núcleo es otro; la consola se rehace sobre la campaña nueva.
                 _boundGame = game;
                 Rebuild();
-                return;
+                return game;
             }
 
             _boundGame = game;
@@ -725,9 +732,9 @@ namespace Retaguardia.UI
 
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
 
-            if (Time.unscaledTime >= _nextSlow)
+            // 0.0.79: refresco lento a la cadencia de AJUSTES · RENDIMIENTO y solo con ciclos nuevos o por petición.
+            if (_model.Cadence.Due(Time.unscaledTimeAsDouble, game.Engine.CompletedTicks))
             {
-                _nextSlow = Time.unscaledTime + 1f / Mathf.Max(1f, slowRefreshHz);
                 _model.RefreshSlow(game, host.Saves, host.LastLoad);
                 _topBar.RefreshSlow(_model.TopBar);
                 _tabs.Refresh();
@@ -735,6 +742,15 @@ namespace Retaguardia.UI
                 RefreshPage();
                 _hints.Refresh();
             }
+
+            if (_model.Settings.Open && _model.Settings.Section == SettingSection.Performance
+                && _model.Performance.Refresh(game, _model.Cadence, Time.unscaledTimeAsDouble))
+            {
+                _model.Settings.PerformanceNote = _model.Performance.Note;
+                RefreshSettingsPanel();
+            }
+
+            return game;
         }
 
         private void ShowSelectedPage()
@@ -839,84 +855,84 @@ namespace Retaguardia.UI
         private void ShowFactory(bool shown)
         {
             _model.Factory.Shown = shown;
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void SelectTab(CommandTab tab)
         {
-            if (_model.Tabs.Select(tab)) _nextSlow = 0f;
+            if (_model.Tabs.Select(tab)) _model.Cadence.Force();
         }
 
         private void Purchase(string upgradeId)
         {
             CommandPanelModel.Purchase(Game, upgradeId);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void OrderManual(string recipeId, int cycles)
         {
             IndustryPanelModel.Order(Game, recipeId, cycles);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void CancelManual(string recipeId)
         {
             IndustryPanelModel.Cancel(Game, recipeId);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void SelectPlanTarget(string itemKey)
         {
             _model.Planner.Select(itemKey);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void SetPlanMultiplier(int multiplier)
         {
             _model.Planner.SetMultiplier(multiplier);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void OrderPlan()
         {
             PlannerModel.Order(Game, _model.Planner.SelectedKey, _model.Planner.Amount);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void OrderBox(string boxKey)
         {
             ProductionDashboardModel.OrderBox(Game, boxKey);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void CancelChain(int serial)
         {
             PlannerModel.CancelChain(Game, serial);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void CyclePriority(StoredItemRow row)
         {
             WarehouseModel.SetPriority(Game, row.ItemKey, WarehouseModel.NextPriority(row.Priority));
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void StepLimit(StoredItemRow row, int direction)
         {
             WarehouseModel.SetLimit(Game, row.ItemKey, WarehouseModel.SteppedLimit(row, direction));
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void StepSection(StoredItemRow row, int direction)
         {
             WarehouseModel.SetSection(Game, row.ItemKey, WarehouseModel.SteppedSection(row, direction));
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void ClearLimit(StoredItemRow row)
         {
             WarehouseModel.SetLimit(Game, row.ItemKey, double.PositiveInfinity);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         /// <summary>Segundo paso del repliegue: lo ejecuta el anfitrión del núcleo; la consola se rehace en el siguiente fotograma.</summary>
@@ -926,7 +942,7 @@ namespace Retaguardia.UI
             string detail = "REPLIEGUE NO DISPONIBLE";
             bool executed = host != null && host.Regroup(out detail);
             _model.Prestige.Feedback = executed ? string.Empty : "REPLIEGUE NO EJECUTADO: " + detail;
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         /// <summary>Descarta la consola y su modelo y la vuelve a montar sobre el núcleo en curso.</summary>
@@ -938,7 +954,7 @@ namespace Retaguardia.UI
             _model = new CommandCenterModel();
             _shownTab = (CommandTab)(-1);
             _shownTabsRevision = -1;
-            _nextSlow = 0f;
+            _model.Cadence.Force();
             _appliedSettings = -1;
             _shownSettings = -1;
             _built = false;
@@ -970,7 +986,7 @@ namespace Retaguardia.UI
                 Perform(outcome.Action, outcome.Tab);
             }
 
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         /// <summary>Teclas de la paleta abierta: ESC cierra, flechas eligen, INTRO cursa; el resto es del campo.</summary>
@@ -998,7 +1014,7 @@ namespace Retaguardia.UI
             if (!_model.Notices.Open) return;
             if (_model.Settings.Open) _model.Settings.Hide();
             if (_model.Help.Open) _model.Help.Hide();
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private void SaveNow()
@@ -1006,7 +1022,7 @@ namespace Retaguardia.UI
             GameManagerHost host = GameManagerHost.Instance;
             if (host != null) host.SaveNow();
             _model.Instruction.Note(InstructionFact.Save);
-            _nextSlow = 0f;
+            _model.Cadence.Force();
         }
 
         private static CommandSettings Settings => GameManagerHost.Instance != null ? GameManagerHost.Instance.Settings : null;
@@ -1088,6 +1104,7 @@ namespace Retaguardia.UI
             CommandSettings s = Settings;
             if (s == null || s.Revision == _appliedSettings) return;
             _appliedSettings = s.Revision;
+            _model.Cadence.Force();
             if (_panelSettings != null) _panelSettings.scale = Mathf.Clamp((float)s.GetNumber(SettingIds.Scale) / 100f, 0.5f, 2f);
             if (_root != null) Ui.Toggle(_root, "cc-root--contrast", s.GetBool(SettingIds.Contrast));
             if (_grid != null) _grid.style.display = s.GetBool(SettingIds.Grid) ? DisplayStyle.Flex : DisplayStyle.None;
@@ -1164,14 +1181,14 @@ namespace Retaguardia.UI
                 case ShortcutAction.Acknowledge:
                     AlertBoardModel.AcknowledgeAll(Game);
                     _model.Instruction.Note(InstructionFact.Acknowledge);
-                    _nextSlow = 0f;
+                    _model.Cadence.Force();
                     break;
                 case ShortcutAction.Save: SaveNow(); break;
                 case ShortcutAction.Settings: ToggleSettings(); break;
                 case ShortcutAction.Search: _radio.Root.schedule.Execute(_radio.FocusSearch); break;
                 case ShortcutAction.Book: _radio.ToggleBook(); break;
                 case ShortcutAction.Help: ToggleHelp(); break;
-                case ShortcutAction.Instruction: _model.Instruction.Toggle(); _nextSlow = 0f; break;
+                case ShortcutAction.Instruction: _model.Instruction.Toggle(); _model.Cadence.Force(); break;
                 case ShortcutAction.Notices: ToggleNotices(); break;
                 case ShortcutAction.Palette: TogglePalette(); break;
                 default: return false;

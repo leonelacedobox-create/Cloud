@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core;
 using Retaguardia.Core.Logging;
 using Retaguardia.Data.Definitions;
 using Retaguardia.SaveSystem.Settings;
@@ -165,7 +166,11 @@ namespace Retaguardia.Presentation
             m.Alerts.Muted = s.GetBool(SettingIds.Mute);
             m.Alerts.Steady = !s.GetBool(SettingIds.Flash);
             m.Instruction.SetEnabled(s.GetBool(SettingIds.Instruction));
+            m.Cadence.Hz = s.GetChoiceNumber(SettingIds.PanelRefresh, RefreshCadence.DefaultHz);
         }
+
+        /// <summary>0.0.79: ajustes de RENDIMIENTO en el núcleo (ver <see cref="PerformanceSettings"/>).</summary>
+        public static void ApplyPerformance(CommandSettings s, GameManager game) => PerformanceSettings.Apply(s, game);
 
         /// <summary>El filtro elegido con los botones de la consola de radio pasa al ajuste (y se archiva).</summary>
         public static SettingResult SetFilter(CommandSettings s, RadioFilter filter) => s.SetChoice(SettingIds.RadioFilter, FilterValue(filter));
@@ -239,13 +244,16 @@ namespace Retaguardia.Presentation
     }
 
     /// <summary>
-    /// Panel AJUSTES DE MANDO (0.0.71): secciones AUDIO, PANTALLA, RADIO, CAMPAÑA y TECLADO; cada ajuste con su valor, su
+    /// Panel AJUSTES DE MANDO (0.0.71): secciones AUDIO, PANTALLA, RADIO, CAMPAÑA, RENDIMIENTO (0.0.79) y TECLADO; cada ajuste con su valor, su
     /// reglamento, su explicación y su orden; reasignación de atajos con intercambio; restablecer sección o todo (con
     /// confirmación). El panel se abre por encima de la consola y no detiene la simulación.
     /// </summary>
     public sealed class SettingsModel
     {
-        private static readonly SettingSection[] Order = { SettingSection.Audio, SettingSection.Display, SettingSection.Radio, SettingSection.Campaign, SettingSection.Keys };
+        private static readonly SettingSection[] Order =
+        {
+            SettingSection.Audio, SettingSection.Display, SettingSection.Radio, SettingSection.Campaign, SettingSection.Performance, SettingSection.Keys,
+        };
 
         private readonly List<SettingSectionTab> _sections = new List<SettingSectionTab>();
         private readonly List<SettingRow> _rows = new List<SettingRow>();
@@ -278,7 +286,10 @@ namespace Retaguardia.Presentation
         /// <summary>0.0.72: estado de la red de audio que la consola da al panel (<see cref="AudioDirector.Summary"/>).</summary>
         public string AudioNote { get; set; } = string.Empty;
 
-        /// <summary>Nota de la sección elegida: en AUDIO, el estado de la red de audio; en las demás, vacía.</summary>
+        /// <summary>0.0.79: parte de rendimiento que la consola da al panel (<see cref="PerformanceModel"/>).</summary>
+        public string PerformanceNote { get; set; } = string.Empty;
+
+        /// <summary>Nota de la sección elegida: en AUDIO, el estado de la red de audio; en RENDIMIENTO, el parte de rendimiento; en las demás, vacía.</summary>
         public string SectionNote { get; private set; } = string.Empty;
 
         public string ResetAllLabel => ConfirmResetAll ? "CONFIRMAR: TODO AL REGLAMENTO" : "RESTABLECER TODO";
@@ -299,6 +310,7 @@ namespace Retaguardia.Presentation
                 case SettingSection.Display: return "PANTALLA";
                 case SettingSection.Radio: return "RADIO";
                 case SettingSection.Campaign: return "CAMPAÑA";
+                case SettingSection.Performance: return "RENDIMIENTO";
                 default: return "TECLADO";
             }
         }
@@ -359,7 +371,9 @@ namespace Retaguardia.Presentation
             if (store == null) StatusText = "SIN ARCHIVO DE AJUSTES: LOS CAMBIOS RIGEN HASTA CERRAR LA CONSOLA.";
             else if (s.Dirty) StatusText = "CAMBIOS PENDIENTES DE ARCHIVAR · " + store.Where;
             else StatusText = (store.Saves > 0 ? "ARCHIVADO" : StatusName(store.Status)) + " · " + store.Where;
-            SectionNote = Section == SettingSection.Audio ? AudioNote ?? string.Empty : string.Empty;
+            SectionNote = Section == SettingSection.Audio ? AudioNote ?? string.Empty
+                : Section == SettingSection.Performance ? PerformanceNote ?? string.Empty
+                : string.Empty;
             string close = SettingKeys.Label(s.GetText(SettingIds.SettingsKey));
             FooterText = "ESC CIERRA · " + close + " ABRE Y CIERRA · LOS CAMBIOS SE APLICAN Y SE ARCHIVAN AL MOMENTO";
             Revision++;

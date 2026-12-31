@@ -43,6 +43,8 @@ namespace Retaguardia.Core
             Calendar = new CampaignCalendar(Config.TicksPerSecond, Config.CampaignSecondsPerSimSecond, Config.CampaignStart,
                 Config.DawnHour, Config.DuskHour);
             _engine = new TickEngine(this, Config.TicksPerSecond, Config.MaxTicksPerFrame, Config.MaxFrameDeltaSeconds);
+            _engine.FrameBudgetMs = Config.FrameBudgetMs;
+            Performance.BudgetMs = Config.FrameBudgetMs;
             _engine.SpeedChanged += OnEngineSpeedChanged;
 
             Log = new MilitaryLog(Config.LogCapacity, Config.LogCoalesceWindowTicks);
@@ -78,6 +80,19 @@ namespace Retaguardia.Core
 
         /// <summary>Motor de ciclos (diagnóstico: ciclos descartados, tiempo recortado, alfa).</summary>
         public TickEngine Engine => _engine;
+
+        /// <summary>0.0.79: monitor de rendimiento por cuadro del host (simulación, interfaz, memoria, recolecciones).</summary>
+        public PerformanceMonitor Performance { get; } = new PerformanceMonitor();
+
+        /// <summary>
+        /// 0.0.79: presupuesto de tiempo real de simulación por cuadro (ms; 0 = sin presupuesto). Solo reparte los ciclos
+        /// entre cuadros: no cambia la simulación.
+        /// </summary>
+        public void SetFrameBudget(double milliseconds)
+        {
+            _engine.FrameBudgetMs = milliseconds;
+            Performance.BudgetMs = _engine.FrameBudgetMs;
+        }
 
         public SimSpeed Speed => _engine.Speed;
 
@@ -224,6 +239,7 @@ namespace Retaguardia.Core
 
             long droppedBefore = _engine.DroppedTicks;
             int executed;
+            Performance.BeginFrame(realDeltaSeconds);
             try
             {
                 executed = _engine.Advance(realDeltaSeconds);
@@ -233,6 +249,8 @@ namespace Retaguardia.Core
                 EnterFault(fault);
                 return 0;
             }
+
+            Performance.NoteSimulation(executed, executed > 0 ? _engine.LastAdvanceMs : 0, _engine.Backlog);
 
             if (_engine.DroppedTicks > droppedBefore)
             {

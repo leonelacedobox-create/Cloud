@@ -1,5 +1,77 @@
 # Registro de cambios
 
+## 0.0.79: Rendimiento de simulación
+
+- **Presupuesto de simulación por cuadro** (`TickEngine.FrameBudgetMs`):
+  - Ejecutado al menos un ciclo, si el cuadro supera el presupuesto, los ciclos vencidos que faltan pasan al cuadro
+    siguiente en vez de alargar ese cuadro: `Backlog`, `BudgetCuts`, `DeferredTicks`, `MaxBacklog`, `LastAdvanceMs`.
+  - La espera no pasa de una llamada completa (`MaxTicksPerAdvance`); lo que exceda se descarta como antes.
+  - La simulación no cambia: los mismos ciclos, en el mismo orden, repartidos entre cuadros.
+  - `GameConfig.FrameBudgetMs` (0 a 1000; 0 sin límite, el valor de las pruebas) y `GameManager.SetFrameBudget`.
+- **Monitor de rendimiento** (`Core.Diagnostics.PerformanceMonitor`, `GameManager.Performance`):
+  - Ventana anular de 600 cuadros con ciclos, ms de simulación y de interfaz, memoria asignada, recolecciones y
+    espera; totales y picos de la sesión; cuadros sobre el presupuesto.
+  - Sondas opcionales de memoria y recolecciones. En Unity, el contador del perfilador `GC Allocated In Frame`
+    (`ProfilerRecorder`) y `GC.CollectionCount(0)`; sin cabeza, la memoria asignada por el hilo. Una sonda que falla
+    se retira.
+  - Registrar y resumir no asigna memoria.
+- **Picos por subsistema** (`SystemTiming`): además de la media y el máximo de tiempo y la memoria por ciclo, cada
+  subsistema guarda su pico de memoria en un ciclo, el ciclo en que ocurrió y cuántos ciclos asignaron.
+- **Consola desacoplada de los cuadros**:
+  - `Presentation.RefreshCadence` sustituye el refresco lento fijo de ≈10 Hz:
+    - como mucho a la CADENCIA DE PANELES (2, 4 o 10 por segundo; 4 de reglamento);
+    - solo si hay ciclos nuevos desde el último refresco; en pausa, un latido cada 2 s;
+    - al momento tras una orden, un cambio de pestaña o de ajustes (`Force`).
+  - El reloj solo recompone sus textos cuando cambia el segundo de campaña, la cadencia o el estado.
+  - Líneas e industria interpolan desde el ciclo del último refresco lento: las barras avanzan igual aunque el
+    refresco lento se espacie.
+  - La guarnición del FRENTE compone una vez por fila los textos que solo dependen del tipo de escuadra o de la
+    escuadra.
+  - `CommandCenterHost` mide su propio tiempo por cuadro y lo anota en el monitor.
+- **Ajustes de mando · RENDIMIENTO** (sección nueva, 55 ajustes en seis secciones):
+  - CADENCIA DE PANELES: 2, 4 o 10 refrescos por segundo.
+  - PRESUPUESTO DE SIMULACIÓN: 4, 8 o 16 ms por cuadro, o SIN LÍMITE; 8 de reglamento.
+  - MEDICIÓN POR SUBSISTEMA: apagada de reglamento.
+  - La sección muestra el parte de rendimiento (`Presentation.PerformanceModel`), rehecho como mucho una vez por
+    segundo:
+    - simulación: ms por cuadro, pico, ciclos/s, presupuesto, cuadros excedidos, aplazados, descartados y espera
+      máxima;
+    - interfaz: ms por cuadro, refrescos/s de paneles frente a la cadencia y plazos omitidos sin ciclos nuevos;
+    - memoria: KB/s asignados, pico en un cuadro y recolecciones;
+    - los tres subsistemas más costosos y el ciclo completo.
+  - `PerformanceSettings.Apply` (SaveSystem) fija presupuesto y medición en el núcleo; `GameManagerHost` lo aplica al
+    cambiar los ajustes o la partida.
+
+**Escenario sin cabeza** `Performance`, 25 verificaciones:
+- Tres jornadas en tiempo real emulado: 60 cuadros/s a x4, un cuadro anómalo de 0.25 s cada 30 s, presupuesto de 2 ms
+  y reloj de máquina lenta.
+  - 70 cortes y 304 ciclos aplazados, espera máxima 6, ningún descarte.
+  - 43 200 ciclos ejecutados de 43 200 vencidos.
+  - Misma huella que una gemela que ejecuta los mismos ciclos y órdenes con `Step`.
+- Consola completa recorriendo las once pestañas:
+  - 3.77 refrescos lentos por segundo frente a 10;
+  - ≈2.6 veces menos memoria por segundo;
+  - 0 B en el refresco rápido de 21 401 cuadros sin novedad.
+- Medio minuto en pausa: 15 refrescos (latido) frente a 300, refresco rápido sin asignar memoria.
+- Parte de RENDIMIENTO con lo medido.
+- Treinta jornadas con medición por subsistema:
+  - memoria retenida estable, 41 KB en las 10 últimas jornadas;
+  - 32.9 B por ciclo de media, pico de un ciclo 89 KB;
+  - picos por subsistema con su ciclo (`cmb.perimeter` 31.8 KB en un parte diario).
+
+**Pruebas**: `PerformanceTests`, 10 pruebas:
+- presupuesto con reloj simulado: reparto sin pérdidas;
+- al menos un ciclo por cuadro;
+- descarte más allá de una llamada completa;
+- la campaña con presupuesto es la de paso directo;
+- ventana, picos y totales del monitor;
+- sonda que falla y monitor sin asignaciones;
+- picos de memoria por subsistema;
+- cadencia (plazo, omisión sin ciclos, latido, orden, límites);
+- reloj sin recomposición ni memoria en cuadros sin cambios;
+- ajustes de RENDIMIENTO en el núcleo, la consola y el panel.
+- `CommandSettingsTests` cuenta 55 ajustes, 25 atajos y seis secciones.
+
 ## 0.0.78: Paleta de órdenes
 
 - **Catálogo** `palette.json` (`PaletteDefinition`, prefijo `pal.`), 31 entradas:

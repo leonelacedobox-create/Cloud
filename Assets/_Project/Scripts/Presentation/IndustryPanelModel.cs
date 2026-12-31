@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
@@ -68,8 +69,12 @@ namespace Retaguardia.Presentation
 
         public int QueueLimit { get; private set; }
 
+        /// <summary>0.0.79: ciclos completados cuando se tomó el último refresco; la interpolación avanza desde ahí.</summary>
+        private long _snapshotTicks;
+
         public void Refresh(GameManager game)
         {
+            _snapshotTicks = game.Engine.CompletedTicks;
             ManualProductionState manual;
             EconomyState economy;
             if (!game.Context.Services.TryGet(out manual) || !game.Context.Services.TryGet(out economy))
@@ -101,7 +106,10 @@ namespace Retaguardia.Presentation
         public void Interpolate(GameManager game)
         {
             bool advancing = game.State == GameState.Running && game.Speed != SimSpeed.Paused;
-            double extra = advancing ? game.Engine.Alpha * game.Engine.TickDuration : 0;
+            // 0.0.79: los paneles se refrescan a su cadencia; entre refrescos la barra avanza con los ciclos ya
+            // completados desde el refresco más la fracción del siguiente, sin pasar del avance real.
+            long since = game.Engine.CompletedTicks - _snapshotTicks;
+            double extra = advancing ? (Math.Max(0, since) + game.Engine.Alpha) * game.Engine.TickDuration : 0;
             for (int i = 0; i < _rows.Count; i++)
             {
                 StationRow r = _rows[i];

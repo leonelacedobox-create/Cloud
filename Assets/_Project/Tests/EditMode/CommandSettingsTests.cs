@@ -51,7 +51,7 @@ namespace Retaguardia.Tests.EditMode
         public void TheCatalogDefinesTheCommandSettingsInFiveSections()
         {
             Assert.IsTrue(Catalog.HasSettings);
-            Assert.AreEqual(52, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72, 10 de la consola de radio de 0.0.73, la pestaña TENDENCIAS de 0.0.74, AYUDA Y GLOSARIO de 0.0.75, INSTRUCCIÓN INICIAL (ajuste y tecla) de 0.0.76, BANDEJA DE AVISOS de 0.0.77 y PALETA DE ÓRDENES de 0.0.78.");
+            Assert.AreEqual(55, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72, 10 de la consola de radio de 0.0.73, la pestaña TENDENCIAS de 0.0.74, AYUDA Y GLOSARIO de 0.0.75, INSTRUCCIÓN INICIAL (ajuste y tecla) de 0.0.76, BANDEJA DE AVISOS de 0.0.77, PALETA DE ÓRDENES de 0.0.78 y los 3 de RENDIMIENTO de 0.0.79.");
             foreach (SettingSection s in Enum.GetValues(typeof(SettingSection)))
                 Assert.IsTrue(Catalog.Settings.Any(d => d.Section == s), "Sección sin ajustes: " + s);
             SettingDefinition[] keys = Catalog.Settings.Where(d => d.Kind == SettingKind.Key).ToArray();
@@ -293,7 +293,8 @@ namespace Retaguardia.Tests.EditMode
             m.Show();
             m.Refresh(s, store);
             Assert.IsTrue(m.Open);
-            Assert.AreEqual(5, m.Sections.Count);
+            Assert.AreEqual(6, m.Sections.Count, "AUDIO, PANTALLA, RADIO, CAMPAÑA, RENDIMIENTO (0.0.79) Y TECLADO");
+            Assert.AreEqual("RENDIMIENTO", m.Sections[4].Label);
             Assert.AreEqual("AUDIO", m.Sections[0].Text);
             Assert.AreEqual(7, m.Rows.Count);
             Assert.AreEqual("VOLUMEN GENERAL", m.Rows[0].Name);
