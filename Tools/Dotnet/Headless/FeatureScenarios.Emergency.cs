@@ -135,6 +135,10 @@ namespace Retaguardia.Headless
             int framesPerTick = Math.Max(1, EmFps / tps);
             feedback.Observe(game, LogChannelMask.All);
             quiet.Observe(game, LogChannelMask.All);
+            // Como Observe, Step se llama una vez antes de medir (con 0 s no cambia nada): su primera llamada puede preparar
+            // lo que usa en el hilo medido, unos 4 KB, según el momento del compilador en segundo plano.
+            feedback.Step(0);
+            quiet.Step(0);
             oracle.Reference(game);
 
             int pendingSince = -1, acks = 0, stripped = 0, pairStripped = 0, togetherFrames = 0;

@@ -964,6 +964,12 @@ La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`)
 nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
 escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
 
+La comprobación de memoria de la respuesta de emergencia de la 0.0.82 (escenario `Emergency`) medía
+también la primera llamada de `EmergencyFeedback.Step`. Esa llamada puede preparar en el hilo medido
+lo que usa (4160 B en una suite completa con la máquina cargada, 0 B en otras), según el momento del
+compilador en segundo plano, y la comprobación fallaba a veces sin que cambiara nada. El escenario ya
+llamaba una vez a `Observe` antes de medir; ahora llama también a `Step` con 0 s, que no cambia nada.
+
 Suite sin cabeza: 754/754 conformes.
 
 ## 0.0.85: Cierre de Fase 6: ficha técnica y auditoría de presentación
