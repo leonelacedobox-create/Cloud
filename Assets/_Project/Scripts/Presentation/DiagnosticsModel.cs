@@ -212,7 +212,7 @@ namespace Retaguardia.Presentation
             Sig(primary != null ? primary.Lines : 0);
             Sig(primary != null ? state.Lines.Count + IndexOf(state, primary.Worst) : -1);
             Sig(state.ReportedKey);
-            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes / 10 : -1);
+            Sig(state.ReportedKey >= 0 ? state.ReportedMinutes : -1); // «HACE N MIN» da el minuto exacto (antes de 0.0.81, la decena: el parte se quedaba atrasado).
             Sig(state.Alerts * 1000 + state.Resolved);
             Sig(state.MinutesObserved > 0 ? 1 : 0);
             LineDiagnosis top = primary != null ? primary.Worst : null;

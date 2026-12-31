@@ -754,9 +754,15 @@ namespace Retaguardia.Tests
             var seen = new System.Collections.Generic.HashSet<LineBrake>();
             var t = new Core.Text.TextComposer();
             int kept = 0, changed = 0, resources = 0, layout = -1, layouts = 0;
+            bool twoMissing = false, waiting = false;
             for (int minute = 0; minute < 180; minute++)
             {
-                if (minute == 40) _primer = false; // Las prensas se paran sin fulminantes.
+                if (minute == 40)
+                {
+                    // Las prensas se paran sin fulminantes.
+                    _primer = false;
+                    SetAmount(ItemKeys.Primer, 0);
+                }
                 if (minute == 80) _primer = true;
                 if (minute == 100) Build(Press, null, 1); // Una prensa de 9 MM…
                 if (minute == 110) _fullAmmo = true; // …sin hueco para su salida.
@@ -766,7 +772,22 @@ namespace Retaguardia.Tests
                     Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleLineCommand(foundry.Key, false)).Status); // El proveedor, parado por orden.
                 }
 
+                if (minute == 150)
+                {
+                    // Sin latón del proveedor y sin fulminantes: a las prensas les faltan dos entradas a la vez.
+                    _primer = false;
+                    SetAmount(ItemKeys.Primer, 0);
+                    SetAmount(ItemKeys.Brass, 0);
+                }
+
                 Minutes(1);
+
+                if (minute == 179)
+                {
+                    // La carga llega entre dos ciclos: las prensas siguen sin material, pero ya no les falta nada.
+                    SetAmount(ItemKeys.Primer, 40000);
+                    SetAmount(ItemKeys.Brass, 200);
+                }
                 var freshDiagnosis = new DiagnosticsModel();
                 var freshFactory = new FactoryFlowModel();
                 var freshDashboard = new ProductionDashboardModel();
@@ -782,6 +803,12 @@ namespace Retaguardia.Tests
                     layout = factory.Revision;
                     layouts++;
                     before[1] = null;
+                }
+
+                foreach (FlowNode n in freshFactory.Nodes)
+                {
+                    twoMissing |= n.StatusText.StartsWith("SIN MATERIAL · ", StringComparison.Ordinal) && n.StatusText.Contains(", ");
+                    waiting |= n.StatusText == "SIN MATERIAL · EN ESPERA DE CARGA";
                 }
 
                 object[] models = { diagnosis, factory, dashboard };
@@ -834,6 +861,8 @@ namespace Retaguardia.Tests
 
             Assert.IsTrue(seen.Contains(LineBrake.Material) && seen.Contains(LineBrake.Storage) && seen.Contains(LineBrake.Off), "Frenos vistos: " + string.Join(", ", seen));
             Assert.Greater(resources, 0);
+            Assert.IsTrue(twoMissing, "Una línea a la que le faltan dos entradas las nombra separadas por una coma.");
+            Assert.IsTrue(waiting, "Una línea sin material a la que ya no le falta nada espera la carga.");
             Assert.AreEqual(2, layouts, "El plano se redispone al principio y con la prensa nueva, nada más.");
             Assert.Greater(kept, 15000, "Textos compuestos que se conservaron (21.145 al escribir la prueba).");
             Assert.Greater(changed, 1500, "Textos que cambiaron (2.479 al escribir la prueba).");

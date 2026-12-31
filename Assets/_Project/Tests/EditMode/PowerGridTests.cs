@@ -269,6 +269,11 @@ namespace Retaguardia.Tests
             Assert.AreEqual("DESLASTRADA POR SOBRECARGA", r.Detail);
             Assert.AreEqual(1, _grid.ShedLines);
             Assert.AreEqual(75, _grid.ServedKw, 1e-9);
+            Assert.IsTrue(_grid.Overloaded, "La demanda de la red es la de antes de deslastrar.");
+            var shedding = new ProductionDashboardModel();
+            shedding.Refresh(_game);
+            Assert.AreEqual(OldPowerText(_grid), shedding.PowerText, "Deslastre.");
+            StringAssert.Contains(" · DESLASTRE · 1 LÍNEA(S) DESCONECTADA(S)", shedding.PowerText, "El deslastre se nombra antes que la sobrecarga.");
             Assert.IsTrue(Logged("DESLASTRE AUTOMÁTICO: DEMANDA 85 KW SOBRE 80 KW. DESCONECTADAS: REF-1"));
             Seconds(20);
             Assert.AreEqual(0, _grid.Trips, "El cuadro de deslastre evita el disyuntor general.");
@@ -322,6 +327,10 @@ namespace Retaguardia.Tests
             Assert.AreEqual(12, _grid.FuelPerHour, 1e-9, "40 KW × 0,3 L/KWH.");
             Assert.AreEqual(100 - 12, Amount(ItemKeys.Fuel), 1e-6);
             Assert.AreEqual(12, ge.FuelUsed - used, 1e-6);
+            var burning = new ProductionDashboardModel();
+            burning.Refresh(_game);
+            Assert.AreEqual(OldPowerText(_grid), burning.PowerText, "Con un grupo en carga.");
+            StringAssert.EndsWith(" L (" + (Amount(ItemKeys.Fuel) / 12).ToString("0.0", CultureInfo.InvariantCulture) + " H)", burning.PowerText, "La autonomía del gasóleo.");
 
             Funds();
             Assert.IsTrue(Run(new PurchaseUpgradeCommand("upg.power.injectors")).Succeeded);

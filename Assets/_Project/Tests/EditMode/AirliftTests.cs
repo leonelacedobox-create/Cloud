@@ -658,7 +658,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("CARGANDO EN BASE CENTRAL · DESPEGUE EN ", row.PhaseText);
             Assert.AreEqual("EN VUELO 1", model.Aircraft[0].StateText);
             StringAssert.Contains("1 VUELO EN CAMINO", model.Targets.First(t => t.SectorId == Pn).FlightsText);
-            StringAssert.StartsWith("PUENTE AÉREO: 1 VUELO EN CURSO · 1/2 HELICÓPTEROS LISTOS", AirliftModel.DashboardText(_game));
+            Assert.AreEqual("PUENTE AÉREO: 1 VUELO EN CURSO · 1/2 HELICÓPTEROS LISTOS", AirliftModel.DashboardText(_game), "Sin aislados ni política no se añade nada.");
             Until(() => _air.Sorties.Count > 0 && _air.Sorties[0].Phase == AirPhase.Outbound, 40, "En vuelo.");
             Minutes(2);
             model.Refresh(_game);
@@ -670,7 +670,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(AirPolicy.Isolated, policy.Policy);
             model.Refresh(_game);
             Assert.AreEqual("PUENTE AÉREO AUTOMÁTICO: PUESTOS AISLADOS", model.PolicyText);
-            StringAssert.EndsWith(" · AUTOMÁTICO", AirliftModel.DashboardText(_game));
+            StringAssert.EndsWith(" HELICÓPTEROS LISTOS · AUTOMÁTICO", AirliftModel.DashboardText(_game));
 
             Isolate("rt.industrial", "rt.ring", "rt.containment", "rt.south_ring");
             FillPostExcept(Zi, "box.556");

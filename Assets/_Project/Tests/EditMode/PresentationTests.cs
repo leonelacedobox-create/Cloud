@@ -9,6 +9,7 @@ using Retaguardia.Core.Stats;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -662,7 +663,9 @@ namespace Retaguardia.Tests
             Dictionary<string, string> before = null;
             int kept = 0, changed = 0;
             var statuses = new HashSet<StationStatus>();
-            bool speeded = false, blocked = false, limited = false, sectioned = false, shared = false;
+            bool speeded = false, blocked = false, limited = false, sectioned = false, shared = false, fullSection = false;
+            string sectionKey = null;
+            var composer = new TextComposer();
             for (int c = 0; c < 8 * tps; c++)
             {
                 if (c == 2 * tps) WarehouseModel.SetLimit(_game, ItemKeys.Scrap, 100);
@@ -676,8 +679,12 @@ namespace Retaguardia.Tests
                 if (c == 5 * tps || c == 5 * tps + 1)
                 {
                     StoredItemRow row = stores.Facilities.SelectMany(f => f.Items).First(r => r.CanSection && r.MaxSection > 0);
+                    sectionKey = row.ItemKey;
                     WarehouseModel.SetSection(_game, row.ItemKey, WarehouseModel.SteppedSection(row, 1));
                 }
+
+                // Sin la última sección, el depósito deja de tener secciones y su texto se vacía.
+                if (c == 7 * tps) WarehouseModel.SetSection(_game, sectionKey, 0);
 
                 if (c == 6 * tps) stores.Notation = NotationStyle.SiPrefix;
                 _game.Step(1);
@@ -757,6 +764,9 @@ namespace Retaguardia.Tests
                             : stock.NoRoomReason(item) == RoomLimit.Capacity ? "CAPACIDAD MÁXIMA ALCANZADA"
                             : string.Empty;
                         Assert.AreEqual(block, row.BlockText, on);
+                        Assert.AreEqual(layout.FacilityBlockText(item), layout.AddFacilityBlockText(composer.Begin(), item).ToString(), on + " (bloqueo del depósito)");
+                        Facility own = layout.FacilityOf(item);
+                        fullSection |= own != null && own.HasSections && own.SectionOf(item) > 0;
                         Facility of = layout.FacilityOf(item);
                         double section = of != null ? of.SectionOf(item) : 0;
                         Assert.AreEqual(of == null || of.Unlimited ? string.Empty
@@ -778,6 +788,8 @@ namespace Retaguardia.Tests
             TestContext.WriteLine("conservados " + kept + " · cambiados " + changed);
             Assert.IsTrue(statuses.Contains(StationStatus.Running) && statuses.Contains(StationStatus.Blocked), "Puestos en curso y detenidos.");
             Assert.IsTrue(speeded && blocked && limited && sectioned && shared, "El ritmo, el bloqueo, el límite y las secciones se escriben.");
+            Assert.IsTrue(fullSection, "Un artículo con sección en un depósito con secciones.");
+            Assert.IsFalse(layout.FacilityOf(_eco.Catalog.Require(sectionKey)).HasSections, "Sin la sección, el depósito queda sin secciones.");
             Assert.Greater(kept, 40 * 8 * tps, "Los textos que dicen lo mismo siguen siendo la misma cadena ciclo tras ciclo.");
             Assert.Greater(changed, 8 * tps, "El avance de los puestos cambia lo escrito en cada ciclo.");
 

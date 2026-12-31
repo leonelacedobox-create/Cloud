@@ -223,6 +223,10 @@ anterior, el panel conserva lo que ya mostraba.
   de una lambda que cerraba sobre el grafo, y no ordena una lista de uno. La dirección ya solo
   componía en 1 refresco de 60. Con un ciclo de por medio el tablero pasa de 2,7 KB a 0,3 KB por
   refresco en la fase 3, y solo compone en 12 de 60; en la fase 4 y la campaña 2, de 0,1 KB a 0 B.
+  Una prueba nueva encontró un fallo de la 0.0.24: el diagnóstico firmaba la decena de minutos del
+  parte de radio vigente, pero escribe el minuto («HACE 27 MIN»), así que el texto podía ir hasta
+  nueve minutos por detrás del de un panel recién creado. Ahora firma el minuto y recompone una vez
+  por minuto mientras hay parte vigente; sus filas tienen firma propia y no recomponen por ello.
   %%ARNES22%%
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
@@ -694,7 +698,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - los puestos y los almacenes dicen en cada ciclo lo mismo que un panel recién creado y que la
   concatenación de siempre, con puestos en curso y detenidos, ritmo y rendimiento por encima de 1,
   un límite de existencias, depósitos llenos, secciones y las tres notaciones, y el texto que no
-  cambia sigue siendo la misma cadena;
+  cambia sigue siendo la misma cadena. El bloqueo de cada artículo compuesto dice lo mismo que
+  `FacilityBlockText`, también con sección, y al quitar la última sección el depósito vacía su
+  texto de secciones;
 - los trozos y recortes del compositor, el porcentaje y la composición del parque y el lote de un
   artículo compuestos dicen lo mismo que sus versiones con cadena (todos los artículos con cantidades
   nulas, mínimas, enormes y las tres notaciones), y el lote valida como `Single`;
@@ -706,9 +712,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   por uno que pide, también fuera de un ciclo, por los turnos de una cadena, un rendimiento y una
   autorización; sin pólvora ni chatarra nombra lo que falta;
 - el diagnóstico, el plano de fábrica y el tablero dicen minuto a minuto lo mismo que unos recién
-  creados y que las concatenaciones de siempre, mientras se corta y vuelve el cebo, entra una
-  prensa nueva, se llena el depósito de su munición y se para una línea: se ven frenos por
-  material, por hueco y por orden, y lo que no cambia sigue siendo la misma cadena. Freno, freno
+  creados y que las concatenaciones de siempre, mientras se acaban y vuelven los fulminantes, entra
+  una prensa nueva, se llena el depósito de su munición, se para el proveedor de latón y se acaban
+  a la vez el latón y los fulminantes: se ven frenos por material, por hueco y por orden, una línea
+  a la que le faltan dos entradas y otra a la que le llega la carga entre dos ciclos, el parte
+  vigente con su minuto, y lo que no cambia sigue siendo la misma cadena. Freno, freno
   con su parte, recurso, recurso por clave y líneas compuestos dicen lo mismo que sus versiones
   con cadena, en todos los frenos con artículos del catálogo, ninguno y uno de fuera, y con el
   catálogo o sin él; porcentaje, ritmo, cantidad y cuenta, en valores límite;
@@ -724,11 +732,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, veintiuna pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
+Además, veintitrés pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
 notación lo mismo que uno recién creado y conservan la cadena tras un ciclo si no cambia; el tablero
 conserva tras un ciclo el resumen de puestos que no cambia y recompone con una orden; sus líneas de
 la red y del reciclaje dicen ciclo a ciclo lo mismo que la concatenación de siempre, con sobrecarga,
-apagón, gasóleo y remesas suspendidas y reanudadas; la clave de un grupo electrógeno es la
+apagón, gasóleo y remesas suspendidas y reanudadas, y la de la red también con líneas deslastradas
+(que es además sobrecarga) y con un grupo que quema gasóleo; la de almacenes, con dos depósitos en
+alerta; la de depósitos avanzados no abre la lista sin ninguno operativo, y la del puente aéreo no
+nombra aislados sin ninguno; la clave de un grupo electrógeno es la
 misma cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en
 las evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, la forma
 del monitor del frente se guarda y sigue al orden de las tarjetas, y los paneles de depósitos

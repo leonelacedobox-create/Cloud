@@ -1,10 +1,13 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Storage;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Industry.Planning;
@@ -108,6 +111,34 @@ namespace Retaguardia.Tests
             model.RefreshSlow(_game, null, null);
             Assert.IsTrue(d.StorageAlert);
             StringAssert.StartsWith("ALMACENES: PATIO DE ACOPIO AL 8", d.StorageText);
+            Assert.AreEqual(OldStorageText(), d.StorageText);
+
+            // Un segundo depósito en alerta (la cámara de víveres, que las raciones llenan solas): los dos, separados.
+            _eco.Base.SetAmount(Id(ItemKeys.Rations), _eco.Base.Capacity(Id(ItemKeys.Rations)));
+            Seconds(1);
+            model.RefreshSlow(_game, null, null);
+            Assert.AreEqual(OldStorageText(), d.StorageText);
+            StringAssert.Contains("% · ", d.StorageText, "Dos depósitos en alerta.");
+        }
+
+        /// <summary>La línea de almacenes del tablero tal como se escribía antes de 0.0.81.</summary>
+        private string OldStorageText()
+        {
+            StorageState storage = _game.Context.Services.Get<StorageState>();
+            var sb = new StringBuilder();
+            foreach (StorageLayout layout in storage.Layouts)
+            {
+                foreach (Facility f in layout.Facilities)
+                {
+                    FillAlert alert = storage.AlertOf(StorageState.FacilityKey(f));
+                    if (alert == FillAlert.Clear) continue;
+                    if (sb.Length > 0) sb.Append(" · ");
+                    sb.Append(f.Name).Append(alert == FillAlert.Full ? " COMPLETO" : " AL ")
+                        .Append(alert == FillAlert.Full ? string.Empty : (f.Fill * 100).ToString("0", CultureInfo.InvariantCulture) + "%");
+                }
+            }
+
+            return sb.Length > 0 ? "ALMACENES: " + sb : "ALMACENES SIN ALERTAS";
         }
 
         [Test]

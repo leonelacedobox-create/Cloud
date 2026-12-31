@@ -606,7 +606,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("EN OBRA ", row.StatusText);
             Assert.That(row.Progress, Is.GreaterThan(0).And.LessThan(1));
             Assert.AreEqual("OBRA EN CURSO", row.BuildBlock);
-            StringAssert.Contains("OBRA EN DIN", DepotModel.DashboardText(_game));
+            StringAssert.StartsWith("DEPÓSITOS AVANZADOS: 0/3 OPERATIVOS · OBRA EN DIN ", DepotModel.DashboardText(_game), "Sin operativos no se abre la lista.");
 
             Until(() => North.Operational, 19 * 60, "Depósito avanzado norte operativo.");
             model.Refresh(_game);
