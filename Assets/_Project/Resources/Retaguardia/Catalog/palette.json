@@ -278,6 +278,21 @@
       "description": "Abre o cierra la bandeja de avisos del mando."
     },
     {
+      "id": "pal.view.window",
+      "name": "MODO DE VENTANA",
+      "order": 335,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Window",
+      "keywords": [
+        "pantalla",
+        "completa",
+        "compacta",
+        "ventana"
+      ],
+      "description": "Pasa a la siguiente opción de modo de ventana: pantalla completa, ventana o ventana compacta."
+    },
+    {
       "id": "pal.view.help",
       "name": "AYUDA Y GLOSARIO",
       "order": 340,

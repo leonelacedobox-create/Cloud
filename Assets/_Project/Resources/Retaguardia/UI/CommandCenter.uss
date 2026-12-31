@@ -40,6 +40,13 @@
     flex-grow: 1;
 }
 
+/* 0.0.84: páginas y radio; la consola pone la radio abajo (columna) o en columna lateral (fila). */
+.cc-main {
+    flex-grow: 1;
+    flex-direction: column;
+    min-height: 0;
+}
+
 .cc-label {
     margin: 0;
     padding: 0;
@@ -2548,7 +2555,7 @@
     top: 11px;
     left: -10px;
     width: 40px;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
 }
 
@@ -4459,7 +4466,7 @@
 
 .map__frame {
     flex-grow: 1;
-    min-height: 420px;
+    min-height: 300px;
     background-color: var(--c-bg);
     border-width: 1px;
     border-color: var(--c-line-bright);
@@ -4508,7 +4515,7 @@
 }
 
 .map__convoy {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-green);
     background-color: rgba(17, 20, 14, 0.75);
 }
@@ -4526,7 +4533,7 @@
 }
 
 .map__sortie {
-    font-size: 9px;
+    font-size: 10px;
     color: #8CB4C8;
     background-color: rgba(17, 20, 14, 0.75);
 }
@@ -4537,7 +4544,7 @@
 
 /* Salvamento en ruta (0.0.38): restos y equipos de recuperación en el plano. */
 .map__salvage {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-text);
     border-width: 1px;
     border-color: var(--c-dim);
@@ -4555,7 +4562,7 @@
 }
 
 .map__team {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-green);
     background-color: rgba(17, 20, 14, 0.75);
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
@@ -5303,7 +5310,7 @@
 }
 
 .chain__stagename {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     width: 28px;
 }
@@ -5408,7 +5415,7 @@
 }
 
 .map__relay {
-    font-size: 8px;
+    font-size: 10px;
     color: var(--c-dim);
     background-color: rgba(17, 20, 14, 0.75);
     -unity-text-align: middle-center;
@@ -5718,7 +5725,7 @@
 }
 
 .front__chip {
-    font-size: 9px;
+    font-size: 10px;
     padding: 1px 4px;
     margin: 0 3px 3px 0;
     border-width: 1px;
@@ -5749,7 +5756,7 @@
 
 .front__move {
     min-width: 80px;
-    font-size: 9px;
+    font-size: 10px;
 }
 
 /* 0.0.43: relación de bajas */
@@ -6208,7 +6215,7 @@
 }
 
 .monitor__legend {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     margin-bottom: 4px;
     white-space: normal;
@@ -6275,7 +6282,7 @@
 
 .monitor__heading {
     margin-top: 5px;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     -unity-font-style: bold;
     border-bottom-width: 1px;
@@ -6287,7 +6294,7 @@
 }
 
 .monitor__note {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     white-space: normal;
 }
@@ -6430,7 +6437,7 @@
 }
 
 .monitor__squad {
-    font-size: 9px;
+    font-size: 10px;
     padding: 0 3px;
     margin: 0 3px 3px 0;
     border-width: 1px;
@@ -6561,7 +6568,7 @@
 }
 
 .alert-banner__stats {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     margin-bottom: 2px;
 }
@@ -7573,11 +7580,11 @@
 }
 
 .trends__frame {
-    min-height: 360px;
+    min-height: 300px;
 }
 
 .trends__tick {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     -unity-text-align: middle-right;
     padding: 0;
@@ -7887,7 +7894,7 @@
 }
 
 .radio__terms-label {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     letter-spacing: 1px;
     margin-right: 4px;
@@ -8736,4 +8743,35 @@
     background-color: var(--c-flash);
     border-color: var(--c-red);
     color: var(--c-text);
+}
+
+/* 0.0.84: disposición por pantalla (display.json, ScreenLayout). */
+.tab-strip--compact {
+    width: 104px;
+    padding: 8px 4px;
+}
+
+.tab-strip--compact .tab {
+    padding: 5px 6px;
+}
+
+.radio--side {
+    flex-shrink: 0;
+    min-height: 0;
+    border-top-width: 0;
+    border-left-width: 1px;
+}
+
+.radio--side .radio__head,
+.radio--side .radio__tools {
+    flex-wrap: wrap;
+}
+
+.radio--side .radio__search {
+    flex-grow: 1;
+    min-width: 200px;
+}
+
+.cc-root--below .page {
+    padding: 8px 8px;
 }

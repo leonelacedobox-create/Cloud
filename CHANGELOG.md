@@ -1,5 +1,66 @@
 # Registro de cambios
 
+## 0.0.84: Verificación de resoluciones y proporciones
+
+- **Catálogo de pantallas** (`display.json`, `DisplayDefinition`, `DisplayCatalog`, `DisplayValidator`): las medidas de la consola salen de datos.
+  - Marco:
+    - referencia 1920×1080 y ventana mínima admitida 1024×640;
+    - suelo de legibilidad: ningún texto por debajo de 9 px de pantalla sobre el cuerpo menor de 10 px;
+    - escala máxima 4, histéresis 3 % y margen de mejora 24 px;
+    - columna de secciones de 170 px, o de 104 px compacta;
+    - página mínima 960×400, lienzos de mapa y tendencias de 300 a 560 px y radio mínima de 6 líneas.
+  - Seis bandas de proporción, cada una con su escala y su radio:
+    - vertical y 4:3 siguen al ancho;
+    - 16:10 y 16:9 mezclan ancho y alto;
+    - 21:9 y 32:9 siguen al alto, con radio lateral a toda altura;
+    - en 32:9 la consola se centra a 3200 px lógicos.
+  - Tres modos de ventana: PANTALLA COMPLETA, VENTANA (80 % del escritorio) y VENTANA COMPACTA (1024×640).
+  - El validador rechaza, entre otros:
+    - un mínimo no apaisado o mayor que la referencia;
+    - un suelo ilegible;
+    - bandas que no se tocan o más estrechas que la histéresis;
+    - radio lateral fuera de panorámica;
+    - ventanas sin medida o por debajo del mínimo;
+    - modos que no coinciden con las opciones del ajuste.
+- **Disposición calculada** (`Presentation.ScreenLayout`, `ScreenArrangement`, C# puro):
+  - La escala natural de la banda se multiplica por la escala pedida y queda entre el suelo legible y el tope.
+  - Candidatos en orden fijo: radio lateral (en panorámica), secciones completas o compactas, radio inferior. Si no basta, la escala baja de 5 % en 5 % hasta el suelo.
+  - Caber es tener la página mínima, la columna de secciones entera y 6 líneas de radio. Pasar a una disposición mejor exige margen, y las bandas tienen histéresis: arrastrar la ventana no la hace oscilar.
+  - Por debajo de la ventana mínima la escala se queda en el suelo, las páginas se desplazan y se avisa.
+  - Sin cambios de ancho, alto, escala o secciones, no calcula ni asigna memoria.
+- **Consola** (`CommandCenterHost`):
+  - El panel pasa a píxel constante con la escala calculada.
+  - `cc-main` reúne cuerpo y radio. Con radio lateral se vuelve fila y la radio una columna (`radio--side`) con cabecera y herramientas en varias líneas.
+  - Columna de secciones compacta con nombre corto (`TabInfo.Short`) y título SECC.
+  - El alto del plano de fábrica sigue a la página. En superpanorámica la consola se centra.
+  - `cc-root--below` estrecha el relleno de página por debajo del mínimo.
+  - AJUSTES · PANTALLA muestra pantalla, banda, escala, lienzo, radio, secciones, texto mínimo, página y ventana en vigor.
+- **Modo de ventana**:
+  - `set.display.window`, con atajo V y entrada MODO DE VENTANA en la paleta: 59 ajustes, 26 atajos y 32 entradas.
+  - `WindowPlan` da medidas pares, dentro del escritorio y no menores que el mínimo; el anfitrión llama a `Screen.SetResolution` (en el editor solo lo anota).
+- **Hoja de estilo**:
+  - 16 cuerpos de 8 y 9 px suben a 10 px.
+  - Mapa y tendencias bajan su alto mínimo a 300 px para caber en la ventana mínima.
+  - Reglas nuevas: `.cc-main`, `.tab-strip--compact`, `.radio--side` y `.cc-root--below`.
+- **Pruebas**:
+  - `ScreenLayoutTests` (12 pruebas, 23 casos):
+    - catálogo, bandas de 12 pantallas comunes y 8 catálogos rotos rechazados;
+    - disposición de referencia, pantallas pequeñas y escalas bajas legibles, panorámicas con radio lateral y su degradación;
+    - ventana mínima y por debajo;
+    - matriz de pantallas y escalas;
+    - arrastre sin oscilación y sin coste con la ventana quieta;
+    - modos de ventana sobre escritorios y ciclo del atajo.
+  - Actualizadas `CommandSettingsTests` (59 ajustes, 26 atajos) y `PaletteTests` (32 entradas, 25 de consola).
+  - Escenario sin cabeza `Viewports` (9 verificaciones):
+    - 266 disposiciones (38 pantallas de 4:3 a 32:9, 4K, 8K y vertical, a escalas del 80 al 140 %) caben, con texto de 9 px o más;
+    - cada banda con su radio y su escala;
+    - la ventana mínima cabe con secciones compactas (mínimo real 983×637); por debajo, aviso y desplazamiento;
+    - 26 barridos de arrastre a paso de 2 px sin oscilaciones;
+    - auditoría de la hoja: 464 cuerpos, el menor de 10 px, y 215 medidas fijas dentro del lienzo mínimo;
+    - 30 planes de ventana sobre 10 escritorios;
+    - ajuste, atajo, paleta y nota de AJUSTES;
+    - campaña de 2 jornadas a 30 cuadros por segundo con cambios de ventana, arrastre, panorámica, superpanorámica y escala: 0 B en cuadros quietos y huella igual a la de una gemela sin consola.
+
 ## 0.0.83: Exportación e importación de partida
 
 - **Código de campaña** (`SaveSystem.CampaignCode`): la campaña entera en una sola línea de texto para guardarla fuera del juego.

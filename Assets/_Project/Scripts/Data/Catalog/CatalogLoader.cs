@@ -157,7 +157,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Estados del tiempo en el teatro de operaciones (0.0.81).</summary>
         public const string Weather = "weather";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather };
+        /// <summary>Pantalla y ventana (0.0.84): marco de referencia, proporciones y modos de ventana.</summary>
+        public const string Display = "display";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display };
     }
 
     /// <summary>
@@ -392,6 +395,11 @@ namespace Retaguardia.Data.Catalog
             WeatherValidator.Validate(reader, weather);
             reader.ThrowIfErrors();
 
+            var display = reader.ParseAll(CatalogDocuments.Display, true, o => ParseDisplay(o));
+            display.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            DisplayValidator.Validate(reader, display, settings);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -485,7 +493,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<NoticeDefinition>(notices, "Clase de aviso"),
                 new DefinitionTable<PaletteDefinition>(palette, "Entrada de paleta"),
                 new DefinitionTable<RecordDefinition>(records, "Cifra del registro de campaña"),
-                new DefinitionTable<WeatherDefinition>(weather, "Estado del tiempo"));
+                new DefinitionTable<WeatherDefinition>(weather, "Estado del tiempo"),
+                new DefinitionTable<DisplayDefinition>(display, "Pantalla y ventana"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -999,6 +1008,91 @@ namespace Retaguardia.Data.Catalog
             }
 
             return d;
+        }
+
+        private static DisplayDefinition ParseDisplay(JsonObject o)
+        {
+            DisplayKind kind = o.GetEnum<DisplayKind>("kind");
+            string prefix = kind == DisplayKind.Window ? DisplayCatalog.WindowPrefix : "scr.";
+            var d = new DisplayDefinition
+            {
+                Id = CatalogReader.Id(o, prefix),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            switch (kind)
+            {
+                case DisplayKind.Frame:
+                    Pair(o, "reference", 640, 7680, out int rw, out int rh);
+                    d.ReferenceWidth = rw;
+                    d.ReferenceHeight = rh;
+                    Pair(o, "minimum", 320, 7680, out int mw, out int mh);
+                    d.MinWidth = mw;
+                    d.MinHeight = mh;
+                    d.TextFloor = CatalogReader.Number(o, "textFloor", 6, 24);
+                    d.SmallestFont = CatalogReader.Number(o, "smallestFont", 6, 32);
+                    d.MaxScale = CatalogReader.Number(o, "maxScale", 1, 8);
+                    d.Hysteresis = CatalogReader.Number(o, "hysteresis", 0, 0.2);
+                    d.Margin = CatalogReader.Integer(o, "margin", 0, 400);
+                    d.TopBar = CatalogReader.Integer(o, "topBar", 0, 400);
+                    d.Banner = CatalogReader.Integer(o, "banner", 0, 400);
+                    d.TabStrip = CatalogReader.Integer(o, "tabStrip", 40, 600);
+                    d.TabStripCompact = CatalogReader.Integer(o, "tabStripCompact", 40, 600);
+                    d.TabRow = CatalogReader.Integer(o, "tabRow", 10, 200);
+                    d.TabRowCompact = CatalogReader.Integer(o, "tabRowCompact", 10, 200);
+                    d.TabHead = CatalogReader.Integer(o, "tabHead", 0, 400);
+                    d.PagePadding = CatalogReader.Integer(o, "pagePadding", 0, 200);
+                    Pair(o, "page", 100, 4000, out int pw, out int ph);
+                    d.PageWidth = pw;
+                    d.PageHeight = ph;
+                    Pair(o, "frameHeight", 100, 4000, out int fmin, out int fmax);
+                    d.FrameMin = fmin;
+                    d.FrameMax = fmax;
+                    d.FrameReserve = CatalogReader.Integer(o, "frameReserve", 0, 1000);
+                    d.RadioLines = CatalogReader.Integer(o, "radioLines", 1, 60);
+                    d.RadioLine = CatalogReader.Integer(o, "radioLine", 6, 80);
+                    d.RadioHead = CatalogReader.Integer(o, "radioHead", 0, 400);
+                    d.RadioSideMin = CatalogReader.Integer(o, "radioSideMin", 100, 2000);
+                    break;
+                case DisplayKind.Aspect:
+                    JsonArray band = o.GetArray("aspect");
+                    if (band.Count != 2) throw new JsonException(band.Path + ": se esperan dos proporciones, mínima y máxima.");
+                    d.MinAspect = band[0].AsDouble();
+                    d.MaxAspect = band[1].AsDouble();
+                    d.Match = CatalogReader.Number(o, "match", 0, 1);
+                    d.Radio = o.GetEnum<RadioDock>("radio");
+                    d.Share = CatalogReader.Number(o, "share", 0.05, 0.6);
+                    d.MaxContent = CatalogReader.Integer(o, "maxContent", 0, 16000, 0);
+                    break;
+                case DisplayKind.Window:
+                    d.Mode = o.GetEnum<WindowMode>("mode");
+                    d.Fraction = CatalogReader.Number(o, "fraction", 0, 1, 0);
+                    if (o.Has("size"))
+                    {
+                        Pair(o, "size", 320, 7680, out int ww, out int wh);
+                        d.Width = ww;
+                        d.Height = wh;
+                    }
+
+                    break;
+            }
+
+            return d;
+        }
+
+        private static void Pair(JsonObject o, string key, int min, int max, out int first, out int second)
+        {
+            JsonArray a = o.GetArray(key);
+            if (a.Count != 2) throw new JsonException(a.Path + ": se esperan dos medidas, ancho y alto.");
+            first = a[0].AsInt();
+            second = a[1].AsInt();
+            if (first < min || first > max || second < min || second > max)
+            {
+                throw new JsonException(a.Path + ": medidas fuera de rango [" + min + ", " + max + "].");
+            }
         }
 
         private static GlossaryDefinition ParseGlossary(JsonObject o)

@@ -426,6 +426,23 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   sacudida breve del panel de radio con el tráfico O y Z. PARPADEO DE ALERTAS rige también el destaque
   intermitente de los sectores en rojo.
 - Desde 0.0.83 `glossary.json` suma CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA en ARCHIVO Y RECOMPENSAS (105 términos).
+- Desde 0.0.84 `display.json` (`DisplayDefinition`, prefijos `scr.` y `win.`) define pantallas y ventana:
+  el marco (`Frame`: resolución de referencia 1920×1080, ventana mínima admitida 1024×640, suelo de
+  legibilidad de 9 px de pantalla para el cuerpo menor de 10 px, escala máxima, histéresis, margen de
+  mejora, altos de barra superior, banda y cabeceras, anchos de la columna de secciones completa y
+  compacta, página mínima 960×400, lienzos de 300 a 560 y radio mínima de 6 líneas), las proporciones
+  (`Aspect`: banda de ancho/alto, mezcla ancho-alto de la escala, radio inferior o lateral, parte del
+  cuerpo y, en superpanorámica, ancho máximo de consola centrada) y los modos de ventana (`Window`:
+  pantalla completa, fracción del escritorio o medida fija). `DisplayValidator` exige un solo marco con
+  mínimo apaisado y no mayor que la referencia, suelo legible por debajo de la escala máxima y nunca
+  mayor que 1,5, columna compacta más estrecha, lienzo mínimo dentro de la página mínima, de 3 a 10
+  bandas contiguas de 0 a 10 o más con ancho de al menos dos histéresis, radio lateral solo en
+  panorámicas (desde 1,9) y con su parte dentro de 0,15-0,40, de 1 a 6 ventanas con una sola pantalla
+  completa, ventanas con medida o fracción (0,3-0,95) no menores que el mínimo, y que cada modo sea una
+  opción de `set.display.window` y cada opción tenga su modo. `GameCatalog` expone `DisplayDefinitions`,
+  `Display` (`DisplayCatalog`: `Frame`, `Aspects`, `Windows`, `AspectFor`, `Window`) y `HasDisplay`.
+  `settings.json` suma MODO DE VENTANA (`set.display.window`: pantalla completa, ventana, ventana
+  compacta) y su atajo (V): 59 ajustes. `palette.json` suma MODO DE VENTANA en VISTA (32 entradas).
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

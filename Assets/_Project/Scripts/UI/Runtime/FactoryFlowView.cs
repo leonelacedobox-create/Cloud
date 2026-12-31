@@ -36,6 +36,8 @@ namespace Retaguardia.UI
         private readonly HintLine _hints;
         private readonly FlowActions _actions;
         private readonly Label _summary;
+        private ScrollView _scroll;
+        private float _height = -1f;
         private readonly VisualElement _chainsHost;
         private readonly List<Button> _chainButtons = new List<Button>();
         private readonly VisualElement _canvas;
@@ -79,6 +81,7 @@ namespace Retaguardia.UI
                 verticalScrollerVisibility = ScrollerVisibility.Auto,
             };
             scroll.AddToClassList("flow__scroll");
+            _scroll = scroll;
             _canvas = Ui.Box("flow__canvas");
             _edges = new FlowEdgeLayer(model);
             _canvas.Add(_edges);
@@ -110,6 +113,14 @@ namespace Retaguardia.UI
         }
 
         public VisualElement Root { get; }
+
+        /// <summary>Alto del lienzo del plano según la pantalla (0.0.84, <c>ScreenArrangement.FrameHeight</c>).</summary>
+        public void SetHeight(float height)
+        {
+            if (_scroll == null || height == _height) return;
+            _height = height;
+            _scroll.style.height = height;
+        }
 
         public static float X(int column) => Pad + column * (NodeWidth + GapX);
 

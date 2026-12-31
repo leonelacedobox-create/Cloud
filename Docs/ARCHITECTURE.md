@@ -1027,6 +1027,24 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- PANTALLAS Y VENTANA (0.0.84, `Data.DisplayCatalog` desde `display.json`; `Presentation.ScreenLayout`,
+  `ScreenArrangement` y `WindowPlan`, C# puro; aplicado en `UI.CommandCenterHost`): la consola se dispone
+  por cálculo, no por la escala de Unity.
+  - Escala natural según la proporción (16:9 y 16:10 mezclan ancho y alto; 21:9 y 32:9 siguen al alto, 4:3
+    y vertical al ancho) por la escala pedida en AJUSTES, con suelo de legibilidad (ningún texto por debajo
+    de 9 px de pantalla: escala 0,90 sobre el cuerpo menor de 10 px de la hoja) y tope de 4.
+  - Disposición por candidatos en orden fijo: radio lateral a toda altura en panorámica, secciones completas
+    o compactas, radio inferior; si nada cabe, la escala baja en pasos de 5 % hasta el suelo. Caber es
+    página de al menos 960×400, columna de secciones entera y radio de 6 líneas; mejorar exige margen.
+  - Histéresis en las bandas de proporción y margen de mejora: arrastrar la ventana no hace oscilar la
+    disposición. Superpanorámica: la consola se centra a 3200 px lógicos.
+  - Por debajo de la ventana mínima admitida (1024×640) la escala se queda en el suelo, las páginas se
+    desplazan y AJUSTES · PANTALLA lo avisa; nunca se encoge el texto.
+  - `ScreenLayout.Update` no asigna memoria ni calcula si no cambian ancho, alto, escala ni secciones; la
+    consola solo se reorganiza al cambiar la revisión.
+  - MODO DE VENTANA (pantalla completa, ventana al 80 % del escritorio, ventana compacta 1024×640; atajo V
+    y paleta): `WindowPlan` da medidas pares, dentro del escritorio y no menores que el mínimo, y el
+    anfitrión llama a `Screen.SetResolution` (en el editor solo se anota).
 - EXPORTACIÓN E IMPORTACIÓN DE PARTIDA (0.0.83, pestaña ARCHIVO; `SaveSystem.CampaignCode`, `CampaignTransfer`,
   `CampaignFileStore`; `Presentation.TransferModel`; `UI.TransferPanelView`): copia de seguridad fuera del juego.
   - COPIAR CÓDIGO deja en el portapapeles el código de campaña (`RTG1.` + Base64 URL de la partida comprimida,
