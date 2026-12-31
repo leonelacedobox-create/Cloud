@@ -502,6 +502,23 @@ namespace Retaguardia.Tests
             Build("line.workshop");
             model.Refresh(_game);
             StringAssert.StartsWith("TALLER DE FABRICACIÓN: 1 LÍNEA, 1 MÁQUINA · REP +7.5/H · ROD +0.0/H · FLT +0.0/H", model.LinesText);
+
+            // Dentro del minuto de taller, la red conserva la cadena del grupo en revisión (0.0.78).
+            int kept = 0;
+            for (int c = 0; c < 2 * _tps; c++)
+            {
+                string before = power.Sources[1].StatusText;
+                _game.Step(1);
+                power.Refresh(_game);
+                var fresh = new PowerModel();
+                fresh.Refresh(_game);
+                Assert.AreEqual(fresh.Sources[1].StatusText, power.Sources[1].StatusText, "Ciclo " + c);
+                StringAssert.StartsWith("EN REVISIÓN: ", power.Sources[1].StatusText);
+                if (ReferenceEquals(before, power.Sources[1].StatusText)) kept++;
+                else Assert.AreNotEqual(before, power.Sources[1].StatusText, "Ciclo " + c + ": una cadena nueva solo cuando cambian los minutos.");
+            }
+
+            Assert.GreaterOrEqual(kept, 2 * _tps - 3, "Los minutos de taller cambian dos veces en dos minutos.");
         }
     }
 }

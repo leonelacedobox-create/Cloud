@@ -66,6 +66,24 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
+        /// <summary>Entero como <c>value.ToString(format)</c>, p. ej. <c>"00"</c> (0.0.78).</summary>
+        public TextComposer Add(int value, string format)
+        {
+            int written;
+            while (!value.TryFormat(Free(), out written, format)) Grow();
+            _length += written;
+            return this;
+        }
+
+        /// <summary>El texto en mayúsculas, como <c>text.ToUpperInvariant()</c>, sin crear la cadena (0.0.78).</summary>
+        public TextComposer AddUpperInvariant(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return this;
+            Reserve(text.Length);
+            _length += text.AsSpan().ToUpperInvariant(new Span<char>(_chars, _length, text.Length));
+            return this;
+        }
+
         /// <summary>Número como <c>value.ToString(format, CultureInfo.InvariantCulture)</c>.</summary>
         public TextComposer Add(double value, string format)
         {

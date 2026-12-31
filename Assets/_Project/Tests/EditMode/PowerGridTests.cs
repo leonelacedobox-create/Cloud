@@ -1,9 +1,12 @@
+using System.Collections.Generic;
+using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -371,6 +374,54 @@ namespace Retaguardia.Tests
             Assert.IsFalse(_grid.FuelOut);
             Assert.IsTrue(Logged("GASÓLEO REPUESTO. GRUPOS ELECTRÓGENOS EN SERVICIO"));
             Assert.AreEqual(105, _grid.CapacityKw, 1e-9);
+        }
+
+        [Test]
+        public void PanelWritesEachCycleOnlyTheTextsThatSayOtherThings()
+        {
+            Grant("unl.power.grid");
+            Funds();
+            Run(new BuildGeneratorCommand("gen.diesel.60"));
+            ProductionLine a, b;
+            BaseLoad(out a, out b);
+            Refinery();
+            SetAmount(ItemKeys.Fuel, 900.4);
+            var power = new PowerModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0;
+            for (int c = 0; c < 3 * _tps; c++)
+            {
+                SetAmount(ItemKeys.Scrap, 0);
+                _game.Step(1);
+                power.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(power);
+                var fresh = new PowerModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, "Ciclo " + c);
+                PanelTexts.Kept(before, now, "Ciclo " + c, ref kept, ref changed);
+                before = now;
+
+                // Lo mismo que la concatenación de siempre, con los formatos que devuelven cadena.
+                Assert.AreEqual("DEMANDA " + PowerSystem.Kw(_grid.DemandKw) + " · CAPACIDAD " + PowerSystem.Kw(_grid.CapacityKw) + " ("
+                    + NumberFormatter.FormatPercent(power.LoadFraction) + ") · BARRA ALTA " + PowerSystem.Kw(_grid.HighDemandKw)
+                    + " · APERTURAS DEL DISYUNTOR " + _grid.Trips.ToString(CultureInfo.InvariantCulture), power.SummaryText, "Ciclo " + c);
+                double liters = Amount(ItemKeys.Fuel);
+                Assert.AreEqual("GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L · CONSUMO " + _grid.FuelPerHour.ToString("0.0", CultureInfo.InvariantCulture)
+                    + " L/H · AUTONOMÍA " + (liters / _grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H · CUPO "
+                    + (PowerGridState.RationLiters * _game.Context.Modifiers.Factor(StatKeys.PowerRation)).ToString("0", CultureInfo.InvariantCulture) + " L EN "
+                    + ((PowerGridState.RationIntervalSeconds - _grid.RationSeconds) / 60.0).ToString("0.0", CultureInfo.InvariantCulture) + " H", power.FuelText, "Ciclo " + c);
+                for (int i = 0; i < _grid.Generators.Count; i++)
+                {
+                    Generator g = _grid.Generators[i];
+                    Assert.AreEqual(PowerSystem.Kw(g.CapacityKw) + " · CARGA " + PowerSystem.Kw(g.OutputKw) + " (" + NumberFormatter.FormatPercent(g.LoadFraction) + ")"
+                        + (g.Definition.UsesFuel ? " · " + (g.OutputKw * g.Definition.FuelPerKwh * g.FuelFactor).ToString("0.0", CultureInfo.InvariantCulture) + " L/H NOMINALES" : string.Empty)
+                        + " · ENTREGADO " + NumberFormatter.Format(g.EnergyKwh) + " KWH", power.Sources[i].LoadText, "Ciclo " + c);
+                }
+            }
+
+            TestContext.WriteLine("conservados " + kept + " · cambiados " + changed);
+            Assert.Greater(kept, 4 * 3 * _tps, "Los textos que dicen lo mismo siguen siendo la misma cadena ciclo tras ciclo.");
+            Assert.Greater(changed, 3 * _tps, "La energía entregada cambia lo escrito en cada ciclo.");
         }
 
         [Test]

@@ -1,6 +1,14 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
 using NUnit.Framework;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Text;
+using Retaguardia.Industry.Power;
+using Retaguardia.Industry.Recycling;
+using Retaguardia.Logistics.Dock;
 
 namespace Retaguardia.Tests
 {
@@ -59,6 +67,55 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ComposedFiguresOfTheIndustryPanelsReadExactlyAsTheirStrings()
+        {
+            var t = new TextComposer(8);
+            var values = new List<double>
+            {
+                0, -0.0, 1e-10, 0.004999, 0.005, 0.5, 0.995, 0.9999999999, 1, 9.95, 9.999, 10, 99.95, 99.99, 100, 999.4, 999.5, 999.995, 999.999,
+                1000, 1000.004, 1000.005, 9999.5, 10000, 99999.5, 999994, 999995, 1e6, 123456.789, 5e8, 999995000, 1e12, 1e15, 1e18,
+                999.995e18, 1e21, 1.5e22, 1e25, double.Epsilon, double.MaxValue, double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+            };
+            for (double v = 0; v < 2200; v += 0.0731) values.Add(v);
+            for (double v = 990; v < 1010; v += 0.000731) values.Add(v);
+            for (int e = -6; e <= 24; e++) values.Add(Math.Pow(10, e) * (1 - 1e-12));
+            int n = values.Count;
+            for (int i = 0; i < n; i++) values.Add(-values[i]);
+            foreach (double v in values)
+            {
+                string at = v.ToString("R", CultureInfo.InvariantCulture);
+                foreach (NotationStyle style in new[] { NotationStyle.SiPrefix, NotationStyle.Scientific, NotationStyle.Full })
+                {
+                    foreach (int d in new[] { -1, 0, 1, 2, 3, 9 })
+                    {
+                        Assert.AreEqual(NumberFormatter.Format(v, style, d), NumberFormatter.AddFormat(t.Begin(), v, style, d).ToString(), style + " " + d + " " + at);
+                    }
+                }
+
+                Assert.AreEqual(NumberFormatter.Format(v), NumberFormatter.AddFormat(t.Begin(), v).ToString(), at);
+                Assert.AreEqual(NumberFormatter.FormatPercent(v / 1000), NumberFormatter.AddPercent(t.Begin(), v / 1000).ToString(), "% " + at);
+                Assert.AreEqual(NumberFormatter.FormatPercent(v / 1000, 2), NumberFormatter.AddPercent(t.Begin(), v / 1000, 2).ToString(), "% " + at);
+                Assert.AreEqual(NumberFormatter.FormatPercent(v, 8), NumberFormatter.AddPercent(t.Begin(), v, 8).ToString(), "% " + at);
+                Assert.AreEqual(PowerSystem.Kw(v), PowerSystem.AddKw(t.Begin(), v).ToString(), "KW " + at);
+                Assert.AreEqual(CasingReturnSystem.Count(v), CasingReturnSystem.AddCount(t.Begin(), v).ToString(), "Vainas " + at);
+                Assert.AreEqual(DockManifest.Tonnes(v), DockManifest.AddTonnes(t.Begin(), v).ToString(), "T " + at);
+                if (Math.Abs(v) < 1e8) Assert.AreEqual(SetCasingReturnCommand.Minutes(v), SetCasingReturnCommand.AddMinutes(t.Begin(), v).ToString(), "Minutos " + at);
+            }
+
+            for (int i = -150; i <= 150; i++)
+            {
+                foreach (string f in new[] { "00", "0", "000" }) Assert.AreEqual(i.ToString(f), t.Begin().Add(i, f).ToString(), f + " " + i);
+            }
+
+            foreach (string text in new[] { "kg", "l", "cajas", "Ñandú", "straße", "ıi", "αβγ", "ǆ", "Ǉ", "\ud801\udc28", "MIXED Case 9mm", "" })
+            {
+                Assert.AreEqual(text.ToUpperInvariant(), t.Begin().Add('<').AddUpperInvariant(text).Add('>').ToString().Trim('<', '>'), text);
+            }
+
+            Assert.AreEqual("<>", t.Begin().Add('<').AddUpperInvariant(null).Add('>').ToString());
+        }
+
+        [Test]
         public void APrintedWholeIsTheNumberThatToStringWrites()
         {
             double[] values =
@@ -86,6 +143,78 @@ namespace Retaguardia.Tests
                 double parsed = double.Parse(text, CultureInfo.InvariantCulture);
                 Assert.AreEqual(System.BitConverter.DoubleToInt64Bits(parsed), System.BitConverter.DoubleToInt64Bits(w), "El entero escrito, bit a bit: " + at);
                 return 1;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Los textos de un panel (0.0.78), con su ruta, también los de sus filas: para comprobar que el panel que conserva
+    /// sus textos dice lo mismo que uno recién creado y que un texto que no cambia sigue siendo la misma cadena.
+    /// </summary>
+    internal static class PanelTexts
+    {
+        public static Dictionary<string, string> Of(object model)
+        {
+            var texts = new Dictionary<string, string>();
+            Walk(texts, string.Empty, model, 0);
+            return texts;
+        }
+
+        /// <summary>Lo mismo que <paramref name="expected"/>, ruta por ruta.</summary>
+        public static void AreEqual(Dictionary<string, string> expected, Dictionary<string, string> actual, string what)
+        {
+            Assert.AreEqual(expected.Count, actual.Count, what + ": número de textos");
+            foreach (KeyValuePair<string, string> kv in expected)
+            {
+                string value;
+                Assert.IsTrue(actual.TryGetValue(kv.Key, out value), what + ": falta " + kv.Key);
+                Assert.AreEqual(kv.Value, value, what + kv.Key);
+            }
+        }
+
+        /// <summary>Frente a lo del refresco anterior: lo que dice lo mismo es la misma cadena. Cuenta lo que se conservó y lo que cambió.</summary>
+        public static void Kept(Dictionary<string, string> before, Dictionary<string, string> now, string what, ref int kept, ref int changed)
+        {
+            foreach (KeyValuePair<string, string> kv in now)
+            {
+                string previous;
+                if (before == null || !before.TryGetValue(kv.Key, out previous)) continue;
+                if (previous != kv.Value)
+                {
+                    changed++;
+                    continue;
+                }
+
+                Assert.AreSame(previous, kv.Value, what + kv.Key + ": dice lo mismo y es otra cadena");
+                if (!ReferenceEquals(string.IsInterned(previous), previous)) kept++; // Compuesto y conservado, no un literal.
+            }
+        }
+
+        private static void Walk(Dictionary<string, string> texts, string path, object o, int depth)
+        {
+            if (o == null || depth > 4) return;
+            string s = o as string;
+            if (s != null)
+            {
+                texts[path] = s;
+                return;
+            }
+
+            Type t = o.GetType();
+            if (t.IsValueType) return;
+            IEnumerable e = o as IEnumerable;
+            if (e != null)
+            {
+                int i = 0;
+                foreach (object x in e) Walk(texts, path + "[" + i++ + "]", x, depth + 1);
+                return;
+            }
+
+            foreach (PropertyInfo p in t.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (p.GetIndexParameters().Length > 0) continue;
+                Type pt = p.PropertyType;
+                if (pt == typeof(string) || typeof(IEnumerable).IsAssignableFrom(pt) || (pt.IsClass && pt.Namespace == "Retaguardia.Presentation")) Walk(texts, path + "." + p.Name, p.GetValue(o), depth + 1);
             }
         }
     }

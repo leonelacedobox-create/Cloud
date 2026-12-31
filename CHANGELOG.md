@@ -255,7 +255,17 @@ anterior, el panel conserva lo que ya mostraba.
   las líneas, las autorizaciones y el taller; la recogida de vainas, Base y los contadores; el
   muelle, la firma de logística, por el parque que nombra la expedición. Sin ciclo de por medio, en
   la fase 3, sus refrescos pasan de 13 KB (industria), 8 KB (planificador), 11 KB (almacenes), 5 KB
-  (red), 3 KB (vainas) y 5 KB (muelle) a 0 B; con un ciclo de por medio siguen recomponiendo. El
+  (red), 3 KB (vainas) y 5 KB (muelle) a 0 B; con un ciclo de por medio siguen recomponiendo. La
+  red, las vainas y el muelle componen sus textos en un `TextComposer` y conservan la cadena si el
+  texto no cambia. Las cifras salen de `NumberFormatter.AddFormat` y `AddPercent`,
+  `PowerSystem.AddKw`, `CasingReturnSystem.AddCount`, `SetCasingReturnCommand.AddMinutes` y
+  `DockManifest.AddTonnes` (nuevas), que escriben lo mismo que sus versiones con cadena, y el
+  compositor escribe además un entero con formato y un texto en mayúsculas. El coste de cada obra
+  de grupo lleva su `TextKey`. Con un ciclo de por medio, en la fase 3, pasan de 5,3 KB, 2,9 KB y
+  5,4 KB a menos de 0,1 KB: solo crean cadenas los refrescos en los que algún texto dice otra cosa
+  (4, 6 y 6 de 60). El arnés comparó cada texto de los tres paneles con el que compone el código
+  anterior, tras cada ciclo y antes de cada llamada al motor, en 27 escenarios: 9.229.981 veces por
+  panel, sin ninguna diferencia. El
   reloj, que se refresca en cada fotograma, compone la hora solo al cambiar el minuto y el estado
   solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B.
   Como estos paneles recomponen en cada ciclo, el arnés comparó también antes de cada llamada al
@@ -318,7 +328,7 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 173 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 159 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 25 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
@@ -336,8 +346,8 @@ anterior, el panel conserva lo que ya mostraba.
   minuto más. Antes firmaba el ciclo mientras hubiera alguna incidencia reciente, porque su marca
   envejece, y recomponía en todos. El tablero de producción firma el ciclo. En la fase 4 y en la
   campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
-  sus cifras, y el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, con lo que suman 119 KB y
-  123 KB.
+  sus cifras: el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, y la red, de 2,3 KB a 0 B en las
+  dos, con lo que suman 116 KB y 121 KB.
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -375,6 +385,11 @@ anterior, el panel conserva lo que ya mostraba.
   fallar alguna prueba en 7 de 9 casos. Los otros dos no cambian nada: las incidencias retiradas son
   las más antiguas del registro y la puesta al día acaba antes de llegar a ellas, y la clave de
   pintado solo cambia con la edad cada dos horas, en un minuto entero, cuando el plano ya recompone.
+  En la red, las vainas y el muelle, crear de nuevo la cadena de un texto en cada refresco, quitar
+  la clave del coste o el aviso de sin gasóleo, o cambiar en las funciones nuevas un formato, el
+  signo, el cambio de prefijo, el ajuste de la notación científica, los miles, el porcentaje
+  inservible, los decimales, el margen de las cuentas o de los minutos, o las mayúsculas, hace fallar
+  alguna prueba en los 29 casos.
   Repetido con las comprobaciones en los 62 escenarios, con las vistas en los 38 de la retaguardia,
   el mando y la logística, con los topes en los 9 de investigación y doctrina, con los convoyes y el
   puente aéreo en los 18 de logística, y con la edad de las incidencias del plano en esos mismos 18,
@@ -475,7 +490,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.77 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1076/1076, de ellas 73 nuevas:
+**Pruebas:** 1080/1080, de ellas 77 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -594,7 +609,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el plano pone al día en cada ciclo la edad de sus marcas y sus filas, la misma que la de uno
   recién compuesto, y recompone solo con el minuto o cuando una incidencia cumple un minuto más: 6
   veces en tres minutos. Con una incidencia seleccionada dice lo mismo que uno recién compuesto, y
-  retira la incidencia que pasa de 24 h a mitad de minuto, en el mismo ciclo.
+  retira la incidencia que pasa de 24 h a mitad de minuto, en el mismo ciclo;
+- las cifras compuestas de la red, las vainas y el muelle (`AddFormat`, `AddPercent`, `AddKw`,
+  `AddCount`, `AddMinutes`, `AddTonnes`, el entero con formato y las mayúsculas) dicen lo mismo que
+  sus versiones con cadena (barrido de valores, límites de redondeo y de prefijo, negativos,
+  infinitos y NaN);
+- la red, las vainas y el muelle dicen en cada ciclo lo mismo que un panel recién creado y que la
+  concatenación de siempre, y el texto que no cambia sigue siendo la misma cadena, también el de un
+  grupo en el taller.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

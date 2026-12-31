@@ -8,6 +8,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
+using Retaguardia.Core.Text;
 
 namespace Retaguardia.Industry.Power
 {
@@ -357,6 +358,9 @@ namespace Retaguardia.Industry.Power
         }
 
         public static string Kw(double kw) => kw.ToString("0", CultureInfo.InvariantCulture) + " KW";
+
+        /// <summary>El mismo texto que <see cref="Kw"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.78).</summary>
+        public static TextComposer AddKw(TextComposer into, double kw) => into.Add(kw, "0").Add(" KW");
 
         private static string Liters(double l) => l.ToString("0.#", CultureInfo.InvariantCulture) + " L";
     }

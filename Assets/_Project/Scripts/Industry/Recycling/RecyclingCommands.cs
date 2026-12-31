@@ -1,6 +1,7 @@
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -49,6 +50,13 @@ namespace Retaguardia.Industry.Recycling
         {
             int minutes = (int)System.Math.Ceiling(seconds - 1e-9);
             return (minutes / 60) + " H " + (minutes % 60).ToString("00") + " MIN";
+        }
+
+        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.78).</summary>
+        public static TextComposer AddMinutes(TextComposer into, double seconds)
+        {
+            int minutes = (int)System.Math.Ceiling(seconds - 1e-9);
+            return into.Add(minutes / 60).Add(" H ").Add(minutes % 60, "00").Add(" MIN");
         }
     }
 

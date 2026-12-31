@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -289,6 +291,46 @@ namespace Retaguardia.Tests
             Assert.AreEqual(scrap0 - 1.4 + 3 * (0.025 - 0.012) * 0.8, Amount(ItemKeys.Scrap), 1e-9, "Solo el resto del cartucho vuelve como chatarra.");
             Assert.AreEqual(3, _recycling.Received, 1e-9);
             Assert.AreEqual(3, Counter(ProductionCounters.SpentReceived), 1e-9);
+        }
+
+        [Test]
+        public void ModelWritesEachCycleOnlyTheTextsThatSayOtherThings()
+        {
+            Grant(RecyclingState.Unlock);
+            ClearYard();
+            SetAmount(ItemKeys.SpentRifle, 4321.5);
+            _game.Step(7);
+            var model = new RecyclingModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0;
+            for (int c = 0; c < 3 * _tps; c++)
+            {
+                _game.Step(1);
+                if (c == _tps + 3) SetAmount(ItemKeys.SpentRifle, 4400.25);
+                model.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                var fresh = new RecyclingModel();
+                fresh.Refresh(_game);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, "Ciclo " + c);
+                PanelTexts.Kept(before, now, "Ciclo " + c, ref kept, ref changed);
+                before = now;
+
+                // Lo mismo que la concatenación de siempre, con los formatos que devuelven cadena.
+                Assert.AreEqual("PRÓXIMA REMESA EN " + SetCasingReturnCommand.Minutes(_recycling.NextRemesaIn) + " · RECOGIDA ×"
+                    + _recycling.Intensity.ToString("0.00", CultureInfo.InvariantCulture), model.NextText, "Ciclo " + c);
+                Assert.AreEqual("REMESAS " + _recycling.Remesas + " RECIBIDAS · " + _recycling.Withheld + " RETENIDAS · VAINAS "
+                    + CasingReturnSystem.Count(_recycling.Received) + " RECIBIDAS · " + CasingReturnSystem.Count(_recycling.Lost) + " PERDIDAS", model.SummaryText);
+                for (int i = 0; i < _recycling.SpentCount; i++)
+                {
+                    ItemId item = _recycling.SpentItem(i);
+                    Assert.AreEqual(CasingReturnSystem.Count(_eco.Base.Get(item)) + " / " + CasingReturnSystem.Count(_eco.Base.Ceiling(item)) + " " + _eco.Catalog[item].Abbreviation,
+                        model.Rows[i].StockText, "Ciclo " + c);
+                }
+            }
+
+            TestContext.WriteLine("conservados " + kept + " · cambiados " + changed);
+            Assert.Greater(kept, 4 * 3 * _tps, "Los textos que dicen lo mismo siguen siendo la misma cadena ciclo tras ciclo.");
+            Assert.GreaterOrEqual(changed, 3, "El reloj de la remesa cambia lo escrito con el minuto, y las vainas del patio, al cambiar.");
         }
 
         [Test]

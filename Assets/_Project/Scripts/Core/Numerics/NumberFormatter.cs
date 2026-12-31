@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.Text;
+using Retaguardia.Core.Text;
 
 namespace Retaguardia.Core.Numerics
 {
@@ -24,6 +25,9 @@ namespace Retaguardia.Core.Numerics
     public static class NumberFormatter
     {
         private static readonly string[] SiPrefixes = { "", "k", "M", "G", "T", "P", "E" };
+
+        // Formatos de punto fijo de 0 a 6 decimales, para no componer "F" + n en cada número.
+        private static readonly string[] Fixed = { "F0", "F1", "F2", "F3", "F4", "F5", "F6" };
 
         public static string Format(double value, NotationStyle style = NotationStyle.SiPrefix, int decimals = 2)
         {
@@ -123,6 +127,65 @@ namespace Retaguardia.Core.Numerics
             }
 
             return string.Format(CultureInfo.InvariantCulture, "{0}S", secs);
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.78).
+        /// </summary>
+        public static TextComposer AddFormat(TextComposer into, double value, NotationStyle style = NotationStyle.SiPrefix, int decimals = 2)
+        {
+            if (double.IsNaN(value)) return into.Add("---");
+            if (double.IsInfinity(value)) return into.Add(value > 0 ? "MÁX" : "-MÁX");
+            decimals = decimals < 0 ? 0 : (decimals > 6 ? 6 : decimals);
+            double abs = Math.Abs(value);
+            if (value < 0) into.Add('-');
+            switch (style)
+            {
+                case NotationStyle.Scientific:
+                    return abs < 10000 ? AddSmall(into, abs, decimals) : AddScientific(into, abs, decimals);
+                case NotationStyle.Full:
+                    return abs < 1e15 ? into.Add(Math.Floor(abs), "#,0") : AddScientific(into, abs, decimals);
+                default:
+                    if (abs < 1000) return AddSmall(into, abs, decimals);
+                    int exponent = (int)Math.Floor(Math.Log10(abs) / 3);
+                    if (exponent >= SiPrefixes.Length) return AddScientific(into, abs, decimals);
+                    double scaled = abs / Math.Pow(1000, exponent);
+                    if (Math.Round(scaled, decimals) >= 1000 && exponent + 1 < SiPrefixes.Length)
+                    {
+                        exponent++;
+                        scaled = abs / Math.Pow(1000, exponent);
+                    }
+
+                    return into.Add(scaled, Fixed[decimals]).Add(' ').Add(SiPrefixes[exponent]);
+            }
+        }
+
+        /// <summary>
+        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.78).
+        /// </summary>
+        public static TextComposer AddPercent(TextComposer into, double fraction, int decimals = 0)
+        {
+            if (!SafeNumber.IsUsable(fraction)) return into.Add("---%");
+            return into.Add(fraction * 100, decimals >= 0 && decimals < Fixed.Length ? Fixed[decimals] : "F" + decimals).Add('%');
+        }
+
+        private static TextComposer AddSmall(TextComposer into, double abs, int decimals)
+        {
+            if (abs >= 100 || Math.Abs(abs - Math.Round(abs)) < 1e-9) return into.Add(Math.Round(abs), "0");
+            return into.Add(abs, Fixed[Math.Min(decimals, abs >= 10 ? 1 : decimals)]);
+        }
+
+        private static TextComposer AddScientific(TextComposer into, double abs, int decimals)
+        {
+            int exponent = (int)Math.Floor(Math.Log10(abs));
+            double mantissa = abs / Math.Pow(10, exponent);
+            if (Math.Round(mantissa, decimals) >= 10)
+            {
+                mantissa /= 10;
+                exponent++;
+            }
+
+            return into.Add(mantissa, Fixed[decimals]).Add('E').Add((double)exponent, "0");
         }
 
         private static string FormatSmall(double abs, int decimals)

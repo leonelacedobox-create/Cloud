@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -53,6 +53,8 @@ namespace Retaguardia.Presentation
         public string Description { get; internal set; }
 
         public bool CanBuild { get; internal set; }
+
+        internal readonly TextKey CostKey = new TextKey();
     }
 
     /// <summary>
@@ -64,6 +66,9 @@ namespace Retaguardia.Presentation
         private readonly List<GeneratorCard> _sources = new List<GeneratorCard>();
         private readonly List<GeneratorBuildOption> _build = new List<GeneratorBuildOption>();
         private readonly RefreshGate _gate = new RefreshGate();
+
+        // Textos (0.0.78): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        private readonly TextComposer _t = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -119,42 +124,53 @@ namespace Retaguardia.Presentation
             ItemCatalog items = economy.Catalog;
             double capacity = grid.CapacityKw;
             LoadFraction = capacity > 0 ? grid.DemandKw / capacity : (grid.DemandKw > 0 ? 1 : 0);
-            SummaryText = "DEMANDA " + PowerSystem.Kw(grid.DemandKw) + " · CAPACIDAD " + PowerSystem.Kw(capacity) + " ("
-                + NumberFormatter.FormatPercent(LoadFraction) + ") · BARRA ALTA " + PowerSystem.Kw(grid.HighDemandKw)
-                + " · APERTURAS DEL DISYUNTOR " + grid.Trips.ToString(CultureInfo.InvariantCulture);
+            PowerSystem.AddKw(_t.Begin().Add("DEMANDA "), grid.DemandKw).Add(" · CAPACIDAD ");
+            PowerSystem.AddKw(_t, capacity).Add(" (");
+            NumberFormatter.AddPercent(_t, LoadFraction).Add(") · BARRA ALTA ");
+            PowerSystem.AddKw(_t, grid.HighDemandKw).Add(" · APERTURAS DEL DISYUNTOR ").Add((double)grid.Trips, "0");
+            SummaryText = _t.Text(SummaryText);
 
             Alert = grid.Tripped || grid.Overloaded || grid.ShedLines > 0 || grid.FuelOut;
+            _t.Begin();
             if (grid.Tripped)
             {
-                BreakerText = "DISYUNTOR GENERAL ABIERTO · APAGÓN EN LÍNEAS SIN PRIORIDAD ALTA · REARME EN "
-                    + Math.Ceiling(grid.TripRemaining).ToString("0", CultureInfo.InvariantCulture) + " MIN";
+                _t.Add("DISYUNTOR GENERAL ABIERTO · APAGÓN EN LÍNEAS SIN PRIORIDAD ALTA · REARME EN ").Add(Math.Ceiling(grid.TripRemaining), "0").Add(" MIN");
             }
             else if (grid.ShedLines > 0)
             {
-                BreakerText = "DESLASTRE AUTOMÁTICO · " + grid.ShedLines + (grid.ShedLines == 1 ? " LÍNEA DESCONECTADA" : " LÍNEAS DESCONECTADAS");
+                _t.Add("DESLASTRE AUTOMÁTICO · ").Add(grid.ShedLines).Add(grid.ShedLines == 1 ? " LÍNEA DESCONECTADA" : " LÍNEAS DESCONECTADAS");
             }
             else if (grid.Overloaded)
             {
-                BreakerText = "SOBRECARGA · DISYUNTOR ABRE EN "
-                    + Math.Max(0, PowerGridState.TripGraceSeconds - grid.OverloadSeconds).ToString("0.0", CultureInfo.InvariantCulture) + " MIN";
+                _t.Add("SOBRECARGA · DISYUNTOR ABRE EN ").Add(Math.Max(0, PowerGridState.TripGraceSeconds - grid.OverloadSeconds), "0.0").Add(" MIN");
             }
             else
             {
-                BreakerText = "DISYUNTOR CERRADO" + (grid.SheddingInstalled ? " · DESLASTRE AUTOMÁTICO INSTALADO" : " · SIN DESLASTRE: UNA SOBRECARGA SOSTENIDA ABRE EL DISYUNTOR");
+                _t.Add("DISYUNTOR CERRADO").Add(grid.SheddingInstalled ? " · DESLASTRE AUTOMÁTICO INSTALADO" : " · SIN DESLASTRE: UNA SOBRECARGA SOSTENIDA ABRE EL DISYUNTOR");
             }
+
+            BreakerText = _t.Text(BreakerText);
 
             ItemId fuel;
             if (items.TryGet(ItemKeys.Fuel, out fuel))
             {
                 double liters = economy.Base.Get(fuel);
-                string autonomy = grid.FuelPerHour > 1e-9 ? (liters / grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H" : "SIN CONSUMO";
-                FuelText = "GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L · CONSUMO "
-                    + grid.FuelPerHour.ToString("0.0", CultureInfo.InvariantCulture) + " L/H · AUTONOMÍA " + autonomy
-                    + (gridUnlocked
-                        ? " · CUPO " + (PowerGridState.RationLiters * game.Context.Modifiers.Factor(StatKeys.PowerRation)).ToString("0", CultureInfo.InvariantCulture) + " L EN "
-                          + ((PowerGridState.RationIntervalSeconds - grid.RationSeconds) / 60.0).ToString("0.0", CultureInfo.InvariantCulture) + " H"
-                        : " · SIN CUPO ASIGNADO");
-                if (grid.FuelOut) FuelText = "SIN GASÓLEO: GRUPOS PARADOS · " + FuelText;
+                _t.Begin();
+                if (grid.FuelOut) _t.Add("SIN GASÓLEO: GRUPOS PARADOS · ");
+                _t.Add("GASÓLEO ").Add(liters, "0").Add(" L · CONSUMO ").Add(grid.FuelPerHour, "0.0").Add(" L/H · AUTONOMÍA ");
+                if (grid.FuelPerHour > 1e-9) _t.Add(liters / grid.FuelPerHour, "0.0").Add(" H");
+                else _t.Add("SIN CONSUMO");
+                if (gridUnlocked)
+                {
+                    _t.Add(" · CUPO ").Add(PowerGridState.RationLiters * game.Context.Modifiers.Factor(StatKeys.PowerRation), "0").Add(" L EN ")
+                        .Add((PowerGridState.RationIntervalSeconds - grid.RationSeconds) / 60.0, "0.0").Add(" H");
+                }
+                else
+                {
+                    _t.Add(" · SIN CUPO ASIGNADO");
+                }
+
+                FuelText = _t.Text(FuelText);
             }
             else
             {
@@ -182,18 +198,29 @@ namespace Retaguardia.Presentation
                 o.TypeId = def.Id;
                 o.Name = def.Name;
                 o.Description = def.Description;
-                o.CostText = def.BuildCost.Describe(items);
+                if (o.CostKey.Begin().AddRef(def).AddRef(items).Changed()) o.CostText = def.BuildCost.Describe(items);
                 o.CanBuild = unlocked && room && affordable;
-                o.StatusText = !unlocked ? "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
-                    : !room ? "BANCADAS COMPLETAS · " + built + "/" + def.MaxInstances + " GRUPOS"
-                    : built + "/" + def.MaxInstances + " GRUPOS · " + PowerSystem.Kw(def.CapacityKw) + " · "
-                      + def.FuelPerKwh.ToString("0.00", CultureInfo.InvariantCulture) + " L/KWH" + (affordable ? string.Empty : " · RECURSOS INSUFICIENTES");
+                if (!unlocked)
+                {
+                    o.StatusText = "PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO";
+                }
+                else if (!room)
+                {
+                    o.StatusText = _t.Begin().Add("BANCADAS COMPLETAS · ").Add(built).Add('/').Add(def.MaxInstances).Add(" GRUPOS").Text(o.StatusText);
+                }
+                else
+                {
+                    _t.Begin().Add(built).Add('/').Add(def.MaxInstances).Add(" GRUPOS · ");
+                    PowerSystem.AddKw(_t, def.CapacityKw).Add(" · ").Add(def.FuelPerKwh, "0.00").Add(" L/KWH");
+                    if (!affordable) _t.Add(" · RECURSOS INSUFICIENTES");
+                    o.StatusText = _t.Text(o.StatusText);
+                }
             }
 
             if (_build.Count > b) _build.RemoveRange(b, _build.Count - b);
         }
 
-        private static void Bind(GeneratorCard c, Generator g, PowerGridState grid, ServiceState service)
+        private void Bind(GeneratorCard c, Generator g, PowerGridState grid, ServiceState service)
         {
             double fuelPerHour = g.OutputKw * g.Definition.FuelPerKwh * g.FuelFactor;
             c.Key = g.Key;
@@ -203,23 +230,40 @@ namespace Retaguardia.Presentation
             c.Enabled = g.Enabled;
             c.Starved = !g.Fixed && g.Runnable && grid.FuelOut;
             c.Load = g.LoadFraction;
-            c.LoadText = PowerSystem.Kw(g.CapacityKw) + " · CARGA " + PowerSystem.Kw(g.OutputKw) + " (" + NumberFormatter.FormatPercent(g.LoadFraction) + ")"
-                + (g.Definition.UsesFuel ? " · " + fuelPerHour.ToString("0.0", CultureInfo.InvariantCulture) + " L/H NOMINALES" : string.Empty)
-                + " · ENTREGADO " + NumberFormatter.Format(g.EnergyKwh) + " KWH";
-            c.StatusText = g.Fixed ? (g.CapacityKw < g.Definition.CapacityKw - 1e-9 ? "ACOMETIDA FIJA · SUBESTACIÓN SATURADA: CUPO DE " + PowerSystem.Kw(g.CapacityKw) + " DE " + PowerSystem.Kw(g.Definition.CapacityKw) : "ACOMETIDA FIJA · SIN COMBUSTIBLE")
-                : !g.Enabled ? "PARADO POR ORDEN DEL MANDO"
-                : g.OutOfService ? Workshop(g, service)
-                : c.Starved ? "PARADO: SIN GASÓLEO"
-                : g.OutputKw > 1e-9 ? "EN CARGA" : "EN VACÍO · RESERVA";
+            PowerSystem.AddKw(_t.Begin(), g.CapacityKw).Add(" · CARGA ");
+            PowerSystem.AddKw(_t, g.OutputKw).Add(" (");
+            NumberFormatter.AddPercent(_t, g.LoadFraction).Add(")");
+            if (g.Definition.UsesFuel) _t.Add(" · ").Add(fuelPerHour, "0.0").Add(" L/H NOMINALES");
+            NumberFormatter.AddFormat(_t.Add(" · ENTREGADO "), g.EnergyKwh).Add(" KWH");
+            c.LoadText = _t.Text(c.LoadText);
+            if (g.Fixed)
+            {
+                if (g.CapacityKw < g.Definition.CapacityKw - 1e-9)
+                {
+                    PowerSystem.AddKw(_t.Begin().Add("ACOMETIDA FIJA · SUBESTACIÓN SATURADA: CUPO DE "), g.CapacityKw).Add(" DE ");
+                    c.StatusText = PowerSystem.AddKw(_t, g.Definition.CapacityKw).Text(c.StatusText);
+                }
+                else
+                {
+                    c.StatusText = "ACOMETIDA FIJA · SIN COMBUSTIBLE";
+                }
+            }
+            else
+            {
+                c.StatusText = !g.Enabled ? "PARADO POR ORDEN DEL MANDO"
+                    : g.OutOfService ? Workshop(g, service, c.StatusText)
+                    : c.Starved ? "PARADO: SIN GASÓLEO"
+                    : g.OutputKw > 1e-9 ? "EN CARGA" : "EN VACÍO · RESERVA";
+            }
         }
 
         /// <summary>Grupo parado en taller (0.0.23): revisión en curso o avería por falta de revisión.</summary>
-        private static string Workshop(Generator g, ServiceState service)
+        private string Workshop(Generator g, ServiceState service, string current)
         {
             ServiceRecord r = service != null ? service.Find(g.Key) : null;
             if (r == null) return "PARADO EN TALLER";
-            return r.InService ? (r.Repair ? "EN REPARACIÓN: " : "EN REVISIÓN: ") + ServiceState.Num(Math.Ceiling(r.Remaining - 1e-9)) + " MIN"
-                : "AVERIADO POR FALTA DE REVISIÓN: FUERA DE SERVICIO";
+            if (!r.InService) return "AVERIADO POR FALTA DE REVISIÓN: FUERA DE SERVICIO";
+            return _t.Begin().Add(r.Repair ? "EN REPARACIÓN: " : "EN REVISIÓN: ").Add(Math.Ceiling(r.Remaining - 1e-9), "0").Add(" MIN").Text(current);
         }
 
         public static BuildGeneratorCommand Build(GameManager game, string typeId)
