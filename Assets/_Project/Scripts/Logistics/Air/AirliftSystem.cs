@@ -317,7 +317,7 @@ namespace Retaguardia.Logistics.Air
             Stockpile post = _convoys.Depot(s.Sector);
             GameCatalog catalog = _state.Catalog;
             ItemCatalog items = catalog.Items;
-            double accuracy = AirPlanner.Accuracy(s.Sector, _network.Phase, s.Hit);
+            double accuracy = AirPlanner.Accuracy(s.Sector, _network.Phase, s.Hit, AirPlanner.ScatterFactor(Context));
             DeterministicRandom rng = Context.GetRandomStream(AirliftState.RandomStream);
             double palletBoxes = 0, pallets = 0;
             int positions = 0, recovered = 0;

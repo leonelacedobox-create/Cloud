@@ -1109,6 +1109,7 @@ namespace Retaguardia.UI
             if (_root != null) Ui.Toggle(_root, "cc-root--contrast", s.GetBool(SettingIds.Contrast));
             if (_grid != null) _grid.style.display = s.GetBool(SettingIds.Grid) ? DisplayStyle.Flex : DisplayStyle.None;
             if (_hints != null) _hints.Enabled = s.GetBool(SettingIds.Hints);
+            if (_mapPage != null) _mapPage.SetMotion(s.GetBool(SettingIds.Motion));
             SettingsBridge.Apply(s, _model);
             _shortcuts.Refresh(s);
             ApplyAudio();

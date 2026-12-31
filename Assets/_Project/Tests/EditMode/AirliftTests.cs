@@ -223,6 +223,42 @@ namespace Retaguardia.Tests
         // ---------------------------------------------------------------- Aterrizaje
 
         [Test]
+        public void WeatherGroundsTheAirliftAndWidensTheDropScatter()
+        {
+            Form();
+            Factor(StatKeys.AirThreat, 0);
+            FillPostExcept(Pn, "box.762");
+            _game.Context.Modifiers.SetSource("test.wx", new[] { new StatModifier(StatKeys.AirGrounded, ModifierKind.Add, 1) });
+            Assert.IsTrue(AirPlanner.Grounded(_game.Context));
+            LaunchAirliftCommand cmd = Run(new LaunchAirliftCommand(Pn, AirMode.Land));
+            Assert.AreEqual(AirliftResult.Grounded, cmd.Result);
+            Assert.AreEqual(AirPlanner.GroundedDetail, cmd.Detail);
+            Assert.AreEqual("VUELOS SUSPENDIDOS POR EL TIEMPO", AirliftResults.Label(AirliftResult.Grounded));
+            Assert.AreEqual(0, _air.Sorties.Count, "Nada despega con el temporal.");
+            var model = new AirliftModel();
+            model.Refresh(_game);
+            AirTargetRow row = model.Targets.First(r => r.SectorId == Pn);
+            Assert.AreEqual("VUELOS SUSPENDIDOS POR EL TIEMPO", row.LandBlock);
+            Assert.AreEqual("VUELOS SUSPENDIDOS POR EL TIEMPO", row.DropBlock);
+
+            _game.Context.Modifiers.ClearSource("test.wx");
+            Assert.IsFalse(AirPlanner.Grounded(_game.Context));
+            LaunchAirliftCommand after = Run(new LaunchAirliftCommand(Pn, AirMode.Land));
+            Assert.AreEqual(AirliftResult.Done, after.Result, after.Detail);
+
+            SectorDefinition pn = Sector(Pn);
+            double clear = AirPlanner.Accuracy(pn, DayPhase.Day, false);
+            Assert.AreEqual(clear, AirPlanner.Accuracy(pn, DayPhase.Day, false, 1), 1e-12, "Sin tiempo, la precisión de siempre.");
+            Assert.AreEqual(Math.Max(0.05, 1 - (1 - pn.DropAccuracy) * 1.8), AirPlanner.Accuracy(pn, DayPhase.Day, false, 1.8), 1e-12, "Niebla: +80 % de dispersión.");
+            Assert.Less(AirPlanner.Accuracy(pn, DayPhase.Night, false, 1.8), AirPlanner.Accuracy(pn, DayPhase.Day, false, 1.8));
+            _game.Context.Modifiers.SetSource("test.wx", new[] { new StatModifier(StatKeys.AirScatter, ModifierKind.Percent, 0.8) });
+            Assert.AreEqual(1.8, AirPlanner.ScatterFactor(_game.Context), 1e-12);
+            model.Refresh(_game);
+            StringAssert.Contains("PRECISIÓN DE LANZAMIENTO " + FleetSystem.Percent(AirPlanner.Accuracy(pn, _network.Phase, false, 1.8)),
+                model.Targets.First(r => r.SectorId == Pn).ThreatText);
+        }
+
+        [Test]
         public void LandingSortieFliesStraightDeliversWhatThePostNeedsAndBringsBackEmptyPallets()
         {
             Form();

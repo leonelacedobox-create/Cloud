@@ -134,6 +134,15 @@
       "description": "Al pasar el puntero sobre un elemento, su explicación aparece sobre la consola de radio."
     },
     {
+      "id": "set.display.motion",
+      "section": "Display",
+      "kind": "Toggle",
+      "name": "TRANSICIONES SUAVES",
+      "default": true,
+      "order": 95,
+      "description": "Los convoyes y vuelos se deslizan por el plano y los colores de ruta cambian gradualmente. Desactivado, todo salta a su posición."
+    },
+    {
       "id": "set.radio.filter",
       "section": "Radio",
       "kind": "Choice",

@@ -49,6 +49,36 @@ namespace Retaguardia.Data.Definitions
             }
         }
 
+        /// <summary>Pendiente de la congestión: por cada capacidad completa de más, la marcha se divide por 1 + 0,5.</summary>
+        public const double CongestionSlope = 0.5;
+
+        /// <summary>Carga desde la que una ruta se tiene por densa (fracción de su capacidad).</summary>
+        public const double DenseLoad = 0.5;
+
+        /// <summary>
+        /// Convoyes que la vía admite a la vez sin estorbarse (0.0.81): por encima, la marcha de todos cae según
+        /// <see cref="CongestionFactor"/>.
+        /// </summary>
+        public static int Capacity(RoadClass road)
+        {
+            switch (road)
+            {
+                case RoadClass.Highway: return 8;
+                case RoadClass.Road: return 5;
+                default: return 3;
+            }
+        }
+
+        /// <summary>Carga de la vía: convoyes en ella entre su capacidad.</summary>
+        public static double Load(RoadClass road, int traffic) => Math.Max(0, traffic) / (double)Capacity(road);
+
+        /// <summary>Factor de marcha por congestión: 1 hasta la capacidad; 1 / (1 + 0,5 × exceso) por encima.</summary>
+        public static double CongestionFactor(RoadClass road, int traffic)
+        {
+            double load = Load(road, traffic);
+            return load <= 1 ? 1 : 1 / (1 + CongestionSlope * (load - 1));
+        }
+
         /// <summary>Clase de firme tras un afirmado (0.0.37): pista → carretera → autovía.</summary>
         public static RoadClass Improved(RoadClass road)
         {

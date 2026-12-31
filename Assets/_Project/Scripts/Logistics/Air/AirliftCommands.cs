@@ -60,6 +60,9 @@ namespace Retaguardia.Logistics.Air
 
         /// <summary>El puesto de destino se perdió con la caída de su sector (0.0.46).</summary>
         SectorLost = 13,
+
+        /// <summary>Despegues suspendidos por el tiempo (0.0.81: temporal).</summary>
+        Grounded = 14,
     }
 
     public static class AirliftResults
@@ -81,6 +84,7 @@ namespace Retaguardia.Logistics.Air
                 case AirliftResult.NoChange: return "SIN CAMBIOS";
                 case AirliftResult.Done: return "CUMPLIDA";
                 case AirliftResult.SectorLost: return "SECTOR CAÍDO";
+                case AirliftResult.Grounded: return "VUELOS SUSPENDIDOS POR EL TIEMPO";
                 default: return "ORDEN NO VÁLIDA";
             }
         }
@@ -147,11 +151,23 @@ namespace Retaguardia.Logistics.Air
         public static double ThreatFactor(SimulationContext context, RouteNetworkState network)
             => Math.Max(0, (network != null ? network.RiskFactor : 1) * context.Modifiers.Factor(StatKeys.AirThreat));
 
+        /// <summary>Detalle de la orden rechazada con los despegues suspendidos.</summary>
+        public const string GroundedDetail = "DESPEGUES SUSPENDIDOS POR LA SECCIÓN METEOROLÓGICA";
+
+        /// <summary>Despegues suspendidos por el tiempo (0.0.81): la estadística log.air.grounded suma algo positivo.</summary>
+        public static bool Grounded(SimulationContext context) => context != null && context.Modifiers.AdditiveOf(StatKeys.AirGrounded) > 1e-9;
+
+        /// <summary>Factor de dispersión de los lanzamientos por el tiempo (log.air.scatter, 0.0.81).</summary>
+        public static double ScatterFactor(SimulationContext context) => context != null ? Math.Max(0, context.Modifiers.Factor(StatKeys.AirScatter)) : 1;
+
         /// <summary>Fracción de la carga lanzada que recupera la guarnición: dispersión doble de noche y −25 % bajo fuego.</summary>
-        public static double Accuracy(SectorDefinition sector, DayPhase phase, bool hit)
+        public static double Accuracy(SectorDefinition sector, DayPhase phase, bool hit) => Accuracy(sector, phase, hit, 1);
+
+        /// <summary>Precisión con el factor de dispersión del tiempo sobre la carga perdida (0.0.81).</summary>
+        public static double Accuracy(SectorDefinition sector, DayPhase phase, bool hit, double scatter)
         {
             if (sector == null) return 0;
-            double miss = 1 - sector.DropAccuracy;
+            double miss = (1 - sector.DropAccuracy) * Math.Max(0, scatter);
             if (phase == DayPhase.Night) miss *= AirliftState.NightScatterFactor;
             double acc = 1 - miss - (hit ? AirliftState.HitScatter : 0);
             return Math.Max(0.05, Math.Min(1, acc));
@@ -529,6 +545,12 @@ namespace Retaguardia.Logistics.Air
             if (target == null) return AirliftResult.Invalid;
             if (target.Kind != RouteNodeKind.Outpost || target.Sector == null || convoys.Depot(target.Sector) == null) return AirliftResult.WrongNode;
             if (ConvoyNodes.Lost(context, target)) return AirliftResult.SectorLost;
+            if (AirPlanner.Grounded(context))
+            {
+                detail = AirPlanner.GroundedDetail;
+                return AirliftResult.Grounded;
+            }
+
             SectorDefinition sector = target.Sector;
             if (mode == AirMode.Land && sector.Landing == LandingZone.None)
             {

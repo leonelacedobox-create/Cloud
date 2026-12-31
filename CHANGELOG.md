@@ -1,5 +1,73 @@
 # Registro de cambios
 
+## 0.0.81: Pulido visual del mapa logístico
+
+- **Catálogo `weather.json`** (`WeatherDefinition`, prefijo `wx.`): siete estados del tiempo en el teatro.
+  - DESPEJADO (inicial), CUBIERTO, LLUVIA, NIEBLA, TEMPORAL, HELADA y VIENTO FUERTE.
+  - Cada estado lleva gravedad de 0 a 3, duración mínima y máxima en horas, las fases del día en que puede empezar (la niebla al alba o de noche, la helada al ocaso o de noche), transiciones ponderadas y efectos en porcentaje.
+  - Los efectos actúan sobre estadísticas que ya leen los sistemas: marcha, riesgo de ruta, averías, consumo de combustible, amenaza aérea, alcance de radio y vigilancia.
+  - Estadísticas nuevas:
+    - `log.speed.track`: marcha solo en pistas de tierra;
+    - `log.air.scatter`: dispersión de los lanzamientos;
+    - `log.air.grounded`: suspensión de despegues, aditiva;
+    - `combat.fort.decay`: desgaste de las posiciones por intemperie.
+  - `WeatherValidator` comprueba:
+    - un solo estado inicial, sin gravedad ni fases de comienzo;
+    - despejado sin gravedad y vuelos suspendidos solo con gravedad seria o grave;
+    - efectos dentro de reglamento (de −60 % a +200 %), sin repetir y solo sobre la lista cerrada del tiempo;
+    - transiciones conocidas, sin repetir ni volver a sí mismas, con peso positivo;
+    - un estado siguiente posible en cada fase del día;
+    - que todo estado se alcance desde el inicial y vuelva a él.
+  - `GameCatalog.Weather` y `HasWeather`.
+- **Sección meteorológica** (`Simulation.Weather`): `WeatherModule`, `WeatherState` (guardado `sim.weather`, huella, indicadores `sim.weather.severity` y `sim.weather.hours`) y `WeatherSystem` (fase de entorno, orden 20, voz de CENTRO DE OPERACIONES por la red de mando).
+  - Abre en su primer ciclo con el estado inicial y su PARTE METEOROLÓGICO.
+  - Sortea la duración de cada estado y elige el siguiente entre los que pueden empezar en la fase de la hora del cambio. La previsión publicada siempre se cumple.
+  - Emite un AVISO METEOROLÓGICO una hora antes de un estado serio.
+  - Aplica los efectos como fuente `sim.weather` de modificadores y los retira con despejado.
+  - Guarda un historial de 24 estados, con minutos y veces por estado.
+  - `GameConfig.DynamicWeather`, activo por defecto y expuesto en `GameConfigAsset`. Sin él rige despejado en silencio. El régimen viaja con la partida guardada.
+  - Una partida anterior a la 0.0.81 carga con un único aviso de estado inicial y abre el tiempo en su primer ciclo.
+  - Un estado retirado del catálogo se reanuda con el inicial y se avisa al cargar.
+- **Efectos en operaciones**:
+  - Puente aéreo: con temporal, los despegues se suspenden (resultado VUELOS SUSPENDIDOS POR EL TIEMPO) en la orden, el modelo y la política automática.
+  - La precisión de los lanzamientos se multiplica por la dispersión del tiempo.
+  - Perímetro: el desgaste por intemperie se multiplica por `combat.fort.decay`.
+- **Saturación de rutas**:
+  - Capacidad por firme: autovía 8 convoyes, carretera 5 y pista 3.
+  - Por encima de la capacidad, la marcha cae a 1 / (1 + 0,5 × exceso relativo).
+  - `ConvoySystem` recuenta el tráfico por ruta al empezar el minuto, que rige la congestión de todo el minuto, y al cerrarlo, que es lo que muestra el plano y lo que se guarda.
+  - `RouteNetworkState.SpeedOn` aplica la congestión y el efecto del tiempo sobre las pistas. Tráfico, congestión y factor de pista entran en el guardado y la huella.
+- **Pestaña MAPA**:
+  - Fila COLOR DE RUTA:
+    - RIESGO;
+    - SATURACIÓN: FLUIDA bajo la mitad de la capacidad, DENSA, SATURADA por encima;
+    - CLIMA: exposición de cada ruta al estado en curso, ámbar con un 5 % de marcha perdida o riesgo añadido y rojo con un 30 % de marcha o un 25 % de riesgo.
+  - Franja del tiempo con la previsión. El filo es ámbar o rojo según la gravedad, y el fondo pasa a aviso antes de un estado serio.
+  - Panel PARTE METEOROLÓGICO Y TRÁFICO: estado, efectos, previsión, tráfico de la red e historial de seis estados.
+  - La hora del plano lleva el estado del tiempo. La ficha de una ruta da su carga, su factor de congestión y su marcha con el tiempo.
+  - La leyenda suma SATURACIÓN y CLIMA (11 líneas).
+  - Trama fija del tiempo sobre el plano: velo, lluvia, niebla, temporal, escarcha y rachas.
+- **Transiciones suaves** (`Presentation.MapMotion`, C# puro):
+  - Convoyes, vuelos y equipos se deslizan hacia su posición con una aproximación de 0,3 s. Un salto mayor que el 18 % del plano se coloca sin deslizar.
+  - Las marcas aparecen y se desvanecen en 0,6 s; las que desaparecen quedan como sombra hasta apagarse.
+  - Los tonos de ruta y la trama del tiempo cambian en 0,8 s.
+  - La vista da un paso por cuadro solo mientras algo se mueve.
+  - Ajuste TRANSICIONES SUAVES (`set.display.motion`); apagado, todo se coloca al instante.
+- **Glosario**: voces PARTE METEOROLÓGICO y SATURACIÓN DE RUTA (103 términos).
+- **Pruebas**:
+  - `WeatherTests` (11 pruebas): catálogo, validador, sorteo y fases, apertura, previsión, cambios y avisos en diez jornadas, efectos, tiempo fijo, guardado y partidas dañadas o anteriores, tráfico y congestión, color del plano y `MapMotion`.
+  - `AirliftTests`: el tiempo suspende el puente aéreo y abre la dispersión.
+  - Actualizadas `MapTests` (leyenda), `CommandSettingsTests` (56 ajustes) y `GlossaryTests` (103 términos).
+  - Escenario sin cabeza `MapWeather` (24 verificaciones en siete jornadas con convoyes cada 40 minutos):
+    - previsión cumplida en cada cambio, duraciones y fases de comienzo;
+    - aviso antes de cada estado serio;
+    - efectos en el minuto y despegues suspendidos exactamente durante el temporal;
+    - recuento de tráfico y ley de congestión;
+    - color por clima del plano cada hora;
+    - gemela guardada y cargada con tiempo fijo que conserva el tiempo cambiante;
+    - tiempo fijo silencioso y partida sin sección meteorológica.
+  - Las configuraciones de prueba y del ejecutor sin cabeza fijan el tiempo: ningún escenario anterior cambia de resultado.
+
 ## 0.0.80: Registro de campaña
 
 - **Catálogo `records.json`** (`RecordDefinition`, prefijo `rec.`): 29 cifras en las cinco áreas.

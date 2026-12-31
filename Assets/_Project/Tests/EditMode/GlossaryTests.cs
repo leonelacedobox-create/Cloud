@@ -94,7 +94,7 @@ namespace Retaguardia.Tests.EditMode
             Assert.IsTrue(Catalog.HasGlossary);
             GlossaryCatalog g = Glossary;
             Assert.AreEqual(9, g.Sections.Count);
-            Assert.AreEqual(101, g.Terms, "Términos redactados en glossary.json.");
+            Assert.AreEqual(103, g.Terms, "Términos redactados en glossary.json (desde 0.0.81, PARTE METEOROLÓGICO y SATURACIÓN DE RUTA).");
             Assert.AreEqual(153, g.Cards, "Fichas derivadas de veintiuna tablas del catálogo.");
             Assert.AreEqual(g.Terms + g.Cards, g.Entries.Count);
             for (int i = 0; i < g.Entries.Count; i++) Assert.AreEqual(i, g.Entries[i].Index);

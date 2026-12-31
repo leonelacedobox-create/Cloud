@@ -278,6 +278,8 @@ namespace Retaguardia.Presentation
             GameCatalog catalog = air.Catalog;
             double factor = OutpostSystem.Factor(context);
             double threatFactor = AirPlanner.ThreatFactor(context, network);
+            double scatter = AirPlanner.ScatterFactor(context);
+            bool grounded = AirPlanner.Grounded(context);
             DayPhase phase = network.Phase;
             FleetUnit reference = null;
             for (int i = 0; i < fleet.Units.Count && reference == null; i++)
@@ -317,7 +319,7 @@ namespace Retaguardia.Presentation
                 double land = AirPlanner.Threat(sector, AirMode.Land, phase, threatFactor);
                 double drop = AirPlanner.Threat(sector, AirMode.Drop, phase, threatFactor);
                 r.ThreatText = "FUEGO ANTIAÉREO AHORA: " + (r.HasLanding ? "ATERRIZAJE " + FleetSystem.Percent(land) + " · " : string.Empty) + "LANZAMIENTO "
-                    + FleetSystem.Percent(drop) + " · PRECISIÓN DE LANZAMIENTO " + FleetSystem.Percent(AirPlanner.Accuracy(sector, phase, false));
+                    + FleetSystem.Percent(drop) + " · PRECISIÓN DE LANZAMIENTO " + FleetSystem.Percent(AirPlanner.Accuracy(sector, phase, false, scatter));
                 double autonomy = o.Autonomy(factor);
                 r.Cover = AirPlanner.Cover(o, convoys, air, dock, factor);
                 r.Low = autonomy < OutpostState.LowDays;
@@ -327,8 +329,8 @@ namespace Retaguardia.Presentation
                 r.AutoHeld = hold.Length > 0;
                 r.FlightsText = (inbound > 0 ? inbound + (inbound == 1 ? " VUELO EN CAMINO" : " VUELOS EN CAMINO") : "SIN VUELOS EN CAMINO")
                     + (r.AutoHeld ? " · AUTOMÁTICO EN ESPERA: " + hold : string.Empty);
-                r.LandBlock = Block(air, fleet, sector, AirMode.Land, km, ready);
-                r.DropBlock = Block(air, fleet, sector, AirMode.Drop, km, ready);
+                r.LandBlock = grounded ? AirliftResults.Label(AirliftResult.Grounded) : Block(air, fleet, sector, AirMode.Land, km, ready);
+                r.DropBlock = grounded ? AirliftResults.Label(AirliftResult.Grounded) : Block(air, fleet, sector, AirMode.Drop, km, ready);
                 AirMode preview = r.HasLanding ? AirMode.Land : AirMode.Drop;
                 string load = Preview(context, air, fleet, convoys, economy, dock, node, preview, reference, type);
                 r.LoadText = load;

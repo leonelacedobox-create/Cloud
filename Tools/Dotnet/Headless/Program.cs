@@ -134,7 +134,7 @@ namespace Retaguardia.Headless
         /// </summary>
         internal static GameConfig Config(ulong seed)
         {
-            return new GameConfig { Seed = seed, RandomIncidents = false };
+            return new GameConfig { Seed = seed, RandomIncidents = false, DynamicWeather = false };
         }
 
         internal static GameManager CreateGameUnstarted(GameConfig config)

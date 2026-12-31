@@ -61,6 +61,15 @@ namespace Retaguardia.Data.Definitions
         public const string LogisticsRisk = "log.risk";
         public const string LogisticsSpeed = "log.speed";
 
+        /// <summary>Velocidad en pistas de tierra, sobre log.speed (multiplicador; 0.0.81: barro y hielo).</summary>
+        public const string TrackSpeed = "log.speed.track";
+
+        /// <summary>Vuelos del puente aéreo suspendidos mientras la suma aditiva es positiva (0.0.81: temporal).</summary>
+        public const string AirGrounded = "log.air.grounded";
+
+        /// <summary>Dispersión de los lanzamientos del puente aéreo (multiplicador sobre la carga perdida; 0.0.81).</summary>
+        public const string AirScatter = "log.air.scatter";
+
         /// <summary>Probabilidad de avería mecánica de las unidades en ruta (0.0.30).</summary>
         public const string LogisticsBreakdown = "log.breakdown";
 
@@ -137,6 +146,10 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>Ritmo de reparación y construcción de las posiciones del perímetro (multiplicador; 0.0.41).</summary>
         public const string FortificationRepair = "combat.fort.repair";
+
+        /// <summary>Desgaste por intemperie de las posiciones del perímetro (multiplicador; 0.0.81).</summary>
+        public const string FortificationDecay = "combat.fort.decay";
+
         public const string Morale = "personnel.morale";
         public const string CasualtyRecovery = "personnel.recovery";
 

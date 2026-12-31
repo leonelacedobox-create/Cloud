@@ -85,6 +85,7 @@ namespace Retaguardia.Logistics.Convoys
             _state.Minute++;
             bool networkChanged = _networkRevision != _network.Revision;
             _networkRevision = _network.Revision;
+            Traffic();
             if (_state.Convoys.Count == 0) return;
             _active.Clear();
             for (int i = 0; i < _state.Convoys.Count; i++) _active.Add(_state.Convoys[i]);
@@ -93,6 +94,26 @@ namespace Retaguardia.Logistics.Convoys
             _breakdownFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsBreakdown));
             _fireFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.EscortFirepower));
             for (int i = 0; i < _active.Count; i++) Step(_active[i], networkChanged, fuelFactor);
+
+            // Recuento al cerrar el minuto: lo que muestra el plano y lo que se guarda es la posición real tras el avance.
+            Traffic();
+        }
+
+        /// <summary>
+        /// Tráfico por ruta (0.0.81): convoyes en marcha con tramo asignado, en ambos sentidos. El recuento al empezar el
+        /// minuto rige la congestión de todo el minuto, sea cual sea el orden en que avanzan los convoyes; el del cierre
+        /// deja la cifra que muestra el plano.
+        /// </summary>
+        private void Traffic()
+        {
+            IReadOnlyList<RouteEdgeState> edges = _network.Edges;
+            for (int i = 0; i < edges.Count; i++) edges[i].Traffic = 0;
+            for (int i = 0; i < _state.Convoys.Count; i++)
+            {
+                Convoy c = _state.Convoys[i];
+                if (c.Leg == null || c.Phase == ConvoyPhase.Loading || c.Phase == ConvoyPhase.Unloading) continue;
+                c.Leg.Traffic++;
+            }
         }
 
         private void Step(Convoy c, bool networkChanged, double fuelFactor)

@@ -139,6 +139,8 @@ namespace Retaguardia.Combat.Perimeter
 
         private void Weather()
         {
+            // 0.0.81: el tiempo del teatro (lluvia, temporal, helada) multiplica el desgaste por intemperie.
+            double decay = Math.Max(0, Context.Modifiers.Factor(StatKeys.FortificationDecay));
             for (int i = 0; i < _state.Sectors.Count; i++)
             {
                 FrontSector s = _state.Sectors[i];
@@ -146,7 +148,7 @@ namespace Retaguardia.Combat.Perimeter
                 {
                     FieldPosition p = s.Positions[k];
                     if (!p.Built || p.Integrity <= 0) continue;
-                    Damage(p, p.MaxIntegrity * DecayPerDay(p.Definition.Kind) / 1440.0);
+                    Damage(p, p.MaxIntegrity * DecayPerDay(p.Definition.Kind) * decay / 1440.0);
                 }
             }
         }

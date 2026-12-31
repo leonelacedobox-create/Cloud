@@ -747,6 +747,32 @@ Reglas:
   - Logística suma el contador `log.convoys.hit`: un convoy siniestrado cuenta una vez, la primera vez que
     pierde carga en su servicio.
 
+- Tiempo en el teatro y saturación de rutas (0.0.81): `weather.json` (`WeatherDefinition`, prefijo `wx.`)
+  define siete estados (DESPEJADO, CUBIERTO, LLUVIA, NIEBLA, TEMPORAL, HELADA, VIENTO FUERTE) con gravedad
+  0-3, duración mínima y máxima en horas, fases del día en que pueden empezar (la niebla al alba o de noche,
+  la helada al ocaso o de noche), transiciones ponderadas y efectos en porcentaje sobre estadísticas que ya
+  leen los sistemas: `log.speed`, `log.speed.track` (nueva, solo pistas de tierra), `log.risk`,
+  `log.breakdown`, `log.fuel.use`, `log.air.threat`, `log.air.scatter` (nueva, dispersión de los
+  lanzamientos), `log.radio.range`, `combat.watch` y `combat.fort.decay` (nueva, desgaste por intemperie).
+  El temporal suspende los despegues (`log.air.grounded`, aditiva).
+  - `Simulation.Weather.WeatherModule` registra `WeatherState` (servicio, guardado `sim.weather`, huella,
+    indicadores `sim.weather.severity` y `sim.weather.hours`) y `WeatherSystem` (fase de entorno, orden
+    20, red de mando, voz de CENTRO DE OPERACIONES). Una pasada por minuto: abre en su primer ciclo con el
+    estado inicial; sortea la duración del estado (flujo `sim.weather`) y elige el siguiente entre los que
+    pueden empezar en la fase de la hora del cambio, de modo que la previsión publicada siempre se cumple;
+    avisa una hora antes de un estado serio; pone los efectos como fuente `sim.weather` de modificadores.
+    Historial de 24 estados y minutos y veces por estado.
+  - `GameConfig.DynamicWeather` (por defecto sí; `GameConfigAsset` lo expone): sin él rige despejado en
+    silencio. Las configuraciones de prueba y del ejecutor sin cabeza lo fijan para que ningún escenario
+    anterior cambie de resultado; el régimen viaja con la partida guardada.
+  - Puente aéreo: `AirliftResult.Grounded` (VUELOS SUSPENDIDOS POR EL TIEMPO) en `AirOps.Launch`, el
+    modelo y la política automática (que queda en espera con ese motivo); `AirPlanner.Accuracy` acepta el
+    factor de dispersión. Perímetro: el desgaste por intemperie se multiplica por `combat.fort.decay`.
+  - Saturación: cada firme admite convoyes en marcha sin estorbarse (`RoadClasses.Capacity`: autovía 8,
+    carretera 5, pista 3); por encima la marcha cae a 1 / (1 + 0,5 × exceso relativo). `ConvoySystem`
+    recuenta `RouteEdgeState.Traffic` al empezar el minuto (rige la congestión de todo el minuto) y al
+    cerrarlo (lo que muestra el plano y se guarda); `RouteNetworkState.SpeedOn` aplica congestión y
+    `TrackFactor`.
 - Ayuda contextual y glosario (0.0.75): `glossary.json` (`GlossaryDefinition`, prefijo `glo.`) define
   tres clases de entrada. `Section`: nueve secciones con las pestañas de las que son ayuda (MAPA comparte
   la de LOGÍSTICA y HONORES la de ARCHIVO); toda pestaña con atajo tiene la suya. `Term`: 101 términos
@@ -990,6 +1016,17 @@ Reglas:
   su hora y racha con la más larga; diario de las 7 últimas jornadas con la media; hoja histórica de
   campañas con el total de todas; y el último parte de campaña. Solo se recompone a la vista y con una
   revisión nueva del registro (≈16 KB por recomposición).
+- MAPA · TIEMPO Y SATURACIÓN (0.0.81, `Presentation.LogisticsMapModel`, `Presentation.MapMotion`): color de
+  ruta por RIESGO, SATURACIÓN (fluida bajo la mitad de su capacidad, densa, saturada por encima) o CLIMA
+  (exposición de cada ruta al estado en curso: ámbar con un 5 % de marcha perdida o riesgo añadido, rojo
+  con un 30 % o un 25 % de riesgo; las pistas suman su efecto propio); franja del tiempo con la previsión y
+  panel PARTE METEOROLÓGICO Y TRÁFICO (estado, efectos, previsión, tráfico de la red e historial de 6
+  estados); la hora del plano lleva el estado; la ficha de una ruta da su carga, su factor de congestión
+  y su marcha con el tiempo. `MapMotion` (C# puro) desliza convoyes, vuelos y equipos hacia su posición
+  (aproximación exponencial de 0,3 s; un salto mayor que el 18 % del plano se coloca sin deslizar), los
+  hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
+  da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
+  niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
 - AYUDA Y GLOSARIO (0.0.75, tecla H o botón AYUDA, `Presentation.HelpModel`): abre sobre la sección de la
   pestaña a la vista y reconoce los términos del contexto (el parte seleccionado en la radio o, sin parte,
   la ayuda del elemento bajo el puntero); elige el primero. Búsqueda sin mayúsculas ni acentos por
