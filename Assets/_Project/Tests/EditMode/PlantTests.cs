@@ -390,6 +390,35 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ACardThatGoesOverToAnotherPlantNamesItsMilestones()
+        {
+            // Antes de la 0.0.81, cada hito guardaba su nombre mientras no cambiara el nivel: si al autorizar una línea
+            // anterior la tarjeta pasaba a otra planta con los mismos niveles de hito, seguía con los nombres de la otra.
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            PlantRecord first = _plants.Plants[0];
+            PlantRecord later = _plants.Plants.Skip(1).First(p => p.Definition.Milestones.Select(m => m.Level).SequenceEqual(first.Definition.Milestones.Select(m => m.Level)));
+            Assert.IsNotNull(first.Line.RequiredUnlock);
+            Assert.IsNotNull(later.Line.RequiredUnlock);
+            Assert.AreNotEqual(first.Definition.Milestones[0].Name, later.Definition.Milestones[0].Name, "Hitos de mismo nivel y distinto nombre.");
+            var model = new PlantsModel();
+            unlocks.GrantSilently(later.Line.RequiredUnlock);
+            model.Refresh(_game);
+            Assert.AreEqual(1, model.Cards.Count);
+            Assert.AreEqual(later.Definition.Id, model.Cards[0].PlantId);
+            CollectionAssert.AreEqual(later.Definition.Milestones.Select(m => m.Name).ToList(), model.Cards[0].Marks.Select(m => m.Name).ToList());
+
+            unlocks.GrantSilently(first.Line.RequiredUnlock);
+            model.Refresh(_game);
+            Assert.AreEqual(2, model.Cards.Count);
+            Assert.AreEqual(first.Definition.Id, model.Cards[0].PlantId, "La primera tarjeta pasa a la planta autorizada ahora.");
+            CollectionAssert.AreEqual(first.Definition.Milestones.Select(m => m.Name).ToList(), model.Cards[0].Marks.Select(m => m.Name).ToList(), "Con los nombres de sus hitos.");
+            CollectionAssert.AreEqual(later.Definition.Milestones.Select(m => m.Name).ToList(), model.Cards[1].Marks.Select(m => m.Name).ToList());
+            var fresh = new PlantsModel();
+            fresh.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), "plantas tras autorizar una línea anterior");
+        }
+
+        [Test]
         public void EffectsReadAsNetChangesInCommandLanguage()
         {
             Assert.AreEqual("CONSUMO ELÉCTRICO DE PRENSA −15%", StatLabels.DescribeEffect(new StatModifier("ind.press.power", ModifierKind.Multiply, 0.85)));

@@ -227,6 +227,10 @@ anterior, el panel conserva lo que ya mostraba.
   parte de radio vigente, pero escribe el minuto («HACE 27 MIN»), así que el texto podía ir hasta
   nueve minutos por detrás del de un panel recién creado. Ahora firma el minuto y recompone una vez
   por minuto mientras hay parte vigente; sus filas tienen firma propia y no recomponen por ello.
+  El arnés frente a un panel recién creado encontró otro fallo, que ya estaba en la base: cada
+  hito de una planta guardaba su nombre mientras no cambiara el nivel. Si al autorizar una línea
+  anterior la tarjeta pasaba a otra planta con los mismos niveles de hito (10, 25, 50 y 100), seguía
+  con los nombres de los hitos de la otra. Ahora el nombre es siempre el del hito.
   %%ARNES22%%
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
@@ -560,7 +564,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1122/1122, de ellas 87 nuevas:
+**Pruebas:** 1123/1123, de ellas 88 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -728,7 +732,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   siempre;
 - las horas del plano de fábrica, del combustible y de las plantas compuestas dicen lo mismo que
   sus versiones con cadena (NaN, infinitos, negativos, cero negativo y los límites de cada
-  redondeo).
+  redondeo);
+- la tarjeta de una planta que pasa a otra al autorizar una línea anterior da los nombres de los
+  hitos de la planta que muestra, y el panel dice lo mismo que uno recién creado.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

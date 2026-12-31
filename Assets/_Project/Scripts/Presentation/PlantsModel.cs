@@ -250,13 +250,16 @@ namespace Retaguardia.Presentation
                 if (i == marks.Count) marks.Add(new MilestoneMarkView());
                 MilestoneMarkView v = marks[i];
                 PlantMilestone m = list[i];
-                if (v.Level != m.Level || v.Name == null)
+                if (v.Level != m.Level || v.LevelText == null)
                 {
                     v.Level = m.Level;
                     v.LevelText = "NV " + m.Level.ToString(CultureInfo.InvariantCulture);
-                    v.Name = m.Name;
                     v.Position = (double)(m.Level - 1) / (PlantDefinition.MaxLevel - 1);
                 }
+
+                // El nombre es el del hito, sin más: antes de la 0.0.81 se guardaba con el nivel y, si la tarjeta pasaba a otra
+                // planta con los mismos niveles de hito, seguía con los nombres de la anterior.
+                v.Name = m.Name;
 
                 v.Mark = p.ReformedLevel >= m.Level ? MilestoneMark.Done
                     : p.Reforming == m ? MilestoneMark.Reforming
