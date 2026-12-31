@@ -699,6 +699,15 @@ namespace Retaguardia.UI
             }
 
             _radio.Refresh();
+
+            // 0.0.82: respuesta de emergencia en el cuadro: sacudida y filo de la radio, pulso de la banda y destaque de
+            // los sectores rojos en la página a la vista (todo en fase, con el tiempo real del cuadro).
+            EmergencyFeedback emergency = _model.Emergency;
+            emergency.Step(Time.unscaledDeltaTime);
+            _radio.Animate(emergency);
+            _alertBanner.Animate(emergency);
+            if (_shownTab == CommandTab.Front) _frontPage.Animate(emergency);
+            else if (_shownTab == CommandTab.Map) _mapPage.Pulse(emergency);
             if (_model.Settings.Open)
             {
                 CommandSettings s = Settings;

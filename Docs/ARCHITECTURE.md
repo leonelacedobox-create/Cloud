@@ -1027,6 +1027,22 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- RESPUESTA DE EMERGENCIA (0.0.82, `Presentation.EmergencyFeedback`, C# puro; `UI.EmergencyCue`): una lectura
+  por cuadro tras la radio y las alertas, solo de lo nuevo (partes por número de secuencia en las redes a la
+  escucha, señales del oficial de guardia por contador, caídas por estado de sector), y un paso de tiempo real.
+  - Sacudida de la radio con un parte o alerta O o Z, o una caída: 0,42 s de oscilación amortiguada a 9 Hz,
+    1,5 px con O y 3 px con Z o caída, un tercio en vertical, y vuelta exacta a su sitio. Tras una sacudida, el
+    tráfico de igual o menor precedencia espera 6 s y solo aviva el filo; uno mayor sacude enseguida. Filo de
+    aviso en lo alto del panel (ámbar con O, rojo con Z) que se apaga en 1,2 s.
+  - La primera lectura de una campaña (apertura, carga, repliegue) y la que sigue a un salto de más de 600
+    ciclos (ausencia, puesta al día) solo toman referencia: lo pasado no sacude.
+  - Destaque de sectores en ROJO: intermitente mientras tengan alguna alerta sin acuse, fijo (60 %) al
+    acusarlas, sin destaque fuera de rojo; los caídos conservan su estilo. Un solo reloj para todo el pulso:
+    coseno de 2 s (0,5 Hz) entre el 25 % y el 100 %, lejos del umbral de tres destellos por segundo; la banda de
+    alertas late con el mismo pulso en lugar del parpadeo de medio segundo. Se ve como filo rojo sobre las
+    tarjetas del FRENTE y del monitor y como anillo sobre el puesto del sector en el plano (`MapNodeMark.SectorId`).
+  - Ajustes: VIBRACIÓN DE LA RADIO (`set.display.shake`) y PARPADEO DE ALERTAS (sin él, todo fijo). Ni la lectura
+    ni el paso reservan memoria; las capas solo tocan el estilo al cambiar su nivel cuantizado (48 escalones).
 - AYUDA Y GLOSARIO (0.0.75, tecla H o botón AYUDA, `Presentation.HelpModel`): abre sobre la sección de la
   pestaña a la vista y reconoce los términos del contexto (el parte seleccionado en la radio o, sin parte,
   la ayuda del elemento bajo el puntero); elige el primero. Búsqueda sin mayúsculas ni acentos por

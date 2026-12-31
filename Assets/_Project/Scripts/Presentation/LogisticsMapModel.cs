@@ -117,6 +117,9 @@ namespace Retaguardia.Presentation
 
         public bool HasRing { get; internal set; }
 
+        /// <summary>Sector del puesto avanzado (vacío en base y depósitos), para el destaque de sectores rojos (0.0.82).</summary>
+        public string SectorId { get; internal set; } = string.Empty;
+
         public bool Isolated { get; internal set; }
 
         /// <summary>Convoyes y vuelos en camino hacia el nodo.</summary>
@@ -923,6 +926,7 @@ namespace Retaguardia.Presentation
                 m.Callsign = d.Callsign;
                 m.Name = d.Name;
                 m.Kind = d.Kind;
+                m.SectorId = d.Kind == RouteNodeKind.Outpost && d.Sector != null ? d.Sector.Id : string.Empty;
                 m.X = NX(p);
                 m.Y = NY(p);
                 m.Selected = SelectionKind == MapSelectionKind.Node && SelectionId == d.Id;

@@ -1,5 +1,51 @@
 # Registro de cambios
 
+## 0.0.82: Pulido de feedback de emergencia
+
+- **Respuesta de emergencia** (`Presentation.EmergencyFeedback`, C# puro): cada cuadro lee solo lo nuevo del núcleo y avanza con el tiempo real.
+  - Lo que lee:
+    - partes por número de secuencia, solo de las redes a la escucha en la consola;
+    - señales de alerta del oficial de guardia, por contador;
+    - caídas de sector, por estado.
+  - La primera lectura de una campaña (apertura, carga o repliegue) solo toma referencia, y lo mismo la que sigue a un salto de más de 600 ciclos (ausencia, puesta al día). Lo que ya estaba en la radio no sacude.
+  - Ni la lectura ni el paso de tiempo reservan memoria.
+- **Vibración sutil del panel de radio**:
+  - Un parte o alerta O o Z, o la caída de un sector, sacude el panel 0,42 s con una oscilación amortiguada de 9 Hz: 1,5 px con O y 3 px con Z o caída, un tercio en vertical. Al acabar vuelve exactamente a su sitio.
+  - Espera de 6 s: tras una sacudida, el tráfico de igual o menor precedencia no vuelve a sacudir y solo aviva el filo; uno de precedencia mayor sacude enseguida.
+  - Filo de aviso en lo alto de la radio, ámbar con O y rojo con Z, que se apaga en 1,2 s.
+  - Ajuste nuevo VIBRACIÓN DE LA RADIO (`set.display.shake`). Desactivado, solo se enciende el filo.
+- **Destaque intermitente sobrio de los sectores en rojo**:
+  - Un sector en ROJO late mientras tenga alguna alerta sin acuse. Al acusarlas queda en rojo fijo (60 %), para no insistir. Fuera de rojo no lleva destaque, y los caídos conservan su estilo.
+  - Un solo reloj para todo el pulso: coseno de 2 s (0,5 Hz) entre el 25 % y el 100 %. Todos los sectores laten en fase, muy lejos del umbral de tres destellos por segundo.
+  - Se muestra como filo rojo sobre las tarjetas de sector del FRENTE y del monitor del frente, y como anillo sobre el puesto del sector en el plano (`MapNodeMark.SectorId`).
+  - La banda de alertas late con el mismo pulso; sustituye al parpadeo duro de medio segundo.
+  - PARPADEO DE ALERTAS rige también este destaque: desactivado, todo queda fijo.
+- **Consola** (`UI.EmergencyCue`):
+  - Las capas de destaque no reciben el puntero y solo tocan el estilo cuando cambia su nivel (48 escalones).
+  - El anfitrión aplica cada cuadro la radio y la banda, y las tarjetas o el plano solo en la pestaña a la vista.
+- **Ajustes**: 57 en el catálogo.
+- **Pruebas**:
+  - `EmergencyFeedbackTests` (9 pruebas):
+    - referencia sin sacudida por lo atrasado;
+    - amplitud, duración y vuelta exacta;
+    - tráfico de rutina, prioritario o de redes silenciadas;
+    - espera y precedencia mayor;
+    - vibración desactivada;
+    - puesta al día y otra campaña;
+    - pulso de 0,5 Hz y pasos imposibles;
+    - sector en rojo latiendo con su alerta sin acuse y fijo tras el acuse, con su puesto en el plano;
+    - cero reservas de memoria en 20 000 cuadros.
+  - Actualizada `CommandSettingsTests` (57 ajustes).
+  - Escenario sin cabeza `Emergency` (8 verificaciones, 3 jornadas a x1 y 30 cuadros por segundo, contrastado con una referencia independiente de la regla):
+    - sacudidas y esperas idénticas a la referencia;
+    - amplitud y duración dentro de reglamento;
+    - destaque de cada sector en cada minuto, con PN y luego DF y HC sin guarnición, caída y acuses del operador;
+    - pulso de 0,500 Hz;
+    - consola con vibración y parpadeo apagados;
+    - carga de la partida y ausencia de 12 horas sin sacudir por lo pasado;
+    - tarjeta y puesto de cada sector destacado;
+    - cero bytes reservados en 129 600 cuadros.
+
 ## 0.0.81: Pulido visual del mapa logístico
 
 - **Catálogo `weather.json`** (`WeatherDefinition`, prefijo `wx.`): siete estados del tiempo en el teatro.

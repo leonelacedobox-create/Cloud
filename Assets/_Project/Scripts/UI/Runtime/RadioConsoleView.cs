@@ -67,6 +67,10 @@ namespace Retaguardia.UI
         private bool _follow = true;
         private bool _typing;
         private RadioFilter _shownFilter;
+        private readonly VisualElement _edge;
+        private float _shownX;
+        private float _shownY;
+        private bool _shaken;
 
         /// <param name="onFilter">0.0.71: el filtro elegido pasa al ajuste PARTES EN CONSOLA.</param>
         /// <param name="onChannels">0.0.73: las fichas de red pasan a los ajustes RED DE ….</param>
@@ -83,6 +87,7 @@ namespace Retaguardia.UI
             _help = help;
             _onTerm = onTerm;
             Root = Ui.Box("radio");
+            _edge = EmergencyCue.Overlay("radio__edge");
 
             VisualElement head = Ui.Box("radio__head");
             _title = Ui.Text("CONSOLA DE RADIO · RED DE MANDO", "radio__title");
@@ -198,6 +203,36 @@ namespace Retaguardia.UI
 
         /// <summary>Etiqueta de ayuda contextual alojada en la cabecera.</summary>
         public Label Hint { get; }
+
+        /// <summary>
+        /// Respuesta de emergencia en el cuadro (0.0.82): desplazamiento breve del panel con el tráfico O y Z (en
+        /// píxeles enteros de medio punto, sin tocar el estilo si no cambia) y filo de aviso que se apaga en algo más de
+        /// un segundo. Sin sacudida en curso el panel vuelve exactamente a su sitio.
+        /// </summary>
+        public void Animate(EmergencyFeedback e)
+        {
+            if (e == null) return;
+            if (_edge.parent == null) Root.Add(_edge);
+            float x = (float)Math.Round(e.ShakeX * 2) / 2, y = (float)Math.Round(e.ShakeY * 2) / 2;
+            if (x != _shownX || y != _shownY || (_shaken && x == 0 && y == 0))
+            {
+                _shownX = x;
+                _shownY = y;
+                if (x == 0 && y == 0)
+                {
+                    Root.style.translate = StyleKeyword.Null;
+                    _shaken = false;
+                }
+                else
+                {
+                    Root.style.translate = new Translate(new Length(x), new Length(y), 0);
+                    _shaken = true;
+                }
+            }
+
+            EmergencyCue.EdgeClass(_edge, e.EdgePrecedence);
+            EmergencyCue.Apply(_edge, e.Edge);
+        }
 
         /// <summary>El operador escribe en el campo BUSCAR: los atajos de la consola no deben actuar.</summary>
         public bool Typing => _typing;

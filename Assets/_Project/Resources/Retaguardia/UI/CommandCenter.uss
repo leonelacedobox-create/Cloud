@@ -6494,7 +6494,13 @@
     border-color: #F0E0D0;
 }
 
-.alert-banner--blink {
+/* 0.0.82: pulso de la banda, en fase con el destaque de los sectores rojos (la opacidad la fija la consola). */
+.alert-banner__pulse {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     background-color: var(--c-red);
 }
 
@@ -8617,4 +8623,43 @@
 
 .record__report {
     font-size: 11px;
+}
+
+/* 0.0.82: respuesta de emergencia. Capas que no reciben el puntero; la consola fija su opacidad en cada cuadro. */
+.emergency-pulse {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-width: 2px;
+    border-color: var(--c-red);
+}
+
+.radio__edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 2px;
+    background-color: var(--c-red);
+}
+
+.radio__edge--o {
+    background-color: var(--c-amber);
+}
+
+.radio__edge--z {
+    background-color: var(--c-red);
+    height: 3px;
+}
+
+.map__node-pulse {
+    position: absolute;
+    left: -3px;
+    top: -3px;
+    right: -3px;
+    bottom: -3px;
+    border-width: 2px;
+    border-color: var(--c-red);
 }

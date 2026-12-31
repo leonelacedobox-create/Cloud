@@ -78,6 +78,7 @@ namespace Retaguardia.UI
         private readonly VisualElement _incidentRows;
         private readonly List<Label> _lineLabels = new List<Label>();
         private readonly List<Label> _nodeMarks = new List<Label>();
+        private readonly List<VisualElement> _nodePulses = new List<VisualElement>();
         private readonly List<Label> _convoyMarks = new List<Label>();
         private readonly List<Label> _sortieMarks = new List<Label>();
         private readonly List<Label> _incidentMarks = new List<Label>();
@@ -261,6 +262,14 @@ namespace Retaguardia.UI
             _canvas.MarkDirtyRepaint();
         }
 
+        /// <summary>Destaque de los puestos de sectores rojos en el cuadro (0.0.82), en fase con el frente.</summary>
+        public void Pulse(EmergencyFeedback e)
+        {
+            IReadOnlyList<MapNodeMark> nodes = _model.Nodes;
+            for (int i = 0; i < _nodePulses.Count; i++)
+                EmergencyCue.Apply(_nodePulses[i], e != null && i < nodes.Count ? e.LevelOf(nodes[i].SectorId) : 0f);
+        }
+
         private void Animate(TimerState timer)
         {
             if (!_motion.Active || Root.panel == null || Root.resolvedStyle.display == DisplayStyle.None) return;
@@ -354,6 +363,14 @@ namespace Retaguardia.UI
             Pool(_nodeMarks, _model.Nodes.Count, "map__node", (i) =>
                 _model.Select(MapSelectionKind.Node, i < _model.Nodes.Count ? _model.Nodes[i].Id : null),
                 i => i < _model.Nodes.Count ? _model.Nodes[i].Hint : string.Empty);
+            // 0.0.82: filo de destaque del puesto de un sector en rojo, dentro de su marca.
+            _nodePulses.Clear();
+            for (int i = 0; i < _nodeMarks.Count; i++)
+            {
+                VisualElement pulse = EmergencyCue.Overlay("map__node-pulse");
+                _nodeMarks[i].Add(pulse);
+                _nodePulses.Add(pulse);
+            }
             Pool(_incidentMarks, _model.Incidents.Count, "map__incident", (i) =>
                 _model.Select(MapSelectionKind.Incident, i < _model.Incidents.Count ? LogisticsMapModel.Id(_model.Incidents[i].Number) : null),
                 i => i < _model.Incidents.Count ? _model.Incidents[i].Title + ": " + _model.Incidents[i].Text : string.Empty);

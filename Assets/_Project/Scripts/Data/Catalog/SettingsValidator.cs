@@ -74,7 +74,7 @@ namespace Retaguardia.Data.Catalog
         private static readonly string[] Required =
         {
             "set.audio.master", "set.audio.alerts", "set.audio.mute", "set.audio.background",
-            "set.display.scale", "set.display.contrast", "set.display.flash", "set.display.grid", "set.display.hints", "set.display.motion",
+            "set.display.scale", "set.display.contrast", "set.display.flash", "set.display.shake", "set.display.grid", "set.display.hints", "set.display.motion",
             "set.radio.filter", "set.radio.lines", "set.radio.transcript", "set.radio.highlight",
             "set.radio.net.system", "set.radio.net.command", "set.radio.net.industry", "set.radio.net.logistics",
             "set.radio.net.combat", "set.radio.net.intel", "set.radio.net.doctrine",

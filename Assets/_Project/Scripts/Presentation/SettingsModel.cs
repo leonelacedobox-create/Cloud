@@ -165,6 +165,8 @@ namespace Retaguardia.Presentation
             m.Radio.Highlight = s.GetBool(SettingIds.Highlight);
             m.Alerts.Muted = s.GetBool(SettingIds.Mute);
             m.Alerts.Steady = !s.GetBool(SettingIds.Flash);
+            m.Emergency.BlinkEnabled = s.GetBool(SettingIds.Flash);
+            m.Emergency.ShakeEnabled = s.GetBool(SettingIds.Shake);
             m.Instruction.SetEnabled(s.GetBool(SettingIds.Instruction));
             m.Cadence.Hz = s.GetChoiceNumber(SettingIds.PanelRefresh, RefreshCadence.DefaultHz);
         }

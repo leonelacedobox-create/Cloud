@@ -422,6 +422,9 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   `HasWeather`. Estadísticas nuevas: `log.speed.track`, `log.air.scatter`, `log.air.grounded` (aditiva) y
   `combat.fort.decay`. `settings.json` suma TRANSICIONES SUAVES (`set.display.motion`) y `glossary.json`
   las voces PARTE METEOROLÓGICO y SATURACIÓN DE RUTA.
+- Desde 0.0.82 `settings.json` suma VIBRACIÓN DE LA RADIO (`set.display.shake`, sección de pantalla, activado):
+  sacudida breve del panel de radio con el tráfico O y Z. PARPADEO DE ALERTAS rige también el destaque
+  intermitente de los sectores en rojo.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

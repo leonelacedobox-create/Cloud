@@ -27,6 +27,9 @@ namespace Retaguardia.SaveSystem.Settings
         public const string Scale = "set.display.scale";
         public const string Contrast = "set.display.contrast";
         public const string Flash = "set.display.flash";
+
+        /// <summary>Sacudida sutil del panel de radio con el tráfico O y Z (0.0.82).</summary>
+        public const string Shake = "set.display.shake";
         public const string Grid = "set.display.grid";
 
         /// <summary>Transiciones suaves del plano de operaciones (0.0.81).</summary>

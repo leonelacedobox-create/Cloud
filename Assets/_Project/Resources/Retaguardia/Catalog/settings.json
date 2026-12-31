@@ -113,8 +113,9 @@
       "name": "PARPADEO DE ALERTAS",
       "default": true,
       "order": 70,
-      "description": "La banda de alertas parpadea con una alerta Z sin acuse. Desactivado, queda fija en rojo."
+      "description": "La banda de alertas parpadea con una alerta O o Z sin acuse y los sectores en rojo con alertas sin acuse laten despacio en el frente y en el plano. Desactivado, todo queda fijo en rojo."
     },
+    {"id": "set.display.shake", "section": "Display", "kind": "Toggle", "name": "VIBRACIÓN DE LA RADIO", "default": true, "order": 72, "description": "El panel de radio se sacude de forma breve y sutil con cada parte o alerta O o Z, y su filo se enciende. Desactivado, solo se enciende el filo."},
     {
       "id": "set.display.grid",
       "section": "Display",

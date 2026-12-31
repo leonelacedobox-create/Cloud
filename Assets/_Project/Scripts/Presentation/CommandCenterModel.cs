@@ -23,6 +23,9 @@ namespace Retaguardia.Presentation
         /// <summary>Alertas críticas del oficial de guardia: banda, cola y señales sonoras (0.0.53).</summary>
         public AlertBoardModel Alerts { get; } = new AlertBoardModel();
 
+        /// <summary>Respuesta de emergencia de la consola: sacudida de la radio y destaque de sectores rojos (0.0.82).</summary>
+        public EmergencyFeedback Emergency { get; } = new EmergencyFeedback();
+
         public TabsModel Tabs { get; } = new TabsModel();
 
         public CommandPanelModel Command { get; } = new CommandPanelModel();
@@ -236,6 +239,7 @@ namespace Retaguardia.Presentation
             Alerts.Refresh(game);
             // Disciplina de radio: con alertas O o Z sin acuse, el tráfico de rutina se atenúa en la consola.
             Radio.QuietRoutine = Alerts.BannerFlash;
+            Emergency.Observe(game, Radio.Channels);
             if (Tabs.Selected == CommandTab.Industry && !Factory.Shown)
             {
                 Industry.Interpolate(game);
