@@ -293,6 +293,13 @@ anterior, el panel conserva lo que ya mostraba.
   solo la cantidad de lo que falta: es la misma cuenta, y el panel de mando, que solo dice FALTA
   MATERIAL, no depende de cada litro. El panel de mando tampoco calcula el progreso de las
   autorizaciones ya concedidas, que muestra como CONCEDIDA, así que no lee sus contadores.
+- **Contadores con tope** (`CampaignCounters.UpTo`, nuevo): el contador, como mucho un tope. Una
+  lectura abierta anota la clave, el tope y lo que dio, no el valor, y solo cuenta que dé otro
+  resultado. Se anidan y `Replay` los pasa con lo que dieron. La investigación y la doctrina leen
+  así sus pruebas, con tope en la cifra que pide cada expediente (`EvidenceUpTo`): lo que muestran,
+  la barra y si alcanzan salen igual que con el contador entero, y con las pruebas reunidas no
+  recomponen porque el contador siga subiendo. El parte de pruebas reunidas sigue con la cifra
+  entera.
 - La puerta declara Base y los contadores con `Watch`, y el panel compone dentro de `Record`. Así la
   firma cuenta solo lo leído. Los usan el frente, el personal y su moral, el panel de mando, el
   gabinete y los incidentes (que tenían su propia clave con la revisión de Base; el gabinete firma
@@ -302,45 +309,51 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 291 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 264 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 25 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
-  radio de tránsito de 27 KB a 2,7 KB, el parque de 20 KB a 2,7 KB y los depósitos avanzados de
-  18 KB a 2,4 KB: recomponen solo en el minuto, 6 u 8 veces de 60. Antes de las comprobaciones y las
-  vistas recomponían en cada ciclo, porque los grupos electrógenos queman gasóleo: el frente solo
-  comprueba si alcanza para fortificar y para salir de reconocimiento, el mando si alcanza para cada
-  obra, y los demás muestran litros o unidades enteras. Lo que mide el panel de mando (mando,
-  tablero de producción, gabinete, incidentes y Estado Mayor) pasa de 123 KB a 22 KB, la
-  investigación y la doctrina de 98 KB a 37 KB, la logística de 152 KB a 46 KB y el plano de 132 KB
-  a 77 KB. Siguen recomponiendo en cada ciclo la investigación (30 KB, que cuenta en sus pruebas el
-  gasóleo quemado), los convoyes (20 KB, que muestran las existencias exactas del manifiesto), el
-  puente aéreo (13 KB, que carga lo disponible) y el plano, que los contiene. El tablero de
-  producción firma el ciclo. En la fase 4 y en la campaña 2 Base no cambia en cada ciclo, y las
-  cifras son casi las mismas que antes (138 KB y 146 KB).
+  investigación de 30 KB a 3,0 KB, la radio de tránsito de 27 KB a 2,7 KB, el parque de 20 KB a
+  2,7 KB y los depósitos avanzados de 18 KB a 2,4 KB: recomponen solo en el minuto, 6 u 8 veces de
+  60. Antes de las comprobaciones, las vistas y los topes recomponían en cada ciclo, porque los
+  grupos electrógenos queman gasóleo: el frente solo comprueba si alcanza para fortificar y para
+  salir de reconocimiento, el mando si alcanza para cada obra, la investigación cuenta el gasóleo
+  quemado hasta lo que pide un expediente, y los demás muestran litros o unidades enteras. Lo que
+  mide el panel de mando (mando, tablero de producción, gabinete, incidentes y Estado Mayor) pasa de
+  123 KB a 22 KB, la investigación y la doctrina de 98 KB a 9,8 KB, la logística de 152 KB a 46 KB y
+  el plano de 132 KB a 77 KB. Siguen recomponiendo en cada ciclo los convoyes (20 KB, que muestran
+  las existencias exactas del manifiesto), el puente aéreo (13 KB, que carga lo disponible) y el
+  plano, que los contiene. El tablero de producción firma el ciclo. En la fase 4 y en la campaña 2
+  Base no cambia en cada ciclo, y las cifras son casi las mismas que antes (138 KB y 146 KB).
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
-  compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras los
-  ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
+  compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
+  los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
   630.329 en los 20 de la retaguardia y el mando (retaguardia, moral, cuadro, veteranía, personal,
-  recompensas, repliegue, contratos, mando, obras, autorizaciones, almacenes, Estado Mayor, gabinete,
-  incidentes y las fases 1 a 5); 692.265 y 435.907 en los 9 de investigación y doctrina, y 925.508 y
-  527.565 en los 18 de logística. Encontró una entrada que faltaba: el gabinete no firmaba las
-  autorizaciones concedidas, de las que sale si una orden está autorizada. Su clave anterior tampoco
-  las firmaba; la tapaba la revisión entera de Base, que en esos escenarios cambiaba a la vez. Ya
-  está en la firma, y con ella no queda ninguna diferencia. Quitar a propósito una revisión de
-  artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar alguna
+  recompensas, repliegue, contratos, mando, obras, autorizaciones, almacenes, Estado Mayor,
+  gabinete, incidentes y las fases 1 a 5); 692.265 y 435.907 en los 9 de investigación y doctrina, y
+  925.508 y 527.565 en los 18 de logística. Encontró una entrada que faltaba: el gabinete no firmaba
+  las autorizaciones concedidas, de las que sale si una orden está autorizada. Su clave anterior
+  tampoco las firmaba; la tapaba la revisión entera de Base, que en esos escenarios cambiaba a la
+  vez. Ya está en la firma, y con ella no queda ninguna diferencia. Quitar a propósito una revisión
+  de artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar alguna
   prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy. En las
   comprobaciones, quitar su anotación, una de sus dos cotas, su paso a las lecturas de fuera, su
   herencia en `Replay` o su limpieza al reabrir la lectura, o anotarlas como lectura del valor, hace
-  fallar alguna prueba en 11 de 12 casos. El que queda es equivalente: saltarse la comprobación de un
-  artículo que además se leyó por su valor no cambia nada, porque su revisión ya cuenta cualquier
+  fallar alguna prueba en 11 de 12 casos. El que queda es equivalente: saltarse la comprobación de
+  un artículo que además se leyó por su valor no cambia nada, porque su revisión ya cuenta cualquier
   cambio. En las vistas, quitar su anotación, su recorrido, su comparación o sus parámetros, su paso
   a las lecturas de fuera o su herencia en `Replay`, su limpieza o su crecimiento, el margen de sus
   tres funciones o su uso en el parque, los depósitos, «FALTAN …», `Evaluate` y las autorizaciones
   concedidas hace fallar alguna prueba en 19 de 21 casos. Los otros dos son equivalentes: el mismo
-  salto de lo leído por su valor, y la vista en `RepairOps.AddMissing`, que solo llama la simulación,
-  sin ninguna lectura abierta. Repetido con las comprobaciones en los 62 escenarios, el arnés hizo
-  las mismas comparaciones y tampoco encontró ninguna diferencia.
+  salto de lo leído por su valor, y la vista en `RepairOps.AddMissing`, que solo llama la
+  simulación, sin ninguna lectura abierta. En los topes de contador, quitar su anotación, su paso a
+  las lecturas de fuera, su recorrido o su comparación, su herencia en `Replay`, su limpieza o su
+  crecimiento, anotarlos como lectura del valor, o leer el contador entero en la investigación o la
+  doctrina, hace fallar alguna prueba en 14 de 16 casos. Los otros dos son el mismo salto de lo
+  leído por su valor, que es equivalente, y el suelo de 1e-9 del tope, una defensa: ningún
+  expediente pide menos. Repetido con las comprobaciones en los 62 escenarios, y con las vistas en
+  los 38 de la retaguardia, el mando y la logística, el arnés hizo las mismas comparaciones y
+  tampoco encontró ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -437,7 +450,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.74 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1031/1031, de ellas 62 nuevas:
+**Pruebas:** 1037/1037, de ellas 68 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -522,6 +535,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - una vista anota el artículo, su función y sus parámetros con lo que dio, una sola vez, y solo
   cuenta cuando da otro resultado (no la capacidad, ni volver a dar lo mismo); si además se lee la
   cantidad, cuenta cualquier cambio; se anidan, y `Replay` las pasa con lo que dieron;
+- una lectura con tope anota la clave, el tope y lo que dio, una vez por tope, y solo cuenta cuando
+  da otro resultado (no por encima del tope); si además se lee el valor, cuenta cualquier cambio; se
+  anidan, y `Replay` pasa los topes con lo que dieron;
+- la investigación y la doctrina muestran con el tope lo mismo que con el contador entero en un
+  barrido alrededor de la cifra de cada expediente, y no recomponen por pruebas que pasan de lo
+  pedido;
 - «FALTAN …» da lo mismo que la cuenta de antes en un barrido con los límites del margen, y la carga
   de una cisterna compuesta con su vista, lo mismo que con lo disponible sobre la reserva;
 - las lecturas anidadas anotan en las dos, se cierran en orden inverso, y `Replay` pasa al de fuera

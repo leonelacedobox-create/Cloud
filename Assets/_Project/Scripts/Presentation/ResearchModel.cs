@@ -341,7 +341,8 @@ namespace Retaguardia.Presentation
             row.CostText = ResearchState.Number(d.Hours) + " H DE ESTUDIO · " + (d.Cost.IsEmpty ? "SIN MATERIAL" : "MATERIAL " + d.Cost.Describe(s.Economy.Catalog));
             if (d.Evidence != null)
             {
-                double have = s.Evidence(f);
+                // Hasta la cifra pedida: con las pruebas reunidas, el panel no recompone porque el contador siga subiendo.
+                double have = s.EvidenceUpTo(f);
                 row.EvidenceFill = Math.Max(0, Math.Min(1, have / Math.Max(1e-9, d.Evidence.Amount)));
                 row.EvidenceText = "PRUEBAS: " + ResearchState.Number(Math.Min(have, d.Evidence.Amount)) + " DE " + ResearchState.Number(d.Evidence.Amount) + " " + d.Evidence.Label;
             }

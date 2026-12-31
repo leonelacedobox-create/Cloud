@@ -55,6 +55,22 @@ namespace Retaguardia.Core.Stats
             return value;
         }
 
+        /// <summary>
+        /// El contador, como mucho <paramref name="cap"/>: <c>Math.Min(valor, cap)</c> (0.0.75). Una lectura abierta anota
+        /// la clave con el tope y lo que dio, no su valor: solo cuenta como cambio que dé otro resultado. Así una barra
+        /// de pruebas ya completa no recompone porque el contador siga subiendo.
+        /// </summary>
+        public double UpTo(string key, double cap)
+        {
+            double result = Math.Min(Peek(key), cap);
+            if (_reads != null && key != null)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.MarkUpTo(key, cap, result);
+            }
+
+            return result;
+        }
+
         public double Add(string key, double delta)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Clave vacía.", nameof(key));
@@ -119,7 +135,8 @@ namespace Retaguardia.Core.Stats
 
         /// <summary>
         /// Verdadero si alguna clave leída vale otra cosa desde que se cerró la lectura (o, si se leyeron todas, si
-        /// hubo alguna escritura), o si la lectura no se hizo en estos contadores. No anota nada.
+        /// hubo alguna escritura), si una lectura con tope da ahora otro resultado, o si la lectura no se hizo en estos
+        /// contadores. No anota nada.
         /// </summary>
         public bool ChangedSince(CounterReads reads)
         {
@@ -129,6 +146,14 @@ namespace Retaguardia.Core.Stats
             foreach (KeyValuePair<string, double> pair in reads.Map)
             {
                 if (BitConverter.DoubleToInt64Bits(Peek(pair.Key)) != BitConverter.DoubleToInt64Bits(pair.Value)) return true;
+            }
+
+            for (int k = 0; k < reads.CapCount; k++)
+            {
+                string key = reads.CapKey(k);
+                if (reads.Map.ContainsKey(key)) continue;
+                double now = Math.Min(Peek(key), reads.Cap(k));
+                if (BitConverter.DoubleToInt64Bits(now) != BitConverter.DoubleToInt64Bits(reads.CapResult(k))) return true;
             }
 
             return false;
@@ -151,6 +176,11 @@ namespace Retaguardia.Core.Stats
             foreach (KeyValuePair<string, double> pair in reads.Map)
             {
                 for (CounterReads r = _reads; r != null; r = r.Outer) r.Mark(pair.Key, pair.Value);
+            }
+
+            for (int k = 0; k < reads.CapCount; k++)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.MarkUpTo(reads.CapKey(k), reads.Cap(k), reads.CapResult(k));
             }
         }
 

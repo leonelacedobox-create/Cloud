@@ -585,5 +585,79 @@ namespace Retaguardia.Tests
             model.Refresh(null);
             StringAssert.StartsWith("False:", model.Shape());
         }
+
+        [Test]
+        public void ThePanelDoesNotRecomposeForEvidenceBeyondWhatAFileAsks()
+        {
+            Started();
+            var model = new ResearchModel();
+
+            // INF-01 no tiene requisitos (su estado mira si alcanzan las pruebas); BAL-03, el del gasóleo quemado, sí.
+            foreach (string id in new[] { Night, Power })
+            {
+                ResearchEvidence e = File(id).Definition.Evidence;
+                Assert.AreEqual(1, _research.Files.Count(f => f.Definition.Evidence != null && f.Definition.Evidence.Counter == e.Counter), "Solo " + id + " pide " + e.Counter + ".");
+                _game.Context.Counters.Add(e.Counter, e.Amount - 1);
+                model.Refresh(_game);
+                string text = model.Find(id).EvidenceText;
+                _game.Context.Counters.Add(e.Counter, 0.5);
+                model.Refresh(_game);
+                Assert.AreNotSame(text, model.Find(id).EvidenceText, "Mientras faltan, cuenta cada cambio.");
+
+                // Reunidas, el contador sigue subiendo (los grupos electrógenos queman gasóleo): el panel conserva lo que compuso.
+                Evidence(id);
+                model.Refresh(_game);
+                string shape = model.Shape(), summary = model.SummaryText, status = model.Find(id).StatusText;
+                text = model.Find(id).EvidenceText;
+                Assert.AreEqual("PRUEBAS: " + ResearchState.Number(e.Amount) + " DE " + ResearchState.Number(e.Amount) + " " + e.Label, text);
+                Assert.AreEqual(1, model.Find(id).EvidenceFill);
+                _game.Context.Counters.Add(e.Counter, 541.8);
+                model.Refresh(_game);
+                Assert.AreSame(shape, model.Shape(), "Por encima de lo que pide, el contador no cambia lo que muestra.");
+                Assert.AreSame(summary, model.SummaryText);
+                Assert.AreSame(status, model.Find(id).StatusText);
+                Assert.AreSame(text, model.Find(id).EvidenceText);
+                Assert.AreEqual(e.Amount + 541.8, _research.Evidence(File(id)), 1e-9, "El parte de cierre sigue con la cifra entera.");
+            }
+
+            Assert.AreEqual("DISPONIBLE", model.Find(Night).StatusText);
+        }
+
+        [Test]
+        public void TheEvidenceUpToWhatAFileAsksShowsWhatTheWholeCounterShowed()
+        {
+            Started();
+            var model = new ResearchModel();
+            ResearchFile[] files = _research.Files.Where(f => f.Definition.Evidence != null).ToArray();
+            Assert.Greater(files.Length, 10);
+            int compared = 0;
+            foreach (ResearchFile f in files)
+            {
+                ResearchEvidence e = f.Definition.Evidence;
+                double a = e.Amount;
+                foreach (double v in new[] { 0, 0.04, 0.05, a * 0.5, a - 0.05, a - 0.04, a - 2e-9, a - 1e-9, a - 5e-10, a, a + 1e-12, a + 0.3, a * 3.7 })
+                {
+                    _game.Context.Counters.Set(e.Counter, v);
+                    model.Refresh(_game);
+                    foreach (ResearchFile g in files)
+                    {
+                        ResearchEvidence ge = g.Definition.Evidence;
+                        if (ge.Counter != e.Counter) continue;
+                        double have = _game.Context.Counters.Get(ge.Counter);
+                        ResearchFileRow row = model.Find(g.Id);
+                        string where = g.Id + " con " + have.ToString("R");
+                        Assert.AreEqual("PRUEBAS: " + ResearchState.Number(Math.Min(have, ge.Amount)) + " DE " + ResearchState.Number(ge.Amount) + " " + ge.Label, row.EvidenceText, where);
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(Math.Max(0, Math.Min(1, have / Math.Max(1e-9, ge.Amount)))), BitConverter.DoubleToInt64Bits(row.EvidenceFill), where);
+                        Assert.AreEqual(have + 1e-9 >= ge.Amount, _research.EvidenceMet(g), where);
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(Math.Min(have, ge.Amount)), BitConverter.DoubleToInt64Bits(_research.EvidenceUpTo(g)), where);
+                        compared++;
+                    }
+                }
+
+                _game.Context.Counters.Set(e.Counter, 0);
+            }
+
+            Assert.Greater(compared, 150);
+        }
     }
 }

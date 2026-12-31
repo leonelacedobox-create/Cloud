@@ -251,7 +251,15 @@ namespace Retaguardia.Progression.Research
 
         public double Evidence(ResearchFile f) => f.Definition.Evidence != null && _counters != null ? _counters.Get(f.Definition.Evidence.Counter) : 0;
 
-        public bool EvidenceMet(ResearchFile f) => f.Definition.Evidence == null || Evidence(f) + 1e-9 >= f.Definition.Evidence.Amount;
+        /// <summary>
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.75; el tope no baja de 1e-9, el divisor de la barra del
+        /// panel). Lo que se muestra y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no
+        /// cuenta lo que sigue subiendo el contador una vez reunidas.
+        /// </summary>
+        public double EvidenceUpTo(ResearchFile f) =>
+            f.Definition.Evidence != null && _counters != null ? _counters.UpTo(f.Definition.Evidence.Counter, Math.Max(f.Definition.Evidence.Amount, 1e-9)) : 0;
+
+        public bool EvidenceMet(ResearchFile f) => f.Definition.Evidence == null || EvidenceUpTo(f) + 1e-9 >= f.Definition.Evidence.Amount;
 
         public bool RequirementsMet(ResearchFile f)
         {

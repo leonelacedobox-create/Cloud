@@ -388,6 +388,97 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void AReadingUpToACapCountsOnlyWhenTheCappedValueChanges()
+        {
+            var counters = new CampaignCounters();
+            counters.Set("test.capped", 10);
+            Assert.AreEqual(10, counters.UpTo("test.capped", 20), "Sin lectura abierta, el contador como mucho el tope.");
+            Assert.AreEqual(5, counters.UpTo("test.capped", 5));
+            var reads = new CounterReads();
+            counters.BeginReads(reads);
+            Assert.AreEqual(10, counters.UpTo("test.capped", 20));
+            Assert.AreEqual(10, counters.UpTo("test.capped", 20));
+            Assert.AreEqual(0, counters.UpTo("test.missing", 3));
+            Assert.AreEqual(0, counters.UpTo(null, 3));
+            counters.EndReads(reads);
+            Assert.AreEqual(2, reads.CapCount, "Cada clave y tope, una vez; sin clave no se anota nada.");
+            Assert.AreEqual(0, reads.Values.Count, "Una lectura con tope no anota el valor.");
+            Assert.AreEqual("test.capped", reads.CapKey(0));
+            Assert.AreEqual(20, reads.Cap(0));
+            Assert.AreEqual(10, reads.CapResult(0));
+            Assert.IsFalse(counters.ChangedSince(reads));
+            counters.Set("test.capped", 10);
+            Assert.IsFalse(counters.ChangedSince(reads), "El mismo valor: no cuenta.");
+            counters.Set("test.capped", 12);
+            Assert.IsTrue(counters.ChangedSince(reads), "Bajo el tope, cuenta cada cambio.");
+            counters.Set("test.capped", 10);
+            counters.Add("test.missing", 3);
+            Assert.IsTrue(counters.ChangedSince(reads), "Una clave que no existía también se leyó (valía 0).");
+
+            // Reabrir la lectura la limpia; por encima del tope, el resultado no cambia.
+            counters.BeginReads(reads);
+            Assert.AreEqual(5, counters.UpTo("test.capped", 5));
+            counters.EndReads(reads);
+            Assert.AreEqual(1, reads.CapCount);
+            counters.Set("test.capped", 100);
+            Assert.IsFalse(counters.ChangedSince(reads), "Por encima del tope, el contador sigue dando el tope.");
+            counters.Set("test.capped", 5);
+            Assert.IsFalse(counters.ChangedSince(reads), "Justo en el tope, tampoco.");
+            counters.Set("test.capped", 4.5);
+            Assert.IsTrue(counters.ChangedSince(reads), "Bajo el tope, sí.");
+
+            // Con dos topes, cuenta el que cambia; si la clave se leyó además por su valor, cuenta cualquier cambio.
+            counters.Set("test.capped", 30);
+            counters.BeginReads(reads);
+            counters.UpTo("test.capped", 5);
+            counters.UpTo("test.capped", 50);
+            counters.EndReads(reads);
+            Assert.AreEqual(2, reads.CapCount);
+            counters.Set("test.capped", 40);
+            Assert.IsTrue(counters.ChangedSince(reads), "Bajo el tope mayor, cuenta.");
+            counters.Set("test.capped", 30);
+            counters.BeginReads(reads);
+            counters.UpTo("test.capped", 5);
+            counters.Get("test.capped");
+            counters.EndReads(reads);
+            counters.Set("test.capped", 31);
+            Assert.IsTrue(counters.ChangedSince(reads), "Leída por su valor: cuenta cualquier cambio.");
+            var other = new CampaignCounters();
+            other.Set("test.capped", 31);
+            Assert.IsTrue(other.ChangedSince(reads), "Otros contadores: no es la misma lectura.");
+        }
+
+        [Test]
+        public void ANestedReadingPassesItsCapsOutAndAReplayKeepsTheirResults()
+        {
+            var counters = new CampaignCounters();
+            counters.Set("test.capped", 7);
+            var outer = new CounterReads();
+            var inner = new CounterReads();
+            counters.BeginReads(outer);
+            counters.BeginReads(inner);
+            Assert.AreEqual(3, counters.UpTo("test.capped", 3));
+            counters.EndReads(inner);
+            counters.EndReads(outer);
+            Assert.AreEqual(1, inner.CapCount);
+            Assert.AreEqual(1, outer.CapCount, "Lo que lee el de dentro lo lee también el de fuera.");
+
+            // El de dentro no recompone: el de fuera hereda sus topes con lo que dieron, aunque el contador haya cambiado.
+            counters.Set("test.capped", 1);
+            counters.BeginReads(outer);
+            counters.Replay(inner);
+            counters.EndReads(outer);
+            Assert.AreEqual(1, outer.CapCount);
+            Assert.AreEqual("test.capped", outer.CapKey(0));
+            Assert.AreEqual(3, outer.Cap(0));
+            Assert.AreEqual(3, outer.CapResult(0));
+            Assert.IsTrue(counters.ChangedSince(outer), "Lo que heredó ya no es lo que da el contador.");
+            counters.Set("test.capped", 9);
+            Assert.IsFalse(counters.ChangedSince(outer));
+            Assert.Throws<System.ArgumentNullException>(() => counters.Replay(null));
+        }
+
+        [Test]
         public void ArchiveDescribesSaveServiceAndLastLoad()
         {
             var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions());

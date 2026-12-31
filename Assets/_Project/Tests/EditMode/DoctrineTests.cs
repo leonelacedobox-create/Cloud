@@ -581,5 +581,76 @@ namespace Retaguardia.Tests
             model.Refresh(null);
             StringAssert.StartsWith("False:", model.Shape());
         }
+
+        [Test]
+        public void ThePanelDoesNotRecomposeForEvidenceBeyondWhatADocumentAsks()
+        {
+            var model = new DoctrineModel();
+            _game.Context.Services.Get<UnlockState>().GrantSilently(DoctrineState.UnlockId);
+            OpenOffice();
+            ResearchEvidence e = Doc("doc.fre.night").Definition.Evidence;
+            Assert.AreEqual(1, _doctrine.Documents.Count(d => d.Definition.Evidence != null && d.Definition.Evidence.Counter == e.Counter), "Solo un expediente pide noches.");
+            Count(e.Counter, e.Amount - 1);
+            model.Refresh(_game);
+            string text = model.Find("doc.fre.night").EvidenceText;
+            Count(e.Counter, 0.5);
+            model.Refresh(_game);
+            Assert.AreNotSame(text, model.Find("doc.fre.night").EvidenceText, "Mientras faltan, cuenta cada cambio.");
+
+            // Reunidas, las noches siguen sumando: el panel conserva lo que compuso.
+            Count(e.Counter, 0.5);
+            model.Refresh(_game);
+            DoctrineDocumentRow row = model.Find("doc.fre.night");
+            string shape = model.Shape(), status = row.StatusText;
+            text = row.EvidenceText;
+            Assert.AreEqual("PRUEBAS REUNIDAS", status);
+            Assert.AreEqual(1, row.EvidenceFill);
+            Count(e.Counter, 4);
+            model.Refresh(_game);
+            Assert.AreSame(shape, model.Shape(), "Por encima de lo que pide, el contador no cambia lo que muestra.");
+            Assert.AreSame(status, model.Find("doc.fre.night").StatusText);
+            Assert.AreSame(text, model.Find("doc.fre.night").EvidenceText);
+            Assert.AreEqual(e.Amount + 4, _doctrine.Evidence(Doc("doc.fre.night")), 1e-9, "El parte de pruebas reunidas sigue con la cifra entera.");
+        }
+
+        [Test]
+        public void TheEvidenceUpToWhatADocumentAsksShowsWhatTheWholeCounterShowed()
+        {
+            var model = new DoctrineModel();
+            _game.Context.Services.Get<UnlockState>().GrantSilently(DoctrineState.UnlockId);
+            OpenOffice();
+            DoctrineDocument[] docs = _doctrine.Documents.Where(d => d.Definition.Evidence != null).ToArray();
+            Assert.Greater(docs.Length, 10);
+            int compared = 0;
+            foreach (DoctrineDocument d in docs)
+            {
+                ResearchEvidence e = d.Definition.Evidence;
+                double a = e.Amount;
+                foreach (double v in new[] { 0, 0.04, 0.05, a * 0.5, a - 0.05, a - 0.04, a - 2e-9, a - 1e-9, a - 5e-10, a, a + 1e-12, a + 0.3, a * 3.7 })
+                {
+                    _game.Context.Counters.Set(e.Counter, v);
+                    model.Refresh(_game);
+                    foreach (DoctrineDocument g in docs)
+                    {
+                        ResearchEvidence ge = g.Definition.Evidence;
+                        if (ge.Counter != e.Counter) continue;
+                        double have = _game.Context.Counters.Get(ge.Counter);
+                        DoctrineDocumentRow row = model.Find(g.Id);
+                        string where = g.Id + " con " + have.ToString("R");
+                        double fraction = Math.Max(0, Math.Min(1, have / ge.Amount));
+                        Assert.AreEqual("PRUEBAS: " + DoctrineState.Number(Math.Min(have, ge.Amount)) + " DE " + DoctrineState.Number(ge.Amount) + " " + ge.Label, row.EvidenceText, where);
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(fraction), BitConverter.DoubleToInt64Bits(row.EvidenceFill), where);
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(fraction), BitConverter.DoubleToInt64Bits(_doctrine.EvidenceFraction(g)), where);
+                        Assert.AreEqual(have + 1e-9 >= ge.Amount, _doctrine.EvidenceMet(g), where);
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(Math.Min(have, ge.Amount)), BitConverter.DoubleToInt64Bits(_doctrine.EvidenceUpTo(g)), where);
+                        compared++;
+                    }
+                }
+
+                _game.Context.Counters.Set(e.Counter, 0);
+            }
+
+            Assert.Greater(compared, 150);
+        }
     }
 }

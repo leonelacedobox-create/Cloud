@@ -272,12 +272,20 @@ namespace Retaguardia.Progression.Doctrine
 
         public double Evidence(DoctrineDocument d) => d.Definition.Evidence != null && _counters != null ? _counters.Get(d.Definition.Evidence.Counter) : 0;
 
-        public bool EvidenceMet(DoctrineDocument d) => d.Definition.Evidence == null || Evidence(d) + 1e-9 >= d.Definition.Evidence.Amount;
+        /// <summary>
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.75; el tope no baja de 1e-9). Lo que se muestra, su
+        /// fracción y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no cuenta lo que
+        /// sigue subiendo el contador una vez reunidas.
+        /// </summary>
+        public double EvidenceUpTo(DoctrineDocument d) =>
+            d.Definition.Evidence != null && _counters != null ? _counters.UpTo(d.Definition.Evidence.Counter, Math.Max(d.Definition.Evidence.Amount, 1e-9)) : 0;
+
+        public bool EvidenceMet(DoctrineDocument d) => d.Definition.Evidence == null || EvidenceUpTo(d) + 1e-9 >= d.Definition.Evidence.Amount;
 
         public double EvidenceFraction(DoctrineDocument d)
         {
             if (d.Definition.Evidence == null || d.Definition.Evidence.Amount <= 0) return 1;
-            return Math.Max(0, Math.Min(1, Evidence(d) / d.Definition.Evidence.Amount));
+            return Math.Max(0, Math.Min(1, EvidenceUpTo(d) / d.Definition.Evidence.Amount));
         }
 
         public bool RequirementsMet(DoctrineDocument d)

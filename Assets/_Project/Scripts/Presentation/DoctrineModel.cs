@@ -300,7 +300,8 @@ namespace Retaguardia.Presentation
             row.CostText = DoctrineState.Number(d.Hours) + " H DE REDACCIÓN · +" + DoctrineState.Number(d.Reward) + " EXD AL ARCHIVO";
             if (d.Evidence != null && !doc.Codified)
             {
-                double have = s.Evidence(doc);
+                // Hasta la cifra pedida: con las pruebas reunidas, el panel no recompone porque el contador siga subiendo.
+                double have = s.EvidenceUpTo(doc);
                 row.EvidenceFill = s.EvidenceFraction(doc);
                 row.EvidenceText = "PRUEBAS: " + DoctrineState.Number(Math.Min(have, d.Evidence.Amount)) + " DE " + DoctrineState.Number(d.Evidence.Amount) + " " + d.Evidence.Label;
             }
