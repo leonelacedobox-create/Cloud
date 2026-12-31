@@ -1027,6 +1027,40 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- BALANCE DE FASE MEDIA (0.0.87, `sectors.json`; `Logistics.Orders.RouteOrderSystem`, `Logistics.Outposts.OutpostState`,
+  `Logistics.Convoys`; escenario `MidPhase`): de la hora 1 a la hora 3 reales a x1 (minutos 3600 a 10800), con la
+  responsabilidad plena de los seis sectores, la maquinaria desgastándose y los primeros cuellos de pólvora y gasóleo.
+  - Asignación de rutina recalibrada al fuego medido: el catálogo pedía de 16 a 72 cajas diarias por calibre (456 entre
+    los seis puestos), varias veces lo que disparan las guarniciones (7.62 de PN: 48 cajas de catálogo frente a un fuego
+    medido de hasta 13), y con la retirada del apoyo de apertura ningún mando sostenía más de dos sectores. Ahora PN
+    7.62 8 y 9 mm 3; DF 7.62 8 y 5.56 4; HC 9 mm 5 y 5.56 6; ZI 5.56 6 y 12.7 4; AD 7.62 8 y 12.7 12; CE 7.62 10, 12.7 8
+    y mortero 8: unas 90 cajas diarias. Gasóleo y repuestos sin cambio. `RateOf` sigue tomando el mayor entre la rutina
+    y el fuego de combate, así que el consumo real lo marca el combate.
+  - Órdenes permanentes por días de fuego: con `OutpostState.DailyRate`, el llenado UMBRAL de cada calibre de rutina es
+    (existencias + en camino) / (gasto diario × 7 días) en lugar de la fracción del depósito (ocho veces la capacidad
+    base de suministro): un puesto de poco gasto seguía pidiendo hasta llenar un depósito de semanas y los primeros
+    puestos se llevaban la producción. La cuota pide palés completos hasta 7 días de gasto, sin pasar del hueco del
+    depósito. La producción se reparte así entre los seis puestos.
+  - Cajas sueltas también con muelle: todo convoy de palés (despacho rápido, órdenes permanentes, Jefatura de Logística
+    y reabastecimiento urgente) carga cajas sueltas del polvorín cuando no hay palés formados de los calibres pedidos
+    (antes solo sin muelle). Sin esto, las cajas que la paletización aún no había agrupado quedaban paradas en Base
+    Central con un puesto en rojo. Textos: orden permanente en espera, SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL
+    PUESTO EN …; urgente rechazado, SIN PALÉS NI CAJAS DE … EN EL MUELLE DE BASE CENTRAL; urgente cumplido, (CAJAS
+    SUELTAS: SIN PALÉS FORMADOS EN EL MUELLE).
+  - Medición (`MidPhase`, 12 verificaciones, tres mandos con la Dirección de Producción delegada y la misma logística):
+    COMPLETO (plan con prensa y encartonado de 5.56, mantenimiento por defecto) recibe la responsabilidad plena en el
+    minuto 4415, abastece los seis puestos y a la hora 3 sostiene cinco sectores (uno en verde, tres en ámbar, uno en
+    rojo) y pierde ZI; SIN 5.56 termina con tres caídas (gravedad 13 frente a 8); SIN MANTENIMIENTO (solo por orden)
+    acumula 22 averías y un desgaste medio de 0.47 frente a 6 y 0.29. Primer cuello de pólvora en el minuto 2610,
+    sostenido en 134 de 720 muestras de las horas 1 a 3; primer cuello de gasóleo o crudo en el minuto 5750 (275
+    muestras). Gemela guardada y cargada a la hora 2 con la misma huella.
+  - Bancos adaptados a la nueva rutina: TALLER y RED DE TRÁNSITO miden con un frente de alta intensidad (consumo de los
+    puestos ×5, el tráfico para el que se diseñaron); ÓRDENES PERMANENTES exige el 60 % de la asignación de catálogo y
+    16 despachos; PUENTE AÉREO, 6 vuelos, 3 aterrizajes y 3.5 t; el botón del MONITOR admite solo la negativa por parque
+    comprometido (SIN VEHÍCULOS LISTOS); FASE 2 exige el 92 % de la producción del operador completo en la campaña
+    (93.9–94.3 % medido; 103–113 % en la última jornada); OBRAS DE VÍAS mide la competencia en el propio gasóleo (lo
+    desatendido de más, hasta el 5 % del gasóleo de rutina de la campaña; 3.8 % medido) y el resto de artículos con el
+    margen del 10 %; COMBUSTIBLE mide el coste en 6 h (54.2 B por ciclo), como los de industria desde 0.0.86.
 - BALANCE DE FASE TEMPRANA Y PLAN DE APERTURA (0.0.86, `Data.OpeningCatalog` desde `opening.json`;
   `Progression.Opening.OpeningState` y `OpeningSystem`, C# puro; `Presentation.OpeningModel`; `UI.OpeningPanelView`
   en MANDO): ritmo medido de los primeros 30 minutos reales (x1: 30 h de campaña) y primera tensión sin caída.

@@ -302,11 +302,21 @@ namespace Retaguardia.Tests
             Assert.AreEqual(cmd.LooseBoxes, c.Cargo.Sum(l => l.Amount), 1e-9);
             Assert.AreEqual(60 - cmd.LooseBoxes, eco.Base.Get(eco.Catalog.Require(ItemKeys.Box762)) + eco.Base.Get(eco.Catalog.Require(ItemKeys.Box9)), 1e-9);
 
-            // Con el muelle habilitado y sin palés, la orden rápida no recurre a las cajas sueltas.
+            // 0.0.87: con el muelle habilitado y sin palés formados, la orden rápida carga las cajas sueltas que quedan
+            // (palé entero si lo hay; si no, cajas sueltas). Sin ninguna caja, no sale.
             Grant(DockState.Unlock);
+            eco.Base.SetAmount(eco.Catalog.Require(ItemKeys.Box762), 10);
+            eco.Base.SetAmount(eco.Catalog.Require(ItemKeys.Box556), 0);
             var second = Run(new QuickConvoyCommand("sec.rail_depot", ConvoyKind.Pallets));
-            Assert.AreEqual(ConvoyOrderResult.NoStock, second.Result);
-            Assert.AreEqual(0, second.LooseBoxes);
+            Assert.AreEqual(ConvoyOrderResult.Done, second.Result, second.Detail);
+            Assert.AreEqual(10, second.LooseBoxes, "Las 10 cajas 7.62MM que no completan un palé salen sueltas.");
+            Convoy c2 = _game.Context.Services.Get<ConvoyState>().Find(second.Number);
+            Assert.AreEqual(0, c2.Pallets);
+            Assert.AreEqual(0, eco.Base.Get(eco.Catalog.Require(ItemKeys.Box762)), 1e-9);
+            foreach (string key in new[] { ItemKeys.Box9, ItemKeys.Box556, ItemKeys.Box762, ItemKeys.Box127 }) eco.Base.SetAmount(eco.Catalog.Require(key), 0);
+            var third = Run(new QuickConvoyCommand("sec.central_hospital", ConvoyKind.Pallets));
+            Assert.AreEqual(ConvoyOrderResult.NoStock, third.Result);
+            Assert.AreEqual(0, third.LooseBoxes);
         }
 
         private static JsonObject Entry(JsonArray entries, string id) => entries.Items.Select(v => v.AsObject()).First(o => o.GetString("id") == id);

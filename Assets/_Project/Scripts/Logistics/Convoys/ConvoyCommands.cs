@@ -586,9 +586,11 @@ namespace Retaguardia.Logistics.Convoys
                 context.Services.TryGet(out dock);
                 int wanted = Pallets > 0 ? Math.Min(ConvoyState.MaxPallets, Pallets) : state.PalletsPerConvoy;
                 int loaded = dock != null ? ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, wanted, serials, cargo, origin, PalletQuota, Extras) : 0;
-                if (loaded == 0 && !DockSystem.IsUnlocked(context))
+                if (loaded == 0)
                 {
-                    // 0.0.86: sin palés y sin muelle de expedición, el convoy carga cajas sueltas del polvorín: las que consume el destino o, con cuota, las de sus calibres.
+                    // 0.0.86: sin palés, el convoy carga cajas sueltas del polvorín: las que consume el destino o, con cuota, las de sus calibres.
+                    // 0.0.87: también con el muelle de expedición autorizado (palé entero si lo hay; si no, cajas sueltas): las cajas que no
+                    // completan un palé no quedan retenidas en Base Central mientras el frente las consume.
                     // Si no hay cajas que cargar, el convoy sale como lo compuso el muelle (solo los añadidos, si los hay).
                     IReadOnlyList<ItemId> demand = null;
                     List<int> caps = null;

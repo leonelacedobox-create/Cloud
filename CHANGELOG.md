@@ -1,5 +1,58 @@
 # Registro de cambios
 
+## 0.0.87: Balance de fase media
+
+- **Asignación de rutina recalibrada al fuego medido** (`sectors.json`):
+  - El catálogo pedía de 16 a 72 cajas diarias por calibre (456 entre los seis puestos), varias veces lo que disparan las guarniciones (7.62 de PN: 48 cajas de catálogo frente a un fuego medido de hasta 13). Con la retirada del apoyo de apertura ningún mando sostenía más de dos sectores.
+  - Ahora, en cajas diarias:
+    - PN: 7.62 8, 9 mm 3;
+    - DF: 7.62 8, 5.56 4;
+    - HC: 9 mm 5, 5.56 6;
+    - ZI: 5.56 6, 12.7 4;
+    - AD: 7.62 8, 12.7 12;
+    - CE: 7.62 10, 12.7 8, mortero 8.
+  - Unas 90 cajas diarias en total. Gasóleo y repuestos sin cambio.
+  - El consumo de cada calibre sigue siendo el mayor entre la rutina y el fuego de combate.
+  - 12.7 y mortero de CE y 12.7 de AD con una rutina a la altura de su fuego de las primeras horas (de 8 a 13 cajas diarias): su dotación de 3 días cubre la fase temprana sin autonomía a cero.
+- **Órdenes permanentes por días de fuego** (`RouteOrderSystem`, `OutpostState.DailyRate`):
+  - El llenado UMBRAL de cada calibre de rutina se mide en días: existencias más lo que va en camino, sobre 7 días de su gasto vigente.
+  - Antes se medía como fracción del depósito (ocho veces la capacidad base): un puesto de poco gasto seguía pidiendo hasta llenar un depósito de semanas, y los primeros puestos se llevaban la producción.
+  - La cuota pide palés completos hasta 7 días de gasto, sin pasar del hueco del depósito. La producción se reparte entre los seis puestos.
+- **Cajas sueltas también con muelle**:
+  - Todo convoy de palés (despacho rápido, órdenes permanentes, Jefatura de Logística y reabastecimiento urgente) carga palés enteros si los hay y, si no, cajas sueltas del polvorín. Las cajas que aún no completan un palé ya no quedan paradas en Base Central con un puesto en rojo.
+  - Textos con el muelle habilitado:
+    - orden permanente en espera: SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC;
+    - reabastecimiento urgente rechazado: SIN PALÉS NI CAJAS DE … EN EL MUELLE DE BASE CENTRAL;
+    - reabastecimiento urgente cumplido: (CAJAS SUELTAS: SIN PALÉS FORMADOS EN EL MUELLE).
+- **Medición de la fase media** (escenario sin cabeza `MidPhase`, 12 verificaciones):
+  - Horas 1 a 3 a x1. Tres mandos con la misma logística y la Dirección de Producción delegada.
+  - COMPLETO (plan con prensa y encartonado de 5.56, mantenimiento por defecto):
+    - responsabilidad plena en el minuto 4415;
+    - convoyes a los seis puestos;
+    - a la hora 3 sostiene cinco sectores (uno en verde, tres en ámbar y uno en rojo) y pierde ZI.
+  - SIN 5.56: tres caídas, gravedad 13 frente a 8.
+  - SIN MANTENIMIENTO (solo por orden): 22 averías y desgaste medio 0.47, frente a 6 y 0.29.
+  - Mantenimientos desde la hora 1 (18 en la ventana) y primera avería en el minuto 5440.
+  - Primer cuello de pólvora en el minuto 2610, sostenido en 134 de 720 muestras.
+  - Primer cuello de gasóleo o crudo en el minuto 5750 (275 muestras).
+  - Gemela guardada y cargada a la hora 2 con la misma huella.
+- **Bancos de pruebas adaptados a la nueva rutina**:
+  - TALLER y RED DE TRÁNSITO: frente de alta intensidad (consumo de los puestos ×5), el tráfico de convoyes para el que se diseñaron.
+  - ÓRDENES PERMANENTES: al menos el 60 % de la asignación de catálogo consumida y 16 despachos con 11 órdenes servidas.
+  - PUENTE AÉREO: al menos 6 vuelos, 3 aterrizajes y 3.5 t.
+  - MONITOR: el botón admite solo la negativa por parque comprometido (SIN VEHÍCULOS LISTOS).
+  - FASE 2: la dirección debe alcanzar el 92 % de la producción del operador completo en la campaña (93.9–94.3 % medido) y el 90 % en la última jornada (103–113 % medido).
+  - OBRAS DE VÍAS:
+    - la competencia por el gasóleo se mide en el propio gasóleo: lo desatendido de más, hasta el 5 % del gasóleo de rutina de la campaña (3.8 % medido);
+    - el resto de artículos, con el margen del 10 %;
+    - nuevo desglose de lo desatendido por puesto y artículo.
+  - COMBUSTIBLE: coste medido en 6 h, como los bancos de industria (54.2 B por ciclo). En una sola hora, un despacho con sus partes de radio movía la cifra varios bytes.
+- **Pruebas**:
+  - Actualizadas `RouteOrderTests`, `AmmunitionTests`, `AirliftTests`, `FrontMonitorTests` y `OpeningTests` a la nueva rutina, al llenado por días y a las cajas sueltas con muelle.
+  - Urgente con muelle y sin palés: carga cajas sueltas, o se rechaza si tampoco hay cajas.
+  - Despacho rápido con muelle: carga cajas sueltas, o no carga nada si no hay ninguna caja.
+  - Escenario sin cabeza `MidPhase` registrado en la batería tras `EarlyPhase`.
+
 ## 0.0.86: Balance de fase temprana y plan de apertura
 
 - **Arranque sin bloqueo**:

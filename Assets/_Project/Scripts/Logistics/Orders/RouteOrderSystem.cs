@@ -239,7 +239,7 @@ namespace Retaguardia.Logistics.Orders
                 string reason = cmd.Result == ConvoyOrderResult.NoStock && forParts
                     ? "SIN REPUESTOS EN " + o.Origin.Callsign + " PARA " + o.Target.Callsign
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Pallets && cmd.PalletQuota != null
-                    ? (DockSystem.IsUnlocked(Context) ? "SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN " : "SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ") + o.Origin.Callsign
+                    ? (DockSystem.IsUnlocked(Context) ? "SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN " : "SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ") + o.Origin.Callsign
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Fuel
                         ? "GASÓLEO DE " + o.Origin.Callsign + " " + BelowReserve + " (" + FleetSystem.L(keep) + " L)"
                         : ConvoyOrderResults.Label(cmd.Result) + (cmd.Detail.Length > 0 ? ": " + cmd.Detail : string.Empty);
@@ -429,7 +429,10 @@ namespace Retaguardia.Logistics.Orders
         /// </summary>
         public static class Gauge
         {
-            /// <summary>Días de gasto de combate que las órdenes mantienen en las líneas solo de combate (0.0.45).</summary>
+            /// <summary>
+            /// Días de consumo que las órdenes mantienen en los puestos: desde 0.0.45 en las líneas solo de combate y desde
+            /// 0.0.87 también en las de asignación (llenado y cuota por días del consumo vigente, con la capacidad como tope).
+            /// </summary>
             public const double CombatDays = 7;
 
             /// <summary>
@@ -469,19 +472,24 @@ namespace Retaguardia.Logistics.Orders
                 SectorDefinition sector = target.Sector;
                 double min = double.PositiveInfinity;
                 bool any = false;
+                Outpost outpost = outposts != null ? outposts.Of(sector) : null;
                 for (int i = 0; i < sector.Upkeep.Count; i++)
                 {
                     ItemId item = sector.Upkeep[i].Item;
                     if (stock.Catalog[item].Category != ItemCategory.Supply) continue;
                     any = true;
-                    double f = FillOf(convoys, dock, stock, target, item);
+                    // 0.0.87: con el sostenimiento en marcha, llenado por días del consumo vigente (asignación o gasto medido,
+                    // el mayor), hasta CombatDays; sin él, sobre la capacidad del depósito.
+                    double rate = outpost != null ? outposts.DailyRate(outpost, outpost.LineOf(item)) : 0;
+                    double f = outpost != null
+                        ? (rate > 1e-9 ? (stock.Get(item) + Incoming(convoys, dock, target, item)) / (rate * CombatDays) : 1)
+                        : FillOf(convoys, dock, stock, target, item);
                     if (f >= min) continue;
                     min = f;
                     critical = item;
                 }
 
                 // Líneas solo de combate (0.0.45): llenado por días de gasto, hasta CombatDays.
-                Outpost outpost = outposts != null ? outposts.Of(sector) : null;
                 for (int i = 0; outpost != null && i < outpost.Lines.Count; i++)
                 {
                     OutpostUpkeepLine line = outpost.Lines[i];
@@ -585,6 +593,17 @@ namespace Retaguardia.Logistics.Orders
                     }
 
                     if (any && !Consumes(sector, rule.Box)) continue;
+                    OutpostUpkeepLine line = outpost != null && Consumes(sector, rule.Box) ? outpost.LineOf(rule.Box) : null;
+                    if (line != null)
+                    {
+                        // 0.0.87: calibre de la asignación, palés enteros hasta CombatDays días del consumo vigente (asignación o gasto
+                        // medido, el mayor), sin pasar de la capacidad: lo producido se reparte entre los puestos en lugar de llenar el primero.
+                        double want = outposts.DailyRate(outpost, line) * CombatDays - stock.Get(rule.Box) - Incoming(convoys, dock, target, rule.Box);
+                        int pallets = want > 1e-9 ? (int)Math.Ceiling(want / rule.BoxesPerPallet - 1e-9) : 0;
+                        quota[r] = Math.Max(0, Math.Min(pallets, (int)Math.Floor(room / rule.BoxesPerPallet + 1e-9)));
+                        continue;
+                    }
+
                     quota[r] = Math.Max(0, (int)Math.Floor(room / rule.BoxesPerPallet + 1e-9));
                 }
 

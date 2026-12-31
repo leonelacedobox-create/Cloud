@@ -151,7 +151,8 @@ namespace Retaguardia.Headless
 
             Line("MONITOR: " + lo.Presses + " PULSACIONES DEL BOTÓN · " + lo.Sent + " ÓRDENES · " + lo.Orders.Count(o => o.Result == ResupplyResult.Done) + " CONVOYES · "
                  + lo.Orders.Where(o => o.Result == ResupplyResult.Done).Sum(o => o.Pallets) + " PALÉS · " + lo.Delivered.Count + " ENTREGADOS · RESULTADOS "
-                 + string.Join(", ", lo.Orders.GroupBy(o => o.Result).Select(gr => gr.Key + " " + gr.Count())));
+                 + string.Join(", ", lo.Orders.GroupBy(o => o.Result).Select(gr => gr.Key + " " + gr.Count()))
+                 + string.Concat(lo.Orders.Where(o => o.Result != ResupplyResult.Done).Select(o => " · " + o.SectorId + ": " + o.Detail)));
             Line("   PRIMERA ORDEN (" + ThreatWhen(lo.FirstOrderAt) + "): " + lo.FirstOrder);
             Line("   TARJETA ZI CON EL CONVOY EN CAMINO: " + lo.InboundCard + " · " + lo.InboundRoad);
             if (lo.FirstCards != null) foreach (string t in lo.FirstCards) Line("   " + t);
@@ -175,8 +176,11 @@ namespace Retaguardia.Headless
             report.Check("AMENAZA: el escalón cambia con la fase del día y la explotación (al menos tres escalones vistos) y marca HORDA mientras haya una anunciada sobre el sector",
                 lc.BandHours.Count(h => h > 0) >= 3 && lc.HordeShown == lc.HordeSamples && lo.HordeShown == lo.HordeSamples);
             report.Check("URGENCIA: con ZI sin munición, el orden por urgencia pone ZI en cabeza", lc.TopUrgency.StartsWith("ZI ", StringComparison.Ordinal));
-            report.Check("BOTÓN: el operador solo despacha a sectores con TRC BAJO o peor, con convoyes reales que llegan a su sector",
-                done >= 2 && lo.OutsideAlert == 0 && lo.WrongTarget == 0 && lo.Delivered.Count >= done - 1 && lo.Orders.All(o => o.Result == ResupplyResult.Done));
+            // 0.0.87: con el respaldo de cajas sueltas también con muelle salen más convoyes urgentes; la única negativa admitida es la
+            // del parque comprometido (sin vehículos listos), que el mando recibe con su motivo.
+            report.Check("BOTÓN: el operador solo despacha a sectores con TRC BAJO o peor, con convoyes reales que llegan a su sector (negativa solo por parque comprometido)",
+                done >= 2 && lo.OutsideAlert == 0 && lo.WrongTarget == 0 && lo.Delivered.Count >= done - 1
+                && lo.Orders.All(o => o.Result == ResupplyResult.Done || (o.Result == ResupplyResult.Rejected && o.Detail.Contains("SIN VEHÍCULOS LISTOS"))));
             report.Check("BOTÓN: ZI no pasa de CRÍTICO y pasa menos tiempo sin munición que sin monitor, que llega a AGOTÁNDOSE",
                 lo.Worst <= EnduranceLevel.Critical && lo.DryMinutes < lc.DryMinutes && lc.Worst == EnduranceLevel.Exhausted);
             report.Check("EN CAMINO: la tarjeta muestra el convoy y su llegada, y el convoy urgente deja de pedirse mientras cubre el plan",

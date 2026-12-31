@@ -301,17 +301,27 @@ namespace Retaguardia.Tests
         }
 
         [Test]
-        public void UrgentConvoyIsRejectedWithoutPalletsOnTheDock()
+        public void UrgentConvoyWithTheDockAndNoPalletsCarriesLooseBoxesOrIsRejectedWithoutThem()
         {
             Form();
             _game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
             FillPostExcept(Pn, "box.762");
             StockPallets(0);
-            UrgentResupplyCommand cmd = Run(new UrgentResupplyCommand(Pn, ResupplyMeans.Road));
-            Assert.AreEqual(ResupplyResult.Rejected, cmd.Result);
-            StringAssert.StartsWith("SIN PALÉS DE ", cmd.Detail);
+            ItemId b762 = Item("box.762");
+            SetBase(b762, 0);
+            UrgentResupplyCommand none = Run(new UrgentResupplyCommand(Pn, ResupplyMeans.Road));
+            Assert.AreEqual(ResupplyResult.Rejected, none.Result);
+            StringAssert.StartsWith("SIN PALÉS NI CAJAS DE ", none.Detail);
             Assert.AreEqual(0, _convoys.Convoys.Count);
             Assert.AreEqual(0, _game.Context.Counters.Get(LogisticsCounters.UrgentConvoys));
+
+            // 0.0.87: palé entero si lo hay; si no, cajas sueltas del calibre del plan.
+            SetBase(b762, 10);
+            UrgentResupplyCommand cmd = Run(new UrgentResupplyCommand(Pn, ResupplyMeans.Road));
+            Assert.AreEqual(ResupplyResult.Done, cmd.Result, cmd.Detail);
+            StringAssert.EndsWith("(CAJAS SUELTAS: SIN PALÉS FORMADOS EN EL MUELLE)", cmd.Detail);
+            Assert.AreEqual(0, cmd.Pallets);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.UrgentConvoys));
         }
 
         [Test]

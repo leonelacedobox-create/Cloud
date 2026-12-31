@@ -263,6 +263,7 @@ namespace Retaguardia.Tests
         {
             Form();
             Factor(StatKeys.AirThreat, 0);
+            Factor(StatKeys.SectorUpkeep(Pn), 6);
             FillPostExcept(Pn, "box.762");
             PalletRule rule762 = Rule("box.762");
             SetBase(rule762.Pallet, 10);
@@ -277,7 +278,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(helo.Serial, s.Serial);
             Assert.AreEqual(FleetUnitStatus.Assigned, helo.Status);
             Assert.AreEqual(s.Label, helo.Assignment);
-            double want = AirliftState.TargetDays * 48;
+            double want = AirliftState.TargetDays * 48; // PN a intensidad 6: 48 cajas 7.62MM por día.
             double pallets = Math.Ceiling(want / rule762.BoxesPerPallet - 1e-9);
             Assert.AreEqual(1, s.Cargo.Count, "Solo el calibre que falta: el resto del puesto está lleno.");
             Assert.AreEqual(rule762.Pallet, s.Cargo[0].Item);
@@ -297,7 +298,7 @@ namespace Retaguardia.Tests
             Until(() => s.Phase == AirPhase.Return, 20, "Descarga y regreso.");
             Assert.AreEqual(boxes0 + pallets * rule762.BoxesPerPallet, Post(Pn).Get(Item("box.762")), 1.0, "Cajas despaletizadas en el puesto (menos el consumo de un minuto).");
             Assert.AreEqual(pallets * rule762.BoxesPerPallet, s.DeliveredBoxes, 1e-9);
-            StringAssert.Contains(s.Label + " ATERRIZA EN PUENTE NORTE (PN) Y DESCARGA: " + (pallets * rule762.BoxesPerPallet) + " CAJAS (" + pallets + " PALÉS)", Latest(" ATERRIZA EN ").Message);
+            StringAssert.Contains(s.Label + " ATERRIZA EN PUENTE NORTE (PN) Y DESCARGA: " + (pallets * rule762.BoxesPerPallet) + " CAJAS (" + pallets + (pallets == 1 ? " PALÉ)" : " PALÉS)"), Latest(" ATERRIZA EN ").Message);
             Until(() => _air.Find(s.Number) == null, 15, "Regreso a Base Central.");
             Assert.AreEqual(FleetUnitStatus.InBase, helo.Status);
             Assert.AreEqual(1, helo.Trips);
@@ -318,6 +319,8 @@ namespace Retaguardia.Tests
             SetBase(Rule("box.9mm").Pallet, 20);
             SetBase(Item("res.fuel"), AirliftState.BaseFuelReserve + 250);
             SetBase(Item("res.parts"), 100);
+            SetBase(Item("box.762"), 0);
+            SetBase(Item("box.9mm"), 0);
             bool needed;
             var loads = AirPlanner.Compose(_catalog, _dock, _convoys, _air, _fleet, _eco.Base, _catalog.RouteNodes.Require(PnNode), 1, 6, 2500, out needed);
             Assert.IsTrue(needed);
@@ -326,8 +329,9 @@ namespace Retaguardia.Tests
             CollectionAssert.Contains(names, _eco.Catalog[Rule("box.9mm").Pallet].Id);
             CollectionAssert.Contains(names, "res.parts");
             Assert.AreEqual(100, loads.First(l => l.Item == Item("res.fuel")).Amount, 1e-9, "Tres días de gasóleo (90 L) en bidones de 20 L sin bajar la reserva de 200 L.");
-            Assert.AreEqual(6, (int)Math.Round(AirPlanner.Compose(_catalog, _dock, _convoys, _air, _fleet, _eco.Base, _catalog.RouteNodes.Require(PnNode), 1, 6, 2500, out needed)
-                .Sum(l => l.Item == Item("res.fuel") ? 1 : l.Item == Item("res.parts") ? 1 : l.Amount)), "Seis posiciones repartidas.");
+            Assert.AreEqual(4, (int)Math.Round(loads.Sum(l => l.Item == Item("res.fuel") ? 1 : l.Item == Item("res.parts") ? 1 : l.Amount)), "Cuatro posiciones cubren las necesidades: palé 7.62MM, palé 9MM, gasóleo y repuestos.");
+            Assert.AreEqual(3, (int)Math.Round(AirPlanner.Compose(_catalog, _dock, _convoys, _air, _fleet, _eco.Base, _catalog.RouteNodes.Require(PnNode), 1, 3, 2500, out needed)
+                .Sum(l => l.Item == Item("res.fuel") ? 1 : l.Item == Item("res.parts") ? 1 : l.Amount)), "Tres posiciones repartidas entre lo que antes se agota.");
             for (int i = 1; i < loads.Count; i++) Assert.Less(loads[i - 1].Item.Index, loads[i].Item.Index, "Orden de catálogo.");
 
             FillPostExcept(Pn);
@@ -676,7 +680,7 @@ namespace Retaguardia.Tests
             pn = model.Targets.First(t => t.SectorId == Pn);
             Assert.IsTrue(pn.CanLand, pn.LandBlock);
             StringAssert.StartsWith("PRÓXIMO VUELO (ATERRIZAJE): ", pn.LoadText);
-            StringAssert.Contains("PALÉS 7.62MM", pn.LoadText);
+            StringAssert.Contains("PALÉ 7.62MM", pn.LoadText, "3 días de 8 cajas: un palé.");
             LaunchAirliftCommand cmd = AirliftModel.Launch(_game, pn, AirMode.Land);
             Assert.IsNotNull(cmd);
             _game.Step(1);

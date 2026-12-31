@@ -43,8 +43,10 @@ namespace Retaguardia.Headless
             shop.Start();
             GameManager twin = Program.CreateGame(seed);
             twin.Start();
-            // Firmes degradados por el deshielo y el tráfico pesado: desgaste del parque ×4 en las tres campañas.
-            var terrain = new[] { new StatModifier(StatKeys.FleetWear, ModifierKind.Multiply, 4) };
+            // Firmes degradados por el deshielo y el tráfico pesado: desgaste del parque ×4 en las tres campañas. Frente de alta
+            // intensidad (0.0.87): consumo de rutina de los puestos ×5, el volumen de convoyes para el que se diseñó el banco antes de
+            // recalibrar la asignación de rutina al fuego medido.
+            var terrain = new[] { new StatModifier(StatKeys.FleetWear, ModifierKind.Multiply, 4), new StatModifier(StatKeys.OutpostUpkeep, ModifierKind.Multiply, 5) };
             foreach (GameManager g in new[] { plain, shop, twin })
             {
                 g.Context.Modifiers.SetSource("scenario.terrain", terrain);

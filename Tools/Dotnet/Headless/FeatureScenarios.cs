@@ -108,6 +108,7 @@ namespace Retaguardia.Headless
                 (nameof(Viewports), Viewports),
                 (nameof(PhaseSix), PhaseSix),
                 (nameof(EarlyPhase), EarlyPhase),
+                (nameof(MidPhase), MidPhase),
             };
             foreach (var s in scenarios)
             {

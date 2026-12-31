@@ -363,7 +363,10 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 - **Orden** (`StandingRouteOrder`, `RouteOrderState`, `log.orders`): origen (Base Central o
   depósito operativo), destino (puesto o depósito), carga PALÉS o CISTERNA y disparo:
   - UMBRAL: sale cuando el llenado del destino (contando lo que viene en camino) baja del mínimo
-    (40 % por defecto, pasos del 10 % entre 10 % y 90 %).
+    (40 % por defecto, pasos del 10 % entre 10 % y 90 %). Desde 0.0.87, en un puesto con el sostenimiento en
+    marcha el llenado de cada calibre es en días de su consumo vigente (asignación o gasto medido de la
+    guarnición, el mayor) sobre 7 días (`RouteOrderSystem.Gauge.CombatDays`); sin sostenimiento, sobre la
+    capacidad del depósito.
   - INTERVALO: un servicio cada 1, 2, 3, 4, 6, 8, 12, 24 o 48 h.
   - TIEMPO DE COMBATE (0.0.48, palés a un puesto): sale cuando el tiempo restante de combate del
     sector (`Economy.ISectorEndurance`, contando lo que ya va en camino) baja del mínimo (24 h por
@@ -374,7 +377,9 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
     250 L hasta 4000 L; 1000 L por defecto en Base Central).
   - Prioridad: el orden de la lista decide qué orden toma primero las unidades y la carga.
 - **Carga según necesidad**: hacia un puesto, la orden de palés compone solo los calibres que el
-  puesto consume y en la proporción que le falta (`ConvoyPlanner.ComposePallets` con cupo), y
+  puesto consume y en la proporción que le falta (`ConvoyPlanner.ComposePallets` con cupo; desde 0.0.87, palés
+  enteros hasta 7 días del consumo vigente de cada calibre, sin pasar del hueco: la producción se reparte entre
+  los puestos en lugar de llenar el depósito del primero), y
   añade repuestos sueltos hasta 7 días de consumo (`QuickConvoyCommand.Extras`). Un puesto con
   menos de 1 día de repuestos dispara la orden aunque sus palés estén por encima del mínimo; si
   solo lleva repuestos, sale el vehículo más pequeño que los carga.
@@ -727,8 +732,12 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
   llegaban nunca.
 - Textos con el muelle sin habilitar: la orden permanente espera por «SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO
   EN BC»; el reabastecimiento urgente se rechaza con «SIN CAJAS EN EL POLVORÍN DE BASE CENTRAL PARA … (MUELLE DE
-  EXPEDICIÓN SIN HABILITAR)» y, cumplido, añade «(CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR)». Con el
-  muelle habilitado no hay cajas sueltas y los textos de palés no cambian.
+  EXPEDICIÓN SIN HABILITAR)» y, cumplido, añade «(CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR)».
+- Desde 0.0.87 la regla vale también con el muelle habilitado: palé entero si lo hay; si no, cajas sueltas. Las cajas
+  que no completan un palé ya no quedan retenidas en Base Central mientras el frente las consume. Con el muelle, la
+  orden permanente espera por «SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC», el reabastecimiento
+  urgente se rechaza con «SIN PALÉS NI CAJAS DE … EN EL MUELLE DE BASE CENTRAL» y, cumplido con cajas sueltas,
+  añade «(CAJAS SUELTAS: SIN PALÉS FORMADOS EN EL MUELLE)».
 - Con cuota y sin ninguna caja de sus calibres en el origen (`AnyQuotaBox`), no se compone nada: las órdenes
   permanentes reintentan sin asignar memoria.
 

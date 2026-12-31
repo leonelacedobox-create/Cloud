@@ -22,11 +22,11 @@
       "upkeep": [
         {
           "item": "box.762",
-          "amount": 48
+          "amount": 8
         },
         {
           "item": "box.9mm",
-          "amount": 16
+          "amount": 3
         },
         {
           "item": "res.fuel",
@@ -67,11 +67,11 @@
       "upkeep": [
         {
           "item": "box.762",
-          "amount": 48
+          "amount": 8
         },
         {
           "item": "box.556",
-          "amount": 24
+          "amount": 4
         },
         {
           "item": "res.fuel",
@@ -112,11 +112,11 @@
       "upkeep": [
         {
           "item": "box.9mm",
-          "amount": 40
+          "amount": 5
         },
         {
           "item": "box.556",
-          "amount": 40
+          "amount": 6
         },
         {
           "item": "res.fuel",
@@ -158,11 +158,11 @@
       "upkeep": [
         {
           "item": "box.556",
-          "amount": 48
+          "amount": 6
         },
         {
           "item": "box.127",
-          "amount": 16
+          "amount": 4
         },
         {
           "item": "res.fuel",
@@ -198,11 +198,11 @@
       "upkeep": [
         {
           "item": "box.762",
-          "amount": 48
+          "amount": 8
         },
         {
           "item": "box.127",
-          "amount": 24
+          "amount": 12
         },
         {
           "item": "res.fuel",
@@ -238,11 +238,11 @@
       "upkeep": [
         {
           "item": "box.762",
-          "amount": 72
+          "amount": 10
         },
         {
           "item": "box.127",
-          "amount": 24
+          "amount": 8
         },
         {
           "item": "box.mortar",
