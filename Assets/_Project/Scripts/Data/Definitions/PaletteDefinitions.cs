@@ -22,7 +22,7 @@ namespace Retaguardia.Data.Definitions
         public static readonly string[] All =
         {
             Tab, "Pause", "Speed1", "Speed2", "Speed4", "Factory", "Acknowledge", "Save", "Settings", "Search", "Book", "Help",
-            "Instruction", "Notices", "Window",
+            "Instruction", "Notices", "Window", "Inspect",
         };
 
         public static bool IsKnown(string action) => action != null && Array.IndexOf(All, action) >= 0;

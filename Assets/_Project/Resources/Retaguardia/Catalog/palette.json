@@ -293,6 +293,24 @@
       "description": "Pasa a la siguiente opción de modo de ventana: pantalla completa, ventana o ventana compacta."
     },
     {
+      "id": "pal.view.inspect",
+      "name": "FICHA TÉCNICA",
+      "order": 338,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Inspect",
+      "keywords": [
+        "ficha",
+        "tecnica",
+        "inspeccion",
+        "detalle",
+        "maquina",
+        "convoy",
+        "sector"
+      ],
+      "description": "Abre la ficha técnica de la unidad de la pestaña en curso: línea, convoy o sector, con sus umbrales y los últimos partes que la nombran."
+    },
+    {
       "id": "pal.view.help",
       "name": "AYUDA Y GLOSARIO",
       "order": 340,

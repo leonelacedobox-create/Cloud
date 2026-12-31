@@ -15,6 +15,9 @@ namespace Retaguardia.UI
         /// <summary>Encarga la línea a la dirección de producción (0.0.25).</summary>
         public Action<string> Commission;
         public Action<string> Expand;
+
+        /// <summary>FICHA TÉCNICA de la línea (0.0.85).</summary>
+        public Action<string> Inspect;
         public Action<string, string> Retool;
         public Action<string> Toggle;
         public Action<string, int> StepTarget;
@@ -266,6 +269,7 @@ namespace Retaguardia.UI
                 _expand = Ui.Command(string.Empty, () => Do(_actions.Expand), "line-card__expand");
                 orders.Add(_toggle);
                 orders.Add(_expand);
+                if (_actions.Inspect != null) orders.Add(Ui.Command("FICHA", () => Do(_actions.Inspect), "line-card__inspect"));
                 Root.Add(orders);
             }
 

@@ -121,7 +121,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.85): la firma común de la logística (entre minutos, el material de Base Central).
+            // Puerta de refresco (0.0.86): la firma común de la logística (entre minutos, el material de Base Central).
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             if (!_gate.End()) return;

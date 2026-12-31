@@ -98,7 +98,7 @@ namespace Retaguardia.Presentation
         /// <summary>Accidentes, evacuados y ascensos del oficio en la campaña.</summary>
         public string ServiceText { get; internal set; } = string.Empty;
 
-        // Oficio y grados con que se compusieron los rangos, que solo dependen de ellos (0.0.85).
+        // Oficio y grados con que se compusieron los rangos, que solo dependen de ellos (0.0.86).
         internal TradeDefinition RangeOf;
         internal TradeDefinition ProficiencyOf;
     }
@@ -239,7 +239,7 @@ namespace Retaguardia.Presentation
         public MoraleModel Morale { get; } = new MoraleModel();
 
         /// <summary>
-        /// Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.85), y la misma
+        /// Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.86), y la misma
         /// cadena mientras dice lo mismo.
         /// </summary>
         public string Shape()
@@ -270,7 +270,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.85): el personal cambia en el minuto o por una orden; entre minutos, las
+            // Puerta de refresco (0.0.86): el personal cambia en el minuto o por una orden; entre minutos, las
             // raciones de Base Central.
             _gate.Begin(game);
             _gate.Add(s.Revision);
@@ -278,7 +278,7 @@ namespace Retaguardia.Presentation
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
 
-            // Al recomponer (0.0.85), las filas se reutilizan y cada texto se compone y se conserva si dice lo mismo.
+            // Al recomponer (0.0.86), las filas se reutilizan y cada texto se compone y se conserva si dice lo mismo.
             _shapeStale = true;
             Visible = true;
             long now = Math.Max(0, s.Now);
@@ -409,7 +409,7 @@ namespace Retaguardia.Presentation
             _members.Clear();
 
             int journal = Math.Min(s.Journal.Count, MaxJournalRows);
-            for (int i = 0; i < journal; i++) Put(_journal, i, RearPersonnelState.AddWhen(_text.Begin(), s.Journal[i].Minute).Add("  ").Add(s.Journal[i].Text));
+            for (int i = 0; i < journal; i++) Put(_journal, i, RearPersonnelState.AddWhen(_text.Begin(), s.Journal[i].Minute).Add(" · ").Add(s.Journal[i].Text));
             Trim(_journal, journal);
 
             int history = 0;
@@ -421,7 +421,7 @@ namespace Retaguardia.Presentation
                 for (int i = 1; i < s.Reports.Count; i++)
                 {
                     RearReport r = s.Reports[i];
-                    RearPersonnelState.AddWhen(_text.Begin(), r.Minute).Add("  ").Add(r.Heads).Add(" EFECTIVOS · ");
+                    RearPersonnelState.AddWhen(_text.Begin(), r.Minute).Add(" · ").Add(r.Heads).Add(" EFECTIVOS · ");
                     RearPersonnelState.AddAmount(_text, r.Consumed).Add(" CONSUMIDAS · ");
                     RearPersonnelState.AddAmount(_text, r.Received).Add(" RECIBIDAS");
                     if (r.Short > 1e-6) RearPersonnelState.AddAmount(_text.Add(" · FALTARON "), r.Short);
@@ -541,7 +541,7 @@ namespace Retaguardia.Presentation
             row.Instruction = r.Instruction;
             if (!s.HasExperience)
             {
-                // Lo que una fila nueva tendría sin veteranía (0.0.85: las filas se reutilizan).
+                // Lo que una fila nueva tendría sin veteranía (0.0.86: las filas se reutilizan).
                 row.VeteranText = row.ProficiencyText = row.ProficiencyRange = row.NextPromotion = string.Empty;
                 row.InstructionLabel = row.InstructionText = row.SeasonedText = row.ServiceText = string.Empty;
                 row.CanRequestSeasoned = false;

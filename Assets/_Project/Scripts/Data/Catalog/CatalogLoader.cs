@@ -160,7 +160,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Pantalla y ventana (0.0.84): marco de referencia, proporciones y modos de ventana.</summary>
         public const string Display = "display";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display };
+        /// <summary>Fichas técnicas de líneas, convoyes y sectores con los umbrales de sus magnitudes (0.0.85).</summary>
+        public const string Inspection = "inspection";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection };
     }
 
     /// <summary>
@@ -400,6 +403,11 @@ namespace Retaguardia.Data.Catalog
             DisplayValidator.Validate(reader, display, settings);
             reader.ThrowIfErrors();
 
+            var inspection = reader.ParseAll(CatalogDocuments.Inspection, true, o => ParseInspection(o));
+            inspection.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            InspectionValidator.Validate(reader, inspection);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -494,7 +502,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<PaletteDefinition>(palette, "Entrada de paleta"),
                 new DefinitionTable<RecordDefinition>(records, "Cifra del registro de campaña"),
                 new DefinitionTable<WeatherDefinition>(weather, "Estado del tiempo"),
-                new DefinitionTable<DisplayDefinition>(display, "Pantalla y ventana"));
+                new DefinitionTable<DisplayDefinition>(display, "Pantalla y ventana"),
+                new DefinitionTable<InspectionDefinition>(inspection, "Ficha técnica"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1005,6 +1014,35 @@ namespace Retaguardia.Data.Catalog
             {
                 JsonObject n = next[i].AsObject();
                 d.AddNext(n.GetString("to").Trim(), CatalogReader.Number(n, "weight", 0, 1000));
+            }
+
+            return d;
+        }
+
+        private static InspectionDefinition ParseInspection(JsonObject o)
+        {
+            InspectionKind kind = o.GetEnum<InspectionKind>("kind");
+            var d = new InspectionDefinition
+            {
+                Id = CatalogReader.Id(o, "ins."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            if (kind == InspectionKind.Sheet)
+            {
+                d.Target = o.GetEnum<InspectionTarget>("target");
+                d.History = CatalogReader.Integer(o, "history", 0, 100);
+                d.Scan = CatalogReader.Integer(o, "scan", 0, 1000000);
+            }
+            else
+            {
+                d.Metric = o.GetEnum<InspectionMetric>("metric");
+                d.Target = o.Has("target") ? o.GetEnum<InspectionTarget>("target") : InspectionMetrics.TargetOf(d.Metric);
+                d.Warning = CatalogReader.Number(o, "warning", -1e9, 1e9);
+                d.Critical = CatalogReader.Number(o, "critical", -1e9, 1e9);
             }
 
             return d;

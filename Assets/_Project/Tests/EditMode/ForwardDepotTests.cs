@@ -493,7 +493,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheDashboardWritesTheLogisticsLinesAsTheirPanelsAndKeepsWhatSaysTheSame()
         {
-            // 0.0.85: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
+            // 0.0.86: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
             var d = new ProductionDashboardModel();
             Dictionary<string, string> before = null;
             int kept = 0, changed = 0, cycles = 0;

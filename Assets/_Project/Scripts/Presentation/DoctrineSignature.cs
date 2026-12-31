@@ -10,7 +10,7 @@ using Retaguardia.Progression.Unlocks;
 namespace Retaguardia.Presentation
 {
     /// <summary>
-    /// Firma común de los paneles de investigación y doctrina (0.0.85): sección de investigación, oficina de
+    /// Firma común de los paneles de investigación y doctrina (0.0.86): sección de investigación, oficina de
     /// doctrina, Junta del árbol y cuadro de indicadores.
     /// </summary>
     /// <remarks>

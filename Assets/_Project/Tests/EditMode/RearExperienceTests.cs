@@ -436,7 +436,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePersonnelTabWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.85: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
+            // 0.0.86: al recomponer, la pestaña reutiliza sus filas y compone sus textos. Dice lo mismo que una recién
             // creada y que la concatenación de antes, y lo que no cambia sigue siendo la misma cadena.
             Create();
             var model = new PersonnelModel();
@@ -581,7 +581,7 @@ namespace Retaguardia.Tests
             _rear = game.Context.Services.Get<RearPersonnelState>();
         }
 
-        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.85.</summary>
+        /// <summary>Los textos del panel MORAL OPERATIVA tal como se escribían antes de 0.0.86.</summary>
         private void MoraleAsBefore(MoraleModel p, string where)
         {
             MoraleState s = _game.Context.Services.Get<MoraleState>();
@@ -683,7 +683,7 @@ namespace Retaguardia.Tests
                 + " (" + RearPersonnelState.Amount(s.TotalRations) + " RACIONES) · HORAS-ESCUADRA EN MORAL BAJA " + s.LowHours, p.Totals, where);
         }
 
-        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.85.</summary>
+        /// <summary>Los textos de la pestaña PERSONAL tal como se escribían antes de 0.0.86.</summary>
         private void PersonnelAsBefore(PersonnelModel p, string where)
         {
             RearPersonnelState s = _rear;
@@ -835,7 +835,7 @@ namespace Retaguardia.Tests
 
             Assert.AreEqual(n, p.Staff.Count, where);
             Assert.AreEqual(Math.Min(s.Journal.Count, PersonnelModel.MaxJournalRows), p.Journal.Count, where);
-            for (int i = 0; i < p.Journal.Count; i++) Assert.AreEqual(RearPersonnelState.When(s.Journal[i].Minute) + "  " + s.Journal[i].Text, p.Journal[i], where);
+            for (int i = 0; i < p.Journal.Count; i++) Assert.AreEqual(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text, p.Journal[i], where);
             if (s.Reports.Count > 0)
             {
                 Assert.AreEqual("PARTE DE PERSONAL " + RearPersonnelState.When(s.Reports[0].Minute), p.ReportTitle, where);
@@ -843,7 +843,7 @@ namespace Retaguardia.Tests
                 for (int i = 1; i < s.Reports.Count; i++)
                 {
                     RearReport r = s.Reports[i];
-                    Assert.AreEqual(RearPersonnelState.When(r.Minute) + "  " + r.Heads + " EFECTIVOS · " + RearPersonnelState.Amount(r.Consumed) + " CONSUMIDAS · "
+                    Assert.AreEqual(RearPersonnelState.When(r.Minute) + " · " + r.Heads + " EFECTIVOS · " + RearPersonnelState.Amount(r.Consumed) + " CONSUMIDAS · "
                         + RearPersonnelState.Amount(r.Received) + " RECIBIDAS" + (r.Short > 1e-6 ? " · FALTARON " + RearPersonnelState.Amount(r.Short) : string.Empty)
                         + " · " + s.StateName(r.State), p.History[i - 1], where);
                 }

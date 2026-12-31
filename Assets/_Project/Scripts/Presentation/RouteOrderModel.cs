@@ -232,7 +232,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.85): la firma común de la logística y la orden en preparación.
+            // Puerta de refresco (0.0.86): la firma común de la logística y la orden en preparación.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             _gate.Add(_originIndex);
@@ -510,7 +510,7 @@ namespace Retaguardia.Presentation
         /// <summary>"SOSTENIMIENTO: AUTONOMÍA MÍNIMA 1.2 DÍAS (AD) · 1 BAJO MÍNIMO · ÓRDENES 3/4 ACTIVAS · 1 EN ESPERA".</summary>
         public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
 
-        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             OutpostState outposts;

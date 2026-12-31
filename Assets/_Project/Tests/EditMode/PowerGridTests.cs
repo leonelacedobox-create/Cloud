@@ -600,7 +600,7 @@ namespace Retaguardia.Tests
             StringAssert.Contains("APAGÓN · DISYUNTOR ABIERTO", dashboard.PowerText);
             StringAssert.Contains("3 SIN ENERGÍA", dashboard.LinesText);
 
-            // 0.0.85: la línea de la red se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
+            // 0.0.86: la línea de la red se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
             for (int c = 0; c < 2 * _game.Config.TicksPerSecond; c++)
             {
                 if (c == 5) SetAmount(ItemKeys.Fuel, 37.5);
@@ -611,7 +611,7 @@ namespace Retaguardia.Tests
             }
         }
 
-        /// <summary>La línea de la red del tablero tal como se escribía antes de 0.0.85.</summary>
+        /// <summary>La línea de la red del tablero tal como se escribía antes de 0.0.86.</summary>
         private string OldPowerText(PowerGridState grid)
         {
             string state = grid.Tripped ? "APAGÓN · DISYUNTOR ABIERTO"

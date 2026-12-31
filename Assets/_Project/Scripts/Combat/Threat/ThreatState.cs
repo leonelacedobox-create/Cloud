@@ -473,7 +473,7 @@ namespace Retaguardia.Combat.Threat
 
         // ---------------------------------------------------------------- Textos
 
-        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         public static TextComposer AddWhen(TextComposer into, long minute)
         {
             long m = minute % 1440;
@@ -487,7 +487,7 @@ namespace Retaguardia.Combat.Threat
             return "D+" + day.ToString(CultureInfo.InvariantCulture) + " " + (m / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (m % 60).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         public static TextComposer AddClock(TextComposer into, long minute)
         {
             long m = minute % 1440;

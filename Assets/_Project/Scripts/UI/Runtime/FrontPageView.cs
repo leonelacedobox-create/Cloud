@@ -104,6 +104,9 @@ namespace Retaguardia.UI
 
         public Action ToggleMonitorSort;
 
+        /// <summary>FICHA TÉCNICA del sector de la tarjeta (0.0.85).</summary>
+        public Action<string> Inspect;
+
         /// <summary>Selecciona el sector de una tarjeta del monitor para el detalle.</summary>
         public Action<MonitorCard> OpenSector;
     }

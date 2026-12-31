@@ -20,7 +20,7 @@ namespace Retaguardia.Industry.Planning
         private readonly ChainOrderBook _book;
         private readonly double[] _projected;
 
-        // 0.0.85: el filtro de PerCycle, creado una vez; lee las autorizaciones de la llamada en curso.
+        // 0.0.86: el filtro de PerCycle, creado una vez; lee las autorizaciones de la llamada en curso.
         private readonly System.Func<RecipeDefinition, bool> _allowedNow;
         private IUnlockQuery _unlocksNow;
 

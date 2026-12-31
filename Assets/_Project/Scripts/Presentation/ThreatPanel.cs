@@ -80,7 +80,7 @@ namespace Retaguardia.Presentation
         public bool CanSetPlan { get; private set; }
 
         /// <summary>
-        /// Puerta de la parte (0.0.85): la sección de inteligencia no lleva revisión, así que entra lo que muestra por su
+        /// Puerta de la parte (0.0.86): la sección de inteligencia no lleva revisión, así que entra lo que muestra por su
         /// valor: fase y día, factores, pico y horda con sus cifras, preavisos, plan, sectores elevados, totales, abatidos
         /// por clase y los partes ya escritos. El minuto, solo mientras un pico o una horda anunciados cuentan hacia atrás.
         /// </summary>
@@ -271,7 +271,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>El mismo texto que <see cref="SectorMark"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="SectorMark"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         internal static TextComposer AddSectorMark(TextComposer into, ThreatState state, FrontSector s, out bool peak, out bool horde)
         {
             peak = false;
@@ -353,7 +353,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => _reports.Count + "|" + _hordes.Count + "|" + (Visible ? 1 : 0);
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         internal TextComposer AddShape(TextComposer into) => into.Add(_reports.Count).Add('|').Add(_hordes.Count).Add('|').Add(Visible ? 1 : 0);
 
         // ---------------------------------------------------------------- Órdenes

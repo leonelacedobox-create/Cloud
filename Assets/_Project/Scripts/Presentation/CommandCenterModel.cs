@@ -232,6 +232,9 @@ namespace Retaguardia.Presentation
 
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
+        /// <summary>FICHA TÉCNICA de una línea, un convoy o un sector (0.0.85); se refresca solo abierta.</summary>
+        public InspectionModel Inspection { get; } = new InspectionModel();
+
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
 
         /// <summary>Refresco de alta frecuencia (cada cuadro): reloj y consola.</summary>
@@ -332,6 +335,7 @@ namespace Retaguardia.Presentation
                     break;
             }
 
+            Inspection.Refresh(game);
             Help.Refresh(game);
             Instruction.Refresh(game);
             Notices.Refresh(game);

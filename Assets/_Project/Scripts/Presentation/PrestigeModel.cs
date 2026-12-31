@@ -194,11 +194,11 @@ namespace Retaguardia.Presentation
             }
 
             _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + "  " + s.Journal[i].Value);
+            for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + " · " + s.Journal[i].Value);
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.85). El estado del repliegue no lleva revisión: entran los contadores de los
+        /// Puerta de refresco (0.0.86). El estado del repliegue no lleva revisión: entran los contadores de los
         /// méritos y las jornadas, los expedientes en archivo, el cuadro y los datos de la solicitud y la hoja.
         /// </summary>
         private bool Unchanged(GameManager game, PrestigeState s)

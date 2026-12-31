@@ -175,7 +175,7 @@ namespace Retaguardia.Presentation
             return "R" + (int)Mode + "/" + _plans.Count + "/" + _force.Count + "/" + _history.Count;
         }
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         internal TextComposer AddShape(TextComposer into)
         {
             if (!Visible) return into.Add('-');

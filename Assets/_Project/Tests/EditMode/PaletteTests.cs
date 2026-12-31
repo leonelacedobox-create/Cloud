@@ -62,8 +62,8 @@ namespace Retaguardia.Tests.EditMode
         {
             PaletteCatalog c = Catalog.Palette;
             Assert.IsTrue(Catalog.HasPalette);
-            Assert.AreEqual(32, c.Count);
-            Assert.AreEqual(25, c.Console.Count, "24 de 0.0.78 y MODO DE VENTANA de 0.0.84.");
+            Assert.AreEqual(33, c.Count);
+            Assert.AreEqual(26, c.Console.Count, "24 de 0.0.78, MODO DE VENTANA de 0.0.84 y FICHA TÉCNICA de 0.0.85.");
             Assert.AreEqual(7, c.Orders.Count);
             for (int i = 1; i < c.Count; i++) Assert.Less(c.Entries[i - 1].Order, c.Entries[i].Order);
 

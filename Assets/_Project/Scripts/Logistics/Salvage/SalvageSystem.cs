@@ -422,7 +422,7 @@ namespace Retaguardia.Logistics.Salvage
                     double kg = Math.Min(_state.Kg(s.Contents), capacity);
                     bool cargo = _state.HasCargo(s);
                     if (_state.Policy == SalvagePolicy.Valuable && !cargo && kg < SalvageState.ValuableKg) continue;
-                    // Se puntúa sin componer el itinerario (0.0.85); la salida compone el del elegido.
+                    // Se puntúa sin componer el itinerario (0.0.86); la salida compone el del elegido.
                     double hours, maxRisk;
                     if (!SalvageSites.Estimate(_network, s, out hours, out maxRisk)) continue;
                     if (_state.Policy == SalvagePolicy.Valuable && maxRisk > SalvageState.ValuableMaxRisk) continue;

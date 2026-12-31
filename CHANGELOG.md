@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.86: Tema Core
+## 0.0.87: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.85.
+de la suite sin cabeza son las de la 0.0.86.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -29,19 +29,26 @@ de la suite sin cabeza son las de la 0.0.85.
 - **Dibujo**: la cuadrícula de fondo (`GridBackground`) y los colores de las mallas del plano, la
   red de rutas, el flujo de fábrica y las tendencias siguen la paleta nueva. Lo que trajo la 0.0.81
   al plano también: los tintes de nublado y niebla pasan de gris oliva a gris pizarra, y la franja
-  del tiempo se redondea como las demás tarjetas. Lo que traen la 0.0.82 a la 0.0.84 (el pulso de
-  emergencia, la pestaña ARCHIVO con la exportación de la partida y la disposición compacta por
-  pantalla) ya pinta con las variables de la paleta.
+  del tiempo se redondea como las demás tarjetas. Lo que traen la 0.0.82 a la 0.0.85 (el pulso de
+  emergencia, la pestaña ARCHIVO con la exportación de la partida, la disposición compacta por
+  pantalla y la FICHA TÉCNICA) ya pinta con las variables de la paleta. La ficha técnica lleva
+  además las esquinas del tema: 12 px la ventana y 8 px sus dos bloques.
+- **Contraste**: la paleta nueva pasa la comprobación de la 0.0.85. Todo texto alcanza 4,5:1 sobre
+  el fondo y los paneles (mínimo 4,93) y 3:1 sobre el panel más claro. En alto contraste supera
+  7:1 sobre el fondo (mínimo 7,56). Las 58 reglas con color y fondo propios llegan al menos a 5,41,
+  y los 314 pares de elemento sobre el fondo de su bloque, a 4,85. Los colores sueltos que la 0.0.85
+  aclaró para leerse (nodos aislados y críticos, cifras de la banda de alerta, banda fija) se quedan
+  como los dejó.
 
 La hoja no se puede validar fuera del Editor de Unity. Se revisó con una maqueta que traduce la
 hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, autorizaciones y la
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.85: Simulación y paneles sin asignaciones de rutina
+## 0.0.86: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 340
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.84,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 342
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.85,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -49,8 +56,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.84; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.84.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.85; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.85.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -621,17 +628,17 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.84 | 0.0.85 |
+| Línea de coste | 0.0.85 | 0.0.86 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,9 | 47,9 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,8 | 47,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,7 | 38,5 |
 | CON LA SECCIÓN TÉCNICA | 79,3 | 31,3 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 26,7 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 62,7 | 20,7 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 65,2 | 26,1 |
 | EN OFENSIVA GENERAL | 63,2 | 32,6 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 60,1 | 31,9 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 60,2 | 31,9 |
 | CON MUNICIONAMIENTO | 57,8 | 30,7 |
 | CON RIESGO EN RUTA | 51,4 | 25,0 |
 | CON EL ESTADO DE LOS SECTORES | 59,9 | 33,5 |
@@ -639,7 +646,7 @@ cambio de al menos 5 B:
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | CON EL ENLACE DEL ALTO MANDO | 46,8 | 23,1 |
 | DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 59,4 | 38,0 |
+| CON CONVOYES MIXTOS EN MARCHA | 59,4 | 37,9 |
 | CON CONVOYES EN MARCHA | 39,3 | 18,6 |
 | CON DEPÓSITO AVANZADO | 48,6 | 28,8 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 53,0 | 33,7 |
@@ -662,8 +669,8 @@ cambio de al menos 5 B:
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 22,7 | 13,2 |
 | `RearVeterancy` (ESTABLE) | 10,7 | 2,7 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
-| CON SECTORES SOSTENIDOS | 21,7 | 14,6 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
+| CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
@@ -679,10 +686,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.84 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.85 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1194/1194, de ellas 107 nuevas:
+**Pruebas:** 1225/1225, de ellas 107 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -926,7 +933,67 @@ La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`)
 nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
 escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
 
-Suite sin cabeza: 747/747 conformes.
+Suite sin cabeza: 754/754 conformes.
+
+## 0.0.85: Cierre de Fase 6: ficha técnica y auditoría de presentación
+
+- **Catálogo de inspección** (`inspection.json`, `InspectionDefinition`, `InspectionCatalog`, `InspectionValidator`):
+  - Una ficha por clase de unidad: línea, convoy y sector, con 8 partes del diario y su alcance de búsqueda.
+  - 13 umbrales de aviso y alarma:
+    - línea: desgaste, rechazo en banco, riesgo de avería, riesgo de accidente;
+    - convoy: estado de vehículos, combustible, detenciones, carga perdida, munición de escolta;
+    - sector: integridad, plantilla en posición, tiempo de fuego, presión enemiga.
+  - Cada magnitud tiene su sentido: el desgaste empeora al subir y el combustible al bajar. `Level` clasifica en normal, aviso o alarma.
+  - El validador rechaza:
+    - fichas repetidas o que faltan;
+    - partes o alcance fuera de rango;
+    - un umbral de otra clase, repetido o que falta;
+    - valores fuera de 0 y su tope;
+    - una alarma en el lado equivocado del aviso.
+- **Ficha técnica** (`Presentation.InspectionModel`, C# puro):
+  - Línea: identificación, estado, cadencia, calidad, mantenimiento, seguridad y energía.
+  - Convoy: misión, marcha, cada vehículo con estado, gasóleo, kilometraje y escolta, carga e incidencias.
+  - Sector: estado, fortificación, amenaza, guarnición por escuadra, munición por calibre y evacuación. Reutiliza la tarjeta del monitor del frente.
+  - Resumen con las magnitudes que pasan del aviso.
+  - Historial: los últimos partes del diario que nombran la unidad por su indicativo como palabra entera ("CONVOY 1" no casa con "CONVOY 12"). Solo se recalcula si hay partes nuevos.
+  - ANTERIOR y SIGUIENTE recorren la clase y dan la vuelta.
+  - Una unidad dada de baja conserva sus últimos datos con la marca SIN DATOS EN VIVO.
+  - La revisión solo sube cuando cambia lo que se muestra.
+- **Consola**:
+  - Botón FICHA en las tarjetas de línea, en los convoyes de LOGÍSTICA y en las tarjetas del monitor del frente.
+  - FICHA TÉCNICA en el convoy elegido en el MAPA.
+  - Tecla F (`set.key.inspect`) y entrada FICHA TÉCNICA de la paleta: abren la ficha de la pestaña en curso o la cierran. Ahora hay 60 ajustes, 27 atajos y 33 entradas.
+  - ESC cierra y las flechas pasan de unidad.
+  - `InspectionOverlayView` reutiliza apartados, filas y partes.
+  - Término FICHA TÉCNICA en el glosario de AYUDA.
+- **Auditoría de tono** (`Presentation.ToneAudit`): una sola regla para catálogos, diario y consola.
+  - No admite exclamaciones, emoticonos, registro coloquial, NaN, infinito, marcadores sin resolver ni espacios dobles o en los extremos.
+  - Rótulos en mayúsculas, salvo las unidades del sistema internacional.
+  - Prosa con mayúscula inicial y punto final.
+  - Corregidos los diarios de PERSONAL y del repliegue: separaban la hora con doble espacio y ahora usan el separador de la consola.
+- **Contraste**:
+  - El texto atenuado pasa a #909A7C y el rojo a #EC6455: 4.5:1 o más sobre fondo y paneles.
+  - En alto contraste, el rojo pasa a #FF7466: más de 7:1 sobre el fondo.
+  - La banda de alerta fija pasa a rojo oscuro con borde y texto claro: el contraste del título y las cifras sube de 1.2-3.5:1 a 6.2-9.2:1.
+  - Nodos aislados y críticos del mapa en rosa claro sobre el destello.
+- **Pruebas**:
+  - `InspectionTests` (8 pruebas):
+    - catálogo y sentido de cada umbral, y 10 catálogos rotos rechazados;
+    - ficha de línea con historial y revisión estable;
+    - ficha de convoy en marcha y tras su disolución;
+    - ficha de sector con recorrido circular;
+    - atajo por pestaña;
+    - indicativos como palabra entera.
+  - `ToneAuditTests` (23 casos): cada falta con su nombre, textos militares válidos y auditoría de todos los textos de los catálogos.
+  - Actualizadas `CommandSettingsTests`, `PaletteTests` y `GlossaryTests`.
+  - Escenario sin cabeza `PhaseSix` (7 verificaciones):
+    - contraste: paleta de los dos temas, 54 pares de reglas con color y fondo, y 314 pares de elemento sobre su bloque;
+    - campaña integral de 3 jornadas con la consola recorriendo las pestañas: 960 partes del diario y más de 185 000 textos de consola, sin faltas de tono;
+    - más de 600 fichas de línea, convoy y sector, abiertas también desde la paleta, con umbrales en aviso y sin valores sin resolver;
+    - ficha fijada en un convoy hasta su disolución;
+    - refresco medio de 0.12 ms;
+    - huella igual a la de una gemela sin consola.
+
 ## 0.0.84: Verificación de resoluciones y proporciones
 
 - **Catálogo de pantallas** (`display.json`, `DisplayDefinition`, `DisplayCatalog`, `DisplayValidator`): las medidas de la consola salen de datos.

@@ -1,0 +1,181 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "ins.line",
+      "kind": "Sheet",
+      "target": "Line",
+      "name": "FICHA TÉCNICA DE LÍNEA",
+      "abbr": "LÍNEA",
+      "order": 10,
+      "history": 8,
+      "scan": 4000,
+      "description": "Identificación, estado, cadencia, calidad, mantenimiento, seguridad y energía de una línea automática, con los últimos partes del diario que la nombran."
+    },
+    {
+      "id": "ins.convoy",
+      "kind": "Sheet",
+      "target": "Convoy",
+      "name": "FICHA TÉCNICA DE CONVOY",
+      "abbr": "CONVOY",
+      "order": 20,
+      "history": 8,
+      "scan": 4000,
+      "description": "Itinerario, marcha, vehículos, carga, escolta e incidencias de un convoy en curso, con los últimos partes del diario que lo nombran."
+    },
+    {
+      "id": "ins.sector",
+      "kind": "Sheet",
+      "target": "Sector",
+      "name": "FICHA TÉCNICA DE SECTOR",
+      "abbr": "SECTOR",
+      "order": 30,
+      "history": 8,
+      "scan": 6000,
+      "description": "Estado, fortificación, amenaza, guarnición, munición por calibre, moral y apoyo de un sector del frente, con los últimos partes del diario que lo nombran."
+    },
+    {
+      "id": "ins.line.wear",
+      "kind": "Threshold",
+      "metric": "LineWear",
+      "name": "DESGASTE",
+      "abbr": "DESG.",
+      "order": 110,
+      "warning": 0.6,
+      "critical": 0.85,
+      "description": "Desgaste acumulado de la maquinaria. Pasado el aviso conviene el mantenimiento preventivo; pasada la alarma la cadencia cae y la avería es inminente."
+    },
+    {
+      "id": "ins.line.reject",
+      "kind": "Threshold",
+      "metric": "LineReject",
+      "name": "RECHAZO EN BANCO",
+      "abbr": "RECH.",
+      "order": 120,
+      "warning": 0.05,
+      "critical": 0.12,
+      "description": "Parte de la producción que el banco de pruebas aparta por defecto."
+    },
+    {
+      "id": "ins.line.breakdown",
+      "kind": "Threshold",
+      "metric": "LineBreakdown",
+      "name": "RIESGO DE AVERÍA",
+      "abbr": "AVER.",
+      "order": 130,
+      "warning": 0.01,
+      "critical": 0.03,
+      "description": "Probabilidad de avería por máquina y ciclo con el desgaste y la política de mantenimiento en vigor."
+    },
+    {
+      "id": "ins.line.accident",
+      "kind": "Threshold",
+      "metric": "LineAccident",
+      "name": "RIESGO DE ACCIDENTE",
+      "abbr": "ACCID.",
+      "order": 140,
+      "warning": 0.004,
+      "critical": 0.01,
+      "description": "Probabilidad de accidente por máquina y ciclo en el polvorín y la carga de proyectiles."
+    },
+    {
+      "id": "ins.convoy.condition",
+      "kind": "Threshold",
+      "metric": "ConvoyCondition",
+      "name": "ESTADO DE VEHÍCULOS",
+      "abbr": "ESTADO",
+      "order": 210,
+      "warning": 0.5,
+      "critical": 0.3,
+      "description": "Estado del vehículo más castigado de la columna. Por debajo del 25 % el vehículo queda inútil al volver al parque."
+    },
+    {
+      "id": "ins.convoy.fuel",
+      "kind": "Threshold",
+      "metric": "ConvoyFuel",
+      "name": "COMBUSTIBLE",
+      "abbr": "GASÓLEO",
+      "order": 220,
+      "warning": 0.35,
+      "critical": 0.15,
+      "description": "Depósito del vehículo con menos combustible de la columna, frente a su capacidad."
+    },
+    {
+      "id": "ins.convoy.halt",
+      "kind": "Threshold",
+      "metric": "ConvoyHalt",
+      "name": "DETENCIONES",
+      "abbr": "PARADAS",
+      "order": 230,
+      "warning": 30,
+      "critical": 90,
+      "description": "Minutos de detención acumulados en el viaje por contacto, avería o vía cortada."
+    },
+    {
+      "id": "ins.convoy.losses",
+      "kind": "Threshold",
+      "metric": "ConvoyLosses",
+      "name": "CARGA PERDIDA",
+      "abbr": "PÉRDIDA",
+      "order": 240,
+      "warning": 0.05,
+      "critical": 0.2,
+      "description": "Parte de la masa cargada que se ha perdido en ruta."
+    },
+    {
+      "id": "ins.convoy.escort",
+      "kind": "Threshold",
+      "metric": "ConvoyEscortAmmo",
+      "name": "MUNICIÓN DE ESCOLTA",
+      "abbr": "ESCOLTA",
+      "order": 250,
+      "warning": 0.5,
+      "critical": 0.25,
+      "description": "Dotación de munición de la escolta con menos cajas, frente a la de reglamento."
+    },
+    {
+      "id": "ins.sector.integrity",
+      "kind": "Threshold",
+      "metric": "SectorIntegrity",
+      "name": "INTEGRIDAD",
+      "abbr": "INTEGR.",
+      "order": 310,
+      "warning": 0.6,
+      "critical": 0.35,
+      "description": "Integridad del sector: frente, posiciones, guarnición y munición ponderados."
+    },
+    {
+      "id": "ins.sector.manning",
+      "kind": "Threshold",
+      "metric": "SectorManning",
+      "name": "PLANTILLA EN POSICIÓN",
+      "abbr": "PLANT.",
+      "order": 320,
+      "warning": 0.8,
+      "critical": 0.5,
+      "description": "Hombres en posición frente a la plantilla de reglamento del sector."
+    },
+    {
+      "id": "ins.sector.endurance",
+      "kind": "Threshold",
+      "metric": "SectorEndurance",
+      "name": "TIEMPO DE FUEGO",
+      "abbr": "FUEGO",
+      "order": 330,
+      "warning": 24,
+      "critical": 8,
+      "description": "Horas de fuego que quedan al consumo actual contando lo que va en camino."
+    },
+    {
+      "id": "ins.sector.pressure",
+      "kind": "Threshold",
+      "metric": "SectorPressure",
+      "name": "PRESIÓN ENEMIGA",
+      "abbr": "PRESIÓN",
+      "order": 340,
+      "warning": 1.3,
+      "critical": 1.8,
+      "description": "Presión de los infectados sobre el sector. 1 es la de reglamento para su terreno."
+    }
+  ]
+}

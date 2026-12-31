@@ -151,6 +151,18 @@ namespace Retaguardia.UI
                 }, "monitor__title");
                 hints.Attach(_title, () => "ABRE EL DETALLE DEL SECTOR: POSICIONES, GUARNICIÓN, MUNICIÓN, FUEGOS, FATIGA Y SOSTENIMIENTO.");
                 head.Add(_title);
+                if (actions.Inspect != null)
+                {
+                    // 0.0.85: FICHA TÉCNICA del sector con umbrales y partes del diario.
+                    Button inspect = Ui.Command("FICHA", () =>
+                    {
+                        MonitorCard c = _current();
+                        if (c != null) actions.Inspect(c.Id);
+                    }, "monitor__inspect");
+                    hints.Attach(inspect, () => "FICHA TÉCNICA DEL SECTOR: ESTADO, FORTIFICACIÓN, AMENAZA, GUARNICIÓN Y MUNICIÓN CON SUS UMBRALES, Y LOS ÚLTIMOS PARTES QUE LO NOMBRAN.");
+                    head.Add(inspect);
+                }
+
                 _alert = Ui.Text(string.Empty, "monitor__chip", "monitor__alert");
                 hints.Attach(_alert, () => "ALERTA SIN ACUSE DE RECIBO SOBRE EL SECTOR. SE ACUSA EN LA BANDA DE ALERTAS.");
                 head.Add(_alert);

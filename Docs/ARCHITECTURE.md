@@ -996,7 +996,7 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Tema Core (0.0.86): azul marino sobre cuadrícula,
+  hoja propia no compita en especificidad. Tema Core (0.0.87): azul marino sobre cuadrícula,
   tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
   (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
   en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
@@ -1031,6 +1031,26 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- FICHA TÉCNICA Y CIERRE DE FASE 6 (0.0.85, `Data.InspectionCatalog` desde `inspection.json`;
+  `Presentation.InspectionModel` y `ToneAudit`, C# puro; `UI.InspectionOverlayView`): hoja detallada de una unidad y
+  auditoría de toda la presentación.
+  - FICHA en cada tarjeta de línea (INDUSTRIA), en cada convoy (LOGÍSTICA), en cada tarjeta del monitor del frente y
+    en el convoy elegido en el MAPA; la tecla F (ajustable) y la paleta abren la de la pestaña en curso y la cierran.
+    ESC cierra; las flechas y ANTERIOR / SIGUIENTE recorren las unidades de la misma clase dando la vuelta.
+  - Apartados por clase: línea (identificación, estado, cadencia, calidad, mantenimiento, seguridad, energía), convoy
+    (misión, marcha, vehículos uno a uno, carga, incidencias) y sector (estado, fortificación, amenaza, guarnición por
+    escuadra, munición por calibre, evacuación). El sector reutiliza la tarjeta del monitor del frente.
+  - Cada magnitud con umbral en `inspection.json` (13: desgaste, rechazo, riesgo de avería y de accidente; estado,
+    combustible, detenciones, carga perdida y munición de escolta; integridad, plantilla, tiempo de fuego y presión) se
+    clasifica en normal, aviso o alarma según su sentido; el resumen nombra las que pasan del aviso.
+  - Historial: los últimos partes del diario que nombran la unidad por su indicativo como palabra entera ("CONVOY 1"
+    no casa con "CONVOY 12"), con un alcance de búsqueda acotado y recalculado solo con partes nuevos.
+  - Unidad dada de baja (convoy disuelto): la ficha conserva los últimos datos y lo dice (SIN DATOS EN VIVO). La
+    revisión sube solo si cambia lo que se muestra; la vista reutiliza apartados y filas.
+  - `ToneAudit`: regla única de tono para catálogos (rótulos en mayúsculas, prosa con mayúscula inicial y punto),
+    diario y consola (sin exclamaciones, emoticonos, registro coloquial, NaN, infinito, marcadores sin resolver ni
+    espacios dobles). Paleta revisada para 4.5:1 sobre todos los paneles y 7:1 en alto contraste; banda de alerta
+    fija en rojo oscuro con texto claro.
 - PANTALLAS Y VENTANA (0.0.84, `Data.DisplayCatalog` desde `display.json`; `Presentation.ScreenLayout`,
   `ScreenArrangement` y `WindowPlan`, C# puro; aplicado en `UI.CommandCenterHost`): la consola se dispone
   por cálculo, no por la escala de Unity.
@@ -1266,7 +1286,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.85, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.86, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

@@ -783,10 +783,10 @@ namespace Retaguardia.Combat.Fatigue
 
         public static string Points(double fatigue) => Math.Round(fatigue).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         public static TextComposer AddPoints(TextComposer into, double fatigue) => into.Add(Math.Round(fatigue), "0");
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (hours < 1) return into.Add(Math.Max(0, Math.Round(hours * 60)), "0").Add(" MIN");
