@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -395,19 +396,21 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"FLOTA: 3 VEHÍCULOS (2 LIG, 1 TTE) · 3 LISTOS · 1 ALTA EN PREPARACIÓN".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             FleetState state;
-            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasFleet || !state.Issued || !FleetSystem.IsUnlocked(game.Context)) return string.Empty;
-            var sb = new StringBuilder("FLOTA: ");
-            sb.Append(state.Units.Count).Append(state.Units.Count == 1 ? " VEHÍCULO" : " VEHÍCULOS");
-            FleetSystem.Composition(sb, state);
-            sb.Append(" · ").Append(state.ReadyCount).Append(" LISTOS");
+            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasFleet || !state.Issued || !FleetSystem.IsUnlocked(game.Context)) return into;
+            into.Add("FLOTA: ").Add(state.Units.Count).Add(state.Units.Count == 1 ? " VEHÍCULO" : " VEHÍCULOS");
+            FleetSystem.AddComposition(into, state);
+            into.Add(" · ").Add(state.ReadyCount).Add(" LISTOS");
             int assigned = state.Count(FleetUnitStatus.Assigned);
-            if (assigned > 0) sb.Append(" · ").Append(assigned).Append(" EN SERVICIO");
-            if (state.Queue.Count > 0) sb.Append(" · ").Append(state.Queue.Count).Append(state.Queue.Count == 1 ? " ALTA EN PREPARACIÓN" : " ALTAS EN PREPARACIÓN");
-            if (state.DryAlerted) sb.Append(" · SIN GASÓLEO PARA REPOSTAR");
-            return sb.ToString();
+            if (assigned > 0) into.Add(" · ").Add(assigned).Add(" EN SERVICIO");
+            if (state.Queue.Count > 0) into.Add(" · ").Add(state.Queue.Count).Add(state.Queue.Count == 1 ? " ALTA EN PREPARACIÓN" : " ALTAS EN PREPARACIÓN");
+            if (state.DryAlerted) into.Add(" · SIN GASÓLEO PARA REPOSTAR");
+            return into;
         }
 
         public static bool DashboardAlert(GameManager game)

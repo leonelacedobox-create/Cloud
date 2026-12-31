@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -259,6 +262,119 @@ namespace Retaguardia.Tests
             _game.Step(1);
             model.Refresh(_game);
             Assert.AreEqual(0, model.Chains.Count);
+        }
+
+        [Test]
+        public void ThePlannerRecomputesOnlyWhenWhatItReadsChangesAndWritesAsBefore()
+        {
+            // 0.0.81: el plan no se recalcula en cada ciclo, solo cuando cambia lo que lee; los textos se componen.
+            var model = new PlannerModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0, cycles = 0, plans = 0;
+            ProductionPlan last = null;
+            void Check(string where)
+            {
+                model.Refresh(_game);
+                var fresh = new PlannerModel();
+                fresh.Select(model.SelectedKey);
+                fresh.SetMultiplier(model.Multiplier);
+                fresh.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where);
+                AsBefore(model, where);
+                PanelTexts.Kept(before, now, where, ref kept, ref changed);
+                before = now;
+                if (!ReferenceEquals(last, model.Plan)) plans++;
+                last = model.Plan;
+                cycles++;
+            }
+
+            void Watch(int minutes, string what)
+            {
+                for (int c = 0; c < minutes * _game.Config.TicksPerSecond; c++)
+                {
+                    _game.Step(1);
+                    Check(what + ", ciclo " + _game.CurrentTick);
+                }
+            }
+
+            Check("inicio");
+            Watch(2, "en reposo");
+            Assert.AreEqual(1, plans, "Sin nada que cambie lo que lee, el plan no se recalcula.");
+
+            // Lo que no entra en el plan no lo recalcula; lo que entra, sí, también fuera de un ciclo.
+            ProductionPlan plan = model.Plan;
+            ItemId outside = _eco.Catalog.DisplayOrder.First(id => plan.StepFor(id) == null && _eco.Base.Capacity(id) > 10);
+            _eco.Base.SetAmount(outside, _eco.Base.Get(outside) + 3);
+            Check("otro artículo");
+            Assert.AreSame(plan, model.Plan, "Un artículo que el plan no pide no lo recalcula.");
+            _eco.Base.SetAmount(Id("cmp.casing.light"), 1000);
+            Check("vainas");
+            Assert.AreNotSame(plan, model.Plan);
+            StringAssert.StartsWith("NECESARIO 1000 · EN BASE 1000 · FABRICAR 0", model.Rows.Single(r => r.ItemKey == "cmp.casing.light").NeedText);
+
+            // Una cadena que espera turno: el libro y los puestos avanzan; el plan sigue lo proyectado.
+            model.Select(ItemKeys.Box9);
+            model.SetMultiplier(5);
+            Check("×5");
+            Assert.IsNotNull(PlannerModel.Order(_game, model.SelectedKey, model.Amount));
+            int before5 = plans;
+            Watch(30, "cadena");
+            Assert.Greater(plans, before5, "Los ciclos que se despachan cambian lo proyectado.");
+            Assert.Less(plans - before5, 30 * _game.Config.TicksPerSecond / 4, "Pero no en cada ciclo.");
+
+            // Rendimiento por encima de 1 y una autorización nueva: sobrantes y otros productos.
+            _game.Context.Modifiers.SetSource("test.planner", new[] { new StatModifier("manual.press.yield", ModifierKind.Multiply, 1.3) });
+            Check("rendimiento");
+            _game.Context.Services.Get<Retaguardia.Progression.Unlocks.UnlockState>().GrantSilently("unl.press.rifle");
+            Check("autorización");
+            model.Select(ItemKeys.Ammo9);
+            model.SetMultiplier(10);
+            Watch(5, "cartuchos");
+            _eco.Base.SetAmount(Id(ItemKeys.Powder), 0);
+            _eco.Base.SetAmount(Id(ItemKeys.Scrap), 0);
+            Check("sin pólvora");
+            Watch(5, "sin pólvora");
+            TestContext.WriteLine(cycles + " refrescos · " + plans + " planes · conservó " + kept + ", cambió " + changed);
+            Assert.Greater(kept, changed, "Lo que dice lo mismo sigue siendo la misma cadena.");
+        }
+
+        /// <summary>Los textos del planificador tal como se escribían antes de 0.0.81.</summary>
+        private void AsBefore(PlannerModel model, string where)
+        {
+            ItemCatalog catalog = _eco.Catalog;
+            string Fmt(double v) => v < 1e6 ? v.ToString("0.##", CultureInfo.InvariantCulture) : NumberFormatter.Format(v, NotationStyle.SiPrefix);
+            string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+            ProductionPlan plan = model.Plan;
+            ItemId item = catalog.Require(model.SelectedKey);
+            Assert.AreEqual("PEDIDO: " + ItemBundle.Single(item, model.Amount).Describe(catalog), model.TitleText, where);
+            Assert.AreEqual(plan.Stations + " PUESTOS · " + plan.TotalCycles + " CICLOS · PLAZO MÁXIMO " + F0(plan.LeadSeconds) + " MIN (SIN SOLAPE DE FASES)", model.SummaryText, where);
+            Assert.AreEqual(plan.Feasible ? "CADENA VIABLE CON MEDIOS DE BASE CENTRAL" : "CADENA INVIABLE: SIN MEDIOS PARA " + new ItemBundle(plan.Missing).Describe(catalog), model.StatusText, where);
+            Assert.AreEqual(plan.Steps.Count, model.Rows.Count, where);
+            for (int i = 0; i < plan.Steps.Count; i++)
+            {
+                PlanStep step = plan.Steps[i];
+                PlanRow row = model.Rows[i];
+                ItemDefinition def = catalog[step.Item];
+                string unit = def.Unit.Length > 0 ? " " + def.Unit.ToUpperInvariant() : string.Empty;
+                string at = where + " " + def.Id;
+                Assert.AreEqual("NECESARIO " + Fmt(step.Required) + unit + " · EN BASE " + Fmt(step.FromStock) + unit + " · FABRICAR " + Fmt(step.ToProduce) + unit, row.NeedText, at);
+                string action = step.Missing > 1e-9 ? "SIN MEDIOS: FALTAN " + Fmt(step.Missing) + unit
+                    : step.Recipe != null && step.Cycles > 0 ? step.Recipe.Name + " · " + step.Cycles + " CICLO(S) · " + F0(step.StationSeconds) + " MIN"
+                        + (step.Surplus > 1e-9 ? " · SOBRANTE " + Fmt(step.Surplus) + unit : string.Empty)
+                    : "CUBIERTO CON EXISTENCIAS";
+                Assert.AreEqual(action, row.ActionText, at);
+            }
+
+            ChainOrderBook book = _game.Context.Services.Get<ChainOrderBook>();
+            Assert.AreEqual(book.Orders.Count, model.Chains.Count, where);
+            for (int i = 0; i < book.Orders.Count; i++)
+            {
+                ChainOrder order = book.Orders[i];
+                int total = order.TotalCycles, backlog = order.Backlog;
+                Assert.AreEqual("CADENA " + order.Serial + " · " + ItemBundle.Single(catalog.Require(order.ItemKey), order.Amount).Describe(catalog) + " · " + (total - backlog) + "/" + total
+                    + " CICLOS DESPACHADOS · " + backlog + " EN ESPERA DE TURNO", model.Chains[i].Text, where);
+            }
         }
 
         [Test]

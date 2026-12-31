@@ -567,6 +567,11 @@ namespace Retaguardia.Tests
             Assert.AreEqual(2, power.BuildOptions.Count);
             Assert.IsFalse(power.BuildOptions[0].CanBuild);
             Assert.AreEqual("PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO", power.BuildOptions[0].StatusText);
+            PowerGridState grid = _game.Context.Services.Get<PowerGridState>();
+            var early = new ProductionDashboardModel();
+            early.Refresh(_game);
+            Assert.AreEqual(OldPowerText(grid), early.PowerText, "Sobrecarga.");
+            StringAssert.Contains(" · SOBRECARGA", early.PowerText);
 
             Seconds(3);
             power.Refresh(_game);
@@ -585,6 +590,35 @@ namespace Retaguardia.Tests
             Assert.IsTrue(dashboard.PowerAlert);
             StringAssert.Contains("APAGÓN · DISYUNTOR ABIERTO", dashboard.PowerText);
             StringAssert.Contains("3 SIN ENERGÍA", dashboard.LinesText);
+
+            // 0.0.81: la línea de la red se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
+            for (int c = 0; c < 2 * _game.Config.TicksPerSecond; c++)
+            {
+                if (c == 5) SetAmount(ItemKeys.Fuel, 37.5);
+                if (c == 9) SetAmount(ItemKeys.Fuel, 0);
+                _game.Step(1);
+                dashboard.Refresh(_game);
+                Assert.AreEqual(OldPowerText(grid), dashboard.PowerText, "Ciclo " + c);
+            }
+        }
+
+        /// <summary>La línea de la red del tablero tal como se escribía antes de 0.0.81.</summary>
+        private string OldPowerText(PowerGridState grid)
+        {
+            string state = grid.Tripped ? "APAGÓN · DISYUNTOR ABIERTO"
+                : grid.ShedLines > 0 ? "DESLASTRE · " + grid.ShedLines + " LÍNEA(S) DESCONECTADA(S)"
+                : grid.Overloaded ? "SOBRECARGA"
+                : "DISYUNTOR CERRADO";
+            ItemId fuel;
+            string fuelText = string.Empty;
+            if (_eco.Catalog.TryGet(ItemKeys.Fuel, out fuel))
+            {
+                double liters = _eco.Base.Get(fuel);
+                fuelText = " · GASÓLEO " + liters.ToString("0", CultureInfo.InvariantCulture) + " L"
+                    + (grid.FuelPerHour > 1e-9 ? " (" + (liters / grid.FuelPerHour).ToString("0.0", CultureInfo.InvariantCulture) + " H)" : string.Empty);
+            }
+
+            return "RED: " + grid.DemandKw.ToString("0", CultureInfo.InvariantCulture) + "/" + PowerSystem.Kw(grid.CapacityKw) + " · " + state + fuelText;
         }
     }
 }

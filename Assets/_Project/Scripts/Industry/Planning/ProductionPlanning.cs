@@ -20,12 +20,17 @@ namespace Retaguardia.Industry.Planning
         private readonly ChainOrderBook _book;
         private readonly double[] _projected;
 
+        // 0.0.81: el filtro de PerCycle, creado una vez; lee las autorizaciones de la llamada en curso.
+        private readonly System.Func<RecipeDefinition, bool> _allowedNow;
+        private IUnlockQuery _unlocksNow;
+
         public ProductionPlanning(RecipeGraph graph, ManualProductionState manual, ChainOrderBook book)
         {
             Graph = graph;
             _manual = manual;
             _book = book;
             _projected = new double[graph.Items.Count];
+            _allowedNow = AllowedNow;
         }
 
         public RecipeGraph Graph { get; }
@@ -91,14 +96,25 @@ namespace Retaguardia.Industry.Planning
         {
             IUnlockQuery unlocks;
             context.Services.TryGet(out unlocks);
-            recipe = Graph.PrimaryProducer(item, r =>
+            _unlocksNow = unlocks;
+            try
             {
-                ManualStation st;
-                return _manual.TryGet(r.Id, out st)
-                    && (r.RequiredUnlock == null || (unlocks != null && unlocks.IsUnlocked(r.RequiredUnlock)));
-            });
+                recipe = Graph.PrimaryProducer(item, _allowedNow);
+            }
+            finally
+            {
+                _unlocksNow = null;
+            }
+
             if (recipe == null) return 0;
             return recipe.Outputs[0].Amount * (recipe.YieldStat != null ? context.Modifiers.Factor(recipe.YieldStat) : 1);
+        }
+
+        private bool AllowedNow(RecipeDefinition r)
+        {
+            ManualStation st;
+            return _manual.TryGet(r.Id, out st)
+                && (r.RequiredUnlock == null || (_unlocksNow != null && _unlocksNow.IsUnlocked(r.RequiredUnlock)));
         }
     }
 }

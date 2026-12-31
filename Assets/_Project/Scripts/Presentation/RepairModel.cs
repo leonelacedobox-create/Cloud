@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Fleet;
@@ -336,13 +337,16 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"TALLER: 1 EN FOSO · 2 EN COLA · CHASIS MEDIO 81 % · 1 FUERA DE SERVICIO · AUTOMÁTICO" (vacío sin parque).</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             RepairState state;
             FleetState fleet;
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out fleet) || !RepairOps.IsActive(game.Context) || fleet.Units.Count == 0)
             {
-                return string.Empty;
+                return into;
             }
 
             double sum = 0;
@@ -356,12 +360,11 @@ namespace Retaguardia.Presentation
                 if (u.ServiceOverdue) overdue++;
             }
 
-            var sb = new StringBuilder("TALLER: ").Append(state.Working).Append(" EN FOSO · ").Append(state.Waiting).Append(" EN COLA · CHASIS MEDIO ")
-                .Append(FleetSystem.Percent(sum / fleet.Units.Count));
-            if (overdue > 0) sb.Append(" · ").Append(overdue).Append(" FUERA DE REVISIÓN");
-            if (down > 0) sb.Append(" · ").Append(down).Append(" FUERA DE SERVICIO");
-            if (state.Policy != RepairPolicy.Off || state.Services) sb.Append(" · AUTOMÁTICO");
-            return sb.ToString();
+            FleetSystem.AddPercent(into.Add("TALLER: ").Add(state.Working).Add(" EN FOSO · ").Add(state.Waiting).Add(" EN COLA · CHASIS MEDIO "), sum / fleet.Units.Count);
+            if (overdue > 0) into.Add(" · ").Add(overdue).Add(" FUERA DE REVISIÓN");
+            if (down > 0) into.Add(" · ").Add(down).Add(" FUERA DE SERVICIO");
+            if (state.Policy != RepairPolicy.Off || state.Services) into.Add(" · AUTOMÁTICO");
+            return into;
         }
 
         /// <summary>Alerta: unidades fuera de servicio fuera del taller o trabajos detenidos por falta de material.</summary>

@@ -366,11 +366,41 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             StringAssert.StartsWith("RECICLAJE: PRÓXIMA REMESA EN ", dashboard.RecyclingText);
             StringAssert.Contains("VSL 6000 · VSF 3000 · VSP 150", dashboard.RecyclingText);
+            RecyclingState state = _game.Context.Services.Get<RecyclingState>();
+            Assert.AreEqual(OldRecyclingText(state), dashboard.RecyclingText);
 
             Assert.IsNotNull(RecyclingModel.SetAccepting(_game, false));
             _game.Step(1);
             model.Refresh(_game);
             StringAssert.StartsWith("RECEPCIÓN SUSPENDIDA", model.NextText);
+
+            // 0.0.81: la línea del tablero se compone; dice lo mismo que la concatenación de siempre, ciclo a ciclo.
+            for (int c = 0; c < 4 * _game.Config.TicksPerSecond; c++)
+            {
+                if (c == 3) _eco.Base.SetAmount(state.SpentItem(0), 1234.9999999999);
+                if (c == 20) Assert.IsNotNull(RecyclingModel.SetAccepting(_game, true));
+                _game.Step(1);
+                dashboard.Refresh(_game);
+                Assert.AreEqual(OldRecyclingText(state), dashboard.RecyclingText, "Ciclo " + c);
+            }
+
+            StringAssert.Contains("VSL 1235", dashboard.RecyclingText);
+            StringAssert.StartsWith("RECICLAJE: PRÓXIMA REMESA EN ", dashboard.RecyclingText);
+        }
+
+        /// <summary>La línea de reciclaje del tablero tal como se escribía antes de 0.0.81.</summary>
+        private string OldRecyclingText(RecyclingState state)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append("RECICLAJE: ").Append(state.Accepting ? "PRÓXIMA REMESA EN " : "REMESAS SUSPENDIDAS · ")
+               .Append(state.Accepting ? SetCasingReturnCommand.Minutes(state.NextRemesaIn) : "EL FRENTE RETIENE LA RECOGIDA");
+            for (int i = 0; i < state.SpentCount; i++)
+            {
+                ItemId item = state.SpentItem(i);
+                sb.Append(" · ").Append(_eco.Catalog[item].Abbreviation).Append(' ').Append(CasingReturnSystem.Count(_eco.Base.Get(item)));
+            }
+
+            return sb.ToString();
         }
 
         [Test]

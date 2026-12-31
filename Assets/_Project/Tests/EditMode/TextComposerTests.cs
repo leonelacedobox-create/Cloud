@@ -13,6 +13,7 @@ using Retaguardia.Economy;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
 using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics.Fleet;
 
 namespace Retaguardia.Tests
 {
@@ -194,6 +195,70 @@ namespace Retaguardia.Tests
 
                 Assert.IsTrue(unit && unitless, "Artículos con unidad y sin ella.");
                 Assert.AreEqual("PEDIDO: NADA", ItemBundle.Empty.AddDescribeScaled(t.Begin().Add("PEDIDO: "), catalog, 2).ToString());
+            }
+        }
+
+        [Test]
+        public void TheDashboardPiecesReadExactlyAsTheirStrings()
+        {
+            // Trozos, recortes y lo que el tablero compone con las piezas de la flota y de los lotes (0.0.81).
+            var t = new TextComposer(4);
+            Assert.AreEqual("ab·cd", t.Begin().Add("ab").Add("·cd".AsSpan()).ToString());
+            Assert.AreEqual("ab", t.Begin().Add("ab").Add(ReadOnlySpan<char>.Empty).ToString());
+            string longer = new string('x', 40) + "ñ";
+            Assert.AreEqual("a" + longer, t.Begin().Add('a').Add(longer.AsSpan()).ToString(), "Crece para el trozo.");
+            Assert.AreEqual("  x · y ".Split('·')[0].Trim(), t.Begin().Add("  x · y ".AsSpan(0, "  x · y ".IndexOf('·')).Trim()).ToString());
+            Assert.AreEqual("ALMACENES: ", t.Begin().Add("ALMACENES: ").Add("PATIO").Truncate(11).ToString());
+            Assert.AreEqual(string.Empty, t.Begin().Add("abc").Truncate(0).ToString());
+            Assert.AreEqual("abc", t.Begin().Add("abc").Truncate(3).ToString());
+            Assert.AreEqual("abd", t.Begin().Add("abc").Truncate(2).Add('d').ToString());
+            Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("abc").Truncate(4));
+            Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("abc").Truncate(-1));
+
+            foreach (double f in new[] { -1, -0.0, 0, 0.004, 0.005, 0.0049999, 0.125, 0.5, 0.995, 0.9951, 1, 1.5, double.NaN, double.PositiveInfinity, double.NegativeInfinity })
+            {
+                Assert.AreEqual(FleetSystem.Percent(f), FleetSystem.AddPercent(t.Begin(), f).ToString(), f.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                game.Start();
+                ItemCatalog catalog = game.Context.Services.Get<EconomyState>().Catalog;
+                IReadOnlyList<ItemId> order = catalog.DisplayOrder;
+                double[] amounts = { 0, -0.0, 1e-9, 0.004, 0.5, 1, 2.25, 999.995, 1000, 1500, 123456.789, 1e21, 1e300, double.MaxValue };
+                for (int i = 0; i < order.Count; i++)
+                {
+                    foreach (double a in amounts)
+                    {
+                        foreach (NotationStyle style in new[] { NotationStyle.SiPrefix, NotationStyle.Scientific, NotationStyle.Full })
+                        {
+                            Assert.AreEqual("FALTAN " + ItemBundle.Single(order[i], a).Describe(catalog, style),
+                                ItemBundle.AddDescribeSingle(t.Begin().Add("FALTAN "), catalog, order[i], a, style).ToString(), order[i] + " " + a + " " + style);
+                        }
+
+                        Assert.AreEqual(ItemBundle.Single(order[i], a).Describe(catalog), ItemBundle.AddDescribeSingle(t.Begin(), catalog, order[i], a).ToString());
+                    }
+
+                    foreach (double bad in new[] { -1, double.NaN, double.PositiveInfinity })
+                    {
+                        Assert.Throws<ArgumentOutOfRangeException>(() => ItemBundle.Single(order[i], bad));
+                        Assert.Throws<ArgumentOutOfRangeException>(() => ItemBundle.AddDescribeSingle(t.Begin(), catalog, order[i], bad), "Valida como el lote de uno.");
+                    }
+                }
+
+                Assert.Throws<ArgumentException>(() => ItemBundle.AddDescribeSingle(t.Begin(), catalog, ItemId.None, 1));
+
+                FleetState fleet = game.Context.Services.Get<FleetState>();
+                var sb = new System.Text.StringBuilder();
+                FleetSystem.Composition(sb, fleet);
+                Assert.AreEqual(sb.ToString(), FleetSystem.AddComposition(t.Begin(), fleet).ToString(), "Sin parque.");
+                game.Context.Services.Get<Retaguardia.Progression.Unlocks.UnlockState>().GrantSilently(FleetState.Unlock);
+                game.Step(60L * game.Config.TicksPerSecond);
+                Assert.Greater(fleet.Units.Count, 0, "El parque se constituye.");
+                sb.Clear();
+                FleetSystem.Composition(sb, fleet);
+                Assert.AreEqual(sb.ToString(), FleetSystem.AddComposition(t.Begin().Add("FLOTA"), fleet).ToString().Substring(5));
+                StringAssert.StartsWith(" (", sb.ToString());
             }
         }
 

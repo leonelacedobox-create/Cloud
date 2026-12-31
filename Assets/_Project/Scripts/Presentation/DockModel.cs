@@ -174,14 +174,18 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Texto corto para el panel de producción: "MUELLE: 7 PALÉS (2.3 T) · 7.4/16 POS. · PALETIZANDO".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             DockState state;
             EconomyState economy;
-            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || !DockSystem.IsUnlocked(game.Context)) return string.Empty;
+            if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out economy) || !DockSystem.IsUnlocked(game.Context)) return into;
             DockManifest m = DockManifest.Of(economy.Base, state);
-            return "MUELLE: " + m.Pallets + " PALÉS (" + DockManifest.Tonnes(m.MassKg) + " T) · " + m.Positions.ToString("0.#", CultureInfo.InvariantCulture) + "/" + F0(m.Capacity)
-                + " POS. · " + StatusOf(state.Status);
+            into.Add("MUELLE: ").Add(m.Pallets).Add(" PALÉS (");
+            return DockManifest.AddTonnes(into, m.MassKg).Add(" T) · ").Add(m.Positions, "0.#").Add('/').Add(m.Capacity, "0")
+                .Add(" POS. · ").Add(StatusOf(state.Status));
         }
 
         public static bool DashboardAlert(GameManager game)

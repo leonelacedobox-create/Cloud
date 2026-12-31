@@ -50,6 +50,24 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
+        /// <summary>Un tramo de texto, como <c>Add(new string(text))</c> sin crear la cadena (0.0.81).</summary>
+        public TextComposer Add(ReadOnlySpan<char> text)
+        {
+            if (text.IsEmpty) return this;
+            Reserve(text.Length);
+            text.CopyTo(new Span<char>(_chars, _length, text.Length));
+            _length += text.Length;
+            return this;
+        }
+
+        /// <summary>Deja lo compuesto en sus primeros <paramref name="length"/> caracteres (0.0.81).</summary>
+        public TextComposer Truncate(int length)
+        {
+            if ((uint)length > (uint)_length) throw new ArgumentOutOfRangeException(nameof(length));
+            _length = length;
+            return this;
+        }
+
         public TextComposer Add(char c)
         {
             Reserve(1);

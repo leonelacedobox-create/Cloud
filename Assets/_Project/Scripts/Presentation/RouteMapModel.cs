@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Routes;
@@ -410,10 +411,13 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Texto corto para el panel de mando: "RUTAS: 16/17 TRANSITABLES · 1 BLOQUEO · CE SIN RUTA".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             RouteNetworkState state;
-            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork || !RouteNetworkSystem.IsUnlocked(game.Context)) return string.Empty;
+            if (game == null || !game.Context.Services.TryGet(out state) || !state.HasNetwork || !RouteNetworkSystem.IsUnlocked(game.Context)) return into;
             int passable = 0, opened = 0;
             for (int i = 0; i < state.Edges.Count; i++)
             {
@@ -421,17 +425,15 @@ namespace Retaguardia.Presentation
                 if (state.Edges[i].Opened) opened++;
             }
 
-            var sb = new StringBuilder("RUTAS: ");
-            sb.Append(passable).Append('/').Append(opened).Append(" TRANSITABLES");
+            into.Add("RUTAS: ").Add(passable).Add('/').Add(opened).Add(" TRANSITABLES");
             int blocked = state.Count(RouteStatus.Blocked);
-            if (blocked > 0) sb.Append(" · ").Append(blocked).Append(blocked == 1 ? " BLOQUEO" : " BLOQUEOS");
+            if (blocked > 0) into.Add(" · ").Add(blocked).Add(blocked == 1 ? " BLOQUEO" : " BLOQUEOS");
             for (int i = 0; i < state.Outposts.Count; i++)
             {
-                if (state.Outposts[i].Isolated) sb.Append(" · ").Append(state.Outposts[i].Node.Callsign).Append(" SIN RUTA");
+                if (state.Outposts[i].Isolated) into.Add(" · ").Add(state.Outposts[i].Node.Callsign).Add(" SIN RUTA");
             }
 
-            sb.Append(" · CRITERIO ").Append(RoutePlanner.Label(state.Criterion));
-            return sb.ToString();
+            return into.Add(" · CRITERIO ").Add(RoutePlanner.Label(state.Criterion));
         }
 
         public static bool DashboardAlert(GameManager game)

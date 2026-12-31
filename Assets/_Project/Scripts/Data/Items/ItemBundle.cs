@@ -147,6 +147,18 @@ namespace Retaguardia.Data.Items
             return written == 0 ? into.Add("NADA") : into;
         }
 
+        /// <summary>
+        /// El mismo texto que <c>Single(item, amount).Describe(catalog, style)</c>, compuesto en <paramref name="into"/> sin
+        /// crear el lote ni cadenas (0.0.81). Valida la cantidad como <see cref="Single"/>.
+        /// </summary>
+        public static TextComposer AddDescribeSingle(TextComposer into, ItemCatalog catalog, ItemId item, double amount, NotationStyle style = NotationStyle.SiPrefix)
+        {
+            var entry = new ItemAmount(item, amount);
+            if (!(entry.Amount > 0)) return into.Add("NADA");
+            AddEntry(into, catalog, item, true, entry.Amount, style);
+            return into;
+        }
+
         /// <summary>Descripción para radio: "10 KG CHATARRA, 5 L QUÍMICOS".</summary>
         public string Describe(ItemCatalog catalog, NotationStyle style = NotationStyle.SiPrefix)
         {

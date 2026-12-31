@@ -982,21 +982,23 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"CONVOYES: 2 EN SERVICIO · 1 DETENIDO · 576 CAJAS ENTREGADAS".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             ConvoyState state;
             FleetState fleet;
             if (game == null || !game.Context.Services.TryGet(out state) || !game.Context.Services.TryGet(out fleet) || !ConvoySystem.IsUnlocked(game.Context, fleet))
             {
-                return string.Empty;
+                return into;
             }
 
-            if (state.Convoys.Count == 0 && state.TotalDispatched == 0) return string.Empty;
-            var sb = new StringBuilder("CONVOYES: ").Append(state.Convoys.Count).Append(" EN SERVICIO");
+            if (state.Convoys.Count == 0 && state.TotalDispatched == 0) return into;
+            into.Add("CONVOYES: ").Add(state.Convoys.Count).Add(" EN SERVICIO");
             int halted = state.HaltedCount;
-            if (halted > 0) sb.Append(" · ").Append(halted).Append(halted == 1 ? " DETENIDO" : " DETENIDOS");
-            sb.Append(" · ").Append(F0(state.TotalBoxes)).Append(" CAJAS Y ").Append(F0(state.TotalLiters)).Append(" L ENTREGADOS");
-            return sb.ToString();
+            if (halted > 0) into.Add(" · ").Add(halted).Add(halted == 1 ? " DETENIDO" : " DETENIDOS");
+            return into.Add(" · ").Add(state.TotalBoxes, "0").Add(" CAJAS Y ").Add(state.TotalLiters, "0").Add(" L ENTREGADOS");
         }
 
         public static bool DashboardAlert(GameManager game)

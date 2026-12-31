@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -16,6 +17,8 @@ using Retaguardia.Logistics;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Orders;
+using Retaguardia.Logistics.Air;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
@@ -485,6 +488,76 @@ namespace Retaguardia.Tests
             SetStock(ItemKeys.Fuel, keep + 0.5);
             model.Refresh(_game);
             Assert.AreNotSame(block, model.Depots[0].BuildBlock, "Por debajo de un litro sobre la reserva no sale cisterna.");
+        }
+
+        [Test]
+        public void TheDashboardWritesTheLogisticsLinesAsTheirPanelsAndKeepsWhatSaysTheSame()
+        {
+            // 0.0.81: el tablero compone sus líneas sin crear cadenas y solo crea la que dice otra cosa.
+            var d = new ProductionDashboardModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0, cycles = 0;
+            var seen = new HashSet<string>();
+            void Check(string where)
+            {
+                d.Refresh(_game);
+                var fresh = new ProductionDashboardModel();
+                fresh.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(d);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where);
+                Assert.AreEqual(DockModel.DashboardText(_game), d.DockText, where);
+                Assert.AreEqual(RouteMapModel.DashboardText(_game), d.RoutesText, where);
+                Assert.AreEqual(FleetModel.DashboardText(_game), d.FleetText, where);
+                Assert.AreEqual(ConvoyModel.DashboardText(_game), d.ConvoyText, where);
+                Assert.AreEqual(DepotModel.DashboardText(_game), d.DepotText, where);
+                Assert.AreEqual(RouteOrderModel.DashboardText(_game), d.OrdersText, where);
+                Assert.AreEqual(AirliftModel.DashboardText(_game), d.AirText, where);
+                Assert.AreEqual(RepairModel.DashboardText(_game), d.RepairText, where);
+                foreach (KeyValuePair<string, string> kv in now) if (kv.Value.Length > 0) seen.Add(kv.Key);
+                PanelTexts.Kept(before, now, where, ref kept, ref changed);
+                before = now;
+                cycles++;
+            }
+
+            void Watch(int minutes)
+            {
+                for (int c = 0; c < minutes * _tps; c++)
+                {
+                    _game.Step(1);
+                    Check("ciclo " + _game.CurrentTick);
+                }
+            }
+
+            Check("inicio");
+            Form();
+            Watch(3);
+            Grant(DepotState.Unlock);
+            Grant(RouteOrderState.Unlock);
+            Grant(AirliftState.Unlock);
+            Grant(Retaguardia.Logistics.Dock.DockState.Unlock);
+            SetStock(ItemKeys.Scrap, 700);
+            SetStock(ItemKeys.SpareParts, 50);
+            d.Refresh(_game);
+            var depots = new DepotModel();
+            depots.Refresh(_game);
+            BuildDepotCommand build = DepotModel.Build(_game, depots.Depots[0]);
+            Watch(5);
+            Assert.AreEqual(DepotOrderResult.Done, build.Result);
+            for (int i = 0; i < 20 * 60 && !North.Operational; i++)
+            {
+                Minutes(1);
+                Check("minuto " + i);
+            }
+
+            Assert.IsTrue(North.Operational, "Depósito avanzado norte operativo.");
+            depots.Refresh(_game);
+            StationUnitCommand station = DepotModel.Station(_game, depots.Depots[0], StationKind.Cargo);
+            Watch(30);
+            Assert.AreEqual(ConvoyOrderResult.Done, station.Result, station.Detail);
+            TestContext.WriteLine(cycles + " refrescos · conservó " + kept + ", cambió " + changed + " · con texto: " + string.Join(", ", seen.OrderBy(k => k)));
+            foreach (string line in new[] { ".DockText", ".RoutesText", ".FleetText", ".ConvoyText", ".DepotText", ".OrdersText", ".RepairText", ".StationsText", ".ReadinessText", ".StorageText" })
+                Assert.IsTrue(seen.Contains(line), line + ": el recorrido lo muestra.");
+            Assert.Greater(kept, 20 * changed, "Lo que dice lo mismo sigue siendo la misma cadena.");
         }
 
         [Test]

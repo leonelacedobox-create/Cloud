@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -79,6 +79,15 @@ namespace Retaguardia.Presentation
         private readonly List<ChainRow> _chains = new List<ChainRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
+        // 0.0.81: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
+
+        // 0.0.81: lo proyectado de los artículos del plan en vigor, tal como estaba al calcularlo, y cuántas veces se movió.
+        private ItemId[] _planItems = new ItemId[16];
+        private long[] _planProjected = new long[16];
+        private int _planCount;
+        private long _projectedMoves;
+
         public IReadOnlyList<ChainRow> Chains => _chains;
 
         public IReadOnlyList<PlanTarget> Targets => _targets;
@@ -127,23 +136,43 @@ namespace Retaguardia.Presentation
                 _rows.Clear();
                 CanOrder = false;
                 _gate.Reset();
+                _planCount = 0;
                 return;
             }
 
-            // Puerta de refresco (0.0.81): el plan lee la base, los puestos y las líneas, que avanzan en cada ciclo,
-            // y la elección del jefe.
-            _gate.Begin(game);
-            _gate.Add(game.CurrentTick);
-            _gate.Add(economy.Base.Revision);
-            _gate.Add(game.Context.Counters.Revision);
+            // Puerta de refresco (0.0.81). El plan solo lee, de los artículos que pide, lo proyectado (existencias, ciclos
+            // en cola y turnos del libro); de las recetas, si un puesto autorizado las hace y sus factores. Los productos
+            // dependen de las autorizaciones y de los modificadores, y las cadenas, del libro. Nada de eso avanza con cada
+            // ciclo: la firma lleva si se movió lo proyectado de los artículos del plan en vigor (los mismos artículos con
+            // lo mismo dan el mismo plan), las autorizaciones, los modificadores, el libro y la elección.
+            if (ProjectionMoved(planning, economy.Base)) _projectedMoves++;
+            _gate.BeginPart(game);
+            _gate.Add(game.Context.Modifiers.Revision);
             UnlockState granted;
             _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
-            LineState lines;
-            _gate.Add(game.Context.Services.TryGet(out lines) ? lines.Revision : -1);
-            PlantState plants;
-            _gate.Add(game.Context.Services.TryGet(out plants) ? plants.Revision : -1);
             _gate.Add(SelectedKey);
             _gate.Add(Multiplier);
+            ChainOrderBook book;
+            if (game.Context.Services.TryGet(out book))
+            {
+                IReadOnlyList<ChainOrder> orders = book.Orders;
+                _gate.Add(orders.Count);
+                for (int i = 0; i < orders.Count; i++)
+                {
+                    ChainOrder order = orders[i];
+                    _gate.Add(order.Serial);
+                    _gate.Add(order.ItemKey);
+                    _gate.Add(order.Amount);
+                    _gate.Add(order.TotalCycles);
+                    _gate.Add(order.Backlog);
+                }
+            }
+            else
+            {
+                _gate.Add(-1);
+            }
+
+            _gate.Add(_projectedMoves);
             if (!_gate.End()) return;
 
             RefreshTargets(game, planning, economy.Catalog);
@@ -165,6 +194,7 @@ namespace Retaguardia.Presentation
                 _rows.Clear();
                 CanOrder = false;
                 TitleText = "SIN PRODUCTOS PLANIFICABLES";
+                _planCount = 0;
                 return;
             }
 
@@ -172,17 +202,48 @@ namespace Retaguardia.Presentation
             ItemId item = catalog.Require(target.ItemKey);
             Amount = target.PerCycle * Multiplier;
             Plan = planning.PlanManual(game.Context, item, Amount);
+            Sign(planning, economy.Base, Plan);
             Feasible = Plan.Feasible;
             CanOrder = Feasible && Plan.TotalCycles > 0 && game.State == GameState.Running;
-            TitleText = "PEDIDO: " + ItemBundle.Single(item, Amount).Describe(catalog);
-            SummaryText = Plan.Stations + " PUESTOS · " + Plan.TotalCycles + " CICLOS · PLAZO MÁXIMO "
-                + F0(Plan.LeadSeconds) + " MIN (SIN SOLAPE DE FASES)";
+            TitleText = ItemBundle.AddDescribeSingle(_text.Begin().Add("PEDIDO: "), catalog, item, Amount).Text(TitleText);
+            SummaryText = _text.Begin().Add(Plan.Stations).Add(" PUESTOS · ").Add(Plan.TotalCycles).Add(" CICLOS · PLAZO MÁXIMO ")
+                .Add(Plan.LeadSeconds, "0").Add(" MIN (SIN SOLAPE DE FASES)").Text(SummaryText);
             StatusText = Feasible ? "CADENA VIABLE CON MEDIOS DE BASE CENTRAL"
-                : "CADENA INVIABLE: SIN MEDIOS PARA " + new ItemBundle(Plan.Missing).Describe(catalog);
+                : new ItemBundle(Plan.Missing).AddDescribe(_text.Begin().Add("CADENA INVIABLE: SIN MEDIOS PARA "), catalog).Text(StatusText);
 
             while (_rows.Count < Plan.Steps.Count) _rows.Add(new PlanRow());
             if (_rows.Count > Plan.Steps.Count) _rows.RemoveRange(Plan.Steps.Count, _rows.Count - Plan.Steps.Count);
-            for (int i = 0; i < Plan.Steps.Count; i++) Bind(_rows[i], Plan.Steps[i], catalog);
+            for (int i = 0; i < Plan.Steps.Count; i++) Bind(_text, _rows[i], Plan.Steps[i], catalog);
+        }
+
+        /// <summary>Guarda lo proyectado de los artículos que pide el plan recién calculado, con lo que se calculó.</summary>
+        private void Sign(ProductionPlanning planning, Stockpile stock, ProductionPlan plan)
+        {
+            IReadOnlyList<PlanStep> steps = plan.Steps;
+            if (_planItems.Length < steps.Count)
+            {
+                System.Array.Resize(ref _planItems, steps.Count);
+                System.Array.Resize(ref _planProjected, steps.Count);
+            }
+
+            for (int i = 0; i < steps.Count; i++)
+            {
+                _planItems[i] = steps[i].Item;
+                _planProjected[i] = System.BitConverter.DoubleToInt64Bits(planning.Projected(stock, steps[i].Item));
+            }
+
+            _planCount = steps.Count;
+        }
+
+        /// <summary>Verdadero si lo proyectado de algún artículo del plan en vigor ya no es lo que era al calcularlo.</summary>
+        private bool ProjectionMoved(ProductionPlanning planning, Stockpile stock)
+        {
+            for (int i = 0; i < _planCount; i++)
+            {
+                if (System.BitConverter.DoubleToInt64Bits(planning.Projected(stock, _planItems[i])) != _planProjected[i]) return true;
+            }
+
+            return false;
         }
 
         public static ChainCancelCommand CancelChain(GameManager game, int serial)
@@ -219,11 +280,13 @@ namespace Retaguardia.Presentation
                 int total = order.TotalCycles;
                 int backlog = order.Backlog;
                 ItemId item;
-                string what = catalog.TryGet(order.ItemKey, out item) ? ItemBundle.Single(item, order.Amount).Describe(catalog) : order.ItemKey;
                 row.Serial = order.Serial;
                 row.Progress = total > 0 ? (total - backlog) / (double)total : 1;
-                row.Text = "CADENA " + order.Serial + " · " + what + " · " + (total - backlog) + "/" + total
-                    + " CICLOS DESPACHADOS · " + backlog + " EN ESPERA DE TURNO";
+                _text.Begin().Add("CADENA ").Add(order.Serial).Add(" · ");
+                if (catalog.TryGet(order.ItemKey, out item)) ItemBundle.AddDescribeSingle(_text, catalog, item, order.Amount);
+                else _text.Add(order.ItemKey);
+                row.Text = _text.Add(" · ").Add(total - backlog).Add('/').Add(total).Add(" CICLOS DESPACHADOS · ").Add(backlog).Add(" EN ESPERA DE TURNO")
+                    .Text(row.Text);
             }
         }
 
@@ -268,26 +331,28 @@ namespace Retaguardia.Presentation
             if (changed) TargetsRevision++;
         }
 
-        private static void Bind(PlanRow row, PlanStep step, ItemCatalog catalog)
+        private static void Bind(TextComposer text, PlanRow row, PlanStep step, ItemCatalog catalog)
         {
             ItemDefinition def = catalog[step.Item];
-            string unit = def.Unit.Length > 0 ? " " + def.Unit.ToUpperInvariant() : string.Empty;
+            string unit = def.Unit;
             row.ItemKey = def.Id;
             row.Name = def.Name;
             row.Depth = step.Depth;
-            row.NeedText = "NECESARIO " + Fmt(step.Required) + unit
-                + " · EN BASE " + Fmt(step.FromStock) + unit
-                + " · FABRICAR " + Fmt(step.ToProduce) + unit;
+            text.Begin().Add("NECESARIO ");
+            AddUnit(AddAmount(text, step.Required), unit).Add(" · EN BASE ");
+            AddUnit(AddAmount(text, step.FromStock), unit).Add(" · FABRICAR ");
+            row.NeedText = AddUnit(AddAmount(text, step.ToProduce), unit).Text(row.NeedText);
             if (step.Missing > 1e-9)
             {
                 row.State = PlanRowState.Missing;
-                row.ActionText = "SIN MEDIOS: FALTAN " + Fmt(step.Missing) + unit;
+                row.ActionText = AddUnit(AddAmount(text.Begin().Add("SIN MEDIOS: FALTAN "), step.Missing), unit).Text(row.ActionText);
             }
             else if (step.Recipe != null && step.Cycles > 0)
             {
                 row.State = PlanRowState.Produce;
-                row.ActionText = step.Recipe.Name + " · " + step.Cycles + " CICLO(S) · " + F0(step.StationSeconds) + " MIN"
-                    + (step.Surplus > 1e-9 ? " · SOBRANTE " + Fmt(step.Surplus) + unit : string.Empty);
+                text.Begin().Add(step.Recipe.Name).Add(" · ").Add(step.Cycles).Add(" CICLO(S) · ").Add(step.StationSeconds, "0").Add(" MIN");
+                if (step.Surplus > 1e-9) AddUnit(AddAmount(text.Add(" · SOBRANTE "), step.Surplus), unit);
+                row.ActionText = text.Text(row.ActionText);
             }
             else
             {
@@ -297,8 +362,9 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Cantidades exactas hasta el millón (la lista de materiales debe cuadrar a la unidad).</summary>
-        private static string Fmt(double v) => v < 1e6 ? v.ToString("0.##", CultureInfo.InvariantCulture) : NumberFormatter.Format(v, NotationStyle.SiPrefix);
+        private static TextComposer AddAmount(TextComposer into, double v) => v < 1e6 ? into.Add(v, "0.##") : NumberFormatter.AddFormat(into, v, NotationStyle.SiPrefix);
 
-        private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+        /// <summary>" KG" tras la cantidad; nada si el artículo va sin unidad.</summary>
+        private static TextComposer AddUnit(TextComposer into, string unit) => unit.Length > 0 ? into.Add(' ').AddUpperInvariant(unit) : into;
     }
 }

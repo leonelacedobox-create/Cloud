@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -507,12 +508,15 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"SOSTENIMIENTO: AUTONOMÍA MÍNIMA 1.2 DÍAS (AD) · 1 BAJO MÍNIMO · ÓRDENES 3/4 ACTIVAS · 1 EN ESPERA".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             OutpostState outposts;
             RouteOrderState orders;
             if (game == null || !game.Context.Services.TryGet(out outposts) || !game.Context.Services.TryGet(out orders) || !outposts.HasUpkeep
-                || !OutpostSystem.IsActive(game.Context)) return string.Empty;
+                || !OutpostSystem.IsActive(game.Context)) return into;
             double factor = OutpostSystem.Factor(game.Context);
             double min = double.PositiveInfinity;
             string at = string.Empty;
@@ -528,17 +532,17 @@ namespace Retaguardia.Presentation
                 at = o.Callsign;
             }
 
-            var sb = new StringBuilder("SOSTENIMIENTO: AUTONOMÍA MÍNIMA ").Append(OutpostSystem.Days(min));
-            if (at.Length > 0) sb.Append(" (").Append(at).Append(')');
-            if (low > 0) sb.Append(" · ").Append(low).Append(" BAJO MÍNIMO");
+            OutpostSystem.AddDays(into.Add("SOSTENIMIENTO: AUTONOMÍA MÍNIMA "), min);
+            if (at.Length > 0) into.Add(" (").Add(at).Add(')');
+            if (low > 0) into.Add(" · ").Add(low).Add(" BAJO MÍNIMO");
             if (RouteOrderSystem.IsUnlocked(game.Context) && orders.Orders.Count > 0)
             {
-                sb.Append(" · ÓRDENES ").Append(orders.ActiveCount).Append('/').Append(orders.Orders.Count).Append(orders.ActiveCount == 1 ? " ACTIVA" : " ACTIVAS");
+                into.Add(" · ÓRDENES ").Add(orders.ActiveCount).Add('/').Add(orders.Orders.Count).Add(orders.ActiveCount == 1 ? " ACTIVA" : " ACTIVAS");
                 int blocked = orders.Blocked;
-                if (blocked > 0) sb.Append(" · ").Append(blocked).Append(" EN ESPERA");
+                if (blocked > 0) into.Add(" · ").Add(blocked).Add(" EN ESPERA");
             }
 
-            return sb.ToString();
+            return into;
         }
 
         public static bool DashboardAlert(GameManager game)

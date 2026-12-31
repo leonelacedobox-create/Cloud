@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Timing;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -610,41 +611,50 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>"DEPÓSITOS AVANZADOS: 1/3 OPERATIVOS (DIN) · OBRA EN DIE 45 % · 3 DESTACADOS · DIN SIN GASÓLEO".</summary>
-        public static string DashboardText(GameManager game)
+        public static string DashboardText(GameManager game) => AddDashboardText(new TextComposer(), game).ToString();
+
+        /// <summary>El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
         {
             DepotState state;
             FleetState fleet;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.HasDepots || !game.Context.Services.TryGet(out fleet)
-                || !DepotSystem.IsUnlocked(game.Context)) return string.Empty;
-            var sb = new StringBuilder("DEPÓSITOS AVANZADOS: ");
-            var open = new StringBuilder();
+                || !DepotSystem.IsUnlocked(game.Context)) return into;
             int operational = 0;
             for (int i = 0; i < state.Depots.Count; i++)
             {
-                ForwardDepot d = state.Depots[i];
-                if (!d.Operational) continue;
-                operational++;
-                open.Append(open.Length > 0 ? ", " : string.Empty).Append(d.Callsign);
+                if (state.Depots[i].Operational) operational++;
             }
 
-            sb.Append(operational).Append('/').Append(state.Depots.Count).Append(operational == 1 ? " OPERATIVO" : " OPERATIVOS");
-            if (open.Length > 0) sb.Append(" (").Append(open).Append(')');
-            for (int i = 0; i < state.Depots.Count; i++)
-            {
-                ForwardDepot d = state.Depots[i];
-                if (d.Status == DepotStatus.Building) sb.Append(" · OBRA EN ").Append(d.Callsign).Append(' ').Append(FleetSystem.Percent(d.Progress));
-            }
-
-            if (fleet.StationedTotal > 0) sb.Append(" · ").Append(fleet.StationedTotal).Append(fleet.StationedTotal == 1 ? " DESTACADO" : " DESTACADOS");
+            into.Add("DEPÓSITOS AVANZADOS: ").Add(operational).Add('/').Add(state.Depots.Count).Add(operational == 1 ? " OPERATIVO" : " OPERATIVOS");
+            int mark = into.Length;
+            into.Add(" (");
+            int open = into.Length;
             for (int i = 0; i < state.Depots.Count; i++)
             {
                 ForwardDepot d = state.Depots[i];
                 if (!d.Operational) continue;
-                if (d.DryAlerted) sb.Append(" · ").Append(d.Callsign).Append(" SIN GASÓLEO");
-                if (d.AmmoAlerted) sb.Append(" · ").Append(d.Callsign).Append(" SIN MUNICIÓN");
+                into.Add(into.Length > open ? ", " : string.Empty).Add(d.Callsign);
             }
 
-            return sb.ToString();
+            if (into.Length > open) into.Add(')');
+            else into.Truncate(mark);
+            for (int i = 0; i < state.Depots.Count; i++)
+            {
+                ForwardDepot d = state.Depots[i];
+                if (d.Status == DepotStatus.Building) FleetSystem.AddPercent(into.Add(" · OBRA EN ").Add(d.Callsign).Add(' '), d.Progress);
+            }
+
+            if (fleet.StationedTotal > 0) into.Add(" · ").Add(fleet.StationedTotal).Add(fleet.StationedTotal == 1 ? " DESTACADO" : " DESTACADOS");
+            for (int i = 0; i < state.Depots.Count; i++)
+            {
+                ForwardDepot d = state.Depots[i];
+                if (!d.Operational) continue;
+                if (d.DryAlerted) into.Add(" · ").Add(d.Callsign).Add(" SIN GASÓLEO");
+                if (d.AmmoAlerted) into.Add(" · ").Add(d.Callsign).Add(" SIN MUNICIÓN");
+            }
+
+            return into;
         }
 
         public static bool DashboardAlert(GameManager game)

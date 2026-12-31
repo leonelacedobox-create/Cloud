@@ -128,12 +128,19 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("CAJAS LISTAS PARA EXPEDICIÓN: 16 · ", d.ReadinessText);
             Assert.AreEqual("7", d.Supply[0].StockText);
 
-            // Un ciclo recompone.
+            // Un ciclo recompone (0.0.81): lo que dice lo mismo sigue siendo la misma cadena; lo que cambia, otra.
             stations = d.StationsText;
             _game.Step(1);
             d.Refresh(_game);
-            Assert.AreNotSame(stations, d.StationsText);
-            StringAssert.StartsWith("PUESTOS: ", d.StationsText);
+            Assert.AreSame(stations, d.StationsText, "Los mismos puestos en espera.");
+            _game.Enqueue(new ManualOrderCommand("rec.manual.scrap", 1));
+            _game.Step(1);
+            d.Refresh(_game);
+            Assert.AreNotEqual(stations, d.StationsText);
+            StringAssert.StartsWith("PUESTOS: 1 EN CURSO · ", d.StationsText);
+            var fresh = new ProductionDashboardModel();
+            fresh.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(d), "Tras la orden");
         }
     }
 }

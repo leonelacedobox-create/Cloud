@@ -201,7 +201,17 @@ anterior, el panel conserva lo que ya mostraba.
   y ahora usan la puerta (abajo, **Base Central por artículo**). El
   arnés hizo 710.859 comparaciones del panel de mando en 14 escenarios (mando, obras, autorizaciones,
   almacenes, gabinete, incidentes, investigación, prestigio, contratos y las fases 1 a 5), sin
-  ninguna diferencia.
+  ninguna diferencia. Con un ciclo de por medio el tablero seguía recomponiendo; ahora compone sus
+  líneas en un `TextComposer` y conserva la cadena de cada una mientras dice lo mismo. Las de muelle,
+  rutas, parque, convoyes, depósitos, órdenes, puente aéreo y taller salen del `AddDashboardText` de
+  cada uno de esos paneles (su `DashboardText` lo envuelve); la del cuello de botella, de
+  `ItemBundle.AddDescribeSingle`, que valida la cantidad como `Single`; la del combustible toma el
+  primer tramo de cada texto sin `Split`, y la del parque usa `FleetSystem.AddPercent` y
+  `AddComposition` (nuevas). Recorre sus listas por índice, y `ProductionPlanning.PerCycle` deja de
+  crear su filtro en cada llamada. Con un ciclo de por medio pasa de 11,6 KB a 2,7 KB por refresco en
+  la fase 3, y de 3,7 KB y 4,0 KB a 0,1 KB en la fase 4 y la campaña 2. Lo que queda en la fase 3
+  son los resúmenes que el tablero toma de los paneles de fábrica, plantas, combustible, taller,
+  diagnóstico y dirección. %%ARNES20%%
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
   minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
@@ -277,7 +287,16 @@ anterior, el panel conserva lo que ya mostraba.
   las líneas, las autorizaciones y el taller; la recogida de vainas, Base y los contadores; el
   muelle, la firma de logística, por el parque que nombra la expedición. Sin ciclo de por medio, en
   la fase 3, sus refrescos pasan de 13 KB (industria), 8 KB (planificador), 11 KB (almacenes), 5 KB
-  (red), 3 KB (vainas) y 5 KB (muelle) a 0 B; con un ciclo de por medio siguen recomponiendo. La
+  (red), 3 KB (vainas) y 5 KB (muelle) a 0 B; con un ciclo de por medio siguen recomponiendo. Más
+  tarde el planificador dejó de firmar el ciclo. Su plan solo lee, de los artículos que pide, lo
+  proyectado: existencias, más lo que entregarán los ciclos en cola y los que esperan turno en el
+  libro de cadenas, menos lo que retirarán los que aún no han empezado. Eso no se mueve cuando un
+  puesto empieza o termina un ciclo. Al calcular un plan guarda lo proyectado de sus artículos, y
+  firma si se movió, además del libro de cadenas, los modificadores, las autorizaciones y la
+  elección; ya no firma Base entera, los contadores, las líneas ni las plantas, que el plan no lee.
+  Compone sus textos en un `TextComposer`. Con un ciclo de por medio pasa de 8,4 KB a 0 B en la
+  fase 3 y de 12,9 KB a 0 B en la fase 4 y la campaña 2: en esas medidas no recalcula ningún plan.
+  %%ARNES21%% La
   red, las vainas y el muelle componen sus textos en un `TextComposer` y conservan la cadena si el
   texto no cambia. Las cifras salen de `NumberFormatter.AddFormat` y `AddPercent`,
   `PowerSystem.AddKw`, `CasingReturnSystem.AddCount`, `SetCasingReturnCommand.AddMinutes` y
@@ -354,11 +373,11 @@ anterior, el panel conserva lo que ya mostraba.
   gabinete y los incidentes (que tenían su propia clave con la revisión de Base; el gabinete firma
   además las autorizaciones concedidas), las recompensas, el repliegue, los contratos, la firma de
   investigación y doctrina, y la de logística, con sus doce paneles (el muelle incluido) y el plano.
-  Los paneles que firman el ciclo (industria, líneas, planificador, almacenes, red, vainas y
-  tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
+  Los paneles que firman el ciclo (industria, líneas, almacenes, red, vainas y tablero) recomponen
+  en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 132 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 115 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 22 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
@@ -374,11 +393,14 @@ anterior, el panel conserva lo que ya mostraba.
   9,8 KB, la logística de 152 KB a 17 KB y el plano, que contiene los convoyes y el puente aéreo, de
   132 KB a 15 KB. El plano recompone 8 veces de 60: en el minuto y cuando una incidencia cumple un
   minuto más. Antes firmaba el ciclo mientras hubiera alguna incidencia reciente, porque su marca
-  envejece, y recomponía en todos. El tablero de producción firma el ciclo. En la fase 4 y en la
+  envejece, y recomponía en todos. El tablero de producción firma el ciclo, pero ya solo crea las
+  cadenas que dicen otra cosa: pasa de 11,6 KB a 2,7 KB; el planificador, que firma lo proyectado de
+  lo que pide, de 8,4 KB a 0 B. En la fase 4 y en la
   campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
   sus cifras: el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, y la red, de 2,3 KB a 0 B en las
   dos, el frente separado baja de 23 KB a 18 KB y de 21 KB a 20 KB, y los puestos y los almacenes,
-  de 18 KB a menos de 0,1 KB y de 19 KB a menos de 0,1 KB, con lo que suman 93 KB y 99 KB.
+  de 18 KB a menos de 0,1 KB y de 19 KB a menos de 0,1 KB, el planificador, de 12,9 KB a 0 B en las
+  dos, y el tablero, de 3,7 KB y 4,0 KB a 0,1 KB, con lo que suman 76 KB y 82 KB.
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -521,7 +543,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1116/1116, de ellas 81 nuevas:
+**Pruebas:** 1119/1119, de ellas 84 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -659,11 +681,25 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - los puestos y los almacenes dicen en cada ciclo lo mismo que un panel recién creado y que la
   concatenación de siempre, con puestos en curso y detenidos, ritmo y rendimiento por encima de 1,
   un límite de existencias, depósitos llenos, secciones y las tres notaciones, y el texto que no
-  cambia sigue siendo la misma cadena.
+  cambia sigue siendo la misma cadena;
+- los trozos y recortes del compositor, el porcentaje y la composición del parque y el lote de un
+  artículo compuestos dicen lo mismo que sus versiones con cadena (todos los artículos con cantidades
+  nulas, mínimas, enormes y las tres notaciones), y el lote valida como `Single`;
+- el tablero dice en cada ciclo lo mismo que uno recién creado y que el texto de cada panel de
+  logística, mientras se constituye la red, se obra y entra en servicio un depósito avanzado y se le
+  destaca un camión, y lo que no cambia sigue siendo la misma cadena;
+- el planificador dice en cada ciclo lo mismo que uno recién creado y que la concatenación de
+  siempre; en reposo no recalcula el plan, ni por un artículo que el plan no pide, y lo recalcula
+  por uno que pide, también fuera de un ciclo, por los turnos de una cadena, un rendimiento y una
+  autorización; sin pólvora ni chatarra nombra lo que falta.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, diecisiete pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la
+Además, veintiuna pruebas existentes comprueban algo más: los paneles de industria dicen con la otra
+notación lo mismo que uno recién creado y conservan la cadena tras un ciclo si no cambia; el tablero
+conserva tras un ciclo el resumen de puestos que no cambia y recompone con una orden; sus líneas de
+la red y del reciclaje dicen ciclo a ciclo lo mismo que la concatenación de siempre, con sobrecarga,
+apagón, gasóleo y remesas suspendidas y reanudadas; la clave de un grupo electrógeno es la
 misma cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en
 las evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, la forma
 del monitor del frente se guarda y sigue al orden de las tarjetas, y los paneles de depósitos

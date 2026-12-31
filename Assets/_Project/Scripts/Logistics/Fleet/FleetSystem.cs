@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -382,6 +383,21 @@ namespace Retaguardia.Logistics.Fleet
             if (!first) sb.Append(')');
         }
 
+        /// <summary>Lo mismo que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddComposition(TextComposer into, FleetState state)
+        {
+            bool first = true;
+            foreach (VehicleDefinition def in state.Catalog.Vehicles)
+            {
+                int n = state.Count(def);
+                if (n == 0) continue;
+                into.Add(first ? " (" : ", ").Add(n).Add(' ').Add(def.Code);
+                first = false;
+            }
+
+            return first ? into : into.Add(')');
+        }
+
         /// <summary>"12 H" / "3 H 20 MIN" a partir de minutos.</summary>
         public static string Hours(double minutes)
         {
@@ -395,6 +411,9 @@ namespace Retaguardia.Logistics.Fleet
         public static string L(double liters) => Math.Max(0, liters).ToString("0", CultureInfo.InvariantCulture);
 
         public static string Percent(double fraction) => (Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Max(0, Math.Min(1, fraction)) * 100, "0").Add(" %");
 
         /// <summary>"6.6 T" / "800 KG".</summary>
         public static string Tonnes(double kg)
