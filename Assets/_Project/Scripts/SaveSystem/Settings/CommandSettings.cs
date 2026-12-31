@@ -45,6 +45,9 @@ namespace Retaguardia.SaveSystem.Settings
 
         public const string InstructionKey = "set.key.instruction";
 
+        /// <summary>Atajo de la bandeja de avisos (0.0.77).</summary>
+        public const string NoticesKey = "set.key.notices";
+
         /// <summary>Prefijo de los ajustes RED DE … (0.0.73): "set.radio.net." + system, command, industry, logistics, combat, intel o doctrine.</summary>
         public const string RadioNetPrefix = "set.radio.net.";
 

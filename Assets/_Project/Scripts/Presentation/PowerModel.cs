@@ -98,7 +98,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.77): la red se calcula en cada ciclo.
+            // Puerta de refresco (0.0.78): la red se calcula en cada ciclo.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
             _gate.Add(grid.Revision);

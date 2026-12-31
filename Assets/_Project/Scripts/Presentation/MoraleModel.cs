@@ -130,11 +130,11 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> Changes => _changes;
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.77).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.78).</summary>
         public string Shape() => _shapeText ?? (_shapeText = Visible + ":" + _sectors.Count + ":" + _squads.Count + ":" + _changes.Count);
 
         /// <summary>
-        /// Puerta de refresco (0.0.77): la moral cambia en el minuto o por una orden; entre minutos, las raciones de
+        /// Puerta de refresco (0.0.78): la moral cambia en el minuto o por una orden; entre minutos, las raciones de
         /// Base Central. Entran las revisiones de lo que lee: retaguardia, perímetro, guarnición, fatiga, puestos
         /// avanzados y el depósito de cada sector (el abastecimiento de las escuadras).
         /// </summary>

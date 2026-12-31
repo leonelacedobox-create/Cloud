@@ -167,7 +167,7 @@ namespace Retaguardia.Presentation
 
         public string Feedback { get; set; } = string.Empty;
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.77).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.78).</summary>
         public string Shape()
         {
             if (_shape != null) return _shape;
@@ -192,7 +192,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
-            // Puerta de refresco (0.0.77): la firma común de investigación y doctrina.
+            // Puerta de refresco (0.0.78): la firma común de investigación y doctrina.
             _gate.Begin(game);
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;

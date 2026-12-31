@@ -77,7 +77,7 @@ namespace Retaguardia.Presentation
 
         public double Amount { get; internal set; }
 
-        /// <summary>Unidades enteras que hay en Base Central, las de «EN BASE» (0.0.77; antes, la cantidad exacta).</summary>
+        /// <summary>Unidades enteras que hay en Base Central, las de «EN BASE» (0.0.78; antes, la cantidad exacta).</summary>
         public double Stock { get; internal set; }
 
         /// <summary>Paso de los botones ± (palé 1, cajas 10, repuestos 10, gasóleo 100 L).</summary>
@@ -281,7 +281,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.77): la firma común de la logística.
+            // Puerta de refresco (0.0.78): la firma común de la logística.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
@@ -299,7 +299,7 @@ namespace Retaguardia.Presentation
             string palletPreview = pallets > 0 ? pallets + (pallets == 1 ? " PALÉ EN " : " PALÉS EN ") + Callsigns(fleet, _serials) : string.Empty;
             bool generalReady = AnyReady(fleet, CargoRestriction.General);
             // Del gasóleo de Base Central, el panel lee la carga de la próxima cisterna y los litros enteros que escribe
-            // (0.0.77): no recompone por cada litro que se gaste.
+            // (0.0.78): no recompone por cada litro que se gaste.
             double load = fleet.HasFuelItem ? stock.View(fleet.FuelItem, ConvoyPlanner.TankerLoad, KeepLiters, state.LitersPerTanker) : 0;
             double liters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, load, fleet.FuelItem, state.LitersPerTanker, _serials, _cargo) : 0;
             double spare = fleet.HasFuelItem ? stock.View(fleet.FuelItem, SpareShown, KeepLiters) : 0;
@@ -544,7 +544,7 @@ namespace Retaguardia.Presentation
         /// </summary>
         /// <summary>
         /// Lo que la fila del manifiesto de un artículo muestra de lo que hay en Base Central, con <c>a</c> la cantidad del
-        /// manifiesto (0.0.77): <see cref="Unlisted"/> si la fila no sale (nada pedido y menos de una unidad),
+        /// manifiesto (0.0.78): <see cref="Unlisted"/> si la fila no sale (nada pedido y menos de una unidad),
         /// <see cref="Lacking"/> si pide más de lo que hay y, si no, las unidades enteras de «EN BASE». Las unidades
         /// enteras nunca son negativas cuando la fila sale y no falta nada, así que no se confunden con las otras dos.
         /// </summary>
@@ -555,7 +555,7 @@ namespace Retaguardia.Presentation
 
         private const double Lacking = -2;
 
-        /// <summary>Litros enteros que escribe «GASÓLEO PARA CISTERNAS»: lo que hay sobre la reserva <c>a</c> (0.0.77).</summary>
+        /// <summary>Litros enteros que escribe «GASÓLEO PARA CISTERNAS»: lo que hay sobre la reserva <c>a</c> (0.0.78).</summary>
         private static readonly StockView SpareShown = (have, keep, unused) => TextComposer.PrintedWhole(Math.Max(0, have - keep));
 
         private string BindManifest(ConvoyState state, FleetState fleet, Stockpile stock)
@@ -585,7 +585,7 @@ namespace Retaguardia.Presentation
                 double shown = stock.View(id, ManifestShown, amount);
                 if (shown == Unlisted) continue;
                 bool lacking = shown == Lacking;
-                // Solo el primer artículo que falta dice cuánto falta, y para eso lee lo que hay exacto (0.0.77).
+                // Solo el primer artículo que falta dice cuánto falta, y para eso lee lo que hay exacto (0.0.78).
                 double have = lacking && shortText.Length == 0 ? stock.Get(id) : 0;
                 double whole = !lacking ? shown : shortText.Length == 0 ? Math.Floor(have + 1e-9) : stock.View(id, Stockpile.Whole);
                 CargoDefinition rule = catalog.CargoOf(id);

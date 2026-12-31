@@ -132,7 +132,7 @@ namespace Retaguardia.Industry.Diagnostics
 
         /// <summary>
         /// Clave de enfriamiento de la orden de la dirección de producción y lo que la determina
-        /// (0.0.77): se recompone solo si cambian el remedio, la línea a la que se aplica o el artículo.
+        /// (0.0.78): se recompone solo si cambian el remedio, la línea a la que se aplica o el artículo.
         /// </summary>
         internal string OrderKey;
         internal RemedyKind OrderKeyRemedy;

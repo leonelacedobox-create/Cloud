@@ -145,7 +145,9 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Pasos de la instrucción inicial (0.0.76).</summary>
         public const string Instruction = "instruction";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction };
+        public const string Notices = "notices";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices };
     }
 
     /// <summary>
@@ -360,6 +362,11 @@ namespace Retaguardia.Data.Catalog
             InstructionValidator.Validate(reader, instruction, settings, unlocks, glossary, itemCatalog, sectors);
             reader.ThrowIfErrors();
 
+            var notices = reader.ParseAll(CatalogDocuments.Notices, true, o => ParseNotice(o));
+            notices.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            NoticeValidator.Validate(reader, notices, settings);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -449,7 +456,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<AudioDefinition>(audio, "Red de audio"),
                 new DefinitionTable<TrendDefinition>(trends, "Serie de tendencia"),
                 new DefinitionTable<GlossaryDefinition>(glossary, "Entrada de glosario"),
-                new DefinitionTable<InstructionDefinition>(instruction, "Paso de instrucción"));
+                new DefinitionTable<InstructionDefinition>(instruction, "Paso de instrucción"),
+                new DefinitionTable<NoticeDefinition>(notices, "Clase de aviso"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -987,6 +995,23 @@ namespace Retaguardia.Data.Catalog
 
             d.Goals = list;
             return d;
+        }
+
+        private static NoticeDefinition ParseNotice(JsonObject o)
+        {
+            return new NoticeDefinition
+            {
+                Id = CatalogReader.Id(o, "ntc."),
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Source = o.GetString("source", string.Empty).Trim(),
+                Tab = o.GetString("tab", string.Empty).Trim(),
+                Level = o.GetEnum("level", NoticeLevel.Routine),
+                Title = o.GetString("title", string.Empty).Trim(),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Coalesce = CatalogReader.Integer(o, "coalesce", -1, 100000, 0),
+                Lead = CatalogReader.Integer(o, "lead", -1, 100000, 0),
+            };
         }
 
         private static string[] Strings(JsonObject o, string key)

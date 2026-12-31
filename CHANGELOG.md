@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.77: Simulación y paneles sin asignaciones de rutina
+## 0.0.78: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 312
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.76,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 315
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.77,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.76; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.76.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.77; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.77.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -405,7 +405,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.76 | 0.0.77 |
+| Línea de coste | 0.0.77 | 0.0.78 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
@@ -423,7 +423,7 @@ cambio de al menos 5 B:
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | CON EL ENLACE DEL ALTO MANDO | 46,7 | 23,1 |
 | DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 59,4 | 37,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 59,3 | 37,9 |
 | CON CONVOYES EN MARCHA | 39,3 | 18,6 |
 | CON DEPÓSITO AVANZADO | 48,5 | 28,8 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,7 | 33,4 |
@@ -446,8 +446,8 @@ cambio de al menos 5 B:
 | `RearVeterancy` (ESTABLE) | 10,5 | 2,5 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 30,9 | 23,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,5 |
 | CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,5 | 25,5 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
@@ -463,10 +463,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.76 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.77 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1064/1064, de ellas 72 nuevas:
+**Pruebas:** 1075/1075, de ellas 72 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -602,7 +602,85 @@ compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de lín
 depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
 pueden estar ocultos si la partida aún no los tiene autorizados.
 
-Suite sin cabeza: 675/675 conformes.
+Suite sin cabeza: 683/683 conformes.
+
+## 0.0.77: Bandeja de avisos
+
+- **Catálogo** `notices.json` (`NoticeDefinition`, prefijo `ntc.`):
+  - 11 clases de aviso, una por fuente, en orden de precedencia: INCIDENTE y PLAZO DE CONTRATO (INMEDIATO);
+    PROPUESTA, PLIEGO, ALMACÉN, PÉRDIDAS e INVESTIGACIÓN (PRIORITARIO); OBRA, AUTORIZACIÓN, OBRA TERMINADA y
+    EXPEDIENTE (RUTINA).
+  - Cada clase lleva la pestaña a la que lleva VER, un titular con las marcas de su fuente (`{name}`, `{detail}`,
+    `{n}`, `{amount}`, `{unit}`, `{when}`, `{left}`) y lo que se espera del mando.
+  - Las novedades se agrupan por asunto: PÉRDIDAS en 60 minutos y OBRA TERMINADA en 10. El plazo de contrato avisa
+    6 horas antes del vencimiento.
+  - `NoticeValidator` rechaza:
+    - órdenes repetidas, fuentes desconocidas y dos clases para la misma fuente;
+    - textos fuera de sus topes y pestañas desconocidas;
+    - agrupación en un aviso de estado;
+    - antelación fuera del plazo de contrato o fuera de 1 a 72 horas;
+    - llaves sin cerrar y marcas que no son de la fuente.
+- **Bandeja** (`Presentation.NoticeTrayModel`, C# puro), con dos fuentes:
+  - Novedades:
+    - AUTORIZACIÓN CONCEDIDA, OBRA TERMINADA y PÉRDIDAS salen de búferes de presentación del bus de eventos;
+    - EXPEDIENTE CERRADO se lee de la Sección Técnica;
+    - las pérdidas suman la cantidad por artículo y causa.
+  - Sondas de estado, barridas a cada minuto nuevo de campaña:
+    - incidente abierto, con su plazo de decisión;
+    - plazo de contrato sin cumplir a menos de 6 horas, con horas restantes y porcentaje cumplido;
+    - pliego del Alto Mando, con cantidad y validez;
+    - propuesta de condecoración pendiente;
+    - almacén en su tope, por artículo y por depósito, con la misma alerta e histéresis que la vigilancia de almacenes;
+    - Sección Técnica sin expediente en estudio con expedientes disponibles;
+    - obra ofrecida que las existencias de Base Central ya cubren (comprobación sin asignar memoria).
+  - Un aviso de estado queda EN CURSO mientras dura su condición y RESUELTO, con hora, al cesar. Si la condición vuelve
+    en menos de una hora reabre el mismo aviso.
+  - Recuentos de sin leer, inmediatos sin leer y en curso. Filtros TODOS / SIN LEER / EN CURSO.
+  - Elegir un aviso lo da por leído. VER lleva a su pestaña: en una autorización, la pestaña que abre.
+  - LEER TODOS y ARCHIVAR LEÍDOS. Tope de 80 avisos: salen antes los leídos y resueltos.
+  - La bandeja solo lee. No entra en la partida ni en la huella; al recargar, las condiciones en curso vuelven por las
+    sondas.
+- **Consola**:
+  - Botón AVISOS en la barra superior con los avisos sin leer: ámbar con avisos sin leer, rojo con inmediatos sin
+    leer.
+  - `NoticeTrayView`, desplegada bajo la barra superior:
+    - filas con precedencia (R/P/O y filete de color), hora, clase, titular y estado;
+    - detalle con lo que se espera del mando y VER, que cierra la bandeja.
+  - Al abrirse cierra la ayuda y los ajustes. Reutiliza sus filas y solo rehace textos al subir la revisión.
+  - Nuevo atajo BANDEJA DE AVISOS (N), reasignable en AJUSTES DE MANDO · TECLADO: 51 ajustes, 24 atajos.
+
+**Escenario** `Notices`: tres jornadas de campaña con incidentes tácticos, operadas por la red de industria, con una
+gemela sin bandeja.
+- Las 11 clases cubren las 11 fuentes, con pestaña existente y sin agrupar los avisos de estado.
+- Cada minuto, los avisos EN CURSO coinciden exactamente con la partida leída a mano: incidentes, pliegos, plazos,
+  propuestas, almacenes llenos, obras asequibles y sección ociosa. Hubo 0 desajustes en 4320 minutos.
+  - 191 avisos levantados y 283 resueltos.
+  - 137 reaperturas de la misma condición.
+  - Como máximo 35 avisos en la bandeja y 25 en curso.
+- Las novedades cuadran una a una con el bus de eventos: 14 de 14 autorizaciones, 5 de 5 obras terminadas y 1 de 1
+  pérdidas, con la misma cantidad.
+- El mando lee y archiva cada cuatro horas. La bandeja no pasa de su tope y lo archivado no vuelve.
+- Al recargar en D+2 16:00 vuelven las mismas condiciones en curso en las 7 fuentes de estado, sin avisos de carga.
+- La partida con bandeja termina con la misma huella que su gemela.
+- Coste:
+  - leer sin minuto nuevo, 0,06 µs y 0 B;
+  - barrido de las sondas, ≈16 µs por minuto de campaña;
+  - los barridos sin cambios, menos de 1 B de media. El único resto, 88 B en tres jornadas, es la caché de
+    modificadores de la partida al cambiar una fuente.
+
+**Pruebas**: `NoticeTests`, 11 pruebas:
+  - catálogo y precedencia;
+  - rechazos del validador;
+  - titulares con sus marcas;
+  - autorización que lleva a su pestaña;
+  - pérdidas agrupadas en su ventana;
+  - incidente en curso hasta decidirse;
+  - obra asequible contra la comprobación directa;
+  - reapertura de una condición que vuelve dentro de la hora;
+  - lectura, archivo y tope;
+  - lectura sin asignar memoria;
+  - atajo N.
+- `CommandSettingsTests` cuenta 51 ajustes y 24 atajos.
 
 ## 0.0.76: Instrucción inicial
 

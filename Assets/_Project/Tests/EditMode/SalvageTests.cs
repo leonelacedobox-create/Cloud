@@ -476,7 +476,7 @@ namespace Retaguardia.Tests
         [Test]
         public void EstimateGivesThePlannedHoursAndRiskForEverySiteAndNetworkState()
         {
-            // 0.0.77: la salida automática puntúa con Estimate, sin componer el itinerario. Las horas
+            // 0.0.78: la salida automática puntúa con Estimate, sin componer el itinerario. Las horas
             // y el riesgo deben ser exactamente los del itinerario que compone Plan.
             Ready();
             Action check = () =>

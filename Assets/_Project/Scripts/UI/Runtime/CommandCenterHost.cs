@@ -50,6 +50,7 @@ namespace Retaguardia.UI
         private SettingsOverlayView _settingsView;
         private HelpOverlayView _helpView;
         private InstructionPanelView _instructionView;
+        private NoticeTrayView _noticeView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -173,7 +174,7 @@ namespace Retaguardia.UI
                 if (s != null) SettingsBridge.SetChannels(s, mask);
             }, () => Game, _model.Help, OpenHelpOn);
             _hints = new HintLine(_radio.Hint);
-            _topBar = new TopBarView(_hints, () => Game, ToggleSettings, KeyLabel, ToggleHelp);
+            _topBar = new TopBarView(_hints, () => Game, ToggleSettings, KeyLabel, ToggleHelp, _model.Notices, ToggleNotices);
             layer.Add(_topBar.Root);
 
             // 0.0.53: banda de alertas críticas bajo la barra superior y señales sonoras sintetizadas.
@@ -614,6 +615,10 @@ namespace Retaguardia.UI
             });
             root.Add(_settingsView.Root);
             root.Add(_helpView.Root);
+
+            // 0.0.77: bandeja de avisos desplegada bajo la barra superior.
+            _noticeView = new NoticeTrayView(_model.Notices, _hints, SelectTab);
+            root.Add(_noticeView.Root);
             root.Add(_standby);
 
             if (docRoot.panel != null)
@@ -707,6 +712,8 @@ namespace Retaguardia.UI
             // 0.0.76: hechos de consola para la instrucción inicial; el avance se archiva en cuanto cambia.
             _model.ObserveConsole(game.Speed);
             _instructionView.Refresh();
+            _noticeView.Refresh();
+            _topBar.RefreshNotices();
             if (_model.Instruction.Record.Dirty && GameManagerHost.Instance != null) GameManagerHost.Instance.SaveInstruction();
 
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
@@ -930,6 +937,15 @@ namespace Retaguardia.UI
             _built = false;
         }
 
+        private void ToggleNotices()
+        {
+            _model.Notices.Toggle();
+            if (!_model.Notices.Open) return;
+            if (_model.Settings.Open) _model.Settings.Hide();
+            if (_model.Help.Open) _model.Help.Hide();
+            _nextSlow = 0f;
+        }
+
         private void SaveNow()
         {
             GameManagerHost host = GameManagerHost.Instance;
@@ -1090,6 +1106,7 @@ namespace Retaguardia.UI
                 case ShortcutAction.Book: _radio.ToggleBook(); break;
                 case ShortcutAction.Help: ToggleHelp(); break;
                 case ShortcutAction.Instruction: _model.Instruction.Toggle(); _nextSlow = 0f; break;
+                case ShortcutAction.Notices: ToggleNotices(); break;
                 default: return;
             }
 

@@ -286,7 +286,7 @@ namespace Retaguardia.Logistics.Fleet
         {
             Stockpile stock = _economy.Base;
             // Primera escolta a la que no llega la munición: el aviso se da una vez, y su texto solo
-            // se compone entonces (0.0.77). Cada unidad se rearma una vez por minuto, así que su
+            // se compone entonces (0.0.78). Cada unidad se rearma una vez por minuto, así que su
             // dotación al final del bucle es la de ese momento.
             FleetUnit shortUnit = null;
             for (int i = 0; i < _state.Units.Count; i++)

@@ -21,7 +21,7 @@ namespace Retaguardia.Presentation
 
         public bool Faulted { get; private set; }
 
-        // Lo último compuesto (0.0.77): el reloj se refresca en cada cuadro y sus textos solo cambian con el
+        // Lo último compuesto (0.0.78): el reloj se refresca en cada cuadro y sus textos solo cambian con el
         // minuto de campaña, la cadencia o la falla.
         private long _minute = long.MinValue;
         private SimSpeed _statusSpeed;

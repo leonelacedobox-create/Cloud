@@ -331,7 +331,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.77): el frente cambia en el minuto o por una orden, y entre minutos solo
+        /// Puerta de refresco (0.0.78): el frente cambia en el minuto o por una orden, y entre minutos solo
         /// cambian las existencias de la base central (material de obras, formación, recuperación y evacuación).
         /// La firma lleva además las revisiones de los estados que leen el panel y sus subpaneles, los depósitos
         /// de los sectores y las elecciones del jugador. Sin cambio, se conserva lo compuesto.

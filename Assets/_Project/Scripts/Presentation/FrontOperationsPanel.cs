@@ -157,7 +157,7 @@ namespace Retaguardia.Presentation
         /// <summary>Propuesta grave pendiente o frente CRÍTICO o peor.</summary>
         public bool Alert { get; private set; }
 
-        /// <summary>Forma del panel para la vista; se guarda hasta el siguiente refresco (0.0.77).</summary>
+        /// <summary>Forma del panel para la vista; se guarda hasta el siguiente refresco (0.0.78).</summary>
         public string Shape()
         {
             return _shapeText ?? (_shapeText = Visible + ":" + _sectors.Count + ":" + _delegations.Count + ":" + _proposals.Count + ":" + _balance.Count + ":" + _history.Count + ":" + _journal.Count);

@@ -376,6 +376,14 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   40, orden 420, motivo 300, objetivo 48), pestaña, términos, de 1 a 4 objetivos y lo que admite cada
   clase. `GameCatalog` expone `InstructionDefinitions`, `InitialInstruction` (`InstructionCatalog`) y
   `HasInitialInstruction`. `settings.json` suma INSTRUCCIÓN INICIAL (CAMPAÑA) y su atajo (I): 50 ajustes.
+- Desde 0.0.77 `notices.json` (`NoticeDefinition`, prefijo `ntc.`) define la bandeja de avisos: 11 clases
+  con `name`, `order` (precedencia en la bandeja), `source` (una de las de `NoticeSources`), `level`
+  (`Routine`, `Priority`, `Immediate`), `tab`, `title` (con las marcas que admite su fuente),
+  `description` (lo que se espera del mando), `coalesce` (minutos de agrupación de las novedades) y
+  `lead` (horas de antelación del plazo de contrato). `NoticeValidator` comprueba orden y fuente únicos,
+  topes (rótulo 24, titular 96, descripción 300), pestaña, que los avisos de estado no se agrupen, la
+  antelación y las marcas del titular. `GameCatalog` expone `NoticeDefinitions`, `Notices`
+  (`NoticeCatalog`) y `HasNotices`. `settings.json` suma el atajo BANDEJA DE AVISOS (N): 51 ajustes.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

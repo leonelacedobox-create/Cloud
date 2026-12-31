@@ -98,6 +98,7 @@ namespace Retaguardia.Headless
                 (nameof(Trends), Trends),
                 (nameof(Glossary), Glossary),
                 (nameof(Instruction), Instruction),
+                (nameof(Notices), Notices),
             };
             foreach (var s in scenarios)
             {

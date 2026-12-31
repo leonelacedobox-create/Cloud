@@ -20,15 +20,21 @@ namespace Retaguardia.UI
         private readonly Button[] _speedButtons = new Button[Speeds.Length];
         private readonly HintLine _hints;
         private readonly System.Func<GameManager> _game;
+        private readonly NoticeTrayModel _notices;
+        private readonly Button _noticeButton;
+        private int _noticesSeen = -1;
 
         /// <param name="openSettings">0.0.71: botón AJUSTES, que abre el panel de ajustes de mando.</param>
         /// <param name="keyLabel">0.0.71: tecla vigente de un atajo por su ajuste, para las ayudas.</param>
         /// <param name="openHelp">0.0.75: botón AYUDA, que abre la ayuda y el glosario sobre la pestaña a la vista.</param>
+        /// <param name="notices">0.0.77: bandeja de avisos, cuyo botón muestra los avisos sin leer.</param>
+        /// <param name="openNotices">0.0.77: botón AVISOS, que abre o cierra la bandeja.</param>
         public TopBarView(HintLine hints, System.Func<GameManager> game, System.Action openSettings = null, System.Func<string, string> keyLabel = null,
-            System.Action openHelp = null)
+            System.Action openHelp = null, NoticeTrayModel notices = null, System.Action openNotices = null)
         {
             _hints = hints;
             _game = game;
+            _notices = notices;
             System.Func<string, string> key = keyLabel ?? (id => string.Empty);
             Root = Ui.Box("top-bar");
 
@@ -73,6 +79,13 @@ namespace Retaguardia.UI
                 _hints.Attach(help, () => "AYUDA Y GLOSARIO: TÉRMINOS, ABREVIATURAS Y LECTURAS DE LA PESTAÑA A LA VISTA." + Bracket(key("set.key.help")));
             }
 
+            if (notices != null && openNotices != null)
+            {
+                _noticeButton = Ui.Command("AVISOS", openNotices, "top-bar__settings", "top-bar__notices");
+                speed.Add(_noticeButton);
+                _hints.Attach(_noticeButton, () => _notices.Header + "." + Bracket(key("set.key.notices")));
+            }
+
             _clock.Add(speed);
             Root.Add(_clock);
             _hints.Attach(_clock, () => "RELOJ DE CAMPAÑA. 1 SEGUNDO REAL A X1 = 1 MINUTO DE OPERACIONES.");
@@ -81,6 +94,17 @@ namespace Retaguardia.UI
         public VisualElement Root { get; }
 
         private static string Bracket(string key) => string.IsNullOrEmpty(key) ? string.Empty : " [" + key + "]";
+
+        /// <summary>0.0.77: rótulo del botón AVISOS con los avisos sin leer; ámbar con avisos sin leer, rojo con inmediatos.</summary>
+        public void RefreshNotices()
+        {
+            if (_noticeButton == null || _noticesSeen == _notices.Revision) return;
+            _noticesSeen = _notices.Revision;
+            _noticeButton.text = _notices.Badge;
+            Ui.Toggle(_noticeButton, "top-bar__notices--unread", _notices.Unread > 0);
+            Ui.Toggle(_noticeButton, "top-bar__notices--urgent", _notices.UrgentUnread > 0);
+            Ui.Toggle(_noticeButton, "cc-button--selected", _notices.Open);
+        }
 
         public void RefreshFast(ClockModel clock)
         {

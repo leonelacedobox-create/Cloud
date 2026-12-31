@@ -546,6 +546,15 @@
       "default": "I",
       "order": 370,
       "description": "Muestra u oculta el panel de instrucción inicial, con el paso en curso y sus objetivos."
+    },
+    {
+      "id": "set.key.notices",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "BANDEJA DE AVISOS",
+      "default": "N",
+      "order": 380,
+      "description": "Abre o cierra la bandeja de avisos de mando: incidentes, plazos, pliegos, propuestas, almacenes, pérdidas y obras."
     }
   ]
 }

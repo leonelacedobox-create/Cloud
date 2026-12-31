@@ -153,7 +153,7 @@ namespace Retaguardia.Presentation
             }
 
             Stockpile stock = layout.Stock;
-            // Puerta de refresco (0.0.77): las existencias y los flujos cambian en cada ciclo; los avisos, en el minuto.
+            // Puerta de refresco (0.0.78): las existencias y los flujos cambian en cada ciclo; los avisos, en el minuto.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
             _gate.Add(stock.Revision);
