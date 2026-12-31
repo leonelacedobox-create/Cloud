@@ -684,5 +684,52 @@ namespace Retaguardia.Tests
             Assert.IsTrue(AirliftModel.DashboardAlert(_game));
             StringAssert.Contains("AISLADOS: ZI", AirliftModel.DashboardText(_game));
         }
+
+        [Test]
+        public void PreviewDoesNotRecomposeForBaseFuelThatStillFillsTheSameCans()
+        {
+            Form();
+            Factor(StatKeys.AirThreat, 0);
+            FillPostExcept(Pn, "res.fuel");
+            double reserve = AirliftState.BaseFuelReserve;
+            ItemId fuel = Item("res.fuel");
+            SetBase(fuel, reserve + 250.5);
+            var model = new AirliftModel();
+            model.Refresh(_game);
+            string load = model.Targets.First(t => t.SectorId == Pn).LoadText;
+            Assert.AreEqual("PRÓXIMO VUELO (ATERRIZAJE): " + ConvoyPlanner.AmountText(_catalog, fuel, 100), load, "Tres días de gasóleo en bidones.");
+
+            // Mientras caben los mismos bidones sobre la reserva, la vista previa no recompone.
+            SetBase(fuel, reserve + 100.25);
+            model.Refresh(_game);
+            Assert.AreSame(load, model.Targets.First(t => t.SectorId == Pn).LoadText, "Siguen cabiendo cinco bidones.");
+            SetBase(fuel, reserve + 99.5);
+            model.Refresh(_game);
+            load = model.Targets.First(t => t.SectorId == Pn).LoadText;
+            Assert.AreEqual("PRÓXIMO VUELO (ATERRIZAJE): " + ConvoyPlanner.AmountText(_catalog, fuel, 80), load, "Un bidón menos.");
+            SetBase(fuel, reserve + 80.25);
+            model.Refresh(_game);
+            Assert.AreSame(load, model.Targets.First(t => t.SectorId == Pn).LoadText, "Los mismos cuatro bidones.");
+
+            // En todo el barrido, lo mismo que compone el planificador, y lo que cargaba con lo disponible de siempre.
+            int compared = 0;
+            for (double have = reserve - 3; have < reserve + 130; have += 0.37)
+            {
+                SetBase(fuel, have);
+                model.Refresh(_game);
+                double exact = _eco.Base.Get(fuel);
+                bool needed;
+                var loads = AirPlanner.Compose(_catalog, _dock, _convoys, _air, _fleet, _eco.Base, _catalog.RouteNodes.Require(PnNode), 1, 6, 2500, out needed);
+                double liters = Math.Min(100, Math.Floor(Math.Max(0, exact - reserve) / AirliftState.FuelStep + 1e-9) * AirliftState.FuelStep);
+                Assert.AreEqual(liters, loads.Where(l => l.Item == fuel).Sum(l => l.Amount), 1e-9, "Con " + exact);
+                string want = loads.Count > 0
+                    ? "PRÓXIMO VUELO (ATERRIZAJE): " + AirPlanner.CargoText(_catalog, loads)
+                    : "BASE CENTRAL SIN EXISTENCIAS DE LO QUE CONSUME EL PUESTO";
+                Assert.AreEqual(want, model.Targets.First(t => t.SectorId == Pn).LoadText, "Con " + exact);
+                compared++;
+            }
+
+            Assert.AreEqual(360, compared);
+        }
     }
 }

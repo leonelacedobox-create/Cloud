@@ -350,6 +350,8 @@ namespace Retaguardia.Logistics.Air
                 double want = Math.Min(Math.Max(AirliftState.TargetDays * perDay, packing.Liquid ? 0 : 1), cap) - have;
                 if (want < step - 1e-9) continue;
                 needed = true;
+                // El gasóleo del parque no baja la reserva de Base Central, y se lee por FuelSteps (0.0.77).
+                bool reserved = packing.Liquid && fleet != null && fleet.HasFuelItem && item == fleet.FuelItem;
                 var line = new AirLine
                 {
                     Item = item,
@@ -360,9 +362,9 @@ namespace Retaguardia.Logistics.Air
                     Packing = packing,
                     Rule = dock != null ? dock.RuleForBox(item) : null,
                     UnitKg = items[item].UnitMassKg + packing.TareKgPerUnit,
-                    Available = origin.Get(item),
+                    Available = reserved ? 0 : origin.Get(item),
+                    Origin = reserved ? origin : null,
                 };
-                if (packing.Liquid && fleet != null && fleet.HasFuelItem && item == fleet.FuelItem) line.Available = Math.Max(0, origin.Get(item) - AirliftState.BaseFuelReserve);
                 if (line.Rule != null)
                 {
                     line.Pallets = origin.Get(line.Rule.Pallet);
@@ -408,6 +410,15 @@ namespace Retaguardia.Logistics.Air
             return result;
         }
 
+        /// <summary>
+        /// Litros del gasóleo de Base Central que lleva una posición: los <c>b</c> que pide, sin pasar de los bidones que
+        /// quedan sobre la reserva con <c>a</c> litros ya cargados,
+        /// <c>mín(b, ⌊(máx(0, hay − reserva) − a) / paso + 1e-9⌋ · paso)</c> (0.0.77). Es la cuenta que hacía la carga con
+        /// lo disponible, así que compone lo mismo, y una vista previa que la lee no recompone mientras la carga no cambie.
+        /// </summary>
+        private static readonly StockView FuelSteps = (have, loaded, liters) =>
+            Math.Min(liters, Math.Floor((Math.Max(0, have - AirliftState.BaseFuelReserve) - loaded) / AirliftState.FuelStep + 1e-9) * AirliftState.FuelStep);
+
         /// <summary>Añade una posición de carga a la línea; devuelve la masa añadida o −1 si no cabe nada más.</summary>
         private static double AddPosition(AirLine line, ref double freeKg)
         {
@@ -418,7 +429,9 @@ namespace Retaguardia.Logistics.Air
                 double step = AirliftState.FuelStep;
                 double liters = Math.Min(line.Packing.PerPosition, Math.Ceiling(want / step - 1e-9) * step);
                 liters = Math.Min(liters, Math.Floor(room / step + 1e-9) * step);
-                liters = Math.Min(liters, Math.Floor((line.Available - line.LoadedLoose) / step + 1e-9) * step);
+                liters = line.Origin != null
+                    ? line.Origin.View(line.Item, FuelSteps, line.LoadedLoose, liters)
+                    : Math.Min(liters, Math.Floor((line.Available - line.LoadedLoose) / step + 1e-9) * step);
                 liters = Math.Min(liters, line.UnitKg > 1e-12 ? Math.Floor(freeKg / line.UnitKg / step + 1e-9) * step : liters);
                 if (liters < step - 1e-9) return -1;
                 line.LoadedLoose += liters;
@@ -479,6 +492,10 @@ namespace Retaguardia.Logistics.Air
             public PalletRule Rule;
             public double UnitKg;
             public double Available;
+
+            /// <summary>Base Central, si la línea es el gasóleo del parque, que se lee por <see cref="FuelSteps"/> (0.0.77).</summary>
+            public Stockpile Origin;
+
             public double Pallets;
             public double PalletKg;
             public double Loaded;

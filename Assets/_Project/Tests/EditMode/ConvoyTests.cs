@@ -570,5 +570,58 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreEqual("SIN CISTERNAS LISTAS", model.Sectors[0].FuelBlock);
         }
+
+        [Test]
+        public void ModelDoesNotRecomposeForBaseFuelThatChangesNothingItShows()
+        {
+            Form();
+            double keep = ConvoyModel.ReserveOf(_game);
+            Assert.AreEqual(Math.Floor(keep), keep, "La reserva del parque es de litros enteros.");
+            _eco.Base.SetCapacity(Item(ItemKeys.Fuel), 100000);
+            SetStock(ItemKeys.Fuel, keep + 1234.125);
+            var model = new ConvoyModel();
+            model.Refresh(_game);
+            string fuel = model.FuelText;
+            StringAssert.StartsWith("GASÓLEO PARA CISTERNAS: 1234 L (RESERVA DEL PARQUE " + FleetSystem.L(keep) + " L)", fuel);
+            ManifestRow row = model.Manifest.Single(r => r.Item == ItemKeys.Fuel);
+            Assert.AreEqual(keep + 1234, row.Stock, "Unidades enteras, las de «EN BASE».");
+            Assert.AreEqual("EN BASE: " + FleetSystem.L(keep + 1234), row.StockText);
+            string stock = row.StockText;
+
+            // Dentro del mismo litro escrito, el panel no recompone.
+            SetStock(ItemKeys.Fuel, keep + 1234.375);
+            model.Refresh(_game);
+            Assert.AreSame(fuel, model.FuelText, "Los mismos litros escritos sobre la reserva.");
+            Assert.AreSame(stock, model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+
+            // Cambian los litros sobre la reserva que escribe, pero no las unidades enteras de «EN BASE».
+            SetStock(ItemKeys.Fuel, keep + 1234.75);
+            model.Refresh(_game);
+            StringAssert.StartsWith("GASÓLEO PARA CISTERNAS: 1235 L", model.FuelText);
+            Assert.AreEqual(stock, model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+            fuel = model.FuelText;
+
+            // Cambian las unidades enteras, y no los litros escritos.
+            SetStock(ItemKeys.Fuel, keep + 1235);
+            model.Refresh(_game);
+            Assert.AreEqual(fuel, model.FuelText);
+            Assert.AreEqual("EN BASE: " + FleetSystem.L(keep + 1235), model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+
+            // En todo el barrido, lo mismo que con la cuenta exacta de siempre.
+            int compared = 0;
+            for (double have = keep - 3; have < keep + 60; have += 0.137)
+            {
+                SetStock(ItemKeys.Fuel, have);
+                model.Refresh(_game);
+                double exact = Amount(ItemKeys.Fuel);
+                StringAssert.StartsWith("GASÓLEO PARA CISTERNAS: " + FleetSystem.L(Math.Max(0, exact - keep)) + " L (", model.FuelText, "Con " + exact);
+                ManifestRow r = model.Manifest.SingleOrDefault(m => m.Item == ItemKeys.Fuel);
+                if (exact < 1) Assert.IsNull(r);
+                else Assert.AreEqual("EN BASE: " + FleetSystem.L(Math.Floor(exact + 1e-9)), r.StockText, "Con " + exact);
+                compared++;
+            }
+
+            Assert.AreEqual(460, compared);
+        }
     }
 }

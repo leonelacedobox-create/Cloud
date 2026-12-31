@@ -85,6 +85,28 @@ namespace Retaguardia.Core.Text
         /// <summary>Cadena nueva con lo compuesto.</summary>
         public override string ToString() => new string(_chars, 0, _length);
 
+        /// <summary>
+        /// El entero que escribe <c>value.ToString("0", CultureInfo.InvariantCulture)</c>, leído de vuelta sin crear la
+        /// cadena (0.0.77). Si dos valores dan lo mismo, escriben lo mismo: un panel puede anotar esto en lugar del valor.
+        /// Si lo escrito no es un entero de hasta 15 cifras (valores enormes, infinitos o NaN), devuelve el valor mismo.
+        /// </summary>
+        public static double PrintedWhole(double value)
+        {
+            Span<char> buf = stackalloc char[32];
+            if (!value.TryFormat(buf, out int written, "0", CultureInfo.InvariantCulture)) return value;
+            int i = written > 0 && buf[0] == '-' ? 1 : 0;
+            if (written - i < 1 || written - i > 15) return value;
+            double n = 0;
+            for (int k = i; k < written; k++)
+            {
+                int digit = buf[k] - '0';
+                if ((uint)digit > 9) return value;
+                n = n * 10 + digit;
+            }
+
+            return i == 1 ? -n : n;
+        }
+
         private Span<char> Free()
         {
             Reserve(16);

@@ -57,5 +57,36 @@ namespace Retaguardia.Tests
             Assert.AreEqual('T', t[0]);
             Assert.Throws<System.ArgumentOutOfRangeException>(() => { char c = t[t.Length]; });
         }
+
+        [Test]
+        public void APrintedWholeIsTheNumberThatToStringWrites()
+        {
+            double[] values =
+            {
+                0, -0.0, 0.5, 1.5, 2.5, -0.5, -0.3, -2.5, 0.49999999999999994, 0.4, 0.6, 1e-9, 12345678.5, 99999999999999.5,
+                999999999999999.0, 1e15, 1e20, -1e20, double.Epsilon, double.MaxValue, double.NaN, double.PositiveInfinity,
+                double.NegativeInfinity,
+            };
+            int whole = 0;
+            foreach (double v in values) whole += Check(v);
+            for (double v = -30; v < 3000; v += 0.0173) whole += Check(v);
+            Assert.Greater(whole, 170000);
+            Assert.AreEqual(TextComposer.PrintedWhole(1234.125), TextComposer.PrintedWhole(1234.375), "Lo mismo escrito, lo mismo leído.");
+            Assert.AreEqual(1e20, TextComposer.PrintedWhole(1e20), "Más de 15 cifras: el valor mismo.");
+            Assert.IsTrue(double.IsNaN(TextComposer.PrintedWhole(double.NaN)));
+
+            static int Check(double v)
+            {
+                string text = v.ToString("0", CultureInfo.InvariantCulture);
+                double w = TextComposer.PrintedWhole(v);
+                string at = v.ToString("R", CultureInfo.InvariantCulture);
+                Assert.AreEqual(text, w.ToString("0", CultureInfo.InvariantCulture), at);
+                string digits = text.StartsWith("-", System.StringComparison.Ordinal) ? text.Substring(1) : text;
+                if (digits.Length > 15 || digits.Length == 0 || !System.Linq.Enumerable.All(digits, char.IsDigit)) return 0;
+                double parsed = double.Parse(text, CultureInfo.InvariantCulture);
+                Assert.AreEqual(System.BitConverter.DoubleToInt64Bits(parsed), System.BitConverter.DoubleToInt64Bits(w), "El entero escrito, bit a bit: " + at);
+                return 1;
+            }
+        }
     }
 }

@@ -280,19 +280,27 @@ anterior, el panel conserva lo que ya mostraba.
   ni en el guardado, y la simulación no las consulta. La revisión de las existencias sube ahora
   también cuando se desperdicia algo sin que entre nada.
 - **Vistas de existencias** (`StockView` y `Stockpile.View`, nuevos): una vista es lo único que un
-  panel muestra de un artículo, en función de lo que hay de él y de dos parámetros. Hay tres: los
-  litros enteros (`Stockpile.Whole`), las unidades enteras que faltan de un coste
+  panel muestra de un artículo, en función de lo que hay de él y de dos parámetros. Hay tres
+  comunes: los litros enteros (`Stockpile.Whole`), las unidades enteras que faltan de un coste
   (`BuildDepotCommand.Shortfall`, de la que sale «FALTAN …») y los litros enteros que cargaría una
-  cisterna por encima de la reserva (`ConvoyPlanner.TankerLoad`). Con cada una, el panel compone
-  exactamente lo mismo que con la cuenta que sustituye. Una lectura abierta anota la vista con sus
-  parámetros y lo que dio, no el artículo, y el artículo solo cuenta como cambiado si la vista daría
-  ahora otro resultado, bit a bit. Las vistas se anidan y `Replay` las pasa con lo que dieron.
+  cisterna por encima de la reserva (`ConvoyPlanner.TankerLoad`). Los convoyes y el puente aéreo
+  tienen además las suyas. Con cada una, el panel compone exactamente lo mismo que con la cuenta que
+  sustituye. Una lectura abierta anota la vista con sus parámetros y lo que dio, no el artículo, y
+  el artículo solo cuenta como cambiado si la vista daría ahora otro resultado, bit a bit. Las
+  vistas se anidan y `Replay` las pasa con lo que dieron.
 - Con ellas, las obras de vías, la radio de tránsito, los depósitos avanzados y el taller muestran
   «FALTAN …»; el parque, los litros enteros de gasóleo de Base Central, y los depósitos, si sale una
   cisterna. `UpgradeState.Evaluate` comprueba con `Has` si alcanza cada artículo de una obra y lee
   solo la cantidad de lo que falta: es la misma cuenta, y el panel de mando, que solo dice FALTA
   MATERIAL, no depende de cada litro. El panel de mando tampoco calcula el progreso de las
   autorizaciones ya concedidas, que muestra como CONCEDIDA, así que no lee sus contadores.
+- Los convoyes leen así la carga de la próxima cisterna, los litros de «GASÓLEO PARA CISTERNAS» y,
+  en el manifiesto, si sale cada fila, si falta y sus unidades enteras. Los litros salen de
+  `TextComposer.PrintedWhole` (nuevo): el entero que escribe un número, leído sin crear la cadena.
+  Solo la primera línea que falta lee lo que hay exacto, porque dice cuánto falta.
+  `ManifestRow.Stock` guarda ahora las unidades enteras de «EN BASE», que son las que pone «TODO»
+  (`ManifestAll`), y no la cantidad exacta, que ningún otro código leía. El puente aéreo lee de Base
+  Central lo que lleva cada posición de bidones de gasóleo sin bajar la reserva, y no lo disponible.
 - **Contadores con tope** (`CampaignCounters.UpTo`, nuevo): el contador, como mucho un tope. Una
   lectura abierta anota la clave, el tope y lo que dio, no el valor, y solo cuenta que dé otro
   resultado. Se anidan y `Replay` los pasa con lo que dieron. La investigación y la doctrina leen
@@ -309,22 +317,24 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 264 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 206 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 25 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
   investigación de 30 KB a 3,0 KB, la radio de tránsito de 27 KB a 2,7 KB, el parque de 20 KB a
-  2,7 KB y los depósitos avanzados de 18 KB a 2,4 KB: recomponen solo en el minuto, 6 u 8 veces de
-  60. Antes de las comprobaciones, las vistas y los topes recomponían en cada ciclo, porque los
-  grupos electrógenos queman gasóleo: el frente solo comprueba si alcanza para fortificar y para
-  salir de reconocimiento, el mando si alcanza para cada obra, la investigación cuenta el gasóleo
-  quemado hasta lo que pide un expediente, y los demás muestran litros o unidades enteras. Lo que
-  mide el panel de mando (mando, tablero de producción, gabinete, incidentes y Estado Mayor) pasa de
-  123 KB a 22 KB, la investigación y la doctrina de 98 KB a 9,8 KB, la logística de 152 KB a 46 KB y
-  el plano de 132 KB a 77 KB. Siguen recomponiendo en cada ciclo los convoyes (20 KB, que muestran
-  las existencias exactas del manifiesto), el puente aéreo (13 KB, que carga lo disponible) y el
-  plano, que los contiene. El tablero de producción firma el ciclo. En la fase 4 y en la campaña 2
-  Base no cambia en cada ciclo, y las cifras son casi las mismas que antes (138 KB y 146 KB).
+  2,7 KB, los convoyes de 20 KB a 2,6 KB, los depósitos avanzados de 18 KB a 2,4 KB y el puente
+  aéreo de 13 KB a 1,3 KB: recomponen solo en el minuto, 6 u 8 veces de 60. Antes de las
+  comprobaciones, las vistas y los topes recomponían en cada ciclo, porque los grupos electrógenos
+  queman gasóleo: el frente solo comprueba si alcanza para fortificar y para salir de
+  reconocimiento, el mando si alcanza para cada obra, la investigación cuenta el gasóleo quemado
+  hasta lo que pide un expediente, el puente aéreo lee los bidones que caben y los demás muestran
+  litros o unidades enteras. Lo que mide el panel de mando (mando, tablero de producción, gabinete,
+  incidentes y Estado Mayor) pasa de 123 KB a 22 KB, la investigación y la doctrina de 98 KB a
+  9,8 KB, la logística de 152 KB a 17 KB y el plano de 132 KB a 49 KB. El plano, que contiene los
+  convoyes y el puente aéreo, sigue recomponiendo en cada ciclo por su propia firma: el registro de
+  incidencias del mapa y, mientras haya alguna reciente, el ciclo, porque su marca envejece. El
+  tablero de producción firma el ciclo. En la fase 4 y en la campaña 2 Base no cambia en cada ciclo,
+  y las cifras son casi las mismas que antes (138 KB y 146 KB).
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -351,9 +361,15 @@ anterior, el panel conserva lo que ya mostraba.
   crecimiento, anotarlos como lectura del valor, o leer el contador entero en la investigación o la
   doctrina, hace fallar alguna prueba en 14 de 16 casos. Los otros dos son el mismo salto de lo
   leído por su valor, que es equivalente, y el suelo de 1e-9 del tope, una defensa: ningún
-  expediente pide menos. Repetido con las comprobaciones en los 62 escenarios, con las vistas en los
-  38 de la retaguardia, el mando y la logística, y con los topes en los 9 de investigación y
-  doctrina, el arnés hizo las mismas comparaciones y tampoco encontró ninguna diferencia.
+  expediente pide menos. En los convoyes y el puente aéreo, leer por su valor la próxima cisterna,
+  los litros escritos, las filas del manifiesto o los bidones, quitar de sus cuentas la reserva o lo
+  ya cargado, leer los bidones disponibles en vez de los que se cargan, quitar a `PrintedWhole` el
+  signo o la lectura de lo escrito, escribir la carga en vez de los litros, cambiar el margen de lo
+  que falta o la fila de menos de una unidad, o leer entera la primera línea que falta, o mal las
+  demás, hace fallar alguna prueba en los 17 casos. Repetido con las comprobaciones en los 62
+  escenarios, con las vistas en los 38 de la retaguardia, el mando y la logística, con los topes en
+  los 9 de investigación y doctrina, y con los convoyes y el puente aéreo en los 18 de logística, el
+  arnés hizo las mismas comparaciones y tampoco encontró ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -450,7 +466,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.76 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1060/1060, de ellas 68 nuevas:
+**Pruebas:** 1064/1064, de ellas 72 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -555,7 +571,16 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el parque muestra los litros enteros de Base y no recompone mientras son los mismos, los depósitos
   no recomponen por el gasóleo que sobra por encima de una cisterna, y el panel de mando no recompone
   por el material que sigue alcanzando para una obra ni por los contadores de una autorización
-  concedida.
+  concedida;
+- el entero que escribe un número (`PrintedWhole`) se escribe igual que el número y es, bit a bit,
+  el que se lee de su texto, en un barrido con medios, negativos, infinitos y NaN;
+- los convoyes no recomponen mientras no cambian los litros escritos sobre la reserva ni las
+  unidades enteras de «EN BASE», y en un barrido muestran lo mismo que con la cuenta exacta;
+- el manifiesto no muestra, como antes, una fila con menos de una unidad, muestra unidades enteras,
+  «TODO» pone las mismas, una línea falta con el margen de siempre, y la primera que falta dice
+  cuánto con lo que hay exacto;
+- el puente aéreo no recompone mientras caben los mismos bidones sobre la reserva, y en un barrido
+  carga y muestra lo mismo que con lo disponible.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

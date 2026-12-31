@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -76,6 +77,7 @@ namespace Retaguardia.Presentation
 
         public double Amount { get; internal set; }
 
+        /// <summary>Unidades enteras que hay en Base Central, las de «EN BASE» (0.0.77; antes, la cantidad exacta).</summary>
         public double Stock { get; internal set; }
 
         /// <summary>Paso de los botones ± (palé 1, cajas 10, repuestos 10, gasóleo 100 L).</summary>
@@ -296,8 +298,11 @@ namespace Retaguardia.Presentation
             int pallets = ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, state.PalletsPerConvoy, _serials, _cargo);
             string palletPreview = pallets > 0 ? pallets + (pallets == 1 ? " PALÉ EN " : " PALÉS EN ") + Callsigns(fleet, _serials) : string.Empty;
             bool generalReady = AnyReady(fleet, CargoRestriction.General);
-            double available = fleet.HasFuelItem ? Math.Max(0, stock.Get(fleet.FuelItem) - KeepLiters) : 0;
-            double liters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, available, fleet.FuelItem, state.LitersPerTanker, _serials, _cargo) : 0;
+            // Del gasóleo de Base Central, el panel lee la carga de la próxima cisterna y los litros enteros que escribe
+            // (0.0.77): no recompone por cada litro que se gaste.
+            double load = fleet.HasFuelItem ? stock.View(fleet.FuelItem, ConvoyPlanner.TankerLoad, KeepLiters, state.LitersPerTanker) : 0;
+            double liters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, load, fleet.FuelItem, state.LitersPerTanker, _serials, _cargo) : 0;
+            double spare = fleet.HasFuelItem ? stock.View(fleet.FuelItem, SpareShown, KeepLiters) : 0;
             string fuelPreview = liters > 0 ? FleetSystem.L(liters) + " L EN " + Callsigns(fleet, _serials) : string.Empty;
             bool tankerReady = AnyReady(fleet, CargoRestriction.LiquidOnly);
             bool tankerOwned = AnyOwned(fleet, CargoRestriction.LiquidOnly);
@@ -312,7 +317,7 @@ namespace Retaguardia.Presentation
             LoadText = "ORDEN RÁPIDA: " + state.PalletsPerConvoy + " PALÉS POR CONVOY · " + FleetSystem.L(state.LitersPerTanker) + " L POR CISTERNA";
             StockText = "EN MUELLE: " + stocked + (stocked == 1 ? " PALÉ" : " PALÉS") + (palletPreview.Length > 0 ? " · PRÓXIMO CONVOY: " + palletPreview : string.Empty);
             FuelText = fleet.HasFuelItem
-                ? "GASÓLEO PARA CISTERNAS: " + FleetSystem.L(available) + " L (RESERVA DEL PARQUE " + FleetSystem.L(KeepLiters) + " L)"
+                ? "GASÓLEO PARA CISTERNAS: " + FleetSystem.L(spare) + " L (RESERVA DEL PARQUE " + FleetSystem.L(KeepLiters) + " L)"
                     + (fuelPreview.Length > 0 ? " · PRÓXIMA CISTERNA: " + fuelPreview : string.Empty)
                 : string.Empty;
 
@@ -537,6 +542,22 @@ namespace Retaguardia.Presentation
         /// en el manifiesto, totales de masa, posiciones y tiempo de carga, y composición con la
         /// flota lista. Devuelve el motivo por el que no sale (vacío si sale).
         /// </summary>
+        /// <summary>
+        /// Lo que la fila del manifiesto de un artículo muestra de lo que hay en Base Central, con <c>a</c> la cantidad del
+        /// manifiesto (0.0.77): <see cref="Unlisted"/> si la fila no sale (nada pedido y menos de una unidad),
+        /// <see cref="Lacking"/> si pide más de lo que hay y, si no, las unidades enteras de «EN BASE». Las unidades
+        /// enteras nunca son negativas cuando la fila sale y no falta nada, así que no se confunden con las otras dos.
+        /// </summary>
+        private static readonly StockView ManifestShown = (have, amount, unused) =>
+            amount <= 0 && have < 1 ? Unlisted : amount > have + 1e-9 ? Lacking : Math.Floor(have + 1e-9);
+
+        private const double Unlisted = -1;
+
+        private const double Lacking = -2;
+
+        /// <summary>Litros enteros que escribe «GASÓLEO PARA CISTERNAS»: lo que hay sobre la reserva <c>a</c> (0.0.77).</summary>
+        private static readonly StockView SpareShown = (have, keep, unused) => TextComposer.PrintedWhole(Math.Max(0, have - keep));
+
         private string BindManifest(ConvoyState state, FleetState fleet, Stockpile stock)
         {
             GameCatalog catalog = state.Catalog;
@@ -561,8 +582,12 @@ namespace Retaguardia.Presentation
             {
                 ItemId id = _cargoItems[i];
                 double amount = state.ManifestAmount(id);
-                double have = stock.Get(id);
-                if (amount <= 0 && have < 1) continue;
+                double shown = stock.View(id, ManifestShown, amount);
+                if (shown == Unlisted) continue;
+                bool lacking = shown == Lacking;
+                // Solo el primer artículo que falta dice cuánto falta, y para eso lee lo que hay exacto (0.0.77).
+                double have = lacking && shortText.Length == 0 ? stock.Get(id) : 0;
+                double whole = !lacking ? shown : shortText.Length == 0 ? Math.Floor(have + 1e-9) : stock.View(id, Stockpile.Whole);
                 CargoDefinition rule = catalog.CargoOf(id);
                 if (_manifest.Count <= n) _manifest.Add(new ManifestRow());
                 ManifestRow row = _manifest[n++];
@@ -570,11 +595,11 @@ namespace Retaguardia.Presentation
                 row.Item = def.Id;
                 row.Name = def.Name;
                 row.Amount = amount;
-                row.Stock = have;
+                row.Stock = whole;
                 row.Step = rule.Step;
                 row.InManifest = amount > 0;
-                row.Short = amount > have + 1e-9;
-                row.StockText = "EN BASE: " + F0(Math.Floor(have + 1e-9));
+                row.Short = lacking;
+                row.StockText = "EN BASE: " + F0(whole);
                 row.PackingText = rule.Name + " · " + (rule.Liquid ? "CISTERNA O " : string.Empty) + F0(rule.PerPosition) + " POR POSICIÓN"
                     + (rule.TareKgPerUnit > 0 ? " · TARA " + rule.TareKgPerUnit.ToString("0.##", CultureInfo.InvariantCulture) + " KG/U" : string.Empty);
                 row.AmountText = amount > 0

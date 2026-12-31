@@ -460,5 +460,71 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("MANIFIESTO EN BLANCO", model.ManifestText);
             Assert.AreEqual(0, model.ManifestUnits.Count);
         }
+
+        [Test]
+        public void ManifestRowsShowWholeUnitsAndTheFirstShortLineSaysExactlyWhatIsMissing()
+        {
+            Form();
+            _eco.Base.SetCapacity(Item(ItemKeys.Fuel), 100000);
+            SetStock(ItemKeys.Fuel, 8000.25);
+            SetStock("box.9mm", 30);
+            SetStock("plt.762", 1 - 5e-10);
+            var model = new ConvoyModel();
+            model.Refresh(_game);
+            Assert.IsFalse(model.Manifest.Any(r => r.Item == "plt.762"), "Menos de una unidad y nada pedido: sin fila, aunque «EN BASE» diría 1.");
+            SetStock("plt.762", 1);
+            model.Refresh(_game);
+            Assert.AreEqual("EN BASE: 1", model.Manifest.Single(r => r.Item == "plt.762").StockText);
+            ManifestRow fuel = model.Manifest.Single(r => r.Item == ItemKeys.Fuel);
+            Assert.AreEqual(8000, fuel.Stock, "Unidades enteras.");
+            Assert.AreEqual("EN BASE: 8000", fuel.StockText);
+            ConvoyModel.ManifestAll(_game, fuel);
+            _game.Step(1);
+            Assert.AreEqual(8000, _convoys.ManifestAmount(Item(ItemKeys.Fuel)), 1e-9, "«TODO» pone las unidades enteras, como antes.");
+
+            // Falta con el margen de 1e-9 de siempre: medio litro de menos falta; menos que el margen, no.
+            Run(new SetManifestLineCommand(ItemKeys.Fuel, 500));
+            SetStock(ItemKeys.Fuel, 499.5);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Manifest.Single(r => r.Item == ItemKeys.Fuel).Short);
+            Assert.AreEqual("FALTAN " + ConvoyPlanner.AmountText(_catalog, Item(ItemKeys.Fuel), 0.5),
+                model.Sectors.Single(r => r.SectorId == "sec.north_bridge").ManifestBlock);
+            SetStock(ItemKeys.Fuel, 500 - 5e-10);
+            model.Refresh(_game);
+            Assert.IsFalse(model.Manifest.Single(r => r.Item == ItemKeys.Fuel).Short, "Dentro del margen, alcanza.");
+            Assert.AreEqual("EN BASE: 500", model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+            Assert.AreEqual(string.Empty, model.Sectors.Single(r => r.SectorId == "sec.north_bridge").ManifestBlock);
+
+            // La línea que pide más de lo que hay dice cuánto falta con lo que hay exacto.
+            Run(new SetManifestLineCommand(ItemKeys.Fuel, 900));
+            SetStock(ItemKeys.Fuel, 400.6);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Manifest.Single(r => r.Item == ItemKeys.Fuel).Short);
+            ConvoySectorRow pn = model.Sectors.Single(r => r.SectorId == "sec.north_bridge");
+            Assert.AreEqual("FALTAN " + ConvoyPlanner.AmountText(_catalog, Item(ItemKeys.Fuel), 900 - 400.6), pn.ManifestBlock);
+            StringAssert.StartsWith("FALTAN 499 ", pn.ManifestBlock);
+            SetStock(ItemKeys.Fuel, 500.6);
+            model.Refresh(_game);
+            StringAssert.StartsWith("FALTAN 399 ", model.Sectors.Single(r => r.SectorId == "sec.north_bridge").ManifestBlock);
+            Assert.AreEqual("EN BASE: 500", model.Manifest.Single(r => r.Item == ItemKeys.Fuel).StockText);
+
+            // Con dos líneas que faltan, la primera dice cuánto, y las dos muestran sus unidades enteras.
+            Run(new SetManifestLineCommand("box.9mm", 40));
+            SetStock(ItemKeys.Fuel, 500.6);
+            SetStock("box.9mm", 30.5);
+            model.Refresh(_game);
+            ManifestRow boxes = model.Manifest.Single(r => r.Item == "box.9mm");
+            fuel = model.Manifest.Single(r => r.Item == ItemKeys.Fuel);
+            Assert.IsTrue(boxes.Short);
+            Assert.IsTrue(fuel.Short);
+            Assert.AreEqual("EN BASE: 30", boxes.StockText);
+            Assert.AreEqual(30, boxes.Stock);
+            Assert.AreEqual("EN BASE: 500", fuel.StockText);
+            Assert.AreEqual(500, fuel.Stock);
+            ManifestRow first = model.Manifest.First(r => r.Short);
+            double missing = first == fuel ? 900 - 500.6 : 40 - 30.5;
+            Assert.AreEqual("FALTAN " + ConvoyPlanner.AmountText(_catalog, Item(first.Item), missing),
+                model.Sectors.Single(r => r.SectorId == "sec.north_bridge").ManifestBlock);
+        }
     }
 }
