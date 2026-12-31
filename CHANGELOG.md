@@ -281,6 +281,21 @@ anterior, el panel conserva lo que ya mostraba.
   media por refresco, el plano (que los refresca dentro) de 11,7 a 9,2 KB, y el total del Puesto de
   Mando, de 74,9 a 69,9 KB. En la fase 4 y la campaña 2 bajan de 1,1 KB a menos de 0,1 KB, y el
   plano, de 5,6 y 5,9 KB a 4,5 y 4,8 KB.
+- **Panel MANDO al recomponer** (`CommandPanelModel`): componía la situación, el nivel, el coste,
+  los efectos y las condiciones de cada autorización concatenando, y evaluaba cada obra con
+  `UpgradeState.Evaluate`, que crea el coste escalado, la lista de lo que falta y el detalle. Ahora
+  compone sus textos y conserva la cadena que dice lo mismo. El estado y el nivel de cada obra salen
+  de `UpgradeState.Check`, que comprueba lo mismo y en el mismo orden sin crear nada; de las
+  existencias mira si alcanza cada entrada del coste, como `Evaluate`, pero no lee cuánto falta, así
+  que el panel ya no recompone por cada unidad que se gasta del material que le falta a una obra. El
+  coste se escribe sin crear el lote escalado (`AddDescribeScaled`), y el detalle de una obra previa
+  que falta, con `UpgradeState.AddRequirementText`. Los efectos de cada obra y las condiciones de
+  cada autorización se escriben una vez por fila y en cada refresco se compone el avance. Con los
+  textos conservados, la cadena ya no dice si el panel ha recompuesto: lo cuenta `Compositions`, como
+  en el frente. En la fase 3, con un ciclo de por medio, el panel pasa de 8,8 KB a menos de 0,1 KB
+  de media por refresco, y el total del Puesto de Mando, de 69,9 a 61,2 KB; en la fase 4, de 5,8 KB
+  a menos de 0,1 (total de 47,2 a 41,4 KB), y en la campaña 2, de 6,4 KB a menos de 0,1 (total de
+  52,7 a 46,3 KB).
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -702,7 +717,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.85 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1228/1228, de ellas 110 nuevas:
+**Pruebas:** 1230/1230, de ellas 112 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -864,6 +879,18 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - las escoltas listas en una lista reutilizada son las mismas y en el mismo orden que con
   `List.Sort`, con distintos alcances, factores y destinos, también cuando una escolta vuelve con
   menos munición y pasa detrás de la de número mayor; el panel las nombra en ese orden;
+- el panel MANDO dice en 842 refrescos lo mismo que la concatenación de siempre y que un panel
+  recién creado, también dentro del minuto: se conceden una a una las autorizaciones, las
+  existencias rondan el coste de cada obra (también dentro del margen de redondeo), se compran 43
+  obras y una llega al máximo; lo que no cambia sigue siendo la misma cadena (86 textos conservados
+  por cada uno que cambia). Llevado a otra partida, de un catálogo con otros nombres y umbrales,
+  dice lo mismo que uno recién creado;
+- `UpgradeState.Check` da el estado y el nivel de `Evaluate`, y el detalle y el coste compuestos
+  dicen lo mismo que los suyos, sin y con autorizaciones, cada obra en varios niveles, sus obras
+  previas por debajo y a su nivel, y cada entrada del coste por debajo, dentro del margen, justo y
+  por encima. Las pruebas del panel que miraban si recomponía por la cadena miran ahora
+  `Compositions`, y una más comprueba que una obra que sigue sin alcanzar no recompone con menos
+  material aún;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

@@ -2,15 +2,20 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Stats;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
+using Retaguardia.Data;
+using Retaguardia.Data.Catalog;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
@@ -241,7 +246,9 @@ namespace Retaguardia.Tests
             string situation = panel.SituationText;
             string nights = panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText;
             StringAssert.EndsWith("(0%)", nights);
+            int composed = panel.Compositions;
             panel.Refresh(_game);
+            Assert.AreEqual(composed, panel.Compositions, "Sin ciclo ni orden de por medio no recompone.");
             Assert.AreSame(situation, panel.SituationText, "Sin ciclo ni orden de por medio se conserva lo compuesto.");
             Assert.AreSame(nights, panel.Unlocks.Single(u => u.Id == "unl.night.watch").ConditionText);
 
@@ -256,12 +263,16 @@ namespace Retaguardia.Tests
             panel.Refresh(_game);
             StringAssert.EndsWith("(50%)", panel.Unlocks.Single(u => u.Id == "unl.storage.works").ConditionText);
 
-            // El minuto recompone.
+            // El minuto recompone; lo que dice lo mismo conserva su cadena.
             situation = panel.SituationText;
+            string level = panel.Upgrades[0].LevelText;
+            composed = panel.Compositions;
             _game.Step(_game.Config.TicksPerSecond);
             panel.Refresh(_game);
+            Assert.AreEqual(composed + 1, panel.Compositions);
             Assert.AreNotSame(situation, panel.SituationText);
             StringAssert.StartsWith("D+0 06:01", panel.SituationText);
+            Assert.AreSame(level, panel.Upgrades[0].LevelText, "El mismo nivel: la misma cadena.");
         }
 
         [Test]
@@ -278,36 +289,254 @@ namespace Retaguardia.Tests
             Assert.IsTrue(panel.Upgrades.All(u => u.Status != PurchaseStatus.InsufficientResources), "Con 200 de chatarra alcanza para todas.");
             UpgradeRow yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
             Assert.IsTrue(yard.CanPurchase);
-            string level = yard.LevelText;
+            int composed = panel.Compositions;
 
             // La obra solo pregunta si alcanza la chatarra, y la autorización que la mide ya está concedida.
             _eco.Base.SetAmount(scrap, 150);
             panel.Refresh(_game);
-            Assert.AreSame(level, panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText, "Sigue alcanzando: el panel conserva lo que compuso.");
+            Assert.AreEqual(composed, panel.Compositions, "Sigue alcanzando: el panel no recompone.");
 
             _eco.Base.SetAmount(scrap, 10);
             panel.Refresh(_game);
             yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
-            Assert.AreNotSame(level, yard.LevelText, "Deja de alcanzar: recompone.");
+            Assert.AreEqual(composed + 1, panel.Compositions, "Deja de alcanzar: recompone.");
             Assert.AreEqual("FALTA MATERIAL", yard.StatusText);
+
+            // Lo que falta no se lee: con menos aún, la obra sigue sin alcanzar y el panel no recompone.
+            _eco.Base.SetAmount(scrap, 5);
+            panel.Refresh(_game);
+            Assert.AreEqual(composed + 1, panel.Compositions, "Cuánto falta no cambia nada de lo que dice.");
 
             // Concedida, la autorización ya no lee sus contadores: el gasóleo quemado no recompone.
             UnlockRow diesel = panel.Unlocks.Single(u => u.Id == "unl.lines.diesel");
             Assert.IsFalse(diesel.Granted);
-            string condition = diesel.ConditionText;
+            composed = panel.Compositions;
             _game.Context.Counters.Add("ind.power.fuel.burned", 5);
             panel.Refresh(_game);
-            Assert.AreNotSame(condition, panel.Unlocks.Single(u => u.Id == "unl.lines.diesel").ConditionText, "Sin conceder, el progreso cuenta.");
+            Assert.AreEqual(composed + 1, panel.Compositions, "Sin conceder, el progreso cuenta.");
             Assert.IsTrue(_game.Context.Services.Get<UnlockState>().GrantSilently("unl.lines.diesel"));
             panel.Refresh(_game);
             diesel = panel.Unlocks.Single(u => u.Id == "unl.lines.diesel");
             Assert.IsTrue(diesel.Granted);
             Assert.AreEqual(1, diesel.Progress);
             Assert.AreEqual("CONCEDIDA", diesel.ConditionText);
-            level = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText;
+            composed = panel.Compositions;
             _game.Context.Counters.Add("ind.power.fuel.burned", 5);
             panel.Refresh(_game);
-            Assert.AreSame(level, panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText, "Los contadores de una autorización concedida no cuentan.");
+            Assert.AreEqual(composed, panel.Compositions, "Los contadores de una autorización concedida no cuentan.");
+        }
+
+        [Test]
+        public void TheCommandPanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            // 0.0.86: el panel MANDO compone sus textos y conserva la cadena que dice lo mismo. Minuto a minuto, y también
+            // dentro del minuto, dice lo mismo que la concatenación de siempre y que un panel recién creado, mientras se
+            // conceden autorizaciones, las existencias rondan el coste de cada obra, se compran obras y una llega al máximo.
+            var upgrades = _game.Context.Services.Get<UpgradeState>();
+            var unlocks = _game.Context.Services.Get<UnlockState>();
+            CommandPanelModel panel = _model.Command;
+            ItemId scrap = _eco.Catalog.Require(ItemKeys.Scrap);
+            foreach (UpgradeDefinition def in upgrades.Definitions)
+            {
+                for (int i = 0; i < def.BaseCost.Count; i++) _eco.Base.SetCapacity(def.BaseCost[i].Item, 1e7);
+            }
+
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0, checks = 0, bought = 0;
+            var statuses = new HashSet<PurchaseStatus>();
+            var conditions = new HashSet<string>();
+            void Check(string what)
+            {
+                panel.Refresh(_game);
+                CollectionAssert.AreEqual(OldCommandPanel(_game), CommandPanelLines(panel), what);
+                var fresh = new CommandPanelModel();
+                fresh.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(panel);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, what);
+                PanelTexts.Kept(before, now, what, ref kept, ref changed);
+                before = now;
+                foreach (UpgradeRow r in panel.Upgrades) statuses.Add(r.Status);
+                foreach (UnlockRow r in panel.Unlocks.Where(u => !u.Granted)) conditions.Add(r.Id);
+                checks++;
+            }
+
+            string[] order = unlocks.Definitions.Select(d => d.Id).ToArray();
+            double[] shares = { 0.5, 1 - 1e-12, 1, 3 };
+            int granted = 0;
+            Check("al empezar");
+            for (int minute = 0; minute < 420; minute++)
+            {
+                if (minute % 12 == 6 && granted < order.Length) unlocks.GrantSilently(order[granted++]);
+                if (minute % 13 == 0) _game.Context.Counters.Add("cal.nights", 1);
+                if (minute == 300)
+                {
+                    UpgradeDefinition top = upgrades.Definitions.First(d => upgrades.IsOffered(d) && d.Requires.Count == 0);
+                    upgrades.SetLevel(top.Id, top.MaxLevel, _game.Context.Modifiers);
+                }
+
+                // Las existencias, alrededor del coste de una de las obras ofertadas.
+                if (panel.Upgrades.Count > 0 && minute % 3 == 0)
+                {
+                    UpgradeDefinition def;
+                    Assert.IsTrue(upgrades.Definitions.TryGet(panel.Upgrades[minute / 3 % panel.Upgrades.Count].Id, out def));
+                    ItemBundle cost = def.CostForNextLevel(upgrades.GetLevel(def.Id));
+                    double share = shares[minute / 7 % shares.Length];
+                    for (int i = 0; i < cost.Count; i++) _eco.Base.SetAmount(cost[i].Item, cost[i].Amount * share);
+                }
+
+                if (minute % 9 == 4)
+                {
+                    UpgradeRow buy = panel.Upgrades.FirstOrDefault(u => u.CanPurchase);
+                    if (buy != null && CommandPanelModel.Purchase(_game, buy.Id) != null) bought++;
+                }
+
+                Check("minuto " + minute);
+                // Dentro del minuto: algo más de chatarra, que puede no cambiar nada de lo que dice.
+                _eco.Base.SetAmount(scrap, _eco.Base.Get(scrap) + 0.25);
+                Check("minuto " + minute + ", más chatarra");
+                _game.Step(_game.Config.TicksPerSecond);
+            }
+
+            Check("al final");
+            foreach (PurchaseStatus st in new[] { PurchaseStatus.Available, PurchaseStatus.InsufficientResources, PurchaseStatus.RequirementMissing, PurchaseStatus.MaxLevel })
+            {
+                Assert.IsTrue(statuses.Contains(st), "Sin " + st);
+            }
+
+            Assert.Greater(bought, 10, "Obras compradas.");
+            Assert.Greater(upgrades.TotalPurchases, 5, "Obras completadas.");
+            Assert.AreEqual(order.Length, granted, "Todas las autorizaciones concedidas.");
+            Assert.Greater(conditions.Count, 20, "Autorizaciones pendientes con su avance.");
+            Assert.Greater(checks, 800);
+            Assert.Greater(kept, 10 * changed, "Lo que no cambia conserva su cadena.");
+
+            // El mismo panel con otra partida, de un catálogo con otros nombres y umbrales: lo mismo que uno recién creado.
+            using (GameManager other = GameComposition.CreateGame(TestGames.Config(7), null, RenamedUnlocksCatalog()))
+            {
+                other.Start();
+                panel.Refresh(other);
+                var fresh = new CommandPanelModel();
+                fresh.Refresh(other);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(panel), "otra partida");
+                CollectionAssert.AreEqual(OldCommandPanel(other), CommandPanelLines(panel), "otra partida");
+                StringAssert.StartsWith("CHATARRA EN BASE: 120 KG", panel.Unlocks.Single(u => u.Id == "unl.storage.works").ConditionText);
+            }
+        }
+
+        /// <summary>El catálogo del proyecto con cada autorización renombrada y sus umbrales al doble.</summary>
+        private static GameCatalog RenamedUnlocksCatalog()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Unlocks));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var o = (JsonObject)entries[i];
+                o.Set("name", o.GetString("name") + " B");
+                if (!o.TryGet("conditions", out JsonValue list)) continue;
+                JsonArray conditions = o.GetArray("conditions");
+                for (int c = 0; c < conditions.Count; c++)
+                {
+                    var condition = (JsonObject)conditions[c];
+                    if (condition.TryGet("atLeast", out JsonValue unused)) condition.Set("atLeast", condition.GetDouble("atLeast") * 2);
+                }
+            }
+
+            src.Set(CatalogDocuments.Unlocks, JsonWriter.Write(doc));
+            return GameCatalog.Load(src);
+        }
+
+        /// <summary>Lo que escribe el panel MANDO, una línea por texto de la situación, de cada obra y de cada autorización.</summary>
+        private static List<string> CommandPanelLines(CommandPanelModel panel)
+        {
+            var lines = new List<string> { panel.SituationText, panel.OfferedCount.ToString(CultureInfo.InvariantCulture) };
+            foreach (UpgradeRow r in panel.Upgrades)
+            {
+                lines.Add(string.Join(" | ", r.Id, r.Name, r.Description, r.CategoryText, r.LevelText, r.Status, r.CanPurchase, r.CostText, r.EffectText, r.StatusText));
+            }
+
+            foreach (UnlockRow r in panel.Unlocks)
+            {
+                lines.Add(string.Join(" | ", r.Id, r.Name, r.Granted, r.Progress.ToString("R", CultureInfo.InvariantCulture), r.ConditionText));
+            }
+
+            return lines;
+        }
+
+        /// <summary>El panel MANDO como lo escribía antes de componer sus textos (hasta la 0.0.85), en las mismas líneas.</summary>
+        private static List<string> OldCommandPanel(GameManager game)
+        {
+            var sb = new StringBuilder();
+            sb.Append(game.CurrentTime).Append(" · ").Append(game.CurrentPhase.ToLabel())
+              .Append(" · NOCHES RESISTIDAS ").Append(game.Context.Counters.Get("cal.nights").ToString("0", CultureInfo.InvariantCulture))
+              .Append(" · OBRAS ").Append(game.Context.Counters.Get("prog.upgrades.bought").ToString("0", CultureInfo.InvariantCulture));
+            var lines = new List<string> { sb.ToString() };
+            UpgradeState upgrades = game.Context.Services.Get<UpgradeState>();
+            EconomyState economy = game.Context.Services.Get<EconomyState>();
+            UnlockState unlocks = game.Context.Services.Get<UnlockState>();
+            int offered = 0;
+            var rows = new List<string>();
+            foreach (UpgradeDefinition def in upgrades.Definitions)
+            {
+                if (!upgrades.IsOffered(def)) continue;
+                offered++;
+                PurchaseCheck check = upgrades.Evaluate(def.Id, economy.Base);
+                var effects = new StringBuilder();
+                for (int i = 0; i < def.EffectsPerLevel.Count; i++)
+                {
+                    if (i > 0) effects.Append("; ");
+                    effects.Append(StatLabels.Describe(def.EffectsPerLevel[i]));
+                }
+
+                string status;
+                switch (check.Status)
+                {
+                    case PurchaseStatus.Available: status = "DISPONIBLE"; break;
+                    case PurchaseStatus.MaxLevel: status = "COMPLETADA"; break;
+                    case PurchaseStatus.InsufficientResources: status = "FALTA MATERIAL"; break;
+                    case PurchaseStatus.RequirementMissing: status = check.Detail; break;
+                    case PurchaseStatus.Locked: status = "SIN AUTORIZACIÓN"; break;
+                    default: status = "NO DISPONIBLE"; break;
+                }
+
+                rows.Add(string.Join(" | ", def.Id, def.Name, def.Description, CommandPanelModel.CategoryLabel(def.Category), "NV " + check.CurrentLevel + "/" + def.MaxLevel,
+                    check.Status, check.CanPurchase, check.Status == PurchaseStatus.MaxLevel ? "—" : check.Cost.Describe(economy.Catalog),
+                    effects.Append(" POR NIVEL").ToString(), status));
+            }
+
+            lines.Add(offered.ToString(CultureInfo.InvariantCulture));
+            lines.AddRange(rows);
+            Func<string, string> nameOf = id =>
+            {
+                UpgradeDefinition up;
+                if (upgrades.Definitions.TryGet(id, out up)) return up.Name;
+                UnlockDefinition un;
+                return unlocks.Definitions.TryGet(id, out un) ? un.Name : id.ToUpperInvariant();
+            };
+            foreach (UnlockDefinition def in unlocks.Definitions)
+            {
+                if (def.Conditions.Count == 0) continue;
+                if (unlocks.IsUnlocked(def.Id))
+                {
+                    lines.Add(string.Join(" | ", def.Id, def.Name, true, 1.0.ToString("R", CultureInfo.InvariantCulture), "CONCEDIDA"));
+                    continue;
+                }
+
+                double progress = 1;
+                var conditions = new StringBuilder();
+                for (int i = 0; i < def.Conditions.Count; i++)
+                {
+                    double p = unlocks.Progress(def.Conditions[i], game.Context);
+                    if (p < progress) progress = p;
+                    if (i > 0) conditions.Append("; ");
+                    conditions.Append(StatLabels.DescribeCondition(def.Conditions[i], economy.Catalog, nameOf));
+                }
+
+                lines.Add(string.Join(" | ", def.Id, def.Name, false, progress.ToString("R", CultureInfo.InvariantCulture),
+                    conditions + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + "%)"));
+            }
+
+            return lines;
         }
 
         [Test]

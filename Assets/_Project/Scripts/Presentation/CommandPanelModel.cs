@@ -1,10 +1,11 @@
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.Progression.Upgrades;
@@ -32,6 +33,9 @@ namespace Retaguardia.Presentation
         public bool CanPurchase { get; internal set; }
 
         public string Description { get; internal set; }
+
+        /// <summary>La obra de la fila: mientras sea la misma, sus efectos no se vuelven a escribir.</summary>
+        internal UpgradeDefinition Definition;
     }
 
     public sealed class UnlockRow
@@ -45,6 +49,20 @@ namespace Retaguardia.Presentation
         public double Progress { get; internal set; }
 
         public string ConditionText { get; internal set; }
+
+        /// <summary>
+        /// La autorización de la fila y con qué se escribieron sus condiciones: mientras sean los mismos, las condiciones
+        /// sin el avance no se vuelven a escribir.
+        /// </summary>
+        internal UnlockDefinition Definition;
+
+        internal ItemCatalog Catalog;
+
+        internal UpgradeState Upgrades;
+
+        internal UnlockState State;
+
+        internal string Conditions;
     }
 
     /// <summary>
@@ -56,6 +74,7 @@ namespace Retaguardia.Presentation
         private readonly List<UpgradeRow> _upgrades = new List<UpgradeRow>();
         private readonly List<UnlockRow> _unlocks = new List<UnlockRow>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer();
 
         public IReadOnlyList<UpgradeRow> Upgrades => _upgrades;
 
@@ -64,6 +83,12 @@ namespace Retaguardia.Presentation
         public string SituationText { get; private set; } = string.Empty;
 
         public int OfferedCount { get; private set; }
+
+        /// <summary>
+        /// Veces que el panel ha recompuesto (0.0.86): sus textos conservan la cadena mientras dicen lo mismo, así que la
+        /// cadena ya no dice si ha recompuesto.
+        /// </summary>
+        public int Compositions { get; private set; }
 
         public void Refresh(GameManager game)
         {
@@ -82,12 +107,13 @@ namespace Retaguardia.Presentation
             _gate.Add(offer != null ? offer.Levels.Count : -1);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
 
-            var sb = new StringBuilder();
-            sb.Append(game.CurrentTime).Append(" · ").Append(game.CurrentPhase.ToLabel())
-              .Append(" · NOCHES RESISTIDAS ").Append(game.Context.Counters.Get("cal.nights").ToString("0", CultureInfo.InvariantCulture))
-              .Append(" · OBRAS ").Append(game.Context.Counters.Get("prog.upgrades.bought").ToString("0", CultureInfo.InvariantCulture));
-            SituationText = sb.ToString();
+            // Textos compuestos (0.0.86): lo que dice lo mismo conserva su cadena.
+            TextComposer t = game.CurrentTime.AddTo(_text.Begin()).Add(" · ").Add(game.CurrentPhase.ToLabel())
+              .Add(" · NOCHES RESISTIDAS ").Add(game.Context.Counters.Get("cal.nights"), "0")
+              .Add(" · OBRAS ").Add(game.Context.Counters.Get("prog.upgrades.bought"), "0");
+            SituationText = t.Text(SituationText);
 
             UpgradeState upgrades = null;
             EconomyState economy = null;
@@ -122,17 +148,26 @@ namespace Retaguardia.Presentation
                 OfferedCount++;
                 if (row == _upgrades.Count) _upgrades.Add(new UpgradeRow());
                 UpgradeRow r = _upgrades[row++];
-                PurchaseCheck check = upgrades.Evaluate(def.Id, economy.Base);
+                // El estado de Evaluate, sin crear el coste ni lo que falta (0.0.86); el coste se escribe sin crear el lote.
+                PurchaseStatus status = upgrades.Check(def.Id, economy.Base, out int level, out UpgradeRequirement requirement);
                 r.Id = def.Id;
                 r.Name = def.Name;
                 r.Description = def.Description;
                 r.CategoryText = CategoryLabel(def.Category);
-                r.LevelText = "NV " + check.CurrentLevel + "/" + def.MaxLevel;
-                r.Status = check.Status;
-                r.CanPurchase = check.CanPurchase;
-                r.CostText = check.Status == PurchaseStatus.MaxLevel ? "—" : check.Cost.Describe(economy.Catalog);
-                r.EffectText = DescribeEffects(def);
-                r.StatusText = StatusLabel(check);
+                r.LevelText = _text.Begin().Add("NV ").Add(level).Add('/').Add(def.MaxLevel).Text(r.LevelText);
+                r.Status = status;
+                r.CanPurchase = status == PurchaseStatus.Available;
+                r.CostText = status == PurchaseStatus.MaxLevel ? "—"
+                    : def.BaseCost.AddDescribeScaled(_text.Begin(), economy.Catalog, System.Math.Pow(def.CostGrowth, level)).Text(r.CostText);
+                if (!ReferenceEquals(r.Definition, def))
+                {
+                    r.Definition = def;
+                    r.EffectText = DescribeEffects(def);
+                }
+
+                r.StatusText = status == PurchaseStatus.RequirementMissing
+                    ? upgrades.AddRequirementText(_text.Begin(), requirement).Text(r.StatusText)
+                    : StatusLabel(status);
             }
 
             if (_upgrades.Count > row) _upgrades.RemoveRange(row, _upgrades.Count - row);
@@ -140,13 +175,7 @@ namespace Retaguardia.Presentation
 
         private void RefreshUnlocks(UnlockState unlocks, GameManager game, EconomyState economy, UpgradeState upgrades)
         {
-            System.Func<string, string> nameOf = id =>
-            {
-                UpgradeDefinition up;
-                if (upgrades != null && upgrades.Definitions.TryGet(id, out up)) return up.Name;
-                UnlockDefinition un;
-                return unlocks.Definitions.TryGet(id, out un) ? un.Name : id.ToUpperInvariant();
-            };
+            ItemCatalog catalog = economy?.Catalog;
             int row = 0;
             foreach (UnlockDefinition def in unlocks.Definitions)
             {
@@ -165,20 +194,49 @@ namespace Retaguardia.Presentation
                 }
 
                 double progress = 1;
-                var sb = new StringBuilder();
                 for (int i = 0; i < def.Conditions.Count; i++)
                 {
                     double p = unlocks.Progress(def.Conditions[i], game.Context);
                     if (p < progress) progress = p;
-                    if (i > 0) sb.Append("; ");
-                    sb.Append(StatLabels.DescribeCondition(def.Conditions[i], economy?.Catalog, nameOf));
+                }
+
+                // Las condiciones solo dependen de la autorización y de los nombres de artículos, obras y autorizaciones
+                // (0.0.86): se escriben una vez y en cada refresco se compone el avance.
+                if (!ReferenceEquals(r.Definition, def) || !ReferenceEquals(r.Catalog, catalog) || !ReferenceEquals(r.Upgrades, upgrades)
+                    || !ReferenceEquals(r.State, unlocks))
+                {
+                    r.Definition = def;
+                    r.Catalog = catalog;
+                    r.Upgrades = upgrades;
+                    r.State = unlocks;
+                    r.Conditions = DescribeConditions(def, catalog, upgrades, unlocks);
                 }
 
                 r.Progress = progress;
-                r.ConditionText = sb.ToString() + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + "%)";
+                r.ConditionText = _text.Begin().Add(r.Conditions).Add(" (").Add(progress * 100, "0").Add("%)").Text(r.ConditionText);
             }
 
             if (_unlocks.Count > row) _unlocks.RemoveRange(row, _unlocks.Count - row);
+        }
+
+        /// <summary>Las condiciones de la autorización, como las escribía cada refresco antes del avance.</summary>
+        private static string DescribeConditions(UnlockDefinition def, ItemCatalog catalog, UpgradeState upgrades, UnlockState unlocks)
+        {
+            System.Func<string, string> nameOf = id =>
+            {
+                UpgradeDefinition up;
+                if (upgrades != null && upgrades.Definitions.TryGet(id, out up)) return up.Name;
+                UnlockDefinition un;
+                return unlocks.Definitions.TryGet(id, out un) ? un.Name : id.ToUpperInvariant();
+            };
+            var sb = new StringBuilder();
+            for (int i = 0; i < def.Conditions.Count; i++)
+            {
+                if (i > 0) sb.Append("; ");
+                sb.Append(StatLabels.DescribeCondition(def.Conditions[i], catalog, nameOf));
+            }
+
+            return sb.ToString();
         }
 
         public static string CategoryLabel(UpgradeCategory category)
@@ -194,14 +252,14 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string StatusLabel(PurchaseCheck check)
+        /// <summary>El estado de una obra; con una obra previa que falta, el detalle lo compone quien llama.</summary>
+        private static string StatusLabel(PurchaseStatus status)
         {
-            switch (check.Status)
+            switch (status)
             {
                 case PurchaseStatus.Available: return "DISPONIBLE";
                 case PurchaseStatus.MaxLevel: return "COMPLETADA";
                 case PurchaseStatus.InsufficientResources: return "FALTA MATERIAL";
-                case PurchaseStatus.RequirementMissing: return check.Detail;
                 case PurchaseStatus.Locked: return "SIN AUTORIZACIÓN";
                 default: return "NO DISPONIBLE";
             }
