@@ -4,8 +4,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using NUnit.Framework;
+using Retaguardia.Composition;
+using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Text;
+using Retaguardia.Data.Items;
+using Retaguardia.Economy;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
 using Retaguardia.Logistics.Dock;
@@ -116,6 +120,84 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void RatesBundlesAndCapitalsOfTheStoresReadExactlyAsTheirStrings()
+        {
+            var t = new TextComposer(8);
+            var values = new List<double>
+            {
+                0, -0.0, 0.004999, 0.005, -0.004999, -0.005, 0.0049999999999999993, 0.5, 1, 999.995, 1000, 1500, 123456.789, 1e21,
+                double.Epsilon, double.MaxValue, double.NaN, double.PositiveInfinity, double.NegativeInfinity,
+            };
+            for (double v = -1500; v < 1500; v += 0.731) values.Add(v);
+            foreach (double v in values)
+            {
+                string at = v.ToString("R", CultureInfo.InvariantCulture);
+                foreach (NotationStyle style in new[] { NotationStyle.SiPrefix, NotationStyle.Scientific, NotationStyle.Full })
+                {
+                    Assert.AreEqual(NumberFormatter.FormatRate(v, style), NumberFormatter.AddRate(t.Begin(), v, style).ToString(), style + " " + at);
+                    Assert.AreEqual(NumberFormatter.FormatRate(v, style).ToUpperInvariant(), NumberFormatter.AddRate(t.Begin(), v, style).UpperInvariant(0).ToString(), style + " " + at);
+                }
+
+                Assert.AreEqual(NumberFormatter.FormatRate(v), NumberFormatter.AddRate(t.Begin(), v).ToString(), at);
+            }
+
+            // Las mayúsculas, desde la posición dada: lo de antes queda como estaba.
+            foreach (string text in new[] { "kg", "Ñandú", "straße", "ıi", "αβγ", "ǆ", "\ud801\udc28", "MIXED Case 9mm", "" })
+            {
+                Assert.AreEqual("ab:" + text.ToUpperInvariant(), t.Begin().Add("ab:").Add(text).UpperInvariant(3).ToString(), text);
+                Assert.AreEqual(("ab:" + text).ToUpperInvariant(), t.Begin().Add("ab:").Add(text).UpperInvariant(0).ToString(), text);
+            }
+
+            var full = new TextComposer(16);
+            string sixteen = new string('k', 15) + "ñ";
+            Assert.AreEqual(sixteen.ToUpperInvariant(), full.Begin().Add(sixteen).UpperInvariant(0).ToString(), "Con el búfer lleno, crece para la copia.");
+            Assert.AreEqual(16, full.Length);
+            Assert.AreEqual("ab", t.Begin().Add("ab").UpperInvariant(2).ToString());
+            Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("ab").UpperInvariant(3));
+            Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("ab").UpperInvariant(-1));
+
+            // Los lotes de artículos: lo mismo que Describe y que Scale(f).Describe, con cada notación.
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                ItemCatalog catalog = game.Context.Services.Get<EconomyState>().Catalog;
+                IReadOnlyList<ItemId> order = catalog.DisplayOrder;
+                var bundles = new List<ItemBundle> { ItemBundle.Empty };
+                double[] amounts = { 1e-9, 0.004, 0.5, 1, 2.25, 9.999, 10, 99.5, 999.995, 1000, 1500, 123456.789, 1e21, 1e300, double.MaxValue };
+                for (int i = 0; i < order.Count; i++)
+                {
+                    bundles.Add(ItemBundle.Single(order[i], amounts[i % amounts.Length]));
+                    var several = new List<ItemAmount>();
+                    for (int k = 0; k < 3; k++) several.Add(new ItemAmount(order[(i + k * 7) % order.Count], amounts[(i + k) % amounts.Length]));
+                    bundles.Add(new ItemBundle(several));
+                }
+
+                bool unitless = false, unit = false;
+                foreach (ItemBundle b in bundles)
+                {
+                    for (int i = 0; i < b.Count; i++)
+                    {
+                        if (catalog[b[i].Item].Unit.Length > 0) unit = true;
+                        else unitless = true;
+                    }
+
+                    foreach (NotationStyle style in new[] { NotationStyle.SiPrefix, NotationStyle.Scientific, NotationStyle.Full })
+                    {
+                        Assert.AreEqual(b.Describe(catalog, style), b.AddDescribe(t.Begin(), catalog, style).ToString());
+                        foreach (double f in new[] { 1, 1.1, 0.5, 0, -1, 1e9, double.NaN, double.PositiveInfinity })
+                        {
+                            Assert.AreEqual(b.Scale(f).Describe(catalog, style), b.AddDescribeScaled(t.Begin(), catalog, f, style).ToString(), style + " ×" + f);
+                        }
+                    }
+
+                    Assert.AreEqual(b.Describe(catalog), b.AddDescribe(t.Begin(), catalog).ToString());
+                }
+
+                Assert.IsTrue(unit && unitless, "Artículos con unidad y sin ella.");
+                Assert.AreEqual("PEDIDO: NADA", ItemBundle.Empty.AddDescribeScaled(t.Begin().Add("PEDIDO: "), catalog, 2).ToString());
+            }
+        }
+
+        [Test]
         public void APrintedWholeIsTheNumberThatToStringWrites()
         {
             double[] values =
@@ -153,10 +235,10 @@ namespace Retaguardia.Tests
     /// </summary>
     internal static class PanelTexts
     {
-        public static Dictionary<string, string> Of(object model)
+        public static Dictionary<string, string> Of(object model, int depth = 4)
         {
             var texts = new Dictionary<string, string>();
-            Walk(texts, string.Empty, model, 0);
+            Walk(texts, string.Empty, model, 0, depth);
             return texts;
         }
 
@@ -190,9 +272,9 @@ namespace Retaguardia.Tests
             }
         }
 
-        private static void Walk(Dictionary<string, string> texts, string path, object o, int depth)
+        private static void Walk(Dictionary<string, string> texts, string path, object o, int depth, int max)
         {
-            if (o == null || depth > 4) return;
+            if (o == null || depth > max) return;
             string s = o as string;
             if (s != null)
             {
@@ -206,7 +288,7 @@ namespace Retaguardia.Tests
             if (e != null)
             {
                 int i = 0;
-                foreach (object x in e) Walk(texts, path + "[" + i++ + "]", x, depth + 1);
+                foreach (object x in e) Walk(texts, path + "[" + i++ + "]", x, depth + 1, max);
                 return;
             }
 
@@ -214,7 +296,7 @@ namespace Retaguardia.Tests
             {
                 if (p.GetIndexParameters().Length > 0) continue;
                 Type pt = p.PropertyType;
-                if (pt == typeof(string) || typeof(IEnumerable).IsAssignableFrom(pt) || (pt.IsClass && pt.Namespace == "Retaguardia.Presentation")) Walk(texts, path + "." + p.Name, p.GetValue(o), depth + 1);
+                if (pt == typeof(string) || typeof(IEnumerable).IsAssignableFrom(pt) || (pt.IsClass && pt.Namespace == "Retaguardia.Presentation")) Walk(texts, path + "." + p.Name, p.GetValue(o), depth + 1, max);
             }
         }
     }

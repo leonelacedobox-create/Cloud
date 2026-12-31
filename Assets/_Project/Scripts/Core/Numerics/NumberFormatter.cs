@@ -161,6 +161,16 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
+        /// El mismo texto que <see cref="FormatRate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
+        /// </summary>
+        public static TextComposer AddRate(TextComposer into, double perSecond, NotationStyle style = NotationStyle.SiPrefix)
+        {
+            if (Math.Abs(perSecond) < 0.005) return into.Add("0/s");
+            into.Add(perSecond > 0 ? '+' : '-');
+            return AddFormat(into, Math.Abs(perSecond), style, 2).Add("/s");
+        }
+
+        /// <summary>
         /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
         /// </summary>
         public static TextComposer AddPercent(TextComposer into, double fraction, int decimals = 0)

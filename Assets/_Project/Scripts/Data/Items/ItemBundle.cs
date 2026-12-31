@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Items;
 
 namespace Retaguardia.Data.Items
@@ -119,6 +120,33 @@ namespace Retaguardia.Data.Items
             return total;
         }
 
+        /// <summary>
+        /// El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
+        /// </summary>
+        public TextComposer AddDescribe(TextComposer into, ItemCatalog catalog, NotationStyle style = NotationStyle.SiPrefix)
+        {
+            if (_entries.Length == 0) return into.Add("NADA");
+            for (int i = 0; i < _entries.Length; i++) AddEntry(into, catalog, _entries[i].Item, i == 0, _entries[i].Amount, style);
+            return into;
+        }
+
+        /// <summary>
+        /// El mismo texto que <c>Scale(factor).Describe(catalog, style)</c>, compuesto en <paramref name="into"/> sin crear el
+        /// lote escalado ni cadenas (0.0.81). Como el lote escalado, deja fuera lo que no queda en positivo.
+        /// </summary>
+        public TextComposer AddDescribeScaled(TextComposer into, ItemCatalog catalog, double factor, NotationStyle style = NotationStyle.SiPrefix)
+        {
+            int written = 0;
+            for (int i = 0; i < _entries.Length; i++)
+            {
+                double amount = _entries[i].Scale(factor).Amount;
+                if (!(amount > 0)) continue;
+                AddEntry(into, catalog, _entries[i].Item, written++ == 0, amount, style);
+            }
+
+            return written == 0 ? into.Add("NADA") : into;
+        }
+
         /// <summary>Descripción para radio: "10 KG CHATARRA, 5 L QUÍMICOS".</summary>
         public string Describe(ItemCatalog catalog, NotationStyle style = NotationStyle.SiPrefix)
         {
@@ -142,6 +170,15 @@ namespace Retaguardia.Data.Items
             }
 
             return sb.ToString();
+        }
+
+        private static void AddEntry(TextComposer into, ItemCatalog catalog, ItemId item, bool first, double amount, NotationStyle style)
+        {
+            if (!first) into.Add(", ");
+            ItemDefinition def = catalog[item];
+            NumberFormatter.AddFormat(into, amount, style);
+            if (def.Unit.Length > 0) into.Add(' ').AddUpperInvariant(def.Unit);
+            into.Add(' ').Add(def.Name);
         }
     }
 }

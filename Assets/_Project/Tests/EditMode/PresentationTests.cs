@@ -1,13 +1,18 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Stats;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Storage;
 using Retaguardia.Industry;
 using Retaguardia.Industry.Manual;
 using Retaguardia.Presentation;
@@ -581,11 +586,19 @@ namespace Retaguardia.Tests
             Assert.AreSame(title, planner.TitleText);
             Assert.AreSame(stock, stores.SummaryText);
 
-            // La notación de los almacenes es una elección de la vista.
-            string amount = stores.Facilities[0].Items[0].AmountText;
+            // La notación de los almacenes es una elección de la vista. Lo que se escribe igual en las dos sigue siendo la
+            // misma cadena (0.0.81); 1500 se escribe distinto.
+            ItemId big = _eco.Catalog.DisplayOrder.First(id => _eco.Base.Capacity(id) >= 2000 && _eco.Base.Capacity(id) < 1e12);
+            _eco.Base.SetAmount(big, 1500);
+            stores.Refresh(_game);
+            StoredItemRow bigRow = stores.Facilities.SelectMany(f => f.Items).Single(r => r.ItemKey == _eco.Catalog.KeyOf(big));
+            string amount = bigRow.AmountText, small = stores.Facilities[0].Items[0].AmountText;
+            Assert.AreEqual(NumberFormatter.Format(1500, stores.Notation), amount);
             stores.Notation = stores.Notation == NotationStyle.SiPrefix ? NotationStyle.Scientific : NotationStyle.SiPrefix;
             stores.Refresh(_game);
-            Assert.AreNotSame(amount, stores.Facilities[0].Items[0].AmountText);
+            Assert.AreEqual(NumberFormatter.Format(1500, stores.Notation), bigRow.AmountText);
+            Assert.AreNotEqual(amount, bigRow.AmountText);
+            Assert.AreSame(small, stores.Facilities[0].Items[0].AmountText, "Lo que se escribe igual en las dos notaciones es la misma cadena.");
 
             // Los contadores y las existencias de Base Central cambian fuera del ciclo: los paneles lo cuentan.
             _game.Context.Counters.Add(ProductionCounters.Rounds, 10);
@@ -622,7 +635,153 @@ namespace Retaguardia.Tests
             stores.Refresh(_game);
             Assert.Greater(scrap.Progress, progress);
             Assert.AreNotEqual(status, scrap.StatusText);
-            Assert.AreNotSame(stock, stores.SummaryText);
+            var freshStores = new WarehouseModel { Notation = stores.Notation };
+            freshStores.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(freshStores), PanelTexts.Of(stores), "Almacenes tras el ciclo");
+            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.81).");
+        }
+
+        [Test]
+        public void IndustryStationsAndStoresWriteEachCycleOnlyTheTextsThatSayOtherThings()
+        {
+            ManualProductionState manual = _game.Context.Services.Get<ManualProductionState>();
+            StorageLayout layout = _game.Context.Services.Get<StorageState>().LayoutOf(WarehouseModel.BaseLocation);
+            Stockpile stock = layout.Stock;
+            int tps = _game.Config.TicksPerSecond;
+            ItemId scrap = _eco.Catalog.Require(ItemKeys.Scrap);
+            _eco.Base.SetAmount(scrap, 60);
+
+            // Ritmo y rendimiento por encima de 1: el ciclo lleva su «(+N%)» y la salida, decimales.
+            _game.Context.Modifiers.SetSource("test.manual", new[]
+            {
+                new StatModifier("manual.speed", ModifierKind.Multiply, 1.25), new StatModifier("manual.scrap.yield", ModifierKind.Multiply, 1.1),
+            });
+            for (int i = 0; i < manual.Stations.Count; i++) IndustryPanelModel.Order(_game, manual.Stations[i].Id, 3);
+            var industry = new IndustryPanelModel();
+            var stores = new WarehouseModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0;
+            var statuses = new HashSet<StationStatus>();
+            bool speeded = false, blocked = false, limited = false, sectioned = false, shared = false;
+            for (int c = 0; c < 8 * tps; c++)
+            {
+                if (c == 2 * tps) WarehouseModel.SetLimit(_game, ItemKeys.Scrap, 100);
+                if (c == 3 * tps) stores.Notation = NotationStyle.Scientific;
+                if (c == 4 * tps)
+                {
+                    stores.Notation = NotationStyle.Full;
+                    foreach (StoredItemRow row in stores.Facilities[0].Items) _eco.Base.SetAmount(_eco.Catalog.Require(row.ItemKey), _eco.Base.Capacity(_eco.Catalog.Require(row.ItemKey)));
+                }
+
+                if (c == 5 * tps || c == 5 * tps + 1)
+                {
+                    StoredItemRow row = stores.Facilities.SelectMany(f => f.Items).First(r => r.CanSection && r.MaxSection > 0);
+                    WarehouseModel.SetSection(_game, row.ItemKey, WarehouseModel.SteppedSection(row, 1));
+                }
+
+                if (c == 6 * tps) stores.Notation = NotationStyle.SiPrefix;
+                _game.Step(1);
+                industry.Refresh(_game);
+                stores.Refresh(_game);
+                string where = "Ciclo " + c;
+                var freshIndustry = new IndustryPanelModel();
+                freshIndustry.Refresh(_game);
+                var freshStores = new WarehouseModel { Notation = stores.Notation };
+                freshStores.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(industry, 6), stored = PanelTexts.Of(stores, 6);
+                PanelTexts.AreEqual(PanelTexts.Of(freshIndustry, 6), now, where + " (puestos)");
+                PanelTexts.AreEqual(PanelTexts.Of(freshStores, 6), stored, where + " (almacenes)");
+                foreach (KeyValuePair<string, string> kv in stored) now["ALMACENES" + kv.Key] = kv.Value;
+                PanelTexts.Kept(before, now, where, ref kept, ref changed);
+                before = now;
+
+                // Lo mismo que la concatenación de siempre, con los formatos que devuelven cadena.
+                for (int i = 0; i < manual.Stations.Count; i++)
+                {
+                    ManualStation st = manual.Stations[i];
+                    StationRow r = industry.Rows[i];
+                    string at = where + " " + st.Id;
+                    statuses.Add(st.Status);
+                    speeded |= st.SpeedFactor > 1 + 1e-9;
+                    Assert.AreEqual(st.Recipe.Outputs.Scale(st.YieldFactor).Describe(_eco.Catalog), r.OutputText, at);
+                    Assert.AreEqual("CICLO " + st.EffectiveCycleSeconds.ToString("0.0", CultureInfo.InvariantCulture) + " S"
+                        + (st.SpeedFactor > 1 + 1e-9 ? " (+" + ((st.SpeedFactor - 1) * 100).ToString("0", CultureInfo.InvariantCulture) + "%)" : string.Empty), r.CycleText, at);
+                    Assert.AreEqual("COLA " + st.Pending + "/" + industry.QueueLimit, r.QueueText, at);
+                    string status = st.Status == StationStatus.Running ? "EN CURSO · FALTAN " + st.SecondsRemaining.ToString("0.0", CultureInfo.InvariantCulture) + " S"
+                        : st.Status == StationStatus.Blocked ? "DETENIDO · " + st.BlockDetail
+                        : st.Status == StationStatus.Locked ? "SIN AUTORIZACIÓN DEL ALTO MANDO"
+                        : "EN ESPERA DE ÓRDENES";
+                    Assert.AreEqual(status, r.StatusText, at);
+                }
+
+                CampaignCounters counters = _game.Context.Counters;
+                Assert.AreEqual("CARTUCHOS FABRICADOS " + counters.Get(ProductionCounters.Rounds).ToString("0", CultureInfo.InvariantCulture)
+                    + " · CAJAS CERRADAS " + counters.Get(ProductionCounters.Boxes).ToString("0", CultureInfo.InvariantCulture)
+                    + " · CHATARRA RECUPERADA " + counters.Get(ProductionCounters.ScrapCollected).ToString("0", CultureInfo.InvariantCulture) + " KG"
+                    + " · CICLOS " + counters.Get(ProductionCounters.ManualCycles).ToString("0", CultureInfo.InvariantCulture)
+                    + " · COLA MÁX. " + industry.QueueLimit, industry.SummaryText, where);
+
+                int warning = 0, completed = 0, limits = 0, sections = 0;
+                for (int f = 0; f < layout.Facilities.Count; f++)
+                {
+                    Facility facility = layout.Facilities[f];
+                    FacilityPanel panel = stores.Facilities[f];
+                    string unit = facility.Definition.MeasureUnit.ToUpperInvariant();
+                    string at = where + " " + facility.Id;
+                    if (panel.State == FillState.Full) completed++;
+                    else if (panel.State == FillState.Warning) warning++;
+                    Assert.AreEqual(facility.Unlimited ? "SIN LÍMITE DE CAPACIDAD"
+                        : F0(facility.Used) + " / " + F0(facility.Capacity) + " " + unit + " (" + F0(panel.Fill * 100) + "%)", panel.FillText, at);
+                    Assert.AreEqual(facility.Unlimited || !facility.HasSections ? string.Empty
+                        : "SECCIONES " + F0(facility.TotalReserved * 100) + "% · ZONA COMÚN " + F0(facility.CommonCapacity) + " " + unit
+                            + ", " + F0(Math.Min(999, facility.CommonFill * 100)) + "% OCUPADA", panel.SectionsText, at);
+                    shared |= panel.SectionsText.Length > 0;
+                    for (int k = 0; k < facility.Items.Count; k++)
+                    {
+                        if (stock.HasLimit(facility.Items[k])) limits++;
+                        if (facility.SectionOf(facility.Items[k]) > 0) sections++;
+                    }
+
+                    foreach (StoredItemRow row in panel.Items)
+                    {
+                        ItemId item = _eco.Catalog.Require(row.ItemKey);
+                        string on = at + " " + row.ItemKey;
+                        Assert.AreEqual(NumberFormatter.Format(stock.Get(item), stores.Notation), row.AmountText, on);
+                        Assert.AreEqual(NumberFormatter.Format(stock.EffectiveCapacity(item), stores.Notation), row.CeilingText, on);
+                        Assert.AreEqual(NumberFormatter.FormatRate(stock.Rate(item).Net).ToUpperInvariant(), row.RateText, on);
+                        Assert.AreEqual("PRIORIDAD " + layout.PriorityOf(item).ToLabel(), row.PriorityText, on);
+                        Assert.AreEqual(stock.HasLimit(item) ? "LÍMITE " + NumberFormatter.Format(stock.Limit(item), stores.Notation) + " " + row.Unit : "SIN LÍMITE", row.LimitText, on);
+                        string block = stock.Free(item) > 1e-9 ? string.Empty
+                            : stock.NoRoomReason(item) == RoomLimit.StockLimit ? "LÍMITE DE STOCK ALCANZADO"
+                            : stock.NoRoomReason(item) == RoomLimit.Facility ? layout.FacilityBlockText(item)
+                            : stock.NoRoomReason(item) == RoomLimit.Capacity ? "CAPACIDAD MÁXIMA ALCANZADA"
+                            : string.Empty;
+                        Assert.AreEqual(block, row.BlockText, on);
+                        Facility of = layout.FacilityOf(item);
+                        double section = of != null ? of.SectionOf(item) : 0;
+                        Assert.AreEqual(of == null || of.Unlimited ? string.Empty
+                            : section <= 0 ? "SIN SECCIÓN"
+                            : "SECCIÓN " + F0(section * 100) + "% · " + F0(section * of.Capacity) + " " + of.Definition.MeasureUnit.ToUpperInvariant(), row.SectionText, on);
+                        blocked |= block.Length > 0;
+                        limited |= row.LimitText.StartsWith("LÍMITE ", StringComparison.Ordinal);
+                        sectioned |= row.SectionText.StartsWith("SECCIÓN ", StringComparison.Ordinal);
+                    }
+                }
+
+                double wasted = 0;
+                foreach (ItemId item in _eco.Catalog.DisplayOrder) wasted += stock.LifetimeWasted(item) * _eco.Catalog[item].UnitMassKg;
+                Assert.AreEqual(stock.DisplayName + " · DEPÓSITOS " + layout.Facilities.Count + " · EN ALERTA " + warning + " · COMPLETOS " + completed
+                    + " · LÍMITES DE STOCK " + limits + " · SECCIONES " + sections + " · MERMA POR FALTA DE ESPACIO "
+                    + NumberFormatter.Format(wasted, stores.Notation) + " KG", stores.SummaryText, where);
+            }
+
+            TestContext.WriteLine("conservados " + kept + " · cambiados " + changed);
+            Assert.IsTrue(statuses.Contains(StationStatus.Running) && statuses.Contains(StationStatus.Blocked), "Puestos en curso y detenidos.");
+            Assert.IsTrue(speeded && blocked && limited && sectioned && shared, "El ritmo, el bloqueo, el límite y las secciones se escriben.");
+            Assert.Greater(kept, 40 * 8 * tps, "Los textos que dicen lo mismo siguen siendo la misma cadena ciclo tras ciclo.");
+            Assert.Greater(changed, 8 * tps, "El avance de los puestos cambia lo escrito en cada ciclo.");
+
+            static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
         }
 
         [Test]

@@ -93,6 +93,23 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
+        /// <summary>
+        /// Pone en mayúsculas lo compuesto desde la posición <paramref name="start"/>, como <c>ToUpperInvariant</c> sobre
+        /// ese tramo (0.0.81).
+        /// </summary>
+        public TextComposer UpperInvariant(int start)
+        {
+            if ((uint)start > (uint)_length) throw new ArgumentOutOfRangeException(nameof(start));
+            int count = _length - start;
+            if (count == 0) return this;
+            Reserve(count);
+            var source = new Span<char>(_chars, start, count);
+            var copy = new Span<char>(_chars, _length, count);
+            source.CopyTo(copy);
+            ((ReadOnlySpan<char>)copy).ToUpperInvariant(source);
+            return this;
+        }
+
         /// <summary>Verdadero si lo compuesto dice exactamente lo mismo que <paramref name="current"/>.</summary>
         public bool Matches(string current)
             => current != null && new ReadOnlySpan<char>(_chars, 0, _length).SequenceEqual(current.AsSpan());

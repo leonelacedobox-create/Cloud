@@ -287,7 +287,14 @@ anterior, el panel conserva lo que ya mostraba.
   5,4 KB a menos de 0,1 KB: solo crean cadenas los refrescos en los que algún texto dice otra cosa
   (4, 6 y 6 de 60). El arnés comparó cada texto de los tres paneles con el que compone el código
   anterior, tras cada ciclo y antes de cada llamada al motor, en 27 escenarios: 9.229.981 veces por
-  panel, sin ninguna diferencia. El
+  panel, sin ninguna diferencia. Los puestos y los almacenes componen igual sus textos: la salida de
+  cada puesto, con `ItemBundle.AddDescribeScaled` (y `AddDescribe`), que escribe lo mismo que
+  `Scale(f).Describe` sin crear el lote escalado, y deja fuera, como él, lo que no queda en
+  positivo; la tasa de cada artículo, con `NumberFormatter.AddRate` y `TextComposer.UpperInvariant`,
+  que pone en mayúsculas lo compuesto desde una posición; el aviso de depósito lleno, con
+  `StorageLayout.AddFacilityBlockText` (nuevas). Recorren además sus listas por índice, sin el
+  enumerador de la interfaz. Con un ciclo de por medio pasan de 12,7 KB y 11,2 KB a menos de 0,1 KB
+  en la fase 3, de 12,6 KB y 5,3 KB en la fase 4 y de 13,9 KB y 5,2 KB en la campaña 2. %%ARNES19%% El
   reloj, que se refresca en cada fotograma, compone la hora solo al cambiar el minuto y el estado
   solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B. La
   0.0.79 le dio una salida temprana con el segundo de campaña; el reloj la conserva, con su recuento
@@ -351,7 +358,7 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 156 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 132 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 22 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
@@ -370,8 +377,8 @@ anterior, el panel conserva lo que ya mostraba.
   envejece, y recomponía en todos. El tablero de producción firma el ciclo. En la fase 4 y en la
   campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
   sus cifras: el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, y la red, de 2,3 KB a 0 B en las
-  dos, y el frente separado baja de 23 KB a 18 KB y de 21 KB a 20 KB, con lo que suman 110 KB y
-  118 KB.
+  dos, el frente separado baja de 23 KB a 18 KB y de 21 KB a 20 KB, y los puestos y los almacenes,
+  de 18 KB a menos de 0,1 KB y de 19 KB a menos de 0,1 KB, con lo que suman 93 KB y 99 KB.
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -514,7 +521,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1114/1114, de ellas 79 nuevas:
+**Pruebas:** 1116/1116, de ellas 81 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -645,7 +652,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;
 - la inteligencia dice minuto a minuto lo mismo que un frente recién creado durante el preaviso, la
-  horda y sus oleadas, y el pico, y fuera de las cuentas atrás conserva sus textos.
+  horda y sus oleadas, y el pico, y fuera de las cuentas atrás conserva sus textos;
+- la tasa, las mayúsculas desde una posición y los lotes de artículos compuestos dicen lo mismo que
+  sus versiones con cadena (barrido de valores y notaciones, todos los artículos del catálogo, lotes
+  de uno y de tres, factores que dejan la cantidad en cero, negativos, enormes o NaN);
+- los puestos y los almacenes dicen en cada ciclo lo mismo que un panel recién creado y que la
+  concatenación de siempre, con puestos en curso y detenidos, ritmo y rendimiento por encima de 1,
+  un límite de existencias, depósitos llenos, secciones y las tres notaciones, y el texto que no
+  cambia sigue siendo la misma cadena.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
