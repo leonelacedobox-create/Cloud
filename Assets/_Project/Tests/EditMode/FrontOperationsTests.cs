@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Combat.Endurance;
@@ -7,6 +8,7 @@ using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Operations;
 using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recon;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
@@ -457,6 +459,66 @@ namespace Retaguardia.Tests
             Assert.AreEqual(_perimeter.Sectors.Count, p.Balance.Count);
             Assert.IsTrue(p.Journal.Count > 0);
             StringAssert.Contains("1 APROBADA", p.TotalsText);
+        }
+
+        /// <summary>
+        /// 0.0.81: la jefatura, la inteligencia y el reconocimiento tienen su propia puerta dentro del frente. Cuando el frente
+        /// recompone en el minuto y ellos no muestran nada nuevo, conservan sus textos; en cada ciclo dicen lo mismo que un
+        /// frente recién creado, también con propuestas abiertas, con un sector débil y con una patrulla en curso.
+        /// </summary>
+        [Test]
+        public void TheStaffIntelligenceAndReconPartsKeepTheirTextsWhileTheFrontRecomposes()
+        {
+            Create();
+            Link();
+            var model = new PerimeterModel();
+            var parts = new Func<PerimeterModel, object>[] { m => m.Operations, m => m.Threat, m => m.Recon };
+            string[] names = { "JEFATURA", "INTELIGENCIA", "RECONOCIMIENTO" };
+            var before = new Dictionary<string, string>[parts.Length];
+            int[] kept = new int[parts.Length], recomposed = new int[parts.Length];
+            int fronts = 0;
+            string status = null;
+            void Watch(int minutes)
+            {
+                for (int c = 0; c < minutes * _tps; c++)
+                {
+                    _game.Step(1);
+                    model.Refresh(_game);
+                    var fresh = new PerimeterModel();
+                    fresh.Select(model.SelectedId);
+                    fresh.Refresh(_game);
+                    // El frente recompuso: su línea de estado es otra cadena.
+                    bool front = status != null && !ReferenceEquals(status, model.StatusText);
+                    status = model.StatusText;
+                    if (front) fronts++;
+                    for (int k = 0; k < parts.Length; k++)
+                    {
+                        Dictionary<string, string> now = PanelTexts.Of(parts[k](model));
+                        PanelTexts.AreEqual(PanelTexts.Of(parts[k](fresh)), now, names[k] + ", minuto " + _ops.Now + ", ciclo " + c);
+                        if (front && before[k] != null)
+                        {
+                            if (now.Count == before[k].Count && now.All(kv => before[k].TryGetValue(kv.Key, out string was) && ReferenceEquals(was, kv.Value))) kept[k]++;
+                            else recomposed[k]++;
+                        }
+
+                        before[k] = now;
+                    }
+                }
+            }
+
+            Watch(20);
+            Weaken(Pn);
+            Review();
+            Assert.IsTrue(_ops.Proposals.Any(p => p.IsOpen), "Con un sector débil, la Jefatura propone.");
+            Watch(10);
+            ReconState recon = _game.Context.Services.Get<ReconState>();
+            Assert.IsTrue(recon.Active);
+            _game.Enqueue(new ReconMissionCommand("rcn.foot", Ce));
+            Watch(20);
+            Assert.Greater(recon.TotalMissions, 0, "La patrulla sale.");
+            TestContext.WriteLine("el frente recompuso " + fronts + " veces · " + string.Join(" · ", names.Select((n, k) => n + " conservó " + kept[k] + ", recompuso " + recomposed[k])));
+            Assert.Greater(fronts, 40, "El frente recompone en el minuto.");
+            for (int k = 0; k < parts.Length; k++) Assert.Greater(kept[k], 0, names[k] + ": conserva sus textos mientras no muestra nada nuevo.");
         }
 
         // ---------------------------------------------------------------- Guardado

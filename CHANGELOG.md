@@ -157,6 +157,28 @@ anterior, el panel conserva lo que ya mostraba.
   la forma que leen sus vistas hasta el siguiente refresco (el monitor, también hasta la siguiente
   ordenación). El arnés hizo 1.192.354 comparaciones en los 17 escenarios del frente y de las fases 3 a 5, sin
   ninguna diferencia.
+
+  Dentro del frente, la jefatura de operaciones, la inteligencia y el reconocimiento llevan además su
+  propia puerta (`RefreshGate.BeginPart`, que no firma el minuto ni los modificadores): cuando el
+  frente recompone y ellos no muestran nada nuevo, conservan lo compuesto. Firman lo que muestran
+  por su valor, y el minuto solo mientras lo muestran:
+  - la jefatura: su revisión, la valoración, el índice y el de hace 24 h, la tensión y los factores
+    de cada sector, la postura, los vetos en vigor, las delegaciones, las propuestas, los partes, el
+    diario, los totales y el tiempo en cada valoración en porcentaje entero, como se escribe. El
+    minuto, solo con una propuesta abierta, por su edad.
+  - la inteligencia, que no lleva revisión: la fase, el día, los factores, el pico y la horda con sus
+    cifras, la próxima horda, los preavisos, el plan, los sectores elevados, los totales, los
+    abatidos por clase y los partes ya escritos. El minuto, solo mientras un pico o una horda
+    anunciados cuentan hacia atrás.
+  - el reconocimiento: su revisión, el sector elegido, la hora (las ventanas de las misiones), el
+    valor en vigor de cada información, que se pone cada hora, las esperas, las autorizaciones, las
+    caídas y lo que leyó de Base. El minuto, solo con información que aún vale o una misión en curso.
+
+  Las demás partes muestran en el minuto algo que cambia sin revisión (las horas sostenido y su
+  barra, la fatiga, el aguante, la guarnición, los depósitos) o leen demasiados estados para
+  firmarlos aparte, y siguen con la firma del frente. Con un ciclo de por medio, el frente pasa de
+  23,6 KB por refresco a 21,7 KB en la fase 3, de 23,0 KB a 18,3 KB en la fase 4 y de 21,2 KB a
+  19,9 KB en la campaña 2. %%ARNES18%%
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -329,10 +351,10 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 159 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 156 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
-  249 KB a 25 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
+  249 KB a 22 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
   investigación de 30 KB a 3,0 KB, la radio de tránsito de 27 KB a 2,7 KB, el parque de 20 KB a
   2,7 KB, los convoyes de 20 KB a 2,6 KB, los depósitos avanzados de 18 KB a 2,4 KB y el puente
   aéreo de 13 KB a 1,3 KB: recomponen solo en el minuto, 6 u 8 veces de 60. Antes de las
@@ -348,7 +370,8 @@ anterior, el panel conserva lo que ya mostraba.
   envejece, y recomponía en todos. El tablero de producción firma el ciclo. En la fase 4 y en la
   campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
   sus cifras: el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, y la red, de 2,3 KB a 0 B en las
-  dos, con lo que suman 116 KB y 121 KB.
+  dos, y el frente separado baja de 23 KB a 18 KB y de 21 KB a 20 KB, con lo que suman 110 KB y
+  118 KB.
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -491,7 +514,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1112/1112, de ellas 77 nuevas:
+**Pruebas:** 1114/1114, de ellas 79 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -617,7 +640,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   infinitos y NaN);
 - la red, las vainas y el muelle dicen en cada ciclo lo mismo que un panel recién creado y que la
   concatenación de siempre, y el texto que no cambia sigue siendo la misma cadena, también el de un
-  grupo en el taller.
+  grupo en el taller;
+- la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
+  frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
+  conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;
+- la inteligencia dice minuto a minuto lo mismo que un frente recién creado durante el preaviso, la
+  horda y sus oleadas, y el pico, y fuera de las cuentas atrás conserva sus textos.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

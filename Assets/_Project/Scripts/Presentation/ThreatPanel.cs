@@ -31,6 +31,7 @@ namespace Retaguardia.Presentation
     {
         public const int ReportLines = ThreatState.MaxReports;
 
+        private readonly RefreshGate _gate = new RefreshGate();
         private readonly List<IntelLine> _reports = new List<IntelLine>();
         private readonly List<IntelLine> _hordes = new List<IntelLine>();
 
@@ -77,11 +78,75 @@ namespace Retaguardia.Presentation
 
         public bool CanSetPlan { get; private set; }
 
+        /// <summary>
+        /// Puerta de la parte (0.0.81): la sección de inteligencia no lleva revisión, así que entra lo que muestra por su
+        /// valor: fase y día, factores, pico y horda con sus cifras, preavisos, plan, sectores elevados, totales, abatidos
+        /// por clase y los partes ya escritos. El minuto, solo mientras un pico o una horda anunciados cuentan hacia atrás.
+        /// </summary>
+        private bool Unchanged(GameManager game, ThreatState state)
+        {
+            long now = state.Now;
+            _gate.BeginPart(game);
+            _gate.AddRef(state);
+            _gate.Add(state.Day);
+            _gate.AddRef(state.Stage);
+            _gate.Add(state.ThreatFactor);
+            ActivityPeak peak = state.Peak;
+            _gate.AddRef(peak);
+            if (peak != null)
+            {
+                _gate.AddRef(peak.Sector);
+                _gate.Add(peak.Started);
+                _gate.Add(peak.StartAt);
+                _gate.Add(peak.EndAt);
+                _gate.Add(peak.Factor);
+                _gate.Add(peak.Contacts);
+                _gate.Add(peak.Infected);
+                if (!peak.Started) _gate.Add(now);
+            }
+
+            Horde h = state.Horde;
+            _gate.AddRef(h);
+            if (h != null)
+            {
+                _gate.AddRef(h.Sector);
+                _gate.Add(h.Warned);
+                _gate.Add(h.Wave);
+                _gate.Add(h.Waves);
+                _gate.Add(h.Killed);
+                _gate.Add(h.Remaining);
+                _gate.Add(h.Casualties);
+                _gate.Add(h.Dead);
+                _gate.Add(h.Breaches);
+                _gate.Add(h.Total);
+                _gate.Add(h.StartAt);
+                if (h.Warned && !h.Started) _gate.Add(now);
+            }
+
+            _gate.Add(state.NextHordeDay);
+            _gate.Add(state.PeakWarning);
+            _gate.Add(state.HordeWarning);
+            _gate.Add(state.ExtraWarning);
+            _gate.Add((int)state.Plan);
+            for (int i = 0; i < state.Perimeter.Sectors.Count; i++) _gate.Add(state.RaisedOn(state.Perimeter.Sectors[i]));
+            _gate.Add(state.TotalRaised);
+            _gate.Add(state.TotalPeaks);
+            _gate.Add(state.TotalHordes);
+            _gate.Add(state.TotalWaves);
+            _gate.Add(state.TotalHordeInfected);
+            _gate.Add(state.TotalHordeBreaches);
+            for (int i = 0; i < state.Catalog.Infected.Count; i++) _gate.Add(state.KilledOf(state.Catalog.Infected[i]));
+            for (int i = 0; i < state.Reports.Count; i++) _gate.AddRef(state.Reports[i]);
+            for (int i = 0; i < state.Hordes.Count; i++) _gate.AddRef(state.Hordes[i]);
+            return !_gate.End();
+        }
+
         internal void Refresh(GameManager game)
         {
             ThreatState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.Active)
             {
+                _gate.Reset();
                 Visible = false;
                 _reports.Clear();
                 _hordes.Clear();
@@ -89,6 +154,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
+            if (Unchanged(game, state)) return;
             CanSetPlan = game.State == GameState.Running;
             int day = state.Day;
             ThreatStageDefinition stage = state.Stage;

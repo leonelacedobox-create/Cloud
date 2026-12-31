@@ -43,6 +43,28 @@ namespace Retaguardia.Presentation
         /// </summary>
         public void Begin(GameManager game)
         {
+            Start(game);
+            Add(game.CurrentTick / game.TicksPerSecond);
+            Add(game.CurrentTime.TotalSeconds / CampaignTime.SecondsPerMinute);
+            Add((int)game.State);
+            Add(game.Commands.ExecutedCount);
+            Add(game.Context.Modifiers.Revision);
+        }
+
+        /// <summary>
+        /// Empieza la firma de una parte de un panel (0.0.81): partida, estado de la partida y órdenes ejecutadas, sin el
+        /// minuto ni los modificadores. La parte añade del tiempo y de los modificadores solo lo que muestra: una cuenta
+        /// atrás mientras la hay, la hora, un factor por su valor.
+        /// </summary>
+        public void BeginPart(GameManager game)
+        {
+            Start(game);
+            Add((int)game.State);
+            Add(game.Commands.ExecutedCount);
+        }
+
+        private void Start(GameManager game)
+        {
             // Si el panel recompuso sin Record() (o falló antes de abrirlo), no se sabe qué leyó: recompone.
             _changed = _recordDue || !ReferenceEquals(game, _game);
             _recordDue = false;
@@ -51,11 +73,6 @@ namespace Retaguardia.Presentation
             _game = game;
             _count = 0;
             _refCount = 0;
-            Add(game.CurrentTick / game.TicksPerSecond);
-            Add(game.CurrentTime.TotalSeconds / CampaignTime.SecondsPerMinute);
-            Add((int)game.State);
-            Add(game.Commands.ExecutedCount);
-            Add(game.Context.Modifiers.Revision);
         }
 
         public void Add(long value)
@@ -81,6 +98,22 @@ namespace Retaguardia.Presentation
         {
             if (_refCount == _refs.Length) Array.Resize(ref _refs, _refs.Length * 2);
             if (_refCount >= _previousRefs || !string.Equals(_refs[_refCount] as string, value, StringComparison.Ordinal))
+            {
+                _refs[_refCount] = value;
+                _changed = true;
+            }
+
+            _refCount++;
+        }
+
+        /// <summary>
+        /// Objeto por referencia (estado, propuesta, asiento ya escrito): cuenta por identidad. Nombre propio para que un
+        /// valor no entre encajonado: compararía otra caja cada vez.
+        /// </summary>
+        public void AddRef(object value)
+        {
+            if (_refCount == _refs.Length) Array.Resize(ref _refs, _refs.Length * 2);
+            if (_refCount >= _previousRefs || !ReferenceEquals(_refs[_refCount], value))
             {
                 _refs[_refCount] = value;
                 _changed = true;

@@ -110,6 +110,7 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly List<string> _history = new List<string>();
         private string _shapeText;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -163,12 +164,70 @@ namespace Retaguardia.Presentation
             return _shapeText ?? (_shapeText = Visible + ":" + _sectors.Count + ":" + _delegations.Count + ":" + _proposals.Count + ":" + _balance.Count + ":" + _history.Count + ":" + _journal.Count);
         }
 
+        /// <summary>
+        /// Puerta de la parte (0.0.81): la jefatura cambia con su revisión, pero la tensión de los sectores y sus factores,
+        /// la postura, el tiempo en cada valoración, el índice de hace 24 h y la edad de las propuestas cambian en el minuto
+        /// sin ella. Entran por su valor; el minuto, solo mientras haya un veto o una propuesta abierta que lo muestre.
+        /// </summary>
+        private bool Unchanged(GameManager game, FrontOperationsState state)
+        {
+            long now = state.Now;
+            _gate.BeginPart(game);
+            _gate.AddRef(state);
+            _gate.AddRef(state.Catalog);
+            _gate.Add(state.Revision);
+            _gate.Add((int)state.Assessment);
+            _gate.Add((int)state.Pending);
+            _gate.Add(state.Index);
+            _gate.Add(state.IndexAgo(24, now / 60));
+            _gate.Add(state.ReportRequested);
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorOperations s = state.Sectors[i];
+                _gate.AddRef(s);
+                _gate.Add(s.Tension);
+                for (int k = 0; k < s.Parts.Length; k++) _gate.Add(s.Parts[k]);
+                _gate.Add(s.Front.Fallen);
+                _gate.Add((int)s.Front.Posture);
+                _gate.Add(s.VetoUntil > now ? s.VetoUntil : -1);
+            }
+
+            for (int i = 0; i < FrontOperationsState.DelegationCount; i++) _gate.Add(state.IsDelegated((FrontDelegation)i));
+            for (int i = 0; i < state.Proposals.Count; i++)
+            {
+                OperationsProposal p = state.Proposals[i];
+                _gate.AddRef(p);
+                _gate.Add(p.IsOpen);
+                if (!p.IsOpen) continue;
+                _gate.AddRef(p.Text);
+                _gate.AddRef(p.Reason);
+                _gate.Add(Math.Max(0, now - p.RaisedAt));
+            }
+
+            for (int i = 0; i < state.Reports.Count; i++) _gate.AddRef(state.Reports[i]);
+            for (int i = 0; i < state.Journal.Count; i++) _gate.AddRef(state.Journal[i]);
+            _gate.Add(state.TotalMeasures);
+            _gate.Add(state.TotalProposals);
+            _gate.Add(state.TotalApproved);
+            _gate.Add(state.TotalDeclined);
+            _gate.Add(state.TotalLapsed);
+            _gate.Add(state.TotalRefused);
+            _gate.Add(state.TotalVetoes);
+            _gate.Add(state.TotalChanges);
+            _gate.Add(state.TotalReports);
+            long total = 0;
+            for (int i = 0; i < 4; i++) total += state.MinutesIn((FrontAssessment)i);
+            for (int i = 0; i < 4; i++) _gate.Add(Math.Round((total > 0 ? state.MinutesIn((FrontAssessment)i) / (double)total : 0) * 100));
+            return !_gate.End();
+        }
+
         public void Refresh(GameManager game)
         {
-            _shapeText = null;
             FrontOperationsState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.Configured || !state.Active)
             {
+                _gate.Reset();
+                _shapeText = null;
                 Visible = false;
                 _sectors.Clear();
                 _delegations.Clear();
@@ -180,6 +239,8 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
+            if (Unchanged(game, state)) return;
+            _shapeText = null;
             long now = state.Now;
             Assessment = state.Assessment;
             int previous = state.IndexAgo(24, now / 60);

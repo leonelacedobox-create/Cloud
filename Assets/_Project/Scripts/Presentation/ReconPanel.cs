@@ -104,6 +104,7 @@ namespace Retaguardia.Presentation
     {
         public const int JournalLines = 6;
 
+        private readonly RefreshGate _gate = new RefreshGate();
         private readonly List<ReconSectorRow> _sectors = new List<ReconSectorRow>();
         private readonly List<ReconChoiceRow> _choices = new List<ReconChoiceRow>();
         private readonly List<ReconMissionRow> _missions = new List<ReconMissionRow>();
@@ -141,11 +142,48 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "R" + _sectors.Count + "." + _choices.Count + "." + _missions.Count + "." + _teams.Count + "." + _journal.Count : "-";
 
+        /// <summary>
+        /// Puerta de la parte (0.0.81): la sección cambia con su revisión. Sin ella cambian el valor de la información, que
+        /// cae con el minuto, el que está en vigor, que se pone cada hora, la ventana de las misiones con la hora, las esperas,
+        /// las autorizaciones y las caídas de sectores: entran por su valor, y el minuto solo mientras haya información con
+        /// valor o una misión en curso. De Base Central, lo que se leyó al componer.
+        /// </summary>
+        private bool Unchanged(GameManager game, ReconState state, FrontSector selected, long now)
+        {
+            _gate.BeginPart(game);
+            _gate.Watch(state.Economy.Base);
+            _gate.AddRef(state);
+            _gate.AddRef(selected);
+            _gate.Add(state.Revision);
+            _gate.Add(now % 1440 / 60);
+            bool timed = state.Underway.Count > 0;
+            for (int i = 0; i < state.Intel.Count; i++)
+            {
+                SectorIntel x = state.Intel[i];
+                _gate.Add(x.Sector.Fallen);
+                _gate.Add(x.Applied);
+                if (x.Value(now, state.Section.Validity) > 0) timed = true;
+            }
+
+            IUnlockQuery unlocks;
+            game.Context.Services.TryGet(out unlocks);
+            for (int i = 0; i < state.Missions.Count; i++)
+            {
+                ReconDefinition d = state.Missions[i];
+                if (d.Unlock.Length > 0) _gate.Add(unlocks != null && unlocks.IsUnlocked(d.Unlock));
+                _gate.Add(state.ReadyAt(d) > now);
+            }
+
+            if (timed) _gate.Add(now);
+            return !_gate.End();
+        }
+
         internal void Refresh(GameManager game, FrontSector selected)
         {
             ReconState state;
             if (game == null || !game.Context.Services.TryGet(out state) || !state.Configured || !state.Active)
             {
+                _gate.Reset();
                 Visible = false;
                 _sectors.Clear();
                 _choices.Clear();
@@ -158,6 +196,8 @@ namespace Retaguardia.Presentation
             Visible = true;
             bool running = game.State == GameState.Running;
             long now = ThreatState.MinuteOf(game.CurrentTime);
+            if (Unchanged(game, state, selected, now)) return;
+            using RefreshGate.Reading reads = _gate.Record();
             ReconDefinition sec = state.Section;
             HeaderText = ReconState.Callsign + " · " + state.Teams.Count + (state.Teams.Count == 1 ? " EQUIPO" : " EQUIPOS") + " · " + state.TeamsOut + " EN MISIÓN · " + state.FreeTeams
                 + (state.FreeTeams == 1 ? " DISPONIBLE" : " DISPONIBLES");

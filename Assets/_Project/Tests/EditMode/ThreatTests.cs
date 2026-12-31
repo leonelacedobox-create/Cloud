@@ -439,6 +439,57 @@ namespace Retaguardia.Tests
             }
         }
 
+        /// <summary>
+        /// 0.0.81: la inteligencia tiene su propia puerta dentro del frente. Sin revisión propia, firma lo que muestra, y el
+        /// minuto solo mientras un pico o una horda anunciados cuentan hacia atrás. Minuto a minuto, por el preaviso, la horda
+        /// y sus oleadas, y el pico, dice lo mismo que un frente recién creado; fuera de las cuentas atrás conserva sus textos.
+        /// </summary>
+        [Test]
+        public void TheIntelligencePartFollowsHordesAndPeaksMinuteByMinute()
+        {
+            var model = new PerimeterModel();
+            Link();
+            int countdown = 0, kept = 0;
+            string stage = null;
+            void Watch(Func<bool> until, int maxMinutes, string what)
+            {
+                for (int m = 0; m < maxMinutes && !until(); m++)
+                {
+                    for (int c = 0; c < _tps; c++)
+                    {
+                        _game.Step(1);
+                        model.Refresh(_game);
+                    }
+
+                    var fresh = new PerimeterModel();
+                    fresh.Select(model.SelectedId);
+                    fresh.Refresh(_game);
+                    ThreatPanel p = model.Threat, f = fresh.Threat;
+                    PanelTexts.AreEqual(PanelTexts.Of(f), PanelTexts.Of(p), what + ", minuto " + _threat.Now);
+                    Assert.AreEqual(f.Alert, p.Alert, what + ", minuto " + _threat.Now);
+                    Assert.AreEqual(f.HordeAlert, p.HordeAlert, what + ", minuto " + _threat.Now);
+                    Assert.AreEqual(f.Plan, p.Plan);
+                    if (p.PeakText.Contains("(DENTRO DE ") || p.HordeText.Contains("(DENTRO DE ")) countdown++;
+                    else if (ReferenceEquals(stage, p.StageText)) kept++;
+                    stage = p.StageText;
+                }
+
+                Assert.IsTrue(until(), what);
+            }
+
+            Assert.IsNotNull(ThreatPanel.SetPlan(_game, AlertPlan.Reinforced));
+            ToHordeEve();
+            Watch(() => _threat.Horde != null && _threat.Horde.Warned, 10 * 60, "Preaviso de horda");
+            Watch(() => _threat.Horde == null, 8 * 60, "Horda rechazada");
+            Assert.AreEqual(1, _threat.TotalHordes);
+            Until(() => _threat.Peak != null, 6 * 1440, "Pico anunciado.");
+            ActivityPeak peak = _threat.Peak;
+            Watch(() => _threat.Peak == null, (int)(peak.EndAt - _threat.Now) + 3, "Pico");
+            TestContext.WriteLine("minutos con cuenta atrás " + countdown + " · minutos sin ella que conservan los textos " + kept);
+            Assert.Greater(countdown, 60, "La horda y el pico anunciados cuentan hacia atrás minuto a minuto.");
+            Assert.Greater(kept, 60, "Sin cuenta atrás, la inteligencia conserva sus textos.");
+        }
+
         [Test]
         public void FrontTabShowsTheIntelligencePanel()
         {
