@@ -102,6 +102,9 @@ namespace Retaguardia.Presentation
         /// <summary>Junta de Recompensas e hitos del mando (0.0.64).</summary>
         public HonoursModel Honours { get; } = new HonoursModel();
 
+        /// <summary>Pestaña TENDENCIAS (0.0.74).</summary>
+        public TrendModel Trends { get; } = new TrendModel();
+
         /// <summary>Gabinete del Mando y órdenes ejecutivas, en la pestaña MANDO (0.0.65).</summary>
         public ExecutiveModel Executive { get; } = new ExecutiveModel();
 
@@ -226,6 +229,9 @@ namespace Retaguardia.Presentation
                     break;
                 case CommandTab.Honours:
                     Honours.Refresh(game);
+                    break;
+                case CommandTab.Trends:
+                    Trends.Refresh(game);
                     break;
             }
         }

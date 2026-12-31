@@ -3,7 +3,7 @@ using System;
 namespace Retaguardia.Economy
 {
     /// <summary>
-    /// Registro de lo que una vista lee de unas existencias mientras compone (0.0.74). Abierto con
+    /// Registro de lo que una vista lee de unas existencias mientras compone (0.0.75). Abierto con
     /// <see cref="Stockpile.BeginReads"/>, cada consulta de un artículo lo anota. Cerrado con
     /// <see cref="Stockpile.EndReads"/>, <see cref="Stockpile.ChangedSince"/> dice si alguno de los artículos
     /// leídos ha cambiado desde entonces. Así un panel que lee las raciones no recompone porque los grupos

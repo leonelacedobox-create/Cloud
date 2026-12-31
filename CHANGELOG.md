@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.74: Simulación y paneles sin asignaciones de rutina
+## 0.0.75: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 305
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.73,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 308
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.74,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.73; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.73.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.74; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.74.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -354,7 +354,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.73 | 0.0.74 |
+| Línea de coste | 0.0.74 | 0.0.75 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
@@ -412,10 +412,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.73 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.74 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1013/1013, de ellas 55 nuevas:
+**Pruebas:** 1024/1024, de ellas 55 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -526,7 +526,73 @@ compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de lín
 depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
 pueden estar ocultos si la partida aún no los tiene autorizados.
 
-Suite sin cabeza: 655/655 conformes.
+Suite sin cabeza: 660/660 conformes.
+
+## 0.0.74: Gráficas de tendencia
+
+- **Catálogo** `trends.json` (`TrendDefinition`, prefijo `trd.`):
+  - Dos resoluciones: TÁCTICA, una muestra cada 10 min durante 24 h; OPERACIONAL, una por hora durante 7 jornadas.
+    Cada una fija las muestras del ajuste lineal.
+  - 24 series en cinco áreas: INDUSTRIA, LOGÍSTICA, FRENTE, RETAGUARDIA y MANDO. Cada serie lleva su indicador, modo
+    (nivel o ritmo por N horas), unidad, decimales, escala, tope y un umbral de reglamento por abajo o por arriba.
+  - `TrendValidator` rechaza indicadores de familia desconocida o artículos inexistentes, claves mal formadas, dos
+    umbrales o un umbral sobre el tope, intervalos repetidos, ajustes imposibles, ventanas de más de 30 jornadas y
+    áreas sin series.
+- **Indicadores** (`Core.Trends.GaugeRegistry`, servicio del contexto):
+  - Lecturas por clave. Familias `counter:` (contadores de campaña) y `stock:` (existencias de Base Central).
+  - Claves fijas que aporta cada módulo: carga de la red eléctrica, convoyes en curso, integridad media y del sector
+    más débil, autonomía del sector más justo, hombres en línea, y moral de retaguardia y de escuadras.
+  - Solo valen magnitudes que viajan con la partida. El tráfico de radio acumulado se descartó como indicador: no se
+    guarda, y tras cargar daba otro ritmo.
+- **Registrador** (`Simulation.Trends`, servicio y guardado `sim.trends`):
+  - Se instala el último y mide al final de cada ciclo de minuto las resoluciones que tocan, en anillos sin
+    asignaciones: 0,8 µs las 24 series.
+  - Los ritmos guardan la lectura anterior. Un hueco deja casillas en blanco y no da ritmo a través de él.
+  - Viaja con la campaña (unos 40 KB) y entra en la huella. Al cargar con otro catálogo avisa de resoluciones retiradas
+    o con otro intervalo, de series retiradas y de muestras ilegibles; con menos casillas conserva las más recientes.
+- **Pestaña TENDENCIAS** (`TrendModel`, tecla T):
+  - Filas por área: último valor, variación, sentido (ALZA, BAJA, ESTABLE), alarma y traza corta. Rojo en alarma,
+    ámbar si al ritmo actual cruza su umbral.
+  - Gráfica de la serie elegida: escala de marcas redondas, umbral con franja de alarma, recta de mínimos cuadrados,
+    cursor con su lectura y comparación con otra serie a su propia escala.
+  - Pronóstico de umbral: BAJO o SOBRE EL UMBRAL DESDE la hora del cruce, UMBRAL PREVISTO EN horas con fecha, o SIN
+    RIESGO AL RITMO ACTUAL, con horizonte de siete jornadas. Mínimo, máximo, media y ritmo por hora de la ventana.
+  - Solo rehace cifras y textos con una muestra nueva o con otra selección; sin cambios no asigna memoria. Una
+    selección hecha antes de enlazar se recuerda.
+- **Vista** (`TrendsPageView`):
+  - Filas con su traza; un clic lleva la serie a la gráfica y el botón derecho o Mayús la superpone para comparar.
+  - Mandos de resolución (24 H y 7 D) y de comparación.
+  - Lienzo dibujado con mallas propias (`TrendCanvas`, `Mesh2D`), rótulos de escala y de tiempo, y lectura al pasar
+    el puntero.
+- **Ajustes**: atajo PESTAÑA TENDENCIAS (T), para 47 en total.
+
+**Escenario** `Trends`: campaña real de ocho jornadas con Base Central en producción, el frente en explotación
+intensiva y el operador de alertas.
+- Un registro de referencia aparte, con lecturas directas de los indicadores en cada minuto medido, coincide muestra a
+  muestra con las dos ventanas del registrador: 7536 lecturas comparadas, 0 diferencias. La táctica da varias vueltas
+  al anillo y la operacional, más de una.
+- Las 24 series tienen indicador y dejan datos en la ventana operacional.
+- Cada seis horas, la pestaña cuadra con el registrador en 32 comprobaciones: filas, alarmas, gráfica, escala y
+  pronóstico de una serie distinta cada vez, alternando la resolución. El pronóstico de RACIONES prevé el umbral de 100
+  en 3,1 jornadas.
+- La gemela se guarda y se carga a mitad de campaña sin avisos y termina con la misma huella y la misma historia.
+- Coste: muestra de 24 series en 0,8 µs y 0 B, pestaña rehecha en 0,03 ms y 8 KB, y 0 B en 20 000 refrescos sin
+  cambios.
+
+**Pruebas**:
+- 11 pruebas nuevas en `TrendTests`:
+  - catálogo: resoluciones, series, áreas, umbrales y ritmos;
+  - rechazos del validador;
+  - registro de indicadores: familias, claves repetidas y lectura en el momento;
+  - niveles con escala y tope, y ritmos por su hora;
+  - muestreo por resolución, ventana circular y huecos;
+  - guardado, restauración y avisos por cambios de catálogo;
+  - partida compuesta: cada indicador registrado, guardado y carga con la misma evolución;
+  - escala de marcas redondas, ajuste lineal y sentido;
+  - pronóstico de umbral y fecha del cruce, cursor, comparación y cambio de resolución;
+  - reconstrucción solo por muestra o selección, sin asignaciones, y selección previa al enlace;
+  - pestaña y atajo T.
+- `CommandSettingsTests` cuenta 47 ajustes y 21 atajos; `PresentationTests`, 11 pestañas.
 
 ## 0.0.73: Consola de radio avanzada
 

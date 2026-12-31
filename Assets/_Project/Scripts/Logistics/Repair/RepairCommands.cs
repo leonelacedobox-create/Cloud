@@ -136,7 +136,7 @@ namespace Retaguardia.Logistics.Repair
 
         /// <summary>
         /// Qué trabajo daría <see cref="Plan(FleetUnit, bool, bool)"/> (daño, reparación y revisión) sin
-        /// componer su material (0.0.74): el taller automático descarta así a las unidades sin trabajo.
+        /// componer su material (0.0.75): el taller automático descarta así a las unidades sin trabajo.
         /// </summary>
         public static void Needs(FleetUnit unit, bool auto, bool withService, out double deficit, out bool repair, out bool service)
         {
@@ -147,7 +147,7 @@ namespace Retaguardia.Logistics.Repair
         }
 
         /// <summary>
-        /// Si Base Central cubre el material de un trabajo de una sola parte, sin componerlo (0.0.74):
+        /// Si Base Central cubre el material de un trabajo de una sola parte, sin componerlo (0.0.75):
         /// <paramref name="cost"/> escalado por <paramref name="scale"/> (reparación de chasis por el daño)
         /// o tal cual (revisión), con el mismo redondeo que el plan. Equivale a
         /// <c>plan.Cost.IsEmpty || stock.CanAfford(plan.Cost)</c>.
@@ -199,7 +199,7 @@ namespace Retaguardia.Logistics.Repair
             return BuildDepotCommand.Missing(economy, cost);
         }
 
-        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.74).</summary>
+        /// <summary><see cref="Missing"/> compuesto en <paramref name="into"/> (0.0.75).</summary>
         public static TextComposer AddMissing(TextComposer into, EconomyState economy, ItemBundle cost)
         {
             if (cost == null || cost.IsEmpty || economy.Base.CanAfford(cost)) return into;

@@ -236,7 +236,7 @@ namespace Retaguardia.Presentation
             Order();
         }
 
-        /// <summary>Forma de las tarjetas para la vista; se guarda hasta el siguiente refresco u ordenación (0.0.74).</summary>
+        /// <summary>Forma de las tarjetas para la vista; se guarda hasta el siguiente refresco u ordenación (0.0.75).</summary>
         public string Shape()
         {
             if (_shapeText != null) return _shapeText;

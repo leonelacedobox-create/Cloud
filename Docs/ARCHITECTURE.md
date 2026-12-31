@@ -32,10 +32,10 @@ Tabla generada desde los `.asmdef` (`python3 Tools/docs_assemblies.py`):
 | `Retaguardia.Economy` | no | `Scripts/Economy` | Core, Data |
 | `Retaguardia.Industry` | no | `Scripts/Industry` | Core, Data, Economy |
 | `Retaguardia.Logistics` | no | `Scripts/Logistics` | Core, Data, Economy |
-| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry, Logistics, Combat |
+| `Retaguardia.Presentation` | no | `Scripts/Presentation` | Core, Data, Economy, Progression, SaveSystem, Industry, Logistics, Combat, Simulation |
 | `Retaguardia.Progression` | no | `Scripts/Progression` | Core, Data, Economy |
 | `Retaguardia.SaveSystem` | no | `Scripts/SaveSystem` | Core, Data, Economy |
-| `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core |
+| `Retaguardia.Simulation` | no | `Scripts/Simulation` | Core, Data |
 | `Retaguardia.UI` | sí | `Scripts/UI/Runtime` | Core, Data, Economy, Progression, SaveSystem, Presentation, Bootstrap, Industry, Logistics, Combat |
 | `Retaguardia.Tests.EditMode` | Editor | `Tests/EditMode` | Core, Simulation, Composition, Data, Economy, Progression, SaveSystem, Presentation, Industry, Logistics, Combat |
 <!-- ASSEMBLIES:END -->
@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -702,6 +702,27 @@ Reglas:
   aviso (fuera de paso, opción o tecla desconocida, atajo repetido), un archivo ilegible se sustituye
   por su respaldo y se reescribe, y uno de esquema ajeno se aparta. Los ajustes no entran en la
   simulación: ni en la partida guardada ni en la huella.
+
+- Gráficas de tendencia (0.0.74): `trends.json` (`TrendDefinition`, prefijo `trd.`) define las
+  resoluciones del registrador (TÁCTICA: una muestra cada 10 min durante 24 h; OPERACIONAL: cada hora
+  durante 7 jornadas, con las muestras del ajuste lineal) y 24 series en cinco áreas (INDUSTRIA,
+  LOGÍSTICA, FRENTE, RETAGUARDIA, MANDO), cada una con su indicador, modo (nivel o ritmo por N horas),
+  unidad, decimales, escala, tope y un umbral de reglamento por abajo o por arriba.
+  - Indicadores (`Core.Trends.GaugeRegistry`, servicio del contexto `Gauges`): lecturas de solo
+    lectura por clave. El núcleo aporta la familia `counter:<clave>` (contadores de campaña); Economía,
+    `stock:<artículo>` (existencias de Base Central); Industria, `ind.power.load`; Logística,
+    `log.convoys.active`; Combate, `cmb.integrity.mean`/`worst`, `cmb.endurance.worst`, `cmb.men` y
+    `cmb.morale.rear`/`front`. Solo valen magnitudes que viajan con la partida o se derivan de ella:
+    el tráfico de radio acumulado no se guarda y se descartó como indicador, porque tras cargar daría
+    otro ritmo y rompería la huella de la gemela.
+  - `Simulation.Trends.TrendModule` se instala el último (con todos los indicadores registrados) y,
+    con catálogo, registra `TrendState` (servicio, guardado `sim.trends`) y `TrendSystem` (fase de
+    informes, orden 900: el último del ciclo). Cada minuto de campaña mide las resoluciones cuyo
+    intervalo lo divide, en anillos `float` por serie (sin asignaciones; unos 0,8 µs las 24 series).
+    Los ritmos guardan la lectura anterior; un hueco (catálogo con otro intervalo) deja casillas en
+    blanco y no da ritmo a través de él. Restaurar con una resolución retirada o con otro intervalo
+    descarta su historia con aviso; con menos casillas se quedan las más recientes; series retiradas
+    y muestras ilegibles, con aviso. La huella cuenta cada muestra con un solo NaN para los huecos.
 
 ## 3. Presentación (Puesto de Mando)
 
@@ -885,7 +906,15 @@ Reglas:
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.
-- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas,
+- Pestaña TENDENCIAS (0.0.74, tecla T, `Presentation.TrendModel`): filas por área con último valor,
+  variación sobre la ventana de ajuste, sentido (banda muerta del 2 %), alarma y traza corta; gráfica de
+  la serie elegida en la ventana fija de la resolución con escala de marcas redondas (1, 2, 2,5, 5),
+  umbral, franja de alarma, recta de mínimos cuadrados, cursor con lectura y comparación con otra serie a
+  su propia escala; pronóstico de cruce de umbral (BAJO/SOBRE EL UMBRAL DESDE …, UMBRAL PREVISTO EN … o
+  SIN RIESGO, con horizonte de 7 jornadas). Solo rehace cifras y textos con una muestra nueva o con otra
+  selección: sin cambios no asigna memoria. La vista (`TrendsPageView`) dibuja con mallas propias
+  (`Mesh2D`) y no cursa órdenes.
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74),
   ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
   F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
   campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,
@@ -968,7 +997,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.74, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.75, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

@@ -95,6 +95,7 @@ namespace Retaguardia.Headless
                 (nameof(CommandSettings), CommandSettings),
                 (nameof(AudioNetwork), AudioNetwork),
                 (nameof(RadioConsole), RadioConsole),
+                (nameof(Trends), Trends),
             };
             foreach (var s in scenarios)
             {

@@ -2,7 +2,8 @@
     "name": "Retaguardia.Simulation",
     "rootNamespace": "Retaguardia.Simulation",
     "references": [
-        "Retaguardia.Core"
+        "Retaguardia.Core",
+        "Retaguardia.Data"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

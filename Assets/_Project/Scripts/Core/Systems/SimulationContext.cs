@@ -7,6 +7,7 @@ using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Stats;
 using Retaguardia.Core.Timing;
+using Retaguardia.Core.Trends;
 
 namespace Retaguardia.Core.Systems
 {
@@ -37,6 +38,8 @@ namespace Retaguardia.Core.Systems
 
             Counters = Services.Register(new CampaignCounters());
             WatchBook = Services.Register(new WatchBook(log));
+            Gauges = Services.Register(new GaugeRegistry());
+            Gauges.RegisterCore(Counters);
         }
 
         public GameConfig Config { get; }
@@ -61,6 +64,9 @@ namespace Retaguardia.Core.Systems
 
         /// <summary>Libro de guardia del puesto (0.0.73): partes anotados por el oficial de guardia.</summary>
         public WatchBook WatchBook { get; }
+
+        /// <summary>Indicadores de la partida (0.0.74) para el registrador de tendencias; los registran los módulos.</summary>
+        public GaugeRegistry Gauges { get; }
 
         public ulong Seed => Config.Seed;
 

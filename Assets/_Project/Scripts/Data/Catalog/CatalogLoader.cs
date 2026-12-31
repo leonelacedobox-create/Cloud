@@ -136,7 +136,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>0.0.72: red de audio táctica (canales, señales, disparadores y lechos).</summary>
         public const string Audio = "audio";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio };
+        /// <summary>0.0.74: registrador de tendencias (resoluciones y series de la pestaña TENDENCIAS).</summary>
+        public const string Trends = "trends";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends };
     }
 
     /// <summary>
@@ -332,6 +335,14 @@ namespace Retaguardia.Data.Catalog
             AudioValidator.Validate(reader, audio, settings);
             reader.ThrowIfErrors();
 
+            var trends = reader.ParseAll(CatalogDocuments.Trends, true, o => ParseTrend(o));
+            trends.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
+                : a.Kind == TrendKind.Resolution && a.IntervalMinutes != b.IntervalMinutes ? a.IntervalMinutes.CompareTo(b.IntervalMinutes)
+                : a.Kind == TrendKind.Series && a.Group != b.Group ? a.Group.CompareTo(b.Group)
+                : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            TrendValidator.Validate(reader, trends, itemCatalog);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -418,7 +429,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<ContractDefinition>(contracts, "Contrato del Alto Mando"),
                 new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"),
                 new DefinitionTable<SettingDefinition>(settings, "Ajuste de mando"),
-                new DefinitionTable<AudioDefinition>(audio, "Red de audio"));
+                new DefinitionTable<AudioDefinition>(audio, "Red de audio"),
+                new DefinitionTable<TrendDefinition>(trends, "Serie de tendencia"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -835,6 +847,42 @@ namespace Retaguardia.Data.Catalog
                     break;
             }
 
+            return d;
+        }
+
+        private static TrendDefinition ParseTrend(JsonObject o)
+        {
+            TrendKind kind = o.GetEnum<TrendKind>("kind");
+            var d = new TrendDefinition
+            {
+                Id = CatalogReader.Id(o, "trd."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            if (kind == TrendKind.Resolution)
+            {
+                d.IntervalMinutes = CatalogReader.Integer(o, "intervalMinutes", 1, 1440);
+                d.Samples = CatalogReader.Integer(o, "samples", 2, 2000);
+                d.FitSamples = CatalogReader.Integer(o, "fitSamples", 2, 2000, Math.Min(d.Samples, 12));
+                return d;
+            }
+
+            d.Group = o.GetEnum<TrendGroup>("group");
+            d.Gauge = o.GetString("gauge").Trim();
+            d.Mode = o.GetEnum("mode", TrendMode.Level);
+            d.PerHours = CatalogReader.Number(o, "perHours", 0.01, 168, 1);
+            d.Unit = CatalogReader.Label(o, "unit");
+            d.Decimals = CatalogReader.Integer(o, "decimals", 0, 3, 0);
+            d.Scale = CatalogReader.Number(o, "scale", 1e-6, 1e6, 1);
+            d.Cap = CatalogReader.Number(o, "cap", 0, 1e12, 0);
+            d.ZeroBased = o.GetBool("zeroBased", true);
+            d.HasWarnBelow = o.Has("warnBelow");
+            if (d.HasWarnBelow) d.WarnBelow = CatalogReader.Number(o, "warnBelow", -1e12, 1e12);
+            d.HasWarnAbove = o.Has("warnAbove");
+            if (d.HasWarnAbove) d.WarnAbove = CatalogReader.Number(o, "warnAbove", -1e12, 1e12);
             return d;
         }
 

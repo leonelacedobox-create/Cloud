@@ -5,7 +5,7 @@ namespace Retaguardia.Core.Text
 {
     /// <summary>
     /// Compone un texto en un búfer reutilizado y solo crea la cadena cuando difiere de la que ya se
-    /// tiene (0.0.74). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
+    /// tiene (0.0.75). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
     /// pocos minutos y que casi nunca cambian (motivos de espera, estado logístico): con él, el
     /// recálculo no asigna memoria. Los números salen con el mismo formato que <c>ToString</c>, de modo
     /// que el texto es idéntico al de la concatenación de siempre. No es seguro entre hilos: cada

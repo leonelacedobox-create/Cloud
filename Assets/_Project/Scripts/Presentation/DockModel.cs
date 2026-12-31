@@ -118,7 +118,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.74): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
+            // Puerta de refresco (0.0.75): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
             // que entra con la firma común de logística.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);

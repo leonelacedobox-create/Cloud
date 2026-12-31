@@ -98,6 +98,9 @@ namespace Retaguardia.Combat
             game.RegisterSystem(new ReconSystem());
             game.Context.Services.Register(new HonoursState(catalog, garrison, threat, perimeter, morale, rear, cadre, economy, game.Context.Modifiers, game.Context.Counters));
             game.RegisterSystem(new HonoursSystem());
+
+            // Indicadores del frente para el registrador de tendencias (0.0.74).
+            CombatGauges.Register(game.Context.Gauges, integrity, endurance, garrison, morale);
         }
     }
 }

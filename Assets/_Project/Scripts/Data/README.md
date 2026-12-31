@@ -344,6 +344,17 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   sumen de 0 a 1 y ventana y nivel pleno si siguen a una red; al menos un canal, un disparador y un lecho.
   `GameCatalog` expone `AudioDefinitions`, `Audio` (`AudioCatalog`) y `HasAudio`. `settings.json` suma los
   volúmenes de RED DE RADIO, PUESTO DE MANDO y AMBIENTE (36 ajustes).
+- Desde 0.0.74 `trends.json` (`TrendDefinition`, prefijo `trd.`) define el registrador de tendencias en dos
+  clases. `Resolution`: intervalo en minutos (1 a 1440), muestras retenidas (2 a 2000) y muestras del ajuste
+  lineal. `Series`: área (`Industry`, `Logistics`, `Front`, `Rear`, `Command`), indicador (`counter:<clave>`,
+  `stock:<artículo>` o clave fija `módulo.magnitud`), modo (`Level` o `Rate` por `perHours` horas), unidad,
+  decimales, escala, tope, si la escala arranca en cero y un umbral (`warnBelow` o `warnAbove`).
+  `TrendValidator` exige descripción y abreviatura de hasta 6 caracteres sin repetir; resoluciones de 1 a 4,
+  sin repetir intervalo, ajuste de 2 muestras a las retenidas y ventana de hasta 30 jornadas; series con
+  indicador de familia conocida y argumento (artículo existente en `stock:`), clave fija bien formada, un
+  solo umbral y no por encima del tope, y series en las cinco áreas. `GameCatalog` expone
+  `TrendDefinitions`, `Trends` (`TrendCatalog`) y `HasTrends`. `settings.json` suma el atajo PESTAÑA
+  TENDENCIAS (T): 47 ajustes.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

@@ -73,7 +73,8 @@ namespace Retaguardia.Data
             DefinitionTable<ContractDefinition> contracts = null,
             DefinitionTable<StaffDefinition> staff = null,
             DefinitionTable<SettingDefinition> settings = null,
-            DefinitionTable<AudioDefinition> audio = null)
+            DefinitionTable<AudioDefinition> audio = null,
+            DefinitionTable<TrendDefinition> trends = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -272,6 +273,8 @@ namespace Retaguardia.Data
             Settings = settings ?? DefinitionTable<SettingDefinition>.Empty("Ajuste de mando");
             AudioDefinitions = audio ?? DefinitionTable<AudioDefinition>.Empty("Red de audio");
             Audio = new AudioCatalog(AudioDefinitions);
+            TrendDefinitions = trends ?? DefinitionTable<TrendDefinition>.Empty("Serie de tendencia");
+            Trends = new TrendCatalog(TrendDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -701,6 +704,14 @@ namespace Retaguardia.Data
         public AudioCatalog Audio { get; }
 
         public bool HasAudio => !Audio.IsEmpty;
+
+        /// <summary>trends.json (0.0.74): resoluciones del registrador y series de la pestaña TENDENCIAS.</summary>
+        public DefinitionTable<TrendDefinition> TrendDefinitions { get; }
+
+        /// <summary>El registrador de tendencias por clases.</summary>
+        public TrendCatalog Trends { get; }
+
+        public bool HasTrends => !Trends.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

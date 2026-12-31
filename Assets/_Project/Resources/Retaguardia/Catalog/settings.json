@@ -422,6 +422,15 @@
       "description": "Abre la pestaña HONORES."
     },
     {
+      "id": "set.key.tab.trends",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PESTAÑA TENDENCIAS",
+      "default": "T",
+      "order": 255,
+      "description": "Abre la pestaña TENDENCIAS."
+    },
+    {
       "id": "set.key.pause",
       "section": "Keys",
       "kind": "Key",
