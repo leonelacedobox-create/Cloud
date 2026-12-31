@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -7,6 +10,8 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
@@ -15,6 +20,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Convoys;
+using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Orders;
@@ -807,6 +813,396 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("ÓRDENES PERMANENTES: 0/12 · 0 ACTIVAS", model.OrdersStatusText);
         }
 
+        // ---------------------------------------------------------------- Textos compuestos (0.0.89)
+
+        /// <summary>Lo que el panel decía con sus concatenaciones de siempre (antes de la 0.0.89), comprobado texto a texto.</summary>
+        private int OldAndNow(RouteOrderModel m, string where)
+        {
+            SimulationContext context = _game.Context;
+            GameCatalog catalog = _outposts.Catalog;
+            double factor = OutpostSystem.Factor(context);
+            int checks = 0;
+            void Same(string expected, string actual, string what)
+            {
+                Assert.AreEqual(expected, actual, where + " · " + what);
+                checks++;
+            }
+
+            int row = 0, low = 0;
+            double minDays = double.PositiveInfinity;
+            string minAt = string.Empty;
+            foreach (Outpost o in _outposts.Outposts)
+            {
+                if (o.Lines.Count == 0) continue;
+                SustainmentRow r = m.Outposts[row++];
+                Same(o.Callsign + " · " + o.Sector.Name, r.Name, "nombre");
+                OutpostUpkeepLine critical = o.Critical(factor);
+                double autonomy = o.Autonomy(factor);
+                Same("AUTONOMÍA " + OutpostSystem.Days(autonomy)
+                    + (critical != null && !double.IsInfinity(autonomy) ? " · LIMITA " + catalog.Items[critical.Item].Name : string.Empty), r.AutonomyText, o.Callsign + " autonomía");
+                Same(factor > 1e-9 ? "CONSUMO DIARIO: " + OutpostSystem.DailyText(catalog, o, factor) : "SIN CONSUMO", r.DailyText, o.Callsign + " consumo");
+                var lines = new StringBuilder();
+                var unmet = new StringBuilder();
+                bool lowLine = false, dry = false;
+                for (int k = 0; k < o.Lines.Count; k++)
+                {
+                    OutpostUpkeepLine line = o.Lines[k];
+                    if (lines.Length > 0) lines.Append(" · ");
+                    lines.Append(OutpostSystem.Amount(catalog, line, o.Stock.Get(line.Item))).Append(" (").Append(OutpostSystem.Days(o.DaysOf(line, factor))).Append(')');
+                    if (line.Unmet > 1e-6) unmet.Append(unmet.Length > 0 ? ", " : string.Empty).Append(OutpostSystem.Amount(catalog, line, line.Unmet));
+                    lowLine |= line.Low;
+                    dry |= line.Dry;
+                }
+
+                Same(lines.ToString(), r.LinesText, o.Callsign + " líneas");
+                Same(unmet.Length > 0 ? "DEMANDA DESATENDIDA EN CAMPAÑA: " + unmet : string.Empty, r.UnmetText, o.Callsign + " desatendida");
+                var sb = new StringBuilder();
+                for (int i = 0; i < _orders.Orders.Count; i++)
+                {
+                    StandingRouteOrder so = _orders.Orders[i];
+                    if (so.Target != o.Node) continue;
+                    sb.Append(sb.Length > 0 ? ", " : "ÓRDENES: ").Append(so.Id).Append(" (").Append(so.Origin.Callsign).Append(' ').Append(so.KindText)
+                        .Append(so.Active ? string.Empty : ", SUSPENDIDA").Append(')');
+                }
+
+                Same(o.Node == null ? "SIN PUESTO EN LA RED DE RUTAS" : sb.Length > 0 ? sb.ToString() : "SIN ORDEN PERMANENTE", r.OrdersText, o.Callsign + " órdenes");
+                if (lowLine || autonomy < OutpostState.LowDays || dry) low++;
+                if (autonomy < minDays)
+                {
+                    minDays = autonomy;
+                    minAt = o.Callsign;
+                }
+            }
+
+            Same("SOSTENIMIENTO: " + row + (row == 1 ? " PUESTO" : " PUESTOS")
+                + (minAt.Length > 0 ? " · AUTONOMÍA MÍNIMA " + OutpostSystem.Days(minDays) + " (" + minAt + ")" : string.Empty)
+                + (low > 0 ? " · " + low + " BAJO MÍNIMO" : string.Empty)
+                + (factor > 1e-9 && Math.Abs(factor - 1) > 1e-9 ? " · CONSUMO AL " + (factor * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : string.Empty), m.StatusText, "situación");
+            Same("CONSUMIDO EN CAMPAÑA: " + _outposts.TotalBoxes.ToString("0", CultureInfo.InvariantCulture) + " CAJAS · " + FleetSystem.L(_outposts.TotalLiters) + " L · "
+                + _outposts.TotalParts.ToString("0", CultureInfo.InvariantCulture) + " LOTES DE REPUESTOS · " + _outposts.DryDays.ToString("0.#", CultureInfo.InvariantCulture)
+                + " DÍAS CON CONSUMO DESATENDIDO", m.SustainmentSummary, "consumido");
+
+            DepotState depots;
+            context.Services.TryGet(out depots);
+            int waiting = 0;
+            for (int i = 0; i < _orders.Orders.Count; i++)
+            {
+                StandingRouteOrder o = _orders.Orders[i];
+                RouteOrderRow r = m.Orders[i];
+                string w = "orden " + o.Id;
+                Same("ORDEN " + o.Id, r.Title, w);
+                Same(o.Origin.Callsign + " › " + o.Target.Callsign + " · " + o.KindText, r.RouteText, w + " ruta");
+                Same(RouteOrders.TriggerText(o), r.TriggerText, w + " disparo");
+                Same(RouteOrders.ConditionsText(o), r.ConditionsText, w + " condiciones");
+                Same(o.Kind == ConvoyKind.Fuel
+                    ? "GASÓLEO HASTA LLENAR · RESERVA EN " + o.Origin.Callsign + " " + FleetSystem.L(o.ReserveLiters) + " L"
+                        + (o.Origin.Kind == RouteNodeKind.Depot ? " MÁS LA DE LA GUARNICIÓN" : string.Empty)
+                    : o.Target.Kind == RouteNodeKind.Outpost ? "PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA " + RouteOrderState.PartsDays + " DÍAS" : "PALÉS DE LA ORDEN RÁPIDA", r.LoadText, w + " carga");
+                ItemId critical;
+                double fill = RouteOrderSystem.Gauge.Measure(_convoys, depots, _dock, _fleet, o.Target, o.Kind, out critical, _outposts);
+                string reading = "EXISTENCIA CON LO QUE VA EN CAMINO: " + FleetSystem.Percent(fill)
+                    + (o.Kind == ConvoyKind.Pallets && o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid ? " (" + _orders.Catalog.Items[critical].Name + ")" : string.Empty);
+                Same(o.Trigger == RouteOrderTrigger.Interval
+                    ? reading + " · " + (o.Active ? (_orders.Minute >= o.NextDue ? "SERVICIO VENCIDO" : "PRÓXIMO SERVICIO EN " + FleetSystem.Hours(o.NextDue - _orders.Minute)) : "SIN SERVICIO")
+                    : o.Trigger == RouteOrderTrigger.Endurance
+                        ? (double.IsNaN(o.Endurance)
+                            ? reading + " · TIEMPO DE COMBATE SIN SEGUIMIENTO: DISPARA POR EXISTENCIAS BAJO EL " + RouteOrders.Percent(o.Threshold)
+                            : "TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " CON LO QUE VA EN CAMINO: " + RouteOrders.Hours(o.Endurance) + " · MÍNIMO "
+                                + RouteOrders.Hours(o.CombatHours) + " · " + reading)
+                        : reading + " · MÍNIMO " + RouteOrders.Percent(o.Threshold), r.GaugeText, w + " lectura");
+                Same(RouteOrders.HoldText(o) + (o.DueSince >= 0 && RouteOrderState.IsBlocking(o.Hold) ? " · VENCIDA HACE " + FleetSystem.Hours(Math.Max(0, _orders.Minute - o.DueSince)) : string.Empty),
+                    r.HoldText, w + " espera");
+                Same(o.Dispatched + (o.Dispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS")
+                    + (o.Refusals > 0 ? " · " + o.Refusals + (o.Refusals == 1 ? " NEGATIVA" : " NEGATIVAS") : string.Empty)
+                    + (o.LastDispatch >= 0 ? " · ÚLTIMO HACE " + FleetSystem.Hours(Math.Max(0, _orders.Minute - o.LastDispatch)) : string.Empty), r.RecordText, w + " registro");
+                Same("PRIORIDAD " + (i + 1) + " DE " + _orders.Orders.Count, r.PriorityText, w + " prioridad");
+                if (o.Active && RouteOrderState.IsBlocking(o.Hold)) waiting++;
+            }
+
+            Same("ÓRDENES PERMANENTES: " + _orders.Orders.Count + "/" + RouteOrderState.MaxOrders + " · " + _orders.ActiveCount
+                + (_orders.ActiveCount == 1 ? " ACTIVA" : " ACTIVAS") + (waiting > 0 ? " · " + waiting + " EN ESPERA" : string.Empty) + " · " + _orders.TotalDispatched
+                + (_orders.TotalDispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS"), m.OrdersStatusText, "órdenes");
+            bool unlocked = RouteOrderSystem.IsUnlocked(context);
+            double completed = context.Counters.Get(LogisticsCounters.ConvoysCompleted);
+            Same(unlocked ? string.Empty : "ÓRDENES PERMANENTES SIN AUTORIZAR: " + Math.Min(completed, RouteOrderModel.OrdersRequirement).ToString("0", CultureInfo.InvariantCulture) + "/"
+                + RouteOrderModel.OrdersRequirement.ToString("0", CultureInfo.InvariantCulture) + " SERVICIOS DE CONVOY CUMPLIDOS", m.LockedText, "autorización");
+
+            string Node(RouteNodeDefinition n) => n == null ? "—" : n.Sector != null ? n.Callsign + " · " + n.Sector.Name : n.Callsign + " · " + n.Name;
+            RouteNodeDefinition origin = m.DraftOrigin, target = m.DraftTarget;
+            Same("ORIGEN: " + Node(origin), m.DraftOriginText, "origen");
+            Same("DESTINO: " + Node(target), m.DraftTargetText, "destino");
+            Same("CARGA: " + (m.DraftKind == ConvoyKind.Fuel ? "GASÓLEO" : "PALÉS"), m.DraftKindText, "carga");
+            bool combatCapable = m.DraftKind == ConvoyKind.Pallets && target != null && target.Kind == RouteNodeKind.Outpost && target.Sector != null;
+            Same("DISPARO: " + (m.DraftTrigger == RouteOrderTrigger.Interval ? "SERVICIO CADA " + RouteOrderState.DefaultInterval + " H"
+                : m.DraftTrigger == RouteOrderTrigger.Endurance
+                    ? (combatCapable ? "TIEMPO RESTANTE DE COMBATE BAJO " + RouteOrders.Hours(RouteOrderState.DefaultCombatHours)
+                        : "TIEMPO DE COMBATE SOLO CON PALÉS A UN PUESTO: SE REGISTRA POR EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold))
+                    : "EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold)), m.DraftTriggerText, "disparo");
+            StandingRouteOrder same = origin != null && target != null ? _orders.Same(origin, target, m.DraftKind) : null;
+            Same(!unlocked ? "ÓRDENES PERMANENTES SIN AUTORIZAR"
+                : origin == null || target == null ? "SIN ORIGEN O DESTINO VÁLIDO"
+                : _orders.Orders.Count >= RouteOrderState.MaxOrders ? "TOPE DE " + RouteOrderState.MaxOrders + " ÓRDENES PERMANENTES"
+                : same != null ? "YA EXISTE LA " + same.Label
+                : m.DraftKind == ConvoyKind.Fuel && !_fleet.HasFuelItem ? "SIN COMBUSTIBLE EN CATÁLOGO"
+                : string.Empty, m.CreateBlock, "alta");
+            return checks;
+        }
+
+        /// <summary>Todos los textos del panel, en orden, para compararlos con los de otro panel.</summary>
+        private static List<string> TextsOf(RouteOrderModel m, bool draft)
+        {
+            var texts = new List<string> { m.StatusText, m.SustainmentSummary, m.OrdersStatusText, m.LockedText };
+            if (draft) texts.AddRange(new[] { m.DraftOriginText, m.DraftTargetText, m.DraftKindText, m.DraftTriggerText, m.CreateBlock });
+            foreach (SustainmentRow r in m.Outposts) texts.AddRange(new[] { r.Name, r.AutonomyText, r.DailyText, r.LinesText, r.UnmetText, r.OrdersText });
+            foreach (RouteOrderRow r in m.Orders)
+                texts.AddRange(new[] { r.Title, r.RouteText, r.TriggerText, r.ConditionsText, r.LoadText, r.GaugeText, r.HoldText, r.RecordText, r.PriorityText });
+            return texts;
+        }
+
+        /// <summary>Recorre todas las órdenes en preparación posibles comprobando cada una contra la concatenación de siempre.</summary>
+        private int DraftSweep(RouteOrderModel m, string where)
+        {
+            int checks = 0;
+            int origins = 0;
+            RouteNodeDefinition first = m.DraftOrigin;
+            do
+            {
+                RouteNodeDefinition t0 = m.DraftTarget;
+                do
+                {
+                    for (int kind = 0; kind < 2; kind++)
+                    {
+                        for (int trigger = 0; trigger < 3; trigger++)
+                        {
+                            m.Refresh(_game);
+                            checks += OldAndNow(m, where + " · alta " + m.DraftOriginText + " " + m.DraftTargetText + " " + m.DraftKindText + " " + m.DraftTriggerText);
+                            m.ToggleTrigger();
+                        }
+
+                        m.ToggleKind();
+                    }
+
+                    m.CycleTarget(1);
+                }
+                while (m.DraftTarget != t0);
+
+                m.CycleOrigin(1);
+                origins++;
+            }
+            while (m.DraftOrigin != first && origins < 10);
+
+            return checks;
+        }
+
+        [Test]
+        public void TheOrderTextsComposeWhatTheirStringsSayInEveryState()
+        {
+            Form();
+            Grant(RouteOrderState.Unlock);
+            Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Create(string.Empty, "sec.rail_depot", ConvoyKind.Fuel, RouteOrderTrigger.Interval);
+            Create("node.depot_north", Pn, ConvoyKind.Fuel);
+            Create(string.Empty, "node.depot_north", ConvoyKind.Pallets);
+            Create(string.Empty, "sec.rail_depot", ConvoyKind.Pallets, RouteOrderTrigger.Endurance);
+            JsonObject saved = JsonReader.ParseObject(JsonWriter.Write(_orders.CaptureState()));
+            var t = new TextComposer();
+            var model = new RouteOrderModel();
+            int checks = 0, states = 0;
+            bool single = false, atZero = false;
+            var holds = (RouteOrderHold[])Enum.GetValues(typeof(RouteOrderHold));
+            double[] fractions = { 0, 0.004, 0.005, 0.05, 0.123, 0.4, 0.995, 1, 1.5, -0.2 };
+            double[] hours = { double.NaN, double.PositiveInfinity, double.NegativeInfinity, 0, 0.01, 0.999, 1, 1.0 / 60, 59.0 / 60, 1.5, 7 + 20.0 / 60, 9.99, 10, 31.7, 1e9, -5 };
+            for (int v = 0; v < 24; v++)
+            {
+                JsonObject state = JsonReader.ParseObject(JsonWriter.Write(saved));
+                JsonArray list = state.GetArray("orders", true);
+                for (int k = 0; k < list.Count; k++)
+                {
+                    JsonObject e = list[k].AsObject();
+                    int n = v * 5 + k;
+                    e.Set("hold", (int)holds[n % holds.Length]);
+                    e.Set("holdDetail", n % 3 == 0 ? string.Empty : "SIN ESCOLTAS EN EL PARQUE");
+                    e.Set("lastConvoy", n / holds.Length % 2 == 0 ? 0 : 7 + n);
+                    var convoys = new JsonArray();
+                    for (int c = 0; c < n % 3; c++) convoys.Add(100 + c);
+                    e.Set("convoys", convoys);
+                    e.Set("trigger", n % 3);
+                    e.Set("threshold", fractions[n % fractions.Length]);
+                    e.Set("maxRisk", fractions[(n + 3) % fractions.Length]);
+                    e.Set("daylight", n % 4 == 1);
+                    e.Set("escort", n % 5 == 2);
+                    e.Set("inFlight", 1 + n % 3);
+                    e.Set("interval", 1 + n % 24);
+                    e.Set("combat", hours[n % hours.Length] is double h && !double.IsNaN(h) && !double.IsInfinity(h) ? Math.Max(1, Math.Abs(h)) : 24);
+                    if (n % 4 == 0) e.Remove("trc");
+                    else e.Set("trc", n % 4 == 1 ? -1 : Math.Abs(hours[n % hours.Length] is double x && !double.IsNaN(x) && !double.IsInfinity(x) ? x : 3));
+                    // En el último estado solo queda activa la primera orden.
+                    e.Set("active", v == 23 ? k == 0 : n % 7 != 3);
+                    e.Set("count", n % 4);
+                    e.Set("refusals", n % 3);
+                    e.Set("lastDispatch", n % 2 == 0 ? -1 : n % 3 == 1 ? 0 : 5);
+                    e.Set("dueSince", n % 3 == 0 ? -1 : 2);
+                    e.Set("reserve", 200 + 37.5 * n);
+                    e.Set("nextDue", n % 2 == 0 ? 0 : _orders.Minute + 25 * n);
+                }
+
+                _orders.RestoreState(state, new RestoreContext(_game.Context));
+                foreach (StandingRouteOrder o in _orders.Orders)
+                {
+                    string w = "estado " + v + " orden " + o.Id;
+                    Assert.AreEqual(RouteOrders.TriggerText(o), RouteOrders.AddTriggerText(t.Begin(), o).ToString(), w);
+                    Assert.AreEqual(RouteOrders.ConditionsText(o), RouteOrders.AddConditionsText(t.Begin(), o).ToString(), w);
+                    Assert.AreEqual(RouteOrders.HoldText(o), RouteOrders.AddHoldText(t.Begin(), o).ToString(), w);
+                    Assert.AreEqual(RouteOrders.Subject(o), RouteOrders.AddSubject(t.Begin(), o).ToString(), w);
+                    Assert.AreEqual("» " + RouteOrders.HoldText(o), RouteOrders.AddHoldText(t.Begin().Add("» "), o).ToString(), "Detrás de otro texto.");
+                    checks += 5;
+                }
+
+                model.Refresh(_game);
+                checks += OldAndNow(model, "estado " + v);
+                single |= _orders.ActiveCount == 1;
+                atZero |= _orders.Orders.Any(o => o.LastDispatch == 0);
+                states++;
+            }
+
+            foreach (double h in hours)
+            {
+                foreach (double d in new[] { 0, 1e-9, 0.5 / 60, 1.0 / 120 })
+                {
+                    Assert.AreEqual(RouteOrders.Hours(h + d), RouteOrders.AddHours(t.Begin(), h + d).ToString(), "Horas " + (h + d).ToString("R", CultureInfo.InvariantCulture));
+                    Assert.AreEqual("A " + RouteOrders.Hours(h - d), RouteOrders.AddHours(t.Begin().Add("A "), h - d).ToString());
+                    checks += 2;
+                }
+            }
+
+            for (int i = -20; i <= 1200; i++)
+            {
+                double f = i / 1000.0 + (i % 7 == 0 ? 0.0005 : 0);
+                Assert.AreEqual(RouteOrders.Percent(f), RouteOrders.AddPercent(t.Begin(), f).ToString(), f.ToString("R", CultureInfo.InvariantCulture));
+                checks++;
+            }
+
+            // Consumo diario y cantidades de cada línea de los puestos, con varios factores y cantidades en los límites del redondeo.
+            foreach (Outpost o in _outposts.Outposts)
+            {
+                foreach (double factor in new[] { 0, 0.25, 0.5, 1, 1.37, 3 })
+                {
+                    Assert.AreEqual(OutpostSystem.DailyText(_outposts.Catalog, o, factor), OutpostSystem.AddDailyText(t.Begin(), _outposts.Catalog, o, factor).ToString(), o.Callsign);
+                    checks++;
+                }
+
+                foreach (OutpostUpkeepLine line in o.Lines)
+                {
+                    foreach (double amount in new[] { 0, 0.4, 0.5, 1 - 1e-10, 1, 1.5, 2.5, 12.5, 999.5, 1e6, -3 })
+                    {
+                        Assert.AreEqual(OutpostSystem.Amount(_outposts.Catalog, line, amount), OutpostSystem.AddAmount(t.Begin(), _outposts.Catalog, line, amount).ToString(), o.Callsign);
+                        checks++;
+                    }
+                }
+            }
+
+            Assert.AreEqual(24, states);
+            Assert.IsTrue(single, "Algún estado deja una sola orden activa.");
+            Assert.IsTrue(atZero, "Alguna orden despachó en el minuto 0.");
+            Assert.Greater(checks, 3000);
+        }
+
+        [Test]
+        public void TheOrdersPanelComposesWhatTheOldConcatenationsSaidAndKeepsWhatItSays()
+        {
+            Form();
+            SetBase(ItemKeys.SpareParts, 400);
+            SetBase(ItemKeys.Fuel, 20000);
+            foreach (PalletRule rule in _dock.Rules) SetStock(_eco.Base, rule.Pallet, 40);
+            Grant("unl.lines.diesel");
+            SetBase(ItemKeys.Scrap, 5000);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.tanker")).Result, "Una cisterna para las órdenes de gasóleo.");
+            var steady = new RouteOrderModel();
+            steady.Refresh(_game);
+            int checks = OldAndNow(steady, "sin autorizar");
+            Grant(RouteOrderState.Unlock);
+            Create(string.Empty, Pn, ConvoyKind.Pallets);
+            Create(string.Empty, "sec.rail_depot", ConvoyKind.Fuel, RouteOrderTrigger.Interval);
+            Create("node.depot_north", Pn, ConvoyKind.Fuel);
+            Create(string.Empty, "node.depot_north", ConvoyKind.Pallets);
+            StandingRouteOrder combat = Create(string.Empty, "sec.rail_depot", ConvoyKind.Pallets, RouteOrderTrigger.Endurance);
+            StandingRouteOrder pn = _orders.Orders[0];
+            Assert.AreEqual(StandingOrderResult.Done, Configure(pn, RouteOrderSetting.MaxRisk, 3));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(pn, RouteOrderSetting.DaylightOnly));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(pn, RouteOrderSetting.MaxInFlight));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(_orders.Orders[3], RouteOrderSetting.Active));
+            Assert.AreEqual(StandingOrderResult.Done, Configure(_orders.Orders[2], RouteOrderSetting.RequireEscort));
+            int kept = 0, changed = 0, fresh = 0, compositions = steady.Compositions;
+            bool unmet = false, next = false;
+            Outpost ad = _outposts.Of(_catalog.Sectors.Require("sec.airfield"));
+            List<string> before = TextsOf(steady, true);
+            for (int minute = 0; minute <= 2 * 1440; minute += 37)
+            {
+                Minutes(37);
+                if (minute == 37 * 8) Factor(StatKeys.OutpostUpkeep, 0.5);
+                if (minute == 37 * 12) Factor(StatKeys.OutpostUpkeep, 0);
+                if (minute == 37 * 14) Factor(StatKeys.OutpostUpkeep, 1);
+                if (minute == 37 * 20)
+                {
+                    // PN y AD sin existencias: AD, sin orden que lo sirva, deja consumo desatendido.
+                    SetPn("box.762", 0);
+                    foreach (OutpostUpkeepLine line in ad.Lines) ad.Stock.SetAmount(line.Item, 0);
+                }
+
+                if (minute == 37 * 30)
+                {
+                    // Hasta el tope de doce órdenes.
+                    foreach (SectorDefinition sector in _catalog.Sectors)
+                    {
+                        foreach (ConvoyKind kind in new[] { ConvoyKind.Pallets, ConvoyKind.Fuel })
+                        {
+                            if (_orders.Orders.Count < RouteOrderState.MaxOrders) Run(new CreateRouteOrderCommand(string.Empty, sector.Id, kind, RouteOrderTrigger.Threshold));
+                        }
+                    }
+
+                    Assert.AreEqual(RouteOrderState.MaxOrders, _orders.Orders.Count);
+                }
+
+                steady.Refresh(_game);
+                checks += OldAndNow(steady, "minuto " + minute);
+                unmet |= steady.Outposts.Any(r => r.UnmetText.Length > 0);
+                next |= steady.Orders.Any(r => r.GaugeText.Contains("PRÓXIMO SERVICIO EN"));
+                List<string> now = TextsOf(steady, true);
+                if (now.Count == before.Count)
+                {
+                    for (int i = 0; i < now.Count; i++)
+                    {
+                        if (now[i] == before[i])
+                        {
+                            Assert.AreSame(before[i], now[i], "Lo que dice lo mismo sigue siendo la misma cadena (" + i + ").");
+                            kept++;
+                        }
+                        else changed++;
+                    }
+                }
+
+                var created = new RouteOrderModel();
+                created.Refresh(_game);
+                CollectionAssert.AreEqual(TextsOf(created, false), TextsOf(steady, false), "Minuto " + minute + ": como un panel recién creado.");
+                fresh++;
+                int c = steady.Compositions;
+                steady.Refresh(_game);
+                Assert.AreEqual(c, steady.Compositions, "Sin ciclo de por medio no recompone.");
+                Assert.Greater(c, compositions);
+                compositions = c;
+                if (minute % (37 * 16) == 0) checks += DraftSweep(steady, "minuto " + minute);
+                before = TextsOf(steady, true);
+            }
+
+            Assert.IsFalse(double.IsNaN(combat.Endurance) && combat.Hold == RouteOrderHold.None, "La orden por tiempo de combate se sigue.");
+            Assert.Greater(_orders.TotalDispatched, 3, "Las órdenes despachan.");
+            Assert.IsTrue(unmet, "Algún puesto deja consumo desatendido.");
+            Assert.IsTrue(next, "La orden por intervalo espera su próximo servicio.");
+            Assert.Greater(checks, 3000);
+            Assert.Greater(kept, changed * 3);
+            Assert.Greater(fresh, 70);
+        }
+
         [Test]
         public void ModelKeepsWhatItComposedUntilAnOutpostStockOrACounterChanges()
         {
@@ -831,6 +1227,9 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreEqual("ÓRDENES PERMANENTES SIN AUTORIZAR: 4/15 SERVICIOS DE CONVOY CUMPLIDOS", model.LockedText);
             Assert.AreNotEqual(locked, model.LockedText);
+            _game.Context.Counters.Add(LogisticsCounters.ConvoysCompleted, 16);
+            model.Refresh(_game);
+            Assert.AreEqual("ÓRDENES PERMANENTES SIN AUTORIZAR: 15/15 SERVICIOS DE CONVOY CUMPLIDOS", model.LockedText, "Sin autorizar, la cuenta no pasa del requisito.");
 
             // Cada elección de la orden en preparación recompone por sí sola.
             model.CycleTarget(1);

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
@@ -131,10 +130,17 @@ namespace Retaguardia.Presentation
         private readonly List<RouteNodeDefinition> _all = new List<RouteNodeDefinition>();
         private int _shape = -1;
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
         private int _originIndex;
         private int _targetIndex;
 
         public bool Visible { get; private set; }
+
+        /// <summary>
+        /// Veces que el panel ha recompuesto (0.0.89): sus textos conservan la cadena mientras dicen lo mismo, así que la
+        /// cadena ya no dice si ha recompuesto.
+        /// </summary>
+        public int Compositions { get; private set; }
 
         /// <summary>Órdenes permanentes autorizadas.</summary>
         public bool OrdersUnlocked { get; private set; }
@@ -241,6 +247,7 @@ namespace Retaguardia.Presentation
             _gate.Add((int)DraftTrigger);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             DepotState depots;
             DockState dock;
             context.Services.TryGet(out depots);
@@ -253,7 +260,8 @@ namespace Retaguardia.Presentation
             Alert = alert;
             double completed = context.Counters.Get(LogisticsCounters.ConvoysCompleted);
             LockedText = OrdersUnlocked ? string.Empty
-                : "ÓRDENES PERMANENTES SIN AUTORIZAR: " + F0(Math.Min(completed, OrdersRequirement)) + "/" + F0(OrdersRequirement) + " SERVICIOS DE CONVOY CUMPLIDOS";
+                : _text.Begin().Add("ÓRDENES PERMANENTES SIN AUTORIZAR: ").Add(Math.Min(completed, OrdersRequirement), "0").Add('/').Add(OrdersRequirement, "0")
+                    .Add(" SERVICIOS DE CONVOY CUMPLIDOS").Text(LockedText);
             BindDraft(orders, fleet);
         }
 
@@ -283,9 +291,14 @@ namespace Retaguardia.Presentation
             if (_origins.Count == 0) BuildNodes(outposts.Catalog);
         }
 
+        /// <summary>
+        /// Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.89); antes se
+        /// concatenaban y cada fila creaba dos <see cref="StringBuilder"/>.
+        /// </summary>
         private bool BindOutposts(OutpostState state, RouteOrderState orders, double factor)
         {
             GameCatalog catalog = state.Catalog;
+            TextComposer t = _text;
             bool alert = false;
             int low = 0;
             double minDays = double.PositiveInfinity;
@@ -297,31 +310,44 @@ namespace Retaguardia.Presentation
                 if (o.Lines.Count == 0) continue;
                 SustainmentRow r = _outposts[row++];
                 r.SectorId = o.Sector.Id;
-                r.Name = o.Callsign + " · " + o.Sector.Name;
+                r.Name = t.Begin().Add(o.Callsign).Add(" · ").Add(o.Sector.Name).Text(r.Name);
                 OutpostUpkeepLine critical = o.Critical(factor);
                 r.Autonomy = o.Autonomy(factor);
                 r.Fill = double.IsInfinity(r.Autonomy) ? 1 : Math.Max(0, Math.Min(1, r.Autonomy / OutpostState.InitialDays));
-                r.AutonomyText = "AUTONOMÍA " + OutpostSystem.Days(r.Autonomy)
-                    + (critical != null && !double.IsInfinity(r.Autonomy) ? " · LIMITA " + catalog.Items[critical.Item].Name : string.Empty);
-                r.DailyText = factor > 1e-9 ? "CONSUMO DIARIO: " + OutpostSystem.DailyText(catalog, o, factor) : "SIN CONSUMO";
-                var lines = new StringBuilder();
-                var unmet = new StringBuilder();
+                OutpostSystem.AddDays(t.Begin().Add("AUTONOMÍA "), r.Autonomy);
+                if (critical != null && !double.IsInfinity(r.Autonomy)) t.Add(" · LIMITA ").Add(catalog.Items[critical.Item].Name);
+                r.AutonomyText = t.Text(r.AutonomyText);
+                if (factor > 1e-9) OutpostSystem.AddDailyText(t.Begin().Add("CONSUMO DIARIO: "), catalog, o, factor);
+                else t.Begin().Add("SIN CONSUMO");
+                r.DailyText = t.Text(r.DailyText);
                 bool lowLine = false, dry = false;
+                t.Begin();
                 for (int k = 0; k < o.Lines.Count; k++)
                 {
                     OutpostUpkeepLine line = o.Lines[k];
-                    if (lines.Length > 0) lines.Append(" · ");
-                    lines.Append(OutpostSystem.Amount(catalog, line, o.Stock.Get(line.Item))).Append(" (").Append(OutpostSystem.Days(o.DaysOf(line, factor))).Append(')');
-                    if (line.Unmet > 1e-6) unmet.Append(unmet.Length > 0 ? ", " : string.Empty).Append(OutpostSystem.Amount(catalog, line, line.Unmet));
+                    if (k > 0) t.Add(" · ");
+                    OutpostSystem.AddAmount(t, catalog, line, o.Stock.Get(line.Item)).Add(" (");
+                    OutpostSystem.AddDays(t, o.DaysOf(line, factor)).Add(')');
                     lowLine |= line.Low;
                     dry |= line.Dry;
                 }
 
-                r.LinesText = lines.ToString();
-                r.UnmetText = unmet.Length > 0 ? "DEMANDA DESATENDIDA EN CAMPAÑA: " + unmet : string.Empty;
+                r.LinesText = t.Text(r.LinesText);
+                bool unmet = false;
+                t.Begin();
+                for (int k = 0; k < o.Lines.Count; k++)
+                {
+                    OutpostUpkeepLine line = o.Lines[k];
+                    if (line.Unmet <= 1e-6) continue;
+                    t.Add(unmet ? ", " : "DEMANDA DESATENDIDA EN CAMPAÑA: ");
+                    OutpostSystem.AddAmount(t, catalog, line, line.Unmet);
+                    unmet = true;
+                }
+
+                r.UnmetText = unmet ? t.Text(r.UnmetText) : string.Empty;
                 r.Low = lowLine || r.Autonomy < OutpostState.LowDays;
                 r.Dry = dry;
-                r.OrdersText = OrdersFor(orders, o.Node);
+                r.OrdersText = OrdersFor(t, orders, o.Node, r.OrdersText);
                 if (r.Low || r.Dry)
                 {
                     alert = true;
@@ -335,32 +361,39 @@ namespace Retaguardia.Presentation
                 }
             }
 
-            StatusText = "SOSTENIMIENTO: " + _outposts.Count + (_outposts.Count == 1 ? " PUESTO" : " PUESTOS")
-                + (minAt.Length > 0 ? " · AUTONOMÍA MÍNIMA " + OutpostSystem.Days(minDays) + " (" + minAt + ")" : string.Empty)
-                + (low > 0 ? " · " + low + " BAJO MÍNIMO" : string.Empty)
-                + (factor > 1e-9 && Math.Abs(factor - 1) > 1e-9 ? " · CONSUMO AL " + F0(factor * 100) + " %" : string.Empty);
-            SustainmentSummary = "CONSUMIDO EN CAMPAÑA: " + F0(state.TotalBoxes) + " CAJAS · " + FleetSystem.L(state.TotalLiters) + " L · " + F0(state.TotalParts)
-                + " LOTES DE REPUESTOS · " + state.DryDays.ToString("0.#", CultureInfo.InvariantCulture) + " DÍAS CON CONSUMO DESATENDIDO";
+            t.Begin().Add("SOSTENIMIENTO: ").Add(_outposts.Count).Add(_outposts.Count == 1 ? " PUESTO" : " PUESTOS");
+            if (minAt.Length > 0) OutpostSystem.AddDays(t.Add(" · AUTONOMÍA MÍNIMA "), minDays).Add(" (").Add(minAt).Add(')');
+            if (low > 0) t.Add(" · ").Add(low).Add(" BAJO MÍNIMO");
+            if (factor > 1e-9 && Math.Abs(factor - 1) > 1e-9) t.Add(" · CONSUMO AL ").Add(factor * 100, "0").Add(" %");
+            StatusText = t.Text(StatusText);
+            t.Begin().Add("CONSUMIDO EN CAMPAÑA: ").Add(state.TotalBoxes, "0").Add(" CAJAS · ");
+            FleetSystem.AddL(t, state.TotalLiters).Add(" L · ").Add(state.TotalParts, "0").Add(" LOTES DE REPUESTOS · ").Add(state.DryDays, "0.#")
+                .Add(" DÍAS CON CONSUMO DESATENDIDO");
+            SustainmentSummary = t.Text(SustainmentSummary);
             return alert;
         }
 
-        private static string OrdersFor(RouteOrderState orders, RouteNodeDefinition node)
+        private static string OrdersFor(TextComposer t, RouteOrderState orders, RouteNodeDefinition node, string current)
         {
             if (node == null) return "SIN PUESTO EN LA RED DE RUTAS";
-            var sb = new StringBuilder();
+            bool any = false;
+            t.Begin();
             for (int i = 0; i < orders.Orders.Count; i++)
             {
                 StandingRouteOrder o = orders.Orders[i];
                 if (o.Target != node) continue;
-                sb.Append(sb.Length > 0 ? ", " : "ÓRDENES: ").Append(o.Id).Append(" (").Append(o.Origin.Callsign).Append(' ').Append(o.KindText)
-                    .Append(o.Active ? string.Empty : ", SUSPENDIDA").Append(')');
+                t.Add(any ? ", " : "ÓRDENES: ").Add(o.Id).Add(" (").Add(o.Origin.Callsign).Add(' ').Add(o.KindText);
+                if (!o.Active) t.Add(", SUSPENDIDA");
+                t.Add(')');
+                any = true;
             }
 
-            return sb.Length > 0 ? sb.ToString() : "SIN ORDEN PERMANENTE";
+            return any ? t.Text(current) : "SIN ORDEN PERMANENTE";
         }
 
         private bool BindOrders(RouteOrderState state, ConvoyState convoys, DepotState depots, DockState dock, FleetState fleet, OutpostState outposts)
         {
+            TextComposer t = _text;
             bool alert = false;
             int waiting = 0;
             for (int i = 0; i < state.Orders.Count; i++)
@@ -368,38 +401,53 @@ namespace Retaguardia.Presentation
                 StandingRouteOrder o = state.Orders[i];
                 RouteOrderRow r = _orders[i];
                 r.Id = o.Id;
-                r.Title = "ORDEN " + o.Id;
-                r.RouteText = o.Origin.Callsign + " › " + o.Target.Callsign + " · " + o.KindText;
-                r.TriggerText = RouteOrders.TriggerText(o);
-                r.ConditionsText = RouteOrders.ConditionsText(o);
+                r.Title = t.Begin().Add("ORDEN ").Add(o.Id).Text(r.Title);
+                r.RouteText = t.Begin().Add(o.Origin.Callsign).Add(" › ").Add(o.Target.Callsign).Add(" · ").Add(o.KindText).Text(r.RouteText);
+                r.TriggerText = RouteOrders.AddTriggerText(t.Begin(), o).Text(r.TriggerText);
+                r.ConditionsText = RouteOrders.AddConditionsText(t.Begin(), o).Text(r.ConditionsText);
                 r.IsFuel = o.Kind == ConvoyKind.Fuel;
                 r.IsInterval = o.Trigger == RouteOrderTrigger.Interval;
                 r.IsCombat = o.Trigger == RouteOrderTrigger.Endurance;
                 r.DaylightOnly = o.DaylightOnly;
                 r.RequireEscort = o.RequireEscort;
-                r.LoadText = r.IsFuel
-                    ? "GASÓLEO HASTA LLENAR · RESERVA EN " + o.Origin.Callsign + " " + FleetSystem.L(o.ReserveLiters) + " L"
-                        + (o.Origin.Kind == RouteNodeKind.Depot ? " MÁS LA DE LA GUARNICIÓN" : string.Empty)
-                    : o.Target.Kind == RouteNodeKind.Outpost ? "PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA " + RouteOrderState.PartsDays + " DÍAS" : "PALÉS DE LA ORDEN RÁPIDA";
+                if (r.IsFuel)
+                {
+                    FleetSystem.AddL(t.Begin().Add("GASÓLEO HASTA LLENAR · RESERVA EN ").Add(o.Origin.Callsign).Add(' '), o.ReserveLiters).Add(" L");
+                    if (o.Origin.Kind == RouteNodeKind.Depot) t.Add(" MÁS LA DE LA GUARNICIÓN");
+                }
+                else if (o.Target.Kind == RouteNodeKind.Outpost) t.Begin().Add("PALÉS SEGÚN NECESIDAD Y REPUESTOS PARA ").Add(RouteOrderState.PartsDays, "G").Add(" DÍAS");
+                else t.Begin().Add("PALÉS DE LA ORDEN RÁPIDA");
+                r.LoadText = t.Text(r.LoadText);
                 ItemId critical;
                 r.Fill = RouteOrderSystem.Gauge.Measure(convoys, depots, dock, fleet, o.Target, o.Kind, out critical, outposts);
                 r.Threshold = o.Threshold;
-                string reading = "EXISTENCIA CON LO QUE VA EN CAMINO: " + FleetSystem.Percent(r.Fill)
-                    + (o.Kind == ConvoyKind.Pallets && o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid ? " (" + state.Catalog.Items[critical].Name + ")" : string.Empty);
-                r.GaugeText = r.IsInterval
-                    ? reading + " · " + (o.Active ? (state.Minute >= o.NextDue ? "SERVICIO VENCIDO" : "PRÓXIMO SERVICIO EN " + FleetSystem.Hours(o.NextDue - state.Minute)) : "SIN SERVICIO")
-                    : r.IsCombat
-                        ? (double.IsNaN(o.Endurance)
-                            ? reading + " · TIEMPO DE COMBATE SIN SEGUIMIENTO: DISPARA POR EXISTENCIAS BAJO EL " + RouteOrders.Percent(o.Threshold)
-                            : "TIEMPO RESTANTE DE COMBATE DE " + o.Target.Sector.Callsign + " CON LO QUE VA EN CAMINO: " + RouteOrders.Hours(o.Endurance) + " · MÍNIMO "
-                                + RouteOrders.Hours(o.CombatHours) + " · " + reading)
-                        : reading + " · MÍNIMO " + RouteOrders.Percent(o.Threshold);
-                r.HoldText = RouteOrders.HoldText(o)
-                    + (o.DueSince >= 0 && RouteOrderState.IsBlocking(o.Hold) ? " · VENCIDA HACE " + FleetSystem.Hours(Math.Max(0, state.Minute - o.DueSince)) : string.Empty);
-                r.RecordText = o.Dispatched + (o.Dispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS")
-                    + (o.Refusals > 0 ? " · " + o.Refusals + (o.Refusals == 1 ? " NEGATIVA" : " NEGATIVAS") : string.Empty)
-                    + (o.LastDispatch >= 0 ? " · ÚLTIMO HACE " + FleetSystem.Hours(Math.Max(0, state.Minute - o.LastDispatch)) : string.Empty);
-                r.PriorityText = "PRIORIDAD " + (i + 1) + " DE " + state.Orders.Count;
+                t.Begin();
+                if (r.IsInterval)
+                {
+                    AddReading(t, state, o, r.Fill, critical).Add(" · ");
+                    if (!o.Active) t.Add("SIN SERVICIO");
+                    else if (state.Minute >= o.NextDue) t.Add("SERVICIO VENCIDO");
+                    else FleetSystem.AddHours(t.Add("PRÓXIMO SERVICIO EN "), o.NextDue - state.Minute);
+                }
+                else if (r.IsCombat && double.IsNaN(o.Endurance))
+                {
+                    RouteOrders.AddPercent(AddReading(t, state, o, r.Fill, critical).Add(" · TIEMPO DE COMBATE SIN SEGUIMIENTO: DISPARA POR EXISTENCIAS BAJO EL "), o.Threshold);
+                }
+                else if (r.IsCombat)
+                {
+                    RouteOrders.AddHours(t.Add("TIEMPO RESTANTE DE COMBATE DE ").Add(o.Target.Sector.Callsign).Add(" CON LO QUE VA EN CAMINO: "), o.Endurance).Add(" · MÍNIMO ");
+                    AddReading(RouteOrders.AddHours(t, o.CombatHours).Add(" · "), state, o, r.Fill, critical);
+                }
+                else RouteOrders.AddPercent(AddReading(t, state, o, r.Fill, critical).Add(" · MÍNIMO "), o.Threshold);
+                r.GaugeText = t.Text(r.GaugeText);
+                RouteOrders.AddHoldText(t.Begin(), o);
+                if (o.DueSince >= 0 && RouteOrderState.IsBlocking(o.Hold)) FleetSystem.AddHours(t.Add(" · VENCIDA HACE "), Math.Max(0, state.Minute - o.DueSince));
+                r.HoldText = t.Text(r.HoldText);
+                t.Begin().Add(o.Dispatched).Add(o.Dispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS");
+                if (o.Refusals > 0) t.Add(" · ").Add(o.Refusals).Add(o.Refusals == 1 ? " NEGATIVA" : " NEGATIVAS");
+                if (o.LastDispatch >= 0) FleetSystem.AddHours(t.Add(" · ÚLTIMO HACE "), Math.Max(0, state.Minute - o.LastDispatch));
+                r.RecordText = t.Text(r.RecordText);
+                r.PriorityText = t.Begin().Add("PRIORIDAD ").Add(i + 1).Add(" DE ").Add(state.Orders.Count).Text(r.PriorityText);
                 r.Active = o.Active;
                 r.Blocked = o.Active && RouteOrderState.IsBlocking(o.Hold);
                 r.Escalated = o.Escalated;
@@ -409,10 +457,20 @@ namespace Retaguardia.Presentation
                 alert |= r.Escalated;
             }
 
-            OrdersStatusText = "ÓRDENES PERMANENTES: " + state.Orders.Count + "/" + RouteOrderState.MaxOrders + " · " + state.ActiveCount
-                + (state.ActiveCount == 1 ? " ACTIVA" : " ACTIVAS") + (waiting > 0 ? " · " + waiting + " EN ESPERA" : string.Empty) + " · " + state.TotalDispatched
-                + (state.TotalDispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS");
+            t.Begin().Add("ÓRDENES PERMANENTES: ").Add(state.Orders.Count).Add('/').Add(RouteOrderState.MaxOrders).Add(" · ").Add(state.ActiveCount)
+                .Add(state.ActiveCount == 1 ? " ACTIVA" : " ACTIVAS");
+            if (waiting > 0) t.Add(" · ").Add(waiting).Add(" EN ESPERA");
+            t.Add(" · ").Add(state.TotalDispatched).Add(state.TotalDispatched == 1 ? " CONVOY DESPACHADO" : " CONVOYES DESPACHADOS");
+            OrdersStatusText = t.Text(OrdersStatusText);
             return alert;
+        }
+
+        /// <summary>"EXISTENCIA CON LO QUE VA EN CAMINO: 34 % (7.62MM)": la lectura del destino de una orden.</summary>
+        private static TextComposer AddReading(TextComposer t, RouteOrderState state, StandingRouteOrder o, double fill, ItemId critical)
+        {
+            FleetSystem.AddPercent(t.Add("EXISTENCIA CON LO QUE VA EN CAMINO: "), fill);
+            if (o.Kind == ConvoyKind.Pallets && o.Target.Kind == RouteNodeKind.Outpost && critical.IsValid) t.Add(" (").Add(state.Catalog.Items[critical].Name).Add(')');
+            return t;
         }
 
         private void BuildNodes(GameCatalog catalog)
@@ -450,31 +508,35 @@ namespace Retaguardia.Presentation
 
         private void BindDraft(RouteOrderState state, FleetState fleet)
         {
+            TextComposer t = _text;
             RouteNodeDefinition origin = DraftOrigin;
             RouteNodeDefinition target = DraftTarget;
-            DraftOriginText = "ORIGEN: " + NodeText(origin);
-            DraftTargetText = "DESTINO: " + NodeText(target);
-            DraftKindText = "CARGA: " + (DraftKind == ConvoyKind.Fuel ? "GASÓLEO" : "PALÉS");
+            DraftOriginText = AddNode(t.Begin().Add("ORIGEN: "), origin).Text(DraftOriginText);
+            DraftTargetText = AddNode(t.Begin().Add("DESTINO: "), target).Text(DraftTargetText);
+            DraftKindText = DraftKind == ConvoyKind.Fuel ? "CARGA: GASÓLEO" : "CARGA: PALÉS";
             bool combatCapable = DraftKind == ConvoyKind.Pallets && target != null && target.Kind == RouteNodeKind.Outpost && target.Sector != null;
-            DraftTriggerText = "DISPARO: " + (DraftTrigger == RouteOrderTrigger.Interval ? "SERVICIO CADA " + RouteOrderState.DefaultInterval + " H"
-                : DraftTrigger == RouteOrderTrigger.Endurance
-                    ? (combatCapable ? "TIEMPO RESTANTE DE COMBATE BAJO " + RouteOrders.Hours(RouteOrderState.DefaultCombatHours)
-                        : "TIEMPO DE COMBATE SOLO CON PALÉS A UN PUESTO: SE REGISTRA POR EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold))
-                : "EXISTENCIAS BAJO EL " + RouteOrders.Percent(RouteOrderState.DefaultThreshold));
+            t.Begin().Add("DISPARO: ");
+            if (DraftTrigger == RouteOrderTrigger.Interval) t.Add("SERVICIO CADA ").Add(RouteOrderState.DefaultInterval).Add(" H");
+            else if (DraftTrigger == RouteOrderTrigger.Endurance && combatCapable)
+                RouteOrders.AddHours(t.Add("TIEMPO RESTANTE DE COMBATE BAJO "), RouteOrderState.DefaultCombatHours);
+            else if (DraftTrigger == RouteOrderTrigger.Endurance)
+                RouteOrders.AddPercent(t.Add("TIEMPO DE COMBATE SOLO CON PALÉS A UN PUESTO: SE REGISTRA POR EXISTENCIAS BAJO EL "), RouteOrderState.DefaultThreshold);
+            else RouteOrders.AddPercent(t.Add("EXISTENCIAS BAJO EL "), RouteOrderState.DefaultThreshold);
+            DraftTriggerText = t.Text(DraftTriggerText);
             StandingRouteOrder same = origin != null && target != null ? state.Same(origin, target, DraftKind) : null;
             CreateBlock = !OrdersUnlocked ? "ÓRDENES PERMANENTES SIN AUTORIZAR"
                 : origin == null || target == null ? "SIN ORIGEN O DESTINO VÁLIDO"
-                : state.Orders.Count >= RouteOrderState.MaxOrders ? "TOPE DE " + RouteOrderState.MaxOrders + " ÓRDENES PERMANENTES"
-                : same != null ? "YA EXISTE LA " + same.Label
+                : state.Orders.Count >= RouteOrderState.MaxOrders ? t.Begin().Add("TOPE DE ").Add(RouteOrderState.MaxOrders).Add(" ÓRDENES PERMANENTES").Text(CreateBlock)
+                : same != null ? t.Begin().Add("YA EXISTE LA ORDEN ").Add(same.Id).Add(" (").Add(same.Origin.Callsign).Add(" › ").Add(same.Target.Callsign).Add(" · ")
+                    .Add(same.KindText).Add(')').Text(CreateBlock)
                 : DraftKind == ConvoyKind.Fuel && !fleet.HasFuelItem ? "SIN COMBUSTIBLE EN CATÁLOGO"
                 : string.Empty;
         }
 
-        private static string NodeText(RouteNodeDefinition node)
+        private static TextComposer AddNode(TextComposer t, RouteNodeDefinition node)
         {
-            if (node == null) return "—";
-            if (node.Sector != null) return node.Callsign + " · " + node.Sector.Name;
-            return node.Callsign + " · " + node.Name;
+            if (node == null) return t.Add("—");
+            return t.Add(node.Callsign).Add(" · ").Add(node.Sector != null ? node.Sector.Name : node.Name);
         }
 
         /// <summary>Registra la orden en preparación.</summary>
@@ -566,7 +628,5 @@ namespace Retaguardia.Presentation
         }
 
         private static int Wrap(int index, int count) => count <= 0 ? 0 : ((index % count) + count) % count;
-
-        private static string F0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
     }
 }

@@ -319,6 +319,15 @@ anterior, el panel conserva lo que ya mostraba.
   revisión del tiempo: sin ella, un historial del tiempo cambiado fuera de un ciclo no lo
   recomponía. Lo encontró la prueba nueva; en la partida el tiempo solo cambia en el minuto, que ya
   firma.
+- **Órdenes permanentes al recomponer** (`RouteOrderModel`): componía cada texto concatenando, y
+  cada puesto creaba dos `StringBuilder` para sus líneas y su demanda desatendida, y otro para las
+  órdenes que lo sirven. Ahora compone sus textos en un búfer y conserva la cadena que dice lo
+  mismo. El disparo, las condiciones, el motivo de espera, el sujeto y las horas de una orden
+  (`RouteOrders`), y el consumo diario y la cantidad de una línea de un puesto
+  (`OutpostSystem`), tienen su versión `Add…`. Como la cadena ya no dice si ha recompuesto, lo
+  cuenta `Compositions`. Medido sobre la 0.0.88 fusionada, con un ciclo de por medio, el panel pasa
+  de 5,9 a 0,3 KB por refresco en la fase 3, y de 3,3 y 3,2 KB a 0 B en la fase 4 y la campaña 2; el
+  Puesto de Mando entero, de 63,4 a 57,8 KB, de 35,0 a 31,6 KB y de 39,5 a 36,3 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -742,7 +751,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 54,2 B por ciclo en la 0.0.88 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1254/1254, de ellas 119 nuevas:
+**Pruebas:** 1256/1256, de ellas 121 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -945,6 +954,21 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del plano y del mapa de rutas que miraban si recomponía por la cadena miran ahora `Compositions`,
   y la de la edad de las incidencias comprueba además que, con la capa de amenaza apagada, la fila
   conserva su título al recomponer;
+- el panel de órdenes permanentes dice lo mismo que las concatenaciones de la 0.0.88 durante dos
+  días con doce órdenes: palés por existencias con límite de riesgo, solo de día y dos convoyes en
+  marcha, gasóleo por intervalo con una cisterna, gasóleo desde el depósito norte con escolta, palés
+  al depósito suspendidos y palés por tiempo de combate; con el consumo al 50 %, a cero y de vuelta,
+  PN sin cajas de 7.62MM, AD sin existencias y con consumo desatendido, el tope de órdenes y cada
+  orden en preparación posible cada pocas horas. Dice en cada comprobación lo mismo que un panel recién
+  creado, lo que dice lo mismo sigue siendo la misma cadena y, sin ciclo de por medio, no recompone;
+  sin autorizar, la cuenta de servicios cumplidos no pasa del requisito;
+- en 24 estados restaurados de cinco órdenes (cada motivo de espera, convoyes en camino, último
+  convoy, disparos, mínimos, riesgos, servicios, tiempo de combate sin seguimiento o sin límite, un
+  despacho en el minuto 0 y una sola orden activa), el disparo, las condiciones, el motivo de espera
+  y el sujeto compuestos dicen lo mismo que sus versiones con cadena, también detrás de otro texto, y
+  el panel, lo mismo que la concatenación de siempre; las horas, los porcentajes, el consumo diario
+  de cada puesto con varios factores y las cantidades de cada línea en los límites del redondeo, lo
+  mismo que con cadena;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

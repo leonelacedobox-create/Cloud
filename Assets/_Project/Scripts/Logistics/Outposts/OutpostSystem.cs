@@ -316,6 +316,26 @@ namespace Retaguardia.Logistics.Outposts
         public static string Amount(GameCatalog catalog, OutpostUpkeepLine line, double amount)
             => ConvoyPlanner.AmountText(catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
 
+        /// <summary>El mismo texto que <see cref="DailyText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        public static TextComposer AddDailyText(TextComposer into, GameCatalog catalog, Outpost o, double factor)
+        {
+            bool first = true;
+            for (int k = 0; k < o.Lines.Count; k++)
+            {
+                double rate = o.RateOf(o.Lines[k], factor);
+                if (o.Lines[k].CombatOnly && rate <= 1e-9) continue;
+                if (!first) into.Add(" · ");
+                AddAmount(into, catalog, o.Lines[k], rate);
+                first = false;
+            }
+
+            return into;
+        }
+
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.89).</summary>
+        public static TextComposer AddAmount(TextComposer into, GameCatalog catalog, OutpostUpkeepLine line, double amount)
+            => ConvoyPlanner.AddAmountText(into, catalog, line.Item, line.Discrete ? Math.Floor(amount + 1e-9) : amount);
+
         /// <summary>"2.5 DÍAS", "1 DÍA", "MÁS DE 99 DÍAS".</summary>
         public static string Days(double days)
         {
