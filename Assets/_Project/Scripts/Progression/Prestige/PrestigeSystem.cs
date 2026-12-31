@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Core.Logging;
@@ -23,6 +24,7 @@ namespace Retaguardia.Progression.Prestige
     {
         public const string SystemId = "prog.prestige";
 
+        private readonly List<string> _dividends = new List<string>();
         private PrestigeState _state;
 
         public override string Id => SystemId;
@@ -65,7 +67,12 @@ namespace Retaguardia.Progression.Prestige
                 Say(now, Precedence.Priority, "SOLICITUD DE REPLIEGUE ESTRATÉGICO CADUCADA SIN CONFIRMAR. LA CAMPAÑA CONTINÚA");
             }
 
-            if (now % 60 == 0 && !_state.Announced && _state.Authorized) Authorize(now);
+            if (now % 60 == 0)
+            {
+                if (!_state.Announced && _state.Authorized) Authorize(now);
+                if (_state.Track(now)) Culminate(now);
+            }
+
             if (now % 1440 == _state.Regroup.ReportMinute) Daily(now);
         }
 
@@ -104,7 +111,50 @@ namespace Retaguardia.Progression.Prestige
         {
             _state.Announced = true;
             Say(now, Precedence.Priority, "EL ALTO MANDO AUTORIZA EL REPLIEGUE ESTRATÉGICO. VALORACIÓN DE LA CAMPAÑA "
-                + _state.Campaign + ": " + _state.Earned + " EXPEDIENTES DE DOCTRINA (" + Principal(3) + "). EL MANDO PUEDE SOLICITARLO EN ARCHIVO");
+                + _state.Campaign + ": " + _state.Earned + " EXPEDIENTES DE DOCTRINA (" + Principal(3) + "). EL MANDO PUEDE SOLICITARLO EN ARCHIVO"
+                + Afterwards());
+        }
+
+        /// <summary>
+        /// Punto culminante rebasado (0.0.88): la valoración cae bajo el máximo de la campaña con el repliegue autorizado. Los
+        /// méritos no retroceden; lo que resta son los deméritos, y el Alto Mando recomienda replegarse antes de perder más.
+        /// </summary>
+        private void Culminate(long now)
+        {
+            var text = new StringBuilder("PUNTO CULMINANTE DE LA CAMPAÑA ").Append(_state.Campaign).Append(" REBASADO: LA VALORACIÓN CAE A ")
+                .Append(_state.Earned).Append(" EXPEDIENTES DESDE EL MÁXIMO DE ").Append(_state.PeakEarned).Append(" (")
+                .Append(PrestigeState.Clock(_state.PeakAt)).Append(")");
+            string demerits = Demerits();
+            if (demerits.Length > 0) text.Append(". DEMÉRITOS: ").Append(demerits);
+            text.Append(". EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO").Append(Afterwards());
+            Say(now, Precedence.Priority, text.ToString());
+        }
+
+        /// <summary>
+        /// Lo que dejaría el repliegue ahora: expedientes en archivo (lo que hay, la valoración y lo que otros servicios
+        /// ingresan al abrir la campaña siguiente, como los grados de los hitos del mando) y bonificación en vigor.
+        /// </summary>
+        private string Afterwards()
+        {
+            double after = _state.Held + _state.Earned + _state.Dividend(Context.Services.All, _dividends);
+            int counted = (int)Math.Min(Math.Floor(after + 1e-9), _state.Regroup.BonusCap);
+            if (counted <= 0) return string.Empty;
+            return ". TRAS EL REPLIEGUE: " + PrestigeState.Number(after) + " EXPEDIENTES EN ARCHIVO"
+                + (_dividends.Count > 0 ? " (" + _state.Earned + " DE LA VALORACIÓN, " + string.Join(", ", _dividends) + ")" : string.Empty)
+                + ", EN VIGOR " + Measures(counted);
+        }
+
+        private string Demerits()
+        {
+            var text = new StringBuilder();
+            List<MeritScore> ranked = _state.Ranked();
+            for (int i = 0; i < ranked.Count; i++)
+            {
+                if (!ranked[i].Demerit) continue;
+                text.Append(text.Length == 0 ? string.Empty : ", ").Append(ranked[i].Name).Append(' ').Append(PrestigeState.Number(ranked[i].Score));
+            }
+
+            return text.ToString();
         }
 
         private void Daily(long now)
@@ -126,6 +176,8 @@ namespace Retaguardia.Progression.Prestige
                 text.Append(". REPLIEGUE AUTORIZADO");
             }
 
+            if (_state.PeakEarned > _state.Earned) text.Append(". MÁXIMO DE LA CAMPAÑA: ").Append(_state.PeakEarned).Append(" (").Append(PrestigeState.Clock(_state.PeakAt)).Append(')');
+            if (_state.Culminated) text.Append(". PUNTO CULMINANTE REBASADO: REPLIEGUE RECOMENDADO");
             Say(now, Precedence.Routine, text.ToString());
         }
 

@@ -104,7 +104,9 @@ namespace Retaguardia.Headless
                 double fleetBefore = fuel.FleetFuel;
                 double crudeBefore = eco.Base.Get(crudeItem);
                 double pumpedBefore = pumped;
-                if (minute > 300 * 60 && minute <= 301 * 60)
+                // Coste medido en 6 h (0.0.87, como los bancos de industria desde 0.0.86): en una sola hora un despacho con sus partes
+                // de radio movía la cifra varios bytes por ciclo.
+                if (minute > 300 * 60 && minute <= 306 * 60)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();

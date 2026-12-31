@@ -278,6 +278,92 @@ namespace Retaguardia.Tests
             StringAssert.Contains("(+0.5 EN 24 H)", _game.Log.FindLatestContaining("VALORACIÓN DEL ALTO MANDO").Message, "Variación sobre el parte anterior: una jornada más.");
         }
 
+        [Test]
+        public void TheCampaignCulminatesWhenTheValuationFallsUnderItsPeakAndANewPeakRearmsTheAdvice()
+        {
+            Started();
+            ToHour();
+            Assert.GreaterOrEqual(_prestige.PeakAt, 0, "El Alto Mando mide la valoración a la hora en punto.");
+            Count("cmb.sector.falls", 1);
+            ToHour();
+            Assert.IsFalse(_prestige.Culminated, "Sin repliegue autorizado no hay punto culminante.");
+            Merits();
+            ToHour();
+            Assert.IsTrue(_prestige.Authorized);
+            Assert.AreEqual(4, _prestige.Peak, 1e-9, "Seis de méritos menos dos del sector perdido.");
+            long peakAt = _prestige.PeakAt;
+            Count("cmb.kia", 5);
+            ToHour();
+            Assert.IsFalse(_prestige.Culminated, "Medio expediente bajo el máximo no basta.");
+            Assert.AreEqual(peakAt, _prestige.PeakAt);
+            Count("cmb.sector.falls", 1);
+            ToHour();
+            Assert.IsTrue(_prestige.Culminated);
+            Assert.AreEqual(1, _prestige.Culminations);
+            Assert.AreEqual(_prestige.Now, _prestige.CulminatedAt);
+            LogEntry e = _game.Log.FindLatestContaining("PUNTO CULMINANTE DE LA CAMPAÑA 1 REBASADO");
+            Assert.IsTrue(e.IsValid);
+            Assert.AreEqual(Precedence.Priority, e.Precedence);
+            StringAssert.Contains("LA VALORACIÓN CAE A 1 EXPEDIENTES DESDE EL MÁXIMO DE 4 (" + PrestigeState.Clock(peakAt) + ")", e.Message);
+            StringAssert.Contains("DEMÉRITOS: SECTORES PERDIDOS -4, BAJAS PROPIAS -0.5", e.Message);
+            StringAssert.Contains("EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO. TRAS EL REPLIEGUE: 2 EXPEDIENTES EN ARCHIVO (1 DE LA VALORACIÓN, 1 DE HITOS DEL MANDO), EN VIGOR CADENCIA DE LAS LÍNEAS +2 %", e.Message);
+            for (int i = 0; i < 3; i++) ToHour();
+            Assert.AreEqual(1, CountLog(_game, "PUNTO CULMINANTE DE LA CAMPAÑA 1 REBASADO"), "Una sola vez mientras siga bajo el máximo.");
+            while (_prestige.Now % 1440 != 430) Minutes(1);
+            string daily = _game.Log.FindLatestContaining("VALORACIÓN DEL ALTO MANDO").Message;
+            StringAssert.Contains("MÁXIMO DE LA CAMPAÑA: 4 (" + PrestigeState.Clock(peakAt) + ")", daily);
+            StringAssert.Contains("PUNTO CULMINANTE REBASADO: REPLIEGUE RECOMENDADO", daily);
+
+            Count("prod.rounds", 200000);
+            ToHour();
+            Assert.IsFalse(_prestige.Culminated, "La campaña recupera su máximo: el aviso queda rearmado.");
+            Assert.AreEqual(_prestige.Valuation, _prestige.Peak, 1e-9);
+            Assert.Greater(_prestige.Peak, 4);
+            Count("cmb.sector.falls", 1);
+            ToHour();
+            Assert.IsTrue(_prestige.Culminated);
+            Assert.AreEqual(2, _prestige.Culminations);
+            Assert.AreEqual(2, CountLog(_game, "PUNTO CULMINANTE DE LA CAMPAÑA 1 REBASADO"));
+        }
+
+        [Test]
+        public void ThePeakAndTheCulminatingPointSurviveASaveAndStartAgainInTheNextCampaign()
+        {
+            Started();
+            Merits();
+            ToHour();
+            Count("cmb.sector.falls", 1);
+            ToHour();
+            Assert.IsTrue(_prestige.Culminated);
+            JsonObject saved = _prestige.CaptureState();
+            double peak = _prestige.Peak;
+            long peakAt = _prestige.PeakAt, culminatedAt = _prestige.CulminatedAt;
+            _prestige.RestoreState(saved, null);
+            Assert.AreEqual(peak, _prestige.Peak, 1e-12);
+            Assert.AreEqual(peakAt, _prestige.PeakAt);
+            Assert.AreEqual(culminatedAt, _prestige.CulminatedAt);
+            Assert.AreEqual(1, _prestige.Culminations);
+            _prestige.RestoreState(new JsonObject(), null);
+            Assert.AreEqual(-1, _prestige.PeakAt, "Una partida anterior a 0.0.88 mide desde la hora siguiente.");
+            Assert.IsFalse(_prestige.Culminated);
+            _prestige.RestoreState(saved, null);
+
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            try
+            {
+                PrestigeState fresh = outcome.Game.Context.Services.Get<PrestigeState>();
+                Assert.AreEqual(-1, fresh.PeakAt, "Cada campaña mide su propio máximo.");
+                Assert.IsFalse(fresh.Culminated);
+                Assert.AreEqual(0, fresh.Culminations);
+            }
+            finally
+            {
+                outcome.Game.Dispose();
+            }
+        }
+
         // ---------------------------------------------------------------- Repliegue
 
         [Test]
@@ -491,13 +577,27 @@ namespace Retaguardia.Tests
             Assert.IsFalse(m.CanConfirm);
             StringAssert.Contains("PRIMERA CAMPAÑA", m.ServiceText);
 
+            Assert.AreEqual(string.Empty, m.PeakText, "Sin medición horaria aún.");
             Merits();
             cc.RefreshSlow(_game, null, null);
             Assert.IsTrue(m.Authorized);
             Assert.IsTrue(m.CanRequest);
             StringAssert.Contains("VALORACIÓN: 6 EXPEDIENTES", m.ValuationText);
             StringAssert.Contains("+3", m.Merits.First(r => r.Id == "prs.merit.rounds").ScoreText);
-            StringAssert.Contains("TRAS EL REPLIEGUE: 6 EXPEDIENTES EN ARCHIVO", m.NextText);
+            StringAssert.Contains("TRAS EL REPLIEGUE: 7 EXPEDIENTES EN ARCHIVO (6 DE LA VALORACIÓN, 1 DE HITOS DEL MANDO)", m.NextText);
+            ToHour();
+            cc.RefreshSlow(_game, null, null);
+            StringAssert.StartsWith("MÁXIMO DE LA CAMPAÑA: 6 EXPEDIENTES A LAS D+0 ", m.PeakText);
+            StringAssert.EndsWith("VALORACIÓN EN ASCENSO", m.PeakText);
+            Assert.AreEqual(1f, m.Fill, 1e-6, "En su máximo la barra está llena.");
+            Assert.IsFalse(m.Culminated);
+            Count("cmb.sector.falls", 1);
+            ToHour();
+            cc.RefreshSlow(_game, null, null);
+            Assert.IsTrue(m.Culminated);
+            StringAssert.StartsWith("PUNTO CULMINANTE REBASADO D+0 ", m.PeakText);
+            StringAssert.Contains("MÁXIMO DE 6 EXPEDIENTES", m.PeakText);
+            Assert.AreEqual(4 / 6.0, m.Fill, 1e-6, "La barra mide la valoración contra el máximo de la campaña.");
             Assert.IsNotNull(PrestigeModel.Request(_game));
             _game.Step(1);
             cc.RefreshSlow(_game, null, null);
@@ -528,6 +628,28 @@ namespace Retaguardia.Tests
             _eco.Base.SetAmount(Dossiers, 3);
             model.Refresh(_game);
             StringAssert.StartsWith("EN ARCHIVO: 3 EXPEDIENTES DE DOCTRINA", model.ArchiveText);
+
+            // El máximo y el punto culminante cambian fuera de un ciclo (una partida restaurada encima): el panel los sigue.
+            Merits();
+            ToHour();
+            Count("cmb.sector.falls", 1);
+            ToHour();
+            Assert.IsTrue(_prestige.Culminated);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Culminated);
+            StringAssert.StartsWith("PUNTO CULMINANTE REBASADO ", model.PeakText);
+            JsonObject saved = _prestige.CaptureState();
+            saved.Set("cul", -1L);
+            _prestige.RestoreState(JsonReader.ParseObject(JsonWriter.Write(saved)), null);
+            Assert.IsFalse(_prestige.Culminated);
+            model.Refresh(_game);
+            Assert.IsFalse(model.Culminated);
+            StringAssert.StartsWith("MÁXIMO DE LA CAMPAÑA: " + _prestige.PeakEarned + " EXPEDIENTES A LAS ", model.PeakText);
+            Assert.Less(_prestige.PeakEarned, 7);
+            saved.Set("pk", 7.0);
+            _prestige.RestoreState(JsonReader.ParseObject(JsonWriter.Write(saved)), null);
+            model.Refresh(_game);
+            StringAssert.StartsWith("MÁXIMO DE LA CAMPAÑA: 7 EXPEDIENTES A LAS ", model.PeakText);
         }
     }
 }

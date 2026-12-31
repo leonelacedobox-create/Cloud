@@ -215,7 +215,7 @@ namespace Retaguardia.Combat.Honours
     /// hombres que pasan con el cuadro de veteranos, que las conservan al relevar.</item>
     /// </list>
     /// </summary>
-    public sealed class HonoursState : IStateHashContributor, ISaveParticipant, ILegacyParticipant, IMoraleHonours
+    public sealed class HonoursState : IStateHashContributor, ISaveParticipant, ILegacyParticipant, IMoraleHonours, IRegroupDividend
     {
         public const string Callsign = "JUNTA DE RECOMPENSAS";
 
@@ -469,6 +469,29 @@ namespace Retaguardia.Combat.Honours
 
         /// <summary>Hito de campaña aún al alcance: la condición no se ha pasado.</summary>
         public bool GuardHolds(MilestoneProgress m) => m.Definition.Guard.Length == 0 || GuardOf(m) <= m.Definition.GuardMax + 1e-9;
+
+        public string DividendLabel => "HITOS DEL MANDO";
+
+        /// <summary>
+        /// Expedientes que ingresarían al abrir la campaña siguiente (0.0.88): los grados de servicio que el total acumulado
+        /// ya alcanza y aún no se han inscrito. En la primera campaña el libro está cerrado y todos los grados esperan al
+        /// repliegue; después se inscriben en el minuto en que se alcanzan y el pendiente queda en cero.
+        /// </summary>
+        public double RegroupDividend(string itemId)
+        {
+            if (!HasArchive || Economy.Catalog[_item].Id != itemId) return 0;
+            double total = 0;
+            for (int i = 0; i < _milestones.Count; i++)
+            {
+                MilestoneProgress m = _milestones[i];
+                HonourDefinition d = m.Definition;
+                if (d.Scope != MilestoneScope.Service) continue;
+                double value = ValueOf(m);
+                for (int t = m.Tier; t < d.Tiers.Count && value >= d.Tiers[t].At - 1e-9; t++) total += Math.Max(0, d.Tiers[t].Reward);
+            }
+
+            return total;
+        }
 
         public int TiersReached()
         {

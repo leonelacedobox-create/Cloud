@@ -325,11 +325,11 @@ namespace Retaguardia.Tests
             long drawn762 = Caliber("cal.762").Drawn;
             Minutes(1440);
             Assert.Greater(Caliber("cal.762").Drawn - drawn762, 2, "La ametralladora de PN repone del depósito.");
-            Assert.AreEqual(48, l762.Consumed - consumed762, 1.01, "PN gasta su asignación de 48 cajas: lo que retira la ametralladora va a cuenta.");
+            Assert.AreEqual(8, l762.Consumed - consumed762, 1.01, "PN gasta su asignación de 8 cajas: lo que retira la ametralladora va a cuenta.");
             Assert.Greater(l127.Consumed - consumed127, 0, "El 12.7 de PN sin asignación se gasta según el fuego.");
             Assert.AreEqual(_ammo.PerDayOf(pn.Sector, Item("box.127")), l127.CombatPerDay, 1e-12);
             Assert.AreEqual(l127.CombatPerDay, pn.RateOf(l127, 1), 1e-12, "Autonomía y demanda al gasto medido.");
-            Assert.AreEqual(48, pn.RateOf(l762, 1), 1e-9, "La asignación manda mientras el fuego no la supere.");
+            Assert.AreEqual(8, pn.RateOf(l762, 1), 1e-9, "La asignación manda mientras el fuego no la supere.");
             Assert.GreaterOrEqual(_ammo.MeasuredPerDay(Sector(Pn), Caliber("cal.127")), 0);
             Assert.AreEqual(_outposts.TotalBoxes, _game.Context.Counters.Get(LogisticsCounters.OutpostBoxes), 1e-6);
         }

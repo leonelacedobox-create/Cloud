@@ -13,6 +13,7 @@ using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Map;
 using Retaguardia.Logistics.Orders;
+using Retaguardia.Logistics.Outposts;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Logistics.Works;
 using Retaguardia.Presentation;
@@ -25,6 +26,51 @@ namespace Retaguardia.Headless
     internal static partial class FeatureScenarios
     {
         private const int WorksDays = 6;
+
+        /// <summary>Demanda desatendida acumulada de gasóleo (o del resto de artículos) en los seis puestos.</summary>
+        private static double UnmetOf(GameManager g, bool fuel)
+        {
+            OutpostState outposts = g.Context.Services.Get<OutpostState>();
+            ItemId fuelItem = outposts.Catalog.Items.Require(ItemKeys.Fuel);
+            double total = 0;
+            foreach (Outpost o in outposts.Outposts)
+            {
+                foreach (OutpostUpkeepLine line in o.Lines) if ((line.Item == fuelItem) == fuel) total += line.Unmet;
+            }
+
+            return total;
+        }
+
+        /// <summary>Litros diarios de gasóleo de rutina del catálogo en los seis puestos.</summary>
+        private static double FuelRoutine(GameManager g)
+        {
+            OutpostState outposts = g.Context.Services.Get<OutpostState>();
+            ItemId fuelItem = outposts.Catalog.Items.Require(ItemKeys.Fuel);
+            double total = 0;
+            foreach (Outpost o in outposts.Outposts)
+            {
+                for (int i = 0; i < o.Sector.Upkeep.Count; i++) if (o.Sector.Upkeep[i].Item == fuelItem) total += o.Sector.Upkeep[i].Amount;
+            }
+
+            return total;
+        }
+
+        /// <summary>Demanda desatendida acumulada por puesto y artículo, de mayor a menor.</summary>
+        private static string UnmetByItem(GameManager g)
+        {
+            OutpostState outposts = g.Context.Services.Get<OutpostState>();
+            var parts = new List<KeyValuePair<string, double>>();
+            foreach (Outpost o in outposts.Outposts)
+            {
+                foreach (OutpostUpkeepLine line in o.Lines)
+                {
+                    if (line.Unmet > 0.5) parts.Add(new KeyValuePair<string, double>(o.Callsign + " " + outposts.Catalog.Items[line.Item].Abbreviation, line.Unmet));
+                }
+            }
+
+            parts.Sort((x, y) => y.Value.CompareTo(x.Value));
+            return parts.Count == 0 ? "NINGUNO" : string.Join(", ", parts.Take(6).Select(kv => kv.Key + " " + F(kv.Value)));
+        }
 
         /// <summary>
         /// 0.0.37: vías secundarias y obras de vías en flujo real. Dos campañas de seis días con la
@@ -124,6 +170,7 @@ namespace Retaguardia.Headless
             Dictionary<string, double> nominalPlain = NominalHours(pn, 55);
             OrderSummary sp = Summarize(plain);
             OrderSummary sw = Summarize(works);
+            Line("DESATENDIDO POR ARTÍCULO: SIN OBRAS " + UnmetByItem(plain) + " · CON OBRAS " + UnmetByItem(works));
             double kgPlain = plain.Context.Counters.Get(LogisticsCounters.DeliveredKg);
             double kgWorks = works.Context.Counters.Get(LogisticsCounters.DeliveredKg);
             MapIncidentLog wlog = works.Context.Services.Get<MapIncidentLog>();
@@ -173,10 +220,16 @@ namespace Retaguardia.Headless
             report.Check("CONVOYES: el tráfico usa las vías abiertas (más de 300 minutos-convoy por vías secundarias; ninguno sin obras)",
                 secondaryMinutes[works] > 300 && secondaryMinutes[plain] == 0);
             // Las obras pagan gasóleo del mismo depósito que despacha las cisternas: compiten con el sostenimiento.
-            // 0.0.51: con DF y PN sostenidos la columna sin obras atiende mejor sus puestos; el gasto de gasóleo de las obras
-            // se mide con un margen del 10 % sobre su demanda desatendida.
-            report.Check("CONVOYES: las obras compiten por el gasóleo de Base Central, pero las entregas no caen por debajo del 90 % ni la demanda desatendida sube más de un 10 %",
-                kgWorks >= kgPlain * 0.9 && sw.Unmet <= sp.Unmet * 1.10 + 1);
+            // 0.0.87: con la asignación de rutina recalibrada al fuego medido, la demanda desatendida de cajas cae a un tercio y el
+            // gasóleo de las obras pesa más en el total: la competencia se mide en el propio gasóleo, contra el gasóleo de rutina de
+            // la campaña (5 %), y el resto de artículos conserva el margen del 10 %.
+            double fuelPlain = UnmetOf(plain, true), fuelWorks = UnmetOf(works, true);
+            double restPlain = UnmetOf(plain, false), restWorks = UnmetOf(works, false);
+            double fuelRoutine = FuelRoutine(works) * WorksDays;
+            Line("GASÓLEO DESATENDIDO: SIN OBRAS " + F(fuelPlain) + " L · CON OBRAS " + F(fuelWorks) + " L · RUTINA DE LA CAMPAÑA " + F(fuelRoutine)
+                 + " L · RESTO DE ARTÍCULOS " + F(restPlain) + " → " + F(restWorks));
+            report.Check("CONVOYES: las obras compiten por el gasóleo de Base Central, pero las entregas no caen por debajo del 90 %, el gasóleo desatendido de más no pasa del 5 % de la rutina y el resto no sube más de un 10 %",
+                kgWorks >= kgPlain * 0.9 && fuelWorks - fuelPlain <= 0.05 * fuelRoutine && restWorks <= restPlain * 1.10 + 1);
             report.Check("PANEL Y PLANO: panel con el catálogo y la cola; el plano marca las vías sin abrir y el control de rutas las cuenta",
                 model.Visible && model.Rows.Count == 13 && model.Rows.Count(r => r.Status == RoadWorkStatus.Done) == ws.TotalCompleted
                 && unopenedMarks == wn.UnopenedCount && routesModel.Edges.Count(e => e.Unopened) == wn.UnopenedCount && model.StatusText.StartsWith("OBRAS DE VÍAS: ", StringComparison.Ordinal));

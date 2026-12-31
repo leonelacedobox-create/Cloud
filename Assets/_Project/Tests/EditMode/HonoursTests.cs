@@ -379,6 +379,38 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheTiersWaitingForTheRegroupAreForecastAndTheSecondCampaignOpensWithExactlyThem()
+        {
+            Minutes(2);
+            _game.Context.Counters.Add(PrestigeState.DaysCounter, 6);
+            _game.Context.Counters.Add("prod.rounds", 110000);
+            Minutes(1);
+            double dividend = _honours.RegroupDividend("res.dossiers");
+            Assert.AreEqual(3, dividend, 1e-9, "Producción de munición: grado I (1) y grado II (2) a la espera del repliegue.");
+            Assert.AreEqual(0, _honours.RegroupDividend("res.scrap"), 1e-9, "Solo cuenta el artículo del archivo.");
+
+            var prestige = _game.Context.Services.Get<PrestigeState>();
+            var labels = new List<string>();
+            double forecast = prestige.Held + prestige.Earned + prestige.Dividend(_game.Context.Services.All, labels);
+            Assert.AreEqual(prestige.Held + prestige.Earned + 3, forecast, 1e-9);
+            CollectionAssert.AreEqual(new[] { "3 DE HITOS DEL MANDO" }, labels);
+            var model = new PrestigeModel();
+            model.Refresh(_game);
+            StringAssert.Contains("TRAS EL REPLIEGUE: " + Math.Floor(forecast + 1e-9) + " EXPEDIENTES EN ARCHIVO (" + prestige.Earned + " DE LA VALORACIÓN, 3 DE HITOS DEL MANDO)",
+                model.NextText);
+
+            Assert.AreEqual(RegroupResult.Ok, Run(new RequestRegroupCommand()).Result);
+            RegroupOutcome outcome = RegroupService.Execute(_game, cfg => GameComposition.CreateGame(cfg));
+            Assert.IsTrue(outcome.Executed, outcome.Detail);
+            _game.Dispose();
+            Bind(outcome.Game);
+            Minutes(1);
+            var eco = _game.Context.Services.Get<EconomyState>();
+            Assert.AreEqual(forecast, eco.TotalOf(eco.Catalog.Require("res.dossiers")), 1e-9, "La campaña 2 abre con los expedientes anunciados.");
+            Assert.AreEqual(0, _honours.RegroupDividend("res.dossiers"), 1e-9, "Con el libro abierto los grados se inscriben al alcanzarse.");
+        }
+
+        [Test]
         public void ACampaignMentionNeedsItsConditionAndIsEarnedOncePerCampaign()
         {
             Regroup();

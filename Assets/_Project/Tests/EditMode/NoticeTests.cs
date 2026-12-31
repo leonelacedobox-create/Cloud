@@ -13,6 +13,7 @@ using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Incidents;
+using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Upgrades;
 using Retaguardia.SaveSystem.Settings;
 
@@ -60,7 +61,7 @@ namespace Retaguardia.Tests.EditMode
         {
             NoticeCatalog c = Catalog.Notices;
             Assert.IsTrue(Catalog.HasNotices);
-            Assert.AreEqual(11, c.Count);
+            Assert.AreEqual(12, c.Count);
             Assert.AreEqual(NoticeSources.All.Length, c.Count);
             foreach (string source in NoticeSources.All) Assert.IsNotNull(c.OfSource(source), source);
             for (int i = 1; i < c.Count; i++) Assert.Less(c.Kinds[i - 1].Order, c.Kinds[i].Order);
@@ -201,6 +202,42 @@ namespace Retaguardia.Tests.EditMode
             StringAssert.StartsWith("RESUELTO D+", row.State);
             Assert.AreEqual(1, Of(NoticeSources.IncidentOpen).Count());
             Assert.GreaterOrEqual(_tray.Resolved, 1);
+        }
+
+        [Test]
+        public void TheCulminatingPointIsHeldWhileTheCampaignStaysUnderItsPeakAndResolvesWithANewOne()
+        {
+            PrestigeState p = _game.Context.Services.Get<PrestigeState>();
+            void ToHour()
+            {
+                do Minutes(1);
+                while (p.Now % 60 != 0);
+            }
+
+            Minutes(1);
+            _game.Context.Counters.Add("cal.days", 6);
+            _game.Context.Counters.Add("prod.rounds", 45000);
+            ToHour();
+            Assert.AreEqual(0, Of(NoticeSources.RegroupAdvised).Count(), "En su máximo no hay aviso.");
+            _game.Context.Counters.Add("cmb.sector.falls", 2);
+            ToHour();
+            Assert.IsTrue(p.Culminated);
+            NoticeRow row = Of(NoticeSources.RegroupAdvised).Single();
+            Assert.IsTrue(row.Held);
+            Assert.AreEqual(NoticeLevel.Priority, row.Level);
+            Assert.AreEqual(CommandTab.Archive, row.Tab);
+            Assert.AreEqual("PUNTO CULMINANTE REBASADO: VALORACIÓN " + p.Earned + " EXPEDIENTES (MÁXIMO " + p.PeakEarned + " A LAS "
+                + PrestigeState.Clock(p.PeakAt) + ") · REPLIEGUE RECOMENDADO", row.Title);
+            _game.Context.Counters.Add("cmb.kia", 10);
+            Minutes(1);
+            Assert.AreEqual(1, Of(NoticeSources.RegroupAdvised).Count(), "La cifra cambia en el mismo aviso.");
+            StringAssert.Contains("VALORACIÓN " + p.Earned + " EXPEDIENTES", row.Title);
+
+            _game.Context.Counters.Add("prod.rounds", 400000);
+            ToHour();
+            Assert.IsFalse(p.Culminated);
+            Assert.IsFalse(row.Held, "Con un máximo nuevo el aviso queda resuelto.");
+            StringAssert.StartsWith("RESUELTO D+", row.State);
         }
 
         [Test]

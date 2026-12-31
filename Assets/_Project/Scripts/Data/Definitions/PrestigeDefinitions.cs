@@ -54,6 +54,12 @@ namespace Retaguardia.Data.Definitions
         /// <summary>Repliegue: minuto del día del parte de valoración.</summary>
         public int ReportMinute { get; internal set; }
 
+        /// <summary>
+        /// Repliegue (0.0.88): caída de la valoración, en expedientes, bajo el máximo de la campaña que marca el punto culminante
+        /// rebasado: con el repliegue autorizado el Alto Mando lo recomienda. 0 sin aviso.
+        /// </summary>
+        public double Culmination { get; internal set; }
+
         /// <summary>Repliegue: efectos de cada expediente en archivo.</summary>
         public IReadOnlyList<StatModifier> Effects { get; internal set; } = new StatModifier[0];
 

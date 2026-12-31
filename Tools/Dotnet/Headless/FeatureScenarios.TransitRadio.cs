@@ -61,7 +61,9 @@ namespace Retaguardia.Headless
             strong.Start();
             GameManager twin = Program.CreateGame(seed);
             twin.Start();
-            var threat = new[] { new StatModifier(StatKeys.LogisticsRisk, ModifierKind.Percent, 1.0) };
+            // Amenaza logística ×2 y frente de alta intensidad (0.0.87: consumo de rutina de los puestos ×5, el tráfico de convoyes
+            // hacia los puestos lejanos para el que se diseñó el banco antes de recalibrar la asignación de rutina al fuego medido).
+            var threat = new[] { new StatModifier(StatKeys.LogisticsRisk, ModifierKind.Percent, 1.0), new StatModifier(StatKeys.OutpostUpkeep, ModifierKind.Multiply, 5) };
             foreach (GameManager g in new[] { basic, strong, twin })
             {
                 g.Context.Modifiers.SetSource("scenario.threat", threat);

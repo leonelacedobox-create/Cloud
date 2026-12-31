@@ -266,6 +266,12 @@ namespace Retaguardia.Logistics.Outposts
             return o != null ? o.Stock : null;
         }
 
+        /// <summary>
+        /// Consumo diario vigente de una línea del puesto con el factor general <c>log.upkeep</c>: la asignación o,
+        /// si es mayor, el gasto medido de las guarniciones (0.0.87, base de la cuota por días de las órdenes).
+        /// </summary>
+        public double DailyRate(Outpost outpost, OutpostUpkeepLine line) => outpost != null && line != null ? outpost.RateOf(line, LiveFactor) : 0;
+
         public double AutonomyOf(SectorDefinition sector)
         {
             Outpost o = Of(sector);

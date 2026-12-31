@@ -1575,6 +1575,7 @@ namespace Retaguardia.Data.Catalog
                 Records = CatalogReader.Integer(o, "records", 0, 1000, 0),
                 Window = CatalogReader.Integer(o, "window", 0, 10080, 0),
                 ReportMinute = CatalogReader.Integer(o, "reportMinute", 0, 1439, 0),
+                Culmination = regroup ? CatalogReader.Number(o, "culmination", 0, 1000, 0) : 0,
                 Effects = regroup ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0],
                 Measures = regroup ? CatalogReader.Label(o, "measures") : string.Empty,
                 Counter = regroup ? string.Empty : o.GetString("counter"),

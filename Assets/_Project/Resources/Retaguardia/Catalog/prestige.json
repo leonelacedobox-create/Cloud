@@ -12,6 +12,7 @@
       "records": 12,
       "window": 120,
       "reportMinute": 430,
+      "culmination": 1,
       "effects": [
         {
           "stat": "ind.speed",

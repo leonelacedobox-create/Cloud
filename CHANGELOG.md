@@ -1065,7 +1065,123 @@ Dos pruebas de esta versión siguen los cambios de la 0.0.86: sin muelle, la ord
 «SIN CAJAS DE LOS CALIBRES…» con el polvorín vacío, y el mapa de rutas se abre con la autorización
 del centro de rutas, que ya no sigue al muelle.
 
+Con las 0.0.87 y 0.0.88 de la base: la prueba de los motivos de espera de las órdenes deja PN con 2
+cajas de 9MM para que la orden venza con el llenado por días de consumo, y la puerta del repliegue
+firma también el máximo de la campaña, su punto culminante y lo que otros servicios ingresarán al
+repliegue, que el panel lee desde la 0.0.88. Una prueba más lo comprueba: el panel sigue el punto
+culminante y el máximo restaurados fuera de un ciclo.
+
 Suite sin cabeza: 777/777 conformes.
+
+## 0.0.88: Balance de fase tardía y primer prestigio
+
+- **Punto culminante de la campaña** (`prestige.json` `culmination`, `PrestigeState`, `PrestigeSystem`):
+  - La valoración del repliegue no se medía contra nada. Los méritos solo suben, pero con la fase tardía los deméritos (sectores perdidos −2 por caída, bajas propias −1 por cada 10) la hacen retroceder, y el mando no tenía forma de saber cuándo dejaba de compensar seguir.
+  - El estado lleva el máximo de la campaña (`Peak`, `PeakAt`) con la medición horaria. Con el repliegue autorizado, cuando la valoración cae al menos `culmination` expedientes (1 en el catálogo; 0 lo desactiva) bajo ese máximo, la campaña rebasa su punto culminante (`CulminatedAt`, `Culminations`).
+  - Un nuevo máximo rearma el aviso. Máximo, minuto del máximo y punto culminante se guardan, entran en la huella y vuelven a cero en la campaña siguiente.
+  - Parte prioritario: PUNTO CULMINANTE DE LA CAMPAÑA N REBASADO: LA VALORACIÓN CAE A X EXPEDIENTES DESDE EL MÁXIMO DE Y (hora). DEMÉRITOS: … EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO, con el pronóstico del archivo tras el repliegue.
+  - El parte diario del repliegue añade el máximo de la campaña cuando la valoración está por debajo y, si se ha rebasado, PUNTO CULMINANTE REBASADO: REPLIEGUE RECOMENDADO.
+- **Aviso PUNTO CULMINANTE en la bandeja** (`notices.json` `ntc.regroup`, fuente `regroup.advised`):
+  - Prioritario y con pestaña ARCHIVO: PUNTO CULMINANTE REBASADO: VALORACIÓN N EXPEDIENTES (MÁXIMO M A LAS hora) · REPLIEGUE RECOMENDADO.
+  - Sigue en curso mientras la campaña está bajo su máximo con el repliegue autorizado, y se resuelve solo con un nuevo máximo o con el repliegue.
+  - `NoticeValidator` admite `{n}` y `{detail}` en la nueva fuente. La bandeja pasa a 12 clases de aviso.
+- **Panel del repliegue**:
+  - Nueva línea del máximo: MÁXIMO DE LA CAMPAÑA: N EXPEDIENTES A LAS hora · VALORACIÓN EN ASCENSO / EN RETROCESO.
+  - Rebasado el punto culminante, la línea pasa a rojo: PUNTO CULMINANTE REBASADO hora: MÁXIMO DE N EXPEDIENTES A LAS hora · CADA DEMÉRITO RESTA DE LA VALORACIÓN. EL ALTO MANDO RECOMIENDA EL REPLIEGUE.
+  - La barra de valoración se mide contra el máximo de la campaña (o el mejor repliegue anterior), así que una caída se ve en la barra.
+- **Pronóstico exacto del archivo tras el repliegue** (`Core.Persistence.IRegroupDividend`, `HonoursState`, `PrestigeState.Dividend`):
+  - Los grados de servicio de los hitos del mando se cuentan en la primera campaña y se inscriben e ingresan al abrir la segunda. El pronóstico solo sumaba la valoración: en la campaña medida anunciaba 11 expedientes y la campaña 2 abría con 19.
+  - Nuevo contrato de Core para lo que un servicio ingresa al abrir la campaña siguiente. El libro de hitos lo implementa con los grados que el total del servicio ya alcanza y aún no se han inscrito; con el libro abierto, los grados se inscriben al alcanzarse y el pendiente queda en cero.
+  - El aviso de autorización, el del punto culminante y el panel desglosan el pronóstico: TRAS EL REPLIEGUE: 19 EXPEDIENTES EN ARCHIVO (11 DE LA VALORACIÓN, 8 DE HITOS DEL MANDO), EN VIGOR CADENCIA DE LAS LÍNEAS +19 % · TALLER MANUAL +19 % · ESTUDIO +38 %.
+- **La junta de doctrina desde el primer minuto tras un repliegue** (`DoctrineTreeSystem`, `unlocks.json`):
+  - En la primera campaña la oficina sigue abriendo tras dos jornadas cerradas. Tras un repliegue, con el árbol aún sin normas adoptadas, la pestaña abre en el minuto 1.
+  - Antes la primera adopción de la campaña 2 llegaba en el minuto 2530: los expedientes del repliegue pasaban casi dos jornadas sin invertir.
+- **Árbol de doctrina recalibrado contra el archivo**:
+  - Cada expediente en archivo da +1 % a la cadencia de las líneas (con +1 % al taller manual y +2 % al estudio). Invertirlo en el árbol lo saca del archivo y le quita esa bonificación.
+  - CADENCIA NORMALIZADA (5 EXD por rango) daba +3 % por rango, el 0.6 % por expediente: invertir era peor que no hacer nada, y en la sonda el brazo del árbol fabricaba el 84 % del brazo que lo guardaba todo. Ahora +10 % por rango (2 % por expediente).
+  - CRITERIO DEL ALTO MANDO (8 EXD) pasa de +5 % a +15 % de los méritos de la valoración: con unos 13 expedientes por campaña, recupera lo invertido en menos de cuatro repliegues.
+- **Medición de la fase tardía** (escenario sin cabeza `LatePhase`, 14 verificaciones):
+  - Campaña 1 a x1 con el mando de la fase media hasta el punto culminante. En ese minuto se bifurca el repliegue en dos campañas 2:
+    - ARCHIVO, que lo guarda todo;
+    - ÁRBOL, que invierte en acopio inicial, cadencia normalizada, reserva de combustible e instrucción de centinelas.
+  - Ambas se comparan, jornada a jornada, con una campaña 1 de otra semilla (CONTROL).
+  - JUSTO:
+    - repliegue autorizado al cerrar la jornada 5 (D+5 00:00) con 11 expedientes;
+    - ningún mérito pasa del 50 % (producción de munición, 40.67 %);
+    - el aviso llega con 2 expedientes perdidos sobre el máximo (13 → 11);
+    - el primer repliegue archiva 19 expedientes, y el pronóstico del aviso coincide con el archivo de la campaña 2.
+  - NECESARIO:
+    - la valoración culmina en 13.63 a las D+7 01:00 y rebasa el punto culminante a las D+7 05:00, con un solo aviso;
+    - sin repliegue, a la jornada 10 sigue en 11.77 con dos sectores perdidos y no recupera el máximo.
+  - GRATIFICANTE:
+    - la junta se reúne en el primer minuto de la campaña 2 y la primera adopción llega en el minuto 2, con 200 de chatarra en el minuto 30 frente a 50;
+    - el ARCHIVO fabrica el 121 % del CONTROL a la jornada 5 y el 144 % a la jornada 7;
+    - el máximo de la campaña 1 se alcanza antes: ARCHIVO D+6 03:00 y ÁRBOL D+5 18:00, frente a D+7 01:00;
+    - a la jornada 7, valoración 15.22 (ARCHIVO) y 15.48 (ÁRBOL), frente a 11.78 del CONTROL, sin sectores perdidos;
+    - el ÁRBOL fabrica el 113 % del ARCHIVO a la jornada 7: invertir ya no es una trampa.
+- **Pruebas**:
+  - `PrestigeTests`:
+    - la campaña culmina bajo su máximo y un nuevo máximo rearma el aviso;
+    - máximo y punto culminante sobreviven al guardado y vuelven a empezar en la campaña siguiente;
+    - panel con la línea del máximo, la barra contra el máximo y el rojo del punto culminante;
+    - pronóstico con el desglose de hitos.
+  - `NoticeTests`: el punto culminante sigue en curso bajo el máximo y se resuelve con uno nuevo; la bandeja tiene 12 clases.
+  - `DoctrineTreeTests`: tras un repliegue, la junta abre y la oficina se constituye en el minuto 1, el acopio llega en el acto y las fuentes de cadencia valen +10 % (árbol) y +1 % por expediente (archivo). Criterio a +15 %.
+  - `HonoursTests`: los grados a la espera del repliegue se pronostican (3 expedientes con 110 000 cartuchos) y la campaña 2 abre exactamente con ellos; con el libro abierto, el pendiente queda en cero.
+  - Escenario sin cabeza `LatePhase` registrado en la batería tras `MidPhase`.
+
+## 0.0.87: Balance de fase media
+
+- **Asignación de rutina recalibrada al fuego medido** (`sectors.json`):
+  - El catálogo pedía de 16 a 72 cajas diarias por calibre (456 entre los seis puestos), varias veces lo que disparan las guarniciones (7.62 de PN: 48 cajas de catálogo frente a un fuego medido de hasta 13). Con la retirada del apoyo de apertura ningún mando sostenía más de dos sectores.
+  - Ahora, en cajas diarias:
+    - PN: 7.62 8, 9 mm 3;
+    - DF: 7.62 8, 5.56 4;
+    - HC: 9 mm 5, 5.56 6;
+    - ZI: 5.56 6, 12.7 4;
+    - AD: 7.62 8, 12.7 12;
+    - CE: 7.62 10, 12.7 8, mortero 8.
+  - Unas 90 cajas diarias en total. Gasóleo y repuestos sin cambio.
+  - El consumo de cada calibre sigue siendo el mayor entre la rutina y el fuego de combate.
+  - 12.7 y mortero de CE y 12.7 de AD con una rutina a la altura de su fuego de las primeras horas (de 8 a 13 cajas diarias): su dotación de 3 días cubre la fase temprana sin autonomía a cero.
+- **Órdenes permanentes por días de fuego** (`RouteOrderSystem`, `OutpostState.DailyRate`):
+  - El llenado UMBRAL de cada calibre de rutina se mide en días: existencias más lo que va en camino, sobre 7 días de su gasto vigente.
+  - Antes se medía como fracción del depósito (ocho veces la capacidad base): un puesto de poco gasto seguía pidiendo hasta llenar un depósito de semanas, y los primeros puestos se llevaban la producción.
+  - La cuota pide palés completos hasta 7 días de gasto, sin pasar del hueco del depósito. La producción se reparte entre los seis puestos.
+- **Cajas sueltas también con muelle**:
+  - Todo convoy de palés (despacho rápido, órdenes permanentes, Jefatura de Logística y reabastecimiento urgente) carga palés enteros si los hay y, si no, cajas sueltas del polvorín. Las cajas que aún no completan un palé ya no quedan paradas en Base Central con un puesto en rojo.
+  - Textos con el muelle habilitado:
+    - orden permanente en espera: SIN PALÉS NI CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC;
+    - reabastecimiento urgente rechazado: SIN PALÉS NI CAJAS DE … EN EL MUELLE DE BASE CENTRAL;
+    - reabastecimiento urgente cumplido: (CAJAS SUELTAS: SIN PALÉS FORMADOS EN EL MUELLE).
+- **Medición de la fase media** (escenario sin cabeza `MidPhase`, 12 verificaciones):
+  - Horas 1 a 3 a x1. Tres mandos con la misma logística y la Dirección de Producción delegada.
+  - COMPLETO (plan con prensa y encartonado de 5.56, mantenimiento por defecto):
+    - responsabilidad plena en el minuto 4415;
+    - convoyes a los seis puestos;
+    - a la hora 3 sostiene cinco sectores (uno en verde, tres en ámbar y uno en rojo) y pierde ZI.
+  - SIN 5.56: tres caídas, gravedad 13 frente a 8.
+  - SIN MANTENIMIENTO (solo por orden): 22 averías y desgaste medio 0.47, frente a 6 y 0.29.
+  - Mantenimientos desde la hora 1 (18 en la ventana) y primera avería en el minuto 5440.
+  - Primer cuello de pólvora en el minuto 2610, sostenido en 134 de 720 muestras.
+  - Primer cuello de gasóleo o crudo en el minuto 5750 (275 muestras).
+  - Gemela guardada y cargada a la hora 2 con la misma huella.
+- **Bancos de pruebas adaptados a la nueva rutina**:
+  - TALLER y RED DE TRÁNSITO: frente de alta intensidad (consumo de los puestos ×5), el tráfico de convoyes para el que se diseñaron.
+  - ÓRDENES PERMANENTES: al menos el 60 % de la asignación de catálogo consumida y 16 despachos con 11 órdenes servidas.
+  - PUENTE AÉREO: al menos 6 vuelos, 3 aterrizajes y 3.5 t.
+  - MONITOR: el botón admite solo la negativa por parque comprometido (SIN VEHÍCULOS LISTOS).
+  - FASE 2: la dirección debe alcanzar el 92 % de la producción del operador completo en la campaña (93.9–94.3 % medido) y el 90 % en la última jornada (103–113 % medido).
+  - OBRAS DE VÍAS:
+    - la competencia por el gasóleo se mide en el propio gasóleo: lo desatendido de más, hasta el 5 % del gasóleo de rutina de la campaña (3.8 % medido);
+    - el resto de artículos, con el margen del 10 %;
+    - nuevo desglose de lo desatendido por puesto y artículo.
+  - COMBUSTIBLE: coste medido en 6 h, como los bancos de industria (54.2 B por ciclo). En una sola hora, un despacho con sus partes de radio movía la cifra varios bytes.
+- **Pruebas**:
+  - Actualizadas `RouteOrderTests`, `AmmunitionTests`, `AirliftTests`, `FrontMonitorTests` y `OpeningTests` a la nueva rutina, al llenado por días y a las cajas sueltas con muelle.
+  - Urgente con muelle y sin palés: carga cajas sueltas, o se rechaza si tampoco hay cajas.
+  - Despacho rápido con muelle: carga cajas sueltas, o no carga nada si no hay ninguna caja.
+  - Escenario sin cabeza `MidPhase` registrado en la batería tras `EarlyPhase`.
 
 ## 0.0.86: Balance de fase temprana y plan de apertura
 

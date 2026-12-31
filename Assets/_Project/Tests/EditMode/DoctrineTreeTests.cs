@@ -207,7 +207,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(4, _game.Context.Counters.Get(DoctrineTreeSystem.RanksCounter), 1e-12);
             Minutes(2);
             Assert.AreEqual(countedBefore - 30, prestige.Counted, "Lo invertido deja de contar para la bonificación del archivo.");
-            Assert.AreEqual(1.05, prestige.ValuationFactor, 1e-12);
+            Assert.AreEqual(1.15, prestige.ValuationFactor, 1e-12);
         }
 
         [Test]
@@ -233,7 +233,7 @@ namespace Retaguardia.Tests
             Assert.Greater(before, 0);
             Assert.AreEqual(DoctrineTreeResult.Ok, Adopt("tre.cmd.staff"));
             Assert.AreEqual(DoctrineTreeResult.Ok, Adopt("tre.cmd.criterion"));
-            Assert.AreEqual(before * 1.05, prestige.Valuation, 1e-9, "Los méritos se multiplican por el criterio del Alto Mando.");
+            Assert.AreEqual(before * 1.15, prestige.Valuation, 1e-9, "Los méritos se multiplican por el criterio del Alto Mando.");
         }
 
         [Test]
@@ -269,6 +269,46 @@ namespace Retaguardia.Tests
         }
 
         // ---------------------------------------------------------------- Legado
+
+        [Test]
+        public void AfterARegroupTheBoardConvenesFromTheFirstMinuteAndTheFirstAdoptionPaysAtOnce()
+        {
+            Minutes(1);
+            Assert.IsFalse(_tree.Open, "En la primera campaña la oficina espera a la jornada 2.");
+            Give(10);
+            int earned;
+            GameManager next = Regroup(out earned);
+            try
+            {
+                _game.Dispose();
+                _game = next;
+                Bind(next);
+                Assert.AreEqual(0, _tree.RanksAdopted(), "Sin normas adoptadas en la campaña anterior.");
+                Minutes(1);
+                Assert.IsTrue(_tree.Started);
+                Assert.IsTrue(_tree.Open, "Tras un repliegue la junta se reúne desde el primer minuto.");
+                Assert.IsTrue(_doctrine.Constituted, "La oficina ya existe: redacta desde el primer minuto.");
+                double held = Get(next, "res.dossiers");
+                Assert.GreaterOrEqual(held, 10 + earned, "El archivo y lo ganado en el repliegue.");
+                double scrap = Get(next, "res.scrap");
+                Assert.AreEqual(DoctrineTreeResult.Ok, Adopt("tre.ind.stock"));
+                Assert.AreEqual(scrap + 150, Get(next, "res.scrap"), 1e-9, "El acopio llega en el acto, no en la campaña siguiente.");
+                Assert.AreEqual(DoctrineTreeResult.Ok, Adopt("tre.ind.lines"));
+                Assert.AreEqual(held - 8, Get(next, "res.dossiers"), 1e-9);
+                Minutes(1);
+                PrestigeState prestige = next.Context.Services.Get<PrestigeState>();
+                Assert.AreEqual((int)held - 8, prestige.Counted);
+                Core.Modifiers.ModifierRegistry mods = next.Context.Modifiers;
+                Assert.AreEqual(0.10, mods.GetSource(DoctrineTreeState.SourcePrefix + "tre.ind.lines").Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12,
+                    "Cinco expedientes de cadencia normalizada rinden el doble que en archivo (+10 % frente a +5 %).");
+                Assert.AreEqual(0.01 * prestige.Counted, mods.GetSource(PrestigeState.BonusSource).Single(x => x.Stat == StatKeys.IndustrySpeed).Value, 1e-12);
+                Assert.AreEqual(1, CountLog(next, "ENTREGA INMEDIATA EN BASE CENTRAL: 150 CHATARRA"));
+            }
+            finally
+            {
+                if (_game != next) next.Dispose();
+            }
+        }
 
         [Test]
         public void AdoptedRanksPassTheRegroupWithStockAuthorizationsAndTheTabFromTheFirstMinute()

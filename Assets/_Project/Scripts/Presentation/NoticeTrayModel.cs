@@ -12,6 +12,7 @@ using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
 using Retaguardia.Progression.Contracts;
 using Retaguardia.Progression.Incidents;
+using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Research;
 using Retaguardia.Progression.Upgrades;
 
@@ -116,6 +117,7 @@ namespace Retaguardia.Presentation
         private IncidentState _incidents;
         private ContractState _contracts;
         private HonoursState _honours;
+        private PrestigeState _prestige;
         private long _scanned = long.MinValue;
         private int _generation;
         private int _serial;
@@ -326,6 +328,7 @@ namespace Retaguardia.Presentation
             game.Context.Services.TryGet(out _incidents);
             game.Context.Services.TryGet(out _contracts);
             game.Context.Services.TryGet(out _honours);
+            game.Context.Services.TryGet(out _prestige);
             game.Context.Services.TryGet(out _stores);
             _unlocks = null;
             _upgradesDone = null;
@@ -405,6 +408,7 @@ namespace Retaguardia.Presentation
             changed |= ScanOffers();
             changed |= ScanDue();
             changed |= ScanProposals();
+            changed |= ScanRegroup();
             if (changed) Tally();
         }
 
@@ -543,6 +547,32 @@ namespace Retaguardia.Presentation
                     r.Version = version;
                     r.Title = Format(kind.Title, run.Definition.Name, null, percent.ToString(CultureInfo.InvariantCulture), null, null, null,
                         hours.ToString(CultureInfo.InvariantCulture));
+                    changed = true;
+                }
+            }
+
+            return ResolveStale(kind, gen) | changed;
+        }
+
+        /// <summary>
+        /// Punto culminante (0.0.88): en curso mientras la campaña siga bajo su máximo con el repliegue recomendado; la cifra
+        /// de la valoración se actualiza en el mismo aviso y queda RESUELTO si la campaña recupera su máximo.
+        /// </summary>
+        private bool ScanRegroup()
+        {
+            NoticeDefinition kind = Catalog.OfSource(NoticeSources.RegroupAdvised);
+            PrestigeState s = _prestige;
+            if (kind == null || s == null || !s.Configured) return false;
+            int gen = ++_generation;
+            bool changed = false;
+            if (s.Culminated && s.Authorized)
+            {
+                int earned = s.Earned;
+                NoticeRow r = Hold(kind, Key(s.Campaign), gen, out bool created);
+                if (created || r.Version != earned)
+                {
+                    r.Version = earned;
+                    r.Title = Format(kind.Title, null, "MÁXIMO " + s.PeakEarned + " A LAS " + PrestigeState.Clock(s.PeakAt), earned.ToString(CultureInfo.InvariantCulture));
                     changed = true;
                 }
             }

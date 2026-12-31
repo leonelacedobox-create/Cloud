@@ -149,8 +149,8 @@ namespace Retaguardia.Tests
         {
             SectorDefinition pn = _catalog.Sectors.Require(Pn);
             Assert.AreEqual(4, pn.Upkeep.Count);
-            Assert.AreEqual(48, UpkeepOf(pn, "box.762"), 1e-9);
-            Assert.AreEqual(16, UpkeepOf(pn, "box.9mm"), 1e-9);
+            Assert.AreEqual(8, UpkeepOf(pn, "box.762"), 1e-9, "0.0.87: asignación de rutina; el gasto de combate medido manda por encima.");
+            Assert.AreEqual(3, UpkeepOf(pn, "box.9mm"), 1e-9);
             Assert.AreEqual(30, UpkeepOf(pn, ItemKeys.Fuel), 1e-9);
             Assert.AreEqual(2, UpkeepOf(pn, ItemKeys.SpareParts), 1e-9);
             foreach (SectorDefinition s in _catalog.Sectors) Assert.Greater(s.Upkeep.Count, 0, s.Id);
@@ -201,9 +201,9 @@ namespace Retaguardia.Tests
             Form();
             Assert.IsTrue(_outposts.Initialized);
             StringAssert.StartsWith("EL ALTO MANDO ENTREGA LOS PUESTOS AVANZADOS CON 3 DÍAS DE SOSTENIMIENTO", Latest("EL ALTO MANDO ENTREGA").Message);
-            StringAssert.Contains("PN 30 L DE COMBUSTIBLE · 2 LOTES DE REPUESTOS · 16 CAJAS 9MM · 48 CAJAS 7.62MM, DF ", Latest("EL ALTO MANDO ENTREGA").Message);
-            Assert.AreEqual(144, PnStock.Get(Item("box.762")), 1e-9, "3 días de 48 cajas.");
-            Assert.AreEqual(48, PnStock.Get(Item("box.9mm")), 1e-9);
+            StringAssert.Contains("PN 30 L DE COMBUSTIBLE · 2 LOTES DE REPUESTOS · 3 CAJAS 9MM · 8 CAJAS 7.62MM, DF ", Latest("EL ALTO MANDO ENTREGA").Message);
+            Assert.AreEqual(24, PnStock.Get(Item("box.762")), 1e-9, "3 días de 8 cajas.");
+            Assert.AreEqual(9, PnStock.Get(Item("box.9mm")), 1e-9);
             Assert.AreEqual(6, PnStock.Get(Item(ItemKeys.SpareParts)), 1e-9);
             Assert.AreEqual(90, PnStock.Get(Item(ItemKeys.Fuel)), 1e-9, "Sin gasóleo propio, el combustible de los puestos corre a cargo del Alto Mando.");
             Assert.IsFalse(_outposts.FuelCharged);
@@ -211,13 +211,17 @@ namespace Retaguardia.Tests
             Assert.AreEqual(3, PnOutpost.Autonomy(1), 0.01);
 
             Minutes(1440);
-            Assert.AreEqual(96, PnStock.Get(Item("box.762")), 1.0001, "Un día de consumo: 48 cajas en unidades enteras.");
-            Assert.AreEqual(32, PnStock.Get(Item("box.9mm")), 1.0001);
+            OutpostUpkeepLine pn762 = PnOutpost.LineOf(Item("box.762"));
+            double used762 = 24 - PnStock.Get(Item("box.762"));
+            Assert.That(used762, Is.InRange(8 - 1.0001, 13), "Un día de consumo en unidades enteras: la asignación de 8 cajas o el gasto medido de la guarnición, el mayor.");
+            Assert.AreEqual(Math.Max(8, pn762.CombatPerDay), PnOutpost.RateOf(pn762, 1), 1e-9);
+            Assert.LessOrEqual(PnStock.Get(Item("box.9mm")), 6 + 1.0001);
             Assert.AreEqual(90, PnStock.Get(Item(ItemKeys.Fuel)), 1e-9);
             Assert.AreEqual(4, PnStock.Get(Item(ItemKeys.SpareParts)), 1.0001);
-            Assert.AreEqual(2, PnOutpost.DaysOf(PnOutpost.LineOf(Item("box.762")), 1), 0.05);
+            Assert.AreEqual(PnStock.Get(Item("box.762")) / PnOutpost.RateOf(pn762, 1), PnOutpost.DaysOf(pn762, 1), 1e-9);
+            Assert.LessOrEqual(PnOutpost.DaysOf(pn762, 1), 2.05);
             Assert.LessOrEqual(PnOutpost.Autonomy(1), 2.05, "La munición que gasta la guarnición sin sostenimiento asignado también cuenta (0.0.45).");
-            Assert.Greater(_outposts.TotalBoxes, 6 * 50);
+            Assert.Greater(_outposts.TotalBoxes, 6 * 10, "Un día de los seis puestos: 90 cajas de asignación.");
             Assert.AreEqual(_outposts.TotalBoxes, _game.Context.Counters.Get(LogisticsCounters.OutpostBoxes), 1e-6);
             Assert.AreEqual(_outposts.TotalLiters, _game.Context.Counters.Get(LogisticsCounters.OutpostFuel), 1e-6);
             Assert.AreEqual(0, _outposts.DryDays);
@@ -239,9 +243,12 @@ namespace Retaguardia.Tests
         {
             Factor(StatKeys.OutpostUpkeep, 0.5);
             Form();
-            Assert.AreEqual(72, PnStock.Get(Item("box.762")), 1e-9, "Dotación de 3 días al consumo reducido.");
+            Assert.AreEqual(12, PnStock.Get(Item("box.762")), 1e-9, "Dotación de 3 días al consumo reducido.");
+            OutpostUpkeepLine l762 = PnOutpost.LineOf(Item("box.762"));
+            Assert.AreEqual(4, l762.PerDay * 0.5, 1e-9);
             Minutes(1440);
-            Assert.AreEqual(48, PnStock.Get(Item("box.762")), 1.0001);
+            Assert.AreEqual(Math.Max(4, l762.CombatPerDay), PnOutpost.RateOf(l762, 0.5), 1e-9, "La asignación reducida o el gasto medido, el mayor.");
+            Assert.LessOrEqual(PnStock.Get(Item("box.762")), 8 + 1.0001, "Un día: al menos la asignación reducida de 4 cajas.");
             Assert.AreEqual(45, PnStock.Get(Item(ItemKeys.Fuel)), 1e-9, "Combustible a cargo del Alto Mando hasta el gasóleo propio.");
         }
 
@@ -250,29 +257,29 @@ namespace Retaguardia.Tests
         {
             Form();
             ItemId box = Item("box.762");
-            SetPn("box.762", 40);
+            SetPn("box.762", 6);
             Minutes(1);
             OutpostUpkeepLine line = PnOutpost.LineOf(box);
             Assert.IsTrue(line.Low);
             LogEntry low = Latest("MENOS DE 1 DÍA");
             Assert.AreEqual(Precedence.Priority, low.Precedence);
-            StringAssert.StartsWith("PUESTO PN (PUENTE NORTE) CON 40 CAJAS 7.62MM: MENOS DE 1 DÍA AL CONSUMO DE 48 CAJAS 7.62MM POR DÍA", low.Message);
+            StringAssert.StartsWith("PUESTO PN (PUENTE NORTE) CON 6 CAJAS 7.62MM: MENOS DE 1 DÍA AL CONSUMO DE 8 CAJAS 7.62MM POR DÍA", low.Message);
 
             SetPn("box.762", 0);
-            Until(() => line.Dry, 60, "Una caja por cada 30 minutos: el puesto se queda seco.");
+            Until(() => line.Dry, 200, "Una caja cada 3 horas: el puesto se queda seco.");
             LogEntry dry = Latest("AGOTA");
             Assert.AreEqual(Precedence.Priority, dry.Precedence);
-            Assert.AreEqual("PUESTO PN (PUENTE NORTE) AGOTA CAJAS 7.62MM: CONSUMO DE 48 CAJAS 7.62MM POR DÍA DESATENDIDO. DESPACHE CONVOY DE INMEDIATO.", dry.Message);
-            Minutes(120);
+            Assert.AreEqual("PUESTO PN (PUENTE NORTE) AGOTA CAJAS 7.62MM: CONSUMO DE 8 CAJAS 7.62MM POR DÍA DESATENDIDO. DESPACHE CONVOY DE INMEDIATO.", dry.Message);
+            Minutes(720);
             Assert.GreaterOrEqual(line.Unmet, 4);
             Assert.Greater(_outposts.DryDays, 0);
             Assert.AreEqual(line.Unmet, _game.Context.Counters.Get(LogisticsCounters.OutpostUnmet), 1e-6);
 
-            SetPn("box.762", 200);
+            SetPn("box.762", 36);
             Minutes(1);
             Assert.IsFalse(line.Dry);
             Assert.IsFalse(line.Low, "Más de 1.5 días: sin aviso pendiente.");
-            StringAssert.StartsWith("PUESTO PN REPUESTO: 200 CAJAS 7.62MM, 4.2 DÍAS DE CONSUMO", Latest("REPUESTO").Message);
+            StringAssert.StartsWith("PUESTO PN REPUESTO: 36 CAJAS 7.62MM, 4.5 DÍAS DE CONSUMO", Latest("REPUESTO").Message);
         }
 
         // ---------------------------------------------------------------- Órdenes: alta y ajuste
@@ -383,9 +390,10 @@ namespace Retaguardia.Tests
             SetStock(_eco.Base, r9.Pallet, 12);
             SetStock(_eco.Base, r556.Pallet, 12);
             SetBase(ItemKeys.SpareParts, 50);
+            SetPn("box.9mm", 2);
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Minutes(1);
-            Assert.AreEqual(RouteOrderHold.None, o.Hold, "PN arranca con 9MM al 10 %: la orden vence y despacha.");
+            Assert.AreEqual(RouteOrderHold.None, o.Hold, "PN con 2 cajas de 9MM, el 10 % de 7 días de consumo: la orden vence y despacha.");
             Assert.AreEqual(1, o.Dispatched);
             Convoy c = _convoys.Find(o.LastConvoy);
             Assert.IsNotNull(c);
@@ -395,8 +403,11 @@ namespace Retaguardia.Tests
             double p762 = c.Cargo.Where(l => l.Item == r762.Pallet).Sum(l => l.Amount);
             double p9 = c.Cargo.Where(l => l.Item == r9.Pallet).Sum(l => l.Amount);
             Assert.Greater(p762 + p9, 0);
-            Assert.LessOrEqual(p762 * r762.BoxesPerPallet, PnStock.Capacity(r762.Box) - 144 + 1e-6, "No se envía más de lo que cabe.");
-            Assert.LessOrEqual(p9 * r9.BoxesPerPallet, PnStock.Capacity(r9.Box) - 48 + 1e-6);
+            Assert.LessOrEqual(p762 * r762.BoxesPerPallet, PnStock.Capacity(r762.Box) - 24 + 1e-6, "No se envía más de lo que cabe.");
+            Assert.LessOrEqual(p9 * r9.BoxesPerPallet, PnStock.Capacity(r9.Box) - 2 + 1e-6);
+            // 0.0.87: cuota por días: palés enteros hasta 7 días del consumo vigente (56 cajas 7.62MM, 21 de 9MM), no hasta llenar el depósito.
+            Assert.AreEqual(2, p762, 1e-9, "32 cajas que faltan a 7 días: 2 palés.");
+            Assert.AreEqual(1, p9, 1e-9, "19 cajas que faltan a 7 días: 1 palé.");
             StringAssert.Contains("ORDEN 1 (BC › PN · PALÉS): CONVOY " + c.Number + " EN FORMACIÓN POR CAJAS 9MM DE PN AL 10 %, MÍNIMO 40 %", Latest("EN FORMACIÓN POR").Message);
             Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.OrdersDispatched));
 
@@ -405,7 +416,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, o.Dispatched, "Un convoy en marcha a la vez.");
             Assert.That(o.Hold, Is.EqualTo(RouteOrderHold.InFlight).Or.EqualTo(RouteOrderHold.NotDue));
             Until(() => c.Phase == ConvoyPhase.Return, 240, "Descarga en PN.");
-            Assert.Greater(PnStock.Get(r9.Box), 48);
+            Assert.Greater(PnStock.Get(r9.Box), 2 + r9.BoxesPerPallet - 1);
             CollectionAssert.DoesNotContain(o.Convoys, c.Number, "El convoy de regreso deja de contar para la orden.");
         }
 
@@ -459,6 +470,7 @@ namespace Retaguardia.Tests
             Grant(RouteOrderState.Unlock);
             SetBase(ItemKeys.SpareParts, 0);
             NoBoxesAtBase();
+            SetPn("box.9mm", 2);
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Minutes(1);
             Assert.AreEqual(RouteOrderHold.Refused, o.Hold, "Sin muelle y sin cajas en el polvorín.");
@@ -509,6 +521,8 @@ namespace Retaguardia.Tests
             Grant(RouteOrderState.Unlock);
             SetBase(ItemKeys.SpareParts, 0);
             NoBoxesAtBase();
+            // 0.0.88 de la base: el llenado se mide en días de consumo; con 2 cajas de 9MM en PN la orden vence.
+            SetPn("box.9mm", 2);
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Minutes(1);
             Assert.AreEqual("SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail, "Sin muelle y sin cajas en el polvorín.");
@@ -608,6 +622,7 @@ namespace Retaguardia.Tests
             Form();
             Grant(RouteOrderState.Unlock);
             SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
+            SetPn("box.9mm", 2);
             StandingRouteOrder depot = Create("dep.north", Pn, ConvoyKind.Pallets);
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Assert.AreEqual(StandingOrderResult.Done, Configure(o, RouteOrderSetting.DaylightOnly));
@@ -738,7 +753,7 @@ namespace Retaguardia.Tests
             SustainmentRow pn = model.Outposts.Single(r => r.SectorId == Pn);
             Assert.AreEqual("PN · PUENTE NORTE", pn.Name);
             StringAssert.StartsWith("AUTONOMÍA 3 DÍAS · LIMITA ", pn.AutonomyText);
-            Assert.AreEqual("CONSUMO DIARIO: 30 L DE COMBUSTIBLE · 2 LOTES DE REPUESTOS · 16 CAJAS 9MM · 48 CAJAS 7.62MM", pn.DailyText);
+            Assert.AreEqual("CONSUMO DIARIO: 30 L DE COMBUSTIBLE · 2 LOTES DE REPUESTOS · 3 CAJAS 9MM · 8 CAJAS 7.62MM", pn.DailyText);
             Assert.AreEqual("SIN ORDEN PERMANENTE", pn.OrdersText);
             Assert.IsFalse(pn.Low);
             StringAssert.StartsWith("SOSTENIMIENTO: 6 PUESTOS · AUTONOMÍA MÍNIMA 3 DÍAS", model.StatusText);

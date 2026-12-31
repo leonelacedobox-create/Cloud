@@ -132,12 +132,22 @@ namespace Retaguardia.Headless
             }
 
             int served = ra.Orders.Count(o => o.Dispatched > 0);
+            // 0.0.87: asignación de rutina recalibrada al fuego medido (unas 90 cajas diarias entre los seis puestos); se exige al menos
+            // el 60 % de la asignación de catálogo en los días completos medidos.
+            ItemCatalog upkeepItems = auto.Context.Services.Get<EconomyState>().Catalog;
+            double catalogBoxes = 0;
+            foreach (Outpost o in pa.Outposts)
+            {
+                for (int i = 0; i < o.Sector.Upkeep.Count; i++) catalogBoxes += upkeepItems[o.Sector.Upkeep[i].Item].Category == ItemCategory.Supply ? o.Sector.Upkeep[i].Amount : 0;
+            }
+
+            Line("ASIGNACIÓN DE CATÁLOGO: " + F(catalogBoxes) + " CAJAS POR DÍA · CONSUMIDAS EN " + OrderDays + " DÍAS: " + F(pa.TotalBoxes));
             report.Check("SOSTENIMIENTO: dotación de 3 días y consumo diario de catálogo en los seis puestos, contabilizado",
-                pa.Initialized && pa.Outposts.Count(o => o.Lines.Count > 0) == 6 && pa.TotalBoxes > 6 * 50 * (OrderDays - 1) && pa.TotalLiters > 200 * (OrderDays - 1)
+                pa.Initialized && pa.Outposts.Count(o => o.Lines.Count > 0) == 6 && pa.TotalBoxes > 0.6 * catalogBoxes * (OrderDays - 1) && pa.TotalLiters > 200 * (OrderDays - 1)
                 && Math.Abs(auto.Context.Counters.Get(LogisticsCounters.OutpostBoxes) - pa.TotalBoxes) < 1e-6
                 && auto.Log.FindLatestContaining("EL ALTO MANDO ENTREGA").Message != null);
             report.Check("ÓRDENES: doce órdenes permanentes despachan solas por existencias bajo mínimo a los seis puestos",
-                ra.Orders.Count == RouteOrderState.MaxOrders && ra.TotalDispatched >= 24 && served >= 10
+                ra.Orders.Count == RouteOrderState.MaxOrders && ra.TotalDispatched >= 16 && served >= 11
                 && auto.Context.Counters.Get(LogisticsCounters.OrdersDispatched) == ra.TotalDispatched && oa.Dispatched == 0);
             report.Check("ÓRDENES: palés según necesidad: ningún puesto recibe calibres que no consume (el plan fijo sí los envía)",
                 sa.Foreign < 1e-6 && sm.Foreign > 0);
