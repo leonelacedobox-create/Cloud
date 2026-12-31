@@ -85,6 +85,31 @@ namespace Retaguardia.Core.Logging
         }
 
         /// <summary>Asocia el reloj que sella los partes. Sin reloj, se sella con ciclo 0 y D+0 00:00.</summary>
+        /// <summary>
+        /// Parte retenido con ese número de secuencia (búsqueda binaria: la secuencia crece con el índice).
+        /// Falso si nunca existió o ya salió del registro.
+        /// </summary>
+        public bool TryFind(long sequence, out LogEntry entry)
+        {
+            int lo = 0, hi = _count - 1;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) >> 1;
+                LogEntry e = _buffer[PhysicalIndex(mid)];
+                if (e.Sequence == sequence)
+                {
+                    entry = e;
+                    return true;
+                }
+
+                if (e.Sequence < sequence) lo = mid + 1;
+                else hi = mid - 1;
+            }
+
+            entry = default;
+            return false;
+        }
+
         public void AttachClock(ISimulationClock clock)
         {
             _clock = clock;

@@ -231,7 +231,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.73): la firma común de la logística y la orden en preparación.
+            // Puerta de refresco (0.0.74): la firma común de la logística y la orden en preparación.
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             _gate.Add(_originIndex);

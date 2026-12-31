@@ -36,6 +36,7 @@ namespace Retaguardia.Core.Systems
             }
 
             Counters = Services.Register(new CampaignCounters());
+            WatchBook = Services.Register(new WatchBook(log));
         }
 
         public GameConfig Config { get; }
@@ -57,6 +58,9 @@ namespace Retaguardia.Core.Systems
 
         /// <summary>Contadores de campaña persistentes (también registrados como servicio).</summary>
         public CampaignCounters Counters { get; }
+
+        /// <summary>Libro de guardia del puesto (0.0.73): partes anotados por el oficial de guardia.</summary>
+        public WatchBook WatchBook { get; }
 
         public ulong Seed => Config.Seed;
 

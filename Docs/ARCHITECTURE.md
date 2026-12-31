@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -968,7 +968,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.73, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.74, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones
@@ -989,6 +989,20 @@ ordinal que su diccionario: enumerar el diccionario ordenado asigna su pila de r
 - Partes idénticos consecutivos dentro de la ventana (50 ciclos) se consolidan (`[x3]`).
 - Destinos (`ILogSink`): consola de Unity, transcripción en disco, consola sin cabeza y,
   desde 0.0.6, la consola de radio de la interfaz. Un destino defectuoso no detiene la simulación.
+- `TryFind(secuencia)` (0.0.73) localiza un parte retenido por búsqueda binaria.
+- Libro de guardia (0.0.73, `Core.Logging.WatchBook`, servicio del contexto `core.watchbook`): hasta 24
+  anotaciones de partes concretos, copiadas íntegras (secuencia, hora, red, precedencia, origen, texto,
+  repeticiones y hora de anotación), de modo que sobreviven a la salida de su parte del registro circular.
+  Solo cambia por órdenes (`NoteLogEntryCommand`, `StrikeWatchNoteCommand`, `ClearWatchBookCommand`):
+  anotar un parte inexistente o ya anotado, o con el libro completo, se rechaza y lo informa el OFICIAL DE
+  GUARDIA por la red de mando. Entra en la partida guardada y en la huella.
+- Consola de radio avanzada (0.0.73, `Presentation.RadioConsoleModel`): redes visibles (máscara, nunca
+  ninguna), búsqueda (`RadioSearch`: términos, frases entre comillas, exclusión con `-`, número de parte con
+  `#N`; sin distinguir mayúsculas ni acentos, sin asignaciones al comparar), filtro por origen, selección
+  con su detalle, cuenta de partes sin leer y modo LIBRO. Las alertas no dependen de los filtros. Un índice
+  de los partes que pasan precedencia, búsqueda y origen se rehace solo al cambiar esos filtros; cada
+  parte nuevo cuesta su propia línea (unos 0,03 ms) y el texto de pantalla con las coincidencias marcadas se
+  reutiliza mientras no cambien el parte ni la búsqueda.
 
 Formato de teletipo:
 

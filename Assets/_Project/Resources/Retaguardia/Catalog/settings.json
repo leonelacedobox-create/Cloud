@@ -189,6 +189,78 @@
       "description": "Escribe cada parte de radio en RadioLogs, una transcripción por sesión; se conservan las diez últimas."
     },
     {
+      "id": "set.radio.net.system",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE SISTEMA",
+      "default": true,
+      "order": 130,
+      "description": "Muestra en la consola de radio los partes de la red de SISTEMA: partes del núcleo y del sistema de mando (arranque, guardado, cadencia). Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.net.command",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE MANDO",
+      "default": true,
+      "order": 140,
+      "description": "Muestra en la consola de radio los partes de la red de MANDO: órdenes del puesto, Estado Mayor, contratos y repliegue. Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.net.industry",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE INDUSTRIA",
+      "default": true,
+      "order": 150,
+      "description": "Muestra en la consola de radio los partes de la red de INDUSTRIA: líneas, plantas, energía, combustible y taller. Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.net.logistics",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE LOGÍSTICA",
+      "default": true,
+      "order": 160,
+      "description": "Muestra en la consola de radio los partes de la red de LOGÍSTICA: convoyes, rutas, depósitos, flota y puentes aéreos. Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.net.combat",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE COMBATE",
+      "default": true,
+      "order": 170,
+      "description": "Muestra en la consola de radio los partes de la red de COMBATE: perímetro, sectores, guarniciones, fuegos y alertas del frente. Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.net.intel",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE INTELIGENCIA",
+      "default": true,
+      "order": 180,
+      "description": "Muestra en la consola de radio los partes de la red de INTELIGENCIA: amenaza, reconocimiento e incidentes. Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.net.doctrine",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RED DE DOCTRINA",
+      "default": true,
+      "order": 190,
+      "description": "Muestra en la consola de radio los partes de la red de DOCTRINA: investigación, expedientes, árbol y honores. Los partes ocultos siguen en el registro, en la transcripción y en el libro de guardia."
+    },
+    {
+      "id": "set.radio.highlight",
+      "section": "Radio",
+      "kind": "Toggle",
+      "name": "RESALTAR COINCIDENCIAS",
+      "default": true,
+      "order": 200,
+      "description": "Con una búsqueda en curso, marca en cada parte el texto que coincide con ella."
+    },
+    {
       "id": "set.campaign.speed",
       "section": "Campaign",
       "kind": "Choice",
@@ -420,6 +492,24 @@
       "default": "F12",
       "order": 330,
       "description": "Abre o cierra este panel. ESC lo cierra siempre."
+    },
+    {
+      "id": "set.key.search",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "BUSCAR EN LA RADIO",
+      "default": "B",
+      "order": 340,
+      "description": "Lleva el cursor al campo BUSCAR de la consola de radio. ESC sale del campo."
+    },
+    {
+      "id": "set.key.book",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "LIBRO DE GUARDIA",
+      "default": "L",
+      "order": 350,
+      "description": "Alterna la consola de radio entre el tráfico en vivo y el libro de guardia."
     }
   ]
 }

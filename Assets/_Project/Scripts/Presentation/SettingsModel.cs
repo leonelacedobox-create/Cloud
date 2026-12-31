@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core.Logging;
 using Retaguardia.Data.Definitions;
 using Retaguardia.SaveSystem.Settings;
 
@@ -17,6 +18,12 @@ namespace Retaguardia.Presentation
         Acknowledge,
         Save,
         Settings,
+
+        /// <summary>0.0.73: cursor al campo BUSCAR de la consola de radio.</summary>
+        Search,
+
+        /// <summary>0.0.73: consola entre tráfico en vivo y libro de guardia.</summary>
+        Book,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -98,6 +105,8 @@ namespace Retaguardia.Presentation
                 case "set.key.acknowledge": action = ShortcutAction.Acknowledge; return true;
                 case "set.key.save": action = ShortcutAction.Save; return true;
                 case SettingIds.SettingsKey: action = ShortcutAction.Settings; return true;
+                case SettingIds.SearchKey: action = ShortcutAction.Search; return true;
+                case SettingIds.BookKey: action = ShortcutAction.Book; return true;
                 default: return false;
             }
         }
@@ -134,12 +143,44 @@ namespace Retaguardia.Presentation
             if (s == null || m == null) return;
             m.Radio.Filter = FilterOf(s);
             m.Radio.MaxLines = (int)s.GetChoiceNumber(SettingIds.RadioLines, RadioConsoleModel.DefaultMaxLines);
+            m.Radio.Channels = ChannelsOf(s);
+            m.Radio.Highlight = s.GetBool(SettingIds.Highlight);
             m.Alerts.Muted = s.GetBool(SettingIds.Mute);
             m.Alerts.Steady = !s.GetBool(SettingIds.Flash);
         }
 
         /// <summary>El filtro elegido con los botones de la consola de radio pasa al ajuste (y se archiva).</summary>
         public static SettingResult SetFilter(CommandSettings s, RadioFilter filter) => s.SetChoice(SettingIds.RadioFilter, FilterValue(filter));
+
+        /// <summary>Redes visibles en la consola según los ajustes RED DE … (0.0.73). Sin ninguna, todas.</summary>
+        public static LogChannelMask ChannelsOf(CommandSettings s)
+        {
+            LogChannelMask mask = LogChannelMask.None;
+            for (int c = 0; c < SettingIds.RadioNets.Length; c++)
+            {
+                string id = SettingIds.RadioNetPrefix + SettingIds.RadioNets[c];
+                if (s.IndexOf(id) < 0 || s.GetBool(id)) mask |= ((LogChannel)c).ToMask();
+            }
+
+            return mask == LogChannelMask.None ? LogChannelMask.All : mask;
+        }
+
+        /// <summary>Las fichas de red de la consola pasan a los ajustes RED DE … (y se archivan).</summary>
+        public static int SetChannels(CommandSettings s, LogChannelMask mask)
+        {
+            int changed = 0;
+            for (int c = 0; c < SettingIds.RadioNets.Length; c++)
+            {
+                string id = SettingIds.RadioNetPrefix + SettingIds.RadioNets[c];
+                if (s.IndexOf(id) < 0) continue;
+                bool on = (mask & ((LogChannel)c).ToMask()) != 0;
+                if (s.GetBool(id) == on) continue;
+                s.SetBool(id, on);
+                changed++;
+            }
+
+            return changed;
+        }
 
         /// <summary>SILENCIAR de la banda de alertas: alterna el ajuste SEÑALES SILENCIADAS.</summary>
         public static SettingResult ToggleMute(CommandSettings s) => s.SetBool(SettingIds.Mute, !s.GetBool(SettingIds.Mute));

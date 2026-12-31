@@ -163,7 +163,12 @@ namespace Retaguardia.UI
             {
                 CommandSettings s = Settings;
                 if (s != null) SettingsBridge.SetFilter(s, filter);
-            });
+            }, mask =>
+            {
+                // 0.0.73: las fichas de red de la consola pasan a los ajustes RED DE … y se archivan.
+                CommandSettings s = Settings;
+                if (s != null) SettingsBridge.SetChannels(s, mask);
+            }, () => Game);
             _hints = new HintLine(_radio.Hint);
             _topBar = new TopBarView(_hints, () => Game, ToggleSettings, KeyLabel);
             layer.Add(_topBar.Root);
@@ -958,6 +963,8 @@ namespace Retaguardia.UI
         private void OnKeyDown(KeyDownEvent evt)
         {
             if (evt.keyCode == KeyCode.None) return;
+            // 0.0.73: escribiendo en BUSCAR, las teclas son del campo y no de los atajos.
+            if (_radio != null && _radio.Typing) return;
             string key = evt.keyCode.ToString();
             CommandSettings settings = Settings;
             if (settings != null && _model.Settings.OfferKey(settings, key))
@@ -987,6 +994,12 @@ namespace Retaguardia.UI
                     break;
                 case ShortcutAction.Save: SaveNow(); break;
                 case ShortcutAction.Settings: ToggleSettings(); break;
+                case ShortcutAction.Search:
+                    // Al cuadro siguiente: el carácter de la tecla pulsada no debe caer en el campo.
+                    _radio.Root.schedule.Execute(_radio.FocusSearch);
+                    evt.StopPropagation();
+                    break;
+                case ShortcutAction.Book: _radio.ToggleBook(); break;
                 default: return;
             }
 

@@ -198,7 +198,7 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>
-        /// Puerta de refresco (0.0.73). El estado del repliegue no lleva revisión: entran los contadores de los
+        /// Puerta de refresco (0.0.74). El estado del repliegue no lleva revisión: entran los contadores de los
         /// méritos y las jornadas, los expedientes en archivo, el cuadro y los datos de la solicitud y la hoja.
         /// </summary>
         private bool Unchanged(GameManager game, PrestigeState s)

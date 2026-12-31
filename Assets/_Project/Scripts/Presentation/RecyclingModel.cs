@@ -82,7 +82,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
-            // Puerta de refresco (0.0.73): la recogida de vainas avanza en cada ciclo.
+            // Puerta de refresco (0.0.74): la recogida de vainas avanza en cada ciclo.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
             _gate.Add(economy.Base.Revision);

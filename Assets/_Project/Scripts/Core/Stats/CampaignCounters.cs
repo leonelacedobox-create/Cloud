@@ -27,7 +27,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// Cuenta cada escritura (0.0.73). La firman los paneles que leen contadores, para no recomponer sin
+        /// Cuenta cada escritura (0.0.74). La firman los paneles que leen contadores, para no recomponer sin
         /// cambios. No entra en la huella ni en el guardado.
         /// </summary>
         public long Revision { get; private set; }
@@ -92,7 +92,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// Abre una lectura (0.0.73): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
+        /// Abre una lectura (0.0.74): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
         /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
         /// </summary>
         public void BeginReads(CounterReads reads)

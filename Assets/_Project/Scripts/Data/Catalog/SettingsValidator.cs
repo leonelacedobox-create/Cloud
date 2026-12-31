@@ -75,9 +75,11 @@ namespace Retaguardia.Data.Catalog
         {
             "set.audio.master", "set.audio.alerts", "set.audio.mute", "set.audio.background",
             "set.display.scale", "set.display.contrast", "set.display.flash", "set.display.grid", "set.display.hints",
-            "set.radio.filter", "set.radio.lines", "set.radio.transcript",
+            "set.radio.filter", "set.radio.lines", "set.radio.transcript", "set.radio.highlight",
+            "set.radio.net.system", "set.radio.net.command", "set.radio.net.industry", "set.radio.net.logistics",
+            "set.radio.net.combat", "set.radio.net.intel", "set.radio.net.doctrine",
             "set.campaign.speed", "set.campaign.focus", "set.campaign.autosave",
-            "set.key.settings",
+            "set.key.settings", "set.key.search", "set.key.book",
         };
     }
 }

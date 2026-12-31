@@ -96,7 +96,7 @@ namespace Retaguardia.Economy
         public long Revision { get; private set; }
 
         /// <summary>
-        /// Revisión del artículo (0.0.73): el valor de <see cref="Revision"/> la última vez que cambió su cantidad,
+        /// Revisión del artículo (0.0.74): el valor de <see cref="Revision"/> la última vez que cambió su cantidad,
         /// capacidad, límite o desperdicio. Las tasas cambian además al cerrar cada segundo de simulación. No entra
         /// en la huella ni en el guardado.
         /// </summary>
@@ -205,7 +205,7 @@ namespace Retaguardia.Economy
                 _lifetimeWasted[i] = SafeNumber.SaturatingAdd(_lifetimeWasted[i], wasted);
             }
 
-            // El desperdicio también cambia lo que se muestra (0.0.73): antes no subía la revisión.
+            // El desperdicio también cambia lo que se muestra (0.0.74): antes no subía la revisión.
             Changed(i);
 
             return accepted;
@@ -444,7 +444,7 @@ namespace Retaguardia.Economy
         }
 
         /// <summary>
-        /// Abre una lectura (0.0.73): hasta <see cref="EndReads"/>, cada consulta de un artículo queda anotada en
+        /// Abre una lectura (0.0.74): hasta <see cref="EndReads"/>, cada consulta de un artículo queda anotada en
         /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
         /// </summary>
         public void BeginReads(StockReads reads)

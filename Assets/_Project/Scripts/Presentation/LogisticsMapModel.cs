@@ -594,7 +594,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        // Puerta de refresco (0.0.73): la firma común de la logística (los estados de la pestaña, que cambian en el
+        // Puerta de refresco (0.0.74): la firma común de la logística (los estados de la pestaña, que cambian en el
         // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. La
         // edad de una incidencia corre con cada ciclo: con alguna a la vista, el plano firma también el ciclo.
         private bool Unchanged(GameManager game, RouteNetworkState network)

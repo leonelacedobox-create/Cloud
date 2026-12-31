@@ -140,7 +140,7 @@ namespace Retaguardia.Presentation
         public void RefreshFast(GameManager game)
         {
             Clock.Refresh(game);
-            Radio.Refresh(game.Log);
+            Radio.Refresh(game.Log, game.Context.WatchBook);
             Alerts.Refresh(game);
             // Disciplina de radio: con alertas O o Z sin acuse, el tráfico de rutina se atenúa en la consola.
             Radio.QuietRoutine = Alerts.BannerFlash;

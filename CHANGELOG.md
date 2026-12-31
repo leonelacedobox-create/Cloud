@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.73: Simulación y paneles sin asignaciones de rutina
+## 0.0.74: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 302
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.72,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 305
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.73,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.72; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.72.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.73; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.73.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -340,7 +340,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.72 | 0.0.73 |
+| Línea de coste | 0.0.73 | 0.0.74 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
@@ -368,8 +368,8 @@ cambio de al menos 5 B:
 | CON LA JUNTA DE RECOMPENSAS | 32,4 | 15,6 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,5 | 11,6 |
 | CON LA JEFATURA DE ESTADO MAYOR | 37,7 | 22,3 |
-| CON LÍNEAS | 38,1 | 23,4 |
 | CON EL GABINETE DEL MANDO | 34,2 | 20,1 |
+| CON LÍNEAS | 37,0 | 23,4 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 43,5 | 31,2 |
 | CON RED DE RUTAS | 19,2 | 7,0 |
 | DE LA CAMPAÑA (JEFATURA) | 45,8 | 33,8 |
@@ -381,8 +381,8 @@ cambio de al menos 5 B:
 | `RearVeterancy` (ESTABLE) | 10,5 | 2,5 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 30,9 | 23,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,5 |
 | CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,5 | 25,5 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
@@ -398,10 +398,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.73 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** %(tests)s, de ellas 53 nuevas:
+**Pruebas:** 1011/1011, de ellas 53 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -505,7 +505,73 @@ compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de lín
 depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
 pueden estar ocultos si la partida aún no los tiene autorizados.
 
-Suite sin cabeza: 649/649 conformes.
+Suite sin cabeza: 655/655 conformes.
+
+## 0.0.73: Consola de radio avanzada
+
+- **Libro de guardia** (`Core.Logging.WatchBook`, servicio del contexto `core.watchbook`):
+  - Hasta 24 anotaciones de partes concretos. Cada una copia el parte íntegro (secuencia, hora, red, precedencia,
+    origen, texto y repeticiones) y la hora de anotación, así que sobrevive a la salida de su parte del registro circular.
+  - Solo cambia por órdenes: ANOTAR, RETIRAR y CERRAR LIBRO. Anotar un parte inexistente o ya anotado, o con el libro
+    completo, se rechaza y el OFICIAL DE GUARDIA lo informa por la red de mando; al cerrar el libro informa cuántas
+    anotaciones retira y a qué hora.
+  - Viaja con la campaña y entra en la huella. Al cargar descarta con aviso las anotaciones ilegibles o repetidas y
+    nunca pasa de 24.
+  - `MilitaryLog.TryFind` localiza un parte retenido por su número.
+- **Búsqueda en la radio** (`RadioSearch`, C# puro):
+  - Términos sueltos, frases entre comillas, exclusión con `-` y número de parte con `#N`; hasta 8 términos.
+  - No distingue mayúsculas ni acentos (LOGÍSTICA = logistica) y busca en el origen y en el texto, sin asignar memoria
+    al comparar.
+  - Las coincidencias se resaltan en pantalla; la transcripción queda limpia.
+- **Consola de radio** (`RadioConsoleModel`):
+  - Redes visibles: siete conmutadores con la cuenta de cada red, SOLO ESTA RED y TODAS; la última red visible no se
+    oculta.
+  - Filtro por origen desde el parte seleccionado; resumen de filtros en la cabecera.
+  - Selección de un parte con su detalle: número, hora, red, precedencia, origen, repeticiones, hora de anotación y si
+    ya salió del registro.
+  - Cuenta de partes nuevos sin leer cuando el operador revisa atrás, con salto a lo último.
+  - Modo LIBRO: el libro de guardia en la consola, con los mismos filtros.
+  - Las alertas sonoras y la banda no dependen de los filtros: un FLASH alerta aunque la consola muestre solo industria.
+  - Coste: un índice de los partes que pasan precedencia, búsqueda y origen se rehace solo al cambiar esos filtros.
+    Cada parte nuevo cuesta su propia línea y el texto resaltado se reutiliza mientras no cambien el parte ni la
+    búsqueda.
+- **Vista** (`RadioConsoleView`):
+  - Fila de herramientas con los conmutadores de red, TODAS, el campo BUSCAR, BORRAR y la ficha de origen.
+  - Franja con las tres últimas anotaciones del libro; un clic selecciona el parte.
+  - Barra de detalle con ANOTAR EN LIBRO, RETIRAR DEL LIBRO, SOLO ESTE ORIGEN, SOLO ESTA RED, CERRAR LIBRO y CERRAR.
+  - Las líneas anotadas y la seleccionada se distinguen; mientras se escribe en BUSCAR, los atajos no actúan.
+- **Ajustes**: 10 nuevos, para 46 en total.
+  - Siete interruptores RED DE … que guardan las redes visibles.
+  - RESALTAR COINCIDENCIAS.
+  - Atajos BUSCAR EN LA RADIO (B) y LIBRO DE GUARDIA (L).
+
+**Escenario** `RadioConsole`: campaña real de cuatro jornadas con Base Central en producción, el frente en explotación
+intensiva y el operador de alertas.
+- Un oficial de guardia anota cada parte PRIORITARIO o superior: 434 anotaciones y 410 retiradas, sin rechazos. Con el
+  libro lleno retira antes los prioritarios y conserva los INMEDIATO y FLASH.
+- 1703 partes radiados y 679 salidos del registro; 11 anotaciones son de partes que ya no están en él y se consultan con
+  su detalle.
+- Cada seis horas, siete búsquedas con y sin filtro de precedencia, el filtro de cada red, el de origen y el número de
+  parte cuadran con un recuento directo del registro. Una consola con filtros fijos, actualizada solo por partes nuevos,
+  cuadra con una recién abierta.
+- Guardado y carga sin avisos, con el libro íntegro y la misma huella; la gemela con las mismas órdenes tiene la misma
+  huella.
+- Coste: búsqueda nueva sobre 1024 partes en 0,43 ms, parte nuevo en 0,03 ms y 1,1 KB, y 0 B en 10 000 refrescos sin
+  cambios.
+
+**Pruebas**:
+- 10 pruebas nuevas en `RadioConsoleTests`:
+  - búsqueda: acentos, frases, exclusión, número y resaltado;
+  - filtros por búsqueda, red y origen, con la cuenta de cada red;
+  - alertas y partes sin leer con filtros;
+  - selección, detalle y filtro de origen;
+  - consola incremental frente a una nueva mientras los partes salen del registro;
+  - órdenes del libro: anotar, repetido, inexistente, completo, retirar y cerrar;
+  - anotaciones que sobreviven al registro y viajan con la campaña;
+  - órdenes desde la selección;
+  - ajustes de redes y atajos;
+  - reutilización de líneas y coste.
+- `CommandSettingsTests` cuenta 46 ajustes y 20 atajos.
 
 ## 0.0.72: Red de audio táctica
 

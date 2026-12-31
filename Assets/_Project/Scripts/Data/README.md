@@ -325,6 +325,8 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   en TECLADO, sin ESC, con tecla admitida y sin repetir; ninguna otra clase en TECLADO; las cinco
   secciones con ajustes y presentes los que aplica la consola. `GameCatalog` expone `Settings` y
   `HasSettings`.
+  Desde 0.0.73 son 46: siete interruptores RED DE … (`set.radio.net.*`, redes visibles en la consola),
+  RESALTAR COINCIDENCIAS (`set.radio.highlight`) y los atajos BUSCAR EN LA RADIO (B) y LIBRO DE GUARDIA (L).
 - Desde 0.0.72 `audio.json` (`AudioDefinition`, prefijo `aud.`) define la red de audio táctica en cuatro
   clases. `Bus`: canal con ajuste de volumen, orden de rango, voces y atenuación que impone a los de menos
   rango. `Cue`: señal con canal, ganancia, banda (`Full`, `Radio`, `Low`), bucle y segmentos (onda `Sine`,

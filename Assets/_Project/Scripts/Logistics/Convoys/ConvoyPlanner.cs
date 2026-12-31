@@ -304,7 +304,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
-            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.73).
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.74).
             if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
 
             var candidates = new List<FleetUnit>();
