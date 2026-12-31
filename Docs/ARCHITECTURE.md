@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76, 51 desde 0.0.77) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -975,7 +975,31 @@ Reglas:
   AYUDA, el último paso anotado y las órdenes OMITIR, TERMINAR (con confirmación) y OCULTAR. El puesto de
   mando le pasa cada cuadro los hechos que cambiaron (`CommandCenterModel.ObserveConsole`) sin asignar
   memoria. Se abre sola mientras quede instrucción; el ajuste INSTRUCCIÓN INICIAL la apaga.
-- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76),
+
+- Bandeja de avisos (0.0.77): `notices.json` (`NoticeDefinition`, prefijo `ntc.`) define 11 clases de
+  aviso, una por fuente (`NoticeSources`), con rótulo, precedencia (RUTINA, PRIORITARIO, INMEDIATO),
+  pestaña a la que lleva VER, titular con marcas (`{name}`, `{detail}`, `{n}`, `{amount}`, `{unit}`,
+  `{when}`, `{left}`), lo que se espera del mando, ventana de agrupación y, el plazo de contrato, su
+  antelación en horas.
+  - `NoticeValidator` exige orden único, fuente conocida y una sola clase por fuente, topes de texto,
+    pestaña conocida, sin agrupación en los avisos de estado, antelación solo (y de 1 a 72 h) en el plazo
+    de contrato y, en el titular, llaves cerradas y solo las marcas de su fuente.
+  - `Presentation.NoticeTrayModel` (C# puro) tiene dos fuentes. Novedades: AUTORIZACIÓN CONCEDIDA, OBRA
+    TERMINADA y PÉRDIDAS se vacían de búferes de presentación del bus de eventos (`UnlockGranted`,
+    `UpgradeCompleted`, `ResourceWasted`) y EXPEDIENTE CERRADO se lee de la Sección Técnica; las del mismo
+    asunto se agrupan en su ventana (pérdidas por artículo y causa en 60 min, sumando la cantidad).
+    Estado: a cada minuto nuevo de campaña barre siete sondas (incidente abierto, plazo de contrato a
+    menos de 6 h sin cumplir, pliego del Alto Mando, propuesta de condecoración, almacén en su tope con la
+    misma alerta e histéresis que la vigilancia de almacenes, Sección Técnica sin expediente en estudio
+    con expedientes disponibles, obra ofrecida que las existencias de Base Central ya cubren); el aviso
+    queda EN CURSO mientras dura la condición y RESUELTO al cesar, y si vuelve en menos de una hora
+    reabre el mismo aviso. Sin leer, INMEDIATOS sin leer y EN CURSO; filtros TODOS / SIN LEER / EN CURSO;
+    elegir da por leído, VER lleva a la pestaña (la de la autorización, si abre una), LEER TODOS y
+    ARCHIVAR LEÍDOS; tope de 80 avisos (salen antes los leídos y resueltos). Leer sin minuto nuevo cuesta
+    ≈0,06 µs y 0 B; el barrido, ≈15 µs por minuto de campaña.
+  - La bandeja solo lee: no entra en la partida ni en la huella. Al recargar, las condiciones en curso
+    vuelven por las sondas; las novedades ya vistas no se repiten.
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76), N AVISOS (0.0.77),
   ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
   F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
   campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,

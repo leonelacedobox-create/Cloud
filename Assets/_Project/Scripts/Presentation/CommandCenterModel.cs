@@ -122,6 +122,9 @@ namespace Retaguardia.Presentation
         /// <summary>Instrucción inicial (0.0.76): paso en curso, objetivos y avance.</summary>
         public InstructionModel Instruction { get; } = new InstructionModel();
 
+        /// <summary>Bandeja de avisos (0.0.77): novedades y condiciones que piden la atención del mando.</summary>
+        public NoticeTrayModel Notices { get; } = new NoticeTrayModel();
+
         private bool _watchPrimed;
         private long _seenRadio;
         private bool _seenHelpOpen;
@@ -311,6 +314,7 @@ namespace Retaguardia.Presentation
 
             Help.Refresh(game);
             Instruction.Refresh(game);
+            Notices.Refresh(game);
             Tabs.Mark(Instruction.Visible ? Instruction.TabTarget : null);
         }
     }

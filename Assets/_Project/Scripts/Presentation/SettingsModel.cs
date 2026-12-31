@@ -30,6 +30,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>0.0.76: panel de instrucción inicial.</summary>
         Instruction,
+
+        /// <summary>Bandeja de avisos (0.0.77).</summary>
+        Notices,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -116,6 +119,7 @@ namespace Retaguardia.Presentation
                 case SettingIds.BookKey: action = ShortcutAction.Book; return true;
                 case SettingIds.HelpKey: action = ShortcutAction.Help; return true;
                 case SettingIds.InstructionKey: action = ShortcutAction.Instruction; return true;
+                case SettingIds.NoticesKey: action = ShortcutAction.Notices; return true;
                 default: return false;
             }
         }

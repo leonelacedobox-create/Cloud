@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "ntc.incident",
+      "name": "INCIDENTE",
+      "order": 10,
+      "source": "incident.open",
+      "level": "Immediate",
+      "tab": "command",
+      "title": "INCIDENTE {detail}: {name} · DECISIÓN ANTES DE {when}",
+      "description": "Un incidente táctico espera la decisión del mando. Sin decisión en plazo se aplica la opción por defecto. Se resuelve en el panel de incidentes de MANDO."
+    },
+    {
+      "id": "ntc.contract.due",
+      "name": "PLAZO DE CONTRATO",
+      "order": 20,
+      "source": "contract.due",
+      "level": "Immediate",
+      "tab": "archive",
+      "title": "CONTRATO {name}: VENCE EN {left} H CON EL {n} % CUMPLIDO",
+      "description": "Un contrato aceptado se acerca a su plazo sin estar cumplido. Incumplirlo resta crédito ante el Alto Mando y aplica su penalización.",
+      "lead": 6
+    },
+    {
+      "id": "ntc.honour",
+      "name": "PROPUESTA",
+      "order": 30,
+      "source": "honour.proposal",
+      "level": "Priority",
+      "tab": "honours",
+      "title": "PROPUESTA DE {name} PARA {detail}",
+      "description": "La junta de recompensas eleva una propuesta. El mando la concede, la aplaza o la desestima en la pestaña HONORES."
+    },
+    {
+      "id": "ntc.contract.offer",
+      "name": "PLIEGO",
+      "order": 40,
+      "source": "contract.offer",
+      "level": "Priority",
+      "tab": "archive",
+      "title": "PLIEGO DEL ALTO MANDO: {name} · {amount} {unit} · VÁLIDO HASTA {when}",
+      "description": "El pliego del día ofrece un contrato. Aceptarlo compromete la entrega en plazo a cambio de su recompensa; si no se acepta, caduca."
+    },
+    {
+      "id": "ntc.storage",
+      "name": "ALMACÉN",
+      "order": 50,
+      "source": "storage.full",
+      "level": "Priority",
+      "tab": "logistics",
+      "title": "ALMACÉN LLENO: {name} AL {n} % EN {detail}",
+      "description": "Una existencia llegó al tope de su almacén. Lo que se produzca de más se pierde hasta que se dé salida o se amplíe la capacidad con una obra."
+    },
+    {
+      "id": "ntc.waste",
+      "name": "PÉRDIDAS",
+      "order": 60,
+      "source": "waste",
+      "level": "Priority",
+      "tab": "industry",
+      "title": "PÉRDIDAS DE {name}: {amount} {unit} ({detail})",
+      "description": "Material perdido por almacén lleno o accidente. Las pérdidas del mismo artículo se suman en un aviso durante una hora de campaña.",
+      "coalesce": 60
+    },
+    {
+      "id": "ntc.research.idle",
+      "name": "INVESTIGACIÓN",
+      "order": 70,
+      "source": "research.idle",
+      "level": "Priority",
+      "tab": "research",
+      "title": "SECCIÓN TÉCNICA SIN EXPEDIENTE EN ESTUDIO · {n} DISPONIBLES",
+      "description": "La Sección Técnica tiene analistas y expedientes que se pueden abrir, pero ninguno en estudio. Sus horas se pierden."
+    },
+    {
+      "id": "ntc.upgrade.ready",
+      "name": "OBRA",
+      "order": 80,
+      "source": "upgrade.ready",
+      "level": "Routine",
+      "tab": "command",
+      "title": "OBRA ASEQUIBLE: {name} NIVEL {n}",
+      "description": "Las existencias de Base Central cubren el coste de la obra y sus requisitos están cumplidos. Se ordena en la pestaña MANDO."
+    },
+    {
+      "id": "ntc.unlock",
+      "name": "AUTORIZACIÓN",
+      "order": 90,
+      "source": "unlock",
+      "level": "Routine",
+      "tab": "command",
+      "title": "AUTORIZACIÓN CONCEDIDA: {name}",
+      "description": "El Alto Mando concede una autorización: una pestaña, una receta, un vehículo o una función. VER lleva a donde se emplea."
+    },
+    {
+      "id": "ntc.upgrade.done",
+      "name": "OBRA TERMINADA",
+      "order": 100,
+      "source": "upgrade.done",
+      "level": "Routine",
+      "tab": "command",
+      "title": "OBRA TERMINADA: {name} NIVEL {n}",
+      "description": "Una obra ordenada queda en servicio y sus efectos rigen desde ahora.",
+      "coalesce": 10
+    },
+    {
+      "id": "ntc.research.closed",
+      "name": "EXPEDIENTE",
+      "order": 110,
+      "source": "research.closed",
+      "level": "Routine",
+      "tab": "research",
+      "title": "EXPEDIENTE CERRADO: {name}",
+      "description": "La Sección Técnica cierra un expediente. Sus medidas entran en vigor."
+    }
+  ]
+}

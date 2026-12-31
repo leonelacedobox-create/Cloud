@@ -1,5 +1,83 @@
 # Registro de cambios
 
+## 0.0.77: Bandeja de avisos
+
+- **Catálogo** `notices.json` (`NoticeDefinition`, prefijo `ntc.`):
+  - 11 clases de aviso, una por fuente, en orden de precedencia: INCIDENTE y PLAZO DE CONTRATO (INMEDIATO);
+    PROPUESTA, PLIEGO, ALMACÉN, PÉRDIDAS e INVESTIGACIÓN (PRIORITARIO); OBRA, AUTORIZACIÓN, OBRA TERMINADA y
+    EXPEDIENTE (RUTINA).
+  - Cada clase lleva la pestaña a la que lleva VER, un titular con las marcas de su fuente (`{name}`, `{detail}`,
+    `{n}`, `{amount}`, `{unit}`, `{when}`, `{left}`) y lo que se espera del mando.
+  - Las novedades se agrupan por asunto: PÉRDIDAS en 60 minutos y OBRA TERMINADA en 10. El plazo de contrato avisa
+    6 horas antes del vencimiento.
+  - `NoticeValidator` rechaza:
+    - órdenes repetidas, fuentes desconocidas y dos clases para la misma fuente;
+    - textos fuera de sus topes y pestañas desconocidas;
+    - agrupación en un aviso de estado;
+    - antelación fuera del plazo de contrato o fuera de 1 a 72 horas;
+    - llaves sin cerrar y marcas que no son de la fuente.
+- **Bandeja** (`Presentation.NoticeTrayModel`, C# puro), con dos fuentes:
+  - Novedades:
+    - AUTORIZACIÓN CONCEDIDA, OBRA TERMINADA y PÉRDIDAS salen de búferes de presentación del bus de eventos;
+    - EXPEDIENTE CERRADO se lee de la Sección Técnica;
+    - las pérdidas suman la cantidad por artículo y causa.
+  - Sondas de estado, barridas a cada minuto nuevo de campaña:
+    - incidente abierto, con su plazo de decisión;
+    - plazo de contrato sin cumplir a menos de 6 horas, con horas restantes y porcentaje cumplido;
+    - pliego del Alto Mando, con cantidad y validez;
+    - propuesta de condecoración pendiente;
+    - almacén en su tope, por artículo y por depósito, con la misma alerta e histéresis que la vigilancia de almacenes;
+    - Sección Técnica sin expediente en estudio con expedientes disponibles;
+    - obra ofrecida que las existencias de Base Central ya cubren (comprobación sin asignar memoria).
+  - Un aviso de estado queda EN CURSO mientras dura su condición y RESUELTO, con hora, al cesar. Si la condición vuelve
+    en menos de una hora reabre el mismo aviso.
+  - Recuentos de sin leer, inmediatos sin leer y en curso. Filtros TODOS / SIN LEER / EN CURSO.
+  - Elegir un aviso lo da por leído. VER lleva a su pestaña: en una autorización, la pestaña que abre.
+  - LEER TODOS y ARCHIVAR LEÍDOS. Tope de 80 avisos: salen antes los leídos y resueltos.
+  - La bandeja solo lee. No entra en la partida ni en la huella; al recargar, las condiciones en curso vuelven por las
+    sondas.
+- **Consola**:
+  - Botón AVISOS en la barra superior con los avisos sin leer: ámbar con avisos sin leer, rojo con inmediatos sin
+    leer.
+  - `NoticeTrayView`, desplegada bajo la barra superior:
+    - filas con precedencia (R/P/O y filete de color), hora, clase, titular y estado;
+    - detalle con lo que se espera del mando y VER, que cierra la bandeja.
+  - Al abrirse cierra la ayuda y los ajustes. Reutiliza sus filas y solo rehace textos al subir la revisión.
+  - Nuevo atajo BANDEJA DE AVISOS (N), reasignable en AJUSTES DE MANDO · TECLADO: 51 ajustes, 24 atajos.
+
+**Escenario** `Notices`: tres jornadas de campaña con incidentes tácticos, operadas por la red de industria, con una
+gemela sin bandeja.
+- Las 11 clases cubren las 11 fuentes, con pestaña existente y sin agrupar los avisos de estado.
+- Cada minuto, los avisos EN CURSO coinciden exactamente con la partida leída a mano: incidentes, pliegos, plazos,
+  propuestas, almacenes llenos, obras asequibles y sección ociosa. Hubo 0 desajustes en 4320 minutos.
+  - 191 avisos levantados y 283 resueltos.
+  - 137 reaperturas de la misma condición.
+  - Como máximo 35 avisos en la bandeja y 25 en curso.
+- Las novedades cuadran una a una con el bus de eventos: 14 de 14 autorizaciones, 5 de 5 obras terminadas y 1 de 1
+  pérdidas, con la misma cantidad.
+- El mando lee y archiva cada cuatro horas. La bandeja no pasa de su tope y lo archivado no vuelve.
+- Al recargar en D+2 16:00 vuelven las mismas condiciones en curso en las 7 fuentes de estado, sin avisos de carga.
+- La partida con bandeja termina con la misma huella que su gemela.
+- Coste:
+  - leer sin minuto nuevo, 0,06 µs y 0 B;
+  - barrido de las sondas, ≈16 µs por minuto de campaña;
+  - los barridos sin cambios, menos de 1 B de media. El único resto, 88 B en tres jornadas, es la caché de
+    modificadores de la partida al cambiar una fuente.
+
+**Pruebas**: `NoticeTests`, 11 pruebas:
+  - catálogo y precedencia;
+  - rechazos del validador;
+  - titulares con sus marcas;
+  - autorización que lleva a su pestaña;
+  - pérdidas agrupadas en su ventana;
+  - incidente en curso hasta decidirse;
+  - obra asequible contra la comprobación directa;
+  - reapertura de una condición que vuelve dentro de la hora;
+  - lectura, archivo y tope;
+  - lectura sin asignar memoria;
+  - atajo N.
+- `CommandSettingsTests` cuenta 51 ajustes y 24 atajos.
+
 ## 0.0.76: Instrucción inicial
 
 - **Catálogo** `instruction.json` (`InstructionDefinition`, prefijo `ins.`):

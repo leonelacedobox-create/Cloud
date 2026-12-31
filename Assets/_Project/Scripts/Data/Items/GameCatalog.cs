@@ -76,7 +76,8 @@ namespace Retaguardia.Data
             DefinitionTable<AudioDefinition> audio = null,
             DefinitionTable<TrendDefinition> trends = null,
             DefinitionTable<GlossaryDefinition> glossary = null,
-            DefinitionTable<InstructionDefinition> instruction = null)
+            DefinitionTable<InstructionDefinition> instruction = null,
+            DefinitionTable<NoticeDefinition> notices = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -280,6 +281,8 @@ namespace Retaguardia.Data
             GlossaryDefinitions = glossary ?? DefinitionTable<GlossaryDefinition>.Empty("Entrada de glosario");
             InstructionDefinitions = instruction ?? DefinitionTable<InstructionDefinition>.Empty("Paso de instrucción");
             InitialInstruction = new InstructionCatalog(InstructionDefinitions);
+            NoticeDefinitions = notices ?? DefinitionTable<NoticeDefinition>.Empty("Clase de aviso");
+            Notices = new NoticeCatalog(NoticeDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -735,6 +738,13 @@ namespace Retaguardia.Data
         public InstructionCatalog InitialInstruction { get; }
 
         public bool HasInitialInstruction => !InitialInstruction.IsEmpty;
+
+        /// <summary>Clases de la bandeja de avisos (notices.json, 0.0.77).</summary>
+        public DefinitionTable<NoticeDefinition> NoticeDefinitions { get; }
+
+        public NoticeCatalog Notices { get; }
+
+        public bool HasNotices => !Notices.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience
