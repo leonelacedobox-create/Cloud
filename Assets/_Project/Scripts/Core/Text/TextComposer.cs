@@ -5,7 +5,7 @@ namespace Retaguardia.Core.Text
 {
     /// <summary>
     /// Compone un texto en un búfer reutilizado y solo crea la cadena cuando difiere de la que ya se
-    /// tiene (0.0.78). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
+    /// tiene (0.0.80). Sirve para los textos de estado que un subsistema recalcula cada minuto o cada
     /// pocos minutos y que casi nunca cambian (motivos de espera, estado logístico): con él, el
     /// recálculo no asigna memoria. Los números salen con el mismo formato que <c>ToString</c>, de modo
     /// que el texto es idéntico al de la concatenación de siempre. No es seguro entre hilos: cada
@@ -66,7 +66,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>Entero como <c>value.ToString(format)</c>, p. ej. <c>"00"</c> (0.0.78).</summary>
+        /// <summary>Entero como <c>value.ToString(format)</c>, p. ej. <c>"00"</c> (0.0.80).</summary>
         public TextComposer Add(int value, string format)
         {
             int written;
@@ -75,7 +75,7 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
-        /// <summary>El texto en mayúsculas, como <c>text.ToUpperInvariant()</c>, sin crear la cadena (0.0.78).</summary>
+        /// <summary>El texto en mayúsculas, como <c>text.ToUpperInvariant()</c>, sin crear la cadena (0.0.80).</summary>
         public TextComposer AddUpperInvariant(string text)
         {
             if (string.IsNullOrEmpty(text)) return this;
@@ -105,7 +105,7 @@ namespace Retaguardia.Core.Text
 
         /// <summary>
         /// El entero que escribe <c>value.ToString("0", CultureInfo.InvariantCulture)</c>, leído de vuelta sin crear la
-        /// cadena (0.0.78). Si dos valores dan lo mismo, escriben lo mismo: un panel puede anotar esto en lugar del valor.
+        /// cadena (0.0.80). Si dos valores dan lo mismo, escriben lo mismo: un panel puede anotar esto en lugar del valor.
         /// Si lo escrito no es un entero de hasta 15 cifras (valores enormes, infinitos o NaN), devuelve el valor mismo.
         /// </summary>
         public static double PrintedWhole(double value)

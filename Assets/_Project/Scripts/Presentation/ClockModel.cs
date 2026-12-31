@@ -21,34 +21,50 @@ namespace Retaguardia.Presentation
 
         public bool Faulted { get; private set; }
 
-        // Lo último compuesto (0.0.78): el reloj se refresca en cada cuadro y sus textos solo cambian con el
-        // minuto de campaña, la cadencia o la falla.
-        private long _minute = long.MinValue;
-        private SimSpeed _statusSpeed;
-        private bool _statusFaulted, _statusSet;
+        /// <summary>Recomposiciones de los textos del reloj (0.0.79: solo al cambiar el minuto, la cadencia o el estado).</summary>
+        public long Rebuilds { get; private set; }
+
+        // Lo último compuesto (0.0.80): la hora y la fase del día solo muestran el minuto de campaña.
+        private long _shownMinute = long.MinValue;
+        private SimSpeed _shownSpeed;
+        private bool _shownFaulted, _statusSet;
 
         public void Refresh(GameManager game)
         {
             CampaignTime now = game.CurrentTime;
-            Phase = game.CurrentPhase;
-            Speed = game.Speed;
-            Faulted = game.State == GameState.Faulted;
-            LowVisibility = Phase.IsLowVisibility();
+            SimSpeed speed = game.Speed;
+            bool faulted = game.State == GameState.Faulted;
             long minute = now.TotalSeconds / CampaignTime.SecondsPerMinute;
-            if (minute != _minute)
-            {
-                _minute = minute;
-                TimeText = now.ToString();
-            }
-
-            PhaseText = Phase.ToLabel();
-            if (_statusSet && Speed == _statusSpeed && Faulted == _statusFaulted) return;
+            // 0.0.79: el reloj se consulta a cada cuadro; sus textos solo se recomponen cuando cambia lo que muestran.
+            if (minute == _shownMinute && speed == _shownSpeed && faulted == _shownFaulted) return;
+            bool minuteChanged = minute != _shownMinute;
+            bool statusChanged = !_statusSet || speed != _shownSpeed || faulted != _shownFaulted;
+            _shownMinute = minute;
+            _shownSpeed = speed;
+            _shownFaulted = faulted;
             _statusSet = true;
-            _statusSpeed = Speed;
-            _statusFaulted = Faulted;
+            Rebuilds++;
+            Phase = game.CurrentPhase;
+            Speed = speed;
+            Faulted = faulted;
+            LowVisibility = Phase.IsLowVisibility();
+            if (minuteChanged) TimeText = now.ToString();
+            PhaseText = Phase.ToLabel();
+            if (!statusChanged) return;
             StatusText = Faulted ? "FALLA: SIMULACIÓN DETENIDA"
                 : Speed == SimSpeed.Paused ? "RELOJ EN PAUSA"
-                : string.Format(CultureInfo.InvariantCulture, "CADENCIA {0}", Speed.ToLabel().ToUpperInvariant());
+                : SpeedText(Speed);
+        }
+
+        private static string SpeedText(SimSpeed speed)
+        {
+            switch (speed)
+            {
+                case SimSpeed.X1: return "CADENCIA X1";
+                case SimSpeed.X2: return "CADENCIA X2";
+                case SimSpeed.X4: return "CADENCIA X4";
+                default: return string.Format(CultureInfo.InvariantCulture, "CADENCIA {0}", speed.ToLabel().ToUpperInvariant());
+            }
         }
 
         public static void SetSpeed(GameManager game, SimSpeed speed)

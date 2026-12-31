@@ -187,7 +187,7 @@ namespace Retaguardia.Presentation
         internal double SpeedFactor;
         internal bool Advancing;
 
-        // Firmas de los textos (0.0.78): cada uno se compone solo cuando cambian los datos de los que sale.
+        // Firmas de los textos (0.0.80): cada uno se compone solo cuando cambian los datos de los que sale.
         internal readonly TextKey MachinesKey = new TextKey();
         internal readonly TextKey InputKey = new TextKey();
         internal readonly TextKey OutputKey = new TextKey();
@@ -259,8 +259,12 @@ namespace Retaguardia.Presentation
         /// <summary>Revisión estructural de las líneas (construcción, ampliación, utillaje).</summary>
         public long Revision { get; private set; } = -1;
 
+        /// <summary>0.0.79: ciclos completados cuando se tomó el último refresco; la interpolación avanza desde ahí.</summary>
+        private long _snapshotTicks;
+
         public void Refresh(GameManager game)
         {
+            _snapshotTicks = game.Engine.CompletedTicks;
             LineState lines;
             EconomyState economy;
             if (!game.Context.Services.TryGet(out lines) || !game.Context.Services.TryGet(out economy))
@@ -283,7 +287,7 @@ namespace Retaguardia.Presentation
             DirectorateState directorate;
             game.Context.Services.TryGet(out directorate);
 
-            // Puerta de refresco (0.0.78): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
+            // Puerta de refresco (0.0.80): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
             // ciclo de por medio (en pausa, o si la interfaz refresca más deprisa que la simulación) no recompone; el
             // avance visual de las barras sigue. Entran también las revisiones de lo que lee, por si cambia fuera de
             // un ciclo: líneas, existencias de Base, contadores, autorizaciones, plantas, diagnóstico y dirección.
@@ -380,7 +384,10 @@ namespace Retaguardia.Presentation
         public void Interpolate(GameManager game)
         {
             bool advancing = game.State == GameState.Running && game.Speed != SimSpeed.Paused;
-            double extra = advancing ? game.Engine.Alpha * game.Engine.TickDuration : 0;
+            // 0.0.79: los paneles se refrescan a su cadencia; entre refrescos la barra avanza con los ciclos ya
+            // completados desde el refresco más la fracción del siguiente, sin pasar del avance real.
+            long since = game.Engine.CompletedTicks - _snapshotTicks;
+            double extra = advancing ? (Math.Max(0, since) + game.Engine.Alpha) * game.Engine.TickDuration : 0;
             for (int i = 0; i < _cards.Count; i++)
             {
                 LineCard c = _cards[i];

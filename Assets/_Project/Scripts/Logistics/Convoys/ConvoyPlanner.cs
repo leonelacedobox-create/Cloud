@@ -304,7 +304,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
-            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.78).
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.80).
             if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
 
             var candidates = new List<FleetUnit>();
@@ -523,7 +523,7 @@ namespace Retaguardia.Logistics.Convoys
         /// </summary>
         /// <summary>
         /// Litros enteros que <see cref="ComposeFuel"/> pediría para una cisterna de <c>b</c> litros, con <c>a</c> litros de
-        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.78). Lo que se carga solo depende de lo disponible por esta
+        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.80). Lo que se carga solo depende de lo disponible por esta
         /// cuenta, así que <c>ComposeFuel</c> con ella como disponible compone lo mismo, y un panel que la lee como
         /// vista de Base Central no recompone por cada litro que se gaste por encima de una cisterna.
         /// </summary>

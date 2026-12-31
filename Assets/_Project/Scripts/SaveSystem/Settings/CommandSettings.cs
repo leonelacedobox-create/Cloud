@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Data.Definitions;
 
@@ -47,6 +48,18 @@ namespace Retaguardia.SaveSystem.Settings
 
         /// <summary>Atajo de la bandeja de avisos (0.0.77).</summary>
         public const string NoticesKey = "set.key.notices";
+
+        /// <summary>Paleta de órdenes (0.0.78).</summary>
+        public const string PaletteKey = "set.key.palette";
+
+        /// <summary>Cadencia de los paneles, en refrescos por segundo (0.0.79).</summary>
+        public const string PanelRefresh = "set.perf.refresh";
+
+        /// <summary>Presupuesto de simulación por cuadro, en milisegundos; 0 sin límite (0.0.79).</summary>
+        public const string FrameBudget = "set.perf.budget";
+
+        /// <summary>Medición del coste por subsistema (0.0.79).</summary>
+        public const string SystemProfile = "set.perf.profile";
 
         /// <summary>Prefijo de los ajustes RED DE … (0.0.73): "set.radio.net." + system, command, industry, logistics, combat, intel o doctrine.</summary>
         public const string RadioNetPrefix = "set.radio.net.";
@@ -506,5 +519,22 @@ namespace Retaguardia.SaveSystem.Settings
         }
 
         internal static string Number(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// 0.0.79: lo que los ajustes de RENDIMIENTO fijan en el núcleo: presupuesto de simulación por cuadro y medición por
+    /// subsistema. Ninguno cambia la simulación: el presupuesto solo reparte los ciclos entre cuadros.
+    /// </summary>
+    public static class PerformanceSettings
+    {
+        /// <summary>Presupuesto de simulación por cuadro de reglamento (ms).</summary>
+        public const double DefaultBudgetMs = 8;
+
+        public static void Apply(CommandSettings s, GameManager game)
+        {
+            if (s == null || game == null) return;
+            game.SetFrameBudget(s.GetChoiceNumber(SettingIds.FrameBudget, DefaultBudgetMs));
+            game.Systems.ProfilingEnabled = s.GetBool(SettingIds.SystemProfile);
+        }
     }
 }

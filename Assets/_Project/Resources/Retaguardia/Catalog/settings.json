@@ -332,6 +332,65 @@
       "description": "Intervalo de tiempo real entre guardados automáticos de la campaña."
     },
     {
+      "id": "set.perf.refresh",
+      "section": "Performance",
+      "kind": "Choice",
+      "name": "CADENCIA DE PANELES",
+      "default": "4",
+      "order": 170,
+      "options": [
+        {
+          "value": "2",
+          "label": "2 POR SEGUNDO"
+        },
+        {
+          "value": "4",
+          "label": "4 POR SEGUNDO"
+        },
+        {
+          "value": "10",
+          "label": "10 POR SEGUNDO"
+        }
+      ],
+      "description": "Veces por segundo que se recomponen los paneles de la pestaña abierta mientras el reloj avanza. Con el reloj en pausa solo se recomponen al dar una orden, al cambiar de pestaña o cada 2 s."
+    },
+    {
+      "id": "set.perf.budget",
+      "section": "Performance",
+      "kind": "Choice",
+      "name": "PRESUPUESTO DE SIMULACIÓN",
+      "default": "8",
+      "order": 175,
+      "options": [
+        {
+          "value": "4",
+          "label": "4 MS POR CUADRO"
+        },
+        {
+          "value": "8",
+          "label": "8 MS POR CUADRO"
+        },
+        {
+          "value": "16",
+          "label": "16 MS POR CUADRO"
+        },
+        {
+          "value": "0",
+          "label": "SIN LÍMITE"
+        }
+      ],
+      "description": "Tiempo real que la simulación puede ocupar en cada cuadro. Si un cuadro lo agota, los ciclos que faltan pasan al cuadro siguiente: la campaña es la misma, solo se reparte el trabajo y la consola no se detiene."
+    },
+    {
+      "id": "set.perf.profile",
+      "section": "Performance",
+      "kind": "Toggle",
+      "name": "MEDICIÓN POR SUBSISTEMA",
+      "default": false,
+      "order": 180,
+      "description": "Mide en cada ciclo el coste de cada subsistema de la simulación y da en esta sección los más costosos. La medición añade un coste pequeño a cada ciclo."
+    },
+    {
       "id": "set.campaign.instruction",
       "section": "Campaign",
       "kind": "Toggle",
@@ -555,6 +614,15 @@
       "default": "N",
       "order": 380,
       "description": "Abre o cierra la bandeja de avisos de mando: incidentes, plazos, pliegos, propuestas, almacenes, pérdidas y obras."
+    },
+    {
+      "id": "set.key.palette",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PALETA DE ÓRDENES",
+      "default": "O",
+      "order": 390,
+      "description": "Abre la paleta de órdenes: busca por nombre, sin acentos, cualquier orden de consola u orden de partida y la cursa con INTRO."
     }
   ]
 }

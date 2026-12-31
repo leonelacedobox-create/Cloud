@@ -33,6 +33,7 @@ namespace Retaguardia.Core
         private bool _profileSystems = true;
         private SimSpeed _initialSpeed = SimSpeed.X1;
         private bool _randomIncidents = true;
+        private double _frameBudgetMs;
 
         /// <summary>Ciclos de simulación por segundo (resolución temporal). Por defecto 10.</summary>
         public int TicksPerSecond { get => _ticksPerSecond; set { ThrowIfFrozen(); _ticksPerSecond = value; } }
@@ -77,6 +78,12 @@ namespace Retaguardia.Core
         /// </summary>
         public bool RandomIncidents { get => _randomIncidents; set { ThrowIfFrozen(); _randomIncidents = value; } }
 
+        /// <summary>
+        /// 0.0.79: presupuesto inicial de tiempo real de simulación por cuadro, en milisegundos (0 = sin presupuesto). El
+        /// host lo ajusta en marcha desde AJUSTES DE MANDO · RENDIMIENTO.
+        /// </summary>
+        public double FrameBudgetMs { get => _frameBudgetMs; set { ThrowIfFrozen(); _frameBudgetMs = value; } }
+
         public bool IsFrozen => _frozen;
 
         public CampaignTime CampaignStart => CampaignTime.FromComponents(_campaignStartDay, _campaignStartHour, _campaignStartMinute);
@@ -113,6 +120,11 @@ namespace Retaguardia.Core
             if (double.IsNaN(_maxFrameDeltaSeconds) || _maxFrameDeltaSeconds <= 0 || _maxFrameDeltaSeconds > 60)
             {
                 errors.Add("MaxFrameDeltaSeconds fuera de rango (0, 60].");
+            }
+
+            if (double.IsNaN(_frameBudgetMs) || _frameBudgetMs < 0 || _frameBudgetMs > 1000)
+            {
+                errors.Add("FrameBudgetMs fuera de rango [0, 1000].");
             }
 
             if (_campaignSecondsPerSimSecond < 1 || _campaignSecondsPerSimSecond > CampaignTime.SecondsPerDay)

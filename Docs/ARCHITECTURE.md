@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76, 51 desde 0.0.77) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76, 51 desde 0.0.77, 52 desde 0.0.78, 55 desde 0.0.79) en seis secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, RENDIMIENTO, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -999,7 +999,53 @@ Reglas:
     ≈0,06 µs y 0 B; el barrido, ≈15 µs por minuto de campaña.
   - La bandeja solo lee: no entra en la partida ni en la huella. Al recargar, las condiciones en curso
     vuelven por las sondas; las novedades ya vistas no se repiten.
-- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76), N AVISOS (0.0.77),
+
+- Paleta de órdenes (0.0.78, tecla O): `palette.json` (`PaletteDefinition`, prefijo `pal.`) define 24
+  órdenes de consola (`kind: Console`), una por atajo de teclado salvo el de la propia paleta, con la
+  acción del atajo (`PaletteActions`) y, la de pestaña, su clave; y 7 plantillas de órdenes de partida
+  (`kind: Order`) en cinco familias (`PaletteFamilies`): obra (nivel siguiente de una obra ofrecida),
+  producción manual (1, 5 y 10 ciclos por puesto autorizado), expediente disponible de la Sección
+  Técnica, contrato del pliego y orden ejecutiva autorizada. Cada entrada lleva sección, palabras de
+  búsqueda y descripción; las de partida, un rótulo con las marcas de su familia.
+  - `PaletteValidator` exige orden único, acción conocida y no repetida, pestaña conocida (solo en la
+    orden Tab), que el atajo de la orden exista en `settings.json`, familia conocida y no repetida para
+    la misma cantidad, cantidad solo en la producción manual (1 a 100), rótulo con `{name}` y solo las
+    marcas de su familia, topes de texto y palabras de búsqueda de 2 a 24 letras sin repetir.
+  - `Presentation.CommandPaletteModel` (C# puro) pliega la búsqueda (sin acentos, mayúsculas, la misma
+    `TextFold` de la radio y el glosario) en un búfer propio y casa cada palabra con el comienzo de una
+    palabra de la fila (rótulo, sección, palabras de búsqueda); pesa más la palabra entera, la del rótulo
+    y la primera, y suman las recientes (las 8 últimas cursadas encabezan la búsqueda vacía) y las
+    disponibles. Los 40 primeros se ordenan por inserción acotada: la pulsación no asigna memoria
+    (≈25 µs con un centenar de filas). Abierta, revisa a cada minuto de campaña las filas de partida y su
+    disponibilidad con las mismas comprobaciones que sus paneles (`UpgradeState.Evaluate`, cola del
+    puesto, `ResearchState.Openable`, `ContractState.CanAccept`, `ExecutiveState.CanIssue`), con el
+    motivo cuando no se puede.
+  - Cursar una orden de consola la devuelve a la consola (`PaletteOutcome`), que la ejecuta por la misma
+    vía que su atajo (`CommandCenterHost.Perform`) y cierra la paleta. Cursar una orden de partida encola
+    la misma orden que su panel (`PurchaseUpgradeCommand`, `ManualOrderCommand`, `OpenResearchCommand`,
+    `AcceptContractCommand`, `ExecutiveOrderCommand`); la paleta queda abierta con el parte ORDEN
+    CURSADA (EN COLA si el reloj está en pausa) y, aplicada en el ciclo siguiente, APLICADA o DENEGADA con
+    su detalle. Una fila no disponible no se cursa: NO DISPONIBLE y su motivo.
+  - Con la paleta abierta, ESC la cierra, ↑/↓ y RE PÁG/AV PÁG eligen, INTRO cursa y el resto de teclas
+    son del campo de búsqueda; los atajos no se disparan.
+- Rendimiento de la consola (0.0.79): el refresco lento de los paneles deja de ir a ≈10 Hz fijos por
+  cuadro. `Presentation.RefreshCadence` lo ata al avance de la simulación: como mucho a la cadencia de
+  CADENCIA DE PANELES (2, 4 o 10 por segundo; 4 de reglamento), solo si hay ciclos nuevos desde el
+  último refresco (en pausa, un latido cada 2 s) y al momento cuando lo pide una orden, un cambio de
+  pestaña o de ajustes (`Force`, que sustituye a la puesta a cero del plazo en `CommandCenterHost`). El
+  reloj (`ClockModel`) solo recompone sus textos cuando cambia el segundo de campaña, la cadencia o el
+  estado: consultado a cada cuadro sin cambios no asigna memoria. La interpolación de líneas e industria
+  parte del ciclo del último refresco lento, de modo que las barras avanzan igual aunque el refresco
+  lento se espacie. La guarnición del FRENTE compone una vez por fila los textos que solo dependen del
+  tipo de escuadra o de la escuadra. Medido en el escenario sin cabeza `Performance`: 4 refrescos/s en
+  vez de 10, ≈2.6 veces menos memoria por segundo en la consola y 0 B en el refresco rápido de los
+  cuadros sin novedad.
+  - `Presentation.PerformanceModel` compone, una vez por segundo como mucho, el parte de la sección
+    RENDIMIENTO de AJUSTES DE MANDO: simulación (ms por cuadro, pico, ciclos/s, presupuesto, cuadros
+    excedidos, ciclos aplazados y descartados, espera máxima), interfaz (ms por cuadro, refrescos/s de
+    paneles frente a la cadencia, plazos omitidos sin ciclos nuevos), memoria (KB/s asignados, pico en
+    un cuadro, recolecciones) y los tres subsistemas más costosos con el ciclo completo.
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76), N AVISOS (0.0.77), O PALETA DE ÓRDENES (0.0.78),
   ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
   F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
   campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,
@@ -1032,6 +1078,26 @@ Ciclo de vida: `Created` → `Running` → (`Faulted`) → `Shutdown`.
   más de 40 ciclos por cuadro se descartan (`DroppedTicks`) y se informa por radio.
   Las ausencias largas se recuperan con el progreso offline (0.0.4).
 - Pausa limpia: la fracción de ciclo pendiente se descarta al pausar.
+- Presupuesto por cuadro (0.0.79, `FrameBudgetMs`, PRESUPUESTO DE SIMULACIÓN: 4, 8 o 16 ms, o sin
+  límite; 8 de reglamento, 0 en `GameConfig` y en las pruebas): ejecutado al menos un ciclo, si el
+  tiempo del cuadro supera el presupuesto, los ciclos vencidos que faltan esperan al cuadro siguiente
+  (`Backlog`, `BudgetCuts`, `DeferredTicks`, `MaxBacklog`) en vez de alargar ese cuadro; la espera no
+  pasa de una llamada completa (`MaxTicksPerAdvance`) y lo que exceda se descarta como antes. La
+  simulación no cambia: los mismos ciclos, en el mismo orden, repartidos entre cuadros (el escenario
+  `Performance` lo comprueba contra una gemela que ejecuta los mismos ciclos con `Step`).
+- Monitor de rendimiento (0.0.79, `Core.Diagnostics.PerformanceMonitor`, `GameManager.Performance`):
+  ventana anular de 600 cuadros (`FrameSample`) con ciclos, ms de simulación y de interfaz, memoria
+  asignada, recolecciones y espera; totales y picos de la sesión. Sondas opcionales: en Unity, el
+  contador del perfilador `GC Allocated In Frame` (`ProfilerRecorder`) y `GC.CollectionCount(0)`; sin
+  cabeza, `GC.GetAllocatedBytesForCurrentThread`. Una sonda que falla se retira. Registrar y resumir no
+  asigna memoria.
+- Medición por subsistema: además de la media y el máximo de tiempo y la memoria por ciclo, cada
+  subsistema guarda desde 0.0.79 su pico de memoria en un ciclo, el ciclo en que ocurrió y cuántos
+  ciclos asignaron (`SystemTiming.MaxAllocatedBytes`, `MaxAllocatedTick`, `AllocatingSamples`). En
+  Unity se activa con MEDICIÓN POR SUBSISTEMA (apagada de reglamento).
+- Sesiones largas (escenario `Performance`, 30 jornadas): la memoria retenida se estabiliza (≈40 KB en
+  las 10 últimas jornadas), ≈33 B por ciclo de media y los picos de un ciclo, en los partes diarios, por
+  debajo de 100 KB.
 
 Orden dentro de un ciclo:
 
@@ -1082,7 +1148,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.78, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.80, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

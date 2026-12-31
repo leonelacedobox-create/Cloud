@@ -503,7 +503,7 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             StringAssert.StartsWith("TALLER DE FABRICACIÓN: 1 LÍNEA, 1 MÁQUINA · REP +7.5/H · ROD +0.0/H · FLT +0.0/H", model.LinesText);
 
-            // Dentro del minuto de taller, la red conserva la cadena del grupo en revisión (0.0.78).
+            // Dentro del minuto de taller, la red conserva la cadena del grupo en revisión (0.0.80).
             int kept = 0;
             for (int c = 0; c < 2 * _tps; c++)
             {

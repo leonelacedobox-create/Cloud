@@ -12,7 +12,7 @@ using Retaguardia.Logistics.Dock;
 
 namespace Retaguardia.Tests
 {
-    /// <summary>0.0.78: compositor de textos de estado sin asignaciones mientras el texto no cambia.</summary>
+    /// <summary>0.0.80: compositor de textos de estado sin asignaciones mientras el texto no cambia.</summary>
     public sealed class TextComposerTests
     {
         [Test]
@@ -148,7 +148,7 @@ namespace Retaguardia.Tests
     }
 
     /// <summary>
-    /// Los textos de un panel (0.0.78), con su ruta, también los de sus filas: para comprobar que el panel que conserva
+    /// Los textos de un panel (0.0.80), con su ruta, también los de sus filas: para comprobar que el panel que conserva
     /// sus textos dice lo mismo que uno recién creado y que un texto que no cambia sigue siendo la misma cadena.
     /// </summary>
     internal static class PanelTexts

@@ -384,6 +384,19 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   topes (rótulo 24, titular 96, descripción 300), pestaña, que los avisos de estado no se agrupen, la
   antelación y las marcas del titular. `GameCatalog` expone `NoticeDefinitions`, `Notices`
   (`NoticeCatalog`) y `HasNotices`. `settings.json` suma el atajo BANDEJA DE AVISOS (N): 51 ajustes.
+- Desde 0.0.78 `palette.json` (`PaletteDefinition`, prefijo `pal.`) define la paleta de órdenes: 31
+  entradas con `name`, `order`, `kind` (`Console` u `Order`), `section`, `keywords` y `description`. Las
+  de consola llevan `action` (una de `PaletteActions`) y, la de pestaña, `tab`; su atajo se deduce
+  (`set.key.tab.<tab>` o `set.key.<acción>`) y queda en `ShortcutId`. Las de partida llevan `family`
+  (una de `PaletteFamilies`), `title` con las marcas de su familia y, la producción manual, `amount`
+  (ciclos). `PaletteValidator` comprueba orden único, acción, pestaña y atajo existentes, familia y
+  cantidad, marcas del rótulo, topes (rótulo 40, sección 20, plantilla 96, descripción 200) y palabras
+  de búsqueda. `GameCatalog` expone `PaletteDefinitions`, `Palette` (`PaletteCatalog`) y `HasPalette`.
+  `settings.json` suma el atajo PALETA DE ÓRDENES (O): 52 ajustes.
+- Desde 0.0.79 `SettingSection.Performance` (RENDIMIENTO) agrupa en `settings.json` CADENCIA DE PANELES
+  (`set.perf.refresh`: 2, 4 o 10 refrescos por segundo), PRESUPUESTO DE SIMULACIÓN (`set.perf.budget`:
+  4, 8 o 16 ms por cuadro, o 0 SIN LÍMITE) y MEDICIÓN POR SUBSISTEMA (`set.perf.profile`, apagada):
+  55 ajustes en seis secciones. `SettingsValidator` los exige.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

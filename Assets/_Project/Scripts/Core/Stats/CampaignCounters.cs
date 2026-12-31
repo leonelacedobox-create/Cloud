@@ -27,7 +27,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// Cuenta cada escritura (0.0.78). La firman los paneles que leen contadores, para no recomponer sin
+        /// Cuenta cada escritura (0.0.80). La firman los paneles que leen contadores, para no recomponer sin
         /// cambios. No entra en la huella ni en el guardado.
         /// </summary>
         public long Revision { get; private set; }
@@ -56,7 +56,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// El contador, como mucho <paramref name="cap"/>: <c>Math.Min(valor, cap)</c> (0.0.78). Una lectura abierta anota
+        /// El contador, como mucho <paramref name="cap"/>: <c>Math.Min(valor, cap)</c> (0.0.80). Una lectura abierta anota
         /// la clave con el tope y lo que dio, no su valor: solo cuenta como cambio que dé otro resultado. Así una barra
         /// de pruebas ya completa no recompone porque el contador siga subiendo.
         /// </summary>
@@ -108,7 +108,7 @@ namespace Retaguardia.Core.Stats
         }
 
         /// <summary>
-        /// Abre una lectura (0.0.78): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
+        /// Abre una lectura (0.0.80): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
         /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
         /// </summary>
         public void BeginReads(CounterReads reads)

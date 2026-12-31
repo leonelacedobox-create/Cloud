@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using Retaguardia.Core.Diagnostics;
 
 namespace Retaguardia.Core.Timing
@@ -19,6 +20,10 @@ namespace Retaguardia.Core.Timing
     /// <item>Nunca se ejecutan más de <see cref="MaxTicksPerAdvance"/> ciclos por llamada:
     /// el exceso se descarta y se contabiliza en <see cref="DroppedTicks"/> (protección contra
     /// la espiral de recuperación).</item>
+    /// <item>0.0.79: con <see cref="FrameBudgetMs"/> mayor que cero, la llamada deja de ejecutar ciclos
+    /// en cuanto agota su presupuesto de tiempo real; los ciclos vencidos quedan aplazados al cuadro
+    /// siguiente (<see cref="Backlog"/>) hasta <see cref="MaxTicksPerAdvance"/>. La simulación no
+    /// cambia: se ejecutan los mismos ciclos, en el mismo orden; solo se reparten entre cuadros.</item>
     /// </list>
     /// No es seguro para hilos: se usa siempre desde el hilo principal.
     /// </summary>
@@ -40,6 +45,9 @@ namespace Retaguardia.Core.Timing
         private long _completedTicks;
         private SimSpeed _speed;
         private bool _executing;
+        private Func<long> _timestamp = Stopwatch.GetTimestamp;
+        private double _timestampToMs = 1000.0 / Stopwatch.Frequency;
+        private double _frameBudgetMs;
 
         public TickEngine(ITickTarget target, int ticksPerSecond, int maxTicksPerAdvance, double maxRealDeltaSeconds)
         {
@@ -86,6 +94,46 @@ namespace Retaguardia.Core.Timing
 
         /// <summary>Ciclos descartados por exceder <see cref="MaxTicksPerAdvance"/>.</summary>
         public long DroppedTicks { get; private set; }
+
+        /// <summary>
+        /// 0.0.79: presupuesto de tiempo real por llamada a <see cref="Advance"/>, en milisegundos (0 = sin
+        /// presupuesto). Se ejecuta siempre al menos un ciclo vencido por llamada, para que la campaña avance
+        /// aunque un solo ciclo supere el presupuesto.
+        /// </summary>
+        public double FrameBudgetMs
+        {
+            get => _frameBudgetMs;
+            set
+            {
+                Guard.Finite(value, nameof(value));
+                _frameBudgetMs = Math.Max(0, value);
+            }
+        }
+
+        /// <summary>Ciclos vencidos que esperan al cuadro siguiente por presupuesto agotado.</summary>
+        public int Backlog => (int)Math.Floor(_pendingTicks + DueTolerance);
+
+        /// <summary>Mayor espera registrada, en ciclos.</summary>
+        public int MaxBacklog { get; private set; }
+
+        /// <summary>Llamadas a <see cref="Advance"/> cortadas por presupuesto con ciclos aún vencidos.</summary>
+        public long BudgetCuts { get; private set; }
+
+        /// <summary>Ciclos aplazados acumulados: suma, por cada corte, de los ciclos que quedaron esperando.</summary>
+        public long DeferredTicks { get; private set; }
+
+        /// <summary>Tiempo real de la última llamada a <see cref="Advance"/> que ejecutó ciclos, en milisegundos.</summary>
+        public double LastAdvanceMs { get; private set; }
+
+        /// <summary>
+        /// Sustituye el reloj del presupuesto (pruebas): marca de tiempo y su equivalencia en milisegundos.
+        /// </summary>
+        public void SetBudgetClock(Func<long> timestamp, double timestampToMs)
+        {
+            _timestamp = Guard.NotNull(timestamp, nameof(timestamp));
+            if (!(timestampToMs > 0) || double.IsInfinity(timestampToMs)) throw new ArgumentOutOfRangeException(nameof(timestampToMs));
+            _timestampToMs = timestampToMs;
+        }
 
         /// <summary>Segundos reales descartados por recorte de cuadros anómalos.</summary>
         public double ClampedRealSeconds { get; private set; }
@@ -146,6 +194,8 @@ namespace Retaguardia.Core.Timing
             _pendingTicks += realDeltaSeconds * _speed.Multiplier() * _ticksPerSecond;
 
             int executed = 0;
+            bool budgeted = _frameBudgetMs > 0;
+            long start = _pendingTicks >= 1.0 - DueTolerance ? _timestamp() : 0;
             while (_pendingTicks >= 1.0 - DueTolerance)
             {
                 if (executed >= MaxTicksPerAdvance)
@@ -153,6 +203,24 @@ namespace Retaguardia.Core.Timing
                     long excess = (long)Math.Floor(_pendingTicks + DueTolerance);
                     DroppedTicks += excess;
                     _pendingTicks = Math.Max(0.0, _pendingTicks - excess);
+                    break;
+                }
+
+                if (budgeted && executed > 0 && (_timestamp() - start) * _timestampToMs >= _frameBudgetMs)
+                {
+                    // 0.0.79: presupuesto agotado. Lo vencido espera al cuadro siguiente; lo que no cabría en una
+                    // llamada completa se descarta como antes.
+                    int waiting = Backlog;
+                    if (waiting > MaxTicksPerAdvance)
+                    {
+                        DroppedTicks += waiting - MaxTicksPerAdvance;
+                        _pendingTicks -= waiting - MaxTicksPerAdvance;
+                        waiting = MaxTicksPerAdvance;
+                    }
+
+                    BudgetCuts++;
+                    DeferredTicks += waiting;
+                    if (waiting > MaxBacklog) MaxBacklog = waiting;
                     break;
                 }
 
@@ -167,6 +235,7 @@ namespace Retaguardia.Core.Timing
                 }
             }
 
+            if (executed > 0) LastAdvanceMs = (_timestamp() - start) * _timestampToMs;
             return executed;
         }
 

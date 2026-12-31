@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.78: Simulación y paneles sin asignaciones de rutina
+## 0.0.80: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 315
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.77,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 320
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.79,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.77; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.77.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.79; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.79.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -429,16 +429,16 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.77 | 0.0.78 |
+| Línea de coste | 0.0.79 | 0.0.80 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,7 | 38,5 |
 | CON LA SECCIÓN TÉCNICA | 79,1 | 31,3 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 26,7 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 27,4 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 62,4 | 20,7 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 65,2 | 26,1 |
-| EN OFENSIVA GENERAL | 62,9 | 32,4 |
+| EN OFENSIVA GENERAL | 63,0 | 32,4 |
 | CON SECTORES CAÍDOS Y RECAPTURAS | 59,6 | 31,5 |
 | CON MUNICIONAMIENTO | 57,5 | 30,4 |
 | CON RIESGO EN RUTA | 51,4 | 25,0 |
@@ -447,7 +447,7 @@ cambio de al menos 5 B:
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | CON EL ENLACE DEL ALTO MANDO | 46,7 | 23,1 |
 | DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 59,3 | 37,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 59,4 | 38,0 |
 | CON CONVOYES EN MARCHA | 39,3 | 18,6 |
 | CON DEPÓSITO AVANZADO | 48,5 | 28,8 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,7 | 33,4 |
@@ -457,8 +457,8 @@ cambio de al menos 5 B:
 | CON LA JUNTA DE RECOMPENSAS | 32,4 | 15,6 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,5 | 11,6 |
 | CON LA JEFATURA DE ESTADO MAYOR | 37,7 | 22,3 |
+| CON LÍNEAS | 38,1 | 23,4 |
 | CON EL GABINETE DEL MANDO | 34,2 | 20,1 |
-| CON LÍNEAS | 37,0 | 23,4 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 43,5 | 31,2 |
 | CON RED DE RUTAS | 19,2 | 7,0 |
 | DE LA CAMPAÑA (JEFATURA) | 45,8 | 33,8 |
@@ -471,7 +471,7 @@ cambio de al menos 5 B:
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 30,9 | 23,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,5 |
-| CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
+| CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
@@ -487,10 +487,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.77 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.79 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1080/1080, de ellas 77 nuevas:
+**Pruebas:** 1100/1100, de ellas 77 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -638,7 +638,151 @@ compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de lín
 depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
 pueden estar ocultos si la partida aún no los tiene autorizados.
 
-Suite sin cabeza: 683/683 conformes.
+La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`) pedía que el parte
+nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
+escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
+
+Suite sin cabeza: 703/703 conformes.
+
+## 0.0.79: Rendimiento de simulación
+
+- **Presupuesto de simulación por cuadro** (`TickEngine.FrameBudgetMs`):
+  - Ejecutado al menos un ciclo, si el cuadro supera el presupuesto, los ciclos vencidos que faltan pasan al cuadro
+    siguiente en vez de alargar ese cuadro: `Backlog`, `BudgetCuts`, `DeferredTicks`, `MaxBacklog`, `LastAdvanceMs`.
+  - La espera no pasa de una llamada completa (`MaxTicksPerAdvance`); lo que exceda se descarta como antes.
+  - La simulación no cambia: los mismos ciclos, en el mismo orden, repartidos entre cuadros.
+  - `GameConfig.FrameBudgetMs` (0 a 1000; 0 sin límite, el valor de las pruebas) y `GameManager.SetFrameBudget`.
+- **Monitor de rendimiento** (`Core.Diagnostics.PerformanceMonitor`, `GameManager.Performance`):
+  - Ventana anular de 600 cuadros con ciclos, ms de simulación y de interfaz, memoria asignada, recolecciones y
+    espera; totales y picos de la sesión; cuadros sobre el presupuesto.
+  - Sondas opcionales de memoria y recolecciones. En Unity, el contador del perfilador `GC Allocated In Frame`
+    (`ProfilerRecorder`) y `GC.CollectionCount(0)`; sin cabeza, la memoria asignada por el hilo. Una sonda que falla
+    se retira.
+  - Registrar y resumir no asigna memoria.
+- **Picos por subsistema** (`SystemTiming`): además de la media y el máximo de tiempo y la memoria por ciclo, cada
+  subsistema guarda su pico de memoria en un ciclo, el ciclo en que ocurrió y cuántos ciclos asignaron.
+- **Consola desacoplada de los cuadros**:
+  - `Presentation.RefreshCadence` sustituye el refresco lento fijo de ≈10 Hz:
+    - como mucho a la CADENCIA DE PANELES (2, 4 o 10 por segundo; 4 de reglamento);
+    - solo si hay ciclos nuevos desde el último refresco; en pausa, un latido cada 2 s;
+    - al momento tras una orden, un cambio de pestaña o de ajustes (`Force`).
+  - El reloj solo recompone sus textos cuando cambia el segundo de campaña, la cadencia o el estado.
+  - Líneas e industria interpolan desde el ciclo del último refresco lento: las barras avanzan igual aunque el
+    refresco lento se espacie.
+  - La guarnición del FRENTE compone una vez por fila los textos que solo dependen del tipo de escuadra o de la
+    escuadra.
+  - `CommandCenterHost` mide su propio tiempo por cuadro y lo anota en el monitor.
+- **Ajustes de mando · RENDIMIENTO** (sección nueva, 55 ajustes en seis secciones):
+  - CADENCIA DE PANELES: 2, 4 o 10 refrescos por segundo.
+  - PRESUPUESTO DE SIMULACIÓN: 4, 8 o 16 ms por cuadro, o SIN LÍMITE; 8 de reglamento.
+  - MEDICIÓN POR SUBSISTEMA: apagada de reglamento.
+  - La sección muestra el parte de rendimiento (`Presentation.PerformanceModel`), rehecho como mucho una vez por
+    segundo:
+    - simulación: ms por cuadro, pico, ciclos/s, presupuesto, cuadros excedidos, aplazados, descartados y espera
+      máxima;
+    - interfaz: ms por cuadro, refrescos/s de paneles frente a la cadencia y plazos omitidos sin ciclos nuevos;
+    - memoria: KB/s asignados, pico en un cuadro y recolecciones;
+    - los tres subsistemas más costosos y el ciclo completo.
+  - `PerformanceSettings.Apply` (SaveSystem) fija presupuesto y medición en el núcleo; `GameManagerHost` lo aplica al
+    cambiar los ajustes o la partida.
+
+**Escenario sin cabeza** `Performance`, 25 verificaciones:
+- Tres jornadas en tiempo real emulado: 60 cuadros/s a x4, un cuadro anómalo de 0.25 s cada 30 s, presupuesto de 2 ms
+  y reloj de máquina lenta.
+  - 70 cortes y 304 ciclos aplazados, espera máxima 6, ningún descarte.
+  - 43 200 ciclos ejecutados de 43 200 vencidos.
+  - Misma huella que una gemela que ejecuta los mismos ciclos y órdenes con `Step`.
+- Consola completa recorriendo las once pestañas:
+  - 3.77 refrescos lentos por segundo frente a 10;
+  - ≈2.6 veces menos memoria por segundo;
+  - 0 B en el refresco rápido de 21 401 cuadros sin novedad.
+- Medio minuto en pausa: 15 refrescos (latido) frente a 300, refresco rápido sin asignar memoria.
+- Parte de RENDIMIENTO con lo medido.
+- Treinta jornadas con medición por subsistema:
+  - memoria retenida estable, 41 KB en las 10 últimas jornadas;
+  - 32.9 B por ciclo de media, pico de un ciclo 89 KB;
+  - picos por subsistema con su ciclo (`cmb.perimeter` 31.8 KB en un parte diario).
+
+**Pruebas**: `PerformanceTests`, 10 pruebas:
+- presupuesto con reloj simulado: reparto sin pérdidas;
+- al menos un ciclo por cuadro;
+- descarte más allá de una llamada completa;
+- la campaña con presupuesto es la de paso directo;
+- ventana, picos y totales del monitor;
+- sonda que falla y monitor sin asignaciones;
+- picos de memoria por subsistema;
+- cadencia (plazo, omisión sin ciclos, latido, orden, límites);
+- reloj sin recomposición ni memoria en cuadros sin cambios;
+- ajustes de RENDIMIENTO en el núcleo, la consola y el panel.
+- `CommandSettingsTests` cuenta 55 ajustes, 25 atajos y seis secciones.
+
+## 0.0.78: Paleta de órdenes
+
+- **Catálogo** `palette.json` (`PaletteDefinition`, prefijo `pal.`), 31 entradas:
+  - 24 órdenes de consola, una por atajo de teclado salvo el de la propia paleta: 11 pestañas, reloj (pausa, x1, x2,
+    x4), vistas (plano de fábrica, libro de guardia, buscar en la radio, avisos, ayuda, instrucción) y mando (acuse de
+    alertas, guardar, ajustes). Cada una lleva la acción de su atajo, sección, palabras de búsqueda y descripción.
+  - 7 plantillas de órdenes de partida en cinco familias:
+    - obra: nivel siguiente de una obra ofrecida;
+    - producción manual: 1, 5 y 10 ciclos por puesto autorizado;
+    - expediente disponible de la Sección Técnica;
+    - contrato del pliego en vigor;
+    - orden ejecutiva autorizada.
+  - `PaletteValidator` rechaza:
+    - órdenes repetidas, acciones desconocidas o repetidas y pestañas desconocidas o fuera de la orden de pestaña;
+    - órdenes sin atajo en `settings.json`;
+    - familias desconocidas, la misma familia con la misma cantidad, y cantidades fuera de la producción manual o
+      fuera de 1 a 100;
+    - plantillas sin `{name}`, con llaves sin cerrar o con marcas que no son de su familia;
+    - textos fuera de sus topes y palabras de búsqueda cortas, largas o repetidas.
+- **Paleta** (`Presentation.CommandPaletteModel`, C# puro):
+  - Búsqueda sin acentos y por comienzo de palabra (`TextFold`, la misma de la radio y el glosario) sobre rótulo,
+    sección y palabras de búsqueda. Pesa más la palabra entera, la del rótulo y la primera; suman las recientes y las
+    disponibles. Las 8 últimas órdenes cursadas encabezan la búsqueda vacía.
+  - Los 40 primeros se ordenan por inserción acotada: una pulsación no asigna memoria.
+  - Abierta, revisa a cada minuto de campaña las filas de partida y su disponibilidad con las mismas comprobaciones
+    que sus paneles, y da el motivo cuando no se puede (FALTA MATERIAL, COLA COMPLETA, SIN PLAZA, EN ENFRIAMIENTO...).
+  - Una orden de consola vuelve a la consola, que la ejecuta por la misma vía que su atajo, y cierra la paleta.
+  - Una orden de partida encola la misma orden que su panel. El parte dice ORDEN CURSADA, o EN COLA con el reloj en
+    pausa; aplicada en el ciclo siguiente, APLICADA o DENEGADA con su detalle. La paleta queda abierta.
+  - Una fila no disponible no se cursa: NO DISPONIBLE y su motivo.
+- **Consola**:
+  - `CommandPaletteView` sobre la consola: campo ORDEN, filas con sección, rótulo y tecla vigente o disponibilidad,
+    detalle de la fila señalada y parte de la última orden.
+  - Con la paleta abierta, ESC la cierra, ↑/↓ y RE PÁG/AV PÁG eligen, INTRO cursa y el resto de teclas son del campo;
+    los atajos no se disparan. Un clic cursa la fila.
+  - Las órdenes de consola pasan por `CommandCenterHost.Perform`, común a los atajos y a la paleta.
+  - Al abrirse cierra ajustes, ayuda y bandeja de avisos.
+  - Nuevo atajo PALETA DE ÓRDENES (O), reasignable en AJUSTES DE MANDO · TECLADO: 52 ajustes, 25 atajos.
+
+**Escenario** `Palette`: tres jornadas de campaña operadas por la red de industria, con una gemela que recibe las
+mismas órdenes directamente.
+- El catálogo da una orden de consola por cada uno de los 24 atajos, con su misma acción y pestaña, y plantillas para
+  las cinco familias.
+- Cada orden de consola sale la primera por su rótulo (24/24) y por su rótulo en minúsculas sin acentos (24/24), y
+  entre las tres primeras abreviada a tres letras por palabra (24/24). Cursada, devuelve la misma acción que su atajo
+  (24/24).
+- Cada veinte minutos el mando cursa desde la paleta una orden de partida, por turno de familia y buscada por su
+  rótulo: 216 órdenes (54 obras, 150 de producción manual, 2 expedientes, 4 contratos, 6 órdenes ejecutivas).
+  - Las 216 salen las primeras por su rótulo y las 216 se aplican, sin ninguna denegada.
+  - La gemela obtiene el mismo resultado orden a orden (216/216) y las dos partidas terminan con la misma huella.
+- Las filas no disponibles no llegan al núcleo: 18 intentos, 18 rechazados sin encolar nada.
+- Coste:
+  - pulsación, ≈25 µs con hasta 101 filas y 0 B en 1113 pulsaciones;
+  - revisión por minuto con la paleta abierta, ≈59 µs.
+
+**Pruebas**: `PaletteTests`, 10 pruebas:
+  - catálogo contra los atajos y las familias;
+  - rechazos del validador;
+  - búsqueda plegada por comienzo de palabra;
+  - tecla vigente de cada orden de consola y reasignación;
+  - orden de consola devuelta a la consola y reciente;
+  - producción manual por la misma orden que su panel, con su parte;
+  - cola llena: fila no disponible y orden no cursada;
+  - reloj en pausa: la orden espera al ciclo siguiente;
+  - selección que da la vuelta y se conserva en la revisión por minuto;
+  - pulsaciones y paleta cerrada sin asignar memoria.
+- `CommandSettingsTests` cuenta 52 ajustes y 25 atajos.
 
 ## 0.0.77: Bandeja de avisos
 

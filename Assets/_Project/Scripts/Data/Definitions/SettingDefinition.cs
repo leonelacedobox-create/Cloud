@@ -21,6 +21,9 @@ namespace Retaguardia.Data.Definitions
 
         /// <summary>TECLADO: atajos de la consola.</summary>
         Keys = 4,
+
+        /// <summary>RENDIMIENTO: cadencia de los paneles, presupuesto de simulación por cuadro y medición (0.0.79).</summary>
+        Performance = 5,
     }
 
     /// <summary>Clase de valor de un ajuste.</summary>

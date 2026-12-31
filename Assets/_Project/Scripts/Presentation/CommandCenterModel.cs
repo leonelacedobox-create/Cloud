@@ -125,6 +125,15 @@ namespace Retaguardia.Presentation
         /// <summary>Bandeja de avisos (0.0.77): novedades y condiciones que piden la atención del mando.</summary>
         public NoticeTrayModel Notices { get; } = new NoticeTrayModel();
 
+        /// <summary>Paleta de órdenes (0.0.78): la refresca la consola en cada cuadro con sus ajustes de teclas.</summary>
+        public CommandPaletteModel Palette { get; } = new CommandPaletteModel();
+
+        /// <summary>0.0.79: cadencia del refresco lento, atada al avance de la simulación (AJUSTES · RENDIMIENTO).</summary>
+        public RefreshCadence Cadence { get; } = new RefreshCadence();
+
+        /// <summary>0.0.79: parte de rendimiento de AJUSTES · RENDIMIENTO.</summary>
+        public PerformanceModel Performance { get; } = new PerformanceModel();
+
         private bool _watchPrimed;
         private long _seenRadio;
         private bool _seenHelpOpen;

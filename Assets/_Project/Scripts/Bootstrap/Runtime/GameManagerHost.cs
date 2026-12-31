@@ -10,6 +10,7 @@ using Retaguardia.Data.Catalog;
 using Retaguardia.SaveSystem;
 using Retaguardia.SaveSystem.Instruction;
 using Retaguardia.SaveSystem.Settings;
+using Unity.Profiling;
 using UnityEngine;
 
 namespace Retaguardia.Bootstrap
@@ -76,6 +77,10 @@ namespace Retaguardia.Bootstrap
         private UnityConsoleLogSink _consoleSink;
         private bool _faultReported;
         private int _settingsSeen = -1;
+        private ProfilerRecorder _gcAllocated;
+        private long _gcAllocatedTotal;
+        private int _performanceSeen = -1;
+        private GameManager _performanceGame;
         private float _settingsChangedAt;
         private bool _focusPaused;
         private SimSpeed _speedBeforeFocus = SimSpeed.X1;
@@ -352,6 +357,7 @@ namespace Retaguardia.Bootstrap
         {
             GameManager game = GameComposition.CreateGame(config, null, _catalog);
             game.Log.AddSink(_consoleSink);
+            AttachProbes(game);
             if (_transcript == null)
             {
                 OpenTranscript(game);
@@ -364,12 +370,48 @@ namespace Retaguardia.Bootstrap
             return game;
         }
 
+        /// <summary>
+        /// 0.0.79: sondas del monitor de rendimiento. La memoria asignada por cuadro sale del contador del perfilador de
+        /// Unity cuando el reproductor lo ofrece (acumulado aquí cuadro a cuadro); sin él, el parte lo dice. Las
+        /// recolecciones salen del recolector de .NET.
+        /// </summary>
+        private void AttachProbes(GameManager game)
+        {
+            if (!_gcAllocated.Valid)
+            {
+                try
+                {
+                    _gcAllocated = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame");
+                }
+                catch (Exception)
+                {
+                    _gcAllocated = default;
+                }
+            }
+
+            game.Performance.AllocationProbe = _gcAllocated.Valid ? (Func<long>)(() => _gcAllocatedTotal) : null;
+            game.Performance.CollectionProbe = () => GC.CollectionCount(0);
+        }
+
+        /// <summary>0.0.79: lo que los ajustes de RENDIMIENTO fijan en el núcleo, al cambiar los ajustes o el núcleo.</summary>
+        private void ApplyPerformanceSettings()
+        {
+            if (Settings == null || Game == null) return;
+            if (Settings.Revision == _performanceSeen && ReferenceEquals(Game, _performanceGame)) return;
+            _performanceSeen = Settings.Revision;
+            _performanceGame = Game;
+            PerformanceSettings.Apply(Settings, Game);
+        }
+
         private void Update()
         {
             if (Game == null)
             {
                 return;
             }
+
+            if (_gcAllocated.Valid) _gcAllocatedTotal += _gcAllocated.LastValue;
+            ApplyPerformanceSettings();
 
             _consoleSink.MinimumPrecedence = consoleMinimumPrecedence;
 
@@ -455,6 +497,8 @@ namespace Retaguardia.Bootstrap
                 ShutdownGame();
                 Instance = null;
             }
+
+            if (_gcAllocated.Valid) _gcAllocated.Dispose();
         }
 
         private GameConfig ResolveConfig()

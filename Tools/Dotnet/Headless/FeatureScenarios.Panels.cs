@@ -20,7 +20,7 @@ namespace Retaguardia.Headless
         }
 
         /// <summary>
-        /// Paneles con puerta de refresco (0.0.78): en la partida dada, sin ciclo ni orden de por medio, refrescar un
+        /// Paneles con puerta de refresco (0.0.80): en la partida dada, sin ciclo ni orden de por medio, refrescar un
         /// panel ya compuesto no asigna memoria ni altera la partida. Con <paramref name="all"/>, cada panel debe estar
         /// visible, salvo el que dependa de una autorización (las líneas, el salvamento, parte de la logística, la red
         /// eléctrica, la recogida de vainas y el muelle); si no, el oculto se anota y no cuenta.

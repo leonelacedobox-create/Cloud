@@ -147,7 +147,10 @@ namespace Retaguardia.Data.Catalog
 
         public const string Notices = "notices";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices };
+        /// <summary>Paleta de órdenes (0.0.78).</summary>
+        public const string Palette = "palette";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette };
     }
 
     /// <summary>
@@ -367,6 +370,11 @@ namespace Retaguardia.Data.Catalog
             NoticeValidator.Validate(reader, notices, settings);
             reader.ThrowIfErrors();
 
+            var palette = reader.ParseAll(CatalogDocuments.Palette, true, o => ParsePalette(o));
+            palette.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            PaletteValidator.Validate(reader, palette, settings);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -457,7 +465,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<TrendDefinition>(trends, "Serie de tendencia"),
                 new DefinitionTable<GlossaryDefinition>(glossary, "Entrada de glosario"),
                 new DefinitionTable<InstructionDefinition>(instruction, "Paso de instrucción"),
-                new DefinitionTable<NoticeDefinition>(notices, "Clase de aviso"));
+                new DefinitionTable<NoticeDefinition>(notices, "Clase de aviso"),
+                new DefinitionTable<PaletteDefinition>(palette, "Entrada de paleta"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1011,6 +1020,25 @@ namespace Retaguardia.Data.Catalog
                 Description = o.GetString("description", string.Empty).Trim(),
                 Coalesce = CatalogReader.Integer(o, "coalesce", -1, 100000, 0),
                 Lead = CatalogReader.Integer(o, "lead", -1, 100000, 0),
+            };
+        }
+
+        private static PaletteDefinition ParsePalette(JsonObject o)
+        {
+            return new PaletteDefinition
+            {
+                Id = CatalogReader.Id(o, "pal."),
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Kind = o.GetEnum("kind", PaletteKind.Console),
+                Section = o.GetString("section", string.Empty).Trim(),
+                Action = o.GetString("action", string.Empty).Trim(),
+                Tab = o.GetString("tab", string.Empty).Trim(),
+                Family = o.GetString("family", string.Empty).Trim(),
+                Title = o.GetString("title", string.Empty).Trim(),
+                Keywords = Strings(o, "keywords"),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Amount = CatalogReader.Integer(o, "amount", -1, 100000, 0),
             };
         }
 

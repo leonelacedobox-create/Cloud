@@ -36,6 +36,9 @@ namespace Retaguardia.Presentation
     /// <summary>Escuadra del sector seleccionado.</summary>
     public sealed class GarrisonSquadRow
     {
+        /// <summary>0.0.79: escuadra a la que están ligados los textos fijos de la fila.</summary>
+        internal Squad Squad;
+
         private readonly List<string> _slotNames = new List<string>();
         private readonly List<CrewSlotState> _slotStates = new List<CrewSlotState>();
         private readonly List<string> _slotMen = new List<string>();
@@ -130,6 +133,12 @@ namespace Retaguardia.Presentation
     /// <summary>Escuadra tipo que se puede formar para el sector seleccionado.</summary>
     public sealed class GarrisonFormRow
     {
+        /// <summary>0.0.79: tipo, sector y puesto a los que están ligados los textos fijos de la fila.</summary>
+        internal SquadDefinition Definition;
+        internal FrontSector CostSector;
+        internal FrontSector PostSector;
+        internal FrontApproach Post;
+
         public string Id { get; internal set; } = string.Empty;
 
         /// <summary>"PIEZA DE AMETRALLADORA PESADA (AMP)".</summary>
@@ -264,16 +273,34 @@ namespace Retaguardia.Presentation
             {
                 SquadDefinition d = types[i];
                 GarrisonFormRow row = _forms[i];
-                row.Id = d.Id;
-                row.Title = d.Name + " (" + d.Short + ")";
-                row.SpecText = d.Men + (d.Men == 1 ? " HOMBRE: " : " HOMBRES: ") + Crew(d) + " · " + d.Weapon;
-                row.FireText = "EFICACIA " + PerimeterState.Percent(d.Firepower) + " · CONTRA MASAS " + PerimeterState.Percent(d.MassFire)
-                    + (d.WeaponTeam ? " · SIN TIRADOR O CARGADOR " + PerimeterState.Percent(d.CrewPenalty) : string.Empty) + (d.Indirect ? " · FUEGO INDIRECTO SOBRE TODOS LOS ACCESOS" : string.Empty)
-                    + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? "DISPARO A DISPARO" : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
-                    + (d.Sidearm != null ? " · SIN ELLA, ARMAS CORTAS " + PerimeterState.Percent(d.DryFire) : string.Empty);
-                row.CostText = "MATERIAL: " + d.FormCost.Describe(economy.Catalog) + " · INSTRUCCIÓN " + GarrisonState.Minutes(d.FormHours * 60) + " · MARCHA "
-                    + GarrisonState.Minutes(GarrisonState.TransitMinutes(s));
-                row.PostText = d.Indirect ? "PUESTO PREVISTO: ASENTAMIENTO DE MORTEROS DEL SECTOR" : "PUESTO PREVISTO: " + (post != null ? post.Name : "—");
+                if (!ReferenceEquals(row.Definition, d))
+                {
+                    // 0.0.79: los textos que solo dependen del tipo de escuadra se componen una vez por fila.
+                    row.Definition = d;
+                    row.Id = d.Id;
+                    row.Title = d.Name + " (" + d.Short + ")";
+                    row.SpecText = d.Men + (d.Men == 1 ? " HOMBRE: " : " HOMBRES: ") + Crew(d) + " · " + d.Weapon;
+                    row.FireText = "EFICACIA " + PerimeterState.Percent(d.Firepower) + " · CONTRA MASAS " + PerimeterState.Percent(d.MassFire)
+                        + (d.WeaponTeam ? " · SIN TIRADOR O CARGADOR " + PerimeterState.Percent(d.CrewPenalty) : string.Empty) + (d.Indirect ? " · FUEGO INDIRECTO SOBRE TODOS LOS ACCESOS" : string.Empty)
+                        + " · DOTACIÓN " + AmmunitionState.Num(d.AmmoLoad) + " DE " + d.Caliber.ShortName + ", " + (d.Burst == 1 ? "DISPARO A DISPARO" : (d.Indirect ? "SALVAS DE " : "RÁFAGAS DE ") + d.Burst)
+                        + (d.Sidearm != null ? " · SIN ELLA, ARMAS CORTAS " + PerimeterState.Percent(d.DryFire) : string.Empty);
+                    row.CostSector = null;
+                    row.PostSector = null;
+                }
+
+                if (!ReferenceEquals(row.CostSector, s))
+                {
+                    row.CostSector = s;
+                    row.CostText = "MATERIAL: " + d.FormCost.Describe(economy.Catalog) + " · INSTRUCCIÓN " + GarrisonState.Minutes(d.FormHours * 60) + " · MARCHA "
+                        + GarrisonState.Minutes(GarrisonState.TransitMinutes(s));
+                }
+
+                if (!ReferenceEquals(row.PostSector, s) || !ReferenceEquals(row.Post, post))
+                {
+                    row.PostSector = s;
+                    row.Post = post;
+                    row.PostText = d.Indirect ? "PUESTO PREVISTO: ASENTAMIENTO DE MORTEROS DEL SECTOR" : "PUESTO PREVISTO: " + (post != null ? post.Name : "—");
+                }
                 string block = string.Empty;
                 if (!running) block = "SIMULACIÓN DETENIDA";
                 else if (d.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(d.Unlock))) block = "REQUIERE AUTORIZACIÓN";
@@ -288,10 +315,16 @@ namespace Retaguardia.Presentation
         private static void BindSquad(GarrisonSquadRow row, Squad q, bool running, FatigueState fatigue)
         {
             SquadDefinition d = q.Definition;
-            row.Id = q.Id;
-            row.Callsign = q.Callsign;
-            row.Title = q.Callsign + " · " + d.Name;
-            row.WeaponText = d.Weapon + " · " + d.Caliber.Name;
+            if (!ReferenceEquals(row.Squad, q))
+            {
+                // 0.0.79: indicativo, tipo y arma de la escuadra se componen una vez por fila.
+                row.Squad = q;
+                row.Id = q.Id;
+                row.Callsign = q.Callsign;
+                row.Title = q.Callsign + " · " + d.Name;
+                row.WeaponText = d.Weapon + " · " + d.Caliber.Name;
+            }
+
             row.Indirect = d.Indirect;
             row.PostId = q.Post != null ? q.Post.Definition.Id : string.Empty;
             row.PostText = q.Post != null ? "PUESTO: " + q.Post.Name : "PUESTO: ASENTAMIENTO DE MORTEROS DEL SECTOR · APOYA TODOS LOS ACCESOS";
