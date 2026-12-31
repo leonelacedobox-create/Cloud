@@ -800,7 +800,8 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   grupo en el taller;
 - la pestaña PERSONAL con su moral dice minuto a minuto lo mismo que una recién creada y que la
   concatenación de siempre durante cuatro días con instrucción, peticiones, traslados, bajas,
-  reconversiones, una petición cancelada y la cámara sin raciones, y sigue igual al pasar a otras
+  reconversiones, una petición cancelada, la cámara sin raciones, un sector con la moral tocada que
+  se queda sin escuadras y un repliegue general, y sigue igual al pasar a otras
   partidas (con otros efectos de un oficio, sin veteranía y de vuelta a la primera); lo que no
   cambia sigue siendo la misma cadena. Las raciones, los días, las
   horas, las plantillas, los puntos con signo y los factores compuestos dicen lo mismo que sus

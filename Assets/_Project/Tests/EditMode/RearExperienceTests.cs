@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using NUnit.Framework;
+using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Morale;
+using Retaguardia.Combat.Perimeter;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
@@ -13,7 +15,9 @@ using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
+using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
+using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
 
 namespace Retaguardia.Tests
@@ -482,6 +486,34 @@ namespace Retaguardia.Tests
             _rear.Economy.Base.SetAmount(_rear.Rations, 0);
             Watch(2 * 1440, 7, "sin raciones");
             StringAssert.Contains("COMIDAS INCOMPLETAS", model.Totals, "Faltan raciones.");
+
+            // Un sector con la moral tocada se queda sin escuadras: su fila vuelve a la de un sector sin nadie, y las
+            // escuadras que llegan a Base Central salen de la lista.
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            unlocks.GrantSilently(RouteNetworkState.Unlock);
+            unlocks.GrantSilently(PerimeterState.Unlock);
+            _mods.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 0) });
+            _mods.SetSource("test.morale", new[] { new StatModifier(StatKeys.Morale, ModifierKind.Add, -40) });
+            Watch(10 * 60, 10, "moral castigada");
+            Assert.IsTrue(_game.Context.Services.Get<PerimeterState>().Active, "Enlace del perímetro.");
+            MoraleSectorRow shaken = model.Morale.Sectors.FirstOrDefault(r => !r.Fallen && r.Level != (int)MoraleLevel.Steady && r.Lowest.Length > 0);
+            Assert.IsNotNull(shaken, "Sin raciones, algún sector tiene la moral tocada.");
+            PerimeterState perimeter = _game.Context.Services.Get<PerimeterState>();
+            FrontSector sector = perimeter.Sectors.First(f => f.Sector.Id == shaken.Id);
+            foreach (Squad q in sector.Squads.ToArray()) Assert.AreEqual(GarrisonResult.Done, Run(new WithdrawSquadCommand(q.Id)).Result);
+            Minutes(1);
+            Check("repliegue");
+            Assert.AreEqual((int)MoraleLevel.Steady, shaken.Level);
+            Assert.AreEqual(string.Empty, shaken.Lowest);
+            StringAssert.Contains("SIN ESCUADRAS", shaken.Text);
+            int squads = model.Morale.Squads.Count;
+            foreach (FrontSector f in perimeter.Sectors.Skip(1))
+                foreach (Squad q in f.Squads.Where(MoraleState.Counts).ToArray()) Run(new WithdrawSquadCommand(q.Id));
+            Minutes(1);
+            Check("repliegue general");
+            Assert.Less(model.Morale.Squads.Count, squads, "Las escuadras que se repliegan salen de la lista.");
+            Watch(12 * 60, 10, "repliegue");
+            _mods.SetSource("test.morale", Array.Empty<StatModifier>());
 
             // La misma pestaña con otras partidas: con otros efectos de los armeros, sin veteranía, y de vuelta
             // a la primera de ellas. Las filas que se reutilizan quedan como las de una pestaña nueva.
