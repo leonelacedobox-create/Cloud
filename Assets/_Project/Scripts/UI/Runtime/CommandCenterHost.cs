@@ -246,7 +246,7 @@ namespace Retaguardia.UI
                 Decline = n => { _model.Staff.Decline(Game, n); _model.Cadence.Force(); },
             });
             _commandPage = new CommandPageView(_model.Command, _hints, Purchase, new DashboardView(_model.Dashboard, OrderBox), executive, incidents, staff);
-            _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _model.Contracts, _hints, SaveNow, new PrestigeActions
+            _archivePage = new ArchivePageView(_model.Archive, _model.Prestige, _model.Contracts, _model.Records, _hints, SaveNow, new PrestigeActions
             {
                 Request = () => { PrestigeModel.Request(Game); _model.Prestige.Feedback = string.Empty; _model.Cadence.Force(); },
                 Withdraw = () => { PrestigeModel.Withdraw(Game); _model.Prestige.Feedback = string.Empty; _model.Cadence.Force(); },

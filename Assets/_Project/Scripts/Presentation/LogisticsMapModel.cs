@@ -599,7 +599,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        // Puerta de refresco (0.0.80): la firma común de la logística (los estados de la pestaña, que cambian en el
+        // Puerta de refresco (0.0.81): la firma común de la logística (los estados de la pestaña, que cambian en el
         // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. De cada
         // incidencia firma lo que el plano escribe de su edad: si sigue a la vista y sus minutos enteros («HACE …»,
         // «SE RETIRA … EN …»). La edad continua de las marcas corre con cada ciclo y se pone al día sin recomponer.
@@ -627,7 +627,7 @@ namespace Retaguardia.Presentation
         }
 
         // Con el plano sin cambios, la edad continua de las marcas y las filas de incidencias, con la cuenta de Fill
-        // (0.0.80). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
+        // (0.0.81). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
         private void AgeIncidents(SimulationContext context)
         {
             MapIncidentLog log;

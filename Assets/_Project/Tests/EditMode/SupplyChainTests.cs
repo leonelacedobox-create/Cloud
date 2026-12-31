@@ -174,7 +174,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ReadinessTextKeepsItsStringWhileTheReasonIsUnchanged()
         {
-            // 0.0.80: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
+            // 0.0.81: el motivo se recalcula cada 10 minutos, pero solo se crea una cadena nueva si cambia.
             Form();
             Assert.AreEqual(LogisticsReadiness.Green, _chain.Readiness);
             int kept = 0, changed = 0;

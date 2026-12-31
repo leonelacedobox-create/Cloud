@@ -65,7 +65,7 @@ namespace Retaguardia.Presentation
         private readonly List<PalletRuleRow> _rules = new List<PalletRuleRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // Textos (0.0.80): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
+        // Textos (0.0.81): se componen en cada ciclo en este búfer y solo crean la cadena si dicen otra cosa.
         private readonly TextComposer _t = new TextComposer(192);
 
         public bool Visible { get; private set; }
@@ -122,7 +122,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.80): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
+            // Puerta de refresco (0.0.81): los equipos del muelle avanzan en cada ciclo; la expedición lee el parque,
             // que entra con la firma común de logística.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);

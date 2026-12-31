@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.80: Simulación y paneles sin asignaciones de rutina
+## 0.0.81: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 320
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.79,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 325
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.80,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.79; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.79.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.80; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.80.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -267,8 +267,9 @@ anterior, el panel conserva lo que ya mostraba.
   anterior, tras cada ciclo y antes de cada llamada al motor, en 27 escenarios: 9.229.981 veces por
   panel, sin ninguna diferencia. El
   reloj, que se refresca en cada fotograma, compone la hora solo al cambiar el minuto y el estado
-  solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B.
-  Como estos paneles recomponen en cada ciclo, el arnés comparó también antes de cada llamada al
+  solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B. La
+  0.0.79 le dio una salida temprana con el segundo de campaña; el reloj la conserva, con su recuento
+  de recomposiciones, pero firma el minuto, que es lo que muestra. Como estos paneles recomponen en cada ciclo, el arnés comparó también antes de cada llamada al
   motor, donde corre el código del escenario. Comparó cada panel con uno recién creado (o forzado,
   en los que llevan una revisión de estructura) 783.542 veces tras los ciclos y 471.111 antes de las
   llamadas, en 17 escenarios de industria y de las fases de campaña, sin ninguna diferencia. Con Base
@@ -429,20 +430,20 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.79 | 0.0.80 |
+| Línea de coste | 0.0.80 | 0.0.81 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,9 | 47,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,7 | 38,5 |
 | CON LA SECCIÓN TÉCNICA | 79,1 | 31,3 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 27,4 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 26,7 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 62,4 | 20,7 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 65,2 | 26,1 |
-| EN OFENSIVA GENERAL | 63,0 | 32,4 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 59,6 | 31,5 |
-| CON MUNICIONAMIENTO | 57,5 | 30,4 |
+| EN OFENSIVA GENERAL | 63,1 | 32,6 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 60,1 | 31,9 |
+| CON MUNICIONAMIENTO | 57,8 | 30,7 |
 | CON RIESGO EN RUTA | 51,4 | 25,0 |
-| CON EL ESTADO DE LOS SECTORES | 59,4 | 33,0 |
+| CON EL ESTADO DE LOS SECTORES | 59,8 | 33,5 |
 | CON EL CUADRO DE MANDO | 45,0 | 19,4 |
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | CON EL ENLACE DEL ALTO MANDO | 46,7 | 23,1 |
@@ -450,27 +451,27 @@ cambio de al menos 5 B:
 | CON CONVOYES MIXTOS EN MARCHA | 59,4 | 38,0 |
 | CON CONVOYES EN MARCHA | 39,3 | 18,6 |
 | CON DEPÓSITO AVANZADO | 48,5 | 28,8 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,7 | 33,4 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 53,0 | 33,7 |
 | CON ESCOLTAS | 35,3 | 16,3 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 44,2 | 25,8 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 44,4 | 26,0 |
 | CON EL MONITOR | 35,5 | 18,5 |
 | CON LA JUNTA DE RECOMPENSAS | 32,4 | 15,6 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,5 | 11,6 |
 | CON LA JEFATURA DE ESTADO MAYOR | 37,7 | 22,3 |
 | CON LÍNEAS | 38,1 | 23,4 |
 | CON EL GABINETE DEL MANDO | 34,2 | 20,1 |
-| CON LA FILIACIÓN Y AMENAZA ×2 | 43,5 | 31,2 |
+| CON LA FILIACIÓN Y AMENAZA ×2 | 43,9 | 31,6 |
 | CON RED DE RUTAS | 19,2 | 7,0 |
-| DE LA CAMPAÑA (JEFATURA) | 45,8 | 33,8 |
+| DE LA CAMPAÑA (JEFATURA) | 46,1 | 34,2 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,1 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 27,4 | 17,0 |
 | CON 17 LÍNEAS Y 3 COLAS | 63,7 | 53,7 |
 | CON PARQUE MÓVIL | 35,1 | 25,1 |
 | CON 17 LÍNEAS CON DESGASTE | 61,8 | 52,0 |
-| `RearVeterancy` (ESTABLE) | 10,5 | 2,5 |
+| `RearVeterancy` (ESTABLE) | 10,7 | 2,7 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 30,9 | 23,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,5 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
 | CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
@@ -487,10 +488,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.79 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1100/1100, de ellas 77 nuevas:
+**Pruebas:** 1112/1112, de ellas 77 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -642,7 +643,66 @@ La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`)
 nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
 escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
 
-Suite sin cabeza: 703/703 conformes.
+Suite sin cabeza: 712/712 conformes.
+
+## 0.0.80: Registro de campaña
+
+- **Catálogo `records.json`** (`RecordDefinition`, prefijo `rec.`): 29 cifras en las cinco áreas.
+  - Modos:
+    - `Total`: acumulado de contadores de campaña.
+    - `Peak` y `Low`: máximo y mínimo de un nivel.
+    - `Streak`: jornadas cerradas seguidas sin que suba un contador.
+    - `Elapsed`: tiempo sostenido.
+  - Cifras de cabecera: MUNICIÓN FABRICADA, CARGA ENTREGADA (convoyes y puentes aéreos, en toneladas), CONVOYES SINIESTRADOS, BAJAS PROPIAS (muertos, heridos y evacuados) y TIEMPO SOSTENIDO.
+  - Las cifras adversas (bajas, pérdidas, averías, sectores caídos) llevan peor jornada en vez de mejor.
+  - Ocho columnas para el diario de jornadas.
+  - `RecordValidator` comprueba:
+    - acumulados y rachas solo de contadores; máximos y mínimos de un solo nivel;
+    - claves de indicador válidas (`GaugeKeys`);
+    - de 3 a 6 cifras de cabecera y ninguna racha en ella;
+    - descripción, nombre y abreviatura únicos;
+    - cifras en las cinco áreas.
+  - `GameCatalog.Records` y `HasRecords`.
+- **Simulación** (`Simulation.Records`): `RecordModule`, instalado tras el registrador de tendencias; `RecordState`, guardado como `sim.records`, con huella y legado; `RecordSystem`, en la fase de informes con orden 910.
+  - Cada minuto de campaña lee las cifras como suma escalada de sus indicadores. Cada 10 minutos lee los niveles para máximos y mínimos, con su hora.
+  - A las 00:00 cierra la jornada:
+    - diario con las últimas 30 jornadas;
+    - media por jornada y mejor (o peor) jornada;
+    - racha en curso y la más larga.
+  - Emite el **PARTE DE CAMPAÑA DE LA JORNADA D+n**:
+    - cifras de la jornada y acumulado de la campaña;
+    - marcas batidas, con la marca anterior y su jornada, y si superan las de todas las campañas;
+    - las rachas largas.
+  - El registro se abre en su primer ciclo. En una partida anterior a la 0.0.80, la jornada de la carga se mide en parte y lo acumulado antes de abrirse no cuenta como jornada.
+  - Las lecturas no se guardan, porque se derivan de los contadores.
+- **Legado del repliegue**:
+  - La campaña pasa a una hoja histórica (12 campañas) con sus jornadas, horas y totales.
+  - Los totales y las jornadas de todas las campañas, y la mejor jornada de cada cifra, se conservan aunque la campaña salga de la hoja.
+  - El número de campaña lo da el nuevo indicador `prog.campaign`.
+- **Contador `log.convoys.hit`**: cuenta un convoy como siniestrado una sola vez, la primera vez que pierde carga en su servicio.
+- **ARCHIVO · REGISTRO DE CAMPAÑA**: segundo modo de la pestaña ARCHIVO, junto a MANDO Y ARCHIVO (`CampaignRecordModel`, `CampaignRecordView`).
+  - Cabecera: campaña, jornada, tiempo sostenido y jornadas cerradas.
+  - Tarjetas de cabecera, con recuadro ámbar si la jornada en curso ya supera la marca.
+  - Secciones por área con:
+    - la cifra de la campaña, la de la jornada, la media y la marca;
+    - el máximo o el mínimo con su hora;
+    - la racha en curso y la más larga.
+  - Diario de las 7 últimas jornadas, con la media.
+  - Hoja histórica de campañas, con el total de todas.
+  - Último parte de campaña.
+  - Solo se recompone a la vista y con una revisión nueva del registro.
+- **Paleta de órdenes**: ARCHIVO responde también a "registro", "estadísticas", "marcas" y "rachas".
+- **Pruebas**:
+  - `RecordTests`: 12 pruebas sobre el catálogo y su validador, el cierre de jornada y las marcas, las rachas y los extremos, la apertura a mitad de jornada, el guardado con datos dañados, el legado entre campañas, la partida compuesta con carga y el repliegue real.
+  - Escenario sin cabeza `CampaignRecord`, sobre siete jornadas reales con una referencia independiente:
+    - acumulados contra contadores en 3528 lecturas;
+    - diario contra la referencia de medianoches en 203 celdas;
+    - marcas, medias, rachas, extremos con su hora y tiempo sostenido;
+    - un parte por jornada a las 00:00;
+    - modo de ARCHIVO;
+    - gemela guardada a mitad de campaña;
+    - partida anterior sin registro;
+    - repliegue con 22 totales y 15 marcas heredadas.
 
 ## 0.0.79: Rendimiento de simulación
 

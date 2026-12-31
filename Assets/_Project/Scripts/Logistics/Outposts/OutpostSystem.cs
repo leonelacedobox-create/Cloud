@@ -325,7 +325,7 @@ namespace Retaguardia.Logistics.Outposts
             return text + (text == "1" ? " DÍA" : " DÍAS");
         }
 
-        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.80).</summary>
+        /// <summary>El mismo texto que <see cref="Days"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
         public static TextComposer AddDays(TextComposer into, double days)
         {
             if (double.IsInfinity(days) || days > 99) return into.Add("MÁS DE 99 DÍAS");

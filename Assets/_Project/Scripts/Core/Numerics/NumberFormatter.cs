@@ -130,7 +130,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.80).
+        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
         /// </summary>
         public static TextComposer AddFormat(TextComposer into, double value, NotationStyle style = NotationStyle.SiPrefix, int decimals = 2)
         {
@@ -161,7 +161,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.80).
+        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
         /// </summary>
         public static TextComposer AddPercent(TextComposer into, double fraction, int decimals = 0)
         {

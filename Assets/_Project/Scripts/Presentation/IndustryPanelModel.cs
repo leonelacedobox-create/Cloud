@@ -85,7 +85,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.80): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
+            // Puerta de refresco (0.0.81): los puestos manuales avanzan en cada ciclo, y el resumen lee los contadores.
             // Sin ciclo de por medio solo se interpola el avance.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);

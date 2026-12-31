@@ -67,7 +67,7 @@ namespace Retaguardia.Presentation
 
         public void Refresh(GameManager game)
         {
-            // Puerta de refresco (0.0.80): la situación y las obras cambian en el minuto o por una orden; entre
+            // Puerta de refresco (0.0.81): la situación y las obras cambian en el minuto o por una orden; entre
             // minutos, las existencias de Base Central (obras y autorizaciones) y los contadores de campaña
             // (autorizaciones), que cuentan por lo que se lee de ellos. Entran también las autorizaciones concedidas
             // y las obras compradas.

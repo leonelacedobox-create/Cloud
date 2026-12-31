@@ -397,6 +397,18 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   (`set.perf.refresh`: 2, 4 o 10 refrescos por segundo), PRESUPUESTO DE SIMULACIÓN (`set.perf.budget`:
   4, 8 o 16 ms por cuadro, o 0 SIN LÍMITE) y MEDICIÓN POR SUBSISTEMA (`set.perf.profile`, apagada):
   55 ajustes en seis secciones. `SettingsValidator` los exige.
+- Desde 0.0.80 `records.json` (`RecordDefinition`, prefijo `rec.`) define el registro de campaña: 29 cifras
+  con `name`, `abbr` (hasta 6, sin repetir), `order`, `group` (las cinco áreas de TENDENCIAS), `mode`
+  (`Total` acumulado de contadores, `Peak` máximo y `Low` mínimo de un nivel, `Streak` jornadas seguidas sin
+  que suba un contador, `Elapsed` tiempo sostenido), `gauges` (de 1 a 4 indicadores sumados, ninguno en el
+  tiempo sostenido), `unit`, `scale`, `decimals`, `headline` (cabecera del registro y del parte), `adverse`
+  (bajas y pérdidas: su marca es la peor jornada), `ledger` (columna del diario) y `description`.
+  `RecordValidator` exige descripción, nombre y abreviatura únicos, acumulados y rachas solo de contadores
+  (`counter:`), máximos y mínimos de un solo indicador de nivel, indicadores válidos (`GaugeKeys`), de 3 a 6
+  cifras de cabecera sin rachas, como mucho 8 columnas de diario, un solo tiempo sostenido y cifras en las
+  cinco áreas. `GameCatalog` expone `RecordDefinitions`, `Records` (`RecordCatalog`: `Headlines`,
+  `LedgerColumns`) y `HasRecords`. Logística suma el contador `log.convoys.hit` (convoy que pierde carga en
+  ruta por primera vez en su servicio) y Progresión el indicador `prog.campaign` (número de campaña).
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

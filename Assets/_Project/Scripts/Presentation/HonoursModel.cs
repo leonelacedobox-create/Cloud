@@ -192,7 +192,7 @@ namespace Retaguardia.Presentation
             }
 
             Visible = true;
-            // Puerta de refresco (0.0.80): la junta, la guarnición, la retaguardia y los contadores de los hitos.
+            // Puerta de refresco (0.0.81): la junta, la guarnición, la retaguardia y los contadores de los hitos.
             _gate.Begin(game);
             _gate.Add(s.Revision);
             _gate.Add(s.Now);

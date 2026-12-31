@@ -1,0 +1,405 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "rec.ind.rounds",
+      "name": "MUNICIÓN FABRICADA",
+      "abbr": "MUN",
+      "group": "Industry",
+      "mode": "Total",
+      "unit": "CART.",
+      "order": 10,
+      "gauges": [
+        "counter:prod.rounds"
+      ],
+      "headline": true,
+      "description": "Cartuchos salidos de las líneas y de la producción manual en la campaña. Cifra de la jornada, media por jornada y mejor jornada."
+    },
+    {
+      "id": "rec.ind.boxes",
+      "name": "CAJAS EMBALADAS",
+      "abbr": "CAJ",
+      "group": "Industry",
+      "mode": "Total",
+      "unit": "CAJAS",
+      "order": 20,
+      "gauges": [
+        "counter:prod.boxes"
+      ],
+      "ledger": true,
+      "description": "Cajas de munición cerradas y precintadas para el despacho."
+    },
+    {
+      "id": "rec.ind.ordnance",
+      "name": "COHETES Y GRANADAS",
+      "abbr": "COH",
+      "group": "Industry",
+      "mode": "Total",
+      "unit": "PIEZAS",
+      "order": 30,
+      "gauges": [
+        "counter:prod.ordnance"
+      ],
+      "description": "Cohetes antitanque y granadas de mortero fabricados."
+    },
+    {
+      "id": "rec.ind.machines",
+      "name": "MÁQUINAS INSTALADAS",
+      "abbr": "MAQ",
+      "group": "Industry",
+      "mode": "Total",
+      "unit": "MÁQUINAS",
+      "order": 40,
+      "gauges": [
+        "counter:ind.machines"
+      ],
+      "description": "Máquinas montadas en las líneas automáticas."
+    },
+    {
+      "id": "rec.ind.breakdowns",
+      "name": "AVERÍAS DE MAQUINARIA",
+      "abbr": "AVM",
+      "group": "Industry",
+      "mode": "Total",
+      "unit": "AVERÍAS",
+      "order": 50,
+      "gauges": [
+        "counter:ind.breakdowns"
+      ],
+      "adverse": true,
+      "description": "Averías de máquinas de la planta, con o sin servicio técnico."
+    },
+    {
+      "id": "rec.ind.power",
+      "name": "CARGA MÁXIMA DE LA RED",
+      "abbr": "RED",
+      "group": "Industry",
+      "mode": "Peak",
+      "unit": "%",
+      "order": 60,
+      "gauges": [
+        "ind.power.load"
+      ],
+      "scale": 100,
+      "description": "Mayor carga de la red eléctrica sobre su capacidad, medida cada 10 minutos."
+    },
+    {
+      "id": "rec.log.tonnes",
+      "name": "CARGA ENTREGADA",
+      "abbr": "CARGA",
+      "group": "Logistics",
+      "mode": "Total",
+      "unit": "T",
+      "order": 10,
+      "gauges": [
+        "counter:log.delivered.kg",
+        "counter:log.air.kg"
+      ],
+      "scale": 0.001,
+      "decimals": 1,
+      "headline": true,
+      "description": "Toneladas entregadas por convoyes y puentes aéreos en los puestos del frente."
+    },
+    {
+      "id": "rec.log.convoys",
+      "name": "CONVOYES CUMPLIDOS",
+      "abbr": "CNV",
+      "group": "Logistics",
+      "mode": "Total",
+      "unit": "CONVOYES",
+      "order": 20,
+      "gauges": [
+        "counter:log.convoys.completed"
+      ],
+      "ledger": true,
+      "description": "Convoyes que cerraron su servicio de ida y vuelta."
+    },
+    {
+      "id": "rec.log.km",
+      "name": "KILÓMETROS EN RUTA",
+      "abbr": "KM",
+      "group": "Logistics",
+      "mode": "Total",
+      "unit": "KM",
+      "order": 30,
+      "gauges": [
+        "counter:log.convoys.km"
+      ],
+      "description": "Kilómetros recorridos por los convoyes."
+    },
+    {
+      "id": "rec.log.hit",
+      "name": "CONVOYES SINIESTRADOS",
+      "abbr": "SIN",
+      "group": "Logistics",
+      "mode": "Total",
+      "unit": "CONVOYES",
+      "order": 40,
+      "gauges": [
+        "counter:log.convoys.hit",
+        "counter:log.air.lost"
+      ],
+      "headline": true,
+      "adverse": true,
+      "description": "Convoyes que perdieron carga en ruta por emboscada, más helicópteros derribados en los puentes aéreos."
+    },
+    {
+      "id": "rec.log.lost",
+      "name": "CARGA PERDIDA EN RUTA",
+      "abbr": "PERD",
+      "group": "Logistics",
+      "mode": "Total",
+      "unit": "T",
+      "order": 50,
+      "gauges": [
+        "counter:log.convoys.lost.kg"
+      ],
+      "scale": 0.001,
+      "decimals": 1,
+      "adverse": true,
+      "description": "Toneladas perdidas en las emboscadas a los convoyes."
+    },
+    {
+      "id": "rec.log.active",
+      "name": "CONVOYES EN RUTA A LA VEZ",
+      "abbr": "RUTA",
+      "group": "Logistics",
+      "mode": "Peak",
+      "unit": "CONVOYES",
+      "order": 60,
+      "gauges": [
+        "log.convoys.active"
+      ],
+      "description": "Mayor número de convoyes en ruta al mismo tiempo, medido cada 10 minutos."
+    },
+    {
+      "id": "rec.log.clean",
+      "name": "JORNADAS SIN SINIESTROS",
+      "abbr": "LIMP",
+      "group": "Logistics",
+      "mode": "Streak",
+      "unit": "JORNADAS",
+      "order": 70,
+      "gauges": [
+        "counter:log.convoys.hit",
+        "counter:log.air.lost"
+      ],
+      "description": "Jornadas cerradas seguidas sin convoyes siniestrados: racha en curso y la más larga."
+    },
+    {
+      "id": "rec.cmb.casualties",
+      "name": "BAJAS PROPIAS",
+      "abbr": "BAJ",
+      "group": "Front",
+      "mode": "Total",
+      "unit": "BAJAS",
+      "order": 10,
+      "gauges": [
+        "counter:cmb.kia",
+        "counter:cmb.wia",
+        "counter:cmb.evac"
+      ],
+      "headline": true,
+      "adverse": true,
+      "description": "Muertos, heridos y graves evacuados de las escuadras del perímetro."
+    },
+    {
+      "id": "rec.cmb.kia",
+      "name": "MUERTOS EN COMBATE",
+      "abbr": "MUE",
+      "group": "Front",
+      "mode": "Total",
+      "unit": "HOMBRES",
+      "order": 20,
+      "gauges": [
+        "counter:cmb.kia"
+      ],
+      "adverse": true,
+      "description": "Muertos en combate en los puestos del perímetro."
+    },
+    {
+      "id": "rec.cmb.infected",
+      "name": "INFECTADOS ABATIDOS",
+      "abbr": "ABAT",
+      "group": "Front",
+      "mode": "Total",
+      "unit": "INFECTADOS",
+      "order": 30,
+      "gauges": [
+        "counter:cmb.infected"
+      ],
+      "ledger": true,
+      "description": "Infectados abatidos en los accesos del perímetro."
+    },
+    {
+      "id": "rec.cmb.contacts",
+      "name": "CONTACTOS",
+      "abbr": "CONT",
+      "group": "Front",
+      "mode": "Total",
+      "unit": "CONTACTOS",
+      "order": 40,
+      "gauges": [
+        "counter:cmb.contacts"
+      ],
+      "ledger": true,
+      "description": "Contactos con el enemigo en los accesos del perímetro."
+    },
+    {
+      "id": "rec.cmb.falls",
+      "name": "SECTORES PERDIDOS",
+      "abbr": "CAÍD",
+      "group": "Front",
+      "mode": "Total",
+      "unit": "SECTORES",
+      "order": 50,
+      "gauges": [
+        "counter:cmb.sector.falls"
+      ],
+      "adverse": true,
+      "description": "Sectores caídos en manos del enemigo."
+    },
+    {
+      "id": "rec.cmb.worst",
+      "name": "INTEGRIDAD MÍNIMA",
+      "abbr": "INTG",
+      "group": "Front",
+      "mode": "Low",
+      "unit": "%",
+      "order": 60,
+      "gauges": [
+        "cmb.integrity.worst"
+      ],
+      "scale": 100,
+      "description": "Integridad más baja de un sector del perímetro, medida cada 10 minutos."
+    },
+    {
+      "id": "rec.cmb.men",
+      "name": "HOMBRES EN LÍNEA",
+      "abbr": "LÍNEA",
+      "group": "Front",
+      "mode": "Peak",
+      "unit": "HOMBRES",
+      "order": 70,
+      "gauges": [
+        "cmb.men"
+      ],
+      "description": "Mayor número de hombres en posición en el perímetro."
+    },
+    {
+      "id": "rec.cmb.held",
+      "name": "JORNADAS SIN PERDER SECTOR",
+      "abbr": "FIRME",
+      "group": "Front",
+      "mode": "Streak",
+      "unit": "JORNADAS",
+      "order": 80,
+      "gauges": [
+        "counter:cmb.sector.falls"
+      ],
+      "description": "Jornadas cerradas seguidas sin sectores caídos: racha en curso y la más larga."
+    },
+    {
+      "id": "rec.rear.time",
+      "name": "TIEMPO SOSTENIDO",
+      "abbr": "TIEMPO",
+      "group": "Rear",
+      "mode": "Elapsed",
+      "unit": "H",
+      "order": 10,
+      "headline": true,
+      "description": "Horas de campaña desde el inicio de operaciones."
+    },
+    {
+      "id": "rec.rear.nights",
+      "name": "NOCHES RESISTIDAS",
+      "abbr": "NOCH",
+      "group": "Rear",
+      "mode": "Total",
+      "unit": "NOCHES",
+      "order": 20,
+      "gauges": [
+        "counter:cal.nights"
+      ],
+      "description": "Noches completas resistidas, de crepúsculo a amanecer."
+    },
+    {
+      "id": "rec.rear.replacements",
+      "name": "REEMPLAZOS ENVIADOS",
+      "abbr": "REEM",
+      "group": "Rear",
+      "mode": "Total",
+      "unit": "HOMBRES",
+      "order": 30,
+      "gauges": [
+        "counter:cmb.replacements.sent"
+      ],
+      "description": "Reemplazos enviados desde la reserva a las escuadras del frente."
+    },
+    {
+      "id": "rec.rear.morale",
+      "name": "MORAL MÍNIMA DE LA RETAGUARDIA",
+      "abbr": "MORAL",
+      "group": "Rear",
+      "mode": "Low",
+      "unit": "PUNTOS",
+      "order": 40,
+      "gauges": [
+        "cmb.morale.rear"
+      ],
+      "description": "Moral más baja del personal de retaguardia, medida cada 10 minutos."
+    },
+    {
+      "id": "rec.cmd.research",
+      "name": "EXPEDIENTES TÉCNICOS CERRADOS",
+      "abbr": "EXPT",
+      "group": "Command",
+      "mode": "Total",
+      "unit": "EXPEDIENTES",
+      "order": 10,
+      "gauges": [
+        "counter:prog.research.closed"
+      ],
+      "description": "Expedientes de la Sección Técnica de Investigación cerrados."
+    },
+    {
+      "id": "rec.cmd.contracts",
+      "name": "CONTRATOS CUMPLIDOS",
+      "abbr": "CTR",
+      "group": "Command",
+      "mode": "Total",
+      "unit": "CONTRATOS",
+      "order": 20,
+      "gauges": [
+        "counter:prog.contracts.fulfilled"
+      ],
+      "description": "Contratos del Alto Mando cumplidos en plazo."
+    },
+    {
+      "id": "rec.cmd.incidents",
+      "name": "INCIDENTES TÁCTICOS",
+      "abbr": "INC",
+      "group": "Command",
+      "mode": "Total",
+      "unit": "INCIDENTES",
+      "order": 30,
+      "gauges": [
+        "counter:prog.inc.opened"
+      ],
+      "description": "Incidentes tácticos abiertos en la campaña."
+    },
+    {
+      "id": "rec.cmd.honours",
+      "name": "RECOMPENSAS CONCEDIDAS",
+      "abbr": "RECP",
+      "group": "Command",
+      "mode": "Total",
+      "unit": "RECOMPENSAS",
+      "order": 40,
+      "gauges": [
+        "counter:cmb.honours.awarded"
+      ],
+      "description": "Recompensas y condecoraciones concedidas."
+    }
+  ]
+}

@@ -724,6 +724,29 @@ Reglas:
     descarta su historia con aviso; con menos casillas se quedan las más recientes; series retiradas
     y muestras ilegibles, con aviso. La huella cuenta cada muestra con un solo NaN para los huecos.
 
+- Registro de campaña (0.0.80): `records.json` (`RecordDefinition`, prefijo `rec.`) define 29 cifras en las
+  cinco áreas de TENDENCIAS: acumulados de contadores de campaña (munición fabricada, carga entregada por
+  convoyes y puentes aéreos, convoyes siniestrados, bajas propias…), máximos y mínimos de niveles (carga de
+  la red, integridad mínima, moral mínima…), rachas de jornadas limpias (sin siniestros, sin perder sector)
+  y el tiempo sostenido. Cinco cifras de cabecera; las adversas tienen peor jornada en vez de mejor.
+  - `Simulation.Records.RecordModule` se instala tras el registrador de tendencias y, con catálogo, registra
+    `RecordState` (servicio, guardado `sim.records`, huella y legado del repliegue) y `RecordSystem` (fase
+    de informes, orden 910). Una pasada por minuto de campaña: lee cada cifra como suma escalada de sus
+    indicadores (`GaugeRegistry`); cada 10 minutos, los niveles para máximos y mínimos con su hora; a las
+    00:00 cierra la jornada: diario (anillo de 30 jornadas), medias, mejor o peor jornada, rachas, y emite
+    el PARTE DE CAMPAÑA (cifras de la jornada, acumulado en campaña, marcas batidas con la anterior y si
+    superan las de todas las campañas, rachas largas cada cinco jornadas).
+  - El registro se abre en su primer ciclo, no al inicializar: una partida anterior a la 0.0.80 cargada
+    lo abre con la lectura de ese momento y mide esa jornada en parte; lo acumulado antes no cuenta como
+    jornada. Las lecturas no se guardan (se derivan de los contadores); sí la apertura de la jornada, las
+    sumas, las marcas, los extremos, las rachas y el diario.
+  - Legado (`ILegacyParticipant`): con el repliegue, la campaña pasa a la hoja histórica (12 campañas, la
+    más reciente primero) con sus jornadas, horas y totales; los totales y las jornadas de todas las
+    campañas y la mejor jornada de cada cifra con su campaña siguen aunque la campaña salga de la hoja. El
+    número de campaña lo da el indicador `prog.campaign` del repliegue estratégico.
+  - Logística suma el contador `log.convoys.hit`: un convoy siniestrado cuenta una vez, la primera vez que
+    pierde carga en su servicio.
+
 - Ayuda contextual y glosario (0.0.75): `glossary.json` (`GlossaryDefinition`, prefijo `glo.`) define
   tres clases de entrada. `Section`: nueve secciones con las pestañas de las que son ayuda (MAPA comparte
   la de LOGÍSTICA y HONORES la de ARCHIVO); toda pestaña con atajo tiene la suya. `Term`: 101 términos
@@ -960,6 +983,13 @@ Reglas:
   SIN RIESGO, con horizonte de 7 jornadas). Solo rehace cifras y textos con una muestra nueva o con otra
   selección: sin cambios no asigna memoria. La vista (`TrendsPageView`) dibuja con mallas propias
   (`Mesh2D`) y no cursa órdenes.
+- ARCHIVO · REGISTRO DE CAMPAÑA (0.0.80, `Presentation.CampaignRecordModel`): segundo modo de la pestaña
+  ARCHIVO. Cabecera con campaña, jornada, tiempo sostenido y jornadas cerradas; tarjetas de las cifras de
+  cabecera con la jornada en curso y la mejor (o peor) jornada, señaladas si la jornada en curso ya la
+  supera; secciones por área con campaña, jornada, media y marca de cada acumulado, máximo o mínimo con
+  su hora y racha con la más larga; diario de las 7 últimas jornadas con la media; hoja histórica de
+  campañas con el total de todas; y el último parte de campaña. Solo se recompone a la vista y con una
+  revisión nueva del registro (≈16 KB por recomposición).
 - AYUDA Y GLOSARIO (0.0.75, tecla H o botón AYUDA, `Presentation.HelpModel`): abre sobre la sección de la
   pestaña a la vista y reconoce los términos del contexto (el parte seleccionado en la radio o, sin parte,
   la ayuda del elemento bajo el puntero); elige el primero. Búsqueda sin mayúsculas ni acentos por
@@ -1148,7 +1178,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.80, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.81, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

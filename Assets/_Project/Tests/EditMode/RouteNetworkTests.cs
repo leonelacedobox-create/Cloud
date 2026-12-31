@@ -300,7 +300,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ConnectivityAndPlansShareTheSearchBuffersWithoutMixingResults()
         {
-            // 0.0.80: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
+            // 0.0.81: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
             // de nodos y sin cada ruta, dan lo mismo que un recorrido independiente.
             Grant();
             Minutes(2);

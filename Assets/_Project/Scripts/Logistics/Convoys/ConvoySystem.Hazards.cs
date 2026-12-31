@@ -247,9 +247,11 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             Unload(c, lostKg, outbound);
+            bool first = c.LostKg <= 1e-9;
             c.LostKg += lostKg;
             _state.TotalLostKg += lostKg;
             if (lostKg > 0) Context.Counters.Add(LogisticsCounters.ConvoyLostKg, lostKg);
+            if (lostKg > 0 && first) Context.Counters.Increment(LogisticsCounters.ConvoysHit);
             return lostKg;
         }
 

@@ -221,7 +221,7 @@ namespace Retaguardia.Logistics.Routes
         private readonly List<RouteEdgeState>[] _adjacency;
 
         /// <summary>
-        /// Búferes de búsqueda del planificador, con un elemento por nodo del catálogo (0.0.80).
+        /// Búferes de búsqueda del planificador, con un elemento por nodo del catálogo (0.0.81).
         /// El aislamiento de los puestos y los itinerarios de las órdenes permanentes se
         /// recalculan en cada cambio de la red, y cada cálculo creaba sus propias tablas.
         /// <see cref="RoutePlanner.Connected(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, RouteVariant, RouteEdgeState)"/>
