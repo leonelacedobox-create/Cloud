@@ -9,6 +9,8 @@ import { useStartWorkout } from '../hooks/useStartWorkout';
 import { newRoutineItem, useGymStore } from '../store/gym';
 import type { RoutineItem } from '../types/gym';
 
+const REST_PRESETS = [30, 45, 60, 90, 120, 180];
+
 export function RoutineEditorPage() {
   const { routineId } = useParams();
   const routine = useGymStore((state) => state.routines.find(({ id }) => id === routineId));
@@ -58,6 +60,27 @@ export function RoutineEditorPage() {
 
       {items.length === 0 && (
         <p className="py-8 text-center text-slate-400">Esta rutina todavía no tiene máquinas.</p>
+      )}
+      {items.length > 1 && (
+        <fieldset className="mb-3 rounded-2xl bg-slate-900 p-3">
+          <legend className="float-left mb-2 w-full text-sm text-slate-300">
+            Mismo descanso para todas (segundos)
+          </legend>
+          <div className="clear-both grid grid-cols-6 gap-2">
+            {REST_PRESETS.map((seconds) => (
+              <button
+                key={seconds}
+                type="button"
+                className="btn-secondary px-0 aria-pressed:bg-cyan-400 aria-pressed:text-slate-950"
+                aria-label={`${seconds} segundos de descanso para todas`}
+                aria-pressed={items.every(({ restSeconds }) => restSeconds === seconds)}
+                onClick={() => setItems(items.map((item) => ({ ...item, restSeconds: seconds })))}
+              >
+                {seconds}
+              </button>
+            ))}
+          </div>
+        </fieldset>
       )}
       <ol className="space-y-3">
         {items.map((item, index) => {

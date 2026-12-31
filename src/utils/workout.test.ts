@@ -49,6 +49,12 @@ describe('entrenamiento', () => {
     expect(logs.map((log) => log.weight)).toEqual([20, 25, 25]);
   });
 
+  it('usa el descanso ajustado solo en el ejercicio actual', () => {
+    const active = w.adjustRest(start(item('a', 2), item('b', 1)), 120);
+    expect(active.session.items.map((i) => i.restSeconds)).toEqual([120, 60]);
+    expect(step(active).active.rest?.totalSeconds).toBe(120);
+  });
+
   it('suma y resta descanso sin bajar de cero', () => {
     const { active } = step(start(item('a', 2)));
     expect(w.extendRest(active, 15, NOW).rest).toMatchObject({ endsAt: NOW + 75_000, totalSeconds: 75 });

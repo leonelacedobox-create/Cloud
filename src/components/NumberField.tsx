@@ -12,6 +12,8 @@ interface NumberFieldProps {
   integer?: boolean;
   /** Tamaño para leer y tocar a distancia durante el entrenamiento. */
   large?: boolean;
+  /** Etiqueta a la izquierda en lugar de encima, para ahorrar altura. */
+  inline?: boolean;
 }
 
 /** Número con botones − y +, y escritura directa (admite coma decimal). */
@@ -24,6 +26,7 @@ export function NumberField({
   step,
   integer,
   large,
+  inline,
 }: NumberFieldProps) {
   const height = large ? 'h-18' : 'h-12';
   // Mientras se escribe se conserva el texto tal cual ("12," o vacío).
@@ -39,9 +42,11 @@ export function NumberField({
   };
 
   return (
-    <div role="group" aria-label={label} className="min-w-0">
-      <span className="mb-1 block truncate text-xs font-medium text-slate-400">{label}</span>
-      <div className="flex items-center rounded-xl border border-slate-700 bg-slate-900">
+    <div role="group" aria-label={label} className={inline ? 'flex items-center gap-3' : 'min-w-0'}>
+      <span
+        className={`text-slate-400 ${inline ? 'flex-1' : 'mb-1 block truncate text-xs font-medium'}`}
+      >{label}</span>
+      <div className={`flex items-center rounded-xl border border-slate-700 bg-slate-900 ${inline ? 'w-44' : ''}`}>
         <button
           type="button"
           className={`${height} flex w-11 shrink-0 items-center justify-center rounded-l-xl text-slate-300 active:bg-slate-700 disabled:opacity-30`}

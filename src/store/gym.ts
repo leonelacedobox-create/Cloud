@@ -53,6 +53,8 @@ interface GymState {
   startWorkout: (routine: Routine) => void;
   completeSet: () => void;
   adjustSet: (change: { weight?: number; reps?: number }) => void;
+  /** Descanso del ejercicio actual, solo para este entrenamiento. */
+  adjustRest: (seconds: number) => void;
   extendRest: (seconds: number) => void;
   endRest: () => void;
   postponeMachine: () => void;
@@ -251,6 +253,11 @@ export const useGymStore = create<GymState>()((set, get) => {
     adjustSet(change) {
       const { active } = get();
       if (active) setActive(workout.adjustSet(active, change));
+    },
+
+    adjustRest(seconds) {
+      const { active } = get();
+      if (active) setActive(workout.adjustRest(active, seconds));
     },
 
     extendRest(seconds) {

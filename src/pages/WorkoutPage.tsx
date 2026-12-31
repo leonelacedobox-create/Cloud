@@ -95,6 +95,7 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
   const updateSettings = useGymStore((state) => state.updateSettings);
   const completeSet = useGymStore((state) => state.completeSet);
   const adjustSet = useGymStore((state) => state.adjustSet);
+  const adjustRest = useGymStore((state) => state.adjustRest);
   const postponeMachine = useGymStore((state) => state.postponeMachine);
   const finishWorkout = useGymStore((state) => state.finishWorkout);
 
@@ -220,6 +221,16 @@ function ActiveView({ active }: { active: ActiveWorkout }) {
               integer
             />
           </div>
+          <NumberField
+            inline
+            label="Descanso (s)"
+            value={item.restSeconds}
+            onChange={adjustRest}
+            min={0}
+            max={LIMITS.rest}
+            step={15}
+            integer
+          />
           <button
             type="button"
             className="btn min-h-22 bg-green-400 text-2xl font-black text-slate-950 active:bg-green-300"

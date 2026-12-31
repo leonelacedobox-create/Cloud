@@ -96,6 +96,19 @@ export function adjustSet(
   };
 }
 
+/** Cambia el descanso del ejercicio actual para las series que quedan. */
+export function adjustRest(active: ActiveWorkout, restSeconds: number): ActiveWorkout {
+  return {
+    ...active,
+    session: {
+      ...active.session,
+      items: active.session.items.map((item, i) =>
+        i === active.itemIndex ? { ...item, restSeconds } : item,
+      ),
+    },
+  };
+}
+
 export const remainingSeconds = (endsAt: number, now: number): number =>
   Math.max(0, Math.ceil((endsAt - now) / 1000));
 
