@@ -743,7 +743,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 60,4 B por ciclo en la 0.0.86 a 33,9. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1249/1249, de ellas 119 nuevas:
+**Pruebas:** 1254/1254, de ellas 119 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -800,7 +800,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la red de rutas conserva sus textos y sigue la actividad enemiga de un tramo sin revisión;
 - la cadena logística conserva sus textos y despliega la jefatura al autorizarla fuera del minuto;
 - la junta de recompensas conserva sus textos y sigue el contador de un hito;
-- el panel del repliegue conserva sus textos y sigue los expedientes en archivo;
+- el panel del repliegue conserva sus textos y sigue los expedientes en archivo, y, restaurados
+  fuera de un ciclo, el punto culminante, el máximo de la campaña, su hora y lo que la junta de
+  recompensas ingresará al repliegue;
 - la oficina de contratos conserva sus textos y sigue el combustible de Base Central en una entrega;
 - la sección de investigación conserva sus textos y su forma, sigue las pruebas y el material, y
   rehace la forma al abrir un expediente;
@@ -1067,9 +1069,9 @@ del centro de rutas, que ya no sigue al muelle.
 
 Con las 0.0.87 y 0.0.88 de la base: la prueba de los motivos de espera de las órdenes deja PN con 2
 cajas de 9MM para que la orden venza con el llenado por días de consumo, y la puerta del repliegue
-firma también el máximo de la campaña, su punto culminante y lo que otros servicios ingresarán al
-repliegue, que el panel lee desde la 0.0.88. Una prueba más lo comprueba: el panel sigue el punto
-culminante y el máximo restaurados fuera de un ciclo.
+firma también el máximo de la campaña, su hora, su punto culminante y lo que otros servicios
+ingresarán al repliegue, que el panel lee desde la 0.0.88. La prueba del panel del repliegue lo
+comprueba con cada uno restaurado fuera de un ciclo.
 
 Suite sin cabeza: 777/777 conformes.
 

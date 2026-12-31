@@ -650,6 +650,23 @@ namespace Retaguardia.Tests
             _prestige.RestoreState(JsonReader.ParseObject(JsonWriter.Write(saved)), null);
             model.Refresh(_game);
             StringAssert.StartsWith("MÁXIMO DE LA CAMPAÑA: 7 EXPEDIENTES A LAS ", model.PeakText);
+            saved.Set("pka", 3L);
+            _prestige.RestoreState(JsonReader.ParseObject(JsonWriter.Write(saved)), null);
+            model.Refresh(_game);
+            Assert.AreEqual("MÁXIMO DE LA CAMPAÑA: 7 EXPEDIENTES A LAS " + PrestigeState.Clock(3) + " · VALORACIÓN EN RETROCESO", model.PeakText, "Solo cambia la hora del máximo.");
+
+            // Lo que la junta de recompensas ingresará al repliegue cambia fuera de un ciclo: el panel lo cuenta.
+            var honours = _game.Context.Services.Get<HonoursState>();
+            double dividend = _prestige.Dividend(_game.Context.Services.All);
+            string next = model.NextText;
+            JsonObject h = JsonReader.ParseObject(JsonWriter.Write(honours.CaptureState()));
+            JsonArray ms = h.GetArray("milestones", true);
+            for (int i = 0; i < ms.Count; i++) ms[i].AsObject().Set("past", 1e9);
+            honours.RestoreState(h, new Core.Persistence.RestoreContext(_game.Context));
+            Assert.Greater(_prestige.Dividend(_game.Context.Services.All), dividend);
+            model.Refresh(_game);
+            Assert.AreNotEqual(next, model.NextText);
+            StringAssert.Contains(" DE HITOS DEL MANDO", model.NextText);
         }
     }
 }
