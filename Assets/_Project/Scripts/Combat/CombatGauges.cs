@@ -4,6 +4,7 @@ using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Morale;
 using Retaguardia.Core.Trends;
+using Retaguardia.Data.Catalog;
 
 namespace Retaguardia.Combat
 {
@@ -25,6 +26,37 @@ namespace Retaguardia.Combat
             gauges.Register(MoraleRear, () => morale != null && morale.Configured && morale.Started ? morale.RearMorale : double.NaN);
             gauges.Register(MoraleFront, () => SquadMorale(garrison));
             gauges.Register(Men, () => MenInLine(garrison));
+            // 0.0.75: lecturas por sector para las fichas del glosario ("integrity:sec.pn", "endurance:sec.pn").
+            gauges.RegisterFamily(GaugeKeys.Integrity, id => SectorIntegrityOf(integrity, id));
+            gauges.RegisterFamily(GaugeKeys.Endurance, id => SectorEnduranceOf(endurance, id));
+        }
+
+        /// <summary>Integridad del sector (0 si cayó); nulo si el perímetro no tiene ese sector.</summary>
+        private static Func<double> SectorIntegrityOf(SectorIntegrityState state, string sectorId)
+        {
+            if (state == null) return null;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorIntegrity s = state.Sectors[i];
+                if (s.Sector.Id != sectorId) continue;
+                return () => !state.Active ? double.NaN : s.Fallen ? 0 : s.Index;
+            }
+
+            return null;
+        }
+
+        /// <summary>Horas de combate del sector al consumo actual (NaN sin seguimiento).</summary>
+        private static Func<double> SectorEnduranceOf(EnduranceState state, string sectorId)
+        {
+            if (state == null) return null;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorEndurance e = state.Sectors[i];
+                if (e.Front.Sector.Id != sectorId) continue;
+                return () => state.EnduranceActive && e.Tracked ? e.Hours : double.NaN;
+            }
+
+            return null;
         }
 
         /// <summary>Índice medio (o el mínimo) de los sectores en pie, de 0 a 1.</summary>

@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -723,6 +723,32 @@ Reglas:
     blanco y no da ritmo a través de él. Restaurar con una resolución retirada o con otro intervalo
     descarta su historia con aviso; con menos casillas se quedan las más recientes; series retiradas
     y muestras ilegibles, con aviso. La huella cuenta cada muestra con un solo NaN para los huecos.
+
+- Ayuda contextual y glosario (0.0.75): `glossary.json` (`GlossaryDefinition`, prefijo `glo.`) define
+  tres clases de entrada. `Section`: nueve secciones con las pestañas de las que son ayuda (MAPA comparte
+  la de LOGÍSTICA y HONORES la de ARCHIVO); toda pestaña con atajo tiene la suya. `Term`: 101 términos
+  redactados con voz, título, alias, remisiones, lectura opcional de un indicador (`GaugeRegistry`) con
+  unidad, decimales y escala, y serie de TENDENCIAS. `Source`: 21 tablas del catálogo de las que se derivan
+  153 fichas (sectores, puestos, líneas, grupos electrógenos, artículos, instalaciones de almacenamiento,
+  vehículos, escuadras, empleos, oficios, infectados, reconocimiento, estados, niveles de TRC, fatiga,
+  moral, veteranía, bandas y fases de amenaza, explotación y grados de sostenimiento), cada una con su
+  término principal y un calificativo para los niveles ambiguos ("TRC BAJO", "MORAL ALTA").
+  - `GlossaryCatalog` (Data, C# puro) resuelve el glosario una vez: reparte las formas reconocibles por
+    precedencia (primero los términos redactados por sección y orden, después las fuentes por orden) y
+    anota cada forma cedida ("FORMA 'PN' DE … CEDIDA A …": el sector se queda la sigla de su puesto).
+    Las fichas derivadas toman sigla, nombre y descripción del catálogo y remiten a su término, que las
+    lista. `GaugeKeys` (Data) valida las claves de indicador de TENDENCIAS y del glosario con una sola
+    regla; Combate suma las familias `integrity:<sector>` y `endurance:<sector>`.
+  - `GlossaryValidator` exige descripción de sección y pestañas con atajo, sin repetir y todas cubiertas;
+    definición de hasta 700 caracteres y voz de hasta 40; formas de dos caracteres con una letra como
+    mínimo y sin dueño doble; remisiones a términos existentes, sin repetir y no a sí mismo; indicador
+    válido para cada lectura y serie conocida; cada tabla derivada una sola vez y calificativo cuando el
+    nombre no puede reconocerse solo.
+  - `Core.Text.TextFold` pliega mayúsculas y acentos (lo comparten la búsqueda de la radio y el
+    glosario). `Presentation.GlossaryMatcher` lee un texto por palabras (letras y cifras: "AMT-2/CE" son
+    AMT, 2 y CE) con un diccionario por la huella de la primera palabra; en cada palabra gana la forma más
+    larga ("TRC BAJO" antes que "TRC") y los tramos no se solapan. Sin asignaciones por texto
+    (≈1 µs por parte de radio).
 
 ## 3. Presentación (Puesto de Mando)
 
@@ -914,7 +940,16 @@ Reglas:
   SIN RIESGO, con horizonte de 7 jornadas). Solo rehace cifras y textos con una muestra nueva o con otra
   selección: sin cambios no asigna memoria. La vista (`TrendsPageView`) dibuja con mallas propias
   (`Mesh2D`) y no cursa órdenes.
-- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74),
+- AYUDA Y GLOSARIO (0.0.75, tecla H o botón AYUDA, `Presentation.HelpModel`): abre sobre la sección de la
+  pestaña a la vista y reconoce los términos del contexto (el parte seleccionado en la radio o, sin parte,
+  la ayuda del elemento bajo el puntero); elige el primero. Búsqueda sin mayúsculas ni acentos por
+  prioridad: la voz o forma exacta, el principio de una forma, cualquier forma y la definición (40
+  resultados como mucho). Remisiones con historial (ATRÁS o RETROCESO, 16 pasos), lecturas en vivo de los
+  indicadores, la última muestra de la serie de TENDENCIAS (VER EN TENDENCIAS la lleva a la gráfica) y las
+  menciones en los partes retenidos (VER EL ÚLTIMO PARTE lo selecciona en la radio; solo se leen los
+  partes nuevos). La barra de detalle de la radio muestra los términos del parte; cada uno abre su ficha.
+  ESC borra la búsqueda y, sin búsqueda, cierra. La ayuda no cursa órdenes ni toca la simulación.
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75),
   ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
   F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
   campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,

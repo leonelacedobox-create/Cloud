@@ -32,6 +32,9 @@ namespace Retaguardia.UI
 
         private bool _enabled = true;
 
+        /// <summary>Texto de la ayuda bajo el puntero (0.0.75: contexto de AYUDA Y GLOSARIO); vacío fuera de un elemento.</summary>
+        public string Current => _source != null ? _source() ?? string.Empty : string.Empty;
+
         public void Attach(VisualElement element, Func<string> text)
         {
             element.RegisterCallback<PointerEnterEvent>(_ =>

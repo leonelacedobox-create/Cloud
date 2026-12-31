@@ -24,6 +24,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>0.0.73: consola entre tráfico en vivo y libro de guardia.</summary>
         Book,
+
+        /// <summary>0.0.75: ayuda y glosario sobre la pestaña a la vista y el parte seleccionado.</summary>
+        Help,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -108,6 +111,7 @@ namespace Retaguardia.Presentation
                 case SettingIds.SettingsKey: action = ShortcutAction.Settings; return true;
                 case SettingIds.SearchKey: action = ShortcutAction.Search; return true;
                 case SettingIds.BookKey: action = ShortcutAction.Book; return true;
+                case SettingIds.HelpKey: action = ShortcutAction.Help; return true;
                 default: return false;
             }
         }

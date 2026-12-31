@@ -1,5 +1,85 @@
 # Registro de cambios
 
+## 0.0.75: Ayuda contextual y glosario
+
+- **Catálogo** `glossary.json` (`GlossaryDefinition`, prefijo `glo.`):
+  - Nueve secciones con las pestañas de las que son ayuda. MAPA comparte la de LOGÍSTICA y HONORES la de ARCHIVO;
+    toda pestaña con atajo tiene la suya.
+  - 101 términos redactados, cada uno con voz, título, alias y remisiones. Algunos llevan también la lectura de un
+    indicador (unidad, decimales y escala) y la serie de TENDENCIAS que lo sigue. Entre ellos están MASA (el grupo que
+    llega compacto, frente al tipo de infectado del mismo nombre) y ALMACÉN.
+  - 21 tablas del catálogo derivan 153 fichas. Cada ficha toma la sigla, el nombre y la descripción de su tabla y
+    remite a su término principal. Las tablas son:
+    - sectores, puestos, líneas, grupos electrógenos, artículos e instalaciones de almacenamiento;
+    - vehículos, escuadras, empleos, oficios, infectados y reconocimiento;
+    - estados, niveles de TRC, fatiga, moral y veteranía;
+    - bandas y fases de amenaza, explotación y grados de sostenimiento.
+  - Los niveles con nombres ambiguos llevan un calificativo: "TRC BAJO", "MORAL ALTA".
+  - `GlossaryCatalog` reparte 442 formas reconocibles por precedencia: primero los términos redactados, después las
+    fuentes. Anota las 11 formas cedidas; por ejemplo, el sector se queda la sigla de su puesto avanzado.
+  - `GlossaryValidator` rechaza:
+    - pestañas sin sección o repetidas;
+    - definiciones de más de 700 caracteres y formas inválidas o con dos dueños;
+    - remisiones rotas, repetidas o a sí mismas;
+    - indicadores o series desconocidos;
+    - tablas derivadas dos veces o sin un calificativo útil.
+  - `GaugeKeys` (Data) aplica una sola regla a las claves de indicador de TENDENCIAS y del glosario. Combate suma las
+    familias `integrity:<sector>` y `endurance:<sector>`.
+- **Lector de términos** (`Presentation.GlossaryMatcher`):
+  - Lee por palabras sin mayúsculas ni acentos, con `Core.Text.TextFold`, que comparte con la búsqueda de la radio.
+  - En cada palabra gana la forma más larga ("TRC BAJO" antes que "TRC") y los tramos no se solapan.
+  - Unos 1,0 µs por parte de radio, sin asignar memoria. La comprobación de menciones descarta primero los partes que
+    no contienen ninguna primera palabra de la ficha.
+- **Panel AYUDA Y GLOSARIO** (`HelpModel`, tecla H o botón AYUDA de la barra superior):
+  - Abre sobre la sección de la pestaña a la vista. Reconoce los términos del parte seleccionado en la radio o, sin
+    parte, de la ayuda del elemento bajo el puntero, y elige el primero.
+  - Búsqueda por prioridad: voz o forma exacta, principio de una forma, cualquier forma y, por último, la definición.
+    Da 40 resultados como mucho; en igualdad, los términos redactados van antes que las fichas del catálogo.
+  - Remisiones con historial de 16 pasos (ATRÁS o RETROCESO), con la ficha principal primero, después VÉASE y después
+    las fichas que dependen de ella.
+  - Lecturas en vivo de los indicadores con su unidad, y compactas por encima de 10 000. La última muestra de la serie
+    de TENDENCIAS, con VER EN TENDENCIAS para ir a la gráfica.
+  - Menciones en los partes que retiene la radio, con VER EL ÚLTIMO PARTE. Solo se leen los partes nuevos y los
+    expulsados se descuentan.
+  - ESC borra la búsqueda y, sin búsqueda, cierra el panel.
+  - La ayuda no cursa órdenes ni toca la simulación. Solo rehace textos cuando sube su revisión.
+- **Radio**: la barra de detalle lista los términos del parte seleccionado (GLOSARIO). Cada uno abre su ficha.
+- **Ajustes**: atajo AYUDA Y GLOSARIO (H), para 48 en total.
+
+**Escenario** `Glossary`: cuatro jornadas de campaña con su gemela.
+- Las 65 lecturas del glosario resuelven su indicador en la partida compuesta y los 13 enlaces a TENDENCIAS, su serie.
+- Cada seis horas se abre la ayuda sobre una pestaña distinta con el último parte prioritario como contexto: 16
+  aperturas.
+  - Sección y términos son los esperados.
+  - Las 26 lecturas coinciden con el indicador leído a mano.
+  - La serie coincide con el registrador y las menciones, con el recuento directo del registro.
+- 1691 partes de tráfico real, leídos además por un lector de referencia de fuerza bruta: los mismos tramos y 0
+  diferencias.
+  - El 96,9 % de los partes nombra algún término, con los seis sectores y ocho de las nueve secciones.
+- 489 remisiones seguidas y deshechas con ATRÁS, sin fallos. Las 254 fichas forman un solo grupo por remisiones y toda
+  voz se encuentra con prioridad exacta.
+- La partida consultada termina con la misma huella que su gemela, que no abrió la ayuda.
+- Coste:
+  - lector: 1,0 µs por parte y 0 B;
+  - apertura: 0,76 ms;
+  - búsqueda: 0,8 ms;
+  - refresco en vivo sin cambios: 0,04 µs y 0 B.
+
+**Pruebas**:
+- 11 pruebas nuevas en `GlossaryTests`:
+  - catálogo: secciones por pestaña, términos, fichas derivadas y formas cedidas;
+  - rechazos del validador;
+  - lector: forma más larga, sin solapes, sin mayúsculas ni acentos;
+  - el lector frente a la referencia de fuerza bruta en el tráfico de una campaña;
+  - lectura sin asignar memoria;
+  - orden de la búsqueda;
+  - apertura sobre la sección de la pestaña con los términos del parte;
+  - remisiones con historial y ATRÁS;
+  - lecturas, series y menciones en la partida compuesta;
+  - formato de lecturas con unidad y cifras compactas;
+  - atajo H, y ESC que borra la búsqueda antes de cerrar.
+- `CommandSettingsTests` cuenta 48 ajustes y 22 atajos.
+
 ## 0.0.74: Gráficas de tendencia
 
 - **Catálogo** `trends.json` (`TrendDefinition`, prefijo `trd.`):

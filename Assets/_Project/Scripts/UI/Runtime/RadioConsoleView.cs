@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Retaguardia.Core;
 using Retaguardia.Core.Logging;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Presentation;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -12,7 +13,8 @@ namespace Retaguardia.UI
     /// Consola de radio inferior. Recicla etiquetas, colorea por precedencia y sigue al último parte salvo que el operador se
     /// haya desplazado hacia arriba. Desde 0.0.73: fichas de red con su cuenta, campo BUSCAR, filtro de origen, franja del
     /// libro de guardia, modo LIBRO, barra de detalle del parte seleccionado (ANOTAR, RETIRAR, SOLO ESTE ORIGEN, SOLO ESTA
-    /// RED) y aviso de partes nuevos mientras se revisa atrás.
+    /// RED) y aviso de partes nuevos mientras se revisa atrás. Desde 0.0.75 la barra de detalle muestra los términos del
+    /// glosario que nombra el parte; cada uno abre su ficha en AYUDA Y GLOSARIO.
     /// </summary>
     internal sealed class RadioConsoleView
     {
@@ -22,6 +24,9 @@ namespace Retaguardia.UI
 
         /// <summary>Anotaciones del libro a la vista sobre el tráfico en vivo.</summary>
         private const int PinnedShown = 3;
+
+        /// <summary>Términos del glosario a la vista en la barra de detalle (0.0.75).</summary>
+        private const int TermsShown = 5;
 
         private readonly RadioConsoleModel _model;
         private readonly ScrollView _scroll;
@@ -50,6 +55,13 @@ namespace Retaguardia.UI
         private readonly Action<RadioFilter> _onFilter;
         private readonly Action<LogChannelMask> _onChannels;
         private readonly Func<GameManager> _game;
+        private readonly HelpModel _help;
+        private readonly Action<GlossaryEntry> _onTerm;
+        private readonly VisualElement _termStrip;
+        private readonly Button[] _termChips = new Button[TermsShown];
+        private readonly List<GlossaryEntry> _terms = new List<GlossaryEntry>(TermsShown);
+        private long _termsFor = -1;
+        private GlossaryMatcher _termsMatcher;
         private int _seenRevision = -1;
         private int _seenBook = -1;
         private bool _follow = true;
@@ -59,13 +71,17 @@ namespace Retaguardia.UI
         /// <param name="onFilter">0.0.71: el filtro elegido pasa al ajuste PARTES EN CONSOLA.</param>
         /// <param name="onChannels">0.0.73: las fichas de red pasan a los ajustes RED DE ….</param>
         /// <param name="game">0.0.73: campaña en curso, para las órdenes del libro de guardia.</param>
+        /// <param name="help">0.0.75: glosario para reconocer los términos del parte seleccionado.</param>
+        /// <param name="onTerm">0.0.75: abre la ficha de un término en AYUDA Y GLOSARIO.</param>
         public RadioConsoleView(RadioConsoleModel model, Action<RadioFilter> onFilter = null, Action<LogChannelMask> onChannels = null,
-            Func<GameManager> game = null)
+            Func<GameManager> game = null, HelpModel help = null, Action<GlossaryEntry> onTerm = null)
         {
             _model = model;
             _onFilter = onFilter;
             _onChannels = onChannels;
             _game = game;
+            _help = help;
+            _onTerm = onTerm;
             Root = Ui.Box("radio");
 
             VisualElement head = Ui.Box("radio__head");
@@ -142,6 +158,20 @@ namespace Retaguardia.UI
             _detailFull = Ui.Text(string.Empty, "radio__detail-full");
             texts.Add(_detailText);
             texts.Add(_detailFull);
+            _termStrip = Ui.Box("radio__terms");
+            _termStrip.Add(Ui.Text("GLOSARIO", "radio__terms-label"));
+            for (int i = 0; i < TermsShown; i++)
+            {
+                int slot = i;
+                Button chip = Ui.Command(string.Empty, () =>
+                {
+                    if (slot < _terms.Count) _onTerm?.Invoke(_terms[slot]);
+                }, "radio__term");
+                _termChips[i] = chip;
+                _termStrip.Add(chip);
+            }
+
+            texts.Add(_termStrip);
             _detail.Add(texts);
             _note = Ui.Command("ANOTAR EN LIBRO", () => _model.NoteSelected(_game?.Invoke()));
             _strike = Ui.Command("RETIRAR DEL LIBRO", () => _model.StrikeSelected(_game?.Invoke()));
@@ -293,6 +323,26 @@ namespace Retaguardia.UI
             _strike.style.display = note == WatchResult.AlreadyNoted ? DisplayStyle.Flex : DisplayStyle.None;
             SetButton(_soloOrigin, _model.Origin.Length > 0 && _model.Origin == _model.SelectedLine.Origin ? "TODOS LOS ORÍGENES" : "SOLO ESTE ORIGEN");
             _closeBook.style.display = _model.BookMode && _model.BookCount > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            RefreshTerms();
+        }
+
+        /// <summary>Términos del parte seleccionado: se leen al cambiar de parte o al enlazarse el glosario.</summary>
+        private void RefreshTerms()
+        {
+            GlossaryMatcher matcher = _help != null ? _help.Matcher : null;
+            if (_termsFor == _model.Selected && ReferenceEquals(matcher, _termsMatcher)) return;
+            _termsFor = _model.Selected;
+            _termsMatcher = matcher;
+            _terms.Clear();
+            if (matcher != null) matcher.Terms(_model.SelectedLine.Text, _terms, TermsShown);
+            _termStrip.style.display = _terms.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            for (int i = 0; i < TermsShown; i++)
+            {
+                bool shown = i < _terms.Count;
+                _termChips[i].style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                if (shown) SetButton(_termChips[i], _terms[i].Headword);
+                if (shown) _termChips[i].tooltip = _terms[i].Title.Length > 0 ? _terms[i].Title : _terms[i].Section.Name;
+            }
         }
 
         private static void SetButton(Button b, string text)

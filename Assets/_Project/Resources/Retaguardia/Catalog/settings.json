@@ -519,6 +519,15 @@
       "default": "L",
       "order": 350,
       "description": "Alterna la consola de radio entre el tráfico en vivo y el libro de guardia."
+    },
+    {
+      "id": "set.key.help",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "AYUDA Y GLOSARIO",
+      "default": "H",
+      "order": 360,
+      "description": "Abre la ayuda y el glosario sobre la pestaña a la vista y el parte seleccionado en la radio."
     }
   ]
 }

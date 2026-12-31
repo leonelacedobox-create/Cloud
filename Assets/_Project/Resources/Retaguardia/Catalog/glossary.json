@@ -1,0 +1,1735 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "glo.sec.command",
+      "kind": "Section",
+      "name": "MANDO Y PROCEDIMIENTO",
+      "order": 10,
+      "tabs": [
+        "command"
+      ],
+      "description": "Procedimiento del puesto de mando: precedencias del tráfico de radio, alertas y su acuse, propuestas de la Jefatura de Operaciones, órdenes ejecutivas, incidentes y contratos del Alto Mando."
+    },
+    {
+      "id": "glo.sec.industry",
+      "kind": "Section",
+      "name": "INDUSTRIA Y ENERGÍA",
+      "order": 20,
+      "tabs": [
+        "industry"
+      ],
+      "description": "Base Central como fábrica: líneas automáticas, puestos manuales del taller, plantas, utillaje, averías, red eléctrica de retaguardia y existencias de los almacenes."
+    },
+    {
+      "id": "glo.sec.logistics",
+      "kind": "Section",
+      "name": "LOGÍSTICA Y RUTAS",
+      "order": 30,
+      "tabs": [
+        "logistics",
+        "map"
+      ],
+      "description": "Abastecimiento del frente: almacenes de Base Central, red de rutas, parque móvil, convoyes y su carga, escoltas, depósitos avanzados, puentes aéreos, salvamento y obras de vías."
+    },
+    {
+      "id": "glo.sec.front",
+      "kind": "Section",
+      "name": "FRENTE Y PERÍMETRO",
+      "order": 40,
+      "tabs": [
+        "front"
+      ],
+      "description": "Los seis sectores del perímetro: integridad, estado, tiempo restante de combate, amenaza, guarniciones, fatiga, apoyo de fuegos, sostenimiento, recaptura y evacuación."
+    },
+    {
+      "id": "glo.sec.personnel",
+      "kind": "Section",
+      "name": "PERSONAL Y MORAL",
+      "order": 50,
+      "tabs": [
+        "personnel"
+      ],
+      "description": "Personal de retaguardia por oficios, racionamiento, veteranía, accidentes de servicio y moral operativa."
+    },
+    {
+      "id": "glo.sec.research",
+      "kind": "Section",
+      "name": "INVESTIGACIÓN",
+      "order": 60,
+      "tabs": [
+        "research"
+      ],
+      "description": "Sección Técnica de Investigación: estudios técnicos que mejoran la producción, la balística, el transporte y la sanidad."
+    },
+    {
+      "id": "glo.sec.doctrine",
+      "kind": "Section",
+      "name": "DOCTRINA Y ESTADO MAYOR",
+      "order": 70,
+      "tabs": [
+        "doctrine"
+      ],
+      "description": "Oficina de Doctrina, normas permanentes, cuadro de mando doctrinal, repliegue estratégico y Cuadro de Veteranos."
+    },
+    {
+      "id": "glo.sec.archive",
+      "kind": "Section",
+      "name": "ARCHIVO Y RECOMPENSAS",
+      "order": 80,
+      "tabs": [
+        "archive",
+        "honours"
+      ],
+      "description": "Archivo de la campaña, hitos del mando y recompensas que concede la Junta de Recompensas."
+    },
+    {
+      "id": "glo.sec.trends",
+      "kind": "Section",
+      "name": "TENDENCIAS E INDICADORES",
+      "order": 90,
+      "tabs": [
+        "trends"
+      ],
+      "description": "Registrador de tendencias: resoluciones, series, umbrales de reglamento, ajuste lineal y pronóstico de cruce."
+    },
+    {
+      "id": "glo.flash",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "FLASH",
+      "order": 10,
+      "description": "Precedencia máxima del tráfico de radio (Z): situación crítica que interrumpe cualquier otro tráfico. Una alerta sin acuse escala hasta FLASH.",
+      "seeAlso": [
+        "glo.immediate",
+        "glo.alert",
+        "glo.ack"
+      ]
+    },
+    {
+      "id": "glo.immediate",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "INMEDIATO",
+      "order": 20,
+      "description": "Precedencia de tráfico que exige acción inmediata (O). Se atiende antes que cualquier parte prioritario o de rutina.",
+      "seeAlso": [
+        "glo.flash",
+        "glo.priority"
+      ]
+    },
+    {
+      "id": "glo.priority",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "PRIORITARIO",
+      "order": 30,
+      "description": "Precedencia de tráfico que debe atenderse en el turno (P). Es la de partida de la mayoría de las alertas del frente.",
+      "seeAlso": [
+        "glo.immediate",
+        "glo.routine"
+      ]
+    },
+    {
+      "id": "glo.routine",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "RUTINA",
+      "order": 40,
+      "description": "Precedencia del tráfico ordinario (R): partes de producción, entregas y novedades sin urgencia.",
+      "seeAlso": [
+        "glo.priority"
+      ]
+    },
+    {
+      "id": "glo.alert",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "ALERTA",
+      "aliases": [
+        "ALERTAS"
+      ],
+      "order": 50,
+      "description": "Aviso del oficial de guardia cuando un indicador del frente cruza su umbral: tiempo de combate, munición, estado de sector, amenaza o una escuadra sin munición o agotada. Sigue abierta mientras dura la causa.",
+      "seeAlso": [
+        "glo.ack",
+        "glo.flash",
+        "glo.trc"
+      ],
+      "trend": "trd.cmd.alerts"
+    },
+    {
+      "id": "glo.ack",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "ACUSE DE RECIBO",
+      "aliases": [
+        "ACUSE"
+      ],
+      "order": 60,
+      "description": "Confirmación del puesto de mando de que ha leído una alerta. Sin acuse, la alerta sube un escalón de precedencia cada cierto tiempo, hasta FLASH, con su señal sonora. El acuse no cierra la alerta: la cierra el remedio.",
+      "seeAlso": [
+        "glo.alert",
+        "glo.flash"
+      ]
+    },
+    {
+      "id": "glo.proposal",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "PROPUESTA",
+      "aliases": [
+        "PROPUESTAS"
+      ],
+      "order": 70,
+      "description": "Recomendación al mando de la Jefatura de Operaciones o de la Jefatura de Estado Mayor: construir una posición, cambiar la postura de un sector, un estudio, una norma. Lleva su motivo y sigue abierta mientras es pertinente; el mando la aprueba o la desestima.",
+      "seeAlso": [
+        "glo.tension",
+        "glo.posture",
+        "glo.jem"
+      ]
+    },
+    {
+      "id": "glo.executive",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "ORDEN EJECUTIVA",
+      "aliases": [
+        "ÓRDENES EJECUTIVAS"
+      ],
+      "order": 80,
+      "description": "Orden del jefe de la retaguardia que redacta, cursa y vigila el Gabinete del Mando. El gabinete tiene plazas limitadas de orden simultánea; sus obras suman más.",
+      "seeAlso": [
+        "glo.incident"
+      ]
+    },
+    {
+      "id": "glo.incident",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "INCIDENTE TÁCTICO",
+      "aliases": [
+        "INCIDENTES TÁCTICOS"
+      ],
+      "order": 90,
+      "description": "Suceso que el Centro de Operaciones Tácticas abre con su plazo, a partir de los partes de los puestos, y para el que propone al mando las opciones.",
+      "seeAlso": [
+        "glo.executive",
+        "glo.alert"
+      ],
+      "trend": "trd.cmd.incidents"
+    },
+    {
+      "id": "glo.contract",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "CONTRATO DEL ALTO MANDO",
+      "aliases": [
+        "CONTRATOS DEL ALTO MANDO",
+        "PLIEGO DE CONTRATOS"
+      ],
+      "order": 100,
+      "description": "Encargo concreto del Alto Mando con cantidad, plazo y recompensa. El enlace del Alto Mando remite cada mañana el pliego; cumplir gana crédito ante el Alto Mando, que abre más ofertas, e incumplir o renunciar lo pierde.",
+      "seeAlso": [
+        "glo.highcommand"
+      ]
+    },
+    {
+      "id": "glo.highcommand",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "ALTO MANDO",
+      "order": 110,
+      "description": "Escalón superior a la retaguardia. Encarga los contratos, valora la campaña en el repliegue y archiva su experiencia.",
+      "seeAlso": [
+        "glo.contract",
+        "glo.retreat"
+      ]
+    },
+    {
+      "id": "glo.jem",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "JEM",
+      "title": "JEFATURA DE ESTADO MAYOR",
+      "order": 120,
+      "description": "Jefatura de Estado Mayor de Base Central. Revisa cada hora la Sección Técnica, la Oficina de Doctrina, el pliego del Alto Mando y la valoración de la campaña; en lo que el mando delega actúa con sus mismas órdenes y en lo demás eleva propuestas. Da su parte a las 0730.",
+      "seeAlso": [
+        "glo.proposal",
+        "glo.doctrine",
+        "glo.sti"
+      ],
+      "trend": "trd.cmd.staff"
+    },
+    {
+      "id": "glo.watchbook",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "LIBRO DE GUARDIA",
+      "order": 130,
+      "description": "Anotaciones del oficial de guardia sobre partes concretos. Conserva el parte íntegro aunque salga del registro de radio y viaja con la campaña.",
+      "seeAlso": [
+        "glo.dailyreport"
+      ]
+    },
+    {
+      "id": "glo.dailyreport",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "PARTE DIARIO",
+      "aliases": [
+        "PARTES DIARIOS"
+      ],
+      "order": 140,
+      "description": "Resumen de cada jefatura a hora fija: operaciones, sectores sostenidos, estado mayor y logística. Compara con la jornada anterior.",
+      "seeAlso": [
+        "glo.watchbook"
+      ]
+    },
+    {
+      "id": "glo.officer",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "OFICIAL DE GUARDIA",
+      "order": 150,
+      "description": "Responsable de las alertas del frente: las abre, las repite, las escala y las cierra, y anota los partes en el libro de guardia.",
+      "seeAlso": [
+        "glo.alert",
+        "glo.watchbook"
+      ]
+    },
+    {
+      "id": "glo.line",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "LÍNEA DE PRODUCCIÓN",
+      "aliases": [
+        "LÍNEAS DE PRODUCCIÓN"
+      ],
+      "order": 10,
+      "description": "Instalación automática de Base Central con una o varias máquinas. Fabrica según su utillaje, consume energía de la red, se desgasta con cada ciclo y se avería; sus partes los da el jefe de planta.",
+      "seeAlso": [
+        "glo.tooling",
+        "glo.wear",
+        "glo.grid",
+        "glo.cycle",
+        "glo.plant"
+      ]
+    },
+    {
+      "id": "glo.tooling",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "UTILLAJE",
+      "aliases": [
+        "REUTILLAJE"
+      ],
+      "order": 20,
+      "description": "Juego de útiles montado en una línea que fija lo que fabrica. Cambiarlo detiene la línea mientras dura el reutillaje.",
+      "seeAlso": [
+        "glo.line"
+      ]
+    },
+    {
+      "id": "glo.cycle",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "CICLO",
+      "aliases": [
+        "CICLOS"
+      ],
+      "order": 30,
+      "description": "Unidad de trabajo de una línea o de un puesto del taller: consume sus entradas y entrega su producto al terminar.",
+      "seeAlso": [
+        "glo.batch"
+      ]
+    },
+    {
+      "id": "glo.batch",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "LOTE",
+      "aliases": [
+        "LOTES"
+      ],
+      "order": 40,
+      "description": "Orden de fabricación de un número de ciclos en un puesto manual del taller. Si faltan entradas, el lote queda en espera hasta reunirlas.",
+      "seeAlso": [
+        "glo.cycle",
+        "glo.queue"
+      ]
+    },
+    {
+      "id": "glo.queue",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "COLA DE FABRICACIÓN",
+      "aliases": [
+        "COLAS DE FABRICACIÓN"
+      ],
+      "order": 50,
+      "description": "Lotes ordenados a un puesto que esperan su turno. La dirección de producción y el operador de industria la alimentan según las existencias.",
+      "seeAlso": [
+        "glo.batch",
+        "glo.bottleneck"
+      ]
+    },
+    {
+      "id": "glo.wear",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "DESGASTE",
+      "order": 60,
+      "description": "Deterioro acumulado de una línea por cada ciclo. Con desgaste alto la avería es más probable; la reparación deja la línea con parte del desgaste.",
+      "seeAlso": [
+        "glo.breakdown",
+        "glo.line"
+      ]
+    },
+    {
+      "id": "glo.breakdown",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "AVERÍA",
+      "aliases": [
+        "AVERÍAS"
+      ],
+      "order": 70,
+      "description": "Parada de una línea por fallo mecánico. Necesita repuestos y tiempo de reparación del jefe de planta antes de volver al servicio.",
+      "seeAlso": [
+        "glo.wear"
+      ]
+    },
+    {
+      "id": "glo.plant",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "PLANTA",
+      "aliases": [
+        "PLANTAS"
+      ],
+      "order": 80,
+      "description": "Conjunto de las líneas de una misma clase. Sube de nivel con las horas-máquina trabajadas y, en sus hitos, ofrece reformas.",
+      "seeAlso": [
+        "glo.machinehours",
+        "glo.reform"
+      ]
+    },
+    {
+      "id": "glo.machinehours",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "HORAS-MÁQUINA",
+      "aliases": [
+        "H-MÁQUINA"
+      ],
+      "order": 90,
+      "description": "Horas de trabajo efectivo de las máquinas de una planta. Su suma fija el nivel de la planta.",
+      "seeAlso": [
+        "glo.plant"
+      ]
+    },
+    {
+      "id": "glo.reform",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "REFORMA",
+      "aliases": [
+        "REFORMAS"
+      ],
+      "order": 100,
+      "description": "Mejora de proceso que ofrece una planta al alcanzar un nivel. Aplicarla detiene las líneas de la planta durante la obra.",
+      "seeAlso": [
+        "glo.plant"
+      ]
+    },
+    {
+      "id": "glo.grid",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "RED ELÉCTRICA",
+      "title": "RED ELÉCTRICA DE RETAGUARDIA",
+      "aliases": [
+        "RED DE RETAGUARDIA"
+      ],
+      "order": 110,
+      "description": "Red de retaguardia que alimenta las líneas: acometida civil y grupos electrógenos. Con la demanda por encima de la capacidad entra el deslastre o salta el disyuntor general.",
+      "seeAlso": [
+        "glo.shedding",
+        "glo.overload"
+      ],
+      "gauge": "ind.power.load",
+      "reading": "CARGA SOBRE CAPACIDAD",
+      "unit": "%",
+      "decimals": 0,
+      "scale": 100,
+      "trend": "trd.ind.power"
+    },
+    {
+      "id": "glo.shedding",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "DESLASTRE",
+      "aliases": [
+        "DESLASTRE AUTOMÁTICO"
+      ],
+      "order": 120,
+      "description": "Desconexión automática de las líneas de menor prioridad cuando la demanda supera la capacidad de la red. Se restablece al bajar la demanda.",
+      "seeAlso": [
+        "glo.grid",
+        "glo.overload"
+      ]
+    },
+    {
+      "id": "glo.overload",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "SOBRECARGA",
+      "aliases": [
+        "DISYUNTOR GENERAL",
+        "APAGÓN"
+      ],
+      "order": 130,
+      "description": "Demanda por encima de la capacidad de la red sin deslastre suficiente: abre el disyuntor general y deja un apagón en las líneas sin prioridad alta.",
+      "seeAlso": [
+        "glo.grid",
+        "glo.shedding"
+      ]
+    },
+    {
+      "id": "glo.bottleneck",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "CUELLO DE BOTELLA",
+      "aliases": [
+        "CUELLOS DE BOTELLA"
+      ],
+      "order": 140,
+      "description": "Puesto o entrada que limita la producción de una cadena. El diagnóstico de industria lo señala con su causa: falta de material, de energía, de almacén o de máquinas.",
+      "seeAlso": [
+        "glo.queue",
+        "glo.stock",
+        "glo.grid"
+      ]
+    },
+    {
+      "id": "glo.stock",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "EXISTENCIAS",
+      "order": 150,
+      "description": "Cantidades en los almacenes de Base Central. Cada artículo tiene su capacidad; al llenarse, las nuevas entradas se detienen o se pierden.",
+      "seeAlso": [
+        "glo.capacity"
+      ]
+    },
+    {
+      "id": "glo.capacity",
+      "kind": "Term",
+      "section": "glo.sec.industry",
+      "name": "CAPACIDAD DE ALMACÉN",
+      "aliases": [
+        "CAPACIDAD"
+      ],
+      "order": 160,
+      "description": "Lo más que admite el almacén de un artículo. Las obras de almacén la amplían.",
+      "seeAlso": [
+        "glo.stock"
+      ]
+    },
+    {
+      "id": "glo.facility",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "ALMACÉN",
+      "aliases": [
+        "ALMACENES",
+        "INSTALACIÓN DE ALMACÉN"
+      ],
+      "order": 15,
+      "description": "Instalación de Base Central que guarda una clase de material: patio de acopio, parques de tanques y de combustibles, polvorín, pañol de componentes, cámara de víveres, muelle de expedición y archivo. Cada una tiene su capacidad; llena, las nuevas entradas se detienen o se pierden.",
+      "seeAlso": [
+        "glo.stock",
+        "glo.capacity"
+      ]
+    },
+    {
+      "id": "glo.routenet",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "RED DE RUTAS",
+      "order": 10,
+      "description": "Base Central, los depósitos intermedios y los puestos avanzados de cada sector, unidos por rutas con su distancia, estado y riesgo.",
+      "seeAlso": [
+        "glo.convoy",
+        "glo.roadworks"
+      ]
+    },
+    {
+      "id": "glo.convoy",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "CONVOY",
+      "aliases": [
+        "CONVOYES"
+      ],
+      "order": 20,
+      "description": "Grupo de vehículos que lleva carga de Base Central a un puesto por la red de rutas. Se forma, sale, recorre su itinerario y entrega; puede sufrir emboscadas y averías.",
+      "seeAlso": [
+        "glo.pallet",
+        "glo.escort",
+        "glo.ambush",
+        "glo.stock"
+      ],
+      "gauge": "log.convoys.active",
+      "reading": "EN RUTA",
+      "unit": "CONVOYES",
+      "decimals": 0,
+      "trend": "trd.log.convoys"
+    },
+    {
+      "id": "glo.pallet",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "PALÉ",
+      "aliases": [
+        "PALÉS"
+      ],
+      "order": 30,
+      "description": "Unidad de carga de los convoyes: cajas de munición paletizadas. La carga mixta combina palés, cajas sueltas, repuestos y combustible.",
+      "seeAlso": [
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.escort",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "ESCOLTA",
+      "aliases": [
+        "ESCOLTAS"
+      ],
+      "order": 40,
+      "description": "Vehículo armado que acompaña a un convoy y reduce las pérdidas en una emboscada.",
+      "seeAlso": [
+        "glo.ambush",
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.ambush",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "EMBOSCADA",
+      "aliases": [
+        "EMBOSCADAS"
+      ],
+      "order": 50,
+      "description": "Ataque de infectados a un convoy en ruta. Puede costar vehículos, carga y hombres según el riesgo de la ruta y la escolta.",
+      "seeAlso": [
+        "glo.escort",
+        "glo.salvage"
+      ]
+    },
+    {
+      "id": "glo.salvage",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "SALVAMENTO",
+      "order": 60,
+      "description": "Recuperación de vehículos y carga perdidos en ruta por los equipos de salvamento.",
+      "seeAlso": [
+        "glo.ambush"
+      ]
+    },
+    {
+      "id": "glo.fwddepot",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "DEPÓSITO AVANZADO",
+      "aliases": [
+        "DEPÓSITOS AVANZADOS"
+      ],
+      "order": 70,
+      "description": "Almacén intermedio en la red de rutas. Acerca la munición al frente y permite el transbordo entre convoyes.",
+      "seeAlso": [
+        "glo.transship",
+        "glo.routenet",
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.transship",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "TRANSBORDO",
+      "order": 80,
+      "description": "Paso de carga de un convoy a otro en un depósito avanzado.",
+      "seeAlso": [
+        "glo.fwddepot"
+      ]
+    },
+    {
+      "id": "glo.standing",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "ORDEN PERMANENTE",
+      "aliases": [
+        "ÓRDENES PERMANENTES"
+      ],
+      "order": 90,
+      "description": "Abastecimiento automático de un puesto: despacha convoyes para mantener sus existencias en el nivel fijado por el mando.",
+      "seeAlso": [
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.airlift",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "PUENTE AÉREO",
+      "aliases": [
+        "LANZAMIENTO AÉREO"
+      ],
+      "order": 100,
+      "description": "Lanzamiento de carga desde el aire sobre un sector. Llega antes que un convoy, pero carga poco y parte de lo lanzado se pierde fuera de la zona.",
+      "seeAlso": [
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.roadworks",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "OBRA DE VÍAS",
+      "aliases": [
+        "OBRAS DE VÍAS"
+      ],
+      "order": 110,
+      "description": "Reparación o mejora de una ruta: reduce su riesgo o el tiempo de recorrido.",
+      "seeAlso": [
+        "glo.routenet"
+      ]
+    },
+    {
+      "id": "glo.transit",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "RED DE TRÁNSITO",
+      "order": 120,
+      "description": "Emplazamientos de radio que cubren las rutas y mantienen el enlace con los convoyes en marcha.",
+      "seeAlso": [
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.motorpool",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "PARQUE MÓVIL",
+      "order": 130,
+      "description": "Vehículos de la retaguardia, su servicio técnico y su taller. Cada vehículo gasta combustible y se desgasta con los kilómetros.",
+      "seeAlso": [
+        "glo.convoy"
+      ]
+    },
+    {
+      "id": "glo.perimeter",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "PERÍMETRO",
+      "order": 10,
+      "description": "Línea de defensa de la ciudad en seis sectores, cada uno con sus accesos, posiciones, guarnición y puesto avanzado.",
+      "seeAlso": [
+        "glo.integrity",
+        "glo.status",
+        "glo.squad"
+      ]
+    },
+    {
+      "id": "glo.trc",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "TRC",
+      "title": "TIEMPO RESTANTE DE COMBATE",
+      "order": 20,
+      "description": "Tiempo restante de combate: horas de fuego que le quedan a un sector al consumo actual, contando la munición que va en camino. Lo limita el arma que antes se queda sin cajas.",
+      "seeAlso": [
+        "glo.alert",
+        "glo.convoy"
+      ],
+      "gauge": "cmb.endurance.worst",
+      "reading": "SECTOR MÁS EXPUESTO",
+      "unit": "H",
+      "decimals": 0,
+      "trend": "trd.cmb.endurance"
+    },
+    {
+      "id": "glo.integrity",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "INTEGRIDAD",
+      "order": 30,
+      "description": "Índice de un sector de 0 a 100 %: solidez del frente, posiciones, dotación en posición, munición a mano y autonomía del puesto. De ella sale el estado del sector.",
+      "seeAlso": [
+        "glo.status",
+        "glo.perimeter",
+        "glo.trc"
+      ],
+      "gauge": "cmb.integrity.mean",
+      "reading": "MEDIA DEL PERÍMETRO",
+      "unit": "%",
+      "decimals": 0,
+      "scale": 100,
+      "trend": "trd.cmb.integrity"
+    },
+    {
+      "id": "glo.status",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "ESTADO DE SECTOR",
+      "aliases": [
+        "ESTADO DE LOS SECTORES"
+      ],
+      "order": 40,
+      "description": "VERDE, ÁMBAR, ROJO o CAÍDO según la integridad. El estado fija cuánto control recupera el sector y cuánto le cuesta cada infiltración.",
+      "seeAlso": [
+        "glo.integrity",
+        "glo.infiltration"
+      ]
+    },
+    {
+      "id": "glo.contact",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "CONTACTO",
+      "aliases": [
+        "CONTACTOS",
+        "CONTACTO A CORTA DISTANCIA"
+      ],
+      "order": 50,
+      "description": "Encuentro de la guarnición con un grupo de infectados. A corta distancia, los infectados llegan a las posiciones y causan daños y bajas.",
+      "seeAlso": [
+        "glo.infiltration",
+        "glo.threat"
+      ],
+      "trend": "trd.cmb.contacts"
+    },
+    {
+      "id": "glo.infiltration",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "INFILTRACIÓN",
+      "aliases": [
+        "INFILTRACIONES"
+      ],
+      "order": 60,
+      "description": "Grupo que entra en el sector por un acceso sin guarnecer o desbordado. Resta control del interior y acerca la caída.",
+      "seeAlso": [
+        "glo.status",
+        "glo.contact"
+      ]
+    },
+    {
+      "id": "glo.horde",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "HORDA",
+      "aliases": [
+        "HORDAS"
+      ],
+      "order": 70,
+      "description": "Gran concentración de infectados que cae sobre un sector en oleadas. La Sección de Inteligencia la anuncia con antelación.",
+      "seeAlso": [
+        "glo.threat",
+        "glo.firemission"
+      ]
+    },
+    {
+      "id": "glo.peak",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "PICO DE ACTIVIDAD",
+      "aliases": [
+        "PICOS DE ACTIVIDAD"
+      ],
+      "order": 80,
+      "description": "Periodo en que los contactos de un sector se multiplican. La inteligencia anuncia su comienzo y su fin.",
+      "seeAlso": [
+        "glo.threat"
+      ]
+    },
+    {
+      "id": "glo.threat",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "AMENAZA",
+      "title": "ESCALÓN DE AMENAZA",
+      "order": 90,
+      "description": "Actividad esperada de los infectados en un sector, por escalones: de BAJA a HORDA.",
+      "seeAlso": [
+        "glo.stage",
+        "glo.horde"
+      ]
+    },
+    {
+      "id": "glo.stage",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "FASE DE LA AMENAZA",
+      "aliases": [
+        "FASES DE LA AMENAZA"
+      ],
+      "order": 100,
+      "description": "Momento de la campaña en la evolución de la infección: fija los contactos, la mezcla de infectados y la frecuencia de las hordas.",
+      "seeAlso": [
+        "glo.threat"
+      ]
+    },
+    {
+      "id": "glo.infected",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "INFECTADO",
+      "aliases": [
+        "INFECTADOS"
+      ],
+      "order": 110,
+      "description": "Enemigo de la campaña. Cada clase tiene su tamaño de grupo, detección, evasión, blindaje y letalidad.",
+      "seeAlso": [
+        "glo.contact"
+      ]
+    },
+    {
+      "id": "glo.mass",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "MASA",
+      "aliases": [
+        "MASAS"
+      ],
+      "order": 112,
+      "description": "Grupo de infectados que llega compacto: el de 15 individuos o más, o cualquiera de una clase compacta («MASA DE 20 CAMINANTES»). Contra ella cuenta el fuego de masa de cada acceso: el de las armas de cinta, pesadas y de explosivo de la guarnición y el del apoyo indirecto. Los que no llegan a masa entran como GRUPO.",
+      "seeAlso": [
+        "glo.infected",
+        "glo.contact"
+      ]
+    },
+    {
+      "id": "glo.squad",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "ESCUADRA",
+      "aliases": [
+        "ESCUADRAS"
+      ],
+      "order": 120,
+      "description": "Unidad de la guarnición con su arma, munición, plantilla, fatiga y moral. Se designa por su clase, número y sector (FUS-1/HC).",
+      "seeAlso": [
+        "glo.fatigue",
+        "glo.relief",
+        "glo.establishment"
+      ]
+    },
+    {
+      "id": "glo.rank",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "EMPLEO",
+      "aliases": [
+        "EMPLEOS"
+      ],
+      "order": 130,
+      "description": "Grado militar de un hombre. Los empleos con mando encabezan escuadras y, sin su jefe, asumen el mando accidental.",
+      "seeAlso": [
+        "glo.accidental"
+      ]
+    },
+    {
+      "id": "glo.accidental",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "MANDO ACCIDENTAL",
+      "order": 140,
+      "description": "Mando que asume un hombre de la escuadra cuando cae su jefe. Resta moral a la escuadra mientras dura.",
+      "seeAlso": [
+        "glo.rank",
+        "glo.morale"
+      ]
+    },
+    {
+      "id": "glo.establishment",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "PLANTILLA",
+      "aliases": [
+        "PLANTILLAS"
+      ],
+      "order": 150,
+      "description": "Hombres que debe tener una escuadra. Las bajas abren plazas que cubren los reemplazos de la reserva.",
+      "seeAlso": [
+        "glo.replacement",
+        "glo.reserve"
+      ]
+    },
+    {
+      "id": "glo.replacement",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "REEMPLAZO",
+      "aliases": [
+        "REEMPLAZOS"
+      ],
+      "order": 160,
+      "description": "Hombre de la reserva que se incorpora a una escuadra para cubrir una plaza. Llega tras el tiempo de marcha a su sector.",
+      "seeAlso": [
+        "glo.reserve",
+        "glo.establishment"
+      ]
+    },
+    {
+      "id": "glo.reserve",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "RESERVA",
+      "order": 170,
+      "description": "Hombres en Base Central disponibles para cubrir bajas y formar nuevas escuadras.",
+      "seeAlso": [
+        "glo.replacement"
+      ]
+    },
+    {
+      "id": "glo.casualties",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "BAJAS",
+      "order": 180,
+      "description": "Muertos y heridos de la guarnición. Los heridos pasan al puesto de socorro; las bajas pesan en la moral de la escuadra.",
+      "seeAlso": [
+        "glo.replacement",
+        "glo.morale"
+      ],
+      "trend": "trd.cmb.kia"
+    },
+    {
+      "id": "glo.men",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "EFECTIVOS",
+      "order": 190,
+      "description": "Hombres de la guarnición en posición en los sectores.",
+      "seeAlso": [
+        "glo.establishment"
+      ],
+      "gauge": "cmb.men",
+      "reading": "EN LÍNEA",
+      "unit": "HOMBRES",
+      "decimals": 0,
+      "trend": "trd.cmb.men"
+    },
+    {
+      "id": "glo.fatigue",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "FATIGA",
+      "order": 200,
+      "description": "Desgaste acumulado de una escuadra en posición: con cada contacto y cada hora sin descanso. Por escalones resta fuego, gasta más munición y aumenta las bajas.",
+      "seeAlso": [
+        "glo.relief",
+        "glo.squad"
+      ]
+    },
+    {
+      "id": "glo.relief",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "RELEVO",
+      "aliases": [
+        "ROTACIÓN",
+        "ROTACIÓN AUTOMÁTICA"
+      ],
+      "order": 210,
+      "description": "Sustitución de una escuadra en posición por otra descansada. La rotación automática releva las escuadras cansadas cuando hay otra disponible.",
+      "seeAlso": [
+        "glo.fatigue"
+      ]
+    },
+    {
+      "id": "glo.posture",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "POSTURA",
+      "title": "POSTURA DE LA GUARNICIÓN",
+      "aliases": [
+        "VIGILANCIA NORMAL",
+        "ALERTA REFORZADA",
+        "MÁXIMA ALERTA"
+      ],
+      "order": 220,
+      "description": "Postura de la guarnición de un sector: VIGILANCIA NORMAL, ALERTA REFORZADA o MÁXIMA ALERTA. Más alerta detecta antes y desgasta menos las posiciones, a cambio de más consumo de munición y suministros, obras más lentas y más fatiga.",
+      "seeAlso": [
+        "glo.proposal",
+        "glo.tension",
+        "glo.fatigue"
+      ]
+    },
+    {
+      "id": "glo.tension",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "TENSIÓN",
+      "order": 230,
+      "description": "Índice con que la Jefatura de Operaciones valora un sector: estado, tiempo de combate, amenaza, plantillas y fatiga. Las propuestas citan sus factores.",
+      "seeAlso": [
+        "glo.proposal"
+      ]
+    },
+    {
+      "id": "glo.firemission",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "MISIÓN DE FUEGO",
+      "aliases": [
+        "MISIONES DE FUEGO"
+      ],
+      "order": 240,
+      "description": "Fuego de mortero sobre un sector: hostigamiento, barrera sobre una horda o fuego de protección final. Consume granadas de 81 mm.",
+      "seeAlso": [
+        "glo.horde"
+      ]
+    },
+    {
+      "id": "glo.exploitation",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "EXPLOTACIÓN",
+      "order": 250,
+      "description": "Grado con que la guarnición explota los servicios del sector para la retaguardia: más rendimiento atrae más infectados.",
+      "seeAlso": [
+        "glo.hold"
+      ]
+    },
+    {
+      "id": "glo.hold",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "SOSTENIMIENTO",
+      "aliases": [
+        "SECTORES SOSTENIDOS",
+        "SECTOR SOSTENIDO"
+      ],
+      "order": 260,
+      "description": "Horas que un sector lleva en nuestras manos sin caer. Por grados aumenta su bonificación a la retaguardia; la caída la pierde.",
+      "seeAlso": [
+        "glo.exploitation",
+        "glo.status"
+      ]
+    },
+    {
+      "id": "glo.recapture",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "RECAPTURA",
+      "order": 270,
+      "description": "Operación para recuperar un sector caído: asalto inmediato o deliberado, con su coste en hombres y munición.",
+      "seeAlso": [
+        "glo.status",
+        "glo.evacuation"
+      ]
+    },
+    {
+      "id": "glo.evacuation",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "EVACUACIÓN PARCIAL",
+      "order": 280,
+      "description": "Repliegue ordenado de lo recuperable de un sector antes de su caída: el depósito, las armas pesadas o toda la guarnición.",
+      "seeAlso": [
+        "glo.recapture"
+      ]
+    },
+    {
+      "id": "glo.recon",
+      "kind": "Term",
+      "section": "glo.sec.front",
+      "name": "RECONOCIMIENTO",
+      "order": 290,
+      "description": "Información sobre la aproximación de los infectados: patrullas, observatorios y vuelos. Pierde valor con las horas.",
+      "seeAlso": [
+        "glo.threat",
+        "glo.horde"
+      ]
+    },
+    {
+      "id": "glo.trade",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "OFICIO",
+      "aliases": [
+        "OFICIOS"
+      ],
+      "order": 10,
+      "description": "Especialidad del personal de retaguardia. Cada puesto exige su oficio y su plantilla.",
+      "seeAlso": [
+        "glo.veterancy",
+        "glo.rationing"
+      ]
+    },
+    {
+      "id": "glo.rationing",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "RACIONAMIENTO",
+      "order": 20,
+      "description": "Nivel de ración del personal y de la guarnición. Reducirlo ahorra raciones a costa de moral y rendimiento.",
+      "seeAlso": [
+        "glo.morale"
+      ],
+      "gauge": "stock:res.rations",
+      "reading": "RACIONES EN BASE CENTRAL",
+      "unit": "RAC.",
+      "decimals": 0,
+      "trend": "trd.rear.rations"
+    },
+    {
+      "id": "glo.morale",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "MORAL",
+      "order": 30,
+      "description": "Disposición de una unidad: tiende al objetivo de su situación y, por escalones, sube o baja el fuego, las bajas, el rendimiento y los accidentes.",
+      "seeAlso": [
+        "glo.rationing",
+        "glo.accidental"
+      ],
+      "gauge": "cmb.morale.rear",
+      "reading": "RETAGUARDIA",
+      "unit": "PTS",
+      "decimals": 0,
+      "trend": "trd.rear.morale"
+    },
+    {
+      "id": "glo.veterancy",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "VETERANÍA",
+      "order": 40,
+      "description": "Días de servicio en un oficio. Por grados, del bisoño al decano, mejora el rendimiento y reduce desperdicio y accidentes.",
+      "seeAlso": [
+        "glo.trade",
+        "glo.instruction"
+      ]
+    },
+    {
+      "id": "glo.proficiency",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "PERICIA",
+      "order": 50,
+      "description": "Efecto del oficio sobre su puesto: velocidad, aprovechamiento y desgaste según la veteranía de quienes lo cubren.",
+      "seeAlso": [
+        "glo.veterancy"
+      ]
+    },
+    {
+      "id": "glo.instruction",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "INSTRUCCIÓN INTENSIVA",
+      "order": 60,
+      "description": "Los titulares dedican parte de la jornada a instruir a los bisoños: aprenden más rápido y con menos accidentes, a costa del rendimiento de los instructores.",
+      "seeAlso": [
+        "glo.veterancy"
+      ]
+    },
+    {
+      "id": "glo.accident",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "ACCIDENTE DE SERVICIO",
+      "aliases": [
+        "ACCIDENTES DE SERVICIO"
+      ],
+      "order": 70,
+      "description": "Lesión en el trabajo de retaguardia. El herido pasa a enfermería; los bisoños son los más expuestos.",
+      "seeAlso": [
+        "glo.veterancy",
+        "glo.infirmary"
+      ]
+    },
+    {
+      "id": "glo.infirmary",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "ENFERMERÍA",
+      "order": 80,
+      "description": "Donde se recuperan los heridos de la retaguardia antes de volver a su puesto.",
+      "seeAlso": [
+        "glo.accident"
+      ]
+    },
+    {
+      "id": "glo.hotmeal",
+      "kind": "Term",
+      "section": "glo.sec.personnel",
+      "name": "RANCHO CALIENTE",
+      "order": 90,
+      "description": "Comida caliente llevada a las escuadras en posición. Sostiene la moral del frente.",
+      "seeAlso": [
+        "glo.morale"
+      ]
+    },
+    {
+      "id": "glo.sti",
+      "kind": "Term",
+      "section": "glo.sec.research",
+      "name": "STI",
+      "title": "SECCIÓN TÉCNICA DE INVESTIGACIÓN",
+      "aliases": [
+        "SECCIÓN TÉCNICA"
+      ],
+      "order": 10,
+      "description": "Sección Técnica de Investigación: oficiales de estado mayor y técnicos que convierten la experiencia de la campaña en procedimientos, por expedientes de estudio.",
+      "seeAlso": [
+        "glo.analyst",
+        "glo.dossier"
+      ]
+    },
+    {
+      "id": "glo.analyst",
+      "kind": "Term",
+      "section": "glo.sec.research",
+      "name": "ANALISTA",
+      "aliases": [
+        "ANALISTAS"
+      ],
+      "order": 20,
+      "description": "Oficial o técnico de la Sección Técnica: aporta una hora de estudio por hora. La moral de la retaguardia acelera o frena el estudio.",
+      "seeAlso": [
+        "glo.sti",
+        "glo.morale"
+      ]
+    },
+    {
+      "id": "glo.doctrine",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "OFICINA DE DOCTRINA",
+      "aliases": [
+        "DOCTRINA"
+      ],
+      "order": 10,
+      "description": "Oficiales de Estado Mayor que redactan la experiencia de la campaña como doctrina escrita. Cada expediente codificado se archiva para siempre: sus normas rigen en todas las campañas.",
+      "seeAlso": [
+        "glo.dossier",
+        "glo.norm",
+        "glo.board"
+      ],
+      "trend": "trd.cmd.doctrine"
+    },
+    {
+      "id": "glo.dossier",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "EXPEDIENTE",
+      "aliases": [
+        "EXPEDIENTES"
+      ],
+      "order": 20,
+      "description": "Trabajo de estudio de la Sección Técnica o de redacción de la Oficina de Doctrina. Los expedientes de doctrina archivados aceleran las líneas, el taller manual y el estudio, y la Junta de Doctrina los invierte en normas permanentes.",
+      "seeAlso": [
+        "glo.doctrine",
+        "glo.sti",
+        "glo.norm"
+      ]
+    },
+    {
+      "id": "glo.norm",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "NORMA PERMANENTE",
+      "aliases": [
+        "NORMAS PERMANENTES",
+        "ÁRBOL PERMANENTE",
+        "JUNTA DE DOCTRINA"
+      ],
+      "order": 30,
+      "description": "Norma que adopta la Junta de Doctrina invirtiendo expedientes de doctrina del archivo. Rige en todas las campañas y no se revoca; el expediente invertido deja de contar para la bonificación del archivo.",
+      "seeAlso": [
+        "glo.dossier",
+        "glo.retreat"
+      ]
+    },
+    {
+      "id": "glo.board",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "CUADRO DE MANDO DOCTRINAL",
+      "order": 40,
+      "description": "Estado de los modificadores en vigor sobre lo que la doctrina debe sostener: separa lo permanente de lo que rige en la campaña o durante horas, mide el índice doctrinal por área y recomienda el expediente o la norma que más corrige el área más débil.",
+      "seeAlso": [
+        "glo.doctrine",
+        "glo.norm"
+      ]
+    },
+    {
+      "id": "glo.retreat",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "REPLIEGUE ESTRATÉGICO",
+      "aliases": [
+        "REPLIEGUE"
+      ],
+      "order": 50,
+      "description": "Cierre de la campaña: la retaguardia se repliega a la línea de partida, el Alto Mando valora la campaña por sus méritos y archiva la experiencia consolidada como expedientes de doctrina, que se conservan en cada repliegue.",
+      "seeAlso": [
+        "glo.dossier",
+        "glo.cadre"
+      ]
+    },
+    {
+      "id": "glo.merits",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "MÉRITOS",
+      "order": 60,
+      "description": "Lo que el Alto Mando valora de la campaña en el repliegue: de ellos salen los expedientes de doctrina que se archivan.",
+      "seeAlso": [
+        "glo.retreat"
+      ]
+    },
+    {
+      "id": "glo.cadre",
+      "kind": "Term",
+      "section": "glo.sec.doctrine",
+      "name": "CUADRO DE VETERANOS",
+      "order": 70,
+      "description": "Hombres con experiencia de veterano que el mando retiene en el repliegue. Abren la campaña siguiente en las plazas de jefe y de tirador, con su nombre, su empleo y buena parte de su experiencia.",
+      "seeAlso": [
+        "glo.retreat",
+        "glo.veterancy"
+      ]
+    },
+    {
+      "id": "glo.board_rewards",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "JUNTA DE RECOMPENSAS",
+      "order": 10,
+      "description": "Se reúne cada día a las 1900 y concede las propuestas pendientes por precedencia y antigüedad mientras quede cupo en la campaña, salvo las que el mando reserve. El mando puede conceder una propuesta en el acto o desestimarla.",
+      "seeAlso": [
+        "glo.decoration",
+        "glo.milestone"
+      ]
+    },
+    {
+      "id": "glo.decoration",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "CONDECORACIÓN",
+      "aliases": [
+        "CONDECORACIONES",
+        "RECOMPENSA",
+        "RECOMPENSAS"
+      ],
+      "order": 20,
+      "description": "Recompensa concedida a un hombre por un hecho de la campaña. Cada condecorado que sirve da moral a su escuadra o a la retaguardia.",
+      "seeAlso": [
+        "glo.board_rewards",
+        "glo.morale"
+      ]
+    },
+    {
+      "id": "glo.milestone",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "HITO",
+      "aliases": [
+        "HITOS"
+      ],
+      "order": 30,
+      "description": "Logro del mando en la campaña. Los hitos ingresan expedientes de doctrina en el archivo de Base Central.",
+      "seeAlso": [
+        "glo.board_rewards",
+        "glo.dossier"
+      ]
+    },
+    {
+      "id": "glo.resolution",
+      "kind": "Term",
+      "section": "glo.sec.trends",
+      "name": "RESOLUCIÓN",
+      "aliases": [
+        "RESOLUCIONES"
+      ],
+      "order": 10,
+      "description": "Cadencia del registrador de tendencias: TÁCTICA, una muestra cada 10 minutos durante una jornada; OPERACIONAL, una por hora durante siete.",
+      "seeAlso": [
+        "glo.series",
+        "glo.fit"
+      ]
+    },
+    {
+      "id": "glo.series",
+      "kind": "Term",
+      "section": "glo.sec.trends",
+      "name": "SERIE",
+      "aliases": [
+        "SERIES"
+      ],
+      "order": 20,
+      "description": "Indicador de la campaña que el registrador muestrea: un nivel (existencias, integridad, moral) o un ritmo (producción, entregas, contactos).",
+      "seeAlso": [
+        "glo.resolution",
+        "glo.threshold",
+        "glo.stock",
+        "glo.integrity",
+        "glo.morale"
+      ]
+    },
+    {
+      "id": "glo.threshold",
+      "kind": "Term",
+      "section": "glo.sec.trends",
+      "name": "UMBRAL DE REGLAMENTO",
+      "aliases": [
+        "UMBRAL"
+      ],
+      "order": 30,
+      "description": "Valor de una serie por debajo o por encima del cual está fuera de reglamento. La fila se marca en alarma.",
+      "seeAlso": [
+        "glo.forecast"
+      ]
+    },
+    {
+      "id": "glo.fit",
+      "kind": "Term",
+      "section": "glo.sec.trends",
+      "name": "AJUSTE LINEAL",
+      "aliases": [
+        "RECTA DE AJUSTE"
+      ],
+      "order": 40,
+      "description": "Recta de mínimos cuadrados sobre las últimas muestras de la ventana. Da el ritmo por hora y el sentido de la serie.",
+      "seeAlso": [
+        "glo.forecast"
+      ]
+    },
+    {
+      "id": "glo.forecast",
+      "kind": "Term",
+      "section": "glo.sec.trends",
+      "name": "PRONÓSTICO",
+      "aliases": [
+        "PRONÓSTICO DE UMBRAL"
+      ],
+      "order": 50,
+      "description": "Hora a la que la serie cruzaría su umbral si sigue el ritmo del ajuste lineal, con un horizonte de siete jornadas.",
+      "seeAlso": [
+        "glo.fit",
+        "glo.threshold"
+      ]
+    },
+    {
+      "id": "glo.src.sectors",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "SECTORS",
+      "table": "Sectors",
+      "parent": "glo.perimeter",
+      "order": 10
+    },
+    {
+      "id": "glo.src.status",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "SECTORSTATUS",
+      "table": "SectorStatus",
+      "parent": "glo.status",
+      "order": 20
+    },
+    {
+      "id": "glo.src.endurance",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "ENDURANCE",
+      "table": "Endurance",
+      "qualifier": "TRC",
+      "bare": false,
+      "parent": "glo.trc",
+      "order": 30
+    },
+    {
+      "id": "glo.src.bands",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "THREATBANDS",
+      "table": "ThreatBands",
+      "qualifier": "AMENAZA",
+      "bare": false,
+      "parent": "glo.threat",
+      "order": 40
+    },
+    {
+      "id": "glo.src.stages",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "THREATSTAGES",
+      "table": "ThreatStages",
+      "parent": "glo.stage",
+      "order": 50
+    },
+    {
+      "id": "glo.src.infected",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "INFECTED",
+      "table": "Infected",
+      "parent": "glo.infected",
+      "order": 60
+    },
+    {
+      "id": "glo.src.squads",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "SQUADS",
+      "table": "Squads",
+      "parent": "glo.squad",
+      "order": 70
+    },
+    {
+      "id": "glo.src.ranks",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "RANKS",
+      "table": "Ranks",
+      "parent": "glo.rank",
+      "order": 80
+    },
+    {
+      "id": "glo.src.fatigue",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "FATIGUE",
+      "table": "Fatigue",
+      "qualifier": "FATIGA",
+      "bare": false,
+      "parent": "glo.fatigue",
+      "order": 90
+    },
+    {
+      "id": "glo.src.exploitation",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "EXPLOITATION",
+      "table": "Exploitation",
+      "qualifier": "EXPLOTACIÓN",
+      "bare": false,
+      "parent": "glo.exploitation",
+      "order": 100
+    },
+    {
+      "id": "glo.src.hold",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "HOLDGRADES",
+      "table": "HoldGrades",
+      "qualifier": "SECTOR",
+      "bare": false,
+      "parent": "glo.hold",
+      "order": 110
+    },
+    {
+      "id": "glo.src.recon",
+      "kind": "Source",
+      "section": "glo.sec.front",
+      "name": "RECON",
+      "table": "Recon",
+      "parent": "glo.recon",
+      "order": 120
+    },
+    {
+      "id": "glo.src.lines",
+      "kind": "Source",
+      "section": "glo.sec.industry",
+      "name": "LINES",
+      "table": "Lines",
+      "parent": "glo.line",
+      "order": 200
+    },
+    {
+      "id": "glo.src.generators",
+      "kind": "Source",
+      "section": "glo.sec.industry",
+      "name": "GENERATORS",
+      "table": "Generators",
+      "parent": "glo.grid",
+      "order": 210
+    },
+    {
+      "id": "glo.src.items",
+      "kind": "Source",
+      "section": "glo.sec.industry",
+      "name": "ITEMS",
+      "table": "Items",
+      "parent": "glo.stock",
+      "order": 220
+    },
+    {
+      "id": "glo.src.facilities",
+      "kind": "Source",
+      "section": "glo.sec.logistics",
+      "name": "FACILITIES",
+      "table": "Facilities",
+      "parent": "glo.facility",
+      "order": 320
+    },
+    {
+      "id": "glo.src.nodes",
+      "kind": "Source",
+      "section": "glo.sec.logistics",
+      "name": "ROUTENODES",
+      "table": "RouteNodes",
+      "parent": "glo.routenet",
+      "order": 300
+    },
+    {
+      "id": "glo.src.vehicles",
+      "kind": "Source",
+      "section": "glo.sec.logistics",
+      "name": "VEHICLES",
+      "table": "Vehicles",
+      "parent": "glo.motorpool",
+      "order": 310
+    },
+    {
+      "id": "glo.src.trades",
+      "kind": "Source",
+      "section": "glo.sec.personnel",
+      "name": "TRADES",
+      "table": "Trades",
+      "parent": "glo.trade",
+      "order": 400
+    },
+    {
+      "id": "glo.src.morale",
+      "kind": "Source",
+      "section": "glo.sec.personnel",
+      "name": "MORALE",
+      "table": "Morale",
+      "qualifier": "MORAL",
+      "bare": false,
+      "parent": "glo.morale",
+      "order": 410
+    },
+    {
+      "id": "glo.src.experience",
+      "kind": "Source",
+      "section": "glo.sec.personnel",
+      "name": "EXPERIENCE",
+      "table": "Experience",
+      "parent": "glo.veterancy",
+      "order": 420
+    }
+  ]
+}

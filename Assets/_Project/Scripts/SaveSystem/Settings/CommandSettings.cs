@@ -38,6 +38,7 @@ namespace Retaguardia.SaveSystem.Settings
         public const string Highlight = "set.radio.highlight";
         public const string SearchKey = "set.key.search";
         public const string BookKey = "set.key.book";
+        public const string HelpKey = "set.key.help";
 
         /// <summary>Prefijo de los ajustes RED DE … (0.0.73): "set.radio.net." + system, command, industry, logistics, combat, intel o doctrine.</summary>
         public const string RadioNetPrefix = "set.radio.net.";

@@ -139,7 +139,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>0.0.74: registrador de tendencias (resoluciones y series de la pestaña TENDENCIAS).</summary>
         public const string Trends = "trends";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends };
+        /// <summary>0.0.75: glosario y ayuda contextual.</summary>
+        public const string Glossary = "glossary";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary };
     }
 
     /// <summary>
@@ -340,7 +343,13 @@ namespace Retaguardia.Data.Catalog
                 : a.Kind == TrendKind.Resolution && a.IntervalMinutes != b.IntervalMinutes ? a.IntervalMinutes.CompareTo(b.IntervalMinutes)
                 : a.Kind == TrendKind.Series && a.Group != b.Group ? a.Group.CompareTo(b.Group)
                 : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
-            TrendValidator.Validate(reader, trends, itemCatalog);
+            TrendValidator.Validate(reader, trends, itemCatalog, sectors);
+            reader.ThrowIfErrors();
+
+            var glossary = reader.ParseAll(CatalogDocuments.Glossary, true, o => ParseGlossary(o));
+            glossary.Sort((a, b) => a.Kind != b.Kind ? a.Kind.CompareTo(b.Kind)
+                : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            GlossaryValidator.Validate(reader, glossary, settings, trends, itemCatalog, sectors);
             reader.ThrowIfErrors();
 
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -430,7 +439,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<StaffDefinition>(staff, "Jefatura de Estado Mayor"),
                 new DefinitionTable<SettingDefinition>(settings, "Ajuste de mando"),
                 new DefinitionTable<AudioDefinition>(audio, "Red de audio"),
-                new DefinitionTable<TrendDefinition>(trends, "Serie de tendencia"));
+                new DefinitionTable<TrendDefinition>(trends, "Serie de tendencia"),
+                new DefinitionTable<GlossaryDefinition>(glossary, "Entrada de glosario"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -884,6 +894,55 @@ namespace Retaguardia.Data.Catalog
             d.HasWarnAbove = o.Has("warnAbove");
             if (d.HasWarnAbove) d.WarnAbove = CatalogReader.Number(o, "warnAbove", -1e12, 1e12);
             return d;
+        }
+
+        private static GlossaryDefinition ParseGlossary(JsonObject o)
+        {
+            GlossaryKind kind = o.GetEnum<GlossaryKind>("kind");
+            var d = new GlossaryDefinition
+            {
+                Id = CatalogReader.Id(o, "glo."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            switch (kind)
+            {
+                case GlossaryKind.Section:
+                    d.Tabs = Strings(o, "tabs");
+                    break;
+                case GlossaryKind.Term:
+                    d.Section = o.GetString("section").Trim();
+                    d.Title = o.GetString("title", string.Empty).Trim();
+                    d.Aliases = Strings(o, "aliases");
+                    d.SeeAlso = Strings(o, "seeAlso");
+                    d.Gauge = o.GetString("gauge", string.Empty).Trim();
+                    d.Reading = o.GetString("reading", string.Empty).Trim();
+                    d.Unit = o.GetString("unit", string.Empty).Trim();
+                    d.Decimals = CatalogReader.Integer(o, "decimals", 0, 3, 0);
+                    d.Scale = CatalogReader.Number(o, "scale", 1e-6, 1e6, 1);
+                    d.Trend = o.GetString("trend", string.Empty).Trim();
+                    break;
+                default:
+                    d.Section = o.GetString("section").Trim();
+                    d.Table = o.GetEnum<GlossaryTable>("table");
+                    d.Qualifier = o.GetString("qualifier", string.Empty).Trim();
+                    d.Bare = o.GetBool("bare", true);
+                    d.Parent = o.GetString("parent", string.Empty).Trim();
+                    break;
+            }
+
+            return d;
+        }
+
+        private static string[] Strings(JsonObject o, string key)
+        {
+            JsonArray a = o.GetArray(key, true);
+            if (a == null || a.Count == 0) return Array.Empty<string>();
+            var list = new string[a.Count];
+            for (int i = 0; i < list.Length; i++) list[i] = a[i].AsString().Trim();
+            return list;
         }
 
         private static AudioSegment ParseAudioSegment(JsonObject o)

@@ -114,6 +114,9 @@ namespace Retaguardia.Presentation
         /// <summary>Jefatura de Estado Mayor, en la pestaña MANDO (0.0.70).</summary>
         public HqStaffModel Staff { get; } = new HqStaffModel();
 
+        /// <summary>Panel AYUDA Y GLOSARIO (0.0.75): se enlaza en cada refresco lento y solo trabaja abierto.</summary>
+        public HelpModel Help { get; } = new HelpModel();
+
         /// <summary>Panel AJUSTES DE MANDO (0.0.71): lo refresca el anfitrión con los ajustes del archivo.</summary>
         public SettingsModel Settings { get; } = new SettingsModel();
 
@@ -234,6 +237,8 @@ namespace Retaguardia.Presentation
                     Trends.Refresh(game);
                     break;
             }
+
+            Help.Refresh(game);
         }
     }
 }

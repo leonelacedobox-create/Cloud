@@ -51,11 +51,11 @@ namespace Retaguardia.Tests.EditMode
         public void TheCatalogDefinesTheCommandSettingsInFiveSections()
         {
             Assert.IsTrue(Catalog.HasSettings);
-            Assert.AreEqual(47, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72, 10 de la consola de radio de 0.0.73 y la pestaña TENDENCIAS de 0.0.74.");
+            Assert.AreEqual(48, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72, 10 de la consola de radio de 0.0.73, la pestaña TENDENCIAS de 0.0.74 y AYUDA Y GLOSARIO de 0.0.75.");
             foreach (SettingSection s in Enum.GetValues(typeof(SettingSection)))
                 Assert.IsTrue(Catalog.Settings.Any(d => d.Section == s), "Sección sin ajustes: " + s);
             SettingDefinition[] keys = Catalog.Settings.Where(d => d.Kind == SettingKind.Key).ToArray();
-            Assert.AreEqual(21, keys.Length, "18 de 0.0.71, BUSCAR y LIBRO DE GUARDIA de 0.0.73 y TENDENCIAS de 0.0.74.");
+            Assert.AreEqual(22, keys.Length, "18 de 0.0.71, BUSCAR y LIBRO DE GUARDIA de 0.0.73, TENDENCIAS de 0.0.74 y AYUDA de 0.0.75.");
             Assert.AreEqual(keys.Length, keys.Select(k => k.DefaultValue).Distinct().Count(), "Las teclas de reglamento no se repiten.");
             for (int i = 0; i < Catalog.Settings.Count; i++) Assert.AreEqual(i, Catalog.Settings[i].Index);
             CommandSettings s0 = Fresh();
@@ -261,7 +261,7 @@ namespace Retaguardia.Tests.EditMode
             CommandSettings s = Fresh();
             var map = new ShortcutMap();
             map.Refresh(s);
-            Assert.AreEqual(21, map.Count);
+            Assert.AreEqual(22, map.Count);
             Assert.IsTrue(map.TryGet("T", out Shortcut t));
             Assert.AreEqual(CommandTab.Trends, t.Tab);
             Assert.IsTrue(map.TryGet("F1", out Shortcut a));
@@ -313,7 +313,7 @@ namespace Retaguardia.Tests.EditMode
 
             m.Select(SettingSection.Keys);
             m.Refresh(s, store);
-            Assert.AreEqual(21, m.Rows.Count);
+            Assert.AreEqual(22, m.Rows.Count);
             m.BeginCapture(s, "set.key.pause");
             m.Refresh(s, store);
             Assert.IsTrue(m.Rows.First(r => r.Id == "set.key.pause").Capturing);
