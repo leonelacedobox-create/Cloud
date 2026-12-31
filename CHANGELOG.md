@@ -48,8 +48,8 @@ propiedad.
 
 ## 0.0.89: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 349
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.86,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 358
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.88,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -57,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.86; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.86.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.88; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.88.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -679,56 +679,55 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.86 | 0.0.89 |
+| Línea de coste | 0.0.88 | 0.0.89 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 321,9 | 36,8 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 124,7 | 52,0 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 100,4 | 44,9 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 86,1 | 37,5 |
-| CON LA SECCIÓN TÉCNICA | 79,3 | 31,3 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 127,0 | 48,0 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 112,1 | 48,8 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 86,6 | 31,5 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 91,8 | 38,3 |
+| CON LA SECCIÓN TÉCNICA | 80,0 | 32,0 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 62,7 | 20,7 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 61,7 | 23,3 |
-| EN OFENSIVA GENERAL | 63,2 | 32,6 |
-| CON 17 LÍNEAS Y 3 FUENTES | 48,3 | 20,0 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 60,1 | 31,9 |
-| CON MUNICIONAMIENTO | 57,9 | 30,7 |
-| CON RIESGO EN RUTA | 51,5 | 25,0 |
-| CON EL ESTADO DE LOS SECTORES | 59,9 | 33,5 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 67,1 | 26,5 |
+| CON 17 LÍNEAS | 58,1 | 27,3 |
+| EN OFENSIVA GENERAL | 63,3 | 32,7 |
+| CON MUNICIONAMIENTO | 58,8 | 31,8 |
+| CON EL ESTADO DE LOS SECTORES | 60,3 | 33,9 |
 | CON EL CUADRO DE MANDO | 45,1 | 19,4 |
-| CON 7 LÍNEAS | 42,4 | 16,9 |
-| CON MORAL Y RANCHO | 38,7 | 14,5 |
+| CON 7 LÍNEAS | 47,4 | 21,9 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 59,0 | 33,8 |
+| CON RIESGO EN RUTA | 51,4 | 27,1 |
+| CON MORAL Y RANCHO | 40,5 | 16,3 |
 | CON EL ENLACE DEL ALTO MANDO | 46,8 | 23,1 |
 | CON CONVOYES EN MARCHA | 52,6 | 29,2 |
-| DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
+| CON ESCOLTAS | 40,9 | 17,6 |
+| DURANTE LA EVACUACIÓN TOTAL | 86,1 | 63,7 |
 | CON CONVOYES MIXTOS EN MARCHA | 60,7 | 39,1 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 46,2 | 25,9 |
-| CON DEPÓSITO AVANZADO | 48,6 | 28,8 |
-| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 53,0 | 33,7 |
-| CON ESCOLTAS | 35,4 | 16,3 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 34,1 | 15,3 |
-| CON EL MONITOR | 35,5 | 18,5 |
-| CON LA JUNTA DE RECOMPENSAS | 32,4 | 15,6 |
-| CON LA JEFATURA DE ESTADO MAYOR | 37,8 | 22,3 |
-| CON 17 LÍNEAS CON DESGASTE | 56,5 | 41,8 |
+| CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 53,1 | 33,7 |
+| CON DEPÓSITO AVANZADO | 44,6 | 26,7 |
+| CON EL MONITOR | 36,0 | 18,7 |
+| CON LA JUNTA DE RECOMPENSAS | 33,4 | 16,2 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 40,3 | 23,7 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,7 | 11,6 |
+| CON LA JEFATURA DE ESTADO MAYOR | 38,8 | 23,2 |
+| CON 17 LÍNEAS CON DESGASTE | 56,5 | 41,7 |
 | CON EL GABINETE DEL MANDO | 34,2 | 20,1 |
-| CON LÍNEAS | 43,7 | 31,3 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 39,3 | 26,8 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 43,9 | 31,6 |
-| CON RED DE RUTAS | 19,2 | 7,0 |
-| DE LA CAMPAÑA (JEFATURA) | 46,2 | 34,1 |
-| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,1 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 27,5 | 17,0 |
-| CON PARQUE MÓVIL | 35,2 | 25,1 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 22,8 | 13,2 |
+| DE LA CAMPAÑA (JEFATURA) | 45,8 | 33,5 |
+| CON LÍNEAS | 43,7 | 31,5 |
+| CON RED DE RUTAS | 19,0 | 6,8 |
+| CON PARQUE MÓVIL | 41,4 | 29,3 |
+| CON FATIGA Y ROTACIÓN AUTOMÁTICA | 25,2 | 14,2 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 23,4 | 14,4 |
+| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,7 | 18,8 |
+| CON 17 LÍNEAS Y 3 COLAS | 47,3 | 39,3 |
 | `RearVeterancy` (ESTABLE) | 10,7 | 2,7 |
-| CON 17 LÍNEAS Y 3 COLAS | 47,3 | 39,4 |
-| CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
+| CON SECTORES SOSTENIDOS | 22,5 | 15,3 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
-| CON MUELLE DE EXPEDICIÓN | 56,4 | 49,4 |
-| CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
-| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 48,2 | 42,5 |
+| CON MUELLE DE EXPEDICIÓN | 63,8 | 57,7 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
-Otras 8 líneas bajan entre 2,2 y 4,5 B; ninguna sube.
+Otras 9 líneas bajan entre 2,1 y 4,9 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -740,7 +739,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 60,4 B por ciclo en la 0.0.86 a 33,9. No
+  del escenario mide ya solo la simulación: pasa de 54,2 B por ciclo en la 0.0.88 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
 **Pruebas:** 1254/1254, de ellas 119 nuevas:
@@ -1073,7 +1072,7 @@ firma también el máximo de la campaña, su hora, su punto culminante y lo que 
 ingresarán al repliegue, que el panel lee desde la 0.0.88. La prueba del panel del repliegue lo
 comprueba con cada uno restaurado fuera de un ciclo.
 
-Suite sin cabeza: 777/777 conformes.
+Suite sin cabeza: 802/802 conformes.
 
 ## 0.0.88: Balance de fase tardía y primer prestigio
 
