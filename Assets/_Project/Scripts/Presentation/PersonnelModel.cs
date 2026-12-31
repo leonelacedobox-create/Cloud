@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy.Personnel;
@@ -98,6 +97,10 @@ namespace Retaguardia.Presentation
 
         /// <summary>Accidentes, evacuados y ascensos del oficio en la campaña.</summary>
         public string ServiceText { get; internal set; } = string.Empty;
+
+        // Oficio y grados con que se compusieron los rangos, que solo dependen de ellos (0.0.82).
+        internal TradeDefinition RangeOf;
+        internal TradeDefinition ProficiencyOf;
     }
 
     /// <summary>Un efectivo en la filiación de retaguardia.</summary>
@@ -165,7 +168,9 @@ namespace Retaguardia.Presentation
         private readonly List<string> _journal = new List<string>();
         private readonly List<string> _history = new List<string>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
         private string _shapeText, _shapeMorale;
+        private bool _shapeStale;
 
         public bool Visible { get; private set; }
 
@@ -233,13 +238,18 @@ namespace Retaguardia.Presentation
         /// <summary>Panel MORAL OPERATIVA (0.0.58), refrescado con la pestaña.</summary>
         public MoraleModel Morale { get; } = new MoraleModel();
 
-        /// <summary>Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.82).</summary>
+        /// <summary>
+        /// Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.82), y la misma
+        /// cadena mientras dice lo mismo.
+        /// </summary>
         public string Shape()
         {
             string morale = Morale.Shape();
-            if (_shapeText != null && ReferenceEquals(morale, _shapeMorale)) return _shapeText;
+            if (!_shapeStale && _shapeText != null && ReferenceEquals(morale, _shapeMorale)) return _shapeText;
+            _shapeStale = false;
             _shapeMorale = morale;
-            return _shapeText = Visible + ":" + _trades.Count + ":" + _staff.Count + ":" + _requests.Count + ":" + _orders.Count + ":" + _journal.Count + ":" + _history.Count + ":" + morale;
+            return _shapeText = _text.Begin().Add(Visible ? "True" : "False").Add(':').Add(_trades.Count).Add(':').Add(_staff.Count).Add(':').Add(_requests.Count)
+                .Add(':').Add(_orders.Count).Add(':').Add(_journal.Count).Add(':').Add(_history.Count).Add(':').Add(morale).Text(_shapeText);
         }
 
         public void Refresh(GameManager game)
@@ -268,126 +278,171 @@ namespace Retaguardia.Presentation
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
 
-            _shapeText = null;
+            // Al recomponer (0.0.82), las filas se reutilizan y cada texto se compone y se conserva si dice lo mismo.
+            _shapeStale = true;
             Visible = true;
             long now = Math.Max(0, s.Now);
             int inbound = s.Inbound, training = s.InTraining, injured = s.InInfirmary;
-            Summary = s.Heads + " EFECTIVOS EN LA BASE" + (training > 0 ? " · " + training + " EN INSTRUCCIÓN" : string.Empty)
-                + (injured > 0 ? " · " + injured + " EN ENFERMERÍA" : string.Empty) + (inbound > 0 ? " · " + inbound + " EN CAMINO" : string.Empty);
+            _text.Begin().Add(s.Heads).Add(" EFECTIVOS EN LA BASE");
+            if (training > 0) _text.Add(" · ").Add(training).Add(" EN INSTRUCCIÓN");
+            if (injured > 0) _text.Add(" · ").Add(injured).Add(" EN ENFERMERÍA");
+            if (inbound > 0) _text.Add(" · ").Add(inbound).Add(" EN CAMINO");
+            Summary = _text.Text(Summary);
             HasExperience = s.HasExperience;
-            var vet = new StringBuilder();
+            _text.Begin();
             for (int i = 0; i < Grades.Length; i++)
             {
                 Grades[i] = s.HeadsOfGrade(i);
                 if (!HasExperience) continue;
-                vet.Append(i == 0 ? "VETERANÍA: " : " · ").Append(Grades[i]).Append(' ').Append(Grades[i] == 1 ? s.GradeName(i) : s.GradePlural(i));
+                _text.Add(i == 0 ? "VETERANÍA: " : " · ").Add(Grades[i]).Add(' ').Add(Grades[i] == 1 ? s.GradeName(i) : s.GradePlural(i));
             }
 
-            VeteranSummary = HasExperience ? vet.Append(" · PERICIA MEDIA ").Append(Percent(s.OverallProficiency)).ToString() : string.Empty;
-            ServiceSummary = HasExperience
-                ? "ACCIDENTES DE SERVICIO: " + s.TotalAccidents + (s.TotalEvacuated > 0 ? " (" + s.TotalEvacuated + (s.TotalEvacuated == 1 ? " EVACUADO)" : " EVACUADOS)") : string.Empty)
-                  + " · " + injured + " EN ENFERMERÍA · " + s.TotalPromotions + (s.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS") + " DE VETERANÍA"
-                : string.Empty;
+            VeteranSummary = HasExperience ? AddPercent(_text.Add(" · PERICIA MEDIA "), s.OverallProficiency).Text(VeteranSummary) : string.Empty;
+            if (HasExperience)
+            {
+                _text.Begin().Add("ACCIDENTES DE SERVICIO: ").Add(s.TotalAccidents);
+                if (s.TotalEvacuated > 0) _text.Add(" (").Add(s.TotalEvacuated).Add(s.TotalEvacuated == 1 ? " EVACUADO)" : " EVACUADOS)");
+                _text.Add(" · ").Add(injured).Add(" EN ENFERMERÍA · ").Add(s.TotalPromotions).Add(s.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS").Add(" DE VETERANÍA");
+                ServiceSummary = _text.Text(ServiceSummary);
+            }
+            else
+            {
+                ServiceSummary = string.Empty;
+            }
+
             ServiceLevel = !HasExperience ? 0 : s.DayAccidents > 0 || injured > 0 ? 2 : Grades[0] > 0 ? 1 : 0;
             double days = s.DaysLeft;
-            StockText = "RACIONES " + RearPersonnelState.Amount(s.Stock) + " · " + RearPersonnelState.Days(days);
+            RearPersonnelState.AddAmount(_text.Begin().Add("RACIONES "), s.Stock).Add(" · ");
+            StockText = RearPersonnelState.AddDays(_text, days).Text(StockText);
             StockFill = double.IsInfinity(days) ? 1 : Math.Max(0, Math.Min(1, days / 7));
             StockLevel = days < 1 ? 2 : days < 2 ? 1 : 0;
             double balance = s.DailyBalance;
-            BalanceText = "CONSUMO " + RearPersonnelState.Amount(s.DailyNeed) + " DIARIAS · CUPO " + s.Allotment + " A LAS " + RearPersonnelState.Clock(s.Commissary.AllotmentMinute)
-                + " · BALANCE " + (balance >= 0 ? "+" : "−") + RearPersonnelState.Amount(Math.Abs(balance)) + " AL DÍA";
+            RearPersonnelState.AddAmount(_text.Begin().Add("CONSUMO "), s.DailyNeed).Add(" DIARIAS · CUPO ").Add(s.Allotment).Add(" A LAS ");
+            RearPersonnelState.AddClock(_text, s.Commissary.AllotmentMinute).Add(" · BALANCE ").Add(balance >= 0 ? "+" : "−");
+            BalanceText = RearPersonnelState.AddAmount(_text, Math.Abs(balance)).Add(" AL DÍA").Text(BalanceText);
             StateLevel = s.OverallState;
-            StateText = "ESTADO DE RACIÓN: " + s.StateName(StateLevel) + " (MEDIA " + Math.Round(s.OverallFraction * 100).ToString(CultureInfo.InvariantCulture)
-                + " % DE RACIÓN EN LAS TRES ÚLTIMAS COMIDAS)";
+            StateText = AddWhole(_text.Begin().Add("ESTADO DE RACIÓN: ").Add(s.StateName(StateLevel)).Add(" (MEDIA "), s.OverallFraction * 100)
+                .Add(" % DE RACIÓN EN LAS TRES ÚLTIMAS COMIDAS)").Text(StateText);
             int left = RearPersonnelActions.QuotaLeft(s);
-            QuotaText = "INCORPORACIONES QUE ATIENDE HOY EL ALTO MANDO: " + left + " DE " + s.Commissary.Quota;
+            QuotaText = _text.Begin().Add("INCORPORACIONES QUE ATIENDE HOY EL ALTO MANDO: ").Add(left).Add(" DE ").Add(s.Commissary.Quota).Text(QuotaText);
             NextMealText = NextMeal(s, now);
             OrderLevel = s.RationOrder;
 
-            _orders.Clear();
+            int orders = 0;
             for (int i = 0; i <= GameCatalog.ExtraRationOrder; i++)
             {
                 RationingDefinition d = s.Catalog.RationOrderOf(i);
                 if (d == null) continue;
-                _orders.Add(new PersonnelOrderRow { Level = i, Name = d.Name, Description = d.Description, Active = i == s.RationOrder });
+                if (orders == _orders.Count) _orders.Add(new PersonnelOrderRow());
+                PersonnelOrderRow row = _orders[orders++];
+                row.Level = i;
+                row.Name = d.Name;
+                row.Description = d.Description;
+                row.Active = i == s.RationOrder;
             }
 
-            _trades.Clear();
-            for (int i = 0; i < s.Rosters.Count; i++) _trades.Add(TradeRow(s, s.Rosters[i]));
+            Trim(_orders, orders);
+            for (int i = 0; i < s.Rosters.Count; i++)
+            {
+                if (i == _trades.Count) _trades.Add(new PersonnelTradeRow());
+                TradeRow(s, s.Rosters[i], _trades[i]);
+            }
 
-            _requests.Clear();
+            Trim(_trades, s.Rosters.Count);
             for (int i = 0; i < s.Requests.Count; i++)
             {
                 RearRequest q = s.Requests[i];
                 TradeRoster r = s.Of(q.Trade);
-                _requests.Add(new PersonnelRequestRow
-                {
-                    Number = q.Number,
-                    Text = "PETICIÓN " + q.Number + " · " + (r != null ? RearPersonnelState.HeadsText(r.Definition, q.Count) : q.Count.ToString(CultureInfo.InvariantCulture))
-                        + " · LLEGAN " + RearPersonnelState.When(q.ArrivesAt) + " (EN " + Hours(q.ArrivesAt - now) + ")"
-                        + (HasExperience ? q.Seasoned ? " · TRASLADO DE TITULARES" : " · REEMPLAZO SIN EXPERIENCIA" : string.Empty),
-                });
+                if (i == _requests.Count) _requests.Add(new PersonnelRequestRow());
+                PersonnelRequestRow row = _requests[i];
+                row.Number = q.Number;
+                _text.Begin().Add("PETICIÓN ").Add(q.Number).Add(" · ");
+                if (r != null) RearPersonnelState.AddHeadsText(_text, r.Definition, q.Count);
+                else _text.Add(q.Count);
+                RearPersonnelState.AddWhen(_text.Add(" · LLEGAN "), q.ArrivesAt).Add(" (EN ");
+                AddHours(_text, q.ArrivesAt - now).Add(')');
+                if (HasExperience) _text.Add(q.Seasoned ? " · TRASLADO DE TITULARES" : " · REEMPLAZO SIN EXPERIENCIA");
+                row.Text = _text.Text(row.Text);
             }
 
-            _staff.Clear();
+            Trim(_requests, s.Requests.Count);
+            int staff = 0;
             for (int t = 0; t < s.Rosters.Count; t++)
             {
                 TradeRoster r = s.Rosters[t];
                 _members.Clear();
                 for (int i = 0; i < s.Staff.Count; i++) if (s.Staff[i].Trade == r.Trade) _members.Add(s.Staff[i]);
                 _members.Sort(ByExperience);
-                for (int i = 0; i < _members.Count && _staff.Count < MaxStaffRows; i++)
+                for (int i = 0; i < _members.Count && staff < MaxStaffRows; i++)
                 {
                     RearStaffMember m = _members[i];
                     bool tr = m.InTraining(now), inj = !tr && m.Injured(now);
-                    _staff.Add(new PersonnelStaffRow
+                    if (staff == _staff.Count) _staff.Add(new PersonnelStaffRow());
+                    PersonnelStaffRow row = _staff[staff++];
+                    row.Serial = m.Serial;
+                    row.Name = _text.Begin().Add(m.Serial, "0000").Add(' ').Add(m.Name).Text(row.Name);
+                    row.Trade = r.Definition.Singular;
+                    row.Training = tr;
+                    row.Injured = inj;
+                    row.Grade = m.Grade;
+                    row.GradeText = HasExperience ? AddGradeText(_text.Begin(), s, m).Text(row.GradeText) : string.Empty;
+                    _text.Begin();
+                    if (tr)
                     {
-                        Serial = m.Serial,
-                        Name = m.Serial.ToString("0000", CultureInfo.InvariantCulture) + " " + m.Name,
-                        Trade = r.Definition.Singular,
-                        Training = tr,
-                        Injured = inj,
-                        Grade = m.Grade,
-                        GradeText = HasExperience ? GradeText(s, m) : string.Empty,
-                        Situation = tr
-                            ? "EN INSTRUCCIÓN HASTA " + RearPersonnelState.When(m.TrainingUntil)
-                            : inj
-                                ? "EN ENFERMERÍA HASTA " + RearPersonnelState.When(m.InjuredUntil)
-                                : "EN SERVICIO · " + s.DaysInTrade(m) + (s.DaysInTrade(m) == 1 ? " DÍA" : " DÍAS") + " EN EL OFICIO · " + s.OriginName(m.Origin),
-                    });
+                        RearPersonnelState.AddWhen(_text.Add("EN INSTRUCCIÓN HASTA "), m.TrainingUntil);
+                    }
+                    else if (inj)
+                    {
+                        RearPersonnelState.AddWhen(_text.Add("EN ENFERMERÍA HASTA "), m.InjuredUntil);
+                    }
+                    else
+                    {
+                        long inTrade = s.DaysInTrade(m);
+                        _text.Add("EN SERVICIO · ").Add(inTrade).Add(inTrade == 1 ? " DÍA" : " DÍAS").Add(" EN EL OFICIO · ").Add(s.OriginName(m.Origin));
+                    }
+
+                    row.Situation = _text.Text(row.Situation);
                 }
             }
 
+            Trim(_staff, staff);
             _members.Clear();
 
-            _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + "  " + s.Journal[i].Text);
+            int journal = Math.Min(s.Journal.Count, MaxJournalRows);
+            for (int i = 0; i < journal; i++) Put(_journal, i, RearPersonnelState.AddWhen(_text.Begin(), s.Journal[i].Minute).Add("  ").Add(s.Journal[i].Text));
+            Trim(_journal, journal);
 
-            _history.Clear();
+            int history = 0;
             if (s.Reports.Count > 0)
             {
                 RearReport last = s.Reports[0];
-                ReportTitle = "PARTE DE PERSONAL " + RearPersonnelState.When(last.Minute);
+                ReportTitle = RearPersonnelState.AddWhen(_text.Begin().Add("PARTE DE PERSONAL "), last.Minute).Text(ReportTitle);
                 ReportText = last.Text;
                 for (int i = 1; i < s.Reports.Count; i++)
                 {
                     RearReport r = s.Reports[i];
-                    _history.Add(RearPersonnelState.When(r.Minute) + "  " + r.Heads + " EFECTIVOS · " + RearPersonnelState.Amount(r.Consumed) + " CONSUMIDAS · "
-                        + RearPersonnelState.Amount(r.Received) + " RECIBIDAS" + (r.Short > 1e-6 ? " · FALTARON " + RearPersonnelState.Amount(r.Short) : string.Empty)
-                        + " · " + s.StateName(r.State));
+                    RearPersonnelState.AddWhen(_text.Begin(), r.Minute).Add("  ").Add(r.Heads).Add(" EFECTIVOS · ");
+                    RearPersonnelState.AddAmount(_text, r.Consumed).Add(" CONSUMIDAS · ");
+                    RearPersonnelState.AddAmount(_text, r.Received).Add(" RECIBIDAS");
+                    if (r.Short > 1e-6) RearPersonnelState.AddAmount(_text.Add(" · FALTARON "), r.Short);
+                    Put(_history, history++, _text.Add(" · ").Add(s.StateName(r.State)));
                 }
             }
             else
             {
                 ReportTitle = "PARTE DE PERSONAL";
-                ReportText = "PRIMER PARTE A LAS " + RearPersonnelState.Clock(s.Commissary.AllotmentMinute) + ".";
+                ReportText = RearPersonnelState.AddClock(_text.Begin().Add("PRIMER PARTE A LAS "), s.Commissary.AllotmentMinute).Add('.').Text(ReportText);
             }
 
-            Totals = "TOTALES: " + RearPersonnelState.Amount(s.TotalConsumed) + " RACIONES CONSUMIDAS, " + RearPersonnelState.Amount(s.TotalReceived) + " RECIBIDAS"
-                + (s.TotalLost > 1e-6 ? ", " + RearPersonnelState.Amount(s.TotalLost) + " PERDIDAS" : string.Empty)
-                + (s.TotalShortMeals > 0 ? "; " + s.TotalShortMeals + " COMIDAS INCOMPLETAS (" + RearPersonnelState.Amount(s.TotalShort) + " RACIONES)" : string.Empty)
-                + ". " + s.TotalArrivals + " INCORPORADOS, " + s.TotalDischarges + " BAJAS, " + s.TotalRetrained + " RECONVERSIONES, " + s.TotalWithdrawn + " RETIRADOS POR EL ALTO MANDO"
-                + (HasExperience ? ", " + s.TotalAccidents + " ACCIDENTES DE SERVICIO, " + s.TotalEvacuated + " EVACUADOS, " + s.TotalPromotions + " ASCENSOS" : string.Empty) + ".";
+            Trim(_history, history);
+            RearPersonnelState.AddAmount(_text.Begin().Add("TOTALES: "), s.TotalConsumed).Add(" RACIONES CONSUMIDAS, ");
+            RearPersonnelState.AddAmount(_text, s.TotalReceived).Add(" RECIBIDAS");
+            if (s.TotalLost > 1e-6) RearPersonnelState.AddAmount(_text.Add(", "), s.TotalLost).Add(" PERDIDAS");
+            if (s.TotalShortMeals > 0) RearPersonnelState.AddAmount(_text.Add("; ").Add(s.TotalShortMeals).Add(" COMIDAS INCOMPLETAS ("), s.TotalShort).Add(" RACIONES)");
+            _text.Add(". ").Add(s.TotalArrivals).Add(" INCORPORADOS, ").Add(s.TotalDischarges).Add(" BAJAS, ").Add(s.TotalRetrained).Add(" RECONVERSIONES, ")
+                .Add(s.TotalWithdrawn).Add(" RETIRADOS POR EL ALTO MANDO");
+            if (HasExperience) _text.Add(", ").Add(s.TotalAccidents).Add(" ACCIDENTES DE SERVICIO, ").Add(s.TotalEvacuated).Add(" EVACUADOS, ").Add(s.TotalPromotions).Add(" ASCENSOS");
+            Totals = _text.Add('.').Text(Totals);
         }
 
         private readonly List<RearStaffMember> _members = new List<RearStaffMember>();
@@ -395,88 +450,132 @@ namespace Retaguardia.Presentation
         private static readonly Comparison<RearStaffMember> ByExperience = (a, b) =>
             a.Experience != b.Experience ? b.Experience.CompareTo(a.Experience) : a.Serial.CompareTo(b.Serial);
 
-        private static string Percent(double v) => Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %";
-
-        private static string Days1(double d) => (Math.Floor(d * 10) / 10).ToString("0.#", CultureInfo.InvariantCulture);
-
-        private static string GradeText(RearPersonnelState s, RearStaffMember m)
+        /// <summary>Deja en la lista las <paramref name="count"/> primeras filas.</summary>
+        private static void Trim<T>(List<T> list, int count)
         {
-            string text = s.GradeName(m.Grade) + " · " + Days1(m.ExperienceDays) + " DÍAS DE OFICIO";
-            double left = s.DaysToNextGrade(m);
-            if (left >= 0) text += " · " + s.GradeName(m.Grade + 1) + " EN " + Days1(Math.Ceiling(left * 10) / 10) + " DÍAS";
-            return text;
+            if (list.Count > count) list.RemoveRange(count, list.Count - count);
         }
 
-        private static PersonnelTradeRow TradeRow(RearPersonnelState s, TradeRoster r)
+        /// <summary>Pone lo compuesto en la línea <paramref name="index"/>, con la misma cadena si dice lo mismo.</summary>
+        private static void Put(List<string> lines, int index, TextComposer text)
+        {
+            if (index < lines.Count) lines[index] = text.Text(lines[index]);
+            else lines.Add(text.ToString());
+        }
+
+        /// <summary>Como <c>Math.Round(v).ToString(CultureInfo.InvariantCulture)</c>.</summary>
+        private static TextComposer AddWhole(TextComposer into, double v) => into.Add(Math.Round(v), null);
+
+        /// <summary>"94 %".</summary>
+        private static TextComposer AddPercent(TextComposer into, double v) => AddWhole(into, v * 100).Add(" %");
+
+        /// <summary>Días con una décima, truncados: <c>(Math.Floor(d * 10) / 10).ToString("0.#")</c>.</summary>
+        private static TextComposer AddDays1(TextComposer into, double d) => into.Add(Math.Floor(d * 10) / 10, "0.#");
+
+        private static TextComposer AddGradeText(TextComposer into, RearPersonnelState s, RearStaffMember m)
+        {
+            AddDays1(into.Add(s.GradeName(m.Grade)).Add(" · "), m.ExperienceDays).Add(" DÍAS DE OFICIO");
+            double left = s.DaysToNextGrade(m);
+            if (left >= 0) AddDays1(into.Add(" · ").Add(s.GradeName(m.Grade + 1)).Add(" EN "), Math.Ceiling(left * 10) / 10).Add(" DÍAS");
+            return into;
+        }
+
+        private void TradeRow(RearPersonnelState s, TradeRoster r, PersonnelTradeRow row)
         {
             TradeDefinition d = r.Definition;
-            var row = new PersonnelTradeRow
-            {
-                Trade = r.Trade,
-                Name = d.Name,
-                Abbr = d.Abbr,
-                Strength = r.Present + "/" + d.Establishment + " · TOPE " + d.Max,
-                Fill = d.Max > 0 ? Math.Min(1, (double)r.Present / d.Max) : 0,
-                Mark = d.Max > 0 ? Math.Min(1, (double)d.Establishment / d.Max) : 0,
-                Description = d.Description,
-                Priority = r.Priority,
-                PriorityLabel = r.Priority ? "QUITAR PRIORIDAD" : "PRIORIDAD EN RACIONES",
-                RetrainHours = d.RetrainHours,
-            };
-            var mv = new StringBuilder();
-            if (r.Training > 0) mv.Append(r.Training).Append(" EN INSTRUCCIÓN");
-            if (r.Injured > 0) mv.Append(mv.Length > 0 ? " · " : string.Empty).Append(r.Injured).Append(" EN ENFERMERÍA");
-            if (r.Inbound > 0) mv.Append(mv.Length > 0 ? " · " : string.Empty).Append(r.Inbound).Append(" EN CAMINO");
-            row.Movement = mv.ToString();
+            row.Trade = r.Trade;
+            row.Name = d.Name;
+            row.Abbr = d.Abbr;
+            row.Strength = _text.Begin().Add(r.Present).Add('/').Add(d.Establishment).Add(" · TOPE ").Add(d.Max).Text(row.Strength);
+            row.Fill = d.Max > 0 ? Math.Min(1, (double)r.Present / d.Max) : 0;
+            row.Mark = d.Max > 0 ? Math.Min(1, (double)d.Establishment / d.Max) : 0;
+            row.Description = d.Description;
+            row.Priority = r.Priority;
+            row.PriorityLabel = r.Priority ? "QUITAR PRIORIDAD" : "PRIORIDAD EN RACIONES";
+            row.RetrainHours = d.RetrainHours;
+            _text.Begin();
+            if (r.Training > 0) _text.Add(r.Training).Add(" EN INSTRUCCIÓN");
+            if (r.Injured > 0) _text.Add(_text.Length > 0 ? " · " : string.Empty).Add(r.Injured).Add(" EN ENFERMERÍA");
+            if (r.Inbound > 0) _text.Add(_text.Length > 0 ? " · " : string.Empty).Add(r.Inbound).Add(" EN CAMINO");
+            row.Movement = _text.Text(row.Movement);
             row.Level = r.OnDuty * 2 <= d.Establishment || r.State >= 3 ? 2 : r.OnDuty < d.Establishment || r.State >= 1 ? 1 : 0;
             RationingDefinition st = s.Catalog.RationStateOf(r.State);
-            row.RationText = d.Rations.ToString("0.##", CultureInfo.InvariantCulture) + " RACIONES POR CABEZA · " + RearPersonnelState.Amount(s.NeedOf(r)) + " AL DÍA · "
-                + (st != null ? st.Name : "—") + ", RENDIMIENTO " + Math.Round(r.Efficiency * 100).ToString(CultureInfo.InvariantCulture) + " %";
-            row.EffectsText = Effects(d.Effects, r.Values, "EFECTOS NEUTROS: PLANTILLA JUSTA Y RACIÓN COMPLETA");
-            var zero = new double[d.Effects.Count];
-            var max = new double[d.Effects.Count];
-            for (int k = 0; k < d.Effects.Count; k++)
+            RearPersonnelState.AddAmount(_text.Begin().Add(d.Rations, "0.##").Add(" RACIONES POR CABEZA · "), s.NeedOf(r)).Add(" AL DÍA · ")
+                .Add(st != null ? st.Name : "—").Add(", RENDIMIENTO ");
+            row.RationText = AddWhole(_text, r.Efficiency * 100).Add(" %").Text(row.RationText);
+            row.EffectsText = AddEffects(_text.Begin(), d.Effects, r.Values, "EFECTOS NEUTROS: PLANTILLA JUSTA Y RACIÓN COMPLETA").Text(row.EffectsText);
+            if (!ReferenceEquals(row.RangeOf, d))
             {
-                zero[k] = RearPersonnelState.EffectValue(d.Effects[k], d, 0);
-                max[k] = RearPersonnelState.EffectValue(d.Effects[k], d, d.Max);
+                // El rango solo depende del oficio: se compone al tomar la fila otro oficio.
+                row.RangeOf = d;
+                var zero = new double[d.Effects.Count];
+                var max = new double[d.Effects.Count];
+                for (int k = 0; k < d.Effects.Count; k++)
+                {
+                    zero[k] = RearPersonnelState.EffectValue(d.Effects[k], d, 0);
+                    max[k] = RearPersonnelState.EffectValue(d.Effects[k], d, d.Max);
+                }
+
+                AddEffects(_text.Begin().Add("SIN NADIE: "), d.Effects, zero, "SIN EFECTO").Add(". AL TOPE: ");
+                row.RangeText = AddEffects(_text, d.Effects, max, "SIN EFECTO").Add('.').Text(row.RangeText);
             }
 
-            row.RangeText = "SIN NADIE: " + Effects(d.Effects, zero, "SIN EFECTO") + ". AL TOPE: " + Effects(d.Effects, max, "SIN EFECTO") + ".";
             RearResult can = RearPersonnelActions.CanRequest(s, r.Trade, 1);
             row.CanRequest = can == RearResult.Ok;
-            row.RequestText = row.CanRequest ? "PEDIR 1 (LLEGA EN " + d.ArrivalHours + " H)" : "PEDIR: " + RearPersonnelActions.Describe(can);
+            row.RequestText = row.CanRequest
+                ? _text.Begin().Add("PEDIR 1 (LLEGA EN ").Add(d.ArrivalHours).Add(" H)").Text(row.RequestText)
+                : _text.Begin().Add("PEDIR: ").Add(RearPersonnelActions.Describe(can)).Text(row.RequestText);
             row.CanDischarge = RearPersonnelActions.CanDischarge(s, r.Trade) == RearResult.Ok;
             row.CanGive = r.OnDuty > 0;
             row.CanTake = r.Present + r.Inbound < d.Max;
             Veterancy(s, r, row);
-            return row;
         }
 
         /// <summary>Grados, pericia, instrucción, traslados y servicio del oficio (0.0.57).</summary>
-        private static void Veterancy(RearPersonnelState s, TradeRoster r, PersonnelTradeRow row)
+        private void Veterancy(RearPersonnelState s, TradeRoster r, PersonnelTradeRow row)
         {
             TradeDefinition d = r.Definition;
             row.HasExperience = s.HasExperience;
             for (int i = 0; i < row.Grades.Length; i++) row.Grades[i] = r.Grades[i];
             row.Proficiency = r.Proficiency;
             row.Instruction = r.Instruction;
-            if (!s.HasExperience) return;
-            var vet = new StringBuilder();
-            for (int i = 0; i < row.Grades.Length; i++) vet.Append(i == 0 ? string.Empty : " · ").Append(row.Grades[i]).Append(' ').Append(s.GradeAbbr(i));
-            row.VeteranText = vet.Append(" · PERICIA ").Append(Percent(r.Proficiency)).ToString();
-            row.ProficiencyText = Effects(d.Proficiency, r.ProficiencyValues, "PERICIA NEUTRA: TODOS TITULARES");
-            double min = s.MinGradeEfficiency, max = s.MaxGradeEfficiency;
-            var low = new double[d.Proficiency.Count];
-            var high = new double[d.Proficiency.Count];
-            for (int k = 0; k < d.Proficiency.Count; k++)
+            if (!s.HasExperience)
             {
-                low[k] = RearPersonnelState.ProficiencyValue(d.Proficiency[k], min, min, max);
-                high[k] = RearPersonnelState.ProficiencyValue(d.Proficiency[k], max, min, max);
+                // Lo que una fila nueva tendría sin veteranía (0.0.82: las filas se reutilizan).
+                row.VeteranText = row.ProficiencyText = row.ProficiencyRange = row.NextPromotion = string.Empty;
+                row.InstructionLabel = row.InstructionText = row.SeasonedText = row.ServiceText = string.Empty;
+                row.CanRequestSeasoned = false;
+                row.ProficiencyOf = null;
+                return;
             }
 
-            row.ProficiencyRange = d.Proficiency.Count > 0
-                ? "TODOS " + s.GradePlural(0) + ": " + Effects(d.Proficiency, low, "SIN EFECTO") + ". TODOS " + s.GradePlural(3) + ": " + Effects(d.Proficiency, high, "SIN EFECTO") + "."
-                : string.Empty;
+            _text.Begin();
+            for (int i = 0; i < row.Grades.Length; i++) _text.Add(i == 0 ? string.Empty : " · ").Add(row.Grades[i]).Add(' ').Add(s.GradeAbbr(i));
+            row.VeteranText = AddPercent(_text.Add(" · PERICIA "), r.Proficiency).Text(row.VeteranText);
+            row.ProficiencyText = AddEffects(_text.Begin(), d.Proficiency, r.ProficiencyValues, "PERICIA NEUTRA: TODOS TITULARES").Text(row.ProficiencyText);
+            double min = s.MinGradeEfficiency, max = s.MaxGradeEfficiency;
+            if (!ReferenceEquals(row.ProficiencyOf, d))
+            {
+                // Como el rango de efectos: depende del oficio y de los grados, que vienen del mismo catálogo.
+                row.ProficiencyOf = d;
+                var low = new double[d.Proficiency.Count];
+                var high = new double[d.Proficiency.Count];
+                for (int k = 0; k < d.Proficiency.Count; k++)
+                {
+                    low[k] = RearPersonnelState.ProficiencyValue(d.Proficiency[k], min, min, max);
+                    high[k] = RearPersonnelState.ProficiencyValue(d.Proficiency[k], max, min, max);
+                }
+
+                if (d.Proficiency.Count > 0)
+                {
+                    AddEffects(_text.Begin().Add("TODOS ").Add(s.GradePlural(0)).Add(": "), d.Proficiency, low, "SIN EFECTO").Add(". TODOS ").Add(s.GradePlural(3)).Add(": ");
+                    row.ProficiencyRange = AddEffects(_text, d.Proficiency, high, "SIN EFECTO").Add('.').Text(row.ProficiencyRange);
+                }
+                else
+                {
+                    row.ProficiencyRange = string.Empty;
+                }
+            }
 
             RearStaffMember next = null;
             double best = double.MaxValue;
@@ -492,43 +591,56 @@ namespace Retaguardia.Presentation
             }
 
             row.NextPromotion = next != null
-                ? "PRÓXIMO ASCENSO: " + next.Name + " A " + s.GradeName(next.Grade + 1) + " EN " + Days1(Math.Ceiling(best * 10) / 10) + " DÍAS DE SERVICIO"
+                ? AddDays1(_text.Begin().Add("PRÓXIMO ASCENSO: ").Add(next.Name).Add(" A ").Add(s.GradeName(next.Grade + 1)).Add(" EN "), Math.Ceiling(best * 10) / 10)
+                    .Add(" DÍAS DE SERVICIO").Text(row.NextPromotion)
                 : "SIN ASCENSOS PENDIENTES EN SU PUESTO";
 
             ExperienceDefinition ins = s.Catalog.Instruction;
             row.InstructionLabel = r.Instruction ? "FIN DE LA INSTRUCCIÓN" : ins != null ? ins.Name : "INSTRUCCIÓN INTENSIVA";
-            if (!r.Instruction) row.InstructionText = string.Empty;
+            if (!r.Instruction)
+            {
+                row.InstructionText = string.Empty;
+            }
             else if (r.Instructing)
-                row.InstructionText = "INSTRUCCIÓN EN CURSO: " + r.Greens + (r.Greens == 1 ? " BISOÑO, " : " BISOÑOS, ") + Math.Min(r.Tutors, s.TutorsNeeded(r.Greens))
-                    + " INSTRUCTORES (COBERTURA " + Percent(r.Coverage) + ")";
-            else row.InstructionText = r.Greens == 0 ? "INSTRUCCIÓN ORDENADA: SIN BISOÑOS EN SU PUESTO" : "INSTRUCCIÓN ORDENADA: SIN TITULARES QUE INSTRUYAN";
+            {
+                _text.Begin().Add("INSTRUCCIÓN EN CURSO: ").Add(r.Greens).Add(r.Greens == 1 ? " BISOÑO, " : " BISOÑOS, ").Add(Math.Min(r.Tutors, s.TutorsNeeded(r.Greens)))
+                    .Add(" INSTRUCTORES (COBERTURA ");
+                row.InstructionText = AddPercent(_text, r.Coverage).Add(')').Text(row.InstructionText);
+            }
+            else
+            {
+                row.InstructionText = r.Greens == 0 ? "INSTRUCCIÓN ORDENADA: SIN BISOÑOS EN SU PUESTO" : "INSTRUCCIÓN ORDENADA: SIN TITULARES QUE INSTRUYAN";
+            }
 
             ExperienceDefinition service = s.Catalog.Service;
             RearResult can = RearPersonnelActions.CanRequest(s, r.Trade, 1, true);
             row.CanRequestSeasoned = can == RearResult.Ok;
             row.SeasonedText = row.CanRequestSeasoned
-                ? "PEDIR TITULAR (" + RearPersonnelActions.ArrivalHours(s, r, true) + " H, " + RearPersonnelActions.QuotaCost(s, 1, true) + " DE CUPO)"
-                : "TITULAR: " + RearPersonnelActions.Describe(can);
+                ? _text.Begin().Add("PEDIR TITULAR (").Add(RearPersonnelActions.ArrivalHours(s, r, true)).Add(" H, ").Add(RearPersonnelActions.QuotaCost(s, 1, true)).Add(" DE CUPO)")
+                    .Text(row.SeasonedText)
+                : _text.Begin().Add("TITULAR: ").Add(RearPersonnelActions.Describe(can)).Text(row.SeasonedText);
             if (service == null) row.CanRequestSeasoned = false;
-            row.ServiceText = r.TotalAccidents + (r.TotalAccidents == 1 ? " ACCIDENTE" : " ACCIDENTES") + (r.TotalEvacuated > 0 ? " (" + r.TotalEvacuated + " EVACUADOS)" : string.Empty)
-                + " · " + r.TotalPromotions + (r.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS");
+            _text.Begin().Add(r.TotalAccidents).Add(r.TotalAccidents == 1 ? " ACCIDENTE" : " ACCIDENTES");
+            if (r.TotalEvacuated > 0) _text.Add(" (").Add(r.TotalEvacuated).Add(" EVACUADOS)");
+            row.ServiceText = _text.Add(" · ").Add(r.TotalPromotions).Add(r.TotalPromotions == 1 ? " ASCENSO" : " ASCENSOS").Text(row.ServiceText);
         }
 
-        private static string Effects(IReadOnlyList<TradeEffect> effects, double[] values, string none)
+        /// <summary>Los efectos que no son neutros, separados por " · "; <paramref name="none"/> si no hay ninguno.</summary>
+        private static TextComposer AddEffects(TextComposer into, IReadOnlyList<TradeEffect> effects, double[] values, string none)
         {
-            var sb = new StringBuilder();
+            int start = into.Length;
             for (int k = 0; k < effects.Count && k < values.Length; k++)
             {
                 TradeEffect e = effects[k];
                 if (RearPersonnelState.IsNeutral(e, values[k])) continue;
-                if (sb.Length > 0) sb.Append(" · ");
-                sb.Append(StatLabels.DescribeEffect(RearPersonnelState.ModifierOf(e, values[k])));
+                if (into.Length > start) into.Add(" · ");
+                StatLabels.AddDescribeEffect(into, RearPersonnelState.ModifierOf(e, values[k]));
             }
 
-            return sb.Length > 0 ? sb.ToString() : none;
+            return into.Length > start ? into : into.Add(none);
         }
 
-        private static string NextMeal(RearPersonnelState s, long now)
+        private string NextMeal(RearPersonnelState s, long now)
         {
             IReadOnlyList<int> meals = s.Commissary.Meals;
             if (meals.Count == 0) return string.Empty;
@@ -541,14 +653,15 @@ namespace Retaguardia.Presentation
                 break;
             }
 
-            return "PRÓXIMA COMIDA " + RearPersonnelState.Clock(next) + " · " + RearPersonnelState.Amount(s.DailyNeed / meals.Count) + " RACIONES";
+            RearPersonnelState.AddClock(_text.Begin().Add("PRÓXIMA COMIDA "), next).Add(" · ");
+            return RearPersonnelState.AddAmount(_text, s.DailyNeed / meals.Count).Add(" RACIONES").Text(NextMealText);
         }
 
-        private static string Hours(long minutes)
+        private static TextComposer AddHours(TextComposer into, long minutes)
         {
             minutes = Math.Max(0, minutes);
-            if (minutes < 60) return minutes.ToString(CultureInfo.InvariantCulture) + " MIN";
-            return (minutes / 60).ToString(CultureInfo.InvariantCulture) + " H";
+            if (minutes < 60) return into.Add(minutes).Add(" MIN");
+            return into.Add(minutes / 60).Add(" H");
         }
 
         // ---------------------------------------------------------------- Órdenes

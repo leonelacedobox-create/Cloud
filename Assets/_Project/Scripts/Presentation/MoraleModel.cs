@@ -1,13 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Fatigue;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Morale;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
@@ -78,7 +77,9 @@ namespace Retaguardia.Presentation
         private readonly List<MoraleFactor> _parts = new List<MoraleFactor>();
         private readonly List<Squad> _order = new List<Squad>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
         private string _shapeText;
+        private bool _shapeStale;
 
         public bool Visible { get; private set; }
 
@@ -130,8 +131,14 @@ namespace Retaguardia.Presentation
 
         public IReadOnlyList<string> Changes => _changes;
 
-        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.82).</summary>
-        public string Shape() => _shapeText ?? (_shapeText = Visible + ":" + _sectors.Count + ":" + _squads.Count + ":" + _changes.Count);
+        /// <summary>Forma del panel para la vista; se guarda hasta que el panel recompone (0.0.82), y la misma cadena mientras dice lo mismo.</summary>
+        public string Shape()
+        {
+            if (!_shapeStale && _shapeText != null) return _shapeText;
+            _shapeStale = false;
+            return _shapeText = _text.Begin().Add(Visible ? "True" : "False").Add(':').Add(_sectors.Count).Add(':').Add(_squads.Count).Add(':').Add(_changes.Count)
+                .Text(_shapeText);
+        }
 
         /// <summary>
         /// Puerta de refresco (0.0.82): la moral cambia en el minuto o por una orden; entre minutos, las raciones de
@@ -179,19 +186,27 @@ namespace Retaguardia.Presentation
             if (Unchanged(game, s)) return;
             using RefreshGate.Reading reads = _gate.Record();
 
-            _shapeText = null;
+            // Al recomponer (0.0.82), las filas se reutilizan y cada texto se compone y se conserva si dice lo mismo.
+            _shapeStale = true;
             Visible = true;
             long now = Math.Max(0, s.Now);
             _parts.Clear();
             double target = s.RearTargetNow(_parts);
             RearLevel = (int)s.RearLevel;
             RearFill = Clamp(s.RearMorale / 100);
-            RearText = "MORAL DE LA RETAGUARDIA: " + s.LevelName(s.RearLevel) + " " + MoraleState.Points(s.RearMorale) + " · OBJETIVO " + MoraleState.Points(target)
-                + Trend(s.RearMorale, target);
-            RearFactors = _parts.Count > 0 ? "FACTORES: " + MoraleState.FactorsText(_parts, 5) : "SIN FACTORES EN CONTRA NI A FAVOR.";
+            MoraleState.AddPoints(_text.Begin().Add("MORAL DE LA RETAGUARDIA: ").Add(s.LevelName(s.RearLevel)).Add(' '), s.RearMorale).Add(" · OBJETIVO ");
+            RearText = AddTrend(MoraleState.AddPoints(_text, target), s.RearMorale, target).Text(RearText);
+            RearFactors = _parts.Count > 0 ? MoraleState.AddFactorsText(_text.Begin().Add("FACTORES: "), _parts, 5).Text(RearFactors) : "SIN FACTORES EN CONTRA NI A FAVOR.";
             MoraleDefinition e = s.Catalog.MoraleOf(s.RearLevel);
-            RearEffects = e == null ? string.Empty
-                : "OFICIOS: RENDIMIENTO " + Percent(e.Efficiency) + " · ACCIDENTES DE SERVICIO ×" + Factor(e.Accidents) + " · APRENDIZAJE ×" + Factor(e.Learning);
+            if (e == null)
+            {
+                RearEffects = string.Empty;
+            }
+            else
+            {
+                AddPercent(_text.Begin().Add("OFICIOS: RENDIMIENTO "), e.Efficiency).Add(" · ACCIDENTES DE SERVICIO ×").Add(e.Accidents, "0.00").Add(" · APRENDIZAJE ×");
+                RearEffects = _text.Add(e.Learning, "0.00").Text(RearEffects);
+            }
 
             Array.Clear(Levels, 0, Levels.Length);
             s.CountLevels(Levels);
@@ -206,34 +221,47 @@ namespace Retaguardia.Presentation
             FrontLevel = worst;
             double front = s.FrontMorale;
             FrontFill = front < 0 ? 0 : Clamp(front / 100);
-            var sb = new StringBuilder("MORAL DE LAS ESCUADRAS: ");
-            sb.Append(front < 0 ? "SIN ESCUADRAS" : "MEDIA " + MoraleState.Points(front));
-            for (int i = 0; i < Levels.Length; i++) sb.Append(" · ").Append(Levels[i]).Append(' ').Append(s.LevelAbbr((MoraleLevel)i));
+            _text.Begin().Add("MORAL DE LAS ESCUADRAS: ");
+            if (front < 0) _text.Add("SIN ESCUADRAS");
+            else MoraleState.AddPoints(_text.Add("MEDIA "), front);
+            for (int i = 0; i < Levels.Length; i++) _text.Add(" · ").Add(Levels[i]).Add(' ').Add(s.LevelAbbr((MoraleLevel)i));
             MoraleDefinition fe = s.Catalog.MoraleOf((MoraleLevel)worst);
             if (fe != null && worst != (int)MoraleLevel.Steady && front >= 0)
-                sb.Append(". LA MÁS BAJA TIRA AL ").Append(Percent(fe.Fire)).Append(" Y ARRIESGA ×").Append(Factor(fe.Risk));
-            FrontText = sb.ToString();
+                AddPercent(_text.Add(". LA MÁS BAJA TIRA AL "), fe.Fire).Add(" Y ARRIESGA ×").Add(fe.Risk, "0.00");
+            FrontText = _text.Text(FrontText);
 
             MoraleDefinition mess = s.Catalog.Mess;
             int ordered = s.MessOrdered;
-            MessText = mess == null ? string.Empty
-                : "RANCHO CALIENTE AL FRENTE: " + (ordered == 0 ? "SIN ORDENAR" : ordered + (ordered == 1 ? " SECTOR · " : " SECTORES · ") + RearPersonnelState.Amount(s.MessDaily) + " RACIONES DIARIAS")
-                  + " A LAS " + ThreatState.Clock(mess.Minute) + " · " + MoraleState.Signed(mess.Bonus) + " DE MORAL DURANTE " + mess.Hours.ToString("0", CultureInfo.InvariantCulture) + " H"
-                  + (s.Rear != null ? " · EXISTENCIAS " + RearPersonnelState.Amount(s.Rear.Stock) : string.Empty);
+            if (mess == null)
+            {
+                MessText = string.Empty;
+            }
+            else
+            {
+                _text.Begin().Add("RANCHO CALIENTE AL FRENTE: ");
+                if (ordered == 0) _text.Add("SIN ORDENAR");
+                else RearPersonnelState.AddAmount(_text.Add(ordered).Add(ordered == 1 ? " SECTOR · " : " SECTORES · "), s.MessDaily).Add(" RACIONES DIARIAS");
+                ThreatState.AddClock(_text.Add(" A LAS "), mess.Minute).Add(" · ");
+                MoraleState.AddSigned(_text, mess.Bonus).Add(" DE MORAL DURANTE ").Add(mess.Hours, "0").Add(" H");
+                if (s.Rear != null) RearPersonnelState.AddAmount(_text.Add(" · EXISTENCIAS "), s.Rear.Stock);
+                MessText = _text.Text(MessText);
+            }
+
             ExtraText = ExtraLine(s);
 
             CanOrderAll = false;
             CanStopAll = false;
-            _sectors.Clear();
             for (int i = 0; i < s.Mess.Count; i++)
             {
                 SectorMess m = s.Mess[i];
                 FrontSector f = m.Front;
                 if (!f.Fallen && !m.Ordered) CanOrderAll = true;
                 if (m.Ordered) CanStopAll = true;
-                _sectors.Add(SectorRow(s, m, now));
+                if (i == _sectors.Count) _sectors.Add(new MoraleSectorRow());
+                SectorRow(s, m, now, _sectors[i]);
             }
 
+            Trim(_sectors, s.Mess.Count);
             _order.Clear();
             for (int i = 0; i < s.Perimeter.Sectors.Count; i++)
             {
@@ -242,14 +270,19 @@ namespace Retaguardia.Presentation
                     if (MoraleState.Counts(f.Squads[j])) _order.Add(f.Squads[j]);
             }
 
-            _order.Sort((a, b) => a.Morale != b.Morale ? a.Morale.CompareTo(b.Morale) : a.Id.CompareTo(b.Id));
-            _squads.Clear();
-            for (int i = 0; i < _order.Count && i < MaxSquadRows; i++) _squads.Add(SquadRow(s, _order[i], now));
+            _order.Sort(ByMorale);
+            int squads = Math.Min(_order.Count, MaxSquadRows);
+            for (int i = 0; i < squads; i++)
+            {
+                if (i == _squads.Count) _squads.Add(new MoraleSquadRow());
+                SquadRow(s, _order[i], now, _squads[i]);
+            }
 
+            Trim(_squads, squads);
             if (s.Reports.Count > 0)
             {
                 MoraleReport r = s.Reports[0];
-                ReportTitle = "PARTE DE MORAL D+" + r.Day + " " + ThreatState.Clock(r.Minute);
+                ReportTitle = ThreatState.AddClock(_text.Begin().Add("PARTE DE MORAL D+").Add(r.Day).Add(' '), r.Minute).Text(ReportTitle);
                 ReportText = r.Text;
             }
             else
@@ -258,29 +291,36 @@ namespace Retaguardia.Presentation
                 ReportText = "SIN PARTE TODAVÍA: LA SECCIÓN DE PERSONAL LO EMITE A LAS 0600.";
             }
 
-            _changes.Clear();
             for (int i = 0; i < s.Changes.Count; i++)
             {
                 MoraleChange c = s.Changes[i];
-                _changes.Add("D+" + (c.Minute / 1440) + " " + ThreatState.Clock(c.Minute) + " · " + c.Text);
+                ThreatState.AddClock(_text.Begin().Add("D+").Add(c.Minute / 1440).Add(' '), c.Minute).Add(" · ").Add(c.Text);
+                if (i < _changes.Count) _changes[i] = _text.Text(_changes[i]);
+                else _changes.Add(_text.ToString());
             }
 
-            Totals = "CAMBIOS DE NIVEL " + s.TotalChanges + " · CAÍDAS A BAJA O PEOR " + s.TotalDrops + " · RANCHOS SERVIDOS " + s.TotalMeals
-                + " (" + RearPersonnelState.Amount(s.TotalRations) + " RACIONES) · HORAS-ESCUADRA EN MORAL BAJA " + s.LowHours;
+            Trim(_changes, s.Changes.Count);
+            _text.Begin().Add("CAMBIOS DE NIVEL ").Add(s.TotalChanges).Add(" · CAÍDAS A BAJA O PEOR ").Add(s.TotalDrops).Add(" · RANCHOS SERVIDOS ").Add(s.TotalMeals).Add(" (");
+            Totals = RearPersonnelState.AddAmount(_text, s.TotalRations).Add(" RACIONES) · HORAS-ESCUADRA EN MORAL BAJA ").Add(s.LowHours).Text(Totals);
         }
 
-        private MoraleSectorRow SectorRow(MoraleState s, SectorMess m, long now)
+        private static readonly Comparison<Squad> ByMorale = (a, b) => a.Morale != b.Morale ? a.Morale.CompareTo(b.Morale) : a.Id.CompareTo(b.Id);
+
+        /// <summary>Deja en la lista las <paramref name="count"/> primeras filas.</summary>
+        private static void Trim<T>(List<T> list, int count)
+        {
+            if (list.Count > count) list.RemoveRange(count, list.Count - count);
+        }
+
+        private void SectorRow(MoraleState s, SectorMess m, long now, MoraleSectorRow row)
         {
             FrontSector f = m.Front;
-            var row = new MoraleSectorRow
-            {
-                Id = f.Sector.Id,
-                Callsign = f.Callsign,
-                Fallen = f.Fallen,
-                MessOrdered = m.Ordered,
-                MessLabel = "RANCHO CALIENTE: " + (m.Ordered ? "SÍ" : "NO"),
-            };
-
+            row.Id = f.Sector.Id;
+            row.Callsign = f.Callsign;
+            row.Fallen = f.Fallen;
+            row.MessOrdered = m.Ordered;
+            row.MessLabel = m.Ordered ? "RANCHO CALIENTE: SÍ" : "RANCHO CALIENTE: NO";
+            row.Level = (int)MoraleLevel.Steady;
             double avg = s.SectorMorale(f);
             Squad low = s.Lowest(f);
             int n = 0;
@@ -288,70 +328,71 @@ namespace Retaguardia.Presentation
                 if (MoraleState.Counts(f.Squads[j])) n++;
             if (f.Fallen || avg < 0)
             {
-                row.Text = f.Callsign + " · " + (f.Fallen ? "SECTOR CAÍDO" : "SIN ESCUADRAS");
+                row.Text = _text.Begin().Add(f.Callsign).Add(" · ").Add(f.Fallen ? "SECTOR CAÍDO" : "SIN ESCUADRAS").Text(row.Text);
                 row.Lowest = string.Empty;
                 row.Fill = 0;
             }
             else
             {
                 MoraleLevel avgLevel = s.Catalog.MoraleLevelFor(avg, MoraleLevel.Steady);
-                row.Text = f.Callsign + " · MEDIA " + MoraleState.Points(avg) + " " + s.LevelName(avgLevel) + " · " + n + (n == 1 ? " ESCUADRA" : " ESCUADRAS");
+                MoraleState.AddPoints(_text.Begin().Add(f.Callsign).Add(" · MEDIA "), avg).Add(' ').Add(s.LevelName(avgLevel)).Add(" · ").Add(n).Add(n == 1 ? " ESCUADRA" : " ESCUADRAS");
+                row.Text = _text.Text(row.Text);
                 row.Fill = Clamp(avg / 100);
                 if (low != null)
                 {
                     _parts.Clear();
                     s.FrontTarget(low, now, _parts);
                     row.Level = (int)low.MoraleLevel;
-                    row.Lowest = "MÁS BAJA " + low.Callsign + ": " + s.LevelName(low.MoraleLevel) + " " + MoraleState.Points(low.Morale)
-                        + (_parts.Count > 0 ? " (" + MoraleState.FactorsText(_parts, 3) + ")" : string.Empty);
+                    MoraleState.AddPoints(_text.Begin().Add("MÁS BAJA ").Add(low.Callsign).Add(": ").Add(s.LevelName(low.MoraleLevel)).Add(' '), low.Morale);
+                    if (_parts.Count > 0) MoraleState.AddFactorsText(_text.Add(" ("), _parts, 3).Add(')');
+                    row.Lowest = _text.Text(row.Lowest);
+                }
+                else
+                {
+                    row.Lowest = string.Empty;
                 }
             }
 
-            int men = s.MessMen(f);
-            var t = new StringBuilder();
-            t.Append(men).Append(" HOMBRES · ").Append(RearPersonnelState.Amount(s.MessCost(f))).Append(" RACIONES DIARIAS");
+            RearPersonnelState.AddAmount(_text.Begin().Add(s.MessMen(f)).Add(" HOMBRES · "), s.MessCost(f)).Add(" RACIONES DIARIAS");
             if (m.LastServed >= 0)
-                t.Append(" · ÚLTIMO D+").Append(m.LastServed / 1440).Append(' ').Append(ThreatState.Clock(m.LastServed)).Append(" (").Append(Percent(m.LastShare)).Append(')');
-            row.MessText = t.ToString();
-            return row;
+                AddPercent(ThreatState.AddClock(_text.Add(" · ÚLTIMO D+").Add(m.LastServed / 1440).Add(' '), m.LastServed).Add(" ("), m.LastShare).Add(')');
+            row.MessText = _text.Text(row.MessText);
         }
 
-        private MoraleSquadRow SquadRow(MoraleState s, Squad q, long now)
+        private void SquadRow(MoraleState s, Squad q, long now, MoraleSquadRow row)
         {
             _parts.Clear();
             double target = s.FrontTarget(q, now, _parts);
-            return new MoraleSquadRow
-            {
-                Id = q.Id,
-                Level = (int)q.MoraleLevel,
-                Fill = Clamp(q.Morale / 100),
-                Text = q.Callsign + " · " + s.LevelName(q.MoraleLevel) + " " + MoraleState.Points(q.Morale) + " → " + MoraleState.Points(target),
-                Factors = _parts.Count > 0 ? MoraleState.FactorsText(_parts, 4) : "SIN FACTORES",
-            };
+            row.Id = q.Id;
+            row.Level = (int)q.MoraleLevel;
+            row.Fill = Clamp(q.Morale / 100);
+            MoraleState.AddPoints(_text.Begin().Add(q.Callsign).Add(" · ").Add(s.LevelName(q.MoraleLevel)).Add(' '), q.Morale).Add(" → ");
+            row.Text = MoraleState.AddPoints(_text, target).Text(row.Text);
+            row.Factors = _parts.Count > 0 ? MoraleState.AddFactorsText(_text.Begin(), _parts, 4).Text(row.Factors) : "SIN FACTORES";
         }
 
-        private static string ExtraLine(MoraleState s)
+        private string ExtraLine(MoraleState s)
         {
             MoraleDefinition r = s.Catalog.RearMorale;
             if (r == null || r.Orders.Count <= GameCatalog.ExtraRationOrder) return string.Empty;
             RationingDefinition d = s.Catalog.RationOrderOf(GameCatalog.ExtraRationOrder);
             if (d == null) return string.Empty;
-            return d.Name + ": " + MoraleState.Signed(r.Orders[GameCatalog.ExtraRationOrder]) + " DE MORAL A LA RETAGUARDIA A CAMBIO DEL " + Percent(d.Share)
-                + " DE LA RACIÓN. RACIONADA: " + MoraleState.Signed(r.Orders.Count > 1 ? r.Orders[1] : 0) + "; ESTRICTA: " + MoraleState.Signed(r.Orders.Count > 2 ? r.Orders[2] : 0) + ".";
+            MoraleState.AddSigned(_text.Begin().Add(d.Name).Add(": "), r.Orders[GameCatalog.ExtraRationOrder]).Add(" DE MORAL A LA RETAGUARDIA A CAMBIO DEL ");
+            MoraleState.AddSigned(AddPercent(_text, d.Share).Add(" DE LA RACIÓN. RACIONADA: "), r.Orders.Count > 1 ? r.Orders[1] : 0).Add("; ESTRICTA: ");
+            return MoraleState.AddSigned(_text, r.Orders.Count > 2 ? r.Orders[2] : 0).Add('.').Text(ExtraText);
         }
 
-        private static string Trend(double value, double target)
+        private static TextComposer AddTrend(TextComposer into, double value, double target)
         {
             double d = target - value;
-            if (Math.Abs(d) < 0.5) return " · ESTABLE";
-            return d > 0 ? " · SUBE" : " · BAJA";
+            if (Math.Abs(d) < 0.5) return into.Add(" · ESTABLE");
+            return into.Add(d > 0 ? " · SUBE" : " · BAJA");
         }
 
         private static double Clamp(double v) => Math.Max(0, Math.Min(1, v));
 
-        private static string Percent(double v) => Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %";
-
-        private static string Factor(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
+        /// <summary>"94 %": <c>Math.Round(v * 100).ToString(CultureInfo.InvariantCulture) + " %"</c>.</summary>
+        private static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Round(v * 100), null).Add(" %");
 
         // ---------------------------------------------------------------- Órdenes
 

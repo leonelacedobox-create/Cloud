@@ -237,6 +237,17 @@ anterior, el panel conserva lo que ya mostraba.
   media. Ya no asignan nada el detalle del sector, la amenaza, el estado, los fuegos, el estado
   estratégico, la evacuación, el reconocimiento ni la forma; lo que queda son sobre todo las
   listas de contactos y del combate.
+- **Personal y moral al recomponer** (`PersonnelModel` y `MoraleModel`): reutilizan sus filas
+  (órdenes de racionamiento, oficios, peticiones, filiación, sectores y escuadras) y componen sus
+  textos, también el diario, el historial de partes, los cambios de moral y las formas, con la
+  misma cadena en lo que dice lo mismo. El rango de efectos de cada oficio y el de su pericia solo
+  dependen de la definición del oficio, así que se componen cuando la fila pasa a otra definición
+  (otro oficio u otra partida). Sin veteranía en el catálogo, una fila reutilizada queda como una
+  nueva. Las raciones, los días, las horas y las plantillas del personal, y los puntos con signo y
+  los factores de la moral, tienen su versión `Add…` (`RearPersonnelState` y `MoraleState`). En la
+  fase 3, con un ciclo de por medio, el personal con su moral pasa de 10,5 KB a 0,2 KB de media por
+  refresco (recompone en 6 de cada 60), y el total del Puesto de Mando, de 92,4 a 82,1 KB; en la
+  fase 4 y la campaña 2, de 9,9 y 8,7 KB a 0,2 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -785,6 +796,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la red, las vainas y el muelle dicen en cada ciclo lo mismo que un panel recién creado y que la
   concatenación de siempre, y el texto que no cambia sigue siendo la misma cadena, también el de un
   grupo en el taller;
+- la pestaña PERSONAL con su moral dice minuto a minuto lo mismo que una recién creada y que la
+  concatenación de siempre durante cuatro días con instrucción, peticiones, traslados, bajas,
+  reconversiones, una petición cancelada y la cámara sin raciones, y sigue igual al pasar a otras
+  partidas (con otros efectos de un oficio, sin veteranía y de vuelta a la primera); lo que no
+  cambia sigue siendo la misma cadena. Las raciones, los días, las
+  horas, las plantillas, los puntos con signo y los factores compuestos dicen lo mismo que sus
+  versiones con cadena (barrido de valores y de minutos, pesos iguales y más factores de los que
+  caben);
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

@@ -25,6 +25,7 @@ using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
+using Retaguardia.Economy.Personnel;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
 using Retaguardia.Logistics.Convoys;
@@ -453,6 +454,63 @@ namespace Retaguardia.Tests
             foreach (SectorPosture posture in (SectorPosture[])Enum.GetValues(typeof(SectorPosture)))
             {
                 Assert.AreEqual(SetSectorPostureCommand.Effects(posture), SetSectorPostureCommand.AddEffects(t.Begin(), posture).ToString(), posture.ToString());
+            }
+        }
+
+        [Test]
+        public void TheRearFiguresReadExactlyAsTheirStrings()
+        {
+            // Las cifras que componen el personal y la moral al recomponer (0.0.82), en los bordes de cada redondeo.
+            var t = new TextComposer(2);
+            var swept = new List<double>
+            {
+                double.NaN, double.NegativeInfinity, -1e9, -12.25, -1.5, -0.55, -0.5, -0.45, -0.05, -0.0, 0, 1e-12, 0.04, 0.05, 0.0499999, 0.95, 0.9500001, 0.96, 1, 1.04,
+                1.0499, 1.05, 1.25, 2.45, 2.5, 9.95, 10.05, 98.95, 98.99, 99, 100.5, 1e6, 1e15, double.MaxValue, double.PositiveInfinity,
+            };
+            for (double v = -3; v < 120; v += 0.0337) swept.Add(v);
+            for (double v = 0.9; v < 1.1; v += 0.0007) swept.Add(v);
+            foreach (double v in swept)
+            {
+                string at = " " + v.ToString("R", CultureInfo.InvariantCulture);
+                Assert.AreEqual(RearPersonnelState.Amount(v), RearPersonnelState.AddAmount(t.Begin(), v).ToString(), "raciones" + at);
+                Assert.AreEqual(RearPersonnelState.Days(v), RearPersonnelState.AddDays(t.Begin(), v).ToString(), "días" + at);
+                Assert.AreEqual(MoraleState.Signed(v), MoraleState.AddSigned(t.Begin(), v).ToString(), "con signo" + at);
+            }
+
+            var minutes = new List<long> { long.MinValue + 1, -1441, -1, 0, 1, 59, 60, 61, 599, 600, 1439, 1440, 1441, 14399, 14400, 1L << 40, long.MaxValue };
+            for (long m = 0; m < 9000; m += 11) minutes.Add(m);
+            foreach (long m in minutes) Assert.AreEqual(RearPersonnelState.When(m), RearPersonnelState.AddWhen(t.Begin(), m).ToString(), "cuándo " + m);
+            for (int m = 0; m < 1440; m++) Assert.AreEqual(RearPersonnelState.Clock(m), RearPersonnelState.AddClock(t.Begin(), m).ToString(), "hora " + m);
+
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                foreach (TradeRoster r in game.Context.Services.Get<RearPersonnelState>().Rosters)
+                {
+                    foreach (int n in new[] { 0, 1, 2, 12 })
+                        Assert.AreEqual(RearPersonnelState.HeadsText(r.Definition, n), RearPersonnelState.AddHeadsText(t.Begin(), r.Definition, n).ToString(), r.Definition.Name + " " + n);
+                }
+            }
+
+            // Los factores salen igual y en el mismo orden, también con pesos iguales y más de los que caben.
+            var a = new List<MoraleFactor>();
+            var b = new List<MoraleFactor>();
+            Assert.AreEqual(MoraleState.FactorsText(a), MoraleState.AddFactorsText(t.Begin(), b).ToString(), "sin factores");
+            Assert.AreEqual(MoraleState.FactorsText(null), MoraleState.AddFactorsText(t.Begin(), null).ToString(), "sin lista");
+            double[] points = { -8, 12, 0.4, -15, 8, -0.6, 3, -3, 25.5, -25.5 };
+            for (int i = 0; i < points.Length; i++)
+            {
+                for (int max = 1; max <= 5; max++)
+                {
+                    a.Clear();
+                    b.Clear();
+                    for (int k = 0; k <= i; k++)
+                    {
+                        a.Add(new MoraleFactor("F" + k, points[k]));
+                        b.Add(new MoraleFactor("F" + k, points[k]));
+                    }
+
+                    Assert.AreEqual(MoraleState.FactorsText(a, max), MoraleState.AddFactorsText(t.Begin(), b, max).ToString(), (i + 1) + " factores, " + max + " como mucho");
+                }
             }
         }
 
