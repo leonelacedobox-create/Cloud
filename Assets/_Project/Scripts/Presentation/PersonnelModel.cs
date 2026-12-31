@@ -233,7 +233,7 @@ namespace Retaguardia.Presentation
         /// <summary>Panel MORAL OPERATIVA (0.0.58), refrescado con la pestaña.</summary>
         public MoraleModel Morale { get; } = new MoraleModel();
 
-        /// <summary>Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.75).</summary>
+        /// <summary>Forma de la pestaña para la vista; se guarda hasta que el panel o la moral recomponen (0.0.77).</summary>
         public string Shape()
         {
             string morale = Morale.Shape();
@@ -260,7 +260,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.75): el personal cambia en el minuto o por una orden; entre minutos, las
+            // Puerta de refresco (0.0.77): el personal cambia en el minuto o por una orden; entre minutos, las
             // raciones de Base Central.
             _gate.Begin(game);
             _gate.Add(s.Revision);

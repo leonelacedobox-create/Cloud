@@ -23,7 +23,9 @@ namespace Retaguardia.UI
 
         /// <param name="openSettings">0.0.71: botón AJUSTES, que abre el panel de ajustes de mando.</param>
         /// <param name="keyLabel">0.0.71: tecla vigente de un atajo por su ajuste, para las ayudas.</param>
-        public TopBarView(HintLine hints, System.Func<GameManager> game, System.Action openSettings = null, System.Func<string, string> keyLabel = null)
+        /// <param name="openHelp">0.0.75: botón AYUDA, que abre la ayuda y el glosario sobre la pestaña a la vista.</param>
+        public TopBarView(HintLine hints, System.Func<GameManager> game, System.Action openSettings = null, System.Func<string, string> keyLabel = null,
+            System.Action openHelp = null)
         {
             _hints = hints;
             _game = game;
@@ -62,6 +64,13 @@ namespace Retaguardia.UI
                 Button settings = Ui.Command("AJUSTES", openSettings, "top-bar__settings");
                 speed.Add(settings);
                 _hints.Attach(settings, () => "AJUSTES DE MANDO: AUDIO, PANTALLA, RADIO, CAMPAÑA Y TECLADO." + Bracket(key("set.key.settings")));
+            }
+
+            if (openHelp != null)
+            {
+                Button help = Ui.Command("AYUDA", openHelp, "top-bar__settings");
+                speed.Add(help);
+                _hints.Attach(help, () => "AYUDA Y GLOSARIO: TÉRMINOS, ABREVIATURAS Y LECTURAS DE LA PESTAÑA A LA VISTA." + Bracket(key("set.key.help")));
             }
 
             _clock.Add(speed);

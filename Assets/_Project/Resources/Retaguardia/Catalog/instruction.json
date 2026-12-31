@@ -1,0 +1,271 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "ins.radio",
+      "name": "LA RED DE RADIO",
+      "order": 10,
+      "description": "Elija un parte en la consola de radio y léalo en la barra de detalle. Cada parte lleva su hora, su origen y su precedencia: RUTINA, PRIORITARIO, INMEDIATO o FLASH.",
+      "purpose": "La radio es la única fuente de la situación. Lo que no llega por ella no se sabe.",
+      "terms": [
+        "glo.routine",
+        "glo.priority",
+        "glo.flash"
+      ],
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "PARTE ELEGIDO EN LA RADIO",
+          "fact": "RadioSelect"
+        }
+      ]
+    },
+    {
+      "id": "ins.cadence",
+      "name": "CADENCIA DE LA CAMPAÑA",
+      "order": 20,
+      "description": "Detenga la campaña con PAUSA (ESPACIO de reglamento) y reanúdela a X2 o X4. La cadencia acelera el reloj de campaña; las órdenes se cursan igual en pausa.",
+      "purpose": "La campaña corre aunque la consola esté en otra pestaña. La pausa es el momento de dar órdenes sin perder tiempo.",
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "CAMPAÑA DETENIDA",
+          "fact": "Pause"
+        },
+        {
+          "kind": "Console",
+          "label": "CAMPAÑA REANUDADA A X2 O X4",
+          "fact": "Cadence",
+          "argument": "X2|X4"
+        }
+      ]
+    },
+    {
+      "id": "ins.scrap",
+      "name": "RECOLECCIÓN DE CHATARRA",
+      "order": 30,
+      "tab": "industry",
+      "description": "En INDUSTRIA, ordene ciclos de RECOLECCIÓN DE CHATARRA en el puesto manual. Cada ciclo entrega chatarra y algo de latón a Base Central.",
+      "purpose": "La chatarra es la materia de todo: cajas vacías, puntas, latón fundido y obras de almacén.",
+      "terms": [
+        "glo.cycle",
+        "glo.batch"
+      ],
+      "goals": [
+        {
+          "kind": "Gauge",
+          "label": "CICLOS MANUALES CUMPLIDOS",
+          "gauge": "counter:prod.cycles.manual",
+          "mode": "Rise",
+          "target": 3
+        }
+      ]
+    },
+    {
+      "id": "ins.yard",
+      "name": "PATIO DE ACOPIO",
+      "order": 40,
+      "tab": "industry",
+      "description": "Reúna 60 KG de chatarra en Base Central. Con esa reserva el mando autoriza las OBRAS DE ALMACENAMIENTO y abre la sección de almacenes.",
+      "purpose": "Lo que no cabe en un almacén se pierde. Las obras amplían cada clase de almacén.",
+      "terms": [
+        "glo.stock",
+        "glo.facility"
+      ],
+      "goals": [
+        {
+          "kind": "Gauge",
+          "label": "CHATARRA EN BASE CENTRAL",
+          "gauge": "stock:res.scrap",
+          "mode": "AtLeast",
+          "target": 60,
+          "unit": "KG"
+        },
+        {
+          "kind": "Unlock",
+          "label": "OBRAS DE ALMACENAMIENTO AUTORIZADAS",
+          "unlock": "unl.storage.works"
+        }
+      ]
+    },
+    {
+      "id": "ins.works",
+      "name": "OBRAS DE ALMACÉN",
+      "order": 50,
+      "tab": "command",
+      "description": "En MANDO, compre la obra PATIO DE ACOPIO AMPLIADO. Cada obra se paga con material de Base Central y su coste sube con cada nivel.",
+      "purpose": "Las obras son la inversión permanente de la retaguardia: capacidad, rendimiento y nuevas secciones.",
+      "terms": [
+        "glo.capacity"
+      ],
+      "goals": [
+        {
+          "kind": "Gauge",
+          "label": "OBRAS COMPRADAS",
+          "gauge": "counter:prog.upgrades.bought",
+          "mode": "Rise",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": "ins.depots",
+      "name": "SECCIÓN DE ALMACENES",
+      "order": 60,
+      "tab": "logistics",
+      "description": "Abra LOGÍSTICA y revise los depósitos de Base Central: llenado, prioridad de llenado y límite de existencias de cada artículo.",
+      "purpose": "Desde aquí se reparte la capacidad cuando un almacén se acerca a su tope.",
+      "terms": [
+        "glo.stock",
+        "glo.capacity"
+      ],
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "PESTAÑA LOGÍSTICA A LA VISTA",
+          "fact": "Tab",
+          "argument": "logistics"
+        }
+      ]
+    },
+    {
+      "id": "ins.chain",
+      "name": "CADENA DE CARTUCHOS",
+      "order": 70,
+      "tab": "industry",
+      "description": "En INDUSTRIA, pida una CAJA DE 9 MM al planificador de cadena. El planificador reparte el lote entre vainas, puntas, fulminantes, pólvora y prensa, y lo encola en cada puesto.",
+      "purpose": "Una caja exige toda la cadena. El planificador evita pedir a mano cada componente.",
+      "terms": [
+        "glo.queue",
+        "glo.batch"
+      ],
+      "goals": [
+        {
+          "kind": "Gauge",
+          "label": "CADENAS ORDENADAS",
+          "gauge": "counter:prod.plans",
+          "mode": "Rise",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": "ins.help",
+      "name": "AYUDA Y GLOSARIO",
+      "order": 80,
+      "description": "Con un parte elegido en la radio, abra la ayuda (H de reglamento) y siga una remisión VÉASE. La ayuda lee los términos del parte y da su definición y su lectura en curso.",
+      "purpose": "Cada término de los partes tiene su ficha: qué es, cuánto marca ahora y dónde se sigue.",
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "AYUDA ABIERTA",
+          "fact": "HelpOpen"
+        },
+        {
+          "kind": "Console",
+          "label": "REMISIÓN VÉASE SEGUIDA",
+          "fact": "HelpFollow"
+        }
+      ]
+    },
+    {
+      "id": "ins.trends",
+      "name": "TENDENCIAS",
+      "order": 90,
+      "tab": "trends",
+      "description": "Abra TENDENCIAS y lleve a la gráfica la serie de una existencia. El registrador muestra su evolución y avisa cuando va a cruzar su umbral de reglamento.",
+      "purpose": "Una cifra aislada dice poco; su tendencia dice cuándo faltará.",
+      "terms": [
+        "glo.series",
+        "glo.threshold"
+      ],
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "PESTAÑA TENDENCIAS A LA VISTA",
+          "fact": "Tab",
+          "argument": "trends"
+        },
+        {
+          "kind": "Console",
+          "label": "SERIE LLEVADA A LA GRÁFICA",
+          "fact": "TrendSelect"
+        }
+      ]
+    },
+    {
+      "id": "ins.book",
+      "name": "LIBRO DE GUARDIA",
+      "order": 100,
+      "description": "Elija un parte en la radio y anótelo en el libro de guardia con ANOTAR EN LIBRO. El libro conserva los partes anotados aunque la radio los descarte.",
+      "purpose": "El relevo de guardia lee el libro, no la radio entera.",
+      "terms": [
+        "glo.watchbook"
+      ],
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "PARTE ANOTADO EN EL LIBRO",
+          "fact": "BookNote"
+        }
+      ]
+    },
+    {
+      "id": "ins.save",
+      "name": "ARCHIVO DE CAMPAÑA",
+      "order": 110,
+      "tab": "archive",
+      "description": "Guarde la campaña a mano (F11 de reglamento o GUARDAR en ARCHIVO). El autoguardado sigue su intervalo de los AJUSTES DE MANDO.",
+      "purpose": "Guardar a mano fija el punto de vuelta antes de una decisión.",
+      "goals": [
+        {
+          "kind": "Console",
+          "label": "CAMPAÑA GUARDADA",
+          "fact": "Save"
+        }
+      ]
+    },
+    {
+      "id": "ins.box",
+      "name": "PRIMERA CAJA CERRADA",
+      "order": 120,
+      "tab": "industry",
+      "description": "Mantenga la recolección y la cadena hasta cerrar la primera caja de munición. La caja pasa al polvorín de Base Central.",
+      "purpose": "Cada caja cerrada cuenta para las autorizaciones de producción.",
+      "terms": [
+        "glo.line"
+      ],
+      "goals": [
+        {
+          "kind": "Gauge",
+          "label": "CAJAS CERRADAS",
+          "gauge": "counter:prod.boxes",
+          "mode": "AtLeast",
+          "target": 1
+        }
+      ]
+    },
+    {
+      "id": "ins.rifle",
+      "name": "PRENSA DE FUSIL",
+      "order": 130,
+      "tab": "industry",
+      "description": "Cierre la segunda caja. El mando autoriza la PRENSA DE CALIBRE DE FUSIL; con la tercera llegan las líneas de prensa automáticas y la producción deja de ser manual.",
+      "purpose": "Fin de la instrucción inicial. La ayuda (H) y el glosario siguen a disposición del mando.",
+      "goals": [
+        {
+          "kind": "Gauge",
+          "label": "CAJAS CERRADAS",
+          "gauge": "counter:prod.boxes",
+          "mode": "AtLeast",
+          "target": 2
+        },
+        {
+          "kind": "Unlock",
+          "label": "PRENSA DE CALIBRE DE FUSIL AUTORIZADA",
+          "unlock": "unl.press.rifle"
+        }
+      ]
+    }
+  ]
+}

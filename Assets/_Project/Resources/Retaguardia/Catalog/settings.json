@@ -332,6 +332,15 @@
       "description": "Intervalo de tiempo real entre guardados automáticos de la campaña."
     },
     {
+      "id": "set.campaign.instruction",
+      "section": "Campaign",
+      "kind": "Toggle",
+      "name": "INSTRUCCIÓN INICIAL",
+      "default": true,
+      "order": 155,
+      "description": "Muestra el panel de instrucción inicial mientras queden pasos por cumplir. Apagado, el avance se conserva."
+    },
+    {
       "id": "set.key.tab.command",
       "section": "Keys",
       "kind": "Key",
@@ -519,6 +528,24 @@
       "default": "L",
       "order": 350,
       "description": "Alterna la consola de radio entre el tráfico en vivo y el libro de guardia."
+    },
+    {
+      "id": "set.key.help",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "AYUDA Y GLOSARIO",
+      "default": "H",
+      "order": 360,
+      "description": "Abre la ayuda y el glosario sobre la pestaña a la vista y el parte seleccionado en la radio."
+    },
+    {
+      "id": "set.key.instruction",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "INSTRUCCIÓN INICIAL",
+      "default": "I",
+      "order": 370,
+      "description": "Muestra u oculta el panel de instrucción inicial, con el paso en curso y sus objetivos."
     }
   ]
 }

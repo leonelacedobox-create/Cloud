@@ -48,6 +48,8 @@ namespace Retaguardia.UI
         private const string MutePref = "retaguardia.alerts.muted";
 
         private SettingsOverlayView _settingsView;
+        private HelpOverlayView _helpView;
+        private InstructionPanelView _instructionView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -169,9 +171,9 @@ namespace Retaguardia.UI
                 // 0.0.73: las fichas de red de la consola pasan a los ajustes RED DE … y se archivan.
                 CommandSettings s = Settings;
                 if (s != null) SettingsBridge.SetChannels(s, mask);
-            }, () => Game);
+            }, () => Game, _model.Help, OpenHelpOn);
             _hints = new HintLine(_radio.Hint);
-            _topBar = new TopBarView(_hints, () => Game, ToggleSettings, KeyLabel);
+            _topBar = new TopBarView(_hints, () => Game, ToggleSettings, KeyLabel, ToggleHelp);
             layer.Add(_topBar.Root);
 
             // 0.0.53: banda de alertas críticas bajo la barra superior y señales sonoras sintetizadas.
@@ -179,8 +181,8 @@ namespace Retaguardia.UI
             MigrateMutePreference();
             _alertBanner = new AlertBannerView(_model.Alerts, _hints, new AlertActions
             {
-                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _nextSlow = 0f; },
-                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _nextSlow = 0f; },
+                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _model.Instruction.Note(InstructionFact.Acknowledge); _nextSlow = 0f; },
+                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _model.Instruction.Note(InstructionFact.Acknowledge); _nextSlow = 0f; },
                 ToggleMute = () =>
                 {
                     CommandSettings s = Settings;
@@ -211,6 +213,16 @@ namespace Retaguardia.UI
             body.Add(_tabs.Root);
             _pageHost = Ui.Box("page");
             body.Add(_pageHost);
+
+            // 0.0.76: ficha de la instrucción inicial en la esquina de la zona de pestañas; el avance es el archivado.
+            GameManagerHost instructionHost = GameManagerHost.Instance;
+            if (instructionHost != null && instructionHost.InstructionRecord != null) _model.Instruction.UseRecord(instructionHost.InstructionRecord);
+            _instructionView = new InstructionPanelView(_model.Instruction, _hints, new InstructionActions
+            {
+                OpenTerm = OpenHelpOn,
+                OpenTab = SelectTab,
+            });
+            body.Add(_instructionView.Root);
             layer.Add(body);
             layer.Add(_radio.Root);
 
@@ -584,7 +596,24 @@ namespace Retaguardia.UI
                 ResetSection = () => { if (Settings != null) _model.Settings.ResetSection(Settings); ApplySettings(); RefreshSettingsPanel(); },
                 ResetAll = () => { if (Settings != null) _model.Settings.ResetAll(Settings); ApplySettings(); RefreshSettingsPanel(); },
             });
+            _helpView = new HelpOverlayView(_model.Help, new HelpActions
+            {
+                Close = () => _model.Help.Hide(),
+                OpenTrend = series =>
+                {
+                    // 0.0.75: la serie del término pasa a la gráfica de TENDENCIAS y el panel se cierra.
+                    _model.Trends.Select(series);
+                    _model.Help.Hide();
+                    SelectTab(CommandTab.Trends);
+                },
+                OpenRadio = sequence =>
+                {
+                    _model.Radio.Select(sequence);
+                    _model.Help.Hide();
+                },
+            });
             root.Add(_settingsView.Root);
+            root.Add(_helpView.Root);
             root.Add(_standby);
 
             if (docRoot.panel != null)
@@ -672,6 +701,14 @@ namespace Retaguardia.UI
             }
 
             _settingsView.Refresh();
+            if (_model.Help.Open) _model.Help.Refresh(game);
+            _helpView.Refresh();
+
+            // 0.0.76: hechos de consola para la instrucción inicial; el avance se archiva en cuanto cambia.
+            _model.ObserveConsole(game.Speed);
+            _instructionView.Refresh();
+            if (_model.Instruction.Record.Dirty && GameManagerHost.Instance != null) GameManagerHost.Instance.SaveInstruction();
+
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
 
             if (Time.unscaledTime >= _nextSlow)
@@ -897,6 +934,7 @@ namespace Retaguardia.UI
         {
             GameManagerHost host = GameManagerHost.Instance;
             if (host != null) host.SaveNow();
+            _model.Instruction.Note(InstructionFact.Save);
             _nextSlow = 0f;
         }
 
@@ -911,8 +949,42 @@ namespace Retaguardia.UI
             return s != null && s.IndexOf(settingId) >= 0 ? SettingKeys.Label(s.GetText(settingId)) : string.Empty;
         }
 
+        /// <summary>
+        /// AYUDA Y GLOSARIO (0.0.75): abre sobre la pestaña a la vista y, como contexto, el parte seleccionado en la radio
+        /// o, sin parte, la ayuda del elemento bajo el puntero; si ya estaba abierta, la cierra.
+        /// </summary>
+        private void ToggleHelp()
+        {
+            HelpModel help = _model.Help;
+            if (help.Open)
+            {
+                help.Hide();
+                return;
+            }
+
+            if (_model.Settings.Open) _model.Settings.Hide();
+            help.Refresh(Game);
+            RadioConsoleModel radio = _model.Radio;
+            string hint = _hints != null ? _hints.Current : string.Empty;
+            if (radio.HasSelection) help.OpenFor(_model.Tabs.Selected, radio.SelectedLine.Text, "EN EL PARTE #" + radio.Selected + ":");
+            else help.OpenFor(_model.Tabs.Selected, hint, "EN LA AYUDA A LA VISTA:");
+        }
+
+        /// <summary>Ficha de un término desde la consola de radio.</summary>
+        private void OpenHelpOn(GlossaryEntry entry)
+        {
+            if (entry == null) return;
+            HelpModel help = _model.Help;
+            if (_model.Settings.Open) _model.Settings.Hide();
+            help.Refresh(Game);
+            RadioConsoleModel radio = _model.Radio;
+            help.OpenFor(_model.Tabs.Selected, radio.HasSelection ? radio.SelectedLine.Text : string.Empty, "EN EL PARTE #" + radio.Selected + ":");
+            help.Select(entry);
+        }
+
         private void ToggleSettings()
         {
+            if (!_model.Settings.Open && _model.Help.Open) _model.Help.Hide();
             _model.Settings.Toggle();
             if (_model.Settings.Open) RefreshSettingsPanel();
         }
@@ -973,8 +1045,15 @@ namespace Retaguardia.UI
             if (evt.keyCode == KeyCode.None) return;
             // 0.0.73: escribiendo en BUSCAR, las teclas son del campo y no de los atajos.
             if (_radio != null && _radio.Typing) return;
+            if (_helpView != null && _helpView.Typing) return;
             string key = evt.keyCode.ToString();
             CommandSettings settings = Settings;
+            if (_model.Help.OfferKey(key))
+            {
+                evt.StopPropagation();
+                return;
+            }
+
             if (settings != null && _model.Settings.OfferKey(settings, key))
             {
                 ApplySettings();
@@ -998,6 +1077,7 @@ namespace Retaguardia.UI
                 case ShortcutAction.Speed4: ClockModel.SetSpeed(Game, SimSpeed.X4); break;
                 case ShortcutAction.Acknowledge:
                     AlertBoardModel.AcknowledgeAll(Game);
+                    _model.Instruction.Note(InstructionFact.Acknowledge);
                     _nextSlow = 0f;
                     break;
                 case ShortcutAction.Save: SaveNow(); break;
@@ -1008,6 +1088,8 @@ namespace Retaguardia.UI
                     evt.StopPropagation();
                     break;
                 case ShortcutAction.Book: _radio.ToggleBook(); break;
+                case ShortcutAction.Help: ToggleHelp(); break;
+                case ShortcutAction.Instruction: _model.Instruction.Toggle(); _nextSlow = 0f; break;
                 default: return;
             }
 

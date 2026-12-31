@@ -49,11 +49,11 @@ namespace Retaguardia.Logistics.Air
         private readonly List<Outpost> _due = new List<Outpost>();
         private readonly List<double> _dueCover = new List<double>();
 
-        /// <summary>Motivo de espera del automático (0.0.75): se compone aquí y solo crea la cadena si cambia.</summary>
+        /// <summary>Motivo de espera del automático (0.0.77): se compone aquí y solo crea la cadena si cambia.</summary>
         private readonly TextComposer _hold = new TextComposer();
 
         /// <summary>
-        /// Último motivo de vuelo automático por nodo (0.0.75): mientras el lanzamiento no sale se pide
+        /// Último motivo de vuelo automático por nodo (0.0.77): mientras el lanzamiento no sale se pide
         /// en cada evaluación con el mismo texto; se compone en <see cref="_hold"/> y solo crea la cadena si cambia.
         /// </summary>
         private string[] _reasons;

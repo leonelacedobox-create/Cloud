@@ -287,8 +287,12 @@ namespace Retaguardia.Presentation
             _selected = seriesId;
             if (_compare == seriesId) _compare = null;
             _selectionRevision++;
+            Picks++;
             return true;
         }
+
+        /// <summary>Series llevadas a la gráfica por el mando (la instrucción inicial las observa).</summary>
+        public int Picks { get; private set; }
 
         /// <summary>Superpone otra serie con su propia escala; null o la misma serie la retiran.</summary>
         public bool SetCompare(string seriesId)

@@ -1,9 +1,9 @@
 # Registro de cambios
 
-## 0.0.75: Simulación y paneles sin asignaciones de rutina
+## 0.0.77: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 308
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.74,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 312
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.76,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -11,8 +11,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.74; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.74.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.76; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.76.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -351,9 +351,9 @@ anterior, el panel conserva lo que ya mostraba.
   crecimiento, anotarlos como lectura del valor, o leer el contador entero en la investigación o la
   doctrina, hace fallar alguna prueba en 14 de 16 casos. Los otros dos son el mismo salto de lo
   leído por su valor, que es equivalente, y el suelo de 1e-9 del tope, una defensa: ningún
-  expediente pide menos. Repetido con las comprobaciones en los 62 escenarios, y con las vistas en
-  los 38 de la retaguardia, el mando y la logística, el arnés hizo las mismas comparaciones y
-  tampoco encontró ninguna diferencia.
+  expediente pide menos. Repetido con las comprobaciones en los 62 escenarios, con las vistas en los
+  38 de la retaguardia, el mando y la logística, y con los topes en los 9 de investigación y
+  doctrina, el arnés hizo las mismas comparaciones y tampoco encontró ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -389,7 +389,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.74 | 0.0.75 |
+| Línea de coste | 0.0.76 | 0.0.77 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,7 | 47,9 |
@@ -407,7 +407,7 @@ cambio de al menos 5 B:
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | CON EL ENLACE DEL ALTO MANDO | 46,7 | 23,1 |
 | DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 59,3 | 37,9 |
+| CON CONVOYES MIXTOS EN MARCHA | 59,4 | 37,9 |
 | CON CONVOYES EN MARCHA | 39,3 | 18,6 |
 | CON DEPÓSITO AVANZADO | 48,5 | 28,8 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 52,7 | 33,4 |
@@ -430,8 +430,8 @@ cambio de al menos 5 B:
 | `RearVeterancy` (ESTABLE) | 10,5 | 2,5 |
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 30,9 | 23,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
-| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,6 | 25,5 |
 | CON SECTORES SOSTENIDOS | 21,6 | 14,6 |
+| CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,5 | 25,5 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
@@ -447,10 +447,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.74 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.76 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1037/1037, de ellas 68 nuevas:
+**Pruebas:** 1060/1060, de ellas 68 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -577,7 +577,159 @@ compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de lín
 depósitos avanzados, puente aéreo, radio de tránsito, red eléctrica, recogida de vainas y muelle
 pueden estar ocultos si la partida aún no los tiene autorizados.
 
-Suite sin cabeza: 660/660 conformes.
+Suite sin cabeza: 675/675 conformes.
+
+## 0.0.76: Instrucción inicial
+
+- **Catálogo** `instruction.json` (`InstructionDefinition`, prefijo `ins.`):
+  - 13 pasos en orden, de LA RED DE RADIO a PRENSA DE FUSIL. Cada paso lleva rótulo, la orden, su motivo, la pestaña
+    donde se cumple y los términos del glosario que enseña.
+  - 18 objetivos comprobables, de uno a cuatro por paso, de tres clases:
+    - indicador (`GaugeRegistry`): "al menos" o "subida desde el inicio del paso", con cifra, unidad y decimales;
+    - autorización concedida (PATIO DE ACOPIO pide la obra de almacén y PRENSA DE FUSIL su prensa);
+    - hecho de consola: parte elegido, pausa, cadencia (alternativas "X2|X4"), pestaña abierta, ayuda abierta,
+      remisión seguida, serie llevada a la gráfica, anotación en el libro de guardia, campaña guardada, ajustes
+      abiertos y acuse de alertas.
+  - `InstructionValidator` rechaza:
+    - órdenes repetidas y textos fuera de sus topes;
+    - pestañas desconocidas;
+    - términos que no son del glosario o repetidos;
+    - pasos sin objetivos o con más de cuatro;
+    - indicadores inválidos o cifras no positivas, autorizaciones inexistentes y hechos con un argumento que no
+      admiten.
+- **Seguimiento** (`Presentation.InstructionModel`, C# puro):
+  - Sigue el primer paso pendiente. Toma la línea base de los indicadores al empezarlo: lo hecho antes no cuenta en
+    los objetivos de subida.
+  - Resuelve cada lectura una vez. Un objetivo cumplido queda fijado aunque el indicador baje.
+  - Anota cada paso con su hora de campaña. Los pasos siguientes que ya estén cumplidos se anotan en cascada.
+  - Los hechos de consola solo cuentan para el paso en curso.
+  - OMITIR PASO, TERMINAR INSTRUCCIÓN (pide confirmación) y REPETIR INSTRUCCIÓN.
+  - Evaluar el paso en curso cuesta 0,31 µs y no asigna memoria sin cambios.
+- **Avance archivado** (`SaveSystem.Instruction`):
+  - `instruccion.json` va junto a `ajustes.json`, fuera de la campaña: la instrucción es del mando, no de la partida,
+    y no entra en la huella.
+  - Respaldo, reparación con aviso y cuarentena, como los ajustes. Descarta con aviso los pasos retirados del
+    catálogo, los estados desconocidos y las anotaciones repetidas o ilegibles.
+  - `GameManagerHost` lo carga al arrancar; la consola lo archiva en cuanto se anota un paso y al salir.
+- **Panel INSTRUCCIÓN INICIAL** (`InstructionPanelView`, tecla I):
+  - Ficha en la esquina de la zona de pestañas con PASO n DE 13, barra de avance, rótulo, la orden y su motivo.
+  - Enlace a la pestaña del paso, que la tira de pestañas recuadra en ámbar.
+  - OBJETIVOS con marca, cifra y barra; los cumplidos pasan a verde.
+  - Términos del paso, que abren su ficha en AYUDA, y el último paso anotado.
+  - Cumplida o terminada, el resumen y REPETIR INSTRUCCIÓN.
+  - Se abre sola mientras quede instrucción. El puesto de mando le pasa en cada cuadro los hechos que cambiaron
+    (`CommandCenterModel.ObserveConsole`), sin asignar memoria.
+- **Ajustes**: INSTRUCCIÓN INICIAL (CAMPAÑA) y su atajo (I), para 50 en total.
+
+**Escenario** `Instruction`: un alumno que actúa un minuto después de empezar cada paso, con una gemela que recibe las
+mismas órdenes sin instrucción.
+- Los 13 pasos y sus 18 objetivos resuelven indicador, autorización, pestaña y términos en la partida compuesta.
+- 13 de 13 pasos cumplidos en orden en 202 minutos de campaña (D+0 03:22); PATIO DE ACOPIO se anota en cascada con
+  RECOLECCIÓN DE CHATARRA.
+  - Ningún paso se cumple antes de que actúe el alumno.
+  - Los 13 se comprueban a mano con la lectura directa del minuto en que se anotan, sin fallos.
+  - Las 27 cifras del panel comparadas coinciden con el registro de indicadores.
+- A mitad, el avance se guarda y se relee en un modelo nuevo en el mismo paso («PASO 7 DE 13 · 6 CUMPLIDOS»). Con el
+  archivo ilegible se lee el respaldo.
+- La partida instruida termina con la misma huella que su gemela.
+- Omitir cada paso da la instrucción por cumplida sin objetivos. REPETIR vuelve al primero y TERMINAR pide
+  confirmación y oculta el panel.
+
+**Pruebas**:
+- 12 pruebas nuevas en `InstructionTests`:
+  - catálogo: pasos, objetivos por clase, pestañas y términos;
+  - rechazos del validador;
+  - alternativas de los hechos y cifras con su unidad;
+  - recorrido de los primeros pasos con subidas desde el inicio de cada paso y objetivos fijados;
+  - pasos en cascada y fin de la instrucción;
+  - OMITIR, TERMINAR con confirmación y REPETIR;
+  - avance cumplido que arranca oculto y avance a medias que retoma su paso;
+  - registro: ida y vuelta y avisos;
+  - servicio: respaldo y cuarentena;
+  - hechos de la consola solo al ocurrir y recuadro de la pestaña;
+  - atajo I y ajuste INSTRUCCIÓN INICIAL;
+  - el paso de chatarra cumplido con órdenes manuales en una partida real.
+- `CommandSettingsTests` cuenta 50 ajustes y 23 atajos.
+
+## 0.0.75: Ayuda contextual y glosario
+
+- **Catálogo** `glossary.json` (`GlossaryDefinition`, prefijo `glo.`):
+  - Nueve secciones con las pestañas de las que son ayuda. MAPA comparte la de LOGÍSTICA y HONORES la de ARCHIVO;
+    toda pestaña con atajo tiene la suya.
+  - 101 términos redactados, cada uno con voz, título, alias y remisiones. Algunos llevan también la lectura de un
+    indicador (unidad, decimales y escala) y la serie de TENDENCIAS que lo sigue. Entre ellos están MASA (el grupo que
+    llega compacto, frente al tipo de infectado del mismo nombre) y ALMACÉN.
+  - 21 tablas del catálogo derivan 153 fichas. Cada ficha toma la sigla, el nombre y la descripción de su tabla y
+    remite a su término principal. Las tablas son:
+    - sectores, puestos, líneas, grupos electrógenos, artículos e instalaciones de almacenamiento;
+    - vehículos, escuadras, empleos, oficios, infectados y reconocimiento;
+    - estados, niveles de TRC, fatiga, moral y veteranía;
+    - bandas y fases de amenaza, explotación y grados de sostenimiento.
+  - Los niveles con nombres ambiguos llevan un calificativo: "TRC BAJO", "MORAL ALTA".
+  - `GlossaryCatalog` reparte 442 formas reconocibles por precedencia: primero los términos redactados, después las
+    fuentes. Anota las 11 formas cedidas; por ejemplo, el sector se queda la sigla de su puesto avanzado.
+  - `GlossaryValidator` rechaza:
+    - pestañas sin sección o repetidas;
+    - definiciones de más de 700 caracteres y formas inválidas o con dos dueños;
+    - remisiones rotas, repetidas o a sí mismas;
+    - indicadores o series desconocidos;
+    - tablas derivadas dos veces o sin un calificativo útil.
+  - `GaugeKeys` (Data) aplica una sola regla a las claves de indicador de TENDENCIAS y del glosario. Combate suma las
+    familias `integrity:<sector>` y `endurance:<sector>`.
+- **Lector de términos** (`Presentation.GlossaryMatcher`):
+  - Lee por palabras sin mayúsculas ni acentos, con `Core.Text.TextFold`, que comparte con la búsqueda de la radio.
+  - En cada palabra gana la forma más larga ("TRC BAJO" antes que "TRC") y los tramos no se solapan.
+  - Unos 1,0 µs por parte de radio, sin asignar memoria. La comprobación de menciones descarta primero los partes que
+    no contienen ninguna primera palabra de la ficha.
+- **Panel AYUDA Y GLOSARIO** (`HelpModel`, tecla H o botón AYUDA de la barra superior):
+  - Abre sobre la sección de la pestaña a la vista. Reconoce los términos del parte seleccionado en la radio o, sin
+    parte, de la ayuda del elemento bajo el puntero, y elige el primero.
+  - Búsqueda por prioridad: voz o forma exacta, principio de una forma, cualquier forma y, por último, la definición.
+    Da 40 resultados como mucho; en igualdad, los términos redactados van antes que las fichas del catálogo.
+  - Remisiones con historial de 16 pasos (ATRÁS o RETROCESO), con la ficha principal primero, después VÉASE y después
+    las fichas que dependen de ella.
+  - Lecturas en vivo de los indicadores con su unidad, y compactas por encima de 10 000. La última muestra de la serie
+    de TENDENCIAS, con VER EN TENDENCIAS para ir a la gráfica.
+  - Menciones en los partes que retiene la radio, con VER EL ÚLTIMO PARTE. Solo se leen los partes nuevos y los
+    expulsados se descuentan.
+  - ESC borra la búsqueda y, sin búsqueda, cierra el panel.
+  - La ayuda no cursa órdenes ni toca la simulación. Solo rehace textos cuando sube su revisión.
+- **Radio**: la barra de detalle lista los términos del parte seleccionado (GLOSARIO). Cada uno abre su ficha.
+- **Ajustes**: atajo AYUDA Y GLOSARIO (H), para 48 en total.
+
+**Escenario** `Glossary`: cuatro jornadas de campaña con su gemela.
+- Las 65 lecturas del glosario resuelven su indicador en la partida compuesta y los 13 enlaces a TENDENCIAS, su serie.
+- Cada seis horas se abre la ayuda sobre una pestaña distinta con el último parte prioritario como contexto: 16
+  aperturas.
+  - Sección y términos son los esperados.
+  - Las 26 lecturas coinciden con el indicador leído a mano.
+  - La serie coincide con el registrador y las menciones, con el recuento directo del registro.
+- 1691 partes de tráfico real, leídos además por un lector de referencia de fuerza bruta: los mismos tramos y 0
+  diferencias.
+  - El 96,9 % de los partes nombra algún término, con los seis sectores y ocho de las nueve secciones.
+- 489 remisiones seguidas y deshechas con ATRÁS, sin fallos. Las 254 fichas forman un solo grupo por remisiones y toda
+  voz se encuentra con prioridad exacta.
+- La partida consultada termina con la misma huella que su gemela, que no abrió la ayuda.
+- Coste:
+  - lector: 1,0 µs por parte y 0 B;
+  - apertura: 0,76 ms;
+  - búsqueda: 0,8 ms;
+  - refresco en vivo sin cambios: 0,04 µs y 0 B.
+
+**Pruebas**:
+- 11 pruebas nuevas en `GlossaryTests`:
+  - catálogo: secciones por pestaña, términos, fichas derivadas y formas cedidas;
+  - rechazos del validador;
+  - lector: forma más larga, sin solapes, sin mayúsculas ni acentos;
+  - el lector frente a la referencia de fuerza bruta en el tráfico de una campaña;
+  - lectura sin asignar memoria;
+  - orden de la búsqueda;
+  - apertura sobre la sección de la pestaña con los términos del parte;
+  - remisiones con historial y ATRÁS;
+  - lecturas, series y menciones en la partida compuesta;
+  - formato de lecturas con unidad y cifras compactas;
+  - atajo H, y ESC que borra la búsqueda antes de cerrar.
+- `CommandSettingsTests` cuenta 48 ajustes y 22 atajos.
 
 ## 0.0.74: Gráficas de tendencia
 
@@ -1037,7 +1189,6 @@ intensiva y un operador de alertas, a 20 cuadros por segundo real (la última jo
 - Coste: unos 12 µs y 44 B por ciclo; el panel se refresca en 0,02 ms.
 
 **Pruebas:** 913/913, de ellas 13 nuevas de los contratos.
-
 
 ## 0.0.68: Dashboard de Doctrina
 

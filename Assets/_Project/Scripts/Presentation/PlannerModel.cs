@@ -130,7 +130,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.75): el plan lee la base, los puestos y las líneas, que avanzan en cada ciclo,
+            // Puerta de refresco (0.0.77): el plan lee la base, los puestos y las líneas, que avanzan en cada ciclo,
             // y la elección del jefe.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);

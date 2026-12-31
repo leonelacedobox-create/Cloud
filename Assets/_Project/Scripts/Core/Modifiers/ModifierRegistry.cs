@@ -74,7 +74,7 @@ namespace Retaguardia.Core.Modifiers
             new SortedDictionary<string, StatModifier[]>(StringComparer.Ordinal);
 
         // Las mismas fuentes en el orden del diccionario (ordinal), para sumarlas sin enumerar el árbol,
-        // que asigna su pila de recorrido en cada enumeración (0.0.75).
+        // que asigna su pila de recorrido en cada enumeración (0.0.77).
         private readonly List<string> _orderedKeys = new List<string>();
         private readonly List<StatModifier[]> _ordered = new List<StatModifier[]>();
 
@@ -93,7 +93,7 @@ namespace Retaguardia.Core.Modifiers
         {
             Guard.NotNull(into, nameof(into));
             into.Clear();
-            // Por la lista ordenada: enumerar el diccionario asignaría su pila de recorrido (0.0.75).
+            // Por la lista ordenada: enumerar el diccionario asignaría su pila de recorrido (0.0.77).
             for (int i = 0; i < _orderedKeys.Count; i++) into.Add(_orderedKeys[i]);
         }
 
@@ -106,7 +106,7 @@ namespace Retaguardia.Core.Modifiers
                 return;
             }
 
-            // Sin cambios no hay copia (0.0.75): muchas fuentes se vuelven a aplicar cada minuto.
+            // Sin cambios no hay copia (0.0.77): muchas fuentes se vuelven a aplicar cada minuto.
             StatModifier[] existing;
             if (_bySource.TryGetValue(sourceId, out existing) && SameModifiers(existing, modifiers))
             {

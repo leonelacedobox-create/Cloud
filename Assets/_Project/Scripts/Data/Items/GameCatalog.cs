@@ -74,7 +74,9 @@ namespace Retaguardia.Data
             DefinitionTable<StaffDefinition> staff = null,
             DefinitionTable<SettingDefinition> settings = null,
             DefinitionTable<AudioDefinition> audio = null,
-            DefinitionTable<TrendDefinition> trends = null)
+            DefinitionTable<TrendDefinition> trends = null,
+            DefinitionTable<GlossaryDefinition> glossary = null,
+            DefinitionTable<InstructionDefinition> instruction = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -275,6 +277,9 @@ namespace Retaguardia.Data
             Audio = new AudioCatalog(AudioDefinitions);
             TrendDefinitions = trends ?? DefinitionTable<TrendDefinition>.Empty("Serie de tendencia");
             Trends = new TrendCatalog(TrendDefinitions);
+            GlossaryDefinitions = glossary ?? DefinitionTable<GlossaryDefinition>.Empty("Entrada de glosario");
+            InstructionDefinitions = instruction ?? DefinitionTable<InstructionDefinition>.Empty("Paso de instrucción");
+            InitialInstruction = new InstructionCatalog(InstructionDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -712,6 +717,24 @@ namespace Retaguardia.Data
         public TrendCatalog Trends { get; }
 
         public bool HasTrends => !Trends.IsEmpty;
+
+        /// <summary>glossary.json (0.0.75): secciones, términos y fuentes del glosario.</summary>
+        public DefinitionTable<GlossaryDefinition> GlossaryDefinitions { get; }
+
+        /// <summary>El glosario resuelto, con las fichas derivadas del catálogo (se construye al primer uso).</summary>
+        public GlossaryCatalog Glossary => _glossary ?? (_glossary = GlossaryCatalog.Build(this, GlossaryDefinitions));
+
+        private GlossaryCatalog _glossary;
+
+        public bool HasGlossary => GlossaryDefinitions.Count > 0;
+
+        /// <summary>instruction.json (0.0.76): pasos de la instrucción inicial.</summary>
+        public DefinitionTable<InstructionDefinition> InstructionDefinitions { get; }
+
+        /// <summary>Los pasos de la instrucción inicial en su orden.</summary>
+        public InstructionCatalog InitialInstruction { get; }
+
+        public bool HasInitialInstruction => !InitialInstruction.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

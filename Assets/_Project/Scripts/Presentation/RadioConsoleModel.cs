@@ -368,8 +368,12 @@ namespace Retaguardia.Presentation
             if (game == null || !HasSelection || SelectedNote != WatchResult.Ok) return null;
             var command = new NoteLogEntryCommand(_selected);
             game.Enqueue(command);
+            NotesIssued++;
             return command;
         }
+
+        /// <summary>Anotaciones cursadas desde esta consola (la instrucción inicial las observa).</summary>
+        public int NotesIssued { get; private set; }
 
         /// <summary>RETIRAR DEL LIBRO el parte seleccionado.</summary>
         public StrikeWatchNoteCommand StrikeSelected(GameManager game)

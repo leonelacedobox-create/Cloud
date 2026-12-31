@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Logging;
+using Retaguardia.Core.Text;
 
 namespace Retaguardia.Presentation
 {
@@ -155,46 +156,12 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>Carácter en mayúscula y sin acento (Á → A, ñ → N, ü → U).</summary>
-        public static char Fold(char c)
-        {
-            if (c < 128) return c >= 'a' && c <= 'z' ? (char)(c - 32) : c;
-            switch (c)
-            {
-                case 'á': case 'à': case 'â': case 'ä': case 'Á': case 'À': case 'Â': case 'Ä': return 'A';
-                case 'é': case 'è': case 'ê': case 'ë': case 'É': case 'È': case 'Ê': case 'Ë': return 'E';
-                case 'í': case 'ì': case 'î': case 'ï': case 'Í': case 'Ì': case 'Î': case 'Ï': return 'I';
-                case 'ó': case 'ò': case 'ô': case 'ö': case 'Ó': case 'Ò': case 'Ô': case 'Ö': return 'O';
-                case 'ú': case 'ù': case 'û': case 'ü': case 'Ú': case 'Ù': case 'Û': case 'Ü': return 'U';
-                case 'ñ': case 'Ñ': return 'N';
-                case 'ç': case 'Ç': return 'C';
-                default: return char.ToUpperInvariant(c);
-            }
-        }
+        /// <summary>Carácter en mayúscula y sin acento (Á → A, ñ → N, ü → U); desde 0.0.75, el plegado común de <see cref="TextFold"/>.</summary>
+        public static char Fold(char c) => TextFold.Fold(c);
 
-        public static string FoldText(string text)
-        {
-            if (string.IsNullOrEmpty(text)) return string.Empty;
-            var chars = new char[text.Length];
-            for (int i = 0; i < text.Length; i++) chars[i] = Fold(text[i]);
-            return new string(chars);
-        }
+        public static string FoldText(string text) => TextFold.FoldText(text);
 
         /// <summary>Primera aparición de <paramref name="folded"/> (ya plegado) en <paramref name="text"/> plegando al vuelo.</summary>
-        public static int IndexOfFolded(string text, string folded, int start)
-        {
-            if (text == null || folded == null || folded.Length == 0) return -1;
-            int last = text.Length - folded.Length;
-            char first = folded[0];
-            for (int i = start < 0 ? 0 : start; i <= last; i++)
-            {
-                if (Fold(text[i]) != first) continue;
-                int k = 1;
-                while (k < folded.Length && Fold(text[i + k]) == folded[k]) k++;
-                if (k == folded.Length) return i;
-            }
-
-            return -1;
-        }
+        public static int IndexOfFolded(string text, string folded, int start) => TextFold.IndexOfFolded(text, folded, start);
     }
 }

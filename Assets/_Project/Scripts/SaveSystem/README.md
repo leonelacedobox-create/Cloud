@@ -29,6 +29,14 @@
   y rige el reglamento. `Report()` da el parte de carga a la radio.
 - Los ajustes no son estado de simulación: no entran en `save.json` ni en la huella.
 
+## Instrucción inicial (0.0.76, `Instruction/`)
+- `InstructionRecord`: estado de cada paso (pendiente, cumplido u omitido) con su hora de campaña,
+  cierre por el mando, revisión y marca de cambios. `Restore` descarta con aviso los pasos retirados del
+  catálogo, los estados desconocidos, las anotaciones repetidas y las ilegibles.
+- `InstructionService`: archivo `instruccion.json` junto a `ajustes.json`, `{schema, closed, steps}`, con
+  la misma carga que los ajustes (respaldo, reparación y cuarentena). Lo carga `GameManagerHost` al
+  arrancar y la consola lo archiva en cuanto se anota un paso y al salir. No entra en `save.json`.
+
 ## Contrato para módulos
 Todo estado persistente implementa `Core.Persistence.ISaveParticipant` (clave estable,
 `CaptureState`/`RestoreState`) y se registra como subsistema o servicio del contexto: el

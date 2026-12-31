@@ -66,6 +66,18 @@ namespace Retaguardia.Presentation
 
         public int Revision { get; private set; }
 
+        /// <summary>Pestaña recuadrada por la instrucción inicial (0.0.76); null sin recuadro.</summary>
+        public CommandTab? Marked { get; private set; }
+
+        /// <summary>Recuadra una pestaña (o ninguna). Devuelve si cambió.</summary>
+        public bool Mark(CommandTab? tab)
+        {
+            if (Marked == tab) return false;
+            Marked = tab;
+            Revision++;
+            return true;
+        }
+
         public TabInfo Get(CommandTab tab) => _tabs[(int)tab];
 
         /// <summary>Selecciona si está disponible. Devuelve false si está bloqueada.</summary>

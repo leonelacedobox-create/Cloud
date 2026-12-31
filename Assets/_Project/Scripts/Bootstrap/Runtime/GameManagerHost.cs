@@ -8,6 +8,7 @@ using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.SaveSystem;
+using Retaguardia.SaveSystem.Instruction;
 using Retaguardia.SaveSystem.Settings;
 using UnityEngine;
 
@@ -156,6 +157,18 @@ namespace Retaguardia.Bootstrap
                 Debug.LogWarning("[RETAGUARDIA] Archivo de ajustes no disponible: " + ex.Message);
             }
 
+            // 0.0.76: avance de la instrucción inicial, en la carpeta de los ajustes y fuera de la campaña.
+            InstructionRecord = new InstructionRecord();
+            InstructionStore = new InstructionService(settingsStorage, InstructionRecord, _catalog.InitialInstruction);
+            try
+            {
+                InstructionStore.Load();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Archivo de instrucción no disponible: " + ex.Message);
+            }
+
             writeTranscript = Settings.GetBool(SettingIds.Transcript);
             _settingsSeen = Settings.Revision;
 
@@ -195,6 +208,10 @@ namespace Retaguardia.Bootstrap
 
             ApplyOpenSpeed();
             Game.Log.Immediate(LogChannel.System, SettingsService.Callsign, SettingsStore.Report());
+            if (InstructionStore.Warnings.Count > 0)
+            {
+                Game.Log.Immediate(LogChannel.System, SettingsService.Callsign, string.Join(" ", InstructionStore.Warnings));
+            }
             _appliedSpeed = Game.Speed;
             speed = _appliedSpeed;
             RefreshTelemetry();
@@ -207,6 +224,26 @@ namespace Retaguardia.Bootstrap
         public CommandSettings Settings { get; private set; }
 
         public SettingsService SettingsStore { get; private set; }
+
+        /// <summary>Avance de la instrucción inicial (0.0.76).</summary>
+        public InstructionRecord InstructionRecord { get; private set; }
+
+        public InstructionService InstructionStore { get; private set; }
+
+        /// <summary>Archiva el avance de la instrucción si cambió (lo llama la consola al anotar un paso, y al salir).</summary>
+        public void SaveInstruction()
+        {
+            if (InstructionStore == null || !InstructionRecord.Dirty) return;
+            try
+            {
+                InstructionStore.Save();
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                InstructionRecord.MarkSaved();
+                Debug.LogWarning("[RETAGUARDIA] Avance de la instrucción no archivado: " + ex.Message);
+            }
+        }
 
         /// <summary>La simulación está en pausa porque la ventana perdió el foco (ajuste PAUSA SIN FOCO).</summary>
         public bool FocusPaused => _focusPaused;
@@ -402,6 +439,7 @@ namespace Retaguardia.Bootstrap
         private void OnApplicationQuit()
         {
             if (Settings != null && Settings.Dirty) SaveSettings();
+            SaveInstruction();
             if (Game != null && Game.State == GameState.Running)
             {
                 _saves.Save(Game, SaveReason.Shutdown);
