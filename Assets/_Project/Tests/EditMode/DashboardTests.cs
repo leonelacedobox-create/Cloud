@@ -78,6 +78,29 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TwoBottlenecksAreSortedByStations()
+        {
+            // La pólvora, cuyo puesto va antes que los de cajas y puntas, se para por los reactivos; cajas y puntas, por la
+            // chatarra. Se encuentran en ese orden y se muestran al revés: primero el artículo que para más puestos.
+            _eco.Base.SetAmount(Id(ItemKeys.Scrap), 0);
+            _eco.Base.SetAmount(Id("res.chemicals"), 0);
+            _game.Enqueue(new ManualOrderCommand("rec.manual.powder", 1));
+            _game.Enqueue(new ManualOrderCommand("rec.manual.crate", 1));
+            _game.Enqueue(new ManualOrderCommand("rec.manual.bullet.light", 1));
+            Seconds(1);
+            var results = new List<Bottleneck>();
+            BottleneckAnalysis.Analyze(_manual, _eco.Base, _game.Context.Services.Get<ProductionPlanning>().Graph, results);
+            string found = string.Join(", ", results.Select(r => _eco.Catalog[r.Item].Id + " " + r.Stations));
+            Assert.AreEqual(2, results.Count, found);
+            Assert.AreEqual(Id(ItemKeys.Scrap).Index, results[0].Item.Index, found);
+            Assert.AreEqual(2, results[0].Stations, found);
+            Assert.AreEqual(2.9, results[0].Missing, 1e-9);
+            Assert.AreEqual(Id("res.chemicals").Index, results[1].Item.Index, found);
+            Assert.AreEqual(1, results[1].Stations, found);
+            Assert.AreEqual(1.5, results[1].Missing, 1e-9);
+        }
+
+        [Test]
         public void DashboardShowsRatesSupplyBottleneckStorageAndChains()
         {
             var model = new CommandCenterModel();

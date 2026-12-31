@@ -178,7 +178,14 @@ anterior, el panel conserva lo que ya mostraba.
   barra, la fatiga, el aguante, la guarnición, los depósitos) o leen demasiados estados para
   firmarlos aparte, y siguen con la firma del frente. Con un ciclo de por medio, el frente pasa de
   23,6 KB por refresco a 21,7 KB en la fase 3, de 23,0 KB a 18,3 KB en la fase 4 y de 21,2 KB a
-  19,9 KB en la campaña 2. %%ARNES18%%
+  19,9 KB en la campaña 2. El arnés comparó el frente cada siete ciclos con el mismo panel
+  recompuesto a la fuerza y con uno recién creado, en 17 escenarios (las fases 3, 4 y 5, y los del
+  perímetro, la guarnición, la amenaza, la munición, el estado de los sectores, la recuperación, el
+  aguante, los fuegos, la fatiga, el estado estratégico, el monitor, las alertas, la evacuación y el
+  reconocimiento). Frente al recompuesto hizo 1.148.212 comparaciones sin ninguna diferencia. Frente
+  al recién creado, 1.236.496, con solo 6.953 diferencias, todas en el escenario del estado
+  estratégico y en la propuesta de fuerzas de la recuperación: el panel la calcula una vez al elegir
+  el sector, y uno nuevo la vuelve a calcular con las fuerzas de ese momento.
 
   Cuando el frente recompone, sus partes componen sus textos en un búfer reutilizado y conservan
   la cadena que dice lo mismo (`TextComposer`, que suma enteros largos con y sin formato y
@@ -224,29 +231,33 @@ anterior, el panel conserva lo que ya mostraba.
   primer tramo de cada texto sin `Split`, y la del parque usa `FleetSystem.AddPercent` y
   `AddComposition` (nuevas). Recorre sus listas por índice, y `ProductionPlanning.PerCycle` deja de
   crear su filtro en cada llamada. Con un ciclo de por medio pasa de 11,6 KB a 2,7 KB por refresco en
-  la fase 3, y de 3,7 KB y 4,0 KB a 0,1 KB en la fase 4 y la campaña 2. %%ARNES20%% Lo que quedaba
-  en la fase 3 eran los resúmenes que el tablero toma de los paneles que refresca dentro, y ahora
-  también se componen y conservan la cadena que dice lo mismo. El plano de fábrica compone el
-  estado y la métrica de cada nodo, las cinco columnas de cada material y la ficha, cuyas filas
-  reutiliza; guarda los títulos de escalón y la cuenta de reglas de su firma sin encajonarla de
-  nuevo (`FactoryFlowModel.AddHours`). El combustible compone existencias, balance, autonomía,
-  reserva, régimen, refinería, perímetro y salidas (`FuelSystem.AddHours`); el taller da su línea
-  con `WorkshopModel.AddDashboardText`; el diagnóstico compone sus filas, sus recursos, sus tramos y
-  sus resúmenes con los `DiagnosisText.Add…` nuevos (freno, freno con su parte, recurso, ritmo,
-  cantidad, cuenta, porcentaje y líneas), y las plantas, su resumen y su progreso
-  (`PlantsModel.AddHours`). El análisis de cuellos de botella ordena con un comparador fijo en vez
-  de una lambda que cerraba sobre el grafo, y no ordena una lista de uno. La dirección ya solo
-  componía en 1 refresco de 60. Con un ciclo de por medio el tablero pasa de 2,7 KB a 0,3 KB por
-  refresco en la fase 3, y solo compone en 12 de 60; en la fase 4 y la campaña 2, de 0,1 KB a 0 B.
-  Una prueba nueva encontró un fallo de la 0.0.24: el diagnóstico firmaba la decena de minutos del
-  parte de radio vigente, pero escribe el minuto («HACE 27 MIN»), así que el texto podía ir hasta
-  nueve minutos por detrás del de un panel recién creado. Ahora firma el minuto y recompone una vez
-  por minuto mientras hay parte vigente; sus filas tienen firma propia y no recomponen por ello.
-  El arnés frente a un panel recién creado encontró otro fallo, que ya estaba en la base: cada
-  hito de una planta guardaba su nombre mientras no cambiara el nivel. Si al autorizar una línea
-  anterior la tarjeta pasaba a otra planta con los mismos niveles de hito (10, 25, 50 y 100), seguía
-  con los nombres de los hitos de la otra. Ahora el nombre es siempre el del hito.
-  %%ARNES22%%
+  la fase 3, y de 3,7 KB y 4,0 KB a 0,1 KB en la fase 4 y la campaña 2. El arnés lo comparó en cada
+  ciclo con su versión anterior en 26 escenarios: 8.902.389 comparaciones, en las que lo mostrado
+  cambió 672.010 veces, sin ninguna diferencia. Lo que quedaba en la fase 3 eran los resúmenes que
+  el tablero toma de los paneles que refresca dentro, y ahora también se componen y conservan la
+  cadena que dice lo mismo. El plano de fábrica compone el estado y la métrica de cada nodo, las
+  cinco columnas de cada material y la ficha, cuyas filas reutiliza; guarda los títulos de escalón y
+  la cuenta de reglas de su firma sin encajonarla de nuevo (`FactoryFlowModel.AddHours`). El
+  combustible compone existencias, balance, autonomía, reserva, régimen, refinería, perímetro y
+  salidas (`FuelSystem.AddHours`); el taller da su línea con `WorkshopModel.AddDashboardText`; el
+  diagnóstico compone sus filas, sus recursos, sus tramos y sus resúmenes con los
+  `DiagnosisText.Add…` nuevos (freno, freno con su parte, recurso, ritmo, cantidad, cuenta,
+  porcentaje y líneas), y las plantas, su resumen y su progreso (`PlantsModel.AddHours`). El
+  análisis de cuellos de botella ordena con un comparador fijo en vez de una lambda que cerraba
+  sobre el grafo, y no ordena una lista de uno. La dirección ya solo componía en 1 refresco de 60.
+  Con un ciclo de por medio el tablero pasa de 2,7 KB a 0,3 KB por refresco en la fase 3, y solo
+  compone en 12 de 60; en la fase 4 y la campaña 2, de 0,1 KB a 0 B. Una prueba nueva encontró un
+  fallo de la 0.0.24: el diagnóstico firmaba la decena de minutos del parte de radio vigente, pero
+  escribe el minuto («HACE 27 MIN»), así que el texto podía ir hasta nueve minutos por detrás del de
+  un panel recién creado. Ahora firma el minuto y recompone una vez por minuto mientras hay parte
+  vigente; sus filas tienen firma propia y no recomponen por ello. El arnés frente a un panel recién
+  creado encontró otro fallo, que ya estaba en la base: cada hito de una planta guardaba su nombre
+  mientras no cambiara el nivel. Si al autorizar una línea anterior la tarjeta pasaba a otra planta
+  con los mismos niveles de hito (10, 25, 50 y 100), seguía con los nombres de los hitos de la otra.
+  Ahora el nombre es siempre el del hito. El arnés comparó en cada ciclo cada panel con su versión
+  anterior en 26 escenarios: 8.902.389 comparaciones de cada uno, sin ninguna diferencia. Lo
+  mostrado cambió 4.456.210 veces en el plano de fábrica, 672.010 en el tablero, 390.167 en el
+  diagnóstico, 362.596 en las plantas, 290.232 en el combustible y 7.562 en el taller.
 
   Algunas firmas no anotaban la cifra tal como se escribe. `Math.Round` lleva los empates al par,
   y los formatos personalizados («0», «0.0», «#,0») redondean a 15 cifras significativas y luego
@@ -355,33 +366,37 @@ anterior, el panel conserva lo que ya mostraba.
   elección; ya no firma Base entera, los contadores, las líneas ni las plantas, que el plan no lee.
   Compone sus textos en un `TextComposer`. Con un ciclo de por medio pasa de 8,4 KB a 0 B en la
   fase 3 y de 12,9 KB a 0 B en la fase 4 y la campaña 2: en esas medidas no recalcula ningún plan.
-  %%ARNES21%% La
-  red, las vainas y el muelle componen sus textos en un `TextComposer` y conservan la cadena si el
-  texto no cambia. Las cifras salen de `NumberFormatter.AddFormat` y `AddPercent`,
-  `PowerSystem.AddKw`, `CasingReturnSystem.AddCount`, `SetCasingReturnCommand.AddMinutes` y
-  `DockManifest.AddTonnes` (nuevas), que escriben lo mismo que sus versiones con cadena, y el
-  compositor escribe además un entero con formato y un texto en mayúsculas. El coste de cada obra
-  de grupo lleva su `TextKey`. Con un ciclo de por medio, en la fase 3, pasan de 5,3 KB, 2,9 KB y
-  5,4 KB a menos de 0,1 KB: solo crean cadenas los refrescos en los que algún texto dice otra cosa
-  (4, 6 y 6 de 60). El arnés comparó cada texto de los tres paneles con el que compone el código
-  anterior, tras cada ciclo y antes de cada llamada al motor, en 27 escenarios: 9.229.981 veces por
-  panel, sin ninguna diferencia. Los puestos y los almacenes componen igual sus textos: la salida de
-  cada puesto, con `ItemBundle.AddDescribeScaled` (y `AddDescribe`), que escribe lo mismo que
-  `Scale(f).Describe` sin crear el lote escalado, y deja fuera, como él, lo que no queda en
-  positivo; la tasa de cada artículo, con `NumberFormatter.AddRate` y `TextComposer.UpperInvariant`,
-  que pone en mayúsculas lo compuesto desde una posición; el aviso de depósito lleno, con
-  `StorageLayout.AddFacilityBlockText` (nuevas). Recorren además sus listas por índice, sin el
-  enumerador de la interfaz. Con un ciclo de por medio pasan de 12,7 KB y 11,2 KB a menos de 0,1 KB
-  en la fase 3, de 12,6 KB y 5,3 KB en la fase 4 y de 13,9 KB y 5,2 KB en la campaña 2. %%ARNES19%% El
+  El arnés lo comparó en cada ciclo con su versión anterior en 26 escenarios: 8.902.389
+  comparaciones, en las que lo mostrado cambió 79.185 veces, sin ninguna diferencia. La red, las
+  vainas y el muelle componen sus textos en un `TextComposer` y conservan la cadena si el texto no
+  cambia. Las cifras salen de `NumberFormatter.AddFormat` y `AddPercent`, `PowerSystem.AddKw`,
+  `CasingReturnSystem.AddCount`, `SetCasingReturnCommand.AddMinutes` y `DockManifest.AddTonnes`
+  (nuevas), que escriben lo mismo que sus versiones con cadena, y el compositor escribe además un
+  entero con formato y un texto en mayúsculas. El coste de cada obra de grupo lleva su `TextKey`.
+  Con un ciclo de por medio, en la fase 3, pasan de 5,3 KB, 2,9 KB y 5,4 KB a menos de 0,1 KB: solo
+  crean cadenas los refrescos en los que algún texto dice otra cosa (4, 6 y 6 de 60). El arnés
+  comparó cada texto de los tres paneles con el que compone el código anterior, tras cada ciclo y
+  antes de cada llamada al motor, en 27 escenarios: 9.229.981 veces por panel, sin ninguna
+  diferencia. Los puestos y los almacenes componen igual sus textos: la salida de cada puesto, con
+  `ItemBundle.AddDescribeScaled` (y `AddDescribe`), que escribe lo mismo que `Scale(f).Describe` sin
+  crear el lote escalado, y deja fuera, como él, lo que no queda en positivo; la tasa de cada
+  artículo, con `NumberFormatter.AddRate` y `TextComposer.UpperInvariant`, que pone en mayúsculas lo
+  compuesto desde una posición; el aviso de depósito lleno, con `StorageLayout.AddFacilityBlockText`
+  (nuevas). Recorren además sus listas por índice, sin el enumerador de la interfaz. Con un ciclo de
+  por medio pasan de 12,7 KB y 11,2 KB a menos de 0,1 KB en la fase 3, de 12,6 KB y 5,3 KB en la
+  fase 4 y de 13,9 KB y 5,2 KB en la campaña 2. El arnés comparó en cada ciclo los dos paneles con
+  su versión anterior en 26 escenarios: 8.902.389 comparaciones de cada uno, en las que el texto
+  cambió 3.469.744 veces en el de puestos y 2.492.999 en el de almacenes, sin ninguna diferencia. El
   reloj, que se refresca en cada fotograma, compone la hora solo al cambiar el minuto y el estado
   solo al cambiar la cadencia o la falla: dentro del minuto pasa de 200 B por fotograma a 0 B. La
   0.0.79 le dio una salida temprana con el segundo de campaña; el reloj la conserva, con su recuento
-  de recomposiciones, pero firma el minuto, que es lo que muestra. Como estos paneles recomponen en cada ciclo, el arnés comparó también antes de cada llamada al
-  motor, donde corre el código del escenario. Comparó cada panel con uno recién creado (o forzado,
-  en los que llevan una revisión de estructura) 783.542 veces tras los ciclos y 471.111 antes de las
-  llamadas, en 17 escenarios de industria y de las fases de campaña, sin ninguna diferencia. Con Base
-  quitada a propósito de la firma de la red, la diferencia salió en el escenario de la red
-  eléctrica, que vacía el gasóleo entre ciclos.
+  de recomposiciones, pero firma el minuto, que es lo que muestra. Como estos paneles recomponen en
+  cada ciclo, el arnés comparó también antes de cada llamada al motor, donde corre el código del
+  escenario. Comparó cada panel con uno recién creado (o forzado, en los que llevan una revisión de
+  estructura) 783.542 veces tras los ciclos y 471.111 antes de las llamadas, en 17 escenarios de
+  industria y de las fases de campaña, sin ninguna diferencia. Con Base quitada a propósito de la
+  firma de la red, la diferencia salió en el escenario de la red eléctrica, que vacía el gasóleo
+  entre ciclos.
 - **Base Central por artículo y contadores por clave** (`Stockpile.RevisionOf`, `StockReads` y
   `CounterReads`, nuevos): cada artículo de unas existencias guarda la revisión de su último cambio
   (cantidad, capacidad, límite o desperdicio). Una lectura abierta con `BeginReads` anota cada
@@ -785,6 +800,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   y repuesto; la reforma nombra cada artículo que falta mientras el latón baja desde una falta
   ínfima hasta varios kilos; y los tramos de la barra del diagnóstico son los del panel recién
   creado en cada minuto;
+- la línea del perímetro dice lo de siempre y lo mismo que una recién creada en cada escalón del
+  rendimiento, hasta «VEHÍCULOS AGOTÁNDOSE» y «PERÍMETRO AGOTADO»; sin la autorización, las salidas
+  dicen que van con gasóleo del alto mando; la línea del taller en el tablero escribe las
+  existencias fraccionarias por debajo; la ficha del plano reutiliza sus filas al soltar la línea y
+  volver a elegirla; y con dos cuellos de botella, el que para más puestos va primero aunque se
+  encuentre después;
 - las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
   en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
   (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de

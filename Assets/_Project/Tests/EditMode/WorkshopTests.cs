@@ -497,6 +497,7 @@ namespace Retaguardia.Tests
 
                 if (minute == 140) Material(34, 0, 0);
                 if (minute == 160) Material(34, 120, 18);
+                if (minute == 180) Material(33.6, 119.5, 17.9999999999);
                 Seconds(1);
                 model.Refresh(_game);
                 var fresh = new WorkshopModel();
@@ -504,6 +505,8 @@ namespace Retaguardia.Tests
                 string what = "minuto " + minute + ": ";
                 PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), what);
                 Assert.AreEqual(fresh.Rows.Count, model.Rows.Count, what + "activos");
+                // La línea del tablero escribe las existencias por debajo, como el texto de siempre: 33,6 piezas son 33.
+                Assert.AreEqual(model.DashboardText(_eco.Base), model.AddDashboardText(new Core.Text.TextComposer(), _eco.Base).ToString(), what + "tablero");
                 for (int i = 0; i < fresh.Rows.Count; i++)
                 {
                     Assert.AreEqual(fresh.Rows[i].CanService, model.Rows[i].CanService, what + fresh.Rows[i].Callsign + " puede revisarse");

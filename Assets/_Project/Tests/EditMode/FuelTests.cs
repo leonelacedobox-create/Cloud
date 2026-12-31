@@ -554,6 +554,70 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ThePerimeterLineFollowsItsYieldStepByStep()
+        {
+            // El rendimiento del perímetro baja a escalones de 5 puntos que no caen en litros enteros: de 618,6 a 619,0 L el
+            // texto de los litros sigue diciendo 619 y el rendimiento pasa del 100 % al 95 % («VEHÍCULOS AGOTÁNDOSE»). La firma
+            // anota el rendimiento como se escribe y sus tramos (0.0.81); el texto, con la concatenación de siempre.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock);
+            Seconds(1);
+            var model = new FuelModel();
+            var seen = new System.Collections.Generic.HashSet<string>();
+            int yieldOnly = 0;
+            string lastText = null;
+            double lastYield = -1;
+            for (double siphoned = 590; siphoned < 1230; siphoned += 0.37)
+            {
+                Core.Json.JsonObject saved = _fuel.CaptureState();
+                saved.Set("siphoned", siphoned);
+                _fuel.RestoreState(saved, new Core.Persistence.RestoreContext(_game.Context));
+                model.Refresh(_game);
+                var fresh = new FuelModel();
+                fresh.Refresh(_game);
+                string what = "trasvase de " + siphoned.ToString("0.00", CultureInfo.InvariantCulture) + " L: ";
+                Assert.AreEqual(fresh.PerimeterText, model.PerimeterText, what);
+                Assert.AreEqual(FuelAsBefore()[".PerimeterText"], model.PerimeterText, what + "como antes");
+                if (lastText != null && _fuel.PerimeterYield != lastYield && L0(siphoned) == L0(siphoned - 0.37)) yieldOnly++;
+                lastText = model.PerimeterText;
+                lastYield = _fuel.PerimeterYield;
+                seen.Add(model.PerimeterText.Substring(model.PerimeterText.IndexOf("RENDIMIENTO", StringComparison.Ordinal)));
+            }
+
+            Assert.IsTrue(seen.Contains("RENDIMIENTO 95 % · VEHÍCULOS AGOTÁNDOSE"), string.Join(" | ", seen));
+            Assert.IsTrue(seen.Contains("RENDIMIENTO 20 % · PERÍMETRO AGOTADO"), string.Join(" | ", seen));
+            Assert.Greater(yieldOnly, 0, "Algún escalón cae sin que cambien los litros escritos.");
+        }
+
+        [Test]
+        public void WithoutTheAuthorizationTheDutiesRunOnHighCommandFuel()
+        {
+            // Una refinería sin la autorización (una partida guardada antes de concederla): el panel se ve, sin racionar, y
+            // las salidas dicen que van con gasóleo del alto mando.
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            Core.Json.JsonObject withoutIt = unlocks.CaptureState();
+            Grant(FuelState.Unlock);
+            Build("line.diesel");
+            unlocks.RestoreState(withoutIt, new Core.Persistence.RestoreContext(_game.Context));
+            Assert.IsFalse(FuelState.IsActive(_game.Context));
+            var model = new FuelModel();
+            for (int minute = 0; minute < 3; minute++)
+            {
+                Seconds(1);
+                model.Refresh(_game);
+                Assert.IsTrue(model.Visible);
+                Assert.IsFalse(model.Active);
+                var texts = PanelTexts.Of(model);
+                foreach (var kv in FuelAsBefore()) Assert.AreEqual(kv.Value, texts[kv.Key], "minuto " + minute + ": " + kv.Key + " como antes");
+                Assert.AreEqual(2, model.Duties.Count);
+                for (int i = 0; i < model.Duties.Count; i++) StringAssert.EndsWith(" · GASÓLEO DEL ALTO MANDO", model.Duties[i].NextText);
+            }
+        }
+
+        [Test]
         public void TheFuelPanelAndTheDashboardKeepWhatSaysTheSame()
         {
             ProductionLine a, b, r;

@@ -297,6 +297,19 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_model.Inspect.Any(r => r.Text.StartsWith("SALE ")));
             Assert.IsTrue(_model.Inspect.Any(r => r.Text == "ABASTECE A: NADIE EN EL PLANO: VA AL ALMACÉN"));
 
+            // 0.0.81: al recomponerse, la ficha reutiliza sus filas, también tras soltar la línea y volver a elegirla.
+            FlowInspectRow[] rows = _model.Inspect.ToArray();
+            _model.Select(press.Key);
+            Seconds(1);
+            _model.Refresh(_game);
+            Assert.IsNull(_model.SelectedId);
+            _model.Select(press.Key);
+            Seconds(1);
+            _model.Refresh(_game);
+            StringAssert.StartsWith("ESTADO: EN MARCHA", _model.Inspect[0].Text);
+            Assert.Greater(_model.Inspect.Count, 2);
+            for (int i = 0; i < System.Math.Min(rows.Length, _model.Inspect.Count); i++) Assert.AreSame(rows[i], _model.Inspect[i], "fila " + i);
+
             Assert.IsNotNull(_model.ToggleSelected(_game));
             _game.Step(1);
             Assert.IsFalse(press.Enabled);
