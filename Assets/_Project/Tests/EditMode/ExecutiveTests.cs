@@ -428,6 +428,11 @@ namespace Retaguardia.Tests
             cc.RefreshSlow(_game, null, null);
             Assert.AreSame(header, m.HeaderText, "Lo que no se leyó al componer no cuenta.");
             Assert.AreSame(terms, m.Find("exo.mess").TermsText);
+
+            // Una autorización concedida fuera de un ciclo (los escenarios lo hacen) habilita su orden.
+            Authorize("unl.lines.press");
+            cc.RefreshSlow(_game, null, null);
+            Assert.AreEqual(ExecutiveStatus.Ready, m.Find("exo.shift").Status, m.Find("exo.shift").StatusText);
             ExecutiveOrderCommand c = ExecutiveModel.Order(_game, rex);
             Assert.AreEqual(ExecutiveAction.Revoke, c.Action);
             _game.Step(1);

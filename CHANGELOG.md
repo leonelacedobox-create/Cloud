@@ -277,12 +277,12 @@ anterior, el panel conserva lo que ya mostraba.
   de las existencias sube ahora también cuando se desperdicia algo sin que entre nada.
 - La puerta declara Base y los contadores con `Watch`, y el panel compone dentro de `Record`. Así la
   firma cuenta solo lo leído. Los usan el frente, el personal y su moral, el panel de mando, el
-  gabinete y los incidentes (que tenían su propia clave con la revisión de Base), las recompensas,
-  el repliegue, los contratos, la firma de investigación y doctrina, y la de logística, con sus
-  doce paneles (el muelle incluido) y el plano. Los paneles que firman el ciclo (industria, líneas,
-  planificador, almacenes, red, vainas y tablero) recomponen en cada ciclo igualmente y siguen con
-  las revisiones enteras. Si un panel recompusiera sin abrir la lectura, el refresco siguiente
-  recompone.
+  gabinete y los incidentes (que tenían su propia clave con la revisión de Base; el gabinete firma
+  además las autorizaciones concedidas), las recompensas, el repliegue, los contratos, la firma de
+  investigación y doctrina, y la de logística, con sus doce paneles (el muelle incluido) y el plano.
+  Los paneles que firman el ciclo (industria, líneas, planificador, almacenes, red, vainas y
+  tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
+  recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
   medidos pasa de 1.118 KB por refresco a 699 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
@@ -294,13 +294,17 @@ anterior, el panel conserva lo que ya mostraba.
   gasóleo quemado. En la fase 4 y en la campaña 2 Base no cambia en cada ciclo, y las cifras son las
   mismas que antes (139 KB y 146 KB).
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
-  compone el mismo panel con la firma olvidada. En el frente y la moral hizo 731.163 comparaciones
-  de cada uno tras los ciclos y 448.624 antes de las llamadas, en 11 escenarios (el frente, la
-  guarnición, la recuperación, la evacuación, el apoyo de fuegos, la resistencia, el estado de los
-  sectores, la ocupación estratégica y las fases 3 a 5), sin ninguna diferencia. La retaguardia y el
-  mando, la investigación y la doctrina, y la logística siguen en marcha. Quitar a propósito una
-  revisión de artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar
-  alguna prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy.
+  compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras los
+  ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
+  630.329 en los 20 de la retaguardia y el mando (retaguardia, moral, cuadro, veteranía, personal,
+  recompensas, repliegue, contratos, mando, obras, autorizaciones, almacenes, Estado Mayor, gabinete,
+  incidentes y las fases 1 a 5); 692.265 y 435.907 en los 9 de investigación y doctrina, y 925.508 y
+  527.565 en los 18 de logística. Encontró una entrada que faltaba: el gabinete no firmaba las
+  autorizaciones concedidas, de las que sale si una orden está autorizada. Su clave anterior tampoco
+  las firmaba; la tapaba la revisión entera de Base, que en esos escenarios cambiaba a la vez. Ya
+  está en la firma, y con ella no queda ninguna diferencia. Quitar a propósito una revisión de
+  artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar alguna
+  prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -492,8 +496,9 @@ puente aéreo y radio de tránsito conservan su texto al repetir el refresco. Lo
 eléctrica, la recogida de vainas y el muelle conservan el suyo y siguen el gasóleo, las vainas del
 patio y los palés en muelle cambiados fuera del ciclo. Las recompensas, la investigación, los
 contratos, las obras de vías, el gabinete y los incidentes no recomponen con un artículo o un
-contador que no leen (los incidentes siguen el combustible de su coste), y el plano sigue los palés
-que lee su panel de convoyes después de recomponer por una capa sin él.
+contador que no leen (los incidentes siguen el combustible de su coste, y el gabinete habilita una
+orden autorizada fuera de un ciclo), y el plano sigue los palés que lee su panel de convoyes después
+de recomponer por una capa sin él.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
 compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,

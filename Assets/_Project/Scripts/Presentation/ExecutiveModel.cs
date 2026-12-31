@@ -4,6 +4,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Progression.Executive;
+using Retaguardia.Progression.Unlocks;
 
 namespace Retaguardia.Presentation
 {
@@ -101,11 +102,13 @@ namespace Retaguardia.Presentation
             Visible = true;
             long now = Math.Max(0, s.Now);
             // Puerta de refresco (0.0.73): el gabinete cambia en el minuto o por una orden, y lee los costes en Base
-            // Central, que cuentan por los artículos que lee.
+            // Central, que cuentan por los artículos que lee, y las autorizaciones de cada orden.
+            UnlockState granted;
             _gate.Begin(game);
             _gate.Add(s.Revision);
             _gate.Add(now);
             _gate.Add(s.Orders.Count);
+            _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
             _gate.Watch(s.Economy.Base);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
