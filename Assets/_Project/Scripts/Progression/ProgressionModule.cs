@@ -34,6 +34,7 @@ namespace Retaguardia.Progression
             game.RegisterSystem(new ResearchSystem());
             PrestigeState prestige = game.Context.Services.Register(new PrestigeState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters));
             game.RegisterSystem(new PrestigeSystem());
+            game.Context.Gauges.Register(PrestigeState.CampaignGauge, () => prestige.Campaign);
             game.Context.Services.Register(new DoctrineState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, game.Context.Counters, unlocks, prestige));
             game.RegisterSystem(new DoctrineSystem());
             game.Context.Services.Register(new DoctrineTreeState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Modifiers, unlocks, prestige));

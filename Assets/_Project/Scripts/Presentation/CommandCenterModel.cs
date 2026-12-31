@@ -221,6 +221,9 @@ namespace Retaguardia.Presentation
         /// <summary>Contratos del Alto Mando en la pestaña ARCHIVO (0.0.69).</summary>
         public ContractModel Contracts { get; } = new ContractModel();
 
+        /// <summary>Modo REGISTRO DE CAMPAÑA de la pestaña ARCHIVO (0.0.80); se recompone solo a la vista.</summary>
+        public CampaignRecordModel Records { get; } = new CampaignRecordModel();
+
         public FactoryFlowModel Factory { get; } = new FactoryFlowModel();
 
         public ProductionDashboardModel Dashboard { get; } = new ProductionDashboardModel();
@@ -312,6 +315,7 @@ namespace Retaguardia.Presentation
                     Archive.Refresh(game, saves, lastLoad);
                     Prestige.Refresh(game);
                     Contracts.Refresh(game);
+                    Records.Refresh(game);
                     break;
                 case CommandTab.Honours:
                     Honours.Refresh(game);

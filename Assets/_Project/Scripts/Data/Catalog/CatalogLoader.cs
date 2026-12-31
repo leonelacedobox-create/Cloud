@@ -150,7 +150,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Paleta de órdenes (0.0.78).</summary>
         public const string Palette = "palette";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette };
+        /// <summary>Registro de campaña (0.0.80): cifras, marcas de una jornada y rachas.</summary>
+        public const string Records = "records";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records };
     }
 
     /// <summary>
@@ -375,6 +378,11 @@ namespace Retaguardia.Data.Catalog
             PaletteValidator.Validate(reader, palette, settings);
             reader.ThrowIfErrors();
 
+            var records = reader.ParseAll(CatalogDocuments.Records, true, o => ParseRecord(o));
+            records.Sort((a, b) => a.Group != b.Group ? a.Group.CompareTo(b.Group) : a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            RecordValidator.Validate(reader, records, itemCatalog, sectors);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -466,7 +474,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<GlossaryDefinition>(glossary, "Entrada de glosario"),
                 new DefinitionTable<InstructionDefinition>(instruction, "Paso de instrucción"),
                 new DefinitionTable<NoticeDefinition>(notices, "Clase de aviso"),
-                new DefinitionTable<PaletteDefinition>(palette, "Entrada de paleta"));
+                new DefinitionTable<PaletteDefinition>(palette, "Entrada de paleta"),
+                new DefinitionTable<RecordDefinition>(records, "Cifra del registro de campaña"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -919,6 +928,28 @@ namespace Retaguardia.Data.Catalog
             if (d.HasWarnBelow) d.WarnBelow = CatalogReader.Number(o, "warnBelow", -1e12, 1e12);
             d.HasWarnAbove = o.Has("warnAbove");
             if (d.HasWarnAbove) d.WarnAbove = CatalogReader.Number(o, "warnAbove", -1e12, 1e12);
+            return d;
+        }
+
+        private static RecordDefinition ParseRecord(JsonObject o)
+        {
+            var d = new RecordDefinition
+            {
+                Id = CatalogReader.Id(o, "rec."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Group = o.GetEnum<TrendGroup>("group"),
+                Mode = o.GetEnum<RecordMode>("mode"),
+                Unit = CatalogReader.Label(o, "unit"),
+                Scale = CatalogReader.Number(o, "scale", 1e-6, 1e6, 1),
+                Decimals = CatalogReader.Integer(o, "decimals", 0, 2, 0),
+                Headline = o.GetBool("headline", false),
+                Adverse = o.GetBool("adverse", false),
+                Ledger = o.GetBool("ledger", false),
+            };
+            foreach (string g in Strings(o, "gauges")) d.AddGauge(g.Trim());
             return d;
         }
 

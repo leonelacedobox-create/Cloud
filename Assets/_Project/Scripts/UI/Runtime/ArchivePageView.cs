@@ -6,9 +6,10 @@ using UnityEngine.UIElements;
 namespace Retaguardia.UI
 {
     /// <summary>
-    /// Pestaña ARCHIVO: repliegue estratégico con la valoración del Alto Mando y su orden en dos pasos (0.0.60) en
-    /// la columna izquierda; estado del archivo de campaña con el guardado manual, hoja de servicios, diario del
-    /// Alto Mando, último arranque y parte de ausencia en la derecha.
+    /// Pestaña ARCHIVO en dos modos. MANDO Y ARCHIVO: repliegue estratégico con la valoración del Alto Mando y su orden
+    /// en dos pasos (0.0.60) y contratos en la columna izquierda; estado del archivo de campaña con el guardado manual,
+    /// hoja de servicios, diario del Alto Mando, último arranque y parte de ausencia en la derecha. REGISTRO DE CAMPAÑA
+    /// (0.0.80): cifras, marcas, rachas, diario de jornadas y hoja histórica de campañas.
     /// </summary>
     internal sealed class ArchivePageView
     {
@@ -20,16 +21,36 @@ namespace Retaguardia.UI
         private readonly Button _save;
         private readonly PrestigePanelView _prestige;
         private readonly ContractPanelView _contracts;
+        private readonly CampaignRecordModel _recordModel;
+        private readonly CampaignRecordView _records;
+        private readonly VisualElement _columns;
+        private readonly Button _showArchive;
+        private readonly Button _showRecords;
+        private int _mode;
 
-        public ArchivePageView(ArchiveModel model, PrestigeModel prestige, ContractModel contracts, HintLine hints, Action save, PrestigeActions actions, ContractActions contractActions)
+        public ArchivePageView(ArchiveModel model, PrestigeModel prestige, ContractModel contracts, CampaignRecordModel records, HintLine hints, Action save,
+            PrestigeActions actions, ContractActions contractActions)
         {
             _model = model;
-            Root = Ui.Box("page-columns", "prestige");
+            _recordModel = records;
+            Root = Ui.Box("archive__page");
+            VisualElement modes = Ui.Box("front__postures", "archive__modes");
+            _showArchive = Ui.Command("MANDO Y ARCHIVO", () => SetMode(0), "front__button", "fuel__regime-button");
+            hints.Attach(_showArchive, () => "REPLIEGUE ESTRATÉGICO, CONTRATOS DEL ALTO MANDO, ARCHIVO DE CAMPAÑA Y GUARDADO.");
+            modes.Add(_showArchive);
+            _showRecords = Ui.Command("REGISTRO DE CAMPAÑA", () => SetMode(1), "front__button", "fuel__regime-button");
+            hints.Attach(_showRecords, () => "CIFRAS DE LA CAMPAÑA: MUNICIÓN, CARGA, BAJAS, TIEMPO SOSTENIDO; MEJOR JORNADA, RACHAS Y CAMPAÑAS ANTERIORES.");
+            modes.Add(_showRecords);
+            Root.Add(modes);
+            _columns = Ui.Box("page-columns", "prestige");
+            Root.Add(_columns);
+            _records = new CampaignRecordView(records, hints);
+            Root.Add(_records.Root);
 
             ScrollView left = Ui.Scroll("column", "prestige__column");
-            Root.Add(left);
+            _columns.Add(left);
             ScrollView right = Ui.Scroll("column", "prestige__column");
-            Root.Add(right);
+            _columns.Add(right);
 
             VisualElement side = right.contentContainer;
             side.Add(Ui.Panel("ARCHIVO DE CAMPAÑA", out _table));
@@ -54,8 +75,27 @@ namespace Retaguardia.UI
 
         public VisualElement Root { get; }
 
+        /// <summary>0: MANDO Y ARCHIVO; 1: REGISTRO DE CAMPAÑA.</summary>
+        public int Mode => _mode;
+
+        public void SetMode(int mode)
+        {
+            _mode = mode == 1 ? 1 : 0;
+            _recordModel.Active = _mode == 1;
+        }
+
         public void Refresh()
         {
+            Ui.Toggle(_showArchive, "fuel__regime-button--on", _mode == 0);
+            Ui.Toggle(_showRecords, "fuel__regime-button--on", _mode == 1);
+            _columns.style.display = _mode == 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            _records.Root.style.display = _mode == 1 ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_mode == 1)
+            {
+                _records.Refresh();
+                return;
+            }
+
             IReadOnlyList<KeyValuePair<string, string>> rows = _model.Rows;
             while (_rows.Count < rows.Count)
             {

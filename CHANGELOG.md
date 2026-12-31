@@ -1,5 +1,64 @@
 # Registro de cambios
 
+## 0.0.80: Registro de campaña
+
+- **Catálogo `records.json`** (`RecordDefinition`, prefijo `rec.`): 29 cifras en las cinco áreas.
+  - Modos:
+    - `Total`: acumulado de contadores de campaña.
+    - `Peak` y `Low`: máximo y mínimo de un nivel.
+    - `Streak`: jornadas cerradas seguidas sin que suba un contador.
+    - `Elapsed`: tiempo sostenido.
+  - Cifras de cabecera: MUNICIÓN FABRICADA, CARGA ENTREGADA (convoyes y puentes aéreos, en toneladas), CONVOYES SINIESTRADOS, BAJAS PROPIAS (muertos, heridos y evacuados) y TIEMPO SOSTENIDO.
+  - Las cifras adversas (bajas, pérdidas, averías, sectores caídos) llevan peor jornada en vez de mejor.
+  - Ocho columnas para el diario de jornadas.
+  - `RecordValidator` comprueba:
+    - acumulados y rachas solo de contadores; máximos y mínimos de un solo nivel;
+    - claves de indicador válidas (`GaugeKeys`);
+    - de 3 a 6 cifras de cabecera y ninguna racha en ella;
+    - descripción, nombre y abreviatura únicos;
+    - cifras en las cinco áreas.
+  - `GameCatalog.Records` y `HasRecords`.
+- **Simulación** (`Simulation.Records`): `RecordModule`, instalado tras el registrador de tendencias; `RecordState`, guardado como `sim.records`, con huella y legado; `RecordSystem`, en la fase de informes con orden 910.
+  - Cada minuto de campaña lee las cifras como suma escalada de sus indicadores. Cada 10 minutos lee los niveles para máximos y mínimos, con su hora.
+  - A las 00:00 cierra la jornada:
+    - diario con las últimas 30 jornadas;
+    - media por jornada y mejor (o peor) jornada;
+    - racha en curso y la más larga.
+  - Emite el **PARTE DE CAMPAÑA DE LA JORNADA D+n**:
+    - cifras de la jornada y acumulado de la campaña;
+    - marcas batidas, con la marca anterior y su jornada, y si superan las de todas las campañas;
+    - las rachas largas.
+  - El registro se abre en su primer ciclo. En una partida anterior a la 0.0.80, la jornada de la carga se mide en parte y lo acumulado antes de abrirse no cuenta como jornada.
+  - Las lecturas no se guardan, porque se derivan de los contadores.
+- **Legado del repliegue**:
+  - La campaña pasa a una hoja histórica (12 campañas) con sus jornadas, horas y totales.
+  - Los totales y las jornadas de todas las campañas, y la mejor jornada de cada cifra, se conservan aunque la campaña salga de la hoja.
+  - El número de campaña lo da el nuevo indicador `prog.campaign`.
+- **Contador `log.convoys.hit`**: cuenta un convoy como siniestrado una sola vez, la primera vez que pierde carga en su servicio.
+- **ARCHIVO · REGISTRO DE CAMPAÑA**: segundo modo de la pestaña ARCHIVO, junto a MANDO Y ARCHIVO (`CampaignRecordModel`, `CampaignRecordView`).
+  - Cabecera: campaña, jornada, tiempo sostenido y jornadas cerradas.
+  - Tarjetas de cabecera, con recuadro ámbar si la jornada en curso ya supera la marca.
+  - Secciones por área con:
+    - la cifra de la campaña, la de la jornada, la media y la marca;
+    - el máximo o el mínimo con su hora;
+    - la racha en curso y la más larga.
+  - Diario de las 7 últimas jornadas, con la media.
+  - Hoja histórica de campañas, con el total de todas.
+  - Último parte de campaña.
+  - Solo se recompone a la vista y con una revisión nueva del registro.
+- **Paleta de órdenes**: ARCHIVO responde también a "registro", "estadísticas", "marcas" y "rachas".
+- **Pruebas**:
+  - `RecordTests`: 12 pruebas sobre el catálogo y su validador, el cierre de jornada y las marcas, las rachas y los extremos, la apertura a mitad de jornada, el guardado con datos dañados, el legado entre campañas, la partida compuesta con carga y el repliegue real.
+  - Escenario sin cabeza `CampaignRecord`, sobre siete jornadas reales con una referencia independiente:
+    - acumulados contra contadores en 3528 lecturas;
+    - diario contra la referencia de medianoches en 203 celdas;
+    - marcas, medias, rachas, extremos con su hora y tiempo sostenido;
+    - un parte por jornada a las 00:00;
+    - modo de ARCHIVO;
+    - gemela guardada a mitad de campaña;
+    - partida anterior sin registro;
+    - repliegue con 22 totales y 15 marcas heredadas.
+
 ## 0.0.79: Rendimiento de simulación
 
 - **Presupuesto de simulación por cuadro** (`TickEngine.FrameBudgetMs`):

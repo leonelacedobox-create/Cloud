@@ -75,6 +75,9 @@ namespace Retaguardia.Logistics
         /// <summary>Masa de carga perdida en emboscadas, en kg (0.0.30).</summary>
         public const string ConvoyLostKg = "log.convoys.lost.kg";
 
+        /// <summary>Convoyes siniestrados: los que pierden carga en ruta por primera vez en su servicio (0.0.80).</summary>
+        public const string ConvoysHit = "log.convoys.hit";
+
         /// <summary>Cajas de munición embarcadas en las dotaciones de escolta (0.0.31).</summary>
         public const string EscortRearmed = "log.escort.rearmed";
 

@@ -135,7 +135,11 @@
       "keywords": [
         "partes",
         "guardado",
-        "historial"
+        "historial",
+        "registro",
+        "estadisticas",
+        "marcas",
+        "rachas"
       ],
       "description": "Archivo de la campaña: partes, guardados y registro de la sesión."
     },

@@ -8384,3 +8384,173 @@
     color: var(--c-dim);
     letter-spacing: 1px;
 }
+
+/* ------------------------------------------------------------ Registro de campaña (0.0.80) */
+
+.archive__page {
+    flex-grow: 1;
+    flex-direction: column;
+}
+
+.archive__modes {
+    margin: 0 0 4px 0;
+}
+
+.record__column {
+    flex-basis: 0;
+}
+
+.record__cards {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.record__card {
+    width: 31%;
+    min-width: 170px;
+    margin: 0 6px 6px 0;
+    padding: 5px 6px;
+    background-color: var(--c-panel-2);
+    border-left-width: 3px;
+    border-color: var(--c-green);
+}
+
+.record__card--adverse {
+    border-color: var(--c-red);
+}
+
+.record__card--pace {
+    border-width: 1px 1px 1px 3px;
+    border-color: var(--c-amber);
+}
+
+.record__card-name {
+    font-size: 10px;
+    color: var(--c-dim);
+    letter-spacing: 1px;
+}
+
+.record__card-value {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 17px;
+    margin: 2px 0;
+}
+
+.record__card-line {
+    font-size: 11px;
+    white-space: normal;
+}
+
+.record__card-note {
+    color: var(--c-dim);
+}
+
+.record__blank {
+    color: var(--c-amber);
+}
+
+.record__row {
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 4px;
+    border-left-width: 3px;
+    border-bottom-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+    border-bottom-color: var(--c-panel-3);
+}
+
+.record__row:hover {
+    background-color: var(--c-panel-2);
+}
+
+.record__row--fresh {
+    border-left-color: var(--c-green);
+}
+
+.record__row--adverse.record__row--fresh {
+    border-left-color: var(--c-red);
+}
+
+.record__row--blank {
+    opacity: 0.5;
+}
+
+.record__name {
+    flex-grow: 1;
+    flex-basis: 0;
+    font-size: 11px;
+    white-space: normal;
+}
+
+.record__total {
+    width: 120px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    font-size: 12px;
+    -unity-text-align: middle-right;
+    margin-right: 8px;
+}
+
+.record__row--adverse .record__total {
+    color: var(--c-red);
+}
+
+.record__cell-text {
+    width: 118px;
+    font-size: 11px;
+    color: var(--c-dim);
+}
+
+.record__best {
+    width: 150px;
+}
+
+.record__table {
+    margin-top: 4px;
+}
+
+.record__table-row {
+    flex-direction: row;
+    padding: 1px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-panel-3);
+}
+
+.record__table-row--head {
+    border-color: var(--c-line-bright);
+}
+
+.record__table-row--head .record__table-cell {
+    color: var(--c-dim);
+    font-size: 10px;
+}
+
+.record__table-row--emphasis {
+    background-color: var(--c-panel-2);
+}
+
+.record__table-row--emphasis .record__table-label {
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.record__table-row--partial .record__table-cell {
+    color: var(--c-dim);
+}
+
+.record__table-label {
+    width: 150px;
+    font-size: 11px;
+}
+
+.record__table-cell {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-width: 48px;
+    font-size: 11px;
+    -unity-text-align: middle-right;
+    padding-right: 4px;
+}
+
+.record__report {
+    font-size: 11px;
+}

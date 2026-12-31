@@ -78,7 +78,8 @@ namespace Retaguardia.Data
             DefinitionTable<GlossaryDefinition> glossary = null,
             DefinitionTable<InstructionDefinition> instruction = null,
             DefinitionTable<NoticeDefinition> notices = null,
-            DefinitionTable<PaletteDefinition> palette = null)
+            DefinitionTable<PaletteDefinition> palette = null,
+            DefinitionTable<RecordDefinition> records = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -286,6 +287,8 @@ namespace Retaguardia.Data
             Notices = new NoticeCatalog(NoticeDefinitions);
             PaletteDefinitions = palette ?? DefinitionTable<PaletteDefinition>.Empty("Entrada de paleta");
             Palette = new PaletteCatalog(PaletteDefinitions);
+            RecordDefinitions = records ?? DefinitionTable<RecordDefinition>.Empty("Cifra del registro de campaña");
+            Records = new RecordCatalog(RecordDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -755,6 +758,13 @@ namespace Retaguardia.Data
         public PaletteCatalog Palette { get; }
 
         public bool HasPalette => !Palette.IsEmpty;
+
+        /// <summary>Cifras del registro de campaña (records.json, 0.0.80).</summary>
+        public DefinitionTable<RecordDefinition> RecordDefinitions { get; }
+
+        public RecordCatalog Records { get; }
+
+        public bool HasRecords => !Records.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

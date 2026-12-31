@@ -211,6 +211,9 @@ namespace Retaguardia.Progression.Prestige
         /// <summary>Número de la campaña en curso.</summary>
         public int Campaign => Regroups + 1;
 
+        /// <summary>Indicador con el número de la campaña en curso (registro de campaña, 0.0.80).</summary>
+        public const string CampaignGauge = "prog.campaign";
+
         /// <summary>Expedientes ganados en campañas anteriores.</summary>
         public int TotalEarned { get; private set; }
 
