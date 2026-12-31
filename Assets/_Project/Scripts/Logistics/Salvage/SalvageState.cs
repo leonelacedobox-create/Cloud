@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -153,6 +154,9 @@ namespace Retaguardia.Logistics.Salvage
         public long Expires => Created + (long)Math.Round(Kind.LifetimeHours * 60);
 
         public string Title => SalvageSources.Label(Kind.Source) + " Nº " + Number;
+
+        /// <summary>El mismo texto que <see cref="Title"/>, compuesto sin crear cadenas (0.0.85).</summary>
+        public TextComposer AddTitle(TextComposer into) => into.Add(SalvageSources.Label(Kind.Source)).Add(" Nº ").Add(Number);
     }
 
     /// <summary>Equipo de recuperación: camión grúa y escuadra.</summary>
@@ -161,11 +165,13 @@ namespace Retaguardia.Logistics.Salvage
         internal SalvageTeam(int index)
         {
             Index = index;
+            // El número no cambia: el indicativo se compone una vez (0.0.85).
+            Callsign = "RECUPERACIÓN-" + index.ToString(CultureInfo.InvariantCulture);
         }
 
         public int Index { get; }
 
-        public string Callsign => "RECUPERACIÓN-" + Index.ToString(CultureInfo.InvariantCulture);
+        public string Callsign { get; }
 
         public SalvageTeamPhase Phase { get; internal set; }
 
@@ -460,6 +466,21 @@ namespace Retaguardia.Logistics.Salvage
         }
 
         /// <summary>"12 CHATARRA, 3 REPUESTOS" con unidades enteras (salvo líquidos).</summary>
+        /// <summary>El mismo texto que <see cref="Describe"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        public TextComposer AddDescribe(TextComposer into, List<ConvoyLoad> lines)
+        {
+            int start = into.Length;
+            for (int i = 0; i < lines.Count; i++)
+            {
+                double amount = Whole(lines[i].Item, lines[i].Amount);
+                if (amount <= 1e-9) continue;
+                if (into.Length > start) into.Add(", ");
+                ConvoyPlanner.AddAmountText(into, _catalog, lines[i].Item, amount);
+            }
+
+            return into.Length > start ? into : into.Add("NADA APROVECHABLE");
+        }
+
         public string Describe(List<ConvoyLoad> lines)
         {
             var sb = new StringBuilder();

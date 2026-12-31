@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Routes;
@@ -86,6 +85,9 @@ namespace Retaguardia.Presentation
         private readonly List<SalvageTeamRow> _teams = new List<SalvageTeamRow>();
         private string _shape = string.Empty;
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
+        private static readonly SalvageSource[] Sources = (SalvageSource[])Enum.GetValues(typeof(SalvageSource));
+        private SalvagePolicy _hintOf = (SalvagePolicy)(-1);
 
         public bool Visible { get; private set; }
 
@@ -146,12 +148,19 @@ namespace Retaguardia.Presentation
             }
 
             int teams = Math.Max(state.Teams.Count, SalvageSites.TeamCount(context));
-            TeamsText = "EQUIPOS DE RECUPERACIÓN " + teams + " · FUERA " + away + " · EN BASE " + state.IdleTeams
-                + (recovering > 0 ? " · REPONIENDO BAJAS " + recovering : string.Empty) + " · CARGA " + FleetSystem.Tonnes(SalvageSites.CapacityKg(context))
-                + " POR EQUIPO · LOCALIZACIÓN DE TRAMPAS " + Percent(SalvageSites.Detection(context));
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.85).
+            TextComposer t = _text.Begin().Add("EQUIPOS DE RECUPERACIÓN ").Add(teams).Add(" · FUERA ").Add(away).Add(" · EN BASE ").Add(state.IdleTeams);
+            if (recovering > 0) t.Add(" · REPONIENDO BAJAS ").Add(recovering);
+            FleetSystem.AddTonnes(t.Add(" · CARGA "), SalvageSites.CapacityKg(context)).Add(" POR EQUIPO · LOCALIZACIÓN DE TRAMPAS ");
+            TeamsText = AddPercent(t, SalvageSites.Detection(context)).Text(TeamsText);
             Policy = state.Policy;
-            PolicyText = "POLÍTICA DE SALIDA: " + SalvagePolicies.Label(state.Policy);
-            PolicyHint = PolicyHintOf(state.Policy);
+            PolicyText = t.Begin().Add("POLÍTICA DE SALIDA: ").Add(SalvagePolicies.Label(state.Policy)).Text(PolicyText);
+            if (state.Policy != _hintOf)
+            {
+                // La pista solo depende de la política.
+                _hintOf = state.Policy;
+                PolicyHint = PolicyHintOf(state.Policy);
+            }
 
             double kg = state.SitesKg;
             int cargo = 0, risky = 0;
@@ -162,39 +171,36 @@ namespace Retaguardia.Presentation
                 if (_sites[i].HighRisk) risky++;
             }
 
-            var sb = new StringBuilder("SALVAMENTO EN RUTA: ").Append(state.Sites.Count).Append(state.Sites.Count == 1 ? " PUNTO CON RESTOS" : " PUNTOS CON RESTOS")
-                .Append(" (").Append(FleetSystem.Tonnes(kg)).Append(')');
-            if (cargo > 0) sb.Append(" · ").Append(cargo).Append(cargo == 1 ? " CON CARGA DE CONVOY" : " CON CARGA DE CONVOY");
-            if (recovering > 0) sb.Append(" · EQUIPO CON BAJAS");
-            StatusText = sb.ToString();
+            t.Begin().Add("SALVAMENTO EN RUTA: ").Add(state.Sites.Count).Add(state.Sites.Count == 1 ? " PUNTO CON RESTOS" : " PUNTOS CON RESTOS").Add(" (");
+            FleetSystem.AddTonnes(t, kg).Add(')');
+            if (cargo > 0) t.Add(" · ").Add(cargo).Add(cargo == 1 ? " CON CARGA DE CONVOY" : " CON CARGA DE CONVOY");
+            if (recovering > 0) t.Add(" · EQUIPO CON BAJAS");
+            StatusText = t.Text(StatusText);
             Alert = recovering > 0 || (cargo > 0 && state.IdleTeams > 0 && state.Policy == SalvagePolicy.Manual);
 
-            SummaryText = "EN CAMPAÑA: " + state.TotalSites + " RESTOS REGISTRADOS · " + state.TotalMissions + " SALIDAS · RECUPERADAS "
-                + FleetSystem.Tonnes(state.TotalRecoveredKg) + " · SAQUEADAS " + FleetSystem.Tonnes(state.TotalLootedKg) + " · " + state.TotalTraps
-                + (state.TotalTraps == 1 ? " TRAMPA ESTALLADA · " : " TRAMPAS ESTALLADAS · ") + state.TotalDefused + " DESACTIVADAS · " + state.TotalAttacks
-                + (state.TotalAttacks == 1 ? " ATAQUE" : " ATAQUES");
+            t.Begin().Add("EN CAMPAÑA: ").Add(state.TotalSites).Add(" RESTOS REGISTRADOS · ").Add(state.TotalMissions).Add(" SALIDAS · RECUPERADAS ");
+            FleetSystem.AddTonnes(t, state.TotalRecoveredKg).Add(" · SAQUEADAS ");
+            FleetSystem.AddTonnes(t, state.TotalLootedKg).Add(" · ").Add(state.TotalTraps)
+                .Add(state.TotalTraps == 1 ? " TRAMPA ESTALLADA · " : " TRAMPAS ESTALLADAS · ").Add(state.TotalDefused).Add(" DESACTIVADAS · ").Add(state.TotalAttacks)
+                .Add(state.TotalAttacks == 1 ? " ATAQUE" : " ATAQUES");
+            SummaryText = t.Text(SummaryText);
 
-            var origins = new StringBuilder("POR ORIGEN: ");
-            foreach (SalvageSource source in (SalvageSource[])Enum.GetValues(typeof(SalvageSource)))
+            t.Begin().Add("POR ORIGEN: ");
+            for (int i = 0; i < Sources.Length; i++)
             {
-                if (source != SalvageSource.Ambush) origins.Append(" · ");
-                origins.Append(SalvageSources.Label(source)).Append(' ').Append(state.SitesFrom(source));
+                SalvageSource source = Sources[i];
+                if (source != SalvageSource.Ambush) t.Add(" · ");
+                t.Add(SalvageSources.Label(source)).Add(' ').Add(state.SitesFrom(source));
             }
 
-            OriginsText = origins.ToString();
+            OriginsText = t.Text(OriginsText);
 
-            string shape = Shape(state);
-            if (shape == _shape) return;
-            _shape = shape;
+            t.Begin();
+            for (int i = 0; i < state.Sites.Count; i++) t.Add(state.Sites[i].Number).Add(',');
+            t.Add('|').Add(state.Teams.Count);
+            if (t.Matches(_shape)) return;
+            _shape = t.ToString();
             StructureRevision++;
-        }
-
-        private static string Shape(SalvageState state)
-        {
-            var sb = new StringBuilder();
-            for (int i = 0; i < state.Sites.Count; i++) sb.Append(state.Sites[i].Number).Append(',');
-            sb.Append('|').Append(state.Teams.Count);
-            return sb.ToString();
         }
 
         private void Bind(SimulationContext context, SalvageState state, RouteNetworkState network)
@@ -202,46 +208,54 @@ namespace Retaguardia.Presentation
             while (_sites.Count < state.Sites.Count) _sites.Add(new SalvageSiteRow());
             while (_sites.Count > state.Sites.Count) _sites.RemoveAt(_sites.Count - 1);
             bool idle = state.IdleTeams > 0 || (state.Teams.Count < SalvageSites.TeamCount(context));
+            TextComposer t = _text;
             for (int i = 0; i < state.Sites.Count; i++)
             {
                 SalvageSite s = state.Sites[i];
                 SalvageSiteRow row = _sites[i];
                 double kg = state.Kg(s.Contents);
                 row.Number = s.Number;
-                row.Title = s.Title;
+                row.Title = s.AddTitle(t.Begin()).Text(row.Title);
                 row.Source = s.Kind.Source;
                 row.RouteId = s.Edge.Definition.Id;
-                row.WhereText = SalvageSites.Where(s) + (s.Origin.Length > 0 ? " · " + s.Origin : string.Empty);
-                row.ContentsText = state.Describe(s.Contents);
+                SalvageSites.AddWhere(t.Begin(), s);
+                if (s.Origin.Length > 0) t.Add(" · ").Add(s.Origin);
+                row.WhereText = t.Text(row.WhereText);
+                row.ContentsText = state.AddDescribe(t.Begin(), s.Contents).Text(row.ContentsText);
                 row.Kg = kg;
                 row.Cargo = state.HasCargo(s);
                 double life = Math.Max(1, s.Expires - s.Created);
                 row.Elapsed = Math.Max(0, Math.Min(1, (state.Minute - s.Created) / life));
                 double looted = s.InitialKg > 0 ? s.LootedKg / s.InitialKg : 0;
-                row.StateText = FleetSystem.Tonnes(kg) + " · SAQUEADO " + Percent(looted) + " · SAQUEO TOTAL EN " + RouteNetworkSystem.Hours(Math.Max(0, s.Expires - state.Minute))
-                    + (s.Defused ? " · TRAMPA DESACTIVADA" : string.Empty);
+                FleetSystem.AddTonnes(t.Begin(), kg).Add(" · SAQUEADO ");
+                RouteNetworkSystem.AddHours(AddPercent(t, looted).Add(" · SAQUEO TOTAL EN "), Math.Max(0, s.Expires - state.Minute));
+                if (s.Defused) t.Add(" · TRAMPA DESACTIVADA");
+                row.StateText = t.Text(row.StateText);
                 row.Assigned = s.Team != 0;
-                SalvageItinerary route = SalvageSites.Plan(network, s);
+                // El itinerario estimado da sus km, horas, acceso y riesgo sin componerlo (0.0.85).
+                bool reachable = SalvageSites.Estimate(network, s, out double hours, out double maxRisk, out double km, out RouteNodeDefinition approach);
                 double risk = network.Risk(s.Edge);
-                row.HighRisk = risk > SalvageState.ValuableMaxRisk || (route != null && route.MaxRisk > SalvageState.ValuableMaxRisk);
-                row.RiskText = "RIESGO DE LA RUTA " + RouteNetworkSystem.Percent(risk) + " POR TRÁNSITO · TRAMPA " + TrapText(s.Kind, s);
-                if (route != null)
+                row.HighRisk = risk > SalvageState.ValuableMaxRisk || (reachable && maxRisk > SalvageState.ValuableMaxRisk);
+                RouteNetworkSystem.AddPercent(t.Begin().Add("RIESGO DE LA RUTA "), risk).Add(" POR TRÁNSITO · TRAMPA ").Add(TrapText(s.Kind, s));
+                row.RiskText = t.Text(row.RiskText);
+                if (reachable)
                 {
-                    row.TripText = RouteNetworkSystem.Km(route.Km) + " POR " + route.Approach.Callsign + " · " + RouteNetworkSystem.Hours(route.Hours * 60) + " DE IDA · "
-                        + RouteNetworkSystem.Hours(SalvageSites.WorkMinutes(context, state, s)) + " DE CARGA"
-                        + (route.MaxRisk > risk + 1e-9 ? " · RIESGO MÁXIMO EN EL ITINERARIO " + RouteNetworkSystem.Percent(route.MaxRisk) : string.Empty);
+                    RouteNetworkSystem.AddKm(t.Begin(), km).Add(" POR ").Add(approach.Callsign).Add(" · ");
+                    RouteNetworkSystem.AddHours(t, hours * 60).Add(" DE IDA · ");
+                    RouteNetworkSystem.AddHours(t, SalvageSites.WorkMinutes(context, state, s)).Add(" DE CARGA");
+                    if (maxRisk > risk + 1e-9) RouteNetworkSystem.AddPercent(t.Add(" · RIESGO MÁXIMO EN EL ITINERARIO "), maxRisk);
+                    row.TripText = t.Text(row.TripText);
                 }
                 else
                 {
                     row.TripText = s.Edge.Passable ? "SIN ITINERARIO DESDE BASE CENTRAL" : "RUTA DE LOS RESTOS CORTADA O CERRADA";
                 }
 
-                string block = string.Empty;
-                if (row.Assigned) block = "EN CAMINO " + state.Team(s.Team)?.Callsign;
-                else if (route == null) block = "SIN ITINERARIO";
-                else if (!idle) block = "SIN EQUIPO EN BASE";
-                row.DispatchBlock = block;
-                row.CanDispatch = block.Length == 0;
+                if (row.Assigned) row.DispatchBlock = t.Begin().Add("EN CAMINO ").Add(state.Team(s.Team)?.Callsign).Text(row.DispatchBlock);
+                else if (!reachable) row.DispatchBlock = "SIN ITINERARIO";
+                else if (!idle) row.DispatchBlock = "SIN EQUIPO EN BASE";
+                else row.DispatchBlock = string.Empty;
+                row.CanDispatch = row.DispatchBlock.Length == 0;
                 row.CanDiscard = !row.Assigned;
             }
 
@@ -249,39 +263,51 @@ namespace Retaguardia.Presentation
             while (_teams.Count > state.Teams.Count) _teams.RemoveAt(_teams.Count - 1);
             for (int i = 0; i < state.Teams.Count; i++)
             {
-                SalvageTeam t = state.Teams[i];
+                SalvageTeam team = state.Teams[i];
                 SalvageTeamRow row = _teams[i];
-                SalvageSite site = state.Site(t.Site);
-                row.Index = t.Index;
-                row.Callsign = t.Callsign;
-                row.Phase = t.Phase;
-                row.Halted = t.HaltUntil > state.Minute || t.RouteCut;
-                row.PhaseText = SalvageTeamPhases.Label(t.Phase) + (t.RouteCut ? " · DETENIDO POR CORTE" : t.HaltUntil > state.Minute ? " · DETENIDO TRAS ATAQUE" : string.Empty);
-                row.CanRecall = t.Phase == SalvageTeamPhase.Outbound || t.Phase == SalvageTeamPhase.Working;
-                switch (t.Phase)
+                SalvageSite site = state.Site(team.Site);
+                row.Index = team.Index;
+                row.Callsign = team.Callsign;
+                row.Phase = team.Phase;
+                row.Halted = team.HaltUntil > state.Minute || team.RouteCut;
+                t.Begin().Add(SalvageTeamPhases.Label(team.Phase));
+                if (team.RouteCut) t.Add(" · DETENIDO POR CORTE");
+                else if (team.HaltUntil > state.Minute) t.Add(" · DETENIDO TRAS ATAQUE");
+                row.PhaseText = t.Text(row.PhaseText);
+                row.CanRecall = team.Phase == SalvageTeamPhase.Outbound || team.Phase == SalvageTeamPhase.Working;
+                t.Begin();
+                switch (team.Phase)
                 {
                     case SalvageTeamPhase.Outbound:
-                        row.DetailText = "HACIA " + (site != null ? site.Title : "LOS RESTOS") + " · " + RouteNetworkSystem.Km(t.RemainingKm) + " RESTANTES";
-                        row.Progress = Fraction(t);
+                        if (site != null) site.AddTitle(t.Add("HACIA "));
+                        else t.Add("HACIA LOS RESTOS");
+                        RouteNetworkSystem.AddKm(t.Add(" · "), team.RemainingKm).Add(" RESTANTES");
+                        row.Progress = Fraction(team);
                         break;
                     case SalvageTeamPhase.Working:
-                        row.DetailText = "CARGANDO " + (site != null ? site.Title : "RESTOS") + " · RESTAN " + RouteNetworkSystem.Hours(Math.Max(0, t.WorkLeft));
-                        row.Progress = t.WorkTotal > 0 ? Math.Max(0, Math.Min(1, 1 - t.WorkLeft / t.WorkTotal)) : 0;
+                        if (site != null) site.AddTitle(t.Add("CARGANDO "));
+                        else t.Add("CARGANDO RESTOS");
+                        RouteNetworkSystem.AddHours(t.Add(" · RESTAN "), Math.Max(0, team.WorkLeft));
+                        row.Progress = team.WorkTotal > 0 ? Math.Max(0, Math.Min(1, 1 - team.WorkLeft / team.WorkTotal)) : 0;
                         break;
                     case SalvageTeamPhase.Return:
-                        row.DetailText = (t.Load.Count > 0 ? "TRAE " + state.Describe(t.Load) + " (" + FleetSystem.Tonnes(state.Kg(t.Load)) + ")" : "SIN CARGA")
-                            + " · " + RouteNetworkSystem.Km(t.RemainingKm) + " HASTA BASE CENTRAL";
-                        row.Progress = Fraction(t);
+                        if (team.Load.Count > 0) FleetSystem.AddTonnes(state.AddDescribe(t.Add("TRAE "), team.Load).Add(" ("), state.Kg(team.Load)).Add(')');
+                        else t.Add("SIN CARGA");
+                        RouteNetworkSystem.AddKm(t.Add(" · "), team.RemainingKm).Add(" HASTA BASE CENTRAL");
+                        row.Progress = Fraction(team);
                         break;
                     case SalvageTeamPhase.Recovering:
-                        row.DetailText = "DE NUEVO EN SERVICIO EN " + RouteNetworkSystem.Hours(Math.Max(0, t.ReadyAt - state.Minute));
-                        row.Progress = 1 - Math.Max(0, Math.Min(1, (t.ReadyAt - state.Minute) / (double)SalvageState.TrapRecoverMinutes));
+                        RouteNetworkSystem.AddHours(t.Add("DE NUEVO EN SERVICIO EN "), Math.Max(0, team.ReadyAt - state.Minute));
+                        row.Progress = 1 - Math.Max(0, Math.Min(1, (team.ReadyAt - state.Minute) / (double)SalvageState.TrapRecoverMinutes));
                         break;
                     default:
-                        row.DetailText = t.Missions > 0 ? t.Missions + (t.Missions == 1 ? " SALIDA COMPLETADA" : " SALIDAS COMPLETADAS") : "SIN SALIDAS";
+                        if (team.Missions > 0) t.Add(team.Missions).Add(team.Missions == 1 ? " SALIDA COMPLETADA" : " SALIDAS COMPLETADAS");
+                        else t.Add("SIN SALIDAS");
                         row.Progress = 0;
                         break;
                 }
+
+                row.DetailText = t.Text(row.DetailText);
             }
         }
 
@@ -313,7 +339,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string Percent(double fraction) => (fraction * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+        private static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(fraction * 100, "0").Add(" %");
 
         /// <summary>RECUPERAR los restos de la fila con el primer equipo en Base Central.</summary>
         public static DispatchSalvageCommand Dispatch(GameManager game, SalvageSiteRow row)

@@ -515,6 +515,68 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheSalvageFiguresReadExactlyAsTheirStrings()
+        {
+            // Las cifras que compone el salvamento al recomponer (0.0.85), en los bordes de cada redondeo, y las cantidades
+            // de cada artículo del catálogo, con la unidad en singular y en plural.
+            var t = new TextComposer(2);
+            var swept = new List<double>
+            {
+                double.NaN, double.NegativeInfinity, -1e9, -0.5, -0.05, -0.0, 0, 1e-12, 0.04, 0.05, 0.45, 0.5, 0.55, 0.95, 0.999, 1, 1.04, 1.05, 1.5, 2.5,
+                9.95, 59.5, 60, 60.5, 999.4, 999.5, 999.9999, 1000, 1049.99, 1050, 1250, 1e6, 1e15, double.MaxValue, double.PositiveInfinity,
+            };
+            for (double v = -3; v < 1500; v += 0.731) swept.Add(v);
+            for (double v = 995; v < 1005; v += 0.0173) swept.Add(v);
+            foreach (double v in swept)
+            {
+                string at = " " + v.ToString("R", CultureInfo.InvariantCulture);
+                Assert.AreEqual(FleetSystem.Tonnes(v), FleetSystem.AddTonnes(t.Begin(), v).ToString(), "toneladas" + at);
+                Assert.AreEqual(Logistics.Routes.RouteNetworkSystem.Km(v), Logistics.Routes.RouteNetworkSystem.AddKm(t.Begin(), v).ToString(), "km" + at);
+                Assert.AreEqual(Logistics.Routes.RouteNetworkSystem.Percent(v / 100), Logistics.Routes.RouteNetworkSystem.AddPercent(t.Begin(), v / 100).ToString(), "riesgo" + at);
+                if (!double.IsNaN(v) && Math.Abs(v) < 1e12)
+                    Assert.AreEqual(Logistics.Routes.RouteNetworkSystem.Hours(v), Logistics.Routes.RouteNetworkSystem.AddHours(t.Begin(), v).ToString(), "horas" + at);
+            }
+
+            for (double m = 0; m < 3000; m += 0.25)
+                Assert.AreEqual(Logistics.Routes.RouteNetworkSystem.Hours(m), Logistics.Routes.RouteNetworkSystem.AddHours(t.Begin(), m).ToString(), "horas " + m);
+
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
+                foreach (Data.Definitions.RouteDefinition d in catalog.Routes)
+                    Assert.AreEqual(Logistics.Routes.RouteNetworkSystem.Label(d), Logistics.Routes.RouteNetworkSystem.AddLabel(t.Begin(), d).ToString(), d.Id);
+                int units = 0;
+                foreach (ItemId item in catalog.Items.DisplayOrder)
+                {
+                    foreach (double n in new[] { -1, 0, 0.4, 0.5, 0.6, 0.9999999999, 1, 1.0000000001, 1.4999, 1.5, 2, 2.5, 12, 1e6 })
+                        Assert.AreEqual(ConvoyPlanner.AmountText(catalog, item, n), ConvoyPlanner.AddAmountText(t.Begin(), catalog, item, n).ToString(), catalog.Items.KeyOf(item) + " " + n);
+                    if (ConvoyPlanner.AmountText(catalog, item, 1) != ConvoyPlanner.AmountText(catalog, item, 2).Replace("2 ", "1 ")) units++;
+                }
+
+                Assert.Greater(units, 0, "Algún artículo cambia su unidad en singular.");
+            }
+
+            // Una unidad que es el principio del nombre sin el espacio («PAL» ante «PALÉS 7.62MM») no se cambia al singular.
+            var src = new Data.Catalog.InMemoryCatalogSource(new Data.Catalog.DirectoryCatalogSource(Data.Catalog.CatalogLocator.FindDirectory()));
+            string cargo = src.Get(Data.Catalog.CatalogDocuments.Cargo);
+            Assert.IsTrue(cargo.Contains("\"unit\": \"PALÉS\""));
+            src.Set(Data.Catalog.CatalogDocuments.Cargo, cargo.Replace("\"unit\": \"PALÉS\"", "\"unit\": \"PAL\""));
+            GameCatalog short_ = GameCatalog.Load(src);
+            int prefixed = 0;
+            foreach (ItemId item in short_.Items.DisplayOrder)
+            {
+                foreach (double n in new[] { 1, 1.4, 2 })
+                {
+                    string expected = ConvoyPlanner.AmountText(short_, item, n);
+                    Assert.AreEqual(expected, ConvoyPlanner.AddAmountText(t.Begin(), short_, item, n).ToString(), short_.Items.KeyOf(item) + " " + n);
+                    if (n == 1 && expected.StartsWith("1 PALÉS ", StringComparison.Ordinal)) prefixed++;
+                }
+            }
+
+            Assert.Greater(prefixed, 0, "Algún palé lleva la unidad corta delante del nombre.");
+        }
+
+        [Test]
         public void TheFrontPhrasesReadExactlyAsTheirStrings()
         {
             // Las frases del frente compuestas sin crear cadenas (0.0.85) frente a sus versiones con cadena, minuto a minuto

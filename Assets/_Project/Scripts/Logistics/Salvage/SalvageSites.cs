@@ -4,6 +4,7 @@ using System.Globalization;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Fleet;
@@ -141,6 +142,16 @@ namespace Retaguardia.Logistics.Salvage
             return RouteNetworkSystem.Label(d) + " A " + RouteNetworkSystem.Km(nearFrom ? km : d.DistanceKm - km) + " DE " + (nearFrom ? d.From.Callsign : d.To.Callsign);
         }
 
+        /// <summary>El mismo texto que <see cref="Where"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        public static TextComposer AddWhere(TextComposer into, SalvageSite site)
+        {
+            RouteDefinition d = site.Edge.Definition;
+            double km = site.At * d.DistanceKm;
+            bool nearFrom = site.At <= 0.5;
+            RouteNetworkSystem.AddLabel(into, d).Add(" A ");
+            return RouteNetworkSystem.AddKm(into, nearFrom ? km : d.DistanceKm - km).Add(" DE ").Add(nearFrom ? d.From.Callsign : d.To.Callsign);
+        }
+
         /// <summary>Capacidad de carga de un equipo con la grúa actual (kg).</summary>
         public static double CapacityKg(SimulationContext context) => SalvageState.BaseCapacityKg * Math.Max(0.1, context.Modifiers.Factor(StatKeys.SalvageCapacity));
 
@@ -206,10 +217,19 @@ namespace Retaguardia.Logistics.Salvage
         /// (0.0.85). La salida automática puntúa así todos los restos y compone solo el elegido.
         /// Son las mismas sumas, en el mismo orden, y el mismo desempate entre los dos accesos.
         /// </summary>
-        public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk)
+        public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk) =>
+            Estimate(network, site, out hours, out maxRisk, out _, out _);
+
+        /// <summary>
+        /// Como <see cref="Estimate(RouteNetworkState, SalvageSite, out double, out double)"/>, con los km y el acceso del
+        /// itinerario, sumados en el mismo orden que <see cref="Plan"/> (0.0.85): el panel los escribe sin componerlo.
+        /// </summary>
+        public static bool Estimate(RouteNetworkState network, SalvageSite site, out double hours, out double maxRisk, out double km, out RouteNodeDefinition approach)
         {
             hours = 0;
             maxRisk = 0;
+            km = 0;
+            approach = null;
             if (network == null || !network.HasNetwork || site == null || !site.Edge.Passable) return false;
             RouteDefinition d = site.Edge.Definition;
             bool found = false;
@@ -218,6 +238,7 @@ namespace Retaguardia.Logistics.Salvage
                 RouteNodeDefinition node = side == 0 ? d.From : d.To;
                 double partial = side == 0 ? site.At * d.DistanceKm : (1 - site.At) * d.DistanceKm;
                 double h = 0;
+                double k = 0;
                 double risk = network.Risk(site.Edge);
                 if (node != network.Base)
                 {
@@ -228,15 +249,19 @@ namespace Retaguardia.Logistics.Salvage
                     {
                         RouteEdgeState e = legs[i];
                         h += e.Definition.DistanceKm / network.SpeedOn(e, SalvageState.TeamKmh);
+                        k += e.Definition.DistanceKm;
                         risk = Math.Max(risk, network.Risk(e));
                     }
                 }
 
                 h += partial / network.SpeedOn(site.Edge, SalvageState.TeamKmh);
+                k += partial;
                 if (!found || h < hours - 1e-9)
                 {
                     hours = h;
                     maxRisk = risk;
+                    km = k;
+                    approach = node;
                     found = true;
                 }
             }

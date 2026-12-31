@@ -476,8 +476,8 @@ namespace Retaguardia.Tests
         [Test]
         public void EstimateGivesThePlannedHoursAndRiskForEverySiteAndNetworkState()
         {
-            // 0.0.85: la salida automática puntúa con Estimate, sin componer el itinerario. Las horas
-            // y el riesgo deben ser exactamente los del itinerario que compone Plan.
+            // 0.0.85: la salida automática puntúa con Estimate, sin componer el itinerario, y el panel lo escribe con
+            // ella. Las horas, el riesgo, los km y el acceso deben ser exactamente los del itinerario que compone Plan.
             Ready();
             Action check = () =>
             {
@@ -492,11 +492,21 @@ namespace Retaguardia.Tests
                         double hours, risk;
                         string what = edge.Definition.Id + " " + at;
                         Assert.AreEqual(route != null, SalvageSites.Estimate(_network, site, out hours, out risk), what);
+                        Assert.AreEqual(route != null, SalvageSites.Estimate(_network, site, out double h2, out double r2, out double km, out RouteNodeDefinition approach), what);
                         if (route != null)
                         {
                             planned++;
                             Assert.AreEqual(route.Hours, hours, 0, what);
                             Assert.AreEqual(route.MaxRisk, risk, 0, what);
+                            // El panel escribe con la estimación: los km y el acceso, también exactos (0.0.85).
+                            Assert.AreEqual(route.Hours, h2, 0, what);
+                            Assert.AreEqual(route.MaxRisk, r2, 0, what);
+                            Assert.AreEqual(route.Km, km, 0, what);
+                            Assert.AreSame(route.Approach, approach, what);
+                        }
+                        else
+                        {
+                            Assert.IsNull(approach, what);
                         }
 
                         Assert.IsTrue(Run(new DiscardSalvageCommand(site.Number)).Succeeded, what);
@@ -669,6 +679,231 @@ namespace Retaguardia.Tests
             Minutes(1);
             model.Refresh(_game);
             Assert.Greater(model.Sites.Single().Elapsed, elapsed);
+        }
+
+        [Test]
+        public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            // 0.0.85: al recomponer, el panel compone sus textos y escribe el itinerario con la estimación, sin componerlo.
+            // Dice lo mismo que uno recién creado y que la concatenación de antes, y lo que no cambia es la misma cadena.
+            Ready();
+            var model = new SalvageModel();
+            Dictionary<string, string> before = null;
+            int kept = 0, changed = 0, checks = 0, rebuilt = 0;
+            var seen = new HashSet<string>();
+            string shape = null;
+            int revision = 0;
+            void Check(string where)
+            {
+                model.Refresh(_game);
+                var fresh = new SalvageModel();
+                fresh.Refresh(_game);
+                Dictionary<string, string> now = PanelTexts.Of(model);
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where);
+                // La estructura se reconstruye exactamente cuando cambian los restos o los equipos.
+                string key = string.Join(",", _salvage.Sites.Select(x => x.Number)) + "|" + _salvage.Teams.Count;
+                if (shape != null) Assert.AreEqual(key != shape, model.StructureRevision != revision, where + ": restos y equipos " + shape + " → " + key);
+                if (shape != null && key != shape) rebuilt++;
+                shape = key;
+                revision = model.StructureRevision;
+                AsBefore(model, where);
+                PanelTexts.Kept(before, now, where, ref kept, ref changed);
+                before = now;
+                checks++;
+                foreach (SalvageTeamRow t in model.Teams) seen.Add(t.PhaseText);
+                foreach (SalvageSiteRow r in model.Sites)
+                {
+                    if (!char.IsDigit(r.TripText[0])) seen.Add(r.TripText);
+                    else if (r.TripText.Contains("RIESGO MÁXIMO")) seen.Add("RIESGO MÁXIMO");
+                    if (r.DispatchBlock.Length > 0) seen.Add(r.DispatchBlock.StartsWith("EN CAMINO") ? "EN CAMINO" : r.DispatchBlock);
+                    if (r.StateText.Contains("TRAMPA DESACTIVADA")) seen.Add("TRAMPA DESACTIVADA");
+                }
+            }
+
+            void Watch(int minutes, int every, string what)
+            {
+                for (int m = 1; m <= minutes; m++)
+                {
+                    Minutes(1);
+                    if (m % every == 0) Check(what + ", minuto " + m);
+                }
+            }
+
+            Check("sin restos");
+            Modifier(StatKeys.SalvageTeams, ModifierKind.Add, 2);
+            Minutes(1);
+            Check("tres equipos");
+            Assert.AreEqual(3, model.Teams.Count);
+            Modifier(StatKeys.SalvageEod, ModifierKind.Add, 0.6);
+            Site(SalvageSource.Wreck, "rt.bridge", 0.5, false);
+            SalvageSite cargo = Site(SalvageSource.Ambush, "rt.n1", 0.4, true, new List<ConvoyLoad> { new ConvoyLoad(_catalog.Items.Require("plt.762"), 12) });
+            Site(SalvageSource.Ambush, "rt.a3", 0.5, false, new List<ConvoyLoad> { new ConvoyLoad(_catalog.Items.Require("box.762"), 1) });
+            Site(SalvageSource.Abandoned, "rt.station", 0.6, false);
+            SalvageSite hospital = Site(SalvageSource.Abandoned, "rt.hospital", 0.5, false);
+            Site(SalvageSource.Wreck, "rt.salt_flats", 0.5, false);
+            Check("restos registrados");
+
+            // Restos sin origen, y contenido saqueado por debajo de una pieza entera: la primera línea no se escribe, y si no
+            // queda ninguna, NADA APROVECHABLE.
+            SalvageSite bare = SalvageSites.Record(_game.Context, SalvageSource.Abandoned, _network.Edge("rt.n2"), 0.3, null);
+            Assert.IsNotNull(bare);
+            bare.Contents.Insert(0, new ConvoyLoad(_catalog.Items.Require(ItemKeys.SpareParts), 0.6));
+            SalvageSite looted = SalvageSites.Record(_game.Context, SalvageSource.Wreck, _network.Edge("rt.n2"), 0.7, "PRUEBA");
+            Assert.IsNotNull(looted);
+            for (int i = 0; i < looted.Contents.Count; i++) looted.Contents[i] = new ConvoyLoad(looted.Contents[i].Item, 0.4);
+            Check("sin origen y saqueados");
+            SalvageSiteRow bareRow = model.Sites.First(r => r.Number == bare.Number);
+            StringAssert.DoesNotContain(" · ", bareRow.WhereText.Substring(bareRow.WhereText.LastIndexOf(" DE ", StringComparison.Ordinal)));
+            Assert.IsFalse(bareRow.ContentsText.StartsWith(","), bareRow.ContentsText);
+            Assert.AreEqual("NADA APROVECHABLE", model.Sites.First(r => r.Number == looted.Number).ContentsText);
+            Watch(5, 1, "restos quietos");
+
+            // Una salida a la carga dispersa con la trampa localizada, otra a los restos del puente; la ruta del hospital
+            // cortada y la N-1 cortada con el equipo en camino.
+            Assert.IsNotNull(SalvageModel.Dispatch(_game, model.Sites.First(r => r.Number == cargo.Number)));
+            _game.Step(1);
+            Check("primera salida");
+            Assert.IsNotNull(SalvageModel.Dispatch(_game, model.Sites.First(r => r.RouteId == "rt.bridge")));
+            _game.Step(1);
+            Check("segunda salida");
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, _network.Edge("rt.hospital"), 120, 1, 0.2));
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, _network.Edge("rt.n1"), 60, 1, 0.8));
+            Watch(3, 1, "cortes");
+            Assert.IsTrue(model.Sites.Any(r => r.Number == hospital.Number && r.TripText == "RUTA DE LOS RESTOS CORTADA O CERRADA"));
+            Watch(6 * 60, 5, "salidas en curso");
+            Assert.IsTrue(cargo.Defused || !_salvage.Sites.Contains(cargo), "La trampa se localiza.");
+
+            // Política automática, actividad hostil y riesgo alto: ataques, saqueo y más salidas.
+            Assert.IsNotNull(SalvageModel.CyclePolicy(_game, model));
+            _game.Step(1);
+            Check("carga y restos mayores");
+            Modifier(StatKeys.LogisticsRisk, ModifierKind.Percent, 20);
+            _network.RaiseActivity(_network.Edge("rt.salt_flats"), 0.9);
+            _network.RaiseActivity(_network.Edge("rt.a3"), 0.6);
+            Assert.IsNotNull(SalvageModel.CyclePolicy(_game, model));
+            _game.Step(1);
+            Check("todo resto");
+            Watch(8 * 60, 7, "riesgo alto");
+
+            // Sin localización de trampas: una estalla y el equipo repone bajas.
+            Modifier(StatKeys.SalvageEod, ModifierKind.Add, -1);
+            Assert.IsNotNull(SalvageModel.CyclePolicy(_game, model));
+            _game.Step(1);
+            Check("manual");
+            SalvageSite trap = Site(SalvageSource.Ambush, "rt.n2", 0.4, true, new List<ConvoyLoad> { new ConvoyLoad(_catalog.Items.Require("plt.556"), 4) });
+            Check("con trampa");
+            SalvageSiteRow trapRow = model.Sites.First(r => r.Number == trap.Number);
+            if (trapRow.CanDispatch) Assert.IsNotNull(SalvageModel.Dispatch(_game, trapRow));
+            Watch(4 * 60, 3, "trampa");
+            Watch(SalvageState.TrapRecoverMinutes, 11, "bajas");
+            SalvageTeamRow away = model.Teams.FirstOrDefault(r => r.CanRecall);
+            if (away != null)
+            {
+                Assert.IsNotNull(SalvageModel.Recall(_game, away));
+                _game.Step(1);
+                Check("repliegue");
+            }
+
+            foreach (SalvageSiteRow row in model.Sites.Where(r => r.CanDiscard).ToList())
+            {
+                Assert.IsNotNull(SalvageModel.Discard(_game, row));
+                _game.Step(1);
+            }
+
+            Check("bajas de restos");
+            Modifier(StatKeys.SalvageTeams, ModifierKind.Add, 0);
+            Watch(3 * 60, 10, "de vuelta");
+            Assert.Greater(_salvage.TotalTraps, 0, "Estalla una trampa.");
+            Assert.Greater(_salvage.TotalAttacks + _salvage.TotalMissions, 1);
+            foreach (string label in new[] { "EN CAMINO", "EN CAMINO · DETENIDO POR CORTE", "CARGANDO", "DE REGRESO", "REPONIENDO BAJAS", "EN BASE CENTRAL",
+                         "RUTA DE LOS RESTOS CORTADA O CERRADA", "TRAMPA DESACTIVADA" })
+                Assert.IsTrue(seen.Contains(label), label + " en " + string.Join(" / ", seen));
+            Assert.Greater(kept, 4 * changed, "Lo que dice lo mismo sigue siendo la misma cadena.");
+            Assert.Greater(rebuilt, 5);
+            TestContext.WriteLine(checks + " comprobaciones · conservadas " + kept + " · cambiadas " + changed + " · " + rebuilt + " reconstrucciones · " + string.Join(" / ", seen.OrderBy(x => x)));
+        }
+
+        /// <summary>Los textos del panel tal como los concatenaba antes de la 0.0.85, con el itinerario compuesto.</summary>
+        private void AsBefore(SalvageModel model, string where)
+        {
+            SalvageState state = _salvage;
+            Core.Systems.SimulationContext context = _game.Context;
+            int away = state.Teams.Count(t => t.Away), recovering = state.Teams.Count(t => t.Phase == SalvageTeamPhase.Recovering);
+            string Percent(double f) => (f * 100).ToString("0", System.Globalization.CultureInfo.InvariantCulture) + " %";
+            Assert.AreEqual("EQUIPOS DE RECUPERACIÓN " + Math.Max(state.Teams.Count, SalvageSites.TeamCount(context)) + " · FUERA " + away + " · EN BASE " + state.IdleTeams
+                + (recovering > 0 ? " · REPONIENDO BAJAS " + recovering : string.Empty) + " · CARGA " + Logistics.Fleet.FleetSystem.Tonnes(SalvageSites.CapacityKg(context))
+                + " POR EQUIPO · LOCALIZACIÓN DE TRAMPAS " + Percent(SalvageSites.Detection(context)), model.TeamsText, where);
+            Assert.AreEqual("POLÍTICA DE SALIDA: " + SalvagePolicies.Label(state.Policy), model.PolicyText, where);
+            int cargo = model.Sites.Count(r => r.Cargo);
+            Assert.AreEqual("SALVAMENTO EN RUTA: " + state.Sites.Count + (state.Sites.Count == 1 ? " PUNTO CON RESTOS" : " PUNTOS CON RESTOS") + " ("
+                + Logistics.Fleet.FleetSystem.Tonnes(state.SitesKg) + ")" + (cargo > 0 ? " · " + cargo + " CON CARGA DE CONVOY" : string.Empty)
+                + (recovering > 0 ? " · EQUIPO CON BAJAS" : string.Empty), model.StatusText, where);
+            Assert.AreEqual("EN CAMPAÑA: " + state.TotalSites + " RESTOS REGISTRADOS · " + state.TotalMissions + " SALIDAS · RECUPERADAS "
+                + Logistics.Fleet.FleetSystem.Tonnes(state.TotalRecoveredKg) + " · SAQUEADAS " + Logistics.Fleet.FleetSystem.Tonnes(state.TotalLootedKg) + " · " + state.TotalTraps
+                + (state.TotalTraps == 1 ? " TRAMPA ESTALLADA · " : " TRAMPAS ESTALLADAS · ") + state.TotalDefused + " DESACTIVADAS · " + state.TotalAttacks
+                + (state.TotalAttacks == 1 ? " ATAQUE" : " ATAQUES"), model.SummaryText, where);
+            Assert.AreEqual("POR ORIGEN: " + string.Join(" · ", ((SalvageSource[])Enum.GetValues(typeof(SalvageSource))).Select(x => SalvageSources.Label(x) + " " + state.SitesFrom(x))),
+                model.OriginsText, where);
+            Assert.AreEqual(state.Sites.Count, model.Sites.Count, where);
+            bool idle = state.IdleTeams > 0 || state.Teams.Count < SalvageSites.TeamCount(context);
+            for (int i = 0; i < state.Sites.Count; i++)
+            {
+                SalvageSite s = state.Sites[i];
+                SalvageSiteRow row = model.Sites[i];
+                string at = where + " · " + s.Title;
+                Assert.AreEqual(s.Title, row.Title, at);
+                Assert.AreEqual(SalvageSites.Where(s) + (s.Origin.Length > 0 ? " · " + s.Origin : string.Empty), row.WhereText, at);
+                Assert.AreEqual(state.Describe(s.Contents), row.ContentsText, at);
+                double looted = s.InitialKg > 0 ? s.LootedKg / s.InitialKg : 0;
+                Assert.AreEqual(Logistics.Fleet.FleetSystem.Tonnes(state.Kg(s.Contents)) + " · SAQUEADO " + Percent(looted) + " · SAQUEO TOTAL EN "
+                    + RouteNetworkSystem.Hours(Math.Max(0, s.Expires - state.Minute)) + (s.Defused ? " · TRAMPA DESACTIVADA" : string.Empty), row.StateText, at);
+                SalvageItinerary route = SalvageSites.Plan(_network, s);
+                double risk = _network.Risk(s.Edge);
+                Assert.AreEqual(risk > SalvageState.ValuableMaxRisk || (route != null && route.MaxRisk > SalvageState.ValuableMaxRisk), row.HighRisk, at);
+                string trap = s.Defused ? "DESACTIVADA" : s.Kind.TrapChance <= 0 ? "ZONA BATIDA" : s.Kind.TrapChance >= 0.2 ? "PROBABLE" : "POSIBLE";
+                Assert.AreEqual("RIESGO DE LA RUTA " + RouteNetworkSystem.Percent(risk) + " POR TRÁNSITO · TRAMPA " + trap, row.RiskText, at);
+                string trip = route != null
+                    ? RouteNetworkSystem.Km(route.Km) + " POR " + route.Approach.Callsign + " · " + RouteNetworkSystem.Hours(route.Hours * 60) + " DE IDA · "
+                        + RouteNetworkSystem.Hours(SalvageSites.WorkMinutes(context, state, s)) + " DE CARGA"
+                        + (route.MaxRisk > risk + 1e-9 ? " · RIESGO MÁXIMO EN EL ITINERARIO " + RouteNetworkSystem.Percent(route.MaxRisk) : string.Empty)
+                    : s.Edge.Passable ? "SIN ITINERARIO DESDE BASE CENTRAL" : "RUTA DE LOS RESTOS CORTADA O CERRADA";
+                Assert.AreEqual(trip, row.TripText, at);
+                string block = s.Team != 0 ? "EN CAMINO " + state.Team(s.Team)?.Callsign : route == null ? "SIN ITINERARIO" : !idle ? "SIN EQUIPO EN BASE" : string.Empty;
+                Assert.AreEqual(block, row.DispatchBlock, at);
+                Assert.AreEqual(block.Length == 0, row.CanDispatch, at);
+            }
+
+            Assert.AreEqual(state.Teams.Count, model.Teams.Count, where);
+            for (int i = 0; i < state.Teams.Count; i++)
+            {
+                SalvageTeam t = state.Teams[i];
+                SalvageTeamRow row = model.Teams[i];
+                SalvageSite site = state.Site(t.Site);
+                string at = where + " · " + t.Callsign;
+                Assert.AreEqual(SalvageTeamPhases.Label(t.Phase) + (t.RouteCut ? " · DETENIDO POR CORTE" : t.HaltUntil > state.Minute ? " · DETENIDO TRAS ATAQUE" : string.Empty), row.PhaseText, at);
+                string detail;
+                switch (t.Phase)
+                {
+                    case SalvageTeamPhase.Outbound:
+                        detail = "HACIA " + (site != null ? site.Title : "LOS RESTOS") + " · " + RouteNetworkSystem.Km(t.RemainingKm) + " RESTANTES";
+                        break;
+                    case SalvageTeamPhase.Working:
+                        detail = "CARGANDO " + (site != null ? site.Title : "RESTOS") + " · RESTAN " + RouteNetworkSystem.Hours(Math.Max(0, t.WorkLeft));
+                        break;
+                    case SalvageTeamPhase.Return:
+                        detail = (t.Load.Count > 0 ? "TRAE " + state.Describe(t.Load) + " (" + Logistics.Fleet.FleetSystem.Tonnes(state.Kg(t.Load)) + ")" : "SIN CARGA")
+                            + " · " + RouteNetworkSystem.Km(t.RemainingKm) + " HASTA BASE CENTRAL";
+                        break;
+                    case SalvageTeamPhase.Recovering:
+                        detail = "DE NUEVO EN SERVICIO EN " + RouteNetworkSystem.Hours(Math.Max(0, t.ReadyAt - state.Minute));
+                        break;
+                    default:
+                        detail = t.Missions > 0 ? t.Missions + (t.Missions == 1 ? " SALIDA COMPLETADA" : " SALIDAS COMPLETADAS") : "SIN SALIDAS";
+                        break;
+                }
+
+                Assert.AreEqual(detail, row.DetailText, at);
+            }
         }
 
         [Test]

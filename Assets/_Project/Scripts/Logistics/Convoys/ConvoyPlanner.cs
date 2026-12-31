@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -264,6 +265,22 @@ namespace Retaguardia.Logistics.Convoys
         }
 
         /// <summary>"3 PALÉS 7.62MM" / "40 CAJAS 9MM" / "800 L DE COMBUSTIBLE" según el embalaje.</summary>
+        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
+        public static TextComposer AddAmountText(TextComposer into, GameCatalog catalog, ItemId item, double amount)
+        {
+            CargoDefinition rule = catalog.CargoOf(item);
+            double n = Math.Max(0, amount);
+            into.Add(n, "0");
+            if (rule == null) return into.Add(" × ").Add(catalog.Items[item].Name);
+            if (rule.HasItem) return into.Add(' ').Add(rule.UnitFor(amount));
+            string name = catalog.Items[item].Name;
+            bool one = TextComposer.Printed(n, "0") == 1;
+            string unit = rule.Unit;
+            if (one && unit.Length > 0 && name.Length > unit.Length && name[unit.Length] == ' ' && name.StartsWith(unit, StringComparison.Ordinal))
+                return into.Add(' ').Add(rule.UnitOne).Add(name.AsSpan(unit.Length));
+            return into.Add(' ').Add(name);
+        }
+
         public static string AmountText(GameCatalog catalog, ItemId item, double amount)
         {
             CargoDefinition rule = catalog.CargoOf(item);

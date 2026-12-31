@@ -421,5 +421,8 @@ namespace Retaguardia.Logistics.Fleet
             if (kg < 1000) return kg.ToString("0", CultureInfo.InvariantCulture) + " KG";
             return (kg / 1000).ToString("0.#", CultureInfo.InvariantCulture) + " T";
         }
+
+        /// <summary>El mismo texto que <see cref="Tonnes"/>, compuesto sin crear cadenas (0.0.85).</summary>
+        public static TextComposer AddTonnes(TextComposer into, double kg) => kg < 1000 ? into.Add(kg, "0").Add(" KG") : into.Add(kg / 1000, "0.#").Add(" T");
     }
 }

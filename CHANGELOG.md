@@ -250,6 +250,17 @@ anterior, el panel conserva lo que ya mostraba.
   fase 3, con un ciclo de por medio, el personal con su moral pasa de 10,5 KB a 0,2 KB de media por
   refresco (recompone en 6 de cada 60), y el total del Puesto de Mando, de 92,4 a 82,1 KB; en la
   fase 4 y la campaña 2, de 9,9 y 8,7 KB a 0,2 KB.
+- **Salvamento al recomponer** (`SalvageModel`): cada fila componía el itinerario completo de sus
+  restos (dos itinerarios de la red, tramos y objetos) solo para escribir km, horas, acceso y riesgo.
+  Ahora los toma de `SalvageSites.Estimate`, la estimación de la salida automática, que también da
+  los km y el acceso con las mismas sumas en el mismo orden. Sus textos se componen en un búfer y
+  conservan la cadena que dice lo mismo; el indicativo de cada equipo se compone una vez, y la pista
+  de la política solo al cambiar de política. Las toneladas, los km, las horas y el riesgo de la red,
+  la etiqueta de una ruta, el lugar y el título de los restos, su contenido y las cantidades de cada
+  artículo tienen su versión `Add…`. En la fase 3, con un ciclo de por medio, el salvamento pasa de
+  3,7 KB a 0,2 KB de media por refresco, el plano (que lo refresca dentro) de 15,3 a 11,7 KB, y el
+  total del Puesto de Mando, de 82,1 a 74,9 KB. En la fase 4 y la campaña 2 el salvamento no está a
+  la vista.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -671,7 +682,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.84 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1123/1123, de ellas 88 nuevas:
+**Pruebas:** 1194/1194, de ellas 107 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -692,9 +703,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   recorrido independiente, con la red entera y con rutas cerradas;
 - el texto «FALTA …» vuelve a ser la misma cadena al repetirse lo que falta y tras invalidar los
   textos, y al cambiar de receta nombra las entradas de la nueva;
-- `Estimate` da exactamente las horas y el riesgo de `Plan` para restos en cada ruta y posición,
-  con la red entera, con cortes, firme dañado y otra marcha, y con desvíos por riesgo en los que el
-  camino más rápido y el más seguro se separan;
+- `Estimate` da exactamente las horas, el riesgo, los km y el acceso de `Plan` para restos en cada
+  ruta y posición, con la red entera, con cortes, firme dañado y otra marcha, y con desvíos por
+  riesgo en los que el camino más rápido y el más seguro se separan;
 - la clave de una línea es la misma cadena en cada lectura, con su forma de siempre;
 - la cola de repostaje queda en el mismo orden que con `List.Sort`, con tres vehículos empatados
   exactamente al 62,5 % de depósito (solo desempata el número de unidad) y sin empates;
@@ -807,6 +818,14 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   horas, las plantillas, los puntos con signo y los factores compuestos dicen lo mismo que sus
   versiones con cadena (barrido de valores y de minutos, pesos iguales y más factores de los que
   caben);
+- el salvamento dice minuto a minuto lo mismo que uno recién creado y que la concatenación de
+  siempre, con el itinerario compuesto, durante doce horas con tres equipos: salidas, una trampa
+  localizada y otra que estalla, cortes con un equipo en camino y en la ruta de los restos, ataques,
+  saqueo, restos sin origen o sin nada aprovechable, las tres políticas, un repliegue y bajas de
+  restos; se reconstruye justo cuando cambian los restos o los equipos, y lo que no cambia sigue
+  siendo la misma cadena. Las toneladas, los km, las horas, el riesgo, las etiquetas de ruta y las
+  cantidades de cada artículo compuestas dicen lo mismo que sus versiones con cadena (barrido de
+  valores, también con una unidad que es el principio del nombre sin el espacio);
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;
