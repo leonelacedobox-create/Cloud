@@ -77,7 +77,8 @@ namespace Retaguardia.Data
             DefinitionTable<TrendDefinition> trends = null,
             DefinitionTable<GlossaryDefinition> glossary = null,
             DefinitionTable<InstructionDefinition> instruction = null,
-            DefinitionTable<NoticeDefinition> notices = null)
+            DefinitionTable<NoticeDefinition> notices = null,
+            DefinitionTable<PaletteDefinition> palette = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -283,6 +284,8 @@ namespace Retaguardia.Data
             InitialInstruction = new InstructionCatalog(InstructionDefinitions);
             NoticeDefinitions = notices ?? DefinitionTable<NoticeDefinition>.Empty("Clase de aviso");
             Notices = new NoticeCatalog(NoticeDefinitions);
+            PaletteDefinitions = palette ?? DefinitionTable<PaletteDefinition>.Empty("Entrada de paleta");
+            Palette = new PaletteCatalog(PaletteDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -745,6 +748,13 @@ namespace Retaguardia.Data
         public NoticeCatalog Notices { get; }
 
         public bool HasNotices => !Notices.IsEmpty;
+
+        /// <summary>Entradas de la paleta de órdenes (palette.json, 0.0.78).</summary>
+        public DefinitionTable<PaletteDefinition> PaletteDefinitions { get; }
+
+        public PaletteCatalog Palette { get; }
+
+        public bool HasPalette => !Palette.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

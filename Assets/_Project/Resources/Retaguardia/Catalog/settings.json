@@ -555,6 +555,15 @@
       "default": "N",
       "order": 380,
       "description": "Abre o cierra la bandeja de avisos de mando: incidentes, plazos, pliegos, propuestas, almacenes, pérdidas y obras."
+    },
+    {
+      "id": "set.key.palette",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "PALETA DE ÓRDENES",
+      "default": "O",
+      "order": 390,
+      "description": "Abre la paleta de órdenes: busca por nombre, sin acentos, cualquier orden de consola u orden de partida y la cursa con INTRO."
     }
   ]
 }

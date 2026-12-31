@@ -33,6 +33,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Bandeja de avisos (0.0.77).</summary>
         Notices,
+
+        /// <summary>Paleta de órdenes (0.0.78).</summary>
+        Palette,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -120,6 +123,7 @@ namespace Retaguardia.Presentation
                 case SettingIds.HelpKey: action = ShortcutAction.Help; return true;
                 case SettingIds.InstructionKey: action = ShortcutAction.Instruction; return true;
                 case SettingIds.NoticesKey: action = ShortcutAction.Notices; return true;
+                case SettingIds.PaletteKey: action = ShortcutAction.Palette; return true;
                 default: return false;
             }
         }

@@ -125,6 +125,9 @@ namespace Retaguardia.Presentation
         /// <summary>Bandeja de avisos (0.0.77): novedades y condiciones que piden la atención del mando.</summary>
         public NoticeTrayModel Notices { get; } = new NoticeTrayModel();
 
+        /// <summary>Paleta de órdenes (0.0.78): la refresca la consola en cada cuadro con sus ajustes de teclas.</summary>
+        public CommandPaletteModel Palette { get; } = new CommandPaletteModel();
+
         private bool _watchPrimed;
         private long _seenRadio;
         private bool _seenHelpOpen;

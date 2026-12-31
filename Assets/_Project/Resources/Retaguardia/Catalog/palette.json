@@ -1,0 +1,451 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "pal.tab.command",
+      "name": "PESTAÑA MANDO",
+      "order": 10,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "command",
+      "keywords": [
+        "obras",
+        "autorizaciones",
+        "incidentes",
+        "contratos"
+      ],
+      "description": "Obras, autorizaciones del Alto Mando, órdenes ejecutivas, incidentes, contratos y Jefatura de Estado Mayor."
+    },
+    {
+      "id": "pal.tab.industry",
+      "name": "PESTAÑA INDUSTRIA",
+      "order": 20,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "industry",
+      "keywords": [
+        "produccion",
+        "fabrica",
+        "lineas",
+        "almacenes"
+      ],
+      "description": "Producción manual, líneas automatizadas, energía, almacenes y diagnóstico de la industria."
+    },
+    {
+      "id": "pal.tab.logistics",
+      "name": "PESTAÑA LOGÍSTICA",
+      "order": 30,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "logistics",
+      "keywords": [
+        "convoyes",
+        "flota",
+        "rutas",
+        "depositos"
+      ],
+      "description": "Flota, convoyes, rutas, depósitos avanzados, puentes aéreos y Jefatura de Logística."
+    },
+    {
+      "id": "pal.tab.map",
+      "name": "PESTAÑA MAPA",
+      "order": 40,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "map",
+      "keywords": [
+        "mapa tactico",
+        "incidencias"
+      ],
+      "description": "Mapa táctico de la red: nodos, rutas, convoyes en tránsito e incidencias geolocalizadas."
+    },
+    {
+      "id": "pal.tab.front",
+      "name": "PESTAÑA FRENTE",
+      "order": 50,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "front",
+      "keywords": [
+        "sectores",
+        "escuadras",
+        "municion",
+        "amenaza"
+      ],
+      "description": "Sectores del perímetro, guarniciones, munición, apoyo de fuegos, amenaza y Estado Mayor del Frente."
+    },
+    {
+      "id": "pal.tab.personnel",
+      "name": "PESTAÑA PERSONAL",
+      "order": 60,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "personnel",
+      "keywords": [
+        "oficios",
+        "raciones",
+        "moral",
+        "veteranos"
+      ],
+      "description": "Personal de retaguardia, oficios, raciones, veteranía y moral operativa."
+    },
+    {
+      "id": "pal.tab.research",
+      "name": "PESTAÑA INVESTIGACIÓN",
+      "order": 70,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "research",
+      "keywords": [
+        "seccion tecnica",
+        "expedientes"
+      ],
+      "description": "Sección Técnica de Investigación: expedientes, cola de estudio y analistas."
+    },
+    {
+      "id": "pal.tab.doctrine",
+      "name": "PESTAÑA DOCTRINA",
+      "order": 80,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "doctrine",
+      "keywords": [
+        "arbol",
+        "cuadro de mando",
+        "repliegue"
+      ],
+      "description": "Oficina de Doctrina, árbol permanente, cuadro de mando doctrinal y repliegue estratégico."
+    },
+    {
+      "id": "pal.tab.archive",
+      "name": "PESTAÑA ARCHIVO",
+      "order": 90,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "archive",
+      "keywords": [
+        "partes",
+        "guardado",
+        "historial"
+      ],
+      "description": "Archivo de la campaña: partes, guardados y registro de la sesión."
+    },
+    {
+      "id": "pal.tab.honours",
+      "name": "PESTAÑA HONORES",
+      "order": 100,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "honours",
+      "keywords": [
+        "condecoraciones",
+        "hitos",
+        "propuestas"
+      ],
+      "description": "Hitos de la campaña, condecoraciones y propuestas pendientes."
+    },
+    {
+      "id": "pal.tab.trends",
+      "name": "PESTAÑA TENDENCIAS",
+      "order": 110,
+      "kind": "Console",
+      "section": "PESTAÑA",
+      "action": "Tab",
+      "tab": "trends",
+      "keywords": [
+        "graficas",
+        "series",
+        "indicadores"
+      ],
+      "description": "Series de indicadores de la campaña registradas por hora."
+    },
+    {
+      "id": "pal.clock.pause",
+      "name": "PAUSA / REANUDAR",
+      "order": 200,
+      "kind": "Console",
+      "section": "RELOJ",
+      "action": "Pause",
+      "keywords": [
+        "detener",
+        "reloj"
+      ],
+      "description": "Detiene el reloj de campaña o lo reanuda a la última velocidad activa."
+    },
+    {
+      "id": "pal.clock.x1",
+      "name": "VELOCIDAD X1",
+      "order": 210,
+      "kind": "Console",
+      "section": "RELOJ",
+      "action": "Speed1",
+      "keywords": [
+        "reloj",
+        "normal"
+      ],
+      "description": "Reloj de campaña a velocidad normal."
+    },
+    {
+      "id": "pal.clock.x2",
+      "name": "VELOCIDAD X2",
+      "order": 220,
+      "kind": "Console",
+      "section": "RELOJ",
+      "action": "Speed2",
+      "keywords": [
+        "reloj",
+        "rapido"
+      ],
+      "description": "Reloj de campaña al doble de velocidad."
+    },
+    {
+      "id": "pal.clock.x4",
+      "name": "VELOCIDAD X4",
+      "order": 230,
+      "kind": "Console",
+      "section": "RELOJ",
+      "action": "Speed4",
+      "keywords": [
+        "reloj",
+        "maxima"
+      ],
+      "description": "Reloj de campaña a cuatro veces la velocidad normal."
+    },
+    {
+      "id": "pal.view.factory",
+      "name": "PLANO DE FÁBRICA",
+      "order": 300,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Factory",
+      "keywords": [
+        "flujo",
+        "fabrica"
+      ],
+      "description": "Abre o cierra el plano de flujo de la fábrica en la pestaña INDUSTRIA."
+    },
+    {
+      "id": "pal.view.book",
+      "name": "LIBRO DE GUARDIA",
+      "order": 310,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Book",
+      "keywords": [
+        "radio",
+        "registro"
+      ],
+      "description": "Alterna la consola de radio entre el tráfico en vivo y el libro de guardia."
+    },
+    {
+      "id": "pal.view.search",
+      "name": "BUSCAR EN LA RADIO",
+      "order": 320,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Search",
+      "keywords": [
+        "radio",
+        "filtrar"
+      ],
+      "description": "Lleva el cursor al campo de búsqueda de la consola de radio."
+    },
+    {
+      "id": "pal.view.notices",
+      "name": "BANDEJA DE AVISOS",
+      "order": 330,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Notices",
+      "keywords": [
+        "avisos",
+        "pendientes"
+      ],
+      "description": "Abre o cierra la bandeja de avisos del mando."
+    },
+    {
+      "id": "pal.view.help",
+      "name": "AYUDA Y GLOSARIO",
+      "order": 340,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Help",
+      "keywords": [
+        "glosario",
+        "manual"
+      ],
+      "description": "Ayuda de la pestaña a la vista y glosario de términos."
+    },
+    {
+      "id": "pal.view.instruction",
+      "name": "INSTRUCCIÓN INICIAL",
+      "order": 350,
+      "kind": "Console",
+      "section": "VISTA",
+      "action": "Instruction",
+      "keywords": [
+        "tutorial",
+        "pasos"
+      ],
+      "description": "Panel de la instrucción inicial del puesto de mando."
+    },
+    {
+      "id": "pal.cmd.acknowledge",
+      "name": "ACUSE DE ALERTAS",
+      "order": 400,
+      "kind": "Console",
+      "section": "MANDO",
+      "action": "Acknowledge",
+      "keywords": [
+        "alertas",
+        "recibido"
+      ],
+      "description": "Da acuse de recibo a las alertas críticas activas."
+    },
+    {
+      "id": "pal.cmd.save",
+      "name": "GUARDAR AHORA",
+      "order": 410,
+      "kind": "Console",
+      "section": "MANDO",
+      "action": "Save",
+      "keywords": [
+        "guardar partida",
+        "salvar"
+      ],
+      "description": "Guarda la campaña en la ranura activa."
+    },
+    {
+      "id": "pal.cmd.settings",
+      "name": "AJUSTES DE MANDO",
+      "order": 420,
+      "kind": "Console",
+      "section": "MANDO",
+      "action": "Settings",
+      "keywords": [
+        "opciones",
+        "teclas",
+        "configuracion"
+      ],
+      "description": "Abre o cierra el panel de ajustes de mando."
+    },
+    {
+      "id": "pal.ord.upgrade",
+      "name": "OBRA",
+      "order": 500,
+      "kind": "Order",
+      "section": "OBRA",
+      "family": "upgrade",
+      "title": "OBRA {name} · NIVEL {n}",
+      "keywords": [
+        "mejora",
+        "construir",
+        "ingenieros"
+      ],
+      "description": "Ordena a la Jefatura de Ingenieros el nivel siguiente de una obra ofrecida por el Alto Mando. Consume el material al ordenarse."
+    },
+    {
+      "id": "pal.ord.manual.1",
+      "name": "PRODUCCIÓN MANUAL",
+      "order": 510,
+      "kind": "Order",
+      "section": "PRODUCCIÓN",
+      "family": "manual",
+      "title": "PRODUCIR {name} · {n} CICLO",
+      "amount": 1,
+      "keywords": [
+        "producir",
+        "fabricar",
+        "manual"
+      ],
+      "description": "Pone un ciclo a la cola del puesto manual. La cola acepta hasta su límite y descarta el resto."
+    },
+    {
+      "id": "pal.ord.manual.5",
+      "name": "PRODUCCIÓN MANUAL",
+      "order": 511,
+      "kind": "Order",
+      "section": "PRODUCCIÓN",
+      "family": "manual",
+      "title": "PRODUCIR {name} · {n} CICLOS",
+      "amount": 5,
+      "keywords": [
+        "producir",
+        "fabricar",
+        "manual"
+      ],
+      "description": "Pone cinco ciclos a la cola del puesto manual. La cola acepta hasta su límite y descarta el resto."
+    },
+    {
+      "id": "pal.ord.manual.10",
+      "name": "PRODUCCIÓN MANUAL",
+      "order": 512,
+      "kind": "Order",
+      "section": "PRODUCCIÓN",
+      "family": "manual",
+      "title": "PRODUCIR {name} · {n} CICLOS",
+      "amount": 10,
+      "keywords": [
+        "producir",
+        "fabricar",
+        "manual"
+      ],
+      "description": "Pone diez ciclos a la cola del puesto manual. La cola acepta hasta su límite y descarta el resto."
+    },
+    {
+      "id": "pal.ord.research",
+      "name": "EXPEDIENTE",
+      "order": 520,
+      "kind": "Order",
+      "section": "INVESTIGACIÓN",
+      "family": "research",
+      "title": "ABRIR EXPEDIENTE {detail} {name}",
+      "keywords": [
+        "investigar",
+        "estudiar",
+        "abrir"
+      ],
+      "description": "Abre un expediente disponible de la Sección Técnica y lo pone en la cola de estudio. Consume su material al abrirse."
+    },
+    {
+      "id": "pal.ord.contract",
+      "name": "CONTRATO",
+      "order": 530,
+      "kind": "Order",
+      "section": "CONTRATO",
+      "family": "contract",
+      "title": "ACEPTAR CONTRATO {name} · {amount} {unit} · PLIEGO HASTA {when}",
+      "keywords": [
+        "aceptar",
+        "pliego",
+        "alto mando"
+      ],
+      "description": "Acepta un contrato del pliego en vigor del Alto Mando. Exige plaza libre; el plazo corre desde la aceptación."
+    },
+    {
+      "id": "pal.ord.executive",
+      "name": "ORDEN EJECUTIVA",
+      "order": 540,
+      "kind": "Order",
+      "section": "EJECUTIVA",
+      "family": "executive",
+      "title": "CURSAR {detail} {name}",
+      "keywords": [
+        "cursar",
+        "gabinete",
+        "ejecutiva"
+      ],
+      "description": "Cursa una orden ejecutiva autorizada del gabinete del mando. Exige plaza libre, coste disponible y que no haya otra excluyente en vigor."
+    }
+  ]
+}

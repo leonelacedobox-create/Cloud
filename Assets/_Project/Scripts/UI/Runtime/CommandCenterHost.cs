@@ -51,6 +51,7 @@ namespace Retaguardia.UI
         private HelpOverlayView _helpView;
         private InstructionPanelView _instructionView;
         private NoticeTrayView _noticeView;
+        private CommandPaletteView _paletteView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -619,6 +620,10 @@ namespace Retaguardia.UI
             // 0.0.77: bandeja de avisos desplegada bajo la barra superior.
             _noticeView = new NoticeTrayView(_model.Notices, _hints, SelectTab);
             root.Add(_noticeView.Root);
+
+            // 0.0.78: paleta de órdenes sobre la consola.
+            _paletteView = new CommandPaletteView(_model.Palette, _hints, ExecutePaletteRow);
+            root.Add(_paletteView.Root);
             root.Add(_standby);
 
             if (docRoot.panel != null)
@@ -714,6 +719,8 @@ namespace Retaguardia.UI
             _instructionView.Refresh();
             _noticeView.Refresh();
             _topBar.RefreshNotices();
+            _model.Palette.Refresh(game, Settings);
+            _paletteView.Refresh();
             if (_model.Instruction.Record.Dirty && GameManagerHost.Instance != null) GameManagerHost.Instance.SaveInstruction();
 
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
@@ -937,6 +944,54 @@ namespace Retaguardia.UI
             _built = false;
         }
 
+        /// <summary>PALETA DE ÓRDENES (0.0.78): la abre sobre la consola, cerrando los paneles que la tapan, o la cierra.</summary>
+        private void TogglePalette()
+        {
+            CommandPaletteModel palette = _model.Palette;
+            if (palette.Open)
+            {
+                palette.Hide();
+                return;
+            }
+
+            if (_model.Settings.Open) _model.Settings.Hide();
+            if (_model.Help.Open) _model.Help.Hide();
+            if (_model.Notices.Open) _model.Notices.SetOpen(false);
+            palette.Show(Game, Settings);
+        }
+
+        /// <summary>Cursa una fila de la paleta: las de consola, por la misma vía que su atajo.</summary>
+        private void ExecutePaletteRow(PaletteRow row)
+        {
+            PaletteOutcome outcome = _model.Palette.Execute(Game, row);
+            if (outcome.Kind == PaletteOutcomeKind.Console)
+            {
+                if (outcome.Action == ShortcutAction.Factory && _model.Tabs.Selected != CommandTab.Industry) SelectTab(CommandTab.Industry);
+                Perform(outcome.Action, outcome.Tab);
+            }
+
+            _nextSlow = 0f;
+        }
+
+        /// <summary>Teclas de la paleta abierta: ESC cierra, flechas eligen, INTRO cursa; el resto es del campo.</summary>
+        private bool OfferPaletteKey(KeyCode code)
+        {
+            CommandPaletteModel palette = _model.Palette;
+            switch (code)
+            {
+                case KeyCode.Escape: palette.Hide(); return true;
+                case KeyCode.UpArrow: palette.Move(-1); return true;
+                case KeyCode.DownArrow: palette.Move(1); return true;
+                case KeyCode.PageUp: palette.Move(-8); return true;
+                case KeyCode.PageDown: palette.Move(8); return true;
+                case KeyCode.Return:
+                case KeyCode.KeypadEnter:
+                    ExecutePaletteRow(palette.SelectedRow);
+                    return true;
+                default: return false;
+            }
+        }
+
         private void ToggleNotices()
         {
             _model.Notices.Toggle();
@@ -1059,6 +1114,13 @@ namespace Retaguardia.UI
         private void OnKeyDown(KeyDownEvent evt)
         {
             if (evt.keyCode == KeyCode.None) return;
+            // 0.0.78: con la paleta abierta, sus teclas de navegación; las demás son del campo de búsqueda.
+            if (_model.Palette.Open)
+            {
+                if (OfferPaletteKey(evt.keyCode)) evt.StopPropagation();
+                return;
+            }
+
             // 0.0.73: escribiendo en BUSCAR, las teclas son del campo y no de los atajos.
             if (_radio != null && _radio.Typing) return;
             if (_helpView != null && _helpView.Typing) return;
@@ -1080,11 +1142,19 @@ namespace Retaguardia.UI
 
             _shortcuts.Refresh(settings);
             if (!_shortcuts.TryGet(key, out Shortcut shortcut)) return;
-            switch (shortcut.Action)
+            // Al cuadro siguiente se enfoca el campo: el carácter de la tecla pulsada no debe caer en él.
+            if (shortcut.Action == ShortcutAction.Search || shortcut.Action == ShortcutAction.Palette) evt.StopPropagation();
+            if (Perform(shortcut.Action, shortcut.Tab)) _model.Radio.AcknowledgeAlert();
+        }
+
+        /// <summary>Ejecuta una orden de consola: la de un atajo de teclado o la de una fila de la paleta (0.0.78).</summary>
+        private bool Perform(ShortcutAction action, CommandTab tab)
+        {
+            switch (action)
             {
-                case ShortcutAction.Tab: SelectTab(shortcut.Tab); break;
+                case ShortcutAction.Tab: SelectTab(tab); break;
                 case ShortcutAction.Factory:
-                    if (_model.Tabs.Selected != CommandTab.Industry) return;
+                    if (_model.Tabs.Selected != CommandTab.Industry) return false;
                     ShowFactory(!_model.Factory.Shown);
                     break;
                 case ShortcutAction.Pause: ClockModel.TogglePause(Game); break;
@@ -1098,19 +1168,16 @@ namespace Retaguardia.UI
                     break;
                 case ShortcutAction.Save: SaveNow(); break;
                 case ShortcutAction.Settings: ToggleSettings(); break;
-                case ShortcutAction.Search:
-                    // Al cuadro siguiente: el carácter de la tecla pulsada no debe caer en el campo.
-                    _radio.Root.schedule.Execute(_radio.FocusSearch);
-                    evt.StopPropagation();
-                    break;
+                case ShortcutAction.Search: _radio.Root.schedule.Execute(_radio.FocusSearch); break;
                 case ShortcutAction.Book: _radio.ToggleBook(); break;
                 case ShortcutAction.Help: ToggleHelp(); break;
                 case ShortcutAction.Instruction: _model.Instruction.Toggle(); _nextSlow = 0f; break;
                 case ShortcutAction.Notices: ToggleNotices(); break;
-                default: return;
+                case ShortcutAction.Palette: TogglePalette(); break;
+                default: return false;
             }
 
-            _model.Radio.AcknowledgeAlert();
+            return true;
         }
     }
 }

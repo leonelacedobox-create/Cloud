@@ -1,5 +1,73 @@
 # Registro de cambios
 
+## 0.0.78: Paleta de órdenes
+
+- **Catálogo** `palette.json` (`PaletteDefinition`, prefijo `pal.`), 31 entradas:
+  - 24 órdenes de consola, una por atajo de teclado salvo el de la propia paleta: 11 pestañas, reloj (pausa, x1, x2,
+    x4), vistas (plano de fábrica, libro de guardia, buscar en la radio, avisos, ayuda, instrucción) y mando (acuse de
+    alertas, guardar, ajustes). Cada una lleva la acción de su atajo, sección, palabras de búsqueda y descripción.
+  - 7 plantillas de órdenes de partida en cinco familias:
+    - obra: nivel siguiente de una obra ofrecida;
+    - producción manual: 1, 5 y 10 ciclos por puesto autorizado;
+    - expediente disponible de la Sección Técnica;
+    - contrato del pliego en vigor;
+    - orden ejecutiva autorizada.
+  - `PaletteValidator` rechaza:
+    - órdenes repetidas, acciones desconocidas o repetidas y pestañas desconocidas o fuera de la orden de pestaña;
+    - órdenes sin atajo en `settings.json`;
+    - familias desconocidas, la misma familia con la misma cantidad, y cantidades fuera de la producción manual o
+      fuera de 1 a 100;
+    - plantillas sin `{name}`, con llaves sin cerrar o con marcas que no son de su familia;
+    - textos fuera de sus topes y palabras de búsqueda cortas, largas o repetidas.
+- **Paleta** (`Presentation.CommandPaletteModel`, C# puro):
+  - Búsqueda sin acentos y por comienzo de palabra (`TextFold`, la misma de la radio y el glosario) sobre rótulo,
+    sección y palabras de búsqueda. Pesa más la palabra entera, la del rótulo y la primera; suman las recientes y las
+    disponibles. Las 8 últimas órdenes cursadas encabezan la búsqueda vacía.
+  - Los 40 primeros se ordenan por inserción acotada: una pulsación no asigna memoria.
+  - Abierta, revisa a cada minuto de campaña las filas de partida y su disponibilidad con las mismas comprobaciones
+    que sus paneles, y da el motivo cuando no se puede (FALTA MATERIAL, COLA COMPLETA, SIN PLAZA, EN ENFRIAMIENTO...).
+  - Una orden de consola vuelve a la consola, que la ejecuta por la misma vía que su atajo, y cierra la paleta.
+  - Una orden de partida encola la misma orden que su panel. El parte dice ORDEN CURSADA, o EN COLA con el reloj en
+    pausa; aplicada en el ciclo siguiente, APLICADA o DENEGADA con su detalle. La paleta queda abierta.
+  - Una fila no disponible no se cursa: NO DISPONIBLE y su motivo.
+- **Consola**:
+  - `CommandPaletteView` sobre la consola: campo ORDEN, filas con sección, rótulo y tecla vigente o disponibilidad,
+    detalle de la fila señalada y parte de la última orden.
+  - Con la paleta abierta, ESC la cierra, ↑/↓ y RE PÁG/AV PÁG eligen, INTRO cursa y el resto de teclas son del campo;
+    los atajos no se disparan. Un clic cursa la fila.
+  - Las órdenes de consola pasan por `CommandCenterHost.Perform`, común a los atajos y a la paleta.
+  - Al abrirse cierra ajustes, ayuda y bandeja de avisos.
+  - Nuevo atajo PALETA DE ÓRDENES (O), reasignable en AJUSTES DE MANDO · TECLADO: 52 ajustes, 25 atajos.
+
+**Escenario** `Palette`: tres jornadas de campaña operadas por la red de industria, con una gemela que recibe las
+mismas órdenes directamente.
+- El catálogo da una orden de consola por cada uno de los 24 atajos, con su misma acción y pestaña, y plantillas para
+  las cinco familias.
+- Cada orden de consola sale la primera por su rótulo (24/24) y por su rótulo en minúsculas sin acentos (24/24), y
+  entre las tres primeras abreviada a tres letras por palabra (24/24). Cursada, devuelve la misma acción que su atajo
+  (24/24).
+- Cada veinte minutos el mando cursa desde la paleta una orden de partida, por turno de familia y buscada por su
+  rótulo: 216 órdenes (54 obras, 150 de producción manual, 2 expedientes, 4 contratos, 6 órdenes ejecutivas).
+  - Las 216 salen las primeras por su rótulo y las 216 se aplican, sin ninguna denegada.
+  - La gemela obtiene el mismo resultado orden a orden (216/216) y las dos partidas terminan con la misma huella.
+- Las filas no disponibles no llegan al núcleo: 18 intentos, 18 rechazados sin encolar nada.
+- Coste:
+  - pulsación, ≈25 µs con hasta 101 filas y 0 B en 1113 pulsaciones;
+  - revisión por minuto con la paleta abierta, ≈59 µs.
+
+**Pruebas**: `PaletteTests`, 10 pruebas:
+  - catálogo contra los atajos y las familias;
+  - rechazos del validador;
+  - búsqueda plegada por comienzo de palabra;
+  - tecla vigente de cada orden de consola y reasignación;
+  - orden de consola devuelta a la consola y reciente;
+  - producción manual por la misma orden que su panel, con su parte;
+  - cola llena: fila no disponible y orden no cursada;
+  - reloj en pausa: la orden espera al ciclo siguiente;
+  - selección que da la vuelta y se conserva en la revisión por minuto;
+  - pulsaciones y paleta cerrada sin asignar memoria.
+- `CommandSettingsTests` cuenta 52 ajustes y 25 atajos.
+
 ## 0.0.77: Bandeja de avisos
 
 - **Catálogo** `notices.json` (`NoticeDefinition`, prefijo `ntc.`):

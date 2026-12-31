@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76, 51 desde 0.0.77) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76, 51 desde 0.0.77, 52 desde 0.0.78) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -999,7 +999,36 @@ Reglas:
     ≈0,06 µs y 0 B; el barrido, ≈15 µs por minuto de campaña.
   - La bandeja solo lee: no entra en la partida ni en la huella. Al recargar, las condiciones en curso
     vuelven por las sondas; las novedades ya vistas no se repiten.
-- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76), N AVISOS (0.0.77),
+
+- Paleta de órdenes (0.0.78, tecla O): `palette.json` (`PaletteDefinition`, prefijo `pal.`) define 24
+  órdenes de consola (`kind: Console`), una por atajo de teclado salvo el de la propia paleta, con la
+  acción del atajo (`PaletteActions`) y, la de pestaña, su clave; y 7 plantillas de órdenes de partida
+  (`kind: Order`) en cinco familias (`PaletteFamilies`): obra (nivel siguiente de una obra ofrecida),
+  producción manual (1, 5 y 10 ciclos por puesto autorizado), expediente disponible de la Sección
+  Técnica, contrato del pliego y orden ejecutiva autorizada. Cada entrada lleva sección, palabras de
+  búsqueda y descripción; las de partida, un rótulo con las marcas de su familia.
+  - `PaletteValidator` exige orden único, acción conocida y no repetida, pestaña conocida (solo en la
+    orden Tab), que el atajo de la orden exista en `settings.json`, familia conocida y no repetida para
+    la misma cantidad, cantidad solo en la producción manual (1 a 100), rótulo con `{name}` y solo las
+    marcas de su familia, topes de texto y palabras de búsqueda de 2 a 24 letras sin repetir.
+  - `Presentation.CommandPaletteModel` (C# puro) pliega la búsqueda (sin acentos, mayúsculas, la misma
+    `TextFold` de la radio y el glosario) en un búfer propio y casa cada palabra con el comienzo de una
+    palabra de la fila (rótulo, sección, palabras de búsqueda); pesa más la palabra entera, la del rótulo
+    y la primera, y suman las recientes (las 8 últimas cursadas encabezan la búsqueda vacía) y las
+    disponibles. Los 40 primeros se ordenan por inserción acotada: la pulsación no asigna memoria
+    (≈25 µs con un centenar de filas). Abierta, revisa a cada minuto de campaña las filas de partida y su
+    disponibilidad con las mismas comprobaciones que sus paneles (`UpgradeState.Evaluate`, cola del
+    puesto, `ResearchState.Openable`, `ContractState.CanAccept`, `ExecutiveState.CanIssue`), con el
+    motivo cuando no se puede.
+  - Cursar una orden de consola la devuelve a la consola (`PaletteOutcome`), que la ejecuta por la misma
+    vía que su atajo (`CommandCenterHost.Perform`) y cierra la paleta. Cursar una orden de partida encola
+    la misma orden que su panel (`PurchaseUpgradeCommand`, `ManualOrderCommand`, `OpenResearchCommand`,
+    `AcceptContractCommand`, `ExecutiveOrderCommand`); la paleta queda abierta con el parte ORDEN
+    CURSADA (EN COLA si el reloj está en pausa) y, aplicada en el ciclo siguiente, APLICADA o DENEGADA con
+    su detalle. Una fila no disponible no se cursa: NO DISPONIBLE y su motivo.
+  - Con la paleta abierta, ESC la cierra, ↑/↓ y RE PÁG/AV PÁG eligen, INTRO cursa y el resto de teclas
+    son del campo de búsqueda; los atajos no se disparan.
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76), N AVISOS (0.0.77), O PALETA DE ÓRDENES (0.0.78),
   ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
   F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
   campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,
