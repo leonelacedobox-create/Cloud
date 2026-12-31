@@ -518,7 +518,19 @@ namespace Retaguardia.Tests
             Assert.Greater(recon.TotalMissions, 0, "La patrulla sale.");
             TestContext.WriteLine("el frente recompuso " + fronts + " veces · " + string.Join(" · ", names.Select((n, k) => n + " conservó " + kept[k] + ", recompuso " + recomposed[k])));
             Assert.Greater(fronts, 40, "El frente recompone en el minuto.");
-            for (int k = 0; k < parts.Length; k++) Assert.Greater(kept[k], 0, names[k] + ": conserva sus textos mientras no muestra nada nuevo.");
+
+            // Lo que conserva cada parte con su puerta (21, 50 y 30 de 53); sin ella, la jefatura y el reconocimiento conservan 1 o ninguno.
+            int[] least = { 15, 40, 20 };
+            for (int k = 0; k < parts.Length; k++) Assert.GreaterOrEqual(kept[k], least[k], names[k] + ": conserva sus textos mientras no muestra nada nuevo.");
+
+            // Con la campaña detenida, las partes lo cuentan: el reconocimiento ya no admite órdenes.
+            _game.Shutdown();
+            model.Refresh(_game);
+            var stopped = new PerimeterModel();
+            stopped.Select(model.SelectedId);
+            stopped.Refresh(_game);
+            for (int k = 0; k < parts.Length; k++) PanelTexts.AreEqual(PanelTexts.Of(parts[k](stopped)), PanelTexts.Of(parts[k](model)), names[k] + ", campaña detenida");
+            Assert.IsTrue(model.Recon.Choices.Count > 0 && model.Recon.Choices.All(c => !c.CanOrder), "Sin campaña, ninguna misión se puede ordenar.");
         }
 
         // ---------------------------------------------------------------- Guardado
