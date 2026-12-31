@@ -34,3 +34,5 @@ Todo estado persistente implementa `Core.Persistence.ISaveParticipant` (clave es
 `CaptureState`/`RestoreState`) y se registra como subsistema o servicio del contexto: el
 núcleo lo descubre solo. Datos retirados del catálogo se omiten con aviso, nunca con
 excepción. Lo derivable (modificadores, capacidades calculadas) se reconstruye, no se guarda.
+Desde 0.0.73 el libro de guardia (`core.watchbook`) viaja con la campaña: anotaciones ilegibles o repetidas
+se descartan con aviso y nunca se pasa de 24.

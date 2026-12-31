@@ -1,5 +1,71 @@
 # Registro de cambios
 
+## 0.0.73: Consola de radio avanzada
+
+- **Libro de guardia** (`Core.Logging.WatchBook`, servicio del contexto `core.watchbook`):
+  - Hasta 24 anotaciones de partes concretos. Cada una copia el parte íntegro (secuencia, hora, red, precedencia,
+    origen, texto y repeticiones) y la hora de anotación, así que sobrevive a la salida de su parte del registro circular.
+  - Solo cambia por órdenes: ANOTAR, RETIRAR y CERRAR LIBRO. Anotar un parte inexistente o ya anotado, o con el libro
+    completo, se rechaza y el OFICIAL DE GUARDIA lo informa por la red de mando; al cerrar el libro informa cuántas
+    anotaciones retira y a qué hora.
+  - Viaja con la campaña y entra en la huella. Al cargar descarta con aviso las anotaciones ilegibles o repetidas y
+    nunca pasa de 24.
+  - `MilitaryLog.TryFind` localiza un parte retenido por su número.
+- **Búsqueda en la radio** (`RadioSearch`, C# puro):
+  - Términos sueltos, frases entre comillas, exclusión con `-` y número de parte con `#N`; hasta 8 términos.
+  - No distingue mayúsculas ni acentos (LOGÍSTICA = logistica) y busca en el origen y en el texto, sin asignar memoria
+    al comparar.
+  - Las coincidencias se resaltan en pantalla; la transcripción queda limpia.
+- **Consola de radio** (`RadioConsoleModel`):
+  - Redes visibles: siete conmutadores con la cuenta de cada red, SOLO ESTA RED y TODAS; la última red visible no se
+    oculta.
+  - Filtro por origen desde el parte seleccionado; resumen de filtros en la cabecera.
+  - Selección de un parte con su detalle: número, hora, red, precedencia, origen, repeticiones, hora de anotación y si
+    ya salió del registro.
+  - Cuenta de partes nuevos sin leer cuando el operador revisa atrás, con salto a lo último.
+  - Modo LIBRO: el libro de guardia en la consola, con los mismos filtros.
+  - Las alertas sonoras y la banda no dependen de los filtros: un FLASH alerta aunque la consola muestre solo industria.
+  - Coste: un índice de los partes que pasan precedencia, búsqueda y origen se rehace solo al cambiar esos filtros.
+    Cada parte nuevo cuesta su propia línea y el texto resaltado se reutiliza mientras no cambien el parte ni la
+    búsqueda.
+- **Vista** (`RadioConsoleView`):
+  - Fila de herramientas con los conmutadores de red, TODAS, el campo BUSCAR, BORRAR y la ficha de origen.
+  - Franja con las tres últimas anotaciones del libro; un clic selecciona el parte.
+  - Barra de detalle con ANOTAR EN LIBRO, RETIRAR DEL LIBRO, SOLO ESTE ORIGEN, SOLO ESTA RED, CERRAR LIBRO y CERRAR.
+  - Las líneas anotadas y la seleccionada se distinguen; mientras se escribe en BUSCAR, los atajos no actúan.
+- **Ajustes**: 10 nuevos, para 46 en total.
+  - Siete interruptores RED DE … que guardan las redes visibles.
+  - RESALTAR COINCIDENCIAS.
+  - Atajos BUSCAR EN LA RADIO (B) y LIBRO DE GUARDIA (L).
+
+**Escenario** `RadioConsole`: campaña real de cuatro jornadas con Base Central en producción, el frente en explotación
+intensiva y el operador de alertas.
+- Un oficial de guardia anota cada parte PRIORITARIO o superior: 434 anotaciones y 410 retiradas, sin rechazos. Con el
+  libro lleno retira antes los prioritarios y conserva los INMEDIATO y FLASH.
+- 1703 partes radiados y 679 salidos del registro; 11 anotaciones son de partes que ya no están en él y se consultan con
+  su detalle.
+- Cada seis horas, siete búsquedas con y sin filtro de precedencia, el filtro de cada red, el de origen y el número de
+  parte cuadran con un recuento directo del registro. Una consola con filtros fijos, actualizada solo por partes nuevos,
+  cuadra con una recién abierta.
+- Guardado y carga sin avisos, con el libro íntegro y la misma huella; la gemela con las mismas órdenes tiene la misma
+  huella.
+- Coste: búsqueda nueva sobre 1024 partes en 0,43 ms, parte nuevo en 0,03 ms y 1,1 KB, y 0 B en 10 000 refrescos sin
+  cambios.
+
+**Pruebas**:
+- 10 pruebas nuevas en `RadioConsoleTests`:
+  - búsqueda: acentos, frases, exclusión, número y resaltado;
+  - filtros por búsqueda, red y origen, con la cuenta de cada red;
+  - alertas y partes sin leer con filtros;
+  - selección, detalle y filtro de origen;
+  - consola incremental frente a una nueva mientras los partes salen del registro;
+  - órdenes del libro: anotar, repetido, inexistente, completo, retirar y cerrar;
+  - anotaciones que sobreviven al registro y viajan con la campaña;
+  - órdenes desde la selección;
+  - ajustes de redes y atajos;
+  - reutilización de líneas y coste.
+- `CommandSettingsTests` cuenta 46 ajustes y 20 atajos.
+
 ## 0.0.72: Red de audio táctica
 
 - **Red de audio** (`audio.json`): todo sonido del puesto sale de datos y se sintetiza al arrancar, sin archivos de audio.

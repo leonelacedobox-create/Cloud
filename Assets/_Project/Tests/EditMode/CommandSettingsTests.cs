@@ -51,11 +51,11 @@ namespace Retaguardia.Tests.EditMode
         public void TheCatalogDefinesTheCommandSettingsInFiveSections()
         {
             Assert.IsTrue(Catalog.HasSettings);
-            Assert.AreEqual(36, Catalog.Settings.Count, "33 de 0.0.71 y los volúmenes de radio, puesto y ambiente de 0.0.72.");
+            Assert.AreEqual(46, Catalog.Settings.Count, "33 de 0.0.71, 3 volúmenes de 0.0.72 y 10 de la consola de radio de 0.0.73.");
             foreach (SettingSection s in Enum.GetValues(typeof(SettingSection)))
                 Assert.IsTrue(Catalog.Settings.Any(d => d.Section == s), "Sección sin ajustes: " + s);
             SettingDefinition[] keys = Catalog.Settings.Where(d => d.Kind == SettingKind.Key).ToArray();
-            Assert.AreEqual(18, keys.Length);
+            Assert.AreEqual(20, keys.Length, "18 de 0.0.71 y BUSCAR y LIBRO DE GUARDIA de 0.0.73.");
             Assert.AreEqual(keys.Length, keys.Select(k => k.DefaultValue).Distinct().Count(), "Las teclas de reglamento no se repiten.");
             for (int i = 0; i < Catalog.Settings.Count; i++) Assert.AreEqual(i, Catalog.Settings[i].Index);
             CommandSettings s0 = Fresh();
@@ -261,7 +261,7 @@ namespace Retaguardia.Tests.EditMode
             CommandSettings s = Fresh();
             var map = new ShortcutMap();
             map.Refresh(s);
-            Assert.AreEqual(18, map.Count);
+            Assert.AreEqual(20, map.Count);
             Assert.IsTrue(map.TryGet("F1", out Shortcut a));
             Assert.AreEqual(ShortcutAction.Tab, a.Action);
             Assert.AreEqual(CommandTab.Command, a.Tab);
@@ -311,7 +311,7 @@ namespace Retaguardia.Tests.EditMode
 
             m.Select(SettingSection.Keys);
             m.Refresh(s, store);
-            Assert.AreEqual(18, m.Rows.Count);
+            Assert.AreEqual(20, m.Rows.Count);
             m.BeginCapture(s, "set.key.pause");
             m.Refresh(s, store);
             Assert.IsTrue(m.Rows.First(r => r.Id == "set.key.pause").Capturing);

@@ -94,6 +94,7 @@ namespace Retaguardia.Headless
                 (nameof(Phase5Campaign), Phase5Campaign),
                 (nameof(CommandSettings), CommandSettings),
                 (nameof(AudioNetwork), AudioNetwork),
+                (nameof(RadioConsole), RadioConsole),
             };
             foreach (var s in scenarios)
             {

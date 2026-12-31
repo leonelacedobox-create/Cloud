@@ -7251,3 +7251,138 @@
     padding: 2px 8px 6px 8px;
     font-size: 12px;
 }
+
+/* ------------------------------------------------------------------ */
+/* 0.0.73 · CONSOLA DE RADIO AVANZADA Y LIBRO DE GUARDIA              */
+/* ------------------------------------------------------------------ */
+
+.radio__tools {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 2px 8px;
+    background-color: #10130D;
+    border-bottom-width: 1px;
+    border-color: var(--c-line);
+}
+
+.radio__net {
+    font-size: 10px;
+    padding: 1px 5px;
+    margin-right: 3px;
+    min-width: 44px;
+}
+
+.radio__search-label {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-left: 10px;
+    margin-right: 4px;
+    letter-spacing: 1px;
+}
+
+.radio__search {
+    width: 260px;
+    margin: 0 4px 0 0;
+}
+
+.radio__search .unity-text-field__input,
+.radio__search TextInput {
+    background-color: #070806;
+    border-width: 1px;
+    border-color: var(--c-line);
+    color: var(--c-amber);
+    font-size: 11px;
+    padding: 1px 4px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Regular");
+}
+
+.radio__search:focus .unity-text-field__input {
+    border-color: var(--c-amber);
+}
+
+.radio__origin {
+    font-size: 10px;
+    padding: 1px 6px;
+    color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.radio__book {
+    margin-left: 6px;
+    min-width: 72px;
+}
+
+.radio--book .radio__head {
+    background-color: #2A2410;
+}
+
+.radio--book .radio__title {
+    color: #F2D27A;
+}
+
+.radio__pins {
+    padding: 1px 8px;
+    background-color: #14120A;
+    border-bottom-width: 1px;
+    border-color: #3A3216;
+}
+
+.radio__pin {
+    font-size: 11px;
+    color: #D9C27A;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.radio__pin--critical {
+    color: var(--c-red);
+}
+
+.radio__line--noted {
+    border-left-width: 3px;
+    border-color: #D9A441;
+    padding-left: 4px;
+}
+
+.radio__line--selected {
+    background-color: #24301C;
+}
+
+.radio__jump {
+    position: absolute;
+    right: 18px;
+    bottom: 6px;
+    font-size: 11px;
+    background-color: var(--c-panel);
+    color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.radio__detail {
+    flex-direction: row;
+    align-items: center;
+    padding: 3px 8px;
+    background-color: var(--c-panel);
+    border-top-width: 1px;
+    border-color: var(--c-line);
+}
+
+.radio__detail-texts {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 8px;
+}
+
+.radio__detail-text {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.radio__detail-full {
+    font-size: 11px;
+    color: var(--c-text);
+    white-space: normal;
+}
