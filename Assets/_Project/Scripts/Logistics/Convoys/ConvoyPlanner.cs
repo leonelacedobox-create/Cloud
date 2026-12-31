@@ -521,6 +521,14 @@ namespace Retaguardia.Logistics.Convoys
         /// (limitados por las existencias y la capacidad de las cisternas). Devuelve los litros. Solo
         /// cisternas con su parque en <paramref name="home"/> (Base Central con null; 0.0.32).
         /// </summary>
+        /// <summary>
+        /// Litros enteros que <see cref="ComposeFuel"/> pediría para una cisterna de <c>b</c> litros, con <c>a</c> litros de
+        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.75). Lo que se carga solo depende de lo disponible por esta
+        /// cuenta, así que <c>ComposeFuel</c> con ella como disponible compone lo mismo, y un panel que la lee como
+        /// vista de Base Central no recompone por cada litro que se gaste por encima de una cisterna.
+        /// </summary>
+        public static readonly StockView TankerLoad = (have, reserve, liters) => Math.Floor(Math.Min(liters, Math.Max(0, have - reserve)));
+
         public static double ComposeFuel(FleetState fleet, double available, ItemId fuel, double liters, List<int> serials, List<ConvoyLoad> cargo,
             RouteNodeDefinition home = null)
         {

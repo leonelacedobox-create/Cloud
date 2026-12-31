@@ -185,6 +185,24 @@ namespace Retaguardia.Economy
             return has;
         }
 
+        /// <summary>Unidades enteras que hay del artículo, con el margen de <see cref="Has"/>: <c>⌊cantidad + ε⌋</c>.</summary>
+        public static readonly StockView Whole = (amount, unusedA, unusedB) => Math.Floor(amount + SafeNumber.Epsilon);
+
+        /// <summary>
+        /// Lo que <paramref name="view"/> muestra del artículo, con sus parámetros <paramref name="a"/> y
+        /// <paramref name="b"/>. Una lectura abierta anota la vista y su resultado, no el artículo (0.0.75): solo cuenta
+        /// como cambio que la vista dé otro resultado. La vista ha de ser una función pura de lo que hay y de sus
+        /// parámetros.
+        /// </summary>
+        public double View(ItemId item, StockView view, double a = 0, double b = 0)
+        {
+            Guard.NotNull(view, nameof(view));
+            int i = item.Index;
+            double result = view(_amount[i], a, b);
+            if (_reads != null) View(i, view, a, b, result);
+            return result;
+        }
+
         public double LifetimeIn(ItemId item) => Read(item.Index, _lifetimeIn[item.Index]);
 
         public double LifetimeOut(ItemId item) => Read(item.Index, _lifetimeOut[item.Index]);
@@ -502,6 +520,14 @@ namespace Retaguardia.Economy
                 if (!(have >= reads.AtLeast(i)) || !(have < reads.Below(i))) return true;
             }
 
+            for (int k = 0; k < reads.ViewCount; k++)
+            {
+                int i = reads.ViewItem(k);
+                if (reads.IsMarked(i)) continue;
+                double now = reads.ViewOf(k)(_amount[i], reads.ViewA(k), reads.ViewB(k));
+                if (BitConverter.DoubleToInt64Bits(now) != BitConverter.DoubleToInt64Bits(reads.ViewResult(k))) return true;
+            }
+
             return false;
         }
 
@@ -518,6 +544,11 @@ namespace Retaguardia.Economy
             {
                 int i = reads.CheckAt(k);
                 for (StockReads r = _reads; r != null; r = r.Outer) r.Merge(i, reads.AtLeast(i), reads.Below(i));
+            }
+
+            for (int k = 0; k < reads.ViewCount; k++)
+            {
+                View(reads.ViewItem(k), reads.ViewOf(k), reads.ViewA(k), reads.ViewB(k), reads.ViewResult(k));
             }
         }
 
@@ -541,6 +572,11 @@ namespace Retaguardia.Economy
         private void Check(int index, double amount, bool reached)
         {
             for (StockReads r = _reads; r != null; r = r.Outer) r.Check(index, amount, reached);
+        }
+
+        private void View(int index, StockView view, double a, double b, double result)
+        {
+            for (StockReads r = _reads; r != null; r = r.Outer) r.View(index, view, a, b, result);
         }
 
         private void Changed(int index)

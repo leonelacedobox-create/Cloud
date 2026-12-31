@@ -3,6 +3,13 @@ using System;
 namespace Retaguardia.Economy
 {
     /// <summary>
+    /// Lo que una vista muestra de un artículo, en función de lo que hay de él (<paramref name="amount"/>) y de dos
+    /// parámetros de la vista (0.0.75). Ha de ser una función pura y guardarse en un campo estático, para que leerla no
+    /// asigne memoria.
+    /// </summary>
+    public delegate double StockView(double amount, double a, double b);
+
+    /// <summary>
     /// Registro de lo que una vista lee de unas existencias mientras compone (0.0.75). Abierto con
     /// <see cref="Stockpile.BeginReads"/>, cada consulta de un artículo lo anota. Cerrado con
     /// <see cref="Stockpile.EndReads"/>, <see cref="Stockpile.ChangedSince"/> dice si alguno de los artículos
@@ -20,6 +27,15 @@ namespace Retaguardia.Economy
     /// cambiado si alguna comprobación daría ahora otro resultado. Un panel que solo pregunta si alcanza el
     /// gasóleo para un coste no recompone porque se queme gasóleo mientras siga alcanzando.
     /// </para>
+    /// <para>
+    /// <see cref="Stockpile.View"/> tampoco anota el artículo, sino la vista con sus parámetros y su resultado: el
+    /// artículo solo cuenta como cambiado si la vista daría ahora otro resultado (bit a bit). Un panel que muestra los
+    /// litros enteros de gasóleo, o las unidades enteras que faltan de un coste, recompone al cambiar el entero.
+    /// </para>
+    /// <para>
+    /// Si un artículo también se leyó por su valor, cualquier cambio suyo cuenta, y sus comprobaciones y vistas no
+    /// hacen falta.
+    /// </para>
     /// </remarks>
     public sealed class StockReads
     {
@@ -32,6 +48,13 @@ namespace Retaguardia.Economy
         private double[] _below = Array.Empty<double>();
         private int[] _checks = new int[8];
         private int _checkCount;
+
+        private int[] _viewItems = new int[4];
+        private StockView[] _views = new StockView[4];
+        private double[] _viewA = new double[4];
+        private double[] _viewB = new double[4];
+        private double[] _viewResults = new double[4];
+        private int _viewCount;
 
         internal StockReads Outer;
         internal Stockpile Open;
@@ -62,12 +85,31 @@ namespace Retaguardia.Economy
         /// <summary>La menor cantidad comprobada que faltaba del artículo (+∞ si ninguna).</summary>
         public double Below(int item) => item >= 0 && item < _checked.Length && _checked[item] ? _below[item] : double.PositiveInfinity;
 
+        /// <summary>Vistas distintas anotadas (artículo, función y parámetros).</summary>
+        public int ViewCount => _viewCount;
+
+        /// <summary>Índice del artículo de la vista <paramref name="index"/>.</summary>
+        public int ViewItem(int index) => _viewItems[index];
+
+        /// <summary>Función de la vista <paramref name="index"/>.</summary>
+        public StockView ViewOf(int index) => _views[index];
+
+        /// <summary>Primer parámetro de la vista <paramref name="index"/>.</summary>
+        public double ViewA(int index) => _viewA[index];
+
+        /// <summary>Segundo parámetro de la vista <paramref name="index"/>.</summary>
+        public double ViewB(int index) => _viewB[index];
+
+        /// <summary>Lo que dio la vista <paramref name="index"/> al anotarla.</summary>
+        public double ViewResult(int index) => _viewResults[index];
+
         internal void Clear(int size)
         {
             for (int i = 0; i < _count; i++) _marked[_items[i]] = false;
             _count = 0;
             for (int i = 0; i < _checkCount; i++) _checked[_checks[i]] = false;
             _checkCount = 0;
+            _viewCount = 0;
             if (_marked.Length < size) _marked = new bool[size];
             if (_checked.Length < size)
             {
@@ -113,6 +155,38 @@ namespace Retaguardia.Economy
 
             if (atLeast > _atLeast[index]) _atLeast[index] = atLeast;
             if (below < _below[index]) _below[index] = below;
+        }
+
+        /// <summary>
+        /// Anota una vista y lo que dio. La misma vista con los mismos parámetros sobre el mismo artículo se anota una
+        /// vez: mientras se compone, lo que hay no cambia, y da lo mismo.
+        /// </summary>
+        internal void View(int index, StockView view, double a, double b, double result)
+        {
+            long ab = BitConverter.DoubleToInt64Bits(a);
+            long bb = BitConverter.DoubleToInt64Bits(b);
+            for (int k = 0; k < _viewCount; k++)
+            {
+                if (_viewItems[k] == index && ReferenceEquals(_views[k], view)
+                    && BitConverter.DoubleToInt64Bits(_viewA[k]) == ab && BitConverter.DoubleToInt64Bits(_viewB[k]) == bb) return;
+            }
+
+            if (_viewCount == _views.Length)
+            {
+                int size = _views.Length * 2;
+                Array.Resize(ref _viewItems, size);
+                Array.Resize(ref _views, size);
+                Array.Resize(ref _viewA, size);
+                Array.Resize(ref _viewB, size);
+                Array.Resize(ref _viewResults, size);
+            }
+
+            _viewItems[_viewCount] = index;
+            _views[_viewCount] = view;
+            _viewA[_viewCount] = a;
+            _viewB[_viewCount] = b;
+            _viewResults[_viewCount] = result;
+            _viewCount++;
         }
     }
 }

@@ -404,6 +404,87 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_stock.ChangedSince(outer), "Con 5 ya no hay 10.");
         }
 
+        private static readonly StockView OverReserve = (have, reserve, cap) => Math.Floor(Math.Min(cap, have - reserve));
+
+        [Test]
+        public void AViewCountsOnlyWhenWhatItShowsChanges()
+        {
+            _stock.Add(_scrap, 30.4);
+            var reads = new StockReads();
+            _stock.BeginReads(reads);
+            Assert.AreEqual(30, _stock.View(_scrap, Stockpile.Whole));
+            Assert.AreEqual(30, _stock.View(_scrap, Stockpile.Whole));
+            Assert.AreEqual(25, _stock.View(_scrap, OverReserve, 5, 100));
+            Assert.AreEqual(24, _stock.View(_scrap, OverReserve, 6, 100));
+            _stock.EndReads(reads);
+            Assert.AreEqual(0, reads.Count, "Una vista no anota el artículo.");
+            Assert.AreEqual(0, reads.CheckCount);
+            Assert.AreEqual(3, reads.ViewCount, "La misma vista con los mismos parámetros se anota una vez.");
+            Assert.AreEqual(_scrap.Index, reads.ViewItem(0));
+            Assert.AreSame(Stockpile.Whole, reads.ViewOf(0));
+            Assert.AreEqual(30, reads.ViewResult(0));
+            Assert.AreEqual(5, reads.ViewA(1));
+            Assert.AreEqual(100, reads.ViewB(1));
+            Assert.AreEqual(6, reads.ViewA(2));
+
+            // Mientras dé lo mismo, no cuenta: ni la cantidad ni la capacidad.
+            _stock.Remove(_scrap, 0.3);
+            _stock.SetCapacity(_scrap, 90);
+            Assert.IsFalse(_stock.ChangedSince(reads), "Con 30,1 siguen siendo 30, 25 y 24.");
+            _stock.Remove(_scrap, 0.2);
+            Assert.IsTrue(_stock.ChangedSince(reads), "Con 29,9 son 29.");
+            _stock.Add(_scrap, 0.2);
+            Assert.IsFalse(_stock.ChangedSince(reads), "Vuelve a dar lo mismo: no cuenta.");
+            _stock.Add(_scrap, 1e4);
+            Assert.IsTrue(_stock.ChangedSince(reads), "La vista con tope sigue en 100, pero la de las unidades enteras no.");
+
+            // Si además se lee la cantidad, cuenta cualquier cambio.
+            _stock.BeginReads(reads);
+            _stock.View(_scrap, Stockpile.Whole);
+            _stock.Get(_scrap);
+            _stock.EndReads(reads);
+            Assert.IsTrue(reads.IsMarked(_scrap.Index));
+            _stock.Add(_scrap, 0.01);
+            Assert.IsTrue(_stock.ChangedSince(reads));
+
+            // Volver a abrir la lectura la deja sin vistas; otras existencias cuentan siempre.
+            _stock.BeginReads(reads);
+            _stock.EndReads(reads);
+            Assert.AreEqual(0, reads.ViewCount);
+            Assert.Throws<ArgumentNullException>(() => _stock.View(_scrap, null));
+            Assert.AreEqual(Math.Floor(_stock.Get(_scrap) + SafeNumber.Epsilon), _stock.View(_scrap, Stockpile.Whole), "Sin lectura abierta también responde.");
+        }
+
+        [Test]
+        public void ANestedReadingPassesItsViewsOutAndAReplayKeepsTheirResults()
+        {
+            _stock.Add(_scrap, 30.4);
+            var outer = new StockReads();
+            var inner = new StockReads();
+            _stock.BeginReads(outer);
+            _stock.View(_scrap, OverReserve, 5, 100);
+            _stock.BeginReads(inner);
+            _stock.View(_scrap, Stockpile.Whole);
+            _stock.View(_brass, Stockpile.Whole);
+            _stock.EndReads(inner);
+            _stock.EndReads(outer);
+            Assert.AreEqual(2, inner.ViewCount);
+            Assert.AreEqual(3, outer.ViewCount, "Lo que ve el de dentro también lo ve el de fuera.");
+
+            // El de dentro no recompone: el de fuera hereda sus vistas con lo que dieron.
+            _stock.BeginReads(outer);
+            _stock.Replay(inner);
+            _stock.EndReads(outer);
+            Assert.AreEqual(2, outer.ViewCount, "La de la reserva era solo del de fuera, que no volvió a verla.");
+            Assert.AreSame(Stockpile.Whole, outer.ViewOf(0));
+            Assert.AreEqual(30, outer.ViewResult(0));
+            Assert.AreEqual(0, outer.ViewResult(1));
+            _stock.Remove(_scrap, 0.3);
+            Assert.IsFalse(_stock.ChangedSince(outer));
+            _stock.Add(_brass, 1);
+            Assert.IsTrue(_stock.ChangedSince(outer), "Ya hay un latón entero.");
+        }
+
         [Test]
         public void ANestedReadingNotesInBothAndAReplayPassesItsItemsOut()
         {

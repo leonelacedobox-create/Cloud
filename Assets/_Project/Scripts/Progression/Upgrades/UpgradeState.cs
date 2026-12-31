@@ -141,11 +141,11 @@ namespace Retaguardia.Progression.Upgrades
             var missing = new List<ItemAmount>();
             for (int i = 0; i < cost.Count; i++)
             {
-                double have = wallet.Get(cost[i].Item);
-                if (have + 1e-9 < cost[i].Amount)
-                {
-                    missing.Add(new ItemAmount(cost[i].Item, cost[i].Amount - have));
-                }
+                // Has es la misma cuenta (lo que hay más el margen alcanza la cantidad) y, en una lectura abierta, anota
+                // solo la comprobación: un panel que no muestra lo que falta no depende de cada unidad que se gaste.
+                // Solo se lee la cantidad de lo que falta.
+                if (wallet.Has(cost[i].Item, cost[i].Amount)) continue;
+                missing.Add(new ItemAmount(cost[i].Item, cost[i].Amount - wallet.Get(cost[i].Item)));
             }
 
             if (missing.Count > 0)

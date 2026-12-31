@@ -6,6 +6,7 @@ using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -411,6 +412,79 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyOrderResult.Done, local.Result, local.Detail);
             Assert.AreEqual(1, local.AddedEscorts);
             CollectionAssert.Contains(_convoys.Find(local.Number).Serials, esc.Serial);
+        }
+
+        [Test]
+        public void MissingShowsTheWholeUnitsThatLackLikeTheCountItReplaces()
+        {
+            Form();
+            ItemBundle cost = ItemBundle.Of(_eco.Catalog, (ItemKeys.Scrap, 700), (ItemKeys.SpareParts, 12.5));
+            int compared = 0;
+            foreach (double scrap in new[] { 0, 0.4, 699, 699.0000000005, 699.9999999995, 700 - 1e-9, 700, 700.5, 1e4 })
+            {
+                foreach (double parts in new[] { 0, 0.5, 11.5, 12.4999999995, 12.5, 13 })
+                {
+                    SetStock(ItemKeys.Scrap, scrap);
+                    SetStock(ItemKeys.SpareParts, parts);
+                    // La cuenta de antes, leída la cantidad de cada artículo.
+                    var expected = new System.Text.StringBuilder();
+                    for (int i = 0; i < cost.Count; i++)
+                    {
+                        double gap = cost[i].Amount - _eco.Base.Get(cost[i].Item);
+                        if (gap <= 1e-9) continue;
+                        if (expected.Length > 0) expected.Append(", ");
+                        expected.Append(Math.Ceiling(gap - 1e-9).ToString("0", System.Globalization.CultureInfo.InvariantCulture)).Append(' ').Append(_eco.Catalog[cost[i].Item].Name);
+                    }
+
+                    string want = expected.Length > 0 ? expected.ToString() : "NADA";
+                    Assert.AreEqual(want, BuildDepotCommand.Missing(_eco, cost), scrap + " / " + parts);
+                    Assert.AreEqual(want, BuildDepotCommand.AddMissing(new TextComposer(), _eco, cost).ToString(), scrap + " / " + parts);
+                    compared++;
+                }
+            }
+
+            Assert.AreEqual(54, compared);
+            Assert.AreEqual(3, BuildDepotCommand.Shortfall(7.5, 10, 0));
+            Assert.AreEqual(0, BuildDepotCommand.Shortfall(10, 10, 0));
+            Assert.AreEqual(0, BuildDepotCommand.Shortfall(10 - 5e-10, 10, 0), "Dentro del margen, alcanza.");
+            Assert.AreEqual(1, BuildDepotCommand.Shortfall(10 - 2e-9, 10, 0), "Fuera del margen falta una unidad.");
+        }
+
+        [Test]
+        public void ModelDoesNotRecomposeForBaseFuelBeyondWhatATankerWouldLoad()
+        {
+            var model = new DepotModel();
+            Form();
+            Grant(DepotState.Unlock);
+            SetStock(ItemKeys.Scrap, 0);
+            double keep = ConvoyModel.ReserveOf(_game);
+            double tanker = _convoys.LitersPerTanker;
+            Assert.AreEqual(Math.Floor(tanker), tanker, "Las cisternas cargan litros enteros.");
+            SetStock(ItemKeys.Fuel, keep + tanker + 100.5);
+            model.Refresh(_game);
+            Assert.IsTrue(model.Visible);
+            string block = model.Depots[0].BuildBlock;
+            StringAssert.Contains("FALTAN 700 CHATARRA", block);
+
+            // Por encima de una cisterna sobre la reserva, lo que se cargaría no cambia: el panel no recompone.
+            SetStock(ItemKeys.Fuel, keep + tanker + 3.25);
+            model.Refresh(_game);
+            Assert.AreSame(block, model.Depots[0].BuildBlock, "El gasóleo sobrante no cambia lo que se cargaría.");
+            SetStock(ItemKeys.Fuel, keep + tanker);
+            model.Refresh(_game);
+            Assert.AreSame(block, model.Depots[0].BuildBlock, "Justo una cisterna: la misma carga.");
+
+            // Por debajo, la carga baja un litro entero y el panel recompone; dentro del mismo litro, no.
+            SetStock(ItemKeys.Fuel, keep + tanker - 0.5);
+            model.Refresh(_game);
+            Assert.AreNotSame(block, model.Depots[0].BuildBlock, "Una cisterna saldría con un litro menos.");
+            block = model.Depots[0].BuildBlock;
+            SetStock(ItemKeys.Fuel, keep + tanker - 0.75);
+            model.Refresh(_game);
+            Assert.AreSame(block, model.Depots[0].BuildBlock, "El mismo litro entero de carga.");
+            SetStock(ItemKeys.Fuel, keep + 0.5);
+            model.Refresh(_game);
+            Assert.AreNotSame(block, model.Depots[0].BuildBlock, "Por debajo de un litro sobre la reserva no sale cisterna.");
         }
 
         [Test]

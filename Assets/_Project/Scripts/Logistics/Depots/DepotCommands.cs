@@ -112,16 +112,27 @@ namespace Retaguardia.Logistics.Depots
             return DepotOrderResult.Done;
         }
 
+        /// <summary>
+        /// Unidades enteras que faltan de la cantidad <c>a</c> (0 si alcanza): lo que muestra «FALTAN …» (0.0.75). En una
+        /// lectura abierta de Base Central se anota esta vista, y el panel no recompone por cada unidad que se gaste.
+        /// </summary>
+        public static readonly StockView Shortfall = (have, amount, unused) =>
+        {
+            double gap = amount - have;
+            return gap <= 1e-9 ? 0 : Math.Ceiling(gap - 1e-9);
+        };
+
         /// <summary>"120 CHATARRA, 5 REPUESTOS": lo que falta en Base Central para el coste.</summary>
         public static string Missing(EconomyState economy, ItemBundle cost)
         {
             var sb = new StringBuilder();
             for (int i = 0; i < cost.Count; i++)
             {
-                double gap = cost[i].Amount - economy.Base.Get(cost[i].Item);
-                if (gap <= 1e-9) continue;
+                // Si falta algo, al menos una unidad: 0 es que alcanza.
+                double units = economy.Base.View(cost[i].Item, Shortfall, cost[i].Amount);
+                if (units == 0) continue;
                 if (sb.Length > 0) sb.Append(", ");
-                sb.Append(Math.Ceiling(gap - 1e-9).ToString("0", CultureInfo.InvariantCulture)).Append(' ').Append(economy.Catalog[cost[i].Item].Name);
+                sb.Append(units.ToString("0", CultureInfo.InvariantCulture)).Append(' ').Append(economy.Catalog[cost[i].Item].Name);
             }
 
             return sb.Length > 0 ? sb.ToString() : "NADA";
@@ -133,10 +144,10 @@ namespace Retaguardia.Logistics.Depots
             int start = into.Length;
             for (int i = 0; i < cost.Count; i++)
             {
-                double gap = cost[i].Amount - economy.Base.Get(cost[i].Item);
-                if (gap <= 1e-9) continue;
+                double units = economy.Base.View(cost[i].Item, Shortfall, cost[i].Amount);
+                if (units == 0) continue;
                 if (into.Length > start) into.Add(", ");
-                into.Add(Math.Ceiling(gap - 1e-9), "0").Add(' ').Add(economy.Catalog[cost[i].Item].Name);
+                into.Add(units, "0").Add(' ').Add(economy.Catalog[cost[i].Item].Name);
             }
 
             return into.Length > start ? into : into.Add("NADA");

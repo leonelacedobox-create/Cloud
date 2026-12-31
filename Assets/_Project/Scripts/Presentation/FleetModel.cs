@@ -196,7 +196,8 @@ namespace Retaguardia.Presentation
             string tanks = "EN DEPÓSITOS " + F0(liters) + "/" + F0(capacity) + " L";
             if (state.OwnFuel)
             {
-                FuelText = "REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: " + F0(Math.Floor(economy.Base.Get(state.FuelItem) + 1e-9)) + " L DISPONIBLES · " + tanks
+                // Los litros enteros: el panel no recompone por cada fracción que quemen los grupos electrógenos.
+                FuelText = "REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: " + F0(economy.Base.View(state.FuelItem, Stockpile.Whole)) + " L DISPONIBLES · " + tanks
                     + (state.DryAlerted ? " · SIN GASÓLEO PARA REPOSTAR" : string.Empty);
             }
             else

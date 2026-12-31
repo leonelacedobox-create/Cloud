@@ -156,6 +156,14 @@ namespace Retaguardia.Presentation
                 r.Id = def.Id;
                 r.Name = def.Name;
                 r.Granted = unlocks.IsUnlocked(def.Id);
+                if (r.Granted)
+                {
+                    // Concedida: ni el progreso ni las condiciones se muestran, y sus contadores no se leen.
+                    r.Progress = 1;
+                    r.ConditionText = "CONCEDIDA";
+                    continue;
+                }
+
                 double progress = 1;
                 var sb = new StringBuilder();
                 for (int i = 0; i < def.Conditions.Count; i++)
@@ -166,8 +174,8 @@ namespace Retaguardia.Presentation
                     sb.Append(StatLabels.DescribeCondition(def.Conditions[i], economy?.Catalog, nameOf));
                 }
 
-                r.Progress = r.Granted ? 1 : progress;
-                r.ConditionText = r.Granted ? "CONCEDIDA" : sb.ToString() + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + "%)";
+                r.Progress = progress;
+                r.ConditionText = sb.ToString() + " (" + (progress * 100).ToString("0", CultureInfo.InvariantCulture) + "%)";
             }
 
             if (_unlocks.Count > row) _unlocks.RemoveRange(row, _unlocks.Count - row);

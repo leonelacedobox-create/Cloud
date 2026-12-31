@@ -630,6 +630,18 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.IsFalse(reservoir.CanOrder);
             StringAssert.StartsWith("FALTAN ", reservoir.OrderBlock);
+
+            // Lo que falta se muestra en unidades enteras: mientras faltan las mismas, el panel no recompone.
+            string block = reservoir.OrderBlock;
+            ItemAmount first = cost[0];
+            Assert.GreaterOrEqual(first.Amount, 2);
+            _eco.Base.SetAmount(first.Item, 0.4);
+            model.Refresh(_game);
+            Assert.AreSame(block, reservoir.OrderBlock, "Faltan las mismas unidades enteras.");
+            _eco.Base.SetAmount(first.Item, 1.5);
+            model.Refresh(_game);
+            Assert.AreNotSame(block, reservoir.OrderBlock);
+            StringAssert.Contains(((long)Math.Ceiling(first.Amount - 1.5 - 1e-9)) + " " + _eco.Catalog[first.Item].Name, reservoir.OrderBlock);
             for (int i = 0; i < cost.Count; i++) _eco.Base.SetAmount(cost[i].Item, before[i]);
             model.Refresh(_game);
             Assert.IsTrue(reservoir.CanOrder, reservoir.OrderBlock);

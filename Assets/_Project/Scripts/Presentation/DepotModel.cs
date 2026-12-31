@@ -230,7 +230,8 @@ namespace Retaguardia.Presentation
             bool generalReady = AnyReady(fleet, CargoRestriction.General, null);
             bool tankerReady = AnyReady(fleet, CargoRestriction.LiquidOnly, null);
             int basePallets = ConvoyPlanner.ComposePallets(state.Catalog, fleet, economy.Base, dock, convoys.PalletsPerConvoy, _serials, _cargo);
-            double baseFuel = fleet.HasFuelItem ? Math.Max(0, economy.Base.Get(fleet.FuelItem) - keep) : 0;
+            // Solo cuenta si sale una cisterna, y eso depende de los litros enteros de una carga por encima de la reserva.
+            double baseFuel = fleet.HasFuelItem ? economy.Base.View(fleet.FuelItem, ConvoyPlanner.TankerLoad, keep, convoys.LitersPerTanker) : 0;
             double baseLiters = fleet.HasFuelItem ? ConvoyPlanner.ComposeFuel(fleet, baseFuel, fleet.FuelItem, convoys.LitersPerTanker, _serials, _cargo) : 0;
             string phase = network.Phase.ToLabel();
 

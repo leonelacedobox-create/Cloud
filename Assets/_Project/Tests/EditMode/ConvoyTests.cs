@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
@@ -274,6 +275,59 @@ namespace Retaguardia.Tests
             Assert.AreEqual(4, d.Pallets, "Dos palés de 288 kg por camioneta.");
             Assert.AreEqual(ConvoyOrderResult.NoUnits, Run(new QuickConvoyCommand("sec.north_bridge", ConvoyKind.Pallets)).Result);
             Assert.AreEqual(ConvoyOrderResult.NoUnits, Run(new QuickConvoyCommand("sec.north_bridge", ConvoyKind.Fuel)).Result, "Sin cisternas.");
+        }
+
+        [Test]
+        public void ATankerLoadViewComposesTheSameFuelAsTheStockAboveTheReserve()
+        {
+            TestGames.NoUpkeep(_game);
+            Form();
+            Grant("unl.lines.diesel");
+            _eco.Base.SetCapacity(Item(ItemKeys.Scrap), 5000);
+            SetStock(ItemKeys.Scrap, 5000);
+            SetStock(ItemKeys.SpareParts, 100);
+            _eco.Base.SetCapacity(Item(ItemKeys.Fuel), 6000);
+            SetStock(ItemKeys.Fuel, 6000);
+            Assert.AreEqual(FleetOrderResult.Done, Run(new OrderVehicleCommand("veh.tanker")).Result);
+            Until(() => _fleet.Count(_catalog.Vehicles.Require("veh.tanker")) == 1, 17 * 60, "Alta de la cisterna.");
+            FleetUnit tanker = _fleet.Units.First(u => u.Definition.Id == "veh.tanker");
+            Until(() => tanker.Ready, 60, "Cisterna repostada.");
+
+            // Lo que compone ComposeFuel solo depende de lo disponible por la cuenta de la vista: el mismo resultado,
+            // las mismas unidades y la misma carga, también en los límites de un litro y de la reserva.
+            ItemId fuel = Item(ItemKeys.Fuel);
+            var serials = new List<int>();
+            var cargo = new List<ConvoyLoad>();
+            var viewSerials = new List<int>();
+            var viewCargo = new List<ConvoyLoad>();
+            int compared = 0;
+            foreach (double keep in new[] { 0, 150, 1500.5 })
+            {
+                foreach (double liters in new[] { 0, 0.5, 1, 700, 4000, 4000.25, 1e7 })
+                {
+                    foreach (double have in new[] { 0, 0.3, 1, keep - 0.5, keep, keep + 0.4, keep + 0.9999999995, keep + 1, keep + 1.5,
+                                 keep + liters - 0.5, keep + liters, keep + liters + 10.7, 12345.678, 1e6 })
+                    {
+                        if (have < 0) continue;
+                        double before = ConvoyPlanner.ComposeFuel(_fleet, Math.Max(0, have - keep), fuel, liters, serials, cargo);
+                        double view = ConvoyPlanner.TankerLoad(have, keep, liters);
+                        double now = ConvoyPlanner.ComposeFuel(_fleet, view, fuel, liters, viewSerials, viewCargo);
+                        string at = "hay " + have + ", reserva " + keep + ", cisterna " + liters;
+                        Assert.AreEqual(BitConverter.DoubleToInt64Bits(before), BitConverter.DoubleToInt64Bits(now), at);
+                        CollectionAssert.AreEqual(serials, viewSerials, at);
+                        Assert.AreEqual(cargo.Count, viewCargo.Count, at);
+                        for (int k = 0; k < cargo.Count; k++)
+                        {
+                            Assert.AreEqual(cargo[k].Item, viewCargo[k].Item, at);
+                            Assert.AreEqual(BitConverter.DoubleToInt64Bits(cargo[k].Amount), BitConverter.DoubleToInt64Bits(viewCargo[k].Amount), at);
+                        }
+
+                        compared++;
+                    }
+                }
+            }
+
+            Assert.Greater(compared, 250);
         }
 
         [Test]

@@ -248,6 +248,35 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ModelShowsTheWholeLitresOfBaseFuelAndKeepsItsTextWhileTheyStayTheSame()
+        {
+            Form();
+            Grant(FleetState.OwnFuelUnlock);
+            Minutes(1);
+            Assert.IsTrue(_fleet.OwnFuel);
+            SetStock(ItemKeys.Fuel, 500.4);
+            var model = new FleetModel();
+            model.Refresh(_game);
+            string fuel = model.FuelText;
+            StringAssert.StartsWith("REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: 500 L DISPONIBLES", fuel);
+
+            // Los grupos electrógenos queman fracciones de litro: mientras quedan los mismos litros enteros, nada cambia.
+            SetStock(ItemKeys.Fuel, 500.05);
+            model.Refresh(_game);
+            Assert.AreSame(fuel, model.FuelText, "Los mismos litros enteros: el panel conserva lo que compuso.");
+            SetStock(ItemKeys.Fuel, 499.9999999995);
+            model.Refresh(_game);
+            Assert.AreSame(fuel, model.FuelText, "Con el margen de siempre, siguen siendo 500.");
+
+            SetStock(ItemKeys.Fuel, 499.9);
+            model.Refresh(_game);
+            StringAssert.StartsWith("REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: 499 L DISPONIBLES", model.FuelText);
+            SetStock(ItemKeys.Fuel, 1200);
+            model.Refresh(_game);
+            StringAssert.StartsWith("REPOSTAJE DEL DEPÓSITO DE BASE CENTRAL: 1200 L DISPONIBLES", model.FuelText);
+        }
+
+        [Test]
         public void OrderedVehicleIsBuiltInBayCommissionedEmptyAndRefuelled()
         {
             Form();

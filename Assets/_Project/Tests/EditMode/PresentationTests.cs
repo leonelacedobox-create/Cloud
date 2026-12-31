@@ -259,6 +259,52 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void CommandPanelDoesNotRecomposeForMaterialThatStillCoversAWorkNorForTheCountersOfAGrantedUnlock()
+        {
+            CommandPanelModel panel = _model.Command;
+            ItemId scrap = _eco.Catalog.Require(ItemKeys.Scrap);
+            _eco.Base.SetAmount(scrap, 200);
+            _game.Step(_game.Config.TicksPerSecond);
+            // La de las cuadrillas de salvamento mide la chatarra recibida, que es leer el artículo: concedida, no se lee.
+            Assert.IsTrue(_game.Context.Services.Get<UnlockState>().GrantSilently("unl.salvage.crews"));
+            panel.Refresh(_game);
+            Assert.IsTrue(panel.Unlocks.Single(u => u.Id == "unl.storage.works").Granted);
+            Assert.IsTrue(panel.Upgrades.All(u => u.Status != PurchaseStatus.InsufficientResources), "Con 200 de chatarra alcanza para todas.");
+            UpgradeRow yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
+            Assert.IsTrue(yard.CanPurchase);
+            string level = yard.LevelText;
+
+            // La obra solo pregunta si alcanza la chatarra, y la autorización que la mide ya está concedida.
+            _eco.Base.SetAmount(scrap, 150);
+            panel.Refresh(_game);
+            Assert.AreSame(level, panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText, "Sigue alcanzando: el panel conserva lo que compuso.");
+
+            _eco.Base.SetAmount(scrap, 10);
+            panel.Refresh(_game);
+            yard = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk");
+            Assert.AreNotSame(level, yard.LevelText, "Deja de alcanzar: recompone.");
+            Assert.AreEqual("FALTA MATERIAL", yard.StatusText);
+
+            // Concedida, la autorización ya no lee sus contadores: el gasóleo quemado no recompone.
+            UnlockRow diesel = panel.Unlocks.Single(u => u.Id == "unl.lines.diesel");
+            Assert.IsFalse(diesel.Granted);
+            string condition = diesel.ConditionText;
+            _game.Context.Counters.Add("ind.power.fuel.burned", 5);
+            panel.Refresh(_game);
+            Assert.AreNotSame(condition, panel.Unlocks.Single(u => u.Id == "unl.lines.diesel").ConditionText, "Sin conceder, el progreso cuenta.");
+            Assert.IsTrue(_game.Context.Services.Get<UnlockState>().GrantSilently("unl.lines.diesel"));
+            panel.Refresh(_game);
+            diesel = panel.Unlocks.Single(u => u.Id == "unl.lines.diesel");
+            Assert.IsTrue(diesel.Granted);
+            Assert.AreEqual(1, diesel.Progress);
+            Assert.AreEqual("CONCEDIDA", diesel.ConditionText);
+            level = panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText;
+            _game.Context.Counters.Add("ind.power.fuel.burned", 5);
+            panel.Refresh(_game);
+            Assert.AreSame(level, panel.Upgrades.Single(u => u.Id == "upg.yard.bulk").LevelText, "Los contadores de una autorización concedida no cuentan.");
+        }
+
+        [Test]
         public void CampaignCountersCountEveryWriteButNotARecordThatIsNotBeaten()
         {
             CampaignCounters counters = _game.Context.Counters;
