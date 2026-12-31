@@ -7,6 +7,7 @@ using Retaguardia.Industry;
 using Retaguardia.Logistics;
 using Retaguardia.Progression;
 using Retaguardia.Simulation;
+using Retaguardia.Simulation.Trends;
 
 namespace Retaguardia.Composition
 {
@@ -28,6 +29,7 @@ namespace Retaguardia.Composition
                 new IndustryModule(),
                 new LogisticsModule(),
                 new CombatModule(),
+                new TrendModule(),
             };
         }
 

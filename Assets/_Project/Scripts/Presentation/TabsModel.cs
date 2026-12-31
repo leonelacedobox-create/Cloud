@@ -21,6 +21,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Junta de Recompensas, condecoraciones e hitos del mando (0.0.64).</summary>
         Honours = 9,
+
+        /// <summary>Registrador de tendencias: series, gráficas y pronóstico de umbral (0.0.74).</summary>
+        Trends = 10,
     }
 
     public sealed class TabInfo
@@ -54,6 +57,7 @@ namespace Retaguardia.Presentation
             new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "OFICINA DE DOCTRINA SIN CONSTITUIR: ABRE TRAS DOS JORNADAS DE CAMPAÑA" },
             new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F9" },
             new TabInfo { Tab = CommandTab.Honours, Label = "HONORES", Hotkey = "F10" },
+            new TabInfo { Tab = CommandTab.Trends, Label = "TENDENCIAS", Hotkey = "T" },
         };
 
         public IReadOnlyList<TabInfo> Tabs => _tabs;

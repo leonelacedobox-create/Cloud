@@ -1,0 +1,97 @@
+using System;
+using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Integrity;
+using Retaguardia.Combat.Morale;
+using Retaguardia.Core.Trends;
+
+namespace Retaguardia.Combat
+{
+    /// <summary>Indicadores del frente para el registrador de tendencias (0.0.74). Sin enlace con el frente leen NaN.</summary>
+    public static class CombatGauges
+    {
+        public const string IntegrityMean = "cmb.integrity.mean";
+        public const string IntegrityWorst = "cmb.integrity.worst";
+        public const string EnduranceWorst = "cmb.endurance.worst";
+        public const string MoraleRear = "cmb.morale.rear";
+        public const string MoraleFront = "cmb.morale.front";
+        public const string Men = "cmb.men";
+
+        public static void Register(GaugeRegistry gauges, SectorIntegrityState integrity, EnduranceState endurance, GarrisonState garrison, MoraleState morale)
+        {
+            gauges.Register(IntegrityMean, () => Integrity(integrity, false));
+            gauges.Register(IntegrityWorst, () => Integrity(integrity, true));
+            gauges.Register(EnduranceWorst, () => WorstEndurance(endurance));
+            gauges.Register(MoraleRear, () => morale != null && morale.Configured && morale.Started ? morale.RearMorale : double.NaN);
+            gauges.Register(MoraleFront, () => SquadMorale(garrison));
+            gauges.Register(Men, () => MenInLine(garrison));
+        }
+
+        /// <summary>Índice medio (o el mínimo) de los sectores en pie, de 0 a 1.</summary>
+        public static double Integrity(SectorIntegrityState state, bool worst)
+        {
+            if (state == null || !state.Active) return double.NaN;
+            double sum = 0, min = double.PositiveInfinity;
+            int n = 0;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorIntegrity s = state.Sectors[i];
+                if (s.Fallen) continue;
+                sum += s.Index;
+                if (s.Index < min) min = s.Index;
+                n++;
+            }
+
+            if (n == 0) return 0;
+            return worst ? min : sum / n;
+        }
+
+        /// <summary>Horas de combate que le quedan al sector con menos autonomía (infinito si ninguno consume).</summary>
+        public static double WorstEndurance(EnduranceState state)
+        {
+            if (state == null || !state.EnduranceActive) return double.NaN;
+            double min = double.PositiveInfinity;
+            bool any = false;
+            for (int i = 0; i < state.Sectors.Count; i++)
+            {
+                SectorEndurance e = state.Sectors[i];
+                if (!e.Tracked || double.IsNaN(e.Hours)) continue;
+                any = true;
+                if (e.Hours < min) min = e.Hours;
+            }
+
+            return any ? min : double.NaN;
+        }
+
+        /// <summary>Moral media de las escuadras en su sector.</summary>
+        public static double SquadMorale(GarrisonState garrison)
+        {
+            if (garrison == null) return double.NaN;
+            double sum = 0;
+            int n = 0;
+            for (int i = 0; i < garrison.Squads.Count; i++)
+            {
+                Squad q = garrison.Squads[i];
+                if (!q.InSector) continue;
+                sum += q.Morale;
+                n++;
+            }
+
+            return n > 0 ? sum / n : double.NaN;
+        }
+
+        /// <summary>Hombres presentes en las escuadras de los sectores.</summary>
+        public static double MenInLine(GarrisonState garrison)
+        {
+            if (garrison == null) return double.NaN;
+            int men = 0;
+            for (int i = 0; i < garrison.Squads.Count; i++)
+            {
+                Squad q = garrison.Squads[i];
+                if (q.InSector) men += q.Present;
+            }
+
+            return men;
+        }
+    }
+}

@@ -68,6 +68,7 @@ namespace Retaguardia.UI
         private ResearchPageView _researchPage;
         private DoctrinePageView _doctrinePage;
         private HonoursPageView _honoursPage;
+        private TrendsPageView _trendsPage;
         private VisualElement _pageHost;
         private VisualElement _placeholder;
         private Label _placeholderReason;
@@ -558,6 +559,7 @@ namespace Retaguardia.UI
                     _model.Honours.Feedback = c != null ? "ORDEN CURSADA: " + Verb(action, row.Held) + " " + row.Abbr + " PARA " + row.Name + "." : string.Empty;
                     _nextSlow = 0f;
                 });
+            _trendsPage = new TrendsPageView(_model.Trends, _hints, () => { _nextSlow = 0f; });
             _placeholder = Ui.Box("locked");
             _placeholder.Add(Ui.Text("SECCIÓN SIN DESPLEGAR", "locked__title"));
             _placeholderReason = Ui.Text(string.Empty, "locked__reason");
@@ -723,6 +725,9 @@ namespace Retaguardia.UI
                 case CommandTab.Honours:
                     _pageHost.Add(_honoursPage.Root);
                     break;
+                case CommandTab.Trends:
+                    _pageHost.Add(_trendsPage.Root);
+                    break;
                 default:
                     Ui.SetText(_placeholderReason, _model.Tabs.Get(tab).Label + ": " + _model.Tabs.Get(tab).LockedReason);
                     _pageHost.Add(_placeholder);
@@ -773,6 +778,9 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Honours:
                     _honoursPage.Refresh();
+                    break;
+                case CommandTab.Trends:
+                    _trendsPage.Refresh();
                     break;
             }
         }

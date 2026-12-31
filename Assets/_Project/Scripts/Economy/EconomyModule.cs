@@ -37,6 +37,14 @@ namespace Retaguardia.Economy
             RearPersonnelState rear = game.Context.Services.Register(new RearPersonnelState(_catalog, economy, game.Context.Modifiers, game.Context.GetRandomStream(RearPersonnelState.RandomStream)));
             game.Context.Services.Alias<IRearMorale>(rear);
             game.RegisterSystem(new RearPersonnelSystem());
+
+            // Existencias de Base Central para el registrador de tendencias (0.0.74): stock:<artículo>.
+            ItemCatalog items = _catalog.Items;
+            game.Context.Gauges.RegisterFamily("stock:", id =>
+            {
+                if (!items.TryGet(id, out ItemId item)) return null;
+                return () => economy.Base.Get(item);
+            });
         }
     }
 }

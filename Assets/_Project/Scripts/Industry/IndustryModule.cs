@@ -29,7 +29,9 @@ namespace Retaguardia.Industry
             var book = new ChainOrderBook();
             game.Context.Services.Register(book);
             game.Context.Services.Register(new LineState(catalog.Lines, catalog.Recipes));
-            game.Context.Services.Register(new PowerGridState(catalog.Generators));
+            PowerGridState grid = game.Context.Services.Register(new PowerGridState(catalog.Generators));
+            // Carga de la red para el registrador de tendencias (0.0.74): demanda sobre potencia instalada.
+            game.Context.Gauges.Register("ind.power.load", () => grid.CapacityKw > 0 ? grid.DemandKw / grid.CapacityKw : double.NaN);
             game.Context.Services.Register(new RecyclingState(catalog));
             game.Context.Services.Register(new PlantState(catalog.Plants));
             game.Context.Services.Register(new FuelState(catalog.MotorPool));

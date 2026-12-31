@@ -91,6 +91,7 @@ namespace Retaguardia.Presentation
                     case "doctrine": tab = CommandTab.Doctrine; return true;
                     case "archive": tab = CommandTab.Archive; return true;
                     case "honours": tab = CommandTab.Honours; return true;
+                    case "trends": tab = CommandTab.Trends; return true;
                     default: return false;
                 }
             }

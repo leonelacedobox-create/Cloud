@@ -7386,3 +7386,163 @@
     color: var(--c-text);
     white-space: normal;
 }
+
+/* 0.0.74: pestaña TENDENCIAS. */
+.trends__left {
+    width: 520px;
+    flex-shrink: 0;
+    margin-right: 10px;
+}
+
+.trends__right {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 420px;
+}
+
+.trends__alarms {
+    font-size: 11px;
+    color: var(--c-dim);
+    margin: 4px 0 6px 6px;
+}
+
+.trends__alarms--on {
+    color: var(--c-red);
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+}
+
+.trends__row {
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 4px;
+    border-left-width: 3px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.trends__row:hover {
+    background-color: var(--c-panel-2);
+}
+
+.trends__row--selected {
+    background-color: #24301C;
+    border-color: var(--c-green);
+}
+
+.trends__row--worsening {
+    border-color: var(--c-amber);
+}
+
+.trends__row--worsening .trends__value {
+    color: var(--c-amber);
+}
+
+.trends__row--alarm {
+    border-color: var(--c-red);
+}
+
+.trends__row--alarm .trends__value,
+.trends__row--alarm .trends__abbr {
+    color: var(--c-red);
+}
+
+.trends__abbr {
+    width: 52px;
+    font-size: 11px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-text);
+}
+
+.trends__name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.trends__spark {
+    width: 96px;
+    height: 16px;
+    flex-shrink: 0;
+    margin: 0 6px;
+    background-color: var(--c-bg);
+}
+
+.trends__value {
+    width: 112px;
+    font-size: 11px;
+    -unity-text-align: middle-right;
+    color: var(--c-text);
+}
+
+.trends__delta {
+    width: 70px;
+    font-size: 10px;
+    -unity-text-align: middle-right;
+    color: var(--c-dim);
+}
+
+.trends__dir {
+    width: 56px;
+    font-size: 10px;
+    -unity-text-align: middle-right;
+    color: var(--c-dim);
+}
+
+.trends__title {
+    font-size: 13px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-text);
+    margin: 2px 0 0 6px;
+}
+
+.trends__resolutions {
+    flex-direction: row;
+}
+
+.trends__frame {
+    min-height: 360px;
+}
+
+.trends__tick {
+    font-size: 9px;
+    color: var(--c-dim);
+    -unity-text-align: middle-right;
+    padding: 0;
+    margin: 0;
+    white-space: nowrap;
+}
+
+.trends__tick--time {
+    -unity-text-align: upper-center;
+}
+
+.trends__hover {
+    font-size: 11px;
+    color: var(--c-text);
+    margin: 4px 0 2px 6px;
+}
+
+.trends__forecast {
+    font-size: 12px;
+    -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
+    color: var(--c-green);
+    padding: 4px 6px;
+    margin: 4px 0;
+    background-color: var(--c-panel-2);
+    border-left-width: 3px;
+    border-color: var(--c-green);
+    white-space: normal;
+}
+
+.trends__forecast--approaching {
+    color: var(--c-amber);
+    border-color: var(--c-amber);
+}
+
+.trends__forecast--breached {
+    color: var(--c-red);
+    border-color: var(--c-red);
+}

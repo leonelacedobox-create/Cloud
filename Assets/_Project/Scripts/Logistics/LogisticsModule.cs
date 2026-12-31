@@ -42,7 +42,9 @@ namespace Retaguardia.Logistics
             game.RegisterSystem(new RouteNetworkSystem());
             game.Context.Services.Register(new FleetState(catalog));
             game.RegisterSystem(new FleetSystem());
-            game.Context.Services.Register(new ConvoyState(catalog, game.Context.Services.Get<EconomyState>()));
+            ConvoyState convoyState = game.Context.Services.Register(new ConvoyState(catalog, game.Context.Services.Get<EconomyState>()));
+            // Convoyes en curso para el registrador de tendencias (0.0.74).
+            game.Context.Gauges.Register("log.convoys.active", () => convoyState.Convoys.Count);
             game.RegisterSystem(new ConvoySystem());
             game.Context.Services.Register(new DepotState(catalog, game.Context.Services.Get<EconomyState>()));
             game.RegisterSystem(new DepotSystem());

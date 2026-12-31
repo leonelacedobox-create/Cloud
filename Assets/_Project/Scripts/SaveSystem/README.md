@@ -36,3 +36,8 @@ núcleo lo descubre solo. Datos retirados del catálogo se omiten con aviso, nun
 excepción. Lo derivable (modificadores, capacidades calculadas) se reconstruye, no se guarda.
 Desde 0.0.73 el libro de guardia (`core.watchbook`) viaja con la campaña: anotaciones ilegibles o repetidas
 se descartan con aviso y nunca se pasa de 24.
+Desde 0.0.74 el registrador de tendencias (`sim.trends`) guarda cada resolución (último minuto, número de
+muestras y, por serie, las muestras como texto `float` "R" separado por comas, vacío en los huecos, y la
+lectura anterior de los ritmos): unos 40 KB. Al cargar, una resolución retirada o con otro intervalo pierde
+su historia con aviso; con menos casillas se quedan las más recientes; las series retiradas y las muestras
+ilegibles se avisan y quedan en blanco.
