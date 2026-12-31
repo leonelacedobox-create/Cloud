@@ -12,34 +12,28 @@ npm run preview  # sirve el build (el modo sin conexión solo funciona aquí, no
 
 Instalar la app en el teléfono requiere servirla por HTTPS.
 
+Los datos se guardan solo en el dispositivo (IndexedDB). El servidor debe devolver `index.html`
+para cualquier ruta desconocida (`/routines`, `/workout`…).
+
 ## Estructura
 
-`[ ]` = pendiente (fase 2).
-
 ```
-├── index.html
-├── vite.config.ts                  Vite, Tailwind y PWA
-├── public/icons/                   Iconos de la app
-└── src/
-    ├── main.tsx
-    ├── App.tsx                     Vista provisional → [ ] rutas y navegación
-    ├── index.css
-    ├── types/gym.ts                Modelos de datos
-    ├── data/machines.ts            Catálogo inicial (23 máquinas)
-    ├── utils/
-    │   ├── voice.ts                Frases, avisos de descanso y motor de voz
-    │   ├── [ ] image.ts            Compresión de fotos
-    │   ├── [ ] units.ts            Conversión kg / lb
-    │   └── [ ] backup.ts           Exportar / importar JSON
-    ├── components/
-    │   ├── MachineIllustrations.tsx    Ilustración SVG por id de máquina
-    │   ├── MachineImage.tsx            Foto del usuario o, si no hay, ilustración
-    │   ├── illustrations/primitives.tsx
-    │   └── [ ] BottomNav, RestTimer, MachineFormModal, ChangeImageModal…
-    ├── [ ] db/index.ts             IndexedDB (idb)
-    ├── [ ] store/                  Zustand: máquinas, rutinas, entrenamiento, ajustes
-    ├── [ ] hooks/                  useRestTimer, useWakeLock
-    └── [ ] pages/                  Catalog, Routines, Workout, Settings
+src/
+├── App.tsx              Rutas y navegación
+├── types/               Modelos de datos
+├── data/machines.ts     Catálogo inicial (23 máquinas)
+├── db/index.ts          IndexedDB
+├── store/gym.ts         Estado (Zustand); guarda cada cambio y lanza la voz
+├── hooks/               Cronómetro de descanso, pantalla encendida, inicio de rutina
+├── utils/
+│   ├── workout.ts       Reglas del entrenamiento (funciones puras)
+│   ├── voice.ts         Frases y motor de voz
+│   ├── image.ts         Compresión de fotos y descarga desde URL
+│   ├── machineCard.tsx  Ficha de máquina en PNG
+│   ├── backup.ts        Copia de seguridad JSON
+│   └── units.ts         kg / lb
+├── components/          Ilustraciones SVG, formularios, cronómetro…
+└── pages/               Catálogo, Rutinas, Entrenar, Historial, Ajustes
 ```
 
 ## Convenciones de datos

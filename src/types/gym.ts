@@ -56,3 +56,24 @@ export interface WorkoutSession {
   name: string;
   items: WorkoutItem[];
 }
+
+/** Ejercicio planificado en una rutina: un WorkoutItem que aún no tiene registros. */
+export interface RoutineItem extends Omit<WorkoutItem, 'logs'> {
+  /** Propio de la entrada: la misma máquina puede aparecer dos veces. */
+  id: string;
+}
+
+export interface Routine {
+  id: string;
+  name: string;
+  items: RoutineItem[];
+}
+
+/** Entrenamiento en curso. Se guarda en cada cambio para sobrevivir a un cierre de la app. */
+export interface ActiveWorkout {
+  session: WorkoutSession;
+  itemIndex: number;
+  /** null: toca hacer la serie. Se guarda la hora de fin, no los segundos, para que
+   *  el descanso siga siendo exacto aunque el navegador congele la app. */
+  rest: { endsAt: number; totalSeconds: number; changesMachine: boolean } | null;
+}

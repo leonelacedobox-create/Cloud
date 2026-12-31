@@ -12,7 +12,7 @@ const UNITS = {
 function quantity(value: number, one: string, many: string): string {
   if (value === 1) return one;
   // Coma decimal: "62,5" se lee "sesenta y dos coma cinco".
-  const text = String(Math.round(value * 10) / 10).replace('.', ',');
+  const text = String(Math.round(value * 100) / 100).replace('.', ',');
   return `${text} ${many}`;
 }
 
@@ -45,10 +45,13 @@ export const phrases = {
       : 'Serie completada.',
   tenSecondsLeft: () => 'Prepárate, 10 segundos.',
   lastFiveSeconds: () => 'Últimos 5 segundos.',
+  /** Fin del descanso cuando además se cambia de máquina. */
+  restOverNewMachine: (set: SetAnnouncement): string => `¡Tiempo! ${phrases.setStart(set)}`,
   restOver: (nextSet: number) => `¡Tiempo! Comienza la serie ${nextSet}.`,
   machineChange: (nextMachineName: string) =>
     `Ejercicio finalizado. Pasa a: ${nextMachineName}.`,
   workoutComplete: () => '¡Entrenamiento completado! Buen trabajo.',
+  voiceOn: () => 'Voz activada.',
   test: () => 'Hola, soy tu guía de entrenamiento. La voz funciona correctamente.',
 };
 
@@ -159,15 +162,4 @@ export function speak(text: string, { queue = false, force = false }: SpeakOptio
 export function stopSpeaking(): void {
   synth?.cancel();
   activeUtterances.clear();
-}
-
-/**
- * iOS solo permite hablar desde un temporizador si antes se habló dentro de un
- * toque del usuario. Llamar en el onClick de "Comenzar entrenamiento".
- */
-export function unlockVoice(): void {
-  if (!synth || !settings.enabled) return;
-  const silent = new SpeechSynthesisUtterance(' ');
-  silent.volume = 0;
-  synth.speak(silent);
 }

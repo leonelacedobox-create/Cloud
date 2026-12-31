@@ -1,38 +1,57 @@
-import { MachineImage } from './components/MachineImage';
-import { INITIAL_MACHINES } from './data/machines';
-import { phrases, speak } from './utils/voice';
+import { useEffect, useLayoutEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BottomNav } from './components/BottomNav';
+import { Notices } from './components/Notices';
+import { useRestTicker } from './hooks/useRest';
+import { CatalogPage } from './pages/CatalogPage';
+import { HistoryPage } from './pages/HistoryPage';
+import { RoutineEditorPage } from './pages/RoutineEditorPage';
+import { RoutinesPage } from './pages/RoutinesPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { WorkoutPage } from './pages/WorkoutPage';
+import { useGymStore } from './store/gym';
 
-/** Vista provisional de la fase 1 para revisar ilustraciones y voz. Se sustituye en la fase 2. */
 export default function App() {
   return (
-    <main className="mx-auto max-w-5xl p-4">
-      <h1 className="text-2xl font-bold">GymVoz: revisión de la fase 1</h1>
-      <p className="mt-1 text-slate-400">Toca una máquina para escuchar su aviso de inicio.</p>
-      <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {INITIAL_MACHINES.map((machine) => (
-          <li key={machine.id}>
-            <button
-              type="button"
-              className="flex h-full w-full flex-col overflow-hidden rounded-xl bg-slate-800 text-left"
-              onClick={() =>
-                speak(
-                  phrases.setStart({
-                    setNumber: 1,
-                    machineName: machine.name,
-                    muscleGroup: machine.muscleGroup,
-                    weight: machine.defaultWeight,
-                    unit: 'kg',
-                    reps: machine.defaultReps,
-                  }),
-                )
-              }
-            >
-              <MachineImage machine={machine} className="aspect-4/3 w-full" />
-              <span className="block p-3 text-sm font-semibold">{machine.name}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </main>
+    <BrowserRouter>
+      <Shell />
+    </BrowserRouter>
+  );
+}
+
+function Shell() {
+  const { pathname } = useLocation();
+  const ready = useGymStore((state) => state.ready);
+  const training = useGymStore((state) => state.active !== null);
+  useRestTicker();
+
+  useEffect(() => {
+    void useGymStore.getState().load();
+    // Pide al navegador que no borre los datos si falta espacio.
+    void navigator.storage?.persist?.();
+  }, []);
+  useLayoutEffect(() => {
+    // Con llaves: scrollTo devuelve una promesa en Chrome y React la tomaría como limpieza.
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  // La lectura inicial es muy breve; sin esto se vería un instante la app vacía.
+  if (!ready) return null;
+
+  return (
+    <>
+      <Notices />
+      <Routes>
+        <Route path="/catalog" element={<CatalogPage />} />
+        <Route path="/routines" element={<RoutinesPage />} />
+        <Route path="/routines/:routineId" element={<RoutineEditorPage />} />
+        <Route path="/workout" element={<WorkoutPage />} />
+        <Route path="/history" element={<HistoryPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/catalog" replace />} />
+      </Routes>
+      {/* Durante el entrenamiento la pantalla queda libre para los botones grandes. */}
+      {!(training && pathname === '/workout') && <BottomNav />}
+    </>
   );
 }

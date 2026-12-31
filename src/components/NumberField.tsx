@@ -1,0 +1,75 @@
+import { Minus, Plus } from 'lucide-react';
+import { useState } from 'react';
+
+interface NumberFieldProps {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+  min: number;
+  max: number;
+  step: number;
+  /** Solo enteros. */
+  integer?: boolean;
+  /** Tamaño para leer y tocar a distancia durante el entrenamiento. */
+  large?: boolean;
+}
+
+/** Número con botones − y +, y escritura directa (admite coma decimal). */
+export function NumberField({
+  label,
+  value,
+  onChange,
+  min,
+  max,
+  step,
+  integer,
+  large,
+}: NumberFieldProps) {
+  const height = large ? 'h-18' : 'h-12';
+  // Mientras se escribe se conserva el texto tal cual ("12," o vacío).
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (next: number) => Math.min(max, Math.max(min, next));
+
+  const type = (text: string) => {
+    setDraft(text);
+    const parsed = Number(text.replace(',', '.'));
+    if (text.trim() !== '' && Number.isFinite(parsed) && parsed >= min && parsed <= max) {
+      onChange(integer ? Math.round(parsed) : parsed);
+    }
+  };
+
+  return (
+    <div role="group" aria-label={label} className="min-w-0">
+      <span className="mb-1 block truncate text-xs font-medium text-slate-400">{label}</span>
+      <div className="flex items-center rounded-xl border border-slate-700 bg-slate-900">
+        <button
+          type="button"
+          className={`${height} flex w-11 shrink-0 items-center justify-center rounded-l-xl text-slate-300 active:bg-slate-700 disabled:opacity-30`}
+          onClick={() => onChange(clamp(value - step))}
+          disabled={value <= min}
+          aria-label={`Bajar ${label}`}
+        >
+          <Minus size={18} />
+        </button>
+        <input
+          className={`${height} w-full min-w-0 bg-transparent text-center font-bold tabular-nums ${large ? 'text-4xl' : 'text-lg'}`}
+          inputMode={integer ? 'numeric' : 'decimal'}
+          aria-label={label}
+          value={draft ?? String(value).replace('.', ',')}
+          onChange={(event) => type(event.target.value)}
+          onFocus={(event) => event.target.select()}
+          onBlur={() => setDraft(null)}
+        />
+        <button
+          type="button"
+          className={`${height} flex w-11 shrink-0 items-center justify-center rounded-r-xl text-slate-300 active:bg-slate-700 disabled:opacity-30`}
+          onClick={() => onChange(clamp(value + step))}
+          disabled={value >= max}
+          aria-label={`Subir ${label}`}
+        >
+          <Plus size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
