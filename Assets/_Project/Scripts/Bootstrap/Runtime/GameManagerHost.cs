@@ -31,6 +31,9 @@ namespace Retaguardia.Bootstrap
         private const string TranscriptFolder = "RadioLogs";
         private const string SettingsFolder = "Settings";
 
+        /// <summary>Carpeta de exportación de hojas de campaña (0.0.83), junto a la de partidas.</summary>
+        private const string ExportFolder = "Exports";
+
         /// <summary>Segundos reales sin cambios antes de archivar los ajustes.</summary>
         private const float SettingsSaveDelay = 0.75f;
         private const int TranscriptsKept = 10;
@@ -94,6 +97,9 @@ namespace Retaguardia.Bootstrap
 
         /// <summary>Servicio de archivo de campaña (guardado manual, autoguardado, carga).</summary>
         public SaveGameService Saves => _saves;
+
+        /// <summary>Carpeta de exportación de códigos de campaña (0.0.83).</summary>
+        public CampaignFileStore Exports { get; private set; }
 
         /// <summary>Resultado del último repliegue estratégico intentado en la sesión (0.0.60).</summary>
         public RegroupOutcome LastRegroup { get; private set; }
@@ -186,6 +192,7 @@ namespace Retaguardia.Bootstrap
             var storage = new FileSaveStorage(Path.Combine(Application.persistentDataPath, "Saves"));
             savePath = storage.PathOf(options.Slot);
             _saves = new SaveGameService(storage, options);
+            Exports = new CampaignFileStore(Path.Combine(Application.persistentDataPath, ExportFolder));
 
             if (loadOnStart)
             {
@@ -342,6 +349,44 @@ namespace Retaguardia.Bootstrap
             _appliedSpeed = Game.Speed;
             speed = _appliedSpeed;
             _saves.Save(Game, SaveReason.Regroup);
+            RefreshTelemetry();
+            return true;
+        }
+
+        /// <summary>
+        /// Importa una partida examinada (0.0.83): el servicio aparta la campaña en curso en la ranura previa, carga la
+        /// importada sin cómputo de ausencia y la escribe en la ranura principal; aquí se retira la anterior y la consola se
+        /// rehace sobre la nueva. Devuelve si se ejecutó; si no, el motivo en texto de parte y la campaña en curso sigue.
+        /// </summary>
+        public bool Import(TransferPreview preview, out string detail)
+        {
+            detail = "IMPORTACIÓN NO DISPONIBLE";
+            if (Game == null || _saves == null || Game.State != GameState.Running) return false;
+            GameManager closed = Game;
+            GameManager created = null;
+            ImportOutcome outcome = _saves.Import(closed, preview, cfg => created = CreateUnstartedGame(cfg), closed.Config);
+            detail = outcome.Detail;
+            if (!outcome.Executed)
+            {
+                // El núcleo que no llegó a arrancar suelta la consola y la transcripción.
+                if (created != null)
+                {
+                    created.Log.RemoveSink(_consoleSink);
+                    if (_transcript != null) created.Log.RemoveSink(_transcript);
+                }
+
+                return false;
+            }
+
+            closed.Shutdown();
+            if (_transcript != null) closed.Log.RemoveSink(_transcript);
+            closed.Log.RemoveSink(_consoleSink);
+            Game = outcome.Game;
+            LastLoad = outcome.Load;
+            LastRegroup = null;
+            _faultReported = false;
+            _appliedSpeed = Game.Speed;
+            speed = _appliedSpeed;
             RefreshTelemetry();
             return true;
         }

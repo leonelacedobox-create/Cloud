@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using Retaguardia.Bootstrap;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
@@ -8,6 +11,7 @@ using Retaguardia.Progression.Incidents;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Data.Definitions;
+using Retaguardia.SaveSystem;
 using Retaguardia.SaveSystem.Settings;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -257,6 +261,16 @@ namespace Retaguardia.UI
                 Refuse = id => { _model.Contracts.Refuse(Game, id); _model.Cadence.Force(); },
                 Deliver = id => { _model.Contracts.Deliver(Game, id); _model.Cadence.Force(); },
                 Abandon = id => { _model.Contracts.Abandon(Game, id); _model.Cadence.Force(); },
+            }, _model.Transfer, new TransferActions
+            {
+                Copy = CopyCampaignCode,
+                WriteFile = WriteCampaignFile,
+                OpenFolder = OpenExportFolder,
+                Paste = PasteCampaignCode,
+                Examine = ExamineCampaignFile,
+                Recover = RecoverPreviousCampaign,
+                Import = ConfirmImport,
+                Cancel = () => _model.Transfer.Cancel(),
             });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
@@ -706,6 +720,12 @@ namespace Retaguardia.UI
             emergency.Step(Time.unscaledDeltaTime);
             _radio.Animate(emergency);
             _alertBanner.Animate(emergency);
+            if (_shownTab == CommandTab.Archive)
+            {
+                _model.Transfer.Refresh(game, host.Saves, Time.unscaledTimeAsDouble);
+                _archivePage.RefreshTransfer();
+            }
+
             if (_shownTab == CommandTab.Front) _frontPage.Animate(emergency);
             else if (_shownTab == CommandTab.Map) _mapPage.Pulse(emergency);
             if (_model.Settings.Open)
@@ -776,6 +796,7 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Archive:
                     _pageHost.Add(_archivePage.Root);
+                    ListExports();
                     break;
                 case CommandTab.Industry:
                     _pageHost.Add(_industryPage.Root);
@@ -1023,6 +1044,114 @@ namespace Retaguardia.UI
             if (!_model.Notices.Open) return;
             if (_model.Settings.Open) _model.Settings.Hide();
             if (_model.Help.Open) _model.Help.Hide();
+            _model.Cadence.Force();
+        }
+
+        /// <summary>COPIAR CÓDIGO (0.0.83): código de la campaña en curso al portapapeles del sistema.</summary>
+        private void CopyCampaignCode()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            string code = _model.Transfer.Export(Game, host != null ? host.Saves : null);
+            if (code == null) return;
+            GUIUtility.systemCopyBuffer = code;
+            _model.Transfer.Copied();
+        }
+
+        /// <summary>EXPORTAR A ARCHIVO (0.0.83): hoja de campaña .rtg en la carpeta de exportación.</summary>
+        private void WriteCampaignFile()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            if (_model.Transfer.Export(Game, host.Saves) == null) return;
+            string name = null, error = null;
+            try
+            {
+                name = host.Exports.Write(_model.Transfer.LastHeader, _model.Transfer.Sheet(), DateTime.UtcNow);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                error = ex.Message;
+            }
+
+            _model.Transfer.Written(name, error);
+            ListExports();
+        }
+
+        private void OpenExportFolder()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            try
+            {
+                Directory.CreateDirectory(host.Exports.Directory);
+                Application.OpenURL(new Uri(host.Exports.Directory).AbsoluteUri);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is UriFormatException)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Carpeta de exportación no disponible: " + ex.Message);
+            }
+
+            ListExports();
+        }
+
+        /// <summary>Relee la carpeta de exportación (al abrir ARCHIVO, al escribir una hoja y al abrir la carpeta).</summary>
+        private void ListExports()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            IReadOnlyList<CampaignFileEntry> files = null;
+            try
+            {
+                files = host.Exports.List(TransferModel.MaxFiles);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Carpeta de exportación ilegible: " + ex.Message);
+            }
+
+            _model.Transfer.SetFiles(host.Exports.Directory, files);
+        }
+
+        /// <summary>PEGAR CÓDIGO (0.0.83): examina el portapapeles sin tocar la campaña en curso.</summary>
+        private void PasteCampaignCode()
+        {
+            _model.Transfer.Stage(GUIUtility.systemCopyBuffer, CampaignTransfer.Clipboard, Game);
+        }
+
+        private void ExamineCampaignFile(string name)
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            string text = null, error;
+            try
+            {
+                if (!host.Exports.TryRead(name, out text, out error)) text = null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                error = ex.Message.ToUpperInvariant();
+            }
+
+            if (text == null) _model.Transfer.Refuse(name, error);
+            else _model.Transfer.Stage(text, name, Game);
+        }
+
+        private void RecoverPreviousCampaign()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            string text;
+            if (host == null || host.Saves == null || !host.Saves.TryReadPrevious(out text)) _model.Transfer.Refuse(TransferModel.PreviousSource, "SIN CAMPAÑA APARTADA");
+            else _model.Transfer.Stage(text, TransferModel.PreviousSource, Game);
+        }
+
+        /// <summary>IMPORTAR en dos pasos: el primero arma; el segundo, en plazo, sustituye la campaña en curso.</summary>
+        private void ConfirmImport()
+        {
+            if (!_model.Transfer.Confirm(Time.unscaledTimeAsDouble)) return;
+            GameManagerHost host = GameManagerHost.Instance;
+            string detail = "IMPORTACIÓN NO DISPONIBLE";
+            bool executed = host != null && host.Import(_model.Transfer.Staged, out detail);
+            if (!executed) _model.Transfer.Failed(detail);
             _model.Cadence.Force();
         }
 

@@ -1416,7 +1416,8 @@
       "description": "Cierre de la campaña: la retaguardia se repliega a la línea de partida, el Alto Mando valora la campaña por sus méritos y archiva la experiencia consolidada como expedientes de doctrina, que se conservan en cada repliegue.",
       "seeAlso": [
         "glo.dossier",
-        "glo.cadre"
+        "glo.cadre",
+        "glo.campaigncode"
       ]
     },
     {
@@ -1484,6 +1485,36 @@
       "seeAlso": [
         "glo.board_rewards",
         "glo.dossier"
+      ]
+    },
+    {
+      "id": "glo.campaigncode",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "CÓDIGO DE CAMPAÑA",
+      "aliases": [
+        "HOJA DE CAMPAÑA",
+        "EXPORTACIÓN DE CAMPAÑA"
+      ],
+      "order": 40,
+      "description": "La campaña entera en una sola línea de texto que empieza por RTG1., para copiarla al portapapeles o escribirla como hoja .rtg en la carpeta de exportación y guardarla fuera del juego. Lleva su CRC y la suma de control de la partida: un carácter alterado o un código cortado se rechazan sin tocar nada. Se importa desde ARCHIVO con PEGAR CÓDIGO o EXAMINAR y una orden en dos pasos; no computa ausencia.",
+      "seeAlso": [
+        "glo.setaside",
+        "glo.retreat"
+      ]
+    },
+    {
+      "id": "glo.setaside",
+      "kind": "Term",
+      "section": "glo.sec.archive",
+      "name": "CAMPAÑA APARTADA",
+      "aliases": [
+        "CAMPAÑA PREVIA"
+      ],
+      "order": 50,
+      "description": "La campaña que estaba en curso cuando se importó otra: antes de sustituirla se archiva aparte, y RECUPERAR APARTADA la devuelve intacta por la misma orden de importación, que a su vez aparta la que estaba en curso. Solo se guarda la última.",
+      "seeAlso": [
+        "glo.campaigncode"
       ]
     },
     {

@@ -1027,6 +1027,19 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- EXPORTACIÓN E IMPORTACIÓN DE PARTIDA (0.0.83, pestaña ARCHIVO; `SaveSystem.CampaignCode`, `CampaignTransfer`,
+  `CampaignFileStore`; `Presentation.TransferModel`; `UI.TransferPanelView`): copia de seguridad fuera del juego.
+  - COPIAR CÓDIGO deja en el portapapeles el código de campaña (`RTG1.` + Base64 URL de la partida comprimida,
+    con CRC-32 y longitudes); EXPORTAR A ARCHIVO escribe la hoja `.rtg` (cabecera legible y código en líneas de
+    76) en la carpeta de exportación, que ABRIR CARPETA muestra en el sistema.
+  - PEGAR CÓDIGO y EXAMINAR (archivos `.rtg`, `.json` o `.txt` de la carpeta) examinan sin tocar nada: CRC, suma
+    de control, formato y esquema; la ficha da origen, huella, versión, hora, ciclo, semilla, fecha y tamaño. Un
+    carácter alterado, un código cortado, una partida editada o un esquema posterior se rechazan con su motivo.
+  - IMPORTAR en dos pasos (confirmar en 10 s): la campaña en curso queda APARTADA en `save-previa` antes de
+    nada; la importada arranca con su semilla y SIN cómputo de ausencia (no hay ganancia por exportar y esperar) y
+    pasa a la ranura principal; la consola se rehace sobre ella. RECUPERAR APARTADA intercambia las dos.
+  - La consola no toca el portapapeles ni el disco desde el modelo: el anfitrión de la UI copia, pega, lista y
+    escribe, y `GameManagerHost.Import` retira la campaña anterior como en el repliegue.
 - RESPUESTA DE EMERGENCIA (0.0.82, `Presentation.EmergencyFeedback`, C# puro; `UI.EmergencyCue`): una lectura
   por cuadro tras la radio y las alertas, solo de lo nuevo (partes por número de secuencia en las redes a la
   escucha, señales del oficial de guardia por contador, caídas por estado de sector), y un paso de tiempo real.

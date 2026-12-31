@@ -8663,3 +8663,77 @@
     border-width: 2px;
     border-color: var(--c-red);
 }
+
+/* 0.0.83: exportación e importación de partida (pestaña ARCHIVO) */
+
+.transfer__actions {
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.transfer__actions > .cc-button {
+    margin-bottom: 4px;
+}
+
+.transfer__status {
+    margin-top: 6px;
+    margin-bottom: 4px;
+    color: var(--c-dim);
+}
+
+.transfer__status--done {
+    color: var(--c-green);
+}
+
+.transfer__status--fault {
+    color: var(--c-red);
+}
+
+.transfer__files {
+    margin-top: 2px;
+    margin-bottom: 6px;
+}
+
+.transfer__file {
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-panel-3);
+}
+
+.transfer__file-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 11px;
+    white-space: normal;
+}
+
+.transfer__file-button {
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+.transfer__empty {
+    color: var(--c-dim);
+    font-size: 11px;
+}
+
+.transfer__preview {
+    margin-top: 6px;
+    padding: 6px;
+    border-width: 1px;
+    border-color: var(--c-amber);
+    background-color: var(--c-panel-2);
+}
+
+.transfer__impact {
+    margin-top: 4px;
+    color: var(--c-amber);
+}
+
+.transfer__import--armed {
+    background-color: var(--c-flash);
+    border-color: var(--c-red);
+    color: var(--c-text);
+}

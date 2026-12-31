@@ -425,6 +425,7 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
 - Desde 0.0.82 `settings.json` suma VIBRACIÓN DE LA RADIO (`set.display.shake`, sección de pantalla, activado):
   sacudida breve del panel de radio con el tráfico O y Z. PARPADEO DE ALERTAS rige también el destaque
   intermitente de los sectores en rojo.
+- Desde 0.0.83 `glossary.json` suma CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA en ARCHIVO Y RECOMPENSAS (105 términos).
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

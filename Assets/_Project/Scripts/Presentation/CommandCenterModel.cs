@@ -32,6 +32,9 @@ namespace Retaguardia.Presentation
 
         public ArchiveModel Archive { get; } = new ArchiveModel();
 
+        /// <summary>Exportación e importación de partida en la pestaña ARCHIVO (0.0.83).</summary>
+        public TransferModel Transfer { get; } = new TransferModel();
+
         public IndustryPanelModel Industry { get; } = new IndustryPanelModel();
 
         public WarehouseModel Warehouses { get; } = new WarehouseModel();

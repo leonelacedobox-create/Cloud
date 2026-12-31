@@ -1,5 +1,66 @@
 # Registro de cambios
 
+## 0.0.83: Exportación e importación de partida
+
+- **Código de campaña** (`SaveSystem.CampaignCode`): la campaña entera en una sola línea de texto para guardarla fuera del juego.
+  - Formato: marca `RTG1.` y Base64 URL sin relleno de la cabecera y la partida comprimida (DEFLATE).
+    - La cabecera lleva la longitud del archivo, su CRC-32 y la longitud comprimida.
+    - Ocupa el 28 % del archivo de partida: unos 50-70 KB a las cuatro jornadas.
+    - Se codifica en unos 20 ms y se decodifica en 4 ms.
+  - Pegado tolerante:
+    - salta espacios, saltos de línea, relleno y marcas de cita de correo;
+    - acepta el alfabeto Base64 normal e ignora el texto que lo rodee;
+    - acepta también el archivo de partida en JSON tal cual.
+  - Integridad: la CRC cubre el texto y la suma de control del archivo, la campaña. Se rechazan con su motivo:
+    - cualquier carácter alterado;
+    - un código cortado;
+    - una partida editada;
+    - una longitud declarada desmesurada;
+    - un esquema posterior.
+  - Nunca descomprime más de lo declarado ni más de 32 MB.
+  - Huella corta (`XXXX-XXXX`) para cotejar a ojo el código copiado con el pegado.
+- **Archivo externo** (`CampaignFileStore`): carpeta de exportación junto a las partidas.
+  - Hoja `.rtg`: cabecera legible (versión, hora, ciclo, semilla, fecha, tamaño y huella) y el código en líneas de 76 caracteres.
+  - Se escribe en un temporal y se renombra; nunca sobrescribe.
+  - Lee hojas `.rtg`, partidas `.json` y textos `.txt` por nombre sencillo dentro de la carpeta, con tope de 64 MB.
+- **Importación segura** (`SaveGameService.ExportCode` e `Import`, `CampaignTransfer.Inspect`):
+  - Examen previo sin tocar nada: ficha con origen, huella, versión, hora de campaña, ciclo, semilla, fecha, tamaño y migraciones pendientes.
+  - Antes de sustituirla, la campaña en curso queda **apartada** en la ranura `save-previa`. Si no se puede apartar, no se importa.
+  - La importada arranca con su semilla y **sin cómputo de ausencia**, así que no se gana nada exportando y esperando. Después pasa a la ranura principal.
+  - RECUPERAR APARTADA es otra importación: intercambia las dos campañas.
+  - Partes por la red de sistema:
+    - CAMPAÑA EXPORTADA, con caracteres, tamaño y huella;
+    - CAMPAÑA IMPORTADA DESDE ..., con hora, ciclo, versión, huella y campaña apartada.
+  - El último arranque lo indica en ARCHIVO.
+- **Pestaña ARCHIVO**: panel EXPORTACIÓN E IMPORTACIÓN (`TransferModel`, `TransferPanelView`).
+  - Muestra la última exportación, la carpeta y la campaña apartada.
+  - Órdenes: COPIAR CÓDIGO, EXPORTAR A ARCHIVO, ABRIR CARPETA, PEGAR CÓDIGO y RECUPERAR APARTADA.
+  - Lista de archivos de la carpeta con EXAMINAR.
+  - La ficha de la partida examinada advierte lo que se hará con la campaña en curso.
+  - IMPORTAR va en dos pasos: CONFIRMAR IMPORTACIÓN, con su cuenta atrás de 10 s, y CANCELAR.
+  - El anfitrión de la consola usa el portapapeles del sistema y la carpeta. `GameManagerHost.Import` retira la campaña anterior y la consola se rehace sobre la importada.
+- **Glosario**: CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA (105 términos).
+- **Pruebas**:
+  - `CampaignTransferTests` (8 pruebas):
+    - ida y vuelta exacta y compresión;
+    - pegado envuelto, citado, con alfabeto normal, en hoja con texto alrededor y en JSON;
+    - rechazo de códigos vacíos, ajenos, cortados, alterados carácter a carácter y desmesurados;
+    - examen con esquema posterior y partida editada;
+    - importación con campaña apartada, mismo estado y mismo porvenir, y recuperación intacta;
+    - importación rechazada sin efectos;
+    - carpeta de exportación con nombres sencillos;
+    - panel en dos pasos con vencimiento del plazo.
+  - Actualizada `GlossaryTests` (105 términos).
+  - Escenario sin cabeza `Transfer` (8 verificaciones, 4 jornadas con exportación cada 6 h):
+    - 16 códigos idénticos al archivo;
+    - 16 hojas escritas, leídas y conformes;
+    - 16 códigos envueltos como correo y legibles;
+    - 4 gemelas importadas con la misma huella e iguales tras 4 h a la par;
+    - 240 de 240 alteraciones y 12 de 12 cortes rechazados;
+    - importación sobre la campaña en curso con 9 días de ausencia sin computar, apartada y recuperada con huella idéntica;
+    - rechazo sin efectos sobre ranuras ni campaña;
+    - coste por debajo de un cuarto de segundo.
+
 ## 0.0.82: Pulido de feedback de emergencia
 
 - **Respuesta de emergencia** (`Presentation.EmergencyFeedback`, C# puro): cada cuadro lee solo lo nuevo del núcleo y avanza con el tiempo real.
