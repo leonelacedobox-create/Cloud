@@ -37,6 +37,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Paleta de órdenes (0.0.78).</summary>
         Palette,
+
+        /// <summary>Siguiente modo de ventana (0.0.84).</summary>
+        Window,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -125,6 +128,7 @@ namespace Retaguardia.Presentation
                 case SettingIds.InstructionKey: action = ShortcutAction.Instruction; return true;
                 case SettingIds.NoticesKey: action = ShortcutAction.Notices; return true;
                 case SettingIds.PaletteKey: action = ShortcutAction.Palette; return true;
+                case SettingIds.WindowKey: action = ShortcutAction.Window; return true;
                 default: return false;
             }
         }
@@ -165,6 +169,8 @@ namespace Retaguardia.Presentation
             m.Radio.Highlight = s.GetBool(SettingIds.Highlight);
             m.Alerts.Muted = s.GetBool(SettingIds.Mute);
             m.Alerts.Steady = !s.GetBool(SettingIds.Flash);
+            m.Emergency.BlinkEnabled = s.GetBool(SettingIds.Flash);
+            m.Emergency.ShakeEnabled = s.GetBool(SettingIds.Shake);
             m.Instruction.SetEnabled(s.GetBool(SettingIds.Instruction));
             m.Cadence.Hz = s.GetChoiceNumber(SettingIds.PanelRefresh, RefreshCadence.DefaultHz);
         }
@@ -289,6 +295,9 @@ namespace Retaguardia.Presentation
         /// <summary>0.0.79: parte de rendimiento que la consola da al panel (<see cref="PerformanceModel"/>).</summary>
         public string PerformanceNote { get; set; } = string.Empty;
 
+        /// <summary>0.0.84: pantalla, disposición y modo de ventana que la consola da al panel (<see cref="ScreenLayout"/>).</summary>
+        public string DisplayNote { get; set; } = string.Empty;
+
         /// <summary>Nota de la sección elegida: en AUDIO, el estado de la red de audio; en RENDIMIENTO, el parte de rendimiento; en las demás, vacía.</summary>
         public string SectionNote { get; private set; } = string.Empty;
 
@@ -373,6 +382,7 @@ namespace Retaguardia.Presentation
             else StatusText = (store.Saves > 0 ? "ARCHIVADO" : StatusName(store.Status)) + " · " + store.Where;
             SectionNote = Section == SettingSection.Audio ? AudioNote ?? string.Empty
                 : Section == SettingSection.Performance ? PerformanceNote ?? string.Empty
+                : Section == SettingSection.Display ? DisplayNote ?? string.Empty
                 : string.Empty;
             string close = SettingKeys.Label(s.GetText(SettingIds.SettingsKey));
             FooterText = "ESC CIERRA · " + close + " ABRE Y CIERRA · LOS CAMBIOS SE APLICAN Y SE ARCHIVAN AL MOMENTO";

@@ -440,7 +440,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.82: la inteligencia tiene su propia puerta dentro del frente. Sin revisión propia, firma lo que muestra, y el
+        /// 0.0.85: la inteligencia tiene su propia puerta dentro del frente. Sin revisión propia, firma lo que muestra, y el
         /// minuto solo mientras un pico o una horda anunciados cuentan hacia atrás. Minuto a minuto, por el preaviso, la horda
         /// y sus oleadas, y el pico, dice lo mismo que un frente recién creado; fuera de las cuentas atrás conserva sus textos.
         /// </summary>

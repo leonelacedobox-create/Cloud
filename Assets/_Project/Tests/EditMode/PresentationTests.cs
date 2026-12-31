@@ -588,7 +588,7 @@ namespace Retaguardia.Tests
             Assert.AreSame(stock, stores.SummaryText);
 
             // La notación de los almacenes es una elección de la vista. Lo que se escribe igual en las dos sigue siendo la
-            // misma cadena (0.0.82); 1500 se escribe distinto.
+            // misma cadena (0.0.85); 1500 se escribe distinto.
             ItemId big = _eco.Catalog.DisplayOrder.First(id => _eco.Base.Capacity(id) >= 2000 && _eco.Base.Capacity(id) < 1e12);
             _eco.Base.SetAmount(big, 1500);
             stores.Refresh(_game);
@@ -639,7 +639,7 @@ namespace Retaguardia.Tests
             var freshStores = new WarehouseModel { Notation = stores.Notation };
             freshStores.Refresh(_game);
             PanelTexts.AreEqual(PanelTexts.Of(freshStores), PanelTexts.Of(stores), "Almacenes tras el ciclo");
-            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.82).");
+            Assert.AreSame(stock, stores.SummaryText, "El resumen dice lo mismo tras el ciclo: la misma cadena (0.0.85).");
         }
 
         [Test]

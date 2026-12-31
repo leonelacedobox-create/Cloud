@@ -527,7 +527,7 @@ namespace Retaguardia.Combat.Morale
 
         public static string Points(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         public static TextComposer AddPoints(TextComposer into, double value) => into.Add(Math.Round(value), "0");
 
         /// <summary>Puntos con signo: "+12", "−8".</summary>
@@ -538,7 +538,7 @@ namespace Retaguardia.Combat.Morale
             return (r > 0 ? "+" : "−") + Math.Abs(r).ToString("0", CultureInfo.InvariantCulture);
         }
 
-        /// <summary>El mismo texto que <see cref="Signed"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="Signed"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         public static TextComposer AddSigned(TextComposer into, double value)
         {
             double r = Math.Round(value);
@@ -550,7 +550,7 @@ namespace Retaguardia.Combat.Morale
         private static readonly Comparison<MoraleFactor> ByWeight = (a, b) => Math.Abs(b.Points).CompareTo(Math.Abs(a.Points));
 
         /// <summary>
-        /// El mismo texto que <see cref="FactorsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82); ordena
+        /// El mismo texto que <see cref="FactorsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85); ordena
         /// las partes igual que él.
         /// </summary>
         public static TextComposer AddFactorsText(TextComposer into, List<MoraleFactor> parts, int max = 4)

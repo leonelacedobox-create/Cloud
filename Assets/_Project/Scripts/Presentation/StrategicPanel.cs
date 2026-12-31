@@ -155,7 +155,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "H" + _bonus.Count + "." + _levels.Count + "." + _front.Count + "." + _history.Count + "." + (OutputText.Length > 0 ? 1 : 0) + (MeasuredText.Length > 0 ? 1 : 0) : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible
             ? into.Add('H').Add(_bonus.Count).Add('.').Add(_levels.Count).Add('.').Add(_front.Count).Add('.').Add(_history.Count).Add('.').Add(OutputText.Length > 0 ? 1 : 0).Add(MeasuredText.Length > 0 ? 1 : 0)
             : into.Add('-');
@@ -178,7 +178,7 @@ namespace Retaguardia.Presentation
             SectorId = front.Sector.Id;
             Callsign = front.Callsign;
             bool running = game.State == GameState.Running;
-            // 0.0.82: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.85: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             BindGrade(t, state, h);
             BindBonus(t, game.Context.Modifiers, state, h);
@@ -305,7 +305,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>El efecto en vigor de una bonificación, "+26.3 %" (multiplicativa o porcentual) o "+1.5" (aditiva), compuesto sin crear cadenas (0.0.82).</summary>
+        /// <summary>El efecto en vigor de una bonificación, "+26.3 %" (multiplicativa o porcentual) o "+1.5" (aditiva), compuesto sin crear cadenas (0.0.85).</summary>
         private static TextComposer AddEffect(TextComposer into, StatModifier m)
         {
             double v = m.Kind == ModifierKind.Multiply ? m.Value - 1 : m.Value;

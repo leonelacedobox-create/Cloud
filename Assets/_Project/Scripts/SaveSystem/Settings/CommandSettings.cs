@@ -25,8 +25,17 @@ namespace Retaguardia.SaveSystem.Settings
         public const string Mute = "set.audio.mute";
         public const string BackgroundSound = "set.audio.background";
         public const string Scale = "set.display.scale";
+
+        /// <summary>Modo de ventana: full, window o compact (0.0.84, display.json).</summary>
+        public const string Window = "set.display.window";
+
+        /// <summary>Atajo que pasa al siguiente modo de ventana (0.0.84).</summary>
+        public const string WindowKey = "set.key.window";
         public const string Contrast = "set.display.contrast";
         public const string Flash = "set.display.flash";
+
+        /// <summary>Sacudida sutil del panel de radio con el tráfico O y Z (0.0.82).</summary>
+        public const string Shake = "set.display.shake";
         public const string Grid = "set.display.grid";
 
         /// <summary>Transiciones suaves del plano de operaciones (0.0.81).</summary>

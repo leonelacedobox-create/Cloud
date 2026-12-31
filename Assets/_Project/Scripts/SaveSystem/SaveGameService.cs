@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Retaguardia.Core;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Json;
@@ -37,6 +38,15 @@ namespace Retaguardia.SaveSystem
 
         /// <summary>Campaña nueva tras el repliegue estratégico (0.0.60): sustituye al archivo de la anterior.</summary>
         Regroup = 4,
+
+        /// <summary>Código de campaña exportado (0.0.83); no se escribe en ranura.</summary>
+        Export = 5,
+
+        /// <summary>Campaña importada (0.0.83), escrita en la ranura principal.</summary>
+        Import = 6,
+
+        /// <summary>Campaña en curso apartada antes de una importación (0.0.83), en la ranura previa.</summary>
+        BeforeImport = 7,
     }
 
     public enum LoadStatus
@@ -64,6 +74,9 @@ namespace Retaguardia.SaveSystem
         public string Error { get; internal set; }
 
         public string QuarantinedAs { get; internal set; }
+
+        /// <summary>Origen de la partida si llegó por importación (0.0.83): PORTAPAPELES, un archivo o la campaña apartada.</summary>
+        public string ImportedFrom { get; internal set; }
     }
 
     /// <summary>
@@ -103,6 +116,105 @@ namespace Retaguardia.SaveSystem
         public double SecondsUntilAutosave => Options.AutosaveIntervalSeconds <= 0 ? double.PositiveInfinity : Math.Max(0, Options.AutosaveIntervalSeconds - _sinceAutosave);
 
         public bool HasSave => _storage.Exists(Options.Slot);
+
+        /// <summary>Sufijo de la ranura de la campaña apartada por una importación (0.0.83).</summary>
+        public const string PreviousSuffix = "-previa";
+
+        /// <summary>Ranura de la campaña apartada: la que estaba en curso cuando se importó otra.</summary>
+        public string PreviousSlot => Options.Slot + PreviousSuffix;
+
+        /// <summary>Sube con cada escritura de la campaña apartada (la consola solo la relee cuando cambia).</summary>
+        public int PreviousRevision { get; private set; }
+
+        public int ExportCount { get; private set; }
+
+        public int ImportCount { get; private set; }
+
+        public bool TryReadPrevious(out string text) => _storage.TryRead(PreviousSlot, out text);
+
+        /// <summary>
+        /// Código de campaña de la partida en curso (0.0.83): el mismo archivo que el guardado, comprimido y en Base64, con
+        /// su cabecera. No escribe en ninguna ranura.
+        /// </summary>
+        public string ExportCode(GameManager game, out SaveHeader header)
+        {
+            Guard.NotNull(game, nameof(game));
+            if (game.State != GameState.Running && game.State != GameState.Shutdown)
+            {
+                throw new InvalidOperationException("Estado del núcleo no exportable: " + game.State + ".");
+            }
+
+            JsonObject doc = SaveDocument.Build(game, _utcNow(), "EXPORT");
+            header = SaveDocument.ReadHeader(doc);
+            string text = JsonWriter.Write(doc, false);
+            string code = CampaignCode.Encode(text);
+            ExportCount++;
+            if (game.State == GameState.Running)
+            {
+                game.Log.Routine(LogChannel.System, Callsign, "CAMPAÑA EXPORTADA: " + header.CampaignTime + ", CICLO " + header.Tick
+                    + ". CÓDIGO DE " + code.Length + " CARACTERES (" + CampaignCode.Kb(System.Text.Encoding.UTF8.GetByteCount(text))
+                    + " DE PARTIDA), HUELLA " + CampaignCode.Fingerprint(code));
+            }
+
+            return code;
+        }
+
+        /// <summary>
+        /// Importa una partida examinada (0.0.83). Primero aparta la campaña en curso en la ranura previa (si no puede,
+        /// no sigue); después la carga y arranca sin cómputo de ausencia, con la semilla de la partida, y la escribe en la
+        /// ranura principal. El anfitrión retira la campaña anterior y sigue con el núcleo devuelto. Si la carga falla, la
+        /// campaña en curso sigue y la apartada queda como copia de seguridad.
+        /// </summary>
+        public ImportOutcome Import(GameManager current, TransferPreview preview, Func<GameConfig, GameManager> factory, GameConfig template)
+        {
+            Guard.NotNull(factory, nameof(factory));
+            Guard.NotNull(template, nameof(template));
+            var outcome = new ImportOutcome();
+            if (preview == null || !preview.Valid)
+            {
+                outcome.Detail = "IMPORTACIÓN RECHAZADA: " + (preview == null ? "SIN PARTIDA EXAMINADA" : preview.Error);
+                return outcome;
+            }
+
+            if (current != null && (current.State == GameState.Running || current.State == GameState.Shutdown))
+            {
+                try
+                {
+                    _storage.Write(PreviousSlot, Serialize(current, SaveReason.BeforeImport));
+                    PreviousRevision++;
+                    outcome.PreviousArchived = true;
+                    outcome.PreviousTime = current.CurrentTime.ToString();
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+                {
+                    outcome.Detail = "IMPORTACIÓN CANCELADA: LA CAMPAÑA EN CURSO NO PUDO APARTARSE (" + ex.Message.ToUpperInvariant() + "). NADA HA CAMBIADO";
+                    return outcome;
+                }
+            }
+
+            var load = new LoadOutcome();
+            string error;
+            if (!TryLoadText(preview.SaveText, factory, template, load, out error, false))
+            {
+                outcome.Detail = "IMPORTACIÓN RECHAZADA AL CARGAR: " + error.ToUpperInvariant() + ". LA CAMPAÑA EN CURSO SIGUE";
+                return outcome;
+            }
+
+            load.Status = LoadStatus.Loaded;
+            load.ImportedFrom = preview.Source;
+            GameManager game = load.Game;
+            ImportCount++;
+            game.Log.Priority(LogChannel.System, Callsign, "CAMPAÑA IMPORTADA DESDE " + preview.Source + ": " + load.Header.CampaignTime
+                + ", CICLO " + load.Header.Tick + ", VERSIÓN " + load.Header.GameVersion + ", HUELLA " + preview.Fingerprint
+                + ". SIN CÓMPUTO DE AUSENCIA" + (outcome.PreviousArchived ? ". CAMPAÑA ANTERIOR APARTADA (" + outcome.PreviousTime + ")" : string.Empty));
+            outcome.Load = load;
+            outcome.Game = game;
+            outcome.Executed = true;
+            outcome.Saved = Save(game, SaveReason.Import);
+            outcome.Detail = "CAMPAÑA IMPORTADA: " + load.Header.CampaignTime + (outcome.PreviousArchived ? ". ANTERIOR APARTADA (" + outcome.PreviousTime + ")" : string.Empty)
+                + (outcome.Saved ? string.Empty : ". NO ARCHIVADA: " + (LastError ?? "?").ToUpperInvariant());
+            return outcome;
+        }
 
         /// <summary>
         /// Serializa la partida en el formato de archivo (también para exportación). Desde 0.0.56 en JSON
@@ -144,7 +256,7 @@ namespace Retaguardia.SaveSystem
 
                 return true;
             }
-            catch (Exception ex) when (ex is System.IO.IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException)
             {
                 FailureCount++;
                 LastError = ex.Message;
@@ -195,7 +307,7 @@ namespace Retaguardia.SaveSystem
             }
 
             string primaryError;
-            if (TryLoadText(text, factory, template, outcome, out primaryError))
+            if (TryLoadText(text, factory, template, outcome, out primaryError, Options.ApplyOfflineProgress))
             {
                 outcome.Status = LoadStatus.Loaded;
                 return outcome;
@@ -203,7 +315,7 @@ namespace Retaguardia.SaveSystem
 
             string backupError = "sin respaldo";
             string backup;
-            if (_storage.TryReadBackup(Options.Slot, out backup) && TryLoadText(backup, factory, template, outcome, out backupError))
+            if (_storage.TryReadBackup(Options.Slot, out backup) && TryLoadText(backup, factory, template, outcome, out backupError, Options.ApplyOfflineProgress))
             {
                 outcome.Status = LoadStatus.LoadedFromBackup;
                 outcome.Error = primaryError;
@@ -218,7 +330,7 @@ namespace Retaguardia.SaveSystem
             return outcome;
         }
 
-        private bool TryLoadText(string text, Func<GameConfig, GameManager> factory, GameConfig template, LoadOutcome outcome, out string error)
+        private bool TryLoadText(string text, Func<GameConfig, GameManager> factory, GameConfig template, LoadOutcome outcome, out string error, bool offline)
         {
             GameManager game = null;
             try
@@ -247,7 +359,7 @@ namespace Retaguardia.SaveSystem
                 outcome.Warnings = restore.Warnings;
                 outcome.Migrations = migrations;
                 LastSaveUtc = header.SavedAtUtc;
-                if (Options.ApplyOfflineProgress)
+                if (offline)
                 {
                     double elapsed = (_utcNow() - header.SavedAtUtc).TotalSeconds;
                     if (elapsed < 0)

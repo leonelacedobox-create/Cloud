@@ -49,6 +49,11 @@ namespace Retaguardia.Presentation
         public static string Describe(LoadOutcome load)
         {
             if (load == null) return "CAMPAÑA NUEVA";
+            if (load.ImportedFrom != null && load.Header != null)
+            {
+                return "CAMPAÑA IMPORTADA DESDE " + load.ImportedFrom + " (" + load.Header.CampaignTime + ", VERSIÓN " + load.Header.GameVersion + "). SIN CÓMPUTO DE AUSENCIA";
+            }
+
             switch (load.Status)
             {
                 case LoadStatus.Loaded: return "CAMPAÑA RESTAURADA DE " + load.Header.CampaignTime + " (VERSIÓN " + load.Header.GameVersion + ")";

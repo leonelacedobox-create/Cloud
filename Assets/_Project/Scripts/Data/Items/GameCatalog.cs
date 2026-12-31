@@ -80,7 +80,8 @@ namespace Retaguardia.Data
             DefinitionTable<NoticeDefinition> notices = null,
             DefinitionTable<PaletteDefinition> palette = null,
             DefinitionTable<RecordDefinition> records = null,
-            DefinitionTable<WeatherDefinition> weather = null)
+            DefinitionTable<WeatherDefinition> weather = null,
+            DefinitionTable<DisplayDefinition> display = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -292,6 +293,8 @@ namespace Retaguardia.Data
             Records = new RecordCatalog(RecordDefinitions);
             WeatherDefinitions = weather ?? DefinitionTable<WeatherDefinition>.Empty("Estado del tiempo");
             Weather = new WeatherCatalog(WeatherDefinitions);
+            DisplayDefinitions = display ?? DefinitionTable<DisplayDefinition>.Empty("Pantalla y ventana");
+            Display = new DisplayCatalog(DisplayDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -776,6 +779,13 @@ namespace Retaguardia.Data
         public WeatherCatalog Weather { get; }
 
         public bool HasWeather => !Weather.IsEmpty;
+
+        /// <summary>Pantalla y ventana (display.json, 0.0.84): marco de referencia, proporciones y modos de ventana.</summary>
+        public DefinitionTable<DisplayDefinition> DisplayDefinitions { get; }
+
+        public DisplayCatalog Display { get; }
+
+        public bool HasDisplay => !Display.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.83: Tema Core
+## 0.0.86: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.82.
+de la suite sin cabeza son las de la 0.0.85.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -29,14 +29,16 @@ de la suite sin cabeza son las de la 0.0.82.
 - **Dibujo**: la cuadrícula de fondo (`GridBackground`) y los colores de las mallas del plano, la
   red de rutas, el flujo de fábrica y las tendencias siguen la paleta nueva. Lo que trajo la 0.0.81
   al plano también: los tintes de nublado y niebla pasan de gris oliva a gris pizarra, y la franja
-  del tiempo se redondea como las demás tarjetas.
+  del tiempo se redondea como las demás tarjetas. Lo que traen la 0.0.82 a la 0.0.84 (el pulso de
+  emergencia, la pestaña ARCHIVO con la exportación de la partida y la disposición compacta por
+  pantalla) ya pinta con las variables de la paleta.
 
 La hoja no se puede validar fuera del Editor de Unity. Se revisó con una maqueta que traduce la
 hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, autorizaciones y la
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.82: Simulación y paneles sin asignaciones de rutina
+## 0.0.85: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 331
 partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.81,
@@ -608,7 +610,7 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.81 | 0.0.82 |
+| Línea de coste | 0.0.81 | 0.0.85 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
 | CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,8 | 47,9 |
@@ -905,6 +907,174 @@ nombrara las recolecciones en plural. Con exactamente una recolección en la ven
 escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
 
 Suite sin cabeza: 723/723 conformes.
+## 0.0.84: Verificación de resoluciones y proporciones
+
+- **Catálogo de pantallas** (`display.json`, `DisplayDefinition`, `DisplayCatalog`, `DisplayValidator`): las medidas de la consola salen de datos.
+  - Marco:
+    - referencia 1920×1080 y ventana mínima admitida 1024×640;
+    - suelo de legibilidad: ningún texto por debajo de 9 px de pantalla sobre el cuerpo menor de 10 px;
+    - escala máxima 4, histéresis 3 % y margen de mejora 24 px;
+    - columna de secciones de 170 px, o de 104 px compacta;
+    - página mínima 960×400, lienzos de mapa y tendencias de 300 a 560 px y radio mínima de 6 líneas.
+  - Seis bandas de proporción, cada una con su escala y su radio:
+    - vertical y 4:3 siguen al ancho;
+    - 16:10 y 16:9 mezclan ancho y alto;
+    - 21:9 y 32:9 siguen al alto, con radio lateral a toda altura;
+    - en 32:9 la consola se centra a 3200 px lógicos.
+  - Tres modos de ventana: PANTALLA COMPLETA, VENTANA (80 % del escritorio) y VENTANA COMPACTA (1024×640).
+  - El validador rechaza, entre otros:
+    - un mínimo no apaisado o mayor que la referencia;
+    - un suelo ilegible;
+    - bandas que no se tocan o más estrechas que la histéresis;
+    - radio lateral fuera de panorámica;
+    - ventanas sin medida o por debajo del mínimo;
+    - modos que no coinciden con las opciones del ajuste.
+- **Disposición calculada** (`Presentation.ScreenLayout`, `ScreenArrangement`, C# puro):
+  - La escala natural de la banda se multiplica por la escala pedida y queda entre el suelo legible y el tope.
+  - Candidatos en orden fijo: radio lateral (en panorámica), secciones completas o compactas, radio inferior. Si no basta, la escala baja de 5 % en 5 % hasta el suelo.
+  - Caber es tener la página mínima, la columna de secciones entera y 6 líneas de radio. Pasar a una disposición mejor exige margen, y las bandas tienen histéresis: arrastrar la ventana no la hace oscilar.
+  - Por debajo de la ventana mínima la escala se queda en el suelo, las páginas se desplazan y se avisa.
+  - Sin cambios de ancho, alto, escala o secciones, no calcula ni asigna memoria.
+- **Consola** (`CommandCenterHost`):
+  - El panel pasa a píxel constante con la escala calculada.
+  - `cc-main` reúne cuerpo y radio. Con radio lateral se vuelve fila y la radio una columna (`radio--side`) con cabecera y herramientas en varias líneas.
+  - Columna de secciones compacta con nombre corto (`TabInfo.Short`) y título SECC.
+  - El alto del plano de fábrica sigue a la página. En superpanorámica la consola se centra.
+  - `cc-root--below` estrecha el relleno de página por debajo del mínimo.
+  - AJUSTES · PANTALLA muestra pantalla, banda, escala, lienzo, radio, secciones, texto mínimo, página y ventana en vigor.
+- **Modo de ventana**:
+  - `set.display.window`, con atajo V y entrada MODO DE VENTANA en la paleta: 59 ajustes, 26 atajos y 32 entradas.
+  - `WindowPlan` da medidas pares, dentro del escritorio y no menores que el mínimo; el anfitrión llama a `Screen.SetResolution` (en el editor solo lo anota).
+- **Hoja de estilo**:
+  - 16 cuerpos de 8 y 9 px suben a 10 px.
+  - Mapa y tendencias bajan su alto mínimo a 300 px para caber en la ventana mínima.
+  - Reglas nuevas: `.cc-main`, `.tab-strip--compact`, `.radio--side` y `.cc-root--below`.
+- **Pruebas**:
+  - `ScreenLayoutTests` (12 pruebas, 23 casos):
+    - catálogo, bandas de 12 pantallas comunes y 8 catálogos rotos rechazados;
+    - disposición de referencia, pantallas pequeñas y escalas bajas legibles, panorámicas con radio lateral y su degradación;
+    - ventana mínima y por debajo;
+    - matriz de pantallas y escalas;
+    - arrastre sin oscilación y sin coste con la ventana quieta;
+    - modos de ventana sobre escritorios y ciclo del atajo.
+  - Actualizadas `CommandSettingsTests` (59 ajustes, 26 atajos) y `PaletteTests` (32 entradas, 25 de consola).
+  - Escenario sin cabeza `Viewports` (9 verificaciones):
+    - 266 disposiciones (38 pantallas de 4:3 a 32:9, 4K, 8K y vertical, a escalas del 80 al 140 %) caben, con texto de 9 px o más;
+    - cada banda con su radio y su escala;
+    - la ventana mínima cabe con secciones compactas (mínimo real 983×637); por debajo, aviso y desplazamiento;
+    - 26 barridos de arrastre a paso de 2 px sin oscilaciones;
+    - auditoría de la hoja: 464 cuerpos, el menor de 10 px, y 215 medidas fijas dentro del lienzo mínimo;
+    - 30 planes de ventana sobre 10 escritorios;
+    - ajuste, atajo, paleta y nota de AJUSTES;
+    - campaña de 2 jornadas a 30 cuadros por segundo con cambios de ventana, arrastre, panorámica, superpanorámica y escala: 0 B en cuadros quietos y huella igual a la de una gemela sin consola.
+
+## 0.0.83: Exportación e importación de partida
+
+- **Código de campaña** (`SaveSystem.CampaignCode`): la campaña entera en una sola línea de texto para guardarla fuera del juego.
+  - Formato: marca `RTG1.` y Base64 URL sin relleno de la cabecera y la partida comprimida (DEFLATE).
+    - La cabecera lleva la longitud del archivo, su CRC-32 y la longitud comprimida.
+    - Ocupa el 28 % del archivo de partida: unos 50-70 KB a las cuatro jornadas.
+    - Se codifica en unos 20 ms y se decodifica en 4 ms.
+  - Pegado tolerante:
+    - salta espacios, saltos de línea, relleno y marcas de cita de correo;
+    - acepta el alfabeto Base64 normal e ignora el texto que lo rodee;
+    - acepta también el archivo de partida en JSON tal cual.
+  - Integridad: la CRC cubre el texto y la suma de control del archivo, la campaña. Se rechazan con su motivo:
+    - cualquier carácter alterado;
+    - un código cortado;
+    - una partida editada;
+    - una longitud declarada desmesurada;
+    - un esquema posterior.
+  - Nunca descomprime más de lo declarado ni más de 32 MB.
+  - Huella corta (`XXXX-XXXX`) para cotejar a ojo el código copiado con el pegado.
+- **Archivo externo** (`CampaignFileStore`): carpeta de exportación junto a las partidas.
+  - Hoja `.rtg`: cabecera legible (versión, hora, ciclo, semilla, fecha, tamaño y huella) y el código en líneas de 76 caracteres.
+  - Se escribe en un temporal y se renombra; nunca sobrescribe.
+  - Lee hojas `.rtg`, partidas `.json` y textos `.txt` por nombre sencillo dentro de la carpeta, con tope de 64 MB.
+- **Importación segura** (`SaveGameService.ExportCode` e `Import`, `CampaignTransfer.Inspect`):
+  - Examen previo sin tocar nada: ficha con origen, huella, versión, hora de campaña, ciclo, semilla, fecha, tamaño y migraciones pendientes.
+  - Antes de sustituirla, la campaña en curso queda **apartada** en la ranura `save-previa`. Si no se puede apartar, no se importa.
+  - La importada arranca con su semilla y **sin cómputo de ausencia**, así que no se gana nada exportando y esperando. Después pasa a la ranura principal.
+  - RECUPERAR APARTADA es otra importación: intercambia las dos campañas.
+  - Partes por la red de sistema:
+    - CAMPAÑA EXPORTADA, con caracteres, tamaño y huella;
+    - CAMPAÑA IMPORTADA DESDE ..., con hora, ciclo, versión, huella y campaña apartada.
+  - El último arranque lo indica en ARCHIVO.
+- **Pestaña ARCHIVO**: panel EXPORTACIÓN E IMPORTACIÓN (`TransferModel`, `TransferPanelView`).
+  - Muestra la última exportación, la carpeta y la campaña apartada.
+  - Órdenes: COPIAR CÓDIGO, EXPORTAR A ARCHIVO, ABRIR CARPETA, PEGAR CÓDIGO y RECUPERAR APARTADA.
+  - Lista de archivos de la carpeta con EXAMINAR.
+  - La ficha de la partida examinada advierte lo que se hará con la campaña en curso.
+  - IMPORTAR va en dos pasos: CONFIRMAR IMPORTACIÓN, con su cuenta atrás de 10 s, y CANCELAR.
+  - El anfitrión de la consola usa el portapapeles del sistema y la carpeta. `GameManagerHost.Import` retira la campaña anterior y la consola se rehace sobre la importada.
+- **Glosario**: CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA (105 términos).
+- **Pruebas**:
+  - `CampaignTransferTests` (8 pruebas):
+    - ida y vuelta exacta y compresión;
+    - pegado envuelto, citado, con alfabeto normal, en hoja con texto alrededor y en JSON;
+    - rechazo de códigos vacíos, ajenos, cortados, alterados carácter a carácter y desmesurados;
+    - examen con esquema posterior y partida editada;
+    - importación con campaña apartada, mismo estado y mismo porvenir, y recuperación intacta;
+    - importación rechazada sin efectos;
+    - carpeta de exportación con nombres sencillos;
+    - panel en dos pasos con vencimiento del plazo.
+  - Actualizada `GlossaryTests` (105 términos).
+  - Escenario sin cabeza `Transfer` (8 verificaciones, 4 jornadas con exportación cada 6 h):
+    - 16 códigos idénticos al archivo;
+    - 16 hojas escritas, leídas y conformes;
+    - 16 códigos envueltos como correo y legibles;
+    - 4 gemelas importadas con la misma huella e iguales tras 4 h a la par;
+    - 240 de 240 alteraciones y 12 de 12 cortes rechazados;
+    - importación sobre la campaña en curso con 9 días de ausencia sin computar, apartada y recuperada con huella idéntica;
+    - rechazo sin efectos sobre ranuras ni campaña;
+    - coste por debajo de un cuarto de segundo.
+
+## 0.0.82: Pulido de feedback de emergencia
+
+- **Respuesta de emergencia** (`Presentation.EmergencyFeedback`, C# puro): cada cuadro lee solo lo nuevo del núcleo y avanza con el tiempo real.
+  - Lo que lee:
+    - partes por número de secuencia, solo de las redes a la escucha en la consola;
+    - señales de alerta del oficial de guardia, por contador;
+    - caídas de sector, por estado.
+  - La primera lectura de una campaña (apertura, carga o repliegue) solo toma referencia, y lo mismo la que sigue a un salto de más de 600 ciclos (ausencia, puesta al día). Lo que ya estaba en la radio no sacude.
+  - Ni la lectura ni el paso de tiempo reservan memoria.
+- **Vibración sutil del panel de radio**:
+  - Un parte o alerta O o Z, o la caída de un sector, sacude el panel 0,42 s con una oscilación amortiguada de 9 Hz: 1,5 px con O y 3 px con Z o caída, un tercio en vertical. Al acabar vuelve exactamente a su sitio.
+  - Espera de 6 s: tras una sacudida, el tráfico de igual o menor precedencia no vuelve a sacudir y solo aviva el filo; uno de precedencia mayor sacude enseguida.
+  - Filo de aviso en lo alto de la radio, ámbar con O y rojo con Z, que se apaga en 1,2 s.
+  - Ajuste nuevo VIBRACIÓN DE LA RADIO (`set.display.shake`). Desactivado, solo se enciende el filo.
+- **Destaque intermitente sobrio de los sectores en rojo**:
+  - Un sector en ROJO late mientras tenga alguna alerta sin acuse. Al acusarlas queda en rojo fijo (60 %), para no insistir. Fuera de rojo no lleva destaque, y los caídos conservan su estilo.
+  - Un solo reloj para todo el pulso: coseno de 2 s (0,5 Hz) entre el 25 % y el 100 %. Todos los sectores laten en fase, muy lejos del umbral de tres destellos por segundo.
+  - Se muestra como filo rojo sobre las tarjetas de sector del FRENTE y del monitor del frente, y como anillo sobre el puesto del sector en el plano (`MapNodeMark.SectorId`).
+  - La banda de alertas late con el mismo pulso; sustituye al parpadeo duro de medio segundo.
+  - PARPADEO DE ALERTAS rige también este destaque: desactivado, todo queda fijo.
+- **Consola** (`UI.EmergencyCue`):
+  - Las capas de destaque no reciben el puntero y solo tocan el estilo cuando cambia su nivel (48 escalones).
+  - El anfitrión aplica cada cuadro la radio y la banda, y las tarjetas o el plano solo en la pestaña a la vista.
+- **Ajustes**: 57 en el catálogo.
+- **Pruebas**:
+  - `EmergencyFeedbackTests` (9 pruebas):
+    - referencia sin sacudida por lo atrasado;
+    - amplitud, duración y vuelta exacta;
+    - tráfico de rutina, prioritario o de redes silenciadas;
+    - espera y precedencia mayor;
+    - vibración desactivada;
+    - puesta al día y otra campaña;
+    - pulso de 0,5 Hz y pasos imposibles;
+    - sector en rojo latiendo con su alerta sin acuse y fijo tras el acuse, con su puesto en el plano;
+    - cero reservas de memoria en 20 000 cuadros.
+  - Actualizada `CommandSettingsTests` (57 ajustes).
+  - Escenario sin cabeza `Emergency` (8 verificaciones, 3 jornadas a x1 y 30 cuadros por segundo, contrastado con una referencia independiente de la regla):
+    - sacudidas y esperas idénticas a la referencia;
+    - amplitud y duración dentro de reglamento;
+    - destaque de cada sector en cada minuto, con PN y luego DF y HC sin guarnición, caída y acuses del operador;
+    - pulso de 0,500 Hz;
+    - consola con vibración y parpadeo apagados;
+    - carga de la partida y ausencia de 12 horas sin sacudir por lo pasado;
+    - tarjeta y puesto de cada sector destacado;
+    - cero bytes reservados en 129 600 cuadros.
+
 ## 0.0.81: Pulido visual del mapa logístico
 
 - **Catálogo `weather.json`** (`WeatherDefinition`, prefijo `wx.`): siete estados del tiempo en el teatro.

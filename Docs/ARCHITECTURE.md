@@ -996,7 +996,7 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Tema Core (0.0.83): azul marino sobre cuadrícula,
+  hoja propia no compita en especificidad. Tema Core (0.0.86): azul marino sobre cuadrícula,
   tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
   (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
   en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
@@ -1031,6 +1031,53 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- PANTALLAS Y VENTANA (0.0.84, `Data.DisplayCatalog` desde `display.json`; `Presentation.ScreenLayout`,
+  `ScreenArrangement` y `WindowPlan`, C# puro; aplicado en `UI.CommandCenterHost`): la consola se dispone
+  por cálculo, no por la escala de Unity.
+  - Escala natural según la proporción (16:9 y 16:10 mezclan ancho y alto; 21:9 y 32:9 siguen al alto, 4:3
+    y vertical al ancho) por la escala pedida en AJUSTES, con suelo de legibilidad (ningún texto por debajo
+    de 9 px de pantalla: escala 0,90 sobre el cuerpo menor de 10 px de la hoja) y tope de 4.
+  - Disposición por candidatos en orden fijo: radio lateral a toda altura en panorámica, secciones completas
+    o compactas, radio inferior; si nada cabe, la escala baja en pasos de 5 % hasta el suelo. Caber es
+    página de al menos 960×400, columna de secciones entera y radio de 6 líneas; mejorar exige margen.
+  - Histéresis en las bandas de proporción y margen de mejora: arrastrar la ventana no hace oscilar la
+    disposición. Superpanorámica: la consola se centra a 3200 px lógicos.
+  - Por debajo de la ventana mínima admitida (1024×640) la escala se queda en el suelo, las páginas se
+    desplazan y AJUSTES · PANTALLA lo avisa; nunca se encoge el texto.
+  - `ScreenLayout.Update` no asigna memoria ni calcula si no cambian ancho, alto, escala ni secciones; la
+    consola solo se reorganiza al cambiar la revisión.
+  - MODO DE VENTANA (pantalla completa, ventana al 80 % del escritorio, ventana compacta 1024×640; atajo V
+    y paleta): `WindowPlan` da medidas pares, dentro del escritorio y no menores que el mínimo, y el
+    anfitrión llama a `Screen.SetResolution` (en el editor solo se anota).
+- EXPORTACIÓN E IMPORTACIÓN DE PARTIDA (0.0.83, pestaña ARCHIVO; `SaveSystem.CampaignCode`, `CampaignTransfer`,
+  `CampaignFileStore`; `Presentation.TransferModel`; `UI.TransferPanelView`): copia de seguridad fuera del juego.
+  - COPIAR CÓDIGO deja en el portapapeles el código de campaña (`RTG1.` + Base64 URL de la partida comprimida,
+    con CRC-32 y longitudes); EXPORTAR A ARCHIVO escribe la hoja `.rtg` (cabecera legible y código en líneas de
+    76) en la carpeta de exportación, que ABRIR CARPETA muestra en el sistema.
+  - PEGAR CÓDIGO y EXAMINAR (archivos `.rtg`, `.json` o `.txt` de la carpeta) examinan sin tocar nada: CRC, suma
+    de control, formato y esquema; la ficha da origen, huella, versión, hora, ciclo, semilla, fecha y tamaño. Un
+    carácter alterado, un código cortado, una partida editada o un esquema posterior se rechazan con su motivo.
+  - IMPORTAR en dos pasos (confirmar en 10 s): la campaña en curso queda APARTADA en `save-previa` antes de
+    nada; la importada arranca con su semilla y SIN cómputo de ausencia (no hay ganancia por exportar y esperar) y
+    pasa a la ranura principal; la consola se rehace sobre ella. RECUPERAR APARTADA intercambia las dos.
+  - La consola no toca el portapapeles ni el disco desde el modelo: el anfitrión de la UI copia, pega, lista y
+    escribe, y `GameManagerHost.Import` retira la campaña anterior como en el repliegue.
+- RESPUESTA DE EMERGENCIA (0.0.82, `Presentation.EmergencyFeedback`, C# puro; `UI.EmergencyCue`): una lectura
+  por cuadro tras la radio y las alertas, solo de lo nuevo (partes por número de secuencia en las redes a la
+  escucha, señales del oficial de guardia por contador, caídas por estado de sector), y un paso de tiempo real.
+  - Sacudida de la radio con un parte o alerta O o Z, o una caída: 0,42 s de oscilación amortiguada a 9 Hz,
+    1,5 px con O y 3 px con Z o caída, un tercio en vertical, y vuelta exacta a su sitio. Tras una sacudida, el
+    tráfico de igual o menor precedencia espera 6 s y solo aviva el filo; uno mayor sacude enseguida. Filo de
+    aviso en lo alto del panel (ámbar con O, rojo con Z) que se apaga en 1,2 s.
+  - La primera lectura de una campaña (apertura, carga, repliegue) y la que sigue a un salto de más de 600
+    ciclos (ausencia, puesta al día) solo toman referencia: lo pasado no sacude.
+  - Destaque de sectores en ROJO: intermitente mientras tengan alguna alerta sin acuse, fijo (60 %) al
+    acusarlas, sin destaque fuera de rojo; los caídos conservan su estilo. Un solo reloj para todo el pulso:
+    coseno de 2 s (0,5 Hz) entre el 25 % y el 100 %, lejos del umbral de tres destellos por segundo; la banda de
+    alertas late con el mismo pulso en lugar del parpadeo de medio segundo. Se ve como filo rojo sobre las
+    tarjetas del FRENTE y del monitor y como anillo sobre el puesto del sector en el plano (`MapNodeMark.SectorId`).
+  - Ajustes: VIBRACIÓN DE LA RADIO (`set.display.shake`) y PARPADEO DE ALERTAS (sin él, todo fijo). Ni la lectura
+    ni el paso reservan memoria; las capas solo tocan el estilo al cambiar su nivel cuantizado (48 escalones).
 - AYUDA Y GLOSARIO (0.0.75, tecla H o botón AYUDA, `Presentation.HelpModel`): abre sobre la sección de la
   pestaña a la vista y reconoce los términos del contexto (el parte seleccionado en la radio o, sin parte,
   la ayuda del elemento bajo el puntero); elige el primero. Búsqueda sin mayúsculas ni acentos por
@@ -1219,7 +1266,7 @@ duración de cada subsistema y, si la herramienta fija `SystemScheduler.Allocati
 (la simulación sin cabeza usa `GC.GetAllocatedBytesForCurrentThread`), la memoria asignada.
 Norma: un subsistema no asigna memoria en un ciclo sin cambios (claves de alerta
 precalculadas, recorridos por índice en lugar de `foreach` sobre interfaces, textos solo al
-cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.82, los
+cambiar de estado). Referencia de cierre de la fase 1: ≈2 µs y ≈0 B por ciclo. Desde 0.0.85, los
 textos de estado que se recalculan cada pocos minutos (motivos de espera de las órdenes, estado
 logístico) se componen con `Core.Text.TextComposer`. Este escribe en un búfer reutilizado los números
 igual que `ToString` y devuelve la cadena que ya se tenía si el texto no cambia. Las revisiones

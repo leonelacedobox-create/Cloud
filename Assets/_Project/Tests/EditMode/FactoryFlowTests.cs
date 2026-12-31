@@ -297,7 +297,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_model.Inspect.Any(r => r.Text.StartsWith("SALE ")));
             Assert.IsTrue(_model.Inspect.Any(r => r.Text == "ABASTECE A: NADIE EN EL PLANO: VA AL ALMACÉN"));
 
-            // 0.0.82: al recomponerse, la ficha reutiliza sus filas, también tras soltar la línea y volver a elegirla.
+            // 0.0.85: al recomponerse, la ficha reutiliza sus filas, también tras soltar la línea y volver a elegirla.
             FlowInspectRow[] rows = _model.Inspect.ToArray();
             _model.Select(press.Key);
             Seconds(1);
@@ -384,7 +384,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AWornFurnaceThatFinishesWarmingSaysItsWear()
         {
-            // Antes de la 0.0.82 la firma del estado no distinguía el precalentamiento en una línea gastada: al acabar de
+            // Antes de la 0.0.85 la firma del estado no distinguía el precalentamiento en una línea gastada: al acabar de
             // precalentar seguía diciendo «PRECALENTANDO» mientras un plano recién creado decía «EN MARCHA · DESGASTE 75%».
             Grant("unl.lines.foundry");
             SetAmount(ItemKeys.Scrap, 500);

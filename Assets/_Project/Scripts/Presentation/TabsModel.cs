@@ -32,6 +32,9 @@ namespace Retaguardia.Presentation
 
         public string Label { get; internal set; }
 
+        /// <summary>Rótulo de la columna de secciones compacta (0.0.84), hasta 6 caracteres.</summary>
+        public string Short { get; internal set; }
+
         /// <summary>Autorización que habilita la pestaña (null = siempre disponible).</summary>
         public string UnlockId { get; internal set; }
 
@@ -47,17 +50,17 @@ namespace Retaguardia.Presentation
     {
         private readonly List<TabInfo> _tabs = new List<TabInfo>
         {
-            new TabInfo { Tab = CommandTab.Command, Label = "MANDO", Hotkey = "F1" },
-            new TabInfo { Tab = CommandTab.Industry, Label = "INDUSTRIA", UnlockId = "unl.tab.industry", Hotkey = "F2", LockedReason = "LÍNEAS DE PRODUCCIÓN NO DESPLEGADAS" },
-            new TabInfo { Tab = CommandTab.Logistics, Label = "LOGÍSTICA", UnlockId = "unl.tab.logistics", Hotkey = "F3", LockedReason = "SIN OBRAS DE ALMACENAMIENTO AUTORIZADAS" },
-            new TabInfo { Tab = CommandTab.Map, Label = "MAPA", UnlockId = "unl.routes", Hotkey = "F4", LockedReason = "SIN CENTRO DE CONTROL DE RUTAS" },
-            new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F5", LockedReason = "SIN ENLACE CON LOS SECTORES" },
-            new TabInfo { Tab = CommandTab.Personnel, Label = "PERSONAL", Hotkey = "F6" },
-            new TabInfo { Tab = CommandTab.Research, Label = "INVESTIGACIÓN", Hotkey = "F7" },
-            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "OFICINA DE DOCTRINA SIN CONSTITUIR: ABRE TRAS DOS JORNADAS DE CAMPAÑA" },
-            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Hotkey = "F9" },
-            new TabInfo { Tab = CommandTab.Honours, Label = "HONORES", Hotkey = "F10" },
-            new TabInfo { Tab = CommandTab.Trends, Label = "TENDENCIAS", Hotkey = "T" },
+            new TabInfo { Tab = CommandTab.Command, Label = "MANDO", Short = "MANDO", Hotkey = "F1" },
+            new TabInfo { Tab = CommandTab.Industry, Label = "INDUSTRIA", Short = "INDUS", UnlockId = "unl.tab.industry", Hotkey = "F2", LockedReason = "LÍNEAS DE PRODUCCIÓN NO DESPLEGADAS" },
+            new TabInfo { Tab = CommandTab.Logistics, Label = "LOGÍSTICA", Short = "LOGÍS", UnlockId = "unl.tab.logistics", Hotkey = "F3", LockedReason = "SIN OBRAS DE ALMACENAMIENTO AUTORIZADAS" },
+            new TabInfo { Tab = CommandTab.Map, Label = "MAPA", Short = "MAPA", UnlockId = "unl.routes", Hotkey = "F4", LockedReason = "SIN CENTRO DE CONTROL DE RUTAS" },
+            new TabInfo { Tab = CommandTab.Front, Label = "FRENTE", Short = "FRENTE", UnlockId = "unl.tab.front", Hotkey = "F5", LockedReason = "SIN ENLACE CON LOS SECTORES" },
+            new TabInfo { Tab = CommandTab.Personnel, Label = "PERSONAL", Short = "PERSO", Hotkey = "F6" },
+            new TabInfo { Tab = CommandTab.Research, Label = "INVESTIGACIÓN", Short = "INVES", Hotkey = "F7" },
+            new TabInfo { Tab = CommandTab.Doctrine, Label = "DOCTRINA", Short = "DOCTR", UnlockId = "unl.tab.doctrine", Hotkey = "F8", LockedReason = "OFICINA DE DOCTRINA SIN CONSTITUIR: ABRE TRAS DOS JORNADAS DE CAMPAÑA" },
+            new TabInfo { Tab = CommandTab.Archive, Label = "ARCHIVO", Short = "ARCHI", Hotkey = "F9" },
+            new TabInfo { Tab = CommandTab.Honours, Label = "HONORES", Short = "HONOR", Hotkey = "F10" },
+            new TabInfo { Tab = CommandTab.Trends, Label = "TENDENCIAS", Short = "TENDE", Hotkey = "T" },
         };
 
         public IReadOnlyList<TabInfo> Tabs => _tabs;

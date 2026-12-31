@@ -283,7 +283,7 @@ namespace Retaguardia.Industry.Diagnostics
 
         public static string Percent(double fraction) => NumberFormatter.FormatPercent(Math.Max(0, Math.Min(1, fraction)));
 
-        // ------------------------------------------------------------------ compuestos (0.0.82)
+        // ------------------------------------------------------------------ compuestos (0.0.85)
         // Los mismos textos que sus funciones de cadena, compuestos en el compositor de la presentación: lo que cambia con
         // cada porcentaje se escribe sin crear cadenas y el panel solo crea la del texto que dice otra cosa.
 

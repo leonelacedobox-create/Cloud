@@ -739,6 +739,16 @@ namespace Retaguardia.UI
             report.Add(_summary);
         }
 
+        /// <summary>
+        /// Destaque de los sectores rojos en el cuadro (0.0.82): tarjetas de la lista y del monitor; intermitente con
+        /// alertas sin acuse, fijo después.
+        /// </summary>
+        public void Animate(EmergencyFeedback e)
+        {
+            for (int i = 0; i < _cards.Count; i++) _cards[i].Animate(e);
+            if (_monitor.Root.style.display.value != DisplayStyle.None) _monitor.Animate(e);
+        }
+
         public VisualElement Root { get; }
 
         /// <summary>Muestra el detalle del sector seleccionado (o el monitor del frente).</summary>
@@ -1386,6 +1396,8 @@ namespace Retaguardia.UI
             private readonly Label _fatigue;
             private readonly Label _held;
             private readonly Label _statusLine;
+            private readonly VisualElement _pulse = EmergencyCue.Overlay();
+            private string _sector = string.Empty;
 
             public SectorCard(Func<PerimeterSectorRow> current, FrontActions actions)
             {
@@ -1420,6 +1432,7 @@ namespace Retaguardia.UI
                 Root.Add(_intel);
                 _ammo = Ui.Text(string.Empty, "front__card-line");
                 Root.Add(_ammo);
+                Root.Add(_pulse);
                 Root.RegisterCallback<ClickEvent>(e =>
                 {
                     PerimeterSectorRow row = current();
@@ -1429,8 +1442,11 @@ namespace Retaguardia.UI
 
             public VisualElement Root { get; }
 
+            public void Animate(EmergencyFeedback e) => EmergencyCue.Apply(_pulse, e != null ? e.LevelOf(_sector) : 0f);
+
             public void Bind(PerimeterSectorRow row)
             {
+                _sector = row.Id;
                 Ui.SetText(_title, row.Title);
                 Ui.SetText(_solidity, row.SolidityText);
                 Ui.SetWidthPercent(_fill, row.Solidity);

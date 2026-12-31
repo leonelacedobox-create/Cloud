@@ -64,7 +64,7 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "A" + _rows.Count : "-";
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('A').Add(_rows.Count) : into.Add('-');
 
         internal void Refresh(GameManager game, FrontSector s)
@@ -95,7 +95,7 @@ namespace Retaguardia.Presentation
             }
 
             _used.Sort((a, b) => a.Index.CompareTo(b.Index));
-            // 0.0.82: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.85: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             if (posted == 0) StatusText = "SIN ESCUADRAS EN POSICIÓN";
             else

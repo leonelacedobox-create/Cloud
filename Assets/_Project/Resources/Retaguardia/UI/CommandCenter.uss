@@ -1,6 +1,6 @@
 /*
  * RETAGUARDIA — Puesto de Mando.
- * Tema Core (0.0.83): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
+ * Tema Core (0.0.86): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
  * y lima para la orden principal. Ámbar, rojo y verde quedan para los avisos y estados.
  * Títulos, pestañas, reloj y cifras grandes en Rajdhani; el resto, en IBM Plex Mono.
  * Las variables cuelgan de .cc-root (no de :root) porque la hoja se aplica también
@@ -45,6 +45,13 @@
 
 .cc-layer {
     flex-grow: 1;
+}
+
+/* 0.0.84: páginas y radio; la consola pone la radio abajo (columna) o en columna lateral (fila). */
+.cc-main {
+    flex-grow: 1;
+    flex-direction: column;
+    min-height: 0;
 }
 
 .cc-label {
@@ -2615,7 +2622,7 @@
     top: 11px;
     left: -10px;
     width: 40px;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
 }
 
@@ -4529,7 +4536,7 @@
 
 .map__frame {
     flex-grow: 1;
-    min-height: 420px;
+    min-height: 300px;
     background-color: var(--c-bg);
     border-width: 1px;
     border-color: var(--c-line-bright);
@@ -4579,7 +4586,7 @@
 }
 
 .map__convoy {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-green);
     background-color: rgba(12, 18, 24, 0.8);
 }
@@ -4597,7 +4604,7 @@
 }
 
 .map__sortie {
-    font-size: 9px;
+    font-size: 10px;
     color: #8CB4C8;
     background-color: rgba(12, 18, 24, 0.8);
 }
@@ -4608,7 +4615,7 @@
 
 /* Salvamento en ruta (0.0.38): restos y equipos de recuperación en el plano. */
 .map__salvage {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-text);
     border-width: 1px;
     border-color: var(--c-dim);
@@ -4626,7 +4633,7 @@
 }
 
 .map__team {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-green);
     background-color: rgba(12, 18, 24, 0.8);
     -unity-font-definition: resource("Retaguardia/UI/Fonts/IBMPlexMono-Bold");
@@ -5374,7 +5381,7 @@
 }
 
 .chain__stagename {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     width: 28px;
 }
@@ -5479,7 +5486,7 @@
 }
 
 .map__relay {
-    font-size: 8px;
+    font-size: 10px;
     color: var(--c-dim);
     background-color: rgba(12, 18, 24, 0.8);
     -unity-text-align: middle-center;
@@ -5789,7 +5796,7 @@
 }
 
 .front__chip {
-    font-size: 9px;
+    font-size: 10px;
     padding: 1px 4px;
     margin: 0 3px 3px 0;
     border-width: 1px;
@@ -5820,7 +5827,7 @@
 
 .front__move {
     min-width: 80px;
-    font-size: 9px;
+    font-size: 10px;
 }
 
 /* 0.0.43: relación de bajas */
@@ -6279,7 +6286,7 @@
 }
 
 .monitor__legend {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     margin-bottom: 4px;
     white-space: normal;
@@ -6347,7 +6354,7 @@
 
 .monitor__heading {
     margin-top: 5px;
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     -unity-font-style: bold;
     border-bottom-width: 1px;
@@ -6359,7 +6366,7 @@
 }
 
 .monitor__note {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     white-space: normal;
 }
@@ -6502,7 +6509,7 @@
 }
 
 .monitor__squad {
-    font-size: 9px;
+    font-size: 10px;
     padding: 0 3px;
     margin: 0 3px 3px 0;
     border-width: 1px;
@@ -6566,7 +6573,13 @@
     border-color: #F0E0D0;
 }
 
-.alert-banner--blink {
+/* 0.0.82: pulso de la banda, en fase con el destaque de los sectores rojos (la opacidad la fija la consola). */
+.alert-banner__pulse {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     background-color: var(--c-red);
 }
 
@@ -6627,7 +6640,7 @@
 }
 
 .alert-banner__stats {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     margin-bottom: 2px;
 }
@@ -7643,11 +7656,11 @@
 }
 
 .trends__frame {
-    min-height: 360px;
+    min-height: 300px;
 }
 
 .trends__tick {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     -unity-text-align: middle-right;
     padding: 0;
@@ -7958,7 +7971,7 @@
 }
 
 .radio__terms-label {
-    font-size: 9px;
+    font-size: 10px;
     color: var(--c-dim);
     letter-spacing: 1px;
     margin-right: 4px;
@@ -8704,4 +8717,148 @@
 
 .record__report {
     font-size: 11px;
+}
+
+/* 0.0.82: respuesta de emergencia. Capas que no reciben el puntero; la consola fija su opacidad en cada cuadro. */
+.emergency-pulse {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-width: 2px;
+    border-color: var(--c-red);
+}
+
+.radio__edge {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 2px;
+    background-color: var(--c-red);
+}
+
+.radio__edge--o {
+    background-color: var(--c-amber);
+}
+
+.radio__edge--z {
+    background-color: var(--c-red);
+    height: 3px;
+}
+
+.map__node-pulse {
+    position: absolute;
+    left: -3px;
+    top: -3px;
+    right: -3px;
+    bottom: -3px;
+    border-width: 2px;
+    border-color: var(--c-red);
+}
+
+/* 0.0.83: exportación e importación de partida (pestaña ARCHIVO) */
+
+.transfer__actions {
+    flex-wrap: wrap;
+    margin-top: 6px;
+}
+
+.transfer__actions > .cc-button {
+    margin-bottom: 4px;
+}
+
+.transfer__status {
+    margin-top: 6px;
+    margin-bottom: 4px;
+    color: var(--c-dim);
+}
+
+.transfer__status--done {
+    color: var(--c-green);
+}
+
+.transfer__status--fault {
+    color: var(--c-red);
+}
+
+.transfer__files {
+    margin-top: 2px;
+    margin-bottom: 6px;
+}
+
+.transfer__file {
+    flex-direction: row;
+    align-items: center;
+    padding: 2px 0;
+    border-bottom-width: 1px;
+    border-color: var(--c-panel-3);
+}
+
+.transfer__file-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 11px;
+    white-space: normal;
+}
+
+.transfer__file-button {
+    margin-left: 6px;
+    flex-shrink: 0;
+}
+
+.transfer__empty {
+    color: var(--c-dim);
+    font-size: 11px;
+}
+
+.transfer__preview {
+    margin-top: 6px;
+    padding: 6px;
+    border-width: 1px;
+    border-color: var(--c-amber);
+    background-color: var(--c-panel-2);
+}
+
+.transfer__impact {
+    margin-top: 4px;
+    color: var(--c-amber);
+}
+
+.transfer__import--armed {
+    background-color: var(--c-flash);
+    border-color: var(--c-red);
+    color: var(--c-text);
+}
+
+/* 0.0.84: disposición por pantalla (display.json, ScreenLayout). */
+.tab-strip--compact {
+    width: 104px;
+    padding: 8px 4px;
+}
+
+.tab-strip--compact .tab {
+    padding: 5px 6px;
+}
+
+.radio--side {
+    flex-shrink: 0;
+    min-height: 0;
+    border-top-width: 0;
+    border-left-width: 1px;
+}
+
+.radio--side .radio__head,
+.radio--side .radio__tools {
+    flex-wrap: wrap;
+}
+
+.radio--side .radio__search {
+    flex-grow: 1;
+    min-width: 200px;
+}
+
+.cc-root--below .page {
+    padding: 8px 8px;
 }

@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using Retaguardia.Bootstrap;
 using Retaguardia.Core;
 using Retaguardia.Core.Timing;
@@ -8,6 +11,7 @@ using Retaguardia.Progression.Incidents;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Data.Definitions;
+using Retaguardia.SaveSystem;
 using Retaguardia.SaveSystem.Settings;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -52,6 +56,16 @@ namespace Retaguardia.UI
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
+
+        // 0.0.84: disposición por pantalla (display.json) y modo de ventana.
+        private ScreenLayout _layout;
+        private VisualElement _layer;
+        private VisualElement _main;
+        private int _layoutRevision = -1;
+        private int _layoutSolves = -1;
+        private string _appliedWindow;
+        private string _windowText = string.Empty;
+        private FactoryFlowView _factoryView;
         private int _appliedSettings = -1;
         private int _shownSettings = -1;
         private int _shownSettingsSaves = -1;
@@ -160,6 +174,7 @@ namespace Retaguardia.UI
             root.Add(_grid);
             VisualElement layer = Ui.Box("cc-layer");
             root.Add(layer);
+            _layer = layer;
 
             _radio = new RadioConsoleView(_model.Radio, filter =>
             {
@@ -222,8 +237,13 @@ namespace Retaguardia.UI
                 OpenTab = SelectTab,
             });
             body.Add(_instructionView.Root);
-            layer.Add(body);
-            layer.Add(_radio.Root);
+            // 0.0.84: páginas y radio en un contenedor que pone la radio abajo o en columna lateral según la pantalla.
+            _main = Ui.Box("cc-main");
+            _main.Add(body);
+            _main.Add(_radio.Root);
+            layer.Add(_main);
+            _layout?.Reset();
+            _layoutRevision = -1;
 
             var executive = new ExecutivePanelView(_model.Executive, _hints, row =>
             {
@@ -257,6 +277,16 @@ namespace Retaguardia.UI
                 Refuse = id => { _model.Contracts.Refuse(Game, id); _model.Cadence.Force(); },
                 Deliver = id => { _model.Contracts.Deliver(Game, id); _model.Cadence.Force(); },
                 Abandon = id => { _model.Contracts.Abandon(Game, id); _model.Cadence.Force(); },
+            }, _model.Transfer, new TransferActions
+            {
+                Copy = CopyCampaignCode,
+                WriteFile = WriteCampaignFile,
+                OpenFolder = OpenExportFolder,
+                Paste = PasteCampaignCode,
+                Examine = ExamineCampaignFile,
+                Recover = RecoverPreviousCampaign,
+                Import = ConfirmImport,
+                Cancel = () => _model.Transfer.Cancel(),
             });
             var planner = new PlannerView(_model.Planner, SelectPlanTarget, SetPlanMultiplier, OrderPlan, CancelChain);
             var lineActions = new LineActions
@@ -296,7 +326,7 @@ namespace Retaguardia.UI
             });
             var recycling = new RecyclingView(_model.Recycling, _hints, () => { RecyclingModel.ToggleAccepting(Game); _model.Cadence.Force(); });
             var plants = new PlantsView(_model.Plants, _hints, id => { PlantsModel.Reform(Game, id); _model.Cadence.Force(); });
-            var factory = new FactoryFlowView(_model.Factory, _hints, new FlowActions
+            var factory = _factoryView = new FactoryFlowView(_model.Factory, _hints, new FlowActions
             {
                 Select = id => { _model.Factory.Select(id); _model.Cadence.Force(); },
                 Chain = key => { _model.Factory.SelectChain(key); _model.Cadence.Force(); },
@@ -666,6 +696,7 @@ namespace Retaguardia.UI
         {
             if (_document == null || _document.rootVisualElement == null) return null;
             if (!_built) Build();
+            UpdateLayout();
 
             GameManagerHost host = GameManagerHost.Instance;
             GameManager game = host != null ? host.Game : null;
@@ -699,6 +730,21 @@ namespace Retaguardia.UI
             }
 
             _radio.Refresh();
+
+            // 0.0.82: respuesta de emergencia en el cuadro: sacudida y filo de la radio, pulso de la banda y destaque de
+            // los sectores rojos en la página a la vista (todo en fase, con el tiempo real del cuadro).
+            EmergencyFeedback emergency = _model.Emergency;
+            emergency.Step(Time.unscaledDeltaTime);
+            _radio.Animate(emergency);
+            _alertBanner.Animate(emergency);
+            if (_shownTab == CommandTab.Archive)
+            {
+                _model.Transfer.Refresh(game, host.Saves, Time.unscaledTimeAsDouble);
+                _archivePage.RefreshTransfer();
+            }
+
+            if (_shownTab == CommandTab.Front) _frontPage.Animate(emergency);
+            else if (_shownTab == CommandTab.Map) _mapPage.Pulse(emergency);
             if (_model.Settings.Open)
             {
                 CommandSettings s = Settings;
@@ -767,6 +813,7 @@ namespace Retaguardia.UI
                     break;
                 case CommandTab.Archive:
                     _pageHost.Add(_archivePage.Root);
+                    ListExports();
                     break;
                 case CommandTab.Industry:
                     _pageHost.Add(_industryPage.Root);
@@ -1017,6 +1064,114 @@ namespace Retaguardia.UI
             _model.Cadence.Force();
         }
 
+        /// <summary>COPIAR CÓDIGO (0.0.83): código de la campaña en curso al portapapeles del sistema.</summary>
+        private void CopyCampaignCode()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            string code = _model.Transfer.Export(Game, host != null ? host.Saves : null);
+            if (code == null) return;
+            GUIUtility.systemCopyBuffer = code;
+            _model.Transfer.Copied();
+        }
+
+        /// <summary>EXPORTAR A ARCHIVO (0.0.83): hoja de campaña .rtg en la carpeta de exportación.</summary>
+        private void WriteCampaignFile()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            if (_model.Transfer.Export(Game, host.Saves) == null) return;
+            string name = null, error = null;
+            try
+            {
+                name = host.Exports.Write(_model.Transfer.LastHeader, _model.Transfer.Sheet(), DateTime.UtcNow);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                error = ex.Message;
+            }
+
+            _model.Transfer.Written(name, error);
+            ListExports();
+        }
+
+        private void OpenExportFolder()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            try
+            {
+                Directory.CreateDirectory(host.Exports.Directory);
+                Application.OpenURL(new Uri(host.Exports.Directory).AbsoluteUri);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is UriFormatException)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Carpeta de exportación no disponible: " + ex.Message);
+            }
+
+            ListExports();
+        }
+
+        /// <summary>Relee la carpeta de exportación (al abrir ARCHIVO, al escribir una hoja y al abrir la carpeta).</summary>
+        private void ListExports()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            IReadOnlyList<CampaignFileEntry> files = null;
+            try
+            {
+                files = host.Exports.List(TransferModel.MaxFiles);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Debug.LogWarning("[RETAGUARDIA] Carpeta de exportación ilegible: " + ex.Message);
+            }
+
+            _model.Transfer.SetFiles(host.Exports.Directory, files);
+        }
+
+        /// <summary>PEGAR CÓDIGO (0.0.83): examina el portapapeles sin tocar la campaña en curso.</summary>
+        private void PasteCampaignCode()
+        {
+            _model.Transfer.Stage(GUIUtility.systemCopyBuffer, CampaignTransfer.Clipboard, Game);
+        }
+
+        private void ExamineCampaignFile(string name)
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            if (host == null || host.Exports == null) return;
+            string text = null, error;
+            try
+            {
+                if (!host.Exports.TryRead(name, out text, out error)) text = null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                error = ex.Message.ToUpperInvariant();
+            }
+
+            if (text == null) _model.Transfer.Refuse(name, error);
+            else _model.Transfer.Stage(text, name, Game);
+        }
+
+        private void RecoverPreviousCampaign()
+        {
+            GameManagerHost host = GameManagerHost.Instance;
+            string text;
+            if (host == null || host.Saves == null || !host.Saves.TryReadPrevious(out text)) _model.Transfer.Refuse(TransferModel.PreviousSource, "SIN CAMPAÑA APARTADA");
+            else _model.Transfer.Stage(text, TransferModel.PreviousSource, Game);
+        }
+
+        /// <summary>IMPORTAR en dos pasos: el primero arma; el segundo, en plazo, sustituye la campaña en curso.</summary>
+        private void ConfirmImport()
+        {
+            if (!_model.Transfer.Confirm(Time.unscaledTimeAsDouble)) return;
+            GameManagerHost host = GameManagerHost.Instance;
+            string detail = "IMPORTACIÓN NO DISPONIBLE";
+            bool executed = host != null && host.Import(_model.Transfer.Staged, out detail);
+            if (!executed) _model.Transfer.Failed(detail);
+            _model.Cadence.Force();
+        }
+
         private void SaveNow()
         {
             GameManagerHost host = GameManagerHost.Instance;
@@ -1105,7 +1260,9 @@ namespace Retaguardia.UI
             if (s == null || s.Revision == _appliedSettings) return;
             _appliedSettings = s.Revision;
             _model.Cadence.Force();
-            if (_panelSettings != null) _panelSettings.scale = Mathf.Clamp((float)s.GetNumber(SettingIds.Scale) / 100f, 0.5f, 2f);
+            // 0.0.84: la escala la da la disposición de pantalla (UpdateLayout); sin display.json, la escala pedida tal cual.
+            if (_panelSettings != null && (_layout == null || _layout.IsEmpty)) _panelSettings.scale = Mathf.Clamp((float)s.GetNumber(SettingIds.Scale) / 100f, 0.5f, 2f);
+            ApplyWindow(s);
             if (_root != null) Ui.Toggle(_root, "cc-root--contrast", s.GetBool(SettingIds.Contrast));
             if (_grid != null) _grid.style.display = s.GetBool(SettingIds.Grid) ? DisplayStyle.Flex : DisplayStyle.None;
             if (_hints != null) _hints.Enabled = s.GetBool(SettingIds.Hints);
@@ -1113,6 +1270,119 @@ namespace Retaguardia.UI
             SettingsBridge.Apply(s, _model);
             _shortcuts.Refresh(s);
             ApplyAudio();
+        }
+
+        /// <summary>
+        /// Disposición de la consola (0.0.84): con la ventana, la escala pedida o las secciones cambiadas, la recalcula
+        /// <see cref="ScreenLayout"/> y se aplica. Sin cambios no hace nada ni asigna memoria.
+        /// </summary>
+        private void UpdateLayout()
+        {
+            if (_layout == null)
+            {
+                GameManagerHost h = GameManagerHost.Instance;
+                if (h == null || h.Catalog == null || !h.Catalog.HasDisplay) return;
+                _layout = new ScreenLayout(h.Catalog.Display);
+                if (_panelSettings != null) _panelSettings.scaleMode = PanelScaleMode.ConstantPixelSize;
+            }
+
+            CommandSettings s = Settings;
+            int percent = s != null ? (int)Math.Round(s.GetNumber(SettingIds.Scale)) : 100;
+            _layout.Update(Screen.width, Screen.height, percent, _model.Tabs.Tabs.Count);
+            if (_layout.Current == null) return;
+            if (_layoutRevision != _layout.Revision) ApplyLayout(_layout.Current);
+            if (_layoutSolves != _layout.Solves)
+            {
+                _layoutSolves = _layout.Solves;
+                RefreshDisplayNote();
+            }
+        }
+
+        private void ApplyLayout(ScreenArrangement a)
+        {
+            _layoutRevision = _layout.Revision;
+            if (_panelSettings != null) _panelSettings.scale = (float)a.Scale;
+            bool side = a.Radio == RadioDock.Side;
+            if (_main != null) _main.style.flexDirection = side ? FlexDirection.Row : FlexDirection.Column;
+            if (_radio != null)
+            {
+                VisualElement r = _radio.Root;
+                Ui.Toggle(r, "radio--side", side);
+                if (side)
+                {
+                    r.style.width = (float)a.RadioSize;
+                    r.style.height = new StyleLength(StyleKeyword.Auto);
+                }
+                else
+                {
+                    r.style.height = (float)a.RadioSize;
+                    r.style.width = new StyleLength(StyleKeyword.Null);
+                }
+            }
+
+            _tabs?.SetCompact(a.CompactTabs);
+            _factoryView?.SetHeight((float)a.FrameHeight);
+            if (_layer != null)
+            {
+                float gutter = (float)Math.Max(0, Math.Floor((a.LogicalWidth - a.ContentWidth) / 2));
+                _layer.style.marginLeft = gutter;
+                _layer.style.marginRight = gutter;
+            }
+
+            if (_root != null) Ui.Toggle(_root, "cc-root--below", a.BelowMinimum);
+            _model.Cadence.Force();
+        }
+
+        private void RefreshDisplayNote()
+        {
+            ScreenArrangement a = _layout != null ? _layout.Current : null;
+            string note = a == null ? string.Empty : a.Summary + "\n" + a.Detail + (_windowText.Length > 0 ? "\nVENTANA: " + _windowText + "." : string.Empty);
+            if (note == _model.Settings.DisplayNote) return;
+            _model.Settings.DisplayNote = note;
+            if (_model.Settings.Open) RefreshSettingsPanel();
+        }
+
+        /// <summary>
+        /// MODO DE VENTANA (0.0.84): al cambiar el ajuste, la medida de <see cref="WindowPlan"/> sobre el escritorio. Al
+        /// arrancar solo corrige si la ventana no está en el modo elegido: respeta la medida a la que la dejó el operador.
+        /// </summary>
+        private void ApplyWindow(CommandSettings s)
+        {
+            string value = s.GetText(SettingIds.Window);
+            if (value == _appliedWindow) return;
+            bool first = _appliedWindow == null;
+            _appliedWindow = value;
+            GameManagerHost h = GameManagerHost.Instance;
+            if (h == null || h.Catalog == null || !h.Catalog.HasDisplay) return;
+            DisplayCatalog c = h.Catalog.Display;
+            DisplayDefinition w = c.Window(value);
+            if (w == null) return;
+            Display display = Display.main;
+            int dw = display != null && display.systemWidth > 0 ? display.systemWidth : Screen.currentResolution.width;
+            int dh = display != null && display.systemHeight > 0 ? display.systemHeight : Screen.currentResolution.height;
+            WindowPlan plan = WindowPlan.For(w, c.Frame, dw, dh);
+            _windowText = plan.Text;
+            if (Application.isEditor) _windowText += " (EN EL EDITOR NO SE APLICA)";
+            else
+            {
+                bool fullNow = Screen.fullScreenMode != FullScreenMode.Windowed;
+                if (!first || fullNow != plan.FullScreen)
+                {
+                    Screen.SetResolution(plan.Width, plan.Height, plan.FullScreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed);
+                }
+            }
+
+            _layoutSolves = -1;
+        }
+
+        /// <summary>Atajo MODO DE VENTANA: siguiente opción del ajuste, aplicada y archivada como cualquier cambio de ajustes.</summary>
+        private void CycleWindow()
+        {
+            CommandSettings s = Settings;
+            if (s == null) return;
+            if (s.Step(SettingIds.Window, 1) != SettingResult.Ok) return;
+            ApplySettings();
+            if (_model.Settings.Open) RefreshSettingsPanel();
         }
 
         private void ApplyAudio()
@@ -1192,6 +1462,7 @@ namespace Retaguardia.UI
                 case ShortcutAction.Instruction: _model.Instruction.Toggle(); _model.Cadence.Force(); break;
                 case ShortcutAction.Notices: ToggleNotices(); break;
                 case ShortcutAction.Palette: TogglePalette(); break;
+                case ShortcutAction.Window: CycleWindow(); break;
                 default: return false;
             }
 

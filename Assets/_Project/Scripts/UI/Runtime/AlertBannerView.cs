@@ -22,8 +22,9 @@ namespace Retaguardia.UI
     /// <summary>
     /// Banda de alertas críticas (0.0.53), bajo la barra superior: prosigno de la alerta más grave sin
     /// acuse, su texto, ACUSAR, ACUSAR TODO, sonido y la cola desplegable con todas las alertas abiertas.
-    /// Fondo rojo seco con parpadeo de medio segundo mientras haya alertas O o Z sin acuse; sin alertas
-    /// pendientes queda una línea apagada con los contadores.
+    /// Fondo rojo seco que late despacio, en fase con el destaque de los sectores rojos (0.0.82: pulso de 2 s en lugar
+    /// del parpadeo de medio segundo), mientras haya alertas O o Z sin acuse; sin alertas pendientes queda una línea
+    /// apagada con los contadores.
     /// </summary>
     internal sealed class AlertBannerView
     {
@@ -41,13 +42,15 @@ namespace Retaguardia.UI
         private readonly List<RowBlock> _rows = new List<RowBlock>();
         private int _seenRevision = -1;
         private bool _expanded;
-        private bool _blinkOn;
+        private readonly VisualElement _pulse;
 
         public AlertBannerView(AlertBoardModel model, HintLine hints, AlertActions actions)
         {
             _model = model;
             _actions = actions;
             Root = Ui.Box("alert-banner");
+            _pulse = EmergencyCue.Overlay("alert-banner__pulse");
+            Root.Add(_pulse);
             VisualElement line = Ui.Box("alert-banner__line");
             _prosign = Ui.Text(string.Empty, "alert-banner__prosign");
             line.Add(_prosign);
@@ -72,7 +75,6 @@ namespace Retaguardia.UI
             _stats = Ui.Text(string.Empty, "alert-banner__stats");
             _queue.Add(_stats);
             Root.Add(_queue);
-            Root.schedule.Execute(Blink).Every(500);
         }
 
         public VisualElement Root { get; }
@@ -119,10 +121,11 @@ namespace Retaguardia.UI
             }
         }
 
-        private void Blink()
+        /// <summary>Pulso de la banda en el cuadro (0.0.82): común con los sectores rojos; fija con PARPADEO DE ALERTAS apagado.</summary>
+        public void Animate(EmergencyFeedback e)
         {
-            _blinkOn = !_blinkOn;
-            Ui.Toggle(Root, "alert-banner--blink", _model.Visible && _model.Blinking && _blinkOn);
+            bool blinking = _model.Visible && _model.Blinking;
+            EmergencyCue.Apply(_pulse, blinking && e != null ? e.Pulse : 0f);
             Ui.Toggle(Root, "alert-banner--steady", _model.Visible && _model.BannerFlash && _model.Steady);
         }
 

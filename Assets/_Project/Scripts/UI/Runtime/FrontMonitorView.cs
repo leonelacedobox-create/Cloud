@@ -58,6 +58,12 @@ namespace Retaguardia.UI
         /// <summary>Al pulsar el título de una tarjeta (la página pasa al detalle del sector).</summary>
         public Action<MonitorCard> Opened { get; set; }
 
+        /// <summary>Destaque de los sectores rojos en el cuadro (0.0.82): filo intermitente o fijo sobre la tarjeta.</summary>
+        public void Animate(EmergencyFeedback e)
+        {
+            for (int i = 0; i < _cards.Count; i++) _cards[i].Animate(e);
+        }
+
         public void Bind()
         {
             FrontMonitorPanel p = _model.Monitor;
@@ -128,6 +134,8 @@ namespace Retaguardia.UI
             private readonly Label _plan;
             private readonly Label _inbound;
             private readonly Label _order;
+            private readonly VisualElement _pulse = EmergencyCue.Overlay();
+            private string _sector = string.Empty;
 
             public CardBlock(Func<MonitorCard> current, MonitorCard card, FrontMonitorPanel panel, FrontActions actions, HintLine hints, FrontMonitorView owner)
             {
@@ -234,12 +242,16 @@ namespace Retaguardia.UI
                 Root.Add(_inbound);
                 _order = Ui.Text(string.Empty, "monitor__note", "monitor__note--order");
                 Root.Add(_order);
+                Root.Add(_pulse);
             }
 
             public VisualElement Root { get; }
 
+            public void Animate(EmergencyFeedback e) => EmergencyCue.Apply(_pulse, e != null && Root.style.display.value != DisplayStyle.None ? e.LevelOf(_sector) : 0f);
+
             public void Bind(MonitorCard c, FrontMonitorPanel panel)
             {
+                _sector = c.Id;
                 Ui.Toggle(Root, "monitor__card--selected", c.Selected);
                 Ui.Toggle(Root, "monitor__card--alert", c.Alert);
                 Ui.Toggle(Root, "monitor__card--fallen", c.Fallen);

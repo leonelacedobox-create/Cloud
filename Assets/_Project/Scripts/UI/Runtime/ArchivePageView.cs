@@ -9,7 +9,8 @@ namespace Retaguardia.UI
     /// Pestaña ARCHIVO en dos modos. MANDO Y ARCHIVO: repliegue estratégico con la valoración del Alto Mando y su orden
     /// en dos pasos (0.0.60) y contratos en la columna izquierda; estado del archivo de campaña con el guardado manual,
     /// hoja de servicios, diario del Alto Mando, último arranque y parte de ausencia en la derecha. REGISTRO DE CAMPAÑA
-    /// (0.0.80): cifras, marcas, rachas, diario de jornadas y hoja histórica de campañas.
+    /// (0.0.80): cifras, marcas, rachas, diario de jornadas y hoja histórica de campañas. Desde 0.0.83, bajo el archivo de
+    /// campaña, el panel EXPORTACIÓN E IMPORTACIÓN.
     /// </summary>
     internal sealed class ArchivePageView
     {
@@ -26,10 +27,11 @@ namespace Retaguardia.UI
         private readonly VisualElement _columns;
         private readonly Button _showArchive;
         private readonly Button _showRecords;
+        private readonly TransferPanelView _transfer;
         private int _mode;
 
         public ArchivePageView(ArchiveModel model, PrestigeModel prestige, ContractModel contracts, CampaignRecordModel records, HintLine hints, Action save,
-            PrestigeActions actions, ContractActions contractActions)
+            PrestigeActions actions, ContractActions contractActions, TransferModel transfer, TransferActions transferActions)
         {
             _model = model;
             _recordModel = records;
@@ -59,6 +61,8 @@ namespace Retaguardia.UI
             _save.style.marginLeft = 0;
             buttons.Add(_save);
             _table.parent.Add(buttons);
+            _transfer = new TransferPanelView(transfer, hints, transferActions);
+            side.Add(_transfer.Root);
 
             _prestige = new PrestigePanelView(prestige, hints, actions, left.contentContainer, side);
             _contracts = new ContractPanelView(contracts, hints, contractActions);
@@ -77,6 +81,12 @@ namespace Retaguardia.UI
 
         /// <summary>0: MANDO Y ARCHIVO; 1: REGISTRO DE CAMPAÑA.</summary>
         public int Mode => _mode;
+
+        /// <summary>Repintado por cuadro del panel de exportación e importación (plazo de confirmación), solo si cambió.</summary>
+        public void RefreshTransfer()
+        {
+            if (_mode == 0) _transfer.Refresh();
+        }
 
         public void SetMode(int mode)
         {
@@ -114,6 +124,7 @@ namespace Retaguardia.UI
             Ui.SetText(_lastLoad, _model.LastLoadText);
             Ui.SetText(_offline, _model.OfflineText);
             _save.SetEnabled(_model.CanSave);
+            _transfer.Refresh();
             _prestige.Refresh();
             _contracts.Refresh();
         }

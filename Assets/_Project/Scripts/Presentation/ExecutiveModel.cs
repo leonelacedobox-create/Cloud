@@ -101,7 +101,7 @@ namespace Retaguardia.Presentation
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            // Puerta de refresco (0.0.82): el gabinete cambia en el minuto o por una orden, y lee los costes en Base
+            // Puerta de refresco (0.0.85): el gabinete cambia en el minuto o por una orden, y lee los costes en Base
             // Central, que cuentan por los artículos que lee, y las autorizaciones de cada orden.
             UnlockState granted;
             _gate.Begin(game);

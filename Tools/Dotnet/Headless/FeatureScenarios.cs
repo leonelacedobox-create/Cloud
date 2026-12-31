@@ -103,6 +103,9 @@ namespace Retaguardia.Headless
                 (nameof(Performance), Performance),
                 (nameof(CampaignRecord), CampaignRecord),
                 (nameof(MapWeather), MapWeather),
+                (nameof(Emergency), Emergency),
+                (nameof(Transfer), Transfer),
+                (nameof(Viewports), Viewports),
             };
             foreach (var s in scenarios)
             {

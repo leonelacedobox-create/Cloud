@@ -85,6 +85,29 @@
       "description": "Con la ventana sin foco, la consola sigue sonando. Desactivado, calla hasta recuperar el foco."
     },
     {
+      "id": "set.display.window",
+      "section": "Display",
+      "kind": "Choice",
+      "name": "MODO DE VENTANA",
+      "default": "full",
+      "order": 45,
+      "options": [
+        {
+          "value": "full",
+          "label": "PANTALLA COMPLETA"
+        },
+        {
+          "value": "window",
+          "label": "VENTANA"
+        },
+        {
+          "value": "compact",
+          "label": "VENTANA COMPACTA"
+        }
+      ],
+      "description": "Pantalla completa sin bordes, ventana al 80 % del escritorio o ventana compacta de 1024×640. La disposición de la consola se adapta sola a la proporción y al tamaño."
+    },
+    {
       "id": "set.display.scale",
       "section": "Display",
       "kind": "Range",
@@ -113,7 +136,16 @@
       "name": "PARPADEO DE ALERTAS",
       "default": true,
       "order": 70,
-      "description": "La banda de alertas parpadea con una alerta Z sin acuse. Desactivado, queda fija en rojo."
+      "description": "La banda de alertas parpadea con una alerta O o Z sin acuse y los sectores en rojo con alertas sin acuse laten despacio en el frente y en el plano. Desactivado, todo queda fijo en rojo."
+    },
+    {
+      "id": "set.display.shake",
+      "section": "Display",
+      "kind": "Toggle",
+      "name": "VIBRACIÓN DE LA RADIO",
+      "default": true,
+      "order": 72,
+      "description": "El panel de radio se sacude de forma breve y sutil con cada parte o alerta O o Z, y su filo se enciende. Desactivado, solo se enciende el filo."
     },
     {
       "id": "set.display.grid",
@@ -632,6 +664,15 @@
       "default": "O",
       "order": 390,
       "description": "Abre la paleta de órdenes: busca por nombre, sin acentos, cualquier orden de consola u orden de partida y la cursa con INTRO."
+    },
+    {
+      "id": "set.key.window",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "MODO DE VENTANA",
+      "default": "V",
+      "order": 395,
+      "description": "Pasa a la siguiente opción de MODO DE VENTANA: pantalla completa, ventana y ventana compacta."
     }
   ]
 }

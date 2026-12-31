@@ -615,7 +615,7 @@ namespace Retaguardia.Combat.Honours
         /// <summary>
         /// Si una propuesta de <paramref name="medal"/> para <paramref name="serial"/> entraría en la relación:
         /// medalla a propuesta con cupo de relación, y el hombre sin ella, sin propuesta y sin desestimar.
-        /// La revisión horaria la consulta antes de componer el texto (0.0.82): los ya propuestos no asignan memoria.
+        /// La revisión horaria la consulta antes de componer el texto (0.0.85): los ya propuestos no asignan memoria.
         /// </summary>
         private bool CanPropose(HonourDefinition medal, int serial)
             => medal != null && !medal.Automatic && _proposals.Count < MaxProposals

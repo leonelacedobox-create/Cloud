@@ -273,7 +273,7 @@ namespace Retaguardia.Progression.Doctrine
         public double Evidence(DoctrineDocument d) => d.Definition.Evidence != null && _counters != null ? _counters.Get(d.Definition.Evidence.Counter) : 0;
 
         /// <summary>
-        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.82; el tope no baja de 1e-9). Lo que se muestra, su
+        /// Las pruebas reunidas, como mucho la cifra pedida (0.0.85; el tope no baja de 1e-9). Lo que se muestra, su
         /// fracción y si alcanzan salen igual que de <see cref="Evidence"/>, y una lectura abierta no cuenta lo que
         /// sigue subiendo el contador una vez reunidas.
         /// </summary>

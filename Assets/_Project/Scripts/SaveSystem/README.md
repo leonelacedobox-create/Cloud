@@ -18,6 +18,24 @@
 - Progreso fuera de línea: el tiempo real ausente se simula a x1 con el mismo motor
   determinista, con límite (24 h por defecto). Resultado idéntico a haber jugado.
 
+## Exportación e importación (0.0.83)
+- `CampaignCode`: código de campaña `RTG1.` + Base64 URL sin relleno de [longitud 4 B][CRC-32 4 B]
+  [longitud comprimida 4 B][DEFLATE] del archivo de partida en UTF-8 (≈28 % del archivo: unos 50-70 KB a
+  las cuatro jornadas). La cabecera dice cuántos caracteres siguen: el lector salta espacios, saltos de
+  línea, relleno y marcas de cita de correo, acepta el alfabeto Base64 normal, ignora el texto alrededor y
+  acepta también el archivo de partida en JSON tal cual. Nunca descomprime más de lo declarado ni de 32 MB.
+  `Sheet` da la hoja de exportación (cabecera legible y líneas de 76); `Fingerprint`, la huella para cotejar.
+- `CampaignTransfer.Inspect` → `TransferPreview`: decodifica y valida (CRC, suma de control, formato,
+  esquema; uno posterior se rechaza) y lee la cabecera sin arrancar nada.
+- `SaveGameService.ExportCode`: código de la partida en curso, sin escribir ranura. `Import`: aparta
+  primero la campaña en curso en la ranura `save-previa` (si no puede, no sigue), carga la importada SIN
+  cómputo de ausencia y la escribe en la principal; `LoadOutcome.ImportedFrom` dice de dónde vino. Recuperar
+  la apartada es otra importación: intercambia las dos. `PreviousRevision` sube con cada escritura de la
+  apartada para que la consola solo la relea al cambiar.
+- `CampaignFileStore`: carpeta de exportación (`persistentDataPath/Exports`): hojas `.rtg` con nombre
+  `RTG_<semilla>_<hora>_<fecha UTC>.rtg`, escritas en temporal y renombradas, sin sobrescribir; lista y lee
+  `.rtg`, `.json` y `.txt` por nombre sencillo dentro de la carpeta, con tope de 64 MB.
+
 ## Ajustes de mando (0.0.71, `Settings/`)
 - `CommandSettings`: valores de los ajustes de `settings.json` (interruptor, cifra, lista, atajo) con
   revisión, marca de cambios y lecturas sin asignaciones; reasignación de atajos por intercambio; ESC

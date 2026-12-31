@@ -236,7 +236,7 @@ namespace Retaguardia.Presentation
             bool running = game.State == GameState.Running;
             int reserve = state.ReserveCount, wounded = state.WoundedCount, inTransit = state.InTransitCount;
 
-            // 0.0.82: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            // 0.0.85: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
             TextComposer t = _text;
             GarrisonState.AddMinutes(t.Begin().Add("RESERVA DE REEMPLAZOS: ").Add(reserve).Add(" DE ").Add(state.ReserveCap).Add(" HOMBRES · LLEGAN ").Add(state.DailyReplacements)
                 .Add(" DIARIOS A LAS 0600 · ").Add(wounded).Add(" EN EL PUESTO DE SOCORRO (ALTA EN "), state.RecoveryMinutes).Add(") · ").Add(inTransit).Add(" EN CAMINO");
@@ -461,7 +461,7 @@ namespace Retaguardia.Presentation
             if (list.Count > count) list.RemoveRange(count, list.Count - count);
         }
 
-        /// <summary>El mismo texto que <see cref="AmmoText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="AmmoText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         public static TextComposer AddAmmoText(TextComposer into, Squad q)
         {
             SquadDefinition d = q.Definition;
@@ -507,7 +507,7 @@ namespace Retaguardia.Presentation
                 + (m.Engagements == 1 ? " COMBATE" : " COMBATES") + (slot.Rank != null ? " · PLAZA DE " + slot.Rank.Name : string.Empty) + " · " + SlotLabel(st);
         }
 
-        /// <summary>El mismo texto que <see cref="SlotHint"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="SlotHint"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         public static TextComposer AddSlotHint(TextComposer into, CrewSlotDefinition slot, Soldier m, CrewSlotState st)
         {
             if (m == null)
@@ -522,7 +522,7 @@ namespace Retaguardia.Presentation
             return into.Add(" · ").Add(SlotLabel(st));
         }
 
-        /// <summary>El mismo texto que <c>ReserveMen</c>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <c>ReserveMen</c>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         private static TextComposer AddReserveMen(TextComposer into, GarrisonState state)
         {
             int ncos = 0, men = 0, novices = 0, seasoned = 0, veterans = 0;
@@ -618,7 +618,7 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.85).</summary>
         internal TextComposer AddShape(TextComposer into)
         {
             into.Add(SectorId).Add('|').Add(_forms.Count).Add('|').Add(_register.Count);
