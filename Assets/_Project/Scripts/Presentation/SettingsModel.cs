@@ -27,6 +27,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>0.0.75: ayuda y glosario sobre la pestaña a la vista y el parte seleccionado.</summary>
         Help,
+
+        /// <summary>0.0.76: panel de instrucción inicial.</summary>
+        Instruction,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -112,6 +115,7 @@ namespace Retaguardia.Presentation
                 case SettingIds.SearchKey: action = ShortcutAction.Search; return true;
                 case SettingIds.BookKey: action = ShortcutAction.Book; return true;
                 case SettingIds.HelpKey: action = ShortcutAction.Help; return true;
+                case SettingIds.InstructionKey: action = ShortcutAction.Instruction; return true;
                 default: return false;
             }
         }
@@ -152,6 +156,7 @@ namespace Retaguardia.Presentation
             m.Radio.Highlight = s.GetBool(SettingIds.Highlight);
             m.Alerts.Muted = s.GetBool(SettingIds.Mute);
             m.Alerts.Steady = !s.GetBool(SettingIds.Flash);
+            m.Instruction.SetEnabled(s.GetBool(SettingIds.Instruction));
         }
 
         /// <summary>El filtro elegido con los botones de la consola de radio pasa al ajuste (y se archiva).</summary>

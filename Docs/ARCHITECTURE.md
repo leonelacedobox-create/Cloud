@@ -691,7 +691,7 @@ Reglas:
   `AudioSource`. La red solo lee el registro, el tablero y los ajustes: la simulación no cambia.
 
 - Ajustes de mando (0.0.71, inicio de la Fase 6): `settings.json` (`SettingDefinition`, prefijo `set.`)
-  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
+  define 33 ajustes de la consola (36 desde 0.0.72, 46 desde 0.0.73, 47 desde 0.0.74, 48 desde 0.0.75, 50 desde 0.0.76) en cinco secciones (AUDIO, PANTALLA, RADIO, CAMPAÑA, TECLADO) y cuatro
   clases: interruptor, cifra con intervalo, paso y unidad, lista de opciones y atajo de teclado.
   `CommandSettings` (`SaveSystem/Settings`, C# puro) guarda los valores en matrices indexadas (lecturas
   sin asignaciones por cuadro), los ajusta al paso y al intervalo, recorre las listas en círculo y
@@ -749,6 +749,26 @@ Reglas:
     AMT, 2 y CE) con un diccionario por la huella de la primera palabra; en cada palabra gana la forma más
     larga ("TRC BAJO" antes que "TRC") y los tramos no se solapan. Sin asignaciones por texto
     (≈1 µs por parte de radio).
+
+- Instrucción inicial (0.0.76): `instruction.json` (`InstructionDefinition`, prefijo `ins.`) define 13 pasos
+  en orden, de LA RED DE RADIO a PRENSA DE FUSIL, cada uno con rótulo, orden, motivo, pestaña donde se
+  cumple, términos del glosario que enseña y de uno a cuatro objetivos comprobables (18 en total) de tres
+  clases: indicador (`GaugeRegistry`, "al menos" o "subida desde el inicio del paso", con cifra, unidad y
+  decimales), autorización concedida y hecho de consola (parte elegido, pausa, cadencia con alternativas
+  "X2|X4", pestaña abierta, ayuda abierta, remisión seguida, serie llevada a la gráfica, anotación en el
+  libro de guardia, campaña guardada, ajustes abiertos, acuse de alertas).
+  - `InstructionValidator` exige orden único, textos dentro de sus topes, pestaña conocida, términos
+    redactados del glosario sin repetir, de 1 a 4 objetivos y, por clase, indicador válido (`GaugeKeys`)
+    con cifra positiva, autorización existente o hecho con el argumento que admite.
+  - `Presentation.InstructionModel` (C# puro) sigue el primer paso pendiente: toma la línea base de los
+    indicadores al empezarlo (las subidas cuentan desde ahí), resuelve cada lectura una vez, fija los
+    objetivos cumplidos (no se pierden si el indicador baja) y anota el paso con su hora de campaña;
+    los pasos siguientes ya cumplidos se anotan en cascada. Los hechos de consola solo cuentan para el
+    paso en curso. OMITIR PASO, TERMINAR INSTRUCCIÓN (pide confirmación) y REPETIR INSTRUCCIÓN.
+    Evaluar el paso en curso cuesta ≈0,3 µs y no asigna memoria sin cambios.
+  - `SaveSystem.Instruction.InstructionService`: el avance (`instruccion.json`, en la carpeta de los
+    ajustes) se guarda aparte de la campaña, con respaldo y cuarentena como los ajustes: la instrucción
+    es del mando, no de la partida, y no entra en la huella.
 
 ## 3. Presentación (Puesto de Mando)
 
@@ -949,7 +969,13 @@ Reglas:
   menciones en los partes retenidos (VER EL ÚLTIMO PARTE lo selecciona en la radio; solo se leen los
   partes nuevos). La barra de detalle de la radio muestra los términos del parte; cada uno abre su ficha.
   ESC borra la búsqueda y, sin búsqueda, cierra. La ayuda no cursa órdenes ni toca la simulación.
-- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75),
+- INSTRUCCIÓN INICIAL (0.0.76, tecla I, `Presentation.InstructionModel`): ficha en la esquina de la zona
+  de pestañas con el paso en curso, dónde se cumple (enlace a su pestaña, que la tira de pestañas
+  recuadra), la orden y su motivo, los objetivos con cifra y barra, los términos que abren su ficha en
+  AYUDA, el último paso anotado y las órdenes OMITIR, TERMINAR (con confirmación) y OCULTAR. El puesto de
+  mando le pasa cada cuadro los hechos que cambiaron (`CommandCenterModel.ObserveConsole`) sin asignar
+  memoria. Se abre sola mientras quede instrucción; el ajuste INSTRUCCIÓN INICIAL la apaga.
+- Atajos: desde 0.0.71 todos reasignables en AJUSTES DE MANDO · TECLADO (reglamento: F1–F10 pestañas, T TENDENCIAS (0.0.74), H AYUDA (0.0.75), I INSTRUCCIÓN (0.0.76),
   ESPACIO pausa, 1/2/3 cadencia x1/x2/x4, P plano de fábrica en INDUSTRIA, INTRO acuse de alertas,
   F11 guardar, F12 ajustes; ESC cierra el panel). `GameManagerHost` carga los ajustes antes de la
   campaña (transcripción, autoguardado, velocidad al abrir), aplica en vivo autoguardado,

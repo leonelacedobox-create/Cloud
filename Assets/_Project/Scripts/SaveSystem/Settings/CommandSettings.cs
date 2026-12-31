@@ -40,6 +40,11 @@ namespace Retaguardia.SaveSystem.Settings
         public const string BookKey = "set.key.book";
         public const string HelpKey = "set.key.help";
 
+        /// <summary>Panel de instrucción inicial a la vista (0.0.76).</summary>
+        public const string Instruction = "set.campaign.instruction";
+
+        public const string InstructionKey = "set.key.instruction";
+
         /// <summary>Prefijo de los ajustes RED DE … (0.0.73): "set.radio.net." + system, command, industry, logistics, combat, intel o doctrine.</summary>
         public const string RadioNetPrefix = "set.radio.net.";
 

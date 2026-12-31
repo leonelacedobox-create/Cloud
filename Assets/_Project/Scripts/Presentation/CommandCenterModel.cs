@@ -1,4 +1,6 @@
 using Retaguardia.Core;
+using Retaguardia.Core.Timing;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
@@ -116,6 +118,75 @@ namespace Retaguardia.Presentation
 
         /// <summary>Panel AYUDA Y GLOSARIO (0.0.75): se enlaza en cada refresco lento y solo trabaja abierto.</summary>
         public HelpModel Help { get; } = new HelpModel();
+
+        /// <summary>Instrucción inicial (0.0.76): paso en curso, objetivos y avance.</summary>
+        public InstructionModel Instruction { get; } = new InstructionModel();
+
+        private bool _watchPrimed;
+        private long _seenRadio;
+        private bool _seenHelpOpen;
+        private bool _seenSettingsOpen;
+        private int _seenFollows;
+        private int _seenNotes;
+        private int _seenPicks;
+
+        /// <summary>
+        /// 0.0.76: lleva a la instrucción inicial los hechos de la consola que cambiaron desde la última llamada (parte
+        /// elegido, ayuda abierta, remisión seguida, anotación en el libro, serie llevada a la gráfica, ajustes abiertos,
+        /// cadencia) y la pestaña a la vista. Sin asignaciones: el anfitrión la llama en cada cuadro.
+        /// </summary>
+        public void ObserveConsole(SimSpeed speed)
+        {
+            Instruction.Observe(speed);
+            if (!_watchPrimed)
+            {
+                _watchPrimed = true;
+                _seenRadio = Radio.Selected;
+                _seenHelpOpen = Help.Open;
+                _seenSettingsOpen = Settings.Open;
+                _seenFollows = Help.Follows;
+                _seenNotes = Radio.NotesIssued;
+                _seenPicks = Trends.Picks;
+            }
+
+            if (Radio.Selected != _seenRadio)
+            {
+                _seenRadio = Radio.Selected;
+                if (Radio.HasSelection) Instruction.Note(InstructionFact.RadioSelect);
+            }
+
+            if (Help.Open != _seenHelpOpen)
+            {
+                _seenHelpOpen = Help.Open;
+                if (Help.Open) Instruction.Note(InstructionFact.HelpOpen);
+            }
+
+            if (Settings.Open != _seenSettingsOpen)
+            {
+                _seenSettingsOpen = Settings.Open;
+                if (Settings.Open) Instruction.Note(InstructionFact.Settings);
+            }
+
+            if (Help.Follows != _seenFollows)
+            {
+                _seenFollows = Help.Follows;
+                Instruction.Note(InstructionFact.HelpFollow);
+            }
+
+            if (Radio.NotesIssued != _seenNotes)
+            {
+                _seenNotes = Radio.NotesIssued;
+                Instruction.Note(InstructionFact.BookNote);
+            }
+
+            if (Trends.Picks != _seenPicks)
+            {
+                _seenPicks = Trends.Picks;
+                Instruction.Note(InstructionFact.TrendSelect);
+            }
+
+            Instruction.Note(InstructionFact.Tab, HelpModel.TabKey(Tabs.Selected));
+        }
 
         /// <summary>Panel AJUSTES DE MANDO (0.0.71): lo refresca el anfitrión con los ajustes del archivo.</summary>
         public SettingsModel Settings { get; } = new SettingsModel();
@@ -239,6 +310,8 @@ namespace Retaguardia.Presentation
             }
 
             Help.Refresh(game);
+            Instruction.Refresh(game);
+            Tabs.Mark(Instruction.Visible ? Instruction.TabTarget : null);
         }
     }
 }

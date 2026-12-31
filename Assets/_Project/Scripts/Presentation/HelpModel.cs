@@ -332,9 +332,13 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Sigue una remisión: la ficha actual pasa al historial.</summary>
+        /// <summary>Remisiones seguidas desde que se creó el modelo (la instrucción inicial las observa).</summary>
+        public int Follows { get; private set; }
+
         public void Follow(GlossaryEntry entry)
         {
             if (entry == null || entry == Selected) return;
+            Follows++;
             if (Selected != null)
             {
                 _history.Add(Selected);
@@ -465,6 +469,9 @@ namespace Retaguardia.Presentation
         }
 
         private static readonly TabsModel LabelSource = new TabsModel();
+
+        /// <summary>Pestañas de reglamento (rótulos y atajos), sin autorizaciones.</summary>
+        internal static TabsModel TabSource => LabelSource;
 
         public static string TabLabel(CommandTab tab)
         {

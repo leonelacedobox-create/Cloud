@@ -44,6 +44,7 @@ namespace Retaguardia.UI
                 b.text = info.Hotkey + "  " + info.Label + (info.Available ? string.Empty : "  [—]");
                 Ui.Toggle(b, "tab--locked", !info.Available);
                 Ui.Toggle(b, "cc-button--selected", info.Available && _model.Selected == info.Tab);
+                Ui.Toggle(b, "tab--instruction", info.Available && _model.Marked == info.Tab && _model.Selected != info.Tab);
             }
         }
     }

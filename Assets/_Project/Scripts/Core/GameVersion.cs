@@ -11,10 +11,10 @@ namespace Retaguardia.Core
 
         public const int Major = 0;
         public const int Minor = 0;
-        public const int Patch = 75;
+        public const int Patch = 76;
 
         /// <summary>Versión semántica en texto, p. ej. "0.0.1".</summary>
-        public const string Current = "0.0.75";
+        public const string Current = "0.0.76";
 
         /// <summary>Etiqueta completa para cabeceras: "RETAGUARDIA 0.0.1".</summary>
         public const string Label = Codename + " " + Current;

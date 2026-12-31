@@ -7830,3 +7830,203 @@
     min-width: 28px;
     color: var(--c-amber);
 }
+
+/* ------------------------------------------------------------------ */
+/* 0.0.76 · INSTRUCCIÓN INICIAL                                       */
+/* ------------------------------------------------------------------ */
+
+.body {
+    position: relative;
+}
+
+.tab--instruction {
+    border-color: var(--c-amber);
+    color: var(--c-amber);
+}
+
+.instruction {
+    position: absolute;
+    right: 14px;
+    top: 10px;
+    width: 360px;
+    padding: 8px 10px 10px 10px;
+    background-color: var(--c-panel);
+    border-width: 1px;
+    border-left-width: 3px;
+    border-color: var(--c-line-bright);
+    border-left-color: var(--c-amber);
+}
+
+.instruction__head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.instruction__title {
+    color: var(--c-amber);
+    margin-right: 8px;
+}
+
+.instruction__header {
+    flex-grow: 1;
+    font-size: 10px;
+    color: var(--c-dim);
+}
+
+.instruction__hide {
+    font-size: 10px;
+    padding: 1px 6px;
+}
+
+.instruction__track {
+    height: 3px;
+    margin: 5px 0 6px 0;
+    background-color: var(--c-panel-3);
+}
+
+.instruction__bar {
+    height: 3px;
+    background-color: var(--c-amber);
+}
+
+.instruction__name {
+    font-size: 14px;
+    -unity-font-style: bold;
+    color: var(--c-text);
+}
+
+.instruction__where {
+    margin: 3px 0 4px 0;
+    padding: 1px 6px;
+    font-size: 10px;
+    -unity-text-align: middle-left;
+    color: var(--c-dim);
+    border-color: var(--c-panel-3);
+}
+
+.instruction__where--link {
+    color: var(--c-amber);
+    border-color: var(--c-line);
+}
+
+.instruction__text {
+    white-space: normal;
+    margin-bottom: 4px;
+}
+
+.instruction__purpose {
+    white-space: normal;
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-bottom: 4px;
+}
+
+.instruction__goals {
+    margin: 4px 0;
+    padding: 4px 6px;
+    background-color: var(--c-panel-2);
+}
+
+.instruction__block-title {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-bottom: 2px;
+}
+
+.instruction__goal {
+    margin: 2px 0 3px 0;
+}
+
+.instruction__goal-line {
+    flex-direction: row;
+    align-items: center;
+}
+
+.instruction__goal-mark {
+    width: 14px;
+    color: var(--c-dim);
+}
+
+.instruction__goal-label {
+    flex-grow: 1;
+    flex-shrink: 1;
+    font-size: 11px;
+}
+
+.instruction__goal-progress {
+    font-size: 11px;
+    color: var(--c-amber);
+    -unity-text-align: middle-right;
+}
+
+.instruction__goal-track {
+    height: 2px;
+    margin: 2px 0 0 14px;
+    background-color: var(--c-panel-3);
+}
+
+.instruction__goal-bar {
+    height: 2px;
+    background-color: var(--c-amber);
+}
+
+.instruction__goal--met .instruction__goal-mark,
+.instruction__goal--met .instruction__goal-progress {
+    color: var(--c-green);
+}
+
+.instruction__goal--met .instruction__goal-bar {
+    background-color: var(--c-green);
+}
+
+.instruction__terms {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    margin: 3px 0;
+}
+
+.instruction__terms-label {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin-right: 6px;
+}
+
+.instruction__term {
+    font-size: 10px;
+    padding: 0 5px;
+    margin: 0 3px 2px 0;
+    color: var(--c-amber);
+}
+
+.instruction__summary {
+    white-space: normal;
+    color: var(--c-green);
+    margin: 4px 0;
+}
+
+.instruction__last {
+    white-space: normal;
+    font-size: 10px;
+    color: var(--c-dim);
+    margin: 3px 0;
+}
+
+.instruction__foot {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 4px;
+}
+
+.instruction__skip,
+.instruction__close,
+.instruction__restart {
+    font-size: 10px;
+    padding: 2px 8px;
+    margin-left: 4px;
+}
+
+.instruction__close--confirm {
+    color: var(--c-red);
+    border-color: var(--c-red);
+}

@@ -1,5 +1,77 @@
 # Registro de cambios
 
+## 0.0.76: Instrucción inicial
+
+- **Catálogo** `instruction.json` (`InstructionDefinition`, prefijo `ins.`):
+  - 13 pasos en orden, de LA RED DE RADIO a PRENSA DE FUSIL. Cada paso lleva rótulo, la orden, su motivo, la pestaña
+    donde se cumple y los términos del glosario que enseña.
+  - 18 objetivos comprobables, de uno a cuatro por paso, de tres clases:
+    - indicador (`GaugeRegistry`): "al menos" o "subida desde el inicio del paso", con cifra, unidad y decimales;
+    - autorización concedida (PATIO DE ACOPIO pide la obra de almacén y PRENSA DE FUSIL su prensa);
+    - hecho de consola: parte elegido, pausa, cadencia (alternativas "X2|X4"), pestaña abierta, ayuda abierta,
+      remisión seguida, serie llevada a la gráfica, anotación en el libro de guardia, campaña guardada, ajustes
+      abiertos y acuse de alertas.
+  - `InstructionValidator` rechaza:
+    - órdenes repetidas y textos fuera de sus topes;
+    - pestañas desconocidas;
+    - términos que no son del glosario o repetidos;
+    - pasos sin objetivos o con más de cuatro;
+    - indicadores inválidos o cifras no positivas, autorizaciones inexistentes y hechos con un argumento que no
+      admiten.
+- **Seguimiento** (`Presentation.InstructionModel`, C# puro):
+  - Sigue el primer paso pendiente. Toma la línea base de los indicadores al empezarlo: lo hecho antes no cuenta en
+    los objetivos de subida.
+  - Resuelve cada lectura una vez. Un objetivo cumplido queda fijado aunque el indicador baje.
+  - Anota cada paso con su hora de campaña. Los pasos siguientes que ya estén cumplidos se anotan en cascada.
+  - Los hechos de consola solo cuentan para el paso en curso.
+  - OMITIR PASO, TERMINAR INSTRUCCIÓN (pide confirmación) y REPETIR INSTRUCCIÓN.
+  - Evaluar el paso en curso cuesta 0,31 µs y no asigna memoria sin cambios.
+- **Avance archivado** (`SaveSystem.Instruction`):
+  - `instruccion.json` va junto a `ajustes.json`, fuera de la campaña: la instrucción es del mando, no de la partida,
+    y no entra en la huella.
+  - Respaldo, reparación con aviso y cuarentena, como los ajustes. Descarta con aviso los pasos retirados del
+    catálogo, los estados desconocidos y las anotaciones repetidas o ilegibles.
+  - `GameManagerHost` lo carga al arrancar; la consola lo archiva en cuanto se anota un paso y al salir.
+- **Panel INSTRUCCIÓN INICIAL** (`InstructionPanelView`, tecla I):
+  - Ficha en la esquina de la zona de pestañas con PASO n DE 13, barra de avance, rótulo, la orden y su motivo.
+  - Enlace a la pestaña del paso, que la tira de pestañas recuadra en ámbar.
+  - OBJETIVOS con marca, cifra y barra; los cumplidos pasan a verde.
+  - Términos del paso, que abren su ficha en AYUDA, y el último paso anotado.
+  - Cumplida o terminada, el resumen y REPETIR INSTRUCCIÓN.
+  - Se abre sola mientras quede instrucción. El puesto de mando le pasa en cada cuadro los hechos que cambiaron
+    (`CommandCenterModel.ObserveConsole`), sin asignar memoria.
+- **Ajustes**: INSTRUCCIÓN INICIAL (CAMPAÑA) y su atajo (I), para 50 en total.
+
+**Escenario** `Instruction`: un alumno que actúa un minuto después de empezar cada paso, con una gemela que recibe las
+mismas órdenes sin instrucción.
+- Los 13 pasos y sus 18 objetivos resuelven indicador, autorización, pestaña y términos en la partida compuesta.
+- 13 de 13 pasos cumplidos en orden en 202 minutos de campaña (D+0 03:22); PATIO DE ACOPIO se anota en cascada con
+  RECOLECCIÓN DE CHATARRA.
+  - Ningún paso se cumple antes de que actúe el alumno.
+  - Los 13 se comprueban a mano con la lectura directa del minuto en que se anotan, sin fallos.
+  - Las 27 cifras del panel comparadas coinciden con el registro de indicadores.
+- A mitad, el avance se guarda y se relee en un modelo nuevo en el mismo paso («PASO 7 DE 13 · 6 CUMPLIDOS»). Con el
+  archivo ilegible se lee el respaldo.
+- La partida instruida termina con la misma huella que su gemela.
+- Omitir cada paso da la instrucción por cumplida sin objetivos. REPETIR vuelve al primero y TERMINAR pide
+  confirmación y oculta el panel.
+
+**Pruebas**:
+- 12 pruebas nuevas en `InstructionTests`:
+  - catálogo: pasos, objetivos por clase, pestañas y términos;
+  - rechazos del validador;
+  - alternativas de los hechos y cifras con su unidad;
+  - recorrido de los primeros pasos con subidas desde el inicio de cada paso y objetivos fijados;
+  - pasos en cascada y fin de la instrucción;
+  - OMITIR, TERMINAR con confirmación y REPETIR;
+  - avance cumplido que arranca oculto y avance a medias que retoma su paso;
+  - registro: ida y vuelta y avisos;
+  - servicio: respaldo y cuarentena;
+  - hechos de la consola solo al ocurrir y recuadro de la pestaña;
+  - atajo I y ajuste INSTRUCCIÓN INICIAL;
+  - el paso de chatarra cumplido con órdenes manuales en una partida real.
+- `CommandSettingsTests` cuenta 50 ajustes y 23 atajos.
+
 ## 0.0.75: Ayuda contextual y glosario
 
 - **Catálogo** `glossary.json` (`GlossaryDefinition`, prefijo `glo.`):

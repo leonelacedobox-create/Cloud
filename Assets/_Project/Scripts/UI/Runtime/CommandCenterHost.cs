@@ -49,6 +49,7 @@ namespace Retaguardia.UI
 
         private SettingsOverlayView _settingsView;
         private HelpOverlayView _helpView;
+        private InstructionPanelView _instructionView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -180,8 +181,8 @@ namespace Retaguardia.UI
             MigrateMutePreference();
             _alertBanner = new AlertBannerView(_model.Alerts, _hints, new AlertActions
             {
-                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _nextSlow = 0f; },
-                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _nextSlow = 0f; },
+                Acknowledge = n => { AlertBoardModel.Acknowledge(Game, n); _model.Instruction.Note(InstructionFact.Acknowledge); _nextSlow = 0f; },
+                AcknowledgeAll = () => { AlertBoardModel.AcknowledgeAll(Game); _model.Instruction.Note(InstructionFact.Acknowledge); _nextSlow = 0f; },
                 ToggleMute = () =>
                 {
                     CommandSettings s = Settings;
@@ -212,6 +213,16 @@ namespace Retaguardia.UI
             body.Add(_tabs.Root);
             _pageHost = Ui.Box("page");
             body.Add(_pageHost);
+
+            // 0.0.76: ficha de la instrucción inicial en la esquina de la zona de pestañas; el avance es el archivado.
+            GameManagerHost instructionHost = GameManagerHost.Instance;
+            if (instructionHost != null && instructionHost.InstructionRecord != null) _model.Instruction.UseRecord(instructionHost.InstructionRecord);
+            _instructionView = new InstructionPanelView(_model.Instruction, _hints, new InstructionActions
+            {
+                OpenTerm = OpenHelpOn,
+                OpenTab = SelectTab,
+            });
+            body.Add(_instructionView.Root);
             layer.Add(body);
             layer.Add(_radio.Root);
 
@@ -693,6 +704,11 @@ namespace Retaguardia.UI
             if (_model.Help.Open) _model.Help.Refresh(game);
             _helpView.Refresh();
 
+            // 0.0.76: hechos de consola para la instrucción inicial; el avance se archiva en cuanto cambia.
+            _model.ObserveConsole(game.Speed);
+            _instructionView.Refresh();
+            if (_model.Instruction.Record.Dirty && GameManagerHost.Instance != null) GameManagerHost.Instance.SaveInstruction();
+
             if (_shownTab == CommandTab.Industry) _industryPage.RefreshBars();
 
             if (Time.unscaledTime >= _nextSlow)
@@ -918,6 +934,7 @@ namespace Retaguardia.UI
         {
             GameManagerHost host = GameManagerHost.Instance;
             if (host != null) host.SaveNow();
+            _model.Instruction.Note(InstructionFact.Save);
             _nextSlow = 0f;
         }
 
@@ -1060,6 +1077,7 @@ namespace Retaguardia.UI
                 case ShortcutAction.Speed4: ClockModel.SetSpeed(Game, SimSpeed.X4); break;
                 case ShortcutAction.Acknowledge:
                     AlertBoardModel.AcknowledgeAll(Game);
+                    _model.Instruction.Note(InstructionFact.Acknowledge);
                     _nextSlow = 0f;
                     break;
                 case ShortcutAction.Save: SaveNow(); break;
@@ -1071,6 +1089,7 @@ namespace Retaguardia.UI
                     break;
                 case ShortcutAction.Book: _radio.ToggleBook(); break;
                 case ShortcutAction.Help: ToggleHelp(); break;
+                case ShortcutAction.Instruction: _model.Instruction.Toggle(); _nextSlow = 0f; break;
                 default: return;
             }
 

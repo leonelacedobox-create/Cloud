@@ -142,7 +142,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>0.0.75: glosario y ayuda contextual.</summary>
         public const string Glossary = "glossary";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary };
+        /// <summary>Pasos de la instrucción inicial (0.0.76).</summary>
+        public const string Instruction = "instruction";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction };
     }
 
     /// <summary>
@@ -352,6 +355,11 @@ namespace Retaguardia.Data.Catalog
             GlossaryValidator.Validate(reader, glossary, settings, trends, itemCatalog, sectors);
             reader.ThrowIfErrors();
 
+            var instruction = reader.ParseAll(CatalogDocuments.Instruction, true, o => ParseInstruction(o));
+            instruction.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            InstructionValidator.Validate(reader, instruction, settings, unlocks, glossary, itemCatalog, sectors);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -440,7 +448,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<SettingDefinition>(settings, "Ajuste de mando"),
                 new DefinitionTable<AudioDefinition>(audio, "Red de audio"),
                 new DefinitionTable<TrendDefinition>(trends, "Serie de tendencia"),
-                new DefinitionTable<GlossaryDefinition>(glossary, "Entrada de glosario"));
+                new DefinitionTable<GlossaryDefinition>(glossary, "Entrada de glosario"),
+                new DefinitionTable<InstructionDefinition>(instruction, "Paso de instrucción"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -933,6 +942,50 @@ namespace Retaguardia.Data.Catalog
                     break;
             }
 
+            return d;
+        }
+
+        private static InstructionDefinition ParseInstruction(JsonObject o)
+        {
+            var d = new InstructionDefinition
+            {
+                Id = CatalogReader.Id(o, "ins."),
+                Name = CatalogReader.Label(o, "name"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Purpose = o.GetString("purpose", string.Empty).Trim(),
+                Tab = o.GetString("tab", string.Empty).Trim(),
+                Terms = Strings(o, "terms"),
+            };
+            JsonArray goals = o.GetArray("goals", true);
+            var list = new InstructionGoal[goals != null ? goals.Count : 0];
+            for (int i = 0; i < list.Length; i++)
+            {
+                JsonObject g = goals[i].AsObject();
+                var goal = new InstructionGoal
+                {
+                    Kind = g.GetEnum<InstructionGoalKind>("kind"),
+                    Label = g.GetString("label", string.Empty).Trim(),
+                    Gauge = g.GetString("gauge", string.Empty).Trim(),
+                    Unit = g.GetString("unit", string.Empty).Trim(),
+                    Unlock = g.GetString("unlock", string.Empty).Trim(),
+                    Argument = g.GetString("argument", string.Empty).Trim(),
+                };
+                if (goal.Kind == InstructionGoalKind.Gauge)
+                {
+                    goal.Mode = g.GetEnum("mode", InstructionGoalMode.AtLeast);
+                    goal.Target = CatalogReader.Number(g, "target", -1e12, 1e12);
+                    goal.Decimals = CatalogReader.Integer(g, "decimals", 0, 3, 0);
+                }
+                else if (goal.Kind == InstructionGoalKind.Console)
+                {
+                    goal.Fact = g.GetEnum<InstructionFact>("fact");
+                }
+
+                list[i] = goal;
+            }
+
+            d.Goals = list;
             return d;
         }
 

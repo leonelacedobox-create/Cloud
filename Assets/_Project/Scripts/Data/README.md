@@ -368,6 +368,14 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   única, calificativo útil y término principal existente. `GameCatalog` expone `GlossaryDefinitions`,
   `Glossary` (`GlossaryCatalog`, perezoso) y `HasGlossary`. `settings.json` suma el atajo AYUDA Y
   GLOSARIO (H): 48 ajustes.
+- Desde 0.0.76 `instruction.json` (`InstructionDefinition`, prefijo `ins.`) define la instrucción inicial:
+  13 pasos con `name`, `order`, `description` (la orden), `purpose`, `tab` (clave de `set.key.tab.*`),
+  `terms` (términos del glosario) y `goals`: `kind` `Gauge` (`gauge`, `mode` `AtLeast`/`Rise`, `target`,
+  `unit`, `decimals`), `Unlock` (`unlock`) o `Console` (`fact` y, para `Tab` y `Cadence`, `argument` con
+  alternativas separadas por `|`). `InstructionValidator` comprueba orden único, topes de texto (rótulo
+  40, orden 420, motivo 300, objetivo 48), pestaña, términos, de 1 a 4 objetivos y lo que admite cada
+  clase. `GameCatalog` expone `InstructionDefinitions`, `InitialInstruction` (`InstructionCatalog`) y
+  `HasInitialInstruction`. `settings.json` suma INSTRUCCIÓN INICIAL (CAMPAÑA) y su atajo (I): 50 ajustes.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.
