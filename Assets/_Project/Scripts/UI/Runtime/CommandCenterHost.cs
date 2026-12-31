@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Retaguardia.Bootstrap;
 using Retaguardia.Core;
@@ -53,6 +54,7 @@ namespace Retaguardia.UI
         private InstructionPanelView _instructionView;
         private NoticeTrayView _noticeView;
         private CommandPaletteView _paletteView;
+        private InspectionOverlayView _inspectionView;
         private readonly ShortcutMap _shortcuts = new ShortcutMap();
         private VisualElement _root;
         private GridBackground _grid;
@@ -294,6 +296,7 @@ namespace Retaguardia.UI
                 Build = id => { LinesModel.Build(Game, id); _model.Cadence.Force(); },
                 Commission = id => { DirectorateModel.Commission(Game, id); _model.Cadence.Force(); },
                 Expand = key => { LinesModel.Expand(Game, key); _model.Cadence.Force(); },
+                Inspect = key => Inspect(InspectionTarget.Line, key),
                 Retool = (key, recipe) => { LinesModel.Retool(Game, key, recipe); _model.Cadence.Force(); },
                 Toggle = key => { LinesModel.Toggle(Game, key); _model.Cadence.Force(); },
                 StepTarget = (key, dir) => { LinesModel.StepTarget(Game, key, dir); _model.Cadence.Force(); },
@@ -374,7 +377,8 @@ namespace Retaguardia.UI
                 row => { ConvoyModel.ManifestAll(Game, row); _model.Cadence.Force(); },
                 () => { ConvoyModel.ClearManifest(Game); _model.Cadence.Force(); },
                 () => { ConvoyModel.CyclePolicy(Game, _model.Convoys); _model.Cadence.Force(); },
-                step => { ConvoyModel.StepEscorts(Game, _model.Convoys, step); _model.Cadence.Force(); });
+                step => { ConvoyModel.StepEscorts(Game, _model.Convoys, step); _model.Cadence.Force(); },
+                number => Inspect(InspectionTarget.Convoy, number.ToString(CultureInfo.InvariantCulture)));
             var depots = new DepotView(
                 _model.Depots,
                 _hints,
@@ -471,6 +475,7 @@ namespace Retaguardia.UI
                     Prioritize = () => { LogisticsMapModel.Prioritize(Game, _model.Map); _model.Cadence.Force(); },
                     Work = () => { LogisticsMapModel.Work(Game, _model.Map); _model.Cadence.Force(); },
                     Salvage = () => { LogisticsMapModel.Recover(Game, _model.Map); _model.Cadence.Force(); },
+                    Inspect = id => Inspect(InspectionTarget.Convoy, id),
                     Changed = () => _model.Cadence.Force(),
                 });
             _frontPage = new FrontPageView(
@@ -518,6 +523,7 @@ namespace Retaguardia.UI
                     Resupply = (card, means) => { FrontMonitorPanel.Resupply(Game, _model.Front.Monitor, card, means); _model.Cadence.Force(); },
                     ResupplyAlerted = () => { FrontMonitorPanel.ResupplyAlerted(Game, _model.Front.Monitor); _model.Cadence.Force(); },
                     ToggleMonitorSort = () => { _model.Front.Monitor.ToggleSort(); _model.Cadence.Force(); },
+                    Inspect = id => Inspect(InspectionTarget.Sector, id),
                     OpenSector = card => { _model.Front.Select(card.Id); _model.Cadence.Force(); },
                 });
             _personnelPage = new PersonnelPageView(
@@ -648,6 +654,14 @@ namespace Retaguardia.UI
             _noticeView = new NoticeTrayView(_model.Notices, _hints, SelectTab);
             root.Add(_noticeView.Root);
 
+            // 0.0.85: ficha técnica de línea, convoy o sector sobre la consola.
+            _inspectionView = new InspectionOverlayView(_model.Inspection, _hints, delta =>
+            {
+                _model.Inspection.Step(Game, delta);
+                _model.Cadence.Force();
+            });
+            root.Add(_inspectionView.Root);
+
             // 0.0.78: paleta de órdenes sobre la consola.
             _paletteView = new CommandPaletteView(_model.Palette, _hints, ExecutePaletteRow);
             root.Add(_paletteView.Root);
@@ -771,6 +785,7 @@ namespace Retaguardia.UI
             _model.ObserveConsole(game.Speed);
             _instructionView.Refresh();
             _noticeView.Refresh();
+            _inspectionView.Refresh();
             _topBar.RefreshNotices();
             _model.Palette.Refresh(game, Settings);
             _paletteView.Refresh();
@@ -1051,6 +1066,43 @@ namespace Retaguardia.UI
                 case KeyCode.KeypadEnter:
                     ExecutePaletteRow(palette.SelectedRow);
                     return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>FICHA TÉCNICA (0.0.85) de una unidad pedida desde su tarjeta o desde el mapa.</summary>
+        private void Inspect(InspectionTarget target, string key)
+        {
+            if (string.IsNullOrEmpty(key)) return;
+            CloseForInspection();
+            _model.Inspection.Show(target, key);
+            _model.Inspection.Refresh(Game);
+            _model.Cadence.Force();
+        }
+
+        /// <summary>Atajo y paleta: abre la ficha de la pestaña en curso o la cierra.</summary>
+        private void ToggleInspection()
+        {
+            if (!_model.Inspection.Open) CloseForInspection();
+            string convoy = _model.Map.SelectionKind == MapSelectionKind.Convoy ? _model.Map.SelectionId : null;
+            _model.Inspection.Toggle(Game, _model.Tabs.Selected, convoy, _model.Front.SelectedId);
+            _model.Cadence.Force();
+        }
+
+        private void CloseForInspection()
+        {
+            if (_model.Settings.Open) _model.Settings.Hide();
+            if (_model.Help.Open) _model.Help.Hide();
+            if (_model.Notices.Open) _model.Notices.SetOpen(false);
+        }
+
+        private bool OfferInspectionKey(KeyCode code)
+        {
+            switch (code)
+            {
+                case KeyCode.Escape: _model.Inspection.Close(); return true;
+                case KeyCode.LeftArrow: _model.Inspection.Step(Game, -1); _model.Cadence.Force(); return true;
+                case KeyCode.RightArrow: _model.Inspection.Step(Game, 1); _model.Cadence.Force(); return true;
                 default: return false;
             }
         }
@@ -1411,6 +1463,13 @@ namespace Retaguardia.UI
 
             // 0.0.73: escribiendo en BUSCAR, las teclas son del campo y no de los atajos.
             if (_radio != null && _radio.Typing) return;
+            // 0.0.85: con la ficha técnica abierta, ESC la cierra y las flechas pasan de unidad.
+            if (_model.Inspection.Open && OfferInspectionKey(evt.keyCode))
+            {
+                evt.StopPropagation();
+                return;
+            }
+
             if (_helpView != null && _helpView.Typing) return;
             string key = evt.keyCode.ToString();
             CommandSettings settings = Settings;
@@ -1463,6 +1522,7 @@ namespace Retaguardia.UI
                 case ShortcutAction.Notices: ToggleNotices(); break;
                 case ShortcutAction.Palette: TogglePalette(); break;
                 case ShortcutAction.Window: CycleWindow(); break;
+                case ShortcutAction.Inspect: ToggleInspection(); break;
                 default: return false;
             }
 

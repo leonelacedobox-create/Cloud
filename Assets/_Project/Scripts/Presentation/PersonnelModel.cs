@@ -341,7 +341,7 @@ namespace Retaguardia.Presentation
             _members.Clear();
 
             _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + "  " + s.Journal[i].Text);
+            for (int i = 0; i < s.Journal.Count && i < MaxJournalRows; i++) _journal.Add(RearPersonnelState.When(s.Journal[i].Minute) + " · " + s.Journal[i].Text);
 
             _history.Clear();
             if (s.Reports.Count > 0)
@@ -352,7 +352,7 @@ namespace Retaguardia.Presentation
                 for (int i = 1; i < s.Reports.Count; i++)
                 {
                     RearReport r = s.Reports[i];
-                    _history.Add(RearPersonnelState.When(r.Minute) + "  " + r.Heads + " EFECTIVOS · " + RearPersonnelState.Amount(r.Consumed) + " CONSUMIDAS · "
+                    _history.Add(RearPersonnelState.When(r.Minute) + " · " + r.Heads + " EFECTIVOS · " + RearPersonnelState.Amount(r.Consumed) + " CONSUMIDAS · "
                         + RearPersonnelState.Amount(r.Received) + " RECIBIDAS" + (r.Short > 1e-6 ? " · FALTARON " + RearPersonnelState.Amount(r.Short) : string.Empty)
                         + " · " + s.StateName(r.State));
                 }

@@ -32,6 +32,9 @@ namespace Retaguardia.UI
 
         /// <summary>Pide un refresco inmediato del modelo tras un cambio de selección o de capa.</summary>
         public Action Changed;
+
+        /// <summary>FICHA TÉCNICA del convoy seleccionado (0.0.85).</summary>
+        public Action<string> Inspect;
     }
 
     /// <summary>
@@ -73,6 +76,7 @@ namespace Retaguardia.UI
         private readonly VisualElement _workActions;
         private readonly Button _work;
         private readonly VisualElement _salvageActions;
+        private readonly VisualElement _inspectActions;
         private readonly Button _salvage;
         private readonly Label _incidentsText;
         private readonly VisualElement _incidentRows;
@@ -216,6 +220,14 @@ namespace Retaguardia.UI
             hints.Attach(_salvage, () => _model.SalvageBlock + ".");
             _salvageActions.Add(_salvage);
             selBody.Add(_salvageActions);
+            _inspectActions = Ui.Box("map__actions");
+            Button inspect = Ui.Command("FICHA TÉCNICA", () =>
+            {
+                if (_model.SelectionKind == MapSelectionKind.Convoy) _actions.Inspect?.Invoke(_model.SelectionId);
+            }, "map__button", "map__button--wide");
+            hints.Attach(inspect, () => "FICHA TÉCNICA DEL CONVOY: MARCHA, VEHÍCULOS, CARGA E INCIDENCIAS CON SUS UMBRALES, Y LOS ÚLTIMOS PARTES QUE LO NOMBRAN.");
+            _inspectActions.Add(inspect);
+            selBody.Add(_inspectActions);
             right.Add(sel);
 
             VisualElement wxBody;
@@ -600,6 +612,7 @@ namespace Retaguardia.UI
             _salvageActions.style.display = _model.HasSalvageAction ? DisplayStyle.Flex : DisplayStyle.None;
             _salvage.text = _model.SalvageActionText;
             _salvage.SetEnabled(_model.CanSalvage);
+            _inspectActions.style.display = _model.SelectionKind == MapSelectionKind.Convoy && _actions.Inspect != null ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         private sealed class IncidentRow

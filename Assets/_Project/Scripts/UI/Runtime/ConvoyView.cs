@@ -39,12 +39,14 @@ namespace Retaguardia.UI
         private readonly VisualElement _convoysHost;
         private readonly List<SectorLine> _sectors = new List<SectorLine>();
         private readonly List<ConvoyLine> _convoys = new List<ConvoyLine>();
+        private readonly Action<int> _inspect;
         private int _structure = -1;
 
         public ConvoyView(ConvoyModel model, HintLine hints, Action<ConvoySectorRow> pallets, Action<ConvoySectorRow> fuel, Action<int, int> stepLoad,
             Action<ConvoySectorRow> manifest, Action<ManifestRow, int> stepManifest, Action<ManifestRow> manifestAll, Action clearManifest,
-            Action cyclePolicy, Action<int> stepEscorts)
+            Action cyclePolicy, Action<int> stepEscorts, Action<int> inspect = null)
         {
+            _inspect = inspect;
             _model = model;
             _hints = hints;
             _pallets = pallets;
@@ -158,7 +160,7 @@ namespace Retaguardia.UI
             _convoys.Clear();
             for (int i = 0; i < _model.Convoys.Count; i++)
             {
-                var line = new ConvoyLine();
+                var line = new ConvoyLine(_inspect);
                 _convoys.Add(line);
                 _convoysHost.Add(line.Root);
             }
@@ -262,8 +264,9 @@ namespace Retaguardia.UI
             private readonly Label _record;
             private readonly Label _risk;
             private readonly Label _incidents;
+            private int _number;
 
-            public ConvoyLine()
+            public ConvoyLine(Action<int> inspect)
             {
                 Root = Ui.Box("convoys__convoy");
                 VisualElement head = Ui.Box("convoys__convoy-head");
@@ -271,6 +274,12 @@ namespace Retaguardia.UI
                 _phase = Ui.Text(string.Empty, "convoys__convoy-phase");
                 head.Add(_title);
                 head.Add(_phase);
+                if (inspect != null)
+                {
+                    // 0.0.85: FICHA TÉCNICA del convoy.
+                    head.Add(Ui.Command("FICHA", () => inspect(_number), "convoys__convoy-inspect"));
+                }
+
                 Root.Add(head);
                 VisualElement bar = Ui.Box("convoys__bar");
                 _fill = Ui.Box("convoys__fill");
@@ -290,6 +299,7 @@ namespace Retaguardia.UI
 
             public void Bind(ConvoyRow row)
             {
+                _number = row.Number;
                 Ui.SetText(_title, row.Title);
                 Ui.SetText(_phase, row.PhaseText);
                 Ui.SetText(_load, row.LoadText);

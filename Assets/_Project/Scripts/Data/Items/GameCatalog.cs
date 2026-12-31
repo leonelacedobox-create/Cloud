@@ -81,7 +81,8 @@ namespace Retaguardia.Data
             DefinitionTable<PaletteDefinition> palette = null,
             DefinitionTable<RecordDefinition> records = null,
             DefinitionTable<WeatherDefinition> weather = null,
-            DefinitionTable<DisplayDefinition> display = null)
+            DefinitionTable<DisplayDefinition> display = null,
+            DefinitionTable<InspectionDefinition> inspection = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -295,6 +296,8 @@ namespace Retaguardia.Data
             Weather = new WeatherCatalog(WeatherDefinitions);
             DisplayDefinitions = display ?? DefinitionTable<DisplayDefinition>.Empty("Pantalla y ventana");
             Display = new DisplayCatalog(DisplayDefinitions);
+            InspectionDefinitions = inspection ?? DefinitionTable<InspectionDefinition>.Empty("Ficha técnica");
+            Inspection = new InspectionCatalog(InspectionDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -786,6 +789,14 @@ namespace Retaguardia.Data
         public DisplayCatalog Display { get; }
 
         public bool HasDisplay => !Display.IsEmpty;
+
+        /// <summary>Fichas técnicas y umbrales de sus magnitudes (0.0.85).</summary>
+        public DefinitionTable<InspectionDefinition> InspectionDefinitions { get; }
+
+        /// <summary>Lectura de inspection.json: una ficha por clase de unidad y un umbral por magnitud.</summary>
+        public InspectionCatalog Inspection { get; }
+
+        public bool HasInspection => !Inspection.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

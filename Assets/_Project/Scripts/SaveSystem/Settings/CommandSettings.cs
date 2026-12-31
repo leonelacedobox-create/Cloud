@@ -31,6 +31,9 @@ namespace Retaguardia.SaveSystem.Settings
 
         /// <summary>Atajo que pasa al siguiente modo de ventana (0.0.84).</summary>
         public const string WindowKey = "set.key.window";
+
+        /// <summary>Atajo de la FICHA TÉCNICA (0.0.85).</summary>
+        public const string InspectKey = "set.key.inspect";
         public const string Contrast = "set.display.contrast";
         public const string Flash = "set.display.flash";
 

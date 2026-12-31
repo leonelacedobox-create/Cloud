@@ -673,6 +673,15 @@
       "default": "V",
       "order": 395,
       "description": "Pasa a la siguiente opción de MODO DE VENTANA: pantalla completa, ventana y ventana compacta."
+    },
+    {
+      "id": "set.key.inspect",
+      "section": "Keys",
+      "kind": "Key",
+      "name": "FICHA TÉCNICA",
+      "default": "F",
+      "order": 398,
+      "description": "Abre o cierra la ficha técnica de la unidad de la pestaña en curso: línea en INDUSTRIA, convoy en LOGÍSTICA y MAPA, sector en FRENTE."
     }
   ]
 }

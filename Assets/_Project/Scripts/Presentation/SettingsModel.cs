@@ -40,6 +40,9 @@ namespace Retaguardia.Presentation
 
         /// <summary>Siguiente modo de ventana (0.0.84).</summary>
         Window,
+
+        /// <summary>Abre o cierra la ficha técnica de la pestaña en curso (0.0.85).</summary>
+        Inspect,
     }
 
     /// <summary>Un atajo vigente: su ajuste, su orden y, si abre una pestaña, cuál.</summary>
@@ -129,6 +132,7 @@ namespace Retaguardia.Presentation
                 case SettingIds.NoticesKey: action = ShortcutAction.Notices; return true;
                 case SettingIds.PaletteKey: action = ShortcutAction.Palette; return true;
                 case SettingIds.WindowKey: action = ShortcutAction.Window; return true;
+                case SettingIds.InspectKey: action = ShortcutAction.Inspect; return true;
                 default: return false;
             }
         }

@@ -299,6 +299,21 @@
       ]
     },
     {
+      "id": "glo.inspection",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "FICHA TÉCNICA",
+      "aliases": [
+        "FICHA"
+      ],
+      "order": 160,
+      "description": "Hoja detallada de una línea automática, un convoy o un sector, abierta con FICHA en su tarjeta, desde el mapa, la paleta o la tecla F: magnitudes con su umbral de aviso y alarma y los últimos partes del diario que nombran la unidad.",
+      "seeAlso": [
+        "glo.watchbook",
+        "glo.alert"
+      ]
+    },
+    {
       "id": "glo.line",
       "kind": "Term",
       "section": "glo.sec.industry",

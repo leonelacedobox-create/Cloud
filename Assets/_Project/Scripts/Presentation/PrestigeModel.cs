@@ -190,7 +190,7 @@ namespace Retaguardia.Presentation
             }
 
             _journal.Clear();
-            for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + "  " + s.Journal[i].Value);
+            for (int i = 0; i < s.Journal.Count && i < 6; i++) _journal.Add(PrestigeState.Clock(s.Journal[i].Key) + " · " + s.Journal[i].Value);
         }
 
         private void Clear()

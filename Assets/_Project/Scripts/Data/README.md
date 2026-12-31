@@ -426,6 +426,13 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   sacudida breve del panel de radio con el tráfico O y Z. PARPADEO DE ALERTAS rige también el destaque
   intermitente de los sectores en rojo.
 - Desde 0.0.83 `glossary.json` suma CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA en ARCHIVO Y RECOMPENSAS (105 términos).
+- Desde 0.0.85 `inspection.json` (`InspectionDefinition`, prefijo `ins.`) define la FICHA TÉCNICA: una hoja por
+  clase de unidad (`Sheet`: línea, convoy o sector, con los partes del diario que muestra, 1-20, y el alcance de
+  búsqueda hacia atrás, 100-20000 partes) y un umbral por magnitud (`Threshold`: 13 magnitudes de
+  `InspectionMetrics`, con aviso y alarma entre 0 y su tope; la alarma va por encima del aviso si la magnitud empeora
+  al subir, como el desgaste, y por debajo si empeora al bajar, como el combustible). `InspectionValidator` exige una
+  ficha por clase, un umbral por magnitud de la clase que le corresponde, valores finitos en rango, orden según el
+  sentido y rótulos cortos únicos. `InspectionCatalog.Level(magnitud, valor)` clasifica en normal, aviso o alarma.
 - Desde 0.0.84 `display.json` (`DisplayDefinition`, prefijos `scr.` y `win.`) define pantallas y ventana:
   el marco (`Frame`: resolución de referencia 1920×1080, ventana mínima admitida 1024×640, suelo de
   legibilidad de 9 px de pantalla para el cuerpo menor de 10 px, escala máxima, histéresis, margen de

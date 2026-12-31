@@ -1,5 +1,64 @@
 # Registro de cambios
 
+## 0.0.85: Cierre de Fase 6: ficha técnica y auditoría de presentación
+
+- **Catálogo de inspección** (`inspection.json`, `InspectionDefinition`, `InspectionCatalog`, `InspectionValidator`):
+  - Una ficha por clase de unidad: línea, convoy y sector, con 8 partes del diario y su alcance de búsqueda.
+  - 13 umbrales de aviso y alarma:
+    - línea: desgaste, rechazo en banco, riesgo de avería, riesgo de accidente;
+    - convoy: estado de vehículos, combustible, detenciones, carga perdida, munición de escolta;
+    - sector: integridad, plantilla en posición, tiempo de fuego, presión enemiga.
+  - Cada magnitud tiene su sentido: el desgaste empeora al subir y el combustible al bajar. `Level` clasifica en normal, aviso o alarma.
+  - El validador rechaza:
+    - fichas repetidas o que faltan;
+    - partes o alcance fuera de rango;
+    - un umbral de otra clase, repetido o que falta;
+    - valores fuera de 0 y su tope;
+    - una alarma en el lado equivocado del aviso.
+- **Ficha técnica** (`Presentation.InspectionModel`, C# puro):
+  - Línea: identificación, estado, cadencia, calidad, mantenimiento, seguridad y energía.
+  - Convoy: misión, marcha, cada vehículo con estado, gasóleo, kilometraje y escolta, carga e incidencias.
+  - Sector: estado, fortificación, amenaza, guarnición por escuadra, munición por calibre y evacuación. Reutiliza la tarjeta del monitor del frente.
+  - Resumen con las magnitudes que pasan del aviso.
+  - Historial: los últimos partes del diario que nombran la unidad por su indicativo como palabra entera ("CONVOY 1" no casa con "CONVOY 12"). Solo se recalcula si hay partes nuevos.
+  - ANTERIOR y SIGUIENTE recorren la clase y dan la vuelta.
+  - Una unidad dada de baja conserva sus últimos datos con la marca SIN DATOS EN VIVO.
+  - La revisión solo sube cuando cambia lo que se muestra.
+- **Consola**:
+  - Botón FICHA en las tarjetas de línea, en los convoyes de LOGÍSTICA y en las tarjetas del monitor del frente.
+  - FICHA TÉCNICA en el convoy elegido en el MAPA.
+  - Tecla F (`set.key.inspect`) y entrada FICHA TÉCNICA de la paleta: abren la ficha de la pestaña en curso o la cierran. Ahora hay 60 ajustes, 27 atajos y 33 entradas.
+  - ESC cierra y las flechas pasan de unidad.
+  - `InspectionOverlayView` reutiliza apartados, filas y partes.
+  - Término FICHA TÉCNICA en el glosario de AYUDA.
+- **Auditoría de tono** (`Presentation.ToneAudit`): una sola regla para catálogos, diario y consola.
+  - No admite exclamaciones, emoticonos, registro coloquial, NaN, infinito, marcadores sin resolver ni espacios dobles o en los extremos.
+  - Rótulos en mayúsculas, salvo las unidades del sistema internacional.
+  - Prosa con mayúscula inicial y punto final.
+  - Corregidos los diarios de PERSONAL y del repliegue: separaban la hora con doble espacio y ahora usan el separador de la consola.
+- **Contraste**:
+  - El texto atenuado pasa a #909A7C y el rojo a #EC6455: 4.5:1 o más sobre fondo y paneles.
+  - En alto contraste, el rojo pasa a #FF7466: más de 7:1 sobre el fondo.
+  - La banda de alerta fija pasa a rojo oscuro con borde y texto claro: el contraste del título y las cifras sube de 1.2-3.5:1 a 6.2-9.2:1.
+  - Nodos aislados y críticos del mapa en rosa claro sobre el destello.
+- **Pruebas**:
+  - `InspectionTests` (8 pruebas):
+    - catálogo y sentido de cada umbral, y 10 catálogos rotos rechazados;
+    - ficha de línea con historial y revisión estable;
+    - ficha de convoy en marcha y tras su disolución;
+    - ficha de sector con recorrido circular;
+    - atajo por pestaña;
+    - indicativos como palabra entera.
+  - `ToneAuditTests` (23 casos): cada falta con su nombre, textos militares válidos y auditoría de todos los textos de los catálogos.
+  - Actualizadas `CommandSettingsTests`, `PaletteTests` y `GlossaryTests`.
+  - Escenario sin cabeza `PhaseSix` (7 verificaciones):
+    - contraste: paleta de los dos temas, 54 pares de reglas con color y fondo, y 314 pares de elemento sobre su bloque;
+    - campaña integral de 3 jornadas con la consola recorriendo las pestañas: 960 partes del diario y más de 185 000 textos de consola, sin faltas de tono;
+    - más de 600 fichas de línea, convoy y sector, abiertas también desde la paleta, con umbrales en aviso y sin valores sin resolver;
+    - ficha fijada en un convoy hasta su disolución;
+    - refresco medio de 0.12 ms;
+    - huella igual a la de una gemela sin consola.
+
 ## 0.0.84: Verificación de resoluciones y proporciones
 
 - **Catálogo de pantallas** (`display.json`, `DisplayDefinition`, `DisplayCatalog`, `DisplayValidator`): las medidas de la consola salen de datos.
