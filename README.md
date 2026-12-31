@@ -15,6 +15,14 @@ Instalar la app en el teléfono requiere servirla por HTTPS.
 Los datos se guardan solo en el dispositivo (IndexedDB). El servidor debe devolver `index.html`
 para cualquier ruta desconocida (`/routines`, `/workout`…).
 
+## Publicar
+
+`vercel.json` ya incluye la configuración: en Vercel basta con importar el repositorio y pulsar
+Deploy. Cada cambio en `main` se publica solo, si pasan las pruebas.
+
+Usa siempre la misma dirección: los datos guardados pertenecen a ella y no pasan a otra (para
+moverlos, exporta e importa la copia desde Ajustes).
+
 ## Estructura
 
 ```
