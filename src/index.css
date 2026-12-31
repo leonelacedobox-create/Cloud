@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply min-h-dvh bg-slate-950 text-slate-100 antialiased;
+  }
+
+  /* Evita el zoom por doble toque en los botones durante el entrenamiento. */
+  button {
+    touch-action: manipulation;
+  }
+}
