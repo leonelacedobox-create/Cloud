@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Diagnostics;
@@ -133,6 +134,10 @@ namespace Retaguardia.Presentation
         private readonly List<LineDiagnosisRow> _rows = new List<LineDiagnosisRow>();
         private readonly List<ResourceRow> _resources = new List<ResourceRow>();
         private readonly double[] _signature = new double[20];
+
+        // 0.0.81: las fichas de línea componen sus textos aquí; cuando cambia un porcentaje solo se crea la cadena del texto
+        // que dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
         private double[] _target;
         private int _slot;
         private bool _signed;
@@ -226,37 +231,55 @@ namespace Retaguardia.Presentation
                 if (rb.Worst != null && rb.Worst.Severity == DiagnosisSeverity.Critical) critical++;
             }
 
-            SummaryText = state.MinutesObserved == 0
-                ? "DIAGNÓSTICO: SIN MUESTRAS TODAVÍA"
-                : "DIAGNÓSTICO DE LA ÚLTIMA HORA: " + DiagnosisText.Count(lines.Count, "LÍNEA", "LÍNEAS") + " · UTILIZACIÓN MEDIA " + DiagnosisText.Percent(state.Utilization)
-                  + " · " + state.Braked + (state.Braked == 1 ? " FRENADA" : " FRENADAS")
-                  + (critical > 0 ? " · " + critical + (critical == 1 ? " RECURSO CRÍTICO" : " RECURSOS CRÍTICOS") : string.Empty);
+            // 0.0.81: compuestos; el texto que dice lo mismo conserva su cadena.
+            TextComposer t = _text;
+            if (state.MinutesObserved == 0)
+            {
+                SummaryText = "DIAGNÓSTICO: SIN MUESTRAS TODAVÍA";
+            }
+            else
+            {
+                DiagnosisText.AddCount(t.Begin().Add("DIAGNÓSTICO DE LA ÚLTIMA HORA: "), lines.Count, "LÍNEA", "LÍNEAS").Add(" · UTILIZACIÓN MEDIA ");
+                DiagnosisText.AddPercent(t, state.Utilization).Add(" · ").Add(state.Braked).Add(state.Braked == 1 ? " FRENADA" : " FRENADAS");
+                if (critical > 0) t.Add(" · ").Add(critical).Add(critical == 1 ? " RECURSO CRÍTICO" : " RECURSOS CRÍTICOS");
+                SummaryText = t.Text(SummaryText);
+            }
+
             if (primary == null)
             {
                 PrimaryText = "SIN CUELLOS DE BOTELLA: NINGÚN RECURSO CUESTA UN CUARTO DE LÍNEA";
                 PrimaryAlert = false;
                 PrimaryLineKey = null;
                 PrimaryCanApply = false;
-                DashboardText = state.MinutesObserved == 0 ? string.Empty : "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(state.Utilization) + " · SIN CUELLOS DE BOTELLA";
+                DashboardText = state.MinutesObserved == 0 ? string.Empty
+                    : DiagnosisText.AddPercent(t.Begin().Add("DIAGNÓSTICO: UTILIZACIÓN "), state.Utilization).Add(" · SIN CUELLOS DE BOTELLA").Text(DashboardText);
             }
             else
             {
                 LineDiagnosis worst = primary.Worst;
-                string name = DiagnosisText.Resource(primary, catalog);
-                PrimaryText = "CUELLO DE BOTELLA PRINCIPAL: " + name + " FRENA " + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · "
-                    + DiagnosisText.Amount(primary.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: " + DiagnosisText.Root(worst, catalog)
-                    + " · RECOMENDACIÓN: " + DiagnosisText.Remedy(worst, catalog);
+                string remedy = DiagnosisText.Remedy(worst, catalog);
+                DiagnosisText.AddResource(t.Begin().Add("CUELLO DE BOTELLA PRINCIPAL: "), primary.Brake, primary.Item, catalog).Add(" FRENA ");
+                DiagnosisText.AddCount(t, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · ");
+                DiagnosisText.AddAmount(t, primary.Lost).Add(" LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: ").Add(DiagnosisText.Root(worst, catalog))
+                    .Add(" · RECOMENDACIÓN: ").Add(remedy);
+                PrimaryText = t.Text(PrimaryText);
                 PrimaryAlert = true;
                 PrimaryLineKey = worst.Line.Key;
                 PrimaryCanApply = worst.Executable;
-                DashboardText = "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(state.Utilization) + " · " + name + " FRENA "
-                    + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · " + DiagnosisText.Remedy(worst, catalog);
+                DiagnosisText.AddPercent(t.Begin().Add("DIAGNÓSTICO: UTILIZACIÓN "), state.Utilization).Add(" · ");
+                DiagnosisText.AddResource(t, primary.Brake, primary.Item, catalog).Add(" FRENA ");
+                DashboardText = DiagnosisText.AddCount(t, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · ").Add(remedy).Text(DashboardText);
             }
 
-            AlertText = state.ReportedKey >= 0
-                ? "PARTE DE RADIO VIGENTE: " + DiagnosisText.ResourceOfKey(state.ReportedKey, catalog) + ", HACE " + state.ReportedMinutes + " MIN · "
-                  + Parts(state)
-                : state.Alerts > 0 ? "SIN PARTE VIGENTE · " + Parts(state) : "SIN PARTES DE CUELLO DE BOTELLA";
+            if (state.ReportedKey >= 0)
+            {
+                DiagnosisText.AddResourceOfKey(t.Begin().Add("PARTE DE RADIO VIGENTE: "), state.ReportedKey, catalog).Add(", HACE ").Add(state.ReportedMinutes).Add(" MIN · ");
+                AlertText = AddParts(t, state).Text(AlertText);
+            }
+            else
+            {
+                AlertText = state.Alerts > 0 ? AddParts(t.Begin().Add("SIN PARTE VIGENTE · "), state).Text(AlertText) : "SIN PARTES DE CUELLO DE BOTELLA";
+            }
         }
 
         /// <summary>Ficha de una línea por clave (null si no hay).</summary>
@@ -270,10 +293,11 @@ namespace Retaguardia.Presentation
             return null;
         }
 
-        private static string Parts(DiagnosticsState state)
+        /// <summary>"3 PARTES · 2 RESUELTOS · 1 ORDEN EJECUTADA" (compuesto en 0.0.81).</summary>
+        private static TextComposer AddParts(TextComposer into, DiagnosticsState state)
         {
-            return state.Alerts + (state.Alerts == 1 ? " PARTE" : " PARTES") + " · " + state.Resolved + (state.Resolved == 1 ? " RESUELTO" : " RESUELTOS")
-                + (state.Remedies > 0 ? " · " + state.Remedies + (state.Remedies == 1 ? " ORDEN EJECUTADA" : " ÓRDENES EJECUTADAS") : string.Empty);
+            into.Add(state.Alerts).Add(state.Alerts == 1 ? " PARTE" : " PARTES").Add(" · ").Add(state.Resolved).Add(state.Resolved == 1 ? " RESUELTO" : " RESUELTOS");
+            return state.Remedies > 0 ? into.Add(" · ").Add(state.Remedies).Add(state.Remedies == 1 ? " ORDEN EJECUTADA" : " ÓRDENES EJECUTADAS") : into;
         }
 
         private static int IndexOf(DiagnosticsState state, LineDiagnosis d)
@@ -312,17 +336,17 @@ namespace Retaguardia.Presentation
             row.Callsign = line.Callsign;
             row.RecipeText = line.Recipe.Name;
             row.Working = d.Working;
-            row.UtilizationText = d.Minutes > 0 ? "UTILIZACIÓN " + DiagnosisText.Percent(d.Working) : "UTILIZACIÓN: SIN MUESTRAS";
+            row.UtilizationText = d.Minutes > 0 ? DiagnosisText.AddPercent(_text.Begin().Add("UTILIZACIÓN "), d.Working).Text(row.UtilizationText) : "UTILIZACIÓN: SIN MUESTRAS";
             row.Brake = d.Brake;
             row.Severity = d.Severity;
-            row.BrakeText = DiagnosisText.BrakeWithShare(d, catalog);
+            row.BrakeText = DiagnosisText.AddBrakeWithShare(_text.Begin(), d, catalog).Text(row.BrakeText);
             row.BrakeItemName = d.BrakeItem.IsValid ? catalog[d.BrakeItem].Name : string.Empty;
-            row.RootText = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : "CAUSA RAÍZ: " + DiagnosisText.Root(d, catalog);
-            row.RemedyText = d.Brake == LineBrake.None ? string.Empty : "RECOMENDACIÓN: " + DiagnosisText.Remedy(d, catalog);
+            row.RootText = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : _text.Begin().Add("CAUSA RAÍZ: ").Add(DiagnosisText.Root(d, catalog)).Text(row.RootText);
+            row.RemedyText = d.Brake == LineBrake.None ? string.Empty : _text.Begin().Add("RECOMENDACIÓN: ").Add(DiagnosisText.Remedy(d, catalog)).Text(row.RemedyText);
             row.CanApply = d.Executable;
             row.Constraint = d.Constraint;
-            row.ConstraintText = d.Constraint ? "CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty;
-            Segments(row, d, catalog);
+            row.ConstraintText = d.Constraint ? DiagnosisText.AddCount(_text.Begin().Add("CUELLO DE BOTELLA DE "), d.Constrains, "LÍNEA", "LÍNEAS").Text(row.ConstraintText) : string.Empty;
+            Segments(_text, row, d, catalog);
         }
 
         private void Bind(ResourceRow row, ResourceBrake rb, DiagnosticsState state, ItemCatalog catalog, bool primary)
@@ -347,27 +371,31 @@ namespace Retaguardia.Presentation
             if (!_changed) return;
 
             row.Key = rb.Key;
-            row.Name = DiagnosisText.Resource(rb, catalog);
+            TextComposer t = _text;
+            row.Name = DiagnosisText.AddResource(t.Begin(), rb.Brake, rb.Item, catalog).Text(row.Name);
             row.Lost = rb.Lost;
-            row.LinesText = "FRENA " + DiagnosisText.Count(rb.Lines, "LÍNEA", "LÍNEAS") + ": " + DiagnosisText.LinesOf(state, rb, 4);
-            row.LostText = DiagnosisText.Amount(rb.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS";
+            DiagnosisText.AddCount(t.Begin().Add("FRENA "), rb.Lines, "LÍNEA", "LÍNEAS").Add(": ");
+            row.LinesText = DiagnosisText.AddLinesOf(t, state, rb, 4).Text(row.LinesText);
+            row.LostText = DiagnosisText.AddAmount(t.Begin(), rb.Lost).Add(" LÍNEAS EQUIVALENTES PERDIDAS").Text(row.LostText);
             if (material)
             {
                 double supply = state.Supply(rb.Item), demand = state.Demand(rb.Item), shortfall = state.Shortfall(rb.Item);
-                row.BalanceText = "FABRICACIÓN " + DiagnosisText.Rate(supply) + " · CONSUMO " + DiagnosisText.Rate(demand)
-                    + (shortfall > 1e-9 ? " · FALTAN " + DiagnosisText.Rate(shortfall) : string.Empty);
+                DiagnosisText.AddRate(t.Begin().Add("FABRICACIÓN "), supply).Add(" · CONSUMO ");
+                DiagnosisText.AddRate(t, demand);
+                if (shortfall > 1e-9) DiagnosisText.AddRate(t.Add(" · FALTAN "), shortfall);
+                row.BalanceText = t.Text(row.BalanceText);
             }
             else if (storage)
             {
-                row.BalanceText = "PRODUCCIÓN PERDIDA POR FALTA DE HUECO " + DiagnosisText.Rate(state.Excess(rb.Item));
+                row.BalanceText = DiagnosisText.AddRate(t.Begin().Add("PRODUCCIÓN PERDIDA POR FALTA DE HUECO "), state.Excess(rb.Item)).Text(row.BalanceText);
             }
             else
             {
                 row.BalanceText = string.Empty;
             }
 
-            row.RootText = worst != null ? "CAUSA RAÍZ: " + DiagnosisText.Root(worst, catalog) : string.Empty;
-            row.RemedyText = worst != null ? "RECOMENDACIÓN: " + DiagnosisText.Remedy(worst, catalog) : string.Empty;
+            row.RootText = worst != null ? t.Begin().Add("CAUSA RAÍZ: ").Add(DiagnosisText.Root(worst, catalog)).Text(row.RootText) : string.Empty;
+            row.RemedyText = worst != null ? t.Begin().Add("RECOMENDACIÓN: ").Add(DiagnosisText.Remedy(worst, catalog)).Text(row.RemedyText) : string.Empty;
             row.LineKey = worst != null ? worst.Line.Key : null;
             row.CanApply = worst != null && worst.Executable;
             row.Severity = worst != null ? worst.Severity : DiagnosisSeverity.Nominal;
@@ -375,13 +403,13 @@ namespace Retaguardia.Presentation
         }
 
         /// <summary>Trabajo y los cuatro frenos mayores (por encima del 2 %).</summary>
-        private static void Segments(LineDiagnosisRow row, LineDiagnosis d, ItemCatalog catalog)
+        private static void Segments(TextComposer t, LineDiagnosisRow row, LineDiagnosis d, ItemCatalog catalog)
         {
             BrakeSegment work = row.Segment(0);
             work.Brake = LineBrake.None;
             work.Share = d.Working;
             work.Kind = "work";
-            work.Label = "TRABAJO " + DiagnosisText.Percent(d.Working);
+            work.Label = DiagnosisText.AddPercent(t.Begin().Add("TRABAJO "), d.Working).Text(work.Label);
             int used = 1;
             double last = double.PositiveInfinity;
             int lastBrake = 0;
@@ -409,7 +437,7 @@ namespace Retaguardia.Presentation
                 seg.Brake = (LineBrake)pick;
                 seg.Share = best;
                 seg.Kind = KindOf(seg.Brake);
-                seg.Label = SegmentName(d, seg.Brake, catalog) + " " + DiagnosisText.Percent(best);
+                seg.Label = DiagnosisText.AddPercent(AddSegmentName(t.Begin(), d, seg.Brake, catalog).Add(' '), best).Text(seg.Label);
             }
 
             for (int i = used; i < LineDiagnosisRow.Segments; i++)
@@ -420,8 +448,8 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>Material: la entrada que más capacidad cuesta; otros frenos, su recurso.</summary>
-        private static string SegmentName(LineDiagnosis d, LineBrake brake, ItemCatalog catalog)
+        /// <summary>Material: la entrada que más capacidad cuesta; otros frenos, su recurso (compuesto en 0.0.81).</summary>
+        private static TextComposer AddSegmentName(TextComposer into, LineDiagnosis d, LineBrake brake, ItemCatalog catalog)
         {
             if (brake == LineBrake.Material)
             {
@@ -437,10 +465,10 @@ namespace Retaguardia.Presentation
                     }
                 }
 
-                return top >= 0 ? catalog[r.Inputs[top].Item].Name : "MATERIAL";
+                return into.Add(top >= 0 ? catalog[r.Inputs[top].Item].Name : "MATERIAL");
             }
 
-            return DiagnosisText.Resource(brake, brake == d.Brake ? d.BrakeItem : brake == LineBrake.Storage ? d.Line.Recipe.Outputs[0].Item : ItemId.None, catalog);
+            return DiagnosisText.AddResource(into, brake, brake == d.Brake ? d.BrakeItem : brake == LineBrake.Storage ? d.Line.Recipe.Outputs[0].Item : ItemId.None, catalog);
         }
 
         private static double SegmentSignature(LineDiagnosis d)

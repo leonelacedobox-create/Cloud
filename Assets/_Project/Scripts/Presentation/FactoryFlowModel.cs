@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -239,8 +240,10 @@ namespace Retaguardia.Presentation
         private readonly List<FlowEdge> _edges = new List<FlowEdge>();
         private readonly List<FlowMaterialRow> _materials = new List<FlowMaterialRow>();
         private readonly List<FlowInspectRow> _inspect = new List<FlowInspectRow>();
+        private readonly List<FlowInspectRow> _inspectRows = new List<FlowInspectRow>();
         private readonly List<FlowChainOption> _chains = new List<FlowChainOption>();
         private readonly List<string> _columnTitles = new List<string>();
+        private readonly List<string> _tierTitles = new List<string>();
         private readonly List<object> _signature = new List<object>();
         private readonly List<object> _scratchSignature = new List<object>();
         private readonly Dictionary<int, FlowMaterialRow> _materialOf = new Dictionary<int, FlowMaterialRow>();
@@ -249,6 +252,12 @@ namespace Retaguardia.Presentation
         private readonly HashSet<int> _chainItems = new HashSet<int>();
         private readonly StringBuilder _sb = new StringBuilder();
         private string _chain;
+
+        // 0.0.81: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
+
+        // 0.0.81: cuentas pequeñas de la firma ya encajonadas, para no encajonar una nueva en cada refresco.
+        private static readonly object[] BoxedCounts = BoxCounts(64);
 
         public bool Visible { get; private set; }
 
@@ -426,7 +435,7 @@ namespace Retaguardia.Presentation
 
                 n.Primary = dock.Rules[0].Pallet;
                 _scratchSignature.Add(DockId);
-                _scratchSignature.Add(dock.Rules.Count);
+                _scratchSignature.Add(Boxed(dock.Rules.Count));
             }
 
             if (_nodes.Count > count) _nodes.RemoveRange(count, _nodes.Count - count);
@@ -450,16 +459,16 @@ namespace Retaguardia.Presentation
                 switch (n.Kind)
                 {
                     case FlowNodeKind.Line:
-                        BindLine(n, lines.Lines[n.Slot], telemetry, stock, items);
+                        BindLine(_text, n, lines.Lines[n.Slot], telemetry, stock, items);
                         break;
                     case FlowNodeKind.Manual:
-                        BindManual(n, manual, stock, items);
+                        BindManual(_text, n, manual, stock, items);
                         break;
                     case FlowNodeKind.Dock:
-                        BindDock(n, dock);
+                        BindDock(_text, n, dock);
                         break;
                     default:
-                        BindRemittance(n, recycling);
+                        BindRemittance(_text, n, recycling);
                         break;
                 }
             }
@@ -557,6 +566,16 @@ namespace Retaguardia.Presentation
             return false;
         }
 
+        private static object[] BoxCounts(int n)
+        {
+            var boxes = new object[n];
+            for (int i = 0; i < n; i++) boxes[i] = i;
+            return boxes;
+        }
+
+        /// <summary>La cuenta encajonada: la misma caja para las pequeñas (se compara por valor).</summary>
+        private static object Boxed(int count) => count >= 0 && count < BoxedCounts.Length ? BoxedCounts[count] : count;
+
         private bool SameSignature()
         {
             if (_signature.Count != _scratchSignature.Count) return false;
@@ -586,7 +605,7 @@ namespace Retaguardia.Presentation
             tiers.Sort();
             ColumnCount = tiers.Count;
             _columnTitles.Clear();
-            for (int c = 0; c < tiers.Count; c++) _columnTitles.Add("ESCALÓN " + tiers[c].ToString(CultureInfo.InvariantCulture));
+            for (int c = 0; c < tiers.Count; c++) _columnTitles.Add(TierTitle(tiers[c]));
             for (int i = 0; i < _nodes.Count; i++)
             {
                 _nodes[i].Column = tiers.IndexOf(TierOf(_nodes[i], graph));
@@ -617,6 +636,14 @@ namespace Retaguardia.Presentation
                 for (int r = 0; r < column.Count; r++) column[r].Row = r;
                 RowCount = Math.Max(RowCount, column.Count);
             }
+        }
+
+        /// <summary>"ESCALÓN 2": la misma cadena cada vez que el plano se redispone (0.0.81).</summary>
+        private string TierTitle(int tier)
+        {
+            if (tier < 0 || tier > 64) return "ESCALÓN " + tier.ToString(CultureInfo.InvariantCulture);
+            while (_tierTitles.Count <= tier) _tierTitles.Add(null);
+            return _tierTitles[tier] ?? (_tierTitles[tier] = "ESCALÓN " + tier.ToString(CultureInfo.InvariantCulture));
         }
 
         private static int TierOf(FlowNode n, RecipeGraph graph)
@@ -712,7 +739,7 @@ namespace Retaguardia.Presentation
 
         // ---------------------------------------------------------------- estados
 
-        private static void BindLine(FlowNode n, ProductionLine line, ProductionTelemetry telemetry, Stockpile stock, ItemCatalog items)
+        private static void BindLine(TextComposer t, FlowNode n, ProductionLine line, ProductionTelemetry telemetry, Stockpile stock, ItemCatalog items)
         {
             int samples = telemetry != null ? telemetry.LineSamples(n.Slot) : 0;
             double load = telemetry != null ? telemetry.LineLoad(n.Slot) : 0;
@@ -741,16 +768,18 @@ namespace Retaguardia.Presentation
             n.TextLoad = loadPct;
             n.TextWear = wearPct;
             n.TextMissing = missing;
-            n.MetricText = line.Machines + "/" + line.MaxMachines + " MÁQ. · " + NumberFormatter.Format(line.NominalPerHour) + "/H · CARGA "
-                + (loadPct >= 0 ? NumberFormatter.FormatPercent(load) : "—");
+            NumberFormatter.AddFormat(t.Begin().Add(line.Machines).Add('/').Add(line.MaxMachines).Add(" MÁQ. · "), line.NominalPerHour).Add("/H · CARGA ");
+            n.MetricText = (loadPct >= 0 ? NumberFormatter.AddPercent(t, load) : t.Add("—")).Text(n.MetricText);
             string text;
             switch (line.Status)
             {
                 case LineStatus.Running:
-                    text = line.WarmingUp ? "PRECALENTANDO" : worn ? "EN MARCHA · DESGASTE " + NumberFormatter.FormatPercent(line.Wear) : "EN MARCHA";
+                    text = line.WarmingUp ? "PRECALENTANDO"
+                        : worn ? NumberFormatter.AddPercent(t.Begin().Add("EN MARCHA · DESGASTE "), line.Wear).Text(n.BaseStatus)
+                        : "EN MARCHA";
                     break;
                 case LineStatus.Partial:
-                    text = "MARCHA PARCIAL · " + line.ActiveMachines + "/" + line.Machines + " MÁQ.";
+                    text = t.Begin().Add("MARCHA PARCIAL · ").Add(line.ActiveMachines).Add('/').Add(line.Machines).Add(" MÁQ.").Text(n.BaseStatus);
                     break;
                 case LineStatus.Retooling:
                     text = "CAMBIO DE UTILLAJE";
@@ -762,10 +791,10 @@ namespace Retaguardia.Presentation
                     text = "REFORMA DE PLANTA";
                     break;
                 case LineStatus.Starved:
-                    text = "SIN MATERIAL · " + MissingAbbreviations(line.Recipe.Inputs, stock, items);
+                    text = AddMissingAbbreviations(t.Begin().Add("SIN MATERIAL · "), line.Recipe.Inputs, stock, items).Text(n.BaseStatus);
                     break;
                 case LineStatus.OutputBlocked:
-                    text = "SIN ESPACIO · " + items[n.Primary].Abbreviation;
+                    text = t.Begin().Add("SIN ESPACIO · ").Add(items[n.Primary].Abbreviation).Text(n.BaseStatus);
                     break;
                 case LineStatus.NoPower:
                     text = "SIN ENERGÍA";
@@ -826,7 +855,7 @@ namespace Retaguardia.Presentation
             return mask;
         }
 
-        private static void BindManual(FlowNode n, ManualProductionState manual, Stockpile stock, ItemCatalog items)
+        private static void BindManual(TextComposer t, FlowNode n, ManualProductionState manual, Stockpile stock, ItemCatalog items)
         {
             ManualStation st;
             manual.TryGet(n.Id, out st);
@@ -850,7 +879,8 @@ namespace Retaguardia.Presentation
                     n.Starved = st.Block == BlockReason.MissingInputs;
                     n.Blocked = st.Block == BlockReason.StorageFull;
                     n.BlockText = st.BlockDetail;
-                    n.StatusText = n.Starved ? "SIN MATERIAL · " + MissingAbbreviations(st.Recipe.Inputs, stock, items) : "SIN ESPACIO · " + items[n.Primary].Abbreviation;
+                    n.StatusText = (n.Starved ? AddMissingAbbreviations(t.Begin().Add("SIN MATERIAL · "), st.Recipe.Inputs, stock, items)
+                        : t.Begin().Add("SIN ESPACIO · ").Add(items[n.Primary].Abbreviation)).Text(n.StatusText);
                     break;
                 case StationStatus.Locked:
                     n.State = FlowState.Critical;
@@ -862,10 +892,10 @@ namespace Retaguardia.Presentation
                     break;
             }
 
-            n.MetricText = "PUESTO MANUAL · COLA " + st.Pending.ToString(CultureInfo.InvariantCulture);
+            n.MetricText = t.Begin().Add("PUESTO MANUAL · COLA ").Add(st.Pending).Text(n.MetricText);
         }
 
-        private static void BindDock(FlowNode n, DockState dock)
+        private static void BindDock(TextComposer t, FlowNode n, DockState dock)
         {
             n.Load = dock.Crews.Count > 0 ? (double)dock.BusyCrews / dock.Crews.Count : 0;
             switch (dock.Status)
@@ -883,31 +913,32 @@ namespace Retaguardia.Presentation
             }
 
             n.StatusText = DockModel.StatusOf(dock.Status);
-            n.MetricText = dock.BusyCrews + "/" + dock.Crews.Count + " EQUIPOS · " + dock.Rules.Count + " CALIBRES";
+            n.MetricText = t.Begin().Add(dock.BusyCrews).Add('/').Add(dock.Crews.Count).Add(" EQUIPOS · ").Add(dock.Rules.Count).Add(" CALIBRES").Text(n.MetricText);
         }
 
-        private static void BindRemittance(FlowNode n, RecyclingState recycling)
+        private static void BindRemittance(TextComposer t, FlowNode n, RecyclingState recycling)
         {
             n.Load = 1 - recycling.NextRemesaIn / RecyclingState.RemesaIntervalSeconds;
             bool lost = false;
             for (int i = 0; i < recycling.SpentCount; i++) lost |= recycling.LastLost(i) > 0;
             n.State = !recycling.Accepting ? FlowState.Idle : lost ? FlowState.Warning : FlowState.Normal;
             n.StatusText = !recycling.Accepting ? "RECEPCIÓN SUSPENDIDA" : lost ? "PÉRDIDAS EN PATIO" : "RECEPCIÓN ACTIVA";
-            n.MetricText = "PRÓXIMA EN " + SetCasingReturnCommand.Minutes(recycling.NextRemesaIn) + " · ×" + recycling.Intensity.ToString("0.00", CultureInfo.InvariantCulture);
+            n.MetricText = SetCasingReturnCommand.AddMinutes(t.Begin().Add("PRÓXIMA EN "), recycling.NextRemesaIn).Add(" · ×").Add(recycling.Intensity, "0.00").Text(n.MetricText);
         }
 
-        /// <summary>"LAT, FUL" con lo que falta para cargar una máquina.</summary>
-        private static string MissingAbbreviations(ItemBundle inputs, Stockpile stock, ItemCatalog items)
+        /// <summary>"LAT, FUL" con lo que falta para cargar una máquina; "EN ESPERA DE CARGA" si no falta nada.</summary>
+        private static TextComposer AddMissingAbbreviations(TextComposer into, ItemBundle inputs, Stockpile stock, ItemCatalog items)
         {
-            string text = null;
+            bool any = false;
             for (int i = 0; i < inputs.Count; i++)
             {
                 if (stock.Get(inputs[i].Item) + 1e-9 >= inputs[i].Amount) continue;
-                string abbr = items[inputs[i].Item].Abbreviation;
-                text = text == null ? abbr : text + ", " + abbr;
+                if (any) into.Add(", ");
+                into.Add(items[inputs[i].Item].Abbreviation);
+                any = true;
             }
 
-            return text ?? "EN ESPERA DE CARGA";
+            return any ? into : into.Add("EN ESPERA DE CARGA");
         }
 
         private static bool Lacks(ItemBundle inputs, ItemId item, Stockpile stock)
@@ -979,14 +1010,15 @@ namespace Retaguardia.Presentation
                     row.TextIn = inRate;
                     row.TextOut = outRate;
                     row.TextRoom = room;
-                    row.StockText = NumberFormatter.Format(Math.Floor(stockNow + 1e-9))
-                        + (double.IsPositiveInfinity(ceiling) ? string.Empty : " / " + NumberFormatter.Format(stockNow + room));
-                    row.InText = "+" + NumberFormatter.Format(inRate) + "/H";
-                    row.OutText = "−" + NumberFormatter.Format(outRate) + "/H";
+                    NumberFormatter.AddFormat(_text.Begin(), Math.Floor(stockNow + 1e-9));
+                    if (!double.IsPositiveInfinity(ceiling)) NumberFormatter.AddFormat(_text.Add(" / "), stockNow + room);
+                    row.StockText = _text.Text(row.StockText);
+                    row.InText = NumberFormatter.AddFormat(_text.Begin().Add('+'), inRate).Add("/H").Text(row.InText);
+                    row.OutText = NumberFormatter.AddFormat(_text.Begin().Add('−'), outRate).Add("/H").Text(row.OutText);
                     row.CoverageText = outRate <= 1e-9 && inRate <= 1e-9 ? "SIN FLUJO"
                         : outRate <= 1e-9 ? "SIN CONSUMO"
                         : net >= -1e-9 ? "BALANCE POSITIVO"
-                        : "COBERTURA " + Hours(hours);
+                        : AddHours(_text.Begin().Add("COBERTURA "), hours).Text(row.CoverageText);
                 }
                 bool nearFull = inRate > 1e-9 && !double.IsPositiveInfinity(ceiling) && room < NearFull * (stockNow + room);
                 if (row.Starving > 0 || row.Blocking > 0)
@@ -1010,8 +1042,8 @@ namespace Retaguardia.Presentation
                 if (reason != row.TextReason)
                 {
                     row.TextReason = reason;
-                    row.ReasonText = row.Starving > 0 ? "FALTA EN " + row.Starving + (row.Starving == 1 ? " PUESTO" : " PUESTOS")
-                        : row.Blocking > 0 ? "SIN HUECO PARA " + row.Blocking + (row.Blocking == 1 ? " PUESTO" : " PUESTOS")
+                    row.ReasonText = row.Starving > 0 ? _text.Begin().Add("FALTA EN ").Add(row.Starving).Add(row.Starving == 1 ? " PUESTO" : " PUESTOS").Text(row.ReasonText)
+                        : row.Blocking > 0 ? _text.Begin().Add("SIN HUECO PARA ").Add(row.Blocking).Add(row.Blocking == 1 ? " PUESTO" : " PUESTOS").Text(row.ReasonText)
                         : nearFull ? "DEPÓSITO CASI LLENO"
                         : hours < LowCoverageHours ? "COBERTURA BAJA"
                         : string.Empty;
@@ -1375,7 +1407,13 @@ namespace Retaguardia.Presentation
 
         private void Add(string text, FlowState state)
         {
-            _inspect.Add(new FlowInspectRow { Text = text, State = state });
+            // 0.0.81: las filas de la ficha se reutilizan de un refresco a otro, como las de los demás paneles.
+            int i = _inspect.Count;
+            if (i == _inspectRows.Count) _inspectRows.Add(new FlowInspectRow());
+            FlowInspectRow row = _inspectRows[i];
+            row.Text = text;
+            row.State = state;
+            _inspect.Add(row);
         }
 
         /// <summary>"2.4 H", "35 MIN", "&gt; 99 H".</summary>
@@ -1384,6 +1422,14 @@ namespace Retaguardia.Presentation
             if (double.IsPositiveInfinity(hours) || hours > 99) return "> 99 H";
             if (hours < 1) return Math.Floor(hours * 60).ToString("0", CultureInfo.InvariantCulture) + " MIN";
             return hours.ToString("0.0", CultureInfo.InvariantCulture) + " H";
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (double.IsPositiveInfinity(hours) || hours > 99) return into.Add("> 99 H");
+            if (hours < 1) return into.Add(Math.Floor(hours * 60), "0").Add(" MIN");
+            return into.Add(hours, "0.0").Add(" H");
         }
 
         // ---------------------------------------------------------------- órdenes

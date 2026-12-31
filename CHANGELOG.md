@@ -209,9 +209,21 @@ anterior, el panel conserva lo que ya mostraba.
   primer tramo de cada texto sin `Split`, y la del parque usa `FleetSystem.AddPercent` y
   `AddComposition` (nuevas). Recorre sus listas por índice, y `ProductionPlanning.PerCycle` deja de
   crear su filtro en cada llamada. Con un ciclo de por medio pasa de 11,6 KB a 2,7 KB por refresco en
-  la fase 3, y de 3,7 KB y 4,0 KB a 0,1 KB en la fase 4 y la campaña 2. Lo que queda en la fase 3
-  son los resúmenes que el tablero toma de los paneles de fábrica, plantas, combustible, taller,
-  diagnóstico y dirección. %%ARNES20%%
+  la fase 3, y de 3,7 KB y 4,0 KB a 0,1 KB en la fase 4 y la campaña 2. %%ARNES20%% Lo que quedaba
+  en la fase 3 eran los resúmenes que el tablero toma de los paneles que refresca dentro, y ahora
+  también se componen y conservan la cadena que dice lo mismo. El plano de fábrica compone el
+  estado y la métrica de cada nodo, las cinco columnas de cada material y la ficha, cuyas filas
+  reutiliza; guarda los títulos de escalón y la cuenta de reglas de su firma sin encajonarla de
+  nuevo (`FactoryFlowModel.AddHours`). El combustible compone existencias, balance, autonomía,
+  reserva, régimen, refinería, perímetro y salidas (`FuelSystem.AddHours`); el taller da su línea
+  con `WorkshopModel.AddDashboardText`; el diagnóstico compone sus filas, sus recursos, sus tramos y
+  sus resúmenes con los `DiagnosisText.Add…` nuevos (freno, freno con su parte, recurso, ritmo,
+  cantidad, cuenta, porcentaje y líneas), y las plantas, su resumen y su progreso
+  (`PlantsModel.AddHours`). El análisis de cuellos de botella ordena con un comparador fijo en vez
+  de una lambda que cerraba sobre el grafo, y no ordena una lista de uno. La dirección ya solo
+  componía en 1 refresco de 60. Con un ciclo de por medio el tablero pasa de 2,7 KB a 0,3 KB por
+  refresco en la fase 3, y solo compone en 12 de 60; en la fase 4 y la campaña 2, de 0,1 KB a 0 B.
+  %%ARNES22%%
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
   minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
@@ -377,7 +389,7 @@ anterior, el panel conserva lo que ya mostraba.
   en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 115 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 113 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 22 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
@@ -394,13 +406,14 @@ anterior, el panel conserva lo que ya mostraba.
   132 KB a 15 KB. El plano recompone 8 veces de 60: en el minuto y cuando una incidencia cumple un
   minuto más. Antes firmaba el ciclo mientras hubiera alguna incidencia reciente, porque su marca
   envejece, y recomponía en todos. El tablero de producción firma el ciclo, pero ya solo crea las
-  cadenas que dicen otra cosa: pasa de 11,6 KB a 2,7 KB; el planificador, que firma lo proyectado de
+  cadenas que dicen otra cosa, también en los resúmenes de los paneles que refresca dentro: pasa
+  de 11,6 KB a 0,3 KB; el planificador, que firma lo proyectado de
   lo que pide, de 8,4 KB a 0 B. En la fase 4 y en la
   campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
   sus cifras: el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, y la red, de 2,3 KB a 0 B en las
   dos, el frente separado baja de 23 KB a 18 KB y de 21 KB a 20 KB, y los puestos y los almacenes,
   de 18 KB a menos de 0,1 KB y de 19 KB a menos de 0,1 KB, el planificador, de 12,9 KB a 0 B en las
-  dos, y el tablero, de 3,7 KB y 4,0 KB a 0,1 KB, con lo que suman 76 KB y 82 KB.
+  dos, y el tablero, de 3,7 KB y 4,0 KB a 0 B, con lo que suman 76 KB y 82 KB.
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -543,7 +556,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1119/1119, de ellas 84 nuevas:
+**Pruebas:** 1122/1122, de ellas 87 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -691,7 +704,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - el planificador dice en cada ciclo lo mismo que uno recién creado y que la concatenación de
   siempre; en reposo no recalcula el plan, ni por un artículo que el plan no pide, y lo recalcula
   por uno que pide, también fuera de un ciclo, por los turnos de una cadena, un rendimiento y una
-  autorización; sin pólvora ni chatarra nombra lo que falta.
+  autorización; sin pólvora ni chatarra nombra lo que falta;
+- el diagnóstico, el plano de fábrica y el tablero dicen minuto a minuto lo mismo que unos recién
+  creados y que las concatenaciones de siempre, mientras se corta y vuelve el cebo, entra una
+  prensa nueva, se llena el depósito de su munición y se para una línea: se ven frenos por
+  material, por hueco y por orden, y lo que no cambia sigue siendo la misma cadena. Freno, freno
+  con su parte, recurso, recurso por clave y líneas compuestos dicen lo mismo que sus versiones
+  con cadena, en todos los frenos con artículos del catálogo, ninguno y uno de fuera, y con el
+  catálogo o sin él; porcentaje, ritmo, cantidad y cuenta, en valores límite;
+- el panel de combustible y el tablero dicen minuto a minuto lo mismo que unos recién creados y
+  que las concatenaciones de siempre, mientras baja el gasóleo, se cambia el régimen por orden, se
+  sube la reserva, se reconvierte la refinería con crudo y vuelve el gasóleo; cambian las
+  existencias, el balance, la autonomía, el régimen, la reserva, la refinería y las salidas, y lo
+  que no cambia sigue siendo la misma cadena. La línea del taller compuesta dice lo mismo que la de
+  siempre;
+- las horas del plano de fábrica, del combustible y de las plantas compuestas dicen lo mismo que
+  sus versiones con cadena (NaN, infinitos, negativos, cero negativo y los límites de cada
+  redondeo).
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

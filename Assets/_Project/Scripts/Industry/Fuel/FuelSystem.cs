@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Power;
@@ -121,6 +122,13 @@ namespace Retaguardia.Industry.Fuel
         {
             if (double.IsPositiveInfinity(hours) || hours > 999) return "SIN LÍMITE";
             return hours.ToString("0.0", CultureInfo.InvariantCulture) + " H";
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (double.IsPositiveInfinity(hours) || hours > 999) return into.Add("SIN LÍMITE");
+            return into.Add(hours, "0.0").Add(" H");
         }
     }
 }

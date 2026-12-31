@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -334,6 +335,19 @@ namespace Retaguardia.Presentation
         }
 
         private string Short(Stockpile stock, int k) => stock.Catalog[_items[k]].Abbreviation + " " + Num(Math.Floor(stock.Get(_items[k]) + 1e-9));
+
+        /// <summary>
+        /// El mismo texto que <see cref="DashboardText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81):
+        /// el tablero lo pide en cada refresco y solo crea la cadena cuando dice otra cosa.
+        /// </summary>
+        public TextComposer AddDashboardText(TextComposer into, Stockpile stock)
+        {
+            if (!Visible || !Active) return into;
+            into.Add("TALLER: ").Add(InService).Add(" EN REVISIÓN · ").Add(Overdue).Add(Overdue == 1 ? " VENCIDA" : " VENCIDAS")
+                .Add(" · ").Add(Broken).Add(Broken == 1 ? " AVERIADO" : " AVERIADOS");
+            for (int k = 0; k < 3; k++) into.Add(" · ").Add(stock.Catalog[_items[k]].Abbreviation).Add(' ').Add(Math.Floor(stock.Get(_items[k]) + 1e-9), "0");
+            return Deficit ? into.Add(" · FABRICACIÓN INSUFICIENTE") : into;
+        }
 
         /// <summary>Revisión (o reparación) por orden del mando.</summary>
         public static ServiceAssetCommand Service(GameManager game, string key)

@@ -199,6 +199,24 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheHoursOfTheFactoryFuelAndPlantsReadExactlyAsTheirStrings()
+        {
+            // Las horas que el plano, el combustible y las plantas componen sin crear cadenas (0.0.81), en los bordes de cada formato.
+            var t = new TextComposer(2);
+            double[] values =
+            {
+                double.NaN, double.NegativeInfinity, -12.5, -0.5, -0.0, 0, 0.0083, 0.016, 0.5, 0.999, 1, 1.05, 9.95, 99, 99.0001, 99.95,
+                100, 150.7, 999, 999.04, 999.06, 1000, 1234.5, 1e6, double.MaxValue, double.PositiveInfinity,
+            };
+            foreach (double v in values)
+            {
+                Assert.AreEqual(Retaguardia.Presentation.FactoryFlowModel.Hours(v), Retaguardia.Presentation.FactoryFlowModel.AddHours(t.Begin(), v).ToString(), "plano " + v);
+                Assert.AreEqual(Retaguardia.Industry.Fuel.FuelSystem.Hours(v), Retaguardia.Industry.Fuel.FuelSystem.AddHours(t.Begin(), v).ToString(), "combustible " + v);
+                Assert.AreEqual(Retaguardia.Presentation.PlantsModel.Hours(v), Retaguardia.Presentation.PlantsModel.AddHours(t.Begin(), v).ToString(), "plantas " + v);
+            }
+        }
+
+        [Test]
         public void TheDashboardPiecesReadExactlyAsTheirStrings()
         {
             // Trozos, recortes y lo que el tablero compone con las piezas de la flota y de los lotes (0.0.81).

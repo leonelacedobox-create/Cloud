@@ -1,7 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Numerics;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
@@ -9,6 +13,7 @@ using Retaguardia.Industry;
 using Retaguardia.Industry.Diagnostics;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
+using Retaguardia.Industry.Telemetry;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Upgrades;
 using Retaguardia.Progression.Unlocks;
@@ -585,6 +590,276 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("CUELLO DE BOTELLA PRINCIPAL: FULMINANTES FRENA 1 LÍNEA", model.PrimaryText);
             Assert.AreEqual(press.Key, model.PrimaryLineKey);
             Assert.AreNotSame(rootText, model.Find(press.Key).RootText);
+        }
+
+        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.81, leídos del análisis.</summary>
+        private Dictionary<string, string> DiagnosisAsBefore()
+        {
+            var x = new Dictionary<string, string>();
+            ItemCatalog catalog = _eco.Catalog;
+            if (_diag.Lines.Count == 0) return x;
+            for (int i = 0; i < _diag.Lines.Count; i++)
+            {
+                LineDiagnosis d = _diag.Lines[i];
+                string row = ".Rows[" + i + "].";
+                x[row + "UtilizationText"] = d.Minutes > 0 ? "UTILIZACIÓN " + DiagnosisText.Percent(d.Working) : "UTILIZACIÓN: SIN MUESTRAS";
+                x[row + "BrakeText"] = DiagnosisText.BrakeWithShare(d, catalog);
+                x[row + "RootText"] = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : "CAUSA RAÍZ: " + DiagnosisText.Root(d, catalog);
+                x[row + "RemedyText"] = d.Brake == LineBrake.None ? string.Empty : "RECOMENDACIÓN: " + DiagnosisText.Remedy(d, catalog);
+                x[row + "ConstraintText"] = d.Constraint ? "CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty;
+            }
+
+            int critical = 0;
+            for (int i = 0; i < _diag.Ranking.Count; i++)
+            {
+                ResourceBrake rb = _diag.Ranking[i];
+                LineDiagnosis worst = rb.Worst;
+                if (worst != null && worst.Severity == DiagnosisSeverity.Critical) critical++;
+                if (i >= DiagnosticsModel.MaxResources) continue;
+                bool material = rb.Brake == LineBrake.Material && rb.Item.IsValid;
+                bool storage = rb.Brake == LineBrake.Storage && rb.Item.IsValid;
+                string row = ".Resources[" + i + "].";
+                x[row + "Name"] = DiagnosisText.Resource(rb, catalog);
+                x[row + "LinesText"] = "FRENA " + DiagnosisText.Count(rb.Lines, "LÍNEA", "LÍNEAS") + ": " + DiagnosisText.LinesOf(_diag, rb, 4);
+                x[row + "LostText"] = DiagnosisText.Amount(rb.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS";
+                double shortfall = material ? _diag.Shortfall(rb.Item) : 0;
+                x[row + "BalanceText"] = material
+                    ? "FABRICACIÓN " + DiagnosisText.Rate(_diag.Supply(rb.Item)) + " · CONSUMO " + DiagnosisText.Rate(_diag.Demand(rb.Item))
+                      + (shortfall > 1e-9 ? " · FALTAN " + DiagnosisText.Rate(shortfall) : string.Empty)
+                    : storage ? "PRODUCCIÓN PERDIDA POR FALTA DE HUECO " + DiagnosisText.Rate(_diag.Excess(rb.Item)) : string.Empty;
+                x[row + "RootText"] = worst != null ? "CAUSA RAÍZ: " + DiagnosisText.Root(worst, catalog) : string.Empty;
+                x[row + "RemedyText"] = worst != null ? "RECOMENDACIÓN: " + DiagnosisText.Remedy(worst, catalog) : string.Empty;
+            }
+
+            x[".SummaryText"] = _diag.MinutesObserved == 0
+                ? "DIAGNÓSTICO: SIN MUESTRAS TODAVÍA"
+                : "DIAGNÓSTICO DE LA ÚLTIMA HORA: " + DiagnosisText.Count(_diag.Lines.Count, "LÍNEA", "LÍNEAS") + " · UTILIZACIÓN MEDIA " + DiagnosisText.Percent(_diag.Utilization)
+                  + " · " + _diag.Braked + (_diag.Braked == 1 ? " FRENADA" : " FRENADAS")
+                  + (critical > 0 ? " · " + critical + (critical == 1 ? " RECURSO CRÍTICO" : " RECURSOS CRÍTICOS") : string.Empty);
+            ResourceBrake primary = _diag.Primary;
+            if (primary == null)
+            {
+                x[".PrimaryText"] = "SIN CUELLOS DE BOTELLA: NINGÚN RECURSO CUESTA UN CUARTO DE LÍNEA";
+                x[".DashboardText"] = _diag.MinutesObserved == 0 ? string.Empty : "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(_diag.Utilization) + " · SIN CUELLOS DE BOTELLA";
+            }
+            else
+            {
+                string name = DiagnosisText.Resource(primary, catalog);
+                x[".PrimaryText"] = "CUELLO DE BOTELLA PRINCIPAL: " + name + " FRENA " + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · "
+                    + DiagnosisText.Amount(primary.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: " + DiagnosisText.Root(primary.Worst, catalog)
+                    + " · RECOMENDACIÓN: " + DiagnosisText.Remedy(primary.Worst, catalog);
+                x[".DashboardText"] = "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(_diag.Utilization) + " · " + name + " FRENA "
+                    + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · " + DiagnosisText.Remedy(primary.Worst, catalog);
+            }
+
+            string parts = _diag.Alerts + (_diag.Alerts == 1 ? " PARTE" : " PARTES") + " · " + _diag.Resolved + (_diag.Resolved == 1 ? " RESUELTO" : " RESUELTOS")
+                + (_diag.Remedies > 0 ? " · " + _diag.Remedies + (_diag.Remedies == 1 ? " ORDEN EJECUTADA" : " ÓRDENES EJECUTADAS") : string.Empty);
+            x[".AlertText"] = _diag.ReportedKey >= 0
+                ? "PARTE DE RADIO VIGENTE: " + DiagnosisText.ResourceOfKey(_diag.ReportedKey, catalog) + ", HACE " + _diag.ReportedMinutes + " MIN · " + parts
+                : _diag.Alerts > 0 ? "SIN PARTE VIGENTE · " + parts : "SIN PARTES DE CUELLO DE BOTELLA";
+            return x;
+        }
+
+        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.81.</summary>
+        private Dictionary<string, string> FactoryAsBefore(FactoryFlowModel fresh)
+        {
+            var x = new Dictionary<string, string>();
+            ItemCatalog catalog = _eco.Catalog;
+            Stockpile stock = _eco.Base;
+            for (int i = 0; i < fresh.Materials.Count; i++)
+            {
+                FlowMaterialRow m = fresh.Materials[i];
+                ItemId item = Item(m.ItemKey);
+                double ceiling = stock.Ceiling(item), room = stock.Free(item), net = m.InPerHour - m.OutPerHour;
+                double hours = net < -1e-9 ? m.Stock / -net : double.PositiveInfinity;
+                string row = ".Materials[" + i + "].";
+                x[row + "StockText"] = NumberFormatter.Format(Math.Floor(m.Stock + 1e-9)) + (double.IsPositiveInfinity(ceiling) ? string.Empty : " / " + NumberFormatter.Format(m.Stock + room));
+                x[row + "InText"] = "+" + NumberFormatter.Format(m.InPerHour) + "/H";
+                x[row + "OutText"] = "−" + NumberFormatter.Format(m.OutPerHour) + "/H";
+                x[row + "CoverageText"] = m.OutPerHour <= 1e-9 && m.InPerHour <= 1e-9 ? "SIN FLUJO"
+                    : m.OutPerHour <= 1e-9 ? "SIN CONSUMO"
+                    : net >= -1e-9 ? "BALANCE POSITIVO"
+                    : "COBERTURA " + FactoryFlowModel.Hours(hours);
+            }
+
+            ProductionTelemetry telemetry = _game.Context.Services.Get<ProductionTelemetry>();
+            for (int i = 0; i < fresh.Nodes.Count; i++)
+            {
+                FlowNode n = fresh.Nodes[i];
+                if (n.Kind != FlowNodeKind.Line) continue;
+                int slot = -1;
+                for (int l = 0; l < _lines.Lines.Count; l++)
+                {
+                    if (_lines.Lines[l].Key == n.Id) slot = l;
+                }
+
+                ProductionLine line = _lines.Lines[slot];
+                string node = ".Nodes[" + i + "].";
+                x[node + "MetricText"] = line.Machines + "/" + line.MaxMachines + " MÁQ. · " + NumberFormatter.Format(line.NominalPerHour) + "/H · CARGA "
+                    + (telemetry.LineSamples(slot) >= 2 ? NumberFormatter.FormatPercent(telemetry.LineLoad(slot)) : "—");
+                if (n.Limiting)
+                {
+                    x[node + "StatusText"] = "A PLENA CARGA · LIMITANTE";
+                    continue;
+                }
+
+                bool worn = line.Definition.HasWear && line.Wear + 1e-9 >= LineDefinition.BreakdownWearStart + 0.3;
+                string missing = null;
+                for (int k = 0; k < line.Recipe.Inputs.Count; k++)
+                {
+                    if (stock.Get(line.Recipe.Inputs[k].Item) + 1e-9 >= line.Recipe.Inputs[k].Amount) continue;
+                    string abbr = catalog[line.Recipe.Inputs[k].Item].Abbreviation;
+                    missing = missing == null ? abbr : missing + ", " + abbr;
+                }
+
+                string text;
+                switch (line.Status)
+                {
+                    case LineStatus.Running: text = line.WarmingUp ? "PRECALENTANDO" : worn ? "EN MARCHA · DESGASTE " + NumberFormatter.FormatPercent(line.Wear) : "EN MARCHA"; break;
+                    case LineStatus.Partial: text = "MARCHA PARCIAL · " + line.ActiveMachines + "/" + line.Machines + " MÁQ."; break;
+                    case LineStatus.Retooling: text = "CAMBIO DE UTILLAJE"; break;
+                    case LineStatus.Maintenance: text = "MANTENIMIENTO"; break;
+                    case LineStatus.Refit: text = "REFORMA DE PLANTA"; break;
+                    case LineStatus.Starved: text = "SIN MATERIAL · " + (missing ?? "EN ESPERA DE CARGA"); break;
+                    case LineStatus.OutputBlocked: text = "SIN ESPACIO · " + catalog[line.Recipe.Outputs[0].Item].Abbreviation; break;
+                    case LineStatus.NoPower: text = "SIN ENERGÍA"; break;
+                    case LineStatus.Broken: text = "AVERIADA"; break;
+                    case LineStatus.SafetyHold: text = "PARADA DE SEGURIDAD"; break;
+                    case LineStatus.Locked: text = "SIN AUTORIZACIÓN"; break;
+                    case LineStatus.AtTarget: text = "EN TOPE"; break;
+                    default: text = "PARADA POR ORDEN"; break;
+                }
+
+                x[node + "StatusText"] = text;
+            }
+
+            return x;
+        }
+
+        /// <summary>
+        /// 0.0.81: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
+        /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena; los frenos,
+        /// recursos, porcentajes, cuentas y ritmos compuestos dicen lo mismo que sus funciones de cadena.
+        /// </summary>
+        [Test]
+        public void TheDiagnosisFactoryAndDashboardKeepWhatSaysTheSame()
+        {
+            ProductionLine press, foundry;
+            CapacityScenario(out press, out foundry);
+            ItemCatalog catalog = _eco.Catalog;
+            var diagnosis = new DiagnosticsModel();
+            var factory = new FactoryFlowModel();
+            var dashboard = new ProductionDashboardModel();
+            var before = new System.Collections.Generic.Dictionary<string, string>[3];
+            var seen = new System.Collections.Generic.HashSet<LineBrake>();
+            var t = new Core.Text.TextComposer();
+            int kept = 0, changed = 0, resources = 0, layout = -1, layouts = 0;
+            for (int minute = 0; minute < 180; minute++)
+            {
+                if (minute == 40) _primer = false; // Las prensas se paran sin fulminantes.
+                if (minute == 80) _primer = true;
+                if (minute == 100) Build(Press, null, 1); // Una prensa de 9 MM…
+                if (minute == 110) _fullAmmo = true; // …sin hueco para su salida.
+                if (minute == 140)
+                {
+                    _fullAmmo = false;
+                    Assert.AreEqual(LineOrderStatus.Done, Run(new ToggleLineCommand(foundry.Key, false)).Status); // El proveedor, parado por orden.
+                }
+
+                Minutes(1);
+                var freshDiagnosis = new DiagnosticsModel();
+                var freshFactory = new FactoryFlowModel();
+                var freshDashboard = new ProductionDashboardModel();
+                diagnosis.Refresh(_game);
+                factory.Refresh(_game);
+                dashboard.Refresh(_game);
+                freshDiagnosis.Refresh(_game);
+                freshFactory.Refresh(_game);
+                freshDashboard.Refresh(_game);
+                if (factory.Revision != layout)
+                {
+                    // Otra estructura: las filas cambian de sitio y por su posición ya no se comparan con las de antes.
+                    layout = factory.Revision;
+                    layouts++;
+                    before[1] = null;
+                }
+
+                object[] models = { diagnosis, factory, dashboard };
+                object[] fresh = { freshDiagnosis, freshFactory, freshDashboard };
+                Dictionary<string, string>[] asBefore = { DiagnosisAsBefore(), FactoryAsBefore(freshFactory), null };
+                for (int k = 0; k < models.Length; k++)
+                {
+                    string what = models[k].GetType().Name + ", minuto " + minute + ": ";
+                    var now = PanelTexts.Of(models[k]);
+                    var freshTexts = PanelTexts.Of(fresh[k]);
+                    PanelTexts.AreEqual(freshTexts, now, what);
+                    if (asBefore[k] != null)
+                    {
+                        foreach (var kv in asBefore[k]) Assert.AreEqual(kv.Value, freshTexts[kv.Key], what + kv.Key + " como antes");
+                    }
+                    PanelTexts.Kept(before[k], now, what, ref kept, ref changed);
+                    before[k] = now;
+                }
+
+                for (int i = 0; i < _diag.Lines.Count; i++)
+                {
+                    // Los tramos de la barra, más hondos que lo que recorre PanelTexts, en el panel recién creado. (El que
+                    // conserva sus textos los recompone con la firma de la fila, que redondea cada freno al 1 %: un tramo que
+                    // baja del 2 % puede seguir a la vista hasta que cambie otra cifra, como antes de la 0.0.81.)
+                    LineDiagnosis d = _diag.Lines[i];
+                    IReadOnlyList<BrakeSegment> segments = freshDiagnosis.Rows[i].SegmentList;
+                    Assert.AreEqual("TRABAJO " + DiagnosisText.Percent(d.Working), segments[0].Label);
+                    for (int k = 1; k < segments.Count; k++)
+                    {
+                        if (segments[k].Share > 0) StringAssert.EndsWith(" " + DiagnosisText.Percent(segments[k].Share), segments[k].Label);
+                        else Assert.AreEqual(string.Empty, segments[k].Label);
+                    }
+                }
+
+                foreach (LineDiagnosis d in _diag.Lines)
+                {
+                    seen.Add(d.Brake);
+                    Assert.AreEqual(DiagnosisText.Brake(d, catalog), DiagnosisText.AddBrake(t.Begin(), d, catalog).ToString(), d.Line.Key);
+                    Assert.AreEqual(DiagnosisText.BrakeWithShare(d, catalog), DiagnosisText.AddBrakeWithShare(t.Begin(), d, catalog).ToString(), d.Line.Key);
+                }
+
+                foreach (ResourceBrake rb in _diag.Ranking)
+                {
+                    resources++;
+                    Assert.AreEqual(DiagnosisText.Resource(rb, catalog), DiagnosisText.AddResource(t.Begin(), rb.Brake, rb.Item, catalog).ToString());
+                    Assert.AreEqual(DiagnosisText.ResourceOfKey(rb.Key, catalog), DiagnosisText.AddResourceOfKey(t.Begin(), rb.Key, catalog).ToString());
+                    for (int max = 0; max <= 4; max++) Assert.AreEqual(DiagnosisText.LinesOf(_diag, rb, max), DiagnosisText.AddLinesOf(t.Begin(), _diag, rb, max).ToString());
+                }
+            }
+
+            Assert.IsTrue(seen.Contains(LineBrake.Material) && seen.Contains(LineBrake.Storage) && seen.Contains(LineBrake.Off), "Frenos vistos: " + string.Join(", ", seen));
+            Assert.Greater(resources, 0);
+            Assert.AreEqual(2, layouts, "El plano se redispone al principio y con la prensa nueva, nada más.");
+            Assert.Greater(kept, 15000, "Textos compuestos que se conservaron (21.145 al escribir la prueba).");
+            Assert.Greater(changed, 1500, "Textos que cambiaron (2.479 al escribir la prueba).");
+
+            // Las piezas sueltas, con todos los frenos, artículos dentro y fuera del catálogo y valores en los bordes.
+            ItemId[] items = { Item(ItemKeys.Brass), Item(ItemKeys.Ammo9), ItemId.None, new ItemId(catalog.Count + 3) };
+            foreach (LineBrake brake in Enum.GetValues(typeof(LineBrake)))
+            {
+                foreach (ItemId item in items)
+                {
+                    Assert.AreEqual(DiagnosisText.Resource(brake, item, catalog), DiagnosisText.AddResource(t.Begin(), brake, item, catalog).ToString(), brake + " " + item.Index);
+                    Assert.AreEqual(DiagnosisText.Resource(brake, item, null), DiagnosisText.AddResource(t.Begin(), brake, item, null).ToString(), brake + " sin catálogo");
+                    int key = (int)brake * 4096 + item.Index + 1;
+                    if (item.Index >= 0 && item.Index < 4095) Assert.AreEqual(DiagnosisText.ResourceOfKey(key, catalog), DiagnosisText.AddResourceOfKey(t.Begin(), key, catalog).ToString());
+                }
+            }
+
+            Assert.AreEqual(DiagnosisText.ResourceOfKey(-1, catalog), DiagnosisText.AddResourceOfKey(t.Begin(), -1, catalog).ToString());
+            foreach (double v in new[] { double.NaN, double.NegativeInfinity, -0.5, 0, 0.004, 0.005, 0.3149, 0.315, 0.5, 0.995, 1, 1.5, 12.345, 999.95, 1234.5, 1e6, double.PositiveInfinity })
+            {
+                Assert.AreEqual(DiagnosisText.Percent(v), DiagnosisText.AddPercent(t.Begin(), v).ToString(), "porcentaje " + v);
+                Assert.AreEqual(DiagnosisText.Rate(v), DiagnosisText.AddRate(t.Begin(), v).ToString(), "ritmo " + v);
+                Assert.AreEqual(DiagnosisText.Amount(v), DiagnosisText.AddAmount(t.Begin(), v).ToString(), "cantidad " + v);
+            }
+
+            foreach (int n in new[] { -1, 0, 1, 2, 17 }) Assert.AreEqual(DiagnosisText.Count(n, "LÍNEA", "LÍNEAS"), DiagnosisText.AddCount(t.Begin(), n, "LÍNEA", "LÍNEAS").ToString());
         }
     }
 }

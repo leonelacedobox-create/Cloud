@@ -299,7 +299,7 @@ namespace Retaguardia.Presentation
                 FuelText = _fuel.Visible ? AddFuelSummary(_text.Begin(), _fuel).Text(FuelText) : string.Empty;
                 FuelAlert = _fuel.Visible && _fuel.Alert;
                 _workshop.Refresh(game);
-                WorkshopText = _workshop.DashboardText(stock);
+                WorkshopText = _workshop.AddDashboardText(_text.Begin(), stock).Text(WorkshopText);
                 WorkshopAlert = WorkshopText.Length > 0 && _workshop.Alert;
                 _diagnostics.Refresh(game);
                 DiagnosisText = _diagnostics.Visible ? _diagnostics.DashboardText : string.Empty;

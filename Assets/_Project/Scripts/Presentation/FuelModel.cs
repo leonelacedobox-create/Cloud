@@ -1,10 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -48,6 +48,10 @@ namespace Retaguardia.Presentation
     {
         private readonly List<DutyRow> _duties = new List<DutyRow>();
         private readonly double[] _signature = new double[32];
+
+        // 0.0.81: cuando la firma cambia (la telemetría avanza cada minuto) los textos se componen aquí y solo se crea la
+        // cadena del que dice otra cosa; los demás conservan la suya.
+        private readonly TextComposer _text = new TextComposer();
         private int _slot;
         private bool _signed;
         private bool _changed;
@@ -185,9 +189,10 @@ namespace Retaguardia.Presentation
             DepotFill = depot.Fill;
             FuelFill = cap > 0 ? Math.Min(1, liters / cap) : 0;
             ReserveFill = cap > 0 ? Math.Min(1, state.FleetReserve / cap) : 0;
-            StockText = "GASÓLEO " + L0(liters) + "/" + L0(cap) + " L"
-                + (hasCrude ? " · CRUDO " + L0(stock.Get(crude)) + "/" + L0(stock.Capacity(crude)) + " L" : string.Empty)
-                + " · " + depot.Definition.Name + " " + L0(depot.Used) + "/" + L0(depot.Capacity) + " L (" + NumberFormatter.FormatPercent(depot.Fill) + ")";
+            TextComposer t = _text.Begin().Add("GASÓLEO ").Add(liters, "0").Add('/').Add(cap, "0").Add(" L");
+            if (hasCrude) t.Add(" · CRUDO ").Add(stock.Get(crude), "0").Add('/').Add(stock.Capacity(crude), "0").Add(" L");
+            t.Add(" · ").Add(depot.Definition.Name).Add(' ').Add(depot.Used, "0").Add('/').Add(depot.Capacity, "0").Add(" L (");
+            StockText = NumberFormatter.AddPercent(t, depot.Fill).Add(')').Text(StockText);
 
             if (telemetry != null && telemetry.Samples >= 2)
             {
@@ -198,9 +203,10 @@ namespace Retaguardia.Presentation
                 double fleet = telemetry.CounterPerHour(ProductionCounters.FleetFuel);
                 double net = inflow - outflow;
                 Draining = net < -1e-6;
-                BalanceText = "ÚLTIMA HORA: ENTRADAS +" + L1(inflow) + " L/H (CUPO +" + L1(ration) + " · PRODUCCIÓN Y TRASVASE +" + L1(Math.Max(0, inflow - ration))
-                    + ") · SALIDAS −" + L1(outflow) + " L/H (GRUPOS −" + L1(Math.Min(burned, outflow)) + " · FLOTA −" + L1(fleet) + ") · NETO "
-                    + (net >= 0 ? "+" : "−") + L1(Math.Abs(net)) + " L/H";
+                BalanceText = _text.Begin().Add("ÚLTIMA HORA: ENTRADAS +").Add(inflow, "0.0").Add(" L/H (CUPO +").Add(ration, "0.0")
+                    .Add(" · PRODUCCIÓN Y TRASVASE +").Add(Math.Max(0, inflow - ration), "0.0")
+                    .Add(") · SALIDAS −").Add(outflow, "0.0").Add(" L/H (GRUPOS −").Add(Math.Min(burned, outflow), "0.0").Add(" · FLOTA −").Add(fleet, "0.0")
+                    .Add(") · NETO ").Add(net >= 0 ? "+" : "−").Add(Math.Abs(net), "0.0").Add(" L/H").Text(BalanceText);
             }
             else
             {
@@ -208,32 +214,47 @@ namespace Retaguardia.Presentation
                 BalanceText = "ÚLTIMA HORA: SIN MUESTRAS";
             }
 
-            AutonomyText = "AUTONOMÍA DE GRUPOS " + FuelSystem.Hours(Active ? state.AutonomyHours : Autonomy(liters, grid.ProjectedFuelPerHour))
-                + (Active ? " SOBRE LA RESERVA" : string.Empty) + " · CONSUMO SIN RACIONAR " + L1(grid.ProjectedFuelPerHour) + " L/H · EN CURSO " + L1(grid.FuelPerHour) + " L/H";
+            FuelSystem.AddHours(_text.Begin().Add("AUTONOMÍA DE GRUPOS "), Active ? state.AutonomyHours : Autonomy(liters, grid.ProjectedFuelPerHour));
+            if (Active) _text.Add(" SOBRE LA RESERVA");
+            AutonomyText = _text.Add(" · CONSUMO SIN RACIONAR ").Add(grid.ProjectedFuelPerHour, "0.0").Add(" L/H · EN CURSO ").Add(grid.FuelPerHour, "0.0").Add(" L/H")
+                .Text(AutonomyText);
 
             DutyRecord liaison = state.Of(DutyService.Ration);
             double perLiaison = liaison != null ? FuelState.LitersFor(liaison.Definition, context.Modifiers) : 0;
-            ReserveText = Active
-                ? "RESERVA DE FLOTA " + L0(state.FleetReserve) + " L" + (perLiaison > 0 ? " · " + L0(Math.Floor(state.FleetReserve / perLiaison + 1e-9)) + " SALIDAS DE ENLACE" : string.Empty)
-                  + (state.ReserveBreached ? " · COMPROMETIDA: GASÓLEO POR DEBAJO" : string.Empty)
-                : "FLOTA ABASTECIDA POR EL ALTO MANDO · SIN RESERVA PROPIA";
+            if (Active)
+            {
+                _text.Begin().Add("RESERVA DE FLOTA ").Add(state.FleetReserve, "0").Add(" L");
+                if (perLiaison > 0) _text.Add(" · ").Add(Math.Floor(state.FleetReserve / perLiaison + 1e-9), "0").Add(" SALIDAS DE ENLACE");
+                if (state.ReserveBreached) _text.Add(" · COMPROMETIDA: GASÓLEO POR DEBAJO");
+                ReserveText = _text.Text(ReserveText);
+            }
+            else
+            {
+                ReserveText = "FLOTA ABASTECIDA POR EL ALTO MANDO · SIN RESERVA PROPIA";
+            }
 
             Regime = state.Effective;
             Auto = state.Auto;
-            RegimeText = !Active
-                ? "RÉGIMEN LIBRE · RACIONAMIENTO PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
-                : "RÉGIMEN " + FuelState.Label(state.Effective) + (state.Auto ? " (AUTOMÁTICO)" : " (POR ORDEN)") + " · " + FuelState.Scope(state.Effective)
-                  + (grid.RationedLines > 0 ? " · " + grid.RationedLines + (grid.RationedLines == 1 ? " LÍNEA SIN GRUPOS" : " LÍNEAS SIN GRUPOS") : string.Empty);
+            if (!Active)
+            {
+                RegimeText = "RÉGIMEN LIBRE · RACIONAMIENTO PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO";
+            }
+            else
+            {
+                _text.Begin().Add("RÉGIMEN ").Add(FuelState.Label(state.Effective)).Add(state.Auto ? " (AUTOMÁTICO)" : " (POR ORDEN)").Add(" · ").Add(FuelState.Scope(state.Effective));
+                if (grid.RationedLines > 0) _text.Add(" · ").Add(grid.RationedLines).Add(grid.RationedLines == 1 ? " LÍNEA SIN GRUPOS" : " LÍNEAS SIN GRUPOS");
+                RegimeText = _text.Text(RegimeText);
+            }
 
             RefineryText = dieselLines == 0
                 ? "SIN REFINERÍA DE DIÉSEL · CONSTRUIR EN LÍNEAS AUTOMÁTICAS"
-                : "REFINERÍA DE DIÉSEL: " + dieselLines + (dieselLines == 1 ? " LÍNEA, " : " LÍNEAS, ") + dieselMachines + (dieselMachines == 1 ? " MÁQUINA" : " MÁQUINAS")
-                  + " · BOMBEO " + L1(crudePerHour) + " L/H DE CRUDO · DESTILACIÓN " + L1(fuelPerHour) + " L/H DE GASÓLEO";
+                : _text.Begin().Add("REFINERÍA DE DIÉSEL: ").Add(dieselLines).Add(dieselLines == 1 ? " LÍNEA, " : " LÍNEAS, ").Add(dieselMachines).Add(dieselMachines == 1 ? " MÁQUINA" : " MÁQUINAS")
+                    .Add(" · BOMBEO ").Add(crudePerHour, "0.0").Add(" L/H DE CRUDO · DESTILACIÓN ").Add(fuelPerHour, "0.0").Add(" L/H DE GASÓLEO").Text(RefineryText);
 
             double perimeter = state.PerimeterYield;
             PerimeterLow = perimeter < 0.5;
-            PerimeterText = "TRASVASE DEL PERÍMETRO: " + L0(state.Siphoned) + " L RECUPERADOS · RENDIMIENTO " + L0(perimeter * 100) + " %"
-                + (perimeter <= FuelState.PerimeterFloor ? " · PERÍMETRO AGOTADO" : perimeter < 1 ? " · VEHÍCULOS AGOTÁNDOSE" : string.Empty);
+            PerimeterText = _text.Begin().Add("TRASVASE DEL PERÍMETRO: ").Add(state.Siphoned, "0").Add(" L RECUPERADOS · RENDIMIENTO ").Add(perimeter * 100, "0").Add(" %")
+                .Add(perimeter <= FuelState.PerimeterFloor ? " · PERÍMETRO AGOTADO" : perimeter < 1 ? " · VEHÍCULOS AGOTÁNDOSE" : string.Empty).Text(PerimeterText);
 
             bool dutyAlert = false;
             int n = 0;
@@ -246,9 +267,13 @@ namespace Retaguardia.Presentation
                 bool selfSupplied = Unlocked(context, d.Definition.RequiredUnlock);
                 row.Id = d.Definition.Id;
                 row.Name = d.Definition.Name;
-                row.VehicleText = d.Definition.Vehicle.Name + " · " + L0(d.Definition.DistanceKm) + " KM · " + L1(need) + " L POR SALIDA";
-                row.NextText = Next(context, d.Definition.Service, grid) + (selfSupplied ? string.Empty : " · GASÓLEO DEL ALTO MANDO");
-                row.StatsText = d.Runs + (d.Runs == 1 ? " SALIDA" : " SALIDAS") + " · " + d.Missed + (d.Missed == 1 ? " CANCELADA" : " CANCELADAS") + " · " + L1(d.Liters) + " L";
+                row.VehicleText = _text.Begin().Add(d.Definition.Vehicle.Name).Add(" · ").Add(d.Definition.DistanceKm, "0").Add(" KM · ").Add(need, "0.0").Add(" L POR SALIDA")
+                    .Text(row.VehicleText);
+                AddNext(_text.Begin(), context, d.Definition.Service, grid);
+                if (!selfSupplied) _text.Add(" · GASÓLEO DEL ALTO MANDO");
+                row.NextText = _text.Text(row.NextText);
+                row.StatsText = _text.Begin().Add(d.Runs).Add(d.Runs == 1 ? " SALIDA" : " SALIDAS").Add(" · ").Add(d.Missed).Add(d.Missed == 1 ? " CANCELADA" : " CANCELADAS")
+                    .Add(" · ").Add(d.Liters, "0.0").Add(" L").Text(row.StatsText);
                 row.Alert = selfSupplied && (d.LastMissed || liters + 1e-9 < need);
                 dutyAlert |= row.Alert;
             }
@@ -257,20 +282,21 @@ namespace Retaguardia.Presentation
             Alert = Active && (state.LowAutonomy || state.ReserveBreached || dutyAlert) || grid.FuelOut;
         }
 
-        private static string Next(SimulationContext context, DutyService service, PowerGridState grid)
+        /// <summary>"PRÓXIMA SALIDA EN 0.4 H · TRAE EL CUPO DE GASÓLEO", o por qué no hay salidas (compuesto en 0.0.81).</summary>
+        private static TextComposer AddNext(TextComposer into, SimulationContext context, DutyService service, PowerGridState grid)
         {
             switch (service)
             {
                 case DutyService.Ration:
-                    if (!Unlocked(context, PowerGridState.GridUnlock)) return "SIN CUPO ASIGNADO";
-                    return "PRÓXIMA SALIDA EN " + H(PowerGridState.RationIntervalSeconds - grid.RationSeconds) + " · TRAE EL CUPO DE GASÓLEO";
+                    if (!Unlocked(context, PowerGridState.GridUnlock)) return into.Add("SIN CUPO ASIGNADO");
+                    return AddH(into.Add("PRÓXIMA SALIDA EN "), PowerGridState.RationIntervalSeconds - grid.RationSeconds).Add(" · TRAE EL CUPO DE GASÓLEO");
                 case DutyService.Casings:
                     RecyclingState recycling;
-                    if (!context.Services.TryGet(out recycling) || !Unlocked(context, RecyclingState.Unlock)) return "PROGRAMA DE VAINAS NO AUTORIZADO";
-                    if (!recycling.Accepting) return "REMESAS SUSPENDIDAS · SIN SALIDAS";
-                    return "PRÓXIMA SALIDA EN " + H(recycling.NextRemesaIn) + " · TRAE LA REMESA DE VAINAS";
+                    if (!context.Services.TryGet(out recycling) || !Unlocked(context, RecyclingState.Unlock)) return into.Add("PROGRAMA DE VAINAS NO AUTORIZADO");
+                    if (!recycling.Accepting) return into.Add("REMESAS SUSPENDIDAS · SIN SALIDAS");
+                    return AddH(into.Add("PRÓXIMA SALIDA EN "), recycling.NextRemesaIn).Add(" · TRAE LA REMESA DE VAINAS");
                 default:
-                    return string.Empty;
+                    return into;
             }
         }
 
@@ -293,11 +319,7 @@ namespace Retaguardia.Presentation
 
         private static double Autonomy(double liters, double perHour) => perHour > 1e-9 ? liters / perHour : double.PositiveInfinity;
 
-        private static string H(double minutes) => (Math.Max(0, minutes) / 60.0).ToString("0.0", CultureInfo.InvariantCulture) + " H";
-
-        private static string L0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
-
-        private static string L1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+        private static TextComposer AddH(TextComposer into, double minutes) => into.Add(Math.Max(0, minutes) / 60.0, "0.0").Add(" H");
 
         /// <summary>Reserva de flota un paso (±20 L) arriba o abajo.</summary>
         public static SetFleetReserveCommand StepReserve(GameManager game, int direction)

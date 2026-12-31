@@ -1,6 +1,9 @@
+using System;
+using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Numerics;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -12,6 +15,7 @@ using Retaguardia.Industry.Fuel;
 using Retaguardia.Industry.Lines;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
+using Retaguardia.Industry.Telemetry;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
 using Retaguardia.SaveSystem;
@@ -513,6 +517,184 @@ namespace Retaguardia.Tests
             dashboard.Refresh(_game);
             StringAssert.StartsWith("COMBUSTIBLE: RÉGIMEN RACIONADO (AUTOMÁTICO) · AUTONOMÍA DE GRUPOS 6.0 H", dashboard.FuelText);
             Assert.IsFalse(dashboard.FuelAlert);
+        }
+
+        /// <summary>
+        /// 0.0.81: el panel de combustible y las líneas del tablero componen sus textos y solo crean la cadena del que dice
+        /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena, con
+        /// regímenes automáticos y por orden, reserva de flota, refinería, salidas y taller.
+        /// </summary>
+        [Test]
+        public void TheFuelPanelAndTheDashboardKeepWhatSaysTheSame()
+        {
+            ProductionLine a, b, r;
+            GridLoad(out a, out b, out r);
+            Grant(FuelState.Unlock, RecyclingState.Unlock, "unl.lines.workshop");
+            ProductionLine diesel = Build("line.diesel");
+            Build("line.workshop");
+            var model = new FuelModel();
+            var dashboard = new ProductionDashboardModel();
+            var workshop = new WorkshopModel();
+            var composer = new Core.Text.TextComposer();
+            System.Collections.Generic.Dictionary<string, string> before = null, dashBefore = null;
+            var moved = new System.Collections.Generic.HashSet<string>();
+            int kept = 0, changed = 0;
+            for (int minute = 0; minute < 300; minute++)
+            {
+                if (minute == 30) SetAmount(ItemKeys.Fuel, 40 + 12 * 2.5); // Autonomía baja: régimen automático.
+                if (minute == 90) Run(new SetFuelRegimeCommand(FuelRegime.Free)); // Por orden.
+                if (minute == 120) Run(new SetFleetReserveCommand(80));
+                if (minute == 150)
+                {
+                    // La refinería pasa de bombear crudo a destilarlo.
+                    Assert.AreEqual(LineOrderStatus.Done, Run(new RetoolLineCommand(diesel.Key, "rec.auto.diesel")).Status);
+                    SetAmount(ItemKeys.Crude, 200);
+                }
+
+                if (minute == 180) Run(new SetFuelRegimeCommand(FuelRegime.Rationed, true));
+                if (minute == 220) SetAmount(ItemKeys.Fuel, 400);
+                Seconds(1);
+                string what = "Combustible, minuto " + minute + ": ";
+                var fresh = new FuelModel();
+                var freshDashboard = new ProductionDashboardModel();
+                model.Refresh(_game);
+                dashboard.Refresh(_game);
+                fresh.Refresh(_game);
+                freshDashboard.Refresh(_game);
+                var now = PanelTexts.Of(model);
+                var dashNow = PanelTexts.Of(dashboard);
+                var freshTexts = PanelTexts.Of(fresh);
+                PanelTexts.AreEqual(freshTexts, now, what);
+                foreach (var kv in FuelAsBefore()) Assert.AreEqual(kv.Value, freshTexts[kv.Key], what + kv.Key + " como antes");
+                PanelTexts.AreEqual(PanelTexts.Of(freshDashboard), dashNow, "Tablero, minuto " + minute + ": ");
+                PanelTexts.Kept(before, now, what, ref kept, ref changed);
+                PanelTexts.Kept(dashBefore, dashNow, "Tablero, minuto " + minute + ": ", ref kept, ref changed);
+                foreach (var kv in now)
+                {
+                    string previous;
+                    if (before != null && before.TryGetValue(kv.Key, out previous) && previous != kv.Value) moved.Add(kv.Key);
+                }
+
+                foreach (var kv in dashNow)
+                {
+                    string previous;
+                    if (dashBefore != null && dashBefore.TryGetValue(kv.Key, out previous) && previous != kv.Value) moved.Add("tablero" + kv.Key);
+                }
+
+                before = now;
+                dashBefore = dashNow;
+                workshop.Refresh(_game);
+                Assert.AreEqual(workshop.DashboardText(_eco.Base), workshop.AddDashboardText(composer.Begin(), _eco.Base).ToString(), "Taller, minuto " + minute);
+            }
+
+            foreach (string text in new[] { ".StockText", ".BalanceText", ".AutonomyText", ".RegimeText", ".ReserveText", ".RefineryText", ".Duties[0].NextText", "tablero.FuelText" })
+            {
+                Assert.IsTrue(moved.Contains(text), text + " cambia en la prueba. Cambiaron: " + string.Join(", ", moved));
+            }
+
+            StringAssert.StartsWith("TALLER: ", dashboard.WorkshopText);
+            Assert.Greater(kept, 10000, "Textos compuestos que se conservaron (13.515 al escribir la prueba).");
+            Assert.Greater(changed, 900, "Textos que cambiaron (1.216 al escribir la prueba).");
+        }
+
+        private static string L0(double v) => v.ToString("0", CultureInfo.InvariantCulture);
+
+        private static string L1(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+
+        /// <summary>Los textos del panel de combustible con las concatenaciones de antes de la 0.0.81, leídos de la partida.</summary>
+        private System.Collections.Generic.Dictionary<string, string> FuelAsBefore()
+        {
+            var x = new System.Collections.Generic.Dictionary<string, string>();
+            ItemId fuel = _eco.Catalog.Require(ItemKeys.Fuel);
+            Stockpile stock = _eco.Base;
+            double liters = stock.Get(fuel), cap = stock.Capacity(fuel);
+            ItemId crude;
+            bool hasCrude = _eco.Catalog.TryGet(ItemKeys.Crude, out crude);
+            Facility depot = stock.Layout.FacilityOf(fuel);
+            x[".StockText"] = "GASÓLEO " + L0(liters) + "/" + L0(cap) + " L"
+                + (hasCrude ? " · CRUDO " + L0(stock.Get(crude)) + "/" + L0(stock.Capacity(crude)) + " L" : string.Empty)
+                + " · " + depot.Definition.Name + " " + L0(depot.Used) + "/" + L0(depot.Capacity) + " L (" + NumberFormatter.FormatPercent(depot.Fill) + ")";
+            ProductionTelemetry telemetry = _game.Context.Services.Get<ProductionTelemetry>();
+            if (telemetry.Samples >= 2)
+            {
+                double inflow = telemetry.InflowPerHour(fuel), outflow = telemetry.OutflowPerHour(fuel);
+                double ration = telemetry.CounterPerHour(ProductionCounters.RationLiters), burned = telemetry.CounterPerHour(ProductionCounters.FuelBurned);
+                double fleet = telemetry.CounterPerHour(ProductionCounters.FleetFuel), net = inflow - outflow;
+                x[".BalanceText"] = "ÚLTIMA HORA: ENTRADAS +" + L1(inflow) + " L/H (CUPO +" + L1(ration) + " · PRODUCCIÓN Y TRASVASE +" + L1(Math.Max(0, inflow - ration))
+                    + ") · SALIDAS −" + L1(outflow) + " L/H (GRUPOS −" + L1(Math.Min(burned, outflow)) + " · FLOTA −" + L1(fleet) + ") · NETO "
+                    + (net >= 0 ? "+" : "−") + L1(Math.Abs(net)) + " L/H";
+            }
+            else
+            {
+                x[".BalanceText"] = "ÚLTIMA HORA: SIN MUESTRAS";
+            }
+
+            bool active = FuelState.IsActive(_game.Context);
+            double projected = _grid.ProjectedFuelPerHour;
+            x[".AutonomyText"] = "AUTONOMÍA DE GRUPOS " + FuelSystem.Hours(active ? _fuel.AutonomyHours : projected > 1e-9 ? liters / projected : double.PositiveInfinity)
+                + (active ? " SOBRE LA RESERVA" : string.Empty) + " · CONSUMO SIN RACIONAR " + L1(projected) + " L/H · EN CURSO " + L1(_grid.FuelPerHour) + " L/H";
+            DutyRecord liaison = _fuel.Of(DutyService.Ration);
+            double perLiaison = liaison != null ? FuelState.LitersFor(liaison.Definition, _game.Context.Modifiers) : 0;
+            x[".ReserveText"] = active
+                ? "RESERVA DE FLOTA " + L0(_fuel.FleetReserve) + " L" + (perLiaison > 0 ? " · " + L0(Math.Floor(_fuel.FleetReserve / perLiaison + 1e-9)) + " SALIDAS DE ENLACE" : string.Empty)
+                  + (_fuel.ReserveBreached ? " · COMPROMETIDA: GASÓLEO POR DEBAJO" : string.Empty)
+                : "FLOTA ABASTECIDA POR EL ALTO MANDO · SIN RESERVA PROPIA";
+            x[".RegimeText"] = !active
+                ? "RÉGIMEN LIBRE · RACIONAMIENTO PENDIENTE DE AUTORIZACIÓN DEL ALTO MANDO"
+                : "RÉGIMEN " + FuelState.Label(_fuel.Effective) + (_fuel.Auto ? " (AUTOMÁTICO)" : " (POR ORDEN)") + " · " + FuelState.Scope(_fuel.Effective)
+                  + (_grid.RationedLines > 0 ? " · " + _grid.RationedLines + (_grid.RationedLines == 1 ? " LÍNEA SIN GRUPOS" : " LÍNEAS SIN GRUPOS") : string.Empty);
+            int dieselLines = 0, dieselMachines = 0;
+            double crudePerHour = 0, fuelPerHour = 0;
+            for (int i = 0; i < _lines.Lines.Count; i++)
+            {
+                ProductionLine l = _lines.Lines[i];
+                if (l.Definition.Station != RecipeStation.Distillery) continue;
+                dieselLines++;
+                dieselMachines += l.Machines;
+                if (!l.Enabled) continue;
+                double cycle = l.EffectiveCycleSeconds;
+                double cyclesPerHour = cycle > 0 && !double.IsInfinity(cycle) ? 60.0 / cycle * l.Machines : 0;
+                for (int k = 0; k < l.Recipe.Outputs.Count; k++)
+                {
+                    if (l.Recipe.Outputs[k].Item == fuel) fuelPerHour += l.Recipe.Outputs[k].Amount * l.YieldFactor * cyclesPerHour;
+                    else if (_eco.Catalog[l.Recipe.Outputs[k].Item].Id == ItemKeys.Crude) crudePerHour += l.Recipe.Outputs[k].Amount * l.YieldFactor * cyclesPerHour;
+                }
+            }
+
+            x[".RefineryText"] = dieselLines == 0
+                ? "SIN REFINERÍA DE DIÉSEL · CONSTRUIR EN LÍNEAS AUTOMÁTICAS"
+                : "REFINERÍA DE DIÉSEL: " + dieselLines + (dieselLines == 1 ? " LÍNEA, " : " LÍNEAS, ") + dieselMachines + (dieselMachines == 1 ? " MÁQUINA" : " MÁQUINAS")
+                  + " · BOMBEO " + L1(crudePerHour) + " L/H DE CRUDO · DESTILACIÓN " + L1(fuelPerHour) + " L/H DE GASÓLEO";
+            double perimeter = _fuel.PerimeterYield;
+            x[".PerimeterText"] = "TRASVASE DEL PERÍMETRO: " + L0(_fuel.Siphoned) + " L RECUPERADOS · RENDIMIENTO " + L0(perimeter * 100) + " %"
+                + (perimeter <= FuelState.PerimeterFloor ? " · PERÍMETRO AGOTADO" : perimeter < 1 ? " · VEHÍCULOS AGOTÁNDOSE" : string.Empty);
+            UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
+            for (int i = 0; i < _fuel.Duties.Count; i++)
+            {
+                DutyRecord d = _fuel.Duties[i];
+                double need = FuelState.LitersFor(d.Definition, _game.Context.Modifiers);
+                bool selfSupplied = string.IsNullOrEmpty(d.Definition.RequiredUnlock) || unlocks.IsUnlocked(d.Definition.RequiredUnlock);
+                string next = string.Empty;
+                if (d.Definition.Service == DutyService.Ration)
+                {
+                    next = !unlocks.IsUnlocked(PowerGridState.GridUnlock) ? "SIN CUPO ASIGNADO"
+                        : "PRÓXIMA SALIDA EN " + L1(Math.Max(0, PowerGridState.RationIntervalSeconds - _grid.RationSeconds) / 60.0) + " H · TRAE EL CUPO DE GASÓLEO";
+                }
+                else if (d.Definition.Service == DutyService.Casings)
+                {
+                    RecyclingState recycling = _game.Context.Services.Get<RecyclingState>();
+                    next = !unlocks.IsUnlocked(RecyclingState.Unlock) ? "PROGRAMA DE VAINAS NO AUTORIZADO"
+                        : !recycling.Accepting ? "REMESAS SUSPENDIDAS · SIN SALIDAS"
+                        : "PRÓXIMA SALIDA EN " + L1(Math.Max(0, recycling.NextRemesaIn) / 60.0) + " H · TRAE LA REMESA DE VAINAS";
+                }
+
+                string row = ".Duties[" + i + "].";
+                x[row + "VehicleText"] = d.Definition.Vehicle.Name + " · " + L0(d.Definition.DistanceKm) + " KM · " + L1(need) + " L POR SALIDA";
+                x[row + "NextText"] = next + (selfSupplied ? string.Empty : " · GASÓLEO DEL ALTO MANDO");
+                x[row + "StatsText"] = d.Runs + (d.Runs == 1 ? " SALIDA" : " SALIDAS") + " · " + d.Missed + (d.Missed == 1 ? " CANCELADA" : " CANCELADAS") + " · " + L1(d.Liters) + " L";
+            }
+
+            return x;
         }
 
         [Test]

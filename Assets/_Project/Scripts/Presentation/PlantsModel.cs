@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -119,6 +120,9 @@ namespace Retaguardia.Presentation
     {
         private readonly List<PlantCard> _cards = new List<PlantCard>();
         private readonly StringBuilder _sb = new StringBuilder();
+
+        // 0.0.81: el resumen y el progreso de cada planta se componen aquí; solo se crea la cadena del que dice otra cosa.
+        private readonly TextComposer _text = new TextComposer();
         private int _summaryKey = -1;
 
         public bool Visible { get; private set; }
@@ -173,9 +177,10 @@ namespace Retaguardia.Presentation
             if (key != _summaryKey)
             {
                 _summaryKey = key;
+                // 0.0.81: compuesto; si la clave cambia y el texto no (el nivel medio redondea), conserva su cadena.
                 SummaryText = n == 0 ? string.Empty
-                    : "PLANTAS " + n + " · NIVEL MEDIO " + Math.Floor((double)levels / n).ToString("0", CultureInfo.InvariantCulture)
-                        + " · REFORMAS DISPONIBLES " + due + " · EN REFORMA " + reforming + " · CONCLUIDAS " + done;
+                    : _text.Begin().Add("PLANTAS ").Add(n).Add(" · NIVEL MEDIO ").Add(Math.Floor((double)levels / n), "0")
+                        .Add(" · REFORMAS DISPONIBLES ").Add(due).Add(" · EN REFORMA ").Add(reforming).Add(" · CONCLUIDAS ").Add(done).Text(SummaryText);
             }
         }
 
@@ -213,11 +218,22 @@ namespace Retaguardia.Presentation
             if (progressKey != c.ProgressKey)
             {
                 c.ProgressKey = progressKey;
-                string crew = count == 0 ? "SIN LÍNEAS" : count + (count == 1 ? " LÍNEA, " : " LÍNEAS, ") + machines + (machines == 1 ? " MÁQUINA" : " MÁQUINAS");
-                c.ProgressText = p.AtMaxLevel
-                    ? "NIVEL MÁXIMO · TOTAL " + Hours(p.Hours) + " H-MÁQUINA · " + crew
-                    : Hours(Math.Max(0, p.LevelDone)) + " / " + Hours(p.LevelSpan) + " H-MÁQUINA AL NIVEL " + (p.Level + 1).ToString(CultureInfo.InvariantCulture)
-                        + " · TOTAL " + Hours(p.Hours) + " H · " + crew;
+                // 0.0.81: compuesto; la clave cuenta décimas de hora y el texto las redondea, así que a veces dice lo mismo.
+                TextComposer t = _text.Begin();
+                if (p.AtMaxLevel)
+                {
+                    AddHours(t.Add("NIVEL MÁXIMO · TOTAL "), p.Hours).Add(" H-MÁQUINA · ");
+                }
+                else
+                {
+                    AddHours(t, Math.Max(0, p.LevelDone)).Add(" / ");
+                    AddHours(t, p.LevelSpan).Add(" H-MÁQUINA AL NIVEL ").Add(p.Level + 1).Add(" · TOTAL ");
+                    AddHours(t, p.Hours).Add(" H · ");
+                }
+
+                if (count == 0) t.Add("SIN LÍNEAS");
+                else t.Add(count).Add(count == 1 ? " LÍNEA, " : " LÍNEAS, ").Add(machines).Add(machines == 1 ? " MÁQUINA" : " MÁQUINAS");
+                c.ProgressText = t.Text(c.ProgressText);
             }
 
             BindMarks(c, p);
@@ -384,6 +400,13 @@ namespace Retaguardia.Presentation
         {
             if (hours < 100) return hours.ToString("0.0", CultureInfo.InvariantCulture);
             return NumberFormatter.Format(Math.Floor(hours));
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (hours < 100) return into.Add(hours, "0.0");
+            return NumberFormatter.AddFormat(into, Math.Floor(hours));
         }
 
         /// <summary>Ordena la reforma del siguiente hito de la planta.</summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -79,13 +80,34 @@ namespace Retaguardia.Industry.Planning
                 }
             }
 
-            results.Sort((a, b) =>
+            if (results.Count > 1) Sort(results, graph);
+        }
+
+        // 0.0.81: la comparación es siempre la misma y lee el grafo de este hilo; así ordenar no crea una clausura en
+        // cada llamada (el tablero analiza en cada refresco), y con uno o ningún artículo ni siquiera se ordena.
+        [ThreadStatic] private static RecipeGraph _sortGraph;
+
+        private static readonly Comparison<Bottleneck> ByStations = (a, b) =>
+        {
+            RecipeGraph graph = _sortGraph;
+            if (a.Stations != b.Stations) return b.Stations.CompareTo(a.Stations);
+            int ta = graph != null ? graph.TierOf(a.Item) : 0, tb = graph != null ? graph.TierOf(b.Item) : 0;
+            if (ta != tb) return ta.CompareTo(tb);
+            return a.Item.Index.CompareTo(b.Item.Index);
+        };
+
+        private static void Sort(List<Bottleneck> results, RecipeGraph graph)
+        {
+            RecipeGraph previous = _sortGraph;
+            _sortGraph = graph;
+            try
             {
-                if (a.Stations != b.Stations) return b.Stations.CompareTo(a.Stations);
-                int ta = graph != null ? graph.TierOf(a.Item) : 0, tb = graph != null ? graph.TierOf(b.Item) : 0;
-                if (ta != tb) return ta.CompareTo(tb);
-                return a.Item.Index.CompareTo(b.Item.Index);
-            });
+                results.Sort(ByStations);
+            }
+            finally
+            {
+                _sortGraph = previous;
+            }
         }
 
         private static void Add(List<Bottleneck> results, ItemId item, bool shortage, double missing)

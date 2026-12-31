@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Text;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Storage;
@@ -281,6 +282,85 @@ namespace Retaguardia.Industry.Diagnostics
         }
 
         public static string Percent(double fraction) => NumberFormatter.FormatPercent(Math.Max(0, Math.Min(1, fraction)));
+
+        // ------------------------------------------------------------------ compuestos (0.0.81)
+        // Los mismos textos que sus funciones de cadena, compuestos en el compositor de la presentación: lo que cambia con
+        // cada porcentaje se escribe sin crear cadenas y el panel solo crea la del texto que dice otra cosa.
+
+        /// <summary>El mismo texto que <see cref="Percent"/>.</summary>
+        public static TextComposer AddPercent(TextComposer into, double fraction) => NumberFormatter.AddPercent(into, Math.Max(0, Math.Min(1, fraction)));
+
+        /// <summary>El mismo texto que <see cref="Count"/>.</summary>
+        public static TextComposer AddCount(TextComposer into, int n, string one, string many) => into.Add(n).Add(' ').Add(n == 1 ? one : many);
+
+        /// <summary>El mismo texto que <see cref="Resource(LineBrake, ItemId, ItemCatalog)"/>.</summary>
+        public static TextComposer AddResource(TextComposer into, LineBrake brake, ItemId item, ItemCatalog catalog)
+        {
+            if (brake != LineBrake.Storage) return into.Add(Resource(brake, item, catalog)); // Un nombre o un literal: no crea cadenas.
+            string name = item.IsValid && catalog != null && item.Index < catalog.Count ? catalog[item].Name : null;
+            return into.Add("HUECO PARA ").Add(name ?? "LA SALIDA");
+        }
+
+        /// <summary>El mismo texto que <see cref="ResourceOfKey"/>.</summary>
+        public static TextComposer AddResourceOfKey(TextComposer into, int key, ItemCatalog catalog)
+        {
+            if (key < 0) return into;
+            return AddResource(into, (LineBrake)(key / 4096), new ItemId(key % 4096 - 1), catalog);
+        }
+
+        /// <summary>El mismo texto que <see cref="Rate"/>.</summary>
+        public static TextComposer AddRate(TextComposer into, double perHour) => NumberFormatter.AddFormat(into, perHour).Add("/H");
+
+        /// <summary>El mismo texto que <see cref="Amount"/>.</summary>
+        public static TextComposer AddAmount(TextComposer into, double value) => into.Add(value, "0.0");
+
+        /// <summary>El mismo texto que <see cref="LinesOf"/>.</summary>
+        public static TextComposer AddLinesOf(TextComposer into, DiagnosticsState state, ResourceBrake resource, int max)
+        {
+            int shown = 0, rest = 0;
+            for (int i = 0; i < state.Lines.Count; i++)
+            {
+                LineDiagnosis d = state.Lines[i];
+                if (!Matches(d, resource)) continue;
+                if (shown < max)
+                {
+                    if (shown > 0) into.Add(", ");
+                    into.Add(d.Line.Callsign);
+                    shown++;
+                }
+                else
+                {
+                    rest++;
+                }
+            }
+
+            return rest > 0 ? into.Add(" +").Add(rest) : into;
+        }
+
+        /// <summary>El mismo texto que <see cref="Brake"/>.</summary>
+        public static TextComposer AddBrake(TextComposer into, LineDiagnosis d, ItemCatalog catalog)
+        {
+            string item = d.BrakeItem.IsValid && catalog != null ? catalog[d.BrakeItem].Name : null;
+            switch (d.Brake)
+            {
+                case LineBrake.Material:
+                    return into.Add("FALTA ").Add(item ?? "MATERIAL");
+                case LineBrake.Storage:
+                    return into.Add("SIN HUECO PARA ").Add(item ?? "LA SALIDA");
+                case LineBrake.Target:
+                    into.Add("TOPE CUBIERTO");
+                    return item != null ? into.Add(" DE ").Add(item) : into;
+                default:
+                    return into.Add(Brake(d, catalog)); // Los demás frenos son literales.
+            }
+        }
+
+        /// <summary>El mismo texto que <see cref="BrakeWithShare"/>.</summary>
+        public static TextComposer AddBrakeWithShare(TextComposer into, LineDiagnosis d, ItemCatalog catalog)
+        {
+            if (d.Brake == LineBrake.None) return into.Add(d.Minutes > 0 ? "SIN FRENO · A PLENA CARGA" : "SIN DATOS");
+            return AddPercent(AddBrake(into, d, catalog).Add(' '), d.BrakeShare);
+        }
 
         /// <summary>"120/H".</summary>
         public static string Rate(double perHour) => NumberFormatter.Format(perHour) + "/H";
