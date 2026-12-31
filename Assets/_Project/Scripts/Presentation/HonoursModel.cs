@@ -198,8 +198,9 @@ namespace Retaguardia.Presentation
             _gate.Add(s.Now);
             _gate.Add(s.Garrison.Revision);
             _gate.Add(s.Rear != null ? s.Rear.Revision : -1);
-            _gate.Add(game.Context.Counters.Revision);
+            _gate.Watch(game.Context.Counters);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             long now = Math.Max(0, s.Now);
             HeaderText = "JUNTA DE RECOMPENSAS · CAMPAÑA " + s.Campaign + " · PRÓXIMA JUNTA " + HonoursState.When(s.NextJunta(now));
             int held = s.HeldCount(), front = s.Serving(HonourSide.Front), rear = s.Serving(HonourSide.Rear);

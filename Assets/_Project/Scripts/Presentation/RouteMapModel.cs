@@ -198,6 +198,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             Criterion = state.Criterion;
             double speed = RouteNetworkSystem.ReferenceSpeed(state);
             VehicleDefinition reference = RoutePlanner.ReferenceVehicle(state.Catalog.Vehicles);

@@ -217,6 +217,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             DockState dock;
             context.Services.TryGet(out dock);
             BindShape(state);

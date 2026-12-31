@@ -142,9 +142,10 @@ anterior, el panel conserva lo que ya mostraba.
 - Cada panel firma también las revisiones de los estados que lee, por si alguien los cambia fuera
   de un ciclo (las pruebas y los escenarios lo hacen), y las elecciones del jugador.
 - Con líneas o grupos electrógenos en marcha, las existencias de Base Central cambian en casi cada
-  ciclo, y los paneles que las firman recomponen entonces en cada ciclo. A cadencia ×1 la interfaz
-  refresca más o menos tan a menudo como corre la simulación, así que la puerta ahorra sobre todo en
-  pausa y sin producción. Firmar solo los artículos de Base que lee cada panel queda pendiente.
+  ciclo (los grupos queman gasóleo), y con ellas el contador del gasóleo quemado. A cadencia ×1 la
+  interfaz refresca más o menos tan a menudo como corre la simulación. Por eso la firma no cuenta
+  Base ni los contadores enteros, sino lo que cada panel leyó de ellos al componer (abajo, **Base
+  Central por artículo**).
 - Para comprobar las firmas, un arnés temporal refrescó cada panel en cada ciclo de los escenarios.
   Cada 7 ciclos tomó lo que dejó la puerta, olvidó la firma, recompuso en el mismo ciclo y comparó
   todas las propiedades públicas y la forma que leen las vistas.
@@ -174,7 +175,8 @@ anterior, el panel conserva lo que ya mostraba.
   El panel firma también las autorizaciones concedidas y las obras compradas. El tablero resume la
   industria, que cambia en cada ciclo, así que firma el ciclo además de las existencias y los
   contadores: deja de recomponer solo entre ciclos (en pausa, o si la interfaz refresca más deprisa
-  que la simulación). El gabinete, los incidentes y el Estado Mayor ya tenían su propia firma. El
+  que la simulación). El Estado Mayor ya tenía su propia firma; el gabinete y los incidentes también,
+  y ahora usan la puerta (abajo, **Base Central por artículo**). El
   arnés hizo 710.859 comparaciones del panel de mando en 14 escenarios (mando, obras, autorizaciones,
   almacenes, gabinete, incidentes, investigación, prestigio, contratos y las fases 1 a 5), sin
   ninguna diferencia.
@@ -261,6 +263,44 @@ anterior, el panel conserva lo que ya mostraba.
   llamadas, en 17 escenarios de industria y de las fases de campaña, sin ninguna diferencia. Con Base
   quitada a propósito de la firma de la red, la diferencia salió en el escenario de la red
   eléctrica, que vacía el gasóleo entre ciclos.
+- **Base Central por artículo y contadores por clave** (`Stockpile.RevisionOf`, `StockReads` y
+  `CounterReads`, nuevos): cada artículo de unas existencias guarda la revisión de su último cambio
+  (cantidad, capacidad, límite o desperdicio). Una lectura abierta con `BeginReads` anota cada
+  artículo que se consulta, por cualquier método (las instalaciones compartidas leen a sus vecinos
+  con `Get`, así que el hueco de un artículo anota también los que comparten su depósito). Las
+  tasas de flujo cambian al cerrar cada segundo de simulación, que es el minuto que ya firma la
+  puerta. Las lecturas de contadores anotan cada clave con el valor que leyeron; quien los recorre
+  todos (`Values` o `Count`) los lee todos. `ChangedSince` dice si cambió algo de lo leído. Las
+  lecturas se anidan: lo que lee un panel de dentro lo lee también el de fuera, y si el de dentro no
+  recompone, `Replay` pasa al de fuera lo que leyó la vez anterior. Ni las revisiones de artículo ni
+  las lecturas entran en la huella ni en el guardado, y la simulación no las consulta. La revisión
+  de las existencias sube ahora también cuando se desperdicia algo sin que entre nada.
+- La puerta declara Base y los contadores con `Watch`, y el panel compone dentro de `Record`. Así la
+  firma cuenta solo lo leído. Los usan el frente, el personal y su moral, el panel de mando, el
+  gabinete y los incidentes (que tenían su propia clave con la revisión de Base), las recompensas,
+  el repliegue, los contratos, la firma de investigación y doctrina, y la de logística, con sus
+  doce paneles (el muelle incluido) y el plano. Los paneles que firman el ciclo (industria, líneas,
+  planificador, almacenes, red, vainas y tablero) recomponen en cada ciclo igualmente y siguen con
+  las revisiones enteras. Si un panel recompusiera sin abrir la lectura, el refresco siguiente
+  recompone.
+- Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
+  medidos pasa de 1.118 KB por refresco a 699 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
+  35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB y los contratos de 14 KB a 1,4 KB: recomponen solo
+  en el minuto, 6 veces de 60. La investigación y la doctrina pasan de 98 KB a 37 KB, la logística
+  de 152 KB a 103 KB y el plano de 132 KB a 77 KB. Siguen en cada ciclo los paneles que leen el
+  gasóleo: el frente (249 KB), el panel de mando (123 KB, que lee todos los artículos para el hueco
+  de las obras), las obras de vías (30 KB) y, dentro de la investigación, las pruebas que cuentan el
+  gasóleo quemado. En la fase 4 y en la campaña 2 Base no cambia en cada ciclo, y las cifras son las
+  mismas que antes (139 KB y 146 KB).
+- El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
+  compone el mismo panel con la firma olvidada. En el frente y la moral hizo 731.163 comparaciones
+  de cada uno tras los ciclos y 448.624 antes de las llamadas, en 11 escenarios (el frente, la
+  guarnición, la recuperación, la evacuación, el apoyo de fuegos, la resistencia, el estado de los
+  sectores, la ocupación estratégica y las fases 3 a 5), sin ninguna diferencia. La retaguardia y el
+  mando, la investigación y la doctrina, y la logística siguen en marcha. Quitar a propósito una
+  revisión de artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar
+  alguna prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -357,7 +397,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.72 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 994/994, de ellas 46 nuevas:
+**Pruebas:** %(tests)s, de ellas 53 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -427,17 +467,33 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   medio, y siguen un contador, las existencias de Base, la notación, el producto y el multiplicador
   del plan, y el avance de un puesto dentro del minuto;
 - el reloj conserva la hora y el estado dentro del minuto y cambia de hora con el minuto;
-- el reloj anuncia una falla que llega con la partida en pausa, aunque la cadencia no cambie.
+- el reloj anuncia una falla que llega con la partida en pausa, aunque la cadencia no cambie;
+- cada artículo guarda la revisión de su último cambio: salida, capacidad, límite, cantidad fijada y
+  desperdicio (también si no entra nada), sin tocar la de los demás; fijar lo mismo no cuenta, y
+  restaurar cambia todos;
+- una lectura de existencias anota cada artículo consultado, por cualquiera de los diecisiete
+  métodos de consulta, y solo cuenta lo leído y en las mismas existencias;
+- las lecturas anidadas anotan en las dos, se cierran en orden inverso, y `Replay` pasa al de fuera
+  lo que leyó el de dentro;
+- el hueco de un artículo en un depósito compartido anota a sus vecinos, y un vecino que cambia cuenta;
+- una lectura de contadores anota cada clave con su valor (también una que no existe) y solo cuenta
+  un valor distinto; recorrerlos todos cuenta cualquier escritura;
+- las lecturas de contadores se anidan y `Replay` pasa sus claves al de fuera;
+- el personal y la moral no recomponen con el gasóleo ni con su contador; el frente sí lee el
+  gasóleo y no recompone con el latón; las raciones siguen contando.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
-Además, diez pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
+Además, diecisiete pruebas existentes comprueban algo más: la clave de un grupo electrógeno es la misma
 cadena en cada lectura, el motivo de espera del puente aéreo automático conserva su cadena en las
 evaluaciones siguientes, el ajuste de la jefatura logística sigue diciendo su motivo, la forma del
 monitor del frente se guarda y sigue al orden de las tarjetas, y los paneles de depósitos avanzados,
 puente aéreo y radio de tránsito conservan su texto al repetir el refresco. Los de la red
 eléctrica, la recogida de vainas y el muelle conservan el suyo y siguen el gasóleo, las vainas del
-patio y los palés en muelle cambiados fuera del ciclo.
+patio y los palés en muelle cambiados fuera del ciclo. Las recompensas, la investigación, los
+contratos, las obras de vías, el gabinete y los incidentes no recomponen con un artículo o un
+contador que no leen (los incidentes siguen el combustible de su coste), y el plano sigue los palés
+que lee su panel de convoyes después de recomponer por una capa sin él.
 
 En la suite sin cabeza, las fases 3, 4 y 5 (campaña 2) comprueban que refrescar sin cambios un panel ya
 compuesto no asigna memoria ni altera la partida, el reloj incluido. Los de líneas, salvamento,

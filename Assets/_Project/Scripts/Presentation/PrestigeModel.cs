@@ -108,6 +108,7 @@ namespace Retaguardia.Presentation
 
             s = game.Context.Services.Get<PrestigeState>();
             if (Unchanged(game, s)) return;
+            using RefreshGate.Reading reads = _gate.Record();
             long now = game.CurrentTime.TotalSeconds / 60;
             int earned = s.Earned;
             double valuation = s.Valuation;
@@ -203,7 +204,7 @@ namespace Retaguardia.Presentation
         private bool Unchanged(GameManager game, PrestigeState s)
         {
             _gate.Begin(game);
-            _gate.Add(game.Context.Counters.Revision);
+            _gate.Watch(game.Context.Counters);
             _gate.Add(s.Held);
             Combat.Cadre.CadreState cadre;
             _gate.Add(game.Context.Services.TryGet(out cadre) ? cadre.Revision : -1);

@@ -129,6 +129,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             Policy = state.Policy;
             Services = state.Services;
             PolicyText = "REPARACIÓN AUTOMÁTICA: " + RepairResults.PolicyLabel(state.Policy);

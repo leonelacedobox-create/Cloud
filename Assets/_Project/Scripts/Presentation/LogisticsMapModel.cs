@@ -537,6 +537,7 @@ namespace Retaguardia.Presentation
             SimulationContext context = game.Context;
             _context = context;
             if (Unchanged(game, network)) return;
+            using RefreshGate.Reading reads = _gate.Record();
             _routes.Refresh(game);
             _convoyModel.Refresh(game);
             _air.Refresh(game);

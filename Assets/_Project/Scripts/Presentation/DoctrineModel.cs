@@ -175,6 +175,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             _shape = null;
             Open = s.Open;
             double rate = s.Rate;

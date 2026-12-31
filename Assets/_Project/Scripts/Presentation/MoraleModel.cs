@@ -145,7 +145,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             _gate.Add(s.Revision);
             _gate.Add(s.Rear != null ? s.Rear.Revision : -1);
-            _gate.Add(s.Rear != null && s.Rear.Economy != null ? s.Rear.Economy.Base.Revision : -1);
+            _gate.Watch(s.Rear != null && s.Rear.Economy != null ? s.Rear.Economy.Base : null);
             _gate.Add(s.Perimeter != null ? s.Perimeter.Revision : -1);
             _gate.Add(s.Garrison != null ? s.Garrison.Revision : -1);
             _gate.Add(game.Context.Services.TryGet(out fatigue) ? fatigue.Revision : -1);
@@ -177,6 +177,7 @@ namespace Retaguardia.Presentation
             }
 
             if (Unchanged(game, s)) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             _shapeText = null;
             Visible = true;

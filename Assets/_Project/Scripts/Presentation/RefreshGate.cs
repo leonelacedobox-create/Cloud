@@ -1,6 +1,8 @@
 using System;
 using Retaguardia.Core;
+using Retaguardia.Core.Stats;
 using Retaguardia.Core.Timing;
+using Retaguardia.Economy;
 
 namespace Retaguardia.Presentation
 {
@@ -16,6 +18,12 @@ namespace Retaguardia.Presentation
     /// minutos, sin orden, solo cambian las existencias de la base central y los estados de industria
     /// (líneas, plantas, combustible, servicio): el panel que los lea los añade con su revisión. Lo local del
     /// panel (selección, elecciones) entra con su valor o con un contador propio.
+    /// <para>
+    /// Las existencias de Base Central y los contadores de campaña cambian en casi cada ciclo con la producción en
+    /// marcha (los grupos electrógenos queman gasóleo). El panel no los firma enteros: los declara con
+    /// <see cref="Watch(Stockpile)"/> y <see cref="Watch(CampaignCounters)"/>, y compone dentro de
+    /// <see cref="Record"/>. La firma cuenta entonces solo los artículos y las claves que leyó al componer.
+    /// </para>
     /// </remarks>
     internal sealed class RefreshGate
     {
@@ -23,7 +31,11 @@ namespace Retaguardia.Presentation
         private object[] _refs = new object[4];
         private int _count, _refCount, _previous = -1, _previousRefs = -1;
         private GameManager _game;
-        private bool _changed;
+        private bool _changed, _recordDue;
+        private Stockpile _stock, _recordedStock;
+        private CampaignCounters _counters, _recordedCounters;
+        private readonly StockReads _stockReads = new StockReads();
+        private readonly CounterReads _counterReads = new CounterReads();
 
         /// <summary>
         /// Empieza una firma: partida, minuto de simulación, minuto de campaña, estado de la partida,
@@ -31,7 +43,11 @@ namespace Retaguardia.Presentation
         /// </summary>
         public void Begin(GameManager game)
         {
-            _changed = !ReferenceEquals(game, _game);
+            // Si el panel recompuso sin Record() (o falló antes de abrirlo), no se sabe qué leyó: recompone.
+            _changed = _recordDue || !ReferenceEquals(game, _game);
+            _recordDue = false;
+            _stock = null;
+            _counters = null;
             _game = game;
             _count = 0;
             _refCount = 0;
@@ -73,16 +89,80 @@ namespace Retaguardia.Presentation
             _refCount++;
         }
 
-        /// <summary>Verdadero si la firma cambió desde el refresco anterior: hay que recomponer.</summary>
+        /// <summary>Existencias que lee el panel (Base Central): cuentan los artículos que leyó al componer.</summary>
+        public void Watch(Stockpile stock) => _stock = stock;
+
+        /// <summary>Contadores que lee el panel: cuentan las claves que leyó al componer, por su valor.</summary>
+        public void Watch(CampaignCounters counters) => _counters = counters;
+
+        /// <summary>
+        /// Verdadero si la firma cambió desde el refresco anterior: hay que recomponer, dentro de <see cref="Record"/>
+        /// si el panel declaró lo que lee. Si no cambió y el panel compone dentro de otro, lo que leyó pasa al de fuera.
+        /// </summary>
         public bool End()
         {
-            bool changed = _changed || _count != _previous || _refCount != _previousRefs;
+            bool changed = _changed || _count != _previous || _refCount != _previousRefs || ReadsChanged();
             _previous = _count;
             _previousRefs = _refCount;
+            if (changed)
+            {
+                _recordDue = _stock != null || _counters != null;
+                if (!_recordDue)
+                {
+                    _recordedStock = null;
+                    _recordedCounters = null;
+                }
+            }
+            else
+            {
+                _stock?.Replay(_stockReads);
+                _counters?.Replay(_counterReads);
+            }
+
             return changed;
         }
 
+        /// <summary>
+        /// Abre la lectura de lo declarado con <c>Watch</c>: lo que el panel lea al componer, hasta que se cierre
+        /// (<c>using</c>), es lo que contará el siguiente refresco.
+        /// </summary>
+        public Reading Record()
+        {
+            _recordDue = false;
+            _recordedStock = _stock;
+            _recordedCounters = _counters;
+            _stock?.BeginReads(_stockReads);
+            _counters?.BeginReads(_counterReads);
+            return new Reading(this);
+        }
+
         /// <summary>Olvida la firma: el siguiente refresco recompone.</summary>
-        public void Reset() => _game = null;
+        public void Reset()
+        {
+            _game = null;
+            _recordDue = false;
+        }
+
+        private bool ReadsChanged()
+        {
+            if (!ReferenceEquals(_stock, _recordedStock) || !ReferenceEquals(_counters, _recordedCounters)) return true;
+            return (_stock != null && _stock.ChangedSince(_stockReads)) || (_counters != null && _counters.ChangedSince(_counterReads));
+        }
+
+        private void Close()
+        {
+            _recordedCounters?.EndReads(_counterReads);
+            _recordedStock?.EndReads(_stockReads);
+        }
+
+        /// <summary>Lectura abierta por <see cref="Record"/>; se cierra al salir del <c>using</c>.</summary>
+        public readonly struct Reading : IDisposable
+        {
+            private readonly RefreshGate _gate;
+
+            internal Reading(RefreshGate gate) => _gate = gate;
+
+            public void Dispose() => _gate?.Close();
+        }
     }
 }

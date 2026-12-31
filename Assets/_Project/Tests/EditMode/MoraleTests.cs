@@ -12,6 +12,7 @@ using Retaguardia.Core.Modifiers;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Logistics.Routes;
@@ -499,6 +500,38 @@ namespace Retaguardia.Tests
             Assert.AreEqual(MoraleResult.Ok, order.Result);
             personnel.Refresh(_game);
             Assert.IsTrue(m.Sectors.Single(r => r.Id == Hc).MessOrdered);
+        }
+
+        [Test]
+        public void PersonnelMoraleAndTheFrontKeepWhatTheyComposedWhenOnlyAnItemTheyDoNotReadChanges()
+        {
+            Link();
+            SetStock(500);
+            Minutes(60);
+            var personnel = new PersonnelModel();
+            var front = new PerimeterModel();
+            personnel.Refresh(_game);
+            front.Refresh(_game);
+            string stock = personnel.StockText, rear = personnel.Morale.RearText, status = front.StatusText;
+
+            // Los grupos electrógenos queman gasóleo en cada ciclo: el personal y la moral no lo leen; el frente sí.
+            _eco.Base.Add(_eco.Catalog.Require(ItemKeys.Fuel), 5);
+            _game.Context.Counters.Add("ind.power.fuel.burned", 1);
+            personnel.Refresh(_game);
+            front.Refresh(_game);
+            Assert.AreSame(stock, personnel.StockText, "Lo que no se leyó al componer no cuenta.");
+            Assert.AreSame(rear, personnel.Morale.RearText);
+            Assert.AreNotSame(status, front.StatusText, "El frente lee el gasóleo de Base.");
+            status = front.StatusText;
+            _eco.Base.Add(_eco.Catalog.Require(ItemKeys.Brass), 5);
+            front.Refresh(_game);
+            Assert.AreSame(status, front.StatusText, "El frente no lee el latón.");
+
+            // Las raciones sí: el personal y la moral las siguen.
+            SetStock(400);
+            personnel.Refresh(_game);
+            Assert.AreNotEqual(stock, personnel.StockText);
+            StringAssert.Contains("400", personnel.StockText);
         }
 
         [Test]

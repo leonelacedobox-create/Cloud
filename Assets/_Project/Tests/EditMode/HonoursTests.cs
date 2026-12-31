@@ -531,6 +531,11 @@ namespace Retaguardia.Tests
             Assert.AreSame(header, model.HeaderText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             Assert.AreSame(value, model.Milestones[0].ValueText);
 
+            // Un contador que el libro no lee (el gasóleo que queman los grupos en cada ciclo) no lo recompone.
+            _game.Context.Counters.Add("ind.power.fuel.burned", 3);
+            model.Refresh(_game);
+            Assert.AreSame(header, model.HeaderText, "Lo que no se leyó al componer no cuenta.");
+
             // Los contadores de los hitos cambian fuera del minuto: el libro los sigue.
             _game.Context.Counters.Add(_honours.FindMilestone(row.Id).Definition.Counter, 1000);
             model.Refresh(_game);

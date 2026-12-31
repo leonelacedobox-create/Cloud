@@ -421,6 +421,13 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("SIN AUTORIZACIÓN DEL ALTO MANDO: LÍNEAS DE PRENSA AUTOMÁTICAS", jil.StatusText);
             StringAssert.Contains("SECUELA AL CESAR: MORAL DE RETAGUARDIA −4 DURANTE 12 H", jil.AfterText);
             Assert.AreEqual(1, m.Journal.Count);
+
+            // Puerta de refresco: un artículo de Base que el gabinete no lee no lo recompone.
+            string header = m.HeaderText, terms = rex.TermsText;
+            Stock("res.brass", 77);
+            cc.RefreshSlow(_game, null, null);
+            Assert.AreSame(header, m.HeaderText, "Lo que no se leyó al componer no cuenta.");
+            Assert.AreSame(terms, m.Find("exo.mess").TermsText);
             ExecutiveOrderCommand c = ExecutiveModel.Order(_game, rex);
             Assert.AreEqual(ExecutiveAction.Revoke, c.Action);
             _game.Step(1);

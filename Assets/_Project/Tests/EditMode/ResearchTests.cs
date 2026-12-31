@@ -9,6 +9,7 @@ using Retaguardia.Core.Modifiers;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Economy.Personnel;
 using Retaguardia.Presentation;
@@ -555,6 +556,15 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreSame(shape, model.Shape(), "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             Assert.AreSame(office, model.OfficeText);
+
+            // Un contador y un artículo que la sección no lee no la recomponen (el gasóleo quemado sí lo lee: es una
+            // prueba de expediente).
+            _game.Context.Counters.Add("test.unread", 3);
+            EconomyState economy = _game.Context.Services.Get<EconomyState>();
+            economy.Base.Add(economy.Catalog.Require(ItemKeys.Brass), 5);
+            model.Refresh(_game);
+            Assert.AreSame(office, model.OfficeText, "Lo que no se leyó al componer no cuenta.");
+            Assert.AreSame(summary, model.SummaryText);
 
             // Las pruebas de la campaña cambian fuera del minuto: el panel las cuenta.
             string id = _research.Files.First(f => _research.StatusOf(f) == ResearchStatus.Gathering).Id;

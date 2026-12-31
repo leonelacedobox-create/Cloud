@@ -502,6 +502,17 @@ namespace Retaguardia.Tests
             SetStock(Plt, 8);
             model.Refresh(_game);
             Assert.IsTrue(model.CanPallets, model.PalletBlock);
+
+            // Una capa recompone el mapa sin que cambie lo que leen sus paneles de dentro (los convoyes dicen si hay
+            // palés): lo que leyeron la vez anterior sigue contando para el mapa.
+            model.Toggle(MapLayer.Threat);
+            model.Refresh(_game);
+            SetStock(Plt, 0);
+            model.Refresh(_game);
+            Assert.IsFalse(model.CanPallets, "Sin palés en Base no hay convoy de palés.");
+            SetStock(Plt, 8);
+            model.Refresh(_game);
+            Assert.IsTrue(model.CanPallets, model.PalletBlock);
             model.ClearSelection();
             model.Refresh(_game);
             Assert.AreEqual(MapSelectionKind.None, model.SelectionKind);

@@ -175,6 +175,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             long now = state.Minute;
             int contact = 0, weak = 0, lost = 0;

@@ -69,17 +69,19 @@ namespace Retaguardia.Presentation
         {
             // Puerta de refresco (0.0.73): la situación y las obras cambian en el minuto o por una orden; entre
             // minutos, las existencias de Base Central (obras y autorizaciones) y los contadores de campaña
-            // (autorizaciones). Entran también las autorizaciones concedidas y las obras compradas.
+            // (autorizaciones), que cuentan por lo que se lee de ellos. Entran también las autorizaciones concedidas
+            // y las obras compradas.
             UpgradeState offer;
             EconomyState stock;
             UnlockState granted;
             _gate.Begin(game);
-            _gate.Add(game.Context.Counters.Revision);
-            _gate.Add(game.Context.Services.TryGet(out stock) ? stock.Base.Revision : -1);
+            _gate.Watch(game.Context.Counters);
+            _gate.Watch(game.Context.Services.TryGet(out stock) ? stock.Base : null);
             _gate.Add(game.Context.Services.TryGet(out granted) ? granted.GrantedCount : -1);
             _gate.Add(game.Context.Services.TryGet(out offer) ? offer.TotalPurchases : -1);
             _gate.Add(offer != null ? offer.Levels.Count : -1);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             var sb = new StringBuilder();
             sb.Append(game.CurrentTime).Append(" · ").Append(game.CurrentPhase.ToLabel())

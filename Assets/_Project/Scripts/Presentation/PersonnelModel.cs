@@ -264,8 +264,9 @@ namespace Retaguardia.Presentation
             // raciones de Base Central.
             _gate.Begin(game);
             _gate.Add(s.Revision);
-            _gate.Add(s.Economy != null ? s.Economy.Base.Revision : -1);
+            _gate.Watch(s.Economy != null ? s.Economy.Base : null);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             _shapeText = null;
             Visible = true;

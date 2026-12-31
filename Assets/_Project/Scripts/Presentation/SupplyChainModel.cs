@@ -165,6 +165,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             Readiness = chain.Readiness;
             StatusText = "ESTADO LOGÍSTICO " + SupplyChainState.Label(chain.Readiness) + (chain.ReadinessText.Length > 0 ? ": " + chain.ReadinessText : string.Empty);

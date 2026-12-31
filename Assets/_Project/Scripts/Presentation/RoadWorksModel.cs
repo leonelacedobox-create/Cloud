@@ -125,6 +125,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             int clearing = 0;
             for (int i = 0; i < network.Edges.Count; i++)

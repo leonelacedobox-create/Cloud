@@ -626,6 +626,11 @@ namespace Retaguardia.Tests
             Assert.AreSame(credit, model.CreditText, "Sin ciclo ni orden de por medio, el panel conserva lo que compuso.");
             Assert.AreSame(label, model.Runs.Single(x => x.Id == "hcc.log.fuel").DeliverLabel);
 
+            // Un artículo que la oficina no lee no la recompone.
+            _eco.Base.Add(_eco.Catalog.Require("res.brass"), 5);
+            model.Refresh(_game);
+            Assert.AreSame(credit, model.CreditText, "Lo que no se leyó al componer no cuenta.");
+
             // El combustible de Base Central cambia fuera del minuto: la entrega lo sigue.
             _eco.Base.SetAmount(_eco.Catalog.Require("res.fuel"), 37);
             model.Refresh(_game);

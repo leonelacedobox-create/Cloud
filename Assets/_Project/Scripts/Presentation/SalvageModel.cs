@@ -136,6 +136,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             LogisticsSignature.Add(_gate, context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             int away = 0, recovering = 0;
             for (int i = 0; i < state.Teams.Count; i++)

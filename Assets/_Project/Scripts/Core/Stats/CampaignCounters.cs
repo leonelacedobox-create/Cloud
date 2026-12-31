@@ -15,8 +15,16 @@ namespace Retaguardia.Core.Stats
     public sealed class CampaignCounters : ISaveParticipant, IStateHashContributor
     {
         private readonly SortedDictionary<string, double> _values = new SortedDictionary<string, double>(StringComparer.Ordinal);
+        private CounterReads _reads;
 
-        public int Count => _values.Count;
+        public int Count
+        {
+            get
+            {
+                if (_reads != null) MarkAll();
+                return _values.Count;
+            }
+        }
 
         /// <summary>
         /// Cuenta cada escritura (0.0.73). La firman los paneles que leen contadores, para no recomponer sin
@@ -24,18 +32,33 @@ namespace Retaguardia.Core.Stats
         /// </summary>
         public long Revision { get; private set; }
 
-        public IReadOnlyDictionary<string, double> Values => _values;
+        public IReadOnlyDictionary<string, double> Values
+        {
+            get
+            {
+                if (_reads != null) MarkAll();
+                return _values;
+            }
+        }
+
+        /// <summary>Verdadero mientras hay una lectura abierta (<see cref="BeginReads"/>).</summary>
+        public bool Reading => _reads != null;
 
         public double Get(string key)
         {
-            double value;
-            return key != null && _values.TryGetValue(key, out value) ? value : 0;
+            double value = Peek(key);
+            if (_reads != null && key != null)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.Mark(key, value);
+            }
+
+            return value;
         }
 
         public double Add(string key, double delta)
         {
             if (string.IsNullOrEmpty(key)) throw new ArgumentException("Clave vacía.", nameof(key));
-            double value = SafeNumber.SaturatingAdd(Get(key), SafeNumber.Sanitize(delta));
+            double value = SafeNumber.SaturatingAdd(Peek(key), SafeNumber.Sanitize(delta));
             _values[key] = value;
             Revision++;
             return value;
@@ -66,6 +89,80 @@ namespace Retaguardia.Core.Stats
         {
             _values.Clear();
             Revision++;
+        }
+
+        /// <summary>
+        /// Abre una lectura (0.0.73): hasta <see cref="EndReads"/>, cada clave consultada queda anotada con su valor en
+        /// <paramref name="reads"/> y en las lecturas abiertas antes. Se cierran en orden inverso.
+        /// </summary>
+        public void BeginReads(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (reads.Open != null) throw new InvalidOperationException("La lectura ya está abierta.");
+            reads.Clear();
+            reads.Open = this;
+            reads.Outer = _reads;
+            _reads = reads;
+        }
+
+        /// <summary>Cierra la última lectura abierta y guarda la revisión con la que se leyó.</summary>
+        public void EndReads(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (!ReferenceEquals(_reads, reads)) throw new InvalidOperationException("Las lecturas se cierran en orden inverso.");
+            _reads = reads.Outer;
+            reads.Outer = null;
+            reads.Open = null;
+            reads.Source = this;
+            reads.Revision = Revision;
+        }
+
+        /// <summary>
+        /// Verdadero si alguna clave leída vale otra cosa desde que se cerró la lectura (o, si se leyeron todas, si
+        /// hubo alguna escritura), o si la lectura no se hizo en estos contadores. No anota nada.
+        /// </summary>
+        public bool ChangedSince(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (!ReferenceEquals(reads.Source, this)) return true;
+            if (reads.All) return Revision != reads.Revision;
+            foreach (KeyValuePair<string, double> pair in reads.Map)
+            {
+                if (BitConverter.DoubleToInt64Bits(Peek(pair.Key)) != BitConverter.DoubleToInt64Bits(pair.Value)) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Anota en las lecturas abiertas las claves de una lectura anterior: un panel que no recompone dentro de otro
+        /// sigue mostrando lo que leyó, y el de fuera depende de ello.
+        /// </summary>
+        public void Replay(CounterReads reads)
+        {
+            if (reads == null) throw new ArgumentNullException(nameof(reads));
+            if (_reads == null || !ReferenceEquals(reads.Source, this)) return;
+            if (reads.All)
+            {
+                MarkAll();
+                return;
+            }
+
+            foreach (KeyValuePair<string, double> pair in reads.Map)
+            {
+                for (CounterReads r = _reads; r != null; r = r.Outer) r.Mark(pair.Key, pair.Value);
+            }
+        }
+
+        private double Peek(string key)
+        {
+            double value;
+            return key != null && _values.TryGetValue(key, out value) ? value : 0;
+        }
+
+        private void MarkAll()
+        {
+            for (CounterReads r = _reads; r != null; r = r.Outer) r.All = true;
         }
 
         public string SaveKey => "core.counters";

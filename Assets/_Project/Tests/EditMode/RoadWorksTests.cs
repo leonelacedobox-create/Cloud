@@ -613,6 +613,11 @@ namespace Retaguardia.Tests
             Assert.AreSame(summary, model.SummaryText);
             Assert.AreSame(state, reservoir.StateText);
 
+            // Un artículo que las obras no leen no las recompone.
+            _eco.Base.Add(_eco.Catalog.Require("res.rations"), 5);
+            model.Refresh(_game);
+            Assert.AreSame(status, model.StatusText, "Lo que no se leyó al componer no cuenta.");
+
             // El material de Base Central cambia entre minutos: la obra deja de poder ordenarse.
             ItemBundle cost = _catalog.RoadWorks.Require("rw.reservoir.open").Cost;
             var before = new double[cost.Count];

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -221,6 +222,130 @@ namespace Retaguardia.Tests
             long before = _stock.Revision;
             _stock.Add(_scrap, 1);
             Assert.Greater(_stock.Revision, before);
+        }
+
+        [Test]
+        public void EachItemKeepsTheRevisionOfItsLastChange()
+        {
+            long brass = _stock.RevisionOf(_brass);
+            _stock.Add(_scrap, 10);
+            Assert.AreEqual(_stock.Revision, _stock.RevisionOf(_scrap));
+            Assert.AreEqual(brass, _stock.RevisionOf(_brass), "Lo que no cambia conserva su revisión.");
+
+            var changes = new List<Action>
+            {
+                () => _stock.Remove(_scrap, 1),
+                () => _stock.SetCapacity(_scrap, 90),
+                () => _stock.SetLimit(_scrap, 40),
+                () => _stock.SetAmount(_scrap, 5),
+                () => _stock.Add(_scrap, 1000), // Lo que no cabe se pierde: también cuenta.
+                () => _stock.Add(_scrap, 1000), // Todo perdido: no entra nada, pero cambia el desperdicio.
+            };
+            foreach (Action change in changes)
+            {
+                long before = _stock.RevisionOf(_scrap);
+                change();
+                Assert.Greater(_stock.RevisionOf(_scrap), before);
+                Assert.AreEqual(_stock.Revision, _stock.RevisionOf(_scrap));
+                Assert.AreEqual(brass, _stock.RevisionOf(_brass));
+            }
+
+            long limit = _stock.RevisionOf(_scrap);
+            _stock.SetLimit(_scrap, 40);
+            _stock.SetCapacity(_scrap, 90);
+            Assert.AreEqual(limit, _stock.RevisionOf(_scrap), "Fijar lo mismo no es un cambio.");
+
+            var copy = new Stockpile("loc.test", "PRUEBA", _items);
+            copy.RestoreState(_stock.CaptureState(), null);
+            Assert.AreEqual(copy.Revision, copy.RevisionOf(_brass), "Restaurar cambia todos los artículos.");
+        }
+
+        [Test]
+        public void AReadingNotesEveryItemItConsults()
+        {
+            ItemId powder = _items.Require(ItemKeys.Powder);
+            var reads = new StockReads();
+            _stock.BeginReads(reads);
+            Assert.IsTrue(_stock.Reading);
+            _stock.Get(_scrap);
+            _stock.Has(_brass, 1);
+            _stock.Get(_scrap);
+            _stock.Rate(powder);
+            _stock.EndReads(reads);
+            Assert.IsFalse(_stock.Reading);
+            CollectionAssert.AreEquivalent(new[] { _scrap.Index, _brass.Index, powder.Index }, Enumerable.Range(0, reads.Count).Select(i => reads[i]));
+            Assert.IsFalse(_stock.ChangedSince(reads));
+
+            _stock.Add(_items.Require(ItemKeys.Chemicals), 1);
+            _stock.Get(_items.Require(ItemKeys.Chemicals));
+            Assert.IsFalse(_stock.ChangedSince(reads), "Lo que no se leyó no cuenta, ni lo que se consulta sin lectura abierta.");
+            _stock.Add(_brass, 1);
+            Assert.IsTrue(_stock.ChangedSince(reads));
+            Assert.IsTrue(new Stockpile("loc.otra", "OTRA", _items).ChangedSince(reads), "Otras existencias: no es la misma lectura.");
+
+            // Cada consulta anota: capacidad, límite, tope, hueco, ocupación, motivo, totales de vida y coste.
+            var all = new List<Action>
+            {
+                () => _stock.Capacity(_scrap), () => _stock.Limit(_scrap), () => _stock.HasLimit(_scrap), () => _stock.Ceiling(_scrap),
+                () => _stock.BinFree(_scrap), () => _stock.Free(_scrap), () => _stock.EffectiveCapacity(_scrap), () => _stock.FillRatio(_scrap),
+                () => _stock.NoRoomReason(_scrap), () => _stock.LifetimeIn(_scrap), () => _stock.LifetimeOut(_scrap),
+                () => _stock.LifetimeWasted(_scrap), () => _stock.CanAfford(ItemBundle.Of(_items, (ItemKeys.Scrap, 1))),
+                () => _stock.CanStore(ItemBundle.Of(_items, (ItemKeys.Scrap, 1))),
+            };
+            foreach (Action read in all)
+            {
+                _stock.BeginReads(reads);
+                read();
+                _stock.EndReads(reads);
+                Assert.AreEqual(1, reads.Count);
+                Assert.AreEqual(_scrap.Index, reads[0]);
+            }
+        }
+
+        [Test]
+        public void ANestedReadingNotesInBothAndAReplayPassesItsItemsOut()
+        {
+            var outer = new StockReads();
+            var inner = new StockReads();
+            _stock.BeginReads(outer);
+            _stock.BeginReads(inner);
+            Assert.Throws<InvalidOperationException>(() => _stock.EndReads(outer), "Se cierran en orden inverso.");
+            Assert.Throws<InvalidOperationException>(() => _stock.BeginReads(inner), "Ya está abierta.");
+            _stock.Get(_scrap);
+            _stock.EndReads(inner);
+            _stock.Get(_brass);
+            _stock.EndReads(outer);
+            Assert.AreEqual(1, inner.Count);
+            Assert.AreEqual(2, outer.Count, "Lo que lee el de dentro también lo lee el de fuera.");
+
+            // El de dentro no recompone: el de fuera hereda lo que leyó la vez anterior.
+            _stock.BeginReads(outer);
+            _stock.Replay(inner);
+            _stock.EndReads(outer);
+            Assert.AreEqual(1, outer.Count);
+            Assert.AreEqual(_scrap.Index, outer[0]);
+            _stock.Replay(inner);
+            Assert.IsFalse(_stock.Reading, "Sin lectura abierta no hay a quién pasarlo.");
+        }
+
+        [Test]
+        public void TheFreeRoomOfASharedFacilityNotesTheItemsThatShareIt()
+        {
+            GameManager game = GameComposition.CreateGame(TestGames.Config());
+            game.Start();
+            EconomyState economy = game.Context.Services.Get<EconomyState>();
+            Stockpile stock = economy.Base;
+            Assert.IsNotNull(stock.Layout);
+            ItemId scrap = economy.Catalog.Require(ItemKeys.Scrap), brass = economy.Catalog.Require(ItemKeys.Brass);
+            var reads = new StockReads();
+            stock.BeginReads(reads);
+            stock.Free(scrap);
+            stock.EndReads(reads);
+            CollectionAssert.Contains(Enumerable.Range(0, reads.Count).Select(i => reads[i]).ToList(), brass.Index,
+                "Chatarra y latón comparten el patio de acopio: el hueco de una depende de la otra.");
+            stock.Add(brass, 1);
+            Assert.IsTrue(stock.ChangedSince(reads));
+            game.Dispose();
         }
     }
 

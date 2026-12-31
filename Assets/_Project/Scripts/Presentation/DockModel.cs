@@ -124,6 +124,7 @@ namespace Retaguardia.Presentation
             _gate.Add(game.CurrentTick);
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             Stockpile stock = economy.Base;
             ItemCatalog catalog = economy.Catalog;
             Active = state.Active;

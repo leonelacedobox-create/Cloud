@@ -193,6 +193,7 @@ namespace Retaguardia.Presentation
             _gate.Begin(game);
             DoctrineSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             _shape = null;
             double rate = s.Rate;
             OfficeText = s.Office.Name + ": " + s.Analysts + (s.Analysts == 1 ? " ANALISTA" : " ANALISTAS") + " · " + ResearchState.Number(rate) + " H DE ESTUDIO POR HORA";

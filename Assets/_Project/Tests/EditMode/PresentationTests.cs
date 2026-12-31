@@ -279,6 +279,69 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ACounterReadingNotesTheValuesItReadAndOnlyAChangeOfThemCounts()
+        {
+            var counters = new CampaignCounters();
+            counters.Add("test.read", 3);
+            counters.Add("test.other", 1);
+            var reads = new CounterReads();
+            counters.BeginReads(reads);
+            Assert.IsTrue(counters.Reading);
+            Assert.AreEqual(3, counters.Get("test.read"));
+            Assert.AreEqual(0, counters.Get("test.missing"));
+            counters.EndReads(reads);
+            Assert.IsFalse(counters.Reading);
+            CollectionAssert.AreEquivalent(new[] { "test.read", "test.missing" }, reads.Values.Keys);
+            Assert.IsFalse(counters.ChangedSince(reads));
+
+            counters.Add("test.other", 1);
+            counters.Set("test.read", 3);
+            Assert.IsFalse(counters.ChangedSince(reads), "Otra clave, o la misma con el mismo valor: lo leído no cambia.");
+            counters.Add("test.missing", 1);
+            Assert.IsTrue(counters.ChangedSince(reads), "Una clave que no existía también se leyó (valía 0).");
+            var other = new CampaignCounters();
+            other.Add("test.read", 3);
+            Assert.IsTrue(other.ChangedSince(reads), "Otros contadores, aunque valgan lo mismo: no es la misma lectura.");
+
+            // Recorrerlos todos los lee todos: entonces cuenta cualquier escritura.
+            counters.BeginReads(reads);
+            Assert.AreEqual(3, counters.Count);
+            counters.EndReads(reads);
+            Assert.IsTrue(reads.All);
+            Assert.IsFalse(counters.ChangedSince(reads));
+            counters.Set("test.other", 2);
+            Assert.IsTrue(counters.ChangedSince(reads));
+            counters.BeginReads(reads);
+            foreach (var pair in counters.Values) { }
+            counters.EndReads(reads);
+            Assert.IsTrue(reads.All);
+        }
+
+        [Test]
+        public void ANestedCounterReadingNotesInBothAndAReplayPassesItsKeysOut()
+        {
+            var counters = new CampaignCounters();
+            var outer = new CounterReads();
+            var inner = new CounterReads();
+            counters.BeginReads(outer);
+            counters.BeginReads(inner);
+            Assert.Throws<System.InvalidOperationException>(() => counters.EndReads(outer), "Se cierran en orden inverso.");
+            counters.Get("test.inner");
+            counters.EndReads(inner);
+            counters.Get("test.outer");
+            counters.EndReads(outer);
+            CollectionAssert.AreEquivalent(new[] { "test.inner" }, inner.Values.Keys);
+            CollectionAssert.AreEquivalent(new[] { "test.inner", "test.outer" }, outer.Values.Keys);
+
+            counters.BeginReads(outer);
+            counters.Replay(inner);
+            counters.EndReads(outer);
+            CollectionAssert.AreEquivalent(new[] { "test.inner" }, outer.Values.Keys, "El de dentro no recompone: el de fuera hereda lo que leyó.");
+            counters.Add("test.inner", 1);
+            Assert.IsTrue(counters.ChangedSince(outer));
+        }
+
+        [Test]
         public void ArchiveDescribesSaveServiceAndLastLoad()
         {
             var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions());

@@ -18,7 +18,9 @@ namespace Retaguardia.Presentation
     /// normas del árbol, y el árbol cuenta la bonificación del archivo del repliegue. Entran sus revisiones, los
     /// contadores (las pruebas de cada expediente), Base Central (el archivo y el material), las autorizaciones
     /// (la oficina se constituye con una), los expedientes que cuentan del archivo, el aprendizaje por la moral
-    /// de la retaguardia y las salas de análisis. Firmar de más solo hace recomponer antes.
+    /// de la retaguardia y las salas de análisis. Firmar de más solo hace recomponer antes. Los contadores y
+    /// Base Central se declaran con <see cref="RefreshGate.Watch(Retaguardia.Core.Stats.CampaignCounters)"/>: cuentan
+    /// las claves y los artículos que cada panel lee, y el panel compone dentro de <see cref="RefreshGate.Record"/>.
     /// </remarks>
     internal static class DoctrineSignature
     {
@@ -33,8 +35,8 @@ namespace Retaguardia.Presentation
             EconomyState economy;
             UnlockState unlocks;
             UpgradeState upgrades;
-            gate.Add(context.Counters.Revision);
-            gate.Add(services.TryGet(out economy) ? economy.Base.Revision : -1);
+            gate.Watch(context.Counters);
+            gate.Watch(services.TryGet(out economy) ? economy.Base : null);
             gate.Add(services.TryGet(out unlocks) ? unlocks.GrantedCount : -1);
             gate.Add(services.TryGet(out research) ? research.Revision : -1);
             gate.Add(research != null ? research.Learning : -1);

@@ -27,7 +27,8 @@ namespace Retaguardia.Presentation
     /// revisiones cubren lo que cambie fuera de un ciclo (las pruebas y los escenarios lo hacen), con las
     /// existencias de cada depósito de sector, puesto y depósito avanzado, las autorizaciones y los contadores. Lo
     /// que cambia sin revisión por un método público (el combustible y el chasis de cada vehículo, la actividad
-    /// enemiga de cada tramo) entra con su valor.
+    /// enemiga de cada tramo) entra con su valor. Base Central y los contadores se declaran con <c>Watch</c>: cuentan
+    /// los artículos y las claves que cada panel lee, y el panel compone dentro de <see cref="RefreshGate.Record"/>.
     /// Firmar de más solo hace recomponer antes; por eso todos los paneles de la pestaña comparten la misma.
     /// </remarks>
     internal static class LogisticsSignature
@@ -51,9 +52,9 @@ namespace Retaguardia.Presentation
             SupplyChainState chain;
             LogisticsStaffState staff;
             ServiceRegistry services = context.Services;
-            gate.Add(services.TryGet(out economy) ? economy.Base.Revision : -1);
+            gate.Watch(services.TryGet(out economy) ? economy.Base : null);
             gate.Add(services.TryGet(out unlocks) ? unlocks.GrantedCount : -1);
-            gate.Add(context.Counters.Revision);
+            gate.Watch(context.Counters);
             if (services.TryGet(out network))
             {
                 // La actividad enemiga de un tramo sube sin revisión (la de la red rehace los planes de la simulación).

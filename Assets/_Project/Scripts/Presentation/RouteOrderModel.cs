@@ -239,6 +239,7 @@ namespace Retaguardia.Presentation
             _gate.Add((int)DraftKind);
             _gate.Add((int)DraftTrigger);
             if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             DepotState depots;
             DockState dock;
             context.Services.TryGet(out depots);

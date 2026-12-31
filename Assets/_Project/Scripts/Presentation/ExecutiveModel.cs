@@ -60,8 +60,7 @@ namespace Retaguardia.Presentation
 
         private readonly List<ExecutiveOrderRow> _rows = new List<ExecutiveOrderRow>();
         private readonly List<string> _journal = new List<string>();
-        private long _revision = -1;
-        private long _minute = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -95,17 +94,21 @@ namespace Retaguardia.Presentation
                 Visible = false;
                 _rows.Clear();
                 _journal.Clear();
-                _revision = -1;
-                _minute = -1;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            long revision = s.Revision ^ (game.Context.Modifiers.Revision << 20) ^ ((long)s.Economy.Base.Revision << 40);
-            if (revision == _revision && now == _minute && _rows.Count == s.Orders.Count) return;
-            _revision = revision;
-            _minute = now;
+            // Puerta de refresco (0.0.73): el gabinete cambia en el minuto o por una orden, y lee los costes en Base
+            // Central, que cuentan por los artículos que lee.
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(now);
+            _gate.Add(s.Orders.Count);
+            _gate.Watch(s.Economy.Base);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             int active = s.ActiveCount, slots = s.Slots;
             double cool = s.CooldownFactor;
             HeaderText = "GABINETE DEL MANDO · PLAZAS " + active + " DE " + slots + " EN USO"

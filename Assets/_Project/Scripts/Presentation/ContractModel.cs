@@ -142,7 +142,7 @@ namespace Retaguardia.Presentation
                 _gate.Begin(game);
                 _gate.Add(s.Revision);
                 _gate.Add(s.Now);
-                _gate.Add(s.Economy.Base.Revision);
+                _gate.Watch(s.Economy.Base);
                 if (!_gate.End()) return;
             }
             else
@@ -156,6 +156,7 @@ namespace Retaguardia.Presentation
             _book.Clear();
             _journal.Clear();
             if (!Visible) return;
+            using RefreshGate.Reading reads = _gate.Record();
             long now = Math.Max(0, s.Now);
             CreditText = "CRÉDITO ANTE EL ALTO MANDO " + s.Credit + "/100";
             CreditFill = s.Credit / 100f;

@@ -355,7 +355,7 @@ namespace Retaguardia.Presentation
             OutpostState outposts;
             _gate.Begin(game);
             _gate.Add(state.Revision);
-            _gate.Add(economy.Base.Revision);
+            _gate.Watch(economy.Base);
             _gate.Add(services.TryGet(out ammunition) ? ammunition.Revision : -1);
             _gate.Add(services.TryGet(out integrity) ? integrity.Revision : -1);
             _gate.Add(services.TryGet(out garrison) ? garrison.Revision : -1);
@@ -399,6 +399,7 @@ namespace Retaguardia.Presentation
             ISectorSupply supply;
             game.Context.Services.TryGet(out supply);
             if (Unchanged(game, state, economy, supply)) return;
+            using RefreshGate.Reading reads = _gate.Record();
 
             if (state.Find(SelectedId) == null) SelectedId = state.Sectors[0].Sector.Id;
 

@@ -78,8 +78,7 @@ namespace Retaguardia.Presentation
         private readonly List<IncidentRow> _rows = new List<IncidentRow>();
         private readonly List<string> _effects = new List<string>();
         private readonly List<string> _journal = new List<string>();
-        private long _revision = -1;
-        private long _minute = -1;
+        private readonly RefreshGate _gate = new RefreshGate();
 
         public bool Visible { get; private set; }
 
@@ -120,17 +119,20 @@ namespace Retaguardia.Presentation
                 _rows.Clear();
                 _effects.Clear();
                 _journal.Clear();
-                _revision = -1;
-                _minute = -1;
+                _gate.Reset();
                 return;
             }
 
             Visible = true;
             long now = Math.Max(0, s.Now);
-            long revision = s.Revision ^ ((long)s.Economy.Base.Revision << 32);
-            if (revision == _revision && now == _minute) return;
-            _revision = revision;
-            _minute = now;
+            // Puerta de refresco (0.0.73): los incidentes cambian en el minuto o por una orden, y leen los costes en
+            // Base Central, que cuentan por los artículos que leen.
+            _gate.Begin(game);
+            _gate.Add(s.Revision);
+            _gate.Add(now);
+            _gate.Watch(s.Economy.Base);
+            if (!_gate.End()) return;
+            using RefreshGate.Reading reads = _gate.Record();
             int open = s.Open.Count;
             HeaderText = IncidentState.Callsign + " · " + (open == 0 ? "SIN INCIDENTES ABIERTOS" : open + (open == 1 ? " INCIDENTE ABIERTO" : " INCIDENTES ABIERTOS"));
             IncidentDefinition b = s.Board;

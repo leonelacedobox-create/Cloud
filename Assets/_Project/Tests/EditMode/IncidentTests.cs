@@ -487,6 +487,17 @@ namespace Retaguardia.Tests
             Assert.IsTrue(stay.CanChoose);
             Assert.AreEqual("SIN COSTE · SIN RIESGO · SE APLICA AL VENCER EL PLAZO", stay.TermsText);
             Assert.AreEqual("SIN CONSECUENCIAS", stay.OutcomeText);
+
+            // Puerta de refresco: un artículo de Base que el centro no lee no lo recompone; el combustible del coste sí.
+            string header = m.HeaderText, terms = go.TermsText;
+            Stock("res.brass", 77);
+            cc.RefreshSlow(_game, null, null);
+            Assert.AreSame(header, m.HeaderText, "Lo que no se leyó al componer no cuenta.");
+            Assert.AreSame(terms, m.Find(dep.Serial).Options[0].TermsText);
+            Stock("res.fuel", 50);
+            cc.RefreshSlow(_game, null, null);
+            Assert.IsTrue(m.Find(dep.Serial).Options[0].CanChoose, "Base Central cubre ya el coste.");
+            row = m.Find(dep.Serial);
             ResolveIncidentCommand c = IncidentModel.Order(_game, row, 1);
             _game.Step(1);
             Assert.AreEqual(IncidentResult.Ok, c.Result);
