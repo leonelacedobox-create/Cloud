@@ -40,8 +40,8 @@ propiedad.
 
 ## 0.0.85: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 331
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.81,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 340
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.84,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -49,8 +49,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.81; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.81.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.84; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.84.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -610,17 +610,17 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.81 | 0.0.85 |
+| Línea de coste | 0.0.84 | 0.0.85 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,8 | 47,9 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,9 | 47,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,7 | 38,5 |
 | CON LA SECCIÓN TÉCNICA | 79,3 | 31,3 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 26,7 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 62,7 | 20,7 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 65,2 | 26,1 |
 | EN OFENSIVA GENERAL | 63,2 | 32,6 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 60,2 | 31,9 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 60,1 | 31,9 |
 | CON MUNICIONAMIENTO | 57,8 | 30,7 |
 | CON RIESGO EN RUTA | 51,4 | 25,0 |
 | CON EL ESTADO DE LOS SECTORES | 59,9 | 33,5 |
@@ -651,8 +651,8 @@ cambio de al menos 5 B:
 | CON EL CENTRO DE OPERACIONES TÁCTICAS | 22,7 | 13,2 |
 | `RearVeterancy` (ESTABLE) | 10,7 | 2,7 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
+| CON SECTORES SOSTENIDOS | 21,7 | 14,6 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
-| CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
 | CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
@@ -668,7 +668,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.81 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.84 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
 **Pruebas:** 1123/1123, de ellas 88 nuevas:
@@ -907,7 +907,7 @@ La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`)
 nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
 escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
 
-Suite sin cabeza: 723/723 conformes.
+Suite sin cabeza: 747/747 conformes.
 ## 0.0.84: Verificación de resoluciones y proporciones
 
 - **Catálogo de pantallas** (`display.json`, `DisplayDefinition`, `DisplayCatalog`, `DisplayValidator`): las medidas de la consola salen de datos.
