@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Text;
 using Retaguardia.Combat.Evacuation;
 using Retaguardia.Combat.Garrison;
@@ -8,6 +7,7 @@ using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 
@@ -63,6 +63,7 @@ namespace Retaguardia.Presentation
     {
         private readonly List<EvacuationPlanRow> _plans = new List<EvacuationPlanRow>();
         private readonly List<string> _history = new List<string>();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -112,6 +113,11 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "V" + (int)Mode + "." + _plans.Count + "." + _history.Count + "." + (DepotText.Length > 0 ? 1 : 0) + (SquadText.Length > 0 ? 1 : 0) : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible
+            ? into.Add('V').Add((int)Mode).Add('.').Add(_plans.Count).Add('.').Add(_history.Count).Add('.').Add(DepotText.Length > 0 ? 1 : 0).Add(SquadText.Length > 0 ? 1 : 0)
+            : into.Add('-');
+
         internal void Refresh(GameManager game, FrontSector front)
         {
             EvacuationState state;
@@ -132,60 +138,83 @@ namespace Retaguardia.Presentation
             EvacuationOperation op = state.OperationIn(front);
             SectorIntegrity si = state.Integrity.Of(front);
             Mode = front.Fallen ? EvacuationMode.Closed : op != null ? EvacuationMode.Operation : EvacuationMode.Planning;
-            BindStatus(state, front, si);
-            BindPlans(game, state, front, running);
-            BindOperation(state, op, now, running);
+            // 0.0.81: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            BindStatus(t, state, front, si);
+            BindPlans(t, game, state, front, running);
+            BindOperation(t, state, op, now, running);
             Alert = op != null || (!front.Fallen && Status == SectorStatus.Red);
 
-            _history.Clear();
-            for (int i = 0; i < state.History.Count; i++) _history.Add(HistoryLine(state.History[i]));
-            TotalsText = Totals(state);
+            int n = state.History.Count;
+            for (int i = 0; i < n; i++)
+            {
+                AddHistoryLine(t.Begin(), state.History[i]);
+                if (i < _history.Count) _history[i] = t.Text(_history[i]);
+                else _history.Add(t.ToString());
+            }
+
+            if (_history.Count > n) _history.RemoveRange(n, _history.Count - n);
+            TotalsText = state.TotalOrdered == 0 ? "SIN EVACUACIONES DESDE EL ENLACE" : AddTotals(t.Begin(), state).Text(TotalsText);
         }
 
-        private void BindStatus(EvacuationState state, FrontSector front, SectorIntegrity si)
+        private void BindStatus(TextComposer t, EvacuationState state, FrontSector front, SectorIntegrity si)
         {
             if (front.Fallen)
             {
-                StatusText = si != null && si.FallText.Length > 0 ? si.FallText : "SECTOR CAÍDO";
-                if (si != null && !si.Ceded) StatusText += " · SIN NADA QUE EVACUAR";
+                t.Begin().Add(si != null && si.FallText.Length > 0 ? si.FallText : "SECTOR CAÍDO");
+                if (si != null && !si.Ceded) t.Add(" · SIN NADA QUE EVACUAR");
+                StatusText = t.Text(StatusText);
                 return;
             }
 
-            var sb = new StringBuilder("ESTADO ", 120).Append(EvacuationResults.StatusText(Status));
+            t.Begin().Add("ESTADO ").Add(EvacuationResults.StatusText(Status));
             if (si != null)
             {
-                sb.Append(" · ÍNDICE ").Append(SectorIntegrityState.IndexPercent(si.Index));
-                if (si.RiskText.Length > 0) sb.Append(" · ").Append(si.RiskText);
+                SectorIntegrityState.AddIndexPercent(t.Add(" · ÍNDICE "), si.Index);
+                if (si.RiskText.Length > 0) t.Add(" · ").Add(si.RiskText);
             }
 
-            StatusText = sb.ToString();
+            StatusText = t.Text(StatusText);
         }
 
-        private void BindPlans(GameManager game, EvacuationState state, FrontSector front, bool running)
+        private void BindPlans(TextComposer t, GameManager game, EvacuationState state, FrontSector front, bool running)
         {
-            _plans.Clear();
-            if (front.Fallen) return;
+            if (front.Fallen)
+            {
+                _plans.Clear();
+                return;
+            }
+
             EconomyState economy;
             game.Context.Services.TryGet(out economy);
-            for (int i = 0; i < state.Catalog.EvacuationPlans.Count; i++)
+            int n = state.Catalog.EvacuationPlans.Count;
+            for (int i = 0; i < n; i++)
             {
                 EvacuationPlanDefinition plan = state.Catalog.EvacuationPlans[i];
                 EvacuationForecast f = state.Forecast(plan, front);
                 EvacuationResult check = EvacuationResults.Check(game.Context, state, front, plan);
                 if (check == EvacuationResult.Done && economy != null && !economy.Base.CanAfford(plan.Cost)) check = EvacuationResult.NoMaterial;
-                var row = new EvacuationPlanRow
+
+                // 0.0.81: las filas se reutilizan, para que sus textos conserven la cadena mientras dicen lo mismo.
+                EvacuationPlanRow row;
+                if (i < _plans.Count) row = _plans[i];
+                else
                 {
-                    Id = plan.Id,
-                    Name = plan.Name,
-                    Text = ForecastText(plan, f),
-                    Requirement = "DESDE " + EvacuationResults.StatusText(plan.MinStatus) + " · " + plan.Cost.Describe(state.Catalog.Items),
-                    Description = plan.Description,
-                    Cede = plan.Cede,
-                    CanOrder = running && check == EvacuationResult.Done,
-                    Block = check == EvacuationResult.Done ? (running ? string.Empty : "SIMULACIÓN DETENIDA") : EvacuationResults.Label(check),
-                };
-                _plans.Add(row);
+                    row = new EvacuationPlanRow();
+                    _plans.Add(row);
+                }
+
+                row.Id = plan.Id;
+                row.Name = plan.Name;
+                row.Text = AddForecastText(t.Begin(), plan, f).Text(row.Text);
+                row.Requirement = plan.Cost.AddDescribe(t.Begin().Add("DESDE ").Add(EvacuationResults.StatusText(plan.MinStatus)).Add(" · "), state.Catalog.Items).Text(row.Requirement);
+                row.Description = plan.Description;
+                row.Cede = plan.Cede;
+                row.CanOrder = running && check == EvacuationResult.Done;
+                row.Block = check == EvacuationResult.Done ? (running ? string.Empty : "SIMULACIÓN DETENIDA") : EvacuationResults.Label(check);
             }
+
+            if (_plans.Count > n) _plans.RemoveRange(n, _plans.Count - n);
         }
 
         /// <summary>Previsión de un plan en el sector con el depósito, la guarnición y el estado de ahora.</summary>
@@ -217,83 +246,135 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        private void BindOperation(EvacuationState state, EvacuationOperation op, long now, bool running)
+        /// <summary>El mismo texto que <see cref="ForecastText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddForecastText(TextComposer into, EvacuationPlanDefinition plan, EvacuationForecast f)
         {
-            OperationText = DepotText = SquadText = NextText = LossText = SuspendBlock = string.Empty;
-            DepotProgress = 0;
-            CanSuspend = false;
-            if (op == null) return;
-            EvacuationPlanDefinition plan = op.Plan;
-            OperationText = plan.Name + " · ORDENADA HACE " + GarrisonState.Minutes(Math.Max(0, now - op.OrderedAt));
+            int start = into.Length;
             if (plan.Depot)
             {
-                DepotProgress = op.Progress;
-                var d = new StringBuilder(op.DepotDone ? "DEPÓSITO FUERA: " : "DEPÓSITO ", 140).Append(EvacuationState.Kg(op.LiftedKg));
-                if (!op.DepotDone) d.Append(" DE ").Append(EvacuationState.Kg(op.StartKg)).Append(" (").Append(SectorIntegrityState.Percent(op.Progress)).Append(')');
-                d.Append(" · ").Append(EvacuationState.Count(op.LiftedBoxes)).Append(" CAJAS DE MUNICIÓN");
-                if (!op.DepotDone) d.Append(" · ").Append(EvacuationState.Kg(plan.LiftKgPerHour)).Append(" POR HORA");
-                if (op.Blocked) d.Append(" · BASE CENTRAL SIN SITIO PARA PARTE DE LA CARGA");
-                DepotText = d.ToString();
+                if (f.DepotKg <= 1e-6) into.Add("DEPÓSITO SIN CARGA QUE SACAR");
+                else GarrisonState.AddMinutes(EvacuationState.AddKg(into.Add("DEPÓSITO "), f.DepotKg).Add(" EN "), f.LiftMinutes);
+                if (plan.AmmoReserve > 0) SectorIntegrityState.AddPercent(into.Add(" (QUEDA EL "), plan.AmmoReserve).Add(" DE LA MUNICIÓN)");
             }
 
             if (plan.Withdraw != EvacuationScope.None)
             {
-                var s = new StringBuilder(120).Append(op.Echelons).Append(op.Echelons == 1 ? " ESCALÓN · " : " ESCALONES · ").Append(op.Squads).Append(op.Squads == 1 ? " ESCUADRA Y " : " ESCUADRAS Y ")
-                    .Append(op.Men).Append(op.Men == 1 ? " HOMBRE EN REPLIEGUE" : " HOMBRES EN REPLIEGUE");
-                if (op.Disbanded > 0) s.Append(" · ").Append(op.Disbanded).Append(op.Disbanded == 1 ? " EN FORMACIÓN DISUELTA" : " EN FORMACIÓN DISUELTAS");
-                SquadText = s.ToString();
-                NextText = Next(op, now);
+                if (into.Length > start) into.Add(" · ");
+                if (f.Squads == 0) into.Add("SIN ESCUADRAS QUE REPLEGAR");
+                else
+                {
+                    into.Add(f.Squads).Add(f.Squads == 1 ? " ESCUADRA (" : " ESCUADRAS (").Add(f.Men).Add(" HOMBRES) CADA ");
+                    GarrisonState.AddMinutes(into, plan.EchelonMinutes);
+                    if (plan.Rearguard > 0) into.Add(", RETAGUARDIA AL FINAL");
+                }
+
+                into.Add(" · ");
+                if (f.Loss > 0) SectorIntegrityState.AddPercent(into.Add("BAJAS AL SALIR "), f.Loss).Add(" POR HOMBRE");
+                else into.Add("SIN PRESIÓN AL SALIR");
+            }
+
+            if (f.TotalMinutes > 0) GarrisonState.AddMinutes(into.Add(" · TOTAL "), f.TotalMinutes);
+            if (plan.Cede) into.Add(" · EL SECTOR SE CEDE");
+            return into;
+        }
+
+        private void BindOperation(TextComposer t, EvacuationState state, EvacuationOperation op, long now, bool running)
+        {
+            DepotProgress = 0;
+            CanSuspend = false;
+            if (op == null)
+            {
+                OperationText = DepotText = SquadText = NextText = LossText = SuspendBlock = string.Empty;
+                return;
+            }
+
+            EvacuationPlanDefinition plan = op.Plan;
+            OperationText = GarrisonState.AddMinutes(t.Begin().Add(plan.Name).Add(" · ORDENADA HACE "), Math.Max(0, now - op.OrderedAt)).Text(OperationText);
+            if (plan.Depot)
+            {
+                DepotProgress = op.Progress;
+                EvacuationState.AddKg(t.Begin().Add(op.DepotDone ? "DEPÓSITO FUERA: " : "DEPÓSITO "), op.LiftedKg);
+                if (!op.DepotDone) SectorIntegrityState.AddPercent(EvacuationState.AddKg(t.Add(" DE "), op.StartKg).Add(" ("), op.Progress).Add(')');
+                EvacuationState.AddCount(t.Add(" · "), op.LiftedBoxes).Add(" CAJAS DE MUNICIÓN");
+                if (!op.DepotDone) EvacuationState.AddKg(t.Add(" · "), plan.LiftKgPerHour).Add(" POR HORA");
+                if (op.Blocked) t.Add(" · BASE CENTRAL SIN SITIO PARA PARTE DE LA CARGA");
+                DepotText = t.Text(DepotText);
+            }
+            else DepotText = string.Empty;
+
+            if (plan.Withdraw != EvacuationScope.None)
+            {
+                t.Begin().Add(op.Echelons).Add(op.Echelons == 1 ? " ESCALÓN · " : " ESCALONES · ").Add(op.Squads).Add(op.Squads == 1 ? " ESCUADRA Y " : " ESCUADRAS Y ")
+                    .Add(op.Men).Add(op.Men == 1 ? " HOMBRE EN REPLIEGUE" : " HOMBRES EN REPLIEGUE");
+                if (op.Disbanded > 0) t.Add(" · ").Add(op.Disbanded).Add(op.Disbanded == 1 ? " EN FORMACIÓN DISUELTA" : " EN FORMACIÓN DISUELTAS");
+                SquadText = t.Text(SquadText);
+                NextText = AddNext(t.Begin(), op, now).Text(NextText);
                 int losses = op.Killed + op.Evacuated + op.Wounded;
                 double pressure = EvacuationState.LossOf(plan, state.StatusOf(op.Sector));
-                LossText = (losses == 0 ? "SIN BAJAS AL SALIR" : "BAJAS AL SALIR: " + op.Killed + (op.Killed == 1 ? " MUERTO, " : " MUERTOS, ") + op.Evacuated + (op.Evacuated == 1 ? " EVACUADO, " : " EVACUADOS, ")
-                    + op.Wounded + (op.Wounded == 1 ? " HERIDO" : " HERIDOS")) + (pressure > 0 ? " · PRESIÓN " + SectorIntegrityState.Percent(pressure) + " POR HOMBRE" : " · SIN PRESIÓN");
+                t.Begin();
+                if (losses == 0) t.Add("SIN BAJAS AL SALIR");
+                else
+                {
+                    t.Add("BAJAS AL SALIR: ").Add(op.Killed).Add(op.Killed == 1 ? " MUERTO, " : " MUERTOS, ").Add(op.Evacuated).Add(op.Evacuated == 1 ? " EVACUADO, " : " EVACUADOS, ")
+                        .Add(op.Wounded).Add(op.Wounded == 1 ? " HERIDO" : " HERIDOS");
+                }
+
+                if (pressure > 0) SectorIntegrityState.AddPercent(t.Add(" · PRESIÓN "), pressure).Add(" POR HOMBRE");
+                else t.Add(" · SIN PRESIÓN");
+                LossText = t.Text(LossText);
             }
-            else NextText = op.DepotDone ? string.Empty : "LA GUARNICIÓN SIGUE EN POSICIÓN; LAS ÓRDENES PERMANENTES AL PUESTO EN ESPERA";
+            else
+            {
+                SquadText = LossText = string.Empty;
+                NextText = op.DepotDone ? string.Empty : "LA GUARNICIÓN SIGUE EN POSICIÓN; LAS ÓRDENES PERMANENTES AL PUESTO EN ESPERA";
+            }
 
             if (op.CedeOrdered) SuspendBlock = EvacuationResults.Label(EvacuationResult.Ceding);
             else if (!running) SuspendBlock = "SIMULACIÓN DETENIDA";
+            else SuspendBlock = string.Empty;
             CanSuspend = SuspendBlock.Length == 0;
         }
 
-        private static string Next(EvacuationOperation op, long now)
+        private static TextComposer AddNext(TextComposer into, EvacuationOperation op, long now)
         {
-            if (op.CedeOrdered) return "RETAGUARDIA FUERA: EL SECTOR SE CEDE";
-            if (op.SquadsDone) return op.Plan.Withdraw == EvacuationScope.All ? "TODA LA GUARNICIÓN EN MARCHA" : "ARMAS PESADAS EN MARCHA; LOS FUSILEROS SOSTIENEN EL SECTOR";
+            if (op.CedeOrdered) return into.Add("RETAGUARDIA FUERA: EL SECTOR SE CEDE");
+            if (op.SquadsDone) return into.Add(op.Plan.Withdraw == EvacuationScope.All ? "TODA LA GUARNICIÓN EN MARCHA" : "ARMAS PESADAS EN MARCHA; LOS FUSILEROS SOSTIENEN EL SECTOR");
             int rifles;
             Squad next = EvacuationState.NextOut(op.Sector, op.Plan.Withdraw, out rifles);
-            if (next == null) return "SIN ESCUADRAS EN EL SECTOR QUE REPLEGAR";
+            if (next == null) return into.Add("SIN ESCUADRAS EN EL SECTOR QUE REPLEGAR");
             if (EvacuationState.RearguardOnly(op.Plan, next, rifles))
             {
-                string rear = "RETAGUARDIA (" + rifles + (rifles == 1 ? " ESCUADRA DE FUSILEROS)" : " ESCUADRAS DE FUSILEROS)");
-                return op.LiftingDepot ? rear + " CUBRIENDO LA SACA DEL DEPÓSITO" : rear + " SALE AHORA";
+                into.Add("RETAGUARDIA (").Add(rifles).Add(rifles == 1 ? " ESCUADRA DE FUSILEROS)" : " ESCUADRAS DE FUSILEROS)");
+                return into.Add(op.LiftingDepot ? " CUBRIENDO LA SACA DEL DEPÓSITO" : " SALE AHORA");
             }
 
-            return "SIGUIENTE ESCALÓN EN " + GarrisonState.Minutes(Math.Max(0, op.NextEchelon - now)) + ": " + next.Callsign + " (" + next.Definition.Name + ")";
+            return GarrisonState.AddMinutes(into.Add("SIGUIENTE ESCALÓN EN "), Math.Max(0, op.NextEchelon - now)).Add(": ").Add(next.Callsign).Add(" (").Add(next.Definition.Name).Add(')');
         }
 
-        private static string HistoryLine(EvacuationRecord r)
+        private static TextComposer AddHistoryLine(TextComposer into, EvacuationRecord r)
         {
-            var sb = new StringBuilder(r.Sector, 120).Append(" · ").Append(r.Plan).Append(" · ").Append(EvacuationState.OutcomeText(r.Outcome)).Append(" EN ")
-                .Append(GarrisonState.Minutes(Math.Max(0, r.Resolved - r.Ordered)));
-            if (r.Kg > 0) sb.Append(" · ").Append(EvacuationState.Kg(r.Kg)).Append(" A BASE CENTRAL");
-            if (r.Squads > 0) sb.Append(" · ").Append(r.Squads).Append(r.Squads == 1 ? " ESCUADRA, " : " ESCUADRAS, ").Append(r.Men).Append(" HOMBRES");
+            into.Add(r.Sector).Add(" · ").Add(r.Plan).Add(" · ").Add(EvacuationState.OutcomeText(r.Outcome)).Add(" EN ");
+            GarrisonState.AddMinutes(into, Math.Max(0, r.Resolved - r.Ordered));
+            if (r.Kg > 0) EvacuationState.AddKg(into.Add(" · "), r.Kg).Add(" A BASE CENTRAL");
+            if (r.Squads > 0) into.Add(" · ").Add(r.Squads).Add(r.Squads == 1 ? " ESCUADRA, " : " ESCUADRAS, ").Add(r.Men).Add(" HOMBRES");
             int losses = r.Killed + r.Evacuated + r.Wounded;
-            if (losses > 0) sb.Append(" · ").Append(losses).Append(losses == 1 ? " BAJA AL SALIR" : " BAJAS AL SALIR");
-            return sb.ToString();
+            if (losses > 0) into.Add(" · ").Add(losses).Add(losses == 1 ? " BAJA AL SALIR" : " BAJAS AL SALIR");
+            return into;
         }
 
-        private static string Totals(EvacuationState state)
+        private static TextComposer AddTotals(TextComposer into, EvacuationState state)
         {
-            if (state.TotalOrdered == 0) return "SIN EVACUACIONES DESDE EL ENLACE";
-            var sb = new StringBuilder("DESDE EL ENLACE: ", 200).Append(state.TotalOrdered).Append(state.TotalOrdered == 1 ? " EVACUACIÓN" : " EVACUACIONES")
-                .Append(" (").Append(state.TotalCompleted).Append(state.TotalCompleted == 1 ? " TERMINADA, " : " TERMINADAS, ").Append(state.TotalSuspended).Append(state.TotalSuspended == 1 ? " SUSPENDIDA, " : " SUSPENDIDAS, ")
-                .Append(state.TotalInterrupted).Append(state.TotalInterrupted == 1 ? " INTERRUMPIDA)" : " INTERRUMPIDAS)")
-                .Append(" · ").Append(state.TotalCeded).Append(state.TotalCeded == 1 ? " SECTOR CEDIDO" : " SECTORES CEDIDOS")
-                .Append(" · ").Append(state.TotalSquads).Append(" ESCUADRAS Y ").Append(state.TotalMen).Append(" HOMBRES REPLEGADOS (").Append(state.TotalHeavy).Append(" ARMAS PESADAS)")
-                .Append(" · ").Append(EvacuationState.Kg(state.TotalKg)).Append(" DE DEPÓSITO EN BASE CENTRAL, ").Append(EvacuationState.Count(state.TotalBoxes)).Append(" CAJAS");
+            into.Add("DESDE EL ENLACE: ").Add(state.TotalOrdered).Add(state.TotalOrdered == 1 ? " EVACUACIÓN" : " EVACUACIONES")
+                .Add(" (").Add(state.TotalCompleted).Add(state.TotalCompleted == 1 ? " TERMINADA, " : " TERMINADAS, ").Add(state.TotalSuspended).Add(state.TotalSuspended == 1 ? " SUSPENDIDA, " : " SUSPENDIDAS, ")
+                .Add(state.TotalInterrupted).Add(state.TotalInterrupted == 1 ? " INTERRUMPIDA)" : " INTERRUMPIDAS)")
+                .Add(" · ").Add(state.TotalCeded).Add(state.TotalCeded == 1 ? " SECTOR CEDIDO" : " SECTORES CEDIDOS")
+                .Add(" · ").Add(state.TotalSquads).Add(" ESCUADRAS Y ").Add(state.TotalMen).Add(" HOMBRES REPLEGADOS (").Add(state.TotalHeavy).Add(" ARMAS PESADAS)")
+                .Add(" · ");
+            EvacuationState.AddKg(into, state.TotalKg).Add(" DE DEPÓSITO EN BASE CENTRAL, ");
+            EvacuationState.AddCount(into, state.TotalBoxes).Add(" CAJAS");
             int losses = state.TotalKilled + state.TotalEvacuated + state.TotalWounded;
-            if (losses > 0) sb.Append(" · ").Append(losses).Append(losses == 1 ? " BAJA AL SALIR (" : " BAJAS AL SALIR (").Append(state.TotalKilled).Append(state.TotalKilled == 1 ? " MUERTO)" : " MUERTOS)");
-            return sb.ToString();
+            if (losses > 0) into.Add(" · ").Add(losses).Add(losses == 1 ? " BAJA AL SALIR (" : " BAJAS AL SALIR (").Add(state.TotalKilled).Add(state.TotalKilled == 1 ? " MUERTO)" : " MUERTOS)");
+            return into;
         }
 
         /// <summary>Cursa la orden de evacuación del plan de la fila.</summary>

@@ -476,8 +476,7 @@ namespace Retaguardia.Tests
             string[] names = { "JEFATURA", "INTELIGENCIA", "RECONOCIMIENTO" };
             var before = new Dictionary<string, string>[parts.Length];
             int[] kept = new int[parts.Length], recomposed = new int[parts.Length];
-            int fronts = 0;
-            string status = null;
+            int fronts = 0, composed = -1;
             void Watch(int minutes)
             {
                 for (int c = 0; c < minutes * _tps; c++)
@@ -487,9 +486,9 @@ namespace Retaguardia.Tests
                     var fresh = new PerimeterModel();
                     fresh.Select(model.SelectedId);
                     fresh.Refresh(_game);
-                    // El frente recompuso: su línea de estado es otra cadena.
-                    bool front = status != null && !ReferenceEquals(status, model.StatusText);
-                    status = model.StatusText;
+                    // El frente recompuso (desde la 0.0.81 lo cuenta: sus textos conservan la cadena mientras dicen lo mismo).
+                    bool front = composed >= 0 && model.Compositions != composed;
+                    composed = model.Compositions;
                     if (front) fronts++;
                     for (int k = 0; k < parts.Length; k++)
                     {

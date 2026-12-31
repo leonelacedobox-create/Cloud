@@ -8,6 +8,7 @@ using Retaguardia.Combat.Threat;
 using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 
@@ -781,6 +782,16 @@ namespace Retaguardia.Combat.Fatigue
         }
 
         public static string Points(double fatigue) => Math.Round(fatigue).ToString("0", CultureInfo.InvariantCulture);
+
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddPoints(TextComposer into, double fatigue) => into.Add(Math.Round(fatigue), "0");
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (hours < 1) return into.Add(Math.Max(0, Math.Round(hours * 60)), "0").Add(" MIN");
+            return (hours < 10 ? into.Add(Math.Round(hours, 1), "0.#") : into.Add(Math.Round(hours), "0")).Add(" H");
+        }
 
         public static string Hours(double hours)
         {

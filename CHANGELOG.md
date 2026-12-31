@@ -179,6 +179,21 @@ anterior, el panel conserva lo que ya mostraba.
   firmarlos aparte, y siguen con la firma del frente. Con un ciclo de por medio, el frente pasa de
   23,6 KB por refresco a 21,7 KB en la fase 3, de 23,0 KB a 18,3 KB en la fase 4 y de 21,2 KB a
   19,9 KB en la campaña 2. %%ARNES18%%
+
+  Cuando el frente recompone, sus partes componen sus textos en un búfer reutilizado y conservan
+  la cadena que dice lo mismo (`TextComposer`, que suma enteros largos con y sin formato y
+  sustituye un tramo ya escrito). Las cifras y frases de cada estado (perímetro, guarnición,
+  munición, fatiga, aguante, integridad, estado estratégico, moral, recuperación, amenaza,
+  jefatura de operaciones, reabastecimiento urgente y evacuación) tienen su versión `Add…` junto a
+  la de siempre, y la hora de campaña la suya (`CampaignTime.AddTo`). Las convierten la
+  guarnición, el monitor, la jefatura, la amenaza, el aguante, el perímetro, la fatiga, el estado
+  estratégico, el estado de los sectores, la munición, los fuegos y la evacuación. El perímetro
+  cuenta sus recomposiciones (`PerimeterModel.Compositions`), que es lo que ahora comprueban las
+  pruebas que antes comparaban cadenas. En la fase 3, con un ciclo de por medio, cada
+  recomposición del frente pasa de 216 KB a 11,4 KB, de modo que el refresco queda en 1,1 KB de
+  media. Ya no asignan nada el detalle del sector, la amenaza, el estado, los fuegos, el estado
+  estratégico, la evacuación, el reconocimiento ni la forma; lo que queda son sobre todo las
+  listas de contactos y del combate.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -735,6 +750,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   redondeo);
 - la tarjeta de una planta que pasa a otra al autorizar una línea anterior da los nombres de los
   hitos de la planta que muestra, y el panel dice lo mismo que uno recién creado.
+- las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
+  en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
+  (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de
+  reabastecimiento urgente), minuto a minuto mientras el frente combate y con valores de fuera de
+  la partida.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

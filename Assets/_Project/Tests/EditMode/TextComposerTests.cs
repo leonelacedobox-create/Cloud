@@ -4,16 +4,33 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using NUnit.Framework;
+using Retaguardia.Combat.Ammunition;
+using Retaguardia.Combat.Endurance;
+using Retaguardia.Combat.Evacuation;
+using Retaguardia.Combat.Fatigue;
+using Retaguardia.Combat.Garrison;
+using Retaguardia.Combat.Integrity;
+using Retaguardia.Combat.Morale;
+using Retaguardia.Combat.Operations;
+using Retaguardia.Combat.Perimeter;
+using Retaguardia.Combat.Recovery;
+using Retaguardia.Combat.Strategic;
+using Retaguardia.Combat.Threat;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Core.Text;
+using Retaguardia.Data;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Industry.Power;
 using Retaguardia.Industry.Recycling;
+using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Presentation;
 
 namespace Retaguardia.Tests
 {
@@ -308,6 +325,208 @@ namespace Retaguardia.Tests
                 double parsed = double.Parse(text, CultureInfo.InvariantCulture);
                 Assert.AreEqual(System.BitConverter.DoubleToInt64Bits(parsed), System.BitConverter.DoubleToInt64Bits(w), "El entero escrito, bit a bit: " + at);
                 return 1;
+            }
+        }
+
+        [Test]
+        public void TheFrontFiguresReadExactlyAsTheirStrings()
+        {
+            // Las cifras que el frente compone sin crear cadenas (0.0.81), en los bordes de cada redondeo y formato.
+            var t = new TextComposer(2);
+            double[] values =
+            {
+                double.NaN, double.NegativeInfinity, -1e9, -1234.5, -60, -1.5, -0.5, -0.0049, -0.0, 0, 1e-9, 0.0049, 0.005, 0.0083, 0.0167, 0.125, 0.4999, 0.5,
+                0.995, 0.999, 1, 1.0001, 1.5, 1.95, 2.5, 9.95, 9.999, 10, 59.5, 60, 99.5, 119, 119.4, 120, 599, 600, 999.5, 1000, 1499.95, 1999.5, 12345.5, 1e6, 1e15,
+                double.MaxValue, double.PositiveInfinity,
+            };
+            var swept = new List<double>(values);
+            for (double v = -2; v < 130; v += 0.0617) swept.Add(v);
+            for (double v = 0; v < 1.2; v += 0.00137) swept.Add(v);
+            foreach (double v in swept)
+            {
+                string at = " " + v.ToString("R", CultureInfo.InvariantCulture);
+                Assert.AreEqual(GarrisonState.Minutes(v), GarrisonState.AddMinutes(t.Begin(), v).ToString(), "minutos" + at);
+                Assert.AreEqual(FatigueState.Points(v), FatigueState.AddPoints(t.Begin(), v).ToString(), "fatiga" + at);
+                Assert.AreEqual(FatigueState.Hours(v), FatigueState.AddHours(t.Begin(), v).ToString(), "horas de fatiga" + at);
+                Assert.AreEqual(SectorIntegrityState.Percent(v), SectorIntegrityState.AddPercent(t.Begin(), v).ToString(), "porcentaje de integridad" + at);
+                Assert.AreEqual(SectorIntegrityState.Points(v), SectorIntegrityState.AddPoints(t.Begin(), v).ToString(), "control" + at);
+                Assert.AreEqual(SectorIntegrityState.IndexPercent(v), SectorIntegrityState.AddIndexPercent(t.Begin(), v).ToString(), "índice" + at);
+                Assert.AreEqual(MoraleState.Points(v), MoraleState.AddPoints(t.Begin(), v).ToString(), "moral" + at);
+                Assert.AreEqual(PerimeterState.Percent(v), PerimeterState.AddPercent(t.Begin(), v).ToString(), "porcentaje del perímetro" + at);
+                Assert.AreEqual(RecoveryState.Count(v), RecoveryState.AddCount(t.Begin(), v).ToString(), "infectados" + at);
+                Assert.AreEqual(StrategicState.Percent(v), StrategicState.AddPercent(t.Begin(), v).ToString(), "bonificación" + at);
+                Assert.AreEqual(StrategicState.Amount(v), StrategicState.AddAmount(t.Begin(), v).ToString(), "producción" + at);
+                Assert.AreEqual(StrategicState.Hours(v), StrategicState.AddHours(t.Begin(), v).ToString(), "horas sostenido" + at);
+                Assert.AreEqual(EvacuationState.Kg(v), EvacuationState.AddKg(t.Begin(), v).ToString(), "carga" + at);
+                Assert.AreEqual(EvacuationState.Count(v), EvacuationState.AddCount(t.Begin(), v).ToString(), "cajas" + at);
+                Assert.AreEqual(AmmunitionState.Num(v), AmmunitionState.AddNum(t.Begin(), v).ToString(), "disparos" + at);
+                Assert.AreEqual(EnduranceState.Duration(v), EnduranceState.AddDuration(t.Begin(), v).ToString(), "duración" + at);
+                Assert.AreEqual(EnduranceState.ForecastText(v), EnduranceState.AddForecastText(t.Begin(), v).ToString(), "previsión" + at);
+                Assert.AreEqual(EnduranceState.Rounds(v), EnduranceState.AddRounds(t.Begin(), v).ToString(), "disparos o sin límite" + at);
+                Assert.AreEqual(OrderFortificationCommand.Hours(v), OrderFortificationCommand.AddHours(t.Begin(), v).ToString(), "obra" + at);
+                Assert.AreEqual(PerimeterModel.Thousands(v), PerimeterModel.AddThousands(t.Begin(), v).ToString(), "millares" + at);
+            }
+
+            long[] minutes = { long.MinValue + 1, -1441, -61, -1, 0, 1, 59, 60, 61, 119, 120, 1439, 1440, 1441, 2879, 2880, 2881, 4319, 9999, 100000, 1L << 40, long.MaxValue };
+            var counts = new List<long>(minutes);
+            for (long m = 0; m < 6000; m += 7) counts.Add(m);
+            foreach (long m in counts)
+            {
+                Assert.AreEqual(PerimeterModel.Ago(m), PerimeterModel.AddAgo(t.Begin(), m).ToString(), "hace " + m);
+                Assert.AreEqual(ThreatState.Clock(m), ThreatState.AddClock(t.Begin(), m).ToString(), "hora " + m);
+                Assert.AreEqual(ThreatState.When(m), ThreatState.AddWhen(t.Begin(), m).ToString(), "cuándo " + m);
+                Assert.AreEqual(FrontOperationsState.Count(m), FrontOperationsState.AddCount(t.Begin(), m).ToString(), "cuenta " + m);
+                Assert.AreEqual("N=" + m, t.Begin().Add("N=").Add(m).ToString(), "entero largo " + m);
+                Assert.AreEqual(m.ToString("00", CultureInfo.InvariantCulture), t.Begin().Add(m, "00").ToString(), "entero largo con formato " + m);
+                Assert.AreEqual(m.ToString("#,0", CultureInfo.InvariantCulture), t.Begin().Add(m, "#,0").ToString(), "entero largo con millares " + m);
+            }
+
+            foreach (int n in new[] { int.MinValue, -2, -1, 0, 1, 2, 3, 99, int.MaxValue })
+            {
+                Assert.AreEqual(UrgentResupply.PalletsText(n), UrgentResupply.AddPalletsText(t.Begin(), n).ToString(), "palés " + n);
+            }
+
+            Assert.AreEqual("1.234.567", t.Begin().Add("1,234,567").Replace(0, ',', '.').ToString());
+            Assert.AreEqual("A,B.C.D", t.Begin().Add("A,B").Add(",C,D").Replace(3, ',', '.').ToString(), "Solo desde la posición dada.");
+            Assert.AreEqual("A,B", t.Begin().Add("A,B").Replace(3, ',', '.').ToString(), "Desde el final, nada.");
+            Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("AB").Replace(3, ',', '.'));
+            Assert.Throws<ArgumentOutOfRangeException>(() => t.Begin().Add("AB").Replace(-1, ',', '.'));
+            foreach (SectorPosture posture in (SectorPosture[])Enum.GetValues(typeof(SectorPosture)))
+            {
+                Assert.AreEqual(SetSectorPostureCommand.Effects(posture), SetSectorPostureCommand.AddEffects(t.Begin(), posture).ToString(), posture.ToString());
+            }
+        }
+
+        [Test]
+        public void TheFrontPhrasesReadExactlyAsTheirStrings()
+        {
+            // Las frases del frente compuestas sin crear cadenas (0.0.81) frente a sus versiones con cadena, minuto a minuto
+            // mientras el frente combate, y con valores de fuera de la partida.
+            using (GameManager game = GameComposition.CreateGame(TestGames.Config()))
+            {
+                game.Start();
+                TestGames.NoUpkeep(game);
+                var unlocks = game.Context.Services.Get<Retaguardia.Progression.Unlocks.UnlockState>();
+                unlocks.GrantSilently(Retaguardia.Logistics.Routes.RouteNetworkState.Unlock);
+                unlocks.GrantSilently(PerimeterState.Unlock);
+                GameCatalog catalog = game.Context.Services.Get<GameCatalog>();
+                PerimeterState perimeter = game.Context.Services.Get<PerimeterState>();
+                SectorIntegrityState integrity = game.Context.Services.Get<SectorIntegrityState>();
+                StrategicState strategic = game.Context.Services.Get<StrategicState>();
+                EnduranceState endurance = game.Context.Services.Get<EnduranceState>();
+                FrontOperationsState operations = game.Context.Services.Get<FrontOperationsState>();
+                EvacuationState evacuation = game.Context.Services.Get<EvacuationState>();
+                EconomyState economy = game.Context.Services.Get<EconomyState>();
+                var t = new TextComposer(4);
+                var lines = new List<ResupplyLine>();
+                int squads = 0, factors = 0, delivered = 0, inbound = 0, plans = 0, missing = 0;
+                for (int minute = 0; minute < 12 * 60; minute += 7)
+                {
+                    game.Step(7L * game.Config.TicksPerSecond);
+                    if (integrity.Active) Assert.AreEqual(integrity.CountsText(), integrity.AddCountsText(t.Begin()).ToString(), "cuentas");
+                    if (strategic.Active)
+                    {
+                        Assert.AreEqual(strategic.DeliveredText(), strategic.AddDeliveredText(t.Begin().Add("X")).ToString().Substring(1), "entregado");
+                        if (strategic.DeliveredText().Length > 0) delivered++;
+                        foreach (SectorHold h in strategic.Sectors)
+                        {
+                            foreach (double f in new[] { 0, 0.5, h.Factor, 1.25 }) Assert.AreEqual(strategic.OutputText(h, f), strategic.AddOutputText(t.Begin(), h, f).ToString(), "producción " + f);
+                        }
+                    }
+
+                    foreach (FrontSector s in perimeter.Sectors)
+                    {
+                        SectorIntegrity si = integrity.Of(s);
+                        if (si != null)
+                        {
+                            foreach (IntegrityFactorDefinition d in catalog.IntegrityFactors)
+                            {
+                                Assert.AreEqual(SectorIntegritySystem.FactorText(d, si), SectorIntegritySystem.AddFactorText(t.Begin(), d, si).ToString(), d.Id);
+                                factors++;
+                            }
+                        }
+
+                        foreach (Squad q in s.Squads)
+                        {
+                            Assert.AreEqual(AmmunitionState.LoadText(q), AmmunitionState.AddLoadText(t.Begin(), q).ToString(), "dotación " + q.Callsign);
+                            Assert.AreEqual(AmmunitionState.DryText(q), AmmunitionState.AddDryText(t.Begin(), q).ToString(), "sin munición " + q.Callsign);
+                            Assert.AreEqual(GarrisonPanel.AmmoText(q), GarrisonPanel.AddAmmoText(t.Begin(), q).ToString(), "munición " + q.Callsign);
+                            squads++;
+                        }
+
+                        SectorEndurance e = endurance.Of(s);
+                        if (e != null)
+                        {
+                            Assert.AreEqual(endurance.DetailText(e), endurance.AddDetailText(t.Begin(), e).ToString(), "detalle " + s.Callsign);
+                            foreach (EnduranceLine l in e.Lines)
+                            {
+                                Assert.AreEqual(EnduranceState.InboundText(l), EnduranceState.AddInboundText(t.Begin(), l).ToString(), "en camino " + s.Callsign);
+                                Assert.AreEqual(EnduranceState.CarrierText(l), EnduranceState.AddCarrierText(t.Begin(), l).ToString(), "portador " + s.Callsign);
+                                if (l.InboundLots > 0) inbound++;
+                            }
+                        }
+
+                        SectorOperations o = operations.Of(s);
+                        if (o != null) Assert.AreEqual(operations.Breakdown(o), operations.AddBreakdown(t.Begin(), o).ToString(), "desglose " + s.Callsign);
+                        List<ResupplyLine> plan = UrgentResupply.Plan(game.Context, s.Sector);
+                        Assert.AreEqual(UrgentResupply.PlanText(catalog, plan), UrgentResupply.AddPlanText(t.Begin(), catalog, UrgentResupply.Plan(game.Context, s.Sector, lines)).ToString(), "plan " + s.Callsign);
+                        Assert.AreEqual(plan.Count, lines.Count, "La lista dada se vacía y se llena con lo mismo.");
+                        if (plan.Count > 0) plans++;
+                        foreach (EvacuationPlanDefinition p in catalog.EvacuationPlans)
+                        {
+                            EvacuationForecast f = evacuation.Forecast(p, s);
+                            Assert.AreEqual(EvacuationPanel.ForecastText(p, f), EvacuationPanel.AddForecastText(t.Begin(), p, f).ToString(), p.Id + " " + s.Callsign);
+                        }
+
+                        foreach (FieldPosition pos in s.Positions)
+                        {
+                            ItemBundle cost = pos.Definition.Cost;
+                            Assert.AreEqual(OrderFortificationCommand.MissingText(economy, cost), OrderFortificationCommand.AddMissingText(t.Begin(), economy, cost).ToString(), pos.Definition.Id);
+                            if (OrderFortificationCommand.MissingText(economy, cost).Length > 0) missing++;
+                        }
+                    }
+                }
+
+                foreach (FrontAssessment level in (FrontAssessment[])Enum.GetValues(typeof(FrontAssessment)))
+                {
+                    Assert.AreEqual(operations.AssessmentName(level), operations.AddAssessmentName(t.Begin(), level).ToString(), level.ToString());
+                }
+
+                foreach (FatigueLevelDefinition d in catalog.FatigueLevels) Assert.AreEqual(FatigueSystem.Effects(d), FatigueSystem.AddEffects(t.Begin(), d).ToString(), d.Id);
+                foreach (CaliberDefinition c in catalog.Calibers)
+                {
+                    Assert.AreEqual(EnduranceState.CaliberText(c), EnduranceState.AddCaliberText(t.Begin(), c).ToString(), c.Id);
+                    foreach (double a in new[] { double.NaN, double.NegativeInfinity, -1, 0, 0.5, 0.9, 1, 1.4, 1.5, 2, 1000, double.PositiveInfinity })
+                    {
+                        Assert.AreEqual(EnduranceState.RoundsWord(c, a), EnduranceState.AddRoundsWord(t.Begin(), c, a).ToString(), c.Id + " " + a);
+                    }
+                }
+
+                foreach (EvacuationPlanDefinition p in catalog.EvacuationPlans)
+                {
+                    foreach (double v in new[] { 0, 1e-7, 0.5, 1, 59.5, 120, 999.5, 1000, 25000 })
+                    {
+                        var f = new EvacuationForecast { DepotKg = v, LiftMinutes = v, Squads = (int)Math.Min(v, 3), Men = (int)Math.Min(v, 30), EchelonMinutes = v, TotalMinutes = v, Loss = v / 1000 };
+                        Assert.AreEqual(EvacuationPanel.ForecastText(p, f), EvacuationPanel.AddForecastText(t.Begin(), p, f).ToString(), p.Id + " " + v);
+                    }
+                }
+
+                string[] stats = { StatKeys.CombatLethality, "stat.desconocido" };
+                foreach (string stat in stats)
+                {
+                    foreach (ModifierKind kind in (ModifierKind[])Enum.GetValues(typeof(ModifierKind)))
+                    {
+                        foreach (double v in new[] { -1.5, -0.35, -0.0, 0, 0.004, 0.25, 0.65, 1, 1.0005, 1.35, 2, 12.345 })
+                        {
+                            if (kind == ModifierKind.Multiply && v < 0) continue;
+                            var m = new StatModifier(stat, kind, v);
+                            Assert.AreEqual(StatLabels.DescribeEffect(m), StatLabels.AddDescribeEffect(t.Begin(), m).ToString(), stat + " " + kind + " " + v);
+                        }
+                    }
+                }
+
+                Assert.Greater(squads, 0, "Escuadras en el frente.");
+                Assert.Greater(factors, 0, "Factores de integridad medidos.");
             }
         }
     }

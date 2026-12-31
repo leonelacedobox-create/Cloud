@@ -8,6 +8,7 @@ using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Recovery;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -172,6 +173,13 @@ namespace Retaguardia.Presentation
         {
             if (!Visible) return "-";
             return "R" + (int)Mode + "/" + _plans.Count + "/" + _force.Count + "/" + _history.Count;
+        }
+
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into)
+        {
+            if (!Visible) return into.Add('-');
+            return into.Add('R').Add((int)Mode).Add('/').Add(_plans.Count).Add('/').Add(_force.Count).Add('/').Add(_history.Count);
         }
 
         // ---------------------------------------------------------------- Elección (solo presentación)

@@ -5,6 +5,7 @@ using Retaguardia.Combat.Recon;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -141,6 +142,10 @@ namespace Retaguardia.Presentation
         public string Feedback { get; set; } = string.Empty;
 
         internal string Shape() => Visible ? "R" + _sectors.Count + "." + _choices.Count + "." + _missions.Count + "." + _teams.Count + "." + _journal.Count : "-";
+
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into)
+            => Visible ? into.Add('R').Add(_sectors.Count).Add('.').Add(_choices.Count).Add('.').Add(_missions.Count).Add('.').Add(_teams.Count).Add('.').Add(_journal.Count) : into.Add('-');
 
         /// <summary>
         /// Puerta de la parte (0.0.81): la sección cambia con su revisión. Sin ella cambian el valor de la información, que

@@ -6,6 +6,7 @@ using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -270,6 +271,47 @@ namespace Retaguardia.Presentation
             }
         }
 
+        /// <summary>El mismo texto que <see cref="SectorMark"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal static TextComposer AddSectorMark(TextComposer into, ThreatState state, FrontSector s, out bool peak, out bool horde)
+        {
+            peak = false;
+            horde = false;
+            if (state == null || !state.Active) return into;
+            int start = into.Length;
+            Horde h = state.Horde;
+            if (h != null && h.Warned && h.Sector == s)
+            {
+                horde = true;
+                if (h.Started) into.Add("HORDA EN CURSO: OLEADA ").Add(h.Wave).Add(" DE ").Add(h.Waves);
+                else ThreatState.AddClock(into.Add("HORDA ANUNCIADA: CONTACTO A LAS "), h.StartAt);
+            }
+
+            ActivityPeak p = state.Peak;
+            if (p != null)
+            {
+                if (p.Sector == s)
+                {
+                    peak = true;
+                    if (into.Length > start) into.Add(" · ");
+                    if (p.Started) ThreatState.AddClock(into.Add("PICO DE ACTIVIDAD HASTA LAS "), p.EndAt);
+                    else ThreatState.AddClock(into.Add("PICO DE ACTIVIDAD A LAS "), p.StartAt);
+                }
+                else if (p.Started && (p.Sector.Left == s || p.Sector.Right == s))
+                {
+                    if (into.Length > start) into.Add(" · ");
+                    into.Add("ACTIVIDAD ELEVADA POR EL PICO EN ").Add(p.Sector.Callsign);
+                }
+            }
+
+            if (state.RaisedOn(s))
+            {
+                if (into.Length > start) into.Add(" · ");
+                into.Add("ELEVADO POR EL PLAN DE ALERTA");
+            }
+
+            return into;
+        }
+
         /// <summary>Marca de inteligencia de la tarjeta de un sector: pico o horda sobre él o en un vecino.</summary>
         internal static string SectorMark(ThreatState state, FrontSector s, out bool peak, out bool horde)
         {
@@ -310,6 +352,9 @@ namespace Retaguardia.Presentation
         }
 
         internal string Shape() => _reports.Count + "|" + _hordes.Count + "|" + (Visible ? 1 : 0);
+
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into) => into.Add(_reports.Count).Add('|').Add(_hordes.Count).Add('|').Add(Visible ? 1 : 0);
 
         // ---------------------------------------------------------------- Órdenes
 

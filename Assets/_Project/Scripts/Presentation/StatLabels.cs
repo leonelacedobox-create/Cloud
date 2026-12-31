@@ -1,5 +1,6 @@
 using System.Globalization;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 
@@ -156,6 +157,23 @@ namespace Retaguardia.Presentation
         {
             return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
         }
+
+        /// <summary>El mismo texto que <see cref="DescribeEffect"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDescribeEffect(TextComposer into, StatModifier m)
+        {
+            into.Add(NameOf(m.Stat)).Add(' ');
+            switch (m.Kind)
+            {
+                case ModifierKind.Add:
+                    return into.Add(m.Value >= 0 ? "+" : "−").Add(System.Math.Abs(m.Value), "0.##");
+                case ModifierKind.Percent:
+                    return AddSigned(into, m.Value);
+                default:
+                    return AddSigned(into, m.Value - 1);
+            }
+        }
+
+        private static TextComposer AddSigned(TextComposer into, double fraction) => into.Add(fraction >= 0 ? "+" : "−").Add(System.Math.Abs(fraction) * 100, "0.#").Add('%');
 
         public static string Describe(StatModifier m)
         {

@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Ammunition;
 using Retaguardia.Combat.Endurance;
 using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Threat;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -87,7 +87,14 @@ namespace Retaguardia.Presentation
         private readonly List<EnduranceCaliberRow> _calibers = new List<EnduranceCaliberRow>();
         private readonly List<EnduranceSquadRow> _squads = new List<EnduranceSquadRow>();
         private readonly List<EnduranceSectorRow> _front = new List<EnduranceSectorRow>();
-        private double[] _trend = new double[EnduranceState.TrendHours];
+        private readonly double[] _trend = new double[EnduranceState.TrendHours];
+        private readonly int[] _levels = new int[5];
+        private readonly TextComposer _text = new TextComposer(256);
+
+        /// <summary>Cómo se mide el consumo: solo constantes, se compone una vez (0.0.81).</summary>
+        private static readonly string Method = "CONSUMO MEDIDO EN TRAMOS DE " + EnduranceState.BucketMinutes + " MIN DE LAS ÚLTIMAS " + EnduranceState.WindowMinutes / 60
+            + " H; COMO MÍNIMO EL FUEGO DE POSICIÓN DE LAS ESCUADRAS (NOCHE ×" + Num1(AmmunitionState.NightWatch) + "). EL NIVEL EMPEORA AL MOMENTO Y MEJORA TRAS "
+            + EnduranceState.ImproveMinutes + " MIN POR ENCIMA DEL MARGEN";
 
         public bool Visible { get; private set; }
 
@@ -153,6 +160,9 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "E" + (Tracked ? "T" : "-") + _calibers.Count + "." + _squads.Count + "." + _front.Count : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('E').Add(Tracked ? 'T' : '-').Add(_calibers.Count).Add('.').Add(_squads.Count).Add('.').Add(_front.Count) : into.Add('-');
+
         internal void Refresh(GameManager game, FrontSector front)
         {
             EnduranceState state;
@@ -175,10 +185,10 @@ namespace Retaguardia.Presentation
             TightMark = state.LevelDefinition(EnduranceLevel.Tight).FloorHours / horizon;
             LowMark = state.LevelDefinition(EnduranceLevel.Low).FloorHours / horizon;
             CriticalMark = state.LevelDefinition(EnduranceLevel.Critical).FloorHours / horizon;
-            ThresholdText = Thresholds(state);
-            MethodText = "CONSUMO MEDIDO EN TRAMOS DE " + EnduranceState.BucketMinutes + " MIN DE LAS ÚLTIMAS " + EnduranceState.WindowMinutes / 60
-                + " H; COMO MÍNIMO EL FUEGO DE POSICIÓN DE LAS ESCUADRAS (NOCHE ×" + Num1(AmmunitionState.NightWatch) + "). EL NIVEL EMPEORA AL MOMENTO Y MEJORA TRAS "
-                + EnduranceState.ImproveMinutes + " MIN POR ENCIMA DEL MARGEN";
+            // 0.0.81: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            ThresholdText = AddThresholds(t.Begin(), state).Text(ThresholdText);
+            MethodText = Method;
 
             if (!e.Tracked)
             {
@@ -190,28 +200,31 @@ namespace Retaguardia.Presentation
             }
             else
             {
-                HoursText = EnduranceState.Duration(e.Hours);
+                HoursText = EnduranceState.AddDuration(t.Begin(), e.Hours).Text(HoursText);
                 Fill = Bar(e.Hours);
-                var header = new StringBuilder(double.IsPositiveInfinity(e.Hours) ? "SIN CONSUMO QUE AGOTE LA MUNICIÓN O REPOSICIÓN DEL ALTO MANDO" : "AL CONSUMO ACTUAL CONTANDO LO QUE VA EN CAMINO");
-                header.Append(" · ").Append(LevelLabel).Append(e.LevelSince < 0 ? " DESDE EL ENLACE" : " DESDE EL " + ThreatState.When(e.LevelSince));
+                t.Begin().Add(double.IsPositiveInfinity(e.Hours) ? "SIN CONSUMO QUE AGOTE LA MUNICIÓN O REPOSICIÓN DEL ALTO MANDO" : "AL CONSUMO ACTUAL CONTANDO LO QUE VA EN CAMINO");
+                t.Add(" · ").Add(LevelLabel);
+                if (e.LevelSince < 0) t.Add(" DESDE EL ENLACE");
+                else ThreatState.AddWhen(t.Add(" DESDE EL "), e.LevelSince);
                 if (!double.IsInfinity(e.Hours) && e.Hours < EnduranceState.HorizonHours)
-                    header.Append(" · AGOTAMIENTO HACIA EL ").Append(ThreatState.When(state.Now + (long)Math.Floor(e.Hours * 60)));
-                HeaderText = header.ToString();
-                LimitText = state.DetailText(e);
-                ForecastText = "PREVISIÓN CON EL PERFIL DE FUEGO DE 24 H: " + EnduranceState.ForecastText(e.ForecastHours)
-                    + (e.ForecastLimiting != null && !double.IsInfinity(e.ForecastHours) ? " (LIMITA " + EnduranceState.CaliberText(e.ForecastLimiting.Definition) + ")" : string.Empty)
-                    + " · SOLO CON LO QUE HAY EN EL SECTOR: " + EnduranceState.Duration(e.OnSiteHours);
+                    ThreatState.AddWhen(t.Add(" · AGOTAMIENTO HACIA EL "), state.Now + (long)Math.Floor(e.Hours * 60));
+                HeaderText = t.Text(HeaderText);
+                LimitText = state.AddDetailText(t.Begin(), e).Text(LimitText);
+                EnduranceState.AddForecastText(t.Begin().Add("PREVISIÓN CON EL PERFIL DE FUEGO DE 24 H: "), e.ForecastHours);
+                if (e.ForecastLimiting != null && !double.IsInfinity(e.ForecastHours)) EnduranceState.AddCaliberText(t.Add(" (LIMITA "), e.ForecastLimiting.Definition).Add(')');
+                ForecastText = EnduranceState.AddDuration(t.Add(" · SOLO CON LO QUE HAY EN EL SECTOR: "), e.OnSiteHours).Text(ForecastText);
             }
 
-            BindCalibers(state, e);
-            BindSquads(state, front);
-            BindTrend(state, e);
-            HistoryText = "DESDE EL ENLACE: " + e.Alerts + (e.Alerts == 1 ? " AVISO" : " AVISOS") + " · " + e.CriticalEntries + (e.CriticalEntries == 1 ? " VEZ" : " VECES")
-                + " EN CRÍTICO O PEOR · PEOR NIVEL " + state.Label(e.Worst);
-            BindFront(state, front);
+            BindCalibers(t, state, e);
+            BindSquads(t, state, front);
+            BindTrend(t, state, e);
+            t.Begin().Add("DESDE EL ENLACE: ").Add(e.Alerts).Add(e.Alerts == 1 ? " AVISO" : " AVISOS").Add(" · ").Add(e.CriticalEntries).Add(e.CriticalEntries == 1 ? " VEZ" : " VECES")
+                .Add(" EN CRÍTICO O PEOR · PEOR NIVEL ").Add(state.Label(e.Worst));
+            HistoryText = t.Text(HistoryText);
+            BindFront(t, state, front);
         }
 
-        private void BindCalibers(EnduranceState state, SectorEndurance e)
+        private void BindCalibers(TextComposer t, EnduranceState state, SectorEndurance e)
         {
             int n = 0;
             for (int i = 0; i < e.Lines.Length; i++) if (e.Lines[i].InUse) n++;
@@ -225,26 +238,40 @@ namespace Retaguardia.Presentation
                 if (!l.InUse) continue;
                 EnduranceCaliberRow row = _calibers[k++];
                 CaliberDefinition d = l.Definition;
-                row.Title = EnduranceState.CaliberText(d) + (l.Main ? string.Empty : " · ARMA PERSONAL") + " · " + l.Squads + (l.Squads == 1 ? " ESCUADRA" : " ESCUADRAS");
-                row.StockText = "A MANO " + EnduranceState.Rounds(l.OnHand) + " · " + (double.IsInfinity(l.Depot) ? "REPONE EL ALTO MANDO" : "DEPÓSITO " + EnduranceState.Rounds(l.Depot))
-                    + (l.InboundLots > 0 ? " · " + EnduranceState.InboundText(l) : string.Empty);
-                row.RateText = l.Rate <= 1e-12
-                    ? "SIN CONSUMO EN LAS ÚLTIMAS " + EnduranceState.WindowMinutes / 60 + " H"
-                    : "CONSUMO " + EnduranceState.Rounds(l.Rate * 60) + " " + EnduranceState.RoundsWord(d, l.Rate * 60) + "/H " + (l.Measured >= l.Floor ? "(ÚLTIMAS " + EnduranceState.WindowMinutes / 60 + " H)" : "(FUEGO DE POSICIÓN)")
-                      + " · ÚLTIMA HORA " + EnduranceState.Rounds(l.LastHour) + " · FUEGO DE POSICIÓN " + EnduranceState.Rounds(l.Floor * 60) + "/H";
+                EnduranceState.AddCaliberText(t.Begin(), d).Add(l.Main ? string.Empty : " · ARMA PERSONAL").Add(" · ").Add(l.Squads).Add(l.Squads == 1 ? " ESCUADRA" : " ESCUADRAS");
+                row.Title = t.Text(row.Title);
+                EnduranceState.AddRounds(t.Begin().Add("A MANO "), l.OnHand).Add(" · ");
+                if (double.IsInfinity(l.Depot)) t.Add("REPONE EL ALTO MANDO");
+                else EnduranceState.AddRounds(t.Add("DEPÓSITO "), l.Depot);
+                if (l.InboundLots > 0) EnduranceState.AddInboundText(t.Add(" · "), l);
+                row.StockText = t.Text(row.StockText);
+                if (l.Rate <= 1e-12)
+                {
+                    row.RateText = Unused;
+                }
+                else
+                {
+                    EnduranceState.AddRoundsWord(EnduranceState.AddRounds(t.Begin().Add("CONSUMO "), l.Rate * 60).Add(' '), d, l.Rate * 60).Add("/H ");
+                    if (l.Measured >= l.Floor) t.Add("(ÚLTIMAS ").Add(EnduranceState.WindowMinutes / 60).Add(" H)");
+                    else t.Add("(FUEGO DE POSICIÓN)");
+                    EnduranceState.AddRounds(EnduranceState.AddRounds(t.Add(" · ÚLTIMA HORA "), l.LastHour).Add(" · FUEGO DE POSICIÓN "), l.Floor * 60).Add("/H");
+                    row.RateText = t.Text(row.RateText);
+                }
                 row.Hours = l.Hours;
                 row.Fill = Bar(l.Hours);
                 row.Limiting = e.Limiting == l && !double.IsInfinity(l.Hours);
                 row.Level = state.LevelFor(l.Hours);
                 row.Warning = row.Level >= EnduranceLevel.Low;
                 row.Alert = row.Level >= EnduranceLevel.Critical;
-                row.HoursText = EnduranceState.Duration(l.Hours)
-                    + (double.IsInfinity(l.Hours) ? string.Empty : " · EN EL SECTOR " + EnduranceState.Duration(l.OnSiteHours) + " · PREVISIÓN " + EnduranceState.ForecastText(l.ForecastHours))
-                    + (row.Limiting ? " · LIMITA" : string.Empty);
+                EnduranceState.AddDuration(t.Begin(), l.Hours);
+                if (!double.IsInfinity(l.Hours))
+                    EnduranceState.AddForecastText(EnduranceState.AddDuration(t.Add(" · EN EL SECTOR "), l.OnSiteHours).Add(" · PREVISIÓN "), l.ForecastHours);
+                if (row.Limiting) t.Add(" · LIMITA");
+                row.HoursText = t.Text(row.HoursText);
             }
         }
 
-        private void BindSquads(EnduranceState state, FrontSector front)
+        private void BindSquads(TextComposer t, EnduranceState state, FrontSector front)
         {
             int n = 0;
             for (int i = 0; i < front.Squads.Count; i++) if (front.Squads[i].Status == SquadStatus.Posted) n++;
@@ -259,16 +286,19 @@ namespace Retaguardia.Presentation
                 double minutes = state.SquadMinutes(q);
                 CaliberDefinition c = q.Definition.Caliber;
                 row.Callsign = q.Callsign;
-                row.Text = EnduranceState.CaliberText(c) + " · " + EnduranceState.Rounds(q.Rounds) + " " + EnduranceState.RoundsWord(c, q.Rounds) + " A MANO · "
-                    + (double.IsInfinity(minutes) ? "SIN CONSUMO" : EnduranceState.Duration(minutes / 60) + " DE FUEGO SIN REPOSICIÓN");
+                EnduranceState.AddRoundsWord(EnduranceState.AddRounds(EnduranceState.AddCaliberText(t.Begin(), c).Add(" · "), q.Rounds).Add(' '), c, q.Rounds).Add(" A MANO · ");
+                if (double.IsInfinity(minutes)) t.Add("SIN CONSUMO");
+                else EnduranceState.AddDuration(t, minutes / 60).Add(" DE FUEGO SIN REPOSICIÓN");
+                row.Text = t.Text(row.Text);
                 row.Low = !double.IsInfinity(minutes) && minutes < 60;
             }
         }
 
-        private void BindTrend(EnduranceState state, SectorEndurance e)
+        private void BindTrend(TextComposer t, EnduranceState state, SectorEndurance e)
         {
             long hour = state.Minute / 60 - 1;
-            _trend = hour >= 0 ? state.TrendOf(e, hour) : Empty();
+            if (hour >= 0) state.TrendOf(e, hour, _trend);
+            else Array.Fill(_trend, -1);
             double min = double.PositiveInfinity;
             int at = -1;
             for (int i = 0; i < _trend.Length; i++)
@@ -278,18 +308,30 @@ namespace Retaguardia.Presentation
                 at = i;
             }
 
-            TrendText = at < 0
-                ? "SIN HISTORIAL: SE ANOTA AL CIERRE DE CADA HORA"
-                : "ÚLTIMAS 24 H: MÍNIMO " + (min >= EnduranceState.TrendCap ? "MÁS DE " + Num0(EnduranceState.TrendCap) + " H" : EnduranceState.Duration(min))
-                  + (at == _trend.Length - 1 ? " EN LA ÚLTIMA HORA" : " HACE " + (_trend.Length - at) + " H") + " · AHORA " + (e.Tracked ? EnduranceState.Duration(e.Hours) : "SIN SEGUIMIENTO");
+            if (at < 0)
+            {
+                TrendText = "SIN HISTORIAL: SE ANOTA AL CIERRE DE CADA HORA";
+                return;
+            }
+
+            t.Begin().Add("ÚLTIMAS 24 H: MÍNIMO ");
+            if (min >= EnduranceState.TrendCap) t.Add("MÁS DE ").Add(Math.Round(EnduranceState.TrendCap), "0").Add(" H");
+            else EnduranceState.AddDuration(t, min);
+            if (at == _trend.Length - 1) t.Add(" EN LA ÚLTIMA HORA");
+            else t.Add(" HACE ").Add(_trend.Length - at).Add(" H");
+            t.Add(" · AHORA ");
+            if (e.Tracked) EnduranceState.AddDuration(t, e.Hours);
+            else t.Add("SIN SEGUIMIENTO");
+            TrendText = t.Text(TrendText);
         }
 
-        private void BindFront(EnduranceState state, FrontSector selected)
+        private void BindFront(TextComposer t, EnduranceState state, FrontSector selected)
         {
             int count = state.Sectors.Count;
             while (_front.Count < count) _front.Add(new EnduranceSectorRow());
             while (_front.Count > count) _front.RemoveAt(_front.Count - 1);
-            var levels = new int[5];
+            int[] levels = _levels;
+            Array.Clear(levels, 0, levels.Length);
             SectorEndurance worst = null;
             int tracked = 0;
             for (int i = 0; i < count; i++)
@@ -309,8 +351,9 @@ namespace Retaguardia.Presentation
                 tracked++;
                 levels[(int)s.Level]++;
                 if (worst == null || s.Hours < worst.Hours) worst = s;
-                row.Text = EnduranceState.Duration(s.Hours) + " · " + state.Label(s.Level)
-                           + (s.Limiting != null && !double.IsInfinity(s.Hours) ? " · LIMITA " + s.Limiting.Definition.ShortName : string.Empty);
+                EnduranceState.AddDuration(t.Begin(), s.Hours).Add(" · ").Add(state.Label(s.Level));
+                if (s.Limiting != null && !double.IsInfinity(s.Hours)) t.Add(" · LIMITA ").Add(s.Limiting.Definition.ShortName);
+                row.Text = t.Text(row.Text);
             }
 
             if (tracked == 0)
@@ -319,40 +362,42 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            var sb = new StringBuilder("FRENTE:");
+            t.Begin().Add("FRENTE:");
             int parts = 0;
             for (int l = 0; l < levels.Length; l++)
             {
                 if (levels[l] == 0) continue;
-                sb.Append(parts++ == 0 ? " " : " · ").Append(levels[l]).Append(' ').Append(state.Label((EnduranceLevel)l));
+                t.Add(parts++ == 0 ? " " : " · ").Add(levels[l]).Add(' ').Add(state.Label((EnduranceLevel)l));
             }
 
-            if (worst != null && !double.IsInfinity(worst.Hours)) sb.Append(" · MENOR TIEMPO ").Append(worst.Front.Callsign).Append(' ').Append(EnduranceState.Duration(worst.Hours));
-            sb.Append(" · DESDE EL ENLACE ").Append(state.TotalAlerts).Append(state.TotalAlerts == 1 ? " AVISO" : " AVISOS").Append(", ").Append(state.TotalCritical)
-                .Append(" EN CRÍTICO, ").Append(state.TotalExhausted).Append(" AGOTÁNDOSE");
-            FrontText = sb.ToString();
+            if (worst != null && !double.IsInfinity(worst.Hours)) EnduranceState.AddDuration(t.Add(" · MENOR TIEMPO ").Add(worst.Front.Callsign).Add(' '), worst.Hours);
+            t.Add(" · DESDE EL ENLACE ").Add(state.TotalAlerts).Add(state.TotalAlerts == 1 ? " AVISO" : " AVISOS").Add(", ").Add(state.TotalCritical)
+                .Add(" EN CRÍTICO, ").Add(state.TotalExhausted).Add(" AGOTÁNDOSE");
+            FrontText = t.Text(FrontText);
         }
 
-        private static string Thresholds(EnduranceState state)
+        /// <summary>"SIN CONSUMO EN LAS ÚLTIMAS 3 H": solo constantes (0.0.81).</summary>
+        private static readonly string Unused = "SIN CONSUMO EN LAS ÚLTIMAS " + EnduranceState.WindowMinutes / 60 + " H";
+
+        private static TextComposer AddThresholds(TextComposer into, EnduranceState state)
         {
-            var sb = new StringBuilder();
             var levels = state.Catalog.EnduranceLevels;
             for (int i = 0; i < levels.Count; i++)
             {
                 EnduranceLevelDefinition d = levels[i];
-                if (i > 0) sb.Append(" · ");
-                sb.Append(d.Name);
+                if (i > 0) into.Add(" · ");
+                into.Add(d.Name);
                 if (d.FloorHours <= 0)
                 {
-                    sb.Append(" POR DEBAJO");
+                    into.Add(" POR DEBAJO");
                     continue;
                 }
 
-                sb.Append(" DESDE ").Append(Num0(d.FloorHours)).Append(" H");
-                if (d.MarginHours > 0) sb.Append(" (VUELVE CON ").Append(Num0(d.FloorHours + d.MarginHours)).Append(" H)");
+                into.Add(" DESDE ").Add(Math.Round(d.FloorHours), "0").Add(" H");
+                if (d.MarginHours > 0) into.Add(" (VUELVE CON ").Add(Math.Round(d.FloorHours + d.MarginHours), "0").Add(" H)");
             }
 
-            return sb.ToString();
+            return into;
         }
 
         private static double Bar(double hours)
@@ -361,15 +406,6 @@ namespace Retaguardia.Presentation
             if (double.IsPositiveInfinity(hours)) return 1;
             return Math.Max(0, Math.Min(1, hours / EnduranceState.HorizonHours));
         }
-
-        private static double[] Empty()
-        {
-            var values = new double[EnduranceState.TrendHours];
-            for (int i = 0; i < values.Length; i++) values[i] = -1;
-            return values;
-        }
-
-        private static string Num0(double v) => Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
 
         private static string Num1(double v) => v.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');
     }

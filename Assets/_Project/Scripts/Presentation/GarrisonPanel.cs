@@ -7,6 +7,7 @@ using Retaguardia.Combat.Garrison;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Economy;
 
@@ -175,6 +176,7 @@ namespace Retaguardia.Presentation
         private readonly List<GarrisonSquadRow> _squads = new List<GarrisonSquadRow>();
         private readonly List<GarrisonFormRow> _forms = new List<GarrisonFormRow>();
         private readonly List<CasualtyRow> _register = new List<CasualtyRow>();
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -233,26 +235,32 @@ namespace Retaguardia.Presentation
             Visible = true;
             bool running = game.State == GameState.Running;
             int reserve = state.ReserveCount, wounded = state.WoundedCount, inTransit = state.InTransitCount;
-            ReserveText = "RESERVA DE REEMPLAZOS: " + reserve + " DE " + state.ReserveCap + " HOMBRES · LLEGAN " + state.DailyReplacements + " DIARIOS A LAS 0600 · "
-                + wounded + " EN EL PUESTO DE SOCORRO (ALTA EN " + GarrisonState.Minutes(state.RecoveryMinutes) + ") · " + inTransit + " EN CAMINO";
-            TotalsText = "BAJAS DESDE EL ENLACE: " + state.TotalKilled + (state.TotalKilled == 1 ? " MUERTO · " : " MUERTOS · ") + (state.TotalWounded + state.TotalEvacuated)
-                + " HERIDOS (" + state.TotalEvacuated + (state.TotalEvacuated == 1 ? " GRAVE EVACUADO" : " GRAVES EVACUADOS") + " A RETAGUARDIA) · " + state.TotalRecovered
-                + (state.TotalRecovered == 1 ? " ALTA · " : " ALTAS · ") + state.TotalDispatched + " REEMPLAZOS ENVIADOS · " + state.TotalFormed + " ESCUADRAS FORMADAS · "
-                + state.TotalWithdrawn + " REPLEGADAS";
-            ReserveMenText = ReserveMen(state);
-            BindRegister(state, s);
+
+            // 0.0.81: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            GarrisonState.AddMinutes(t.Begin().Add("RESERVA DE REEMPLAZOS: ").Add(reserve).Add(" DE ").Add(state.ReserveCap).Add(" HOMBRES · LLEGAN ").Add(state.DailyReplacements)
+                .Add(" DIARIOS A LAS 0600 · ").Add(wounded).Add(" EN EL PUESTO DE SOCORRO (ALTA EN "), state.RecoveryMinutes).Add(") · ").Add(inTransit).Add(" EN CAMINO");
+            ReserveText = t.Text(ReserveText);
+            t.Begin().Add("BAJAS DESDE EL ENLACE: ").Add(state.TotalKilled).Add(state.TotalKilled == 1 ? " MUERTO · " : " MUERTOS · ").Add(state.TotalWounded + state.TotalEvacuated)
+                .Add(" HERIDOS (").Add(state.TotalEvacuated).Add(state.TotalEvacuated == 1 ? " GRAVE EVACUADO" : " GRAVES EVACUADOS").Add(" A RETAGUARDIA) · ").Add(state.TotalRecovered)
+                .Add(state.TotalRecovered == 1 ? " ALTA · " : " ALTAS · ").Add(state.TotalDispatched).Add(" REEMPLAZOS ENVIADOS · ").Add(state.TotalFormed).Add(" ESCUADRAS FORMADAS · ")
+                .Add(state.TotalWithdrawn).Add(" REPLEGADAS");
+            TotalsText = t.Text(TotalsText);
+            ReserveMenText = AddReserveMen(t.Begin(), state).Text(ReserveMenText);
+            BindRegister(t, state, s);
             AutoReplace = state.AutoReplace;
             AutoText = state.AutoReplace
-                ? "COBERTURA AUTOMÁTICA: LA RESERVA CUBRE LAS PLAZAS VACANTES CADA " + GarrisonState.AllocateEvery + " MIN"
+                ? t.Begin().Add("COBERTURA AUTOMÁTICA: LA RESERVA CUBRE LAS PLAZAS VACANTES CADA ").Add(GarrisonState.AllocateEvery).Add(" MIN").Text(AutoText)
                 : "COBERTURA AUTOMÁTICA SUSPENDIDA: LA RESERVA QUEDA RETENIDA";
             SectorId = s.Sector.Id;
             IsPriority = state.Priority == s;
             PriorityText = state.Priority == null
                 ? "PRIORIDAD DE REEMPLAZOS: POR CRITICIDAD Y ORDEN DEL PERÍMETRO"
-                : "PRIORIDAD DE REEMPLAZOS: " + state.Priority.Callsign + (IsPriority ? " (ESTE SECTOR)" : string.Empty);
+                : t.Begin().Add("PRIORIDAD DE REEMPLAZOS: ").Add(state.Priority.Callsign).Add(IsPriority ? " (ESTE SECTOR)" : string.Empty).Text(PriorityText);
             Vacancies = GarrisonState.Vacancies(s);
-            SectorText = "ESCUADRAS " + GarrisonState.SlotsUsed(s) + " DE " + s.Definition.GarrisonSlots + " PLAZAS · " + s.Manned + " DE " + s.Establishment + " HOMBRES EN POSICIÓN · "
-                + Vacancies + (Vacancies == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR");
+            t.Begin().Add("ESCUADRAS ").Add(GarrisonState.SlotsUsed(s)).Add(" DE ").Add(s.Definition.GarrisonSlots).Add(" PLAZAS · ").Add(s.Manned).Add(" DE ").Add(s.Establishment)
+                .Add(" HOMBRES EN POSICIÓN · ").Add(Vacancies).Add(Vacancies == 1 ? " PLAZA SIN CUBRIR" : " PLAZAS SIN CUBRIR");
+            SectorText = t.Text(SectorText);
             ReplaceBlock = !running ? "SIMULACIÓN DETENIDA" : Vacancies == 0 ? "SIN PLAZAS VACANTES" : reserve == 0 ? "RESERVA AGOTADA" : string.Empty;
             CanReplace = ReplaceBlock.Length == 0;
 
@@ -260,7 +268,7 @@ namespace Retaguardia.Presentation
             while (_squads.Count > s.Squads.Count) _squads.RemoveAt(_squads.Count - 1);
             FatigueState fatigue;
             if (!game.Context.Services.TryGet(out fatigue) || !fatigue.Active) fatigue = null;
-            for (int i = 0; i < s.Squads.Count; i++) BindSquad(_squads[i], s.Squads[i], running, fatigue);
+            for (int i = 0; i < s.Squads.Count; i++) BindSquad(t, _squads[i], s.Squads[i], running, fatigue);
 
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
@@ -304,15 +312,15 @@ namespace Retaguardia.Presentation
                 string block = string.Empty;
                 if (!running) block = "SIMULACIÓN DETENIDA";
                 else if (d.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(d.Unlock))) block = "REQUIERE AUTORIZACIÓN";
-                else if (!slot) block = "SIN PLAZA DE ESCUADRA EN EL SECTOR (" + s.Definition.GarrisonSlots + ")";
-                else if (reserve < d.Men) block = "RESERVA INSUFICIENTE: " + reserve + " DE " + d.Men + " HOMBRES";
-                else if (!economy.Base.CanAfford(d.FormCost)) block = "FALTA EN BASE CENTRAL: " + OrderFortificationCommand.MissingText(economy, d.FormCost);
+                else if (!slot) block = t.Begin().Add("SIN PLAZA DE ESCUADRA EN EL SECTOR (").Add(s.Definition.GarrisonSlots).Add(')').Text(row.Block);
+                else if (reserve < d.Men) block = t.Begin().Add("RESERVA INSUFICIENTE: ").Add(reserve).Add(" DE ").Add(d.Men).Add(" HOMBRES").Text(row.Block);
+                else if (!economy.Base.CanAfford(d.FormCost)) block = OrderFortificationCommand.AddMissingText(t.Begin().Add("FALTA EN BASE CENTRAL: "), economy, d.FormCost).Text(row.Block);
                 row.Block = block;
                 row.CanForm = block.Length == 0;
             }
         }
 
-        private static void BindSquad(GarrisonSquadRow row, Squad q, bool running, FatigueState fatigue)
+        private static void BindSquad(TextComposer t, GarrisonSquadRow row, Squad q, bool running, FatigueState fatigue)
         {
             SquadDefinition d = q.Definition;
             if (!ReferenceEquals(row.Squad, q))
@@ -327,29 +335,30 @@ namespace Retaguardia.Presentation
 
             row.Indirect = d.Indirect;
             row.PostId = q.Post != null ? q.Post.Definition.Id : string.Empty;
-            row.PostText = q.Post != null ? "PUESTO: " + q.Post.Name : "PUESTO: ASENTAMIENTO DE MORTEROS DEL SECTOR · APOYA TODOS LOS ACCESOS";
+            row.PostText = q.Post != null ? t.Begin().Add("PUESTO: ").Add(q.Post.Name).Text(row.PostText) : "PUESTO: ASENTAMIENTO DE MORTEROS DEL SECTOR · APOYA TODOS LOS ACCESOS";
             row.Status = q.Status;
             switch (q.Status)
             {
                 case SquadStatus.Forming:
-                    row.StatusText = q.InOperation
-                        ? "FUERZA DE RECAPTURA EN ALISTAMIENTO EN BASE CENTRAL · " + GarrisonState.Minutes(q.Remaining)
-                        : "EN FORMACIÓN EN BASE CENTRAL · INSTRUCCIÓN RESTANTE " + GarrisonState.Minutes(q.Remaining);
+                    row.StatusText = GarrisonState.AddMinutes(t.Begin().Add(q.InOperation
+                        ? "FUERZA DE RECAPTURA EN ALISTAMIENTO EN BASE CENTRAL · "
+                        : "EN FORMACIÓN EN BASE CENTRAL · INSTRUCCIÓN RESTANTE "), q.Remaining).Text(row.StatusText);
                     break;
                 case SquadStatus.Moving:
-                    row.StatusText = q.InOperation
-                        ? "FUERZA DE RECAPTURA EN MARCHA · BASE DE PARTIDA EN " + GarrisonState.Minutes(q.Remaining)
-                        : "EN MARCHA · EN POSICIÓN EN " + GarrisonState.Minutes(q.Remaining);
+                    row.StatusText = GarrisonState.AddMinutes(t.Begin().Add(q.InOperation
+                        ? "FUERZA DE RECAPTURA EN MARCHA · BASE DE PARTIDA EN "
+                        : "EN MARCHA · EN POSICIÓN EN "), q.Remaining).Text(row.StatusText);
                     break;
                 case SquadStatus.Withdrawing:
-                    row.StatusText = "EN REPLIEGUE A BASE CENTRAL · " + GarrisonState.Minutes(q.Remaining);
+                    row.StatusText = GarrisonState.AddMinutes(t.Begin().Add("EN REPLIEGUE A BASE CENTRAL · "), q.Remaining).Text(row.StatusText);
                     break;
                 case SquadStatus.Assaulting:
-                    row.StatusText = "EN ASALTO DE RECAPTURA · RESOLUCIÓN EN " + GarrisonState.Minutes(q.Remaining);
+                    row.StatusText = GarrisonState.AddMinutes(t.Begin().Add("EN ASALTO DE RECAPTURA · RESOLUCIÓN EN "), q.Remaining).Text(row.StatusText);
                     break;
                 case SquadStatus.Resting:
-                    row.StatusText = "EN DESCANSO EN LA RETAGUARDIA DEL SECTOR" + (fatigue != null && q.RestSince >= 0 ? " · DESDE HACE " + FatigueState.Hours((fatigue.Now - q.RestSince) / 60.0) : string.Empty)
-                        + " · SIN FUEGO EN EL PUESTO";
+                    t.Begin().Add("EN DESCANSO EN LA RETAGUARDIA DEL SECTOR");
+                    if (fatigue != null && q.RestSince >= 0) FatigueState.AddHours(t.Add(" · DESDE HACE "), (fatigue.Now - q.RestSince) / 60.0);
+                    row.StatusText = t.Add(" · SIN FUEGO EN EL PUESTO").Text(row.StatusText);
                     break;
                 default:
                     row.StatusText = q.Emptied ? "SIN EFECTIVOS EN POSICIÓN" : q.Silenced ? "EN POSICIÓN · ARMA SIN TIRADOR NI CARGADOR" : "EN POSICIÓN";
@@ -357,51 +366,69 @@ namespace Retaguardia.Presentation
             }
 
             row.Manning = q.Manning;
-            row.StrengthText = q.Present + " DE " + d.Men + " HOMBRES" + (q.Inbound > 0 ? " (" + q.Inbound + " EN CAMINO)" : string.Empty) + " · EFICACIA "
-                + PerimeterState.Percent(q.Status == SquadStatus.Posted ? q.Effective : d.Firepower) + " · CONTRA MASAS "
-                + PerimeterState.Percent(q.Status == SquadStatus.Posted ? q.MassEffective : d.MassFire) + (q.Status == SquadStatus.Posted ? string.Empty : " AL LLEGAR");
-            row.SlotNameList.Clear();
-            row.SlotStateList.Clear();
-            row.SlotMenList.Clear();
-            row.SlotHintList.Clear();
+            bool posted = q.Status == SquadStatus.Posted;
+            t.Begin().Add(q.Present).Add(" DE ").Add(d.Men).Add(" HOMBRES");
+            if (q.Inbound > 0) t.Add(" (").Add(q.Inbound).Add(" EN CAMINO)");
+            PerimeterState.AddPercent(t.Add(" · EFICACIA "), posted ? q.Effective : d.Firepower).Add(" · CONTRA MASAS ");
+            PerimeterState.AddPercent(t, posted ? q.MassEffective : d.MassFire).Add(posted ? string.Empty : " AL LLEGAR");
+            row.StrengthText = t.Text(row.StrengthText);
             Soldier commander = q.Commander;
-            row.CommandText = commander == null
-                ? "SIN MANDO: NADIE CON EMPLEO DE CABO O SUPERIOR EN LA ESCUADRA"
-                : (q.ActingCommand ? "MANDO ACCIDENTAL: " : "AL MANDO: ") + commander.Name + " · " + Soldier.VeterancyText(commander.Veterancy) + (q.UnderRanked ? " · EN PLAZA DE " + LeaderRank(d) : string.Empty);
+            if (commander == null)
+            {
+                row.CommandText = "SIN MANDO: NADIE CON EMPLEO DE CABO O SUPERIOR EN LA ESCUADRA";
+            }
+            else
+            {
+                t.Begin().Add(q.ActingCommand ? "MANDO ACCIDENTAL: " : "AL MANDO: ").Add(commander.Name).Add(" · ").Add(Soldier.VeterancyText(commander.Veterancy));
+                if (q.UnderRanked) t.Add(" · EN PLAZA DE ").Add(LeaderRank(d));
+                row.CommandText = t.Text(row.CommandText);
+            }
+
             row.CommandAlert = commander == null || q.ActingCommand;
             row.VeterancyText = q.Present == 0
                 ? "VETERANÍA: SIN HOMBRES PRESENTES"
-                : "VETERANÍA: " + Count(q.Veterans, " VETERANO", " VETERANOS") + " · " + Count(q.Seasoned, " FOGUEADO", " FOGUEADOS") + " · " + Count(q.Novices, " NOVATO", " NOVATOS")
-                    + " · RENDIMIENTO ×" + q.VeteranFactor.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
-            var crew = new StringBuilder();
+                : AddCount(AddCount(AddCount(t.Begin().Add("VETERANÍA: "), q.Veterans, " VETERANO", " VETERANOS").Add(" · "), q.Seasoned, " FOGUEADO", " FOGUEADOS").Add(" · "),
+                    q.Novices, " NOVATO", " NOVATOS").Add(" · RENDIMIENTO ×").Add(q.VeteranFactor, "0.00").Text(row.VeterancyText);
+
+            // Las plazas, en sus listas: cada texto conserva su cadena mientras dice lo mismo.
             for (int k = 0; k < d.Men; k++)
             {
                 Soldier m = q.MemberAt(k);
-                CrewSlotState st = m == null ? CrewSlotState.Vacant
-                    : m.Status == SoldierStatus.Fit ? CrewSlotState.Fit
-                    : m.Status == SoldierStatus.InTransit ? CrewSlotState.Inbound
-                    : CrewSlotState.Wounded;
-                row.SlotNameList.Add(d.Slots[k].Name);
-                row.SlotStateList.Add(st);
-                row.SlotMenList.Add(m == null ? "VACANTE" : (m.Rank != null ? m.Rank.Short + " " : string.Empty) + m.Surname);
-                row.SlotHintList.Add(SlotHint(d.Slots[k], m, st));
-                if (crew.Length > 0) crew.Append(" · ");
-                crew.Append(d.Slots[k].Name).Append(' ').Append(m != null ? m.Name + " " : string.Empty).Append(SlotLabel(st));
+                CrewSlotState st = SlotState(m);
+                Set(row.SlotNameList, k, d.Slots[k].Name);
+                Set(row.SlotStateList, k, st);
+                string men = m == null ? "VACANTE" : t.Begin().Add(m.Rank != null ? m.Rank.Short : null).Add(m.Rank != null ? " " : null).Add(m.Surname).Text(At(row.SlotMenList, k));
+                Set(row.SlotMenList, k, men);
+                Set(row.SlotHintList, k, AddSlotHint(t.Begin(), d.Slots[k], m, st).Text(At(row.SlotHintList, k)));
             }
 
-            row.CrewText = crew.ToString();
+            Trim(row.SlotNameList, d.Men);
+            Trim(row.SlotStateList, d.Men);
+            Trim(row.SlotMenList, d.Men);
+            Trim(row.SlotHintList, d.Men);
+            t.Begin();
+            for (int k = 0; k < d.Men; k++)
+            {
+                Soldier m = q.MemberAt(k);
+                if (k > 0) t.Add(" · ");
+                t.Add(d.Slots[k].Name).Add(' ');
+                if (m != null) t.Add(m.Name).Add(' ');
+                t.Add(SlotLabel(SlotState(m)));
+            }
+
+            row.CrewText = t.Text(row.CrewText);
             row.CasualtiesText = q.Killed == 0 && q.Wounded == 0
                 ? "SIN BAJAS"
-                : "BAJAS: " + q.Killed + (q.Killed == 1 ? " MUERTO, " : " MUERTOS, ") + q.Wounded + (q.Wounded == 1 ? " HERIDO" : " HERIDOS");
+                : t.Begin().Add("BAJAS: ").Add(q.Killed).Add(q.Killed == 1 ? " MUERTO, " : " MUERTOS, ").Add(q.Wounded).Add(q.Wounded == 1 ? " HERIDO" : " HERIDOS").Text(row.CasualtiesText);
             row.Ammo = q.Ammo;
             row.AmmoShare = d.AmmoLoad > 0 ? Math.Min(1, q.Rounds / (double)d.AmmoLoad) : 0;
-            row.AmmoText = AmmoText(q);
+            row.AmmoText = AddAmmoText(t.Begin(), q).Text(row.AmmoText);
             row.Alert = q.Absent > 0 || q.Silenced || q.Emptied || (q.Status == SquadStatus.Posted && q.Ammo == AmmoStatus.Dry);
             row.Resting = q.Status == SquadStatus.Resting;
             row.Fatigue = q.Fatigue;
             row.FatigueLevel = q.FatigueLevel;
             row.FatigueText = fatigue != null
-                ? "FATIGA " + FatigueState.Points(q.Fatigue) + " · " + fatigue.LevelName(q) + " · " + FatigueSystem.Effects(fatigue.Def(q.FatigueLevel))
+                ? FatigueSystem.AddEffects(FatigueState.AddPoints(t.Begin().Add("FATIGA "), q.Fatigue).Add(" · ").Add(fatigue.LevelName(q)).Add(" · "), fatigue.Def(q.FatigueLevel)).Text(row.FatigueText)
                 : string.Empty;
             if (fatigue != null && q.FatigueLevel >= FatigueLevel.Exhausted && q.Status == SquadStatus.Posted) row.Alert = true;
             row.CanRedeploy = running && !d.Indirect && q.Status != SquadStatus.Withdrawing && !q.InOperation;
@@ -414,7 +441,46 @@ namespace Retaguardia.Presentation
             return string.Empty;
         }
 
-        private static string Count(int n, string one, string many) => n + (n == 1 ? one : many);
+        private static TextComposer AddCount(TextComposer into, int n, string one, string many) => into.Add(n).Add(n == 1 ? one : many);
+
+        private static CrewSlotState SlotState(Soldier m) => m == null ? CrewSlotState.Vacant
+            : m.Status == SoldierStatus.Fit ? CrewSlotState.Fit
+            : m.Status == SoldierStatus.InTransit ? CrewSlotState.Inbound
+            : CrewSlotState.Wounded;
+
+        private static T At<T>(List<T> list, int k) where T : class => k < list.Count ? list[k] : null;
+
+        private static void Set<T>(List<T> list, int k, T value)
+        {
+            if (k < list.Count) list[k] = value;
+            else list.Add(value);
+        }
+
+        private static void Trim<T>(List<T> list, int count)
+        {
+            if (list.Count > count) list.RemoveRange(count, list.Count - count);
+        }
+
+        /// <summary>El mismo texto que <see cref="AmmoText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddAmmoText(TextComposer into, Squad q)
+        {
+            SquadDefinition d = q.Definition;
+            AmmunitionState.AddLoadText(into.Add("MUNICIÓN: "), q).Add(" · ");
+            switch (q.Ammo)
+            {
+                case AmmoStatus.Scarce: PerimeterState.AddPercent(into.Add("ESCASA, FUEGO RACIONADO "), Squad.Rationed); break;
+                case AmmoStatus.Dry: AmmunitionState.AddDryText(into, q); break;
+                default: into.Add("NORMAL"); break;
+            }
+
+            if (d.Sidearm != null)
+            {
+                AmmunitionState.AddNum(into.Add(" · ARMA PERSONAL ").Add(d.Sidearm.ShortName).Add(' '), q.SideRounds).Add('/');
+                AmmunitionState.AddNum(into, d.SideLoad);
+            }
+
+            return into;
+        }
 
         /// <summary>"MUNICIÓN: 7.62 840/1.200 · NORMAL · ARMA PERSONAL 9MM 90/90 · 1,4 DÍAS DE FUEGO DE POSICIÓN".</summary>
         public static string AmmoText(Squad q)
@@ -441,7 +507,23 @@ namespace Retaguardia.Presentation
                 + (m.Engagements == 1 ? " COMBATE" : " COMBATES") + (slot.Rank != null ? " · PLAZA DE " + slot.Rank.Name : string.Empty) + " · " + SlotLabel(st);
         }
 
-        private static string ReserveMen(GarrisonState state)
+        /// <summary>El mismo texto que <see cref="SlotHint"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddSlotHint(TextComposer into, CrewSlotDefinition slot, Soldier m, CrewSlotState st)
+        {
+            if (m == null)
+            {
+                into.Add(slot.Name).Add(" · VACANTE: LA CUBRE LA RESERVA");
+                return slot.Rank != null ? into.Add(" · PLAZA DE ").Add(slot.Rank.Name) : into;
+            }
+
+            into.Add(slot.Name).Add(" · ").Add(m.Name).Add(" (").Add(m.Given).Add(' ').Add(m.Surname).Add(' ').Add(m.Surname2).Add(", N.º ").Add(m.Serial, "0000").Add(") · ")
+                .Add(Soldier.VeterancyText(m.Veterancy)).Add(", EXPERIENCIA ").Add(m.Experience, "0.#").Add(", ").Add(m.Engagements).Add(m.Engagements == 1 ? " COMBATE" : " COMBATES");
+            if (slot.Rank != null) into.Add(" · PLAZA DE ").Add(slot.Rank.Name);
+            return into.Add(" · ").Add(SlotLabel(st));
+        }
+
+        /// <summary>El mismo texto que <c>ReserveMen</c>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        private static TextComposer AddReserveMen(TextComposer into, GarrisonState state)
         {
             int ncos = 0, men = 0, novices = 0, seasoned = 0, veterans = 0;
             for (int i = 0; i < state.Soldiers.Count; i++)
@@ -456,16 +538,20 @@ namespace Retaguardia.Presentation
                 else novices++;
             }
 
-            int ncoBatch = state.DailyNcos;
-            string head = men == 0
-                ? "EN LA RESERVA: NADIE"
-                : "EN LA RESERVA: " + Count(ncos, " CABO O SUBOFICIAL", " CABOS O SUBOFICIALES") + " Y " + Count(men - ncos, " SOLDADO", " SOLDADOS") + " · "
-                    + Count(novices, " NOVATO", " NOVATOS") + ", " + Count(seasoned, " FOGUEADO", " FOGUEADOS") + ", " + Count(veterans, " VETERANO", " VETERANOS");
-            return head + " · REEMPLAZOS CON EXPERIENCIA " + state.ReplacementExperience.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " Y "
-                + Count(ncoBatch, " CABO", " CABOS") + " POR REMESA";
+            if (men == 0)
+            {
+                into.Add("EN LA RESERVA: NADIE");
+            }
+            else
+            {
+                AddCount(AddCount(into.Add("EN LA RESERVA: "), ncos, " CABO O SUBOFICIAL", " CABOS O SUBOFICIALES").Add(" Y "), men - ncos, " SOLDADO", " SOLDADOS").Add(" · ");
+                AddCount(AddCount(AddCount(into, novices, " NOVATO", " NOVATOS").Add(", "), seasoned, " FOGUEADO", " FOGUEADOS").Add(", "), veterans, " VETERANO", " VETERANOS");
+            }
+
+            return AddCount(into.Add(" · REEMPLAZOS CON EXPERIENCIA ").Add(state.ReplacementExperience, "0.#").Add(" Y "), state.DailyNcos, " CABO", " CABOS").Add(" POR REMESA");
         }
 
-        private void BindRegister(GarrisonState state, FrontSector s)
+        private void BindRegister(TextComposer t, GarrisonState state, FrontSector s)
         {
             int killed = 0, evacuated = 0, wounded = 0, returned = 0;
             IReadOnlyList<CasualtyRecord> list = state.Register;
@@ -481,9 +567,9 @@ namespace Retaguardia.Presentation
                 }
             }
 
-            RegisterText = "RELACIÓN DE BAJAS: " + Count(killed, " MUERTO", " MUERTOS") + " · " + Count(evacuated, " EVACUADO", " EVACUADOS") + " · "
-                + Count(wounded, " HERIDO LEVE", " HERIDOS LEVES") + " (" + returned + " DE ALTA) · " + Count(state.TotalPromoted, " ASCENSO EN CAMPAÑA", " ASCENSOS EN CAMPAÑA")
-                + " · " + Count(state.TotalSuccessions, " RELEVO EN EL MANDO", " RELEVOS EN EL MANDO");
+            AddCount(AddCount(t.Begin().Add("RELACIÓN DE BAJAS: "), killed, " MUERTO", " MUERTOS").Add(" · "), evacuated, " EVACUADO", " EVACUADOS").Add(" · ");
+            AddCount(AddCount(t, wounded, " HERIDO LEVE", " HERIDOS LEVES").Add(" (").Add(returned).Add(" DE ALTA) · "), state.TotalPromoted, " ASCENSO EN CAMPAÑA", " ASCENSOS EN CAMPAÑA").Add(" · ");
+            RegisterText = AddCount(t, state.TotalSuccessions, " RELEVO EN EL MANDO", " RELEVOS EN EL MANDO").Text(RegisterText);
             int rows = Math.Min(RegisterRows, list.Count);
             while (_register.Count < rows) _register.Add(new CasualtyRow());
             while (_register.Count > rows) _register.RemoveAt(_register.Count - 1);
@@ -493,8 +579,9 @@ namespace Retaguardia.Presentation
                 CasualtyRow row = _register[i];
                 row.Kind = r.Kind;
                 row.Local = r.Sector == s.Callsign;
-                row.Text = r.When + " · " + r.Name + " · " + r.Role + " DE " + r.Squad + " · " + r.Place + " · "
-                    + (r.Kind == CasualtyKind.Wounded ? (r.Returned ? "HERIDO, DE ALTA" : "HERIDO, EN EL PUESTO DE SOCORRO") : GarrisonState.KindText(r.Kind));
+                r.When.AddTo(t.Begin()).Add(" · ").Add(r.Name).Add(" · ").Add(r.Role).Add(" DE ").Add(r.Squad).Add(" · ").Add(r.Place).Add(" · ")
+                    .Add(r.Kind == CasualtyKind.Wounded ? (r.Returned ? "HERIDO, DE ALTA" : "HERIDO, EN EL PUESTO DE SOCORRO") : GarrisonState.KindText(r.Kind));
+                row.Text = t.Text(row.Text);
             }
         }
 
@@ -529,6 +616,14 @@ namespace Retaguardia.Presentation
             var sb = new StringBuilder(SectorId).Append('|').Append(_forms.Count).Append('|').Append(_register.Count);
             for (int i = 0; i < _squads.Count; i++) sb.Append('|').Append(_squads[i].Id).Append(':').Append(_squads[i].SlotNames.Count);
             return sb.ToString();
+        }
+
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into)
+        {
+            into.Add(SectorId).Add('|').Add(_forms.Count).Add('|').Add(_register.Count);
+            for (int i = 0; i < _squads.Count; i++) into.Add('|').Add(_squads[i].Id).Add(':').Add(_squads[i].SlotNames.Count);
+            return into;
         }
 
         // ---------------------------------------------------------------- Órdenes

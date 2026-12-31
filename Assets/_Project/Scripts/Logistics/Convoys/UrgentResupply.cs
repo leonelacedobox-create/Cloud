@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -82,9 +83,12 @@ namespace Retaguardia.Logistics.Convoys
         public const double TargetHours = 72;
 
         /// <summary>Plan de palés de munición para el puesto del sector (vacío si no hay muelle o puesto).</summary>
-        public static List<ResupplyLine> Plan(SimulationContext context, SectorDefinition sector)
+        public static List<ResupplyLine> Plan(SimulationContext context, SectorDefinition sector) => Plan(context, sector, new List<ResupplyLine>());
+
+        /// <summary>El plan de <see cref="Plan(SimulationContext, SectorDefinition)"/>, en la lista dada (la vacía antes; 0.0.81).</summary>
+        public static List<ResupplyLine> Plan(SimulationContext context, SectorDefinition sector, List<ResupplyLine> lines)
         {
-            var lines = new List<ResupplyLine>();
+            lines.Clear();
             ConvoyState convoys;
             DockState dock;
             OutpostState outposts;
@@ -153,6 +157,27 @@ namespace Retaguardia.Logistics.Convoys
         }
 
         public static string PalletsText(int n) => n.ToString(CultureInfo.InvariantCulture) + (n == 1 ? " PALÉ" : " PALÉS");
+
+        /// <summary>El mismo texto que <see cref="PalletsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddPalletsText(TextComposer into, int n) => into.Add((long)n, "0").Add(n == 1 ? " PALÉ" : " PALÉS");
+
+        /// <summary>El mismo texto que <see cref="PlanText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddPlanText(TextComposer into, GameCatalog catalog, List<ResupplyLine> plan)
+        {
+            int total = Pallets(plan);
+            if (total == 0) return into;
+            AddPalletsText(into, total).Add(": ");
+            bool first = true;
+            for (int i = 0; i < plan.Count; i++)
+            {
+                if (plan[i].Pallets == 0) continue;
+                if (!first) into.Add(", ");
+                first = false;
+                into.Add((long)plan[i].Pallets, "0").Add(" DE ").AddUpperInvariant(catalog.Items[plan[i].Box].Name);
+            }
+
+            return into;
+        }
 
         /// <summary>La caja es la de un calibre del catálogo.</summary>
         public static bool IsAmmo(GameCatalog catalog, ItemId box)

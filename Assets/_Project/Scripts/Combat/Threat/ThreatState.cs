@@ -6,6 +6,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -472,11 +473,25 @@ namespace Retaguardia.Combat.Threat
 
         // ---------------------------------------------------------------- Textos
 
+        /// <summary>El mismo texto que <see cref="When"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddWhen(TextComposer into, long minute)
+        {
+            long m = minute % 1440;
+            return into.Add("D+").Add(minute / 1440, "0").Add(' ').Add(m / 60, "00").Add(':').Add(m % 60, "00");
+        }
+
         public static string When(long minute)
         {
             long day = minute / 1440;
             long m = minute % 1440;
             return "D+" + day.ToString(CultureInfo.InvariantCulture) + " " + (m / 60).ToString("00", CultureInfo.InvariantCulture) + ":" + (m % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>El mismo texto que <see cref="Clock"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddClock(TextComposer into, long minute)
+        {
+            long m = minute % 1440;
+            return into.Add(m / 60, "00").Add(m % 60, "00");
         }
 
         public static string Clock(long minute)

@@ -8,6 +8,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -420,6 +421,30 @@ namespace Retaguardia.Combat.Ammunition
         }
 
         public static string Num(double value) => Math.Round(value).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
+
+        /// <summary>El mismo texto que <see cref="Num"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddNum(TextComposer into, double value)
+        {
+            int start = into.Length;
+            return into.Add(Math.Round(value), "#,0").Replace(start, ',', '.');
+        }
+
+        /// <summary>El mismo texto que <see cref="LoadText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddLoadText(TextComposer into, Squad q)
+        {
+            SquadDefinition def = q.Definition;
+            AddNum(into.Add(def.Caliber.ShortName).Add(' '), q.Rounds).Add('/');
+            return AddNum(into, def.AmmoLoad);
+        }
+
+        /// <summary>El mismo texto que <see cref="DryText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddDryText(TextComposer into, Squad q)
+        {
+            SquadDefinition def = q.Definition;
+            if (def.HeavyOnly) return into.Add("SIN FUEGO CONTRA MASAS NI ACORAZADOS");
+            if (q.SidearmOnly) return PerimeterState.AddPercent(into.Add("A FUEGO DE ARMAS CORTAS ("), def.DryFire).Add(')');
+            return into.Add(def.WeaponTeam ? "PIEZA SILENCIADA" : "ESCUADRA SIN FUEGO");
+        }
 
         /// <summary>Cláusula del parte de situación: escuadras cortas de munición y gasto de 24 h.</summary>
         public string SitrepClause()

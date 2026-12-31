@@ -8,6 +8,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Json;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -348,6 +349,9 @@ namespace Retaguardia.Combat.Strategic
 
         public static string Percent(double v) => Math.Round(Math.Max(0, v) * 100 + 1e-9, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) + " %";
 
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v) * 100 + 1e-9, MidpointRounding.AwayFromZero), "0").Add(" %");
+
         public static string Hours(double hours)
         {
             if (hours < 1) return Math.Max(0, Math.Round(hours * 60)).ToString("0", CultureInfo.InvariantCulture) + " MIN";
@@ -375,6 +379,28 @@ namespace Retaguardia.Combat.Strategic
             return sb.Append(" A BASE CENTRAL").ToString();
         }
 
+        /// <summary>El mismo texto que <see cref="OutputText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public TextComposer AddOutputText(TextComposer into, SectorHold h, double factor)
+        {
+            if (h.Sector.HeldOutput.Count == 0) return into;
+            for (int i = 0; i < h.Sector.HeldOutput.Count; i++)
+            {
+                ItemAmount a = h.Sector.HeldOutput[i];
+                ItemDefinition d = Catalog.Items[a.Item];
+                if (i > 0) into.Add(", ");
+                AddAmount(into, a.Amount * factor).Add(' ').AddUpperInvariant(d.Unit).Add("/H DE ").Add(d.Name);
+            }
+
+            return into.Add(" A BASE CENTRAL");
+        }
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (hours < 1) return into.Add(Math.Max(0, Math.Round(hours * 60)), "0").Add(" MIN");
+            return into.Add(Math.Floor(hours + 1e-9), "0").Add(" H");
+        }
+
         /// <summary>"PN CONSOLIDADO 100 % · DF ESTABLECIDO 75 % · HC CAÍDO · ZI 113 % (INTENSIVA)".</summary>
         public string FrontText()
         {
@@ -400,6 +426,32 @@ namespace Retaguardia.Combat.Strategic
         }
 
         /// <summary>Lo entregado desde el enlace: "1.240 KG DE CHATARRA".</summary>
+        /// <summary>El mismo texto que <see cref="DeliveredText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public TextComposer AddDeliveredText(TextComposer into)
+        {
+            int start = into.Length;
+            for (int i = 0; i < _sectors.Count; i++)
+            {
+                SectorHold h = _sectors[i];
+                for (int k = 0; k < h.Delivered.Length; k++)
+                {
+                    if (h.Delivered[k] <= 0) continue;
+                    ItemDefinition d = Catalog.Items[h.Sector.HeldOutput[k].Item];
+                    if (into.Length > start) into.Add(", ");
+                    AddAmount(into, h.Delivered[k]).Add(' ').AddUpperInvariant(d.Unit).Add(" DE ").Add(d.Name).Add(" DE ").Add(h.Callsign);
+                }
+            }
+
+            return into;
+        }
+
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddAmount(TextComposer into, double v)
+        {
+            int start = into.Length;
+            return into.Add(Math.Round(Math.Max(0, v), MidpointRounding.AwayFromZero), "#,0").Replace(start, ',', '.');
+        }
+
         public string DeliveredText()
         {
             var sb = new StringBuilder();

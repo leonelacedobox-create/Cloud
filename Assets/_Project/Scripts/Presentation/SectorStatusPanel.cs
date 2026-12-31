@@ -1,11 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Text;
 using Retaguardia.Combat.Integrity;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Recovery;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 
 namespace Retaguardia.Presentation
@@ -39,6 +38,8 @@ namespace Retaguardia.Presentation
     {
         private readonly List<IntegrityFactorRow> _factors = new List<IntegrityFactorRow>();
         private readonly int[] _hours = new int[SectorIntegrityState.Window];
+        private readonly int[] _counts = new int[4];
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -95,6 +96,9 @@ namespace Retaguardia.Presentation
 
         internal string Shape() => Visible ? "S" + _factors.Count + (Fallen ? "F" : string.Empty) : "-";
 
+        /// <summary>El mismo texto que <see cref="Shape"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal TextComposer AddShape(TextComposer into) => Visible ? into.Add('S').Add(_factors.Count).Add(Fallen ? "F" : string.Empty) : into.Add('-');
+
         internal void Refresh(GameManager game, FrontSector front)
         {
             SectorIntegrityState state;
@@ -117,8 +121,12 @@ namespace Retaguardia.Presentation
             SectorStatusDefinition fallen = state.Definition(SectorStatus.Fallen), current = state.Definition(s.Status);
             GreenFloor = green.Floor;
             AmberFloor = amber.Floor;
-            ThresholdText = green.Name + " DESDE " + SectorIntegrityState.Percent(green.Floor) + " (VUELVE AL " + SectorIntegrityState.Percent(green.Floor + green.Margin) + ") · "
-                + amber.Name + " DESDE " + SectorIntegrityState.Percent(amber.Floor) + " (VUELVE AL " + SectorIntegrityState.Percent(amber.Floor + amber.Margin) + ") · " + red.Name + " POR DEBAJO";
+            // 0.0.81: los textos se componen en un búfer y conservan su cadena mientras dicen lo mismo.
+            TextComposer t = _text;
+            SectorIntegrityState.AddPercent(t.Begin().Add(green.Name).Add(" DESDE "), green.Floor).Add(" (VUELVE AL ");
+            SectorIntegrityState.AddPercent(t, green.Floor + green.Margin).Add(") · ").Add(amber.Name).Add(" DESDE ");
+            SectorIntegrityState.AddPercent(t, amber.Floor).Add(" (VUELVE AL ");
+            ThresholdText = SectorIntegrityState.AddPercent(t, amber.Floor + amber.Margin).Add(") · ").Add(red.Name).Add(" POR DEBAJO").Text(ThresholdText);
 
             IntegrityFactorDefinition limiting = null;
             var defs = state.Catalog.IntegrityFactors;
@@ -133,28 +141,44 @@ namespace Retaguardia.Presentation
                 row.Limiting = !s.Fallen && s.Limiting == d.Factor && v < 1 - 1e-9;
                 row.Low = v < 0.5;
                 if (row.Limiting) limiting = d;
-                row.Title = d.Name + " · PESO " + SectorIntegrityState.Percent(d.Weight);
-                row.ValueText = s.Fallen
-                    ? "SIN MEDIDA: SECTOR CAÍDO"
-                    : Measured(d, s) + " · REFERENCIA " + Reference(d) + " · APORTA " + Points(d.Weight * v) + " DE " + Points(d.Weight) + " PUNTOS";
+                row.Title = SectorIntegrityState.AddPercent(t.Begin().Add(d.Name).Add(" · PESO "), d.Weight).Text(row.Title);
+                if (s.Fallen) row.ValueText = "SIN MEDIDA: SECTOR CAÍDO";
+                else
+                {
+                    AddReference(SectorIntegritySystem.AddMeasured(t.Begin(), d, s).Add(" · REFERENCIA "), d).Add(" · APORTA ").Add(Math.Round(d.Weight * v * 100), "0").Add(" DE ")
+                        .Add(Math.Round(d.Weight * 100), "0").Add(" PUNTOS");
+                    row.ValueText = t.Text(row.ValueText);
+                }
             }
 
             long since = Math.Max(0, state.Minute - s.Since);
             if (s.Fallen)
             {
-                StatusText = StatusLabel + " DESDE HACE " + Ago(since) + ". SIN GUARNICIÓN, SIN POSICIONES Y SIN PUESTO: LA PRESIÓN DEL SECTOR CARGA SOBRE SUS VECINOS";
+                AddAgo(t.Begin().Add(StatusLabel).Add(" DESDE HACE "), since).Add(". SIN GUARNICIÓN, SIN POSICIONES Y SIN PUESTO: LA PRESIÓN DEL SECTOR CARGA SOBRE SUS VECINOS");
                 RecoveryState recovery;
                 SectorInfestation inf;
                 if (game.Context.Services.TryGet(out recovery) && recovery.Configured && (inf = recovery.Of(front)) != null && inf.Active)
                 {
-                    StatusText += ". " + RecoveryState.Count(inf.Infected) + " INFECTADOS OCUPAN EL INTERIOR";
+                    RecoveryState.AddCount(t.Add(". "), inf.Infected).Add(" INFECTADOS OCUPAN EL INTERIOR");
                 }
+
+                StatusText = t.Text(StatusText);
             }
             else
             {
-                StatusText = StatusLabel + (s.Changes > 0 ? " DESDE HACE " + Ago(since) : " DESDE EL ENLACE") + " · INTEGRIDAD " + SectorIntegrityState.IndexPercent(s.Index)
-                    + (limiting != null ? " · LIMITA: " + SectorIntegritySystem.FactorText(limiting, s) : string.Empty)
-                    + (s.Recoveries > 0 ? " · RECUPERADO " + (s.Recoveries == 1 ? "UNA VEZ" : s.Recoveries + " VECES") : string.Empty);
+                t.Begin().Add(StatusLabel);
+                if (s.Changes > 0) AddAgo(t.Add(" DESDE HACE "), since);
+                else t.Add(" DESDE EL ENLACE");
+                SectorIntegrityState.AddIndexPercent(t.Add(" · INTEGRIDAD "), s.Index);
+                if (limiting != null) SectorIntegritySystem.AddFactorText(t.Add(" · LIMITA: "), limiting, s);
+                if (s.Recoveries > 0)
+                {
+                    t.Add(" · RECUPERADO ");
+                    if (s.Recoveries == 1) t.Add("UNA VEZ");
+                    else t.Add(s.Recoveries).Add(" VECES");
+                }
+
+                StatusText = t.Text(StatusText);
             }
 
             if (s.Fallen)
@@ -165,25 +189,35 @@ namespace Retaguardia.Presentation
             else
             {
                 bool quiet = s.LastBreach < 0 || state.Minute - s.LastBreach >= SectorIntegrityState.QuietMinutes;
-                string recovery = s.Front.Manned == 0
-                    ? "SIN NADIE EN POSICIÓN: PIERDE " + Num(fallen.AbandonPerHour) + " PUNTOS/H"
-                    : s.Control >= SectorIntegrityState.FullControl - 1e-9
-                        ? "COMPLETO"
-                        : quiet
-                            ? "RECUPERA " + Num(current.ControlPerHour) + " PUNTOS/H"
-                            : "RECUPERA " + Num(current.ControlPerHour) + " PUNTOS/H TRAS " + (SectorIntegrityState.QuietMinutes / 60) + " H SIN INFILTRACIONES (FALTAN "
-                              + Ago(SectorIntegrityState.QuietMinutes - (state.Minute - s.LastBreach)) + ")";
-                ControlText = "CONTROL DEL INTERIOR " + SectorIntegrityState.Points(s.Control) + " · " + recovery;
-                BreachText = "CADA INFECTADO INFILTRADO: " + Num(current.BreachLoss) + " PUNTOS, MÁXIMO " + Num(current.BreachCap) + " POR INFILTRACIÓN"
-                    + (s.RiskText.Length > 0 ? " · " + s.RiskText : string.Empty);
+                SectorIntegrityState.AddPoints(t.Begin().Add("CONTROL DEL INTERIOR "), s.Control).Add(" · ");
+                if (s.Front.Manned == 0) t.Add("SIN NADIE EN POSICIÓN: PIERDE ").Add(Math.Round(fallen.AbandonPerHour), "0").Add(" PUNTOS/H");
+                else if (s.Control >= SectorIntegrityState.FullControl - 1e-9) t.Add("COMPLETO");
+                else
+                {
+                    t.Add("RECUPERA ").Add(Math.Round(current.ControlPerHour), "0").Add(" PUNTOS/H");
+                    if (!quiet)
+                    {
+                        t.Add(" TRAS ").Add(SectorIntegrityState.QuietMinutes / 60).Add(" H SIN INFILTRACIONES (FALTAN ");
+                        AddAgo(t, SectorIntegrityState.QuietMinutes - (state.Minute - s.LastBreach)).Add(')');
+                    }
+                }
+
+                ControlText = t.Text(ControlText);
+                t.Begin().Add("CADA INFECTADO INFILTRADO: ").Add(Math.Round(current.BreachLoss), "0").Add(" PUNTOS, MÁXIMO ").Add(Math.Round(current.BreachCap), "0").Add(" POR INFILTRACIÓN");
+                if (s.RiskText.Length > 0) t.Add(" · ").Add(s.RiskText);
+                BreachText = t.Text(BreachText);
             }
 
-            HistoryText = s.Breaches == 0
-                ? "SIN INFILTRACIONES DESDE EL ENLACE"
-                : "INFILTRACIONES " + s.Breaches + " (" + s.BreachedInfected + " INFECTADOS) · ÚLTIMA HACE " + Ago(state.Minute - s.LastBreach) + " · "
-                  + Num(s.ControlLost) + " PUNTOS DE CONTROL PERDIDOS";
+            if (s.Breaches == 0) HistoryText = "SIN INFILTRACIONES DESDE EL ENLACE";
+            else
+            {
+                AddAgo(t.Begin().Add("INFILTRACIONES ").Add(s.Breaches).Add(" (").Add(s.BreachedInfected).Add(" INFECTADOS) · ÚLTIMA HACE "), state.Minute - s.LastBreach).Add(" · ")
+                    .Add(Math.Round(s.ControlLost), "0").Add(" PUNTOS DE CONTROL PERDIDOS");
+                HistoryText = t.Text(HistoryText);
+            }
 
-            var counts = new int[4];
+            int[] counts = _counts;
+            Array.Clear(counts, 0, counts.Length);
             int known = 0;
             for (int i = 0; i < _hours.Length; i++)
             {
@@ -194,47 +228,44 @@ namespace Retaguardia.Presentation
                 known++;
             }
 
-            var hb = new StringBuilder("ÚLTIMAS 24 H:");
-            if (known == 0) hb.Append(" SIN DATOS");
+            t.Begin().Add("ÚLTIMAS 24 H:");
+            if (known == 0) t.Add(" SIN DATOS");
             for (int k = 0; k < counts.Length; k++)
             {
                 if (counts[k] == 0) continue;
-                hb.Append(hb.Length > 13 ? " · " : " ").Append(counts[k]).Append(" H ").Append(state.Label((SectorStatus)k));
+                t.Add(t.Length > 13 ? " · " : " ").Add(counts[k]).Add(" H ").Add(state.Label((SectorStatus)k));
             }
 
-            HoursText = hb.ToString();
-            FallText = s.Fallen
-                ? s.FallText
-                : "SI CAE: REPLIEGUE BAJO PRESIÓN (" + SectorIntegrityState.Percent(fallen.RoutLoss) + " DE BAJAS), ARMAS DE DOTACIÓN ABANDONADAS, POSICIONES ARRASADAS Y DEPÓSITO DEL PUESTO PERDIDO."
-                  + " CONTACTOS ×" + Num2(1 + fallen.Pressure) + " EN CADA VECINO Y ACCESOS DE FLANCO ×" + Num2(fallen.Flank) + ". CAE CON EL CONTROL DEL INTERIOR A CERO";
-            TotalsText = state.CountsText() + " · DESDE EL ENLACE: " + state.TotalChanges + (state.TotalChanges == 1 ? " CAMBIO DE ESTADO, " : " CAMBIOS DE ESTADO, ")
-                + state.TotalBreaches + (state.TotalBreaches == 1 ? " INFILTRACIÓN, " : " INFILTRACIONES, ") + state.TotalFalls + (state.TotalFalls == 1 ? " SECTOR CAÍDO" : " SECTORES CAÍDOS")
-                + (state.TotalFalls > 0 ? " (" + state.TotalRoutLosses + " BAJAS EN LOS REPLIEGUES, " + Num(state.TotalDepotLost) + " UNIDADES PERDIDAS CON LOS DEPÓSITOS)" : string.Empty)
-                + (state.TotalRecoveries > 0 ? ", " + state.TotalRecoveries + (state.TotalRecoveries == 1 ? " RECUPERADO" : " RECUPERADOS") : string.Empty);
+            HoursText = t.Text(HoursText);
+            if (s.Fallen) FallText = s.FallText;
+            else
+            {
+                SectorIntegrityState.AddPercent(t.Begin().Add("SI CAE: REPLIEGUE BAJO PRESIÓN ("), fallen.RoutLoss)
+                    .Add(" DE BAJAS), ARMAS DE DOTACIÓN ABANDONADAS, POSICIONES ARRASADAS Y DEPÓSITO DEL PUESTO PERDIDO.")
+                    .Add(" CONTACTOS ×").Add(1 + fallen.Pressure, "0.##").Add(" EN CADA VECINO Y ACCESOS DE FLANCO ×").Add(fallen.Flank, "0.##").Add(". CAE CON EL CONTROL DEL INTERIOR A CERO");
+                FallText = t.Text(FallText);
+            }
+
+            state.AddCountsText(t.Begin()).Add(" · DESDE EL ENLACE: ").Add(state.TotalChanges).Add(state.TotalChanges == 1 ? " CAMBIO DE ESTADO, " : " CAMBIOS DE ESTADO, ")
+                .Add(state.TotalBreaches).Add(state.TotalBreaches == 1 ? " INFILTRACIÓN, " : " INFILTRACIONES, ").Add(state.TotalFalls).Add(state.TotalFalls == 1 ? " SECTOR CAÍDO" : " SECTORES CAÍDOS");
+            if (state.TotalFalls > 0)
+            {
+                t.Add(" (").Add(state.TotalRoutLosses).Add(" BAJAS EN LOS REPLIEGUES, ").Add(Math.Round(state.TotalDepotLost), "0").Add(" UNIDADES PERDIDAS CON LOS DEPÓSITOS)");
+            }
+
+            if (state.TotalRecoveries > 0) t.Add(", ").Add(state.TotalRecoveries).Add(state.TotalRecoveries == 1 ? " RECUPERADO" : " RECUPERADOS");
+            TotalsText = t.Text(TotalsText);
         }
 
-        /// <summary>Lo medido sin el nombre del factor: "16 %", "28 DE 31 HOMBRES", "A CARGO DEL ALTO MANDO".</summary>
-        private static string Measured(IntegrityFactorDefinition d, SectorIntegrity s)
-        {
-            string text = SectorIntegritySystem.FactorText(d, s);
-            return text.StartsWith(d.Name, StringComparison.Ordinal) ? text.Substring(d.Name.Length).TrimStart(':', ' ') : text;
-        }
-
-        private static string Reference(IntegrityFactorDefinition d)
+        private static TextComposer AddReference(TextComposer into, IntegrityFactorDefinition d)
         {
             switch (d.Factor)
             {
-                case IntegrityFactor.Supply: return Num2(d.Reference) + " DÍAS";
-                case IntegrityFactor.Manning: return SectorIntegrityState.Percent(d.Reference) + " DE LA PLANTILLA";
-                default: return SectorIntegrityState.Percent(d.Reference);
+                case IntegrityFactor.Supply: return into.Add(d.Reference, "0.##").Add(" DÍAS");
+                case IntegrityFactor.Manning: return SectorIntegrityState.AddPercent(into, d.Reference).Add(" DE LA PLANTILLA");
+                default: return SectorIntegrityState.AddPercent(into, d.Reference);
             }
         }
-
-        private static string Points(double share) => Math.Round(share * 100).ToString("0", CultureInfo.InvariantCulture);
-
-        private static string Num(double v) => Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
-
-        private static string Num2(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
         internal static string Ago(long minutes)
         {
@@ -243,6 +274,17 @@ namespace Retaguardia.Presentation
             long h = minutes / 60, m = minutes % 60;
             if (h >= 48) return (h / 24) + " DÍAS " + (h % 24) + " H";
             return m == 0 ? h + " H" : h + " H " + m + " MIN";
+        }
+
+        /// <summary>El mismo texto que <see cref="Ago"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        internal static TextComposer AddAgo(TextComposer into, long minutes)
+        {
+            minutes = Math.Max(0, minutes);
+            if (minutes < 60) return into.Add(minutes).Add(" MIN");
+            long h = minutes / 60, m = minutes % 60;
+            if (h >= 48) return into.Add(h / 24).Add(" DÍAS ").Add(h % 24).Add(" H");
+            into.Add(h).Add(" H");
+            return m == 0 ? into : into.Add(' ').Add(m).Add(" MIN");
         }
     }
 }

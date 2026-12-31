@@ -7,6 +7,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Persistence;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -1276,6 +1277,15 @@ namespace Retaguardia.Combat.Garrison
             TotalTurnedAway += turnedAway;
             if (incoming > 0) Touch();
             return received;
+        }
+
+        /// <summary>El mismo texto que <see cref="Minutes"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddMinutes(TextComposer into, double minutes)
+        {
+            double m = Math.Max(0, Math.Ceiling(minutes));
+            if (m < 120) return into.Add(m, "0").Add(" MIN");
+            double h = m / 60;
+            return (h < 10 ? into.Add(h, "0.#") : into.Add(Math.Round(h), "0")).Add(" H");
         }
 
         public static string Minutes(double minutes)

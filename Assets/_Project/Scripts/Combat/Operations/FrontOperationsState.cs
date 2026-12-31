@@ -15,6 +15,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -660,6 +661,31 @@ namespace Retaguardia.Combat.Operations
             return d != null ? d.Name : level.ToString().ToUpperInvariant();
         }
 
+        /// <summary>El mismo texto que <see cref="Breakdown"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public TextComposer AddBreakdown(TextComposer into, SectorOperations s)
+        {
+            if (s.Front.Fallen) return into.Add("SECTOR CAÍDO");
+            int start = into.Length;
+            for (int i = 0; i < s.Parts.Length; i++)
+            {
+                if (s.Parts[i] <= 0) continue;
+                TensionFactorDefinition f = Catalog.FactorOf((TensionFactor)i);
+                if (into.Length > start) into.Add(" · ");
+                if (f != null) into.Add(f.Name);
+                else into.AddUpperInvariant(((TensionFactor)i).ToString());
+                into.Add(" +").Add(s.Parts[i], "0");
+            }
+
+            return into.Length > start ? into : into.Add("SIN FACTORES DE TENSIÓN");
+        }
+
+        /// <summary>El nombre de <see cref="AssessmentName"/>, compuesto en <paramref name="into"/> (0.0.81).</summary>
+        public TextComposer AddAssessmentName(TextComposer into, FrontAssessment level)
+        {
+            FrontAssessmentDefinition d = Catalog != null ? Catalog.AssessmentOf(level) : null;
+            return d != null ? into.Add(d.Name) : into.AddUpperInvariant(level.ToString());
+        }
+
         /// <summary>"ESTADO +25 · TIEMPO DE COMBATE +10 · AMENAZA +6" (solo los factores que suman).</summary>
         public string Breakdown(SectorOperations s)
         {
@@ -686,6 +712,13 @@ namespace Retaguardia.Combat.Operations
         }
 
         public static string Count(long n) => n.ToString("#,0", CultureInfo.InvariantCulture).Replace(",", " ");
+
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        public static TextComposer AddCount(TextComposer into, long n)
+        {
+            int start = into.Length;
+            return into.Add(n, "#,0").Replace(start, ',', ' ');
+        }
 
         /// <summary>Cláusula del parte de situación del perímetro.</summary>
         public string SitrepClause()

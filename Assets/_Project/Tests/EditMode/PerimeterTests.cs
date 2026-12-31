@@ -541,9 +541,11 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             string status = model.StatusText, summary = model.SummaryText, title = model.Selected.Title;
             string cost = model.Positions.First(p => p.Id == ParkTrench).CostText;
+            int composed = model.Compositions;
 
             // Sin ciclo ni orden de por medio: se conserva lo compuesto (los mismos textos, sin recomponer).
             model.Refresh(_game);
+            Assert.AreEqual(composed, model.Compositions, "Sin nada nuevo, no recompone.");
             Assert.AreSame(status, model.StatusText);
             Assert.AreSame(summary, model.SummaryText);
             Assert.AreSame(title, model.Selected.Title);
@@ -571,12 +573,20 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreEqual("ALERTA REFORZADA", model.Selected.PostureText);
 
-            // El minuto recompone.
+            // El minuto recompone; desde la 0.0.81, lo que dice lo mismo conserva su cadena.
             status = model.StatusText;
+            title = model.Selected.Title;
+            composed = model.Compositions;
             Minutes(1);
             model.Refresh(_game);
-            Assert.AreNotSame(status, model.StatusText);
+            Assert.AreEqual(composed + 1, model.Compositions, "El minuto recompone.");
             StringAssert.StartsWith("PERÍMETRO: 6 SECTORES", model.StatusText);
+            if (model.StatusText == status) Assert.AreSame(status, model.StatusText, "La línea de estado dice lo mismo: la misma cadena.");
+            Assert.AreSame(title, model.Selected.Title, "El título del sector no cambia en un minuto.");
+            var fresh = new PerimeterModel();
+            fresh.Select(model.SelectedId);
+            fresh.Refresh(_game);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), "frente recompuesto en el minuto");
         }
     }
 }

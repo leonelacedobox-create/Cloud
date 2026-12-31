@@ -93,6 +93,24 @@ namespace Retaguardia.Core.Text
             return this;
         }
 
+        /// <summary>Entero largo como en la concatenación (<c>"…" + n</c>), es decir, <c>n.ToString()</c> (0.0.81).</summary>
+        public TextComposer Add(long value)
+        {
+            int written;
+            while (!value.TryFormat(Free(), out written)) Grow();
+            _length += written;
+            return this;
+        }
+
+        /// <summary>Entero largo como <c>value.ToString(format, CultureInfo.InvariantCulture)</c>, p. ej. <c>"00"</c> o <c>"#,0"</c> (0.0.81).</summary>
+        public TextComposer Add(long value, string format)
+        {
+            int written;
+            while (!value.TryFormat(Free(), out written, format, CultureInfo.InvariantCulture)) Grow();
+            _length += written;
+            return this;
+        }
+
         /// <summary>El texto en mayúsculas, como <c>text.ToUpperInvariant()</c>, sin crear la cadena (0.0.81).</summary>
         public TextComposer AddUpperInvariant(string text)
         {
@@ -125,6 +143,21 @@ namespace Retaguardia.Core.Text
             var copy = new Span<char>(_chars, _length, count);
             source.CopyTo(copy);
             ((ReadOnlySpan<char>)copy).ToUpperInvariant(source);
+            return this;
+        }
+
+        /// <summary>
+        /// Cambia <paramref name="from"/> por <paramref name="to"/> en lo compuesto desde la posición <paramref name="start"/>,
+        /// como <c>Replace</c> sobre ese tramo (0.0.81).
+        /// </summary>
+        public TextComposer Replace(int start, char from, char to)
+        {
+            if ((uint)start > (uint)_length) throw new ArgumentOutOfRangeException(nameof(start));
+            for (int i = start; i < _length; i++)
+            {
+                if (_chars[i] == from) _chars[i] = to;
+            }
+
             return this;
         }
 
