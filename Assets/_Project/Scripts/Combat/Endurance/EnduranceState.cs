@@ -547,7 +547,7 @@ namespace Retaguardia.Combat.Endurance
         }
 
         /// <summary>Horas de fuego al cierre de cada una de las últimas 24 h, de la más antigua a la última (−1 sin dato).</summary>
-        /// <summary>La serie de <see cref="TrendOf(SectorEndurance, long)"/>, escrita en <paramref name="into"/> (0.0.81).</summary>
+        /// <summary>La serie de <see cref="TrendOf(SectorEndurance, long)"/>, escrita en <paramref name="into"/> (0.0.82).</summary>
         public double[] TrendOf(SectorEndurance e, long hour, double[] into)
         {
             for (int i = 0; i < TrendHours; i++) into[i] = e.Trend[(int)((hour + 1 + i) % TrendHours)];
@@ -575,7 +575,7 @@ namespace Retaguardia.Combat.Endurance
             return h.ToString(CultureInfo.InvariantCulture) + " H" + (m > 0 ? " " + m.ToString(CultureInfo.InvariantCulture) + " MIN" : string.Empty);
         }
 
-        /// <summary>El mismo texto que <see cref="Duration"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="Duration"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddDuration(TextComposer into, double hours)
         {
             if (double.IsNaN(hours)) return into.Add("SIN ESCUADRAS EN POSICIÓN");
@@ -589,7 +589,7 @@ namespace Retaguardia.Combat.Endurance
         }
 
         /// <summary>Previsión: "31 H" o "MÁS DE 72 H".</summary>
-        /// <summary>El mismo texto que <see cref="ForecastText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="ForecastText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddForecastText(TextComposer into, double hours)
             => double.IsPositiveInfinity(hours) ? into.Add("MÁS DE ").Add(HorizonHours).Add(" H") : AddDuration(into, hours);
 
@@ -599,10 +599,10 @@ namespace Retaguardia.Combat.Endurance
         /// <summary>Disparos con separador de millares ("1.480").</summary>
         public static string Rounds(double value) => double.IsInfinity(value) ? "SIN LÍMITE" : AmmunitionState.Num(value);
 
-        /// <summary>El mismo texto que <see cref="Rounds"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="Rounds"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddRounds(TextComposer into, double value) => double.IsInfinity(value) ? into.Add("SIN LÍMITE") : AmmunitionState.AddNum(into, value);
 
-        /// <summary>El mismo texto que <see cref="CaliberText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="CaliberText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddCaliberText(TextComposer into, CaliberDefinition c)
         {
             string s = c.ShortName;
@@ -610,7 +610,7 @@ namespace Retaguardia.Combat.Endurance
             return (s.EndsWith("MM", StringComparison.Ordinal) ? into.Add(s.AsSpan(0, s.Length - 2)) : into.Add(s)).Add(" MM");
         }
 
-        /// <summary>El mismo texto que <see cref="RoundsWord(CaliberDefinition, double)"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="RoundsWord(CaliberDefinition, double)"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddRoundsWord(TextComposer into, CaliberDefinition c, double amount)
         {
             string word = RoundsWord(c);
@@ -618,7 +618,7 @@ namespace Retaguardia.Combat.Endurance
             return !double.IsInfinity(amount) && Math.Round(amount) == 1 ? into.Add(word.AsSpan(0, word.Length - 1)) : into.Add(word);
         }
 
-        /// <summary>El mismo texto que <see cref="CarrierText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="CarrierText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddCarrierText(TextComposer into, EnduranceLine l) => into.Add(l.FirstAir ? "EL VUELO " : "EL CONVOY ").Add((long)l.FirstNumber, "0");
 
         /// <summary>"7.62 MM" a partir del nombre corto; el mortero y el contracarro, por su nombre.</summary>
@@ -643,7 +643,7 @@ namespace Retaguardia.Combat.Endurance
         /// Detalle del calibre que limita: "LIMITA 7.62 MM: 1.480 DISPAROS A MANO Y 800 EN EL DEPÓSITO
         /// DEL PUESTO, 290 DISPAROS/H EN LAS ÚLTIMAS 3 H. EN CAMINO: 4.800 EN EL CONVOY 14, LLEGADA EN 1 H 40 MIN".
         /// </summary>
-        /// <summary>El mismo texto que <see cref="DetailText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="DetailText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public TextComposer AddDetailText(TextComposer into, SectorEndurance e)
         {
             EnduranceLine l = e.Limiting;
@@ -670,7 +670,7 @@ namespace Retaguardia.Combat.Endurance
         }
 
         /// <summary>"EN CAMINO: 4.800 EN EL CONVOY 14, LLEGADA EN 1 H 40 MIN" o "NADA EN CAMINO".</summary>
-        /// <summary>El mismo texto que <see cref="InboundText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="InboundText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddInboundText(TextComposer into, EnduranceLine l)
         {
             if (l.InboundLots == 0) return into.Add("NADA EN CAMINO");

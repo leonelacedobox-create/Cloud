@@ -66,6 +66,9 @@ namespace Retaguardia.Bootstrap
         [Tooltip("Incidentes tácticos aleatorios del Centro de Operaciones Tácticas.")]
         [SerializeField] private bool randomIncidents = true;
 
+        [Tooltip("Tiempo cambiante en el teatro de operaciones (0.0.81). Desactivado, el tiempo se queda en su estado inicial.")]
+        [SerializeField] private bool dynamicWeather = true;
+
         [Header("Diagnóstico")]
         [SerializeField] private bool profileSystems = true;
 
@@ -88,6 +91,7 @@ namespace Retaguardia.Bootstrap
                 LogCoalesceWindowTicks = logCoalesceWindowTicks,
                 ProfileSystems = profileSystems,
                 RandomIncidents = randomIncidents,
+                DynamicWeather = dynamicWeather,
             };
         }
 

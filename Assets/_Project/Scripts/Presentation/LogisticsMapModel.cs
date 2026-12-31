@@ -20,6 +20,7 @@ using Retaguardia.Logistics.Radio;
 using Retaguardia.Logistics.Salvage;
 using Retaguardia.Logistics.Works;
 using Retaguardia.Economy;
+using Retaguardia.Simulation.Weather;
 
 namespace Retaguardia.Presentation
 {
@@ -36,6 +37,32 @@ namespace Retaguardia.Presentation
 
         /// <summary>Alcance de estaciones y repetidores de la red de tránsito (0.0.39).</summary>
         Radio = 5,
+    }
+
+    /// <summary>Criterio con que se colorean las rutas del plano (0.0.81).</summary>
+    public enum MapRouteShade
+    {
+        /// <summary>Riesgo por tránsito: verde, ámbar, rojo.</summary>
+        Risk = 0,
+
+        /// <summary>Saturación: convoyes en la ruta frente a la capacidad de su firme.</summary>
+        Load = 1,
+
+        /// <summary>Exposición al tiempo en curso: pérdida de marcha y riesgo añadido.</summary>
+        Weather = 2,
+    }
+
+    /// <summary>Carga de una ruta frente a su capacidad (0.0.81).</summary>
+    public enum MapLoadBand
+    {
+        /// <summary>Por debajo de la mitad de la capacidad.</summary>
+        Free = 0,
+
+        /// <summary>De la mitad a la capacidad.</summary>
+        Dense = 1,
+
+        /// <summary>Por encima de la capacidad: la marcha cae por congestión.</summary>
+        Saturated = 2,
     }
 
     /// <summary>Clase del elemento seleccionado en el plano.</summary>
@@ -140,6 +167,32 @@ namespace Retaguardia.Presentation
 
         /// <summary>Avance de la obra en curso [0, 1].</summary>
         public double WorksFraction { get; internal set; }
+
+        /// <summary>Convoyes que admite la vía sin estorbarse (0.0.81).</summary>
+        public int Capacity { get; internal set; }
+
+        /// <summary>Carga: convoyes en marcha por la ruta entre su capacidad.</summary>
+        public double Load { get; internal set; }
+
+        public MapLoadBand LoadBand { get; internal set; }
+
+        /// <summary>Factor de marcha por congestión (1 sin saturar).</summary>
+        public double Congestion { get; internal set; } = 1;
+
+        /// <summary>Pista de tierra: el barro y el hielo le pesan más.</summary>
+        public bool Track { get; internal set; }
+
+        /// <summary>Fracción de la marcha que quita el tiempo en curso en esta ruta [0, 1).</summary>
+        public double WeatherSlow { get; internal set; }
+
+        /// <summary>Riesgo que añade el tiempo en curso (fracción).</summary>
+        public double WeatherRisk { get; internal set; }
+
+        /// <summary>Exposición al tiempo: 0 sin efecto, 1 moderada, 2 seria.</summary>
+        public int WeatherLevel { get; internal set; }
+
+        /// <summary>Nivel de color del criterio en vigor: 0 verde, 1 ámbar, 2 rojo.</summary>
+        public int Shade { get; internal set; }
 
         public bool Selected { get; internal set; }
 
@@ -511,7 +564,120 @@ namespace Retaguardia.Presentation
             "PUNTEADO TENUE: VÍA SECUNDARIA SIN ABRIR · ◆ ÁMBAR: OBRA DE VÍAS EN CURSO",
             "R: RESTOS EN RUTA (ÁMBAR CON CARGA DE CONVOY) · RC: EQUIPO DE RECUPERACIÓN",
             "RADIO: ANILLO DE ALCANCE (DISCONTINUO: REPETIDOR SIN INSTALAR O CAÍDO) · C3?: SIN ENLACE, ÚLTIMA POSICIÓN CONOCIDA",
+            "COLOR POR SATURACIÓN: VERDE FLUIDA (BAJO LA MITAD DE SU CAPACIDAD) · ÁMBAR DENSA · ROJO SATURADA, LA MARCHA CAE POR CONGESTIÓN",
+            "COLOR POR CLIMA: VERDE SIN EFECTO · ÁMBAR MARCHA −10 % O RIESGO AÑADIDO · ROJO MARCHA −30 % O RIESGO +25 %; TRAMA SOBRE EL PLANO: LLUVIA, NIEBLA, TEMPORAL",
         };
+
+        /// <summary>Carga a partir de la cual una ruta se marca DENSA.</summary>
+        public const double DenseLoad = 0.5;
+
+        /// <summary>Criterio de color de las rutas en vigor (0.0.81).</summary>
+        public MapRouteShade RouteShade { get; private set; }
+
+        public void SetRouteShade(MapRouteShade shade)
+        {
+            if (RouteShade == shade) return;
+            RouteShade = shade;
+            for (int i = 0; i < _edges.Count; i++) _edges[i].Shade = ShadeOf(_edges[i], shade);
+            PaintRevision++;
+        }
+
+        public static string ShadeLabel(MapRouteShade shade)
+        {
+            switch (shade)
+            {
+                case MapRouteShade.Load: return "SATURACIÓN";
+                case MapRouteShade.Weather: return "CLIMA";
+                default: return "RIESGO";
+            }
+        }
+
+        public static string LoadLabel(MapLoadBand band)
+        {
+            switch (band)
+            {
+                case MapLoadBand.Dense: return "DENSA";
+                case MapLoadBand.Saturated: return "SATURADA";
+                default: return "FLUIDA";
+            }
+        }
+
+        /// <summary>Banda de carga de una ruta: fluida bajo la mitad de su capacidad, saturada al superarla.</summary>
+        public static MapLoadBand LoadBandOf(double load) => load > 1 + 1e-9 ? MapLoadBand.Saturated : load >= DenseLoad - 1e-9 ? MapLoadBand.Dense : MapLoadBand.Free;
+
+        /// <summary>Nivel de color de una ruta según el criterio: 0 verde, 1 ámbar, 2 rojo (3 cortada en riesgo).</summary>
+        public static int ShadeOf(MapEdgeMark m, MapRouteShade shade)
+        {
+            if (m == null) return 0;
+            switch (shade)
+            {
+                case MapRouteShade.Load: return (int)m.LoadBand;
+                case MapRouteShade.Weather: return m.WeatherLevel;
+                default: return (int)m.Band;
+            }
+        }
+
+        /// <summary>Exposición de una ruta al tiempo: 2 si pierde un 30 % de marcha o suma un 25 % de riesgo, 1 con cualquier efecto.</summary>
+        public static int WeatherLevelOf(double slow, double risk)
+        {
+            if (slow >= 0.30 - 1e-9 || risk >= 0.25 - 1e-9) return 2;
+            if (slow >= 0.05 - 1e-9 || risk > 1e-9) return 1;
+            return 0;
+        }
+
+        /// <summary>Fracción de marcha que quita un estado del tiempo en una vía (las pistas suman su efecto propio).</summary>
+        public static double WeatherSlowOf(WeatherDefinition d, bool track)
+        {
+            if (d == null) return 0;
+            double factor = Math.Max(0, 1 + d.Effect(StatKeys.LogisticsSpeed));
+            if (track) factor *= Math.Max(0.05, 1 + d.Effect(StatKeys.TrackSpeed));
+            return Math.Max(0, Math.Min(1, 1 - factor));
+        }
+
+        /// <summary>Hay parte meteorológico (catálogo de tiempo cargado y servicio en marcha).</summary>
+        public bool HasWeather { get; private set; }
+
+        public string WeatherName { get; private set; } = string.Empty;
+
+        public string WeatherCode { get; private set; } = string.Empty;
+
+        /// <summary>Gravedad del tiempo en curso (0 a 3).</summary>
+        public int WeatherSeverity { get; private set; }
+
+        public WeatherVisual WeatherVisual { get; private set; }
+
+        /// <summary>Intensidad de la trama del tiempo sobre el plano [0, 1].</summary>
+        public double WeatherIntensity { get; private set; }
+
+        /// <summary>Línea del tiempo en curso: nombre, resumen y desde cuándo.</summary>
+        public string WeatherText { get; private set; } = string.Empty;
+
+        public string WeatherEffectsText { get; private set; } = string.Empty;
+
+        /// <summary>Previsión: próximo estado y hora, o SIN CAMBIOS PREVISTOS.</summary>
+        public string ForecastText { get; private set; } = string.Empty;
+
+        /// <summary>El próximo estado es grave y llega en menos de una hora.</summary>
+        public bool WeatherWarning { get; private set; }
+
+        /// <summary>Despegues suspendidos por el tiempo.</summary>
+        public bool Grounded { get; private set; }
+
+        /// <summary>Estados anteriores, el más reciente primero.</summary>
+        public IReadOnlyList<string> WeatherHistory => _weatherHistory;
+
+        /// <summary>Rutas densas y saturadas en la última lectura.</summary>
+        public int DenseRoutes { get; private set; }
+
+        public int SaturatedRoutes { get; private set; }
+
+        public string LoadText { get; private set; } = string.Empty;
+
+        private readonly List<string> _weatherHistory = new List<string>();
+        private WeatherDefinition _weather;
+
+        /// <summary>Máximo de estados anteriores que se muestran.</summary>
+        public const int HistoryRows = 6;
 
         public void Select(MapSelectionKind kind, string id)
         {
@@ -570,8 +736,12 @@ namespace Retaguardia.Presentation
             Night = network.Phase == DayPhase.Night;
             long tick = context.Clock.CurrentTick;
             int tps = context.Clock.TicksPerSecond;
+            WeatherState weather;
+            if (!context.Services.TryGet(out weather) || !weather.Started) weather = null;
+            BindWeather(weather, network.Minute);
             ClockText = context.Calendar.TimeAtTick(tick) + " · " + network.Phase.ToLabel() + " · RIESGO ×"
-                + RouteNetworkState.PhaseRisk(network.Phase).ToString("0.0#", CultureInfo.InvariantCulture);
+                + RouteNetworkState.PhaseRisk(network.Phase).ToString("0.0#", CultureInfo.InvariantCulture)
+                + (HasWeather ? " · " + WeatherName : string.Empty);
 
             BindEdges(network, convoys, works);
             BindNodes(context, network, convoys, air, outposts, depots);
@@ -599,7 +769,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        // Puerta de refresco (0.0.81): la firma común de la logística (los estados de la pestaña, que cambian en el
+        // Puerta de refresco (0.0.82): la firma común de la logística (los estados de la pestaña, que cambian en el
         // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. De cada
         // incidencia firma lo que el plano escribe de su edad: si sigue a la vista y sus minutos enteros («HACE …»,
         // «SE RETIRA … EN …»). La edad continua de las marcas corre con cada ciclo y se pone al día sin recomponer.
@@ -627,7 +797,7 @@ namespace Retaguardia.Presentation
         }
 
         // Con el plano sin cambios, la edad continua de las marcas y las filas de incidencias, con la cuenta de Fill
-        // (0.0.81). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
+        // (0.0.82). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
         private void AgeIncidents(SimulationContext context)
         {
             MapIncidentLog log;
@@ -682,6 +852,7 @@ namespace Retaguardia.Presentation
         private void BindEdges(RouteNetworkState network, ConvoyState convoys, RoadWorksState works)
         {
             Resize(_edges, network.Edges.Count);
+            int dense = 0, saturated = 0;
             for (int i = 0; i < network.Edges.Count; i++)
             {
                 RouteEdgeState e = network.Edges[i];
@@ -725,11 +896,81 @@ namespace Retaguardia.Presentation
                     }
                 }
 
+                m.Capacity = e.Capacity;
+                m.Load = e.Load;
+                m.LoadBand = LoadBandOf(m.Load);
+                m.Congestion = e.Congestion;
+                if (m.LoadBand == MapLoadBand.Dense) dense++;
+                else if (m.LoadBand == MapLoadBand.Saturated) saturated++;
+                m.Track = e.Road == RoadClass.Track;
+                m.WeatherSlow = WeatherSlowOf(_weather, m.Track);
+                m.WeatherRisk = _weather != null ? Math.Max(0, _weather.Effect(StatKeys.LogisticsRisk)) : 0;
+                m.WeatherLevel = WeatherLevelOf(m.WeatherSlow, m.WeatherRisk);
+                m.Shade = ShadeOf(m, RouteShade);
                 m.Selected = SelectionKind == MapSelectionKind.Edge && SelectionId == d.Id;
                 m.Hint = d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ") · " + RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm)
                     + " · " + RouteMapModel.StatusOf(e) + " · RIESGO " + RouteNetworkSystem.Percent(network.Risk(e))
                     + (traffic > 0 ? " · " + traffic + (traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA") : string.Empty)
+                    + (m.LoadBand != MapLoadBand.Free ? " · " + LoadLabel(m.LoadBand) + " (" + e.Traffic + "/" + m.Capacity + ")" : string.Empty)
+                    + (m.WeatherLevel > 0 ? " · " + WeatherCode + " MARCHA " + WeatherEffects.Percent(-m.WeatherSlow) : string.Empty)
                     + (m.Works ? " · OBRA DE VÍAS " + (m.WorksFraction * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : string.Empty);
+            }
+
+            DenseRoutes = dense;
+            SaturatedRoutes = saturated;
+            LoadText = saturated + dense == 0 ? "RED FLUIDA"
+                : (saturated > 0 ? saturated + (saturated == 1 ? " RUTA SATURADA" : " RUTAS SATURADAS") : string.Empty)
+                + (saturated > 0 && dense > 0 ? " · " : string.Empty)
+                + (dense > 0 ? dense + (dense == 1 ? " RUTA DENSA" : " RUTAS DENSAS") : string.Empty);
+        }
+
+        /// <summary>Parte meteorológico del plano (0.0.81): estado en curso, efectos, previsión e historial.</summary>
+        private void BindWeather(WeatherState weather, long minute)
+        {
+            _weatherHistory.Clear();
+            _weather = weather != null ? weather.Current : null;
+            HasWeather = _weather != null;
+            if (!HasWeather)
+            {
+                WeatherName = WeatherCode = WeatherText = WeatherEffectsText = ForecastText = string.Empty;
+                WeatherSeverity = 0;
+                WeatherVisual = WeatherVisual.Clear;
+                WeatherIntensity = 0;
+                WeatherWarning = Grounded = false;
+                return;
+            }
+
+            WeatherDefinition d = _weather;
+            WeatherName = d.Name;
+            WeatherCode = d.Abbreviation;
+            WeatherSeverity = d.Severity;
+            WeatherVisual = d.Visual;
+            WeatherIntensity = Math.Max(0, Math.Min(1, d.Intensity));
+            Grounded = weather.Grounded;
+            WeatherText = d.Name + " · " + d.Summary + " · DESDE LAS " + WeatherState.Clock(weather.Since)
+                + " (" + WeatherState.Span(Math.Max(0, minute - weather.Since)) + ")";
+            string effects = WeatherEffects.Text(d);
+            WeatherEffectsText = (effects.Length > 0 ? effects : "SIN EFECTO SOBRE LAS OPERACIONES")
+                + (Grounded ? " · DESPEGUES DEL PUENTE AÉREO SUSPENDIDOS" : string.Empty);
+            WeatherWarning = false;
+            if (!weather.HasForecast || weather.Next == null)
+            {
+                ForecastText = "SIN CAMBIOS PREVISTOS";
+            }
+            else
+            {
+                long left = Math.Max(0, weather.Until - minute);
+                WeatherWarning = weather.Next.Severity >= WeatherState.WarningSeverity && left <= WeatherState.WarningMinutes;
+                ForecastText = "PREVISTO " + weather.Next.Name + " HACIA LAS " + WeatherState.Clock(weather.Until) + " (EN " + WeatherState.Span(left) + ")"
+                    + (weather.Next.Grounded ? " · SUSPENDERÁ LOS DESPEGUES" : string.Empty);
+            }
+
+            for (int i = weather.History.Count - 1; i >= 0 && _weatherHistory.Count < HistoryRows; i--)
+            {
+                WeatherSpell spell = weather.History[i];
+                if (spell.Definition == null) continue;
+                _weatherHistory.Add(WeatherState.Stamp(spell.From) + "–" + WeatherState.Clock(spell.To) + " · " + spell.Definition.Name
+                    + " (" + WeatherState.Span(spell.Minutes) + ")");
             }
         }
 
@@ -1289,6 +1530,16 @@ namespace Retaguardia.Presentation
                 + (e.Fortification < 1 - 1e-9 ? " · PUESTOS DE CONTROL" : string.Empty));
             _selection.Add(RouteMapModel.StatusOf(e));
             _selection.Add("RIESGO " + RouteNetworkSystem.Percent(network.Risk(e)) + " · ACTIVIDAD HOSTIL " + (e.Activity * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+            MapLoadBand band = LoadBandOf(e.Load);
+            _selection.Add("CARGA " + e.Traffic + "/" + e.Capacity + (e.Capacity == 1 ? " CONVOY · " : " CONVOYES · ") + LoadLabel(band)
+                + (e.Congestion < 1 - 1e-9 ? " · MARCHA ×" + e.Congestion.ToString("0.00", CultureInfo.InvariantCulture) + " POR CONGESTIÓN" : string.Empty));
+            if (_weather != null)
+            {
+                double slow = WeatherSlowOf(_weather, e.Road == RoadClass.Track);
+                double risk = _weather.Effect(StatKeys.LogisticsRisk);
+                _selection.Add("TIEMPO: " + _weather.Name + (slow > 1e-9 ? " · MARCHA " + WeatherEffects.Percent(-slow) : " · SIN PÉRDIDA DE MARCHA")
+                    + (Math.Abs(risk) > 1e-9 ? " · RIESGO " + WeatherEffects.Percent(risk) : string.Empty));
+            }
             for (int i = 0; i < _edges.Count; i++)
             {
                 if (_edges[i].Id == d.Id && _edges[i].Traffic > 0) _selection.Add(_edges[i].Traffic + (_edges[i].Traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA"));
@@ -1492,6 +1743,8 @@ namespace Retaguardia.Presentation
                 for (int i = 0; i < _radio.Count; i++) h = h * 31 + (long)(_radio[i].R * 4000) + (_radio[i].Operational ? 1 : 0) + (_radio[i].Down ? 2 : 0);
                 for (int i = 0; i < _convoys.Count; i++) h = h * 7 + (_convoys[i].Lost ? 1 : 0) + (_convoys[i].NoNews ? 2 : 0);
                 h = h * 31 + (Night ? 1 : 0);
+                h = h * 31 + (int)RouteShade * 7 + (HasWeather ? (int)WeatherVisual + 1 : 0) * 97 + (long)(WeatherIntensity * 50);
+                for (int i = 0; i < _edges.Count; i++) h = h * 13 + _edges[i].Shade;
                 for (int i = 0; i < _layers.Length; i++) h = h * 3 + (_layers[i] ? 1 : 0);
                 return h;
             }

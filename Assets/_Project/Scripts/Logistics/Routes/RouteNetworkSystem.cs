@@ -93,6 +93,7 @@ namespace Retaguardia.Logistics.Routes
             _state.Phase = tick.DayPhase;
             _state.RiskFactor = Math.Max(0, Context.Modifiers.Factor(StatKeys.LogisticsRisk));
             _state.SpeedFactor = Math.Max(0.05, Context.Modifiers.Factor(StatKeys.LogisticsSpeed));
+            _state.TrackFactor = Math.Max(0.05, Context.Modifiers.Factor(StatKeys.TrackSpeed));
             _state.Engineers = Math.Max(1, Math.Min(RouteNetworkState.MaxEngineers, (int)Math.Round(Context.Modifiers.Apply(StatKeys.LogisticsEngineers, 1))));
             Engineers();
             Repairs();

@@ -252,7 +252,7 @@ namespace Retaguardia.Tests
         /// </summary>
         public static GameConfig Config(ulong seed = GameConfig.DefaultSeed)
         {
-            return new GameConfig { Seed = seed, ProfileSystems = false, RandomIncidents = false };
+            return new GameConfig { Seed = seed, ProfileSystems = false, RandomIncidents = false, DynamicWeather = false };
         }
 
         /// <summary>Configuración de pruebas con los incidentes tácticos aleatorios activados (0.0.66).</summary>

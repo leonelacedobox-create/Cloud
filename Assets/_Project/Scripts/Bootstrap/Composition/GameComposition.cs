@@ -9,6 +9,7 @@ using Retaguardia.Progression;
 using Retaguardia.Simulation;
 using Retaguardia.Simulation.Records;
 using Retaguardia.Simulation.Trends;
+using Retaguardia.Simulation.Weather;
 
 namespace Retaguardia.Composition
 {
@@ -26,6 +27,7 @@ namespace Retaguardia.Composition
             {
                 new SimulationModule(),
                 new EconomyModule(catalog),
+                new WeatherModule(),
                 new ProgressionModule(),
                 new IndustryModule(),
                 new LogisticsModule(),

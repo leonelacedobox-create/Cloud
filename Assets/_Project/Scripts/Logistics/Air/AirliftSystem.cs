@@ -49,11 +49,11 @@ namespace Retaguardia.Logistics.Air
         private readonly List<Outpost> _due = new List<Outpost>();
         private readonly List<double> _dueCover = new List<double>();
 
-        /// <summary>Motivo de espera del automático (0.0.81): se compone aquí y solo crea la cadena si cambia.</summary>
+        /// <summary>Motivo de espera del automático (0.0.82): se compone aquí y solo crea la cadena si cambia.</summary>
         private readonly TextComposer _hold = new TextComposer();
 
         /// <summary>
-        /// Último motivo de vuelo automático por nodo (0.0.81): mientras el lanzamiento no sale se pide
+        /// Último motivo de vuelo automático por nodo (0.0.82): mientras el lanzamiento no sale se pide
         /// en cada evaluación con el mismo texto; se compone en <see cref="_hold"/> y solo crea la cadena si cambia.
         /// </summary>
         private string[] _reasons;
@@ -328,7 +328,7 @@ namespace Retaguardia.Logistics.Air
             Stockpile post = _convoys.Depot(s.Sector);
             GameCatalog catalog = _state.Catalog;
             ItemCatalog items = catalog.Items;
-            double accuracy = AirPlanner.Accuracy(s.Sector, _network.Phase, s.Hit);
+            double accuracy = AirPlanner.Accuracy(s.Sector, _network.Phase, s.Hit, AirPlanner.ScatterFactor(Context));
             DeterministicRandom rng = Context.GetRandomStream(AirliftState.RandomStream);
             double palletBoxes = 0, pallets = 0;
             int positions = 0, recovered = 0;

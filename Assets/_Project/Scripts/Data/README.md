@@ -409,6 +409,19 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   cinco áreas. `GameCatalog` expone `RecordDefinitions`, `Records` (`RecordCatalog`: `Headlines`,
   `LedgerColumns`) y `HasRecords`. Logística suma el contador `log.convoys.hit` (convoy que pierde carga en
   ruta por primera vez en su servicio) y Progresión el indicador `prog.campaign` (número de campaña).
+- Desde 0.0.81 `weather.json` (`WeatherDefinition`, prefijo `wx.`) define los estados del tiempo: `name`
+  (hasta 24), `abbr` (hasta 5, sin repetir), `order`, `severity` (0 a 3), `visual` (`Clear`, `Overcast`,
+  `Rain`, `Fog`, `Storm`, `Frost`, `Wind`), `intensity` de la trama del plano, `hours` [mínima, máxima]
+  (0,5 a 48), `initial`, `grounded`, `onset` (fases del día en que puede empezar; vacío, cualquiera),
+  `summary` (hasta 60), `description` (hasta 240), `effects` (porcentajes de −60 % a +200 % sobre la lista
+  cerrada del tiempo) y `next` (`to` y `weight`). `WeatherValidator` exige de 3 a 12 estados, un solo
+  estado inicial sin gravedad ni fases de comienzo, despejado sin gravedad, vuelos suspendidos solo con
+  gravedad 2 o más, algún efecto si hay gravedad, transiciones conocidas, sin repetir ni a sí mismo, con
+  peso positivo, un siguiente posible en cada fase del día y que todo estado se alcance desde el inicial y
+  vuelva a él. `GameCatalog` expone `WeatherDefinitions`, `Weather` (`WeatherCatalog`: `Initial`, `Get`) y
+  `HasWeather`. Estadísticas nuevas: `log.speed.track`, `log.air.scatter`, `log.air.grounded` (aditiva) y
+  `combat.fort.decay`. `settings.json` suma TRANSICIONES SUAVES (`set.display.motion`) y `glossary.json`
+  las voces PARTE METEOROLÓGICO y SATURACIÓN DE RUTA.
 - Corrección de semántica en 0.0.65: `combat.lethality` es la parte de nuestras bajas que muere (la
   rebaja el hospital de campaña); los efectos que querían más fuego propio (INF-02, NORMA DE CONTENCIÓN,
   la norma de puntería del árbol y el hito de contención) pasan a `combat.damage`, EFICACIA DEL FUEGO.

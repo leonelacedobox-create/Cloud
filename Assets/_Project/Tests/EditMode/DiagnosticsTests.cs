@@ -592,7 +592,7 @@ namespace Retaguardia.Tests
             Assert.AreNotSame(rootText, model.Find(press.Key).RootText);
         }
 
-        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.81, leídos del análisis.</summary>
+        /// <summary>Los textos del diagnóstico con las concatenaciones de antes de la 0.0.82, leídos del análisis.</summary>
         private Dictionary<string, string> DiagnosisAsBefore()
         {
             var x = new Dictionary<string, string>();
@@ -660,7 +660,7 @@ namespace Retaguardia.Tests
             return x;
         }
 
-        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.81.</summary>
+        /// <summary>Los textos de los materiales y las líneas del plano con las concatenaciones de antes de la 0.0.82.</summary>
         private Dictionary<string, string> FactoryAsBefore(FactoryFlowModel fresh)
         {
             var x = new Dictionary<string, string>();
@@ -737,7 +737,7 @@ namespace Retaguardia.Tests
         }
 
         /// <summary>
-        /// 0.0.81: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
+        /// 0.0.82: el diagnóstico, el plano de fábrica y el tablero componen sus textos y solo crean la cadena del que dice
         /// otra cosa. En cada minuto dicen lo mismo que unos recién creados y lo que no cambia es la misma cadena; los frenos,
         /// recursos, porcentajes, cuentas y ritmos compuestos dicen lo mismo que sus funciones de cadena.
         /// </summary>
@@ -831,7 +831,7 @@ namespace Retaguardia.Tests
                 for (int i = 0; i < _diag.Lines.Count; i++)
                 {
                     // Los tramos de la barra, más hondos que lo que recorre PanelTexts. El panel que conserva sus textos firma
-                    // los tramos que muestra y en qué orden (0.0.81): un tramo que baja del 2 % deja de verse en el mismo
+                    // los tramos que muestra y en qué orden (0.0.82): un tramo que baja del 2 % deja de verse en el mismo
                     // minuto, sin esperar a que cambie otra cifra, y sus etiquetas son las del panel recién creado.
                     LineDiagnosis d = _diag.Lines[i];
                     IReadOnlyList<BrakeSegment> segments = freshDiagnosis.Rows[i].SegmentList;

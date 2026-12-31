@@ -158,7 +158,7 @@ namespace Retaguardia.Presentation
             return (fraction >= 0 ? "+" : "−") + (System.Math.Abs(fraction) * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
         }
 
-        /// <summary>El mismo texto que <see cref="DescribeEffect"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="DescribeEffect"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddDescribeEffect(TextComposer into, StatModifier m)
         {
             into.Add(NameOf(m.Stat)).Add(' ');

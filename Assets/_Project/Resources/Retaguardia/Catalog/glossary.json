@@ -734,6 +734,38 @@
       ]
     },
     {
+      "id": "glo.weather",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "PARTE METEOROLÓGICO",
+      "aliases": [
+        "SECCIÓN METEOROLÓGICA",
+        "AVISO METEOROLÓGICO"
+      ],
+      "order": 140,
+      "description": "Parte de la sección meteorológica por la red de mando: estado del tiempo en el teatro, sus efectos sobre la marcha, el riesgo, las averías, la radio, la vigilancia y las posiciones, y el cambio previsto. Un estado serio se avisa con una hora de antelación; el temporal suspende los despegues del puente aéreo.",
+      "seeAlso": [
+        "glo.airlift",
+        "glo.routenet"
+      ]
+    },
+    {
+      "id": "glo.saturation",
+      "kind": "Term",
+      "section": "glo.sec.logistics",
+      "name": "SATURACIÓN DE RUTA",
+      "aliases": [
+        "RUTA SATURADA",
+        "CONGESTIÓN"
+      ],
+      "order": 150,
+      "description": "Convoyes en marcha por una ruta frente a la capacidad de su firme: 8 en autovía, 5 en carretera y 3 en pista. Por encima de la capacidad la marcha cae por congestión; el plano la marca DENSA desde la mitad y SATURADA al superarla.",
+      "seeAlso": [
+        "glo.convoy",
+        "glo.routenet"
+      ]
+    },
+    {
       "id": "glo.perimeter",
       "kind": "Term",
       "section": "glo.sec.front",

@@ -1,6 +1,6 @@
 /*
  * RETAGUARDIA — Puesto de Mando.
- * Tema Core (0.0.82): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
+ * Tema Core (0.0.83): azul marino oscuro sobre cuadrícula, tarjetas redondeadas, acento cian
  * y lima para la orden principal. Ámbar, rojo y verde quedan para los avisos y estados.
  * Títulos, pestañas, reloj y cifras grandes en Rajdhani; el resto, en IBM Plex Mono.
  * Las variables cuelgan de .cc-root (no de :root) porque la hoja se aplica también
@@ -4460,6 +4460,71 @@
     color: var(--c-text);
     background-color: var(--c-panel-3);
     border-color: var(--c-green);
+}
+
+/* 0.0.81: color de ruta por riesgo, saturación o clima, y franja del tiempo. */
+.map__shades {
+    align-items: center;
+}
+
+.map__shades-label {
+    font-size: 10px;
+    color: var(--c-dim);
+    margin: 0 6px 2px 2px;
+}
+
+.map__weather {
+    font-size: 11px;
+    color: var(--c-text);
+    white-space: normal;
+    padding: 2px 6px;
+    margin: 0 0 4px 0;
+    background-color: var(--c-panel);
+    border-left-width: 3px;
+    border-color: var(--c-line);
+    border-radius: 6px;
+}
+
+.map__weather--moderate {
+    border-color: var(--c-amber);
+}
+
+.map__weather--severe {
+    border-color: var(--c-red);
+    color: var(--c-amber);
+}
+
+.map__weather--warning {
+    background-color: var(--c-panel-3);
+    border-color: var(--c-red);
+}
+
+.map__wx-now {
+    font-size: 11px;
+    color: var(--c-text);
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.map__wx-forecast {
+    font-size: 10px;
+    color: var(--c-text);
+    white-space: normal;
+    margin-bottom: 2px;
+}
+
+.map__wx-forecast--warning {
+    color: var(--c-amber);
+}
+
+.map__wx-history {
+    font-size: 10px;
+    color: var(--c-dim);
+    white-space: normal;
+}
+
+.map__note--alert {
+    color: var(--c-amber);
 }
 
 .map__frame {

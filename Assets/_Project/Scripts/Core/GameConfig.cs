@@ -33,6 +33,7 @@ namespace Retaguardia.Core
         private bool _profileSystems = true;
         private SimSpeed _initialSpeed = SimSpeed.X1;
         private bool _randomIncidents = true;
+        private bool _dynamicWeather = true;
         private double _frameBudgetMs;
 
         /// <summary>Ciclos de simulación por segundo (resolución temporal). Por defecto 10.</summary>
@@ -77,6 +78,12 @@ namespace Retaguardia.Core
         /// centro no abre incidentes nuevos (los abiertos siguen hasta su plazo).
         /// </summary>
         public bool RandomIncidents { get => _randomIncidents; set { ThrowIfFrozen(); _randomIncidents = value; } }
+
+        /// <summary>
+        /// Tiempo cambiante en el teatro de operaciones (0.0.81). Por defecto activado; sin él el tiempo se queda en el
+        /// estado inicial del catálogo, sin efectos, como en las pruebas que aíslan otro subsistema.
+        /// </summary>
+        public bool DynamicWeather { get => _dynamicWeather; set { ThrowIfFrozen(); _dynamicWeather = value; } }
 
         /// <summary>
         /// 0.0.79: presupuesto inicial de tiempo real de simulación por cuadro, en milisegundos (0 = sin presupuesto). El

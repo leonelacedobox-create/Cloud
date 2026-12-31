@@ -119,7 +119,7 @@ namespace Retaguardia.Presentation
         private readonly List<ItemId> _scratch = new List<ItemId>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // 0.0.81: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.82: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
         public IReadOnlyList<FacilityPanel> Facilities => _facilities;
@@ -156,7 +156,7 @@ namespace Retaguardia.Presentation
             }
 
             Stockpile stock = layout.Stock;
-            // Puerta de refresco (0.0.81): las existencias y los flujos cambian en cada ciclo; los avisos, en el minuto.
+            // Puerta de refresco (0.0.82): las existencias y los flujos cambian en cada ciclo; los avisos, en el minuto.
             _gate.Begin(game);
             _gate.Add(game.CurrentTick);
             _gate.Add(stock.Revision);

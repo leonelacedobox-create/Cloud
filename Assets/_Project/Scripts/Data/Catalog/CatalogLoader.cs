@@ -4,6 +4,7 @@ using Retaguardia.Core.Json;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Modifiers;
 using Retaguardia.Core.Numerics;
+using Retaguardia.Core.Timing;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 
@@ -153,7 +154,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Registro de campaña (0.0.80): cifras, marcas de una jornada y rachas.</summary>
         public const string Records = "records";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records };
+        /// <summary>Estados del tiempo en el teatro de operaciones (0.0.81).</summary>
+        public const string Weather = "weather";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather };
     }
 
     /// <summary>
@@ -383,6 +387,11 @@ namespace Retaguardia.Data.Catalog
             RecordValidator.Validate(reader, records, itemCatalog, sectors);
             reader.ThrowIfErrors();
 
+            var weather = reader.ParseAll(CatalogDocuments.Weather, true, o => ParseWeather(o));
+            weather.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            WeatherValidator.Validate(reader, weather);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -475,7 +484,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<InstructionDefinition>(instruction, "Paso de instrucción"),
                 new DefinitionTable<NoticeDefinition>(notices, "Clase de aviso"),
                 new DefinitionTable<PaletteDefinition>(palette, "Entrada de paleta"),
-                new DefinitionTable<RecordDefinition>(records, "Cifra del registro de campaña"));
+                new DefinitionTable<RecordDefinition>(records, "Cifra del registro de campaña"),
+                new DefinitionTable<WeatherDefinition>(weather, "Estado del tiempo"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -950,6 +960,44 @@ namespace Retaguardia.Data.Catalog
                 Ledger = o.GetBool("ledger", false),
             };
             foreach (string g in Strings(o, "gauges")) d.AddGauge(g.Trim());
+            return d;
+        }
+
+        private static WeatherDefinition ParseWeather(JsonObject o)
+        {
+            var d = new WeatherDefinition
+            {
+                Id = CatalogReader.Id(o, "wx."),
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Summary = o.GetString("summary", string.Empty).Trim(),
+                Description = o.GetString("description", string.Empty).Trim(),
+                Severity = CatalogReader.Integer(o, "severity", 0, 3),
+                Visual = o.GetEnum<WeatherVisual>("visual"),
+                Intensity = CatalogReader.Number(o, "intensity", 0, 1, 0),
+                Initial = o.GetBool("initial", false),
+                Grounded = o.GetBool("grounded", false),
+                Effects = CatalogReader.Modifiers(o, "effects"),
+            };
+            JsonArray hours = o.GetArray("hours");
+            if (hours.Count != 2) throw new JsonException(hours.Path + ": se esperan dos duraciones, mínima y máxima, en horas.");
+            d.MinHours = hours[0].AsDouble();
+            d.MaxHours = hours[1].AsDouble();
+            foreach (string phase in Strings(o, "onset"))
+            {
+                DayPhase p;
+                if (!Enum.TryParse(phase, false, out p) || !Enum.IsDefined(typeof(DayPhase), p)) throw new JsonException(o.Path + ".onset: fase del día desconocida '" + phase + "'.");
+                d.AddOnset(p);
+            }
+
+            JsonArray next = o.GetArray("next", true);
+            for (int i = 0; next != null && i < next.Count; i++)
+            {
+                JsonObject n = next[i].AsObject();
+                d.AddNext(n.GetString("to").Trim(), CatalogReader.Number(n, "weight", 0, 1000));
+            }
+
             return d;
         }
 

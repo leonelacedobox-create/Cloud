@@ -527,7 +527,7 @@ namespace Retaguardia.Combat.Morale
 
         public static string Points(double value) => Math.Round(value).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddPoints(TextComposer into, double value) => into.Add(Math.Round(value), "0");
 
         /// <summary>Puntos con signo: "+12", "−8".</summary>

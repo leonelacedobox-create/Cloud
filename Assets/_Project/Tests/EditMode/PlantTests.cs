@@ -319,7 +319,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AReformShortOfMaterialNamesEachMissingItem()
         {
-            // Antes de la 0.0.81 la clave de lo que falta contaba como una unidad una falta de hasta 1e-9, que el texto no
+            // Antes de la 0.0.82 la clave de lo que falta contaba como una unidad una falta de hasta 1e-9, que el texto no
             // escribe: cuando después faltaba un kilo de verdad la clave no cambiaba y el texto seguía sin nombrar el latón.
             var model = new PlantsModel();
             BuildPress();
@@ -425,7 +425,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ACardThatGoesOverToAnotherPlantNamesItsMilestones()
         {
-            // Antes de la 0.0.81, cada hito guardaba su nombre mientras no cambiara el nivel: si al autorizar una línea
+            // Antes de la 0.0.82, cada hito guardaba su nombre mientras no cambiara el nivel: si al autorizar una línea
             // anterior la tarjeta pasaba a otra planta con los mismos niveles de hito, seguía con los nombres de la otra.
             UnlockState unlocks = _game.Context.Services.Get<UnlockState>();
             PlantRecord first = _plants.Plants[0];
@@ -454,7 +454,7 @@ namespace Retaguardia.Tests
         [Test]
         public void TheProgressReadsTheHoursAsTheyAreWritten()
         {
-            // Antes de la 0.0.81 el progreso se recomponía al cambiar las décimas enteras de horas, pero el texto las redondea:
+            // Antes de la 0.0.82 el progreso se recomponía al cambiar las décimas enteras de horas, pero el texto las redondea:
             // de 0,75 a 0,8 la tarjeta seguía diciendo 0.7 mientras una recién creada decía 0.8.
             BuildPress();
             var model = new PlantsModel();
@@ -472,7 +472,7 @@ namespace Retaguardia.Tests
         [Test]
         public void AReformInProgressReadsItsPercentEveryTenth()
         {
-            // Antes de la 0.0.81 el estado de la reforma en curso solo se recomponía al cambiar el minuto que falta, y el
+            // Antes de la 0.0.82 el estado de la reforma en curso solo se recomponía al cambiar el minuto que falta, y el
             // porcentaje avanza varias veces por minuto: la tarjeta decía «EN CURSO 0 %» mientras una nueva decía 3 %.
             BuildPress();
             SetLevel(10);

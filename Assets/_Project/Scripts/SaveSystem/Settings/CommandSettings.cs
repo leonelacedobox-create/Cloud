@@ -28,6 +28,9 @@ namespace Retaguardia.SaveSystem.Settings
         public const string Contrast = "set.display.contrast";
         public const string Flash = "set.display.flash";
         public const string Grid = "set.display.grid";
+
+        /// <summary>Transiciones suaves del plano de operaciones (0.0.81).</summary>
+        public const string Motion = "set.display.motion";
         public const string Hints = "set.display.hints";
         public const string RadioFilter = "set.radio.filter";
         public const string RadioLines = "set.radio.lines";

@@ -287,7 +287,7 @@ namespace Retaguardia.Logistics.Fleet
         {
             Stockpile stock = _economy.Base;
             // Primera escolta a la que no llega la munición: el aviso se da una vez, y su texto solo
-            // se compone entonces (0.0.81). Cada unidad se rearma una vez por minuto, así que su
+            // se compone entonces (0.0.82). Cada unidad se rearma una vez por minuto, así que su
             // dotación al final del bucle es la de ese momento.
             FleetUnit shortUnit = null;
             for (int i = 0; i < _state.Units.Count; i++)
@@ -383,7 +383,7 @@ namespace Retaguardia.Logistics.Fleet
             if (!first) sb.Append(')');
         }
 
-        /// <summary>Lo mismo que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>Lo mismo que <see cref="Composition"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddComposition(TextComposer into, FleetState state)
         {
             bool first = true;
@@ -412,7 +412,7 @@ namespace Retaguardia.Logistics.Fleet
 
         public static string Percent(double fraction) => (Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddPercent(TextComposer into, double fraction) => into.Add(Math.Max(0, Math.Min(1, fraction)) * 100, "0").Add(" %");
 
         /// <summary>"6.6 T" / "800 KG".</summary>

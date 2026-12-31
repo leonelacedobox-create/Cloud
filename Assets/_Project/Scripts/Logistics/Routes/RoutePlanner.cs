@@ -229,7 +229,7 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>
         /// Tramos del itinerario que daría <see cref="Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion, RouteVariant)"/>,
-        /// del origen al destino, sin componerlo (0.0.81). Los deja en <see cref="RouteNetworkState.SearchLegs"/>,
+        /// del origen al destino, sin componerlo (0.0.82). Los deja en <see cref="RouteNetworkState.SearchLegs"/>,
         /// que vale hasta la siguiente búsqueda en la red, y devuelve cuántos son (−1 sin ruta).
         /// Sirve para puntuar itinerarios que casi nunca se usan: se compone solo el elegido.
         /// </summary>
@@ -255,7 +255,7 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>
         /// Camino de menor coste (Dijkstra) en las tablas de la red: deja en
         /// <see cref="RouteNetworkState.SearchVia"/> el tramo de llegada a cada nodo alcanzado.
-        /// Desde la 0.0.81 usa los búferes de la red, sin crear sus tablas en cada itinerario.
+        /// Desde la 0.0.82 usa los búferes de la red, sin crear sus tablas en cada itinerario.
         /// </summary>
         private static bool Search(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
             RouteVariant variant)
@@ -321,7 +321,7 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>
         /// Conectividad con un supuesto (null: estado real) y sin la ruta <paramref name="without"/> (0.0.37).
-        /// Desde la 0.0.81 recorre con los búferes de la red: cada nodo entra en la cola una sola
+        /// Desde la 0.0.82 recorre con los búferes de la red: cada nodo entra en la cola una sola
         /// vez, así que basta una cola del tamaño del catálogo, y no se asigna memoria.
         /// </summary>
         public static bool Connected(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteVariant variant, RouteEdgeState without)

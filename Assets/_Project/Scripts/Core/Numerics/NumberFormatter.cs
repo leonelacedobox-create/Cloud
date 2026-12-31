@@ -130,7 +130,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
+        /// El mismo texto que <see cref="Format"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).
         /// </summary>
         public static TextComposer AddFormat(TextComposer into, double value, NotationStyle style = NotationStyle.SiPrefix, int decimals = 2)
         {
@@ -161,7 +161,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// Lo que escribe <see cref="AddFormat"/> con prefijos, como una cifra que cambia cuando cambia el texto (0.0.81):
+        /// Lo que escribe <see cref="AddFormat"/> con prefijos, como una cifra que cambia cuando cambia el texto (0.0.82):
         /// para las firmas de los paneles, que antes anotaban tres cifras significativas redondeadas al par y se quedaban
         /// atrás en los puntos medios y con los miles («12.34 K» y «12.35 K» firmaban igual). Cada tramo (entero, décimas,
         /// centésimas, cada prefijo) ocupa su propio intervalo, de modo que «12» y «12.00» no se confunden; el signo,
@@ -204,7 +204,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="FormatRate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
+        /// El mismo texto que <see cref="FormatRate"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).
         /// </summary>
         public static TextComposer AddRate(TextComposer into, double perSecond, NotationStyle style = NotationStyle.SiPrefix)
         {
@@ -214,7 +214,7 @@ namespace Retaguardia.Core.Numerics
         }
 
         /// <summary>
-        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).
+        /// El mismo texto que <see cref="FormatPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).
         /// </summary>
         public static TextComposer AddPercent(TextComposer into, double fraction, int decimals = 0)
         {

@@ -79,7 +79,8 @@ namespace Retaguardia.Data
             DefinitionTable<InstructionDefinition> instruction = null,
             DefinitionTable<NoticeDefinition> notices = null,
             DefinitionTable<PaletteDefinition> palette = null,
-            DefinitionTable<RecordDefinition> records = null)
+            DefinitionTable<RecordDefinition> records = null,
+            DefinitionTable<WeatherDefinition> weather = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -289,6 +290,8 @@ namespace Retaguardia.Data
             Palette = new PaletteCatalog(PaletteDefinitions);
             RecordDefinitions = records ?? DefinitionTable<RecordDefinition>.Empty("Cifra del registro de campaña");
             Records = new RecordCatalog(RecordDefinitions);
+            WeatherDefinitions = weather ?? DefinitionTable<WeatherDefinition>.Empty("Estado del tiempo");
+            Weather = new WeatherCatalog(WeatherDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -765,6 +768,14 @@ namespace Retaguardia.Data
         public RecordCatalog Records { get; }
 
         public bool HasRecords => !Records.IsEmpty;
+
+        /// <summary>Estados del tiempo en el teatro de operaciones (weather.json, 0.0.81).</summary>
+        public DefinitionTable<WeatherDefinition> WeatherDefinitions { get; }
+
+        /// <summary>Estados del tiempo resueltos: estado inicial y pasos enlazados.</summary>
+        public WeatherCatalog Weather { get; }
+
+        public bool HasWeather => !Weather.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

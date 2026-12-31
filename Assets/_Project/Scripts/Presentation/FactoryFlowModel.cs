@@ -252,10 +252,10 @@ namespace Retaguardia.Presentation
         private readonly StringBuilder _sb = new StringBuilder();
         private string _chain;
 
-        // 0.0.81: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.82: los textos de nodos y materiales se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
-        // 0.0.81: cuentas pequeñas de la firma ya encajonadas, para no encajonar una nueva en cada refresco.
+        // 0.0.82: cuentas pequeñas de la firma ya encajonadas, para no encajonar una nueva en cada refresco.
         private static readonly object[] BoxedCounts = BoxCounts(64);
 
         public bool Visible { get; private set; }
@@ -637,7 +637,7 @@ namespace Retaguardia.Presentation
             }
         }
 
-        /// <summary>"ESCALÓN 2": la misma cadena cada vez que el plano se redispone (0.0.81).</summary>
+        /// <summary>"ESCALÓN 2": la misma cadena cada vez que el plano se redispone (0.0.82).</summary>
         private string TierTitle(int tier)
         {
             if (tier < 0 || tier > 64) return "ESCALÓN " + tier.ToString(CultureInfo.InvariantCulture);
@@ -751,7 +751,7 @@ namespace Retaguardia.Presentation
 
             // Textos recompuestos solo si cambia lo que muestran.
             // Math.Round redondea como el "F0" de los porcentajes (al par). El precalentamiento cuenta también con la línea
-            // gastada (0.0.81): antes, al acabar de precalentar, seguía en «PRECALENTANDO» hasta que cambiaba otra cifra.
+            // gastada (0.0.82): antes, al acabar de precalentar, seguía en «PRECALENTANDO» hasta que cambiaba otra cifra.
             int loadPct = samples >= 2 ? (int)Math.Round(load * 100) : -1;
             int wearPct = (worn ? (int)Math.Round(line.Wear * 100) : -1) * 2 + (line.WarmingUp ? 1 : 0);
             int missing = n.Starved ? MissingMask(line.Recipe.Inputs, stock) : 0;
@@ -1072,7 +1072,7 @@ namespace Retaguardia.Presentation
                     if (!_materialOf.TryGetValue(rb.Item.Index, out row) || row.Brake) continue;
                     row.Brake = true;
                     bool main = ReferenceEquals(rb, primary);
-                    // Compuesto y guardado si dice lo mismo (0.0.81). Antes se firmaba Math.Round(rb.Lost * 10), que redondea al
+                    // Compuesto y guardado si dice lo mismo (0.0.82). Antes se firmaba Math.Round(rb.Lost * 10), que redondea al
                     // par, y el "0.0" del texto se aleja de cero: de 0,2 a 0,25 seguía diciendo 0.2 y un plano nuevo, 0.3.
                     _text.Begin().Add(main ? "CUELLO DE BOTELLA PRINCIPAL · " : string.Empty).Add(rb.Brake == LineBrake.Storage ? "SIN HUECO: " : string.Empty).Add("FRENA ");
                     DiagnosisText.AddAmount(DiagnosisText.AddCount(_text, rb.Lines, "LÍNEA", "LÍNEAS").Add(" · "), rb.Lost).Add(" LÍNEAS EQ.");
@@ -1407,7 +1407,7 @@ namespace Retaguardia.Presentation
 
         private void Add(string text, FlowState state)
         {
-            // 0.0.81: las filas de la ficha se reutilizan de un refresco a otro, como las de los demás paneles.
+            // 0.0.82: las filas de la ficha se reutilizan de un refresco a otro, como las de los demás paneles.
             int i = _inspect.Count;
             if (i == _inspectRows.Count) _inspectRows.Add(new FlowInspectRow());
             FlowInspectRow row = _inspectRows[i];
@@ -1424,7 +1424,7 @@ namespace Retaguardia.Presentation
             return hours.ToString("0.0", CultureInfo.InvariantCulture) + " H";
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.81).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.82).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (double.IsPositiveInfinity(hours) || hours > 99) return into.Add("> 99 H");

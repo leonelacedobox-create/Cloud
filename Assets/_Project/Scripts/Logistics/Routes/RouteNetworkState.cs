@@ -98,6 +98,21 @@ namespace Retaguardia.Logistics.Routes
         /// <summary>El vehículo puede circular: abierta, ni bloqueada ni cerrada por el mando.</summary>
         public bool Passable => Opened && Status != RouteStatus.Blocked && !Closed;
 
+        /// <summary>
+        /// Convoyes en marcha por la ruta al empezar el minuto (0.0.81, en ambos sentidos). Lo recalcula el despacho de
+        /// convoyes cada minuto; no se guarda.
+        /// </summary>
+        public int Traffic { get; internal set; }
+
+        /// <summary>Convoyes que admite la vía sin estorbarse (por su clase de firme efectiva).</summary>
+        public int Capacity => RoadClasses.Capacity(Road);
+
+        /// <summary>Carga de la vía: tráfico entre capacidad.</summary>
+        public double Load => RoadClasses.Load(Road, Traffic);
+
+        /// <summary>Factor de marcha por congestión (1 sin saturar).</summary>
+        public double Congestion => RoadClasses.CongestionFactor(Road, Traffic);
+
         /// <summary>Avance del despeje [0, 1].</summary>
         public double ClearFraction => ClearTotal <= 0 ? 0 : Math.Max(0, Math.Min(1, 1 - ClearMinutes / ClearTotal));
     }
@@ -221,7 +236,7 @@ namespace Retaguardia.Logistics.Routes
         private readonly List<RouteEdgeState>[] _adjacency;
 
         /// <summary>
-        /// Búferes de búsqueda del planificador, con un elemento por nodo del catálogo (0.0.81).
+        /// Búferes de búsqueda del planificador, con un elemento por nodo del catálogo (0.0.82).
         /// El aislamiento de los puestos y los itinerarios de las órdenes permanentes se
         /// recalculan en cada cambio de la red, y cada cálculo creaba sus propias tablas.
         /// <see cref="RoutePlanner.Connected(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, RouteVariant, RouteEdgeState)"/>
@@ -310,6 +325,9 @@ namespace Retaguardia.Logistics.Routes
 
         /// <summary>Multiplicador de velocidad de modificadores (log.speed) en la última evaluación.</summary>
         public double SpeedFactor { get; internal set; } = 1;
+
+        /// <summary>Multiplicador de velocidad en pistas (log.speed.track, 0.0.81: barro y hielo) en la última evaluación.</summary>
+        public double TrackFactor { get; internal set; } = 1;
 
         /// <summary>Ya se informó de la constitución del centro de control.</summary>
         public bool Announced { get; internal set; }
@@ -447,7 +465,9 @@ namespace Retaguardia.Logistics.Routes
         public double SpeedOn(RouteEdgeState edge, double vehicleKmh, RoadClass road)
         {
             double speed = vehicleKmh * RoadClasses.SpeedFactor(road) * Math.Max(0.05, SpeedFactor);
+            if (road == RoadClass.Track) speed *= Math.Max(0.05, TrackFactor);
             if (edge.Status == RouteStatus.Degraded) speed *= DegradedSpeed;
+            if (edge.Traffic > 0) speed *= RoadClasses.CongestionFactor(road, edge.Traffic);
             return Math.Max(1e-3, speed);
         }
 
@@ -475,6 +495,7 @@ namespace Retaguardia.Logistics.Routes
             root.Set("phase", (int)Phase);
             root.Set("riskFactor", RiskFactor);
             root.Set("speedFactor", SpeedFactor);
+            root.Set("trackFactor", TrackFactor);
             root.Set("announced", Announced);
             root.Set("periodBlocks", PeriodBlocks);
             root.Set("periodCleared", PeriodCleared);
@@ -505,6 +526,7 @@ namespace Retaguardia.Logistics.Routes
                 o.Set("opened", e.Opened);
                 o.Set("road", (int)e.Road);
                 o.Set("fortification", e.Fortification);
+                if (e.Traffic > 0) o.Set("traffic", e.Traffic);
                 edges.Add(o);
             }
 
@@ -534,6 +556,7 @@ namespace Retaguardia.Logistics.Routes
             Phase = phase >= 0 && phase <= (int)DayPhase.Night ? (DayPhase)phase : DayPhase.Day;
             RiskFactor = Finite(state.GetDouble("riskFactor", 1), 1);
             SpeedFactor = Finite(state.GetDouble("speedFactor", 1), 1);
+            TrackFactor = Finite(state.GetDouble("trackFactor", 1), 1);
             Announced = state.GetBool("announced", Minute > 0);
             PeriodBlocks = Math.Max(0, state.GetInt("periodBlocks", 0));
             PeriodCleared = Math.Max(0, state.GetInt("periodCleared", 0));
@@ -567,6 +590,7 @@ namespace Retaguardia.Logistics.Routes
                 // El afirmado solo mejora el firme: nunca por debajo del catálogo.
                 e.Road = road >= (int)RoadClass.Highway && road <= (int)e.Definition.Road ? (RoadClass)road : e.Definition.Road;
                 e.Fortification = Math.Max(0.1, Math.Min(1, Finite(o.GetDouble("fortification", 1), 1)));
+                e.Traffic = Math.Max(0, Math.Min(1000, o.GetInt("traffic", 0)));
                 if (!e.Opened)
                 {
                     // Una vía sin abrir no tiene estado físico ni cierre.
@@ -619,14 +643,14 @@ namespace Retaguardia.Logistics.Routes
         public void WriteStateHash(StateHasher hasher)
         {
             hasher.Add(Minute).Add((int)Criterion).Add(ClearingPriority != null ? ClearingPriority.Definition.Id : string.Empty).Add(Engineers)
-                .Add((int)Phase).Add(RiskFactor).Add(SpeedFactor).Add(Announced)
+                .Add((int)Phase).Add(RiskFactor).Add(SpeedFactor).Add(TrackFactor).Add(Announced)
                 .Add(PeriodBlocks).Add(PeriodCleared).Add(PeriodDamage).Add(PeriodRepaired).Add(PeriodSightings)
                 .Add(TotalBlocks).Add(TotalCleared).Add(TotalDamage).Add(TotalSightings).Add(_edges.Count);
             for (int i = 0; i < _edges.Count; i++)
             {
                 RouteEdgeState e = _edges[i];
                 hasher.Add((int)e.Status).Add(e.Closed).Add(e.Activity).Add(e.RepairMinutes).Add(e.ClearMinutes).Add(e.ClearTotal)
-                    .Add(e.Since).Add(e.Cause).Add(e.Status == RouteStatus.Blocked ? e.BlockAt : 0.5).Add(e.Alerted).Add(e.Clearing).Add(e.Opened).Add((int)e.Road).Add(e.Fortification);
+                    .Add(e.Since).Add(e.Cause).Add(e.Status == RouteStatus.Blocked ? e.BlockAt : 0.5).Add(e.Alerted).Add(e.Clearing).Add(e.Opened).Add((int)e.Road).Add(e.Fortification).Add(e.Traffic);
             }
 
             for (int i = 0; i < _outposts.Count; i++) hasher.Add(_outposts[i].Isolated).Add(_outposts[i].IsolatedSince);
@@ -634,6 +658,7 @@ namespace Retaguardia.Logistics.Routes
 
         private static void Reset(RouteEdgeState e)
         {
+            e.Traffic = 0;
             e.Status = RouteStatus.Open;
             e.Closed = false;
             e.Activity = 0;

@@ -187,7 +187,7 @@ namespace Retaguardia.Presentation
         internal double SpeedFactor;
         internal bool Advancing;
 
-        // Firmas de los textos (0.0.81): cada uno se compone solo cuando cambian los datos de los que sale.
+        // Firmas de los textos (0.0.82): cada uno se compone solo cuando cambian los datos de los que sale.
         internal readonly TextKey MachinesKey = new TextKey();
         internal readonly TextKey InputKey = new TextKey();
         internal readonly TextKey OutputKey = new TextKey();
@@ -287,7 +287,7 @@ namespace Retaguardia.Presentation
             DirectorateState directorate;
             game.Context.Services.TryGet(out directorate);
 
-            // Puerta de refresco (0.0.81): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
+            // Puerta de refresco (0.0.82): las líneas cambian en cada ciclo, así que el panel firma el ciclo. Sin un
             // ciclo de por medio (en pausa, o si la interfaz refresca más deprisa que la simulación) no recompone; el
             // avance visual de las barras sigue. Entran también las revisiones de lo que lee, por si cambia fuera de
             // un ciclo: líneas, existencias de Base, contadores, autorizaciones, plantas, diagnóstico y dirección.

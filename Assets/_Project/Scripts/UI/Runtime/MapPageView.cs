@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
@@ -84,8 +85,26 @@ namespace Retaguardia.UI
         private readonly List<Label> _teamMarks = new List<Label>();
         private readonly List<Label> _relayMarks = new List<Label>();
         private readonly List<IncidentRow> _rows = new List<IncidentRow>();
+        private readonly Button[] _shades = new Button[3];
+        private readonly Label _weather;
+        private readonly VisualElement _weatherPanel;
+        private readonly Label _wxNow;
+        private readonly Label _wxEffects;
+        private readonly Label _wxForecast;
+        private readonly Label _wxLoad;
+        private readonly List<Label> _wxHistory = new List<Label>();
+        private readonly MapMotion _motion = new MapMotion();
         private int _structure = -1;
         private int _painted = -1;
+
+        /// <summary>Claves de <see cref="MapMotion"/>: convoyes por número, vuelos y equipos desplazados, tonos de ruta y del tiempo.</summary>
+        internal const int SortieKey = 1000000;
+
+        internal const int TeamKey = 2000000;
+
+        internal const int EdgeKey = 3000000;
+
+        internal const int WeatherKey = 4000000;
 
         public MapPageView(LogisticsMapModel model, HintLine hints, MapActions actions)
         {
@@ -113,8 +132,26 @@ namespace Retaguardia.UI
 
             hints.Attach(layers, () => "CAPAS DEL PLANO: CONVOYES, PUENTE AÉREO, AMENAZA E INCIDENCIAS, SOSTENIMIENTO, SALVAMENTO Y RADIO. LA RED DE RUTAS Y LOS NODOS SE MUESTRAN SIEMPRE.");
             left.Add(layers);
+            VisualElement shades = Ui.Box("map__layers", "map__shades");
+            shades.Add(Ui.Text("COLOR DE RUTA", "map__shades-label"));
+            for (int i = 0; i < _shades.Length; i++)
+            {
+                var shade = (MapRouteShade)i;
+                _shades[i] = Ui.Command(LogisticsMapModel.ShadeLabel(shade), () =>
+                {
+                    _model.SetRouteShade(shade);
+                    _actions.Changed?.Invoke();
+                }, "map__layer", "map__shade");
+                shades.Add(_shades[i]);
+            }
+
+            hints.Attach(shades, () => "COLOR DE LAS RUTAS: RIESGO POR TRÁNSITO, SATURACIÓN (CONVOYES FRENTE A LA CAPACIDAD DEL FIRME) O EXPOSICIÓN AL TIEMPO EN CURSO.");
+            left.Add(shades);
+            _weather = Ui.Text(string.Empty, "map__weather");
+            hints.Attach(_weather, () => _model.HasWeather ? _model.WeatherEffectsText + ". " + _model.ForecastText + "." : string.Empty);
+            left.Add(_weather);
             _frame = Ui.Box("map__frame");
-            _canvas = new MapCanvas(model);
+            _canvas = new MapCanvas(model, _motion);
             _frame.Add(_canvas);
             _markers = Ui.Box("map__markers");
             _markers.pickingMode = PickingMode.Ignore;
@@ -180,6 +217,25 @@ namespace Retaguardia.UI
             selBody.Add(_salvageActions);
             right.Add(sel);
 
+            VisualElement wxBody;
+            _weatherPanel = Ui.Panel("PARTE METEOROLÓGICO Y TRÁFICO", out wxBody, "map__panel");
+            _wxNow = Ui.Text(string.Empty, "map__wx-now");
+            _wxEffects = Ui.Text(string.Empty, "map__note");
+            _wxForecast = Ui.Text(string.Empty, "map__wx-forecast");
+            _wxLoad = Ui.Text(string.Empty, "map__note");
+            wxBody.Add(_wxNow);
+            wxBody.Add(_wxEffects);
+            wxBody.Add(_wxForecast);
+            wxBody.Add(_wxLoad);
+            for (int i = 0; i < LogisticsMapModel.HistoryRows; i++)
+            {
+                Label l = Ui.Text(string.Empty, "map__wx-history");
+                _wxHistory.Add(l);
+                wxBody.Add(l);
+            }
+
+            right.Add(_weatherPanel);
+
             VisualElement incBody;
             VisualElement incidents = Ui.Panel("INCIDENCIAS EN EL PLANO", out incBody, "map__panel");
             _incidentsText = Ui.Text(string.Empty, "map__note");
@@ -193,6 +249,54 @@ namespace Retaguardia.UI
             foreach (string line in LogisticsMapModel.Legend) legendBody.Add(Ui.Text(line, "map__legend"));
             right.Add(legend);
             Root.Add(right);
+
+            // Transiciones del plano (0.0.81): un paso por cuadro mientras quede algo moviéndose; en reposo no repinta.
+            Root.schedule.Execute(Animate).Every(16);
+        }
+
+        /// <summary>Ajuste TRANSICIONES SUAVES (set.display.motion).</summary>
+        public void SetMotion(bool on)
+        {
+            _motion.SetEnabled(on);
+            _canvas.MarkDirtyRepaint();
+        }
+
+        private void Animate(TimerState timer)
+        {
+            if (!_motion.Active || Root.panel == null || Root.resolvedStyle.display == DisplayStyle.None) return;
+            _motion.Step(Math.Max(0.001, timer.deltaTime / 1000.0));
+            _canvas.MarkDirtyRepaint();
+            Place();
+        }
+
+        /// <summary>Lleva a <see cref="MapMotion"/> las posiciones y tonos de la última lectura del modelo.</summary>
+        private void Track()
+        {
+            _motion.BeginPass();
+            IReadOnlyList<MapConvoyMark> convoys = _model.Convoys;
+            for (int i = 0; i < convoys.Count; i++) _motion.Target(convoys[i].Number, convoys[i].X, convoys[i].Y);
+            IReadOnlyList<MapSortieMark> sorties = _model.Sorties;
+            for (int i = 0; i < sorties.Count; i++) _motion.Target(SortieKey + sorties[i].Number, sorties[i].X, sorties[i].Y);
+            IReadOnlyList<MapTeamMark> teams = _model.Teams;
+            for (int i = 0; i < teams.Count; i++) _motion.Target(TeamKey + teams[i].Index, teams[i].X, teams[i].Y);
+            _motion.EndPass();
+            IReadOnlyList<MapEdgeMark> edges = _model.Edges;
+            for (int i = 0; i < edges.Count; i++) _motion.Shade(EdgeKey + i, Math.Min(2, edges[i].Shade));
+            _motion.Shade(WeatherKey, _model.HasWeather ? _model.WeatherIntensity : 0);
+        }
+
+        /// <summary>Posición mostrada de una marca móvil (la de la lectura si no hay transición).</summary>
+        private Vector2 Shown(int key, double x, double y, out float alpha)
+        {
+            double sx, sy, a;
+            if (_motion.TryGet(key, out sx, out sy, out a))
+            {
+                alpha = (float)a;
+                return _canvas.ToScreen(sx, sy);
+            }
+
+            alpha = 1f;
+            return _canvas.ToScreen(x, y);
         }
 
         public VisualElement Root { get; }
@@ -204,9 +308,12 @@ namespace Retaguardia.UI
             Ui.Toggle(Root, "map--alert", _model.Alert);
             Ui.Toggle(_frame, "map__frame--night", _model.Night);
             for (int i = 0; i < _layers.Length; i++) Ui.Toggle(_layers[i], "map__layer--on", _model.IsOn((MapLayer)i));
+            for (int i = 0; i < _shades.Length; i++) Ui.Toggle(_shades[i], "map__layer--on", _model.RouteShade == (MapRouteShade)i);
             Ui.SetText(_scale, _model.ScaleText);
+            BindWeather();
             if (_structure != _model.StructureRevision) Rebuild();
-            if (_painted != _model.PaintRevision)
+            Track();
+            if (_painted != _model.PaintRevision || _motion.Active)
             {
                 _painted = _model.PaintRevision;
                 _canvas.MarkDirtyRepaint();
@@ -216,6 +323,28 @@ namespace Retaguardia.UI
             BindSelection();
             Ui.SetText(_incidentsText, _model.IncidentsText);
             for (int i = 0; i < _rows.Count && i < _model.IncidentRows.Count; i++) _rows[i].Bind(_model.IncidentRows[i]);
+        }
+
+        private void BindWeather()
+        {
+            _weather.style.display = _model.HasWeather ? DisplayStyle.Flex : DisplayStyle.None;
+            _weatherPanel.style.display = _model.Visible ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.SetText(_weather, _model.HasWeather ? "TIEMPO: " + _model.WeatherName + " · " + _model.ForecastText : string.Empty);
+            Ui.Toggle(_weather, "map__weather--moderate", _model.WeatherSeverity == 1);
+            Ui.Toggle(_weather, "map__weather--severe", _model.WeatherSeverity >= 2);
+            Ui.Toggle(_weather, "map__weather--warning", _model.WeatherWarning);
+            Ui.SetText(_wxNow, _model.HasWeather ? _model.WeatherText : "SIN SECCIÓN METEOROLÓGICA");
+            Ui.SetText(_wxEffects, _model.WeatherEffectsText);
+            Ui.SetText(_wxForecast, _model.ForecastText);
+            Ui.Toggle(_wxForecast, "map__wx-forecast--warning", _model.WeatherWarning);
+            Ui.SetText(_wxLoad, "TRÁFICO: " + _model.LoadText);
+            Ui.Toggle(_wxLoad, "map__note--alert", _model.SaturatedRoutes > 0);
+            for (int i = 0; i < _wxHistory.Count; i++)
+            {
+                bool shown = i < _model.WeatherHistory.Count;
+                _wxHistory[i].style.display = shown ? DisplayStyle.Flex : DisplayStyle.None;
+                if (shown) Ui.SetText(_wxHistory[i], (i == 0 ? "ANTES: " : string.Empty) + _model.WeatherHistory[i]);
+            }
         }
 
         private void Rebuild()
@@ -317,8 +446,10 @@ namespace Retaguardia.UI
             {
                 MapConvoyMark c = convoys[i];
                 Label l = _convoyMarks[i];
-                Vector2 p = _canvas.ToScreen(c.X, c.Y);
+                float alpha;
+                Vector2 p = Shown(c.Number, c.X, c.Y, out alpha);
                 Set(l, p.x + 7, p.y - UnitHeight - 2, UnitWidth, UnitHeight);
+                l.style.opacity = alpha;
                 Ui.SetText(l, c.Label);
                 Ui.Toggle(l, "map__convoy--return", c.Returning);
                 Ui.Toggle(l, "map__convoy--halted", c.Halted);
@@ -348,8 +479,10 @@ namespace Retaguardia.UI
             {
                 MapSortieMark s = sorties[i];
                 Label l = _sortieMarks[i];
-                Vector2 p = _canvas.ToScreen(s.X, s.Y);
+                float alpha;
+                Vector2 p = Shown(SortieKey + s.Number, s.X, s.Y, out alpha);
                 Set(l, p.x + 7, p.y + 2, UnitWidth, UnitHeight);
+                l.style.opacity = alpha;
                 Ui.SetText(l, s.Label);
                 Ui.Toggle(l, "map__sortie--hit", s.Hit);
                 Ui.Toggle(l, "map__mark--selected", s.Selected);
@@ -374,8 +507,10 @@ namespace Retaguardia.UI
             {
                 MapTeamMark m = teams[i];
                 Label l = _teamMarks[i];
-                Vector2 p = _canvas.ToScreen(m.X, m.Y);
+                float alpha;
+                Vector2 p = Shown(TeamKey + m.Index, m.X, m.Y, out alpha);
                 Set(l, p.x - UnitWidth - 7, p.y - UnitHeight - 2, UnitWidth, UnitHeight);
+                l.style.opacity = alpha;
                 Ui.SetText(l, m.Label);
                 Ui.Toggle(l, "map__team--return", m.Phase == Logistics.Salvage.SalvageTeamPhase.Return);
                 Ui.Toggle(l, "map__team--working", m.Phase == Logistics.Salvage.SalvageTeamPhase.Working);
@@ -505,14 +640,22 @@ namespace Retaguardia.UI
         private static readonly Color32 Dim = new Color32(0x1D, 0x2A, 0x36, 0xFF);
         private static readonly Color32 NightTint = new Color32(0x05, 0x0A, 0x18, 0x60);
 
+        private static readonly Color32 Overcast = new Color32(0x2C, 0x36, 0x40, 0x40);
+        private static readonly Color32 FogTint = new Color32(0xB8, 0xC4, 0xCC, 0x48);
+        private static readonly Color32 StormTint = new Color32(0x10, 0x14, 0x1C, 0x58);
+        private static readonly Color32 Rain = new Color32(0x9A, 0xB4, 0xC4, 0x50);
+        private static readonly Color32 Frost = new Color32(0xC8, 0xDC, 0xE8, 0x60);
+
         private readonly LogisticsMapModel _model;
+        private readonly MapMotion _motion;
         private readonly List<Vector2> _points = new List<Vector2>();
         private readonly List<Color32> _tints = new List<Color32>();
         private readonly List<ushort> _indices = new List<ushort>();
 
-        public MapCanvas(LogisticsMapModel model)
+        public MapCanvas(LogisticsMapModel model, MapMotion motion)
         {
             _model = model;
+            _motion = motion ?? new MapMotion();
             pickingMode = PickingMode.Ignore;
             style.position = Position.Absolute;
             style.left = 0;
@@ -576,6 +719,7 @@ namespace Retaguardia.UI
             _tints.Clear();
             _indices.Clear();
             if (_model.Night) Quad(new Vector2(rect.xMin, rect.yMin), new Vector2(rect.xMax, rect.yMin), new Vector2(rect.xMax, rect.yMax), new Vector2(rect.xMin, rect.yMax), NightTint);
+            WeatherLayer(rect);
             IReadOnlyList<MapEdgeMark> edges = _model.Edges;
             if (_model.IsOn(MapLayer.Threat))
             {
@@ -603,7 +747,7 @@ namespace Retaguardia.UI
 
                 float half = (e.OnRoute ? 2.2f : 1.2f) + Mathf.Min(3, e.Traffic) * 0.6f;
                 if (e.Selected) Segment(a, b, half + 2.5f, Pale);
-                Color32 color = e.Blocked ? Red : e.Closed ? Grey : e.Band == RiskBand.High ? Red : e.Band == RiskBand.Medium ? Amber : Green;
+                Color32 color = e.Blocked ? Red : e.Closed ? Grey : Ramp(_motion.Shade(MapPageView.EdgeKey + i, Math.Min(2, e.Shade)));
                 if (e.Blocked || e.Closed || e.Degraded) Dashed(a, b, half, color);
                 else Segment(a, b, half, color);
                 if (e.Blocked)
@@ -623,8 +767,9 @@ namespace Retaguardia.UI
                 {
                     MapSortieMark s = sorties[i];
                     Dashed(ToScreen(s.X1, s.Y1), ToScreen(s.X2, s.Y2), s.Selected ? 1.4f : 0.8f, WithAlpha(Sky, 170));
-                    Vector2 p = ToScreen(s.X, s.Y);
-                    Color32 c = s.Hit ? Red : Sky;
+                    float alpha;
+                    Vector2 p = Moving(MapPageView.SortieKey + s.Number, s.X, s.Y, out alpha);
+                    Color32 c = Fade(s.Hit ? Red : Sky, alpha);
                     Tri(p + new Vector2(0, -6), p + new Vector2(6, 0), p + new Vector2(0, 6), c);
                     Tri(p + new Vector2(0, -6), p + new Vector2(0, 6), p + new Vector2(-6, 0), c);
                 }
@@ -665,8 +810,9 @@ namespace Retaguardia.UI
                 for (int i = 0; i < convoys.Count; i++)
                 {
                     MapConvoyMark c = convoys[i];
-                    Vector2 p = ToScreen(c.X, c.Y);
-                    Color32 color = c.Contact ? Red : c.Halted ? Grey : c.Returning ? Amber : Green;
+                    float alpha;
+                    Vector2 p = Moving(c.Number, c.X, c.Y, out alpha);
+                    Color32 color = Fade(c.Contact ? Red : c.Halted ? Grey : c.Returning ? Amber : Green, alpha);
                     if (c.Selected) Fan(p, 9f, 12, WithAlpha(Pale, 110));
                     if (c.Lost)
                     {
@@ -689,12 +835,100 @@ namespace Retaguardia.UI
                     Vector2 n = new Vector2(-dir.y, dir.x);
                     Tri(p + dir * 7f, p - dir * 4f + n * 4.5f, p - dir * 4f - n * 4.5f, color);
                 }
+
+                // Convoyes que acaban de salir del plano (llegada o pérdida): se apagan en su última posición.
+                IReadOnlyList<MapGhost> ghosts = _motion.Ghosts;
+                for (int i = 0; i < ghosts.Count; i++)
+                {
+                    if (ghosts[i].Key >= MapPageView.SortieKey) continue;
+                    Vector2 p = ToScreen(ghosts[i].X, ghosts[i].Y);
+                    Color32 color = Fade(Pale, (float)ghosts[i].Alpha * 0.7f);
+                    Quad(p + new Vector2(-3, -3), p + new Vector2(3, -3), p + new Vector2(3, 3), p + new Vector2(-3, 3), color);
+                }
             }
 
             Flush(context);
         }
 
         private static Color32 WithAlpha(Color32 c, byte a) => new Color32(c.r, c.g, c.b, a);
+
+        private static Color32 Fade(Color32 c, float alpha) => new Color32(c.r, c.g, c.b, (byte)Mathf.Clamp(c.a * alpha, 0, 255));
+
+        /// <summary>Color de ruta por nivel continuo: 0 verde, 1 ámbar, 2 rojo (el tono transita entre ellos).</summary>
+        private static Color32 Ramp(double level)
+        {
+            float t = Mathf.Clamp((float)level, 0f, 2f);
+            return t <= 1f ? Color32.Lerp(Green, Amber, t) : Color32.Lerp(Amber, Red, t - 1f);
+        }
+
+        private Vector2 Moving(int key, double x, double y, out float alpha)
+        {
+            double sx, sy, a;
+            if (_motion.TryGet(key, out sx, out sy, out a))
+            {
+                alpha = (float)a;
+                return ToScreen(sx, sy);
+            }
+
+            alpha = 1f;
+            return ToScreen(x, y);
+        }
+
+        /// <summary>
+        /// Trama del tiempo sobre el plano (0.0.81): velo gris con cielo cubierto, velo claro con niebla, oscuro con temporal,
+        /// trazos de lluvia, marco de escarcha con helada y rachas con viento. Fija: no exige repintar en reposo.
+        /// </summary>
+        private void WeatherLayer(Rect rect)
+        {
+            if (!_model.HasWeather) return;
+            float k = Mathf.Clamp01((float)_motion.Shade(MapPageView.WeatherKey, _model.WeatherIntensity));
+            if (k < 0.02f) return;
+            Vector2 a = new Vector2(rect.xMin, rect.yMin), b = new Vector2(rect.xMax, rect.yMin), c = new Vector2(rect.xMax, rect.yMax), d = new Vector2(rect.xMin, rect.yMax);
+            switch (_model.WeatherVisual)
+            {
+                case WeatherVisual.Overcast:
+                    Quad(a, b, c, d, Fade(Overcast, k));
+                    break;
+                case WeatherVisual.Rain:
+                    Quad(a, b, c, d, Fade(Overcast, k));
+                    Strokes(rect, 70, new Vector2(-5f, 14f), 0.6f, Fade(Rain, k));
+                    break;
+                case WeatherVisual.Storm:
+                    Quad(a, b, c, d, Fade(StormTint, k));
+                    Strokes(rect, 130, new Vector2(-9f, 16f), 0.7f, Fade(Rain, k));
+                    break;
+                case WeatherVisual.Fog:
+                    Quad(a, b, c, d, Fade(FogTint, k));
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float y = rect.yMin + rect.height * (0.15f + 0.18f * i);
+                        Quad(new Vector2(rect.xMin, y), new Vector2(rect.xMax, y), new Vector2(rect.xMax, y + 10f), new Vector2(rect.xMin, y + 10f), Fade(FogTint, k * 0.6f));
+                    }
+
+                    break;
+                case WeatherVisual.Frost:
+                    float t = 5f;
+                    Quad(a, b, b + new Vector2(0, t), a + new Vector2(0, t), Fade(Frost, k));
+                    Quad(d - new Vector2(0, t), c - new Vector2(0, t), c, d, Fade(Frost, k));
+                    Quad(a + new Vector2(0, t), a + new Vector2(t, t), d + new Vector2(t, -t), d - new Vector2(0, t), Fade(Frost, k));
+                    Quad(b + new Vector2(-t, t), b + new Vector2(0, t), c - new Vector2(0, t), c - new Vector2(t, t), Fade(Frost, k));
+                    break;
+                case WeatherVisual.Wind:
+                    Strokes(rect, 40, new Vector2(22f, -2f), 0.5f, Fade(Pale, k * 0.35f));
+                    break;
+            }
+        }
+
+        /// <summary>Trazos repartidos de forma fija (secuencia de Weyl) sobre el plano.</summary>
+        private void Strokes(Rect rect, int count, Vector2 stroke, float half, Color32 color)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float u = (i * 0.618034f) % 1f, v = (i * 0.754877f + 0.31f) % 1f;
+                var p = new Vector2(rect.xMin + u * rect.width, rect.yMin + v * rect.height);
+                Segment(p, p + stroke, half, color);
+            }
+        }
 
         private void Segment(Vector2 a, Vector2 b, float half, Color32 color)
         {

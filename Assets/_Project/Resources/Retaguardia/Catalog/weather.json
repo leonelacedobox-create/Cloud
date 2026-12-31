@@ -1,0 +1,169 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "wx.clear",
+      "name": "DESPEJADO",
+      "abbr": "DESP",
+      "order": 10,
+      "severity": 0,
+      "visual": "Clear",
+      "intensity": 0,
+      "initial": true,
+      "hours": [6, 16],
+      "summary": "SIN RESTRICCIONES",
+      "description": "Cielo despejado y buena visibilidad. Rutas, vuelos y vigilancia en condiciones de reglamento.",
+      "effects": [],
+      "next": [
+        { "to": "wx.overcast", "weight": 6 },
+        { "to": "wx.fog", "weight": 2 },
+        { "to": "wx.frost", "weight": 2 },
+        { "to": "wx.wind", "weight": 2 }
+      ]
+    },
+    {
+      "id": "wx.overcast",
+      "name": "CUBIERTO",
+      "abbr": "CUB",
+      "order": 20,
+      "severity": 0,
+      "visual": "Overcast",
+      "intensity": 0.35,
+      "hours": [4, 10],
+      "summary": "TECHO BAJO",
+      "description": "Nubes bajas sobre el teatro. El techo bajo dificulta al tirador antiaéreo y estorba algo la puntería de los lanzamientos.",
+      "effects": [
+        { "stat": "log.air.threat", "kind": "Percent", "value": -0.10 },
+        { "stat": "log.air.scatter", "kind": "Percent", "value": 0.10 }
+      ],
+      "next": [
+        { "to": "wx.clear", "weight": 4 },
+        { "to": "wx.rain", "weight": 5 },
+        { "to": "wx.fog", "weight": 2 },
+        { "to": "wx.storm", "weight": 1 }
+      ]
+    },
+    {
+      "id": "wx.rain",
+      "name": "LLUVIA",
+      "abbr": "LLUV",
+      "order": 30,
+      "severity": 1,
+      "visual": "Rain",
+      "intensity": 0.55,
+      "hours": [3, 9],
+      "summary": "BARRO EN PISTAS",
+      "description": "Lluvia continua. Las pistas de tierra se embarran, crecen las averías en ruta, los lanzamientos se dispersan y las posiciones se desgastan más deprisa.",
+      "effects": [
+        { "stat": "log.speed", "kind": "Percent", "value": -0.08 },
+        { "stat": "log.speed.track", "kind": "Percent", "value": -0.30 },
+        { "stat": "log.breakdown", "kind": "Percent", "value": 0.15 },
+        { "stat": "log.air.scatter", "kind": "Percent", "value": 0.30 },
+        { "stat": "combat.watch", "kind": "Percent", "value": -0.10 },
+        { "stat": "combat.fort.decay", "kind": "Percent", "value": 0.60 }
+      ],
+      "next": [
+        { "to": "wx.overcast", "weight": 5 },
+        { "to": "wx.storm", "weight": 2 },
+        { "to": "wx.fog", "weight": 2 },
+        { "to": "wx.clear", "weight": 1 }
+      ]
+    },
+    {
+      "id": "wx.fog",
+      "name": "NIEBLA",
+      "abbr": "NIEB",
+      "order": 40,
+      "severity": 2,
+      "visual": "Fog",
+      "intensity": 0.7,
+      "hours": [2, 6],
+      "onset": ["Night", "Dawn"],
+      "summary": "VISIBILIDAD REDUCIDA",
+      "description": "Niebla cerrada. Los convoyes marchan despacio y sin ver la emboscada hasta tenerla encima; la vigilancia de los accesos y la puntería de los lanzamientos caen.",
+      "effects": [
+        { "stat": "log.speed", "kind": "Percent", "value": -0.15 },
+        { "stat": "log.risk", "kind": "Percent", "value": 0.30 },
+        { "stat": "log.air.scatter", "kind": "Percent", "value": 0.80 },
+        { "stat": "combat.watch", "kind": "Percent", "value": -0.35 }
+      ],
+      "next": [
+        { "to": "wx.clear", "weight": 5 },
+        { "to": "wx.overcast", "weight": 4 },
+        { "to": "wx.rain", "weight": 1 }
+      ]
+    },
+    {
+      "id": "wx.storm",
+      "name": "TEMPORAL",
+      "abbr": "TEMP",
+      "order": 50,
+      "severity": 3,
+      "visual": "Storm",
+      "intensity": 0.9,
+      "hours": [2, 5],
+      "grounded": true,
+      "summary": "VUELOS SUSPENDIDOS",
+      "description": "Temporal de lluvia y viento. Se suspenden los despegues del puente aéreo, las pistas quedan casi impracticables, la radio pierde alcance y las posiciones sufren.",
+      "effects": [
+        { "stat": "log.speed", "kind": "Percent", "value": -0.20 },
+        { "stat": "log.speed.track", "kind": "Percent", "value": -0.45 },
+        { "stat": "log.risk", "kind": "Percent", "value": 0.10 },
+        { "stat": "log.breakdown", "kind": "Percent", "value": 0.30 },
+        { "stat": "log.radio.range", "kind": "Percent", "value": -0.30 },
+        { "stat": "combat.watch", "kind": "Percent", "value": -0.25 },
+        { "stat": "combat.fort.decay", "kind": "Percent", "value": 1.50 }
+      ],
+      "next": [
+        { "to": "wx.rain", "weight": 6 },
+        { "to": "wx.overcast", "weight": 3 }
+      ]
+    },
+    {
+      "id": "wx.frost",
+      "name": "HELADA",
+      "abbr": "HEL",
+      "order": 60,
+      "severity": 1,
+      "visual": "Frost",
+      "intensity": 0.45,
+      "hours": [3, 8],
+      "onset": ["Dusk", "Night"],
+      "summary": "HIELO EN LA CALZADA",
+      "description": "Helada nocturna. Hielo en la calzada y en las pistas, motores que arrancan mal y más gasóleo por kilómetro; las posiciones se agrietan.",
+      "effects": [
+        { "stat": "log.speed", "kind": "Percent", "value": -0.10 },
+        { "stat": "log.speed.track", "kind": "Percent", "value": -0.15 },
+        { "stat": "log.breakdown", "kind": "Percent", "value": 0.25 },
+        { "stat": "log.fuel.use", "kind": "Percent", "value": 0.10 },
+        { "stat": "combat.fort.decay", "kind": "Percent", "value": 0.40 }
+      ],
+      "next": [
+        { "to": "wx.clear", "weight": 6 },
+        { "to": "wx.fog", "weight": 3 },
+        { "to": "wx.overcast", "weight": 2 }
+      ]
+    },
+    {
+      "id": "wx.wind",
+      "name": "VIENTO FUERTE",
+      "abbr": "VNT",
+      "order": 70,
+      "severity": 1,
+      "visual": "Wind",
+      "intensity": 0.4,
+      "hours": [2, 6],
+      "summary": "LANZAMIENTOS DISPERSOS",
+      "description": "Rachas fuertes y polvo en suspensión. Los paracaídas derivan lejos del puesto y el polvo estorba la vigilancia de los accesos.",
+      "effects": [
+        { "stat": "log.air.scatter", "kind": "Percent", "value": 0.60 },
+        { "stat": "combat.watch", "kind": "Percent", "value": -0.10 }
+      ],
+      "next": [
+        { "to": "wx.clear", "weight": 3 },
+        { "to": "wx.overcast", "weight": 3 },
+        { "to": "wx.storm", "weight": 1 }
+      ]
+    }
+  ]
+}
