@@ -356,7 +356,7 @@ namespace Retaguardia.Combat.Recovery
 
         public static string Count(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddCount(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v)), "0");
 
         public static string PhaseText(RecapturePhase phase)

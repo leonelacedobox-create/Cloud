@@ -49,7 +49,14 @@ namespace Retaguardia.Headless
                 ops.Decide(game);
                 twinOps.Decide(twin);
                 controlOps.Decide(control);
-                if (minute > 90 * 60 && minute <= 91 * 60)
+                if (minute % 60 == 0)
+                {
+                    foreach (GameManager g in new[] { game, twin, control }) SupplyFront(g);
+                }
+
+                // 0.0.86: el centro de convoyes abre con la primera línea; desde el enlace, los partes periódicos de la cadena
+                // logística (cada 10 min, cada hora, cada 24 h) entran en la medición: se mide la media de 6 h, no una hora suelta.
+                if (minute > 90 * 60 && minute <= 96 * 60)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();

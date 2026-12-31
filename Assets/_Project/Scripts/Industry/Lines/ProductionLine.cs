@@ -104,7 +104,7 @@ namespace Retaguardia.Industry.Lines
 
         private string _key;
 
-        /// <summary>Clave persistente de la línea ("line.press#1"). Tipo y número no cambian: se compone una vez (0.0.86).</summary>
+        /// <summary>Clave persistente de la línea ("line.press#1"). Tipo y número no cambian: se compone una vez (0.0.87).</summary>
         public string Key => _key ?? (_key = Definition.Id + "#" + Serial.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         /// <summary>Indicativo de radio ("PRN-1").</summary>
@@ -288,7 +288,7 @@ namespace Retaguardia.Industry.Lines
 
         /// <summary>
         /// Textos «FALTA …» de <see cref="StarvedRecipe"/>, uno por máscara de entradas que faltan
-        /// (0.0.86). Según llegan las entradas, la línea alterna entre lo que le falta, y el texto
+        /// (0.0.87). Según llegan las entradas, la línea alterna entre lo que le falta, y el texto
         /// depende solo de la receta y de la máscara. Va ligado a la receta y no se guarda.
         /// </summary>
         internal string[] StarvedTexts;

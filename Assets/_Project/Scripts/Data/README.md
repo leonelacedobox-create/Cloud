@@ -426,6 +426,18 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   sacudida breve del panel de radio con el tráfico O y Z. PARPADEO DE ALERTAS rige también el destaque
   intermitente de los sectores en rojo.
 - Desde 0.0.83 `glossary.json` suma CÓDIGO DE CAMPAÑA y CAMPAÑA APARTADA en ARCHIVO Y RECOMPENSAS (105 términos).
+- Desde 0.0.86 `opening.json` (`OpeningDefinition`, prefijo `opn.`) define el PLAN DE APERTURA: el plan (`Plan`: la
+  autorización que lo pone en vigor al concederse en campaña, `unl.routes`, y el aviso previo a cada fase, 60 min), las
+  fases (`Stage`: minuto desde el enlace, apoyo como reducción porcentual de `log.upkeep` y `combat.threat` con su
+  leyenda, condiciones opcionales con su requisito redactado y el parte de entrada) y los hitos de apertura
+  (`Milestone`: condición y ventana de referencia en minutos desde el inicio, hasta 3 días). `OpeningValidator` exige un
+  solo plan con enlace catalogado, al menos dos fases, la primera en el enlace y con apoyo, la última sin apoyo
+  (responsabilidad plena), minutos crecientes, apoyo que no crece (entre −90 % y 0), requisito si hay condiciones,
+  hitos con condición y ventana ordenada y rótulos cortos únicos. `OpeningCatalog.EffectOn(fase, magnitud)` da el
+  apoyo de una fase.
+- Desde 0.0.86 `unlocks.json`: CENTRO DE CONTROL DE RUTAS (`unl.routes`) se concede con 8 cajas y una línea automática
+  construida, sin esperar a la paletización; hasta que se habilita el muelle los convoyes cargan cajas sueltas.
+  `glossary.json` suma PLAN DE APERTURA en MANDO Y PROCEDIMIENTO (107 términos).
 - Desde 0.0.85 `inspection.json` (`InspectionDefinition`, prefijo `ins.`) define la FICHA TÉCNICA: una hoja por
   clase de unidad (`Sheet`: línea, convoy o sector, con los partes del diario que muestra, 1-20, y el alcance de
   búsqueda hacia atrás, 100-20000 partes) y un umbral por magnitud (`Threshold`: 13 magnitudes de

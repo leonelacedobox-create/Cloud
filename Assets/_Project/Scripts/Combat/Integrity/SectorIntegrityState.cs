@@ -267,13 +267,13 @@ namespace Retaguardia.Combat.Integrity
 
         public static string Points(double v) => Math.Round(Math.Max(0, v)).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v) * 100), "0").Add(" %");
 
-        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Points"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddPoints(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v)), "0").Add(" %");
 
-        /// <summary>El mismo texto que <see cref="IndexPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="IndexPercent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddIndexPercent(TextComposer into, double v) => into.Add(Math.Floor(Math.Max(0, Math.Min(1, v)) * 100 + 1e-9), "0").Add(" %");
 
         // ---------------------------------------------------------------- Índice
@@ -414,7 +414,7 @@ namespace Retaguardia.Combat.Integrity
         }
 
         /// <summary>"4 VERDE · 1 ÁMBAR · 1 ROJO · 0 CAÍDOS".</summary>
-        /// <summary>El mismo texto que <see cref="CountsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="CountsText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public TextComposer AddCountsText(TextComposer into)
         {
             int fallen = CountOf(SectorStatus.Fallen);

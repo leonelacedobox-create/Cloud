@@ -56,9 +56,12 @@ namespace Retaguardia.Headless
                     Requisition(twin);
                     order.Boxes += Requisition(orderOnly);
                     bare.Boxes += Requisition(noWorkshop);
+                    foreach (GameManager g in new[] { game, twin, orderOnly, noWorkshop }) SupplyFront(g);
                 }
 
-                if (minute > 100 * 60 && minute <= 101 * 60)
+                // 0.0.86: el centro de convoyes abre con la primera línea; desde el enlace, los partes periódicos de la cadena
+                // logística (cada 10 min, cada hora, cada 24 h) entran en la medición: se mide la media de 6 h, no una hora suelta.
+                if (minute > 100 * 60 && minute <= 106 * 60)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -143,6 +146,27 @@ namespace Retaguardia.Headless
             twin.Dispose();
             orderOnly.Dispose();
             noWorkshop.Dispose();
+        }
+
+        /// <summary>
+        /// Sostenimiento del frente por el Alto Mando en los bancos de pruebas de industria (0.0.86). El
+        /// centro de convoyes abre con la primera línea y las primeras cajas, y desde el enlace los puestos
+        /// avanzados consumen; estos bancos no despachan convoyes, así que el Alto Mando repone cada depósito
+        /// de puesto a su capacidad y el frente desabastecido no entra en la medición de la fábrica.
+        /// </summary>
+        private static void SupplyFront(GameManager game)
+        {
+            Logistics.Outposts.OutpostState outposts;
+            if (!game.Context.Services.TryGet(out outposts) || !Logistics.Outposts.OutpostSystem.IsActive(game.Context)) return;
+            foreach (Logistics.Outposts.Outpost o in outposts.Outposts)
+            {
+                if (o.Fallen) continue;
+                foreach (Logistics.Outposts.OutpostUpkeepLine line in o.Lines)
+                {
+                    double room = o.Stock.Capacity(line.Item) - o.Stock.Get(line.Item);
+                    if (room > 1e-9) o.Stock.Add(line.Item, room);
+                }
+            }
         }
 
         /// <summary>

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 
 namespace Retaguardia.UI
 {
-    /// <summary>Pestaña MANDO: situación, panel de producción, autorizaciones con avance y obras de ingenieros.</summary>
+    /// <summary>Pestaña MANDO: situación, panel de producción, autorizaciones con avance, plan de apertura y obras de ingenieros.</summary>
     internal sealed class CommandPageView
     {
         private readonly CommandPanelModel _model;
@@ -27,10 +27,13 @@ namespace Retaguardia.UI
 
         private readonly HqStaffPanelView _staff;
 
+        private readonly OpeningPanelView _opening;
+
         public CommandPageView(CommandPanelModel model, HintLine hints, Action<string> purchase, DashboardView dashboard, ExecutivePanelView executive = null,
-            IncidentPanelView incidents = null, HqStaffPanelView staff = null)
+            IncidentPanelView incidents = null, HqStaffPanelView staff = null, OpeningPanelView opening = null)
         {
             _staff = staff;
+            _opening = opening;
             _executive = executive;
             _incidents = incidents;
             _model = model;
@@ -50,6 +53,7 @@ namespace Retaguardia.UI
             Root.Add(left);
 
             VisualElement right = Ui.Box("column");
+            if (opening != null) right.Add(opening.Root);
             if (incidents != null) right.Add(incidents.Root);
             if (executive != null) right.Add(executive.Root);
             VisualElement upgrades = Ui.Panel("OBRAS DE INGENIEROS", out body, "panel--grow");
@@ -71,6 +75,7 @@ namespace Retaguardia.UI
             _incidents?.Refresh();
             _executive?.Refresh();
             _staff?.Refresh();
+            _opening?.Refresh();
 
             IReadOnlyList<UnlockRow> unlocks = _model.Unlocks;
             while (_unlockRows.Count < unlocks.Count)

@@ -44,9 +44,17 @@ namespace Retaguardia.Headless
                 ops.Decide(game, model);
                 twinOps.Decide(twin, null);
                 controlOps.Decide(control, null);
-                if (minute > 36 * 60 && minute <= 37 * 60)
+                if (minute % 60 == 0)
                 {
-                    // Hora de medición con todas las líneas en servicio.
+                    foreach (GameManager g in new[] { game, twin, control }) SupplyFront(g);
+                }
+
+                // 0.0.86: el centro de convoyes abre con la primera línea y el frente entra en servicio dentro de la
+                // medición (unos 20 µs por ciclo de combate, puestos y cadena logística, con el Alto Mando sosteniendo los
+                // puestos cada hora); los partes periódicos de la cadena caen dentro: se mide la media de 6 h.
+                if (minute > 36 * 60 && minute <= 42 * 60)
+                {
+                    // Horas de medición con todas las líneas en servicio.
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     game.Step(tps);
@@ -127,7 +135,7 @@ namespace Retaguardia.Headless
             report.Check("LÍNEAS: más cajas cerradas que el control en 48 h", boxes > controlBoxes);
             report.Check("LÍNEAS: más de la mitad de los cartuchos salen de línea", autoRounds > 0.5 * game.Context.Counters.Get(ProductionCounters.Rounds));
             report.Check("LÍNEAS: guardado y recarga a las 24 h idénticos a la gemela al cierre", reloadMatches && twin.ComputeStateHash() == game.ComputeStateHash());
-            report.Check("LÍNEAS: coste estable con líneas en marcha (< 50 µs y < 64 B por ciclo, solo partes de radio)", usPerTick < 50 && bytesPerTick < 64);
+            report.Check("LÍNEAS: coste estable con líneas y frente en marcha (< 60 µs y < 64 B por ciclo, solo partes de radio)", usPerTick < 60 && bytesPerTick < 64);
             game.Dispose();
             twin.Dispose();
             control.Dispose();

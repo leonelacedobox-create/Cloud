@@ -246,7 +246,7 @@ namespace Retaguardia.Logistics.Convoys
             return plan;
         }
 
-        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="ShortfallText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddShortfallText(TextComposer into, GameCatalog catalog, LoadPlan plan, IReadOnlyList<ConvoyLoad> cargo)
         {
             if (plan == null || plan.Fits || plan.ShortLine < 0 || plan.ShortLine >= cargo.Count) return into;
@@ -279,7 +279,7 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="AmountText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddAmountText(TextComposer into, GameCatalog catalog, ItemId item, double amount)
         {
             CargoDefinition rule = catalog.CargoOf(item);
@@ -336,7 +336,7 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             // Sin carga suelta hace falta al menos un palé y una posición de carga: si no, no hay convoy y
-            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.86).
+            // se sale sin crear listas (las órdenes permanentes reintentan con el muelle vacío; 0.0.87).
             if (loose == null && (TotalAvailable(stock, dock, quota) < 1 || Lift(fleet, home) < 1)) return 0;
 
             var candidates = new List<FleetUnit>();
@@ -425,6 +425,116 @@ namespace Retaguardia.Logistics.Convoys
             }
 
             return lift;
+        }
+
+        /// <summary>Cajas sueltas que sustituyen a un palé en el despacho rápido sin muelle (0.0.86): las de un palé de calibre ligero.</summary>
+        public const int LooseBoxesPerPallet = 24;
+
+        /// <summary>
+        /// Cajas que pide el destino de un despacho rápido sin muelle (0.0.86): las de suministro que consume el puesto avanzado
+        /// (asignación diaria o gasto de combate), en el orden de sus líneas; para cualquier otro nudo, todas las de suministro.
+        /// </summary>
+        public static List<ItemId> LooseDemand(EconomyState economy, Outposts.OutpostState outposts, RouteNodeDefinition destination)
+        {
+            var items = new List<ItemId>();
+            if (economy == null) return items;
+            Outposts.Outpost outpost = destination != null && destination.Sector != null && outposts != null ? outposts.Of(destination.Sector) : null;
+            if (outpost != null)
+            {
+                for (int i = 0; i < outpost.Lines.Count; i++)
+                {
+                    Outposts.OutpostUpkeepLine line = outpost.Lines[i];
+                    if (economy.Catalog[line.Item].Category != ItemCategory.Supply) continue;
+                    if (line.CatalogPerDay <= 0 && line.CombatPerDay <= 0) continue;
+                    if (!items.Contains(line.Item)) items.Add(line.Item);
+                }
+
+                return items;
+            }
+
+            for (int i = 0; i < economy.Catalog.Count; i++)
+            {
+                if (economy.Catalog[i].Category == ItemCategory.Supply) items.Add(economy.Catalog.Require(economy.Catalog[i].Id));
+            }
+
+            return items;
+        }
+
+        /// <summary>
+        /// Convoy de cajas sueltas (0.0.86, antes del muelle de expedición): hasta <paramref name="maxBoxes"/> cajas enteras de los artículos
+        /// pedidos, repartidas por turno entre los que hay en existencias, más la carga suelta adicional si cabe; el vehículo más pequeño
+        /// que lo lleve y, si no basta uno, los de más posiciones. Devuelve las cajas cargadas (0: nada que enviar o sin vehículo).
+        /// </summary>
+        public static int ComposeLoose(GameCatalog catalog, FleetState fleet, Stockpile stock, IReadOnlyList<ItemId> items, int maxBoxes, List<int> serials,
+            List<ConvoyLoad> cargo, RouteNodeDefinition home = null, IReadOnlyList<ConvoyLoad> extras = null, IReadOnlyList<int> caps = null)
+        {
+            serials.Clear();
+            cargo.Clear();
+            if (catalog == null || fleet == null || stock == null || items == null || items.Count == 0 || maxBoxes <= 0) return 0;
+            var candidates = new List<FleetUnit>();
+            for (int i = 0; i < fleet.Units.Count; i++)
+            {
+                FleetUnit u = fleet.Units[i];
+                if (u.Ready && u.StationedAt(home) && CarriesPacked(u.Definition)) candidates.Add(u);
+            }
+
+            if (candidates.Count == 0) return 0;
+            candidates.Sort((a, b) => a.Definition.CargoSlots != b.Definition.CargoSlots ? b.Definition.CargoSlots.CompareTo(a.Definition.CargoSlots) : a.Serial.CompareTo(b.Serial));
+            var available = new int[items.Count];
+            int total = 0;
+            for (int i = 0; i < items.Count; i++)
+            {
+                available[i] = (int)Math.Max(0, Math.Floor(stock.Get(items[i]) + 1e-9));
+                if (caps != null && i < caps.Count) available[i] = Math.Min(available[i], Math.Max(0, caps[i]));
+                total += available[i];
+            }
+
+            var loose = new List<ConvoyLoad>();
+            if (extras != null)
+            {
+                for (int i = 0; i < extras.Count; i++)
+                {
+                    double amount = Math.Min(Math.Floor(extras[i].Amount + 1e-9), Math.Floor(stock.Get(extras[i].Item) + 1e-9));
+                    if (amount >= 1) loose.Add(new ConvoyLoad(extras[i].Item, amount));
+                }
+            }
+
+            var units = new List<FleetUnit>();
+            for (int target = Math.Min(total, maxBoxes); target >= 1; target--)
+            {
+                var take = new int[items.Count];
+                int picked = 0;
+                while (picked < target)
+                {
+                    bool any = false;
+                    for (int i = 0; i < items.Count && picked < target; i++)
+                    {
+                        if (take[i] >= available[i]) continue;
+                        take[i]++;
+                        picked++;
+                        any = true;
+                    }
+
+                    if (!any) break;
+                }
+
+                for (int withLoose = loose.Count > 0 ? 1 : 0; withLoose >= 0; withLoose--)
+                {
+                    cargo.Clear();
+                    for (int i = 0; i < items.Count; i++)
+                    {
+                        if (take[i] > 0) cargo.Add(new ConvoyLoad(items[i], take[i]));
+                    }
+
+                    if (withLoose == 1) cargo.AddRange(loose);
+                    if (!Fit(catalog, candidates, units, cargo, true)) continue;
+                    for (int i = 0; i < units.Count; i++) serials.Add(units[i].Serial);
+                    return picked;
+                }
+            }
+
+            cargo.Clear();
+            return 0;
         }
 
         /// <summary>
@@ -555,7 +665,7 @@ namespace Retaguardia.Logistics.Convoys
         /// </summary>
         /// <summary>
         /// Litros enteros que <see cref="ComposeFuel"/> pediría para una cisterna de <c>b</c> litros, con <c>a</c> litros de
-        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.86). Lo que se carga solo depende de lo disponible por esta
+        /// reserva: <c>⌊mín(b, máx(0, hay − a))⌋</c> (0.0.87). Lo que se carga solo depende de lo disponible por esta
         /// cuenta, así que <c>ComposeFuel</c> con ella como disponible compone lo mismo, y un panel que la lee como
         /// vista de Base Central no recompone por cada litro que se gaste por encima de una cisterna.
         /// </summary>

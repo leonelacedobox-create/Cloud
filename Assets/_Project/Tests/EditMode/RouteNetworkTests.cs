@@ -174,7 +174,7 @@ namespace Retaguardia.Tests
         }
 
         [Test]
-        public void ControlCentreOpensWithPalletizingAndStaysIdleUntilThen()
+        public void ControlCentreOpensWithTheFirstLineAndBoxesAndStaysIdleUntilThen()
         {
             Minutes(30);
             Assert.AreEqual(0, _routes.Minute);
@@ -185,9 +185,14 @@ namespace Retaguardia.Tests
             Assert.IsFalse(model.Visible);
             Assert.AreEqual(string.Empty, RouteMapModel.DashboardText(_game));
 
-            _game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+            // 0.0.86: el centro de rutas ya no espera a la paletización; basta la primera línea y 8 cajas.
+            _game.Context.Counters.Add("prod.boxes", 8);
             Minutes(3);
-            Assert.IsTrue(_game.Context.Services.Get<UnlockState>().IsUnlocked(RouteNetworkState.Unlock), "La red de rutas sigue a la paletización.");
+            Assert.IsFalse(_game.Context.Services.Get<UnlockState>().IsUnlocked(RouteNetworkState.Unlock), "Sin línea de producción no hay centro de rutas.");
+            _game.Context.Counters.Add("ind.lines.built", 1);
+            Minutes(3);
+            Assert.IsTrue(_game.Context.Services.Get<UnlockState>().IsUnlocked(RouteNetworkState.Unlock), "La red de rutas sigue a la primera línea y a las primeras cajas.");
+            Assert.IsFalse(_game.Context.Services.Get<UnlockState>().IsUnlocked(DockState.Unlock), "Sin paletización.");
             Minutes(2);
             Assert.IsTrue(_routes.Announced);
             Assert.Greater(_routes.Minute, 0);
@@ -220,7 +225,8 @@ namespace Retaguardia.Tests
         [Test]
         public void ModelKeepsWhatItComposedUntilARouteGetsHostile()
         {
-            _game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+            // Desde la 0.0.86 de la base, el centro de rutas abre con la primera línea y las primeras cajas, no con el muelle.
+            Grant();
             Minutes(5);
             var model = new RouteMapModel();
             model.Refresh(_game);
@@ -300,7 +306,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ConnectivityAndPlansShareTheSearchBuffersWithoutMixingResults()
         {
-            // 0.0.86: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
+            // 0.0.87: Connected y Plan recorren con los búferes de la red. Alternados, para todo par
             // de nodos y sin cada ruta, dan lo mismo que un recorrido independiente.
             Grant();
             Minutes(2);

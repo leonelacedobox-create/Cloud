@@ -19,7 +19,7 @@ using Retaguardia.Progression.Unlocks;
 namespace Retaguardia.Presentation
 {
     /// <summary>
-    /// Firma común de los paneles de logística (0.0.86): las revisiones de todos los estados de la pestaña.
+    /// Firma común de los paneles de logística (0.0.87): las revisiones de todos los estados de la pestaña.
     /// </summary>
     /// <remarks>
     /// Los sistemas de logística corren en el minuto, salvo el muelle, que avanza en cada ciclo y no entra aquí:

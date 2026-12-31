@@ -157,7 +157,7 @@ namespace Retaguardia.Progression.Upgrades
         }
 
         /// <summary>
-        /// El estado y el nivel que da <see cref="Evaluate"/>, sin crear el coste, lo que falta ni el detalle (0.0.86). Comprueba
+        /// El estado y el nivel que da <see cref="Evaluate"/>, sin crear el coste, lo que falta ni el detalle (0.0.87). Comprueba
         /// lo mismo y en el mismo orden; de las existencias mira, como <see cref="Evaluate"/>, si alcanza cada entrada del
         /// coste, pero no lee cuánto falta. Con <see cref="PurchaseStatus.RequirementMissing"/>, <paramref name="requirement"/>
         /// es la primera obra previa que falta, la que nombra el detalle (<see cref="AddRequirementText"/>).
@@ -197,7 +197,7 @@ namespace Retaguardia.Progression.Upgrades
 
         /// <summary>
         /// El detalle de <see cref="Evaluate"/> cuando falta la obra previa <paramref name="requirement"/> ("REQUIERE … NIVEL
-        /// 2"), compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).
+        /// 2"), compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).
         /// </summary>
         public Core.Text.TextComposer AddRequirementText(Core.Text.TextComposer into, UpgradeRequirement requirement)
         {

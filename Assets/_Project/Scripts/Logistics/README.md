@@ -712,6 +712,26 @@ sus secciones son de `Economy/Storage` (0.0.8, 0.0.19).
 - El monitor del frente (Presentación) es quien lo ordena: un botón por tarjeta y medio y el botón
   de convoyes urgentes a todos los sectores con tiempo de combate en BAJO o peor.
 
+## Convoy de cajas sueltas (`Convoys/ConvoyPlanner.cs`, `QuickConvoyCommand`, 0.0.86)
+- El centro de control de rutas se concede antes que la paletización (8 cajas y una línea automática). Mientras el
+  muelle de expedición sigue sin habilitar, `QuickConvoyCommand` de palés intenta primero los palés que haya y, si no
+  carga ninguno, compone con cajas sueltas del polvorín.
+- `ConvoyPlanner.LooseDemand(economía, puestos, destino)`: los calibres de munición que consume el puesto de destino
+  según sus líneas de consumo; para otros nodos, toda la munición en caja. `ConvoyPlanner.ComposeLoose(...)` reparte
+  hasta 24 cajas por palé pedido (`LooseBoxesPerPallet`) entre esos calibres, por turnos y en vehículos de carga
+  empaquetada, y devuelve las cajas cargadas (`QuickConvoyCommand.LooseBoxes`). Los añadidos (repuestos) van igual.
+- Con cuota de palés (órdenes permanentes, Jefatura de Logística, reabastecimiento urgente) y el muelle sin habilitar,
+  las cajas sueltas son las de los calibres de la cuota y cada calibre no pasa de las cajas de sus palés
+  (cuota × cajas por palé; parámetro `caps` de `ComposeLoose`). Sin esto, la Jefatura y las órdenes no sacaban nada
+  de Base Central, el polvorín se llenaba, las líneas de empaquetado paraban y las cajas que habilitan el muelle no
+  llegaban nunca.
+- Textos con el muelle sin habilitar: la orden permanente espera por «SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO
+  EN BC»; el reabastecimiento urgente se rechaza con «SIN CAJAS EN EL POLVORÍN DE BASE CENTRAL PARA … (MUELLE DE
+  EXPEDICIÓN SIN HABILITAR)» y, cumplido, añade «(CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR)». Con el
+  muelle habilitado no hay cajas sueltas y los textos de palés no cambian.
+- Con cuota y sin ninguna caja de sus calibres en el origen (`AnyQuotaBox`), no se compone nada: las órdenes
+  permanentes reintentan sin asignar memoria.
+
 ## Secciones de depósito (`Economy/Storage`, 0.0.19)
 - Un depósito puede reservar una **sección** (fracción de su capacidad, pasos del 5 %) para un
   artículo. La suma de secciones no supera el 90 %: siempre queda un 10 % de zona común.

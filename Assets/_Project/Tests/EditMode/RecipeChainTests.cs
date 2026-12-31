@@ -267,7 +267,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePlannerRecomputesOnlyWhenWhatItReadsChangesAndWritesAsBefore()
         {
-            // 0.0.86: el plan no se recalcula en cada ciclo, solo cuando cambia lo que lee; los textos se componen.
+            // 0.0.87: el plan no se recalcula en cada ciclo, solo cuando cambia lo que lee; los textos se componen.
             var model = new PlannerModel();
             Dictionary<string, string> before = null;
             int kept = 0, changed = 0, cycles = 0, plans = 0;
@@ -350,7 +350,7 @@ namespace Retaguardia.Tests
             Assert.Greater(kept, changed, "Lo que dice lo mismo sigue siendo la misma cadena.");
         }
 
-        /// <summary>Los textos del planificador tal como se escribían antes de 0.0.86.</summary>
+        /// <summary>Los textos del planificador tal como se escribían antes de 0.0.87.</summary>
         private void AsBefore(PlannerModel model, string where)
         {
             ItemCatalog catalog = _eco.Catalog;

@@ -7,6 +7,7 @@ using Retaguardia.Progression.Contracts;
 using Retaguardia.Progression.Doctrine;
 using Retaguardia.Progression.Executive;
 using Retaguardia.Progression.Incidents;
+using Retaguardia.Progression.Opening;
 using Retaguardia.Progression.Prestige;
 using Retaguardia.Progression.Research;
 using Retaguardia.Progression.Staff;
@@ -53,6 +54,8 @@ namespace Retaguardia.Progression
             game.Context.Services.Register(new HqStaffState(catalog, game.Context.Services.Get<EconomyState>(), game.Context.Counters,
                 game.Context.Services.Get<ResearchState>(), game.Context.Services.Get<DoctrineBoardState>(), game.Context.Services.Get<ContractState>(), prestige, rear));
             game.RegisterSystem(new HqStaffSystem());
+            game.Context.Services.Register(new OpeningState(catalog, game.Context.Modifiers, unlocks));
+            game.RegisterSystem(new OpeningSystem());
         }
     }
 }

@@ -107,6 +107,7 @@ namespace Retaguardia.Headless
                 (nameof(Transfer), Transfer),
                 (nameof(Viewports), Viewports),
                 (nameof(PhaseSix), PhaseSix),
+                (nameof(EarlyPhase), EarlyPhase),
             };
             foreach (var s in scenarios)
             {

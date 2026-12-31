@@ -15,6 +15,7 @@ using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Logistics.Orders;
 using Retaguardia.Logistics.Outposts;
+using Retaguardia.Logistics.Repair;
 using Retaguardia.Logistics.Routes;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
@@ -233,7 +234,11 @@ namespace Retaguardia.Headless
                 // Partes diarios: uno por día de cadena; el balance de cada día es la diferencia de los acumulados.
                 int expected = (int)(chain.Minute / SupplyChainState.DayMinutes);
                 int fullReports = chain.Reports.Count(r => !r.Immediate);
-                bool counts = chain.TotalReports == expected + (g == staffed ? 1 : 0) && fullReports == Math.Min(expected, SupplyChainState.MaxReports - (g == staffed ? 1 : 0))
+                int immediate = chain.Reports.Count(r => r.Immediate);
+                // El registro guarda los últimos partes: el inmediato de la Jefatura sale de él como cualquier otro cuando le siguen
+                // MaxReports diarios (0.0.86: con el centro de convoyes antes que el muelle, la Jefatura se constituye días antes).
+                bool counts = chain.TotalReports == expected + (g == staffed ? 1 : 0) && chain.Reports.Count == Math.Min(chain.TotalReports, SupplyChainState.MaxReports)
+                    && immediate <= (g == staffed ? 1 : 0) && fullReports == chain.Reports.Count - immediate
                     && Math.Abs(g.Context.Counters.Get(LogisticsCounters.ChainReports) - chain.TotalReports) < 1e-9;
                 bool texts = chain.Reports.All(r => r.Immediate ? r.Text.StartsWith("PARTE LOGÍSTICO INMEDIATO", StringComparison.Ordinal)
                     : r.Text.StartsWith("PARTE LOGÍSTICO DIARIO N.º " + r.Day + ". ESTADO ", StringComparison.Ordinal));
@@ -373,6 +378,9 @@ namespace Retaguardia.Headless
                     g.Enqueue(new CreateRouteOrderCommand(string.Empty, sector.Id, ConvoyKind.Fuel));
                 }
 
+                // 0.0.86: el centro de convoyes abre con la primera línea, antes que el muelle, y el parque rueda días más
+                // con los convoyes de cajas sueltas: el mando fija con las órdenes la política del taller del parque.
+                g.Enqueue(new SetRepairPolicyCommand(RepairPolicy.Below60, true));
                 return;
             }
 
@@ -473,6 +481,7 @@ namespace Retaguardia.Headless
             Logistics.Dock.DockState dock = context.Services.Get<Logistics.Dock.DockState>();
             SupplyChainState chain = context.Services.Get<SupplyChainState>();
             double factor = OutpostSystem.Factor(context);
+            bool docked = Logistics.Dock.DockSystem.IsUnlocked(context);
             foreach (ChainItem c in chain.Items)
             {
                 // Solo cajas de munición: los repuestos los necesita también el taller y el gasóleo, los grupos y el parque.
@@ -501,16 +510,27 @@ namespace Retaguardia.Headless
                         if (whole > 0) ledger.Surplus += eco.Base.Remove(rule.Pallet, whole) * perPallet;
                     }
                 }
-                else if (!c.Liquid && demand > 0 && have < Math.Max(1.5 * demand, c.Palletized ? c.PerPallet : 0))
+                else if (!c.Liquid && demand > 0 && have < Floor(c, demand, docked))
                 {
                     // Al menos un palé completo: el muelle no paletiza palés incompletos.
-                    double gap = Math.Max(1.5 * demand, c.Palletized ? c.PerPallet : 0) - have;
+                    double gap = Floor(c, demand, docked) - have;
                     if (c.Discrete) gap = Math.Ceiling(gap);
                     double added = eco.Base.Add(c.Item, gap);
                     if (c.Liquid) ledger.RemittedLiters += added;
                     else ledger.Remitted += added;
                 }
             }
+        }
+
+        /// <summary>
+        /// Existencias mínimas de cajas en Base Central que repone el Alto Mando. Con muelle, día y medio de
+        /// demanda y al menos un palé. 0.0.86: el centro de convoyes abre antes que el muelle; hasta el muelle
+        /// la remesa solo cubre medio día de demanda en cajas sueltas y el resto lo fabrican las líneas propias,
+        /// que siguen en marcha y llegan a las cajas que habilitan el muelle.
+        /// </summary>
+        private static double Floor(ChainItem c, double demand, bool docked)
+        {
+            return docked ? Math.Max(1.5 * demand, c.Palletized ? c.PerPallet : 0) : 0.5 * demand;
         }
 
         /// <summary>

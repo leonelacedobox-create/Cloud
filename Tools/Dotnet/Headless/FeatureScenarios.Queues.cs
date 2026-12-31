@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Retaguardia.Core;
 using Retaguardia.Data.Items;
@@ -12,6 +13,44 @@ namespace Retaguardia.Headless
 {
     internal static partial class FeatureScenarios
     {
+        /// <summary>
+        /// Plan del operador con los niveles de la planta de explosivos por encima de la reserva de amortización de
+        /// la orden de cola que los consume (0.0.86): 12 cabezas de guerra y 12 motores (10 ciclos de la planta para
+        /// la AT), 15 cohetes y 20 granadas (5 ciclos de la empaquetadora). Con los niveles del plan general (9, 9, 12
+        /// y 16) la orden no vigente no reúne nunca su reserva: la cola se queda en una sola orden, mientras la
+        /// alternancia manual cambia con tres ciclos. Las dos partidas del banco usan el mismo plan.
+        /// </summary>
+        private static List<PlannedLine> QueueLevels(List<PlannedLine> plan)
+        {
+            var result = new List<PlannedLine>(plan.Count);
+            foreach (PlannedLine p in plan)
+            {
+                PlannedLine q = p;
+                if (p.Type == "line.explosives" && (p.Recipe == "rec.auto.warhead" || p.Recipe == "rec.auto.rocket.motor"))
+                {
+                    q = new PlannedLine(p.Type, p.Recipe, 12);
+                }
+                else if (p.Type == "line.explosives" && p.Recipe == "rec.auto.at")
+                {
+                    q = new PlannedLine(p.Type, p.Recipe, 15, p.Alternate, 20);
+                }
+
+                if (!ReferenceEquals(q, p))
+                {
+                    q.DynamicCap = p.DynamicCap;
+                    q.TargetFraction = p.TargetFraction;
+                    q.Recovered = p.Recovered;
+                    q.Extra = p.Extra;
+                    q.ExtraTarget = p.ExtraTarget;
+                    q.OnFuelDemand = p.OnFuelDemand;
+                }
+
+                result.Add(q);
+            }
+
+            return result;
+        }
+
         /// <summary>
         /// 0.0.17: 120 h del plan completo de la fase 2 con convoy de requisa horario. Las líneas
         /// con utillaje alternativo (empaquetadora de 7.62/12.7, planta de cohetes/granadas,
@@ -29,9 +68,9 @@ namespace Retaguardia.Headless
             twin.Start();
             GameManager control = Program.CreateGame(seed);
             control.Start();
-            var ops = new IndustryOperator(IndustryOperator.PlanUpTo(15)) { MagazineThreshold = 0.5, SaveForMagazine = true, UseQueues = true };
-            var twinOps = new IndustryOperator(IndustryOperator.PlanUpTo(15)) { MagazineThreshold = 0.5, SaveForMagazine = true, UseQueues = true };
-            var controlOps = new IndustryOperator(IndustryOperator.PlanUpTo(15)) { MagazineThreshold = 0.5, SaveForMagazine = true };
+            var ops = new IndustryOperator(QueueLevels(IndustryOperator.PlanUpTo(15))) { MagazineThreshold = 0.5, SaveForMagazine = true, UseQueues = true };
+            var twinOps = new IndustryOperator(QueueLevels(IndustryOperator.PlanUpTo(15))) { MagazineThreshold = 0.5, SaveForMagazine = true, UseQueues = true };
+            var controlOps = new IndustryOperator(QueueLevels(IndustryOperator.PlanUpTo(15))) { MagazineThreshold = 0.5, SaveForMagazine = true };
             int tps = game.Config.TicksPerSecond;
             const int LotMinute = 100 * 60;
             const double LotSize = 2000;
@@ -55,6 +94,7 @@ namespace Retaguardia.Headless
                     boxes += Requisition(game);
                     Requisition(twin);
                     controlBoxes += Requisition(control);
+                    foreach (GameManager g in new[] { game, twin, control }) SupplyFront(g);
                 }
 
                 if (minute == LotMinute && lines.TryGet("line.press#1", out primerLine))
@@ -66,7 +106,9 @@ namespace Retaguardia.Headless
                     primersBefore = primerLine.Produced;
                 }
 
-                if (minute > 101 * 60 && minute <= 102 * 60)
+                // 0.0.86: el centro de convoyes abre con la primera línea; desde el enlace, los partes periódicos de la cadena
+                // logística (cada 10 min, cada hora, cada 24 h) entran en la medición: se mide la media de 6 h, no una hora suelta.
+                if (minute > 101 * 60 && minute <= 107 * 60)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();

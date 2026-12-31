@@ -679,7 +679,7 @@ namespace Retaguardia.Logistics.Convoys
             return total <= 1e-9 ? 0 : Math.Max(0, Math.Min(1, travelled / total));
         }
 
-        /// <summary>El mismo texto que <see cref="UnitsText"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="UnitsText"/>, compuesto sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddUnitsText(TextComposer into, FleetState fleet, Convoy c)
         {
             int start = into.Length;
@@ -723,7 +723,7 @@ namespace Retaguardia.Logistics.Convoys
             return sb.Length > 0 ? " · ESCOLTA: " + sb : string.Empty;
         }
 
-        /// <summary>El mismo texto que <see cref="PolicyText"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="PolicyText"/>, compuesto sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddPolicyText(TextComposer into, EscortPolicy policy, int escorts)
         {
             switch (policy)
@@ -748,7 +748,7 @@ namespace Retaguardia.Logistics.Convoys
             }
         }
 
-        /// <summary>El mismo texto que <see cref="CargoText"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="CargoText"/>, compuesto sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddCargoText(TextComposer into, GameCatalog catalog, Convoy c)
         {
             int start = into.Length;
@@ -841,7 +841,7 @@ namespace Retaguardia.Logistics.Convoys
 
         public static string Count(double n) => Math.Max(0, n).ToString("0", CultureInfo.InvariantCulture);
 
-        /// <summary>El mismo texto que <see cref="Count"/>, compuesto sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Count"/>, compuesto sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddCount(TextComposer into, double n) => into.Add(Math.Max(0, n), "0");
     }
 }

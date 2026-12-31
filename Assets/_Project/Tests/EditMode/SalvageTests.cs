@@ -476,7 +476,7 @@ namespace Retaguardia.Tests
         [Test]
         public void EstimateGivesThePlannedHoursAndRiskForEverySiteAndNetworkState()
         {
-            // 0.0.86: la salida automática puntúa con Estimate, sin componer el itinerario, y el panel lo escribe con
+            // 0.0.87: la salida automática puntúa con Estimate, sin componer el itinerario, y el panel lo escribe con
             // ella. Las horas, el riesgo, los km y el acceso deben ser exactamente los del itinerario que compone Plan.
             Ready();
             Action check = () =>
@@ -498,7 +498,7 @@ namespace Retaguardia.Tests
                             planned++;
                             Assert.AreEqual(route.Hours, hours, 0, what);
                             Assert.AreEqual(route.MaxRisk, risk, 0, what);
-                            // El panel escribe con la estimación: los km y el acceso, también exactos (0.0.86).
+                            // El panel escribe con la estimación: los km y el acceso, también exactos (0.0.87).
                             Assert.AreEqual(route.Hours, h2, 0, what);
                             Assert.AreEqual(route.MaxRisk, r2, 0, what);
                             Assert.AreEqual(route.Km, km, 0, what);
@@ -684,7 +684,7 @@ namespace Retaguardia.Tests
         [Test]
         public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
         {
-            // 0.0.86: al recomponer, el panel compone sus textos y escribe el itinerario con la estimación, sin componerlo.
+            // 0.0.87: al recomponer, el panel compone sus textos y escribe el itinerario con la estimación, sin componerlo.
             // Dice lo mismo que uno recién creado y que la concatenación de antes, y lo que no cambia es la misma cadena.
             Ready();
             var model = new SalvageModel();
@@ -823,7 +823,7 @@ namespace Retaguardia.Tests
             TestContext.WriteLine(checks + " comprobaciones · conservadas " + kept + " · cambiadas " + changed + " · " + rebuilt + " reconstrucciones · " + string.Join(" / ", seen.OrderBy(x => x)));
         }
 
-        /// <summary>Los textos del panel tal como los concatenaba antes de la 0.0.86, con el itinerario compuesto.</summary>
+        /// <summary>Los textos del panel tal como los concatenaba antes de la 0.0.87, con el itinerario compuesto.</summary>
         private void AsBefore(SalvageModel model, string where)
         {
             SalvageState state = _salvage;

@@ -122,6 +122,9 @@ namespace Retaguardia.Presentation
         /// <summary>Jefatura de Estado Mayor, en la pestaña MANDO (0.0.70).</summary>
         public HqStaffModel Staff { get; } = new HqStaffModel();
 
+        /// <summary>Plan de apertura del Alto Mando en la pestaña MANDO (0.0.86).</summary>
+        public OpeningModel Opening { get; } = new OpeningModel();
+
         /// <summary>Panel AYUDA Y GLOSARIO (0.0.75): se enlaza en cada refresco lento y solo trabaja abierto.</summary>
         public HelpModel Help { get; } = new HelpModel();
 
@@ -269,6 +272,7 @@ namespace Retaguardia.Presentation
                     Executive.Refresh(game);
                     Incidents.Refresh(game);
                     Staff.Refresh(game);
+                    Opening.Refresh(game);
                     break;
                 case CommandTab.Industry:
                     Industry.Refresh(game);

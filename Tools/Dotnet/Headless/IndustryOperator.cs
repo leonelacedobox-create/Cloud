@@ -248,6 +248,7 @@ namespace Retaguardia.Headless
         public void Decide(GameManager game)
         {
             _decisions++;
+            _batch = ManualBatch;
             EconomyState eco = game.Context.Services.Get<EconomyState>();
             ManualProductionState manual = game.Context.Services.Get<ManualProductionState>();
             LineState lines = game.Context.Services.Get<LineState>();
@@ -1106,9 +1107,19 @@ namespace Retaguardia.Headless
 
         private static double Get(EconomyState eco, string key) => eco.Base.Get(eco.Catalog.Require(key));
 
+        /// <summary>
+        /// Lote de las órdenes manuales (0.0.86): el mando que revisa la base con menos frecuencia encola más ciclos de
+        /// cada vez (×1, ×2, ×3 del objetivo, hasta el tope de la cola del puesto).
+        /// </summary>
+        public int ManualBatch { get; set; } = 1;
+
+        [System.ThreadStatic]
+        private static int _batch;
+
         private static void Keep(GameManager game, ManualProductionState manual, string id, int target)
         {
             ManualStation s;
+            if (target > 0 && _batch > 1) target = System.Math.Min(10, target * _batch);
             if (target <= 0 || !manual.TryGet(id, out s) || s.Pending >= target) return;
             game.Enqueue(new ManualOrderCommand(id, target - s.Pending));
         }

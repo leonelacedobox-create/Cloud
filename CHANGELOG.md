@@ -1,11 +1,11 @@
 # Registro de cambios
 
-## 0.0.87: Tema Core
+## 0.0.88: Tema Core
 
 El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
 marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
 como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
-de la suite sin cabeza son las de la 0.0.86.
+de la suite sin cabeza son las de la 0.0.87.
 
 - **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
   azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
@@ -29,10 +29,11 @@ de la suite sin cabeza son las de la 0.0.86.
 - **Dibujo**: la cuadrícula de fondo (`GridBackground`) y los colores de las mallas del plano, la
   red de rutas, el flujo de fábrica y las tendencias siguen la paleta nueva. Lo que trajo la 0.0.81
   al plano también: los tintes de nublado y niebla pasan de gris oliva a gris pizarra, y la franja
-  del tiempo se redondea como las demás tarjetas. Lo que traen la 0.0.82 a la 0.0.85 (el pulso de
+  del tiempo se redondea como las demás tarjetas. Lo que traen la 0.0.82 a la 0.0.86 (el pulso de
   emergencia, la pestaña ARCHIVO con la exportación de la partida, la disposición compacta por
-  pantalla y la FICHA TÉCNICA) ya pinta con las variables de la paleta. La ficha técnica lleva
-  además las esquinas del tema: 12 px la ventana y 8 px sus dos bloques.
+  pantalla, la FICHA TÉCNICA y el PLAN DE APERTURA de MANDO) ya pinta con las variables de la
+  paleta: el plan de apertura usa las clases del frente y la barra de progreso. La ficha técnica
+  lleva además las esquinas del tema: 12 px la ventana y 8 px sus dos bloques.
 - **Contraste**: la paleta nueva pasa la comprobación de la 0.0.85. Todo texto alcanza 4,5:1 sobre
   el fondo y los paneles (mínimo 4,93) y 3:1 sobre el panel más claro. En alto contraste supera
   7:1 sobre el fondo (mínimo 7,56). Las 58 reglas con color y fondo propios llegan al menos a 5,41,
@@ -45,10 +46,10 @@ hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, a
 consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
 propiedad.
 
-## 0.0.86: Simulación y paneles sin asignaciones de rutina
+## 0.0.87: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 342
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.85,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 349
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.86,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -56,8 +57,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.85; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.85.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.86; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.86.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -656,53 +657,56 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.85 | 0.0.86 |
+| Línea de coste | 0.0.86 | 0.0.87 |
 |---|---|---|
-| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,8 | 47,9 |
-| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,7 | 38,5 |
+| DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 321,9 | 36,8 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 124,7 | 52,0 |
+| CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 100,4 | 44,9 |
+| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 86,1 | 37,5 |
 | CON LA SECCIÓN TÉCNICA | 79,3 | 31,3 |
-| CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 26,7 |
 | CON LA SECCIÓN DE RECONOCIMIENTO | 62,7 | 20,7 |
-| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 65,2 | 26,1 |
+| CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 61,7 | 23,3 |
 | EN OFENSIVA GENERAL | 63,2 | 32,6 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 60,2 | 31,9 |
-| CON MUNICIONAMIENTO | 57,8 | 30,7 |
-| CON RIESGO EN RUTA | 51,4 | 25,0 |
+| CON 17 LÍNEAS Y 3 FUENTES | 48,3 | 20,0 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 60,1 | 31,9 |
+| CON MUNICIONAMIENTO | 57,9 | 30,7 |
+| CON RIESGO EN RUTA | 51,5 | 25,0 |
 | CON EL ESTADO DE LOS SECTORES | 59,9 | 33,5 |
 | CON EL CUADRO DE MANDO | 45,1 | 19,4 |
+| CON 7 LÍNEAS | 42,4 | 16,9 |
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
 | CON EL ENLACE DEL ALTO MANDO | 46,8 | 23,1 |
+| CON CONVOYES EN MARCHA | 52,6 | 29,2 |
 | DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
-| CON CONVOYES MIXTOS EN MARCHA | 59,4 | 37,9 |
-| CON CONVOYES EN MARCHA | 39,3 | 18,6 |
+| CON CONVOYES MIXTOS EN MARCHA | 60,7 | 39,1 |
+| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 46,2 | 25,9 |
 | CON DEPÓSITO AVANZADO | 48,6 | 28,8 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 53,0 | 33,7 |
 | CON ESCOLTAS | 35,4 | 16,3 |
-| SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 44,4 | 26,0 |
+| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 34,1 | 15,3 |
 | CON EL MONITOR | 35,5 | 18,5 |
 | CON LA JUNTA DE RECOMPENSAS | 32,4 | 15,6 |
-| CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,5 | 11,6 |
 | CON LA JEFATURA DE ESTADO MAYOR | 37,8 | 22,3 |
-| CON LÍNEAS | 38,1 | 23,4 |
+| CON 17 LÍNEAS CON DESGASTE | 56,5 | 41,8 |
 | CON EL GABINETE DEL MANDO | 34,2 | 20,1 |
+| CON LÍNEAS | 43,7 | 31,3 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 43,9 | 31,6 |
 | CON RED DE RUTAS | 19,2 | 7,0 |
 | DE LA CAMPAÑA (JEFATURA) | 46,2 | 34,1 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,1 |
 | CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 27,5 | 17,0 |
 | CON PARQUE MÓVIL | 35,2 | 25,1 |
-| CON 17 LÍNEAS Y 3 COLAS | 63,7 | 53,7 |
-| CON 17 LÍNEAS CON DESGASTE | 61,8 | 52,0 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 22,7 | 13,2 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 22,8 | 13,2 |
 | `RearVeterancy` (ESTABLE) | 10,7 | 2,7 |
+| CON 17 LÍNEAS Y 3 COLAS | 47,3 | 39,4 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
+| CON MUELLE DE EXPEDICIÓN | 56,4 | 49,4 |
 | CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
-| CON MUELLE DE EXPEDICIÓN | 50,0 | 43,5 |
+| CON 18 LÍNEAS Y PROGRAMA DE RECICLAJE | 48,2 | 42,5 |
 | CON EL CUADRO DE VETERANOS | 19,9 | 14,6 |
 
-Otras 11 líneas bajan entre 1,3 y 4,9 B; ninguna sube.
+Otras 8 líneas bajan entre 2,2 y 4,5 B; ninguna sube.
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
 ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
@@ -714,10 +718,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.85 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 60,4 B por ciclo en la 0.0.86 a 33,9. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1230/1230, de ellas 112 nuevas:
+**Pruebas:** 1243/1243, de ellas 113 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -958,7 +962,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
   (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de
   reabastecimiento urgente), minuto a minuto mientras el frente combate y con valores de fuera de
-  la partida.
+  la partida;
+- un código de campaña alterado se rechaza o da la partida intacta, carácter a carácter: 3000
+  alteraciones de una partida jugada y el barrido completo de un código corto y repetitivo, donde
+  el caso aparece.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
@@ -997,7 +1004,62 @@ lo que usa (4160 B en una suite completa con la máquina cargada, 0 B en otras),
 compilador en segundo plano, y la comprobación fallaba a veces sin que cambiara nada. El escenario ya
 llamaba una vez a `Observe` antes de medir; ahora llama también a `Step` con 0 s, que no cambia nada.
 
-Suite sin cabeza: 754/754 conformes.
+La comprobación de integridad del código de campaña de la 0.0.83 (escenario `Transfer`) pedía que se
+rechazara cada uno de 240 caracteres cambiados al azar. Pero DEFLATE admite a veces otro código para
+el mismo documento: el carácter cambiado lleva una referencia hacia atrás a otra copia de los mismos
+bytes, y la partida sale intacta, con su CRC. Con el número de versión de esta rama dentro de la
+partida, uno de los 240 cae en ese caso y la comprobación fallaba sin que la partida cambiara. Ahora
+un carácter alterado pasa solo si el código se rechaza o si da el documento original carácter a
+carácter, y la línea del escenario cuenta aparte los que dan la misma partida.
+
+Dos pruebas de esta versión siguen los cambios de la 0.0.86: sin muelle, la orden de palés espera
+«SIN CAJAS DE LOS CALIBRES…» con el polvorín vacío, y el mapa de rutas se abre con la autorización
+del centro de rutas, que ya no sigue al muelle.
+
+Suite sin cabeza: 777/777 conformes.
+
+## 0.0.86: Balance de fase temprana y plan de apertura
+
+- **Arranque sin bloqueo**:
+  - El centro de control de rutas (`unl.routes`) ya no espera a la paletización (100 cajas): se concede con la primera línea automática y 8 cajas.
+  - Sin muelle de expedición, todo convoy de palés que no encuentra palés carga cajas sueltas del polvorín (`ConvoyPlanner.ComposeLoose`, hasta 24 cajas por palé pedido):
+    - despacho rápido del mando: los calibres que consume el puesto de destino (`LooseDemand`);
+    - órdenes permanentes, Jefatura de Logística y reabastecimiento urgente: los calibres de la cuota, sin pasar de las cajas de sus palés.
+  - Antes, con el centro de rutas abierto antes que el muelle, la Jefatura no sacaba nada de Base Central, el polvorín se llenaba, las líneas de empaquetado paraban y las cajas que habilitan el muelle no llegaban nunca.
+  - Textos con el muelle sin habilitar:
+    - orden permanente en espera: SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC;
+    - reabastecimiento urgente rechazado: SIN CAJAS EN EL POLVORÍN DE BASE CENTRAL PARA … (MUELLE DE EXPEDICIÓN SIN HABILITAR);
+    - reabastecimiento urgente cumplido: (CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR).
+- **Plan de apertura** (`opening.json`, `OpeningCatalog`, `OpeningValidator`, `Progression.Opening`):
+  - El Alto Mando lo pone en vigor cuando el centro de rutas se concede en campaña. La concesión directa de pruebas o doctrina no lo arranca.
+  - Cuatro fases desde el enlace:
+    - RESERVA DEL ALTO MANDO: consumo de los puestos −60 %, presión enemiga −35 %;
+    - RELEVO PARCIAL a las 12 h: −40 % y −20 %;
+    - TRASPASO DE RESPONSABILIDAD a las 30 h con tres convoyes entregados: −20 % y −10 %;
+    - RESPONSABILIDAD PLENA a las 50 h, aunque el traspaso siga en espera.
+  - El apoyo es una fuente de modificadores (`opn.support`) que se reaplica al cargar. Aviso 60 minutos antes de cada fase y un parte de espera por fase.
+  - 8 hitos de apertura con ventana de referencia: primer ciclo manual, primera caja, primera línea, enlace, primer convoy, primera entrega, primer contacto y primera noche. Se anotan con el plan o sin él.
+  - El validador rechaza: más de un plan, enlace sin catalogar, menos de dos fases, primera fase sin enlace o sin apoyo, última con apoyo, minutos no crecientes, apoyo que crece o no es una reducción porcentual (hasta −90 %), requisito sin redactar, hitos sin condición o con ventana inválida.
+- **Consola**:
+  - Panel PLAN DE APERTURA en MANDO (`OpeningModel`, `OpeningPanelView`): fase en vigor y apoyo, próxima fase con su plazo y requisito, barra de avance e hitos EN PLAZO, CON RETRASO o FUERA DE PLAZO.
+  - Término PLAN DE APERTURA en el glosario de AYUDA (107 términos).
+- **Coste**: sin palés y sin ninguna caja de los calibres de la cuota, el convoy no compone cajas sueltas. Las órdenes permanentes reintentan sin asignar memoria (banco de obras de vías: de 133.8 a 124.7 B por ciclo).
+- **Bancos de pruebas adaptados al enlace temprano**:
+  - Industria (LÍNEAS, PESADO, COLAS, RECICLAJE, TALLER): el Alto Mando repone los puestos cada hora (`SupplyFront`) y el coste se mide en 6 h con el frente activo: los partes periódicos de la cadena logística caen dentro de la medición.
+  - LÍNEAS mide ya con el frente en servicio (unos 20 µs por ciclo de combate, puestos y cadena; 44–46 µs en total): límite de 60 µs, el de los demás bancos con frente.
+  - CAMPAÑA de fase 6: el peor refresco de ficha descarta los refrescos con una recolección de memoria en curso (pausa del proceso entero) y exige que sean menos del 5 %.
+  - COLAS: niveles de cabezas de guerra, motores, cohetes y granadas (12, 12, 15 y 20) por encima de la reserva de amortización de la orden que los consume. Con los del plan general (9, 9, 12 y 16) la orden no vigente no reúne nunca su reserva y la cola queda en una sola orden.
+  - Se probó relajar esa reserva en la propia cola y se descartó: la planta de explosivos reparte entonces pólvora y explosivo con las prensas y los cartuchos de las fábricas completas caen entre un 15 y un 30 %.
+  - Campaña de Fase 3: la remesa del Alto Mando antes del muelle cubre medio día de consumo en cajas sueltas, para que las líneas propias lleguen a las cajas que habilitan el muelle; el mando sin Jefatura fija la política del taller del parque con sus órdenes.
+  - Rutas, flota, convoyes y carga mixta conceden el centro de rutas sin campaña junto con el muelle.
+- **Pruebas**:
+  - `OpeningTests` (11 pruebas): catálogo y 8 catálogos rotos rechazados, concesión directa sin plan, enlace natural con reserva y parte, fases en plazo con el traspaso en espera de convoyes, responsabilidad plena sin requisito, guardado y carga, hitos, modelo pendiente y con hitos en retraso, convoy rápido de cajas sueltas.
+  - Actualizadas `RouteNetworkTests`, `RouteOrderTests`, `FrontMonitorTests` y `GlossaryTests`.
+  - Escenario sin cabeza `EarlyPhase` (36 verificaciones), tres ritmos de mando (cada 5, 15 y 30 s con lotes de 1, 2 y 3 ciclos manuales):
+    - enlace entre 15 h 22 min y 16 h 05 min de campaña, primer convoy 10 a 15 minutos después y primera entrega antes de la noche;
+    - primer contacto y primera noche con bajas y autonomía mínima de los puestos de 0,26 a 0,33, sin caída de sector;
+    - sin plan, la autonomía de algún puesto llega a 0;
+    - plan completo: 8 de 8 hitos y las cuatro fases en su plazo.
 
 ## 0.0.85: Cierre de Fase 6: ficha técnica y auditoría de presentación
 

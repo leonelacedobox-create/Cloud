@@ -349,7 +349,7 @@ namespace Retaguardia.Combat.Strategic
 
         public static string Percent(double v) => Math.Round(Math.Max(0, v) * 100 + 1e-9, MidpointRounding.AwayFromZero).ToString("0", CultureInfo.InvariantCulture) + " %";
 
-        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddPercent(TextComposer into, double v) => into.Add(Math.Round(Math.Max(0, v) * 100 + 1e-9, MidpointRounding.AwayFromZero), "0").Add(" %");
 
         public static string Hours(double hours)
@@ -379,7 +379,7 @@ namespace Retaguardia.Combat.Strategic
             return sb.Append(" A BASE CENTRAL").ToString();
         }
 
-        /// <summary>El mismo texto que <see cref="OutputText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="OutputText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public TextComposer AddOutputText(TextComposer into, SectorHold h, double factor)
         {
             if (h.Sector.HeldOutput.Count == 0) return into;
@@ -394,7 +394,7 @@ namespace Retaguardia.Combat.Strategic
             return into.Add(" A BASE CENTRAL");
         }
 
-        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddHours(TextComposer into, double hours)
         {
             if (hours < 1) return into.Add(Math.Max(0, Math.Round(hours * 60)), "0").Add(" MIN");
@@ -426,7 +426,7 @@ namespace Retaguardia.Combat.Strategic
         }
 
         /// <summary>Lo entregado desde el enlace: "1.240 KG DE CHATARRA".</summary>
-        /// <summary>El mismo texto que <see cref="DeliveredText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="DeliveredText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public TextComposer AddDeliveredText(TextComposer into)
         {
             int start = into.Length;
@@ -445,7 +445,7 @@ namespace Retaguardia.Combat.Strategic
             return into;
         }
 
-        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Amount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddAmount(TextComposer into, double v)
         {
             int start = into.Length;

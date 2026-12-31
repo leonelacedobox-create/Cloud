@@ -422,14 +422,14 @@ namespace Retaguardia.Combat.Ammunition
 
         public static string Num(double value) => Math.Round(value).ToString("#,0", CultureInfo.InvariantCulture).Replace(",", ".");
 
-        /// <summary>El mismo texto que <see cref="Num"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="Num"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddNum(TextComposer into, double value)
         {
             int start = into.Length;
             return into.Add(Math.Round(value), "#,0").Replace(start, ',', '.');
         }
 
-        /// <summary>El mismo texto que <see cref="LoadText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="LoadText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddLoadText(TextComposer into, Squad q)
         {
             SquadDefinition def = q.Definition;
@@ -437,7 +437,7 @@ namespace Retaguardia.Combat.Ammunition
             return AddNum(into, def.AmmoLoad);
         }
 
-        /// <summary>El mismo texto que <see cref="DryText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.86).</summary>
+        /// <summary>El mismo texto que <see cref="DryText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
         public static TextComposer AddDryText(TextComposer into, Squad q)
         {
             SquadDefinition def = q.Definition;

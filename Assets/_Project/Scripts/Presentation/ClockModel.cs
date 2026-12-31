@@ -24,7 +24,7 @@ namespace Retaguardia.Presentation
         /// <summary>Recomposiciones de los textos del reloj (0.0.79: solo al cambiar el minuto, la cadencia o el estado).</summary>
         public long Rebuilds { get; private set; }
 
-        // Lo último compuesto (0.0.86): la hora y la fase del día solo muestran el minuto de campaña.
+        // Lo último compuesto (0.0.87): la hora y la fase del día solo muestran el minuto de campaña.
         private long _shownMinute = long.MinValue;
         private SimSpeed _shownSpeed;
         private bool _shownFaulted, _statusSet;

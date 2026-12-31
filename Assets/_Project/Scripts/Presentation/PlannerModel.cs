@@ -79,10 +79,10 @@ namespace Retaguardia.Presentation
         private readonly List<ChainRow> _chains = new List<ChainRow>();
         private readonly RefreshGate _gate = new RefreshGate();
 
-        // 0.0.86: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
+        // 0.0.87: los textos se componen aquí y solo se crea la cadena cuando dice otra cosa.
         private readonly TextComposer _text = new TextComposer();
 
-        // 0.0.86: lo proyectado de los artículos del plan en vigor, tal como estaba al calcularlo, y cuántas veces se movió.
+        // 0.0.87: lo proyectado de los artículos del plan en vigor, tal como estaba al calcularlo, y cuántas veces se movió.
         private ItemId[] _planItems = new ItemId[16];
         private long[] _planProjected = new long[16];
         private int _planCount;
@@ -140,7 +140,7 @@ namespace Retaguardia.Presentation
                 return;
             }
 
-            // Puerta de refresco (0.0.86). El plan solo lee, de los artículos que pide, lo proyectado (existencias, ciclos
+            // Puerta de refresco (0.0.87). El plan solo lee, de los artículos que pide, lo proyectado (existencias, ciclos
             // en cola y turnos del libro); de las recetas, si un puesto autorizado las hace y sus factores. Los productos
             // dependen de las autorizaciones y de los modificadores, y las cadenas, del libro. Nada de eso avanza con cada
             // ciclo: la firma lleva si se movió lo proyectado de los artículos del plan en vigor (los mismos artículos con

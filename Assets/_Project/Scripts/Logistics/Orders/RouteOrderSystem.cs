@@ -254,7 +254,8 @@ namespace Retaguardia.Logistics.Orders
                 string reason = cmd.Result == ConvoyOrderResult.NoStock && forParts
                     ? NoPartsText(o)
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Pallets && cmd.PalletQuota != null
-                    ? _text.Begin().Add("SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ").Add(o.Origin.Callsign).Text(o.HoldDetail)
+                    ? _text.Begin().Add(DockSystem.IsUnlocked(Context) ? "SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN " : "SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN ")
+                        .Add(o.Origin.Callsign).Text(o.HoldDetail)
                     : cmd.Result == ConvoyOrderResult.NoStock && o.Kind == ConvoyKind.Fuel
                         ? _text.Begin().Add("GASÓLEO DE ").Add(o.Origin.Callsign).Add(" ").Add(BelowReserve).Add(" (").Add(Math.Max(0, keep), "0").Add(" L)").Text(o.HoldDetail)
                         : _text.Begin().Add(ConvoyOrderResults.Label(cmd.Result)).Add(cmd.Detail.Length > 0 ? ": " : string.Empty).Add(cmd.Detail).Text(o.HoldDetail);

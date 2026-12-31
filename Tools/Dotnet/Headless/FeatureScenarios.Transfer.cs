@@ -122,8 +122,11 @@ namespace Retaguardia.Headless
                     twin.Dispose();
                 }
 
-                // Barrido de alteraciones sobre el último código: cada carácter cambiado, rechazado.
-                int mutated = 0, refused = 0;
+                // Barrido de alteraciones sobre el último código: cada carácter cambiado, rechazado. DEFLATE admite a veces
+                // otro código para el mismo documento (una referencia hacia atrás que apunta a otra copia de los mismos bytes):
+                // ese código no altera la partida, y solo cuenta si devuelve el documento original carácter a carácter.
+                int mutated = 0, refused = 0, intact = 0;
+                CampaignCode.TryDecode(lastCode, out string lastText, out bool _, out string _);
                 var rng = new Random(unchecked((int)seed) ^ 0x5A17);
                 for (int k = 0; k < XfMutations; k++)
                 {
@@ -134,6 +137,7 @@ namespace Retaguardia.Headless
                     string bent = lastCode.Substring(0, at) + now + lastCode.Substring(at + 1);
                     mutated++;
                     if (!CampaignTransfer.Inspect(bent, CampaignTransfer.Clipboard).Valid) refused++;
+                    else if (CampaignCode.TryDecode(bent, out string bentText, out bool _, out string _) && string.Equals(bentText, lastText, StringComparison.Ordinal)) intact++;
                 }
 
                 int cuts = 0, cutRefused = 0;
@@ -196,8 +200,9 @@ namespace Retaguardia.Headless
                     "GEMELAS IMPORTADAS: {0} · {1} CON LA MISMA HUELLA · {2} IGUALES TRAS {3} MIN A LA PAR",
                     twins, twinsSame, followSame, XfFollowMinutes));
                 Line(string.Format(CultureInfo.InvariantCulture,
-                    "ALTERACIONES: {0}/{1} CARACTERES CAMBIADOS RECHAZADOS · {2}/{3} CORTES RECHAZADOS · ESQUEMA POSTERIOR: {4} · PARTIDA EDITADA: {5}",
-                    refused, mutated, cutRefused, cuts, laterPreview.Valid ? "ADMITIDA" : laterPreview.Error, forgedPreview.Valid ? "ADMITIDA" : forgedPreview.Error));
+                    "ALTERACIONES: {0}/{1} CARACTERES CAMBIADOS RECHAZADOS{6} · {2}/{3} CORTES RECHAZADOS · ESQUEMA POSTERIOR: {4} · PARTIDA EDITADA: {5}",
+                    refused, mutated, cutRefused, cuts, laterPreview.Valid ? "ADMITIDA" : laterPreview.Error, forgedPreview.Valid ? "ADMITIDA" : forgedPreview.Error,
+                    intact > 0 ? " (" + intact.ToString(CultureInfo.InvariantCulture) + (intact == 1 ? " MÁS DA" : " MÁS DAN") + " LA MISMA PARTIDA, CARÁCTER A CARÁCTER)" : string.Empty));
                 Line(string.Format(CultureInfo.InvariantCulture,
                     "IMPORTACIÓN SOBRE LA CAMPAÑA EN CURSO: {0} · AUSENCIA DE 9 DÍAS {1} · RANURA PRINCIPAL {2} · APARTADA {3} · PANEL: {4}",
                     swap.Detail, noAbsence ? "SIN COMPUTAR" : "COMPUTADA", mainIsImported ? "CON LA IMPORTADA" : "SIN CAMBIO", aside ? "CON LA ANTERIOR" : "AUSENTE", model.PreviousText));
@@ -214,7 +219,7 @@ namespace Retaguardia.Headless
                 report.Check("GEMELA: la partida importada tiene la misma huella y el mismo porvenir que la original",
                     twins == XfDays && twinsSame == twins && followSame == twins);
                 report.Check("INTEGRIDAD: cualquier carácter alterado, un código cortado, un esquema posterior o una partida editada se rechazan",
-                    refused == mutated && cutRefused == cuts && !laterPreview.Valid && !forgedPreview.Valid);
+                    refused + intact == mutated && refused > 0 && lastText != null && cutRefused == cuts && !laterPreview.Valid && !forgedPreview.Valid);
                 report.Check("COPIA SEGURA: la campaña en curso queda apartada, la importada no computa ausencia y la apartada se recupera intacta",
                     swap.Executed && noAbsence && mainIsImported && aside && panelAside && recovered);
                 report.Check("RECHAZO SIN EFECTOS: una importación rechazada no toca la campaña en curso ni las ranuras",

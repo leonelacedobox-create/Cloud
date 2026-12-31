@@ -530,6 +530,9 @@ namespace Retaguardia.Logistics.Convoys
         /// <summary>Palés del convoy (0: los de la carga fijada en el centro de convoyes; 0.0.52).</summary>
         public int Pallets { get; set; }
 
+        /// <summary>Cajas sueltas cargadas cuando aún no hay muelle de expedición (0.0.86).</summary>
+        public int LooseBoxes { get; private set; }
+
         public string Name => "DESPACHO RÁPIDO DE CONVOY";
 
         public ConvoyOrderResult Result { get; private set; }
@@ -610,7 +613,52 @@ namespace Retaguardia.Logistics.Convoys
                 DockState dock;
                 context.Services.TryGet(out dock);
                 int wanted = Pallets > 0 ? Math.Min(ConvoyState.MaxPallets, Pallets) : state.PalletsPerConvoy;
-                ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, wanted, serials, cargo, origin, PalletQuota, Extras);
+                int loaded = dock != null ? ConvoyPlanner.ComposePallets(state.Catalog, fleet, stock, dock, wanted, serials, cargo, origin, PalletQuota, Extras) : 0;
+                if (loaded == 0 && !DockSystem.IsUnlocked(context))
+                {
+                    // 0.0.86: sin palés y sin muelle de expedición, el convoy carga cajas sueltas del polvorín: las que consume el destino o, con cuota, las de sus calibres.
+                    // Si no hay cajas que cargar, el convoy sale como lo compuso el muelle (solo los añadidos, si los hay).
+                    IReadOnlyList<ItemId> demand = null;
+                    List<int> caps = null;
+                    if (PalletQuota != null && dock != null)
+                    {
+                        // Con cuota (orden permanente, Jefatura, abastecimiento urgente): los calibres de la cuota, cada uno hasta las cajas de sus palés.
+                        // Sin ninguna caja de esos calibres no se compone nada (las órdenes reintentan sin asignar memoria).
+                        if (AnyQuotaBox(dock, stock))
+                        {
+                            var quoted = new List<ItemId>();
+                            caps = new List<int>();
+                            for (int r = 0; r < dock.Rules.Count && r < PalletQuota.Length; r++)
+                            {
+                                if (PalletQuota[r] <= 0) continue;
+                                quoted.Add(dock.Rules[r].Box);
+                                caps.Add((int)Math.Floor(PalletQuota[r] * dock.Rules[r].BoxesPerPallet + 1e-9));
+                            }
+
+                            demand = quoted;
+                        }
+                    }
+                    else
+                    {
+                        Outposts.OutpostState outposts;
+                        context.Services.TryGet(out outposts);
+                        demand = ConvoyPlanner.LooseDemand(economy, outposts, ConvoyNodes.Resolve(state.Catalog, SectorId, false));
+                    }
+
+                    var looseSerials = demand != null && demand.Count > 0 ? new List<int>() : null;
+                    var looseCargo = looseSerials != null ? new List<ConvoyLoad>() : null;
+                    LooseBoxes = looseSerials != null
+                        ? ConvoyPlanner.ComposeLoose(state.Catalog, fleet, stock, demand, wanted * ConvoyPlanner.LooseBoxesPerPallet, looseSerials, looseCargo, origin, Extras, caps)
+                        : 0;
+                    if (LooseBoxes > 0)
+                    {
+                        serials.Clear();
+                        serials.AddRange(looseSerials);
+                        cargo.Clear();
+                        cargo.AddRange(looseCargo);
+                    }
+                }
+
                 if (cargo.Count == 0)
                 {
                     Result = ConvoyOrderResult.NoStock;
@@ -630,6 +678,17 @@ namespace Retaguardia.Logistics.Convoys
 
         /// <summary>Motivo detallado del rechazo del despacho.</summary>
         public string Detail { get; private set; } = string.Empty;
+
+        /// <summary>Alguna caja suelta en el polvorín de origen de los calibres con cuota.</summary>
+        private bool AnyQuotaBox(DockState dock, Stockpile stock)
+        {
+            for (int r = 0; r < dock.Rules.Count && r < PalletQuota.Length; r++)
+            {
+                if (PalletQuota[r] > 0 && stock.Get(dock.Rules[r].Box) + 1e-9 >= 1) return true;
+            }
+
+            return false;
+        }
 
         private static bool AnyReady(FleetState fleet, CargoRestriction cargo, RouteNodeDefinition home)
         {

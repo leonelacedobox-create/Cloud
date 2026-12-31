@@ -94,6 +94,12 @@ namespace Retaguardia.Tests
 
         private void SetBase(string key, double amount) => SetStock(_eco.Base, Item(key), amount);
 
+        /// <summary>0.0.86: sin muelle, una orden de palés carga cajas sueltas; vaciar el polvorín deja la orden sin carga.</summary>
+        private void NoBoxesAtBase()
+        {
+            foreach (string box in new[] { ItemKeys.Box9, ItemKeys.Box556, ItemKeys.Box762, ItemKeys.Box127, ItemKeys.BoxAT, ItemKeys.BoxMortar }) SetBase(box, 0);
+        }
+
         private void SetPn(string key, double amount) => SetStock(PnStock, Item(key), amount);
 
         private void Factor(string stat, double factor) =>
@@ -276,6 +282,7 @@ namespace Retaguardia.Tests
         {
             Form();
             SetBase(ItemKeys.SpareParts, 0);
+            NoBoxesAtBase();
             Assert.AreEqual(StandingOrderResult.Locked, Run(new CreateRouteOrderCommand(string.Empty, Pn, ConvoyKind.Pallets)).Result);
             Grant(RouteOrderState.Unlock);
             Assert.AreEqual(StandingOrderResult.WrongNode, Run(new CreateRouteOrderCommand(Pn, "sec.rail_depot", ConvoyKind.Pallets)).Result, "Un puesto no es origen.");
@@ -451,11 +458,12 @@ namespace Retaguardia.Tests
             Form();
             Grant(RouteOrderState.Unlock);
             SetBase(ItemKeys.SpareParts, 0);
+            NoBoxesAtBase();
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Minutes(1);
-            Assert.AreEqual(RouteOrderHold.Refused, o.Hold, "Sin palés en el muelle.");
-            Assert.AreEqual("SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail);
-            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS) EN ESPERA: SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC.", Latest("EN ESPERA").Message);
+            Assert.AreEqual(RouteOrderHold.Refused, o.Hold, "Sin muelle y sin cajas en el polvorín.");
+            Assert.AreEqual("SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail);
+            Assert.AreEqual("ORDEN 1 (BC › PN · PALÉS) EN ESPERA: SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC.", Latest("EN ESPERA").Message);
             Assert.AreEqual(1, o.Refusals);
             long attempt = o.LastAttempt;
             Minutes(5);
@@ -468,7 +476,7 @@ namespace Retaguardia.Tests
             Until(() => o.Escalated, 6 * 60 + 2, "Aviso prioritario a las 6 h vencida.");
             LogEntry esc = Latest("VENCIDA Y SIN CUMPLIR");
             Assert.AreEqual(Precedence.Priority, esc.Precedence);
-            StringAssert.StartsWith("ORDEN 1 (BC › PN · PALÉS) VENCIDA Y SIN CUMPLIR DESDE HACE 6 H: SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC. EL PUESTO PN SIGUE CONSUMIENDO", esc.Message);
+            StringAssert.StartsWith("ORDEN 1 (BC › PN · PALÉS) VENCIDA Y SIN CUMPLIR DESDE HACE 6 H: SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC. EL PUESTO PN SIGUE CONSUMIENDO", esc.Message);
 
             SetStock(_eco.Base, Rule("box.9mm").Pallet, 12);
             Factor(StatKeys.LogisticsRisk, 30);
@@ -500,9 +508,10 @@ namespace Retaguardia.Tests
             Form();
             Grant(RouteOrderState.Unlock);
             SetBase(ItemKeys.SpareParts, 0);
+            NoBoxesAtBase();
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Minutes(1);
-            Assert.AreEqual("SIN PALÉS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail);
+            Assert.AreEqual("SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC", o.HoldDetail, "Sin muelle y sin cajas en el polvorín.");
             string refused = o.HoldDetail;
             long attempt = o.LastAttempt;
             Minutes(2 * RouteOrderState.RetryMinutes + 1);
@@ -571,6 +580,7 @@ namespace Retaguardia.Tests
             SetPn("box.9mm", 400);
             SetPn(ItemKeys.SpareParts, 1);
             SetBase(ItemKeys.SpareParts, 0);
+            NoBoxesAtBase();
             StandingRouteOrder o = Create(string.Empty, Pn, ConvoyKind.Pallets);
             Minutes(1);
             Assert.Greater(o.Fill, o.Threshold, "Cajas sobradas.");
