@@ -970,8 +970,12 @@ Reglas:
 - **Estilo**: una hoja `Resources/Retaguardia/UI/CommandCenter.uss` (variables en `.cc-root`)
   importada por el tema `CommandCenterTheme.tss` junto al tema por defecto de Unity. La
   fábrica `Ui` quita las clases `unity-label`/`unity-button`/`unity-text-element` para que la
-  hoja propia no compita en especificidad. Fuente IBM Plex Mono (OFL 1.1) en
-  `Resources/Retaguardia/UI/Fonts`; respaldo: fuente integrada.
+  hoja propia no compita en especificidad. Tema Core (0.0.82): azul marino sobre cuadrícula,
+  tarjetas redondeadas, acento cian (`--c-accent`) para títulos, selección y progreso, lima
+  (`--c-lime`) para la orden principal; ámbar, rojo y verde solo para avisos y estados. Fuentes
+  en `Resources/Retaguardia/UI/Fonts` (OFL 1.1): IBM Plex Mono para el texto y Rajdhani para
+  títulos, pestañas, reloj y cifras grandes (no tiene flechas ni símbolos geométricos, así que no
+  se usa en textos que los lleven); respaldo: fuente integrada.
 - **Órdenes**: la vista nunca muta estado. Comprar una obra encola `PurchaseUpgradeCommand`;
   cadencia y pausa pasan por `GameManager.SetSpeed/TogglePause`; guardar llama a
   `GameManagerHost.SaveNow()`.

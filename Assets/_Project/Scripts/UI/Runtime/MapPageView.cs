@@ -496,13 +496,13 @@ namespace Retaguardia.UI
         private const float Gap = 5f;
         private const int MaxVertices = 60000;
 
-        private static readonly Color32 Green = new Color32(0x8F, 0xB3, 0x5A, 0xFF);
-        private static readonly Color32 Amber = new Color32(0xE0, 0xA6, 0x3A, 0xFF);
-        private static readonly Color32 Red = new Color32(0xD0, 0x45, 0x3A, 0xFF);
-        private static readonly Color32 Grey = new Color32(0x56, 0x65, 0x4A, 0xFF);
-        private static readonly Color32 Pale = new Color32(0xD8, 0xDC, 0xC8, 0xFF);
+        private static readonly Color32 Green = new Color32(0x7D, 0xD8, 0x7A, 0xFF);
+        private static readonly Color32 Amber = new Color32(0xF0, 0xB4, 0x3C, 0xFF);
+        private static readonly Color32 Red = new Color32(0xF2, 0x5A, 0x4E, 0xFF);
+        private static readonly Color32 Grey = new Color32(0x3B, 0x58, 0x70, 0xFF);
+        private static readonly Color32 Pale = new Color32(0xE4, 0xEC, 0xF2, 0xFF);
         private static readonly Color32 Sky = new Color32(0x8C, 0xB4, 0xC8, 0xFF);
-        private static readonly Color32 Dim = new Color32(0x2A, 0x33, 0x22, 0xFF);
+        private static readonly Color32 Dim = new Color32(0x1D, 0x2A, 0x36, 0xFF);
         private static readonly Color32 NightTint = new Color32(0x05, 0x0A, 0x18, 0x60);
 
         private readonly LogisticsMapModel _model;

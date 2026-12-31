@@ -287,8 +287,8 @@ namespace Retaguardia.UI
         /// <summary>Traza corta de una fila.</summary>
         private sealed class SparkLine : VisualElement
         {
-            private static readonly Color32 Green = new Color32(0x8F, 0xB3, 0x5A, 0xFF);
-            private static readonly Color32 Red = new Color32(0xD0, 0x45, 0x3A, 0xFF);
+            private static readonly Color32 Green = new Color32(0x7D, 0xD8, 0x7A, 0xFF);
+            private static readonly Color32 Red = new Color32(0xF2, 0x5A, 0x4E, 0xFF);
             private readonly TrendRow _row;
             private readonly Mesh2D _mesh = new Mesh2D(2048);
 
@@ -328,13 +328,13 @@ namespace Retaguardia.UI
         private const float Top = 10f;
         private const float Bottom = 22f;
 
-        private static readonly Color32 Green = new Color32(0x8F, 0xB3, 0x5A, 0xFF);
-        private static readonly Color32 Amber = new Color32(0xE0, 0xA6, 0x3A, 0xFF);
-        private static readonly Color32 Red = new Color32(0xD0, 0x45, 0x3A, 0xFF);
-        private static readonly Color32 Pale = new Color32(0xD8, 0xDC, 0xC8, 0xFF);
+        private static readonly Color32 Green = new Color32(0x7D, 0xD8, 0x7A, 0xFF);
+        private static readonly Color32 Amber = new Color32(0xF0, 0xB4, 0x3C, 0xFF);
+        private static readonly Color32 Red = new Color32(0xF2, 0x5A, 0x4E, 0xFF);
+        private static readonly Color32 Pale = new Color32(0xE4, 0xEC, 0xF2, 0xFF);
         private static readonly Color32 Sky = new Color32(0x8C, 0xB4, 0xC8, 0xFF);
-        private static readonly Color32 Dim = new Color32(0x2A, 0x33, 0x22, 0xFF);
-        private static readonly Color32 Frame = new Color32(0x56, 0x65, 0x4A, 0xFF);
+        private static readonly Color32 Dim = new Color32(0x1D, 0x2A, 0x36, 0xFF);
+        private static readonly Color32 Frame = new Color32(0x3B, 0x58, 0x70, 0xFF);
 
         private readonly TrendModel _model;
         private readonly Mesh2D _mesh = new Mesh2D(30000);
@@ -388,7 +388,7 @@ namespace Retaguardia.UI
                 _mesh.Dashed(At(plot, 0, c.ThresholdY), At(plot, 1, c.ThresholdY), 0.7f, Amber);
                 // Franja de alarma: lado del umbral donde la serie está fuera de reglamento.
                 float y0 = below ? 0 : c.ThresholdY, y1 = below ? c.ThresholdY : 1;
-                _mesh.Fill(At(plot, 0, y1), At(plot, 1, y0), new Color32(0xD0, 0x45, 0x3A, 0x18));
+                _mesh.Fill(At(plot, 0, y1), At(plot, 1, y0), new Color32(0xF2, 0x5A, 0x4E, 0x18));
             }
 
             if (c.HasOverlay) Polyline(plot, c, true, Sky);

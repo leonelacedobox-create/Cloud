@@ -1,5 +1,39 @@
 # Registro de cambios
 
+## 0.0.82: Tema Core
+
+El Puesto de Mando cambia de aspecto. Pasa del panel de radio oliva y ámbar a un tablero azul
+marino oscuro, con tarjetas redondeadas de borde fino, acento cian y una orden principal en lima,
+como en la referencia de diseño. No cambia nada de lo que muestra ni de la simulación: las huellas
+de la suite sin cabeza son las de la 0.0.81.
+
+- **Paleta** (`CommandCenter.uss`, variables de `.cc-root`): fondo, paneles, líneas y texto en
+  azules fríos. El ámbar que hacía de acento (títulos, botones elegidos, barras de progreso,
+  nombres destacados, búsquedas, ayuda, instrucción inicial, paleta de órdenes) pasa a cian
+  (`--c-accent`). El ámbar, el rojo y el verde quedan solo para avisos y estados, con tonos más
+  vivos para leerse sobre el azul. Las escalas que eran verde oliva (grados del personal, moral,
+  doctrina) pasan a verdes azulados, y los neutros oliva sueltos (consola de radio, capas del
+  plano, superposiciones, campos de texto, filas elegidas) a sus equivalentes azules.
+- **Forma**: botones con esquinas de 6 px; paneles, tarjetas de línea, fichas de existencias,
+  nodos y ventanas (ajustes, ayuda, avisos, paleta, instrucción) redondeados; barras finas con los
+  extremos redondeados.
+- **Orden principal** (`cc-button--primary`: GUARDAR AHORA y AUTORIZAR OBRA en cada obra del
+  panel de mando): rellena de lima con tinta oscura, y más clara al pasar el puntero. Mientras no
+  se puede pagar, se apaga como los demás botones, con el borde gris.
+- **Pestañas**: sin caja, como una barra de navegación. La elegida va en cian sobre un tinte con
+  una franja a la izquierda, y la que señala la instrucción inicial se enmarca en lima.
+- **Tipografía**: títulos, pestañas, nombre del puesto, reloj, cifras de las existencias y
+  nombres de los puestos y las líneas en Rajdhani (OFL 1.1, de Indian Type Foundry). El resto
+  sigue en IBM Plex Mono, que tiene las flechas y los símbolos que usan los textos y conserva las
+  columnas.
+- **Dibujo**: la cuadrícula de fondo (`GridBackground`) y los colores de las mallas del plano, la
+  red de rutas, el flujo de fábrica y las tendencias siguen la paleta nueva.
+
+La hoja no se puede validar fuera del Editor de Unity. Se revisó con una maqueta que traduce la
+hoja real a CSS y pinta la barra superior, las pestañas, un panel de líneas, autorizaciones y la
+consola de radio. Al abrir el proyecto conviene mirar la consola por si Unity avisa de alguna
+propiedad.
+
 ## 0.0.81: Simulación y paneles sin asignaciones de rutina
 
 Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 325

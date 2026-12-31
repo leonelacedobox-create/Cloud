@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Retaguardia.UI
 {
     /// <summary>
-    /// Fondo de papel cuadriculado de plano de mando: líneas finas cada celda y líneas
+    /// Fondo cuadriculado de plano de mando, azul marino en el tema Core (0.0.82): líneas finas cada celda y líneas
     /// mayores cada cinco. Se compone con elementos de 1 px (sin texturas ni sombreadores),
     /// reconstruidos solo cuando cambia el tamaño del panel.
     /// </summary>
@@ -14,8 +14,8 @@ namespace Retaguardia.UI
         private const float Cell = 24f;
         private const int MajorEvery = 5;
 
-        private static readonly Color Minor = new Color(0.115f, 0.135f, 0.095f, 1f);
-        private static readonly Color Major = new Color(0.16f, 0.19f, 0.13f, 1f);
+        private static readonly Color Minor = new Color(0.071f, 0.102f, 0.133f, 1f);
+        private static readonly Color Major = new Color(0.094f, 0.137f, 0.18f, 1f);
 
         private readonly List<VisualElement> _lines = new List<VisualElement>();
         private Vector2 _builtFor;
