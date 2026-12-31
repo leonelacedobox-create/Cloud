@@ -473,6 +473,54 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheWorkshopPanelFollowsEachAssetMinuteByMinute()
+        {
+            // Antes de la 0.0.81 la firma de cada activo anotaba Math.Floor del uso sin el 1e-9 del texto (un uso de 0,999…
+            // ya escribe 1 H), y no anotaba el uso total, ni si el activo ya tenía uso, ni si alcanzaban las existencias:
+            // tras una revisión, el total cruzaba las horas enteras a otro ritmo, REVISAR no se habilitaba en el primer
+            // minuto de marcha y el panel no veía que faltara o volviera el material.
+            GridLoad();
+            Grant(ServiceState.Unlock);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetServiceAutoCommand(false)).Status);
+            Material(34, 120, 18);
+            var model = new WorkshopModel();
+            model.Refresh(_game);
+            var usages = new HashSet<string>();
+            bool service = false, enabledAgain = false, unaffordable = false;
+            for (int minute = 0; minute < 200; minute++)
+            {
+                if (minute == 35)
+                {
+                    Assert.AreEqual(LineOrderStatus.Done, Run(new ServiceAssetCommand(Ge1)).Status);
+                    service = true;
+                }
+
+                if (minute == 140) Material(34, 0, 0);
+                if (minute == 160) Material(34, 120, 18);
+                Seconds(1);
+                model.Refresh(_game);
+                var fresh = new WorkshopModel();
+                fresh.Refresh(_game);
+                string what = "minuto " + minute + ": ";
+                PanelTexts.AreEqual(PanelTexts.Of(fresh), PanelTexts.Of(model), what);
+                Assert.AreEqual(fresh.Rows.Count, model.Rows.Count, what + "activos");
+                for (int i = 0; i < fresh.Rows.Count; i++)
+                {
+                    Assert.AreEqual(fresh.Rows[i].CanService, model.Rows[i].CanService, what + fresh.Rows[i].Callsign + " puede revisarse");
+                    Assert.AreEqual(fresh.Rows[i].Affordable, model.Rows[i].Affordable, what + fresh.Rows[i].Callsign + " alcanza el material");
+                    if (fresh.Rows[i].Key != Ge1) continue;
+                    usages.Add(model.Rows[i].UsageText);
+                    enabledAgain |= service && minute > 70 && model.Rows[i].CanService;
+                    unaffordable |= !model.Rows[i].Affordable;
+                }
+            }
+
+            Assert.Greater(usages.Count, 4, "El uso del grupo cambia con las horas de marcha y tras la revisión.");
+            Assert.IsTrue(enabledAgain, "Tras la revisión, el grupo vuelve a poder revisarse en cuanto suma uso.");
+            Assert.IsTrue(unaffordable, "Sin rodamientos ni filtros, la revisión no alcanza.");
+        }
+
+        [Test]
         public void ModelsReportWorkshopRowsPowerStatusAndDashboardLine()
         {
             var model = new WorkshopModel();

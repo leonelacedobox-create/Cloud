@@ -368,11 +368,13 @@ namespace Retaguardia.Presentation
 
         private static long ShortfallKey(EconomyState economy, ItemBundle cost)
         {
+            // Con el mismo umbral que el texto (0.0.81): una falta de hasta 1e-9 no se escribe, pero Math.Ceiling la contaba como
+            // una unidad; cuando faltaba una de verdad la clave no cambiaba y el texto seguía sin nombrar el artículo.
             long key = 0;
             for (int i = 0; i < cost.Count; i++)
             {
-                double missing = Math.Max(0, cost[i].Amount - economy.Base.Get(cost[i].Item));
-                key = key * 1009 + (long)Math.Ceiling(missing);
+                double missing = cost[i].Amount - economy.Base.Get(cost[i].Item);
+                key = key * 1009 + (missing > 1e-9 ? (long)Math.Ceiling(missing) : 0);
             }
 
             return key & 0xFFFFFFFFFFFL;

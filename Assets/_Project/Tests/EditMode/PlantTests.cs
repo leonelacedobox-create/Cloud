@@ -317,6 +317,39 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void AReformShortOfMaterialNamesEachMissingItem()
+        {
+            // Antes de la 0.0.81 la clave de lo que falta contaba como una unidad una falta de hasta 1e-9, que el texto no
+            // escribe: cuando después faltaba un kilo de verdad la clave no cambiaba y el texto seguía sin nombrar el latón.
+            var model = new PlantsModel();
+            BuildPress();
+            SetLevel(10);
+            Stock();
+            SetAmount(ItemKeys.SpareParts, 0);
+            PlantMilestone m = PressRecord.PendingMilestone;
+            double brass = 0;
+            for (int i = 0; i < m.Cost.Count; i++)
+            {
+                if (m.Cost[i].Item == _eco.Catalog.Require(ItemKeys.Brass)) brass = m.Cost[i].Amount;
+            }
+
+            Assert.Greater(brass, 1, "La reforma pide latón.");
+            double[] steps = { brass + 5, brass - 5e-10, brass - 0.4, brass - 0.6, brass - 1.2, brass, brass - 2e-10, brass - 3 };
+            foreach (double amount in steps)
+            {
+                SetAmount(ItemKeys.Brass, amount);
+                model.Refresh(_game);
+                var fresh = new PlantsModel();
+                fresh.Refresh(_game);
+                string what = "latón " + amount.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + ": ";
+                StringAssert.StartsWith("RECURSOS INSUFICIENTES · FALTAN ", fresh.Cards[0].ReformStatus, what);
+                Assert.AreEqual(fresh.Cards[0].ReformStatus, model.Cards[0].ReformStatus, what);
+            }
+
+            StringAssert.Contains("LATÓN", model.Cards[0].ReformStatus, "Al final falta latón y lo nombra.");
+        }
+
+        [Test]
         public void HoursChangeTheStateHash()
         {
             BuildPress();

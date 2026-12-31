@@ -185,9 +185,15 @@ namespace Retaguardia.Presentation
             Sig(state.Records.Count);
             for (int i = 0; i < state.Records.Count; i++)
             {
+                // Cada activo, con los mismos redondeos que su texto (0.0.81): antes se anotaba Math.Floor del uso sin el 1e-9
+                // del texto (17,999… escribe 18), ni el uso total, que tras una revisión cruza las horas enteras a otro ritmo,
+                // ni si ya tiene uso (habilita REVISAR desde el primer minuto), ni su estado ni si alcanzan las existencias.
                 ServiceRecord r = state.Records[i];
-                Sig(Math.Floor(r.Usage) + (r.Generator != null && r.Generator.OutputKw > 1e-9 ? 1e7 : 0));
-                Sig(Math.Ceiling(r.Remaining));
+                Sig(Math.Floor(r.Usage + 1e-9) + (r.Generator != null && r.Generator.OutputKw > 1e-9 ? 1e7 : 0));
+                Sig(Math.Floor(r.TotalUsage + 1e-9));
+                Sig(Math.Ceiling(r.Remaining - 1e-9));
+                Sig((int)r.Condition * 4 + (r.Usage > 1e-9 ? 2 : 0) + (stock.CanAfford(r.NextCost) ? 1 : 0));
+                Sig(r.Services * 1000.0 + r.Breakdowns);
             }
 
             _signed = true;

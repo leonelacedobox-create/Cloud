@@ -264,7 +264,13 @@ anterior, el panel conserva lo que ya mostraba.
   firmaba el minuto y escribe el porcentaje: ahora compone las dos cosas. El plano de fábrica
   compone el freno de cada material en vez de firmarlo redondeado, y firma el precalentamiento
   también en las líneas gastadas: un horno gastado que acababa de calentarse no decía su desgaste.
-  %%ARNES24%%
+  El arnés encontró además tres fallos que ya estaban en la base. El taller anotaba el uso de cada
+  activo sin el 1e-9 que suma el texto, y no anotaba ni el uso total ni si el activo ya tenía uso
+  ni si alcanzaba el material: las horas podían ir una por detrás, sobre todo el total tras una
+  revisión, y REVISAR no se habilitaba en el primer minuto de marcha. La clave de lo que falta para
+  una reforma contaba como una unidad una falta tan pequeña que el texto no la escribe, así que la
+  reforma podía no nombrar el kilo de latón que faltaba después. Y los huecos ocultos de la barra
+  del diagnóstico conservaban el freno y el color del tramo que habían tenido. %%ARNES24%%
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
   minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
@@ -774,6 +780,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   creados entre dos cifras enteras: litros que cruzan un empate, existencias y coberturas entre
   piezas enteras, el progreso y la reforma en cada décima, y un horno gastado que termina de
   calentarse;
+- el taller dice minuto a minuto lo mismo que uno recién creado, y habilita la revisión y ve si
+  alcanza el material igual que él, antes y después de revisar el grupo y con el material agotado
+  y repuesto; la reforma nombra cada artículo que falta mientras el latón baja desde una falta
+  ínfima hasta varios kilos; y los tramos de la barra del diagnóstico son los del panel recién
+  creado en cada minuto;
 - las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
   en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
   (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de

@@ -416,8 +416,11 @@ namespace Retaguardia.Presentation
 
             for (int i = used; i < LineDiagnosisRow.Segments; i++)
             {
+                // Vacío como en una fila nueva (0.0.81): el hueco oculto no conserva el freno ni el color del tramo que tuvo.
                 BrakeSegment seg = row.Segment(i);
+                seg.Brake = LineBrake.None;
                 seg.Share = 0;
+                seg.Kind = "work";
                 seg.Label = string.Empty;
             }
         }
