@@ -536,7 +536,12 @@ namespace Retaguardia.Presentation
             Visible = true;
             SimulationContext context = game.Context;
             _context = context;
-            if (Unchanged(game, network)) return;
+            if (Unchanged(game, network))
+            {
+                AgeIncidents(context);
+                return;
+            }
+
             using RefreshGate.Reading reads = _gate.Record();
             _routes.Refresh(game);
             _convoyModel.Refresh(game);
@@ -595,8 +600,9 @@ namespace Retaguardia.Presentation
         }
 
         // Puerta de refresco (0.0.78): la firma común de la logística (los estados de la pestaña, que cambian en el
-        // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. La
-        // edad de una incidencia corre con cada ciclo: con alguna a la vista, el plano firma también el ciclo.
+        // minuto o por una orden, y entre minutos las existencias de Base Central), las capas y la selección. De cada
+        // incidencia firma lo que el plano escribe de su edad: si sigue a la vista y sus minutos enteros («HACE …»,
+        // «SE RETIRA … EN …»). La edad continua de las marcas corre con cada ciclo y se pone al día sin recomponer.
         private bool Unchanged(GameManager game, RouteNetworkState network)
         {
             SimulationContext context = game.Context;
@@ -610,12 +616,40 @@ namespace Retaguardia.Presentation
                 _gate.Add(log.Revision);
                 long tick = context.Clock.CurrentTick;
                 int tps = context.Clock.TicksPerSecond;
-                bool live = false;
-                for (int i = 0; i < log.Incidents.Count && !live; i++) live = MapIncidentLog.AgeMinutes(log.Incidents[i], tick, tps) <= MapIncidentLog.RetentionMinutes;
-                _gate.Add(live ? tick : -1);
+                for (int i = 0; i < log.Incidents.Count; i++)
+                {
+                    double age = MapIncidentLog.AgeMinutes(log.Incidents[i], tick, tps);
+                    _gate.Add(age <= MapIncidentLog.RetentionMinutes ? Math.Floor(age) : -1);
+                }
             }
 
             return !_gate.End();
+        }
+
+        // Con el plano sin cambios, la edad continua de las marcas y las filas de incidencias, con la cuenta de Fill
+        // (0.0.78). Son las de la última composición y en el mismo orden: las incidencias a la vista no han cambiado.
+        private void AgeIncidents(SimulationContext context)
+        {
+            MapIncidentLog log;
+            if ((_incidents.Count == 0 && _rows.Count == 0) || !context.Services.TryGet(out log)) return;
+            long tick = context.Clock.CurrentTick;
+            int tps = context.Clock.TicksPerSecond;
+            int k = 0, r = 0;
+            for (int i = log.Incidents.Count - 1; i >= 0 && (k < _incidents.Count || r < _rows.Count); i--)
+            {
+                double age = MapIncidentLog.AgeMinutes(log.Incidents[i], tick, tps);
+                if (age > MapIncidentLog.RetentionMinutes) continue;
+                double relative = Math.Max(0, Math.Min(1, age / MapIncidentLog.RetentionMinutes));
+                if (k < _incidents.Count) _incidents[k++].Age = relative;
+                if (r < _rows.Count) _rows[r++].Age = relative;
+            }
+
+            long key = PaintKey();
+            if (key != _paintKey)
+            {
+                _paintKey = key;
+                PaintRevision++;
+            }
         }
 
         private void Project(GameCatalog catalog)

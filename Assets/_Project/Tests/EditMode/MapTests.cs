@@ -466,6 +466,90 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void MapAgesItsIncidentsEveryCycleButRecomposesOnlyWithTheMinuteOrTheMinuteOfAge()
+        {
+            TestGames.NoUpkeep(_game);
+            Form();
+            var model = new LogisticsMapModel();
+            while (_game.Context.Clock.CurrentTick % _tps != _tps / 2) _game.Step(1);
+            Assert.IsTrue(RouteIncidents.Block(_game.Context, _network, _network.Edge("rt.n1"), 120, 0, 0.25));
+            model.Refresh(_game);
+            Assert.AreEqual(1, model.Incidents.Count);
+
+            // A mitad de minuto, la edad entera de la incidencia cambia aparte del minuto: dos recomposiciones por
+            // minuto, y en cada ciclo, la misma edad y los mismos textos que un plano recién compuesto.
+            int recomposed = 0;
+            string clock = model.ClockText;
+            for (int c = 0; c < 3 * _tps; c++)
+            {
+                _game.Step(1);
+                model.Refresh(_game);
+                if (!ReferenceEquals(clock, model.ClockText)) recomposed++;
+                clock = model.ClockText;
+                var fresh = new LogisticsMapModel();
+                fresh.Refresh(_game);
+                Assert.AreEqual(fresh.Incidents.Count, model.Incidents.Count, "Ciclo " + c);
+                for (int i = 0; i < model.Incidents.Count; i++)
+                {
+                    Assert.AreEqual(fresh.Incidents[i].Age, model.Incidents[i].Age, "Ciclo " + c);
+                    Assert.AreEqual(fresh.Incidents[i].Title, model.Incidents[i].Title, "Ciclo " + c);
+                }
+
+                Assert.AreEqual(fresh.IncidentRows.Count, model.IncidentRows.Count, "Ciclo " + c);
+                for (int i = 0; i < model.IncidentRows.Count; i++) Assert.AreEqual(fresh.IncidentRows[i].Age, model.IncidentRows[i].Age, "Ciclo " + c);
+                Assert.AreEqual(fresh.IncidentsText, model.IncidentsText);
+                Assert.AreEqual(fresh.ClockText, model.ClockText, "Ciclo " + c);
+            }
+
+            Assert.AreEqual(6, recomposed, "Tres minutos y tres minutos de edad, y no los " + 3 * _tps + " ciclos.");
+
+            // La ficha de la incidencia seleccionada dice su edad entera y cuándo se retira.
+            model.Select(MapSelectionKind.Incident, LogisticsMapModel.Id(_log.Incidents.Last().Number));
+            model.Refresh(_game);
+            for (int c = 0; c < _tps; c++)
+            {
+                _game.Step(1);
+                model.Refresh(_game);
+                var fresh = new LogisticsMapModel();
+                fresh.Select(MapSelectionKind.Incident, model.SelectionId);
+                fresh.Refresh(_game);
+                CollectionAssert.AreEqual(fresh.SelectionLines.ToList(), model.SelectionLines.ToList(), "Ciclo " + c);
+            }
+
+            // Se retira del plano en el ciclo en que pasa de 24 h, aunque no sea de minuto.
+            model.ClearSelection();
+            MapIncident incident = _log.Incidents.Last();
+            Minutes((int)Math.Floor(MapIncidentLog.RetentionMinutes - 1 - MapIncidentLog.AgeMinutes(incident, _game.Context.Clock.CurrentTick, _tps)));
+            model.Refresh(_game);
+            Assert.IsTrue(model.Incidents.Any(m => m.Number == incident.Number));
+            int shown = 0;
+            for (int c = 0; c < 2 * _tps; c++)
+            {
+                _game.Step(1);
+                model.Refresh(_game);
+                var fresh = new LogisticsMapModel();
+                fresh.Refresh(_game);
+                bool live = MapIncidentLog.AgeMinutes(incident, _game.Context.Clock.CurrentTick, _tps) <= MapIncidentLog.RetentionMinutes;
+                Assert.AreEqual(live, model.Incidents.Any(m => m.Number == incident.Number), "Ciclo " + c);
+                Assert.AreEqual(fresh.Incidents.Count, model.Incidents.Count, "Ciclo " + c);
+                for (int i = 0; i < model.Incidents.Count; i++)
+                {
+                    Assert.AreEqual(fresh.Incidents[i].Number, model.Incidents[i].Number, "Ciclo " + c);
+                    Assert.AreEqual(fresh.Incidents[i].Age, model.Incidents[i].Age, "Ciclo " + c);
+                }
+
+                Assert.AreEqual(fresh.IncidentRows.Count, model.IncidentRows.Count, "Ciclo " + c);
+                for (int i = 0; i < model.IncidentRows.Count; i++) Assert.AreEqual(fresh.IncidentRows[i].Number, model.IncidentRows[i].Number, "Ciclo " + c);
+                Assert.AreEqual(fresh.IncidentsText, model.IncidentsText, "Ciclo " + c);
+                if (live) shown++;
+            }
+
+            Assert.Greater(shown, 0);
+            Assert.Less(shown, 2 * _tps, "Se retira dentro del barrido.");
+            Assert.AreNotEqual(0, (incident.Tick + (long)MapIncidentLog.RetentionMinutes * _tps) % _tps, "Se retira a mitad de minuto.");
+        }
+
+        [Test]
         public void MapKeepsWhatItComposedUntilAnIncidentAgesOrALayerOrTheSelectionChange()
         {
             TestGames.NoUpkeep(_game);
@@ -483,10 +567,14 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreEqual(1, model.Incidents.Count);
             double age = model.Incidents[0].Age;
+            clock = model.ClockText;
+            string title = model.Incidents[0].Title;
             _game.Step(1);
             Assert.AreNotEqual(0, _game.Context.Clock.CurrentTick % _tps, "Un ciclo que no es de minuto.");
             model.Refresh(_game);
             Assert.Greater(model.Incidents[0].Age, age);
+            Assert.AreSame(clock, model.ClockText, "Solo corre la edad de la marca: el plano no recompone.");
+            Assert.AreSame(title, model.Incidents[0].Title);
 
             // Las capas y la selección son del jugador: recomponen sin ciclo de por medio.
             model.Toggle(MapLayer.Threat);

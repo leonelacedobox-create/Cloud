@@ -185,12 +185,13 @@ anterior, el panel conserva lo que ya mostraba.
   minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
   obras) o las de un puesto o un depósito. Firma además las revisiones de la red, los convoyes, los
   vuelos, los puestos, los depósitos, las obras, el salvamento, la radio, el parque y las
-  autorizaciones, y la reserva de gasóleo del parque. La edad de una incidencia corre con cada
-  ciclo, así que con alguna a la vista (24 h) el plano firma también el ciclo. Las capas y la
-  selección llevan un contador propio. El arnés hizo 807.142 comparaciones en 16 escenarios (el
-  plano, la red, el parque, los convoyes, las escoltas, los depósitos, las órdenes permanentes, el
-  puente aéreo, el taller del parque, las obras, el salvamento, la radio y las fases 2 y 3), sin
-  ninguna diferencia.
+  autorizaciones, y la reserva de gasóleo del parque. De cada incidencia firma si sigue a la vista
+  (24 h) y sus minutos enteros, que es lo que escribe («HACE …», «SE RETIRA DEL PLANO EN …»). La
+  edad continua de sus marcas y sus filas, que usa el dibujo, corre con cada ciclo y se pone al día
+  sin recomponer. Las capas y la selección llevan un contador propio. El arnés hizo 807.142
+  comparaciones en 16 escenarios (el plano, la red, el parque, los convoyes, las escoltas, los
+  depósitos, las órdenes permanentes, el puente aéreo, el taller del parque, las obras, el
+  salvamento, la radio y las fases 2 y 3), sin ninguna diferencia.
 - **Panel de líneas** (`LinesModel`): en la fase 3, con 22 líneas, el refresco sin cambios pasa de
   134 KB a 0 B, y con un ciclo de por medio, de 136 KB a 2,4 KB. Las líneas cambian en cada ciclo,
   así que el panel firma el ciclo y las revisiones de lo que lee (líneas, existencias de Base
@@ -317,7 +318,7 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 206 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 173 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
   35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB, el frente de
   249 KB a 25 KB, el panel de mando de 102 KB a 8,8 KB, las obras de vías de 30 KB a 3,9 KB, la
@@ -330,11 +331,13 @@ anterior, el panel conserva lo que ya mostraba.
   hasta lo que pide un expediente, el puente aéreo lee los bidones que caben y los demás muestran
   litros o unidades enteras. Lo que mide el panel de mando (mando, tablero de producción, gabinete,
   incidentes y Estado Mayor) pasa de 123 KB a 22 KB, la investigación y la doctrina de 98 KB a
-  9,8 KB, la logística de 152 KB a 17 KB y el plano de 132 KB a 49 KB. El plano, que contiene los
-  convoyes y el puente aéreo, sigue recomponiendo en cada ciclo por su propia firma: el registro de
-  incidencias del mapa y, mientras haya alguna reciente, el ciclo, porque su marca envejece. El
-  tablero de producción firma el ciclo. En la fase 4 y en la campaña 2 Base no cambia en cada ciclo,
-  y las cifras son casi las mismas que antes (138 KB y 146 KB).
+  9,8 KB, la logística de 152 KB a 17 KB y el plano, que contiene los convoyes y el puente aéreo, de
+  132 KB a 15 KB. El plano recompone 8 veces de 60: en el minuto y cuando una incidencia cumple un
+  minuto más. Antes firmaba el ciclo mientras hubiera alguna incidencia reciente, porque su marca
+  envejece, y recomponía en todos. El tablero de producción firma el ciclo. En la fase 4 y en la
+  campaña 2 Base no cambia en cada ciclo: las comprobaciones, las vistas y los topes apenas cambian
+  sus cifras, y el plano baja de 25 KB a 5,5 KB y de 29 KB a 5,8 KB, con lo que suman 119 KB y
+  123 KB.
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras
   los ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -366,10 +369,16 @@ anterior, el panel conserva lo que ya mostraba.
   ya cargado, leer los bidones disponibles en vez de los que se cargan, quitar a `PrintedWhole` el
   signo o la lectura de lo escrito, escribir la carga en vez de los litros, cambiar el margen de lo
   que falta o la fila de menos de una unidad, o leer entera la primera línea que falta, o mal las
-  demás, hace fallar alguna prueba en los 17 casos. Repetido con las comprobaciones en los 62
-  escenarios, con las vistas en los 38 de la retaguardia, el mando y la logística, con los topes en
-  los 9 de investigación y doctrina, y con los convoyes y el puente aéreo en los 18 de logística, el
-  arnés hizo las mismas comparaciones y tampoco encontró ninguna diferencia.
+  demás, hace fallar alguna prueba en los 17 casos. En el plano, quitar la puesta al día de la edad,
+  firmar el ciclo en vez de los minutos enteros, no firmar los minutos enteros o si la incidencia
+  sigue a la vista, redondear la edad de las marcas, o no poner al día las filas o las marcas hace
+  fallar alguna prueba en 7 de 9 casos. Los otros dos no cambian nada: las incidencias retiradas son
+  las más antiguas del registro y la puesta al día acaba antes de llegar a ellas, y la clave de
+  pintado solo cambia con la edad cada dos horas, en un minuto entero, cuando el plano ya recompone.
+  Repetido con las comprobaciones en los 62 escenarios, con las vistas en los 38 de la retaguardia,
+  el mando y la logística, con los topes en los 9 de investigación y doctrina, con los convoyes y el
+  puente aéreo en los 18 de logística, y con la edad de las incidencias del plano en esos mismos 18,
+  el arnés hizo las mismas comparaciones y tampoco encontró ninguna diferencia.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -466,7 +475,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.77 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1075/1075, de ellas 72 nuevas:
+**Pruebas:** 1076/1076, de ellas 73 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -505,8 +514,9 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   campaña, las existencias de Base y el minuto;
 - los contadores de campaña cuentan cada escritura, salvo un récord que no se bate;
 - el tablero de producción conserva sus textos entre ciclos y sigue las existencias de Base;
-- el plano conserva sus textos sin ciclo ni orden de por medio, la edad de una incidencia corre
-  entre minutos, y recompone con las capas, la selección y las existencias de Base;
+- el plano conserva sus textos sin ciclo ni orden de por medio, y entre minutos también la hora y el
+  título de una incidencia, cuya edad corre; recompone con las capas, la selección y las existencias
+  de Base;
 - el panel de líneas conserva sus textos sin ciclo de por medio. Con un ciclo, el texto cuyos datos
   no cambiaron sigue siendo la misma cadena. Sigue las existencias de Base, una máquina más, lo
   entregado al cerrar un ciclo y un contador escrito fuera de un ciclo;
@@ -580,7 +590,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   «TODO» pone las mismas, una línea falta con el margen de siempre, y la primera que falta dice
   cuánto con lo que hay exacto;
 - el puente aéreo no recompone mientras caben los mismos bidones sobre la reserva, y en un barrido
-  carga y muestra lo mismo que con lo disponible.
+  carga y muestra lo mismo que con lo disponible;
+- el plano pone al día en cada ciclo la edad de sus marcas y sus filas, la misma que la de uno
+  recién compuesto, y recompone solo con el minuto o cuando una incidencia cumple un minuto más: 6
+  veces en tres minutos. Con una incidencia seleccionada dice lo mismo que uno recién compuesto, y
+  retira la incidencia que pasa de 24 h a mitad de minuto, en el mismo ciclo.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 
