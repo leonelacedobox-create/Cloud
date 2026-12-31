@@ -223,9 +223,44 @@ namespace Retaguardia.Logistics.Routes
                 return new RoutePlan(from, to, criterion, speedKmh, Array.Empty<RouteNodeDefinition>(), null, 0, 0, 1);
             }
 
-            RouteEdgeState[] via = network.SearchVia;
             var nodes = new List<RouteNodeDefinition>();
             var legs = new List<RouteEdgeState>();
+            Trace(network, from, to, nodes, legs);
+            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
+        }
+
+        /// <summary>
+        /// El itinerario de <see cref="Plan(RouteNetworkState, RouteNodeDefinition, RouteNodeDefinition, double, RouteCriterion)"/>
+        /// sin crear el plan (0.0.87): deja en <paramref name="nodes"/> y <paramref name="legs"/>, que vacía antes, los nodos y
+        /// los tramos del origen al destino, y da su distancia, sus horas y su riesgo con las mismas sumas en el mismo orden.
+        /// Sin ruta deja las listas vacías, 0 km, 0 h y riesgo 1, y devuelve false.
+        /// </summary>
+        public static bool PlanInto(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, double speedKmh, RouteCriterion criterion,
+            List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs, out double km, out double hours, out double risk)
+        {
+            if (network == null) throw new ArgumentNullException(nameof(network));
+            if (from == null) throw new ArgumentNullException(nameof(from));
+            if (to == null) throw new ArgumentNullException(nameof(to));
+            if (nodes == null) throw new ArgumentNullException(nameof(nodes));
+            if (legs == null) throw new ArgumentNullException(nameof(legs));
+            nodes.Clear();
+            legs.Clear();
+            if (!Search(network, from, to, speedKmh, criterion, null))
+            {
+                km = hours = 0;
+                risk = 1;
+                return false;
+            }
+
+            Trace(network, from, to, nodes, legs);
+            Sum(network, legs, speedKmh, null, out km, out hours, out risk);
+            return true;
+        }
+
+        /// <summary>Nodos y tramos de la última búsqueda, del origen al destino.</summary>
+        private static void Trace(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs)
+        {
+            RouteEdgeState[] via = network.SearchVia;
             RouteNodeDefinition at = to;
             nodes.Add(at);
             while (at != from)
@@ -238,7 +273,6 @@ namespace Retaguardia.Logistics.Routes
 
             nodes.Reverse();
             legs.Reverse();
-            return Measure(network, from, to, criterion, speedKmh, nodes, legs, variant);
         }
 
         /// <summary>
@@ -316,15 +350,23 @@ namespace Retaguardia.Logistics.Routes
         internal static RoutePlan Measure(RouteNetworkState network, RouteNodeDefinition from, RouteNodeDefinition to, RouteCriterion criterion,
             double speedKmh, List<RouteNodeDefinition> nodes, List<RouteEdgeState> legs, RouteVariant variant = null)
         {
-            double km = 0, hours = 0, safe = 1;
+            Sum(network, legs, speedKmh, variant, out double km, out double hours, out double risk);
+            return new RoutePlan(from, to, criterion, speedKmh, nodes, legs, km, hours, risk);
+        }
+
+        private static void Sum(RouteNetworkState network, List<RouteEdgeState> legs, double speedKmh, RouteVariant variant, out double km, out double hours, out double risk)
+        {
+            double k = 0, h = 0, safe = 1;
             for (int i = 0; i < legs.Count; i++)
             {
-                km += legs[i].Definition.DistanceKm;
-                hours += HoursOf(network, legs[i], speedKmh, variant);
+                k += legs[i].Definition.DistanceKm;
+                h += HoursOf(network, legs[i], speedKmh, variant);
                 safe *= 1 - RiskOf(network, legs[i], variant);
             }
 
-            return new RoutePlan(from, to, criterion, speedKmh, nodes, legs, km, hours, 1 - safe);
+            km = k;
+            hours = h;
+            risk = 1 - safe;
         }
 
         /// <summary>Hay algún itinerario transitable entre los dos nodos (recorrido en anchura).</summary>

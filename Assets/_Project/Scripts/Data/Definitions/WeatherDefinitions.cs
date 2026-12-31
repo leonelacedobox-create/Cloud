@@ -162,7 +162,16 @@ namespace Retaguardia.Data.Definitions
     /// <summary>Rótulos de los efectos del tiempo para partes, fichas y avisos (0.0.81).</summary>
     public static class WeatherEffects
     {
-        public static string Label(string stat)
+        public static string Label(string stat) => KnownLabel(stat) ?? stat.ToUpperInvariant();
+
+        /// <summary>El mismo texto que <see cref="Label"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        public static Core.Text.TextComposer AddLabel(Core.Text.TextComposer into, string stat)
+        {
+            string known = KnownLabel(stat);
+            return known != null ? into.Add(known) : into.AddUpperInvariant(stat);
+        }
+
+        private static string KnownLabel(string stat)
         {
             switch (stat)
             {
@@ -176,7 +185,7 @@ namespace Retaguardia.Data.Definitions
                 case StatKeys.RadioRange: return "ALCANCE DE RADIO";
                 case StatKeys.CombatWatch: return "VIGILANCIA DE ACCESOS";
                 case StatKeys.FortificationDecay: return "DESGASTE DE POSICIONES";
-                default: return stat.ToUpperInvariant();
+                default: return null;
             }
         }
 
@@ -185,6 +194,29 @@ namespace Retaguardia.Data.Definitions
         {
             int p = (int)Math.Round(value * 100, MidpointRounding.AwayFromZero);
             return (p >= 0 ? "+" : "−") + Math.Abs(p).ToString(System.Globalization.CultureInfo.InvariantCulture) + " %";
+        }
+
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        public static Core.Text.TextComposer AddPercent(Core.Text.TextComposer into, double value)
+        {
+            int p = (int)Math.Round(value * 100, MidpointRounding.AwayFromZero);
+            return into.Add(p >= 0 ? '+' : '−').Add((long)Math.Abs(p), "0").Add(" %");
+        }
+
+        /// <summary>El mismo texto que <see cref="Text"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.87).</summary>
+        public static Core.Text.TextComposer AddText(Core.Text.TextComposer into, WeatherDefinition d)
+        {
+            if (d == null) return into;
+            bool any = false;
+            for (int i = 0; i < d.Effects.Count; i++)
+            {
+                if (Math.Abs(d.Effects[i].Value) < 1e-9) continue;
+                if (any) into.Add(", ");
+                any = true;
+                AddPercent(AddLabel(into, d.Effects[i].Stat).Add(' '), d.Effects[i].Value);
+            }
+
+            return into;
         }
 
         /// <summary>Efectos de un estado en una línea ("VELOCIDAD EN RUTA −15 %, RIESGO EN RUTA +30 %"); vacía si no tiene.</summary>

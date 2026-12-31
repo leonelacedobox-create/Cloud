@@ -103,6 +103,31 @@ namespace Retaguardia.Tests
 
         private IEnumerable<TransitMessage> From(Convoy c) => _radio.Traffic.Where(m => m.Key == TransitRadioState.ConvoyKey(c.Number));
 
+        [Test]
+        public void ComposedClockAndKilometresSayWhatTheirStringsSay()
+        {
+            // 0.0.87: el plano compone la hora de la última señal y el alcance de cada estación. Dicen lo mismo
+            // que las cadenas de siempre, también detrás de lo que ya haya en el compositor.
+            var into = new Core.Text.TextComposer();
+            for (long minute = -90; minute <= 4 * 1440; minute++)
+            {
+                Assert.AreEqual(TransitRadio.Clock(_game.Context, minute), TransitRadio.AddClock(into.Begin(), _game.Context, minute).ToString(), "Minuto " + minute);
+                Assert.AreEqual("C3 · " + TransitRadio.Clock(_game.Context, minute), TransitRadio.AddClock(into.Begin().Add("C3 · "), _game.Context, minute).ToString());
+            }
+
+            for (int i = -200; i <= 60000; i++)
+            {
+                double km = i / 97.0;
+                Assert.AreEqual(TransitRadio.Km(km), TransitRadio.AddKm(into.Begin(), km).ToString(), "Km " + km);
+            }
+
+            foreach (double km in new[] { 0.05, 0.04999999, 0.95, 0.9499999, 9.95, 99.95, 12345.65, 1e9, -0.0, double.Epsilon })
+            {
+                Assert.AreEqual(TransitRadio.Km(km), TransitRadio.AddKm(into.Begin(), km).ToString(), "Km " + km);
+                Assert.AreEqual("ALCANCE " + TransitRadio.Km(km) + " KM", TransitRadio.AddKm(into.Begin().Add("ALCANCE "), km).Add(" KM").ToString());
+            }
+        }
+
         private static InMemoryCatalogSource ProjectCopy() => new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
 
         private static string Rejects(Action<JsonArray> change)

@@ -148,6 +148,69 @@ namespace Retaguardia.Tests.EditMode
         }
 
         [Test]
+        public void ComposedClocksSpansPercentsLabelsAndEffectsSayWhatTheirStringsSay()
+        {
+            // 0.0.87: el plano compone la hora, la duración, los porcentajes y los efectos del tiempo. Dicen lo mismo
+            // que las cadenas de siempre, también detrás de lo que ya haya en el compositor.
+            var into = new Core.Text.TextComposer();
+            for (long minute = -3000; minute <= 12000; minute++)
+            {
+                Assert.AreEqual(WeatherState.Clock(minute), WeatherState.AddClock(into.Begin(), minute).ToString(), "Hora " + minute);
+                Assert.AreEqual(WeatherState.Stamp(minute), WeatherState.AddStamp(into.Begin(), minute).ToString(), "Sello " + minute);
+                Assert.AreEqual(WeatherState.Span(minute), WeatherState.AddSpan(into.Begin(), minute).ToString(), "Duración " + minute);
+            }
+
+            foreach (long minute in new[] { 1L << 40, long.MaxValue / 2, 99 * 1440L + 1439 })
+            {
+                Assert.AreEqual(WeatherState.Stamp(minute), WeatherState.AddStamp(into.Begin(), minute).ToString(), "Sello " + minute);
+                Assert.AreEqual(WeatherState.Span(minute), WeatherState.AddSpan(into.Begin(), minute).ToString(), "Duración " + minute);
+            }
+
+            Assert.AreEqual("PREVISTO 07:05 (EN 2 H)", WeatherState.AddSpan(WeatherState.AddClock(into.Begin().Add("PREVISTO "), 425).Add(" (EN "), 120).Add(')').ToString());
+            for (int i = -25000; i <= 25000; i++)
+            {
+                double value = i / 10000.0;
+                Assert.AreEqual(WeatherEffects.Percent(value), WeatherEffects.AddPercent(into.Begin(), value).ToString(), "Porcentaje " + value);
+            }
+
+            foreach (double value in new[] { 0.005, -0.005, 0.0049999, -0.0049999, 0.015, -0.015, 1e-12, -1e-12, -0.0 })
+            {
+                Assert.AreEqual(WeatherEffects.Percent(value), WeatherEffects.AddPercent(into.Begin(), value).ToString(), "Porcentaje " + value);
+            }
+
+            var stats = new List<string> { "stat.desconocida", "x", string.Empty };
+            foreach (WeatherDefinition d in Weather.All)
+            {
+                foreach (StatModifier m in d.Effects) stats.Add(m.Stat);
+            }
+
+            foreach (System.Reflection.FieldInfo f in typeof(StatKeys).GetFields())
+            {
+                if (f.IsLiteral && f.FieldType == typeof(string)) stats.Add((string)f.GetRawConstantValue());
+            }
+
+            int known = 0;
+            foreach (string stat in stats)
+            {
+                Assert.AreEqual("» " + WeatherEffects.Label(stat), WeatherEffects.AddLabel(into.Begin().Add("» "), stat).ToString(), stat);
+                if (WeatherEffects.Label(stat) != stat.ToUpperInvariant()) known++;
+            }
+
+            Assert.Greater(known, 8, "Los rótulos conocidos y los que no.");
+            int withEffects = 0;
+            foreach (WeatherDefinition d in Weather.All)
+            {
+                Assert.AreEqual(WeatherEffects.Text(d), WeatherEffects.AddText(into.Begin(), d).ToString(), d.Id);
+                Assert.AreEqual("» " + WeatherEffects.Text(d), WeatherEffects.AddText(into.Begin().Add("» "), d).ToString(), d.Id);
+                if (WeatherEffects.Text(d).Contains(", ")) withEffects++;
+            }
+
+            Assert.AreEqual(string.Empty, WeatherEffects.AddText(into.Begin(), null).ToString());
+            Assert.Greater(withEffects, 0, "Algún estado con varios efectos.");
+            Assert.IsTrue(Weather.All.Any(d => WeatherEffects.Text(d).Length == 0), "Y alguno sin efectos.");
+        }
+
+        [Test]
         public void TheValidatorRejectsMalformedStates()
         {
             void Expect(string fragment, Action<List<JsonObject>> mutate)

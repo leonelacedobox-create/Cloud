@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Commands;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
@@ -421,9 +421,17 @@ namespace Retaguardia.Presentation
         private RoadWork _work;
         private readonly List<RoadWork> _routeWorks = new List<RoadWork>();
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer();
         private int _localRevision;
+        private int _lines;
+
+        // Lo último que compuso la acción de obra (0.0.87): la ficha los vacía al empezar y así conservan su cadena.
+        private string _workAction, _workBlock;
 
         public bool Visible { get; private set; }
+
+        /// <summary>Veces que ha recompuesto (0.0.87): la puerta decide cuándo; los textos que no cambian conservan su cadena.</summary>
+        public int Compositions { get; private set; }
 
         public bool Alert { get; private set; }
 
@@ -712,6 +720,7 @@ namespace Retaguardia.Presentation
             }
 
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
             _routes.Refresh(game);
             _convoyModel.Refresh(game);
             _air.Refresh(game);
@@ -742,9 +751,11 @@ namespace Retaguardia.Presentation
             WeatherState weather;
             if (!context.Services.TryGet(out weather) || !weather.Started) weather = null;
             BindWeather(weather, network.Minute);
-            ClockText = context.Calendar.TimeAtTick(tick) + " · " + network.Phase.ToLabel() + " · RIESGO ×"
-                + RouteNetworkState.PhaseRisk(network.Phase).ToString("0.0#", CultureInfo.InvariantCulture)
-                + (HasWeather ? " · " + WeatherName : string.Empty);
+            // Textos compuestos (0.0.87): los mismos que antes, y la misma cadena si no cambian.
+            context.Calendar.TimeAtTick(tick).AddTo(_text.Begin()).Add(" · ").Add(network.Phase.ToLabel()).Add(" · RIESGO ×")
+                .Add(RouteNetworkState.PhaseRisk(network.Phase), "0.0#");
+            if (HasWeather) _text.Add(" · ").Add(WeatherName);
+            ClockText = _text.Text(ClockText);
 
             BindEdges(network, convoys, works);
             BindNodes(context, network, convoys, air, outposts, depots);
@@ -755,6 +766,7 @@ namespace Retaguardia.Presentation
             BindIncidents(context, log, tick, tps);
             Status(network, convoys, air, outposts, context, log, tick, tps);
             BindSelection(context, network, convoys, air, outposts, depots, log, tick, tps, works, economy, salvage);
+            if (_selection.Count > _lines) _selection.RemoveRange(_lines, _selection.Count - _lines);
 
             int shape = _nodes.Count * 1000000 + _edges.Count * 10000 + _convoys.Count * 1000 + _sorties.Count * 100 + _incidents.Count
                 + _salvage.Count * 7919 + _teams.Count * 104729 + _radio.Count * 1299709;
@@ -780,10 +792,13 @@ namespace Retaguardia.Presentation
         {
             SimulationContext context = game.Context;
             MapIncidentLog log;
+            WeatherState weather;
             _gate.Begin(game);
             _gate.Add(network.Revision);
             _gate.Add(_localRevision);
             LogisticsSignature.Add(_gate, context);
+            // El parte del tiempo y su historial, por si cambian fuera de un ciclo (una partida cargada encima, una prueba).
+            _gate.Add(context.Services.TryGet(out weather) ? weather.Revision : -1);
             if (context.Services.TryGet(out log))
             {
                 _gate.Add(log.Revision);
@@ -911,30 +926,40 @@ namespace Retaguardia.Presentation
                 m.WeatherLevel = WeatherLevelOf(m.WeatherSlow, m.WeatherRisk);
                 m.Shade = ShadeOf(m, RouteShade);
                 m.Selected = SelectionKind == MapSelectionKind.Edge && SelectionId == d.Id;
-                m.Hint = d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ") · " + RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm)
-                    + " · " + RouteMapModel.StatusOf(e) + " · RIESGO " + RouteNetworkSystem.Percent(network.Risk(e))
-                    + (traffic > 0 ? " · " + traffic + (traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA") : string.Empty)
-                    + (m.LoadBand != MapLoadBand.Free ? " · " + LoadLabel(m.LoadBand) + " (" + e.Traffic + "/" + m.Capacity + ")" : string.Empty)
-                    + (m.WeatherLevel > 0 ? " · " + WeatherCode + " MARCHA " + WeatherEffects.Percent(-m.WeatherSlow) : string.Empty)
-                    + (m.Works ? " · OBRA DE VÍAS " + (m.WorksFraction * 100).ToString("0", CultureInfo.InvariantCulture) + " %" : string.Empty);
+                RouteNetworkSystem.AddLabel(_text.Begin(), d).Add(" · ").Add(RoadClasses.Label(e.Road)).Add(" · ");
+                RouteNetworkSystem.AddKm(_text, d.DistanceKm).Add(" · ");
+                RouteMapModel.AddStatusOf(_text, e).Add(" · RIESGO ");
+                RouteNetworkSystem.AddPercent(_text, network.Risk(e));
+                if (traffic > 0) _text.Add(" · ").Add(traffic).Add(traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA");
+                if (m.LoadBand != MapLoadBand.Free) _text.Add(" · ").Add(LoadLabel(m.LoadBand)).Add(" (").Add(e.Traffic).Add('/').Add(m.Capacity).Add(')');
+                if (m.WeatherLevel > 0) WeatherEffects.AddPercent(_text.Add(" · ").Add(WeatherCode).Add(" MARCHA "), -m.WeatherSlow);
+                if (m.Works) _text.Add(" · OBRA DE VÍAS ").Add(m.WorksFraction * 100, "0").Add(" %");
+                m.Hint = _text.Text(m.Hint);
             }
 
             DenseRoutes = dense;
             SaturatedRoutes = saturated;
-            LoadText = saturated + dense == 0 ? "RED FLUIDA"
-                : (saturated > 0 ? saturated + (saturated == 1 ? " RUTA SATURADA" : " RUTAS SATURADAS") : string.Empty)
-                + (saturated > 0 && dense > 0 ? " · " : string.Empty)
-                + (dense > 0 ? dense + (dense == 1 ? " RUTA DENSA" : " RUTAS DENSAS") : string.Empty);
+            if (saturated + dense == 0)
+            {
+                LoadText = "RED FLUIDA";
+                return;
+            }
+
+            _text.Begin();
+            if (saturated > 0) _text.Add(saturated).Add(saturated == 1 ? " RUTA SATURADA" : " RUTAS SATURADAS");
+            if (saturated > 0 && dense > 0) _text.Add(" · ");
+            if (dense > 0) _text.Add(dense).Add(dense == 1 ? " RUTA DENSA" : " RUTAS DENSAS");
+            LoadText = _text.Text(LoadText);
         }
 
         /// <summary>Parte meteorológico del plano (0.0.81): estado en curso, efectos, previsión e historial.</summary>
         private void BindWeather(WeatherState weather, long minute)
         {
-            _weatherHistory.Clear();
             _weather = weather != null ? weather.Current : null;
             HasWeather = _weather != null;
             if (!HasWeather)
             {
+                _weatherHistory.Clear();
                 WeatherName = WeatherCode = WeatherText = WeatherEffectsText = ForecastText = string.Empty;
                 WeatherSeverity = 0;
                 WeatherVisual = WeatherVisual.Clear;
@@ -950,11 +975,12 @@ namespace Retaguardia.Presentation
             WeatherVisual = d.Visual;
             WeatherIntensity = Math.Max(0, Math.Min(1, d.Intensity));
             Grounded = weather.Grounded;
-            WeatherText = d.Name + " · " + d.Summary + " · DESDE LAS " + WeatherState.Clock(weather.Since)
-                + " (" + WeatherState.Span(Math.Max(0, minute - weather.Since)) + ")";
-            string effects = WeatherEffects.Text(d);
-            WeatherEffectsText = (effects.Length > 0 ? effects : "SIN EFECTO SOBRE LAS OPERACIONES")
-                + (Grounded ? " · DESPEGUES DEL PUENTE AÉREO SUSPENDIDOS" : string.Empty);
+            WeatherState.AddClock(_text.Begin().Add(d.Name).Add(" · ").Add(d.Summary).Add(" · DESDE LAS "), weather.Since).Add(" (");
+            WeatherText = WeatherState.AddSpan(_text, Math.Max(0, minute - weather.Since)).Add(')').Text(WeatherText);
+            WeatherEffects.AddText(_text.Begin(), d);
+            if (_text.Length == 0) _text.Add("SIN EFECTO SOBRE LAS OPERACIONES");
+            if (Grounded) _text.Add(" · DESPEGUES DEL PUENTE AÉREO SUSPENDIDOS");
+            WeatherEffectsText = _text.Text(WeatherEffectsText);
             WeatherWarning = false;
             if (!weather.HasForecast || weather.Next == null)
             {
@@ -964,17 +990,25 @@ namespace Retaguardia.Presentation
             {
                 long left = Math.Max(0, weather.Until - minute);
                 WeatherWarning = weather.Next.Severity >= WeatherState.WarningSeverity && left <= WeatherState.WarningMinutes;
-                ForecastText = "PREVISTO " + weather.Next.Name + " HACIA LAS " + WeatherState.Clock(weather.Until) + " (EN " + WeatherState.Span(left) + ")"
-                    + (weather.Next.Grounded ? " · SUSPENDERÁ LOS DESPEGUES" : string.Empty);
+                WeatherState.AddClock(_text.Begin().Add("PREVISTO ").Add(weather.Next.Name).Add(" HACIA LAS "), weather.Until).Add(" (EN ");
+                WeatherState.AddSpan(_text, left).Add(')');
+                if (weather.Next.Grounded) _text.Add(" · SUSPENDERÁ LOS DESPEGUES");
+                ForecastText = _text.Text(ForecastText);
             }
 
-            for (int i = weather.History.Count - 1; i >= 0 && _weatherHistory.Count < HistoryRows; i--)
+            int rows = 0;
+            for (int i = weather.History.Count - 1; i >= 0 && rows < HistoryRows; i--)
             {
                 WeatherSpell spell = weather.History[i];
                 if (spell.Definition == null) continue;
-                _weatherHistory.Add(WeatherState.Stamp(spell.From) + "–" + WeatherState.Clock(spell.To) + " · " + spell.Definition.Name
-                    + " (" + WeatherState.Span(spell.Minutes) + ")");
+                WeatherState.AddClock(WeatherState.AddStamp(_text.Begin(), spell.From).Add('–'), spell.To).Add(" · ").Add(spell.Definition.Name).Add(" (");
+                WeatherState.AddSpan(_text, spell.Minutes).Add(')');
+                if (rows < _weatherHistory.Count) _weatherHistory[rows] = _text.Text(_weatherHistory[rows]);
+                else _weatherHistory.Add(_text.ToString());
+                rows++;
             }
+
+            if (_weatherHistory.Count > rows) _weatherHistory.RemoveRange(rows, _weatherHistory.Count - rows);
         }
 
         private void BindNodes(SimulationContext context, RouteNetworkState network, ConvoyState convoys, AirliftState air, OutpostState outposts, DepotState depots)
@@ -1001,31 +1035,42 @@ namespace Retaguardia.Presentation
                 m.HasRing = false;
                 m.Ring = 0;
                 m.Band = MapBand.Neutral;
-                m.Label = d.Callsign;
                 Outpost o = d.Kind == RouteNodeKind.Outpost && outposts != null ? outposts.At(d) : null;
-                if (o != null && o.Lines.Count > 0)
+                bool ring = o != null && o.Lines.Count > 0;
+                double days = ring ? o.Autonomy(factor) : 0;
+                if (ring)
                 {
-                    double days = o.Autonomy(factor);
                     m.HasRing = true;
                     m.Ring = double.IsInfinity(days) ? 1 : Math.Max(0, Math.Min(1, days / RingDays));
                     m.Band = days < CriticalDays ? MapBand.Critical : days < LowDays ? MapBand.Low : MapBand.Ok;
-                    m.Label = d.Callsign + " · " + (double.IsInfinity(days) ? "∞" : days.ToString("0.0", CultureInfo.InvariantCulture)) + " D";
                 }
 
-                if (m.Isolated) m.Label = d.Callsign + " · AISLADO";
                 ForwardDepot depot = d.Kind == RouteNodeKind.Depot ? DepotAt(depots, d) : null;
+                if (depot != null) m.Band = depot.Operational ? MapBand.Ok : MapBand.Neutral;
+
+                // La etiqueta de siempre (el depósito sobre el aislamiento, y este sobre la autonomía), compuesta una vez.
+                _text.Begin().Add(d.Callsign);
                 if (depot != null)
                 {
-                    m.Label = d.Callsign + (depot.Operational ? " · DEPÓSITO" : " · EN OBRA " + FleetSystemPercent(depot.Progress));
-                    m.Band = depot.Operational ? MapBand.Ok : MapBand.Neutral;
+                    if (depot.Operational) _text.Add(" · DEPÓSITO");
+                    else Retaguardia.Logistics.Fleet.FleetSystem.AddPercent(_text.Add(" · EN OBRA "), depot.Progress);
+                }
+                else if (m.Isolated) _text.Add(" · AISLADO");
+                else if (ring)
+                {
+                    _text.Add(" · ");
+                    if (double.IsInfinity(days)) _text.Add('∞');
+                    else _text.Add(days, "0.0");
+                    _text.Add(" D");
                 }
 
-                m.Hint = d.Name + (string.IsNullOrEmpty(d.Description) ? string.Empty : ": " + d.Description.ToUpperInvariant())
-                    + (m.Inbound > 0 ? " · " + m.Inbound + " EN CAMINO" : string.Empty);
+                m.Label = _text.Text(m.Label);
+                _text.Begin().Add(d.Name);
+                if (!string.IsNullOrEmpty(d.Description)) _text.Add(": ").AddUpperInvariant(d.Description);
+                if (m.Inbound > 0) _text.Add(" · ").Add(m.Inbound).Add(" EN CAMINO");
+                m.Hint = _text.Text(m.Hint);
             }
         }
-
-        private static string FleetSystemPercent(double fraction) => Retaguardia.Logistics.Fleet.FleetSystem.Percent(fraction);
 
         private static ForwardDepot DepotAt(DepotState depots, RouteNodeDefinition node)
         {
@@ -1072,7 +1117,6 @@ namespace Retaguardia.Presentation
                 MapPoint p = MapGeometry.Of(c);
                 MapPoint h = MapGeometry.Heading(c);
                 m.Number = c.Number;
-                m.Label = "C" + c.Number;
                 m.X = NX(p);
                 m.Y = NY(p);
                 double dx = h.X / _spanX, dy = -h.Y / _spanY;
@@ -1087,11 +1131,22 @@ namespace Retaguardia.Presentation
                 m.Selected = SelectionKind == MapSelectionKind.Convoy && SelectionId == Id(c.Number);
                 ConvoyRow row = ConvoyRowOf(c.Number);
                 m.Escorted = row != null && row.Escorted;
-                m.Hint = row != null ? row.Title + " · " + row.PhaseText : c.Label;
                 TransitTrack t = radio != null ? radio.ConvoyTrack(c.Number) : null;
                 m.Lost = t != null && t.Contact == TransitContact.Lost;
                 m.NoNews = t != null && t.NoNews > 0;
-                if (m.Lost) Fog(m, t);
+                _text.Begin().Add('C').Add(c.Number);
+                if (m.Lost) _text.Add('?');
+                m.Label = _text.Text(m.Label);
+                if (m.Lost)
+                {
+                    Fog(m, t);
+                    AddLost(_text.Begin(), t.Callsign, t);
+                    if (t.NoNews > 0) _text.Add(" · SIN NOTICIAS");
+                }
+                else if (row != null) _text.Begin().Add(row.Title).Add(" · ").Add(row.PhaseText);
+                else _text.Begin().Add(c.Label);
+
+                m.Hint = _text.Text(m.Hint);
             }
         }
 
@@ -1108,12 +1163,16 @@ namespace Retaguardia.Presentation
             m.Dx = m.Dy = 0;
             m.Halted = true;
             m.Contact = false;
-            m.Label = "C" + m.Number + "?";
-            m.Hint = t.Callsign + " · SIN ENLACE DESDE LAS " + LostClock(t) + " · ÚLTIMO PARTE: " + (t.KnownText.Length > 0 ? t.KnownText : "SIN PARTES")
-                + (t.NoNews > 0 ? " · SIN NOTICIAS" : string.Empty);
         }
 
-        private string LostClock(TransitTrack t) => t.LostSince >= 0 && _context != null ? TransitRadio.Clock(_context, t.LostSince) : "—";
+        /// <summary>"C12 · SIN ENLACE DESDE LAS 1420 · ÚLTIMO PARTE: …" de un convoy o un equipo sin enlace (0.0.87: compuesto).</summary>
+        private TextComposer AddLost(TextComposer into, string callsign, TransitTrack t)
+        {
+            into.Add(callsign).Add(" · SIN ENLACE DESDE LAS ");
+            if (t.LostSince >= 0 && _context != null) TransitRadio.AddClock(into, _context, t.LostSince);
+            else into.Add('—');
+            return into.Add(" · ÚLTIMO PARTE: ").Add(t.KnownText.Length > 0 ? t.KnownText : "SIN PARTES");
+        }
 
         /// <summary>Estaciones y repetidores con su alcance (capa RADIO, 0.0.39).</summary>
         private void BindRadio(SimulationContext context, RouteNetworkState network, TransitRadioState radio)
@@ -1137,7 +1196,8 @@ namespace Retaguardia.Presentation
                 m.Down = s.Down;
                 m.Working = s.Work != RelayWork.None;
                 string state = !s.Definition.Relay ? "ESTACIÓN FIJA" : s.Down ? "FUERA DE SERVICIO" : s.Installed ? "EN SERVICIO" : s.Work == RelayWork.Install ? "INSTALACIÓN EN CURSO" : "SIN INSTALAR";
-                m.Hint = s.Definition.Name + " · " + state + " · ALCANCE " + TransitRadio.Km(s.Definition.RangeKm * range) + " KM";
+                TransitRadio.AddKm(_text.Begin().Add(s.Definition.Name).Add(" · ").Add(state).Add(" · ALCANCE "), s.Definition.RangeKm * range);
+                m.Hint = _text.Add(" KM").Text(m.Hint);
             }
         }
 
@@ -1173,7 +1233,7 @@ namespace Retaguardia.Presentation
                 MapPoint p = MapGeometry.Of(s, network.Base);
                 MapPoint target = MapGeometry.Of(s.Target);
                 m.Number = s.Number;
-                m.Label = "V" + s.Number;
+                m.Label = _text.Begin().Add('V').Add(s.Number).Text(m.Label);
                 m.X = NX(p);
                 m.Y = NY(p);
                 m.X1 = NX(home);
@@ -1185,7 +1245,9 @@ namespace Retaguardia.Presentation
                 m.Hit = s.Hit;
                 m.Selected = SelectionKind == MapSelectionKind.Sortie && SelectionId == Id(s.Number);
                 SortieRow row = SortieRowOf(s.Number);
-                m.Hint = row != null ? row.Title + " · " + row.PhaseText : s.Label;
+                if (row != null) _text.Begin().Add(row.Title).Add(" · ").Add(row.PhaseText);
+                else _text.Begin().Add(s.Label);
+                m.Hint = _text.Text(m.Hint);
             }
         }
 
@@ -1202,7 +1264,7 @@ namespace Retaguardia.Presentation
                 MapPoint p = s.Point;
                 SalvageSiteRow row = SiteRowOf(s.Number);
                 m.Number = s.Number;
-                m.Label = "R" + s.Number;
+                m.Label = _text.Begin().Add('R').Add(s.Number).Text(m.Label);
                 m.X = NX(p);
                 m.Y = NY(p);
                 m.Source = s.Kind.Source;
@@ -1210,7 +1272,9 @@ namespace Retaguardia.Presentation
                 m.Assigned = s.Team != 0;
                 m.Elapsed = row != null ? row.Elapsed : 0;
                 m.Selected = SelectionKind == MapSelectionKind.Site && SelectionId == Id(s.Number);
-                m.Hint = row != null ? row.Title + " · " + row.StateText : s.Title;
+                if (row != null) _text.Begin().Add(row.Title).Add(" · ").Add(row.StateText);
+                else _text.Begin().Add(s.Title);
+                m.Hint = _text.Text(m.Hint);
             }
 
             int away = 0;
@@ -1232,15 +1296,16 @@ namespace Retaguardia.Presentation
                 MapPoint p = t.PointOn(network);
                 SalvageTeamRow row = TeamRowOf(t.Index);
                 m.Index = t.Index;
-                m.Label = "RC" + t.Index;
                 m.X = NX(p);
                 m.Y = NY(p);
                 m.Phase = t.Phase;
                 m.Halted = row != null && row.Halted;
                 m.Selected = SelectionKind == MapSelectionKind.Team && SelectionId == Id(t.Index);
-                m.Hint = row != null ? row.Callsign + " · " + row.PhaseText + " · " + row.DetailText : t.Callsign;
                 TransitTrack track = radio != null ? radio.Track(TransitRadioState.TeamKey(t.Index)) : null;
                 m.Lost = track != null && track.Contact == TransitContact.Lost;
+                _text.Begin().Add("RC").Add(t.Index);
+                if (m.Lost) _text.Add('?');
+                m.Label = _text.Text(m.Label);
                 if (m.Lost)
                 {
                     if (track.KnownPosition)
@@ -1250,9 +1315,13 @@ namespace Retaguardia.Presentation
                         m.Y = NY(known);
                     }
 
-                    m.Label = "RC" + t.Index + "?";
-                    m.Hint = t.Callsign + " · SIN ENLACE DESDE LAS " + LostClock(track) + " · ÚLTIMO PARTE: " + (track.KnownText.Length > 0 ? track.KnownText : "SIN PARTES");
+                    // Con el indicativo del equipo, no el de la pista, como antes.
+                    AddLost(_text.Begin(), t.Callsign, track);
                 }
+                else if (row != null) _text.Begin().Add(row.Callsign).Add(" · ").Add(row.PhaseText).Add(" · ").Add(row.DetailText);
+                else _text.Begin().Add(t.Callsign);
+
+                m.Hint = _text.Text(m.Hint);
             }
         }
 
@@ -1298,14 +1367,34 @@ namespace Retaguardia.Presentation
                 MapIncident inc = log.Incidents[i];
                 double age = MapIncidentLog.AgeMinutes(inc, tick, tps);
                 if (age > MapIncidentLog.RetentionMinutes) continue;
-                string title = context.Calendar.TimeAtTick(inc.Tick) + " · " + MapIncidents.Label(inc.Kind) + " · HACE " + RouteNetworkSystem.Hours(Math.Floor(age));
+                if (k >= n && r >= rows) continue;
+                context.Calendar.TimeAtTick(inc.Tick).AddTo(_text.Begin()).Add(" · ").Add(MapIncidents.Label(inc.Kind)).Add(" · HACE ");
+                RouteNetworkSystem.AddHours(_text, Math.Floor(age));
                 bool selected = SelectionKind == MapSelectionKind.Incident && SelectionId == Id(inc.Number);
-                if (k < n) Fill(_incidents[k++], inc, age, title, selected);
-                if (r < rows) Fill(_rows[r++], inc, age, title, selected);
+                string title = null;
+                if (k < n)
+                {
+                    MapIncidentMark m = _incidents[k++];
+                    title = _text.Text(m.Title);
+                    Fill(m, inc, age, title, selected);
+                }
+
+                if (r < rows)
+                {
+                    MapIncidentMark m = _rows[r++];
+                    Fill(m, inc, age, _text.Matches(m.Title) ? m.Title : title ?? _text.ToString(), selected);
+                }
             }
 
-            IncidentsText = live == 0 ? "SIN INCIDENCIAS EN LAS ÚLTIMAS 24 H"
-                : live + (live == 1 ? " INCIDENCIA EN LAS ÚLTIMAS 24 H" : " INCIDENCIAS EN LAS ÚLTIMAS 24 H") + (live > rows ? " · LAS " + rows + " MÁS RECIENTES" : string.Empty);
+            if (live == 0)
+            {
+                IncidentsText = "SIN INCIDENCIAS EN LAS ÚLTIMAS 24 H";
+                return;
+            }
+
+            _text.Begin().Add(live).Add(live == 1 ? " INCIDENCIA EN LAS ÚLTIMAS 24 H" : " INCIDENCIAS EN LAS ÚLTIMAS 24 H");
+            if (live > rows) _text.Add(" · LAS ").Add(rows).Add(" MÁS RECIENTES");
+            IncidentsText = _text.Text(IncidentsText);
         }
 
         private void Fill(MapIncidentMark m, MapIncident inc, double age, string title, bool selected)
@@ -1354,28 +1443,28 @@ namespace Retaguardia.Presentation
                 }
             }
 
-            var sb = new StringBuilder("SITUACIÓN: ").Append(moving).Append(moving == 1 ? " CONVOY EN MARCHA" : " CONVOYES EN MARCHA");
-            if (halted > 0) sb.Append(" (").Append(halted).Append(halted == 1 ? " DETENIDO)" : " DETENIDOS)");
-            if (loading > 0) sb.Append(" · ").Append(loading).Append(" EN CARGA O DESCARGA");
-            sb.Append(" · ").Append(flights).Append(flights == 1 ? " VUELO" : " VUELOS");
-            if (critical > 0) sb.Append(" · ").Append(critical).Append(critical == 1 ? " PUESTO EN RESERVA CRÍTICA" : " PUESTOS EN RESERVA CRÍTICA");
-            if (low > 0) sb.Append(" · ").Append(low).Append(low == 1 ? " PUESTO BAJO MÍNIMOS" : " PUESTOS BAJO MÍNIMOS");
-            if (cut > 0) sb.Append(" · ").Append(cut).Append(cut == 1 ? " RUTA CORTADA" : " RUTAS CORTADAS");
-            if (isolated > 0) sb.Append(" · ").Append(isolated).Append(isolated == 1 ? " PUESTO AISLADO" : " PUESTOS AISLADOS");
-            sb.Append(" · ").Append(recent).Append(" INCIDENCIAS EN 24 H");
+            _text.Begin().Add("SITUACIÓN: ").Add(moving).Add(moving == 1 ? " CONVOY EN MARCHA" : " CONVOYES EN MARCHA");
+            if (halted > 0) _text.Add(" (").Add(halted).Add(halted == 1 ? " DETENIDO)" : " DETENIDOS)");
+            if (loading > 0) _text.Add(" · ").Add(loading).Add(" EN CARGA O DESCARGA");
+            _text.Add(" · ").Add(flights).Add(flights == 1 ? " VUELO" : " VUELOS");
+            if (critical > 0) _text.Add(" · ").Add(critical).Add(critical == 1 ? " PUESTO EN RESERVA CRÍTICA" : " PUESTOS EN RESERVA CRÍTICA");
+            if (low > 0) _text.Add(" · ").Add(low).Add(low == 1 ? " PUESTO BAJO MÍNIMOS" : " PUESTOS BAJO MÍNIMOS");
+            if (cut > 0) _text.Add(" · ").Add(cut).Add(cut == 1 ? " RUTA CORTADA" : " RUTAS CORTADAS");
+            if (isolated > 0) _text.Add(" · ").Add(isolated).Add(isolated == 1 ? " PUESTO AISLADO" : " PUESTOS AISLADOS");
+            _text.Add(" · ").Add(recent).Add(" INCIDENCIAS EN 24 H");
             if (_salvageModel.Visible && _salvageModel.Sites.Count > 0)
             {
-                sb.Append(" · ").Append(_salvageModel.Sites.Count).Append(_salvageModel.Sites.Count == 1 ? " PUNTO CON RESTOS" : " PUNTOS CON RESTOS");
+                _text.Add(" · ").Add(_salvageModel.Sites.Count).Add(_salvageModel.Sites.Count == 1 ? " PUNTO CON RESTOS" : " PUNTOS CON RESTOS");
             }
 
-            StatusText = sb.ToString();
+            StatusText = _text.Text(StatusText);
             Alert = critical > 0 || isolated > 0 || cut > 0;
         }
 
         private void BindSelection(SimulationContext context, RouteNetworkState network, ConvoyState convoys, AirliftState air, OutpostState outposts, DepotState depots,
             MapIncidentLog log, long tick, int tps, RoadWorksState works, EconomyState economy, SalvageState salvage)
         {
-            _selection.Clear();
+            _lines = 0;
             HasSalvageAction = CanSalvage = false;
             SalvageActionText = SalvageBlock = string.Empty;
             _siteRow = null;
@@ -1421,7 +1510,23 @@ namespace Retaguardia.Presentation
             }
 
             SelectionTitle = "SIN SELECCIÓN";
-            _selection.Add("SELECCIONE UN NODO, UNA RUTA, UN CONVOY, UN VUELO, UNOS RESTOS, UN EQUIPO DE RECUPERACIÓN O UNA INCIDENCIA EN EL PLANO.");
+            Line("SELECCIONE UN NODO, UNA RUTA, UN CONVOY, UN VUELO, UNOS RESTOS, UN EQUIPO DE RECUPERACIÓN O UNA INCIDENCIA EN EL PLANO.");
+        }
+
+        /// <summary>La siguiente línea de la ficha, tal cual (0.0.87: las filas se reutilizan al recomponer).</summary>
+        private void Line(string text)
+        {
+            if (_lines < _selection.Count) _selection[_lines] = text;
+            else _selection.Add(text);
+            _lines++;
+        }
+
+        /// <summary>La siguiente línea de la ficha con lo compuesto: la misma cadena si dice lo mismo que la de la misma fila.</summary>
+        private void Composed()
+        {
+            if (_lines < _selection.Count) _selection[_lines] = _text.Text(_selection[_lines]);
+            else _selection.Add(_text.ToString());
+            _lines++;
         }
 
         private bool SelectNode(SimulationContext context, RouteNetworkState network, ConvoyState convoys, AirliftState air, OutpostState outposts, DepotState depots)
@@ -1434,8 +1539,13 @@ namespace Retaguardia.Presentation
             }
 
             if (node == null) return false;
-            SelectionTitle = node.Name + " (" + node.Callsign + ")";
-            if (!string.IsNullOrEmpty(node.Description)) _selection.Add(node.Description.ToUpperInvariant());
+            SelectionTitle = _text.Begin().Add(node.Name).Add(" (").Add(node.Callsign).Add(')').Text(SelectionTitle);
+            if (!string.IsNullOrEmpty(node.Description))
+            {
+                _text.Begin().AddUpperInvariant(node.Description);
+                Composed();
+            }
+
             int inbound = Inbound(node, convoys, air);
             if (node.Kind == RouteNodeKind.Base)
             {
@@ -1449,41 +1559,64 @@ namespace Retaguardia.Presentation
                     }
                 }
 
-                _selection.Add("ORIGEN DE CONVOYES Y VUELOS: " + loading + " EN FORMACIÓN · " + returning + " DE REGRESO");
+                _text.Begin().Add("ORIGEN DE CONVOYES Y VUELOS: ").Add(loading).Add(" EN FORMACIÓN · ").Add(returning).Add(" DE REGRESO");
+                Composed();
                 return true;
             }
 
             if (node.Kind == RouteNodeKind.Depot)
             {
                 ForwardDepot depot = DepotAt(depots, node);
-                _selection.Add(depot == null ? "SIN DEPÓSITO AVANZADO: NODO DE PASO"
-                    : depot.Operational ? "DEPÓSITO AVANZADO OPERATIVO · " + depot.ConvoysIn + " CONVOYES RECIBIDOS · " + depot.ConvoysOut + " DESPACHADOS"
-                    : "DEPÓSITO AVANZADO EN OBRA: " + FleetSystemPercent(depot.Progress));
-                if (inbound > 0) _selection.Add(inbound + " CONVOYES EN CAMINO");
+                if (depot == null) Line("SIN DEPÓSITO AVANZADO: NODO DE PASO");
+                else
+                {
+                    if (depot.Operational) _text.Begin().Add("DEPÓSITO AVANZADO OPERATIVO · ").Add(depot.ConvoysIn).Add(" CONVOYES RECIBIDOS · ").Add(depot.ConvoysOut).Add(" DESPACHADOS");
+                    else Retaguardia.Logistics.Fleet.FleetSystem.AddPercent(_text.Begin().Add("DEPÓSITO AVANZADO EN OBRA: "), depot.Progress);
+                    Composed();
+                }
+
+                if (inbound > 0)
+                {
+                    _text.Begin().Add(inbound).Add(" CONVOYES EN CAMINO");
+                    Composed();
+                }
+
                 return true;
             }
 
             OutpostLink link = network.Outpost(node);
             Outpost o = outposts != null ? outposts.At(node) : null;
-            if (link != null && link.Isolated) _selection.Add("SIN RUTA TERRESTRE DESDE BASE CENTRAL DESDE HACE " + RouteNetworkSystem.Hours(network.Minute - link.IsolatedSince));
+            if (link != null && link.Isolated)
+            {
+                RouteNetworkSystem.AddHours(_text.Begin().Add("SIN RUTA TERRESTRE DESDE BASE CENTRAL DESDE HACE "), network.Minute - link.IsolatedSince);
+                Composed();
+            }
+
             if (o != null && o.Lines.Count > 0)
             {
                 double factor = OutpostSystem.Factor(context);
                 double days = o.Autonomy(factor);
                 OutpostUpkeepLine critical = o.Critical(factor);
-                _selection.Add("AUTONOMÍA " + OutpostSystem.Days(days) + (critical != null ? " · LIMITA " + network.Catalog.Items[critical.Item].Name : string.Empty));
-                var sb = new StringBuilder("EXISTENCIAS: ");
+                OutpostSystem.AddDays(_text.Begin().Add("AUTONOMÍA "), days);
+                if (critical != null) _text.Add(" · LIMITA ").Add(network.Catalog.Items[critical.Item].Name);
+                Composed();
+                _text.Begin().Add("EXISTENCIAS: ");
                 for (int i = 0; i < o.Lines.Count; i++)
                 {
                     OutpostUpkeepLine line = o.Lines[i];
-                    if (i > 0) sb.Append(" · ");
-                    sb.Append(network.Catalog.Items[line.Item].Name).Append(' ').Append(OutpostSystem.Days(o.DaysOf(line, factor)));
+                    if (i > 0) _text.Add(" · ");
+                    OutpostSystem.AddDays(_text.Add(network.Catalog.Items[line.Item].Name).Add(' '), o.DaysOf(line, factor));
                 }
 
-                _selection.Add(sb.ToString());
+                Composed();
             }
 
-            if (inbound > 0) _selection.Add(inbound + (inbound == 1 ? " CONVOY O VUELO EN CAMINO" : " CONVOYES O VUELOS EN CAMINO"));
+            if (inbound > 0)
+            {
+                _text.Begin().Add(inbound).Add(inbound == 1 ? " CONVOY O VUELO EN CAMINO" : " CONVOYES O VUELOS EN CAMINO");
+                Composed();
+            }
+
             string sectorId = node.Sector != null ? node.Sector.Id : string.Empty;
             for (int i = 0; i < _convoyModel.Sectors.Count; i++)
             {
@@ -1497,8 +1630,9 @@ namespace Retaguardia.Presentation
 
             if (_sectorRow != null)
             {
-                _selection.Add("POR TIERRA: " + _sectorRow.RouteText);
-                _selection.Add(_sectorRow.DepotText);
+                _text.Begin().Add("POR TIERRA: ").Add(_sectorRow.RouteText);
+                Composed();
+                Line(_sectorRow.DepotText);
                 HasSectorActions = true;
                 CanPallets = _sectorRow.CanPallets;
                 CanFuel = _sectorRow.CanFuel;
@@ -1508,7 +1642,8 @@ namespace Retaguardia.Presentation
 
             if (_targetRow != null && _air.Visible)
             {
-                _selection.Add("POR AIRE: " + _targetRow.RouteText + " · " + _targetRow.ThreatText);
+                _text.Begin().Add("POR AIRE: ").Add(_targetRow.RouteText).Add(" · ").Add(_targetRow.ThreatText);
+                Composed();
                 HasSectorActions = true;
                 CanLand = _targetRow.CanLand;
                 CanDrop = _targetRow.CanDrop;
@@ -1529,24 +1664,34 @@ namespace Retaguardia.Presentation
             if (e == null) return false;
             _edgeState = e;
             RouteDefinition d = e.Definition;
-            SelectionTitle = d.Name + " (" + d.From.Callsign + "–" + d.To.Callsign + ")";
-            _selection.Add(RoadClasses.Label(e.Road) + " · " + RouteNetworkSystem.Km(d.DistanceKm) + (d.Secondary ? " · VÍA SECUNDARIA" : string.Empty)
-                + (e.Fortification < 1 - 1e-9 ? " · PUESTOS DE CONTROL" : string.Empty));
-            _selection.Add(RouteMapModel.StatusOf(e));
-            _selection.Add("RIESGO " + RouteNetworkSystem.Percent(network.Risk(e)) + " · ACTIVIDAD HOSTIL " + (e.Activity * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+            SelectionTitle = RouteNetworkSystem.AddLabel(_text.Begin(), d).Text(SelectionTitle);
+            RouteNetworkSystem.AddKm(_text.Begin().Add(RoadClasses.Label(e.Road)).Add(" · "), d.DistanceKm);
+            if (d.Secondary) _text.Add(" · VÍA SECUNDARIA");
+            if (e.Fortification < 1 - 1e-9) _text.Add(" · PUESTOS DE CONTROL");
+            Composed();
+            RouteMapModel.AddStatusOf(_text.Begin(), e);
+            Composed();
+            RouteNetworkSystem.AddPercent(_text.Begin().Add("RIESGO "), network.Risk(e)).Add(" · ACTIVIDAD HOSTIL ").Add(e.Activity * 100, "0").Add(" %");
+            Composed();
             MapLoadBand band = LoadBandOf(e.Load);
-            _selection.Add("CARGA " + e.Traffic + "/" + e.Capacity + (e.Capacity == 1 ? " CONVOY · " : " CONVOYES · ") + LoadLabel(band)
-                + (e.Congestion < 1 - 1e-9 ? " · MARCHA ×" + e.Congestion.ToString("0.00", CultureInfo.InvariantCulture) + " POR CONGESTIÓN" : string.Empty));
+            _text.Begin().Add("CARGA ").Add(e.Traffic).Add('/').Add(e.Capacity).Add(e.Capacity == 1 ? " CONVOY · " : " CONVOYES · ").Add(LoadLabel(band));
+            if (e.Congestion < 1 - 1e-9) _text.Add(" · MARCHA ×").Add(e.Congestion, "0.00").Add(" POR CONGESTIÓN");
+            Composed();
             if (_weather != null)
             {
                 double slow = WeatherSlowOf(_weather, e.Road == RoadClass.Track);
                 double risk = _weather.Effect(StatKeys.LogisticsRisk);
-                _selection.Add("TIEMPO: " + _weather.Name + (slow > 1e-9 ? " · MARCHA " + WeatherEffects.Percent(-slow) : " · SIN PÉRDIDA DE MARCHA")
-                    + (Math.Abs(risk) > 1e-9 ? " · RIESGO " + WeatherEffects.Percent(risk) : string.Empty));
+                _text.Begin().Add("TIEMPO: ").Add(_weather.Name);
+                if (slow > 1e-9) WeatherEffects.AddPercent(_text.Add(" · MARCHA "), -slow);
+                else _text.Add(" · SIN PÉRDIDA DE MARCHA");
+                if (Math.Abs(risk) > 1e-9) WeatherEffects.AddPercent(_text.Add(" · RIESGO "), risk);
+                Composed();
             }
             for (int i = 0; i < _edges.Count; i++)
             {
-                if (_edges[i].Id == d.Id && _edges[i].Traffic > 0) _selection.Add(_edges[i].Traffic + (_edges[i].Traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA"));
+                if (_edges[i].Id != d.Id || _edges[i].Traffic <= 0) continue;
+                _text.Begin().Add(_edges[i].Traffic).Add(_edges[i].Traffic == 1 ? " CONVOY EN LA RUTA" : " CONVOYES EN LA RUTA");
+                Composed();
             }
 
             int incidents = 0;
@@ -1558,14 +1703,25 @@ namespace Retaguardia.Presentation
                 }
             }
 
-            _selection.Add(incidents == 0 ? "SIN INCIDENCIAS EN 24 H" : incidents + (incidents == 1 ? " INCIDENCIA EN 24 H" : " INCIDENCIAS EN 24 H"));
+            if (incidents == 0) Line("SIN INCIDENCIAS EN 24 H");
+            else
+            {
+                _text.Begin().Add(incidents).Add(incidents == 1 ? " INCIDENCIA EN 24 H" : " INCIDENCIAS EN 24 H");
+                Composed();
+            }
+
             int remains = 0;
             for (int i = 0; i < _salvageModel.Sites.Count; i++)
             {
                 if (_salvageModel.Sites[i].RouteId == d.Id) remains++;
             }
 
-            if (remains > 0) _selection.Add(remains + (remains == 1 ? " PUNTO CON RESTOS EN LA RUTA" : " PUNTOS CON RESTOS EN LA RUTA"));
+            if (remains > 0)
+            {
+                _text.Begin().Add(remains).Add(remains == 1 ? " PUNTO CON RESTOS EN LA RUTA" : " PUNTOS CON RESTOS EN LA RUTA");
+                Composed();
+            }
+
             SelectWorks(context, d, works, economy);
             HasRouteActions = e.Opened;
             CloseText = e.Closed ? "REABRIR RUTA" : "CERRAR RUTA";
@@ -1586,7 +1742,8 @@ namespace Retaguardia.Presentation
             {
                 RoadWork w = _routeWorks[i];
                 string block = w.Status == RoadWorkStatus.Planned ? RoadWorksModel.BlockOf(context, works, economy, w) : string.Empty;
-                _selection.Add("OBRA " + RoadWorkKinds.Label(w.Definition.Kind) + ": " + RoadWorksModel.StateOf(works, w, block));
+                _text.Begin().Add("OBRA ").Add(RoadWorkKinds.Label(w.Definition.Kind)).Add(": ").Add(RoadWorksModel.StateOf(works, w, block));
+                Composed();
                 if (_work != null || w.Done) continue;
                 _work = w;
                 HasWorkAction = true;
@@ -1594,13 +1751,14 @@ namespace Retaguardia.Presentation
                 {
                     WorkActionText = "PRIORIZAR OBRA";
                     CanWork = works.PositionOf(w) > 1;
-                    WorkBlock = CanWork ? w.Name + ": PASA AL PRIMER PUESTO DE LA COLA DE OBRAS" : "YA ES LA PRIMERA DE LA COLA";
+                    WorkBlock = CanWork ? _workBlock = _text.Begin().Add(w.Name).Add(": PASA AL PRIMER PUESTO DE LA COLA DE OBRAS").Text(_workBlock) : "YA ES LA PRIMERA DE LA COLA";
                 }
                 else
                 {
-                    WorkActionText = "ORDENAR " + RoadWorkKinds.Label(w.Definition.Kind);
+                    WorkActionText = _workAction = _text.Begin().Add("ORDENAR ").Add(RoadWorkKinds.Label(w.Definition.Kind)).Text(_workAction);
                     CanWork = block.Length == 0;
-                    WorkBlock = CanWork ? w.Name + ": " + w.Definition.Cost.Describe(economy.Catalog) + ". " + w.Definition.EffectText : block;
+                    if (CanWork) w.Definition.Cost.AddDescribe(_text.Begin().Add(w.Name).Add(": "), economy.Catalog).Add(". ").Add(w.Definition.EffectText);
+                    WorkBlock = CanWork ? _workBlock = _text.Text(_workBlock) : block;
                 }
             }
         }
@@ -1619,15 +1777,20 @@ namespace Retaguardia.Presentation
             SelectionTitle = row != null ? row.Title : c.Label;
             if (row != null)
             {
-                _selection.Add(row.PhaseText);
-                _selection.Add(row.LoadText);
-                _selection.Add(row.RiskText);
-                if (row.IncidentText.Length > 0) _selection.Add("INCIDENCIAS: " + row.IncidentText);
+                Line(row.PhaseText);
+                Line(row.LoadText);
+                Line(row.RiskText);
+                if (row.IncidentText.Length > 0)
+                {
+                    _text.Begin().Add("INCIDENCIAS: ").Add(row.IncidentText);
+                    Composed();
+                }
             }
 
             if (c.Leg != null)
             {
-                _selection.Add("SITUACIÓN: " + c.Leg.Definition.Name + " A " + RouteNetworkSystem.Km(c.LegKm) + " DE " + (c.At != null ? c.At.Callsign : "ORIGEN"));
+                RouteNetworkSystem.AddKm(_text.Begin().Add("SITUACIÓN: ").Add(c.Leg.Definition.Name).Add(" A "), c.LegKm).Add(" DE ").Add(c.At != null ? c.At.Callsign : "ORIGEN");
+                Composed();
             }
 
             return true;
@@ -1647,12 +1810,13 @@ namespace Retaguardia.Presentation
             SelectionTitle = row != null ? row.Title : s.Label;
             if (row != null)
             {
-                _selection.Add(row.PhaseText);
-                _selection.Add(row.CargoText);
-                _selection.Add(row.RiskText);
+                Line(row.PhaseText);
+                Line(row.CargoText);
+                Line(row.RiskText);
             }
 
-            _selection.Add("RECTA BASE CENTRAL–" + s.Target.Callsign + ": " + RouteNetworkSystem.Km(s.DistanceKm));
+            RouteNetworkSystem.AddKm(_text.Begin().Add("RECTA BASE CENTRAL–").Add(s.Target.Callsign).Add(": "), s.DistanceKm);
+            Composed();
             return true;
         }
 
@@ -1665,11 +1829,13 @@ namespace Retaguardia.Presentation
             if (row == null) return false;
             _siteRow = row;
             SelectionTitle = row.Title;
-            _selection.Add(row.WhereText);
-            _selection.Add("APROVECHABLE: " + row.ContentsText);
-            _selection.Add(row.StateText);
-            _selection.Add("ITINERARIO: " + row.TripText);
-            _selection.Add(row.RiskText);
+            Line(row.WhereText);
+            _text.Begin().Add("APROVECHABLE: ").Add(row.ContentsText);
+            Composed();
+            Line(row.StateText);
+            _text.Begin().Add("ITINERARIO: ").Add(row.TripText);
+            Composed();
+            Line(row.RiskText);
             HasSalvageAction = true;
             SalvageActionText = "RECUPERAR RESTOS";
             CanSalvage = row.CanDispatch;
@@ -1685,10 +1851,11 @@ namespace Retaguardia.Presentation
             SalvageTeamRow row = TeamRowOf(index);
             if (row == null || (row.Phase != SalvageTeamPhase.Outbound && row.Phase != SalvageTeamPhase.Working && row.Phase != SalvageTeamPhase.Return)) return false;
             _teamRow = row;
-            SelectionTitle = "EQUIPO " + row.Callsign;
-            _selection.Add(row.PhaseText);
-            _selection.Add(row.DetailText);
-            _selection.Add("AVANCE " + (row.Progress * 100).ToString("0", CultureInfo.InvariantCulture) + " %");
+            SelectionTitle = _text.Begin().Add("EQUIPO ").Add(row.Callsign).Text(SelectionTitle);
+            Line(row.PhaseText);
+            Line(row.DetailText);
+            _text.Begin().Add("AVANCE ").Add(row.Progress * 100, "0").Add(" %");
+            Composed();
             HasSalvageAction = true;
             SalvageActionText = "REPLEGAR EQUIPO";
             CanSalvage = row.CanRecall;
@@ -1707,20 +1874,29 @@ namespace Retaguardia.Presentation
 
             double age = inc != null ? MapIncidentLog.AgeMinutes(inc, tick, tps) : 0;
             if (inc == null || age > MapIncidentLog.RetentionMinutes) return false;
-            SelectionTitle = MapIncidents.Label(inc.Kind) + " · " + context.Calendar.TimeAtTick(inc.Tick);
-            _selection.Add(inc.Text);
+            SelectionTitle = context.Calendar.TimeAtTick(inc.Tick).AddTo(_text.Begin().Add(MapIncidents.Label(inc.Kind)).Add(" · ")).Text(SelectionTitle);
+            Line(inc.Text);
             RouteEdgeState e = inc.EdgeId.Length > 0 ? network.Edge(inc.EdgeId) : null;
-            if (e != null) _selection.Add("RUTA: " + e.Definition.Name + " · " + RouteMapModel.StatusOf(e));
+            if (e != null)
+            {
+                RouteMapModel.AddStatusOf(_text.Begin().Add("RUTA: ").Add(e.Definition.Name).Add(" · "), e);
+                Composed();
+            }
+
             if (inc.NodeId.Length > 0)
             {
                 var nodes = network.Catalog.RouteNodes;
                 for (int i = 0; i < nodes.Count; i++)
                 {
-                    if (nodes[i].Id == inc.NodeId) _selection.Add("NODO: " + nodes[i].Name);
+                    if (nodes[i].Id != inc.NodeId) continue;
+                    _text.Begin().Add("NODO: ").Add(nodes[i].Name);
+                    Composed();
                 }
             }
 
-            _selection.Add("HACE " + RouteNetworkSystem.Hours(Math.Floor(age)) + " · SE RETIRA DEL PLANO EN " + RouteNetworkSystem.Hours(Math.Ceiling(MapIncidentLog.RetentionMinutes - age)));
+            RouteNetworkSystem.AddHours(_text.Begin().Add("HACE "), Math.Floor(age)).Add(" · SE RETIRA DEL PLANO EN ");
+            RouteNetworkSystem.AddHours(_text, Math.Ceiling(MapIncidentLog.RetentionMinutes - age));
+            Composed();
             return true;
         }
 

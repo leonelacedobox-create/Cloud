@@ -297,6 +297,28 @@ anterior, el panel conserva lo que ya mostraba.
   de media por refresco, y el total del Puesto de Mando, de 69,9 a 61,2 KB; en la fase 4, de 5,8 KB
   a menos de 0,1 (total de 47,2 a 41,4 KB), y en la campaña 2, de 6,4 KB a menos de 0,1 (total de
   52,7 a 46,3 KB).
+- **Plano logístico y mapa de rutas al recomponer** (`LogisticsMapModel` y `RouteMapModel`):
+  componían cada texto concatenando: el reloj, la carga de la red, la ayuda de cada ruta, nodo,
+  convoy, estación de radio, vuelo, restos y equipo, el parte del tiempo y su historial, las
+  incidencias, la situación y la ficha. El mapa de rutas construía además, para cada sector, un
+  itinerario completo de la red (`RoutePlan`, con su texto) solo para leer sus tramos, km, horas y
+  riesgo. Ahora componen sus textos en un búfer y conservan la cadena que dice lo mismo. Las
+  líneas de la ficha y el historial del tiempo reutilizan sus filas, y el título de una incidencia
+  se compone una vez para su marca y su fila. El itinerario de cada sector sale de
+  `RoutePlanner.PlanInto`, que escribe los nodos y los tramos en listas reutilizadas y suma km,
+  horas y riesgo en el mismo orden que `Plan`. La hora, el sello y la duración del tiempo, el
+  porcentaje, la etiqueta y los efectos de un estado del tiempo, la hora y los km de la radio de
+  tránsito y la situación de una ruta tienen su versión `Add…`. Con los textos conservados, la
+  cadena ya no dice si el plano o el mapa de rutas han recompuesto: lo cuenta `Compositions`. Medido
+  sobre la 0.0.86 fusionada, en la fase 3 con un ciclo de por medio, el plano pasa de 6,5 KB a
+  1,0 KB de media por refresco, el mapa de rutas de 2,4 a 0,1 KB, y el total del Puesto de Mando,
+  de 57,2 a 49,4 KB. En la fase 4 el plano pasa de 4,5 a 0,2 KB y el mapa de rutas de 2,2 KB a 0 B
+  (total de 41,4 a 34,9 KB); en la campaña 2, de 4,8 a 0,2 KB y de 2,2 KB a 0 B (total de 46,3 a
+  39,6 KB). Un volcado de todos los textos del plano, con cada selección posible, en cada refresco
+  de 16 escenarios de logística, da byte a byte lo mismo que la 0.0.86. El plano firma además la
+  revisión del tiempo: sin ella, un historial del tiempo cambiado fuera de un ciclo no lo
+  recomponía. Lo encontró la prueba nueva; en la partida el tiempo solo cambia en el minuto, que ya
+  firma.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -721,7 +743,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 60,4 B por ciclo en la 0.0.86 a 33,9. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1243/1243, de ellas 113 nuevas:
+**Pruebas:** 1249/1249, de ellas 119 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -895,6 +917,33 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   por encima. Las pruebas del panel que miraban si recomponía por la cadena miran ahora
   `Compositions`, y una más comprueba que una obra que sigue sin alcanzar no recompone con menos
   material aún;
+- `PlanInto` da el itinerario de `Plan` y sus km, horas y riesgo bit a bit, entre cada par de nodos
+  y con los tres criterios, con cortes, firme dañado, avistamientos y rutas cerradas, en las listas
+  que se le dan;
+- el mapa de rutas dice lo mismo que las concatenaciones de la 0.0.86 con la red abierta, cortada,
+  dañada y cerrada, con zapadores trabajando, en cola y con prioridad, de día y de noche, con una
+  sola vía secundaria sin abrir y con todas abiertas (y sus atajos), y marca las mismas rutas en el
+  itinerario de algún sector, en 45 recomposiciones; lo que no cambia conserva su cadena (9 textos
+  conservados por cada uno que cambia);
+- la hora, el sello, la duración, el porcentaje, la etiqueta y los efectos del tiempo, y la hora y
+  los km de la radio de tránsito compuestos dicen lo mismo que sus versiones con cadena (barrido de
+  valores, límites de redondeo, negativos, minutos muy grandes, cada estadística del catálogo y
+  alguna desconocida), también detrás de otro texto;
+- el plano dice lo mismo que las concatenaciones de la 0.0.86 en 2.592 comprobaciones durante dos
+  días de sostenimiento (cajas, palés y gasóleo para cada sector, vuelos, dos obras de vías, el depósito norte en obra y
+  operativo, un corte, un daño, lluvia con previsión de tormenta y la tormenta, y PN aislado por el
+  mando), con la red, los puestos, el tiempo y su historial, los convoyes sin enlace, la radio, las
+  incidencias, la situación y la ficha de cada nodo, ruta e incidencia. También con lo que esos dos
+  días no traen: una ruta saturada y otra densa a la vez, un convoy sin enlace de una partida que no
+  guardaba desde cuándo, un historial del tiempo más corto, un depósito con más convoyes recibidos
+  que despachados y puestos sin consumo (autonomía infinita);
+- el plano dice, con cada selección posible (3.907 en esos dos días), lo mismo que uno recién creado
+  y que uno que recompone en cada refresco; lo que dice lo mismo sigue siendo la misma cadena, también
+  con la capa de amenaza apagada un rato (1.208 cadenas conservadas por cada una que se renueva), y
+  lo que se renueva es solo lo que toma de otros paneles. Las pruebas
+  del plano y del mapa de rutas que miraban si recomponía por la cadena miran ahora `Compositions`,
+  y la de la edad de las incidencias comprueba además que, con la capa de amenaza apagada, la fila
+  conserva su título al recomponer;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;
