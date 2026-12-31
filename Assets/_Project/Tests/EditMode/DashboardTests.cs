@@ -101,6 +101,31 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void EqualBottlenecksPutTheLowerTierFirst()
+        {
+            // La prensa, cuyo puesto va antes, se para por las vainas (escalón 1); el reacondicionado, por las vainas gastadas
+            // (materia prima), que van detrás en el catálogo. A igualdad de puestos, primero el escalón más bajo.
+            ManualStation recondition = _manual.Stations.First(s => s.Recipe.Id == "rec.manual.recondition.light");
+            _game.Context.Services.Get<Progression.Unlocks.UnlockState>().GrantSilently(recondition.Recipe.RequiredUnlock);
+            foreach (string key in new[] { "cmp.bullet.light", "cmp.primer", "res.powder", "res.chemicals" }) _eco.Base.SetAmount(Id(key), 2000);
+            _eco.Base.SetAmount(Id("cmp.casing.light"), 0);
+            _eco.Base.SetAmount(Id("res.spent.light"), 0);
+            _game.Enqueue(new ManualOrderCommand("rec.manual.press.9mm", 1));
+            _game.Enqueue(new ManualOrderCommand("rec.manual.recondition.light", 1));
+            Seconds(1);
+            RecipeGraph graph = _game.Context.Services.Get<ProductionPlanning>().Graph;
+            ItemId casing = Id("cmp.casing.light"), spent = Id("res.spent.light");
+            Assert.Less(graph.TierOf(spent), graph.TierOf(casing));
+            Assert.Greater(spent.Index, casing.Index, "En el catálogo, las vainas gastadas van detrás.");
+            var results = new List<Bottleneck>();
+            BottleneckAnalysis.Analyze(_manual, _eco.Base, graph, results);
+            string found = string.Join(", ", results.Select(r => _eco.Catalog[r.Item].Id + " " + r.Stations));
+            Assert.AreEqual(2, results.Count, found);
+            Assert.AreEqual(spent.Index, results[0].Item.Index, found);
+            Assert.AreEqual(casing.Index, results[1].Item.Index, found);
+        }
+
+        [Test]
         public void DashboardShowsRatesSupplyBottleneckStorageAndChains()
         {
             var model = new CommandCenterModel();

@@ -38,8 +38,8 @@ propiedad.
 
 ## 0.0.82: Simulación y paneles sin asignaciones de rutina
 
-Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 325
-partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.80,
+Versión de rendimiento: la simulación da exactamente los mismos resultados. Las huellas de las 331
+partidas de la suite sin cabeza, comparadas al cierre de cada una, son idénticas a las de la 0.0.81,
 y la salida solo cambia en los tiempos y bytes medidos. Los paneles del puesto de mando muestran lo
 mismo que antes, pero ya no recomponen lo que no ha cambiado.
 
@@ -47,8 +47,8 @@ Se midió cada subsistema en toda la suite: cuánta memoria asigna, en qué part
 qué tamaños y si en ese ciclo publicó algún parte. Lo que asigna sin publicar nada es el primer
 sospechoso. Así se separa el trabajo de rutina que asigna sin necesidad de los hechos reales (partes,
 despachos, cambios de estado). Se corrigió el trabajo de rutina. Las cifras en MB de cada punto se
-midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.80; la tabla de
-memoria por ciclo de más abajo compara ya con la 0.0.80.
+midieron sobre la suite de la 0.0.68, antes de fusionar las versiones 0.0.69 a 0.0.81; la tabla de
+memoria por ciclo de más abajo compara ya con la 0.0.81.
 
 - **Mesa de movimientos** (`log.orders`): una orden en espera o con el despacho rechazado ya no
   asigna memoria cada minuto ni en sus reintentos.
@@ -317,7 +317,11 @@ anterior, el panel conserva lo que ya mostraba.
   revisión, y REVISAR no se habilitaba en el primer minuto de marcha. La clave de lo que falta para
   una reforma contaba como una unidad una falta tan pequeña que el texto no la escribe, así que la
   reforma podía no nombrar el kilo de latón que faltaba después. Y los huecos ocultos de la barra
-  del diagnóstico conservaban el freno y el color del tramo que habían tenido. %%ARNES24%%
+  del diagnóstico conservaban el freno y el color del tramo que habían tenido. El arnés comparó cada
+  siete ciclos los textos y estados de cada panel con los de uno recién creado, en 18 escenarios:
+  785.002 comparaciones de cada uno. Antes de estos cambios, el diagnóstico difería en 428.041, las
+  plantas en 107.372, el taller en 3.045, el combustible en 1.141 y el plano de fábrica en 97; ahora
+  no difiere ninguno, como ya no difería el tablero.
 - **Plano logístico** (`LogisticsMapModel`, con los paneles de rutas, convoyes, puente aéreo y
   salvamento que refresca dentro): sin cambios, el refresco pasa de 136 KB a 0 B. Recompone en el
   minuto, con cada orden y cuando cambian las existencias de Base Central (palés y material de
@@ -593,46 +597,46 @@ de la jefatura de operaciones. Con el desgaste son 19 de 60. Fuera de los sistem
 **Memoria por ciclo** en las líneas de coste de la suite (B por ciclo, compilación Release), con un
 cambio de al menos 5 B:
 
-| Línea de coste | 0.0.80 | 0.0.82 |
+| Línea de coste | 0.0.81 | 0.0.82 |
 |---|---|---|
 | DE LA PARTIDA COMPLETA (INDUSTRIA, LOGÍSTICA, CADENA Y JEFATURA) | 172,1 | 63,3 |
-| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,9 | 47,9 |
+| CON OBRAS EN CURSO Y 12 ÓRDENES PERMANENTES | 107,8 | 47,9 |
 | CON RED BÁSICA, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 93,7 | 38,5 |
-| CON LA SECCIÓN TÉCNICA | 79,1 | 31,3 |
+| CON LA SECCIÓN TÉCNICA | 79,3 | 31,3 |
 | CON SALVAMENTO, 12 ÓRDENES PERMANENTES Y AMENAZA ×2 | 71,6 | 26,7 |
-| CON LA SECCIÓN DE RECONOCIMIENTO | 62,4 | 20,7 |
+| CON LA SECCIÓN DE RECONOCIMIENTO | 62,7 | 20,7 |
 | CON TALLER AUTOMÁTICO Y 12 ÓRDENES PERMANENTES | 65,2 | 26,1 |
-| EN OFENSIVA GENERAL | 63,1 | 32,6 |
-| CON SECTORES CAÍDOS Y RECAPTURAS | 60,1 | 31,9 |
+| EN OFENSIVA GENERAL | 63,2 | 32,6 |
+| CON SECTORES CAÍDOS Y RECAPTURAS | 60,2 | 31,9 |
 | CON MUNICIONAMIENTO | 57,8 | 30,7 |
 | CON RIESGO EN RUTA | 51,4 | 25,0 |
-| CON EL ESTADO DE LOS SECTORES | 59,8 | 33,5 |
-| CON EL CUADRO DE MANDO | 45,0 | 19,4 |
+| CON EL ESTADO DE LOS SECTORES | 59,9 | 33,5 |
+| CON EL CUADRO DE MANDO | 45,1 | 19,4 |
 | CON MORAL Y RANCHO | 38,7 | 14,5 |
-| CON EL ENLACE DEL ALTO MANDO | 46,7 | 23,1 |
+| CON EL ENLACE DEL ALTO MANDO | 46,8 | 23,1 |
 | DURANTE LA EVACUACIÓN TOTAL | 86,8 | 64,4 |
 | CON CONVOYES MIXTOS EN MARCHA | 59,4 | 38,0 |
 | CON CONVOYES EN MARCHA | 39,3 | 18,6 |
-| CON DEPÓSITO AVANZADO | 48,5 | 28,8 |
+| CON DEPÓSITO AVANZADO | 48,6 | 28,8 |
 | CON LA GUARNICIÓN GESTIONADA Y AMENAZA ×2 | 53,0 | 33,7 |
-| CON ESCOLTAS | 35,3 | 16,3 |
+| CON ESCOLTAS | 35,4 | 16,3 |
 | SIMULACIÓN DEL ESCENARIO `LogisticsMap` (24 H MEDIDAS) | 44,4 | 26,0 |
 | CON EL MONITOR | 35,5 | 18,5 |
 | CON LA JUNTA DE RECOMPENSAS | 32,4 | 15,6 |
 | CON 12 ÓRDENES PERMANENTES Y SEIS PUESTOS EN CONSUMO | 27,5 | 11,6 |
-| CON LA JEFATURA DE ESTADO MAYOR | 37,7 | 22,3 |
+| CON LA JEFATURA DE ESTADO MAYOR | 37,8 | 22,3 |
 | CON LÍNEAS | 38,1 | 23,4 |
 | CON EL GABINETE DEL MANDO | 34,2 | 20,1 |
 | CON LA FILIACIÓN Y AMENAZA ×2 | 43,9 | 31,6 |
 | CON RED DE RUTAS | 19,2 | 7,0 |
-| DE LA CAMPAÑA (JEFATURA) | 46,1 | 34,2 |
+| DE LA CAMPAÑA (JEFATURA) | 46,2 | 34,1 |
 | CON FATIGA Y ROTACIÓN AUTOMÁTICA | 23,6 | 12,1 |
-| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 27,4 | 17,0 |
+| CON PUENTE AÉREO AUTOMÁTICO Y DOS PUESTOS AISLADOS | 27,5 | 17,0 |
+| CON PARQUE MÓVIL | 35,2 | 25,1 |
 | CON 17 LÍNEAS Y 3 COLAS | 63,7 | 53,7 |
-| CON PARQUE MÓVIL | 35,1 | 25,1 |
 | CON 17 LÍNEAS CON DESGASTE | 61,8 | 52,0 |
+| CON EL CENTRO DE OPERACIONES TÁCTICAS | 22,7 | 13,2 |
 | `RearVeterancy` (ESTABLE) | 10,7 | 2,7 |
-| CON EL CENTRO DE OPERACIONES TÁCTICAS | 30,9 | 23,0 |
 | CON EL TIEMPO DE COMBATE Y LA ORDEN POR TRC | 27,9 | 20,1 |
 | CON EL PERÍMETRO FORTIFICADO Y AMENAZA ×2 | 32,8 | 25,7 |
 | CON SECTORES SOSTENIDOS | 21,7 | 14,7 |
@@ -651,7 +655,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   corre dentro del ciclo medido. Para buscar la línea de la refinería usaba una lambda sobre la
   receta, y C# creaba el cierre al entrar en el suscriptor, en cada entrega de cualquier línea
   (24 B). Ahora busca con un bucle (`LineWith`), que encuentra la misma línea. La línea de coste
-  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.80 a 23,6. No
+  del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.81 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
 **Pruebas:** 1123/1123, de ellas 88 nuevas:
@@ -840,8 +844,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   rendimiento, hasta «VEHÍCULOS AGOTÁNDOSE» y «PERÍMETRO AGOTADO»; sin la autorización, las salidas
   dicen que van con gasóleo del alto mando; la línea del taller en el tablero escribe las
   existencias fraccionarias por debajo; la ficha del plano reutiliza sus filas al soltar la línea y
-  volver a elegirla; y con dos cuellos de botella, el que para más puestos va primero aunque se
-  encuentre después;
+  volver a elegirla; con dos cuellos de botella, el que para más puestos va primero aunque se
+  encuentre después y, a igualdad de puestos, el de escalón más bajo aunque vaya detrás en el
+  catálogo; una línea en su tope nombra la salida que cubre; y el avance de una planta cuenta hacia
+  el nivel siguiente;
 - las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
   en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
   (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de
@@ -879,7 +885,7 @@ La comprobación del parte de rendimiento de la 0.0.79 (escenario `Performance`)
 nombrara las recolecciones en plural. Con exactamente una recolección en la ventana de 10 s el parte
 escribe «1 RECOLECCIÓN», y la comprobación fallaba, también en la base. Ahora acepta las dos formas.
 
-Suite sin cabeza: 712/712 conformes.
+Suite sin cabeza: 723/723 conformes.
 ## 0.0.81: Pulido visual del mapa logístico
 
 - **Catálogo `weather.json`** (`WeatherDefinition`, prefijo `wx.`): siete estados del tiempo en el teatro.

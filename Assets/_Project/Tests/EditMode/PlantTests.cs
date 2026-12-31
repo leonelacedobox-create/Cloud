@@ -379,10 +379,12 @@ namespace Retaguardia.Tests
             StringAssert.Contains("30 MIN CON LAS LÍNEAS PRN PARADAS", card.ReformCost);
             Assert.AreEqual("SIN REFORMAS", card.AppliedText);
             StringAssert.Contains("1 LÍNEA, 1 MÁQUINA", card.ProgressText);
+            StringAssert.Contains(" H-MÁQUINA AL NIVEL 2 · TOTAL ", card.ProgressText, "El avance cuenta hacia el nivel siguiente.");
             Assert.IsFalse(card.CanReform);
 
             SetLevel(10);
             model.Refresh(_game);
+            StringAssert.Contains(" H-MÁQUINA AL NIVEL 11 · TOTAL ", model.Cards[0].ProgressText);
             Assert.AreEqual("NIVEL 10", card.LevelText);
             Assert.AreEqual(MilestoneMark.Reached, card.Marks[0].Mark);
             Assert.IsTrue(card.ReformDue);

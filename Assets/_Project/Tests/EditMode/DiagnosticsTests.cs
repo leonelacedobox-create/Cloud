@@ -162,6 +162,26 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void ALineAtItsTargetNamesTheOutputItCovers()
+        {
+            ProductionLine press = Build(Press, null, 1);
+            ItemId output = press.Recipe.Outputs[0].Item;
+            Assert.AreEqual(Item(ItemKeys.Ammo9), output);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetLineTargetCommand(press.Key, 150)).Status);
+            _fullAmmo = true; // Los cartuchos en depósito pasan del tope.
+            Minutes(5);
+            Assert.AreEqual(LineStatus.AtTarget, press.Status);
+            LineDiagnosis d = _diag.Of(press);
+            Assert.AreEqual(LineBrake.Target, d.Brake);
+            Assert.AreEqual(output, d.BrakeItem);
+            string text = "TOPE CUBIERTO DE " + _eco.Catalog[output].Name;
+            Assert.AreEqual(text, DiagnosisText.Brake(d, _eco.Catalog));
+            Assert.AreEqual(text, DiagnosisText.AddBrake(new Core.Text.TextComposer(), d, _eco.Catalog).ToString());
+            Assert.AreEqual(DiagnosisText.BrakeWithShare(d, _eco.Catalog), DiagnosisText.AddBrakeWithShare(new Core.Text.TextComposer(), d, _eco.Catalog).ToString());
+            StringAssert.StartsWith(text, DiagnosisText.BrakeWithShare(d, _eco.Catalog));
+        }
+
+        [Test]
         public void MissingMaterialWithoutProducerRecommendsBuildingIt()
         {
             _primer = false;
