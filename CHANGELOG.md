@@ -846,8 +846,8 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   existencias fraccionarias por debajo; la ficha del plano reutiliza sus filas al soltar la línea y
   volver a elegirla; con dos cuellos de botella, el que para más puestos va primero aunque se
   encuentre después y, a igualdad de puestos, el de escalón más bajo aunque vaya detrás en el
-  catálogo; una línea en su tope nombra la salida que cubre; y el avance de una planta cuenta hacia
-  el nivel siguiente;
+  catálogo; una línea en su tope nombra la salida que cubre; el avance de una planta cuenta hacia
+  el nivel siguiente; y el planificador escribe con prefijo desde el millón justo, como antes;
 - las cifras de cada estado del frente compuestas dicen lo mismo que sus versiones con cadena,
   en barridos con los límites de cada redondeo, NaN, infinitos y negativos; y sus frases
   (munición, aguante, evacuación, fatiga, guarnición, fortificación, integridad, efectos y plan de

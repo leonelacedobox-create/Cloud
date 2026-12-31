@@ -323,6 +323,17 @@ namespace Retaguardia.Tests
             Assert.Greater(plans, before5, "Los ciclos que se despachan cambian lo proyectado.");
             Assert.Less(plans - before5, 30 * _game.Config.TicksPerSecond / 4, "Pero no en cada ciclo.");
 
+            // Por debajo del millón, la cifra exacta; desde el millón, con prefijo.
+            string selected = model.SelectedKey;
+            int multiplier = model.Multiplier;
+            model.Select(ItemKeys.Ammo9);
+            model.SetMultiplier(10000);
+            Check("un millón");
+            Assert.AreEqual(1e6, model.Amount, "10.000 ciclos de 100 cartuchos.");
+            StringAssert.StartsWith("NECESARIO 1.00 M · ", model.Rows.Single(r => r.ItemKey == ItemKeys.Ammo9).NeedText);
+            model.Select(selected);
+            model.SetMultiplier(multiplier);
+
             // Rendimiento por encima de 1 y una autorización nueva: sobrantes y otros productos.
             _game.Context.Modifiers.SetSource("test.planner", new[] { new StatModifier("manual.press.yield", ModifierKind.Multiply, 1.3) });
             Check("rendimiento");
