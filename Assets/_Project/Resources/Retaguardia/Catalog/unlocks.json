@@ -313,11 +313,16 @@
       "kind": "Feature",
       "conditions": [
         {
-          "unlock": "unl.palletizing"
+          "counter": "prod.boxes",
+          "atLeast": 8
+        },
+        {
+          "counter": "ind.lines.built",
+          "atLeast": 1
         }
       ],
       "order": 83,
-      "message": "SE CONSTITUYE EL CENTRO DE CONTROL DE RUTAS. LA RED VIARIA DEL PERÍMETRO QUEDA BAJO VIGILANCIA: ESTADO, RIESGO Y TIEMPOS DE TRÁNSITO A CADA SECTOR",
+      "message": "SE CONSTITUYE EL CENTRO DE CONTROL DE RUTAS. LA RED VIARIA DEL PERÍMETRO QUEDA BAJO VIGILANCIA: ESTADO, RIESGO Y TIEMPOS DE TRÁNSITO A CADA SECTOR. HASTA QUE SE HABILITE EL MUELLE, LOS CONVOYES CARGAN CAJAS SUELTAS DEL POLVORÍN",
       "description": "Mapa táctico de rutas: Base Central, depósitos intermedios y puestos avanzados. Bloqueos, firmes dañados, actividad hostil, zapadores y criterio de ruta."
     },
     {

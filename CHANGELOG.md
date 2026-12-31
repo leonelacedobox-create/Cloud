@@ -1,5 +1,48 @@
 # Registro de cambios
 
+## 0.0.86: Balance de fase temprana y plan de apertura
+
+- **Arranque sin bloqueo**:
+  - El centro de control de rutas (`unl.routes`) ya no espera a la paletización (100 cajas): se concede con la primera línea automática y 8 cajas.
+  - Sin muelle de expedición, todo convoy de palés que no encuentra palés carga cajas sueltas del polvorín (`ConvoyPlanner.ComposeLoose`, hasta 24 cajas por palé pedido):
+    - despacho rápido del mando: los calibres que consume el puesto de destino (`LooseDemand`);
+    - órdenes permanentes, Jefatura de Logística y reabastecimiento urgente: los calibres de la cuota, sin pasar de las cajas de sus palés.
+  - Antes, con el centro de rutas abierto antes que el muelle, la Jefatura no sacaba nada de Base Central, el polvorín se llenaba, las líneas de empaquetado paraban y las cajas que habilitan el muelle no llegaban nunca.
+  - Textos con el muelle sin habilitar:
+    - orden permanente en espera: SIN CAJAS DE LOS CALIBRES QUE CONSUME EL PUESTO EN BC;
+    - reabastecimiento urgente rechazado: SIN CAJAS EN EL POLVORÍN DE BASE CENTRAL PARA … (MUELLE DE EXPEDICIÓN SIN HABILITAR);
+    - reabastecimiento urgente cumplido: (CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR).
+- **Plan de apertura** (`opening.json`, `OpeningCatalog`, `OpeningValidator`, `Progression.Opening`):
+  - El Alto Mando lo pone en vigor cuando el centro de rutas se concede en campaña. La concesión directa de pruebas o doctrina no lo arranca.
+  - Cuatro fases desde el enlace:
+    - RESERVA DEL ALTO MANDO: consumo de los puestos −60 %, presión enemiga −35 %;
+    - RELEVO PARCIAL a las 12 h: −40 % y −20 %;
+    - TRASPASO DE RESPONSABILIDAD a las 30 h con tres convoyes entregados: −20 % y −10 %;
+    - RESPONSABILIDAD PLENA a las 50 h, aunque el traspaso siga en espera.
+  - El apoyo es una fuente de modificadores (`opn.support`) que se reaplica al cargar. Aviso 60 minutos antes de cada fase y un parte de espera por fase.
+  - 8 hitos de apertura con ventana de referencia: primer ciclo manual, primera caja, primera línea, enlace, primer convoy, primera entrega, primer contacto y primera noche. Se anotan con el plan o sin él.
+  - El validador rechaza: más de un plan, enlace sin catalogar, menos de dos fases, primera fase sin enlace o sin apoyo, última con apoyo, minutos no crecientes, apoyo que crece o no es una reducción porcentual (hasta −90 %), requisito sin redactar, hitos sin condición o con ventana inválida.
+- **Consola**:
+  - Panel PLAN DE APERTURA en MANDO (`OpeningModel`, `OpeningPanelView`): fase en vigor y apoyo, próxima fase con su plazo y requisito, barra de avance e hitos EN PLAZO, CON RETRASO o FUERA DE PLAZO.
+  - Término PLAN DE APERTURA en el glosario de AYUDA (107 términos).
+- **Coste**: sin palés y sin ninguna caja de los calibres de la cuota, el convoy no compone cajas sueltas. Las órdenes permanentes reintentan sin asignar memoria (banco de obras de vías: de 133.8 a 124.7 B por ciclo).
+- **Bancos de pruebas adaptados al enlace temprano**:
+  - Industria (LÍNEAS, PESADO, COLAS, RECICLAJE, TALLER): el Alto Mando repone los puestos cada hora (`SupplyFront`) y el coste se mide en 6 h con el frente activo: los partes periódicos de la cadena logística caen dentro de la medición.
+  - LÍNEAS mide ya con el frente en servicio (unos 20 µs por ciclo de combate, puestos y cadena; 44–46 µs en total): límite de 60 µs, el de los demás bancos con frente.
+  - CAMPAÑA de fase 6: el peor refresco de ficha descarta los refrescos con una recolección de memoria en curso (pausa del proceso entero) y exige que sean menos del 5 %.
+  - COLAS: niveles de cabezas de guerra, motores, cohetes y granadas (12, 12, 15 y 20) por encima de la reserva de amortización de la orden que los consume. Con los del plan general (9, 9, 12 y 16) la orden no vigente no reúne nunca su reserva y la cola queda en una sola orden.
+  - Se probó relajar esa reserva en la propia cola y se descartó: la planta de explosivos reparte entonces pólvora y explosivo con las prensas y los cartuchos de las fábricas completas caen entre un 15 y un 30 %.
+  - Campaña de Fase 3: la remesa del Alto Mando antes del muelle cubre medio día de consumo en cajas sueltas, para que las líneas propias lleguen a las cajas que habilitan el muelle; el mando sin Jefatura fija la política del taller del parque con sus órdenes.
+  - Rutas, flota, convoyes y carga mixta conceden el centro de rutas sin campaña junto con el muelle.
+- **Pruebas**:
+  - `OpeningTests` (11 pruebas): catálogo y 8 catálogos rotos rechazados, concesión directa sin plan, enlace natural con reserva y parte, fases en plazo con el traspaso en espera de convoyes, responsabilidad plena sin requisito, guardado y carga, hitos, modelo pendiente y con hitos en retraso, convoy rápido de cajas sueltas.
+  - Actualizadas `RouteNetworkTests`, `RouteOrderTests`, `FrontMonitorTests` y `GlossaryTests`.
+  - Escenario sin cabeza `EarlyPhase` (36 verificaciones), tres ritmos de mando (cada 5, 15 y 30 s con lotes de 1, 2 y 3 ciclos manuales):
+    - enlace entre 15 h 22 min y 16 h 05 min de campaña, primer convoy 10 a 15 minutos después y primera entrega antes de la noche;
+    - primer contacto y primera noche con bajas y autonomía mínima de los puestos de 0,26 a 0,33, sin caída de sector;
+    - sin plan, la autonomía de algún puesto llega a 0;
+    - plan completo: 8 de 8 hitos y las cuatro fases en su plazo.
+
 ## 0.0.85: Cierre de Fase 6: ficha técnica y auditoría de presentación
 
 - **Catálogo de inspección** (`inspection.json`, `InspectionDefinition`, `InspectionCatalog`, `InspectionValidator`):

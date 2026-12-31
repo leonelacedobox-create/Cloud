@@ -72,9 +72,12 @@ namespace Retaguardia.Headless
                     boxes += Requisition(game);
                     Requisition(twin);
                     controlBoxes += Requisition(control);
+                    foreach (GameManager g in new[] { game, twin, control }) SupplyFront(g);
                 }
 
-                if (minute > 111 * 60 && minute <= 112 * 60)
+                // 0.0.86: el centro de convoyes abre con la primera línea; desde el enlace, los partes periódicos de la cadena
+                // logística (cada 10 min, cada hora, cada 24 h) entran en la medición: se mide la media de 6 h, no una hora suelta.
+                if (minute > 111 * 60 && minute <= 117 * 60)
                 {
                     long before = GC.GetAllocatedBytesForCurrentThread();
                     var sw = System.Diagnostics.Stopwatch.StartNew();

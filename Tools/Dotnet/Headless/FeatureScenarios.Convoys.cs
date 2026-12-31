@@ -301,6 +301,7 @@ namespace Retaguardia.Headless
                 case 30:
                     // Muelle autorizado temprano (como en los escenarios de rutas y flota): los convoyes son la única salida de la carga.
                     g.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+                    g.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
                     break;
                 case ConvoyTankerDay * 1440:
                     g.Context.Services.Get<UnlockState>().GrantSilently(FleetState.OwnFuelUnlock);

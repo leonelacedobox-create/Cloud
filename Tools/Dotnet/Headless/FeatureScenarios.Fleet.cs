@@ -73,6 +73,8 @@ namespace Retaguardia.Headless
                     idleBeforeRoutes = game.Context.Services.Get<FleetState>().Units.Count == 0;
                     game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
                     twin.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+                    game.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
+                    twin.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
                 }
 
                 foreach (GameManager g in new[] { game, twin })

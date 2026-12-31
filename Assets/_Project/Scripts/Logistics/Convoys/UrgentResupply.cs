@@ -269,7 +269,8 @@ namespace Retaguardia.Logistics.Convoys
             {
                 Result = ResupplyResult.Rejected;
                 Detail = order.Result == ConvoyOrderResult.NoStock
-                    ? "SIN PALÉS DE " + UrgentResupply.PlanText(convoys.Catalog, plan) + " EN EL MUELLE DE BASE CENTRAL"
+                    ? (DockSystem.IsUnlocked(context) ? "SIN PALÉS DE " + UrgentResupply.PlanText(convoys.Catalog, plan) + " EN EL MUELLE DE BASE CENTRAL"
+                        : "SIN CAJAS EN EL POLVORÍN DE BASE CENTRAL PARA " + UrgentResupply.PlanText(convoys.Catalog, plan) + " (MUELLE DE EXPEDICIÓN SIN HABILITAR)")
                     : ConvoyOrderResults.Label(order.Result) + (order.Detail.Length > 0 ? ": " + order.Detail : string.Empty);
                 return;
             }
@@ -285,7 +286,8 @@ namespace Retaguardia.Logistics.Convoys
 
             Result = ResupplyResult.Done;
             Detail = ConvoyState.ConvoyPrefix + Number.ToString(CultureInfo.InvariantCulture) + " CON " + (c != null ? ConvoySystem.CargoText(convoys.Catalog, c) : UrgentResupply.PalletsText(Pallets))
-                + (Pallets < want ? " (" + UrgentResupply.PalletsText(want - Pallets) + " DEL PLAN SIN EXISTENCIAS EN EL MUELLE)" : string.Empty);
+                + (order.LooseBoxes > 0 ? " (CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR)"
+                    : Pallets < want ? " (" + UrgentResupply.PalletsText(want - Pallets) + " DEL PLAN SIN EXISTENCIAS EN EL MUELLE)" : string.Empty);
         }
 
         private void Fly(SimulationContext context, RouteNodeDefinition node)

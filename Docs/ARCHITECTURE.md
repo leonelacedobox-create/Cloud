@@ -1027,6 +1027,47 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- BALANCE DE FASE TEMPRANA Y PLAN DE APERTURA (0.0.86, `Data.OpeningCatalog` desde `opening.json`;
+  `Progression.Opening.OpeningState` y `OpeningSystem`, C# puro; `Presentation.OpeningModel`; `UI.OpeningPanelView`
+  en MANDO): ritmo medido de los primeros 30 minutos reales (x1: 30 h de campaña) y primera tensión sin caída.
+  - Arranque sin bloqueo: el centro de control de rutas (`unl.routes`) ya no espera a la paletización (100 cajas);
+    se concede con la primera línea automática y 8 cajas. Sin muelle de expedición, todo convoy de palés que no
+    encuentra palés carga cajas sueltas del polvorín (`ConvoyPlanner.ComposeLoose`, hasta 24 cajas por palé pedido):
+    el despacho rápido del mando, las de los calibres que consume el destino; con cuota (órdenes permanentes,
+    Jefatura de Logística, abastecimiento urgente), las de los calibres de la cuota, sin pasar de las cajas de sus
+    palés. Sin esto la Jefatura no sacaba nada de Base Central, las líneas de empaquetado paraban con el polvorín
+    lleno y el muelle no llegaba nunca. Textos propios de espera y rechazo con el muelle sin habilitar.
+  - Sin palés y sin ninguna caja de los calibres de la cuota, el convoy no compone cajas sueltas: las órdenes
+    permanentes reintentan sin asignar memoria (banco de obras de vías: 133.8 → 124.7 B por ciclo).
+  - Bancos adaptados al enlace temprano: los de industria (líneas, pesado, colas, reciclaje, taller) reponen los
+    puestos cada hora (el Alto Mando sostiene el frente que no abastecen) y miden el coste en 6 h, porque los partes
+    periódicos de la cadena logística caen dentro de la medición. El de líneas mide ya con el frente en servicio
+    (unos 20 µs por ciclo de combate, puestos y cadena; 44–46 µs en total) y su límite pasa de 50 a 60 µs, el de los
+    demás bancos con frente. La campaña de fase 6 descarta del peor refresco de ficha los refrescos con una
+    recolección de memoria en curso (pausa del proceso, no de la ficha) y exige que sean menos del 5 %. La campaña de fase 3 limita antes del muelle la remesa del Alto
+    Mando a medio día de consumo en cajas sueltas (las líneas propias llegan así a las 100 cajas del muelle) y el
+    mando sin Jefatura fija con sus órdenes la política del taller del parque (sin ella el parque quedaba fuera de
+    servicio). El banco de colas usa niveles de cabezas de guerra, motores, cohetes y granadas por encima de la reserva
+    de amortización de la orden que los consume (12, 12, 15 y 20): con los del plan general (9, 9, 12 y 16) la orden
+    no vigente no reúne nunca su reserva y la cola queda en una sola orden. Se probó relajar la reserva en la propia
+    cola y se descartó: la planta de explosivos pasa a repartir pólvora y explosivo con las prensas y la producción
+    de cartuchos de las fábricas completas cae entre un 15 y un 30 %.
+  - PLAN DE APERTURA: el Alto Mando lo pone en vigor cuando el centro de rutas se concede en campaña (evento
+    `UnlockGranted`; la concesión directa de pruebas o doctrina no lo arranca). Cuatro fases a partir del enlace:
+    RESERVA DEL ALTO MANDO (consumo de los puestos −60 %, presión enemiga −35 %), RELEVO PARCIAL a las 12 h (−40 %,
+    −20 %), TRASPASO DE RESPONSABILIDAD a las 30 h si hay tres convoyes entregados (−20 %, −10 %) y RESPONSABILIDAD
+    PLENA a las 50 h, que se cumple aunque el traspaso siga en espera. El apoyo es una fuente de modificadores
+    (`opn.support`) que se reaplica al cargar. Aviso 60 minutos antes de cada fase y un parte de espera por fase.
+  - Hitos de apertura (8: primer ciclo manual, primera caja, primera línea, enlace, primer convoy, primera entrega,
+    primer contacto y primera noche) con su ventana de referencia en minutos desde el inicio. Se anotan desde el
+    principio, con el plan o sin él; el panel los marca EN PLAZO, CON RETRASO o FUERA DE PLAZO.
+  - `OpeningValidator`: un solo plan con un enlace catalogado, al menos dos fases, la primera con el enlace y con
+    apoyo, la última sin apoyo, minutos crecientes, apoyo que nunca crece y solo como reducción porcentual
+    (hasta −90 %), requisito redactado si hay condiciones, hitos con condición y ventana válida.
+  - Medición (escenario EarlyPhase, tres ritmos de mando: cada 5, 15 y 30 s con lotes de 1, 2 y 3 ciclos manuales):
+    enlace en 15 h 22 min a 16 h 05 min, primer convoy 10 a 15 minutos después y primera entrega antes de la noche;
+    primer contacto y primera noche con bajas y autonomía mínima de los puestos entre 0,26 y 0,33, sin caída de
+    sector. Sin plan, la autonomía de algún puesto llega a 0.
 - FICHA TÉCNICA Y CIERRE DE FASE 6 (0.0.85, `Data.InspectionCatalog` desde `inspection.json`;
   `Presentation.InspectionModel` y `ToneAudit`, C# puro; `UI.InspectionOverlayView`): hoja detallada de una unidad y
   auditoría de toda la presentación.

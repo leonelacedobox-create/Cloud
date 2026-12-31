@@ -314,6 +314,18 @@
       ]
     },
     {
+      "id": "glo.opening",
+      "kind": "Term",
+      "section": "glo.sec.command",
+      "name": "PLAN DE APERTURA",
+      "order": 170,
+      "description": "Apoyo del Alto Mando a los puestos avanzados desde el enlace con los sectores: la reserva rebaja su consumo y la presión enemiga y se retira por fases hasta la responsabilidad plena, a las 50 h. El traspaso espera a tres convoyes entregados. El panel lleva los hitos de la apertura con su plazo de referencia.",
+      "seeAlso": [
+        "glo.highcommand",
+        "glo.contract"
+      ]
+    },
+    {
       "id": "glo.line",
       "kind": "Term",
       "section": "glo.sec.industry",

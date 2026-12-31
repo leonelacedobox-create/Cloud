@@ -10,6 +10,7 @@ using Retaguardia.Economy;
 using Retaguardia.Logistics;
 using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Dock;
+using Retaguardia.Logistics.Routes;
 using Retaguardia.Logistics.Fleet;
 using Retaguardia.Presentation;
 using Retaguardia.Progression.Unlocks;
@@ -286,7 +287,12 @@ namespace Retaguardia.Headless
                 upgrades.SetLevel("upg.tanks.fuel", Math.Max(8, upgrades.GetLevel("upg.tanks.fuel")), g.Context.Modifiers);
             }
 
-            if (minute == 30) g.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+            if (minute == 30)
+            {
+                // 0.0.86: el centro de rutas ya no sigue a la paletización; se conceden los dos.
+                g.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+                g.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
+            }
             if (minute % 360 == 60)
             {
                 string[] boxes = { ItemKeys.Box762, ItemKeys.Box9, ItemKeys.Box556, ItemKeys.Box127 };

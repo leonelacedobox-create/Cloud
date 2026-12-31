@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "entries": [
+    {
+      "id": "opn.plan",
+      "kind": "Plan",
+      "name": "PLAN DE APERTURA",
+      "abbr": "APERTURA",
+      "link": "unl.routes",
+      "notice": 60,
+      "order": 0,
+      "description": "Entrega escalonada del sostenimiento del perímetro: al enlazar con los sectores la reserva del Alto Mando cubre parte del consumo de los puestos y de la presión sobre los accesos, y la retira por fases."
+    },
+    {
+      "id": "opn.stage.reserve",
+      "kind": "Stage",
+      "name": "RESERVA DEL ALTO MANDO",
+      "abbr": "RESERVA",
+      "after": 0,
+      "order": 10,
+      "effects": [
+        {
+          "stat": "log.upkeep",
+          "kind": "Percent",
+          "value": -0.6
+        },
+        {
+          "stat": "combat.threat",
+          "kind": "Percent",
+          "value": -0.35
+        }
+      ],
+      "legend": "CONSUMO DE LOS PUESTOS −60 %, PRESIÓN ENEMIGA −35 %",
+      "message": "LA RESERVA DEL ALTO MANDO SE MANTIENE EN EL PERÍMETRO MIENTRAS LA RETAGUARDIA ORGANIZA SUS CONVOYES: CUBRE PARTE DEL CONSUMO DE LOS PUESTOS Y DE LA PRESIÓN SOBRE LOS ACCESOS",
+      "description": "Primera fase, desde el enlace: la reserva del Alto Mando abastece la mayor parte de los puestos y refuerza los accesos con sus propias unidades."
+    },
+    {
+      "id": "opn.stage.relief",
+      "kind": "Stage",
+      "name": "RELEVO PARCIAL",
+      "abbr": "RELEVO",
+      "after": 720,
+      "order": 20,
+      "effects": [
+        {
+          "stat": "log.upkeep",
+          "kind": "Percent",
+          "value": -0.4
+        },
+        {
+          "stat": "combat.threat",
+          "kind": "Percent",
+          "value": -0.2
+        }
+      ],
+      "legend": "CONSUMO DE LOS PUESTOS −40 %, PRESIÓN ENEMIGA −20 %",
+      "message": "LA RESERVA DEL ALTO MANDO INICIA EL RELEVO: RETIRA PARTE DE SUS UNIDADES DE LOS ACCESOS Y REDUCE SUS REMESAS A LOS PUESTOS",
+      "description": "Doce horas después del enlace la reserva retira parte de sus unidades: los puestos dependen ya en buena medida de los convoyes de Base Central."
+    },
+    {
+      "id": "opn.stage.handover",
+      "kind": "Stage",
+      "name": "TRASPASO DE RESPONSABILIDAD",
+      "abbr": "TRASPASO",
+      "after": 1800,
+      "order": 30,
+      "conditions": [
+        {
+          "counter": "log.convoys.completed",
+          "atLeast": 3
+        }
+      ],
+      "effects": [
+        {
+          "stat": "log.upkeep",
+          "kind": "Percent",
+          "value": -0.2
+        },
+        {
+          "stat": "combat.threat",
+          "kind": "Percent",
+          "value": -0.1
+        }
+      ],
+      "legend": "CONSUMO DE LOS PUESTOS −20 %, PRESIÓN ENEMIGA −10 %",
+      "message": "TRASPASO DE RESPONSABILIDAD: CON TRES CONVOYES ENTREGADOS, EL ALTO MANDO CONFÍA A LA RETAGUARDIA EL SOSTENIMIENTO DEL PERÍMETRO Y CONSERVA SOLO UNA RESERVA MÍNIMA",
+      "description": "Desde treinta horas después del enlace y con tres convoyes entregados en los puestos, la reserva queda en un retén mínimo.",
+      "requirement": "TRES CONVOYES ENTREGADOS EN LOS PUESTOS"
+    },
+    {
+      "id": "opn.stage.full",
+      "kind": "Stage",
+      "name": "RESPONSABILIDAD PLENA",
+      "abbr": "PLENA",
+      "after": 3000,
+      "order": 40,
+      "message": "PLAN DE APERTURA CONCLUIDO: LA RESERVA DEL ALTO MANDO SE RETIRA DEL PERÍMETRO. LA RETAGUARDIA ASUME EL SOSTENIMIENTO PLENO DE LOS SEIS SECTORES",
+      "description": "Cincuenta horas después del enlace la reserva se retira: el consumo de los puestos y la presión sobre los accesos son los de plena campaña."
+    },
+    {
+      "id": "opn.ms.manual",
+      "kind": "Milestone",
+      "name": "PRIMER CICLO MANUAL",
+      "abbr": "1.º CICLO",
+      "goal": {
+        "counter": "prod.cycles.manual",
+        "atLeast": 1
+      },
+      "from": 0,
+      "to": 60,
+      "order": 100,
+      "description": "Primer ciclo completado en un puesto manual de Base Central."
+    },
+    {
+      "id": "opn.ms.box",
+      "kind": "Milestone",
+      "name": "PRIMERA CAJA CERRADA",
+      "abbr": "1.ª CAJA",
+      "goal": {
+        "counter": "prod.boxes",
+        "atLeast": 1
+      },
+      "from": 60,
+      "to": 240,
+      "order": 110,
+      "description": "Primera caja de munición cerrada y precintada en Base Central."
+    },
+    {
+      "id": "opn.ms.line",
+      "kind": "Milestone",
+      "name": "PRIMERA LÍNEA AUTOMÁTICA",
+      "abbr": "1.ª LÍNEA",
+      "goal": {
+        "counter": "ind.lines.built",
+        "atLeast": 1
+      },
+      "from": 240,
+      "to": 540,
+      "order": 120,
+      "description": "Primera línea de producción automática levantada en Base Central."
+    },
+    {
+      "id": "opn.ms.link",
+      "kind": "Milestone",
+      "name": "ENLACE CON LOS SECTORES",
+      "abbr": "ENLACE",
+      "goal": {
+        "unlock": "unl.routes"
+      },
+      "from": 600,
+      "to": 1080,
+      "order": 130,
+      "description": "Centro de control de rutas constituido y enlace establecido con las guarniciones del perímetro."
+    },
+    {
+      "id": "opn.ms.convoy",
+      "kind": "Milestone",
+      "name": "PRIMER CONVOY DESPACHADO",
+      "abbr": "1.º CONVOY",
+      "goal": {
+        "counter": "log.convoys.dispatched",
+        "atLeast": 1
+      },
+      "from": 600,
+      "to": 1140,
+      "order": 140,
+      "description": "Primer convoy salido de Base Central hacia un puesto avanzado."
+    },
+    {
+      "id": "opn.ms.delivery",
+      "kind": "Milestone",
+      "name": "PRIMERA ENTREGA EN UN PUESTO",
+      "abbr": "1.ª ENTR.",
+      "goal": {
+        "counter": "log.convoys.completed",
+        "atLeast": 1
+      },
+      "from": 660,
+      "to": 1380,
+      "order": 150,
+      "description": "Primer convoy descargado en un puesto avanzado."
+    },
+    {
+      "id": "opn.ms.contact",
+      "kind": "Milestone",
+      "name": "PRIMER CONTACTO EN EL PERÍMETRO",
+      "abbr": "1.º CONT.",
+      "goal": {
+        "counter": "cmb.contacts",
+        "atLeast": 1
+      },
+      "from": 660,
+      "to": 1500,
+      "order": 160,
+      "description": "Primer contacto con infectados en un acceso del perímetro bajo responsabilidad de la retaguardia."
+    },
+    {
+      "id": "opn.ms.night",
+      "kind": "Milestone",
+      "name": "PRIMERA NOCHE RESISTIDA",
+      "abbr": "1.ª NOCHE",
+      "goal": {
+        "counter": "cal.nights",
+        "atLeast": 1
+      },
+      "from": 1440,
+      "to": 1500,
+      "order": 170,
+      "description": "Primera noche resistida desde el inicio de la campaña."
+    }
+  ]
+}

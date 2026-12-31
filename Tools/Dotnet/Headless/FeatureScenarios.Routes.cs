@@ -144,6 +144,8 @@ namespace Retaguardia.Headless
                     lockedIdle = game.Context.Services.Get<RouteNetworkState>().Minute == 0;
                     game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
                     twin.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
+                    game.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
+                    twin.Context.Services.Get<UnlockState>().GrantSilently(RouteNetworkState.Unlock);
                 }
 
                 game.Step(tps);

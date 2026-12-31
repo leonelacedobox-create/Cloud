@@ -82,7 +82,8 @@ namespace Retaguardia.Data
             DefinitionTable<RecordDefinition> records = null,
             DefinitionTable<WeatherDefinition> weather = null,
             DefinitionTable<DisplayDefinition> display = null,
-            DefinitionTable<InspectionDefinition> inspection = null)
+            DefinitionTable<InspectionDefinition> inspection = null,
+            DefinitionTable<OpeningDefinition> opening = null)
         {
             Items = Guard.NotNull(items, nameof(items));
             Calibers = calibers ?? DefinitionTable<CaliberDefinition>.Empty("Calibre");
@@ -298,6 +299,8 @@ namespace Retaguardia.Data
             Display = new DisplayCatalog(DisplayDefinitions);
             InspectionDefinitions = inspection ?? DefinitionTable<InspectionDefinition>.Empty("Ficha técnica");
             Inspection = new InspectionCatalog(InspectionDefinitions);
+            OpeningDefinitions = opening ?? DefinitionTable<OpeningDefinition>.Empty("Plan de apertura");
+            Opening = new OpeningCatalog(OpeningDefinitions);
             foreach (CadreDefinition d in Cadres)
             {
                 if (d.Kind == CadreKind.Front) CadreFront = d;
@@ -797,6 +800,14 @@ namespace Retaguardia.Data
         public InspectionCatalog Inspection { get; }
 
         public bool HasInspection => !Inspection.IsEmpty;
+
+        /// <summary>Plan de apertura del Alto Mando: fases de apoyo desde el enlace con los sectores e hitos de apertura (0.0.86).</summary>
+        public DefinitionTable<OpeningDefinition> OpeningDefinitions { get; }
+
+        /// <summary>Lectura de opening.json.</summary>
+        public OpeningCatalog Opening { get; }
+
+        public bool HasOpening => !Opening.IsEmpty;
 
         /// <summary>Hay los cuatro grados, la instrucción, los accidentes y el servicio.</summary>
         public bool HasExperience

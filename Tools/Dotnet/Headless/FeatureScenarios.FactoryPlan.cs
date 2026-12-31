@@ -121,7 +121,8 @@ namespace Retaguardia.Headless
             var stopped = new HashSet<string>(StringComparer.Ordinal);
             foreach (ProductionLine line in drill.Context.Services.Get<LineState>().Lines)
             {
-                if (line.Recipe.Outputs[0].Item != brass) continue;
+                // 0.0.86: también las que dan latón como subproducto (recuperación de chatarra), que con la red de rutas temprana ya trabajan el día 2.
+                if (line.Recipe.Outputs.AmountOf(brass) <= 0) continue;
                 drill.Enqueue(new ToggleLineCommand(line.Key, false));
                 stopped.Add(line.Key);
                 cut++;

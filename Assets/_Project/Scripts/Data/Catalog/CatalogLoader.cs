@@ -163,7 +163,10 @@ namespace Retaguardia.Data.Catalog
         /// <summary>Fichas técnicas de líneas, convoyes y sectores con los umbrales de sus magnitudes (0.0.85).</summary>
         public const string Inspection = "inspection";
 
-        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection };
+        /// <summary>Plan de apertura del Alto Mando y hitos de apertura (0.0.86).</summary>
+        public const string Opening = "opening";
+
+        public static readonly string[] All = { Items, Calibers, Vehicles, Sectors, Upgrades, Unlocks, Recipes, Storage, Lines, Power, Plants, MotorPool, RouteNodes, Routes, Cargo, Depots, RoadWorks, Salvage, Radio, Perimeter, Squads, Ranks, Names, Infected, Threat, Integrity, SectorStatus, Recovery, Endurance, FireSupport, Fatigue, HoldGrades, Exploitation, ThreatBands, Alerts, Evacuation, Assessment, Tension, Trades, Rationing, Experience, Morale, Research, Prestige, Doctrine, Tree, Cadre, Honours, Executive, Incidents, Recon, Board, Contracts, Staff, Settings, Audio, Trends, Glossary, Instruction, Notices, Palette, Records, Weather, Display, Inspection, Opening };
     }
 
     /// <summary>
@@ -408,6 +411,11 @@ namespace Retaguardia.Data.Catalog
             InspectionValidator.Validate(reader, inspection);
             reader.ThrowIfErrors();
 
+            var opening = reader.ParseAll(CatalogDocuments.Opening, true, o => ParseOpening(reader, o));
+            opening.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
+            OpeningValidator.Validate(reader, opening, unlocks);
+            reader.ThrowIfErrors();
+
             calibers.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             vehicles.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
             sectors.Sort((a, b) => a.Order != b.Order ? a.Order.CompareTo(b.Order) : string.CompareOrdinal(a.Id, b.Id));
@@ -503,7 +511,8 @@ namespace Retaguardia.Data.Catalog
                 new DefinitionTable<RecordDefinition>(records, "Cifra del registro de campaña"),
                 new DefinitionTable<WeatherDefinition>(weather, "Estado del tiempo"),
                 new DefinitionTable<DisplayDefinition>(display, "Pantalla y ventana"),
-                new DefinitionTable<InspectionDefinition>(inspection, "Ficha técnica"));
+                new DefinitionTable<InspectionDefinition>(inspection, "Ficha técnica"),
+                new DefinitionTable<OpeningDefinition>(opening, "Plan de apertura"));
         }
 
         private static TradeEffect[] ParseTradeEffects(JsonArray array, bool proficiency)
@@ -1043,6 +1052,48 @@ namespace Retaguardia.Data.Catalog
                 d.Target = o.Has("target") ? o.GetEnum<InspectionTarget>("target") : InspectionMetrics.TargetOf(d.Metric);
                 d.Warning = CatalogReader.Number(o, "warning", -1e9, 1e9);
                 d.Critical = CatalogReader.Number(o, "critical", -1e9, 1e9);
+            }
+
+            return d;
+        }
+
+        private static OpeningDefinition ParseOpening(CatalogReader r, JsonObject o)
+        {
+            OpeningKind kind = o.GetEnum<OpeningKind>("kind");
+            var d = new OpeningDefinition
+            {
+                Id = CatalogReader.Id(o, "opn."),
+                Kind = kind,
+                Name = CatalogReader.Label(o, "name"),
+                Abbreviation = CatalogReader.Label(o, "abbr"),
+                Order = CatalogReader.Integer(o, "order", -100000, 100000),
+                Description = o.GetString("description", string.Empty).Trim(),
+            };
+            switch (kind)
+            {
+                case OpeningKind.Plan:
+                    d.Link = o.GetString("link", string.Empty);
+                    d.Notice = CatalogReader.Integer(o, "notice", -100000, 100000);
+                    break;
+                case OpeningKind.Stage:
+                {
+                    d.After = CatalogReader.Integer(o, "after", -100000, 1000000);
+                    JsonArray array = o.GetArray("conditions", true);
+                    var conditions = new List<Condition>(array.Count);
+                    for (int i = 0; i < array.Count; i++) conditions.Add(ParseCondition(r, array[i].AsObject()));
+                    d.Conditions = conditions;
+                    d.Effects = o.Has("effects") ? CatalogReader.Modifiers(o, "effects") : new StatModifier[0];
+                    d.Legend = o.GetString("legend", string.Empty).Trim();
+                    d.Message = o.GetString("message", string.Empty).Trim();
+                    d.Requirement = o.GetString("requirement", string.Empty).Trim();
+                    break;
+                }
+
+                default:
+                    d.Goal = ParseCondition(r, o.GetObject("goal"));
+                    d.From = CatalogReader.Integer(o, "from", -100000, 1000000);
+                    d.To = CatalogReader.Integer(o, "to", -100000, 1000000);
+                    break;
             }
 
             return d;

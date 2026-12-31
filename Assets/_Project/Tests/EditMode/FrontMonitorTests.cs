@@ -304,6 +304,7 @@ namespace Retaguardia.Tests
         public void UrgentConvoyIsRejectedWithoutPalletsOnTheDock()
         {
             Form();
+            _game.Context.Services.Get<UnlockState>().GrantSilently(DockState.Unlock);
             FillPostExcept(Pn, "box.762");
             StockPallets(0);
             UrgentResupplyCommand cmd = Run(new UrgentResupplyCommand(Pn, ResupplyMeans.Road));
@@ -311,6 +312,34 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("SIN PALÉS DE ", cmd.Detail);
             Assert.AreEqual(0, _convoys.Convoys.Count);
             Assert.AreEqual(0, _game.Context.Counters.Get(LogisticsCounters.UrgentConvoys));
+        }
+
+        [Test]
+        public void UrgentConvoyWithoutDockCarriesLooseBoxesOfThePlanOnly()
+        {
+            Form();
+            Assert.IsFalse(DockSystem.IsUnlocked(_game.Context));
+            FillPostExcept(Pn, "box.762");
+            StockPallets(0);
+            ItemId b762 = Item("box.762"), b9 = Item("box.9mm");
+            SetBase(b762, 0);
+            SetBase(b9, 60);
+            UrgentResupplyCommand none = Run(new UrgentResupplyCommand(Pn, ResupplyMeans.Road));
+            Assert.AreEqual(ResupplyResult.Rejected, none.Result, "Sin muelle ni cajas del calibre del plan en el polvorín.");
+            StringAssert.StartsWith("SIN CAJAS EN EL POLVORÍN DE BASE CENTRAL PARA ", none.Detail);
+            StringAssert.EndsWith("(MUELLE DE EXPEDICIÓN SIN HABILITAR)", none.Detail);
+            Assert.AreEqual(0, _convoys.Convoys.Count);
+
+            SetBase(b762, 60);
+            UrgentResupplyCommand cmd = Run(new UrgentResupplyCommand(Pn, ResupplyMeans.Road));
+            Assert.AreEqual(ResupplyResult.Done, cmd.Result, cmd.Detail);
+            StringAssert.EndsWith("(CAJAS SUELTAS: MUELLE DE EXPEDICIÓN SIN HABILITAR)", cmd.Detail);
+            Convoy c = _convoys.Find(cmd.Number);
+            Assert.IsTrue(c.Cargo.All(l => l.Item == b762), "Solo el calibre del plan: el resto del puesto está lleno.");
+            Assert.Greater(c.Cargo.Sum(l => l.Amount), 0);
+            Assert.AreEqual(60, _eco.Base.Get(b9), 1e-9, "Las cajas de 9 mm no salen.");
+            Assert.AreEqual(60 - c.Cargo.Sum(l => l.Amount), _eco.Base.Get(b762), 1e-9);
+            Assert.AreEqual(1, _game.Context.Counters.Get(LogisticsCounters.UrgentConvoys));
         }
 
         [Test]
