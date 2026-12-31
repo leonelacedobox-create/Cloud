@@ -245,6 +245,24 @@ namespace Retaguardia.Progression.Prestige
         /// <summary>Valoración al dar el último parte diario (para la variación).</summary>
         public double LastReported { get; internal set; }
 
+        /// <summary>Valoración máxima de la campaña en curso, medida en cada hora en punto (0.0.88).</summary>
+        public double Peak { get; private set; }
+
+        /// <summary>Minuto de campaña del máximo (-1 sin medir).</summary>
+        public long PeakAt { get; private set; } = -1;
+
+        /// <summary>Minuto en que la campaña rebasó su punto culminante con el repliegue autorizado (-1 si no lo ha rebasado).</summary>
+        public long CulminatedAt { get; private set; } = -1;
+
+        /// <summary>Veces que la campaña ha rebasado su punto culminante (la recuperación del máximo rearma el aviso).</summary>
+        public int Culminations { get; private set; }
+
+        /// <summary>La campaña ha rebasado su punto culminante y el Alto Mando recomienda el repliegue.</summary>
+        public bool Culminated => CulminatedAt >= 0;
+
+        /// <summary>Expedientes que valía la campaña en su máximo.</summary>
+        public int PeakEarned => Math.Max(0, (int)Math.Floor(Peak + 1e-9));
+
         /// <summary>Expedientes que cuentan ahora para la bonificación aplicada.</summary>
         public int Applied { get; private set; } = -1;
 
@@ -268,6 +286,29 @@ namespace Retaguardia.Progression.Prestige
 
         /// <summary>Expedientes de doctrina en archivo.</summary>
         public double Held => Configured ? Economy.TotalOf(Item) : 0;
+
+        /// <summary>
+        /// Lo que otros servicios ingresarán en el archivo al abrir la campaña siguiente (0.0.88, <see cref="IRegroupDividend"/>),
+        /// con el rótulo de cada concepto. Se suma al pronóstico del repliegue: archivo tras el repliegue = en archivo +
+        /// valoración + ingresos pendientes.
+        /// </summary>
+        public double Dividend(IReadOnlyList<object> services, List<string> labels = null)
+        {
+            labels?.Clear();
+            if (!Configured || services == null) return 0;
+            string id = Economy.Catalog[Item].Id;
+            double total = 0;
+            for (int i = 0; i < services.Count; i++)
+            {
+                if (!(services[i] is IRegroupDividend d)) continue;
+                double amount = d.RegroupDividend(id);
+                if (amount <= 0) continue;
+                total += amount;
+                labels?.Add(Number(amount) + " DE " + d.DividendLabel);
+            }
+
+            return total;
+        }
 
         /// <summary>Expedientes en archivo que cuentan para la bonificación (con su tope).</summary>
         public int Counted => Configured ? (int)Math.Min(Math.Floor(Held + 1e-9), Regroup.BonusCap) : 0;
@@ -447,6 +488,30 @@ namespace Retaguardia.Progression.Prestige
             return true;
         }
 
+        /// <summary>
+        /// Mide la valoración contra el máximo de la campaña. Un máximo nuevo rearma el aviso; con el repliegue autorizado,
+        /// una caída de <see cref="PrestigeDefinition.Culmination"/> expedientes bajo el máximo marca el punto culminante
+        /// rebasado. Devuelve si lo rebasó en esta medición.
+        /// </summary>
+        internal bool Track(long now)
+        {
+            if (!Configured) return false;
+            double v = Valuation;
+            if (PeakAt < 0 || v > Peak + 1e-9)
+            {
+                Peak = Math.Max(0, v);
+                PeakAt = now;
+                CulminatedAt = -1;
+                return false;
+            }
+
+            if (Culminated || Regroup.Culmination <= 0 || !Authorized) return false;
+            if (Peak - v < Regroup.Culmination - 1e-9) return false;
+            CulminatedAt = now;
+            Culminations++;
+            return true;
+        }
+
         internal void Request(long now, long window)
         {
             RequestedAt = now;
@@ -529,7 +594,8 @@ namespace Retaguardia.Progression.Prestige
             if (!Configured) return root;
             root.Set("started", Started).Set("now", Now).Set("regroups", Regroups).Set("earned", TotalEarned).Set("best", Best)
                 .Set("days", TotalDays).Set("inh", Inherited).Set("ann", Announced).Set("req", RequestedAt).Set("dl", Deadline)
-                .Set("rq", Requests).Set("wd", Withdrawn).Set("lp", Lapsed).Set("lr", LastReported).Set("ap", Applied);
+                .Set("rq", Requests).Set("wd", Withdrawn).Set("lp", Lapsed).Set("lr", LastReported).Set("ap", Applied)
+                .Set("pk", Peak).Set("pka", PeakAt).Set("cul", CulminatedAt).Set("culn", Culminations);
             var records = new JsonArray();
             for (int i = 0; i < _records.Count; i++)
             {
@@ -564,6 +630,10 @@ namespace Retaguardia.Progression.Prestige
             Withdrawn = Math.Max(0, state.GetInt("wd", 0));
             Lapsed = Math.Max(0, state.GetInt("lp", 0));
             LastReported = state.GetDouble("lr", 0);
+            Peak = Math.Max(0, state.GetDouble("pk", 0));
+            PeakAt = state.GetLong("pka", -1);
+            CulminatedAt = PeakAt >= 0 ? state.GetLong("cul", -1) : -1;
+            Culminations = Math.Max(0, state.GetInt("culn", 0));
             JsonArray records = state.GetArray("records", true);
             for (int i = 0; records != null && i < records.Count && _records.Count < (Configured ? Regroup.Records : 0); i++)
             {
@@ -623,7 +693,8 @@ namespace Retaguardia.Progression.Prestige
         {
             if (!Configured) return;
             hasher.Add(Started).Add(Now).Add(Regroups).Add(TotalEarned).Add(Best).Add(TotalDays).Add(Inherited).Add(Announced)
-                .Add(RequestedAt).Add(Deadline).Add(Requests).Add(Withdrawn).Add(Lapsed).Add(LastReported).Add(_records.Count);
+                .Add(RequestedAt).Add(Deadline).Add(Requests).Add(Withdrawn).Add(Lapsed).Add(LastReported).Add(_records.Count)
+                .Add(Peak).Add(PeakAt).Add(CulminatedAt).Add(Culminations);
             for (int i = 0; i < _records.Count; i++) hasher.Add(_records[i].Campaign).Add(_records[i].Earned).Add(_records[i].Days);
         }
     }

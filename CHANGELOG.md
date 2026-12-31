@@ -1,5 +1,62 @@
 # Registro de cambios
 
+## 0.0.88: Balance de fase tardía y primer prestigio
+
+- **Punto culminante de la campaña** (`prestige.json` `culmination`, `PrestigeState`, `PrestigeSystem`):
+  - La valoración del repliegue no se medía contra nada. Los méritos solo suben, pero con la fase tardía los deméritos (sectores perdidos −2 por caída, bajas propias −1 por cada 10) la hacen retroceder, y el mando no tenía forma de saber cuándo dejaba de compensar seguir.
+  - El estado lleva el máximo de la campaña (`Peak`, `PeakAt`) con la medición horaria. Con el repliegue autorizado, cuando la valoración cae al menos `culmination` expedientes (1 en el catálogo; 0 lo desactiva) bajo ese máximo, la campaña rebasa su punto culminante (`CulminatedAt`, `Culminations`).
+  - Un nuevo máximo rearma el aviso. Máximo, minuto del máximo y punto culminante se guardan, entran en la huella y vuelven a cero en la campaña siguiente.
+  - Parte prioritario: PUNTO CULMINANTE DE LA CAMPAÑA N REBASADO: LA VALORACIÓN CAE A X EXPEDIENTES DESDE EL MÁXIMO DE Y (hora). DEMÉRITOS: … EL ALTO MANDO RECOMIENDA EL REPLIEGUE ESTRATÉGICO, con el pronóstico del archivo tras el repliegue.
+  - El parte diario del repliegue añade el máximo de la campaña cuando la valoración está por debajo y, si se ha rebasado, PUNTO CULMINANTE REBASADO: REPLIEGUE RECOMENDADO.
+- **Aviso PUNTO CULMINANTE en la bandeja** (`notices.json` `ntc.regroup`, fuente `regroup.advised`):
+  - Prioritario y con pestaña ARCHIVO: PUNTO CULMINANTE REBASADO: VALORACIÓN N EXPEDIENTES (MÁXIMO M A LAS hora) · REPLIEGUE RECOMENDADO.
+  - Sigue en curso mientras la campaña está bajo su máximo con el repliegue autorizado, y se resuelve solo con un nuevo máximo o con el repliegue.
+  - `NoticeValidator` admite `{n}` y `{detail}` en la nueva fuente. La bandeja pasa a 12 clases de aviso.
+- **Panel del repliegue**:
+  - Nueva línea del máximo: MÁXIMO DE LA CAMPAÑA: N EXPEDIENTES A LAS hora · VALORACIÓN EN ASCENSO / EN RETROCESO.
+  - Rebasado el punto culminante, la línea pasa a rojo: PUNTO CULMINANTE REBASADO hora: MÁXIMO DE N EXPEDIENTES A LAS hora · CADA DEMÉRITO RESTA DE LA VALORACIÓN. EL ALTO MANDO RECOMIENDA EL REPLIEGUE.
+  - La barra de valoración se mide contra el máximo de la campaña (o el mejor repliegue anterior), así que una caída se ve en la barra.
+- **Pronóstico exacto del archivo tras el repliegue** (`Core.Persistence.IRegroupDividend`, `HonoursState`, `PrestigeState.Dividend`):
+  - Los grados de servicio de los hitos del mando se cuentan en la primera campaña y se inscriben e ingresan al abrir la segunda. El pronóstico solo sumaba la valoración: en la campaña medida anunciaba 11 expedientes y la campaña 2 abría con 19.
+  - Nuevo contrato de Core para lo que un servicio ingresa al abrir la campaña siguiente. El libro de hitos lo implementa con los grados que el total del servicio ya alcanza y aún no se han inscrito; con el libro abierto, los grados se inscriben al alcanzarse y el pendiente queda en cero.
+  - El aviso de autorización, el del punto culminante y el panel desglosan el pronóstico: TRAS EL REPLIEGUE: 19 EXPEDIENTES EN ARCHIVO (11 DE LA VALORACIÓN, 8 DE HITOS DEL MANDO), EN VIGOR CADENCIA DE LAS LÍNEAS +19 % · TALLER MANUAL +19 % · ESTUDIO +38 %.
+- **La junta de doctrina desde el primer minuto tras un repliegue** (`DoctrineTreeSystem`, `unlocks.json`):
+  - En la primera campaña la oficina sigue abriendo tras dos jornadas cerradas. Tras un repliegue, con el árbol aún sin normas adoptadas, la pestaña abre en el minuto 1.
+  - Antes la primera adopción de la campaña 2 llegaba en el minuto 2530: los expedientes del repliegue pasaban casi dos jornadas sin invertir.
+- **Árbol de doctrina recalibrado contra el archivo**:
+  - Cada expediente en archivo da +1 % a la cadencia de las líneas (con +1 % al taller manual y +2 % al estudio). Invertirlo en el árbol lo saca del archivo y le quita esa bonificación.
+  - CADENCIA NORMALIZADA (5 EXD por rango) daba +3 % por rango, el 0.6 % por expediente: invertir era peor que no hacer nada, y en la sonda el brazo del árbol fabricaba el 84 % del brazo que lo guardaba todo. Ahora +10 % por rango (2 % por expediente).
+  - CRITERIO DEL ALTO MANDO (8 EXD) pasa de +5 % a +15 % de los méritos de la valoración: con unos 13 expedientes por campaña, recupera lo invertido en menos de cuatro repliegues.
+- **Medición de la fase tardía** (escenario sin cabeza `LatePhase`, 14 verificaciones):
+  - Campaña 1 a x1 con el mando de la fase media hasta el punto culminante. En ese minuto se bifurca el repliegue en dos campañas 2:
+    - ARCHIVO, que lo guarda todo;
+    - ÁRBOL, que invierte en acopio inicial, cadencia normalizada, reserva de combustible e instrucción de centinelas.
+  - Ambas se comparan, jornada a jornada, con una campaña 1 de otra semilla (CONTROL).
+  - JUSTO:
+    - repliegue autorizado al cerrar la jornada 5 (D+5 00:00) con 11 expedientes;
+    - ningún mérito pasa del 50 % (producción de munición, 40.67 %);
+    - el aviso llega con 2 expedientes perdidos sobre el máximo (13 → 11);
+    - el primer repliegue archiva 19 expedientes, y el pronóstico del aviso coincide con el archivo de la campaña 2.
+  - NECESARIO:
+    - la valoración culmina en 13.63 a las D+7 01:00 y rebasa el punto culminante a las D+7 05:00, con un solo aviso;
+    - sin repliegue, a la jornada 10 sigue en 11.77 con dos sectores perdidos y no recupera el máximo.
+  - GRATIFICANTE:
+    - la junta se reúne en el primer minuto de la campaña 2 y la primera adopción llega en el minuto 2, con 200 de chatarra en el minuto 30 frente a 50;
+    - el ARCHIVO fabrica el 121 % del CONTROL a la jornada 5 y el 144 % a la jornada 7;
+    - el máximo de la campaña 1 se alcanza antes: ARCHIVO D+6 03:00 y ÁRBOL D+5 18:00, frente a D+7 01:00;
+    - a la jornada 7, valoración 15.22 (ARCHIVO) y 15.48 (ÁRBOL), frente a 11.78 del CONTROL, sin sectores perdidos;
+    - el ÁRBOL fabrica el 113 % del ARCHIVO a la jornada 7: invertir ya no es una trampa.
+- **Pruebas**:
+  - `PrestigeTests`:
+    - la campaña culmina bajo su máximo y un nuevo máximo rearma el aviso;
+    - máximo y punto culminante sobreviven al guardado y vuelven a empezar en la campaña siguiente;
+    - panel con la línea del máximo, la barra contra el máximo y el rojo del punto culminante;
+    - pronóstico con el desglose de hitos.
+  - `NoticeTests`: el punto culminante sigue en curso bajo el máximo y se resuelve con uno nuevo; la bandeja tiene 12 clases.
+  - `DoctrineTreeTests`: tras un repliegue, la junta abre y la oficina se constituye en el minuto 1, el acopio llega en el acto y las fuentes de cadencia valen +10 % (árbol) y +1 % por expediente (archivo). Criterio a +15 %.
+  - `HonoursTests`: los grados a la espera del repliegue se pronostican (3 expedientes con 110 000 cartuchos) y la campaña 2 abre exactamente con ellos; con el libro abierto, el pendiente queda en cero.
+  - Escenario sin cabeza `LatePhase` registrado en la batería tras `MidPhase`.
+
 ## 0.0.87: Balance de fase media
 
 - **Asignación de rutina recalibrada al fuego medido** (`sectors.json`):

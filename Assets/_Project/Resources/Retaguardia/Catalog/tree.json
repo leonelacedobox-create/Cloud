@@ -97,7 +97,7 @@
         {
           "stat": "prestige.valuation",
           "kind": "Percent",
-          "value": 0.05
+          "value": 0.15
         }
       ],
       "order": 13,
@@ -165,7 +165,7 @@
         {
           "stat": "ind.speed",
           "kind": "Percent",
-          "value": 0.03
+          "value": 0.1
         }
       ],
       "order": 22,

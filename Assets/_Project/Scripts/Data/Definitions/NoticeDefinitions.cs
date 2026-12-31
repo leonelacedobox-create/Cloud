@@ -34,18 +34,19 @@ namespace Retaguardia.Data.Definitions
         public const string ContractOffer = "contract.offer";
         public const string ContractDue = "contract.due";
         public const string HonourProposal = "honour.proposal";
+        public const string RegroupAdvised = "regroup.advised";
 
         /// <summary>Todas las fuentes, en el orden en que la consola las sondea.</summary>
         public static readonly string[] All =
         {
             Unlock, UpgradeDone, UpgradeReady, StorageFull, Waste, ResearchClosed, ResearchIdle, IncidentOpen, ContractOffer,
-            ContractDue, HonourProposal,
+            ContractDue, HonourProposal, RegroupAdvised,
         };
 
         /// <summary>Fuentes de estado: el aviso sigue EN CURSO mientras dure la condición y queda RESUELTO al cesar.</summary>
         public static bool IsHeld(string source) =>
             source == UpgradeReady || source == StorageFull || source == ResearchIdle || source == IncidentOpen || source == ContractOffer
-            || source == ContractDue || source == HonourProposal;
+            || source == ContractDue || source == HonourProposal || source == RegroupAdvised;
 
         /// <summary>Fuentes con cantidad que se acumula en un mismo aviso dentro de la ventana de agrupación.</summary>
         public static bool IsAccumulated(string source) => source == Waste;

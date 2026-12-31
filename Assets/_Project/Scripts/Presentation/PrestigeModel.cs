@@ -64,6 +64,12 @@ namespace Retaguardia.Presentation
 
         public string GateText { get; private set; } = string.Empty;
 
+        /// <summary>Máximo de la campaña y punto culminante (0.0.88): vacío hasta la primera medición horaria.</summary>
+        public string PeakText { get; private set; } = string.Empty;
+
+        /// <summary>La campaña ha rebasado su punto culminante con el repliegue autorizado: el Alto Mando lo recomienda.</summary>
+        public bool Culminated { get; private set; }
+
         public bool Authorized { get; private set; }
 
         public IReadOnlyList<MeritRow> Merits => _merits;
@@ -94,6 +100,8 @@ namespace Retaguardia.Presentation
         /// <summary>Resultado de la última confirmación no ejecutada (lo fija la capa de UI).</summary>
         public string Feedback { get; set; } = string.Empty;
 
+        private readonly List<string> _dividends = new List<string>();
+
         public void Refresh(GameManager game)
         {
             PrestigeState s;
@@ -112,7 +120,25 @@ namespace Retaguardia.Presentation
                 + " · " + (s.Regroups == 0 ? "SIN REPLIEGUES ANTERIORES" : s.Regroups + (s.Regroups == 1 ? " REPLIEGUE ANTERIOR" : " REPLIEGUES ANTERIORES"));
             ValuationText = "VALORACIÓN: " + earned + " EXPEDIENTE" + (earned == 1 ? string.Empty : "S") + " DE DOCTRINA (" + Signed(valuation) + ")"
                 + (s.ValuationFactor > 1 + 1e-9 ? " · CRITERIO DEL ALTO MANDO +" + ((s.ValuationFactor - 1) * 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " % SOBRE LOS MÉRITOS" : string.Empty);
-            Fill = (float)Math.Max(0, Math.Min(1, valuation / Math.Max(1, s.Regroup.MinDossiers * 4.0)));
+            // La barra mide la valoración contra la referencia más alta: el máximo de esta campaña, la mejor campaña cerrada o, en la
+            // primera, cuatro veces el mínimo del Alto Mando.
+            Fill = (float)Math.Max(0, Math.Min(1, valuation / Math.Max(Math.Max(1, s.Regroup.MinDossiers * 4.0), Math.Max(s.Peak, s.Best))));
+            Culminated = s.Culminated && s.Authorized;
+            if (s.PeakAt < 0)
+            {
+                PeakText = string.Empty;
+            }
+            else if (Culminated)
+            {
+                PeakText = "PUNTO CULMINANTE REBASADO " + PrestigeState.Clock(s.CulminatedAt) + ": MÁXIMO DE " + s.PeakEarned + " EXPEDIENTES A LAS "
+                    + PrestigeState.Clock(s.PeakAt) + " · CADA DEMÉRITO RESTA DE LA VALORACIÓN. EL ALTO MANDO RECOMIENDA EL REPLIEGUE";
+            }
+            else
+            {
+                PeakText = "MÁXIMO DE LA CAMPAÑA: " + s.PeakEarned + " EXPEDIENTE" + (s.PeakEarned == 1 ? string.Empty : "S") + " A LAS "
+                    + PrestigeState.Clock(s.PeakAt) + (s.PeakEarned > earned ? " · VALORACIÓN EN RETROCESO" : " · VALORACIÓN EN ASCENSO");
+            }
+
             Authorized = s.Authorized;
             string detail;
             RegroupResult gate = s.CanRequest(out detail);
@@ -143,7 +169,8 @@ namespace Retaguardia.Presentation
             int counted = s.Counted;
             ArchiveText = "EN ARCHIVO: " + Count(held) + " EXPEDIENTES DE DOCTRINA (" + counted + "/" + s.Regroup.BonusCap + " EN VIGOR)";
             BonusText = counted > 0 ? "EN VIGOR: " + Measures(s.BonusFor(counted)) : "SIN BONIFICACIÓN EN VIGOR. POR EXPEDIENTE: " + s.Regroup.Measures;
-            int next = (int)Math.Min(Math.Floor(held + earned + 1e-9), s.Regroup.BonusCap);
+            double dividend = s.Dividend(game.Context.Services.All, _dividends);
+            int next = (int)Math.Min(Math.Floor(held + earned + dividend + 1e-9), s.Regroup.BonusCap);
             Combat.Cadre.CadreState cadre;
             string carried = string.Empty;
             if (game.Context.Services.TryGet(out cadre) && cadre.Configured)
@@ -154,7 +181,8 @@ namespace Retaguardia.Presentation
                     + (rear == 1 ? " MAESTRO DE RETAGUARDIA" : " MAESTROS DE RETAGUARDIA");
             }
 
-            NextText = "TRAS EL REPLIEGUE: " + Count(held + earned) + " EXPEDIENTES EN ARCHIVO" + (next > 0 ? ". EN VIGOR: " + Measures(s.BonusFor(next)) : string.Empty)
+            NextText = "TRAS EL REPLIEGUE: " + Count(held + earned + dividend) + " EXPEDIENTES EN ARCHIVO"
+                + (_dividends.Count > 0 ? " (" + earned + " DE LA VALORACIÓN, " + string.Join(", ", _dividends) + ")" : string.Empty) + (next > 0 ? ". EN VIGOR: " + Measures(s.BonusFor(next)) : string.Empty)
                 + carried + ". SE PIERDE TODO LO DEMÁS: ALMACENES, LÍNEAS, RED, SECTORES, " + (carried.Length > 0 ? "EL RESTO DEL PERSONAL" : "PERSONAL") + " E INVESTIGACIÓN";
 
             Requested = s.Requested && s.RequestValid(now);
@@ -198,6 +226,8 @@ namespace Retaguardia.Presentation
             CampaignText = "REPLIEGUE ESTRATÉGICO NO DISPONIBLE";
             ValuationText = string.Empty;
             GateText = string.Empty;
+            PeakText = string.Empty;
+            Culminated = false;
             ArchiveText = string.Empty;
             BonusText = string.Empty;
             NextText = string.Empty;

@@ -28,6 +28,7 @@ namespace Retaguardia.UI
         private readonly Label _valuation;
         private readonly VisualElement _fill;
         private readonly Label _gate;
+        private readonly Label _peak;
         private readonly VisualElement _meritHost;
         private readonly List<MeritLine> _merits = new List<MeritLine>();
         private readonly Label _archive;
@@ -62,6 +63,9 @@ namespace Retaguardia.UI
             body.Add(bar);
             _gate = Ui.Text(string.Empty, "front__line");
             body.Add(_gate);
+            _peak = Ui.Text(string.Empty, "front__line");
+            hints.Attach(_peak, () => "EL ALTO MANDO MIDE LA VALORACIÓN CADA HORA. LOS MÉRITOS NO RETROCEDEN; LOS SECTORES PERDIDOS, LAS BAJAS Y LOS CONTRATOS INCUMPLIDOS RESTAN. CUANDO LA VALORACIÓN CAE UN EXPEDIENTE BAJO SU MÁXIMO CON EL REPLIEGUE AUTORIZADO, LA CAMPAÑA HA REBASADO SU PUNTO CULMINANTE.");
+            body.Add(_peak);
 
             main.Add(Ui.Panel("VALORACIÓN DEL ALTO MANDO", out body, "front__panel"));
             body.Add(Ui.Text("CADA MÉRITO SUMA EXPEDIENTES HASTA SU TOPE; LOS DEMÉRITOS RESTAN. LA VALORACIÓN SE REDONDEA A LA BAJA AL ORDENAR EL REPLIEGUE.", "front__note"));
@@ -116,6 +120,9 @@ namespace Retaguardia.UI
             Ui.SetText(_gate, m.GateText);
             Ui.Toggle(_gate, "front__sts--green", m.Authorized);
             Ui.Toggle(_gate, "front__sts--amber", m.Available && !m.Authorized);
+            Ui.SetText(_peak, m.PeakText);
+            _peak.style.display = m.PeakText.Length > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            Ui.Toggle(_peak, "front__sts--red", m.Culminated);
 
             while (_merits.Count < m.Merits.Count)
             {

@@ -23,6 +23,16 @@
       "lead": 6
     },
     {
+      "id": "ntc.regroup",
+      "name": "PUNTO CULMINANTE",
+      "order": 15,
+      "source": "regroup.advised",
+      "level": "Priority",
+      "tab": "archive",
+      "title": "PUNTO CULMINANTE REBASADO: VALORACIÓN {n} EXPEDIENTES ({detail}) · REPLIEGUE RECOMENDADO",
+      "description": "La valoración de la campaña ha caído bajo su máximo con el repliegue autorizado: cada sector perdido resta expedientes. El Alto Mando recomienda solicitar el REPLIEGUE ESTRATÉGICO en la pestaña ARCHIVO. El aviso sigue en curso hasta que la valoración recupere su máximo."
+    },
+    {
       "id": "ntc.honour",
       "name": "PROPUESTA",
       "order": 30,

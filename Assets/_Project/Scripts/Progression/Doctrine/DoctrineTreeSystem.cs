@@ -54,7 +54,14 @@ namespace Retaguardia.Progression.Doctrine
         {
             _state.Started = true;
             _state.Touch();
-            if (_state.RanksAdopted() == 0) return;
+            if (_state.RanksAdopted() == 0)
+            {
+                // 0.0.88: tras un repliegue la Oficina de Doctrina ya existe: la junta se reúne desde el primer minuto de la campaña
+                // aunque aún no rija ninguna norma, y el mando invierte los expedientes del repliegue antes del primer ciclo.
+                if (_state.Campaign > 1) _state.OpenTab();
+                return;
+            }
+
             _state.OpenTab();
             int granted = 0;
             var delivered = new System.Text.StringBuilder();

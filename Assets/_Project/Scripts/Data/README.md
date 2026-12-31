@@ -211,6 +211,8 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   ítem que tenga `persistsOnRegroup`, al menos una jornada y un expediente de mínimo, plazo de al
   menos 10 minutos, efectos, y méritos con contador propio, unidad positiva, peso no nulo y tope,
   alguno de peso positivo. `GameCatalog` expone `Prestige`, `Regroup`, `Merits` y `HasPrestige`.
+  Desde 0.0.88 el repliegue lleva `culmination`: caída en expedientes bajo el máximo de la campaña que
+  marca el punto culminante con el repliegue autorizado (1 en el catálogo; 0 lo desactiva).
 - Desde 0.0.61 `doctrine.json` (`DoctrineDefinition`, prefijo `doc.`) define la Oficina de Doctrina
   (`Office`: oficiales, tope, horas por oficial y hora, minuto del parte y artículo que se ingresa al
   codificar), las ramas (`Branch`: nombre y abreviatura) y los expedientes (`Document`: rama,
@@ -376,7 +378,7 @@ versiones posteriores: recetas, máquinas, red de rutas, escuadras, amenazas, do
   40, orden 420, motivo 300, objetivo 48), pestaña, términos, de 1 a 4 objetivos y lo que admite cada
   clase. `GameCatalog` expone `InstructionDefinitions`, `InitialInstruction` (`InstructionCatalog`) y
   `HasInitialInstruction`. `settings.json` suma INSTRUCCIÓN INICIAL (CAMPAÑA) y su atajo (I): 50 ajustes.
-- Desde 0.0.77 `notices.json` (`NoticeDefinition`, prefijo `ntc.`) define la bandeja de avisos: 11 clases
+- Desde 0.0.77 `notices.json` (`NoticeDefinition`, prefijo `ntc.`) define la bandeja de avisos: 12 clases
   con `name`, `order` (precedencia en la bandeja), `source` (una de las de `NoticeSources`), `level`
   (`Routine`, `Priority`, `Immediate`), `tab`, `title` (con las marcas que admite su fuente),
   `description` (lo que se espera del mando), `coalesce` (minutos de agrupación de las novedades) y

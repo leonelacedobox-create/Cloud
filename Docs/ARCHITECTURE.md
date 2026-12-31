@@ -1027,6 +1027,39 @@ Reglas:
   hace aparecer y desvanecerse en 0,6 s y cambia los tonos de ruta y la trama del tiempo en 0,8 s; la vista
   da un paso por cuadro solo mientras algo se mueve. Trama fija del tiempo sobre el plano (velo, lluvia,
   niebla, temporal, escarcha, rachas). Ajuste TRANSICIONES SUAVES (`set.display.motion`).
+- BALANCE DE FASE TARDÍA Y PRIMER PRESTIGIO (0.0.88, `prestige.json` `culmination`, `notices.json` `ntc.regroup`,
+  `tree.json`; `Progression.Prestige.PrestigeState`, `PrestigeSystem`, `Core.Persistence.IRegroupDividend`,
+  `Combat.Honours.HonoursState`, `Progression.Doctrine.DoctrineTreeSystem`; escenario `LatePhase`): la fase tardía de la
+  primera campaña, de la jornada 5 (hora 2 real a x1) a la jornada 10, y el primer repliegue estratégico, para que sea
+  justo (el mando sabe cuándo y cuánto gana), necesario (seguir cuesta expedientes) y gratificante (la campaña 2 rinde
+  desde el primer minuto).
+  - Punto culminante: `PrestigeState.Track` lleva el máximo de la valoración (`Peak`, `PeakAt`) con la medición horaria;
+    con el repliegue autorizado y la valoración `culmination` expedientes bajo el máximo (1; 0 lo desactiva) fija
+    `CulminatedAt` y cuenta `Culminations`. Un nuevo máximo rearma el aviso. Los cuatro campos se guardan (pk, pka, cul,
+    culn), entran en la huella y vuelven a cero en la campaña siguiente. `PrestigeSystem` da el parte prioritario PUNTO
+    CULMINANTE DE LA CAMPAÑA N REBASADO con la caída, los deméritos y el pronóstico; el parte diario añade el máximo y
+    el estado.
+  - Aviso `ntc.regroup` (PUNTO CULMINANTE, prioritario, pestaña ARCHIVO, fuente `NoticeSources.RegroupAdvised`, marcas
+    `{n}` y `{detail}`): `NoticeTrayModel.ScanRegroup` lo mantiene en curso mientras la campaña está bajo su máximo con
+    el repliegue autorizado y lo resuelve con un nuevo máximo o con el repliegue. `PrestigeModel` añade `PeakText` y
+    `Culminated` (línea roja en `PrestigePanelView`) y mide la barra contra el máximo de la campaña o el mejor
+    repliegue.
+  - Pronóstico exacto: `IRegroupDividend` (Core) es lo que un servicio ingresa en el archivo al abrir la campaña
+    siguiente, aparte de la valoración. `HonoursState` lo implementa con los grados de servicio que el total ya alcanza
+    sin estar inscritos (todos en la primera campaña, con el libro cerrado). `PrestigeState.Dividend` suma los servicios
+    registrados con su rótulo; el aviso de autorización, el del punto culminante y el panel dan el archivo tras el
+    repliegue desglosado (11 DE LA VALORACIÓN, 8 DE HITOS DEL MANDO).
+  - Junta de doctrina: en la campaña 2 y siguientes, con el árbol sin normas adoptadas, `DoctrineTreeSystem` abre la
+    pestaña en el minuto 1 (en la primera campaña sigue abriendo tras dos jornadas). Árbol recalibrado contra la
+    bonificación del archivo (+1 % de cadencia por expediente que deja de contar al invertirlo): CADENCIA NORMALIZADA
+    pasa de +3 % a +10 % por rango de 5 EXD y CRITERIO DEL ALTO MANDO de +5 % a +15 % de los méritos.
+  - Medición (`LatePhase`, 14 verificaciones): campaña 1 a x1 con el mando de la fase media hasta el punto culminante,
+    donde se bifurca en dos campañas 2 (ARCHIVO, que lo guarda todo, y ÁRBOL, que invierte en el minuto 2), comparadas
+    con una campaña 1 de otra semilla. Autorizado en D+5 00:00 con 11 expedientes; máximo 13.63 a las D+7 01:00; punto
+    culminante a las D+7 05:00 con 11; sin repliegue, 11.77 y dos sectores perdidos a la jornada 10. El archivo de la
+    campaña 2 abre con los 19 expedientes anunciados. El ARCHIVO fabrica el 121 % y el 144 % del CONTROL en las jornadas
+    5 y 7 y el ÁRBOL el 113 % del ARCHIVO; ambos alcanzan el máximo de la campaña 1 antes (D+6 03:00 y D+5 18:00) y
+    valen 15.22 y 15.48 a la jornada 7 frente a 11.78.
 - BALANCE DE FASE MEDIA (0.0.87, `sectors.json`; `Logistics.Orders.RouteOrderSystem`, `Logistics.Outposts.OutpostState`,
   `Logistics.Convoys`; escenario `MidPhase`): de la hora 1 a la hora 3 reales a x1 (minutos 3600 a 10800), con la
   responsabilidad plena de los seis sectores, la maquinaria desgastándose y los primeros cuellos de pólvora y gasóleo.
