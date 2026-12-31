@@ -273,7 +273,11 @@ namespace Retaguardia.Tests
             _stock.Rate(powder);
             _stock.EndReads(reads);
             Assert.IsFalse(_stock.Reading);
-            CollectionAssert.AreEquivalent(new[] { _scrap.Index, _brass.Index, powder.Index }, Enumerable.Range(0, reads.Count).Select(i => reads[i]));
+            CollectionAssert.AreEquivalent(new[] { _scrap.Index, powder.Index }, Enumerable.Range(0, reads.Count).Select(i => reads[i]));
+            Assert.AreEqual(1, reads.CheckCount, "Has anota la comprobación, no el artículo.");
+            Assert.AreEqual(_brass.Index, reads.CheckAt(0));
+            Assert.AreEqual(1, reads.Below(_brass.Index), "Faltaba 1.");
+            Assert.AreEqual(double.NegativeInfinity, reads.AtLeast(_brass.Index));
             Assert.IsFalse(_stock.ChangedSince(reads));
 
             _stock.Add(_items.Require(ItemKeys.Chemicals), 1);
@@ -283,14 +287,13 @@ namespace Retaguardia.Tests
             Assert.IsTrue(_stock.ChangedSince(reads));
             Assert.IsTrue(new Stockpile("loc.otra", "OTRA", _items).ChangedSince(reads), "Otras existencias: no es la misma lectura.");
 
-            // Cada consulta anota: capacidad, límite, tope, hueco, ocupación, motivo, totales de vida y coste.
+            // Cada consulta anota: capacidad, límite, tope, hueco, ocupación, motivo, totales de vida y cabida.
             var all = new List<Action>
             {
                 () => _stock.Capacity(_scrap), () => _stock.Limit(_scrap), () => _stock.HasLimit(_scrap), () => _stock.Ceiling(_scrap),
                 () => _stock.BinFree(_scrap), () => _stock.Free(_scrap), () => _stock.EffectiveCapacity(_scrap), () => _stock.FillRatio(_scrap),
                 () => _stock.NoRoomReason(_scrap), () => _stock.LifetimeIn(_scrap), () => _stock.LifetimeOut(_scrap),
-                () => _stock.LifetimeWasted(_scrap), () => _stock.CanAfford(ItemBundle.Of(_items, (ItemKeys.Scrap, 1))),
-                () => _stock.CanStore(ItemBundle.Of(_items, (ItemKeys.Scrap, 1))),
+                () => _stock.LifetimeWasted(_scrap), () => _stock.CanStore(ItemBundle.Of(_items, (ItemKeys.Scrap, 1))),
             };
             foreach (Action read in all)
             {
@@ -299,7 +302,106 @@ namespace Retaguardia.Tests
                 _stock.EndReads(reads);
                 Assert.AreEqual(1, reads.Count);
                 Assert.AreEqual(_scrap.Index, reads[0]);
+                Assert.AreEqual(0, reads.CheckCount);
             }
+
+            // El coste, por sus comprobaciones.
+            _stock.BeginReads(reads);
+            _stock.CanAfford(ItemBundle.Of(_items, (ItemKeys.Scrap, 1)));
+            _stock.EndReads(reads);
+            Assert.AreEqual(0, reads.Count);
+            Assert.AreEqual(1, reads.CheckCount);
+            Assert.AreEqual(_scrap.Index, reads.CheckAt(0));
+        }
+
+        [Test]
+        public void AQuestionOfWhetherThereIsEnoughCountsOnlyWhenItsAnswerChanges()
+        {
+            _stock.Add(_scrap, 30);
+            var reads = new StockReads();
+            _stock.BeginReads(reads);
+            Assert.IsTrue(_stock.Has(_scrap, 10));
+            Assert.IsTrue(_stock.Has(_scrap, 20));
+            Assert.IsFalse(_stock.Has(_scrap, 60));
+            Assert.IsFalse(_stock.Has(_scrap, 50));
+            _stock.EndReads(reads);
+            Assert.AreEqual(0, reads.Count);
+            Assert.AreEqual(1, reads.CheckCount);
+            Assert.AreEqual(20, reads.AtLeast(_scrap.Index), "La mayor que había.");
+            Assert.AreEqual(50, reads.Below(_scrap.Index), "La menor que faltaba.");
+
+            // Mientras las respuestas sean las mismas, no cuenta: ni la cantidad ni la capacidad.
+            _stock.Add(_scrap, 15);
+            _stock.SetCapacity(_scrap, 90);
+            _stock.Remove(_scrap, 25);
+            Assert.AreEqual(20, _stock.Get(_scrap));
+            Assert.IsFalse(_stock.ChangedSince(reads), "Con 20 sigue habiendo 20.");
+            _stock.Remove(_scrap, 1);
+            Assert.IsTrue(_stock.ChangedSince(reads), "Con 19 ya no hay 20.");
+            _stock.Add(_scrap, 30);
+            Assert.IsFalse(_stock.ChangedSince(reads), "Con 49 sigue faltando para 50.");
+            _stock.Add(_scrap, 1);
+            Assert.IsTrue(_stock.ChangedSince(reads), "Con 50 ya hay 50.");
+
+            // Si además se lee la cantidad, cuenta cualquier cambio.
+            _stock.BeginReads(reads);
+            _stock.Has(_scrap, 10);
+            _stock.Get(_scrap);
+            _stock.EndReads(reads);
+            Assert.IsTrue(reads.IsMarked(_scrap.Index));
+            _stock.Add(_scrap, 1);
+            Assert.IsTrue(_stock.ChangedSince(reads));
+
+            // Un coste deja de comprobar tras lo primero que falta: lo de después no se leyó.
+            ItemBundle cost = ItemBundle.Of(_items, (ItemKeys.Brass, 5), (ItemKeys.Scrap, 10));
+            ItemId first = cost[0].Item, second = cost[1].Item;
+            _stock.Remove(_scrap, _stock.Get(_scrap));
+            _stock.BeginReads(reads);
+            Assert.IsFalse(_stock.CanAfford(cost));
+            _stock.EndReads(reads);
+            Assert.AreEqual(1, reads.CheckCount);
+            Assert.AreEqual(first.Index, reads.CheckAt(0));
+            _stock.Add(second, 20);
+            Assert.IsFalse(_stock.ChangedSince(reads), "Lo de después no se comprobó.");
+            _stock.Add(first, 10);
+            Assert.IsTrue(_stock.ChangedSince(reads), "Lo primero ya alcanza: el coste puede cambiar de respuesta.");
+
+            // Una cantidad pedida que no es un número no tiene umbral: cuenta como leída.
+            _stock.BeginReads(reads);
+            Assert.IsFalse(_stock.Has(_scrap, double.NaN));
+            _stock.EndReads(reads);
+            Assert.AreEqual(1, reads.Count);
+            Assert.AreEqual(0, reads.CheckCount);
+        }
+
+        [Test]
+        public void ANestedReadingPassesItsChecksOutAndAReplayKeepsTheirThresholds()
+        {
+            _stock.Add(_scrap, 30);
+            var outer = new StockReads();
+            var inner = new StockReads();
+            _stock.BeginReads(outer);
+            _stock.Has(_scrap, 40);
+            _stock.BeginReads(inner);
+            _stock.Has(_scrap, 10);
+            _stock.Has(_brass, 1);
+            _stock.EndReads(inner);
+            _stock.EndReads(outer);
+            Assert.AreEqual(2, inner.CheckCount);
+            Assert.AreEqual(2, outer.CheckCount, "Lo que comprueba el de dentro también lo comprueba el de fuera.");
+            Assert.AreEqual(10, outer.AtLeast(_scrap.Index));
+            Assert.AreEqual(40, outer.Below(_scrap.Index));
+            Assert.AreEqual(1, outer.Below(_brass.Index));
+
+            // El de dentro no recompone: el de fuera hereda sus umbrales.
+            _stock.BeginReads(outer);
+            _stock.Replay(inner);
+            _stock.EndReads(outer);
+            Assert.AreEqual(2, outer.CheckCount);
+            Assert.AreEqual(10, outer.AtLeast(_scrap.Index));
+            Assert.AreEqual(double.PositiveInfinity, outer.Below(_scrap.Index), "La de 40 era solo del de fuera, que no volvió a comprobarla.");
+            _stock.Remove(_scrap, 25);
+            Assert.IsTrue(_stock.ChangedSince(outer), "Con 5 ya no hay 10.");
         }
 
         [Test]

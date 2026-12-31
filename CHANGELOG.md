@@ -267,14 +267,18 @@ anterior, el panel conserva lo que ya mostraba.
   `CounterReads`, nuevos): cada artículo de unas existencias guarda la revisión de su último cambio
   (cantidad, capacidad, límite o desperdicio). Una lectura abierta con `BeginReads` anota cada
   artículo que se consulta, por cualquier método (las instalaciones compartidas leen a sus vecinos
-  con `Get`, así que el hueco de un artículo anota también los que comparten su depósito). Las
-  tasas de flujo cambian al cerrar cada segundo de simulación, que es el minuto que ya firma la
-  puerta. Las lecturas de contadores anotan cada clave con el valor que leyeron; quien los recorre
-  todos (`Values` o `Count`) los lee todos. `ChangedSince` dice si cambió algo de lo leído. Las
-  lecturas se anidan: lo que lee un panel de dentro lo lee también el de fuera, y si el de dentro no
-  recompone, `Replay` pasa al de fuera lo que leyó la vez anterior. Ni las revisiones de artículo ni
-  las lecturas entran en la huella ni en el guardado, y la simulación no las consulta. La revisión
-  de las existencias sube ahora también cuando se desperdicia algo sin que entre nada.
+  con `Get`, así que el hueco de un artículo anota también los que comparten su depósito). Comprobar
+  si hay una cantidad (`Has`, y con ella `CanAfford`) no anota el artículo, sino la comprobación: la
+  mayor cantidad pedida que había y la menor que faltaba. Ese artículo solo cuenta como cambiado si
+  alguna comprobación daría ahora otro resultado; si además se leyó su cantidad, cuenta cualquier
+  cambio. Las tasas de flujo cambian al cerrar cada segundo de simulación, que es el minuto que ya
+  firma la puerta. Las lecturas de contadores anotan cada clave con el valor que leyeron; quien los
+  recorre todos (`Values` o `Count`) los lee todos. `ChangedSince` dice si cambió algo de lo leído.
+  Las lecturas se anidan: lo que lee o comprueba un panel de dentro lo lee o comprueba también el de
+  fuera, y si el de dentro no recompone, `Replay` pasa al de fuera lo que leyó la vez anterior, con
+  las cotas de sus comprobaciones. Ni las revisiones de artículo ni las lecturas entran en la huella
+  ni en el guardado, y la simulación no las consulta. La revisión de las existencias sube ahora
+  también cuando se desperdicia algo sin que entre nada.
 - La puerta declara Base y los contadores con `Watch`, y el panel compone dentro de `Record`. Así la
   firma cuenta solo lo leído. Los usan el frente, el personal y su moral, el panel de mando, el
   gabinete y los incidentes (que tenían su propia clave con la revisión de Base; el gabinete firma
@@ -284,15 +288,20 @@ anterior, el panel conserva lo que ya mostraba.
   tablero) recomponen en cada ciclo igualmente y siguen con las revisiones enteras. Si un panel
   recompusiera sin abrir la lectura, el refresco siguiente recompone.
 - Medido en la fase 3 con un ciclo de por medio en cada uno de 60 refrescos, la suma de los paneles
-  medidos pasa de 1.118 KB por refresco a 699 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
+  medidos pasa de 1.118 KB por refresco a 467 KB. El personal con su moral pasa de 105 KB a 10,5 KB,
   las órdenes permanentes de 56 KB a 5,6 KB, el salvamento de 37 KB a 3,7 KB, las recompensas de
-  35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB y los contratos de 14 KB a 1,4 KB: recomponen solo
-  en el minuto, 6 veces de 60. La investigación y la doctrina pasan de 98 KB a 37 KB, la logística
-  de 152 KB a 103 KB y el plano de 132 KB a 77 KB. Siguen en cada ciclo los paneles que leen el
-  gasóleo: el frente (249 KB), el panel de mando (123 KB, que lee todos los artículos para el hueco
-  de las obras), las obras de vías (30 KB) y, dentro de la investigación, las pruebas que cuentan el
-  gasóleo quemado. En la fase 4 y en la campaña 2 Base no cambia en cada ciclo, y las cifras son las
-  mismas que antes (139 KB y 146 KB).
+  35 KB a 3,5 KB, el repliegue de 34 KB a 3,4 KB, los contratos de 14 KB a 1,4 KB y el frente de
+  249 KB a 25 KB: recomponen solo en el minuto, 6 veces de 60. El frente solo comprueba si alcanza
+  el gasóleo para fortificar y para salir de reconocimiento; antes de anotar las comprobaciones como
+  tales recomponía en cada ciclo, porque los grupos electrógenos queman gasóleo. Lo que mide el
+  panel de mando (mando, tablero de producción, gabinete, incidentes y Estado Mayor) pasa de 123 KB
+  a 115 KB, la investigación y la doctrina de 98 KB a 37 KB, la logística de 152 KB a 103 KB y el
+  plano de 132 KB a 77 KB. Siguen recomponiendo en cada ciclo el panel de mando propiamente dicho
+  (102 KB), la investigación (30 KB, que cuenta en sus pruebas el gasóleo quemado), las obras de
+  vías (30 KB) y cinco paneles de logística: parque, convoyes, depósitos avanzados, puente aéreo y
+  radio de tránsito (98 KB entre los cinco). El tablero de producción firma el ciclo. En la fase 4 y
+  en la campaña 2 Base no cambia en cada ciclo, y las cifras son las mismas que antes (139 KB y
+  146 KB).
 - El arnés comparó, cada 7 ciclos y antes de cada llamada al motor, lo que dejó la puerta con lo que
   compone el mismo panel con la firma olvidada. Hizo, de cada panel, 1.060.271 comparaciones tras los
   ciclos y 656.330 antes de las llamadas en los 15 escenarios del frente y la moral; 1.372.816 y
@@ -304,7 +313,12 @@ anterior, el panel conserva lo que ya mostraba.
   las firmaba; la tapaba la revisión entera de Base, que en esos escenarios cambiaba a la vez. Ya
   está en la firma, y con ella no queda ninguna diferencia. Quitar a propósito una revisión de
   artículo, una anotación, la herencia de lo leído, un `Watch` o un `Record` hace fallar alguna
-  prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy.
+  prueba en 31 de 34 casos; los otros tres son defensas que ningún panel alcanza hoy. En las
+  comprobaciones, quitar su anotación, una de sus dos cotas, su paso a las lecturas de fuera, su
+  herencia en `Replay` o su limpieza al reabrir la lectura, o anotarlas como lectura del valor, hace
+  fallar alguna prueba en 11 de 12 casos. El que queda es equivalente: saltarse la comprobación de un
+  artículo que además se leyó por su valor no cambia nada, porque su revisión ya cuenta cualquier
+  cambio.
 
 **Revisados sin cambios**, porque solo asignan con hechos:
 - el perímetro, con los partes de contacto y el parte de situación de dos veces al día. Lo que
@@ -401,7 +415,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 40,9 B por ciclo en la 0.0.73 a 23,6. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1011/1011, de ellas 53 nuevas:
+**Pruebas:** 1013/1013, de ellas 55 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -475,16 +489,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - cada artículo guarda la revisión de su último cambio: salida, capacidad, límite, cantidad fijada y
   desperdicio (también si no entra nada), sin tocar la de los demás; fijar lo mismo no cuenta, y
   restaurar cambia todos;
-- una lectura de existencias anota cada artículo consultado, por cualquiera de los diecisiete
-  métodos de consulta, y solo cuenta lo leído y en las mismas existencias;
+- una lectura de existencias anota cada artículo consultado por cualquiera de los quince métodos que
+  leen un valor, y solo cuenta lo leído y en las mismas existencias; `Has` y `CanAfford` anotan la
+  comprobación;
+- una comprobación anota la mayor cantidad que había y la menor que faltaba, y solo cuenta cuando su
+  respuesta cambia (no la capacidad ni una cantidad que no la cambia); si además se lee la cantidad,
+  cuenta cualquier cambio; un coste deja de comprobar tras lo primero que falta, y una cantidad que no
+  es un número cuenta como leída;
+- las comprobaciones se anidan, y `Replay` las pasa al de fuera con sus cotas;
 - las lecturas anidadas anotan en las dos, se cierran en orden inverso, y `Replay` pasa al de fuera
   lo que leyó el de dentro;
 - el hueco de un artículo en un depósito compartido anota a sus vecinos, y un vecino que cambia cuenta;
 - una lectura de contadores anota cada clave con su valor (también una que no existe) y solo cuenta
   un valor distinto; recorrerlos todos cuenta cualquier escritura;
 - las lecturas de contadores se anidan y `Replay` pasa sus claves al de fuera;
-- el personal y la moral no recomponen con el gasóleo ni con su contador; el frente sí lee el
-  gasóleo y no recompone con el latón; las raciones siguen contando.
+- el personal y la moral no recomponen con el gasóleo ni con su contador, ni el frente mientras el
+  gasóleo alcance para sus costes; cuando deja de alcanzar, el frente muestra lo que falta y desde
+  entonces cuenta cada litro; no recompone con el latón, y las raciones siguen contando.
 
 En las cuatro de investigación y doctrina, la forma vuelve a decir que el panel está oculto al refrescar sin partida.
 

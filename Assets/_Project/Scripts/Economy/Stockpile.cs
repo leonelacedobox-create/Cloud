@@ -173,7 +173,17 @@ namespace Retaguardia.Economy
             ChangedAll();
         }
 
-        public bool Has(ItemId item, double amount) => Read(item.Index, _amount[item.Index] + SafeNumber.Epsilon >= amount);
+        /// <summary>
+        /// Verdadero si hay al menos <paramref name="amount"/> del artículo. Una lectura abierta anota la comprobación,
+        /// no el artículo (0.0.74): solo cuenta como cambio que la respuesta sea otra.
+        /// </summary>
+        public bool Has(ItemId item, double amount)
+        {
+            int i = item.Index;
+            bool has = _amount[i] + SafeNumber.Epsilon >= amount;
+            if (_reads != null) Check(i, amount, has);
+            return has;
+        }
 
         public double LifetimeIn(ItemId item) => Read(item.Index, _lifetimeIn[item.Index]);
 
@@ -470,8 +480,8 @@ namespace Retaguardia.Economy
         }
 
         /// <summary>
-        /// Verdadero si alguno de los artículos leídos ha cambiado desde que se cerró la lectura, o si la lectura no
-        /// se hizo en estas existencias. No anota nada.
+        /// Verdadero si alguno de los artículos leídos ha cambiado desde que se cerró la lectura, alguna comprobación
+        /// daría ahora otro resultado, o la lectura no se hizo en estas existencias. No anota nada.
         /// </summary>
         public bool ChangedSince(StockReads reads)
         {
@@ -480,6 +490,16 @@ namespace Retaguardia.Economy
             for (int i = 0; i < reads.Count; i++)
             {
                 if (_itemRevision[reads[i]] > reads.Revision) return true;
+            }
+
+            for (int k = 0; k < reads.CheckCount; k++)
+            {
+                int i = reads.CheckAt(k);
+                if (reads.IsMarked(i)) continue;
+
+                // La misma cuenta que Has: lo que había sigue habiendo y lo que faltaba sigue faltando.
+                double have = _amount[i] + SafeNumber.Epsilon;
+                if (!(have >= reads.AtLeast(i)) || !(have < reads.Below(i))) return true;
             }
 
             return false;
@@ -494,6 +514,11 @@ namespace Retaguardia.Economy
             Guard.NotNull(reads, nameof(reads));
             if (_reads == null || !ReferenceEquals(reads.Source, this)) return;
             for (int i = 0; i < reads.Count; i++) Mark(reads[i]);
+            for (int k = 0; k < reads.CheckCount; k++)
+            {
+                int i = reads.CheckAt(k);
+                for (StockReads r = _reads; r != null; r = r.Outer) r.Merge(i, reads.AtLeast(i), reads.Below(i));
+            }
         }
 
         private double Read(int index, double value)
@@ -511,6 +536,11 @@ namespace Retaguardia.Economy
         private void Mark(int index)
         {
             for (StockReads r = _reads; r != null; r = r.Outer) r.Mark(index);
+        }
+
+        private void Check(int index, double amount, bool reached)
+        {
+            for (StockReads r = _reads; r != null; r = r.Outer) r.Check(index, amount, reached);
         }
 
         private void Changed(int index)

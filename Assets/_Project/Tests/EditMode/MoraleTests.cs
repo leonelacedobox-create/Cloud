@@ -512,20 +512,35 @@ namespace Retaguardia.Tests
             var front = new PerimeterModel();
             personnel.Refresh(_game);
             front.Refresh(_game);
+            front.Refresh(_game); // el primero elige el sector del detalle, que entra en la firma
             string stock = personnel.StockText, rear = personnel.Morale.RearText, status = front.StatusText;
 
-            // Los grupos electrógenos queman gasóleo en cada ciclo: el personal y la moral no lo leen; el frente sí.
-            _eco.Base.Add(_eco.Catalog.Require(ItemKeys.Fuel), 5);
+            // Los grupos electrógenos queman gasóleo en cada ciclo: el personal y la moral no lo leen, y el frente
+            // solo comprueba si alcanza para sus costes. Mientras alcance, ninguno recompone.
+            ItemId fuel = _eco.Catalog.Require(ItemKeys.Fuel);
+            _eco.Base.Add(fuel, 5);
             _game.Context.Counters.Add("ind.power.fuel.burned", 1);
             personnel.Refresh(_game);
             front.Refresh(_game);
             Assert.AreSame(stock, personnel.StockText, "Lo que no se leyó al componer no cuenta.");
             Assert.AreSame(rear, personnel.Morale.RearText);
-            Assert.AreNotSame(status, front.StatusText, "El frente lee el gasóleo de Base.");
-            status = front.StatusText;
+            Assert.AreSame(status, front.StatusText, "El frente solo comprueba si alcanza el gasóleo, y sigue alcanzando.");
             _eco.Base.Add(_eco.Catalog.Require(ItemKeys.Brass), 5);
             front.Refresh(_game);
             Assert.AreSame(status, front.StatusText, "El frente no lee el latón.");
+
+            // Cuando deja de alcanzar, sí.
+            _eco.Base.Remove(fuel, _eco.Base.Get(fuel) - 10);
+            front.Refresh(_game);
+            Assert.AreNotSame(status, front.StatusText, "Una comprobación del gasóleo cambia de resultado.");
+            Assert.IsTrue(front.Positions.Any(r => r.OrderBlock == "FALTA EN BASE CENTRAL: 10 COMBUSTIBLE"), "Ahora muestra lo que falta.");
+
+            // Lo que falta se lee por su cantidad: cada litro cuenta.
+            status = front.StatusText;
+            _eco.Base.Add(fuel, 1);
+            front.Refresh(_game);
+            Assert.AreNotSame(status, front.StatusText);
+            Assert.IsTrue(front.Positions.Any(r => r.OrderBlock == "FALTA EN BASE CENTRAL: 9 COMBUSTIBLE"));
 
             // Las raciones sí: el personal y la moral las siguen.
             SetStock(400);
