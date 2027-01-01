@@ -191,6 +191,13 @@ namespace Retaguardia.Logistics.Radio
 
         public static string Percent(double fraction) => Math.Round(Math.Max(0, Math.Min(1, fraction)) * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
 
+        /// <summary>El mismo texto que <see cref="Percent"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>
+        public static Core.Text.TextComposer AddPercent(Core.Text.TextComposer into, double fraction)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(Math.Round(Math.Max(0, Math.Min(1, fraction)) * 100), "0").Add(" %");
+        }
+
         public static string Km(double km) => Math.Round(Math.Max(0, km), 1).ToString("0.#", CultureInfo.InvariantCulture);
 
         /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.91).</summary>

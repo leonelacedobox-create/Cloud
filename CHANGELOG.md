@@ -496,6 +496,22 @@ anterior, el panel conserva lo que ya mostraba.
   de 1,8 KB por refresco a 0,0 KB en las fases 3 y 4 y en la campaña 2 (ninguno de los 60 refrescos
   asigna). El Puesto de Mando entero pasa de 16,2 a 14,4 KB en la fase 3, de 7,4 a 5,5 KB en la
   fase 4 y de 9,1 a 7,2 KB en la campaña 2.
+- **Red de tránsito al recomponer** (`TransitRadioModel`): concatenaba el estado (con un
+  `StringBuilder`), la red, la cobertura, la cadencia, el aviso y el resumen; de cada unidad en ruta,
+  su enlace, su último parte, su posición conocida y su ETA; de cada línea de tráfico, su texto
+  (otro `StringBuilder`), aunque solo hubiera bajado de fila; y de cada repetidor, su estado, su
+  coste, su ganancia y lo que le falta. Además componía en cada recomposición una clave de la red
+  para saber si recalcular la cobertura de los repetidores, y recalculaba con listas nuevas los
+  huecos de cobertura (ordenados con un cierre) y las rutas que cubre cada repetidor, que solo
+  dependen de esa misma red. Ahora compone todo en un búfer y conserva la cadena que dice lo mismo;
+  una línea de tráfico que baja de fila conserva la suya; la red se compara sin cadena (el alcance y
+  qué emplazamientos y rutas están en servicio); los huecos y el alcance de cada repetidor se
+  recalculan solo cuando cambia, y conservan su cadena si dicen lo mismo; y la forma se compone y
+  solo crea su cadena si cambia. El porcentaje y la línea de tráfico tienen versiones compuestas
+  (`TransitRadio.AddPercent` y `TransitRadioModel.AddTrafficLine`). Medido igual, la red de tránsito
+  pasa de 2,7 KB por refresco a 0,1 KB en la fase 3 (asignan los refrescos que traen tráfico nuevo)
+  y de 1,2 KB a 0,0 KB en la campaña 2 (ninguno de los 60 refrescos asigna). El Puesto de Mando
+  entero pasa de 14,4 a 11,7 KB en la fase 3 y de 7,2 a 6,1 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -908,10 +924,10 @@ Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
 de 62–301 B por ciclo según la hora a 48–135, y la consola entera, de 6,2–17,6 KB por cuadro a
-2,8–9,5; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
-rendimiento del juego pasa de 615 a 476 KB/s asignados, y el pico de un cuadro, de 219 a 111 KB. La
+2,6–9,1; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
+rendimiento del juego pasa de 615 a 439 KB/s asignados, y el pico de un cuadro, de 219 a 111 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.442 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.456 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -927,7 +943,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1319/1319, de ellas 163 nuevas:
+**Pruebas:** 1322/1322, de ellas 166 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1326,13 +1342,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   pueden adoptar) y constituida;
 - el panel del cuadro de mando doctrinal dice en cada comprobación lo mismo que un panel recién
   creado y que la concatenación de siempre, también en su forma, en 40 comprobaciones a lo largo de
-  tres campañas: oculto;
-  la oficina sin constituir y constituida; cada recomendación (ninguna, sin medida al alcance,
-  redactar, reanudar un expediente suspendido y adoptar una norma); ganancias en porcentaje y en
-  puntos, enteras, con decimales y negativas; indicadores sin modificadores, con un origen y con más
-  de tres; el aviso de dependencia, de una pérdida, de varias y de las dos cosas; la serie vacía, de
-  un día y de varios, con variación positiva, negativa y nula; el parte; y el cierre de una y de dos
-  campañas. Lo que no cambia sigue siendo la misma cadena;
+  tres campañas: oculto; la oficina sin constituir y constituida; cada recomendación (ninguna, sin
+  medida al alcance, redactar, reanudar un expediente suspendido y adoptar una norma); ganancias en
+  porcentaje y en puntos, enteras, con decimales y negativas; indicadores sin modificadores, con un
+  origen y con más de tres; el aviso de dependencia, de una pérdida, de varias y de las dos cosas;
+  la serie vacía, de un día y de varios, con variación positiva, negativa y nula; el parte; y el
+  cierre de una y de dos campañas. Lo que no cambia sigue siendo la misma cadena;
 - las versiones compuestas del cuadro (puntos, porcentajes y ganancias en los límites del redondeo,
   del signo y del entero, cifras y horas de la doctrina, y el título y el motivo de cada
   recomendación, también de una norma de segundo rango y de un guardado sin medida que conserva un
@@ -1360,6 +1375,23 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   cambia, con una revisión más del cuadro (que la firma común también lee) en cada una: con la
   oficina sin constituir, constituida con pruebas a medias, con un expediente en redacción,
   suspendido y codificado, con parte y diario;
+- el panel de la red de tránsito dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, también en su forma, en más de 250 comprobaciones: oculto, sin
+  autorización y sin unidades; repetidores sin instalar, sin material y con él, en instalación, en
+  cola, en servicio, caídos, en reparación y con caídas; más y menos alcance; la cadencia; dos
+  convoyes en contacto, sin contacto con uno y con varios partes retenidos, con alarmas sin
+  noticias, avisados de amenaza, con retraso y con una petición de posición; el tráfico, entrante y
+  saliente, ordinario, prioritario, inmediato y diferido; un alcance que cambia una
+  diezmillonésima; los atajos que se abren; y otra partida cargada con los mismos números de parte y
+  otro texto. Lo que no cambia sigue siendo la misma cadena, y una línea de tráfico que baja de fila
+  conserva la suya;
+- las versiones compuestas de la red de tránsito (el porcentaje en sus límites y fuera de [0, 1], y
+  cada línea de tráfico, cursada y en cola, entrante y saliente, de cada precedencia y diferida)
+  dicen lo mismo que con cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- el panel de la red de tránsito recompone 200 veces seguidas sin asignar memoria cuando lo que dice
+  no cambia, con una actividad enemiga ínfima en cada una: sin unidades, con repetidores en
+  instalación, con convoyes y tráfico, y con un repetidor en servicio, más alcance y material que
+  falta;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
