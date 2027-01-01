@@ -420,6 +420,18 @@ anterior, el panel conserva lo que ya mostraba.
   del convoy de palés que dice si sale uno (`ConvoyPlanner.ComposePallets`, que comparte con las
   órdenes). El Puesto de Mando entero pasa de 29,8 a 25,5 KB en la fase 3 y de 19,7 a 17,9 KB en la
   campaña 2.
+- **Parque móvil al recomponer** (`FleetModel`): concatenaba la situación, el repostaje, la capacidad
+  lista, los adscritos y el resumen del parque. De cada vehículo concatenaba su situación, su
+  depósito, su registro, su dotación, su parque y lo que recupera el desguace; de cada tipo, su
+  ficha, su coste, su cuenta y su bloqueo; y de cada alta, lo que devuelve y su nave. Para el
+  desguace y la devolución creaba además el lote escalado. Ahora los compone en un búfer, conserva
+  la cadena que dice lo mismo y cuenta lo que recompone en `Compositions`. La situación de un
+  vehículo y la ficha de un tipo tienen versiones compuestas (`FleetModel.AddStatusOf` y
+  `AddSpecOf`), y el desguace y la devolución se escriben con `ItemBundle.AddDescribeScaled`, sin
+  crear el lote. Medido igual, el parque pasa de 3,0 KB por refresco a 0,0 KB en la fase 3 (9 de 60
+  refrescos asignan algo, lo que de verdad cambia) y de 1,7 KB a 0,0 KB en la fase 4 y en la campaña
+  2 (ninguno asigna). El Puesto de Mando entero pasa de 25,5 a 22,6 KB en la fase 3, de 15,5 a 13,9
+  KB en la fase 4 y de 17,9 a 16,2 KB en la campaña 2.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -843,7 +855,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1292/1292, de ellas 145 nuevas:
+**Pruebas:** 1295/1295, de ellas 148 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1185,6 +1197,21 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   paso con uno recién creado y con la concatenación de siempre;
 - el panel de depósitos recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
   cambia;
+- el panel del parque móvil dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en 2.162 comprobaciones por 34 situaciones: oculto, con el gasóleo del
+  Alto Mando y con el propio, sin gasóleo, sin adscritos y con varios, con una nave y con dos; cada
+  bloqueo de un tipo (sin autorizar, sin material, parque y cola completos) y el alta posible; altas
+  en preparación, en la primera y la segunda nave y en espera de nave; vehículos en servicio, en el
+  taller, con el chasis fuera de servicio, listos, repostando, remunicionando y las dos cosas, con y
+  sin estar listos; una escolta con su dotación; y una y dos salidas, altas y bajas. Lo que no cambia
+  sigue siendo la misma cadena (28 conservadas por cada una que se renueva). La prueba del panel de
+  depósitos lo compara también en cada paso, con vehículos destacados listos, repostando,
+  remunicionando, las dos cosas y en reserva;
+- el panel del parque móvil recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia;
+- una escolta de dotación sin consumo no escribe su autonomía, y con cajas a medias (restaurada de una
+  partida) escribe las enteras, hacia abajo, como antes; con menos de la mitad de su única caja no
+  está lista ni remuniciona, y el panel la deja en base;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un

@@ -1438,6 +1438,15 @@ namespace Retaguardia.Tests
             Assert.AreEqual(ConvoyState.MaxConvoys, _convoys.Convoys.Count);
             CheckDepots(model, "doce convoyes en marcha");
 
+            // Un vehículo destacado en DIE que se queda en reserva: deja de estar listo y reposta en el depósito.
+            FleetUnit low = cargoAtBase[0];
+            Assert.IsTrue(low.Ready && low.Stationed);
+            Assert.IsTrue(_fleet.TryAssign(low, "PRUEBA"));
+            _fleet.Burn(low, low.Fuel - 1);
+            Assert.IsTrue(_fleet.Release(low, true));
+            Assert.IsFalse(low.Ready);
+            CheckDepots(model, "destacado en reserva");
+
             var required = new[]
             {
                 "oculto", "previsto", "en obra", "operativo desde", "sin autorizar", "sin material", "obra posible", "ruta", "sin ruta desde BC",
@@ -1457,6 +1466,9 @@ namespace Retaguardia.Tests
                 "gasóleo al puesto: SIN RUTA TERRESTRE", "gasóleo al puesto: obra en curso", "gasóleo al puesto: DEPÓSITO NO OPERATIVO",
             };
             CollectionAssert.IsSubsetOf(required, _depotSeen, string.Join(", ", _depotSeen.OrderBy(x => x)));
+            CollectionAssert.IsSubsetOf(new[] { "destacado", "listo destacado", "listo destacado repostando", "listo destacado remunicionando", "listo destacado repostando remunicionando", "sin estar listo destacado repostando" },
+                _fleetCheck.Seen, "Parque: " + string.Join(", ", _fleetCheck.Seen.OrderBy(x => x)));
+            Assert.Greater(_fleetCheck.Kept, 10 * _fleetCheck.Changed, "Parque: " + _fleetCheck.Kept + " conservados, " + _fleetCheck.Changed + " cambiados.");
             Assert.Greater(_depotChecks, 1000);
             Assert.Greater(_depotKept, 10 * _depotChanged, "Lo que dice lo mismo se conserva: " + _depotKept + " conservados, " + _depotChanged + " cambiados.");
         }
@@ -1507,6 +1519,7 @@ namespace Retaguardia.Tests
         private RouteCriterion _depotPlansCriterion;
         private DepotModel _depotModel;
         private GameManager _depotGame;
+        private FleetPanelCheck _fleetCheck;
 
         private static readonly StationKind[] StationKinds = { StationKind.Cargo, StationKind.Tanker, StationKind.Escort };
 
@@ -1539,8 +1552,11 @@ namespace Retaguardia.Tests
                 _depotGame = _game;
                 _depotLast = null;
                 _depotPlans = null;
+                _fleetCheck = new FleetPanelCheck();
             }
 
+            // El parque, con las unidades destacadas en los depósitos (0.0.90).
+            _fleetCheck.Check(_game, where + " (parque)");
             model.Refresh(_game);
             var fresh = new DepotModel();
             fresh.Refresh(_game);
