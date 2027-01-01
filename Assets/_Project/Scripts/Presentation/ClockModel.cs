@@ -1,5 +1,6 @@
 using System.Globalization;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 
 namespace Retaguardia.Presentation
@@ -29,6 +30,9 @@ namespace Retaguardia.Presentation
         private SimSpeed _shownSpeed;
         private bool _shownFaulted, _statusSet;
 
+        // 0.0.91: la hora se compone en un búfer; en cada minuto solo asigna su cadena, que siempre es otra.
+        private readonly TextComposer _text = new TextComposer(16);
+
         public void Refresh(GameManager game)
         {
             CampaignTime now = game.CurrentTime;
@@ -48,7 +52,7 @@ namespace Retaguardia.Presentation
             Speed = speed;
             Faulted = faulted;
             LowVisibility = Phase.IsLowVisibility();
-            if (minuteChanged) TimeText = now.ToString();
+            if (minuteChanged) TimeText = now.AddTo(_text.Begin()).ToString(); // otro minuto, otra hora
             PhaseText = Phase.ToLabel();
             if (!statusChanged) return;
             StatusText = Faulted ? "FALLA: SIMULACIÓN DETENIDA"

@@ -1,9 +1,12 @@
 using System;
+using System.Globalization;
+using System.Threading;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
@@ -263,6 +266,93 @@ namespace Retaguardia.Tests.EditMode
             game.SetSpeed(SimSpeed.Paused);
             clock.Refresh(game);
             Assert.AreEqual("RELOJ EN PAUSA", clock.StatusText);
+        }
+
+        /// <summary>
+        /// La hora compuesta (0.0.91) dice lo mismo que <c>CampaignTime.ToString</c>: en cada hora y minuto de un día, en días
+        /// de una a siete cifras y en segundos sueltos, también detrás de otro texto y con otras culturas activas.
+        /// </summary>
+        [Test]
+        public void TheComposedCampaignTimeSaysWhatItsStringSays()
+        {
+            var t = new TextComposer(4);
+            CultureInfo culture = Thread.CurrentThread.CurrentCulture;
+            int checks = 0;
+            try
+            {
+                foreach (string name in new[] { "", "es-ES", "ar-SA", "fa-IR", "de-CH" })
+                {
+                    Thread.CurrentThread.CurrentCulture = new CultureInfo(name);
+                    foreach (int day in new[] { 0, 1, 9, 10, 99, 123, 1000, 1234567 })
+                    {
+                        for (int minute = 0; minute < 1440; minute += day == 0 ? 1 : 7)
+                        {
+                            var time = CampaignTime.FromComponents(day, minute / 60, minute % 60, minute % 60);
+                            Assert.AreEqual(time.ToString(), time.AddTo(t.Begin()).ToString(), name + " " + day + " " + minute);
+                            checks++;
+                        }
+                    }
+
+                    var late = CampaignTime.FromComponents(3, 23, 59, 59);
+                    Assert.AreEqual("HORA " + late, late.AddTo(t.Begin().Add("HORA ")).ToString(), name);
+                }
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = culture;
+            }
+
+            Assert.Greater(checks, 5 * 1440);
+        }
+
+        /// <summary>
+        /// El reloj (0.0.91) compone la hora en un búfer: ciclo a ciclo durante dos horas, dice lo mismo que la hora de la
+        /// partida, en cada minuto nuevo solo asigna la cadena de su texto y dentro del minuto conserva la suya, también al
+        /// cambiar la cadencia.
+        /// </summary>
+        [Test]
+        public void TheClockAllocatesOnlyItsNewTimeEachMinute()
+        {
+            GameManager game = GameComposition.CreateGame(TestGames.Config(), null, Catalog);
+            game.Start();
+            int tps = game.Config.TicksPerSecond;
+            var clock = new ClockModel();
+            clock.Refresh(game);
+            long bytes = 0, expected = 0;
+            int wrong = 0, kept = 0, minutes = 0;
+            for (int i = 0; i < 120 * tps; i++)
+            {
+                game.Step(1); // un ciclo: los de dentro del minuto no cambian la hora
+                string before = clock.TimeText;
+                long a = GC.GetAllocatedBytesForCurrentThread();
+                clock.Refresh(game);
+                bytes += GC.GetAllocatedBytesForCurrentThread() - a;
+                string text = clock.TimeText;
+                if (text != game.CurrentTime.ToString()) wrong++;
+                if (ReferenceEquals(text, before)) kept++;
+                else
+                {
+                    expected += (22 + 2 * text.Length + 7) / 8 * 8;
+                    minutes++;
+                }
+            }
+
+            Assert.AreEqual(0, wrong, "La hora que muestra es la de la partida.");
+            Assert.GreaterOrEqual(minutes, 119, "Una hora nueva en cada minuto.");
+            Assert.Greater(kept, minutes, "Dentro del minuto, la misma hora con la misma cadena.");
+            Assert.Greater(expected, 0);
+            Assert.LessOrEqual(bytes, expected, bytes + " B para " + expected + " B de cadenas nuevas.");
+
+            // Un cambio de cadencia dentro del minuto cambia el estado, no la hora.
+            string shown = clock.TimeText;
+            game.SetSpeed(SimSpeed.X4);
+            long b = GC.GetAllocatedBytesForCurrentThread();
+            clock.Refresh(game);
+            long spent = GC.GetAllocatedBytesForCurrentThread() - b;
+            Assert.AreEqual("CADENCIA X4", clock.StatusText);
+            Assert.AreSame(shown, clock.TimeText, "La misma hora con la misma cadena.");
+            Assert.AreEqual(0, spent);
+            game.Dispose();
         }
 
         [Test]

@@ -675,6 +675,12 @@ anterior, el panel conserva lo que ya mostraba.
   filas de escuadras y 6 sectores) reservaba 728 B; ahora, 0 B. En las partidas de la fase 3, de la
   fase 4 y de la campaña 2 el personal con su moral pasa de 0,04, 0,07 y 0,01 KB por refresco a 0, y
   ningún refresco asigna; el Puesto de Mando entero de la fase 4, de 1,4 a 1,3 KB.
+- **Reloj** (`ClockModel`): en cada minuto nuevo escribía la hora con `CampaignTime.ToString`, que
+  pasa por `string.Format` con tres enteros encajados. Ahora la compone en un búfer con
+  `CampaignTime.AddTo`, que dice lo mismo, y solo asigna la cadena de la hora nueva: reservaba 112
+  B por minuto y ahora 40, los de la hora de nueve caracteres. En las partidas de la fase 3, de la
+  fase 4 y de la campaña 2 pasa de 0,01 KB por refresco a menos de 0,005 (los minutos nuevos
+  siguen asignando su hora), y el Puesto de Mando entero de la fase 3, de 4,8 a 4,7 KB.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1106,7 +1112,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1359/1359, de ellas 203 nuevas:
+**Pruebas:** 1361/1361, de ellas 205 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1754,6 +1760,10 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la moral, con escuadras en cada nivel de fatiga, recompone 200 veces sin asignar memoria y
   conserva sus cadenas, con la fatiga nombrada en las filas de escuadras y en la más baja de un
   sector;
+- la hora compuesta dice lo mismo que `CampaignTime.ToString` en cada hora y minuto de un día, en
+  días de una a siete cifras y con segundos sueltos, también detrás de otro texto y con otras
+  culturas activas; y el reloj, ciclo a ciclo durante dos horas, muestra la hora de la partida,
+  solo asigna la cadena de cada hora nueva y dentro del minuto conserva la suya;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
