@@ -747,6 +747,12 @@ anterior, el panel conserva lo que ya mostraba.
   desplacen otras, y solo se componen las nuevas. En dos horas del escenario de estrés, la
   jefatura pasa de 168 KB a 81 en sus 24 recomposiciones, y su diario de 138 KB a 51: las líneas de
   sus entradas nuevas.
+- **Plan de apertura** (`OpeningModel`): el panel se recompone cada minuto mientras está a la
+  vista, y componía concatenando la cabecera, el apoyo, la fase siguiente con su cuenta atrás, las
+  fases, los hitos, el resumen y el diario. Ahora los compone en un búfer y conserva la cadena que
+  dice lo mismo, y el diario usa `TextLines`; `OpeningModel.AddClock` y `AddElapsed` (nuevos)
+  componen lo mismo que `Clock` y `Elapsed`. En dos horas del escenario de estrés, el panel pasa de
+  262 KB a 16 en sus 31 recomposiciones: lo que queda es la cuenta atrás, que cambia cada minuto.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1178,7 +1184,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1374/1374, de ellas 218 nuevas:
+**Pruebas:** 1376/1376, de ellas 220 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1870,6 +1876,11 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   entradas nuevas no asigna. En el frente, durante casi dos días, las 118 entradas de la jefatura
   y las 14 del reconocimiento conservan su línea al desplazarse, y cada línea dice lo que dice en
   un frente recién creado;
+- el plan de apertura dice lo que decía la concatenación de antes y lo que dice un panel recién
+  creado: pendiente del enlace, en cada fase con su cuenta atrás en horas y minutos, con el
+  traspaso vencido a la espera de sus convoyes, y concluido; con hitos pendientes, en plazo, tarde
+  y fuera de plazo, y con el diario. Lo que dice lo mismo conserva su cadena, y cada minuto solo
+  asigna la cuenta atrás y lo que asigna la comprobación del requisito de la fase siguiente;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
