@@ -392,7 +392,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("DISPONIBLE", card.ReformStatus);
             StringAssert.Contains("REFORMAS DISPONIBLES 1", model.SummaryText);
             var lines = new LinesModel();
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             Assert.AreEqual("PLANTA NV 10 · REFORMA DISPONIBLE", lines.Cards[0].PlantText);
             var dashboard = new ProductionDashboardModel();
             dashboard.Refresh(_game);
@@ -408,7 +408,7 @@ namespace Retaguardia.Tests
             PlantsModel.Reform(_game, card.PlantId);
             Seconds(10);
             model.Refresh(_game);
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             Assert.IsTrue(card.InReform);
             Assert.AreEqual(MilestoneMark.Reforming, card.Marks[0].Mark);
             StringAssert.StartsWith("EN CURSO ", card.ReformStatus);

@@ -434,7 +434,7 @@ namespace Retaguardia.Tests
             StringAssert.StartsWith("DIRECCIÓN DE PRODUCCIÓN: 2 COMPETENCIAS DELEGADAS", model.SummaryText);
 
             var lines = new LinesModel();
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             Assert.IsTrue(lines.Cards.Any(c => c.TargetText.StartsWith("TOPE DE EQUILIBRIO ", StringComparison.Ordinal) && c.TargetText.EndsWith("LO FIJA LA DIRECCIÓN DE PRODUCCIÓN", StringComparison.Ordinal)));
 
             DirectorateModel.CycleCoverage(_game, model.CoverageHours);
@@ -594,7 +594,7 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Scrap, 100);
             SetAmount(ItemKeys.Brass, 60);
             var linesModel = new LinesModel();
-            linesModel.Refresh(_game);
+            LinePanelTexts.Refresh(linesModel, _game);
             LineBuildOption option = linesModel.BuildOptions.First(o => o.TypeId == Foundry);
             Assert.IsFalse(option.CanBuild);
             Assert.IsTrue(option.CanCommission);
@@ -605,7 +605,7 @@ namespace Retaguardia.Tests
             string what = DirectorateState.CommissionText(_lines.Definitions.Require(Foundry), _lines.Recipes.Require(SmeltBrass));
             StringAssert.StartsWith("CONSTRUIR FUNDICIÓN DE METALES CON UTILLAJE ", what);
             Assert.IsTrue(Noted("EL MANDO ENCARGA A LA DIRECCIÓN: " + what));
-            linesModel.Refresh(_game);
+            LinePanelTexts.Refresh(linesModel, _game);
             option = linesModel.BuildOptions.First(o => o.TypeId == Foundry);
             Assert.IsTrue(option.Commissioned);
             Assert.IsFalse(option.CanCommission);

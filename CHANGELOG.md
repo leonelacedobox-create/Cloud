@@ -391,6 +391,21 @@ anterior, el panel conserva lo que ya mostraba.
   pasan de 5,7, 3,0 y 3,1 KB por refresco a 0,0 KB (5 de 60 refrescos asignan algo en la fase 3,
   ninguno en la fase 4 ni en la campaña 2), y el Puesto de Mando entero, de 39,6 a 33,9 KB, de 18,6
   a 15,5 KB y de 22,7 a 19,7 KB.
+- **Líneas automáticas al recomponer** (`LinesModel`): es el único panel del Puesto de Mando que
+  recompone en cada ciclo, porque sus líneas avanzan en cada uno, y concatenaba todos los textos de
+  cada ficha (máquinas, consumo y producción, cadencia, tope, ampliación, calor, banco de pruebas,
+  seguridad, red, desgaste, mantenimiento, situación, cola y diagnóstico), el resumen y la situación
+  de cada línea por construir. Ahora los compone en un búfer, conserva la cadena que dice lo mismo y
+  cuenta lo que recompone en `Compositions`. La situación, el calor, el banco de pruebas, la
+  seguridad, la red y el desgaste de una línea tienen versiones compuestas (`AddStatusText`,
+  `AddHeatText`, `AddQualityText`, `AddSafetyText`, `AddPowerText` y `AddWearText`), igual que los
+  topes (`LineTargets.AddFormat`). La causa raíz y la recomendación del diagnóstico se componen
+  también (`DiagnosisText.AddRoot` y `AddRemedy`), y las usan el diagnóstico de cada ficha y el
+  panel de diagnóstico, en su titular, en el resumen del tablero y en sus filas. Medido igual, las
+  líneas pasan de 4,7 KB por refresco, con los 60 refrescos asignando, a 0,7 KB (56 de 60 asignan
+  algo, lo que de verdad cambia: lo entregado, los ciclos, los porcentajes), el tablero de mando, de
+  2,2 a 2,0 KB, y el Puesto de Mando entero, de 33,9 a 29,8 KB en la fase 3. En la fase 4 y en la
+  campaña 2 no hay líneas construidas.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -814,7 +829,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1285/1285, de ellas 138 nuevas:
+**Pruebas:** 1290/1290, de ellas 143 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1121,6 +1136,30 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - las versiones compuestas de la situación de una obra, del motivo por el que no se ordena y de su
   efecto dicen lo mismo que con cadena, también detrás de otro texto, en cada situación de la campaña
   y para cada clase de obra;
+- el panel de líneas dice en cada refresco de las pruebas de líneas, colas, mantenimiento, calibre
+  pesado, explosivos, plantas, red eléctrica, diagnóstico y dirección de producción lo mismo que las
+  concatenaciones de siempre, y la causa raíz y la recomendación compuestas de cada diagnóstico que
+  aparece en ellas (y en cada paso de las de diagnóstico) dicen lo mismo que con cadena, también
+  detrás de otro texto. Una prueba más lleva ocho líneas por 91 situaciones en 1.973 pasos: línea
+  por construir sin autorizar, sin material, posible y con la nave completa; a plena carga,
+  esperando material (faltan uno o varios artículos, o ninguno), con la salida llena, en su tope y
+  en el permanente, precalentando, sin energía con el ciclo congelado, parada con el ciclo en pausa,
+  en mantenimiento ordenado, automático y por orden, aplazado por falta de repuestos, averiada y en
+  reparación, en cambio de utillaje, en reforma de su planta (con minutos a medias) y detenida por
+  seguridad con uno y con varios accidentes; con rechazos en el banco, merma, cadencia reducida por
+  desgaste, cada prioridad eléctrica, una cola con lote, existencias y continua (montando, en curso,
+  bloqueada, lista, con uno y con varios cambios y un lote cumplido), un régimen permanente con
+  etiqueta propia o recortada, y diagnósticos con y sin freno, cuello de botella y cada causa y
+  remedio que se dan. En 284.372 comprobaciones, lo que no cambia sigue siendo la misma cadena (37
+  conservadas por cada una que se renueva);
+- la causa raíz y la recomendación compuestas dicen lo mismo que con cadena con una línea retenida
+  por su tope (elevarlo), con un utillaje pendiente de autorización y con un material que solo llega
+  por entregas (montar otro), y cuando ni la ampliación, ni otra línea, ni la obra del depósito caben
+  en almacén;
+- con cinco líneas en marcha y una cola, el panel de líneas recompone en cada ciclo y no asigna
+  memoria en ninguno en que no cambie lo que dice (459 de 600);
+- los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
+  detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un
   frente recién creado, también con un sector débil, propuestas abiertas y una patrulla en curso, y
   conservan sus textos cuando el frente recompone sin que ellos muestren nada nuevo;

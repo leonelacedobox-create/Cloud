@@ -256,18 +256,17 @@ namespace Retaguardia.Presentation
             else
             {
                 LineDiagnosis worst = primary.Worst;
-                string remedy = DiagnosisText.Remedy(worst, catalog);
                 DiagnosisText.AddResource(t.Begin().Add("CUELLO DE BOTELLA PRINCIPAL: "), primary.Brake, primary.Item, catalog).Add(" FRENA ");
                 DiagnosisText.AddCount(t, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · ");
-                DiagnosisText.AddAmount(t, primary.Lost).Add(" LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: ").Add(DiagnosisText.Root(worst, catalog))
-                    .Add(" · RECOMENDACIÓN: ").Add(remedy);
+                DiagnosisText.AddAmount(t, primary.Lost).Add(" LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: ");
+                DiagnosisText.AddRemedy(DiagnosisText.AddRoot(t, worst, catalog).Add(" · RECOMENDACIÓN: "), worst, catalog);
                 PrimaryText = t.Text(PrimaryText);
                 PrimaryAlert = true;
                 PrimaryLineKey = worst.Line.Key;
                 PrimaryCanApply = worst.Executable;
                 DiagnosisText.AddPercent(t.Begin().Add("DIAGNÓSTICO: UTILIZACIÓN "), state.Utilization).Add(" · ");
                 DiagnosisText.AddResource(t, primary.Brake, primary.Item, catalog).Add(" FRENA ");
-                DashboardText = DiagnosisText.AddCount(t, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · ").Add(remedy).Text(DashboardText);
+                DashboardText = DiagnosisText.AddRemedy(DiagnosisText.AddCount(t, primary.Lines, "LÍNEA", "LÍNEAS").Add(" · "), worst, catalog).Text(DashboardText);
             }
 
             if (state.ReportedKey >= 0)
@@ -332,8 +331,8 @@ namespace Retaguardia.Presentation
             row.Severity = d.Severity;
             row.BrakeText = DiagnosisText.AddBrakeWithShare(_text.Begin(), d, catalog).Text(row.BrakeText);
             row.BrakeItemName = d.BrakeItem.IsValid ? catalog[d.BrakeItem].Name : string.Empty;
-            row.RootText = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : _text.Begin().Add("CAUSA RAÍZ: ").Add(DiagnosisText.Root(d, catalog)).Text(row.RootText);
-            row.RemedyText = d.Brake == LineBrake.None ? string.Empty : _text.Begin().Add("RECOMENDACIÓN: ").Add(DiagnosisText.Remedy(d, catalog)).Text(row.RemedyText);
+            row.RootText = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : DiagnosisText.AddRoot(_text.Begin().Add("CAUSA RAÍZ: "), d, catalog).Text(row.RootText);
+            row.RemedyText = d.Brake == LineBrake.None ? string.Empty : DiagnosisText.AddRemedy(_text.Begin().Add("RECOMENDACIÓN: "), d, catalog).Text(row.RemedyText);
             row.CanApply = d.Executable;
             row.Constraint = d.Constraint;
             row.ConstraintText = d.Constraint ? DiagnosisText.AddCount(_text.Begin().Add("CUELLO DE BOTELLA DE "), d.Constrains, "LÍNEA", "LÍNEAS").Text(row.ConstraintText) : string.Empty;
@@ -382,8 +381,8 @@ namespace Retaguardia.Presentation
                 row.BalanceText = string.Empty;
             }
 
-            row.RootText = worst != null ? t.Begin().Add("CAUSA RAÍZ: ").Add(DiagnosisText.Root(worst, catalog)).Text(row.RootText) : string.Empty;
-            row.RemedyText = worst != null ? t.Begin().Add("RECOMENDACIÓN: ").Add(DiagnosisText.Remedy(worst, catalog)).Text(row.RemedyText) : string.Empty;
+            row.RootText = worst != null ? DiagnosisText.AddRoot(t.Begin().Add("CAUSA RAÍZ: "), worst, catalog).Text(row.RootText) : string.Empty;
+            row.RemedyText = worst != null ? DiagnosisText.AddRemedy(t.Begin().Add("RECOMENDACIÓN: "), worst, catalog).Text(row.RemedyText) : string.Empty;
             row.LineKey = worst != null ? worst.Line.Key : null;
             row.CanApply = worst != null && worst.Executable;
             row.Severity = worst != null ? worst.Severity : DiagnosisSeverity.Nominal;

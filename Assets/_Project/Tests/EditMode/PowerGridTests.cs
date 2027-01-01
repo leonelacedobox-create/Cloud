@@ -586,7 +586,7 @@ namespace Retaguardia.Tests
             power.Refresh(_game);
             StringAssert.StartsWith("DISYUNTOR GENERAL ABIERTO", power.BreakerText);
             var lines = new LinesModel();
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             LineCard card = lines.Cards[0];
             Assert.AreEqual(LineStatus.NoPower, card.Status);
             StringAssert.StartsWith("SIN ENERGÍA", card.StatusText);

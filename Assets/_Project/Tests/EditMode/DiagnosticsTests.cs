@@ -4,6 +4,7 @@ using System.Globalization;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Json;
 using Retaguardia.Core.Numerics;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -77,11 +78,18 @@ namespace Retaguardia.Tests
         private T Run<T>(T cmd) where T : Core.Commands.ISimCommand
         {
             _game.Enqueue(cmd);
-            _game.Step(1);
+            Step(1);
             return cmd;
         }
 
         /// <summary>Repone lo que no se estudia cada 2 minutos de campaña: el freno lo deciden las banderas.</summary>
+        /// <summary>Avanza el juego y comprueba que la causa raíz y la recomendación compuestas dicen lo mismo que sus cadenas (0.0.90).</summary>
+        private void Step(long ticks)
+        {
+            _game.Step(ticks);
+            LinePanelTexts.Diagnoses(_game);
+        }
+
         private void Minutes(int minutes)
         {
             long ticks = (long)minutes * _game.Config.TicksPerSecond;
@@ -95,7 +103,7 @@ namespace Retaguardia.Tests
                 SetAmount(ItemKeys.Ammo9, _fullAmmo ? _eco.Base.Capacity(Item(ItemKeys.Ammo9)) : 0);
                 SetAmount(ItemKeys.Ammo556, 0);
                 long step = System.Math.Min(ticks, 20);
-                _game.Step(step);
+                Step(step);
                 ticks -= step;
             }
         }
@@ -140,15 +148,15 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Primer, 40000);
             SetAmount(ItemKeys.Scrap, 500);
             SetAmount(ItemKeys.Powder, 150);
-            _game.Step(1);
+            Step(1);
             Assert.AreEqual(LineStatus.Partial, press.Status);
             Assert.AreEqual(LineBrake.Material, press.LoadLimit);
             Assert.AreEqual(InputIndex(press, Item(ItemKeys.Brass)), press.LimitInput, "El latón limitó la carga a una máquina.");
 
-            _game.Step(80);
+            Step(80);
             SetAmount(ItemKeys.Brass, 200);
             SetAmount(ItemKeys.Primer, 0);
-            _game.Step(80);
+            Step(80);
             Assert.AreEqual(LineStatus.Starved, press.Status);
             Assert.AreEqual(LineBrake.Material, press.LoadLimit);
             Assert.AreEqual(InputIndex(press, Item(ItemKeys.Primer)), press.LimitInput, "Sin fulminantes: la entrada más escasa.");
@@ -156,7 +164,7 @@ namespace Retaguardia.Tests
             SetAmount(ItemKeys.Primer, 40000);
             Assert.AreEqual(LineOrderStatus.Done, Run(new SetLineTargetCommand(press.Key, 150)).Status);
             SetAmount(ItemKeys.Ammo9, 0);
-            _game.Step(80);
+            Step(80);
             Assert.AreEqual(LineBrake.Target, press.LoadLimit, "El tope de 150 cartuchos solo pide una máquina.");
             Assert.AreEqual(-1, press.LimitInput);
         }
@@ -204,8 +212,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(2000, _diag.Shortfall(Item(ItemKeys.Primer)), 1e-6, "200 por ciclo × 10 ciclos/H con la línea parada.");
             Assert.AreEqual(1, _diag.Ranking.Count);
             Assert.AreSame(_diag.Ranking[0], _diag.Primary);
-            StringAssert.StartsWith("NINGUNA LÍNEA FABRICA FULMINANTES (FALTAN", DiagnosisText.Root(d, _eco.Catalog));
-            StringAssert.StartsWith("CONSTRUIR ", DiagnosisText.Remedy(d, _eco.Catalog));
+            StringAssert.StartsWith("NINGUNA LÍNEA FABRICA FULMINANTES (FALTAN", LinePanelTexts.Root(d, _eco.Catalog));
+            StringAssert.StartsWith("CONSTRUIR ", LinePanelTexts.Remedy(d, _eco.Catalog));
 
             ApplyRemedyCommand cmd = Run(new ApplyRemedyCommand(press.Key));
             Assert.AreEqual(LineOrderStatus.Done, cmd.Status);
@@ -237,8 +245,8 @@ namespace Retaguardia.Tests
             Assert.AreEqual(1, f.Constrains);
             Assert.That(_diag.Supply(Item(ItemKeys.Brass)), Is.InRange(40.0, 45.0 + 1e-9), "6 LAT cada 8 MIN, menos el desgaste.");
             Assert.That(_diag.Demand(Item(ItemKeys.Brass)), Is.InRange(48.0, 54.0 + 1e-9), "3 × 2.4 LAT cada 8 MIN.");
-            StringAssert.StartsWith("FUN-1 A PLENA CARGA: NO CUBRE LATÓN (FALTAN", DiagnosisText.Root(d, _eco.Catalog));
-            Assert.AreEqual("AMPLIAR FUN-1 EN 1 MÁQUINA", DiagnosisText.Remedy(d, _eco.Catalog));
+            StringAssert.StartsWith("FUN-1 A PLENA CARGA: NO CUBRE LATÓN (FALTAN", LinePanelTexts.Root(d, _eco.Catalog));
+            Assert.AreEqual("AMPLIAR FUN-1 EN 1 MÁQUINA", LinePanelTexts.Remedy(d, _eco.Catalog));
 
             SetAmount(ItemKeys.Scrap, 500);
             SetAmount(ItemKeys.Brass, 200);
@@ -277,7 +285,7 @@ namespace Retaguardia.Tests
                 Assert.IsTrue(d.Executable);
                 Assert.AreEqual(Item(ItemKeys.Scrap), d.RemedyItem);
                 Assert.AreEqual("upg.yard.bulk", d.RemedyUpgrade.Id);
-                Assert.AreEqual("OBRA DE ALMACÉN: PATIO DE ACOPIO AMPLIADO (NIVEL 1) PARA QUE QUEPA LA OBRA DE CHATARRA", DiagnosisText.Remedy(d, _eco.Catalog));
+                Assert.AreEqual("OBRA DE ALMACÉN: PATIO DE ACOPIO AMPLIADO (NIVEL 1) PARA QUE QUEPA LA OBRA DE CHATARRA", LinePanelTexts.Remedy(d, _eco.Catalog));
             }
 
             Assert.Greater(braked, 0);
@@ -302,6 +310,49 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void AnExpansionNoStorageWorkCanHouseNamesOnlyTheDepot()
+        {
+            // Tres prensas (el máximo) y el patio en el nivel 8 (1 500 de chatarra): la octava máquina de fulminantes
+            // cuesta 1 941, y la obra siguiente del patio, 1 992. No caben ni la ampliación, ni otra prensa, ni la obra.
+            _game.Context.Services.Get<UpgradeState>().SetLevel("upg.yard.bulk", 8, _game.Context.Modifiers);
+            // Con 16 máquinas de 6 KW la red saltaría: las prensas consumen aquí la décima parte.
+            _game.Context.Modifiers.SetSource("test.power", new[] { new Retaguardia.Core.Modifiers.StatModifier(_lines.Definitions.Require(Press).PowerStat, Retaguardia.Core.Modifiers.ModifierKind.Multiply, 0.1) });
+            ProductionLine Grown(string recipe, int machines)
+            {
+                ProductionLine line = Build(Press, recipe, 1);
+                while (line.Machines < machines)
+                {
+                    SetAmount(ItemKeys.Scrap, _eco.Base.Capacity(Item(ItemKeys.Scrap)));
+                    SetAmount(ItemKeys.Brass, 200);
+                    SetAmount(ItemKeys.Primer, 0);
+                    Assert.AreEqual(LineOrderStatus.Done, Run(new ExpandLineCommand(line.Key)).Status, recipe + " " + line.Machines);
+                }
+
+                return line;
+            }
+
+            ProductionLine pistol = Grown(null, 5);
+            ProductionLine rifle = Grown(Press556, 4);
+            ProductionLine primer = Grown("rec.auto.primer", 7);
+            _primer = false;
+            Minutes(120);
+            int braked = 0;
+            foreach (ProductionLine p in new[] { rifle, pistol })
+            {
+                LineDiagnosis d = _diag.Of(p);
+                if (d.Brake != LineBrake.Material) continue;
+                braked++;
+                Assert.AreEqual(RootCause.Capacity, d.Root);
+                Assert.AreSame(primer, d.RootLine);
+                Assert.AreEqual(RemedyKind.None, d.Remedy, "Sin orden directa.");
+                Assert.AreEqual(Item(ItemKeys.Scrap), d.RemedyItem);
+                Assert.AreEqual("AMPLIAR EL DEPÓSITO DE CHATARRA: LA OBRA NO CABE EN ALMACÉN", LinePanelTexts.Remedy(d, _eco.Catalog));
+            }
+
+            Assert.Greater(braked, 0);
+        }
+
+        [Test]
         public void StoppedSupplierIsTheRootAndStartingItIsTheOrder()
         {
             ProductionLine foundry = Build(Foundry, SmeltBrass, 1);
@@ -316,14 +367,14 @@ namespace Retaguardia.Tests
             Assert.AreSame(foundry, d.RootLine);
             Assert.AreEqual(RemedyKind.Start, d.Remedy);
             Assert.AreEqual(DiagnosisSeverity.Info, _diag.Of(foundry).Severity, "La parada ordenada no es una avería.");
-            Assert.AreEqual("FUN-1 PARADA POR ORDEN DEL MANDO", DiagnosisText.Root(d, _eco.Catalog));
+            Assert.AreEqual("FUN-1 PARADA POR ORDEN DEL MANDO", LinePanelTexts.Root(d, _eco.Catalog));
 
             var model = new DiagnosticsModel();
             model.Refresh(_game);
             Assert.IsTrue(model.PrimaryCanApply);
             Assert.AreEqual(press.Key, model.PrimaryLineKey);
             ApplyRemedyCommand cmd = DiagnosticsModel.Apply(_game, model.PrimaryLineKey);
-            _game.Step(1);
+            Step(1);
             Assert.AreEqual(LineOrderStatus.Done, cmd.Status);
             Assert.IsTrue(foundry.Enabled);
         }
@@ -363,7 +414,7 @@ namespace Retaguardia.Tests
                 SetAmount(ItemKeys.Powder, 150);
                 SetAmount(ItemKeys.Primer, 40000);
                 SetAmount(ItemKeys.Ammo9, 0);
-                _game.Step(20);
+                Step(20);
             }
 
             Assert.AreEqual(RoomLimit.Facility, _eco.Base.NoRoomReason(brass));
@@ -376,9 +427,9 @@ namespace Retaguardia.Tests
                 Assert.AreEqual(RootCause.Storage, d.Root, d.Line.Callsign);
                 Assert.AreEqual(RoomLimit.Facility, d.RootRoom);
                 Assert.AreEqual(FillPriority.Normal, d.RootPriority);
-                StringAssert.StartsWith("PATIO DE ACOPIO AL 100% (TOPE DE PRIORIDAD NORMAL): SIN ESPACIO PARA LATÓN", DiagnosisText.Root(d, _eco.Catalog));
+                StringAssert.StartsWith("PATIO DE ACOPIO AL 100% (TOPE DE PRIORIDAD NORMAL): SIN ESPACIO PARA LATÓN", LinePanelTexts.Root(d, _eco.Catalog));
                 Assert.AreEqual(RemedyKind.FillPriority, d.Remedy, "Con prioridad ALTA el latón gana el tramo final del patio.");
-                Assert.AreEqual("PRIORIDAD DE LLENADO ALTA PARA LATÓN EN PATIO DE ACOPIO", DiagnosisText.Remedy(d, _eco.Catalog));
+                Assert.AreEqual("PRIORIDAD DE LLENADO ALTA PARA LATÓN EN PATIO DE ACOPIO", LinePanelTexts.Remedy(d, _eco.Catalog));
                 Assert.IsTrue(d.Executable);
                 Assert.IsFalse(d.Constraint, "Nadie es cuello de botella por capacidad.");
             }
@@ -393,7 +444,7 @@ namespace Retaguardia.Tests
                 SetAmount(ItemKeys.Powder, 150);
                 SetAmount(ItemKeys.Primer, 40000);
                 SetAmount(ItemKeys.Ammo9, 0);
-                _game.Step(20);
+                Step(20);
             }
 
             Assert.Greater(_diag.Of(press).Working, 0.4, "La prensa recupera el latón de FUN-1.");
@@ -403,7 +454,7 @@ namespace Retaguardia.Tests
                 // FUN-1 (45 LAT/H) llena el tramo final que le deja una prensa de 10 LAT/H: ya con
                 // prioridad ALTA, solo queda despejar o ampliar.
                 Assert.AreEqual(RemedyKind.Storage, _diag.Of(foundry).Remedy);
-                Assert.AreEqual("DESPEJAR O AMPLIAR PATIO DE ACOPIO", DiagnosisText.Remedy(_diag.Of(foundry), _eco.Catalog));
+                Assert.AreEqual("DESPEJAR O AMPLIAR PATIO DE ACOPIO", LinePanelTexts.Remedy(_diag.Of(foundry), _eco.Catalog));
             }
 
             // Con un límite de stock del mando a cero, la causa es el límite.
@@ -411,8 +462,8 @@ namespace Retaguardia.Tests
             Minutes(2);
             Assert.AreEqual(RoomLimit.StockLimit, _eco.Base.NoRoomReason(brass));
             Assert.AreEqual(RoomLimit.StockLimit, _diag.Of(press).RootRoom);
-            Assert.AreEqual("LÍMITE DE STOCK DE LATÓN ALCANZADO", DiagnosisText.Root(_diag.Of(press), _eco.Catalog));
-            Assert.AreEqual("ELEVAR O RETIRAR EL LÍMITE DE STOCK DE LATÓN", DiagnosisText.Remedy(_diag.Of(foundry), _eco.Catalog));
+            Assert.AreEqual("LÍMITE DE STOCK DE LATÓN ALCANZADO", LinePanelTexts.Root(_diag.Of(press), _eco.Catalog));
+            Assert.AreEqual("ELEVAR O RETIRAR EL LÍMITE DE STOCK DE LATÓN", LinePanelTexts.Remedy(_diag.Of(foundry), _eco.Catalog));
         }
 
         [Test]
@@ -445,7 +496,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(RootCause.Power, d.Root);
             Assert.AreEqual(PowerCut.Blackout, d.RootCut);
             Assert.AreEqual(RemedyKind.Priority, d.Remedy, "Sin gasóleo no hay grupo; los 12 KW de la prensa caben en la barra ALTA.");
-            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA PRN-1", DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA PRN-1", LinePanelTexts.Remedy(d, _eco.Catalog));
 
             // Con gasóleo en base, la orden es el grupo de 60 KW que cubre los 12 KW de exceso.
             fuel = 300;
@@ -453,7 +504,7 @@ namespace Retaguardia.Tests
             d = _diag.Of(press);
             Assert.AreEqual(RemedyKind.Generator, d.Remedy);
             Assert.AreEqual("gen.diesel.60", d.RemedyGenerator.Id);
-            Assert.AreEqual("CONSTRUIR GRUPO ELECTRÓGENO 60 KW", DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("CONSTRUIR GRUPO ELECTRÓGENO 60 KW", LinePanelTexts.Remedy(d, _eco.Catalog));
             Assert.AreEqual(RemedyKind.Generator, _diag.Of(foundry).Remedy);
             SetAmount(ItemKeys.Brass, 50);
             ApplyRemedyCommand cmd = Run(new ApplyRemedyCommand(press.Key));
@@ -499,7 +550,7 @@ namespace Retaguardia.Tests
             _brass = false;
             SetAmount(ItemKeys.Brass, 0);
             Minutes(36);
-            _game.Step(3);
+            Step(3);
             Assert.Greater(_diag.Of(foundry).Minutes, 30);
 
             var saves = new SaveGameService(new MemorySaveStorage(), new SaveOptions { ApplyOfflineProgress = false });
@@ -525,7 +576,7 @@ namespace Retaguardia.Tests
                         e.Base.SetAmount(e.Catalog.Require(ItemKeys.Powder), 150);
                     }
 
-                    _game.Step(17);
+                    Step(17);
                     load.Game.Step(17);
                 }
 
@@ -535,6 +586,77 @@ namespace Retaguardia.Tests
             {
                 load.Game?.Dispose();
             }
+        }
+
+        [Test]
+        public void TheComposedRootAndRemedyCoverTargetsAuthorizationsAndDeliveries()
+        {
+            // Un tope de fulminantes por debajo de una carga de la prensa de 5.56: la de fulminantes espera en su tope,
+            // y elevarlo es la orden.
+            _primer = false;
+            ProductionLine primer = Build(Press, "rec.auto.primer", 1);
+            ProductionLine rifle = Build(Press, Press556, 2);
+            Run(new SetLineTargetCommand(primer.Key, 150));
+            Minutes(60);
+            LineDiagnosis d = _diag.Of(rifle);
+            Assert.AreEqual(LineBrake.Material, d.Brake);
+            Assert.AreEqual(RootCause.Target, d.Root);
+            Assert.AreSame(primer, d.RootLine);
+            Assert.AreEqual(RemedyKind.RaiseTarget, d.Remedy);
+            Assert.AreEqual(primer.Callsign + " RETENIDA POR SU TOPE DE FULMINANTES", LinePanelTexts.Root(d, _eco.Catalog));
+            StringAssert.StartsWith("ELEVAR EL TOPE DE " + primer.Callsign + " A ", LinePanelTexts.Remedy(d, _eco.Catalog));
+
+            // Guardada con un utillaje que esta partida no ha autorizado, la prensa de 5.56 queda pendiente de
+            // autorización, y la orden es montar otro.
+            var storage = new MemorySaveStorage();
+            var saves = new SaveGameService(storage, new SaveOptions { ApplyOfflineProgress = false });
+            Assert.IsTrue(saves.Save(_game, SaveReason.Manual));
+            string text;
+            Assert.IsTrue(storage.TryRead("save", out text));
+            JsonObject doc = JsonReader.ParseObject(text);
+            JsonObject g = doc.GetObject("game");
+            JsonArray saved = g.GetObject("participants").GetObject("ind.lines").GetArray("lines");
+            int edited = 0;
+            for (int i = 0; i < saved.Count; i++)
+            {
+                JsonObject o = saved[i].AsObject();
+                if (o.GetString("recipe", null) != Press556) continue;
+                o.Set("recipe", "rec.auto.press.9mm.rc");
+                edited++;
+            }
+
+            Assert.AreEqual(1, edited);
+            doc.Set("checksum", SaveDocument.Checksum(g));
+            storage.Overwrite("save", JsonWriter.Write(doc));
+            LoadOutcome load = saves.Load(cfg => GameComposition.CreateGame(cfg), TestGames.Config());
+            Assert.AreEqual(LoadStatus.Loaded, load.Status, load.Error);
+            _game.Dispose();
+            _game = load.Game;
+            _eco = _game.Context.Services.Get<EconomyState>();
+            _lines = _game.Context.Services.Get<LineState>();
+            _diag = _game.Context.Services.Get<DiagnosticsState>();
+            Assert.IsTrue(_lines.TryGet(rifle.Key, out rifle));
+            Minutes(90); // Hasta que el freno por autorización pesa más que la falta de fulminantes de antes.
+            Assert.AreEqual(LineStatus.Locked, rifle.Status);
+            d = _diag.Of(rifle);
+            Assert.AreEqual(RootCause.Authorization, d.Root);
+            Assert.AreEqual(RemedyKind.Retool, d.Remedy);
+            Assert.AreEqual(rifle.Callsign + ": UTILLAJE PENDIENTE DE AUTORIZACIÓN", LinePanelTexts.Root(d, _eco.Catalog));
+            Assert.AreEqual("MONTAR " + d.RemedyRecipe.Name + " EN " + rifle.Callsign, LinePanelTexts.Remedy(d, _eco.Catalog));
+
+            // Una fundición de vainas servidas sin vainas: nada las fabrica en Base Central, y la orden es otro utillaje.
+            _game.Context.Services.Get<UnlockState>().GrantSilently("unl.recycling");
+            ProductionLine melt = Build(Foundry, "rec.auto.melt.spent", 1);
+            SetAmount("res.spent.light", 0);
+            _brass = false; // Con el latón repuesto, la salida de la fundición no tendría hueco.
+            SetAmount(ItemKeys.Brass, 0);
+            Minutes(20);
+            d = _diag.Of(melt);
+            Assert.AreEqual(LineBrake.Material, d.Brake);
+            Assert.AreEqual(RootCause.External, d.Root);
+            Assert.AreEqual(RemedyKind.Retool, d.Remedy);
+            Assert.AreEqual(_eco.Catalog[Item("res.spent.light")].Name + " NO SE FABRICA EN BASE CENTRAL: DEPENDE DE ENTREGAS", LinePanelTexts.Root(d, _eco.Catalog));
+            Assert.AreEqual("MONTAR " + d.RemedyRecipe.Name + " EN " + melt.Callsign, LinePanelTexts.Remedy(d, _eco.Catalog));
         }
 
         [Test]
@@ -574,7 +696,7 @@ namespace Retaguardia.Tests
             Assert.AreSame(rootText, model.Find(press.Key).RootText);
 
             var lines = new LinesModel();
-            lines.Refresh(_game);
+            LinePanelTexts.Refresh(lines, _game);
             LineCard card = lines.Cards[1];
             Assert.AreEqual(press.Key, card.Key);
             StringAssert.Contains("FRENO: FALTA LATÓN", card.DiagnosisText);
@@ -624,8 +746,8 @@ namespace Retaguardia.Tests
                 string row = ".Rows[" + i + "].";
                 x[row + "UtilizationText"] = d.Minutes > 0 ? "UTILIZACIÓN " + DiagnosisText.Percent(d.Working) : "UTILIZACIÓN: SIN MUESTRAS";
                 x[row + "BrakeText"] = DiagnosisText.BrakeWithShare(d, catalog);
-                x[row + "RootText"] = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : "CAUSA RAÍZ: " + DiagnosisText.Root(d, catalog);
-                x[row + "RemedyText"] = d.Brake == LineBrake.None ? string.Empty : "RECOMENDACIÓN: " + DiagnosisText.Remedy(d, catalog);
+                x[row + "RootText"] = d.Brake == LineBrake.None && !d.Constraint ? string.Empty : "CAUSA RAÍZ: " + LinePanelTexts.Root(d, catalog);
+                x[row + "RemedyText"] = d.Brake == LineBrake.None ? string.Empty : "RECOMENDACIÓN: " + LinePanelTexts.Remedy(d, catalog);
                 x[row + "ConstraintText"] = d.Constraint ? "CUELLO DE BOTELLA DE " + DiagnosisText.Count(d.Constrains, "LÍNEA", "LÍNEAS") : string.Empty;
             }
 
@@ -647,8 +769,8 @@ namespace Retaguardia.Tests
                     ? "FABRICACIÓN " + DiagnosisText.Rate(_diag.Supply(rb.Item)) + " · CONSUMO " + DiagnosisText.Rate(_diag.Demand(rb.Item))
                       + (shortfall > 1e-9 ? " · FALTAN " + DiagnosisText.Rate(shortfall) : string.Empty)
                     : storage ? "PRODUCCIÓN PERDIDA POR FALTA DE HUECO " + DiagnosisText.Rate(_diag.Excess(rb.Item)) : string.Empty;
-                x[row + "RootText"] = worst != null ? "CAUSA RAÍZ: " + DiagnosisText.Root(worst, catalog) : string.Empty;
-                x[row + "RemedyText"] = worst != null ? "RECOMENDACIÓN: " + DiagnosisText.Remedy(worst, catalog) : string.Empty;
+                x[row + "RootText"] = worst != null ? "CAUSA RAÍZ: " + LinePanelTexts.Root(worst, catalog) : string.Empty;
+                x[row + "RemedyText"] = worst != null ? "RECOMENDACIÓN: " + LinePanelTexts.Remedy(worst, catalog) : string.Empty;
             }
 
             x[".SummaryText"] = _diag.MinutesObserved == 0
@@ -666,10 +788,10 @@ namespace Retaguardia.Tests
             {
                 string name = DiagnosisText.Resource(primary, catalog);
                 x[".PrimaryText"] = "CUELLO DE BOTELLA PRINCIPAL: " + name + " FRENA " + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · "
-                    + DiagnosisText.Amount(primary.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: " + DiagnosisText.Root(primary.Worst, catalog)
-                    + " · RECOMENDACIÓN: " + DiagnosisText.Remedy(primary.Worst, catalog);
+                    + DiagnosisText.Amount(primary.Lost) + " LÍNEAS EQUIVALENTES PERDIDAS · CAUSA RAÍZ: " + LinePanelTexts.Root(primary.Worst, catalog)
+                    + " · RECOMENDACIÓN: " + LinePanelTexts.Remedy(primary.Worst, catalog);
                 x[".DashboardText"] = "DIAGNÓSTICO: UTILIZACIÓN " + DiagnosisText.Percent(_diag.Utilization) + " · " + name + " FRENA "
-                    + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · " + DiagnosisText.Remedy(primary.Worst, catalog);
+                    + DiagnosisText.Count(primary.Lines, "LÍNEA", "LÍNEAS") + " · " + LinePanelTexts.Remedy(primary.Worst, catalog);
             }
 
             string parts = _diag.Alerts + (_diag.Alerts == 1 ? " PARTE" : " PARTES") + " · " + _diag.Resolved + (_diag.Resolved == 1 ? " RESUELTO" : " RESUELTOS")

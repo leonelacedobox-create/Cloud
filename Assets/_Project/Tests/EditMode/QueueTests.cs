@@ -323,7 +323,7 @@ namespace Retaguardia.Tests
             Until(() => line.IsProducing && line.Recipe.Id == AutoPrimer, 60);
             Until(() => line.Queue[0].Delivered >= 400, 60);
             var model = new LinesModel();
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             LineCard card = model.Cards[0];
             Assert.IsTrue(card.HasQueue);
             Assert.IsTrue(card.CanQueue);
@@ -344,7 +344,7 @@ namespace Retaguardia.Tests
 
             LinesModel.ClearQueue(_game, line.Key);
             Until(() => line.StandingRecipe == null, 20);
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             StringAssert.StartsWith("SIN COLA DE FABRICACIÓN · RÉGIMEN PERMANENTE 9MM", model.Cards[0].QueueLine);
             Assert.AreEqual(0, model.Cards[0].QueueRows.Count);
         }

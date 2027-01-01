@@ -805,7 +805,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(RootCause.Power, d.Root);
             Assert.AreEqual(PowerCut.Rationed, d.RootCut);
             Assert.AreEqual(RemedyKind.Build, d.Remedy, "Sin refinería de diésel: construirla con el utillaje que da gasóleo.");
-            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE DESTILACIÓN DE GASÓLEO", DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE DESTILACIÓN DE GASÓLEO", LinePanelTexts.Remedy(d, _eco.Catalog));
             Funds();
             Assert.AreEqual(LineOrderStatus.Done, Run(new ApplyRemedyCommand(b.Key)).Status);
             Assert.AreEqual(1, _lines.CountOf("line.diesel"));
@@ -820,7 +820,7 @@ namespace Retaguardia.Tests
             d = diag.Of(b);
             Assert.AreEqual(RemedyKind.Priority, d.Remedy);
             Assert.AreSame(dsl, d.RemedyLine);
-            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA " + dsl.Callsign, DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("PRIORIDAD ELÉCTRICA ALTA PARA " + dsl.Callsign, LinePanelTexts.Remedy(d, _eco.Catalog));
             Assert.AreEqual(LineOrderStatus.Done, Run(new ApplyRemedyCommand(b.Key)).Status);
             Assert.AreEqual(PowerPriority.High, dsl.Priority);
 
@@ -831,7 +831,7 @@ namespace Retaguardia.Tests
             Assert.AreEqual(LineBrake.Material, diag.Of(dsl).Brake);
             d = diag.Of(b);
             Assert.AreEqual(RemedyKind.Build, d.Remedy);
-            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE BOMBEO DE CRUDO DE RECUPERACIÓN", DiagnosisText.Remedy(d, _eco.Catalog));
+            Assert.AreEqual("CONSTRUIR REFINERÍA DE DIÉSEL CON UTILLAJE BOMBEO DE CRUDO DE RECUPERACIÓN", LinePanelTexts.Remedy(d, _eco.Catalog));
         }
     }
 }

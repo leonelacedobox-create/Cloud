@@ -212,7 +212,7 @@ namespace Retaguardia.Tests
             Assert.IsTrue(line.Running, "Sin repuestos la línea sigue produciendo.");
             Assert.AreEqual(1, Amount(ItemKeys.SpareParts), 1e-9);
             var model = new LinesModel();
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             StringAssert.Contains("FALTAN REPUESTOS", model.Cards[0].WearLine);
             Assert.IsTrue(model.Cards[0].WearAlert);
 
@@ -386,7 +386,7 @@ namespace Retaguardia.Tests
             Factors(20, 0);
             Until(() => line.Wear >= 0.75);
             var model = new LinesModel();
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             LineCard card = model.Cards[0];
             StringAssert.StartsWith("DESGASTE ", card.WearLine);
             StringAssert.Contains("CADENCIA −", card.WearLine);
@@ -398,7 +398,7 @@ namespace Retaguardia.Tests
 
             Factors(20, 25);
             Until(() => line.Broken);
-            model.Refresh(_game);
+            LinePanelTexts.Refresh(model, _game);
             card = model.Cards[0];
             Assert.AreEqual(LineStatus.Broken, card.Status);
             StringAssert.StartsWith("AVERIADA · REPARACIÓN", card.StatusText);

@@ -3,6 +3,7 @@ using System.Globalization;
 using Retaguardia.Core.Events;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
@@ -655,6 +656,12 @@ namespace Retaguardia.Industry.Lines
             return value >= 1e6 || Math.Abs(value - Math.Round(value)) > 1e-9
                 ? value.ToString("0.##", CultureInfo.InvariantCulture)
                 : ((long)Math.Round(value)).ToString(CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>El mismo texto que <see cref="FormatAmount"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddFormatAmount(TextComposer into, double value)
+        {
+            return value >= 1e6 || Math.Abs(value - Math.Round(value)) > 1e-9 ? into.Add(value, "0.##") : into.Add((long)Math.Round(value));
         }
     }
 }
