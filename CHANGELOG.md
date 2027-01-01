@@ -568,6 +568,18 @@ anterior, el panel conserva lo que ya mostraba.
   la Jefatura pasa de 0,7 KB por refresco a 0,0 KB en las tres campañas, con un solo refresco que
   asigna en cada una. El Puesto de Mando entero pasa de 7,6 a 6,9 KB en la fase 3, de 2,2 a 1,5 KB
   en la fase 4 y de 2,0 a 1,3 KB en la campaña 2.
+- **Dirección de producción al recomponer** (`DirectorateModel`): el tablero la resume en una línea y
+  la pestaña de industria la muestra entera. Concatenaba su resumen, la cobertura, el acopio en curso
+  (con un `StringBuilder` para lo reunido y otro para las líneas paradas), el encargo del mando, la
+  próxima obra, los tres textos de cada línea con tope de equilibrio, la edad de cada anotación del
+  diario y la línea del tablero (con otro `StringBuilder` para las competencias delegadas). Ahora lo
+  compone todo en un búfer y conserva la cadena que dice lo mismo; la edad que ya decía otra
+  anotación conserva la suya; y cuenta lo que recompone en `Compositions`. La cantidad, las horas y
+  la edad tienen versiones compuestas (`AddNumber`, `AddHours` y `AddAge`, con `Number`, `Hours` y
+  `Age` ahora públicas), y el texto del encargo, la suya en `DirectorateState`
+  (`AddCommissionText`). Medido igual, el tablero del Puesto de Mando pasa de 2,0 a 1,1 KB por
+  refresco en la fase 3, y el Puesto de Mando entero, de 6,9 a 5,9 KB; en la fase 4 y en la campaña
+  2 la dirección no recompone.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -979,11 +991,11 @@ cambio de al menos 5 B:
 Otras 9 líneas bajan entre 1,8 y 4,7 B; ninguna sube.
 
 En el escenario de estrés de la 0.0.90 (diez horas de juego a x100, sin sondas), la simulación pasa
-de 62–301 B por ciclo según la hora a 48–135, y la consola entera, de 6,2–17,6 KB por cuadro a
-2,6–9,1; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
-rendimiento del juego pasa de 615 a 439 KB/s asignados, y el pico de un cuadro, de 219 a 111 KB. La
+de 62–301 B por ciclo según la hora a 48–134, y la consola entera, de 6,2–17,6 KB por cuadro a
+2,4–8,7; el refresco rápido, que este trabajo no toca, se queda igual (1,2–7,2 KB). El parte de
+rendimiento del juego pasa de 615 a 432 KB/s asignados, y el pico de un cuadro, de 219 a 92 KB. La
 memoria retenida tras recolección sube algo, por los búferes, las filas y los planes que guardan los
-paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.456 KB, sin deriva
+paneles para no rehacerlos: el máximo de la segunda mitad pasa de 6.164 a 6.493 KB, sin deriva
 (vigilancia estable).
 
 En `RoadWorks`, medido por subsistema sobre la 0.0.58, la mesa de movimientos pasa de 25 a 8 B por
@@ -999,7 +1011,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1335/1335, de ellas 179 nuevas:
+**Pruebas:** 1338/1338, de ellas 182 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1514,6 +1526,26 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - la Jefatura de Estado Mayor recompone en cada minuto sin novedad sin asignar memoria: en servicio
   sin parte, con una propuesta abierta y la doctrina delegada, y con el parte, la serie y la
   asesoría;
+- la dirección de producción dice en cada comprobación lo mismo que un panel recién creado y que la
+  concatenación de siempre, en más de 150 comprobaciones a lo largo de seis partidas: oculta; sin
+  competencias, con una, con varias y con las tres; el acopio con lo reunido, con líneas paradas y
+  sin ellas, y un guardado cuya primera línea parada ya no existe, que el panel salta; el encargo
+  del mando en acopio, a la espera del acopio en curso, con material, sin él y levantado; las obras
+  en el mando, durante el acopio, detrás del encargo, sin cuello de botella, ante uno que no se
+  resuelve con obra, y la próxima obra con el cuello de botella por sostener y el intervalo entre
+  obras, también a un minuto y a cuatro de acabar; una obra aplazada; los topes de equilibrio con
+  consumo, con la cobertura elevada, sin unidad y con las existencias a un octavo y a cinco octavos
+  del tope, cuyo medio punto se redondea al par; y el diario lleno, con su edad ahora, en minutos y
+  en horas. Lo que no cambia sigue siendo la misma cadena, un segundo refresco sin ciclo de por
+  medio no recompone, las filas se reutilizan, y la edad que ya decía otra anotación conserva la
+  suya;
+- las versiones compuestas de la dirección (la cantidad y las horas en un barrido con negativos,
+  límites de redondeo, millares, infinitos y NaN; la edad desde el mínimo hasta el máximo de un
+  entero largo; y el encargo de cada tipo de línea, sin receta y con cada una) dicen lo mismo que con
+  cadena, también detrás de otro texto, y rechazan un búfer nulo;
+- la dirección de producción recompone 200 veces seguidas sin asignar memoria cuando lo que dice no
+  cambia, con el latón reunido que cambia por encima de lo que pide el acopio: en un acopio sin
+  encargos, y con un encargo a la espera y el equilibrio delegado;
 - el panel de la cadena de suministro dice también los totales de la Jefatura de Logística con su
   cifra cada uno y en singular: una orden propia, un alta de orden, un ajuste, una política, un alta
   de vehículo y una negativa; y nombra cada veto con el catálogo de su partida: el mismo panel, en

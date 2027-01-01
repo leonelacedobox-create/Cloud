@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using Retaguardia.Core;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
@@ -89,6 +89,8 @@ namespace Retaguardia.Presentation
         private readonly List<BalanceRow> _balance = new List<BalanceRow>();
         private readonly List<JournalRow> _journal = new List<JournalRow>();
         private readonly double[] _signature = new double[24];
+        private readonly List<string> _old = new List<string>();
+        private readonly TextComposer _text = new TextComposer(256);
         private int _slot;
         private bool _signed;
         private bool _changed;
@@ -138,6 +140,9 @@ namespace Retaguardia.Presentation
         /// <summary>"DIRECCIÓN: ÓRDENES · OBRAS · EQUILIBRIO · 12 ÓRDENES · 4 OBRAS · ACOPIO PARA AMPLIAR FUN-1 (61 %)" para el cuadro de mando.</summary>
         public string DashboardText { get; private set; } = string.Empty;
 
+        /// <summary>Recomposiciones desde que se creó: la prueba de que lo que no cambia no recompone.</summary>
+        public int Compositions { get; private set; }
+
         public void Refresh(GameManager game)
         {
             DirectorateState state;
@@ -182,40 +187,50 @@ namespace Retaguardia.Presentation
 
         private void Compose(DirectorateState state, DiagnosticsState diag, EconomyState economy, LineState lines, ResourceBrake primary)
         {
+            // Cada texto se compone en el búfer y conserva su cadena mientras dice lo mismo (0.0.91).
+            Compositions++;
+            TextComposer t = _text;
             ItemCatalog catalog = economy.Catalog;
             Stockpile stock = economy.Base;
             int delegated = 0;
-            var names = new StringBuilder();
             for (int i = 0; i < _delegations.Length; i++)
             {
                 DelegationRow row = _delegations[i];
                 row.On = state.IsDelegated(row.Delegation);
                 row.StateText = row.On ? "DELEGADA" : "EN EL MANDO";
                 row.ActionText = row.On ? "RETIRAR" : "DELEGAR";
-                if (!row.On) continue;
-                delegated++;
-                if (names.Length > 0) names.Append(" · ");
-                names.Append(ShortName(row.Delegation));
+                if (row.On) delegated++;
             }
 
-            SummaryText = delegated == 0
-                ? "DIRECCIÓN DE PRODUCCIÓN: SIN COMPETENCIAS DELEGADAS. EL MANDO DA TODAS LAS ÓRDENES"
-                : "DIRECCIÓN DE PRODUCCIÓN: " + Count(delegated, "COMPETENCIA DELEGADA", "COMPETENCIAS DELEGADAS") + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES")
-                  + " · " + Count(state.WorksDone, "OBRA", "OBRAS") + " · " + Count(state.Acopios, "ACOPIO", "ACOPIOS") + " · " + Count(state.TargetsSet, "AJUSTE DE TOPE", "AJUSTES DE TOPE")
-                  + (state.WorksDeferred > 0 ? " · " + Count(state.WorksDeferred, "OBRA APLAZADA", "OBRAS APLAZADAS") : string.Empty)
-                  + (state.CommissionsBuilt > 0 ? " · " + Count(state.CommissionsBuilt, "ENCARGO LEVANTADO", "ENCARGOS LEVANTADOS") : string.Empty);
+            if (delegated == 0)
+            {
+                SummaryText = "DIRECCIÓN DE PRODUCCIÓN: SIN COMPETENCIAS DELEGADAS. EL MANDO DA TODAS LAS ÓRDENES";
+            }
+            else
+            {
+                AddCount(t.Begin().Add("DIRECCIÓN DE PRODUCCIÓN: "), delegated, "COMPETENCIA DELEGADA", "COMPETENCIAS DELEGADAS");
+                AddCount(t.Add(" · "), state.OrdersApplied, "ORDEN", "ÓRDENES");
+                AddCount(t.Add(" · "), state.WorksDone, "OBRA", "OBRAS");
+                AddCount(t.Add(" · "), state.Acopios, "ACOPIO", "ACOPIOS");
+                AddCount(t.Add(" · "), state.TargetsSet, "AJUSTE DE TOPE", "AJUSTES DE TOPE");
+                if (state.WorksDeferred > 0) AddCount(t.Add(" · "), state.WorksDeferred, "OBRA APLAZADA", "OBRAS APLAZADAS");
+                if (state.CommissionsBuilt > 0) AddCount(t.Add(" · "), state.CommissionsBuilt, "ENCARGO LEVANTADO", "ENCARGOS LEVANTADOS");
+                SummaryText = t.Text(SummaryText);
+            }
+
             CoverageHours = state.CoverageHours;
             int raised = state.RaisedCount;
-            CoverageText = "COBERTURA DE EQUILIBRIO: " + Hours(state.CoverageHours) + " DEL CONSUMO NOMINAL"
-                + (raised > 0 ? " · " + Count(raised, "ARTÍCULO ELEVADO", "ARTÍCULOS ELEVADOS") + " POR FRENAR A SUS CONSUMIDORES" : string.Empty);
+            AddHours(t.Begin().Add("COBERTURA DE EQUILIBRIO: "), state.CoverageHours).Add(" DEL CONSUMO NOMINAL");
+            if (raised > 0) AddCount(t.Add(" · "), raised, "ARTÍCULO ELEVADO", "ARTÍCULOS ELEVADOS").Add(" POR FRENAR A SUS CONSUMIDORES");
+            CoverageText = t.Text(CoverageText);
 
             // Acopio en curso.
             AcopioActive = state.AcopioActive;
             AcopioProgress = 0;
             if (AcopioActive)
             {
-                var cost = new StringBuilder();
                 double worst = 1;
+                t.Begin().Add("ACOPIO PARA ").Add(state.AcopioText);
                 if (state.AcopioCost != null)
                 {
                     for (int i = 0; i < state.AcopioCost.Count; i++)
@@ -223,24 +238,22 @@ namespace Retaguardia.Presentation
                         ItemAmount a = state.AcopioCost[i];
                         double have = stock.Get(a.Item);
                         worst = Math.Min(worst, a.Amount > 1e-9 ? Math.Min(1, have / a.Amount) : 1);
-                        if (cost.Length > 0) cost.Append(" · ");
-                        cost.Append(catalog[a.Item].Abbreviation).Append(' ').Append(Num(Math.Min(have, a.Amount))).Append('/').Append(Num(a.Amount));
+                        t.Add(i == 0 ? ": " : " · ").Add(catalog[a.Item].Abbreviation).Add(' ');
+                        AddNumber(AddNumber(t, Math.Min(have, a.Amount)).Add('/'), a.Amount);
                     }
                 }
 
                 AcopioProgress = worst;
-                AcopioText = "ACOPIO PARA " + state.AcopioText + (cost.Length > 0 ? ": " + cost : string.Empty) + " · " + (state.Minute - state.AcopioSince) + " DE "
-                             + state.AcopioMinutesAllowed + " MIN";
-                var paused = new StringBuilder();
+                AcopioText = t.Add(" · ").Add(state.Minute - state.AcopioSince).Add(" DE ").Add(state.AcopioMinutesAllowed).Add(" MIN").Text(AcopioText);
+                t.Begin();
                 for (int i = 0; i < state.Paused.Count; i++)
                 {
                     ProductionLine l;
                     if (!lines.TryGet(state.Paused[i], out l)) continue;
-                    if (paused.Length > 0) paused.Append(", ");
-                    paused.Append(l.Callsign);
+                    t.Add(t.Length == 0 ? "PARADAS HASTA REUNIRLO: " : ", ").Add(l.Callsign);
                 }
 
-                PausedText = paused.Length > 0 ? "PARADAS HASTA REUNIRLO: " + paused : "SIN LÍNEAS PARADAS: SE ESPERA A LA FABRICACIÓN";
+                PausedText = t.Length > 0 ? t.Text(PausedText) : "SIN LÍNEAS PARADAS: SE ESPERA A LA FABRICACIÓN";
             }
             else
             {
@@ -254,18 +267,22 @@ namespace Retaguardia.Presentation
             {
                 LineDefinition def;
                 RecipeDefinition recipe = null;
-                string what = state.CommissionType;
+                t.Begin().Add("ENCARGO DEL MANDO: ");
                 if (lines.Definitions.TryGet(state.CommissionType, out def))
                 {
                     if (state.CommissionRecipe != null) lines.Recipes.TryGet(state.CommissionRecipe, out recipe);
-                    what = DirectorateState.CommissionText(def, recipe);
+                    DirectorateState.AddCommissionText(t, def, recipe);
+                }
+                else
+                {
+                    t.Add(state.CommissionType);
                 }
 
                 string status = state.AcopioCommission ? "EN ACOPIO"
                     : state.AcopioActive ? "A LA ESPERA DEL ACOPIO EN CURSO"
                     : def != null && stock.CanAfford(def.BuildCost) ? "MATERIAL REUNIDO: SE LEVANTA EN LA PRÓXIMA OBRA"
                     : "SIN MATERIAL: ACOPIO EN LA PRÓXIMA OBRA";
-                CommissionText = "ENCARGO DEL MANDO: " + what + " · RECIBIDO " + Age(state.Minute - state.CommissionSince) + " · " + status;
+                CommissionText = AddAge(t.Add(" · RECIBIDO "), state.Minute - state.CommissionSince).Add(" · ").Add(status).Text(CommissionText);
             }
             else
             {
@@ -291,15 +308,16 @@ namespace Retaguardia.Presentation
             }
             else if (!LineDiagnosis.IsWork(primary.Worst.Remedy))
             {
-                WorksText = "OBRAS: EL CUELLO DE BOTELLA PRINCIPAL NO SE RESUELVE CON OBRA (" + DiagnosisText.Remedy(primary.Worst, catalog) + ")";
+                WorksText = DiagnosisText.AddRemedy(t.Begin().Add("OBRAS: EL CUELLO DE BOTELLA PRINCIPAL NO SE RESUELVE CON OBRA ("), primary.Worst, catalog).Add(')').Text(WorksText);
             }
             else
             {
                 int sustained = diag.SustainedMinutes(primary);
                 long wait = DirectorateState.WorkIntervalMinutes - (state.Minute - state.LastWorkMinute);
-                WorksText = "PRÓXIMA OBRA: " + DiagnosisText.Remedy(primary.Worst, catalog)
-                            + (sustained < DirectorateState.SustainMinutes ? " · CUELLO DE BOTELLA SOSTENIDO " + sustained + " DE " + DirectorateState.SustainMinutes + " MIN" : string.Empty)
-                            + (wait > 0 ? " · INTERVALO ENTRE OBRAS: " + wait + " MIN" : string.Empty);
+                DiagnosisText.AddRemedy(t.Begin().Add("PRÓXIMA OBRA: "), primary.Worst, catalog);
+                if (sustained < DirectorateState.SustainMinutes) t.Add(" · CUELLO DE BOTELLA SOSTENIDO ").Add(sustained).Add(" DE ").Add(DirectorateState.SustainMinutes).Add(" MIN");
+                if (wait > 0) t.Add(" · INTERVALO ENTRE OBRAS: ").Add(wait).Add(" MIN");
+                WorksText = t.Text(WorksText);
             }
 
             // Líneas con tope de equilibrio.
@@ -312,40 +330,74 @@ namespace Retaguardia.Presentation
                 BalanceRow row = _balance[n++];
                 ItemId item = l.Recipe.Outputs[0].Item;
                 double demand = diag.Demand(item), have = stock.Get(item);
-                string unit = Unit(catalog, item);
                 row.Key = l.Key;
                 row.Callsign = l.Callsign;
                 row.ItemName = catalog[item].Name;
                 row.Fill = Math.Min(1, have / Math.Max(1e-9, l.TargetStock));
                 row.Raised = state.CoverageOf(item) > state.CoverageHours + 1e-9;
-                row.TargetText = "TOPE " + Num(l.TargetStock) + unit + (demand > 1e-9 ? " · " + (l.TargetStock / demand).ToString("0.0", CultureInfo.InvariantCulture) + " H DE CONSUMO" : string.Empty)
-                                 + (row.Raised ? " · COBERTURA ELEVADA A " + Hours(state.CoverageOf(item)) : string.Empty);
-                row.StockText = "EXISTENCIAS " + Num(have) + unit + " (" + Math.Round(row.Fill * 100).ToString(CultureInfo.InvariantCulture) + "% DEL TOPE)";
-                row.FlowText = "FABRICACIÓN " + Num(diag.Supply(item)) + "/H · CONSUMO " + Num(demand) + "/H";
+                AddUnit(AddNumber(t.Begin().Add("TOPE "), l.TargetStock), catalog, item);
+                if (demand > 1e-9) t.Add(" · ").Add(l.TargetStock / demand, "0.0").Add(" H DE CONSUMO");
+                if (row.Raised) AddHours(t.Add(" · COBERTURA ELEVADA A "), state.CoverageOf(item));
+                row.TargetText = t.Text(row.TargetText);
+                AddUnit(AddNumber(t.Begin().Add("EXISTENCIAS "), have), catalog, item).Add(" (").Add(Math.Round(row.Fill * 100), "0").Add("% DEL TOPE)");
+                row.StockText = t.Text(row.StockText);
+                AddNumber(AddNumber(t.Begin().Add("FABRICACIÓN "), diag.Supply(item)).Add("/H · CONSUMO "), demand).Add("/H");
+                row.FlowText = t.Text(row.FlowText);
             }
 
             if (_balance.Count > n) _balance.RemoveRange(n, _balance.Count - n);
 
-            // Diario, de lo más reciente a lo más antiguo.
+            // Diario, de lo más reciente a lo más antiguo: la edad que ya decía otra fila conserva su cadena.
             IReadOnlyList<DirectorateEntry> entries = state.Journal;
             int shown = Math.Min(MaxJournal, entries.Count);
+            _old.Clear();
+            for (int i = 0; i < _journal.Count; i++) _old.Add(_journal[i].AgeText);
             for (int i = 0; i < shown; i++)
             {
                 if (i == _journal.Count) _journal.Add(new JournalRow());
                 DirectorateEntry e = entries[entries.Count - 1 - i];
                 JournalRow row = _journal[i];
                 row.Kind = e.Kind;
-                row.Text = e.Text;
-                row.AgeText = Age(state.Minute - e.Minute);
+                if (!string.Equals(row.Text, e.Text, StringComparison.Ordinal)) row.Text = e.Text;
+                long age = state.Minute - e.Minute;
+                row.AgeText = age <= 0 ? "AHORA" : Kept(AddAge(t.Begin(), age), _old, i);
                 row.Style = StyleOf(e.Kind);
             }
 
+            _old.Clear();
             if (_journal.Count > shown) _journal.RemoveRange(shown, _journal.Count - shown);
 
-            DashboardText = delegated == 0
-                ? "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS"
-                : "DIRECCIÓN: " + names + " · " + Count(state.OrdersApplied, "ORDEN", "ÓRDENES") + " · " + Count(state.WorksDone, "OBRA", "OBRAS")
-                  + (AcopioActive ? " · ACOPIO PARA " + state.AcopioText + " (" + Math.Round(AcopioProgress * 100).ToString(CultureInfo.InvariantCulture) + "%)" : string.Empty);
+            if (delegated == 0)
+            {
+                DashboardText = "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS";
+                return;
+            }
+
+            t.Begin().Add("DIRECCIÓN: ");
+            int named = 0;
+            for (int i = 0; i < _delegations.Length; i++)
+            {
+                if (!_delegations[i].On) continue;
+                if (named++ > 0) t.Add(" · ");
+                t.Add(ShortName(_delegations[i].Delegation));
+            }
+
+            AddCount(t.Add(" · "), state.OrdersApplied, "ORDEN", "ÓRDENES");
+            AddCount(t.Add(" · "), state.WorksDone, "OBRA", "OBRAS");
+            if (AcopioActive) t.Add(" · ACOPIO PARA ").Add(state.AcopioText).Add(" (").Add(Math.Round(AcopioProgress * 100), "0").Add("%)");
+            DashboardText = t.Text(DashboardText);
+        }
+
+        /// <summary>La cadena de <paramref name="old"/> que dice lo que hay en el búfer, antes la de la misma fila; o una nueva.</summary>
+        private static string Kept(TextComposer t, List<string> old, int row)
+        {
+            if (row < old.Count && t.Matches(old[row])) return old[row];
+            for (int i = 0; i < old.Count; i++)
+            {
+                if (t.Matches(old[i])) return old[i];
+            }
+
+            return t.ToString();
         }
 
         private void Sig(double value)
@@ -369,7 +421,15 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string Hours(double hours) => hours.ToString("0.#", CultureInfo.InvariantCulture) + " H";
+        /// <summary>"2 H", "1.5 H".</summary>
+        public static string Hours(double hours) => hours.ToString("0.#", CultureInfo.InvariantCulture) + " H";
+
+        /// <summary>El mismo texto que <see cref="Hours"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddHours(TextComposer into, double hours)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return into.Add(hours, "0.#").Add(" H");
+        }
 
         private static string ShortName(Delegation d) => d == Delegation.Orders ? "ÓRDENES" : d == Delegation.Works ? "OBRAS" : "EQUILIBRIO";
 
@@ -400,25 +460,49 @@ namespace Retaguardia.Presentation
             }
         }
 
-        private static string Age(long minutes)
+        /// <summary>"AHORA", "HACE 42 MIN", "HACE 2 H 05".</summary>
+        public static string Age(long minutes)
         {
             if (minutes <= 0) return "AHORA";
             if (minutes < 60) return "HACE " + minutes + " MIN";
             return "HACE " + (minutes / 60) + " H " + (minutes % 60).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        private static string Unit(ItemCatalog catalog, ItemId item)
+        /// <summary>El mismo texto que <see cref="Age"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddAge(TextComposer into, long minutes)
         {
-            string unit = catalog[item].Unit;
-            return string.IsNullOrEmpty(unit) ? string.Empty : " " + unit;
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (minutes <= 0) return into.Add("AHORA");
+            if (minutes < 60) return into.Add("HACE ").Add(minutes).Add(" MIN");
+            return into.Add("HACE ").Add(minutes / 60).Add(" H ").Add(minutes % 60, "00");
         }
 
-        private static string Count(int n, string one, string many) => n.ToString(CultureInfo.InvariantCulture) + " " + (n == 1 ? one : many);
+        private static TextComposer AddUnit(TextComposer into, ItemCatalog catalog, ItemId item)
+        {
+            string unit = catalog[item].Unit;
+            return string.IsNullOrEmpty(unit) ? into : into.Add(' ').Add(unit);
+        }
 
-        private static string Num(double v)
+        private static TextComposer AddCount(TextComposer into, int n, string one, string many) => into.Add((long)n, "0").Add(' ').Add(n == 1 ? one : many);
+
+        /// <summary>"42", "2.5", "1 250": las cantidades del panel.</summary>
+        public static string Number(double v)
         {
             if (Math.Abs(v) >= 100) return Math.Round(v).ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
             return v.ToString(Math.Abs(v - Math.Round(v)) < 0.05 ? "0" : "0.0", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>El mismo texto que <see cref="Number"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddNumber(TextComposer into, double v)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (Math.Abs(v) >= 100)
+            {
+                int start = into.Length;
+                return into.Add(Math.Round(v), "#,0").Replace(start, ',', ' ');
+            }
+
+            return into.Add(v, Math.Abs(v - Math.Round(v)) < 0.05 ? "0" : "0.0");
         }
 
         // ---- Órdenes del mando ----

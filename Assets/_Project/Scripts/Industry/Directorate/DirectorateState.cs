@@ -4,6 +4,7 @@ using Retaguardia.Core.Determinism;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Persistence;
 using Retaguardia.Core.Systems;
+using Retaguardia.Core.Text;
 using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Industry.Diagnostics;
@@ -222,6 +223,14 @@ namespace Retaguardia.Industry.Directorate
         public static string CommissionText(LineDefinition type, RecipeDefinition recipe)
         {
             return "CONSTRUIR " + type.Name + (recipe != null ? " CON UTILLAJE " + recipe.Name : string.Empty);
+        }
+
+        /// <summary>El mismo texto que <see cref="CommissionText"/>, compuesto en <paramref name="into"/> (0.0.91).</summary>
+        public static TextComposer AddCommissionText(TextComposer into, LineDefinition type, RecipeDefinition recipe)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            into.Add("CONSTRUIR ").Add(type.Name);
+            return recipe != null ? into.Add(" CON UTILLAJE ").Add(recipe.Name) : into;
         }
 
         internal void SetCommission(string type, string recipe)
