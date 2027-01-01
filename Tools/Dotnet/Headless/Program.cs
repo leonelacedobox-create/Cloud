@@ -237,6 +237,14 @@ namespace Retaguardia.Headless
                             }
 
                             break;
+                        case "--stress-hours":
+                            FeatureScenarios.StressHours = int.Parse(Next(args, ref i), CultureInfo.InvariantCulture);
+                            if (FeatureScenarios.StressHours < 1 || FeatureScenarios.StressHours > 1000)
+                            {
+                                throw new ArgumentException("--stress-hours fuera de rango [1, 1000].");
+                            }
+
+                            break;
                         case "--only":
                             options.Only = Next(args, ref i);
                             break;

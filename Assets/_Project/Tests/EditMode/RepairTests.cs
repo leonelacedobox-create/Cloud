@@ -255,6 +255,44 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheHoldTextIsOnlyRebuiltWhenThePlaceOrTheShortageChanges()
+        {
+            // 0.0.90: el motivo de la espera no se recompone cada minuto mientras dice lo mismo.
+            Form();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02");
+            Wear(a, 0.5);
+            Wear(b, 0.6);
+            SetBase("res.parts", 0);
+            foreach (FleetUnit u in new[] { a, b }) Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(u.Serial)).Result);
+            Minutes(1);
+            RepairJob job = _repair.Of(a.Serial);
+            string shortage = job.Hold;
+            StringAssert.StartsWith("SIN MATERIAL: FALTAN ", shortage);
+            Minutes(5);
+            Assert.AreSame(shortage, job.Hold, "la misma falta: la misma cadena");
+
+            // Llega parte del material: el texto dice lo que falta ahora.
+            int first = job.Cost[0].Item.Index;
+            double need = job.Cost[0].Amount;
+            Assert.Greater(need, 1, "la reparación pide más de una unidad del primer material");
+            SetBase(_eco.Catalog.KeyOf(job.Cost[0].Item), need - 1);
+            Minutes(1);
+            Assert.AreNotSame(shortage, job.Hold);
+            Assert.AreEqual("SIN MATERIAL: FALTAN " + RepairOps.Missing(_eco, job.Cost), job.Hold);
+            Assert.AreEqual(first, job.Cost[0].Item.Index);
+
+            Stock();
+            Minutes(1);
+            Assert.IsTrue(job.Started);
+            Assert.AreEqual(string.Empty, job.Hold);
+            RepairJob queued = _repair.Of(b.Serial);
+            string place = queued.Hold;
+            Assert.AreEqual("EN COLA, 1.º PARA FOSO", place);
+            Minutes(3);
+            Assert.AreSame(place, queued.Hold, "el mismo puesto: la misma cadena");
+        }
+
+        [Test]
         public void BaysQueueMaterialShortageAndPriorityDecideWhoWorks()
         {
             Form();

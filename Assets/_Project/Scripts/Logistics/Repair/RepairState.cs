@@ -82,6 +82,12 @@ namespace Retaguardia.Logistics.Repair
         /// <summary>La falta de material ya se notificó.</summary>
         internal bool ShortReported { get; set; }
 
+        /// <summary>
+        /// 0.0.90: firma de lo que dice <see cref="Hold"/> (puesto en la cola o lo que falta de cada material), para no
+        /// recomponer el texto cada minuto. No se guarda: tras cargar vale <see cref="long.MinValue"/> y se recompone.
+        /// </summary>
+        internal long HoldKey { get; set; } = long.MinValue;
+
         public double TotalMinutes => RepairMinutes + ServiceMinutes;
 
         public double Remaining => Math.Max(0, TotalMinutes - Elapsed);
@@ -286,6 +292,7 @@ namespace Retaguardia.Logistics.Repair
             job.Started = true;
             job.StartedAt = Minute;
             job.Hold = string.Empty;
+            job.HoldKey = long.MinValue;
             for (int i = 0; i < job.Cost.Count; i++)
             {
                 int k = job.Cost[i].Item.Index;

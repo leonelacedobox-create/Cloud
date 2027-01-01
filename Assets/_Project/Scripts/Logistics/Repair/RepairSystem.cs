@@ -4,6 +4,7 @@ using System.Text;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Systems;
 using Retaguardia.Data.Definitions;
+using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Fleet;
 
@@ -166,13 +167,25 @@ namespace Retaguardia.Logistics.Repair
 
                 if (working >= _state.Bays)
                 {
+                    // 0.0.90: el texto solo se recompone si cambia el puesto.
+                    long queued = -1L - position;
+                    if (job.HoldKey == queued) continue;
+                    job.HoldKey = queued;
                     SetHold(job, "EN COLA, " + position + ".º PARA FOSO");
                     continue;
                 }
 
-                if (!job.Cost.IsEmpty && !_economy.Base.CanAfford(job.Cost) && job.Repair && job.Service) Defer(job, unit);
+                if (!job.Cost.IsEmpty && !_economy.Base.CanAfford(job.Cost))
+                {
+                    // 0.0.90: si lo que falta de cada material no ha cambiado desde el minuto anterior, tampoco cambia el
+                    // aplazamiento de la revisión ni el motivo de la espera (los costes son enteros).
+                    if (job.HoldKey == ShortKey(job.Cost)) continue;
+                    if (job.Repair && job.Service) Defer(job, unit);
+                }
+
                 if (!job.Cost.IsEmpty && !_economy.Base.TrySpend(job.Cost))
                 {
+                    job.HoldKey = ShortKey(job.Cost);
                     string missing = RepairOps.Missing(_economy, job.Cost);
                     SetHold(job, "SIN MATERIAL: FALTAN " + missing);
                     if (!job.ShortReported)
@@ -213,6 +226,27 @@ namespace Retaguardia.Logistics.Repair
             _state.DeferredServices++;
             _state.Touch();
             Report(LogChannel.Logistics, Precedence.Routine, unit.Callsign + ": REVISIÓN APLAZADA POR FALTA DE MATERIAL (FALTAN " + missing + "). EL FOSO HACE SOLO LA REPARACIÓN DE CHASIS");
+        }
+
+        /// <summary>
+        /// 0.0.90: firma no negativa de lo que falta de cada material del coste, en unidades enteras como lo dice el parte;
+        /// sin asignar memoria. Las firmas de puesto en cola son negativas y no se confunden con estas.
+        /// </summary>
+        private long ShortKey(ItemBundle cost)
+        {
+            unchecked
+            {
+                long key = (long)14695981039346656037UL;
+                for (int i = 0; i < cost.Count; i++)
+                {
+                    double gap = cost[i].Amount - _economy.Base.Get(cost[i].Item);
+                    long units = gap <= 1e-9 ? 0 : (long)Math.Ceiling(gap - 1e-9);
+                    key = (key ^ (cost[i].Item.Index + 1)) * 1099511628211L;
+                    key = (key ^ units) * 1099511628211L;
+                }
+
+                return key & long.MaxValue;
+            }
         }
 
         private void SetHold(RepairJob job, string hold)

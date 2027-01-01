@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using Retaguardia.Composition;
 using Retaguardia.Core;
+using Retaguardia.Core.Diagnostics;
 using Retaguardia.Core.Logging;
 using Retaguardia.Core.Timing;
 using Retaguardia.Data;
@@ -420,6 +421,8 @@ namespace Retaguardia.Bootstrap
         /// Unity cuando el reproductor lo ofrece (acumulado aquí cuadro a cuadro); sin él, el parte lo dice. Las
         /// recolecciones salen del recolector de .NET.
         /// </summary>
+        private readonly HeapWatch _heapWatch = new HeapWatch();
+
         private void AttachProbes(GameManager game)
         {
             if (!_gcAllocated.Valid)
@@ -436,6 +439,11 @@ namespace Retaguardia.Bootstrap
 
             game.Performance.AllocationProbe = _gcAllocated.Valid ? (Func<long>)(() => _gcAllocatedTotal) : null;
             game.Performance.CollectionProbe = () => GC.CollectionCount(0);
+
+            // 0.0.90: la memoria retenida se vigila durante toda la sesión, a través de repliegues y cargas.
+            game.Performance.HeapProbe = () => GC.GetTotalMemory(false);
+            game.Performance.FullCollectionProbe = () => GC.CollectionCount(GC.MaxGeneration);
+            game.Performance.Heap = _heapWatch;
         }
 
         /// <summary>0.0.79: lo que los ajustes de RENDIMIENTO fijan en el núcleo, al cambiar los ajustes o el núcleo.</summary>

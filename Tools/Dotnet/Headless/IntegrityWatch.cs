@@ -35,27 +35,39 @@ namespace Retaguardia.Headless
         /// <summary>Inspección final de las partidas del escenario que termina y suma de sus inspecciones horarias.</summary>
         public static void Close()
         {
-            for (int i = 0; i < Live.Count; i++)
-            {
-                GameManager game = Live[i];
-                if (!game.Context.Services.TryGet(out IntegrityState state)) continue;
-                long minute = (long)(game.CurrentTime.TotalSeconds / 60);
-                int faultyBefore = state.FaultyRuns;
-                string first = state.FirstFault;
-                long firstAt = state.FirstFaultAt;
-                IntegrityInspection final = state.Run(game.Context.Services.All, minute);
-                Games++;
-                Runs += state.Runs;
-                Checks += state.TotalChecks;
-                Faults += state.TotalFaults;
-                if (state.FaultyRuns == 0) continue;
-                FaultyGames++;
-                if (Samples.Count >= 24) continue;
-                if (faultyBefore > 0) Samples.Add(Scenario + " (MINUTO " + firstAt + "): " + first);
-                for (int k = 0; k < final.Findings.Count && k < 4 && Samples.Count < 24; k++) Samples.Add(Scenario + " (CIERRE, MINUTO " + minute + "): " + final.Findings[k]);
-            }
-
+            for (int i = 0; i < Live.Count; i++) Finish(Live[i]);
             Live.Clear();
+        }
+
+        /// <summary>
+        /// Inspección final de una partida que el escenario retira antes de cerrar (0.0.90: campañas cerradas por el
+        /// repliegue en la prueba de estrés), y la vigilancia deja de retenerla para que la memoria se pueda liberar.
+        /// </summary>
+        public static void Release(GameManager game)
+        {
+            int at = Live.IndexOf(game);
+            if (at < 0) return;
+            Live.RemoveAt(at);
+            Finish(game);
+        }
+
+        private static void Finish(GameManager game)
+        {
+            if (!game.Context.Services.TryGet(out IntegrityState state)) return;
+            long minute = (long)(game.CurrentTime.TotalSeconds / 60);
+            int faultyBefore = state.FaultyRuns;
+            string first = state.FirstFault;
+            long firstAt = state.FirstFaultAt;
+            IntegrityInspection final = state.Run(game.Context.Services.All, minute);
+            Games++;
+            Runs += state.Runs;
+            Checks += state.TotalChecks;
+            Faults += state.TotalFaults;
+            if (state.FaultyRuns == 0) return;
+            FaultyGames++;
+            if (Samples.Count >= 24) return;
+            if (faultyBefore > 0) Samples.Add(Scenario + " (MINUTO " + firstAt + "): " + first);
+            for (int k = 0; k < final.Findings.Count && k < 4 && Samples.Count < 24; k++) Samples.Add(Scenario + " (CIERRE, MINUTO " + minute + "): " + final.Findings[k]);
         }
 
         public static void Print(Report report)
