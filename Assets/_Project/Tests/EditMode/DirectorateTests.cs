@@ -225,6 +225,90 @@ namespace Retaguardia.Tests
         }
 
         [Test]
+        public void TheDashboardComposesItsDirectorateLineFromTheStateAsThePanelSaysIt()
+        {
+            // El cuadro de mando compone su línea desde el estado (0.0.91), sin refrescar un panel de dirección entero con su diario:
+            // dice lo que diría un panel recién creado, conserva la cadena que dice lo mismo y solo asigna la nueva.
+            var t = new Core.Text.TextComposer();
+            var dashboard = new ProductionDashboardModel();
+            var seen = new HashSet<string>();
+            string line = string.Empty;
+            int kept = 0, composed = 0, acopio = 0;
+            Assert.AreEqual(0, DirectorateModel.AddDashboardText(t.Begin(), null).Length);
+            Assert.IsFalse(DirectorateModel.DashboardAlert(null));
+
+            void Check(string what)
+            {
+                _game.Step(1); // Un ciclo de por medio: la puerta del cuadro de mando no recompone lo que cambia fuera de un ciclo.
+                var panel = new DirectorateModel();
+                panel.Refresh(_game);
+                string expected = panel.Visible ? panel.DashboardText : string.Empty;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                string now = DirectorateModel.AddDashboardText(t.Begin(), _game).Text(line);
+                bool alert = DirectorateModel.DashboardAlert(_game);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.AreEqual(expected, now, what);
+                Assert.AreEqual(panel.Visible && panel.AcopioActive, alert, what + ": la alerta");
+                if (ReferenceEquals(now, line))
+                {
+                    Assert.AreEqual(0, bytes, what + ": sin cambios no asigna");
+                    kept++;
+                }
+                else
+                {
+                    Assert.LessOrEqual(bytes, Math.Max(24, (22 + 2 * now.Length + 7) / 8 * 8), what + ": solo la cadena nueva");
+                    composed++;
+                }
+
+                line = now;
+                string shown = dashboard.DirectorateText;
+                dashboard.Refresh(_game);
+                Assert.AreEqual(expected, dashboard.DirectorateText, what + ": el cuadro de mando");
+                Assert.AreEqual(alert, dashboard.DirectorateAlert, what + ": la alerta del cuadro de mando");
+                if (shown == expected) Assert.AreSame(shown, dashboard.DirectorateText, what + ": conserva la cadena");
+                if (alert) acopio++;
+                seen.Add(expected);
+            }
+
+            ProductionLine foundry = Build(Foundry, SmeltBrass, 1);
+            Build(Press, Press556, 4);
+            _brass = false;
+            SetAmount(ItemKeys.Brass, 0);
+            Check("Sin autorizar la dirección");
+            Minutes(240);
+            Check("Sin autorizar, cuatro horas después");
+            Authorize();
+            Check("Autorizada, sin competencias");
+            Delegate(Delegation.Works);
+            for (int minute = 0; minute < 80; minute++)
+            {
+                Minutes(1);
+                Check("Obras, minuto " + minute);
+            }
+
+            Assert.AreEqual(2, foundry.Machines, "La obra del acopio se hizo.");
+            Delegate(Delegation.Orders);
+            Check("Órdenes y obras");
+            Delegate(Delegation.Balance);
+            for (int minute = 0; minute < 20; minute++)
+            {
+                Minutes(1);
+                Check("Las tres competencias, minuto " + minute);
+            }
+
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Works, false)).Status);
+            Check("Sin obras");
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Orders, false)).Status);
+            Assert.AreEqual(LineOrderStatus.Done, Run(new SetDelegationCommand(Delegation.Balance, false)).Status);
+            Check("Sin competencias otra vez");
+
+            Assert.Greater(acopio, 20, "Con acopio en curso.");
+            Assert.Greater(kept, 70);
+            Assert.Greater(composed, 12);
+            Assert.Greater(seen.Count, 12, string.Join(" | ", seen));
+        }
+
+        [Test]
         public void AcopioIsAbandonedAfterTwoHoursAndCanBeCancelled()
         {
             ProductionLine foundry = Build(Foundry, SmeltBrass, 1);

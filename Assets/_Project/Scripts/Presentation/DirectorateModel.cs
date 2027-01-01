@@ -229,7 +229,6 @@ namespace Retaguardia.Presentation
             AcopioProgress = 0;
             if (AcopioActive)
             {
-                double worst = 1;
                 t.Begin().Add("ACOPIO PARA ").Add(state.AcopioText);
                 if (state.AcopioCost != null)
                 {
@@ -237,13 +236,12 @@ namespace Retaguardia.Presentation
                     {
                         ItemAmount a = state.AcopioCost[i];
                         double have = stock.Get(a.Item);
-                        worst = Math.Min(worst, a.Amount > 1e-9 ? Math.Min(1, have / a.Amount) : 1);
                         t.Add(i == 0 ? ": " : " · ").Add(catalog[a.Item].Abbreviation).Add(' ');
                         AddNumber(AddNumber(t, Math.Min(have, a.Amount)).Add('/'), a.Amount);
                     }
                 }
 
-                AcopioProgress = worst;
+                AcopioProgress = Progress(state, stock);
                 AcopioText = t.Add(" · ").Add(state.Minute - state.AcopioSince).Add(" DE ").Add(state.AcopioMinutesAllowed).Add(" MIN").Text(AcopioText);
                 t.Begin();
                 for (int i = 0; i < state.Paused.Count; i++)
@@ -367,25 +365,79 @@ namespace Retaguardia.Presentation
             _old.Clear();
             if (_journal.Count > shown) _journal.RemoveRange(shown, _journal.Count - shown);
 
-            if (delegated == 0)
+            DashboardText = delegated == 0 ? "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS" : AddDashboard(t.Begin(), state, stock).Text(DashboardText);
+        }
+
+        /// <summary>
+        /// <see cref="DashboardText"/> compuesto en <paramref name="into"/> desde el estado de la dirección, sin su panel (0.0.91): el
+        /// cuadro de mando solo muestra esta línea, y antes guardaba un panel entero que componía el diario, las competencias y el
+        /// acopio para ella. Sin dirección de producción no añade nada.
+        /// </summary>
+        public static TextComposer AddDashboardText(TextComposer into, GameManager game)
+        {
+            DirectorateState state;
+            EconomyState economy;
+            if (!Active(game, out state, out economy)) return into;
+            for (int i = 0; i < All.Length; i++)
             {
-                DashboardText = "DIRECCIÓN: SIN COMPETENCIAS DELEGADAS";
-                return;
+                if (state.IsDelegated(All[i])) return AddDashboard(into, state, economy.Base);
             }
 
-            t.Begin().Add("DIRECCIÓN: ");
+            return into.Add("DIRECCIÓN: SIN COMPETENCIAS DELEGADAS");
+        }
+
+        /// <summary>Hay un acopio en curso (<see cref="AcopioActive"/>), sin componer el panel (0.0.91).</summary>
+        public static bool DashboardAlert(GameManager game)
+        {
+            DirectorateState state;
+            EconomyState economy;
+            return Active(game, out state, out economy) && state.AcopioActive;
+        }
+
+        /// <summary>El panel se muestra: dirección, diagnóstico, economía y líneas, y la dirección autorizada.</summary>
+        private static bool Active(GameManager game, out DirectorateState state, out EconomyState economy)
+        {
+            DiagnosticsState diag;
+            LineState lines;
+            economy = null;
+            state = null;
+            return game != null && game.Context.Services.TryGet(out state) && game.Context.Services.TryGet(out diag)
+                && game.Context.Services.TryGet(out economy) && game.Context.Services.TryGet(out lines) && DirectorateState.IsActive(game.Context);
+        }
+
+        /// <summary>"DIRECCIÓN: ÓRDENES · OBRAS · 3 ÓRDENES · 1 OBRA · ACOPIO PARA … (40%)", con alguna competencia delegada.</summary>
+        private static TextComposer AddDashboard(TextComposer into, DirectorateState state, Stockpile stock)
+        {
+            into.Add("DIRECCIÓN: ");
             int named = 0;
-            for (int i = 0; i < _delegations.Length; i++)
+            for (int i = 0; i < All.Length; i++)
             {
-                if (!_delegations[i].On) continue;
-                if (named++ > 0) t.Add(" · ");
-                t.Add(ShortName(_delegations[i].Delegation));
+                if (!state.IsDelegated(All[i])) continue;
+                if (named++ > 0) into.Add(" · ");
+                into.Add(ShortName(All[i]));
             }
 
-            AddCount(t.Add(" · "), state.OrdersApplied, "ORDEN", "ÓRDENES");
-            AddCount(t.Add(" · "), state.WorksDone, "OBRA", "OBRAS");
-            if (AcopioActive) t.Add(" · ACOPIO PARA ").Add(state.AcopioText).Add(" (").Add(Math.Round(AcopioProgress * 100), "0").Add("%)");
-            DashboardText = t.Text(DashboardText);
+            AddCount(into.Add(" · "), state.OrdersApplied, "ORDEN", "ÓRDENES");
+            AddCount(into.Add(" · "), state.WorksDone, "OBRA", "OBRAS");
+            if (state.AcopioActive) into.Add(" · ACOPIO PARA ").Add(state.AcopioText).Add(" (").Add(Math.Round(Progress(state, stock) * 100), "0").Add("%)");
+            return into;
+        }
+
+        /// <summary>
+        /// Lo reunido del acopio en [0, 1]: la fracción del artículo más corto. Empieza en 1 y solo baja, así que un artículo de
+        /// sobra no la sube (hasta la 0.0.91 cada fracción se topaba antes en 1, y sobraba).
+        /// </summary>
+        private static double Progress(DirectorateState state, Stockpile stock)
+        {
+            double worst = 1;
+            if (state.AcopioCost == null) return worst;
+            for (int i = 0; i < state.AcopioCost.Count; i++)
+            {
+                ItemAmount a = state.AcopioCost[i];
+                worst = Math.Min(worst, a.Amount > 1e-9 ? stock.Get(a.Item) / a.Amount : 1);
+            }
+
+            return worst;
         }
 
         /// <summary>La cadena de <paramref name="old"/> que dice lo que hay en el búfer, antes la de la misma fila; o una nueva.</summary>

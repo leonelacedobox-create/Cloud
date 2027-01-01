@@ -169,8 +169,6 @@ namespace Retaguardia.Presentation
         /// <summary>Hay un cuello de botella principal en las líneas.</summary>
         public bool DiagnosisAlert { get; private set; }
 
-        private readonly DirectorateModel _directorate = new DirectorateModel();
-
         /// <summary>"DIRECCIÓN: ÓRDENES · OBRAS · EQUILIBRIO · 12 ÓRDENES · 4 OBRAS" (0.0.25); vacío antes de constituirse.</summary>
         public string DirectorateText { get; private set; } = string.Empty;
 
@@ -301,9 +299,9 @@ namespace Retaguardia.Presentation
                 // refrescaba, con sus fichas de línea y su clasificación, para leer esta línea.
                 DiagnosisText = DiagnosticsModel.AddDashboardText(_text.Begin(), game).Text(DiagnosisText);
                 DiagnosisAlert = DiagnosisText.Length > 0 && DiagnosticsModel.DashboardAlert(game);
-                _directorate.Refresh(game);
-                DirectorateText = _directorate.Visible ? _directorate.DashboardText : string.Empty;
-                DirectorateAlert = DirectorateText.Length > 0 && _directorate.AcopioActive;
+                // 0.0.91: compuesto desde el estado, sin un panel de dirección entero con su diario.
+                DirectorateText = DirectorateModel.AddDashboardText(_text.Begin(), game).Text(DirectorateText);
+                DirectorateAlert = DirectorateText.Length > 0 && DirectorateModel.DashboardAlert(game);
                 BottleneckAnalysis.Analyze(manual, lines, stock, planning != null ? planning.Graph : null, _bottlenecks);
                 HasBottleneck = _bottlenecks.Count > 0;
                 if (!HasBottleneck)

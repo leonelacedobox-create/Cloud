@@ -663,6 +663,8 @@ namespace Retaguardia.Tests
             Check("Reforma concluida");
             SetLevel(27);
             Check("Nivel 27, con la reforma de 25 pendiente");
+            Reform();
+            Check("Dos reformas concluidas en la misma planta");
             _plants.SetHours("plant.foundry", 0.5);
             Check("Una fundición sin autorizar con horas");
             _plants.SetHours("plant.foundry", PressRecord.Definition.HoursForLevel(1));
