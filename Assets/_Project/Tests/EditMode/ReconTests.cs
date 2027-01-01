@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Combat.Perimeter;
 using Retaguardia.Combat.Recon;
@@ -8,6 +12,7 @@ using Retaguardia.Composition;
 using Retaguardia.Core;
 using Retaguardia.Core.Json;
 using Retaguardia.Core.Modifiers;
+using Retaguardia.Core.Systems;
 using Retaguardia.Data;
 using Retaguardia.Data.Catalog;
 using Retaguardia.Data.Definitions;
@@ -564,6 +569,192 @@ namespace Retaguardia.Tests
 
         // ---------------------------------------------------------------- Presentación
 
+        /// <summary>Catálogo con patrullas a pie largas que siempre tienen contacto, con heridos y muertos.</summary>
+        private static GameCatalog Bloody() => GameCatalog.Load(Source(e => Entry(e, "rcn.foot").Set("risk", 1.0).Set("hours", 9)
+            .Set("woundsMin", 1).Set("woundsMax", 2).Set("lethality", 0.5)));
+
+        /// <summary>
+        /// El reconocimiento (0.0.91: compuesto en un búfer, con sus filas reutilizadas) dice lo que decía la concatenación de
+        /// antes, con el sector seleccionado, otro y ninguno: equipos en base, en misión, con heridos, vacantes y sin hombres;
+        /// la información en cada escalón, con su efecto y su plan; cada motivo por el que una misión no sale; misiones con y
+        /// sin equipo, con contactos y del plan; el diario y los totales. Lo que dice lo mismo conserva su cadena.
+        /// </summary>
+        [Test]
+        public void TheReconPanelComposesWhatItShowedAndKeepsTheStringsThatSayTheSame()
+        {
+            Bind(GameComposition.CreateGame(TestGames.Config(), null, Bloody()));
+            var seen = new HashSet<string>();
+            var checks = new[] { new ReconPanelCheck(seen), new ReconPanelCheck(seen), new ReconPanelCheck(seen) };
+            void Look(string where)
+            {
+                FrontSector[] picks = { _perimeter.Sectors.Count > 0 ? Sector(0) : null, _perimeter.Sectors.Count > 2 ? Sector(2) : null, null };
+                for (int k = 0; k < checks.Length; k++) checks[k].Check(_game, picks[k], where + " [" + k + "]");
+            }
+
+            Look("sin enlace");
+            Link();
+            Stock("res.rations", 100);
+            Stock("res.fuel", 0);
+            Stock("res.parts", 10);
+            Look("en servicio");
+            _unlocks.GrantSilently("unl.night.watch");
+            _unlocks.GrantSilently("unl.fleet.air");
+            Minutes(1);
+            Look("con escucha y vuelo");
+            ToHour(8);
+            Look("de día");
+            Order("rcn.foot", Sector(0));
+            Look("patrulla a pie");
+            // Lo que la partida cambia con su revisión (bajas, contactos, hordas, preaviso), cambiado a mano.
+            ReconMission first = _recon.Underway[0];
+            MethodInfo touch = typeof(ReconState).GetMethod("Touch", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(touch);
+            int men = Swap(first, "Men", 1), contacts = Swap(first, "Contacts", 3);
+            bool detected = Swap(first, "Detected", true);
+            long lead = Swap(_recon, "TotalLeadMinutes", 95L);
+            touch.Invoke(_recon, null);
+            Look("un hombre, tres contactos, horda descubierta, preaviso de hora y media");
+            Swap(_recon, "TotalLeadMinutes", 40L);
+            touch.Invoke(_recon, null);
+            Look("preaviso de minutos");
+            Swap(_recon, "TotalLeadMinutes", lead);
+            Swap(first, "Men", men);
+            Swap(first, "Contacts", contacts);
+            Swap(first, "Detected", detected);
+            touch.Invoke(_recon, null);
+            Stock("res.fuel", 300);
+            Order("rcn.post", Sector(1));
+            Look("dos equipos fuera");
+            Order("rcn.air", null);
+            Look("vuelo");
+            Run(new ReconPlanCommand(Sector(2).Sector.Id, "rcn.foot"));
+            _game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 6) });
+            for (int hour = 0; hour < 72; hour++)
+            {
+                for (int q = 0; q < 2; q++)
+                {
+                    Minutes(30);
+                    Look("hora " + hour + (q == 0 ? "" : " y media"));
+                }
+
+                if (hour % 7 == 3 && _recon.FreeTeams > 0) Order("rcn.foot", Sector(hour % _perimeter.Sectors.Count));
+                if (hour % 11 == 5 && _recon.FreeTeams > 0) Order("rcn.listen", Sector((hour + 1) % _perimeter.Sectors.Count));
+                if (hour % 13 == 8 && _recon.Underway.Count > 0) Run(new RecallReconCommand(_recon.Underway[0].Serial));
+                Stock("res.rations", hour % 9 == 4 ? 2 : 100);
+            }
+
+            // Con la campaña cerrada, lo que podría salir dice por qué no sale (la pausa es una cadencia, no la detiene).
+            Bind(GameComposition.CreateGame(TestGames.Config(), null, Bloody()));
+            Link();
+            Stock("res.rations", 100);
+            ToHour(8);
+            _game.Shutdown();
+            foreach (ReconPanelCheck c in checks) c.Forget(); // otra partida: otros sectores, aunque se llamen igual
+            Look("campaña cerrada");
+
+            string[] required =
+            {
+                "oculto", "un disponible", "disponibles", "equipo en base", "equipo en misión", "equipo sin hombres", "un herido", "heridos", "una vacante", "vacantes",
+                "información SIN DATOS", "información AL DÍA", "información RECIENTE", "información ANTIGUA", "información CAÍDO", "efecto", "sector con misión", "plan",
+                "sale", "campaña detenida", "motivo Cooldown", "motivo Covered", "motivo Fallen", "motivo Insufficient", "motivo NoTeam", "motivo OutOfWindow",
+                "nota All", "nota Sector", "nota Wide", "nota Sector que descubre", "nota Sector que descubre continua", "un hombre", "hombres", "sin equipo",
+                "misión del plan", "sin contactos", "un contacto", "contactos", "horda descubierta", "quedan horas", "quedan horas y minutos", "quedan minutos",
+                "diario", "sin muertos", "un muerto", "muertos", "sin preaviso", "preaviso en horas", "preaviso en minutos",
+            };
+            foreach (string r in required) Assert.IsTrue(seen.Contains(r), "Sin pasar por «" + r + "»: " + string.Join(", ", seen.OrderBy(x => x)));
+            int kept = checks.Sum(c => c.Kept), changed = checks.Sum(c => c.Changed), held = checks.Sum(c => c.Held), n = checks.Sum(c => c.Checks);
+            string counts = " (" + n + " comprobaciones, " + kept + " conservadas, " + changed + " cambiadas, " + held + " iguales)";
+            Assert.Greater(n, 400, counts);
+            Assert.Greater(kept, 15000, "Lo que dice lo mismo conserva su cadena" + counts);
+            Assert.Greater(changed, 1000, counts);
+            Assert.Greater(held, 30000, counts);
+        }
+
+        /// <summary>Cambia una propiedad de solo lectura pública (con su asignación interna) y devuelve lo que tenía.</summary>
+        private static T Swap<T>(object o, string name, T value)
+        {
+            PropertyInfo prop = o.GetType().GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+            Assert.IsNotNull(prop, name);
+            var old = (T)prop.GetValue(o);
+            prop.SetValue(o, value);
+            return old;
+        }
+
+        /// <summary>
+        /// Recompuesto sin que cambie lo que dice (0.0.91), el reconocimiento no asigna más que los motivos que compone la
+        /// comprobación de cada misión (la que dice por qué no sale), y sus textos siguen siendo las mismas cadenas.
+        /// </summary>
+        [Test]
+        public void TheReconPanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            Bind(GameComposition.CreateGame(TestGames.Config(), null, Bloody()));
+            var check = new ReconPanelCheck(new HashSet<string>());
+            ReconPanel p = check.Panel;
+            var unlocks = (IUnlockQuery)_unlocks;
+            int measured = 0;
+            void Hold(string where, FrontSector selected)
+            {
+                check.Refresh(_game, selected);
+                Dictionary<string, string> before = PanelTexts.Of(p);
+                long now = ThreatState.MinuteOf(_game.CurrentTime);
+
+                // Lo que asignan las comprobaciones que hace el panel, una por misión que muestra.
+                void Checks()
+                {
+                    for (int i = 0; i < _recon.Missions.Count; i++)
+                    {
+                        ReconDefinition d = _recon.Missions[i];
+                        bool front = d.Coverage == ReconCoverage.All;
+                        if (!front && selected == null) continue;
+                        if (d.Unlock.Length > 0 && !unlocks.IsUnlocked(d.Unlock)) continue;
+                        _recon.Check(d, front ? null : selected, unlocks, now, out string _, out ReconTeam _);
+                    }
+                }
+
+                Checks();
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                Checks();
+                long allowed = GC.GetAllocatedBytesForCurrentThread() - start;
+                long bytes = 0;
+                for (int i = 0; i < 200; i++)
+                {
+                    start = GC.GetAllocatedBytesForCurrentThread();
+                    check.Reset();
+                    check.Refresh(_game, selected);
+                    bytes += GC.GetAllocatedBytesForCurrentThread() - start;
+                }
+
+                Dictionary<string, string> after = PanelTexts.Of(p);
+                Assert.AreEqual(before.Count, after.Count, where);
+                foreach (KeyValuePair<string, string> kv in before) Assert.AreSame(kv.Value, after[kv.Key], where + " " + kv.Key);
+                Assert.LessOrEqual(bytes, 200 * allowed + 64, where + ": " + bytes + " B en 200 recomposiciones; las comprobaciones, " + allowed + " B cada vez.");
+                measured++;
+            }
+
+            Link();
+            Stock("res.rations", 100);
+            Stock("res.fuel", 0);
+            Hold("en servicio", Sector(0));
+            Hold("sin sector", null);
+            _unlocks.GrantSilently("unl.night.watch");
+            _unlocks.GrantSilently("unl.fleet.air");
+            ToHour(8);
+            Stock("res.fuel", 300);
+            Order("rcn.foot", Sector(0));
+            Hold("patrulla a pie", Sector(0));
+            Hold("patrulla a pie, otro sector", Sector(1));
+            Order("rcn.post", Sector(1));
+            Run(new ReconPlanCommand(Sector(2).Sector.Id, "rcn.foot"));
+            _game.Context.Modifiers.SetSource("test.threat", new[] { new StatModifier(StatKeys.CombatThreat, ModifierKind.Multiply, 6) });
+            for (int hour = 0; hour < 30; hour++)
+            {
+                Minutes(60);
+                Hold("hora " + hour, Sector(hour % 3));
+            }
+
+            Assert.AreEqual(34, measured);
+        }
+
         [Test]
         public void TheFrontTabShowsTheSectionAndOrdersFromItWithoutTouchingTheGame()
         {
@@ -626,6 +817,232 @@ namespace Retaguardia.Tests
             Assert.AreEqual("PREAVISO DE HORDA +1.8 H · VIGILANCIA +9 %", p.Sectors[1].EffectText);
             StringAssert.StartsWith("MISIONES 2 · CUMPLIDAS 1 · REPLEGADAS 1 · CONTACTOS 0", p.TotalsText);
             Assert.Greater(p.Journal.Count, 0);
+        }
+    }
+
+    /// <summary>
+    /// El reconocimiento frente a uno recién creado y a la concatenación de siempre (0.0.91): cada texto dice lo mismo, lo
+    /// que no cambia es la misma cadena y, recompuesto sin que pase nada, devuelve las mismas.
+    /// </summary>
+    internal sealed class ReconPanelCheck
+    {
+        private static readonly MethodInfo RefreshMethod = typeof(ReconPanel).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic);
+        private Dictionary<string, string> _last;
+        public int Checks;
+        public int Kept;
+        public int Changed;
+        public int Held;
+        public readonly HashSet<string> Seen;
+        public readonly ReconPanel Panel = new ReconPanel();
+        public readonly Action<GameManager, FrontSector> Refresh;
+
+        /// <summary>Olvida la firma del panel: el siguiente refresco recompone.</summary>
+        public readonly Action Reset;
+
+        public ReconPanelCheck(HashSet<string> seen)
+        {
+            Seen = seen;
+            Refresh = RefreshOf(Panel);
+            object gate = typeof(ReconPanel).GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(Panel);
+            Reset = (Action)Delegate.CreateDelegate(typeof(Action), gate, gate.GetType().GetMethod("Reset"));
+        }
+
+        public static Action<GameManager, FrontSector> RefreshOf(ReconPanel panel)
+        {
+            Assert.IsNotNull(RefreshMethod);
+            return (Action<GameManager, FrontSector>)Delegate.CreateDelegate(typeof(Action<GameManager, FrontSector>), panel, RefreshMethod);
+        }
+
+        /// <summary>Olvida los textos del refresco anterior (al pasar a otra partida).</summary>
+        public void Forget() => _last = null;
+
+        public void Check(GameManager game, FrontSector selected, string where)
+        {
+            ReconPanel p = Panel;
+            Refresh(game, selected);
+            Dictionary<string, string> now = PanelTexts.Of(p);
+            var fresh = new ReconPanel();
+            RefreshOf(fresh)(game, selected);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where + " (recién creado) ");
+            Assert.AreEqual(fresh.Visible, p.Visible, where);
+            for (int i = 0; i < fresh.Choices.Count; i++)
+            {
+                ReconChoiceRow a = fresh.Choices[i], b = p.Choices[i];
+                Assert.AreEqual(a.Front + "|" + a.CanOrder + "|" + a.Plannable + "|" + a.IsPlan, b.Front + "|" + b.CanOrder + "|" + b.Plannable + "|" + b.IsPlan, where + " opción " + a.Id);
+            }
+
+            for (int i = 0; i < fresh.Missions.Count; i++)
+            {
+                ReconMissionRow a = fresh.Missions[i], b = p.Missions[i];
+                Assert.AreEqual(a.Serial + "|" + a.Progress + "|" + a.Auto + "|" + a.CanRecall, b.Serial + "|" + b.Progress + "|" + b.Auto + "|" + b.CanRecall, where + " misión " + a.Code);
+            }
+
+            AsBefore(game, selected, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            _last = now;
+            Checks++;
+
+            // Recompuesto sin que pase nada, devuelve las mismas cadenas.
+            Reset();
+            Refresh(game, selected);
+            foreach (KeyValuePair<string, string> kv in PanelTexts.Of(p))
+            {
+                Assert.AreSame(now[kv.Key], kv.Value, where + " (otra vez) " + kv.Key);
+                Held++;
+            }
+        }
+
+        // ---------------------------------------------------------------- Los textos de antes (0.0.62–0.0.90), tal cual
+
+        private static long Min(IReadOnlyList<long> list)
+        {
+            long m = long.MaxValue;
+            for (int i = 0; i < list.Count; i++) if (list[i] < m) m = list[i];
+            return m == long.MaxValue ? 0 : m;
+        }
+
+        private static string Note(ReconDefinition d, FrontSector s)
+        {
+            var sb = new StringBuilder();
+            if (d.Coverage == ReconCoverage.All) sb.Append("TODO EL FRENTE");
+            else
+            {
+                sb.Append("SOBRE ").Append(s != null ? s.Callsign : "EL SECTOR");
+                if (d.Coverage == ReconCoverage.Wide) sb.Append(" Y SUS VECINOS (").Append(ReconState.Percent(d.Spill)).Append(" DE LA CALIDAD)");
+            }
+
+            if (d.WindowText.Length > 0) sb.Append(" · ").Append(d.WindowText);
+            if (d.Detect) sb.Append(" · DESCUBRE HORDAS EN FORMACIÓN TRAS ").Append(ReconState.Span(ReconState.DetectAfter)).Append(" EN POSICIÓN");
+            if (d.Continuous) sb.Append(" · NOVEDADES CADA HORA");
+            return sb.ToString();
+        }
+
+        private void AsBefore(GameManager game, FrontSector selected, string where)
+        {
+            ReconPanel p = Panel;
+            ReconState state;
+            if (game == null || !game.Context.Services.TryGet(out state) || !state.Configured || !state.Active)
+            {
+                Assert.IsFalse(p.Visible, where);
+                Assert.AreEqual(0, p.Sectors.Count + p.Choices.Count + p.Missions.Count + p.Teams.Count + p.Journal.Count, where);
+                Seen.Add("oculto");
+                return;
+            }
+
+            Assert.IsTrue(p.Visible, where);
+            bool running = game.State == GameState.Running;
+            long now = ThreatState.MinuteOf(game.CurrentTime);
+            ReconDefinition sec = state.Section;
+            Assert.AreEqual(ReconState.Callsign + " · " + state.Teams.Count + (state.Teams.Count == 1 ? " EQUIPO" : " EQUIPOS") + " · " + state.TeamsOut + " EN MISIÓN · " + state.FreeTeams
+                            + (state.FreeTeams == 1 ? " DISPONIBLE" : " DISPONIBLES"), p.HeaderText, where + " · cabecera");
+            Seen.Add(state.FreeTeams == 1 ? "un disponible" : "disponibles");
+            Assert.AreEqual("LA INFORMACIÓN VALE " + sec.Validity + " H · AL MÁXIMO: PREAVISO DE HORDA +" + ReconState.Number(sec.HordeHours) + " H, VIGILANCIA +" + ReconState.Percent(sec.Watch)
+                            + " · EL PLAN SALE POR DEBAJO DEL " + ReconState.Percent(sec.AutoBelow), p.RuleText, where + " · regla");
+
+            Assert.AreEqual(state.Teams.Count, p.Teams.Count, where + " · equipos");
+            for (int i = 0; i < state.Teams.Count; i++)
+            {
+                ReconTeam t = state.Teams[i];
+                var sb = new StringBuilder(t.Name).Append(" · ").Append(t.Fit).Append(" DE ").Append(t.Men).Append(" APTOS · ");
+                if (t.Mission != null) sb.Append("EN MISIÓN ").Append(t.Mission.Code).Append(" SOBRE ").Append(t.Mission.Target);
+                else if (t.Fit < state.Section.MinMen) sb.Append("SIN HOMBRES PARA SALIR");
+                else sb.Append("EN BASE");
+                if (t.Wounded > 0) sb.Append(" · ").Append(t.Wounded).Append(t.Wounded == 1 ? " HERIDO, ALTA " : " HERIDOS, PRIMERA ALTA ").Append(ReconState.When(Min(t.WoundedUntil)));
+                if (t.Vacancies > 0) sb.Append(" · ").Append(t.Vacancies).Append(t.Vacancies == 1 ? " VACANTE, RELEVO " : " VACANTES, PRIMER RELEVO ").Append(ReconState.When(Min(t.VacantUntil)));
+                Assert.AreEqual(sb.ToString(), p.Teams[i], where + " · equipo " + i);
+                Seen.Add(t.Mission != null ? "equipo en misión" : t.Fit < state.Section.MinMen ? "equipo sin hombres" : "equipo en base");
+                if (t.Wounded > 0) Seen.Add(t.Wounded == 1 ? "un herido" : "heridos");
+                if (t.Vacancies > 0) Seen.Add(t.Vacancies == 1 ? "una vacante" : "vacantes");
+            }
+
+            Assert.AreEqual(state.Intel.Count, p.Sectors.Count, where + " · sectores");
+            for (int i = 0; i < state.Intel.Count; i++)
+            {
+                SectorIntel x = state.Intel[i];
+                ReconSectorRow r = p.Sectors[i];
+                FrontSector s = x.Sector;
+                double v = x.Value(now, state.Section.Validity);
+                string w = where + " · sector " + s.Callsign;
+                Assert.AreEqual(s.Sector.Id, r.Id, w);
+                Assert.AreEqual(s.Callsign, r.Callsign, w);
+                Assert.AreEqual(s.Fallen ? "CAÍDO" : ReconState.LevelText(v), r.LevelText, w);
+                Assert.AreEqual(v > 1e-9 && !s.Fallen ? x.By + " · " + ReconState.Rate(x.Contacts) + " CONTACTOS/H DE NOCHE · " + state.UntilText(x) : string.Empty, r.DetailText, w + " · detalle");
+                Assert.AreEqual(x.Applied > 1e-9 ? "PREAVISO DE HORDA +" + (x.Applied * state.Section.HordeHours).ToString("0.0", CultureInfo.InvariantCulture) + " H · VIGILANCIA +"
+                                + ReconState.Percent(x.Applied * state.Section.Watch) : string.Empty, r.EffectText, w + " · efecto");
+                ReconMission m = state.On(s);
+                Assert.AreEqual(m != null ? m.Code + " EN CURSO, REGRESO A LAS " + ThreatState.Clock(m.EndAt) : string.Empty, r.MissionText, w + " · misión");
+                Assert.AreEqual(x.Plan != null ? "PLAN: " + x.Plan.Name : string.Empty, r.PlanText, w + " · plan");
+                Assert.AreEqual(selected != null && s == selected, r.Selected, w);
+                Seen.Add("información " + r.LevelText);
+                if (r.EffectText.Length > 0) Seen.Add("efecto");
+                if (m != null) Seen.Add("sector con misión");
+                if (x.Plan != null) Seen.Add("plan");
+            }
+
+            Assert.AreEqual(selected != null ? selected.Sector.Id : string.Empty, p.SelectedId, where);
+            Assert.AreEqual(selected != null ? selected.Callsign : string.Empty, p.SelectedCallsign, where);
+
+            game.Context.Services.TryGet(out IUnlockQuery unlocks);
+            SectorIntel intel = state.IntelOf(selected);
+            int n = 0;
+            for (int i = 0; i < state.Missions.Count; i++)
+            {
+                ReconDefinition d = state.Missions[i];
+                bool front = d.Coverage == ReconCoverage.All;
+                if (!front && selected == null) continue;
+                if (d.Unlock.Length > 0 && (unlocks == null || !unlocks.IsUnlocked(d.Unlock))) continue;
+                ReconResult res = state.Check(d, front ? null : selected, unlocks, now, out string detail, out ReconTeam _);
+                Assert.Less(n, p.Choices.Count, where + " · opciones");
+                ReconChoiceRow row = p.Choices[n++];
+                string w = where + " · opción " + d.Id;
+                Assert.AreEqual(d.Id, row.Id, w);
+                Assert.AreEqual(d.Name + " (" + d.Abbr + ")", row.Label, w);
+                Assert.AreEqual(ReconPanel.Terms(state, d), row.TermsText, w);
+                Assert.AreEqual(Note(d, front ? null : selected), row.NoteText, w + " · nota");
+                Assert.AreEqual(front, row.Front, w);
+                Assert.AreEqual(running && res == ReconResult.Ok, row.CanOrder, w);
+                Assert.AreEqual(res == ReconResult.Ok ? (running ? string.Empty : "CAMPAÑA DETENIDA") : detail, row.Reason, w + " · motivo");
+                Assert.AreEqual(!front && ReconState.Plannable(d), row.Plannable, w);
+                Assert.AreEqual(!front && intel != null && intel.Plan == d, row.IsPlan, w);
+                Assert.AreEqual(d.Description, row.Description, w);
+                Seen.Add(res == ReconResult.Ok ? (running ? "sale" : "campaña detenida") : "motivo " + res);
+                Seen.Add("nota " + d.Coverage + (d.Detect ? " que descubre" : string.Empty) + (d.Continuous ? " continua" : string.Empty));
+            }
+
+            Assert.AreEqual(n, p.Choices.Count, where + " · opciones");
+            Assert.AreEqual(state.Underway.Count, p.Missions.Count, where + " · misiones");
+            for (int i = 0; i < state.Underway.Count; i++)
+            {
+                ReconMission m = state.Underway[i];
+                var title = new StringBuilder(m.Code).Append(" SOBRE ").Append(m.Target);
+                if (m.Team != null) title.Append(" · ").Append(m.Team.Name).Append(" · ").Append(ReconState.Men(m.Men));
+                if (m.Auto) title.Append(" · PLAN");
+                var status = new StringBuilder("REGRESO A LAS ").Append(ThreatState.Clock(m.EndAt)).Append(" · QUEDAN ").Append(ReconState.Span(Math.Max(0, m.EndAt - now)));
+                status.Append(m.Contacts == 0 ? " · SIN CONTACTOS" : " · " + m.Contacts + (m.Contacts == 1 ? " CONTACTO" : " CONTACTOS"));
+                if (m.Detected) status.Append(" · HORDA DESCUBIERTA");
+                ReconMissionRow row = p.Missions[i];
+                Assert.AreEqual(title.ToString(), row.Title, where + " · misión " + m.Code);
+                Assert.AreEqual(status.ToString(), row.StatusText, where + " · misión " + m.Code);
+                Assert.AreEqual(m.Serial, row.Serial, where);
+                Assert.AreEqual(m.Code, row.Code, where);
+                Seen.Add(m.Team != null ? (m.Men == 1 ? "un hombre" : "hombres") : "sin equipo");
+                if (m.Auto) Seen.Add("misión del plan");
+                Seen.Add(m.Contacts == 0 ? "sin contactos" : m.Contacts == 1 ? "un contacto" : "contactos");
+                if (m.Detected) Seen.Add("horda descubierta");
+                long left = Math.Max(0, m.EndAt - now);
+                Seen.Add(left >= 60 ? (left % 60 > 0 ? "quedan horas y minutos" : "quedan horas") : "quedan minutos");
+            }
+
+            int lines = Math.Min(state.Journal.Count, ReconPanel.JournalLines);
+            Assert.AreEqual(lines, p.Journal.Count, where + " · diario");
+            for (int i = 0; i < lines; i++) Assert.AreEqual(ThreatState.Clock(state.Journal[i].Minute) + " " + state.Journal[i].Text, p.Journal[i], where + " · diario " + i);
+            if (lines > 0) Seen.Add("diario");
+            int dead = state.TotalDead, wounded = state.TotalWounded;
+            Assert.AreEqual("MISIONES " + state.TotalMissions + " · CUMPLIDAS " + state.TotalCompleted + " · REPLEGADAS " + (state.TotalWithdrawn + state.TotalRecalled) + " · CONTACTOS "
+                            + state.TotalContacts + " · BAJAS " + dead + (dead == 1 ? " MUERTO, " : " MUERTOS, ") + wounded + (wounded == 1 ? " HERIDO" : " HERIDOS") + " · HORDAS DESCUBIERTAS "
+                            + state.TotalDetected + " · PREAVISO GANADO " + ReconState.Span(state.TotalLeadMinutes), p.TotalsText, where + " · totales");
+            Seen.Add(dead == 1 ? "un muerto" : dead > 1 ? "muertos" : "sin muertos");
+            Seen.Add(state.TotalLeadMinutes >= 60 ? "preaviso en horas" : state.TotalLeadMinutes > 0 ? "preaviso en minutos" : "sin preaviso");
         }
     }
 }

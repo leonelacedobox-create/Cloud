@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Retaguardia.Combat.Perimeter;
@@ -73,6 +74,9 @@ namespace Retaguardia.Presentation
         public bool IsPlan { get; internal set; }
 
         public string Description { get; internal set; } = string.Empty;
+
+        /// <summary>La misión de la fila: su rótulo y sus condiciones no cambian con ella (0.0.91).</summary>
+        internal ReconDefinition Definition;
     }
 
     /// <summary>Misión en curso.</summary>
@@ -111,6 +115,9 @@ namespace Retaguardia.Presentation
         private readonly List<ReconMissionRow> _missions = new List<ReconMissionRow>();
         private readonly List<string> _teams = new List<string>();
         private readonly List<string> _journal = new List<string>();
+
+        // 0.0.91: los textos se componen aquí y conservan su cadena mientras dicen lo mismo.
+        private readonly TextComposer _text = new TextComposer(256);
 
         public bool Visible { get; private set; }
 
@@ -204,36 +211,72 @@ namespace Retaguardia.Presentation
             if (Unchanged(game, state, selected, now)) return;
             using RefreshGate.Reading reads = _gate.Record();
             ReconDefinition sec = state.Section;
-            HeaderText = ReconState.Callsign + " · " + state.Teams.Count + (state.Teams.Count == 1 ? " EQUIPO" : " EQUIPOS") + " · " + state.TeamsOut + " EN MISIÓN · " + state.FreeTeams
-                + (state.FreeTeams == 1 ? " DISPONIBLE" : " DISPONIBLES");
-            RuleText = "LA INFORMACIÓN VALE " + sec.Validity + " H · AL MÁXIMO: PREAVISO DE HORDA +" + ReconState.Number(sec.HordeHours) + " H, VIGILANCIA +" + ReconState.Percent(sec.Watch)
-                + " · EL PLAN SALE POR DEBAJO DEL " + ReconState.Percent(sec.AutoBelow);
+            TextComposer t = _text;
+            t.Begin().Add(ReconState.Callsign).Add(" · ").Add(state.Teams.Count).Add(state.Teams.Count == 1 ? " EQUIPO" : " EQUIPOS").Add(" · ").Add(state.TeamsOut).Add(" EN MISIÓN · ")
+                .Add(state.FreeTeams).Add(state.FreeTeams == 1 ? " DISPONIBLE" : " DISPONIBLES");
+            HeaderText = t.Text(HeaderText);
+            AddPercent(AddPercent(AddNumber(t.Begin().Add("LA INFORMACIÓN VALE ").Add(sec.Validity).Add(" H · AL MÁXIMO: PREAVISO DE HORDA +"), sec.HordeHours).Add(" H, VIGILANCIA +"), sec.Watch)
+                .Add(" · EL PLAN SALE POR DEBAJO DEL "), sec.AutoBelow);
+            RuleText = t.Text(RuleText);
             BindTeams(state);
             BindSectors(state, selected, now);
             BindChoices(game, state, selected, now, running);
             BindMissions(state, now, running);
-            _journal.Clear();
-            for (int i = 0; i < state.Journal.Count && i < JournalLines; i++) _journal.Add(ThreatState.Clock(state.Journal[i].Minute) + " " + state.Journal[i].Text);
+            int lines = 0;
+            for (int i = 0; i < state.Journal.Count && i < JournalLines; i++, lines++)
+            {
+                ThreatState.AddClock(t.Begin(), state.Journal[i].Minute).Add(' ').Add(state.Journal[i].Text);
+                Keep(_journal, i, t);
+            }
+
+            if (_journal.Count > lines) _journal.RemoveRange(lines, _journal.Count - lines);
             int dead = state.TotalDead, wounded = state.TotalWounded;
-            TotalsText = "MISIONES " + state.TotalMissions + " · CUMPLIDAS " + state.TotalCompleted + " · REPLEGADAS " + (state.TotalWithdrawn + state.TotalRecalled) + " · CONTACTOS "
-                + state.TotalContacts + " · BAJAS " + dead + (dead == 1 ? " MUERTO, " : " MUERTOS, ") + wounded + (wounded == 1 ? " HERIDO" : " HERIDOS") + " · HORDAS DESCUBIERTAS "
-                + state.TotalDetected + " · PREAVISO GANADO " + ReconState.Span(state.TotalLeadMinutes);
+            t.Begin().Add("MISIONES ").Add(state.TotalMissions).Add(" · CUMPLIDAS ").Add(state.TotalCompleted).Add(" · REPLEGADAS ").Add(state.TotalWithdrawn + state.TotalRecalled)
+                .Add(" · CONTACTOS ").Add(state.TotalContacts).Add(" · BAJAS ").Add(dead).Add(dead == 1 ? " MUERTO, " : " MUERTOS, ").Add(wounded).Add(wounded == 1 ? " HERIDO" : " HERIDOS")
+                .Add(" · HORDAS DESCUBIERTAS ").Add(state.TotalDetected).Add(" · PREAVISO GANADO ");
+            TotalsText = AddSpan(t, state.TotalLeadMinutes).Text(TotalsText);
         }
+
+        /// <summary>Lo compuesto como línea <paramref name="i"/> de la lista: la misma cadena si dice lo mismo, o una nueva al final.</summary>
+        private static void Keep(List<string> lines, int i, TextComposer t)
+        {
+            if (i < lines.Count) lines[i] = t.Text(lines[i]);
+            else lines.Add(t.ToString());
+        }
+
+        /// <summary>El mismo texto que <see cref="ReconState.Span"/>, compuesto sin crear cadenas (0.0.91).</summary>
+        internal static TextComposer AddSpan(TextComposer t, long minutes)
+        {
+            if (minutes < 0) minutes = 0;
+            long h = minutes / 60, m = minutes % 60;
+            if (h == 0) return t.Add(m, "0").Add(" MIN");
+            t.Add(h, "0").Add(" H");
+            return m > 0 ? t.Add(' ').Add(m, "0").Add(" MIN") : t;
+        }
+
+        /// <summary>El mismo texto que <see cref="ReconState.Number"/>, compuesto sin crear cadenas (0.0.91).</summary>
+        internal static TextComposer AddNumber(TextComposer t, double v)
+            => Math.Abs(v - Math.Round(v)) < 1e-9 ? t.Add(Math.Round(v), "0") : t.Add(v, "0.#");
+
+        /// <summary>El mismo texto que <see cref="ReconState.Percent"/>, compuesto sin crear cadenas (0.0.91).</summary>
+        internal static TextComposer AddPercent(TextComposer t, double v) => t.Add(Math.Round(v * 100), "0").Add(" %");
 
         private void BindTeams(ReconState state)
         {
-            _teams.Clear();
+            TextComposer sb = _text;
             for (int i = 0; i < state.Teams.Count; i++)
             {
                 ReconTeam t = state.Teams[i];
-                var sb = new StringBuilder(t.Name).Append(" · ").Append(t.Fit).Append(" DE ").Append(t.Men).Append(" APTOS · ");
-                if (t.Mission != null) sb.Append("EN MISIÓN ").Append(t.Mission.Code).Append(" SOBRE ").Append(t.Mission.Target);
-                else if (t.Fit < state.Section.MinMen) sb.Append("SIN HOMBRES PARA SALIR");
-                else sb.Append("EN BASE");
-                if (t.Wounded > 0) sb.Append(" · ").Append(t.Wounded).Append(t.Wounded == 1 ? " HERIDO, ALTA " : " HERIDOS, PRIMERA ALTA ").Append(ReconState.When(Min(t.WoundedUntil)));
-                if (t.Vacancies > 0) sb.Append(" · ").Append(t.Vacancies).Append(t.Vacancies == 1 ? " VACANTE, RELEVO " : " VACANTES, PRIMER RELEVO ").Append(ReconState.When(Min(t.VacantUntil)));
-                _teams.Add(sb.ToString());
+                sb.Begin().Add(t.Name).Add(" · ").Add(t.Fit).Add(" DE ").Add(t.Men).Add(" APTOS · ");
+                if (t.Mission != null) sb.Add("EN MISIÓN ").Add(t.Mission.Code).Add(" SOBRE ").Add(t.Mission.Target);
+                else if (t.Fit < state.Section.MinMen) sb.Add("SIN HOMBRES PARA SALIR");
+                else sb.Add("EN BASE");
+                if (t.Wounded > 0) ThreatState.AddWhen(sb.Add(" · ").Add(t.Wounded).Add(t.Wounded == 1 ? " HERIDO, ALTA " : " HERIDOS, PRIMERA ALTA "), Min(t.WoundedUntil));
+                if (t.Vacancies > 0) ThreatState.AddWhen(sb.Add(" · ").Add(t.Vacancies).Add(t.Vacancies == 1 ? " VACANTE, RELEVO " : " VACANTES, PRIMER RELEVO "), Min(t.VacantUntil));
+                Keep(_teams, i, sb);
             }
+
+            if (_teams.Count > state.Teams.Count) _teams.RemoveRange(state.Teams.Count, _teams.Count - state.Teams.Count);
         }
 
         private static long Min(IReadOnlyList<long> list)
@@ -260,12 +303,19 @@ namespace Retaguardia.Presentation
                 r.LevelText = s.Fallen ? "CAÍDO" : ReconState.LevelText(v);
                 r.Current = !s.Fallen && v >= ReconState.CurrentAt - 1e-9;
                 r.Stale = !s.Fallen && v < ReconState.RecentAt - 1e-9;
-                r.DetailText = v > 1e-9 && !s.Fallen ? x.By + " · " + ReconState.Rate(x.Contacts) + " CONTACTOS/H DE NOCHE · " + state.UntilText(x) : string.Empty;
-                r.EffectText = x.Applied > 1e-9 ? "PREAVISO DE HORDA +" + (x.Applied * state.Section.HordeHours).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " H · VIGILANCIA +"
-                    + ReconState.Percent(x.Applied * state.Section.Watch) : string.Empty;
+                TextComposer t = _text.Begin();
+                if (v > 1e-9 && !s.Fallen) state.AddUntilText(t.Add(x.By).Add(" · ").Add(x.Contacts, "0.0").Add(" CONTACTOS/H DE NOCHE · "), x);
+                r.DetailText = t.Text(r.DetailText);
+                t.Begin();
+                if (x.Applied > 1e-9) AddPercent(t.Add("PREAVISO DE HORDA +").Add(x.Applied * state.Section.HordeHours, "0.0").Add(" H · VIGILANCIA +"), x.Applied * state.Section.Watch);
+                r.EffectText = t.Text(r.EffectText);
                 ReconMission m = state.On(s);
-                r.MissionText = m != null ? m.Code + " EN CURSO, REGRESO A LAS " + ThreatState.Clock(m.EndAt) : string.Empty;
-                r.PlanText = x.Plan != null ? "PLAN: " + x.Plan.Name : string.Empty;
+                t.Begin();
+                if (m != null) ThreatState.AddClock(t.Add(m.Code).Add(" EN CURSO, REGRESO A LAS "), m.EndAt);
+                r.MissionText = t.Text(r.MissionText);
+                t.Begin();
+                if (x.Plan != null) t.Add("PLAN: ").Add(x.Plan.Name);
+                r.PlanText = t.Text(r.PlanText);
                 r.Selected = selected != null && s == selected;
             }
 
@@ -275,7 +325,7 @@ namespace Retaguardia.Presentation
 
         private void BindChoices(GameManager game, ReconState state, FrontSector selected, long now, bool running)
         {
-            _choices.Clear();
+            int n = 0;
             IUnlockQuery unlocks;
             game.Context.Services.TryGet(out unlocks);
             SectorIntel intel = state.IntelOf(selected);
@@ -288,21 +338,28 @@ namespace Retaguardia.Presentation
                 string detail;
                 ReconTeam team;
                 ReconResult r = state.Check(d, front ? null : selected, unlocks, now, out detail, out team);
-                var row = new ReconChoiceRow
+                if (n == _choices.Count) _choices.Add(new ReconChoiceRow());
+                ReconChoiceRow row = _choices[n++];
+                if (!ReferenceEquals(row.Definition, d))
                 {
-                    Id = d.Id,
-                    Label = d.Name + " (" + d.Abbr + ")",
-                    TermsText = Terms(state, d),
-                    NoteText = Note(d, front ? null : selected),
-                    Front = front,
-                    CanOrder = running && r == ReconResult.Ok,
-                    Reason = r == ReconResult.Ok ? (running ? string.Empty : "CAMPAÑA DETENIDA") : detail,
-                    Plannable = !front && ReconState.Plannable(d),
-                    IsPlan = !front && intel != null && intel.Plan == d,
-                    Description = d.Description,
-                };
-                _choices.Add(row);
+                    // El rótulo, las condiciones y la descripción son de la misión: se componen al cambiar de misión.
+                    row.Definition = d;
+                    row.Id = d.Id;
+                    row.Label = d.Name + " (" + d.Abbr + ")";
+                    row.TermsText = Terms(state, d);
+                    row.Description = d.Description;
+                }
+
+                row.NoteText = AddNote(_text.Begin(), d, front ? null : selected).Text(row.NoteText);
+                row.Front = front;
+                row.CanOrder = running && r == ReconResult.Ok;
+                string reason = r == ReconResult.Ok ? (running ? string.Empty : "CAMPAÑA DETENIDA") : detail;
+                if (!string.Equals(row.Reason, reason, System.StringComparison.Ordinal)) row.Reason = reason;
+                row.Plannable = !front && ReconState.Plannable(d);
+                row.IsPlan = !front && intel != null && intel.Plan == d;
             }
+
+            if (_choices.Count > n) _choices.RemoveRange(n, _choices.Count - n);
         }
 
         /// <summary>"3 H · 6 U DE RACIONES · CALIDAD 60 % · RIESGO 4 % POR HORA".</summary>
@@ -315,45 +372,47 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        private static string Note(ReconDefinition d, FrontSector s)
+        /// <summary>Dónde actúa la misión, su horario y lo que descubre ("SOBRE N-2 Y SUS VECINOS (50 % DE LA CALIDAD) · ...").</summary>
+        private static TextComposer AddNote(TextComposer sb, ReconDefinition d, FrontSector s)
         {
-            var sb = new StringBuilder();
-            if (d.Coverage == ReconCoverage.All) sb.Append("TODO EL FRENTE");
+            if (d.Coverage == ReconCoverage.All) sb.Add("TODO EL FRENTE");
             else
             {
-                sb.Append("SOBRE ").Append(s != null ? s.Callsign : "EL SECTOR");
-                if (d.Coverage == ReconCoverage.Wide) sb.Append(" Y SUS VECINOS (").Append(ReconState.Percent(d.Spill)).Append(" DE LA CALIDAD)");
+                sb.Add("SOBRE ").Add(s != null ? s.Callsign : "EL SECTOR");
+                if (d.Coverage == ReconCoverage.Wide) AddPercent(sb.Add(" Y SUS VECINOS ("), d.Spill).Add(" DE LA CALIDAD)");
             }
 
-            if (d.WindowText.Length > 0) sb.Append(" · ").Append(d.WindowText);
-            if (d.Detect) sb.Append(" · DESCUBRE HORDAS EN FORMACIÓN TRAS ").Append(ReconState.Span(ReconState.DetectAfter)).Append(" EN POSICIÓN");
-            if (d.Continuous) sb.Append(" · NOVEDADES CADA HORA");
-            return sb.ToString();
+            if (d.WindowText.Length > 0) sb.Add(" · ").Add(d.WindowText);
+            if (d.Detect) AddSpan(sb.Add(" · DESCUBRE HORDAS EN FORMACIÓN TRAS "), ReconState.DetectAfter).Add(" EN POSICIÓN");
+            if (d.Continuous) sb.Add(" · NOVEDADES CADA HORA");
+            return sb;
         }
 
         private void BindMissions(ReconState state, long now, bool running)
         {
-            _missions.Clear();
+            TextComposer t = _text;
             for (int i = 0; i < state.Underway.Count; i++)
             {
                 ReconMission m = state.Underway[i];
-                var title = new StringBuilder(m.Code).Append(" SOBRE ").Append(m.Target);
-                if (m.Team != null) title.Append(" · ").Append(m.Team.Name).Append(" · ").Append(ReconState.Men(m.Men));
-                if (m.Auto) title.Append(" · PLAN");
-                var status = new StringBuilder("REGRESO A LAS ").Append(ThreatState.Clock(m.EndAt)).Append(" · QUEDAN ").Append(ReconState.Span(System.Math.Max(0, m.EndAt - now)));
-                status.Append(m.Contacts == 0 ? " · SIN CONTACTOS" : " · " + m.Contacts + (m.Contacts == 1 ? " CONTACTO" : " CONTACTOS"));
-                if (m.Detected) status.Append(" · HORDA DESCUBIERTA");
-                _missions.Add(new ReconMissionRow
-                {
-                    Serial = m.Serial,
-                    Code = m.Code,
-                    Title = title.ToString(),
-                    StatusText = status.ToString(),
-                    Progress = m.Progress(now),
-                    Auto = m.Auto,
-                    CanRecall = running,
-                });
+                if (i == _missions.Count) _missions.Add(new ReconMissionRow());
+                ReconMissionRow row = _missions[i];
+                t.Begin().Add(m.Code).Add(" SOBRE ").Add(m.Target);
+                if (m.Team != null) t.Add(" · ").Add(m.Team.Name).Add(" · ").Add(m.Men).Add(m.Men == 1 ? " HOMBRE" : " HOMBRES");
+                if (m.Auto) t.Add(" · PLAN");
+                row.Title = t.Text(row.Title);
+                AddSpan(ThreatState.AddClock(t.Begin().Add("REGRESO A LAS "), m.EndAt).Add(" · QUEDAN "), Math.Max(0, m.EndAt - now));
+                if (m.Contacts == 0) t.Add(" · SIN CONTACTOS");
+                else t.Add(" · ").Add(m.Contacts).Add(m.Contacts == 1 ? " CONTACTO" : " CONTACTOS");
+                if (m.Detected) t.Add(" · HORDA DESCUBIERTA");
+                row.StatusText = t.Text(row.StatusText);
+                row.Serial = m.Serial;
+                row.Code = m.Code;
+                row.Progress = m.Progress(now);
+                row.Auto = m.Auto;
+                row.CanRecall = running;
             }
+
+            if (_missions.Count > state.Underway.Count) _missions.RemoveRange(state.Underway.Count, _missions.Count - state.Underway.Count);
         }
 
         /// <summary>Cursa la misión de la fila sobre el sector seleccionado (o sobre todo el frente).</summary>

@@ -730,6 +730,16 @@ anterior, el panel conserva lo que ya mostraba.
   bandeja pasa de 526 KB a 226: lo que queda es lo que dice de nuevo (la fila, la hora y el titular
   de sus 340 avisos nuevos, el estado de los 385 que se resuelven, la cabecera cuando cambia y las
   novedades del bus).
+- **Reconocimiento** (`ReconPanel`): la pestaña del FRENTE recompone con cada minuto mientras hay
+  misiones en curso o información vigente. El reconocimiento, su parte que más asignaba, componía
+  su cabecera, la regla, los equipos, los sectores, las opciones, las misiones, el diario y los
+  totales concatenando o con un `StringBuilder` nuevo, y rehacía las filas de opciones y misiones.
+  Ahora los compone en un búfer y conserva la cadena que dice lo mismo. Las opciones guardan el
+  rótulo y las condiciones de su misión, y las filas de misión se reutilizan;
+  `ReconState.AddUntilText` (nuevo) compone lo mismo que `UntilText`. Solo asigna ya los motivos que
+  compone `ReconState.Check` cuando una misión no puede salir. En dos horas del escenario de estrés,
+  el reconocimiento pasa de 217 KB a 8 en sus 24 recomposiciones, y esos 8 son los de la primera,
+  que crea sus filas y sus textos.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -1161,7 +1171,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.90 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1370/1370, de ellas 214 nuevas:
+**Pruebas:** 1372/1372, de ellas 216 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1841,6 +1851,12 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   puede pagar un minuto y al siguiente no, durante cincuenta minutos, reabre el mismo aviso sin
   rehacer su titular, con el estado, el rótulo y la cabecera de siempre, y cada barrido solo asigna
   las cadenas de los textos que cambian;
+- el reconocimiento dice lo que decía la concatenación de antes durante tres días con patrullas
+  que tienen contacto, con el sector seleccionado, otro y ninguno: equipos en base, en misión, con
+  heridos, vacantes y sin hombres; la información en cada escalón, con su efecto y su plan; cada
+  motivo por el que una misión no sale, también con la campaña cerrada; misiones con y sin equipo,
+  con contactos y del plan; el diario y los totales. Lo que dice lo mismo conserva su cadena, y
+  recompuesto sin que cambie nada solo asigna lo que asignan las comprobaciones de sus misiones;
 - el búfer busca lo último compuesto en un tramo de lo anterior igual que `IndexOf` ordinal sobre la
   cadena de antes, en listas vacías, con una parte, con varias, con mayúsculas y acentos, y con
   trozos que solo encajan a medias; y rechaza cada argumento fuera de rango con su nombre;
