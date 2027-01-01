@@ -432,6 +432,25 @@ anterior, el panel conserva lo que ya mostraba.
   refrescos asignan algo, lo que de verdad cambia) y de 1,7 KB a 0,0 KB en la fase 4 y en la campaña
   2 (ninguno asigna). El Puesto de Mando entero pasa de 25,5 a 22,6 KB en la fase 3, de 15,5 a 13,9
   KB en la fase 4 y de 17,9 a 16,2 KB en la campaña 2.
+- **Taller del parque al recomponer** (`RepairModel`): concatenaba la política, las revisiones, los
+  fosos, la situación y el resumen del taller; de cada trabajo, su título, su trabajo, su estado y su
+  material; y de cada vehículo, su título, su situación, su desgaste y su estimación. Para la
+  estimación volvía a calcular el plan de cada vehículo (`RepairOps.Plan`, con sus listas y su lote)
+  en cada recomposición. Ahora compone los textos en un búfer, conserva la cadena que dice lo mismo y
+  cuenta lo que recompone en `Compositions`. El trabajo, la revisión y el material tienen versiones
+  compuestas (`RepairOps.AddWorkText`, `AddServiceText` y `AddCostText`), como el desgaste
+  (`RepairModel.AddWearText`) y la situación, que comparte con el parque (`FleetModel.AddStatusOf`).
+  El plan se guarda por vehículo mientras no cambian su tipo, su chasis ni su revisión vencida, y
+  solo se calcula para los vehículos en el parque sin destacar, los únicos para los que cuenta.
+  Medido igual, el taller pasa de 1,6 KB por refresco a 0,1 KB en la fase 3 (6 de 60 refrescos
+  asignan algo, lo que de verdad cambia) y de 1,2 KB a 0,0 KB en la fase 4 y en la campaña 2
+  (ninguno asigna). El Puesto de Mando entero pasa de 22,6 a 21,0 KB en la fase 3, de 13,9 a 12,6
+  KB en la fase 4 y de 16,2 a 15,0 KB en la campaña 2.
+
+  Su prueba encontró un hueco en la firma de la logística: los kilómetros de un vehículo, que deciden
+  si su revisión está vencida, cambian sin revisión (`FleetState.Drive`), y sin desgaste no cambiaba
+  nada firmado. El taller seguía entonces sin recomponer y decía «REVISIÓN ANTICIPADA» de un vehículo
+  con la revisión ya vencida. La firma lleva ahora también los kilómetros de cada vehículo.
 - **Personal, moral y cuadro de veteranos** (`PersonnelModel`, `MoraleModel` y `CadreModel`): sin
   cambios, el refresco del personal con su moral pasa de 108 KB a 0 B, y el del cuadro, de 34 KB a
   0 B. El personal y la moral recomponen también cuando cambian las raciones de Base Central. La
@@ -549,9 +568,9 @@ anterior, el panel conserva lo que ya mostraba.
   Los paneles de la pestaña de logística comparten ahora una firma (`LogisticsSignature`, nueva):
   las revisiones de todos sus estados, las existencias de cada depósito de sector, puesto y depósito
   avanzado, las de Base Central, las autorizaciones y los contadores. Tres cosas cambian sin
-  revisión por un método público y entran con su valor: el combustible y el chasis de cada vehículo
-  (la revisión del parque es estructural, y de ella depende la caché del manifiesto de convoyes) y
-  la actividad enemiga de cada tramo (la revisión de la red rehace los planes de la simulación, y
+  revisión por un método público y entran con su valor: el combustible, el chasis y los kilómetros
+  de cada vehículo (la revisión del parque es estructural, y de ella depende la caché del manifiesto
+  de convoyes) y la actividad enemiga de cada tramo (la revisión de la red rehace los planes de la simulación, y
   subirla cambiaría los resultados). Los sistemas de logística corren en el minuto; el muelle avanza en cada ciclo, así
   que no entra en esa firma y el panel que lo lea firmará el ciclo. Firmar de más solo hace
   recomponer antes. El plano usa también esta firma, y las órdenes añaden la orden en preparación
@@ -855,7 +874,7 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
   del escenario mide ya solo la simulación: pasa de 51,0 B por ciclo en la 0.0.89 a 29,8. No
   entra en la tabla de arriba porque no lleva nombre («COSTE: … CON 21 LÍNEAS»).
 
-**Pruebas:** 1295/1295, de ellas 148 nuevas:
+**Pruebas:** 1301/1301, de ellas 154 nuevas:
 - el motivo de espera de una orden se conserva en los reintentos sin volver a componerse;
 - el cupo de palés se escribe en una tabla reutilizada;
 - la búsqueda de seguimiento sin clave coincide con la búsqueda por clave;
@@ -1212,6 +1231,26 @@ ciclo, la red de radio de 26 a 4 y los convoyes de 12 a 9.
 - una escolta de dotación sin consumo no escribe su autonomía, y con cajas a medias (restaurada de una
   partida) escribe las enteras, hacia abajo, como antes; con menos de la mitad de su única caja no
   está lista ni remuniciona, y el panel la deja en base;
+- el panel del taller del parque dice en cada comprobación lo mismo que un panel recién creado y que
+  la concatenación de siempre, en 269 comprobaciones por 45 situaciones: oculto; las cuatro políticas
+  y las revisiones automáticas y por orden; uno y dos fosos, al ritmo normal y a otro; vehículos
+  desgastados, fuera de revisión y fuera de servicio, con la marcha y el consumo penalizados, un
+  desgaste tan leve que no se escribe y el desgaste de la revisión vencida; trabajos en cola, en espera sin material, en el foso reparando y
+  revisando, con el material consumido, automáticos y de reparación, revisión, revisión anticipada y
+  las dos cosas; estimaciones con faltas y sin ellas, y la de un vehículo fuera del parque; y el
+  resumen sin trabajos, con uno y con varios, con entradas automáticas, material consumido y
+  retiradas. Lo que no cambia sigue siendo la misma cadena (casi 4 conservadas por cada una que se
+  renueva);
+- el panel del taller recompone 200 veces seguidas sin asignar memoria cuando lo que dice no cambia,
+  con un trabajo en el foso, estimaciones con faltas y un vehículo fuera del parque cuyo chasis cambia
+  un pelo en cada ciclo, sin calcular su plan; y, con un vehículo destacado en un depósito, escribe que
+  no está disponible y tampoco calcula el suyo;
+- el panel del taller no conserva el plan de otro vehículo con el mismo número de serie (una partida
+  que le cambia el tipo);
+- un tipo sin revisión periódica y trabajos restaurados sin material (el suyo salió del catálogo) se
+  escriben como antes, y los textos compuestos del taller (el trabajo en todas sus combinaciones, la
+  revisión, los kilómetros y el material) dicen lo mismo que con cadena, también detrás de otro texto,
+  y rechazan un búfer nulo;
 - los topes compuestos dicen lo mismo que con cadena (enteros, decimales, millones y más), también
   detrás de otro texto, y las versiones compuestas de la ficha rechazan un búfer nulo;
 - la jefatura de operaciones, la inteligencia y el reconocimiento dicen en cada ciclo lo mismo que un

@@ -22,6 +22,7 @@ using Retaguardia.Logistics.Convoys;
 using Retaguardia.Logistics.Depots;
 using Retaguardia.Logistics.Dock;
 using Retaguardia.Logistics.Fleet;
+using Retaguardia.Logistics.Repair;
 using Retaguardia.Logistics.Orders;
 using Retaguardia.Logistics.Air;
 using Retaguardia.Logistics.Routes;
@@ -1504,6 +1505,43 @@ namespace Retaguardia.Tests
             foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], text.Key);
             Assert.Less(bytes, 64, "Sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
             CheckDepots(model, "después");
+        }
+
+        /// <summary>
+        /// El panel del taller (0.0.90) no calcula el plan de un vehículo destacado, que no puede ir al taller: aunque su
+        /// chasis cambie un pelo en cada refresco, recompone sin asignar memoria.
+        /// </summary>
+        [Test]
+        public void TheRepairPanelDoesNotPlanAStationedVehicle()
+        {
+            BuildNorth();
+            FleetUnit tte = Unit("TTE-01");
+            Station(tte);
+            _fleet.Drive(tte, 100, 2);
+            Assert.Less(tte.Condition, 1);
+            var check = new RepairPanelCheck();
+            check.Check(_game, "destacado");
+            RepairModel model = check.Model;
+            RepairUnitRow row = model.Units.First(r => r.Serial == tte.Serial);
+            StringAssert.StartsWith("AL TALLER NO DISPONIBLE: ", row.EstimateText);
+            RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
+            RouteEdgeState edge = network.Edges[0];
+            Dictionary<string, string> before = PanelTexts.Of(model);
+            int compositions = model.Compositions;
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                network.RaiseActivity(edge, 1e-12);
+                _fleet.Drive(tte, 1e-6, 1);
+                model.Refresh(_game);
+            }
+
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(compositions + 200, model.Compositions, "Recompone en cada refresco.");
+            Dictionary<string, string> now = PanelTexts.Of(model);
+            foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], text.Key);
+            Assert.Less(bytes, 64, "Sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            check.Check(_game, "después");
         }
 
         // ---------------------------------------------------------------- 0.0.90: el panel de depósitos compuesto en un búfer

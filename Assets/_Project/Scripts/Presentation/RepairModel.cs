@@ -5,6 +5,7 @@ using System.Text;
 using Retaguardia.Core;
 using Retaguardia.Core.Systems;
 using Retaguardia.Core.Text;
+using Retaguardia.Data.Definitions;
 using Retaguardia.Data.Items;
 using Retaguardia.Economy;
 using Retaguardia.Logistics.Fleet;
@@ -79,6 +80,22 @@ namespace Retaguardia.Presentation
         private readonly List<FleetUnit> _sorted = new List<FleetUnit>();
         private int _shape = -1;
         private readonly RefreshGate _gate = new RefreshGate();
+        private readonly TextComposer _text = new TextComposer(256);
+
+        // El plan de cada unidad (0.0.90): solo depende de su tipo, su chasis y si la revisión está vencida, así que se
+        // guarda por indicativo mientras no cambian, sin volver a crear sus listas y su lote en cada recomposición.
+        private readonly Dictionary<int, PlanEntry> _plans = new Dictionary<int, PlanEntry>();
+
+        private sealed class PlanEntry
+        {
+            public VehicleDefinition Definition;
+            public double Condition;
+            public bool Overdue;
+            public RepairPlan Plan;
+        }
+
+        /// <summary>Veces que el panel ha recompuesto sus textos (0.0.90): la puerta de refresco lo deja en su sitio si nada cambia.</summary>
+        public int Compositions { get; private set; }
 
         public bool Visible { get; private set; }
 
@@ -131,11 +148,14 @@ namespace Retaguardia.Presentation
             LogisticsSignature.Add(_gate, game.Context);
             if (!_gate.End()) return;
             using RefreshGate.Reading reads = _gate.Record();
+            Compositions++;
+            // Al recomponer, los textos se componen en un búfer y conservan la cadena que dice lo mismo (0.0.90).
+            TextComposer t = _text;
             Policy = state.Policy;
             Services = state.Services;
-            PolicyText = "REPARACIÓN AUTOMÁTICA: " + RepairResults.PolicyLabel(state.Policy);
-            ServicesText = "REVISIONES VENCIDAS: " + (state.Services ? "AUTOMÁTICAS" : "POR ORDEN");
-            BaysText = "FOSOS " + state.Bays + " · RITMO DE TRABAJO " + (state.Speed * 100).ToString("0", CultureInfo.InvariantCulture) + " %";
+            PolicyText = t.Begin().Add("REPARACIÓN AUTOMÁTICA: ").Add(RepairResults.PolicyLabel(state.Policy)).Text(PolicyText);
+            ServicesText = t.Begin().Add("REVISIONES VENCIDAS: ").Add(state.Services ? "AUTOMÁTICAS" : "POR ORDEN").Text(ServicesText);
+            BaysText = t.Begin().Add("FOSOS ").Add(state.Bays).Add(" · RITMO DE TRABAJO ").Add(state.Speed * 100, "0").Add(" %").Text(BaysText);
 
             BindJobs(state, fleet, economy);
             BindUnits(state, fleet, economy);
@@ -154,16 +174,16 @@ namespace Retaguardia.Presentation
 
             bool shortage = false;
             for (int i = 0; i < _jobs.Count; i++) shortage |= _jobs[i].Short;
-            var sb = new StringBuilder("TALLER DEL PARQUE: FOSOS ").Append(state.Working).Append('/').Append(state.Bays).Append(" · EN COLA ").Append(state.Waiting);
-            if (fleet.Units.Count > 0) sb.Append(" · CHASIS MEDIO ").Append(FleetSystem.Percent(sum / fleet.Units.Count));
-            if (worn > 0) sb.Append(" · ").Append(worn).Append(worn == 1 ? " DESGASTADA" : " DESGASTADAS");
-            if (overdue > 0) sb.Append(" · ").Append(overdue).Append(" FUERA DE REVISIÓN");
-            if (down > 0) sb.Append(" · ").Append(down).Append(" FUERA DE SERVICIO");
-            if (shortage) sb.Append(" · FALTA MATERIAL");
-            StatusText = sb.ToString();
+            t.Begin().Add("TALLER DEL PARQUE: FOSOS ").Add(state.Working).Add('/').Add(state.Bays).Add(" · EN COLA ").Add(state.Waiting);
+            if (fleet.Units.Count > 0) FleetSystem.AddPercent(t.Add(" · CHASIS MEDIO "), sum / fleet.Units.Count);
+            if (worn > 0) t.Add(" · ").Add(worn).Add(worn == 1 ? " DESGASTADA" : " DESGASTADAS");
+            if (overdue > 0) t.Add(" · ").Add(overdue).Add(" FUERA DE REVISIÓN");
+            if (down > 0) t.Add(" · ").Add(down).Add(" FUERA DE SERVICIO");
+            if (shortage) t.Add(" · FALTA MATERIAL");
+            StatusText = t.Text(StatusText);
             Alert = down > 0 || shortage;
             EmptyText = state.Jobs.Count == 0 ? "SIN TRABAJOS EN EL TALLER" : string.Empty;
-            SummaryText = Summary(state, economy);
+            SummaryText = AddSummary(t.Begin(), state, economy).Text(SummaryText);
 
             int shape = _jobs.Count * 1000 + _units.Count;
             if (shape == _shape) return;
@@ -179,9 +199,13 @@ namespace Retaguardia.Presentation
                 RepairJob j = state.Jobs[i];
                 FleetUnit unit = fleet.Unit(j.Serial);
                 RepairJobRow r = _jobs[i];
+                TextComposer t = _text;
                 r.Serial = j.Serial;
-                r.Title = j.Callsign + (unit != null ? " · " + unit.Definition.Name : string.Empty) + (j.Auto ? " · AUTOMÁTICO" : string.Empty);
-                r.WorkText = RepairOps.WorkText(j.Repair, j.Service, j.FromCondition, unit);
+                t.Begin().Add(j.Callsign);
+                if (unit != null) t.Add(" · ").Add(unit.Definition.Name);
+                if (j.Auto) t.Add(" · AUTOMÁTICO");
+                r.Title = t.Text(r.Title);
+                r.WorkText = RepairOps.AddWorkText(t.Begin(), j.Repair, j.Service, j.FromCondition, unit).Text(r.WorkText);
                 r.Working = j.Started;
                 r.Auto = j.Auto;
                 r.Progress = j.Progress;
@@ -190,14 +214,19 @@ namespace Retaguardia.Presentation
                 double left = RepairOps.RealMinutes(state, j.Remaining);
                 if (j.Started)
                 {
-                    r.StateText = "EN FOSO" + (j.Repair && unit != null ? " · CHASIS " + FleetSystem.Percent(unit.Condition) : string.Empty) + " · FALTAN " + FleetSystem.Hours(left);
+                    t.Begin().Add("EN FOSO");
+                    if (j.Repair && unit != null) FleetSystem.AddPercent(t.Add(" · CHASIS "), unit.Condition);
+                    FleetSystem.AddHours(t.Add(" · FALTAN "), left);
                 }
                 else
                 {
-                    r.StateText = (j.Hold.Length > 0 ? j.Hold : "EN COLA") + " · " + FleetSystem.Hours(left) + " DE FOSO";
+                    FleetSystem.AddHours(t.Begin().Add(j.Hold.Length > 0 ? j.Hold : "EN COLA").Add(" · "), left).Add(" DE FOSO");
                 }
 
-                r.CostText = "MATERIAL: " + RepairOps.CostText(economy, j.Cost) + (j.Started ? " (CONSUMIDO)" : string.Empty);
+                r.StateText = t.Text(r.StateText);
+                RepairOps.AddCostText(t.Begin().Add("MATERIAL: "), economy, j.Cost);
+                if (j.Started) t.Add(" (CONSUMIDO)");
+                r.CostText = t.Text(r.CostText);
             }
         }
 
@@ -220,30 +249,59 @@ namespace Retaguardia.Presentation
             {
                 FleetUnit u = _sorted[i];
                 RepairUnitRow r = _units[i];
+                TextComposer t = _text;
                 r.Serial = u.Serial;
-                r.Title = u.Callsign + " · " + u.Definition.Name;
-                r.StateText = FleetModel.StatusOf(u);
+                r.Title = t.Begin().Add(u.Callsign).Add(" · ").Add(u.Definition.Name).Text(r.Title);
+                r.StateText = FleetModel.AddStatusOf(t.Begin(), u).Text(r.StateText);
                 r.Condition = Math.Max(0, Math.Min(1, u.Condition));
                 r.ServiceFraction = Math.Max(0, Math.Min(1, u.ServiceFraction));
                 r.Overdue = u.ServiceOverdue;
                 r.Down = u.Unserviceable;
                 r.Worn = !u.Unserviceable && u.Condition < WornThreshold;
-                r.WearText = WearText(u);
-                RepairPlan plan = RepairOps.Plan(u, false);
+                r.WearText = AddWearText(t.Begin(), u).Text(r.WearText);
+                // RepairOps.Check mira la situación de la unidad antes que el plan: fuera del parque o destacada, el plan no
+                // cuenta, y no se calcula.
+                RepairPlan plan = u.Status == FleetUnitStatus.InBase && !u.Stationed ? PlanOf(u) : default;
                 RepairResult check = RepairOps.Check(state, u, plan);
                 r.CanSend = check == RepairResult.Done;
                 r.Block = r.CanSend ? string.Empty : RepairResults.Label(check);
                 if (r.CanSend)
                 {
-                    string missing = RepairOps.Missing(economy, plan.Cost);
-                    r.EstimateText = RepairOps.WorkText(plan.Repair, plan.Service, u.Condition, u) + " · " + FleetSystem.Hours(RepairOps.RealMinutes(state, plan.TotalMinutes))
-                        + " DE FOSO · " + RepairOps.CostText(economy, plan.Cost) + (missing.Length > 0 ? " · FALTAN " + missing : string.Empty);
+                    RepairOps.AddWorkText(t.Begin(), plan.Repair, plan.Service, u.Condition, u).Add(" · ");
+                    RepairOps.AddCostText(FleetSystem.AddHours(t, RepairOps.RealMinutes(state, plan.TotalMinutes)).Add(" DE FOSO · "), economy, plan.Cost);
+                    int mark = t.Length;
+                    int missing = t.Add(" · FALTAN ").Length;
+                    if (RepairOps.AddMissing(t, economy, plan.Cost).Length == missing) t.Truncate(mark);
+                    r.EstimateText = t.Text(r.EstimateText);
                 }
                 else
                 {
-                    r.EstimateText = "AL TALLER NO DISPONIBLE: " + r.Block;
+                    r.EstimateText = t.Begin().Add("AL TALLER NO DISPONIBLE: ").Add(r.Block).Text(r.EstimateText);
                 }
             }
+
+            if (_plans.Count > 2 * fleet.Units.Count + 8) _plans.Clear();
+        }
+
+        /// <summary>El plan por orden de la unidad, como <c>RepairOps.Plan(u, false)</c>, guardado mientras no cambian su tipo, su chasis ni su revisión.</summary>
+        private RepairPlan PlanOf(FleetUnit u)
+        {
+            PlanEntry entry;
+            if (!_plans.TryGetValue(u.Serial, out entry))
+            {
+                entry = new PlanEntry();
+                _plans.Add(u.Serial, entry);
+            }
+            else if (entry.Definition == u.Definition && entry.Condition.Equals(u.Condition) && entry.Overdue == u.ServiceOverdue)
+            {
+                return entry.Plan;
+            }
+
+            entry.Definition = u.Definition;
+            entry.Condition = u.Condition;
+            entry.Overdue = u.ServiceOverdue;
+            entry.Plan = RepairOps.Plan(u, false);
+            return entry.Plan;
         }
 
         /// <summary>"CHASIS 62 % · REVISIÓN 1320/1500 KM · MARCHA −10 % · CONSUMO +11 %".</summary>
@@ -258,31 +316,44 @@ namespace Retaguardia.Presentation
             return sb.ToString();
         }
 
-        private static string Summary(RepairState state, EconomyState economy)
+        /// <summary>El mismo texto que <see cref="WearText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddWearText(TextComposer into, FleetUnit u)
         {
-            if (state.TotalJobs == 0 && state.Jobs.Count == 0) return "SIN TRABAJOS TERMINADOS EN CAMPAÑA";
-            var sb = new StringBuilder("EN CAMPAÑA: ").Append(state.TotalJobs).Append(state.TotalJobs == 1 ? " TRABAJO (" : " TRABAJOS (")
-                .Append(state.TotalRepairs).Append(state.TotalRepairs == 1 ? " REPARACIÓN, " : " REPARACIONES, ").Append(state.TotalServices)
-                .Append(state.TotalServices == 1 ? " REVISIÓN" : " REVISIONES");
-            if (state.AutoJobs > 0) sb.Append("; ").Append(state.AutoJobs).Append(state.AutoJobs == 1 ? " ENTRADA AUTOMÁTICA" : " ENTRADAS AUTOMÁTICAS");
-            sb.Append(") · ").Append((state.TotalRestored * 100).ToString("0", CultureInfo.InvariantCulture)).Append(" PUNTOS DE CHASIS RECUPERADOS · ")
-                .Append(FleetSystem.Hours(state.TotalMinutes)).Append(" DE FOSO");
-            var spent = new StringBuilder();
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            RepairOps.AddServiceText(FleetSystem.AddPercent(into.Add("CHASIS "), u.Condition).Add(" · REVISIÓN "), u);
+            double speed = 1 - u.SpeedFactor;
+            double fuel = u.FuelFactor - 1;
+            if (speed >= 0.005) FleetSystem.AddPercent(into.Add(" · MARCHA −"), speed);
+            if (fuel >= 0.005) FleetSystem.AddPercent(into.Add(" · CONSUMO +"), fuel);
+            if (u.ServiceOverdue) into.Add(" · FUERA DE REVISIÓN: DESGASTE Y AVERÍAS ×1.5");
+            return into;
+        }
+
+        /// <summary>El resumen de la campaña, compuesto en <paramref name="into"/> (0.0.90).</summary>
+        private static TextComposer AddSummary(TextComposer into, RepairState state, EconomyState economy)
+        {
+            if (state.TotalJobs == 0 && state.Jobs.Count == 0) return into.Add("SIN TRABAJOS TERMINADOS EN CAMPAÑA");
+            into.Add("EN CAMPAÑA: ").Add(state.TotalJobs).Add(state.TotalJobs == 1 ? " TRABAJO (" : " TRABAJOS (")
+                .Add(state.TotalRepairs).Add(state.TotalRepairs == 1 ? " REPARACIÓN, " : " REPARACIONES, ").Add(state.TotalServices)
+                .Add(state.TotalServices == 1 ? " REVISIÓN" : " REVISIONES");
+            if (state.AutoJobs > 0) into.Add("; ").Add(state.AutoJobs).Add(state.AutoJobs == 1 ? " ENTRADA AUTOMÁTICA" : " ENTRADAS AUTOMÁTICAS");
+            FleetSystem.AddHours(into.Add(") · ").Add(state.TotalRestored * 100, "0").Add(" PUNTOS DE CHASIS RECUPERADOS · "), state.TotalMinutes).Add(" DE FOSO");
+            bool spent = false;
             for (int i = 0; i < economy.Catalog.Count; i++)
             {
                 var item = new ItemId(i);
                 double amount = state.Spent(item);
                 if (amount <= 1e-9) continue;
-                if (spent.Length > 0) spent.Append(", ");
+                into.Add(spent ? ", " : " · MATERIAL CONSUMIDO: ");
+                spent = true;
                 ItemDefinition def = economy.Catalog[item];
-                spent.Append(amount.ToString("0", CultureInfo.InvariantCulture)).Append(' ');
-                if (def.Unit.Length > 0) spent.Append(def.Unit.ToUpper(CultureInfo.InvariantCulture)).Append(' ');
-                spent.Append(def.Name);
+                into.Add(amount, "0").Add(' ');
+                if (def.Unit.Length > 0) into.AddUpperInvariant(def.Unit).Add(' ');
+                into.Add(def.Name);
             }
 
-            if (spent.Length > 0) sb.Append(" · MATERIAL CONSUMIDO: ").Append(spent);
-            if (state.TotalWithdrawn > 0) sb.Append(" · ").Append(state.TotalWithdrawn).Append(" RETIRADAS");
-            return sb.ToString();
+            if (state.TotalWithdrawn > 0) into.Add(" · ").Add(state.TotalWithdrawn).Add(" RETIRADAS");
+            return into;
         }
 
         private static void Resize<T>(List<T> list, int n) where T : new()

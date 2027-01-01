@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Retaguardia.Composition;
 using Retaguardia.Core;
@@ -644,6 +647,484 @@ namespace Retaguardia.Tests
             model.Refresh(_game);
             Assert.AreNotEqual(status, model.StatusText);
             StringAssert.Contains("1 FUERA DE SERVICIO", model.StatusText);
+        }
+
+        [Test]
+        public void ThePanelWritesAsBeforeAndKeepsWhatItSays()
+        {
+            var check = new RepairPanelCheck();
+            void Check(string where) => check.Check(_game, where);
+            void Watch(int minutes, string where, Func<bool> until = null)
+            {
+                for (int i = 0; i < minutes; i++)
+                {
+                    if (until != null && until()) return;
+                    Minutes(1);
+                    Check(where + " +" + (i + 1) + " MIN");
+                }
+
+                if (until != null) Assert.IsTrue(until(), where);
+            }
+
+            Check("sin parque");
+            Form();
+            Check("parque constituido");
+            Stock();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02"), t = Unit("TTE-01");
+            Wear(a, 0.2);
+            Check("fuera de servicio");
+            Wear(b, 0.99);
+            Check("desgaste mínimo");
+            StringAssert.DoesNotContain(" · CONSUMO +", check.Model.Units.First(r => r.Serial == b.Serial).WearText, "Un 0,3 % más de consumo no se escribe.");
+            Wear(b, 0.9);
+            Check("desgaste leve");
+            RepairUnitRow light = check.Model.Units.First(r => r.Serial == b.Serial);
+            StringAssert.Contains(" · MARCHA −", light.WearText, "Un 2,5 % menos de marcha ya se escribe.");
+            StringAssert.Contains(" · CONSUMO +", light.WearText);
+            Wear(b, 0.55);
+            Wear(t, 0.5);
+            Check("dos desgastadas");
+            _fleet.Drive(b, 1300, 0);
+            Assert.IsTrue(b.ServiceOverdue);
+            Check("fuera de revisión");
+            SetBase("res.parts", 0);
+            Check("sin repuestos para la estimación");
+            Stock();
+            Assert.IsTrue(_fleet.TryAssign(t, "CONVOY 9"));
+            Check("en servicio");
+            _fleet.Release(t, false);
+            Check("de vuelta");
+
+            // Tres al taller sin repuestos, luego en el foso y la cola, un adelanto, dos fosos y ritmo cuádruple.
+            SetBase("res.parts", 0);
+            foreach (FleetUnit u in new[] { a, b, t })
+            {
+                Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(u.Serial)).Result);
+                Check("al taller " + u.Callsign);
+            }
+
+            Watch(3, "sin material");
+            Stock();
+            Watch(5, "en el foso");
+            Assert.AreEqual(RepairResult.Done, Run(new PrioritizeRepairCommand(t.Serial)).Result);
+            Check("adelantado");
+            Modifier(StatKeys.FleetRepairBays, ModifierKind.Add, 1);
+            Modifier(StatKeys.FleetRepairSpeed, ModifierKind.Multiply, 4);
+            Watch(1, "dos fosos");
+            Watch(24 * 60, "trabajos", () => _repair.Jobs.Count == 0);
+
+            // Revisión vencida sin daño que reparar.
+            _fleet.Drive(t, 1600, 0);
+            Assert.IsTrue(t.ServiceOverdue);
+            Check("revisión vencida sin daño");
+
+            // Revisión anticipada de un chasis entero y una retirada.
+            Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(a.Serial)).Result);
+            Watch(24 * 60, "revisión anticipada", () => _repair.Jobs.Count == 0);
+            Wear(b, 0.7);
+            Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(b.Serial)).Result);
+            Watch(3, "antes de retirar");
+            Assert.AreEqual(RepairResult.Done, Run(new WithdrawFromWorkshopCommand(b.Serial)).Result);
+            Check("retirada");
+
+            // Las políticas automáticas: dos entradas automáticas.
+            foreach (RepairPolicy policy in new[] { RepairPolicy.Below60, RepairPolicy.Below80, RepairPolicy.Off, RepairPolicy.Below40 })
+            {
+                Assert.AreEqual(RepairResult.Done, Run(new SetRepairPolicyCommand(policy, policy == RepairPolicy.Off)).Result);
+                Check("política " + policy);
+            }
+
+            Wear(a, 0.3);
+            Watch(RepairState.AutoEvaluateMinutes + 2, "entrada automática", () => _repair.AutoJobs == 1);
+            Wear(b, 0.2);
+            Watch(RepairState.AutoEvaluateMinutes + 2, "segunda entrada automática", () => _repair.AutoJobs == 2);
+            Watch(24 * 60, "trabajos automáticos", () => _repair.Jobs.Count == 0);
+
+            var required = new[]
+            {
+                "oculto", "política SOLO POR ORDEN", "política CHASIS BAJO EL 40 %", "política CHASIS BAJO EL 60 %", "política CHASIS BAJO EL 80 %",
+                "revisiones automáticas", "revisiones por orden", "un foso", "fosos 2", "ritmo 100", "ritmo otro",
+                "una desgastada", "desgastadas 2", "fuera de revisión", "fuera de servicio", "falta material", "sin trabajos en el taller",
+                "en foso reparando", "en foso revisando", "en cola", "en espera sin material", "consumido", "automático",
+                "reparación", "revisión", "reparación y revisión", "revisión anticipada",
+                "estimación sin faltas", "estimación con faltas", "no disponible LA UNIDAD NO ESTÁ EN EL PARQUE",
+                "marcha", "consumo", "desgaste vencido",
+                "sin trabajos terminados", "un trabajo", "trabajos 2", "una reparación", "reparaciones 2", "una revisión", "revisiones 2",
+                "una entrada automática", "entradas automáticas 2", "material consumido", "material con unidad", "retiradas",
+            };
+            CollectionAssert.IsSubsetOf(required, check.Seen, string.Join(", ", check.Seen.OrderBy(x => x)));
+            Assert.Greater(check.Checks, 250);
+            Assert.Greater(check.Kept, 3 * check.Changed, "Lo que dice lo mismo se conserva: " + check.Kept + " conservados, " + check.Changed + " cambiados.");
+        }
+
+        [Test]
+        public void ThePanelRecomposesWithoutAllocatingWhenWhatItSaysHoldsStill()
+        {
+            Form();
+            Stock();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02"), t = Unit("TTE-01");
+            Wear(a, 0.2);
+            Wear(t, 0.65); // Lejos de la revisión vencida de LIG-02 y del umbral de desgaste: las filas no cambian.
+            _fleet.Drive(b, 1300, 0);
+            Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(a.Serial)).Result);
+            Minutes(3);
+            Assert.IsTrue(_repair.Of(a.Serial).Started);
+            Assert.IsTrue(_fleet.TryAssign(t, "CONVOY 9"));
+            SetBase("res.parts", 0);
+            var check = new RepairPanelCheck();
+            check.Check(_game, "antes");
+            RepairModel model = check.Model;
+            StringAssert.Contains(" · FALTAN ", model.Units[0].EstimateText + model.Units[1].EstimateText);
+            RouteNetworkState network = _game.Context.Services.Get<RouteNetworkState>();
+            RouteEdgeState edge = network.Edges[0];
+            Dictionary<string, string> before = PanelTexts.Of(model);
+            int compositions = model.Compositions;
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 200; i++)
+            {
+                // Una actividad enemiga ínfima: el panel recompone y escribe lo mismo. Y el chasis del vehículo en servicio
+                // cambia un pelo: fuera del parque su plan no cuenta, así que no se calcula de nuevo.
+                network.RaiseActivity(edge, 1e-12);
+                _fleet.Drive(t, 1e-6, 1);
+                model.Refresh(_game);
+            }
+
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+            Assert.AreEqual(compositions + 200, model.Compositions, "Recompone en cada refresco.");
+            Dictionary<string, string> now = PanelTexts.Of(model);
+            foreach (KeyValuePair<string, string> text in before) Assert.AreSame(text.Value, now[text.Key], text.Key);
+            Assert.Less(bytes, 64, "Sin reservas al recomponer lo que dice lo mismo: " + bytes + " B en 200 recomposiciones.");
+            StringAssert.StartsWith("AL TALLER NO DISPONIBLE: ", model.Units.First(r => r.Serial == t.Serial).EstimateText);
+            check.Check(_game, "después");
+        }
+
+        /// <summary>
+        /// Los textos compuestos del taller (0.0.90) dicen lo mismo que los de cadena, también detrás de otro texto: el
+        /// trabajo en todas sus combinaciones (sin trabajo, sin vehículo, revisión vencida o anticipada), la revisión, los
+        /// kilómetros y el material (sin material, nulo o con artículos); y rechazan un búfer nulo.
+        /// </summary>
+        [Test]
+        public void TheComposedWorkshopTextsSayWhatTheStringsSay()
+        {
+            Form();
+            FleetUnit a = Unit("LIG-01"), b = Unit("LIG-02");
+            Wear(a, 0.37);
+            _fleet.Drive(b, 1300, 0);
+            Assert.IsTrue(b.ServiceOverdue);
+            Assert.IsFalse(a.ServiceOverdue);
+            var t = new TextComposer(8);
+            int compared = 0;
+            void Same(string old, TextComposer now, string where)
+            {
+                Assert.AreEqual("› " + old, now.ToString(), where);
+                compared++;
+            }
+
+            foreach (FleetUnit u in new[] { a, b, null })
+            {
+                foreach (bool repair in new[] { false, true })
+                {
+                    foreach (bool service in new[] { false, true })
+                    {
+                        foreach (double from in new[] { 0, 0.004, 0.37, 0.995, 1 })
+                        {
+                            string at = (u != null ? u.Callsign : "sin vehículo") + " " + repair + " " + service + " " + from;
+                            Same(RepairOps.WorkText(repair, service, from, u), RepairOps.AddWorkText(t.Begin().Add("› "), repair, service, from, u), at);
+                        }
+                    }
+                }
+
+                Same(RepairOps.ServiceText(u), RepairOps.AddServiceText(t.Begin().Add("› "), u), u != null ? u.Callsign : "sin vehículo");
+            }
+
+            Assert.AreEqual("› SIN TRABAJO", RepairOps.AddWorkText(t.Begin().Add("› "), false, false, 1, a).ToString());
+            foreach (double km in new[] { -3, 0, 0.49, 0.5, 1.5, 2.5, 1199.5, 1e6 + 0.5 })
+            {
+                Same(RepairOps.Km(km), RepairOps.AddKm(t.Begin().Add("› "), km), km.ToString("R", CultureInfo.InvariantCulture));
+            }
+
+            foreach (ItemBundle cost in new[] { null, ItemBundle.Empty, a.Definition.RepairCost, b.Definition.ServiceCost, RepairOps.Plan(a, false).Cost })
+            {
+                Same(RepairOps.CostText(_eco, cost), RepairOps.AddCostText(t.Begin().Add("› "), _eco, cost), cost == null ? "nulo" : cost.Count + " artículos");
+            }
+
+            Assert.Throws<ArgumentNullException>(() => RepairOps.AddWorkText(null, true, true, 0.5, a));
+            Assert.Throws<ArgumentNullException>(() => RepairOps.AddServiceText(null, a));
+            Assert.Throws<ArgumentNullException>(() => RepairOps.AddCostText(null, _eco, ItemBundle.Empty));
+            Assert.AreEqual(76, compared);
+        }
+
+        /// <summary>
+        /// Un tipo sin revisión periódica (un catálogo con el camión sin ella) y trabajos restaurados sin material (el suyo
+        /// salió del catálogo) se escriben como antes (0.0.90): «SIN REVISIÓN OBLIGATORIA», la reparación sola en la
+        /// estimación y en el trabajo, y «MATERIAL: SIN MATERIAL».
+        /// </summary>
+        [Test]
+        public void AVehicleWithoutServiceAndAJobWithoutMaterialWriteAsBefore()
+        {
+            var src = new InMemoryCatalogSource(new DirectoryCatalogSource(CatalogLocator.FindDirectory()));
+            JsonObject doc = JsonReader.ParseObject(src.Get(CatalogDocuments.Vehicles));
+            JsonArray entries = doc.GetArray("entries");
+            for (int i = 0; i < entries.Count; i++)
+            {
+                var o = (JsonObject)entries[i];
+                if (o.GetString("id") != "veh.truck6x6") continue;
+                o.Remove("serviceKm");
+                o.Remove("serviceHours");
+                o.Remove("serviceCost");
+            }
+
+            src.Set(CatalogDocuments.Vehicles, JsonWriter.Write(doc));
+            _game.Dispose();
+            _game = GameComposition.CreateGame(TestGames.Config(), null, GameCatalog.Load(src));
+            _game.Start();
+            _repair = _game.Context.Services.Get<RepairState>();
+            _fleet = _game.Context.Services.Get<FleetState>();
+            _eco = _game.Context.Services.Get<EconomyState>();
+            Form();
+            Stock();
+            FleetUnit t = Unit("TTE-01"), b = Unit("LIG-02");
+            Assert.IsFalse(t.Definition.NeedsService);
+            Wear(t, 0.5);
+            Wear(b, 0.5);
+            var check = new RepairPanelCheck();
+            check.Check(_game, "sin revisión obligatoria");
+            StringAssert.Contains(" · REVISIÓN SIN REVISIÓN OBLIGATORIA", check.Model.Units.First(r => r.Serial == t.Serial).WearText);
+            Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(t.Serial)).Result);
+            Assert.AreEqual(RepairResult.Done, Run(new SendToWorkshopCommand(b.Serial)).Result);
+            Minutes(1);
+            check.Check(_game, "en el taller");
+            JsonObject state = _repair.CaptureState();
+            JsonArray list = state.GetArray("list");
+            Assert.AreEqual(2, list.Count);
+            for (int i = 0; i < list.Count; i++)
+            {
+                JsonArray cost = ((JsonObject)list[i]).GetArray("cost");
+                for (int k = 0; k < cost.Count; k++) ((JsonObject)cost[k]).Set("item", "res.retirado");
+            }
+
+            var restore = new RestoreContext(_game.Context);
+            _repair.RestoreState(state, restore);
+            _repair.OnRestoreCompleted(restore);
+            Assert.AreEqual(2, _repair.Jobs.Count);
+            check.Check(_game, "trabajos sin material");
+            StringAssert.StartsWith("MATERIAL: SIN MATERIAL", check.Model.Jobs[0].CostText);
+        }
+
+        /// <summary>
+        /// El plan que guarda el panel (0.0.90) es el del tipo del vehículo: en otra partida con el mismo indicativo para un
+        /// vehículo de otro tipo, con el mismo chasis y sin la revisión vencida, el panel escribe la estimación del nuevo.
+        /// </summary>
+        [Test]
+        public void ThePanelDoesNotKeepThePlanOfAnotherVehicleWithTheSameSerial()
+        {
+            Form();
+            Stock();
+            FleetUnit a = Unit("LIG-01"), t = Unit("TTE-01");
+            Wear(a, 0.5);
+            var check = new RepairPanelCheck();
+            check.Check(_game, "antes");
+            JsonObject state = _fleet.CaptureState();
+            JsonArray units = state.GetArray("units");
+            for (int i = 0; i < units.Count; i++)
+            {
+                var o = (JsonObject)units[i];
+                if (o.GetInt("serial") == a.Serial) o.Set("type", t.Definition.Id);
+            }
+
+            _fleet.RestoreState(state, new RestoreContext(_game.Context));
+            FleetUnit swapped = _fleet.Units.First(u => u.Serial == a.Serial);
+            Assert.AreSame(t.Definition, swapped.Definition);
+            Assert.AreEqual(0.5, swapped.Condition, 1e-12);
+            Assert.IsFalse(swapped.ServiceOverdue);
+            check.Forget(); // Como al cargar la partida: los vehículos restaurados son otros.
+            check.Check(_game, "otro tipo con el mismo indicativo");
+        }
+    }
+
+    /// <summary>
+    /// 0.0.90: refresca un panel del taller y lo compara con uno recién creado y con lo que escribía antes de componer en
+    /// el búfer; lo que dice lo mismo que en el refresco anterior tiene que ser la misma cadena.
+    /// </summary>
+    internal sealed class RepairPanelCheck
+    {
+        private Dictionary<string, string> _last;
+        public int Checks;
+        public int Kept;
+
+        /// <summary>Olvida el último refresco: lo siguiente no tiene por qué conservar sus cadenas.</summary>
+        public void Forget() => _last = null;
+        public int Changed;
+        public readonly HashSet<string> Seen = new HashSet<string>();
+
+        public RepairModel Model { get; } = new RepairModel();
+
+        private string Tag(string tag, string text)
+        {
+            Seen.Add(tag);
+            return text;
+        }
+
+        public void Check(GameManager game, string where)
+        {
+            Model.Refresh(game);
+            var fresh = new RepairModel();
+            fresh.Refresh(game);
+            Assert.AreEqual(fresh.Visible, Model.Visible, where);
+            if (!Model.Visible)
+            {
+                Seen.Add("oculto");
+                return;
+            }
+
+            Dictionary<string, string> now = PanelTexts.Of(Model);
+            PanelTexts.AreEqual(PanelTexts.Of(fresh), now, where + " (recién creado) ");
+            AsBefore(game, where);
+            PanelTexts.Kept(_last, now, where + " ", ref Kept, ref Changed);
+            _last = now;
+            Checks++;
+        }
+
+        private string WorkBefore(bool repair, bool service, double from, FleetUnit unit)
+        {
+            string text = RepairOps.WorkText(repair, service, from, unit);
+            if (repair && service) Tag("reparación y revisión", null);
+            else if (repair) Tag("reparación", null);
+            else if (service) Tag(unit != null && !unit.ServiceOverdue ? "revisión anticipada" : "revisión", null);
+            else Tag("sin trabajo", null);
+            return text;
+        }
+
+        /// <summary>Los textos del taller como los concatenaba la 0.0.90 antes de componerlos en el búfer.</summary>
+        private void AsBefore(GameManager game, string where)
+        {
+            RepairState state = game.Context.Services.Get<RepairState>();
+            FleetState fleet = game.Context.Services.Get<FleetState>();
+            EconomyState economy = game.Context.Services.Get<EconomyState>();
+            RepairModel m = Model;
+            Assert.AreEqual(Tag("política " + RepairResults.PolicyLabel(state.Policy), "REPARACIÓN AUTOMÁTICA: " + RepairResults.PolicyLabel(state.Policy)), m.PolicyText, where);
+            Assert.AreEqual(state.Services ? Tag("revisiones automáticas", "REVISIONES VENCIDAS: AUTOMÁTICAS") : Tag("revisiones por orden", "REVISIONES VENCIDAS: POR ORDEN"), m.ServicesText, where);
+            Tag(state.Bays == 1 ? "un foso" : "fosos " + Math.Min(state.Bays, 2), null);
+            Tag(Math.Abs(state.Speed - 1) < 1e-12 ? "ritmo 100" : "ritmo otro", null);
+            Assert.AreEqual("FOSOS " + state.Bays + " · RITMO DE TRABAJO " + (state.Speed * 100).ToString("0", CultureInfo.InvariantCulture) + " %", m.BaysText, where);
+
+            Assert.AreEqual(state.Jobs.Count, m.Jobs.Count, where);
+            bool shortage = false;
+            for (int i = 0; i < state.Jobs.Count; i++)
+            {
+                RepairJob j = state.Jobs[i];
+                FleetUnit unit = fleet.Unit(j.Serial);
+                RepairJobRow row = m.Jobs[i];
+                string w = where + " · trabajo " + j.Callsign + " ";
+                Assert.AreEqual(j.Callsign + (unit != null ? " · " + unit.Definition.Name : string.Empty) + (j.Auto ? Tag("automático", " · AUTOMÁTICO") : string.Empty), row.Title, w + "título");
+                Assert.AreEqual(WorkBefore(j.Repair, j.Service, j.FromCondition, unit), row.WorkText, w + "trabajo");
+                double left = RepairOps.RealMinutes(state, j.Remaining);
+                string expected;
+                if (j.Started)
+                {
+                    expected = Tag(j.Repair ? "en foso reparando" : "en foso revisando", "EN FOSO") + (j.Repair && unit != null ? " · CHASIS " + FleetSystem.Percent(unit.Condition) : string.Empty)
+                        + " · FALTAN " + FleetSystem.Hours(left);
+                }
+                else
+                {
+                    bool missing = j.Hold.StartsWith("SIN MATERIAL", StringComparison.Ordinal);
+                    shortage |= missing;
+                    Tag(j.Hold.Length == 0 ? "sin espera" : missing ? "en espera sin material" : "en cola", null);
+                    expected = (j.Hold.Length > 0 ? j.Hold : "EN COLA") + " · " + FleetSystem.Hours(left) + " DE FOSO";
+                }
+
+                Assert.AreEqual(expected, row.StateText, w + "situación");
+                Assert.AreEqual("MATERIAL: " + RepairOps.CostText(economy, j.Cost) + (j.Started ? Tag("consumido", " (CONSUMIDO)") : string.Empty), row.CostText, w + "material");
+            }
+
+            List<FleetUnit> units = fleet.Units.Where(u => u.Status != FleetUnitStatus.Workshop)
+                .OrderBy(u => Math.Min(u.Condition, u.ServiceOverdue ? 0.5 : 1)).ThenBy(u => u.Serial).ToList();
+            CollectionAssert.AreEqual(units.Select(u => u.Serial).ToArray(), m.Units.Select(r => r.Serial).ToArray(), where + " orden de las unidades");
+            int overdue = 0, down = 0, worn = 0;
+            double sum = 0;
+            foreach (FleetUnit u in fleet.Units)
+            {
+                sum += u.Condition;
+                if (u.Status == FleetUnitStatus.Workshop) continue;
+                if (u.ServiceOverdue) overdue++;
+                if (u.Unserviceable) down++;
+                else if (u.Condition < RepairModel.WornThreshold) worn++;
+            }
+
+            for (int i = 0; i < units.Count; i++)
+            {
+                FleetUnit u = units[i];
+                RepairUnitRow row = m.Units[i];
+                string w = where + " · " + u.Callsign + " ";
+                Assert.AreEqual(u.Callsign + " · " + u.Definition.Name, row.Title, w + "título");
+                Assert.AreEqual(FleetPanelCheck.StatusText(u), row.StateText, w + "situación");
+                if (1 - u.SpeedFactor >= 0.005) Tag("marcha", null);
+                if (u.FuelFactor - 1 >= 0.005) Tag("consumo", null);
+                if (u.ServiceOverdue) Tag("desgaste vencido", null);
+                Assert.AreEqual(RepairModel.WearText(u), row.WearText, w + "desgaste");
+                RepairPlan plan = RepairOps.Plan(u, false);
+                RepairResult result = RepairOps.Check(state, u, plan);
+                Assert.AreEqual(result == RepairResult.Done, row.CanSend, w + "al taller");
+                Assert.AreEqual(result == RepairResult.Done ? string.Empty : RepairResults.Label(result), row.Block, w + "bloqueo");
+                string estimate;
+                if (result == RepairResult.Done)
+                {
+                    string missing = RepairOps.Missing(economy, plan.Cost);
+                    Tag(missing.Length > 0 ? "estimación con faltas" : "estimación sin faltas", null);
+                    estimate = WorkBefore(plan.Repair, plan.Service, u.Condition, u) + " · " + FleetSystem.Hours(RepairOps.RealMinutes(state, plan.TotalMinutes))
+                        + " DE FOSO · " + RepairOps.CostText(economy, plan.Cost) + (missing.Length > 0 ? " · FALTAN " + missing : string.Empty);
+                }
+                else
+                {
+                    estimate = Tag("no disponible " + RepairResults.Label(result), "AL TALLER NO DISPONIBLE: " + RepairResults.Label(result));
+                }
+
+                Assert.AreEqual(estimate, row.EstimateText, w + "estimación");
+            }
+
+            var sb = new StringBuilder("TALLER DEL PARQUE: FOSOS ").Append(state.Working).Append('/').Append(state.Bays).Append(" · EN COLA ").Append(state.Waiting);
+            if (fleet.Units.Count > 0) sb.Append(" · CHASIS MEDIO ").Append(FleetSystem.Percent(sum / fleet.Units.Count));
+            if (worn > 0) sb.Append(" · ").Append(worn).Append(worn == 1 ? Tag("una desgastada", " DESGASTADA") : Tag("desgastadas 2", " DESGASTADAS"));
+            if (overdue > 0) sb.Append(" · ").Append(overdue).Append(Tag("fuera de revisión", " FUERA DE REVISIÓN"));
+            if (down > 0) sb.Append(" · ").Append(down).Append(Tag("fuera de servicio", " FUERA DE SERVICIO"));
+            if (shortage) sb.Append(Tag("falta material", " · FALTA MATERIAL"));
+            Assert.AreEqual(sb.ToString(), m.StatusText, where + " situación");
+            Assert.AreEqual(state.Jobs.Count == 0 ? Tag("sin trabajos en el taller", "SIN TRABAJOS EN EL TALLER") : string.Empty, m.EmptyText, where);
+            Assert.AreEqual(SummaryBefore(state, economy), m.SummaryText, where + " resumen");
+        }
+
+        private string SummaryBefore(RepairState state, EconomyState economy)
+        {
+            if (state.TotalJobs == 0 && state.Jobs.Count == 0) return Tag("sin trabajos terminados", "SIN TRABAJOS TERMINADOS EN CAMPAÑA");
+            Tag(state.TotalJobs == 1 ? "un trabajo" : "trabajos " + Math.Min(state.TotalJobs, 2), null);
+            Tag(state.TotalRepairs == 1 ? "una reparación" : "reparaciones " + Math.Min(state.TotalRepairs, 2), null);
+            Tag(state.TotalServices == 1 ? "una revisión" : "revisiones " + Math.Min(state.TotalServices, 2), null);
+            var sb = new StringBuilder("EN CAMPAÑA: ").Append(state.TotalJobs).Append(state.TotalJobs == 1 ? " TRABAJO (" : " TRABAJOS (")
+                .Append(state.TotalRepairs).Append(state.TotalRepairs == 1 ? " REPARACIÓN, " : " REPARACIONES, ").Append(state.TotalServices)
+                .Append(state.TotalServices == 1 ? " REVISIÓN" : " REVISIONES");
+            if (state.AutoJobs > 0)
+            {
+                sb.Append("; ").Append(state.AutoJobs).Append(state.AutoJobs == 1 ? Tag("una entrada automática", " ENTRADA AUTOMÁTICA") : Tag("entradas automáticas 2", " ENTRADAS AUTOMÁTICAS"));
+            }
+
+            sb.Append(") · ").Append((state.TotalRestored * 100).ToString("0", CultureInfo.InvariantCulture)).Append(" PUNTOS DE CHASIS RECUPERADOS · ")
+                .Append(FleetSystem.Hours(state.TotalMinutes)).Append(" DE FOSO");
+            var spent = new StringBuilder();
+            for (int i = 0; i < economy.Catalog.Count; i++)
+            {
+                var item = new ItemId(i);
+                double amount = state.Spent(item);
+                if (amount <= 1e-9) continue;
+                if (spent.Length > 0) spent.Append(", ");
+                ItemDefinition def = economy.Catalog[item];
+                spent.Append(amount.ToString("0", CultureInfo.InvariantCulture)).Append(' ');
+                if (def.Unit.Length > 0) spent.Append(Tag("material con unidad", def.Unit.ToUpper(CultureInfo.InvariantCulture))).Append(' ');
+                spent.Append(def.Name);
+            }
+
+            if (spent.Length > 0) sb.Append(Tag("material consumido", " · MATERIAL CONSUMIDO: ")).Append(spent);
+            if (state.TotalWithdrawn > 0) sb.Append(" · ").Append(state.TotalWithdrawn).Append(Tag("retiradas", " RETIRADAS"));
+            return sb.ToString();
         }
     }
 }

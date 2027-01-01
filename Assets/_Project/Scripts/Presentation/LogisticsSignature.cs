@@ -26,8 +26,8 @@ namespace Retaguardia.Presentation
     /// el panel que lo lea firma el ciclo. Entre minutos cambian además las existencias de Base Central. Las
     /// revisiones cubren lo que cambie fuera de un ciclo (las pruebas y los escenarios lo hacen), con las
     /// existencias de cada depósito de sector, puesto y depósito avanzado, las autorizaciones y los contadores. Lo
-    /// que cambia sin revisión por un método público (el combustible y el chasis de cada vehículo, la actividad
-    /// enemiga de cada tramo) entra con su valor. Base Central y los contadores se declaran con <c>Watch</c>: cuentan
+    /// que cambia sin revisión por un método público (el combustible, el chasis y los kilómetros de cada vehículo, la
+    /// actividad enemiga de cada tramo) entra con su valor. Base Central y los contadores se declaran con <c>Watch</c>: cuentan
     /// los artículos y las claves que cada panel lee, y el panel compone dentro de <see cref="RefreshGate.Record"/>.
     /// Firmar de más solo hace recomponer antes; por eso todos los paneles de la pestaña comparten la misma.
     /// </remarks>
@@ -72,12 +72,15 @@ namespace Retaguardia.Presentation
             gate.Add(services.TryGet(out radio) ? radio.Revision : -1);
             if (services.TryGet(out fleet))
             {
-                // La revisión del parque es estructural: el combustible y el chasis de cada vehículo entran aparte.
+                // La revisión del parque es estructural: el combustible, el chasis y los kilómetros de cada vehículo entran
+                // aparte (los kilómetros deciden la revisión vencida, y FleetState.Drive los suma sin revisión, también sin
+                // desgaste).
                 gate.Add(fleet.Revision);
                 for (int i = 0; i < fleet.Units.Count; i++)
                 {
                     gate.Add(fleet.Units[i].Fuel);
                     gate.Add(fleet.Units[i].Condition);
+                    gate.Add(fleet.Units[i].Odometer);
                 }
             }
             else

@@ -280,24 +280,10 @@ namespace Retaguardia.Presentation
             }
         }
 
-        internal static string StatusOf(FleetUnit u)
-        {
-            switch (u.Status)
-            {
-                case FleetUnitStatus.Assigned: return "EN SERVICIO: " + u.Assignment;
-                case FleetUnitStatus.Workshop: return "EN TALLER";
-            }
-
-            string at = u.Stationed ? "EN " + u.Home.Callsign : "EN BASE";
-            if (u.Unserviceable) return at + " · CHASIS FUERA DE SERVICIO";
-            if (!u.Refueling && !u.Rearming) return u.Ready ? (u.Stationed ? "LISTO EN " + u.Home.Callsign : "LISTO") : at;
-            var sb = new StringBuilder(u.Ready ? (u.Stationed ? "LISTO EN " + u.Home.Callsign + " · " : "LISTO · ") : u.Stationed ? at + " · " : string.Empty);
-            if (u.Refueling) sb.Append("REPOSTANDO ").Append(FleetSystem.Percent(u.FuelFraction));
-            if (u.Rearming) sb.Append(u.Refueling ? " · " : string.Empty).Append("REMUNICIONANDO ").Append(ConvoyModel.AmmoOf(u));
-            return sb.ToString();
-        }
-
-        /// <summary>El mismo texto que <see cref="StatusOf"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        /// <summary>
+        /// "LISTO EN DIN · REPOSTANDO 40 %", "EN SERVICIO: CONVOY 3", "EN BASE · CHASIS FUERA DE SERVICIO"…, compuesto en
+        /// <paramref name="into"/> sin crear cadenas (0.0.90); lo usan el parque y el taller.
+        /// </summary>
         internal static TextComposer AddStatusOf(TextComposer into, FleetUnit u)
         {
             switch (u.Status)

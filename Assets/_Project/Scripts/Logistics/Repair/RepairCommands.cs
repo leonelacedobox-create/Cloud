@@ -192,6 +192,40 @@ namespace Retaguardia.Logistics.Repair
         /// <summary>Material del trabajo para partes: "11 REPUESTOS, 115 CHATARRA".</summary>
         public static string CostText(EconomyState economy, ItemBundle cost) => cost == null || cost.IsEmpty ? "SIN MATERIAL" : cost.Describe(economy.Catalog);
 
+        /// <summary>El mismo texto que <see cref="WorkText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddWorkText(TextComposer into, bool repair, bool service, double fromCondition, FleetUnit unit)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            int start = into.Length;
+            if (repair) FleetSystem.AddPercent(into.Add("REPARACIÓN DE CHASIS "), fromCondition).Add(" → 100 %");
+            if (service)
+            {
+                if (into.Length > start) into.Add(" Y ");
+                into.Add(unit != null && !unit.ServiceOverdue ? "REVISIÓN ANTICIPADA" : "REVISIÓN");
+                if (unit != null) AddServiceText(into.Add(" ("), unit).Add(')');
+            }
+
+            return into.Length > start ? into : into.Add("SIN TRABAJO");
+        }
+
+        /// <summary>El mismo texto que <see cref="ServiceText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddServiceText(TextComposer into, FleetUnit unit)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            if (unit == null || !unit.Definition.NeedsService) return into.Add("SIN REVISIÓN OBLIGATORIA");
+            return AddKm(AddKm(into, unit.SinceService).Add('/'), unit.Definition.ServiceKm).Add(" KM");
+        }
+
+        /// <summary>El mismo texto que <see cref="Km"/>, compuesto en <paramref name="into"/> (0.0.90).</summary>
+        public static TextComposer AddKm(TextComposer into, double km) => into.Add(Math.Max(0, km), "0");
+
+        /// <summary>El mismo texto que <see cref="CostText"/>, compuesto en <paramref name="into"/> sin crear cadenas (0.0.90).</summary>
+        public static TextComposer AddCostText(TextComposer into, EconomyState economy, ItemBundle cost)
+        {
+            if (into == null) throw new ArgumentNullException(nameof(into));
+            return cost == null || cost.IsEmpty ? into.Add("SIN MATERIAL") : cost.AddDescribe(into, economy.Catalog);
+        }
+
         /// <summary>Lo que falta en Base Central para el material (vacío si alcanza).</summary>
         public static string Missing(EconomyState economy, ItemBundle cost)
         {
